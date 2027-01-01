@@ -42,7 +42,7 @@ abbrev Tri : Type := Nat × Nat × Nat
 abbrev trisOf (a : BuildArgs) : List Tri := (placedCols a.layout.placements).map tri
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The two pairs of a cut -/
 
@@ -72,7 +72,7 @@ theorem triW_of {env : Env} {v : BitVec 64} {L : List Tri} {p c o : Nat} (hb : e
   rw [e] at h2 h3
   exact ⟨load_usize hb h1, load_usize hb h2, load_usize hb h3, h1.1, h2.1, h3.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem triple_of {d : DataMem} {b v : BitVec 64} {p c o : Nat} (hb : b = v + BitVec.ofNat 64 (24 * p))
     (ho : 24 * p + o = 24 * c) {x : Tri}
     (h1 : UsizeAt d (off b o) x.1) (h2 : UsizeAt d (off b (o + 8)) x.2.1) (h3 : UsizeAt d (off b
@@ -141,7 +141,7 @@ def X1418 (σs : RtState) (m0 : MachineData) (a : BuildArgs) (i : Nat) (L : List
 
 variable {σs σ : RtState} {m0 d : MachineData} {a : BuildArgs} {g g' : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The next step's pairs**: pair `i` in the hole, the first `i + 1` sorted, the pairs a permutation. -/
 theorem ins_done {i h : Nat} {L : List Tri} (hp : L.Perm (trisOf a)) (hi : i < L.length) (hh : h ≤ i)
     (hs : (L.take i).Pairwise (fun x y => x.2.2 ≤ y.2.2)) (hlo : 0 < h → (L.getD (h - 1) default).2.2 ≤
@@ -152,7 +152,7 @@ theorem ins_done {i h : Nat} {L : List Tri} (hp : L.Perm (trisOf a)) (hi : i < L
   ⟨(holeAt_perm hh hi).trans hp, holeAt_length hh hi, holeAt_sorted
       (fun h1 h2 => Nat.le_trans h1 h2) hh hi hs hlo fun r h1 h2 => (hhi r h1 h2).le⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- All the pairs sorted: `placedOrder`. -/
 theorem ins_all (hc : CarveOk a.layout) {L : List Tri} (hp : L.Perm (trisOf a)) (hs : (L.take L.length).Pairwise
     (fun x y => x.2.2 ≤ y.2.2)) :
@@ -160,7 +160,7 @@ theorem ins_all (hc : CarveOk a.layout) {L : List Tri} (hp : L.Perm (trisOf a)) 
   rw [List.take_length] at hs
   exact sorted_eq_placedOrder hc hp hs
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `SortAt` in ghosts that agree below `172`, but at `165`. -/
 theorem SortAt.congr (hx : SortAt σs m0 a g σ d) (he : ∀ j < 172, j ≠ 165 → g' j = g j) : SortAt σs m0 a g' σ d := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hx
@@ -172,12 +172,12 @@ theorem SortAt.congr (hx : SortAt σs m0 a g σ d) (he : ∀ j < 172, j ≠ 165 
         (by omega))]
   exact ⟨h1.congr fun j hj => he j (by omega) (by omega), h2, h3, h4, h5, h6, h7⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SortAt.keep (hx : SortAt σs m0 a g σ d) {d' : MachineData}
     (hkb : KeepsB σs m0 σ σ d d') : SortAt σs m0 a g σ d' :=
   ⟨hx.1.keep hkb (fun _ h => h), hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.1.keep hkb (fun _ h => h), hx.2.2.2.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SortAt.blk (hx : SortAt σs m0 a g σ d) (h0 : 0 < (g 167).toNat) : Blk σs m0 (gbOf g) (g 166,
     24 * (g 167).toNat) σ d :=
   hx.2.2.2.2.1.1 _ (by simp) (by show 0 < 24 * _; omega)

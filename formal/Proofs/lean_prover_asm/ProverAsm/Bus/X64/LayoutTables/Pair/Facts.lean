@@ -60,7 +60,7 @@ def BufOk (σ0 : RtState) (bP bL : Buf) (m0 : MachineData) (σ : RtState) (d : M
 
 /-- **The run's heap** in `d`: the runtime at some `σ`, its live blocks the buffers `cP` and `cL`, which hold
 `xP` and `xL`, and the entry's others (the entry's less the old blocks), in some order. -/
-def Heap [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (m0 : MachineData) (cP cL : Buf)
+def Heap [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (m0 : MachineData) (cP cL : Buf)
     (xP xL : List UInt8) (d : MachineData) : Prop :=
   ∃ σ, RtOk rt (σX σ0 bP bL) m0 σ d ∧
     σ.live.Perm (cP.block 24 ++ cL.block 24 ++ (old bP bL).foldl List.erase σ0.live) ∧
@@ -110,9 +110,9 @@ theorem mem_block {b : Buf} {x : BitVec 64 × Nat} (h : x ∈ b.block 24) :
 /-! ## `grow_one` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {bP bL : Buf} {m0 : MachineData}
+variable [Host] {rt : Runtime} {σ0 : RtState} {bP bL : Buf} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A buffer's block as `RawVec`'s header has it. -/
 theorem hdr_block (b : Buf) (h : b.cap < 2 ^ 64) :
     (⟨BitVec.ofNat 64 b.cap, b.ptr⟩ : Statement.TranscriptTier.VecHdr).block 24 = b.block 24 := by
@@ -126,7 +126,7 @@ theorem hdr_block (b : Buf) (h : b.cap < 2 ^ 64) :
   · simp only [hc, ite_false]
     exact ite_eq_right_iff.mpr fun h => absurd (h2.mp h) hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A header's block as a buffer's. -/
 theorem buf_block (h : Statement.TranscriptTier.VecHdr) :
     (⟨h.cap.toNat, h.ptr⟩ : Buf).block 24 = h.block 24 := by
@@ -137,7 +137,7 @@ theorem buf_block (h : Statement.TranscriptTier.VecHdr) :
   · simp only [hc, ite_false]
     exact ite_eq_right_iff.mpr fun h => absurd (h2.mp h) hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a block handed out of `σX`'s memory or unmapped memory is neither a byte the function
 holds of its own nor apart-tested data: `σX`'s or unmapped at the entry. -/
 theorem newBlk_byte {σ : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
@@ -274,7 +274,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
     rw [he]
     exact hraw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A buffer across writes that keep data memory and miss the bytes it holds. -/
 theorem BufOk.frame {σ : RtState} {d d' : MachineData} {b : Buf} {xs : List UInt8}
     (h : BufOk σ0 bP bL m0 σ d b xs) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
@@ -296,7 +296,7 @@ theorem Heap.frame {rt : Runtime} {cP cL : Buf} {xP xL : List UInt8} {d d' : Mac
     (fun a ha ho => (hrt.2 a ho).elim (hR a ha).1 (hR a ha).2) hg, hperm,
     hP0.frame hs hk hP, hL0.frame hs hk hL⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A buffer's bytes grown by a store** of `ys` right after them, within the block. -/
 theorem BufOk.store {σ : RtState} {d : MachineData} {b : Buf} {xs ys : List UInt8}
     (h : BufOk σ0 bP bL m0 σ d b xs) (hlen : xs.length + ys.length ≤ 24 * b.cap)
@@ -316,7 +316,7 @@ end
 
 /-- At `j1` and `t1`: `push`'s length `lP` below its capacity, `pull`'s `lL` at most its own; the heap with
 the old elements. -/
-def PJ1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
+def PJ1 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 22).toNat = lP ∧ lP < (g 20).toNat ∧ (g 26).toNat = lL ∧ lL ≤ (g 24).toNat ∧
     Heap rt σ0 bP bL m0 (bufOf g 20 21) (bufOf g 24 25) (bytesOf m0.dmem bP.ptr (24 * lP))
@@ -329,7 +329,7 @@ def PT1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Na
 
 /-- At `j2` and `t2`: `push` pushed, `pull`'s length `lL` below its capacity; the heap with `push`'s old
 elements and the moved bytes. -/
-def PJ2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
+def PJ2 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 22).toNat = lP ∧ lP < (g 20).toNat ∧ (g 26).toNat = lL ∧ lL < (g 24).toNat ∧
     Heap rt σ0 bP bL m0 (bufOf g 20 21) (bufOf g 24 25)

@@ -31,12 +31,12 @@ open ProverAsm.Model.End (fieldOf)
 /-! ## Ghosts and environments -/
 
 /-- A ghost an edge does not give keeps its value. -/
-theorem gOf_keep [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none)
+theorem gOf_keep [Host] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none)
     {env : Env} : gOf σ env j = env.vars j := by
   simp only [gOf, sv, h, Option.getD_none, Sym.eval]
 
 /-- A ghost an edge gives: its value in the source's environment. -/
-theorem gOf_given [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {v : Sym}
+theorem gOf_given [Host] {σ : List (Nat × Sym)} {j : Nat} {v : Sym}
     (h : σ.lookup j = some v) {env : Env} : gOf σ env j = v.eval env := by
   simp only [gOf, sv, h, Option.getD_some]
 
@@ -71,14 +71,14 @@ theorem edgeOk2_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SSta
   exact h.1.1.2
 
 /-- A load of a word. -/
-theorem load_word [Kraken.Labels] {env : Env} {r off n v : Nat}
+theorem load_word [Host] {env : Env} {r off n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     (Sym.load r off n).eval env = BitVec.ofNat 64 v := by
   show env.load r off n = _
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2]
 
 /-- A load of 8 bytes, as `wordOf`. -/
-theorem load_wordOf [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem load_wordOf [Host] (env : Env) (r off n : Nat) :
     (Sym.load r off n).eval env =
       BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) :=
   ProverX64V3Clmul.Pool.load_eq_wordOf env r off

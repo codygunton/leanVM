@@ -134,7 +134,7 @@ theorem gC_of_find [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 �
 
 omit [Host] in
 /-- `rsp + (3792 + 200 j)` is the rows' end `rsp + (3592 + 200 n)` only at `j + 1 = n`. -/
-theorem lastCond_eval [Kraken.Labels] {env : Env} {j n : Nat} {r : BitVec 64} (hj : j < 32) (hn : n ≤ 32)
+theorem lastCond_eval [Host] {env : Env} {j n : Nat} {r : BitVec 64} (hj : j < 32) (hn : n ≤ 32)
     (hb : env.base 0 = r - BitVec.ofNat 64 8)
     (h1125 : env.vars 1125 = r + BitVec.ofNat 64 (3592 + 200 * n)) :
     (lastCond j).eval env = !decide (j + 1 = n) := by
@@ -361,7 +361,7 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
 
 
 omit [Host] in
-theorem preFact_cC1 [Kraken.Labels] (J : Job) : preFact J 66 = OAt J 0 := by
+theorem preFact_cC1 [Host] (J : Job) : preFact J 66 = OAt J 0 := by
   simp [preFact]
 
 /-- **`cL j`'s step**, from its walk. -/

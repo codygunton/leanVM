@@ -339,7 +339,7 @@ def colLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout3col"
 
 /-- The constants `consts` (a label and its value), 24 bytes each, at their labels: data memory apart from the
 stack and from `areas`, none of it the runtime's. -/
-def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (consts : List (Label × E))
+def ConstsAt [Host] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (consts : List (Label × E))
     (m : MachineData) : Prop :=
   ∀ c ∈ consts, let a := (Kraken.Labels.label! c.1).toBitVec
     EsAt m.dmem a [c.2] ∧ OffStack m S a 24 ∧ (∀ r ∈ areas, Apart a 24 r.1 r.2) ∧
@@ -349,7 +349,7 @@ def ConstsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
 `Statement.TablesAt` cannot state as bytes: for each of `refs`, in order, 16 bytes, the slice's label's address
 and its length; the table 8-byte aligned (`.p2align 3`), apart from the stack, none of it the runtime's. The
 slices' bytes are a table list's. -/
-def RefTableAt [Kraken.Labels] (σ : RtState) (S : Nat) (l : Label) (refs : List (Label × Nat)) (m : MachineData) :
+def RefTableAt [Host] (σ : RtState) (S : Nat) (l : Label) (refs : List (Label × Nat)) (m : MachineData) :
     Prop :=
   let a := (Kraken.label! l).toBitVec
   Statement.BufAt m S a (16 * refs.length) ∧ a.toNat % 8 = 0 ∧ (∀ i < 16 * refs.length, ¬ σ.own (off a i)) ∧
@@ -720,7 +720,7 @@ address, is its arm's address (`VcJtAt`, with the table apart from the stack), a
 bytes (`VcJtOwn`). -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `value_column`'s jump table. -/
 def valueColumnJtLabel : Label := ".LJTI1183_0"

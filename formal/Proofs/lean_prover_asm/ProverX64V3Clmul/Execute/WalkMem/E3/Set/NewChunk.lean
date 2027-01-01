@@ -35,7 +35,7 @@ open LeanVM.Parameters (E)
 /-! ## The new chunk's header's address -/
 
 public section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The new chunk's header (`newHdrA`): the chunks' pointer `P` plus `24` times their count. -/
 theorem newHdrA_eval {P : BitVec 64} {len : Nat} (h0 : env.load 0 1568 8 = P)

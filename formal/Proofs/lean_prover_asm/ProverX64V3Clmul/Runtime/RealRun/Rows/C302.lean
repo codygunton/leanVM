@@ -51,7 +51,7 @@ def c302Iv (p : LeanVM.Semantics.LeanIsaProgram) : LeanVM.Protocol.Digest256 :=
   LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords p)
 
 /-- **`initPreB` and the two digests give the text's `InitPre`.** -/
-theorem initPreIv_of [Kraken.Labels] {s : Stop} {S : Nat} {iv pi : LeanVM.Protocol.Digest256} (h : initPreB s S = true)
+theorem initPreIv_of [Host] {s : Stop} {S : Nat} {iv pi : LeanVM.Protocol.Digest256} (h : initPreB s S = true)
     (hiv : ivOf s = iv) (hpi : piOf s = pi) : ProverAsm.Contract.Transcript.InitPre S iv pi s.data :=
   hiv ▸ hpi ▸ initPre_of h
 

@@ -84,7 +84,7 @@ theorem oodIndex_mem : inTaskTlsIndexLabel ∈ proveImageAll.tls ∧ workerIdTls
   decide +kernel
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64}
+variable [Host] {σ σ' : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64}
   {cap : Nat} {m m' : MachineData} {sc : Scratches} {bs : List (BitVec 64 × Nat)} {Z : BitVec 64 → Prop} {S : Nat}
 
 /-- A read-only object whose bytes no contract asks is one of the read-only bytes. -/
@@ -100,12 +100,12 @@ theorem vtables_fixed {vs : List (Label × Label)} (hv : ∀ v ∈ vs, (v.1, vta
   obtain ⟨v, hv', rfl⟩ := List.mem_map.mp hw
   exact read_fixed (l := (v.1, vtableCall + 8)) (vtable_mem (hv v hv'))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem commitVtables_sub : ∀ v ∈ commitVtables ++ transformVtables, (v.1, vtableCall + 8) ∈ commitVtableReads := by
   intro v hv
   exact List.mem_map.mpr ⟨v, List.mem_append_left _ (List.mem_append_left _ hv), rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oodVtables_sub : ∀ v ∈ mleEvalVtables ++ fillEqVtables, (v.1, vtableCall + 8) ∈ commitVtableReads := by
   intro v hv
   refine List.mem_map.mpr ⟨v, ?_, rfl⟩
@@ -180,7 +180,7 @@ theorem stat_of_new (h : CallImage proveImageAll σ tb off n unit R buf cap m) (
 
 /-! ## The stack and the layout's placements -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The calls' stack and the frame, as one region. -/
 theorem stack_frame {S : Nat} {m : MachineData} (h0 : S ≤ (rspOf m).toNat) (h1 : NoWrap (rspOf m) 2888) :
     NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 2888) ∧
@@ -200,7 +200,7 @@ structure PlacementsAt (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (
   ptrW : WordAt m.dmem (frameAt m 1976) 8 p.toNat
   lenW : WordAt m.dmem (frameAt m 1984) 8 len
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bytesAt_flatMap {d : DataMem} : ∀ (ws : List UInt64) (a : BitVec 64),
     (∀ j (h : j < ws.length), BytesAt d (a + BitVec.ofNat 64 (8 * j)) (wordBytes ws[j])) →
     BytesAt d a (ws.flatMap wordBytes)
@@ -215,7 +215,7 @@ theorem bytesAt_flatMap {d : DataMem} : ∀ (ws : List UInt64) (a : BitVec 64),
         show 8 + 8 * j = 8 * (j + 1) by omega]
       exact h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The public input's 48 bytes** from its six words. -/
 theorem pi_bytes {d : DataMem} {w : BitVec 64} {p : PublicInput} (hm : Mapped d w 48)
     (h : ∀ j < 6, fieldOf d w j = (ProverAsm.Statement.publicInputWords p).getD j 0) :
@@ -233,7 +233,7 @@ theorem pi_bytes {d : DataMem} {w : BitVec 64} {p : PublicInput} (hm : Mapped d 
   have := (ProverAsm.Bus.X64.usizeAt_of_wordAt hu (UInt64.toNat_lt _)).2
   rwa [show ∀ v : UInt64, v.toNat.toUInt64 = v from fun v => UInt64.ofNat_toNat] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The IV** in a program's 216 bytes. -/
 theorem iv_bytes [CallShape] {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     (h : callRepr.programAt d a p bl) : BytesAt d (a + 184#64) (KeccakHash.digestBytes

@@ -51,7 +51,7 @@ def Limbs (x : E) (a b c : BitVec 64) : Prop :=
   x = eNew (UInt64.ofBitVec a) (UInt64.ofBitVec b) (UInt64.ofBitVec c)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-! ## The memory -/

@@ -187,7 +187,7 @@ theorem midOld_bounds (i : Nat) : 4 ≤ midOld i ∧ midOld i ≤ 6 := by
   unfold midOld splitIdx; split <;> split <;> omega
 
 /-- A failed check `x < v`: `x` is not below `v`. -/
-theorem not_ult_lit [Kraken.Labels] {env : Env} {x : Sym} {v : Nat}
+theorem not_ult_lit [Host] {env : Env} {x : Sym} {v : Nat}
     (h : (SBool.not (.cmp .ult .W64 x (.lit v))).eval env = true) :
     ¬(x.eval env).toNat < (BitVec.ofNat 64 v).toNat := fun hl => by
   have h1 : (!CmpOp.apply .ult .W64 (x.eval env) (BitVec.ofNat 64 v)) = true := h
@@ -210,7 +210,7 @@ theorem len_half {x : BitVec 64} (h4 : 4 ≤ x.toNat) (h6 : x.toNat ≤ 6) :
 /-! ## The full leaf -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- The split's ghosts at the full leaf's edge 49: the middle (63), whether the key goes right (64), the
@@ -699,7 +699,7 @@ abbrev σCopy : List (Nat × Sym) :=
         (.bin .mul .W64 (.bin .shl .W64 (.var 67) (.lit 3)) (.lit 2)))]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `ls4`, `ls5`: the new leaf (65) with no parent and the length `10 - mid`, the leaf's keys past the

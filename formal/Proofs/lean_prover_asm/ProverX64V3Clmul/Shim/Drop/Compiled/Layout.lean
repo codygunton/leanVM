@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Shim.Drop.Hints (hF fi fiAt fi_getElem_mem bkt bblk table 
 abbrev jtT : List Label := ProgramNew.compiledDropJt.2
 
 /-- The jump table's address. -/
-abbrev jtA [Kraken.Labels] : BitVec 64 := (Kraken.label! ProgramNew.compiledDropJt.1).toBitVec
+abbrev jtA [Host] : BitVec 64 := (Kraken.label! ProgramNew.compiledDropJt.1).toBitVec
 
 /-- The jump table's entries: the `j`th `i32` the offset of target `j`'s address from the table. -/
 def JtAt [Kraken.Labels] (d : DataMem) : Prop :=

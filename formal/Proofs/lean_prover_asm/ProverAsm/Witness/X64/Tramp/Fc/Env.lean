@@ -48,7 +48,7 @@ def ws : List (BitVec 64 × Nat) :=
 def extSize : Nat := 8 * (25 * (12800 * e.written))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions the trampoline reads: the committed column, the constants. -/
 def rs : List (BitVec 64 × Nat) :=
@@ -60,7 +60,7 @@ end
 def bufs : List Buf := [extBuf e.ext e.written]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's invariant**: `SiteInv`, the constants at their labels. -/
 def Inv (d : DataMem) : Prop := SiteInv e.ws e.rs e.bufs d ∧ TablesIn d fcRdTables
@@ -75,7 +75,7 @@ def eff : Claim → DataMem → DataMem :=
   blocksEff (bufsRanges e.bufs) (decodeCommitted e.cm (25 * e.n)) (fromCommittedVal e.n e.written e.ext)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What does not depend on memory**: the stacks, the regions not wrapping and apart. -/
 structure Ok (S S' : Nat) : Prop where
@@ -112,7 +112,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {e : FcEnv} {S S' : Nat}
+variable [Host] {e : FcEnv} {S S' : Nat}
 
 theorem FcEnv.Ok.bufsOk (he : e.Ok S S') : BufsOk e.bufs := by
   refine ⟨fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb b' hb' hne ↦ ?_⟩ <;>

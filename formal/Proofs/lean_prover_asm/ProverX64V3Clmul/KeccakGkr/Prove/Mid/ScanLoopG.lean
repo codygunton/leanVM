@@ -24,7 +24,7 @@ open ProverAsm.Model.KeccakGkr (grpSize grpSize_le grpSize_pos)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
 /-- **The scans' facts with other ghosts**, the same below `64`, for the tables and the groups'
 `Vec`. -/
@@ -116,14 +116,14 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- A ghost an edge sets. -/
 theorem gOf_get {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym} (h : σ.lookup j = some x) :
     gOf σ env j = x.eval env := by
   simp [gOf, sv, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regOf_eq {S : SState} {r : Reg64} {x : Sym} (h : S.reg r = some x) : regOf S r = x := by
   simp [regOf, h]
 

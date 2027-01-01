@@ -18,19 +18,19 @@ open NativeRustcX64
 
 @[expose] public section
 
-variable [Kraken.Labels] {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {d d' : DataMem}
+variable [Host] {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {d d' : DataMem}
 
 /-- **The `WORKER_ID` words of the workers but the dispatcher's**, in the blocks of thread-local storage at `tbs`. -/
 def IdMem (T : Nat) (tbs : Nat → BitVec 64) (q : BitVec 64) : Prop :=
   ∃ i, 0 < i ∧ i < T ∧ InRange (tbs i + addrOf workerIdDtpoffLabel) 8 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem inRange_ofLt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Worker `i`'s `Once` word is in the workers' array. -/
 theorem onceAddr_in {i k : Nat} (hi : i < T) (hk : k < 4) : InRange wp (workerBytes * T) (onceAddr wp i + BitVec.ofNat 64 k) := by
   unfold InRange onceAddr

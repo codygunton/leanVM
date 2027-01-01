@@ -47,7 +47,7 @@ def handleError : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 /-- The precondition, for the runtime `rt` with a stack budget `S` for `calloc` and its state `σ`:
 the runtime's precondition with 16 more bytes of stack, the calling rule, `out` data memory
 apart from the stack and from the runtime's memory, and `calloc`'s GOT slot. -/
-def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def PadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .rdi
   RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"] ∧
@@ -100,7 +100,7 @@ theorem fill_regs : fill.out.reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
 
 theorem fail_exit : fail.exit = .call handleError := by decide +kernel
 
-theorem tst_eval [Kraken.Labels] (m : MachineData) (regions : List (BitVec 64 × Nat))
+theorem tst_eval [Host] (m : MachineData) (regions : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (Env.ofMachine m regions vars ret) = (NativeRustcX64.reg m .rax == 0) := by

@@ -31,7 +31,7 @@ theorem Base.keep {g g' : Nat → BitVec 64} {d d' : MachineData} (h : Base c g 
     by rw [hg 24 (by decide)]; exact h.g24⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Tbl.keep {g g' : Nat → BitVec 64} {d d' : MachineData} {i : Nat} {t : RawTable Nat Cell}
     {σ' : RtState} (h : Tbl c g d i t σ') (hg : ∀ j ∈ [34, 35, 36, 37], g' j = g j)
@@ -79,7 +79,7 @@ theorem frame_keeps (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : 
 
 omit [Host] in
 /-- The block's bytes are heapish. -/
-theorem blk_heapish [Kraken.Labels] {σ' : RtState} {q : BitVec 64 × Nat} {d : MachineData}
+theorem blk_heapish [Host] {σ' : RtState} {q : BitVec 64 × Nat} {d : MachineData}
     (hrt : RtNow c σ' [q] d) {a : BitVec 64} (ha : InRange q.1 q.2 a) : Heapish c a := by
   have hnw := (hrt.handed q (List.mem_singleton_self _)).2.1
   unfold NoWrap at hnw

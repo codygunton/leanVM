@@ -65,7 +65,7 @@ def wEx [Kraken.Labels] (W : WCtx) : List (Nat × BitVec 64) :=
 def px [Kraken.Labels] (W : WCtx) : PCtx := ⟨pctx W, W.a2, 0, wEx W⟩
 
 /-- **The write's entry facts**: `WritePre` and its step with the witnesses `W`. -/
-structure WPre [Kraken.Labels] (W : WCtx) : Prop where
+structure WPre [Host] (W : WCtx) : Prop where
   pre : WritePre W.c W.mode W.a2 W.a3 W.s W.m
   step : SegStep W.c.rt (W.c.S + 8) W.c.σ W.c.sa W.c.h W.c.s W.c.pg W.c.pgt W.c.ga W.c.n W.c.gh
     W.c.tb W.c.W W.σ1 W.h1 W.s W.tb1 W.c.m0 W.m

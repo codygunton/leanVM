@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 /-! ## The premises at the start -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The byte `q` at the start `m0` is off what the fragment writes: not on the stack below RSP, none of the runtime's,
 in no worker's scratch, none of the memory the pool's threads write, and not in the frame. -/
@@ -74,7 +74,7 @@ structure ReadStatics (cell : BitVec 64) : Prop where
   slot : ∀ q, InRange claimOnceSlot.1 8 q → OffStatics cell q
   errno : ∀ q, InRange (gotAddr "__errno_location") 8 q → OffStatics cell q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte off the environment word is as at the start. -/
 theorem readByte_start {m0 : MachineData} {q : BitVec 64} (hn : ¬ InRange (frameAt m0 296) 8 q)
     (hm : (m0.dmem.get? q).isSome) : m0.dmem.get? q = some (readByte m0 q) := by

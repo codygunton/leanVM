@@ -69,7 +69,7 @@ theorem idx_entry {l : Label} (h : l ∈ windowLabels) : idxAddr windowLabels l 
 theorem fits_of_eq {I : Image} {A A' W : Label → Nat} (h : Fits I A W) (e : ∀ l ∈ labels I, A' l = A l) : Fits I A' W :=
   { h with align := fun a ha ↦ by rw [e _ (align_labels ha)]; exact h.align a ha }
 
-theorem holds_split [Kraken.Labels] {L T : List Label} {P : List Piece} {d : DataMem} (h : Holds (L ++ T) P d) : Holds L P d := fun a h1 h2 ↦ by
+theorem holds_split [Host] {L T : List Label} {P : List Piece} {d : DataMem} (h : Holds (L ++ T) P d) : Holds L P d := fun a h1 h2 ↦ by
   have hl : (a - 0x1000000) / 0x4000 < L.length := by omega
   refine (h a h1 (by rw [List.length_append]; omega)).trans (congrArg some ?_)
   unfold imgByte
@@ -82,14 +82,14 @@ theorem few_windows : windowLabels.length ≤ entryLabels.length ∧ entryLabels
   omega
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- **The host has a window for each label of the image.** -/
 def InWindows : Prop := ∀ l ∈ windowLabels, addrOf l = BitVec.ofNat 64 (idxAddr windowLabels l)
 
 /-! ## The image in the memory of the first call -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fitsL : Fits entryImage (idxAddr windowLabels) (fun _ ↦ 0x4000) := fits_of_eq FirstCall.entry_fits fun _ hl ↦ idx_entry (window_labels hl)
 
 theorem windowsL (hF : HostFacts G C) (hX : InWindows) :
@@ -149,7 +149,7 @@ theorem region_lt (hF : HostFacts G C) (hX : InWindows) {r : BitVec 64 × Nat} (
 @[irreducible] def tabBytes (k : Nat) : List UInt8 :=
   ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)).flatMap LeanVM.Parameters.K.toBytes
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabBytes_length (k : Nat) : (tabBytes k).length = 0x80000 := by
   unfold tabBytes
   rw [ProverAsm.Contract.Commit.length_flatMap_toBytes, List.length_map, List.length_range]
@@ -208,13 +208,13 @@ theorem dL_some {p : BitVec 64} (h : p.toNat < 0x40001000) : ((dB bp G C).get? p
 theorem dL_mapped {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped (dB bp G C) (BitVec.ofNat 64 A) n := fun i hi ↦
   dL_some (by rw [nat_add (by omega)]; omega)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 private theorem some_getD {d : DataMem} {p : BitVec 64} (h : (d.get? p).isSome) : some ((d.get? p).getD 0) = d.get? p := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
   rw [hx]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem gPow_static : ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
 
 omit [End] in
@@ -289,7 +289,7 @@ theorem hdr_byte (hF : HostFacts G C) {o : Nat} (ho : o < 56) : (dB bp G C).get?
   refine congrArg (hdrBytes.getD · 0) ?_
   rw [BitVec.add_comm, BitVec.add_sub_cancel, nat_ofNat (by omega)]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 private theorem hdr_words : ∀ j < 7, ∀ i < 8, hdrBytes.getD (8 * j + i) 0 =
     (LeanVM.Protocol.KeccakHash.wordBytes (([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0).toUInt64).getD i 0 := by decide +kernel
 
@@ -318,15 +318,15 @@ theorem buf_at {k : Nat} (hk : k < 2) : BytesAt (dB bp G C) (BitVec.ofNat 64 (0x
 /-- **The runtime's state**: after the pool's setup it has handed out `TABLES`' buffers and the caller's block. -/
 def σL : RtState := grant (grant (grant σ2 (BitVec.ofNat 64 (0x100004C0 + 16)) 0x80000) (BitVec.ofNat 64 (0x100804D0 + 16)) 0x80000) (BitVec.ofNat 64 (0x101004E0 + 16)) 0x260
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- Its own bytes are some of those after the setup. -/
 theorem own_sub {q : BitVec 64} (h : σL.own q) : σ2.own q := h.1.1.1
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **Worker `1` exists.** -/
 theorem tls_oneL : σL.tls 1 ≠ 0 := by decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_eqL : σL.live = [inputBlock, (0x100804E0#64, 0x80000), (0x100004D0#64, 0x80000)] ++ σ2.live := by
   have h1 : BitVec.ofNat 64 (0x100004C0 + 16) = 0x100004D0#64 := by decide
   have h2 : BitVec.ofNat 64 (0x100804D0 + 16) = 0x100804E0#64 := by decide
@@ -335,19 +335,19 @@ theorem live_eqL : σL.live = [inputBlock, (0x100804E0#64, 0x80000), (0x100004D0
   rw [h1, h2, h3]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_oldL {b : BitVec 64 × Nat} (h : b ∈ σ2.live) : b ∈ σL.live := by
   rw [live_eqL]
   exact List.mem_append_right _ h
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_newL {b : BitVec 64 × Nat} (h : b ∈ inputBlock :: bufs) : b ∈ σL.live := by
   rw [live_eqL]
   refine List.mem_append_left _ ?_
   simp only [bufs, List.mem_cons, List.not_mem_nil, or_false] at h ⊢
   tauto
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_atL {b : BitVec 64 × Nat} (hb : b ∈ σL.live) {q : BitVec 64} (h : InRange b.1 b.2 q) :
     ((0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000380) ∧ b ∈ σ2.live) ∨ ((0x100004D0 ≤ q.toNat ∧ q.toNat < 0x101004E0) ∧ b ∈ bufs) ∨
       ((0x101004F0 ≤ q.toNat ∧ q.toNat < 0x10100750) ∧ b = inputBlock) := by
@@ -450,7 +450,7 @@ theorem same_bump {w : Nat} {p : BitVec 64} (h : ¬ (0x10000000 ≤ p.toNat ∧ 
     · rw [ite_eq_right h1, ite_eq_right h1]
   rw [dL_get, dL_get, e]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **The heap's state does not read the bytes from the bump value on.** -/
 theorem heapInv_above {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h) (hb : ProverAsm.Runtime.WordAt d' bumpW 8 h)
     (he : ∀ p : BitVec 64, 0x10000008 ≤ p.toNat → p.toNat < h → d'.get? p = d.get? p) (hm : ∀ p : BitVec 64, h ≤ p.toNat → p.toNat < heapEnd → (d'.get? p).isSome) :

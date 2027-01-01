@@ -55,11 +55,11 @@ theorem getD_of_some {l : Array (Option K)} {j : Nat} {v : K} (h : l[j]? = some 
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {a : BuildArgs} {g : Nat → BitVec 64}
+variable [Host] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {a : BuildArgs} {g : Nat → BitVec 64}
     {ba : BufAddrs} {wins : Array Win}
   {placed : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec`'s words in memories that agree on them. -/
 theorem vecAt_of_eq {d d' : DataMem} {x ptr : BitVec 64} {len : Nat} (h : VecAt d x ptr len)
     (he : ∀ i < 24, d'.get? (x + BitVec.ofNat 64 i) = d.get? (x + BitVec.ofNat 64 i)) : VecAt d' x ptr len := by
@@ -70,7 +70,7 @@ theorem vecAt_of_eq {d d' : DataMem} {x ptr : BitVec 64} {len : Nat} (h : VecAt 
   obtain ⟨cap, h1, h2, h3, h4⟩ := h
   refine ⟨cap, ProverAsm.Bus.X64.UsizeAt.of_eq h1 fun i hi ↦ he i (by omega), hu (by decide) h2, hu (by decide) h3, h4⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `vecAt_of_eq` with the capacity. -/
 theorem vecX_of_eq {d d' : DataMem} {x ptr : BitVec 64} {len : Nat} (h : VecX d x ptr len)
     (he : ∀ i < 24, d'.get? (x + BitVec.ofNat 64 i) = d.get? (x + BitVec.ofNat 64 i)) : VecX d' x ptr len :=

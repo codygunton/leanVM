@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 def itOf [Kraken.Labels] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtpoffLabel
 
 /-- **The call may write what the dispatch that sets the pool up writes.** The same at each point of the call. -/
-def ColdWrites [Kraken.Labels] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=
+def ColdWrites [Host] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=
   ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q
 
 /-- **The pool's state at a cut**, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`. Only a dispatch and the call's end use the pool

@@ -42,7 +42,7 @@ theorem Scan.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64}
   exact ⟨hkr, ⟨x, hL x hx, h1, h2⟩, hi, hs⟩
 
 /-- A call's ghost that is no result's: `σ`'s. -/
-theorem gC_sv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {j : Nat}
+theorem gC_sv [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {j : Nat}
     (hj : res.find? (fun q => q.2 == j) = none) (env : Env) (d : MachineData) :
     gC σ res [] env d j = (sv σ j).eval env := by
   unfold gC

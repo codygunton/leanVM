@@ -58,7 +58,7 @@ theorem halves_apply (a : BitVec 64) :
   by_cases h32 : i < 32 <;> simp [h32, BitVec.getLsbD_eq_getElem hi]
   rw [show 32 + (i - 32) = i by omega, BitVec.getLsbD_eq_getElem hi]
 
-theorem lane_eval [Kraken.Labels] (env : Env) (s : Sym) : (lane s).eval env = s.eval env := by
+theorem lane_eval [Host] (env : Env) (s : Sym) : (lane s).eval env = s.eval env := by
   fun_induction lane s with
   | case1 x ih =>
     rw [ih]
@@ -112,7 +112,7 @@ theorem copyOk_get {n o : Nat} {mem : List Write} (h : copyOk n o mem = true) {j
   · cases h2
 
 /-- **The words a copying walk stored**: `j < n`, region 2's word `j` is region 1's at `24 j + o`. -/
-theorem copy_words [Kraken.Labels] {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d)
+theorem copy_words [Host] {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d)
     {n o : Nat} (hok : copyOk n o S'.mem = true) {b2 : BitVec 64} {sz : Nat}
     (hb2 : env.regions[2]? = some (b2, sz)) (hsz : 8 * n ≤ sz) {j : Nat} (hj : j < n) :
     WordAt d.dmem (b2 + BitVec.ofNat 64 (8 * j)) 8 (env.load 1 (24 * j + o) 8).toNat := by
@@ -373,7 +373,7 @@ theorem ult32_apply {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
   omega
 
 /-- The vector loop's last block as the code computes it, `(C & (k - 1)) ≠ 0 ? C & (k - 1) : k`. -/
-theorem lastBlk_eval [Kraken.Labels] {env : Env} {r : Sym} {C j : Nat} (hC : C < 2 ^ 64) (hj : 1 ≤ j)
+theorem lastBlk_eval [Host] {env : Env} {r : Sym} {C j : Nat} (hC : C < 2 ^ 64) (hj : 1 ≤ j)
     (hj5 : j ≤ 4) (hr : r.eval env = BitVec.ofNat 64 C) :
     (Sym.ite (.not (.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 r) (.lit (2 ^ j - 1))) (.lit 0)))
       (.bin .and .W32 (.un .trunc .W32 r) (.lit (2 ^ j - 1))) (.lit (2 ^ j))).eval env =
@@ -552,7 +552,7 @@ theorem centry_inc (buf : BitVec 64) (i j a : Nat) :
   congr 2
   omega
 
-theorem centry_sym [Kraken.Labels] {env : Env} {buf : BitVec 64} {r : Reg64} {n : Nat} (c : Nat)
+theorem centry_sym [Host] {env : Env} {buf : BitVec 64} {r : Reg64} {n : Nat} (c : Nat)
     (hb : env.regs .rbp = buf) (hn : env.regs r = BitVec.ofNat 64 n) :
     (Sym.bin .add .W64 (.reg .rbp) (.bin .add .W64 (.bin .mul .W64 (.bin .add .W64 (.reg r)
       (.bin .mul .W64 (.reg r) (.lit 2))) (.lit 8)) (.lit c))).eval env = centry buf n + BitVec.ofNat 64 c := by
@@ -561,7 +561,7 @@ theorem centry_sym [Kraken.Labels] {env : Env} {buf : BitVec 64} {r : Reg64} {n 
     (BitVec.ofNat 64 8)) (BitVec.ofNat 64 c)) = _
   rw [hb, hn, add_apply, centry_reg]
 
-theorem centry_symx [Kraken.Labels] {env : Env} {buf : BitVec 64} {x : Sym} {n : Nat} (c : Nat)
+theorem centry_symx [Host] {env : Env} {buf : BitVec 64} {x : Sym} {n : Nat} (c : Nat)
     (hb : env.regs .rbp = buf) (hn : x.eval env = BitVec.ofNat 64 n) :
     (Sym.bin .add .W64 (.reg .rbp) (.bin .add .W64 (.bin .mul .W64 (.bin .add .W64 x
       (.bin .mul .W64 x (.lit 2))) (.lit 8)) (.lit c))).eval env = centry buf n + BitVec.ofNat 64 c := by
@@ -571,7 +571,7 @@ theorem centry_symx [Kraken.Labels] {env : Env} {buf : BitVec 64} {x : Sym} {n :
   rw [hb, hn, add_apply, centry_reg]
 
 /-- Where a vector loop of `2^j` stops, as the code computes it. -/
-theorem stopAt_eval [Kraken.Labels] {env : Env} {r : Sym} {C j : Nat} (hC : C < 2 ^ 64) (hj : 1 ≤ j)
+theorem stopAt_eval [Host] {env : Env} {r : Sym} {C j : Nat} (hC : C < 2 ^ 64) (hj : 1 ≤ j)
     (hj5 : j ≤ 4) (hle : lastBlk (2 ^ j) C ≤ C) (hr : r.eval env = BitVec.ofNat 64 C) :
     (Sym.bin .sub .W64 r (.ite (.not (.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 r) (.lit (2 ^ j - 1)))
       (.lit 0))) (.bin .and .W32 (.un .trunc .W32 r) (.lit (2 ^ j - 1))) (.lit (2 ^ j)))).eval env =
@@ -580,7 +580,7 @@ theorem stopAt_eval [Kraken.Labels] {env : Env} {r : Sym} {C j : Nat} (hC : C < 
   rw [lastBlk_eval hC hj hj5 hr, hr, sub_ofNat_apply hle hC]
   rfl
 
-theorem zmm0_ok [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)} {ro : List Nat} :
+theorem zmm0_ok [Host] {m : MachineData} {regions : List (BitVec 64 × Nat)} {ro : List Nat} :
     ∀ r ls, vlookup r zmm0 = some ls →
       VecOk ({ Env.ofMachine m regions with roRegions := ro } : Env) ls (m.zmms.get512 r) := by
   intro r ls h
@@ -598,7 +598,7 @@ theorem zmm0_ok [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × 
 
 theorem lt64_of_cs {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {p : BitVec 64} {i : Nat} {d : DataMem}
-    [Kraken.Labels] (h : CState rt S m0 K X σ hc cp p i d) : chunksOf X.E < 2 ^ 62 := by
+    [Host] (h : CState rt S m0 K X σ hc cp p i d) : chunksOf X.E < 2 ^ 62 := by
   have := h.ast.capC; have := h.ast.cap63; omega
 
 section

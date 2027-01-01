@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 @[expose] public section
 
 /-- **A constant of the image**: the bytes `bs` at `c`, which neither the caller's frame nor `__eprint` writes. -/
-structure ConstAt [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (c : BitVec 64) (bs : List UInt8) : Prop where
+structure ConstAt [Host] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (c : BitVec 64) (bs : List UInt8) : Prop where
   bytes : BytesAt m.dmem c bs
   room : NoWrap c bs.length
   read : ∀ i < bs.length, SiteRead σ S L tb m (c + BitVec.ofNat 64 i)
@@ -74,7 +74,7 @@ variable [Host] {rt : Runtime} {S L k i j a : Nat} {σ : RtState} {tb : BitVec 6
 
 omit [Host] in
 /-- A pointer of the walk's frame: the caller's RSP and `o` bytes. -/
-theorem eval_ptr [Kraken.Labels] (m : MachineData) (L : Nat) (ret : BitVec 64) (o : Nat) : (Sym.ptr 0 (8 + o)).eval (siteEnv m L ret) = rspOf m + BitVec.ofNat 64 o := by
+theorem eval_ptr [Host] (m : MachineData) (L : Nat) (ret : BitVec 64) (o : Nat) : (Sym.ptr 0 (8 + o)).eval (siteEnv m L ret) = rspOf m + BitVec.ofNat 64 o := by
   show rspOf m - 8#64 + BitVec.ofNat 64 (8 + o) = _
   rw [← addr_add, show rspOf m - 8#64 + BitVec.ofNat 64 8 = rspOf m from BitVec.sub_add_cancel _ _]
 
@@ -221,7 +221,7 @@ structure EprintEnv (rt : Runtime) (Cm : Hrk.CallRel) (U : AskRel) (S S0 S1 Sa :
 
 omit [Host] in
 /-- The message's arguments are at an even address, and its pieces have an argument for each place. -/
-theorem Site.shape [Kraken.Labels] {m : MachineData} (h : Site rt S σ tb L m) (ha : a % 2 = 0) (hl : a < L) (hps : ∀ p ∈ ps, p.ok = true)
+theorem Site.shape [Host] {m : MachineData} (h : Site rt S σ tb L m) (ha : a % 2 = 0) (hl : a < L) (hps : ∀ p ∈ ps, p.ok = true)
     (hc : fmtArgCount ps ≤ xs.length) : Shape (rspOf m + BitVec.ofNat 64 a) ps xs := by
   have h2 := h.room
   unfold NoWrap at h2

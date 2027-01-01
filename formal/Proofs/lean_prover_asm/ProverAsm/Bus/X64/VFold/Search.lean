@@ -254,7 +254,7 @@ theorem end_off (a : BitVec 64) {j : Nat} (hj : 0 < j) :
     show BitVec.ofNat 64 (2 ^ 64) = 0#64 by decide, BitVec.add_zero]
 
 section
-variable [Kraken.Labels] {S : Nat} {inputs : Fin 3 → Vertical.Input} {dst : Fin 3 → BitVec 64} {i : Nat}
+variable [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {dst : Fin 3 → BitVec 64} {i : Nat}
   {m0 : MachineData} {g G : Nat → BitVec 64} {d d' : MachineData}
 
 /-- `Pl` at new ghosts and memory that keep its ghosts. -/

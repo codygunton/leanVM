@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- After the `div`: RAX and RDX (ghosts 20, 21) the quotient and the remainder of `n` by `2w`. -/
-def PQ [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
+def PQ [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (g 20).toNat = n / (2 * w) ∧
     (g 21).toNat = n % (2 * w) ∧ (c32 = true → n < 2 ^ 32)

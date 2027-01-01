@@ -35,7 +35,7 @@ public section
   | h, n :: ns => (BitVec.ofNat 64 (h + 16), n) :: blocksAt (bumpNext h n) ns
 
 /-- **The heap after the blocks `bl`**, from the state `r` in the memory `d`. -/
-structure Granted [Kraken.Labels] (r r' : RtState) (d d' : DataMem) (h : Nat) (bl : List (BitVec 64 × Nat)) : Prop where
+structure Granted [Host] (r r' : RtState) (d d' : DataMem) (h : Nat) (bl : List (BitVec 64 × Nat)) : Prop where
   inv : HeapInv r' d' h
   apart : LiveApart r' d'
   got : GotSlots r' d'
@@ -51,7 +51,7 @@ theorem le_nexts : ∀ (ns : List Nat) (h : Nat), h ≤ nexts h ns
   | [], _ => Nat.le_refl _
   | n :: ns, h => Nat.le_trans (by unfold bumpNext; omega) (le_nexts ns (bumpNext h n))
 
-theorem granted [Kraken.Labels] : ∀ (ns : List Nat) (r : RtState) (d : DataMem) (h : Nat), HeapInv r d h → LiveApart r d → GotSlots r d →
+theorem granted [Host] : ∀ (ns : List Nat) (r : RtState) (d : DataMem) (h : Nat), HeapInv r d h → LiveApart r d → GotSlots r d →
     (∀ n ∈ ns, 0 < n) → nexts h ns ≤ 0x1fffff00 → ∃ r' d', Granted r r' d d' (nexts h ns) (blocksAt h ns)
   | [], r, d, h, hi, hl, hg, _, _ => ⟨r, d, hi, hl, hg, fun b ↦ (by simp [blocksAt]), fun _ h ↦ h, fun b hb ↦ (by cases hb), fun _ _ ↦ rfl, fun _ h ↦ h, fun _ _ ↦ rfl, rfl, rfl⟩
   | n :: ns, r, d, h, hi, hl, hg, h0, hn => by
@@ -136,7 +136,7 @@ theorem putAll_in : ∀ (l : List Put) (d : DataMem), (∀ e ∈ l, NoWrap e.1 e
 
 /-- **The function's runtime at a point after these blocks**, the memory `d'` of the heap changed only off the runtime's bytes and the GOT slots. The entry's precondition is for the runtime that sees the
 shared state, `H` its bytes. -/
-theorem Granted.now [Kraken.Labels] {rt : Runtime} {Sh : Shared} {f : Fr} {r r' : RtState} {H : BitVec 64 → Prop} {d' : DataMem} {h : Nat} {bl : List (BitVec 64 × Nat)} {e : MachineData}
+theorem Granted.now [Host] {rt : Runtime} {Sh : Shared} {f : Fr} {r r' : RtState} {H : BitVec 64 → Prop} {d' : DataMem} {h : Nat} {bl : List (BitVec 64 × Nat)} {e : MachineData}
     (hw : ∀ σ d, HeapInv σ d h → rt.Inv σ d) (hrt : f.rt = sharedRt rt Sh (fun _ ↦ False) fun _ ↦ True) (hσ : f.σ = view r H fun _ ↦ False) (hs : Sh.At r f.m0.dmem H) (hok : f.Ok)
     (G : Granted r r' f.m0.dmem d' h bl) (hk : Kept d' e.dmem) (ho : ∀ p, r'.own p → e.dmem.get? p = d'.get? p) (hH : ∀ p, H p → e.dmem.get? p = f.m0.dmem.get? p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, e.dmem.get? (gotAddr l + BitVec.ofNat 64 i) = d'.get? (gotAddr l + BitVec.ofNat 64 i))

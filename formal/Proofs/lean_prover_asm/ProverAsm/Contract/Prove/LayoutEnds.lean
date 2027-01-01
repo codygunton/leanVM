@@ -53,7 +53,7 @@ theorem FrontErr.ret {H : HoldSet} {k2 k3 k4 Sf : Nat} (hp : Placed ProverX64V3C
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
 
 /-- **The layout's placements at `118`**: the entries from `p`, 24 bytes each and data memory, in the live block
 `(p, 24 * cap)`, which was not live at `69`; the block is off the stack below the frame and off the frame. -/

@@ -142,22 +142,22 @@ theorem loT_val (p y : BitVec 64) :
     BinOp.apply .add .W64 p (BinOp.apply .shl .W64 y (BitVec.ofNat 64 4)) = p + BitVec.ofNat 64 (16 * y.toNat) := by
   rw [add64, shl4, run_at]
 
-theorem midT_eval [Kraken.Labels] {env : Env} (P Z Y : Sym)
+theorem midT_eval [Host] {env : Env} (P Z Y : Sym)
     (h : 16 * ((Y.eval env).toNat + (Z.eval env).toNat / 2) < 2 ^ 64) :
     (midT P Z Y).eval env = P.eval env + BitVec.ofNat 64 (16 * ((Y.eval env).toNat + (Z.eval env).toNat / 2)) :=
   midT_val _ _ _ h
 
-theorem loT_eval [Kraken.Labels] {env : Env} (P Y : Sym) :
+theorem loT_eval [Host] {env : Env} (P Y : Sym) :
     (loT P Y).eval env = P.eval env + BitVec.ofNat 64 (16 * (Y.eval env).toNat) :=
   loT_val _ _
 
 /-- A step's new size. -/
-theorem szT_eval [Kraken.Labels] {env : Env} : (szT.eval env).toNat = (env.vars 30).toNat - (env.vars 30).toNat / 2 := by
+theorem szT_eval [Host] {env : Env} : (szT.eval env).toNat = (env.vars 30).toNat - (env.vars 30).toNat / 2 := by
   show (BinOp.apply .sub .W64 _ (BinOp.apply .shr .W64 _ (BitVec.ofNat 64 1))).toNat = _
   rw [sub64, shr1, szT_toNat]; rfl
 
 /-- A step's test: more than one run left after it. -/
-theorem step_cond [Kraken.Labels] {env : Env} :
+theorem step_cond [Host] {env : Env} :
     SBool.eval env (.and (.not (.cmp .ult .W64 szT (.lit 1))) (.not (.cmp .eq .W64 szT (.lit 1)))) =
       decide (1 < (env.vars 30).toNat - (env.vars 30).toNat / 2) := by
   show (!CmpOp.apply .ult .W64 (szT.eval env) (BitVec.ofNat 64 1) &&
@@ -166,7 +166,7 @@ theorem step_cond [Kraken.Labels] {env : Env} :
   rfl
 
 /-- A step's new low end: kept when the run read ends past the base. -/
-theorem r11T_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
+theorem r11T_eval [Host] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
     (he64 : e < 2 ^ 64) (hno : (env.vars 30).toNat / 2 + (env.vars 29).toNat < 2 ^ 64) :
     (r11T.eval env).toNat = if (env.vars 4).toNat < e then (env.vars 29).toNat
       else (env.vars 29).toNat + (env.vars 30).toNat / 2 := by
@@ -180,7 +180,7 @@ theorem r11T_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = 
     rw [add64, shr1, add_toNat (by rw [shr1_toNat]; omega), shr1_toNat, Nat.add_comm]
 
 /-- The last step: the low end, plus one when its run ends at or before the base. -/
-theorem fT_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
+theorem fT_eval [Host] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
     (he64 : e < 2 ^ 64) (hno : (env.vars 29).toNat + 1 < 2 ^ 64) :
     (fT.eval env).toNat = (env.vars 29).toNat + if e ≤ (env.vars 4).toNat then 1 else 0 := by
   show (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 29) (BitVec.ofNat 64 18446744073709551615))

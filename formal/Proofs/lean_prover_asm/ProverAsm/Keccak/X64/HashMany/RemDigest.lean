@@ -57,7 +57,7 @@ def lastSt (m0 : MachineData) (i : Nat) : LeanVM.Semantics.KeccakState :=
   xorRate (remSt m0 i (lenN m0 / 136)) (finalBlock (tailB m0 i) padFirst)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Before the call**: the lanes `lastSt`. -/
 def FPP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

@@ -53,7 +53,7 @@ def argsC : FillArgs where
   reads := readC
 
 section
-variable [Kraken.Labels] (G C : Label → Nat)
+variable [Host] (G C : Label → Nat)
 
 /-- The state at the fill's entry. -/
 def mC : MachineData where
@@ -84,7 +84,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {B S : Nat}
+variable [Host] {G C : Label → Nat} {B S : Nat}
 
 /-! ## The bytes by address -/
 
@@ -106,7 +106,7 @@ theorem scratch_addr (hF : HostFacts G C) : scratchCell tbP (C scratchDtpoffLabe
     C scratchDtpoffLabel + 40 ≤ 160 :=
   ⟨by rw [scratchCell, ← BitVec.ofNat_add], (hF.cell _ proveImageAll_statics.scratch).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_line {q : BitVec 64} : ¬ InRange (lineBlock scratchEmpty).1 (lineBlock scratchEmpty).2 q := Nat.not_lt_zero _
 
 theorem scratchC (hF : HostFacts G C) {q : BitVec 64} (h : InScratch (scratchCell tbP (C scratchDtpoffLabel))
@@ -161,10 +161,10 @@ theorem usableC (hF : HostFacts G C) (hS : S ≤ 0x1000000) {q : BitVec 64} (hg 
 
 /-! ## The arguments -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem arg_pad : ∀ i < 64, (argWs.flatMap w).getD (384 + i) 0 = 0 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pad_zero : ∀ i < 64, (TableKind.set.padding.toList.flatMap K.toBytes).getD i 0 = 0 := by decide
 
 /-- The fill's context, in each memory that agrees on the arguments' bytes. -/
@@ -230,7 +230,7 @@ theorem ctxC {d : DataMem} (hd : ∀ q, readC q → d.get? q = (dC G C).get? q) 
     refine (hz i hi').trans (congrArg some ?_)
     exact ((List.getD_eq_getElem _ 0 _).symm.trans (pad_zero i hi')).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem win_words : ∀ i < 8, argWs.getD (2 * i) 0 = 0x21000000 + 0x1000 * i ∧ argWs.getD (2 * i + 1) 0 = 64 := by decide
 
 /-- The windows' slices. -/
@@ -274,10 +274,10 @@ theorem wsC (hF : HostFacts G C) {q : BitVec 64} (h : InRegions (callC G C B S).
 
 /-! ## The image -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inTask_tls : inTaskTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fills' tables are of the image. -/
 theorem rodata_tables {t : Label × List UInt8} (ht : t ∈ tableFillTables ++ unwrittenCellTables ++
     ProverAsm.Statement.Keccak.keccakFTables) :
@@ -289,7 +289,7 @@ theorem rodata_tables {t : Label × List UInt8} (ht : t ∈ tableFillTables ++ u
     rcases ht with h | h <;> simp only [h, true_or, or_true]
   · exact keccakFTables_sub ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot of a vtable is in the vtable. -/
 theorem slot_in {a q : BitVec 64} {k : Nat} (h : InRange (a + BitVec.ofNat 64 k) 8 q) : InRange a (k + 8) q := by
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
@@ -422,17 +422,17 @@ theorem sub_regions {q : BitVec 64} (h : InRegions (imageRegions proveImage tbP)
   exact ⟨r, (List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦
       List.mem_append_right _ (prove_sub_all.cells _ h)), hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_statics : ∀ o ∈ coldObjs, o ≠ .static (topologyLabel, 24) ∧ o ≠ .static (gPowTablesLabel, 56) :=
     by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem pool_statics : ∀ o ∈ poolObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setup_all : setupImage.Sub proveImageAll := setup_sub_prove.trans prove_sub_all
 
 /-- The first entry's process. -/
@@ -542,7 +542,7 @@ theorem cold_fill (hF : HostFacts G C) (hS : S ≤ 0x1000000) : ColdFill (callC 
     · omega
     · omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem dispatch_statics : ((poolLabel, 16) : Label × Nat) ∈ proveImageAll.statics ∧
     ((globalPanicCountLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by
   decide +kernel
@@ -824,7 +824,7 @@ theorem entry (hF : HostFacts G C) (hS : S ≤ 0x1000000) : Entry (callC G C B S
 theorem cold_fill_entry (hF : HostFacts G C) (hS : S ≤ 0x1000000) : Entry (callC G C B S) ∧ ColdFill (callC G C B S) 2 ∧
     2 ≤ (callC G C B S).a.height / 32 := ⟨entry hF hS, cold_fill hF hS, show 2 ≤ 64 / 32 by decide⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack that `cold_fills_spec` asks for, with `0x10000` bytes for each callee, is one of these. -/
 theorem cold_stack : ∃ S ≤ 0x1000000, 0x10000 + 72464 ≤ S ∧ 72464 + 0x10000 + drainFrame ≤ S ∧ 72464 + 0x10000 + 8 ≤
     S := ⟨0x100000, by decide⟩

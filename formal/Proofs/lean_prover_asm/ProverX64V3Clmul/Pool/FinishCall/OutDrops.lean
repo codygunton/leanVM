@@ -147,7 +147,7 @@ theorem scr_callStk {m : MachineData} {R : BitVec 64} {S : Nat} (h : rspOf m = R
   rw [h, BitVec.sub_sub, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add, Nat.add_comm 8 S]
 
 /-- **A drop glue's postcondition as what a call that gives back blocks may change**, the frame at `R`. -/
-theorem xfrees_of_glue [Kraken.Labels] {rt : Runtime} {S : Nat} {R : BitVec 64} {σ : RtState} {bl : List (BitVec 64 × Nat)}
+theorem xfrees_of_glue [Host] {rt : Runtime} {S : Nat} {R : BitVec 64} {σ : RtState} {bl : List (BitVec 64 × Nat)}
     {m m' : MachineData} (hrsp : rspOf m = R - 8#64) (la : LiveApart σ m.dmem) (h : GluePost rt S σ bl m m') :
     ∃ σE, XFrees rt S R σ m.dmem σE m'.dmem bl ∧ m'.df = false ∧
       ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r := by
@@ -209,7 +209,7 @@ theorem OutsHeap.obl_ne (o : F.OutsHeap obl) {i : Nat} (hi : i < F.L) (hj : j < 
   · exact h h2 h1
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A chunk's rows are in the chunk's own block.** -/
 theorem OutsHeap.chunk_in (o : F.OutsHeap obl) (h : F.FinPre rt) {tb : Tbl} {k c : Nat} (hk : k < F.L) (hc : c < F.A.nc tb k)

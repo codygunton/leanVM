@@ -21,9 +21,9 @@ open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {A : PairsIn} {t p s : Nat}
+variable [Host] {x : Cx} {A : PairsIn} {t p s : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The inputs' ghosts are not `cstS`'s. -/
 theorem keysS_in : ∀ j ∈ keysS, ¬ (103 ≤ j ∧ j < 151) := by decide
 
@@ -84,7 +84,7 @@ structure Rg (x : Cx) (A : PairsIn) (s : Nat) (g : Nat → BitVec 64) : Prop whe
   g70 : g 70 = A.pp + BitVec.ofNat 64 (192 * s)
   g71 : g 71 = x.E.rowsP + BitVec.ofNat 64 (96 * s)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Rg.of_eq {g g' : Nat → BitVec 64} (h : Rg x A s g) (e : ∀ j, ¬ (103 ≤ j ∧ j < 151) → g' j = g j) : Rg x A s g' :=
   ⟨(e 70 (by decide)).trans h.g70, (e 71 (by decide)).trans h.g71⟩
 
@@ -126,17 +126,17 @@ end
 variable [Host] {x : Cx} {A : PairsIn} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {t p s : Nat}
 
 /-- At a pair's code's start. -/
-@[expose] def Q164 [Kraken.Labels] (x : Cx) (A : PairsIn) (t p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+@[expose] def Q164 [Host] (x : Cx) (A : PairsIn) (t p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P150 x A t p g d ∧ Rg x A (1024 * t + 2 * p) g
 
 omit [Host] in
-theorem Q164.objs [Kraken.Labels] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hQ : Q164 x A t p g d) : Objs x A 2 g := by
+theorem Q164.objs [Host] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hQ : Q164 x A t p g d) : Objs x A 2 g := by
   have hpp := hQ.1.hp
   exact hQ.2.objs h hQ.1.cs hQ.1.tag hQ.1.t1 hQ.1.t2 (by decide) (by omega) (by omega)
 
 omit [Host] in
 /-- The regions' bases. -/
-theorem pair_rg [Kraken.Labels] (h : Hyp x A) {E : Env} {d : MachineData} (hP : P150 x A t p E.vars d) : Rg x A (1024 * t + 2 * p) (gOf pairσ E) := by
+theorem pair_rg [Host] (h : Hyp x A) {E : Env} {d : MachineData} (hP : P150 x A t p E.vars d) : Rg x A (1024 * t + 2 * p) (gOf pairσ E) := by
   have hn := h.nums hP.t2
   have hpp := hP.hp
   obtain ⟨c45, -⟩ := (Holds.vals hP.cs)
@@ -208,10 +208,10 @@ theorem names (h : Hyp x A) {g : Nat → BitVec 64} {st1 : MachineState} (hA' : 
 /-! ## The last single row -/
 
 /-- At the single row's code's start. -/
-@[expose] def Q813 [Kraken.Labels] (x : Cx) (A : PairsIn) (t s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop := P806 x A t s g d ∧ Rg x A s g
+@[expose] def Q813 [Host] (x : Cx) (A : PairsIn) (t s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop := P806 x A t s g d ∧ Rg x A s g
 
 omit [Host] in
-theorem Q813.objs [Kraken.Labels] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hQ : Q813 x A t s g d) : Objs x A 1 g := by
+theorem Q813.objs [Host] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hQ : Q813 x A t s g d) : Objs x A 1 g := by
   have hs := hQ.1.hs
   have hn := h.nums hQ.1.t2
   unfold rowChunk at hs

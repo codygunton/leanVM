@@ -66,7 +66,7 @@ theorem gC_rbx [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : Machine
     (hj : j ≠ 24) : gC σ [(.rbx, 24)] [] env d j = gOf σ env j := by
   simp [gC, gOf, show (24 == j) = false from by simpa using Ne.symm hj]
 
-theorem gC_rbx24 [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} :
+theorem gC_rbx24 [Host] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} :
     gC σ [(.rbx, 24)] [] env d 24 = d.regs.get64 .rbx := by
   simp [gC]
 

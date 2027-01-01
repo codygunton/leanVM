@@ -80,7 +80,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
   Md rt S 304 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ [] kr m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
     Prop where
   io : IoOk rt S σ0 tb [] m0
   out : OutN σ0 S tb m0 (reg m0 .rdi) 176
@@ -106,7 +106,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret a b : BitVec 64} {e : Option (BitVec 64)}
 
 theorem Entry.fn (he : Entry rt S σ0 tb m0) (hS : 304 ≤ S) : Fn rt S 304 σ0 [] (wsF (ou m0)) rsI m0 :=

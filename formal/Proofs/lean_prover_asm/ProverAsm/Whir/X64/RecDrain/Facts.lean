@@ -129,7 +129,7 @@ structure Prm where
   eq : List E
 
 namespace Prm
-variable [Kraken.Labels] (P : Prm)
+variable [Host] (P : Prm)
 
 /-- The job's invariant. -/
 abbrev Inv : DataMem → Prop :=
@@ -155,7 +155,7 @@ abbrev tabA [Kraken.Labels] : BitVec 64 := (Kraken.label! tabLabel).toBitVec
 
 /-- **The entry state of claim `c`**, from the runtime at `σ0`: `JobSpec`'s precondition and
 `ClaimOf`; no byte of the job's or of the stack is a GOT slot's (`OffRt`'s `GotApart`). -/
-def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (P : Prm) (c : Claim) (σ0 : RtState) (m : MachineData) :
+def Pre [Host] (rt : Runtime) (S : Nat) (P : Prm) (c : Claim) (σ0 : RtState) (m : MachineData) :
     Prop :=
   reg m .rdi = P.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧ StackOk m S ∧
     (∀ q, scratchRet m S q → ¬ P.J q) ∧ WordAt m.dmem P.cell 8 c.worker ∧ P.Inv m.dmem ∧

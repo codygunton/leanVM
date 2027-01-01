@@ -216,7 +216,7 @@ theorem shl_ofNat (x : BitVec 64) (n : Nat) : x <<< n = BitVec.ofNat 64 (2 ^ n *
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, Nat.mul_comm]
 
 /-- `3072 · index`, the code's way. -/
-theorem m3072_eval [Kraken.Labels] {env : Env} : m3072.eval env = BitVec.ofNat 64 (3072 * (env.vars 3).toNat) := by
+theorem m3072_eval [Host] {env : Env} : m3072.eval env = BitVec.ofNat 64 (3072 * (env.vars 3).toNat) := by
   show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.vars 3) 10#64)
     (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.vars 3) 10#64) 2#64) = _
   rw [add64, mul2, shl10, shl_ofNat]

@@ -68,7 +68,7 @@ theorem apart_stack {m : MachineData} {S F : Nat} (hs : StackOk m S) (hle : F â‰
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`InvTablesPre` gives `InvPre`.** -/
 theorem invPre_of {S : Nat} {m : MachineData} (h : InvTablesPre S m) : InvPre m := by
@@ -142,7 +142,7 @@ end
 #guard_axioms inv_tables_specR
 
 /-- **The fills' tables hold `F64::inv`'s.** -/
-theorem TablesAt.invTables [Kraken.Labels] {m : MachineData} {S : Nat} (h : TablesAt m S tableFillTables) :
+theorem TablesAt.invTables [Host] {m : MachineData} {S : Nat} (h : TablesAt m S tableFillTables) :
     TablesAt m S invTables := by
   intro t ht
   refine h t ?_

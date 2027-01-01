@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.ExecuteExecuteWith (code)
 public section
 
 section
-variable {Trace Block : Type} [Kraken.Labels] {V : ExecVocab} {Q : DataMem → Prop} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop}
+variable {Trace Block : Type} [Host] {V : ExecVocab} {Q : DataMem → Prop} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop}
   {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
 
 /-- **What `execute_once` left, with the fact `Q` where the result is not `None`.** -/

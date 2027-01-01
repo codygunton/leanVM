@@ -63,7 +63,7 @@ namespace IC
 
 /-- **The piece's precondition**: `InvPre` at `m`, `Mid`'s witnesses, `a`'s state code, the stack
 `F64::inv` needs. -/
-structure Pre [Kraken.Labels] (r : IC) : Prop where
+structure Pre [Host] (r : IC) : Prop where
   op : OpPre r.c
   pre : InvPre r.c r.aa r.ab r.ac r.s r.ha r.vk r.vc r.m
   stack : Field.Inv.invStack ≤ r.c.S
@@ -103,7 +103,7 @@ def tF (r : IC) : F192 := mulBase r.mF r.iF
 def qF (r : IC) : F192 := mul r.cF r.tF
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (r : IC) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (r : IC) (g : Nat → BitVec 64) : Prop where
   base : g 17 = r.c.R - 8#64
   lk : g 62 = addrOf spill1Label
   k0 : g 13 = r.kF.c0

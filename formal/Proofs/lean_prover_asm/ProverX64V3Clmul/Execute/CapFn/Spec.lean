@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 /-- **`fallible_with_capacity(out, size, capacity)`'s precondition** (RDI, RSI, RDX) in a claim: the 32 bytes at `out` are `W`'s, which is
 data memory off the stack; a capacity of 1 to `2^34` for entries of at most 64 bytes. It takes no block. -/
-structure CapPre [Kraken.Labels] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure CapPre [Host] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   stack : StackOk m S
   df : CallRule m
   got : HeapSeen m S
@@ -64,7 +64,7 @@ def CapPost (m : MachineData) (cs' : List (BitVec 64 × Nat)) (m' : MachineData)
 def pu : List (Reg64 × Nat) := [(.rbx, 16), (.r12, 24), (.r13, 32), (.r14, 40), (.r15, 48), (.rbp, 56)]
 
 /-- **A state of the body**: the frame, and the function's own bytes as at the entry. -/
-structure Body [Kraken.Labels] (S : Nat) (W : BitVec 64 → Prop) (m0 m : MachineData) : Prop where
+structure Body [Host] (S : Nat) (W : BitVec 64 → Prop) (m0 m : MachineData) : Prop where
   frm : Frm S 64 8 [] pu m0 m
   same : ∀ q, W q ∨ HeapGot q → m.dmem.get? q = m0.dmem.get? q
   rbx : reg m .rbx = reg m0 .rdi

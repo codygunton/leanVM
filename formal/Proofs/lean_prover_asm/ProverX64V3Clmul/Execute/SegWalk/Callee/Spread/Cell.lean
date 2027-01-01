@@ -38,7 +38,7 @@ def Place (c : SCtx) (x : St) (p : Nat) (a : BitVec 64) : Prop :=
     (x.s.own p = false ∧ ∃ j ≤ x.h.x.over.mask, (x.h.x.over.ctrl j).toNat < 0x80 ∧
       x.h.x.over.key j = p ∧ a = bucketAt x.h.x.overCtrl j + 8#64)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **In a pass at the link `p`**, the `i`th, EBP the cell. -/
 structure In (c : SCtx) (x : St) (th mh : VecHdr) (todo ps : List Nat) (i p : Nat)
@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {x x' : St} {th mh : VecHdr} {todo ps : List Nat} {i p : Nat}
+variable [Host] {c : SCtx} {x x' : St} {th mh : VecHdr} {todo ps : List Nat} {i p : Nat}
   {tmp : List Region} {m m' : MachineData} {a : BitVec 64}
 
 /-- **A pass's facts carried** to a state with the frame's words and `spread`'s blocks as they were. -/
@@ -126,7 +126,7 @@ theorem SInv.placeE (h : SInv c x tmp m) (P : c.Pre) (hp : Place c x p a) :
     rw [hbo]
     exact h.blkE P hb (inRange_of_off (h.offBlk P hb).2.1 hle (Hints.inRange_off0 hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setSlot_g (s : SegMem GPow) (y : Cell) : (s.setSlot p y).mem.g = s.mem.g := by
   unfold SegMem.setSlot; split <;> rfl
 
@@ -159,14 +159,14 @@ end
 /-! ## The own test's values -/
 
 section
-variable [Kraken.Labels] {env : Env} {b : SBool} {r : Sym}
+variable [Host] {env : Env} {b : SBool} {r : Sym}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_ext8 (v : BitVec 8) : low .W8 (ext .W8 v) = v := by
   show (v.setWidth 64).setWidth 8 = v
   rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_merge8 (y z : BitVec 64) : low .W8 (BinOp.apply .merge .W8 y z) = low .W8 z :=
   setWidth_replaceLow y _
 
@@ -204,7 +204,7 @@ theorem eval_ltS (hy : y.eval env = BitVec.ofNat 64 p) (hp : p < 2 ^ 32)
   rw [hl, hy, ult32_r hlo, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : p < 2 ^ 64),
     Nat.mod_eq_of_lt hp]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The flag's test against zero** (`testb %bl, %bl`). -/
 theorem flag_eq0 (b : Bool) (x : BitVec 64) (hx : low .W8 x = if b then 0#8 else 1#8) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x x) (BitVec.ofNat 64 0) = b := by

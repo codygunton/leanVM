@@ -44,7 +44,7 @@ def SBuf.In (b : SBuf) (p : BitVec 64) : Prop := InRange b.ptr b.cap p
 
 /-- **The `String` at `a` in `d`**, the runtime at `σ`: its header, its text, its buffer the first of the live
 blocks, `L` the others; the header not the runtime's, off its GOT slots and off the buffer. -/
-structure StrAt [Kraken.Labels] (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b : SBuf) (d : DataMem) :
+structure StrAt [Host] (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b : SBuf) (d : DataMem) :
     Prop where
   capW : WordAt d a 8 b.cap
   ptrW : WordAt d (a + 8#64) 8 b.ptr.toNat
@@ -65,7 +65,7 @@ def GX (a : BitVec 64) (b : SBuf) (p : BitVec 64) : Prop := InRange a 24 p ∨ b
 /-- **Along a function** entered at `m0`, the runtime at `σ0`, the `String` `b0`: now the runtime is at `σ` and the
 `String` is `b`. The runtime owns, and the buffer lies in, what the runtime owned at the entry, what was not data
 memory then, and `b0`'s buffer. -/
-structure Run [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b0 : SBuf)
+structure Run [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b0 : SBuf)
     (m0 : MachineData) (σ : RtState) (b : SBuf) (m : MachineData) : Prop where
   df : m.df = false
   rt : RtIn rt σ0 m0 b0.In σ m.dmem
@@ -76,7 +76,7 @@ structure Run [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 6
 
 /-- **A writer's precondition**: the runtime at `σ` with `S` bytes of stack, the `String` `b` at `a` off that stack
 and the return address; the stack, the header, and what the runtime owns or takes with the buffer, in the view. -/
-structure WPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure WPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m : MachineData) : Prop where
   df : CallRule m
   rt : RtPre rt S σ m
@@ -91,7 +91,7 @@ most twice the bytes and `8`. -/
 abbrev CapLe (b0 b : SBuf) (n : Nat) : Prop := b.cap ≤ max b0.cap (2 * n + 8)
 
 /-- **A writer's postcondition**: `bs` appended. -/
-structure WPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure WPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m m' : MachineData) : Prop where
   saved : SavedOff (Rl σ b.In) m m'
   same : SameOutside m.dmem m'.dmem fun p ↦ σ.own p ∨ scratch m S p ∨ GX a b p ∨ (m.dmem.get? p).isNone
@@ -107,11 +107,11 @@ def OkRet (m : MachineData) : Prop := (reg m .rax).setWidth 8 = 0#8
 
 /-- A byte that a writer reads: data memory, none of the runtime's, off the stack and the return address, none of
 the header's or the buffer's, and in the view. -/
-def Rd [Kraken.Labels] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (p : BitVec 64) : Prop :=
+def Rd [Host] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (p : BitVec 64) : Prop :=
   (m.dmem.get? p).isSome ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ ¬GX a b p ∧ View.rd p
 
 /-- `n` bytes that a writer reads. -/
-def RdN [Kraken.Labels] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (q : BitVec 64) (n : Nat) : Prop :=
+def RdN [Host] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (q : BitVec 64) (n : Nat) : Prop :=
   NoWrap q n ∧ ∀ i < n, Rd S σ a b m (q + BitVec.ofNat 64 i)
 
 end

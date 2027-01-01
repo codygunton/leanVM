@@ -68,7 +68,7 @@ theorem edOk_2 {A B : Cut2} {S : SState} (h : edOk A B S = true) :
   simp only [edOk, Bool.and_eq_true] at h
   exact h.1.2
 
-theorem edOk_3 [Kraken.Labels] {A B : Cut2} {S : SState} (h : edOk A B S = true) {E : Env} :
+theorem edOk_3 [Host] {A B : Cut2} {S : SState} (h : edOk A B S = true) {E : Env} :
     ∀ j ∈ loopGh, gOf (sg A B S) E j = E.vars j := fun j hj ↦ by
   simp only [edOk, Bool.and_eq_true] at h
   show (sv (sg A B S) j).eval E = _
@@ -208,7 +208,7 @@ theorem ofNat_u64 (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := by
 
 omit [Host] in
 /-- A cell at a window, as the code loads it. -/
-theorem cell_loads [Kraken.Labels] {E : Env} {r : Nat} {k : Cell} (h : CellAt E.mem0 (E.base r) k) :
+theorem cell_loads [Host] {E : Env} {r : Nat} {k : Cell} (h : CellAt E.mem0 (E.base r) k) :
     E.load r 0 8 = k.word.c0.lane.toBitVec ∧ E.load r 8 8 = k.word.c1.lane.toBitVec ∧
       E.load r 16 8 = k.word.c2.lane.toBitVec ∧ E.load r 24 4 = BitVec.ofNat 64 k.count ∧
       E.load r 28 1 = BitVec.ofNat 64 (stateCode k.state) ∧ k.count < 2 ^ 32 := by

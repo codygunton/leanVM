@@ -104,9 +104,9 @@ theorem sum_le {l : List Nat} (h : ∀ x ∈ l, x ≤ 36) : (l.map (2 ^ ·)).sum
 
 end
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem dw_or (x : BitVec 64) : ((x.setWidth 32).setWidth 64) ||| ((x >>> 32) <<< 32) = x := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi

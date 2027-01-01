@@ -122,7 +122,7 @@ theorem label_6_eq : label_6Offset = b9Offset := by decide +kernel
 theorem l_ok : L.Ok := vecL_ok (by decide)
 
 /-- `jle` after `cmpq $0` is taken iff the capacity's top bit is set or it is zero. -/
-theorem le0_eval [Kraken.Labels] {env : Env} {v : BitVec 64} (h : env.load 1 0 8 = v) :
+theorem le0_eval [Host] {env : Env} {v : BitVec 64} (h : env.load 1 0 8 = v) :
     le0.eval env = !!(v.msb || v == 0) := by
   simp [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, show (0#64).signed = 0 from rfl]
 

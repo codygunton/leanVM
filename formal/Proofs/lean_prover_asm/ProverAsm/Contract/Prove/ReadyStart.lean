@@ -35,7 +35,7 @@ open LeanVM LeanVM.Prover
 - `same`: it has its value, but in `startWrites`;
 - `live`, `new`: the live blocks stay, and each byte of a new one was the runtime's or not data memory;
 - `apart`, `threads`: the live blocks are apart and in data memory, and the threads are the same. -/
-structure StartStep [Kraken.Labels] (tb : BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
+structure StartStep [Host] (tb : BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
   keep : ∀ q, (d.get? q).isSome → ¬ σ.own q → (d'.get? q).isSome ∧ ¬ σ'.own q
   same : ∀ q, (d.get? q).isSome → ¬ σ.own q → ¬ InRegions (startWrites tb) q → d'.get? q = d.get? q
   live : ∀ b ∈ σ.live, b ∈ σ'.live
@@ -64,7 +64,7 @@ theorem exists_mem (P Q : BitVec 64 → Prop) (a b : DataMem) : ∃ d : DataMem,
   · cases ha : a[q]? <;> cases hb : b[q]? <;> simp [h, h']
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R M : BitVec 64 → Prop}
+variable [Host] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R M : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem} {t : Option GPowHdr} {q : BitVec 64}
 
 /-- The objects of the image that `start` writes. -/
@@ -72,7 +72,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : 
   [.static (gPowTablesLabel, 56), .cell (keysDtpoffLabel, 24), .static (hrkDevice, 8), .static (hrkAvail, 1),
     .static (hrkInsecure, 1), .static (hrkOsFunctions, 8)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem written_in : ∀ a ∈ writtenObjs, a.In proveImageAll := by decide +kernel
 
 theorem written_obj (h : InRegions (startWrites tb) q) : ∃ a ∈ writtenObjs, InRange (a.at tb).1 (a.at tb).2 q := by

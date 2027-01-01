@@ -72,21 +72,21 @@ section
 variable {E : Env} {s n c : Nat}
 
 /-- The capacity's test, its two overflows false. -/
-theorem fe_cap [Kraken.Labels] {E : Env} {p q : SBool} (hp : p.eval E = false) (hq : q.eval E = false) :
+theorem fe_cap [Host] {E : Env} {p q : SBool} (hp : p.eval E = false) (hq : q.eval E = false) :
     (SBool.not (.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.lit 9223372036854775800) (.ite p (.lit 1) (.lit 0)))
       (.bin .merge .W8 (.lit 2305843009213693951) (.ite q (.lit 1) (.lit 0)))) (.lit 0))).eval E = false := by
   simp only [SBool.eval, Sym.eval, hp, hq]
   decide +kernel
 
 /-- The bytes asked. -/
-theorem fe_size [Kraken.Labels] {E : Env} (h : E.vars 201 = BitVec.ofNat 64 s) :
+theorem fe_size [Host] {E : Env} (h : E.vars 201 = BitVec.ofNat 64 s) :
     (Sym.bin .add .W64 (.bin .mul .W64 (.var 201) (.lit 8)) (.lit 8)).eval E = BitVec.ofNat 64 (8 * (s + 1)) := by
   show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (E.vars 201) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 8) = _
   rw [mul8_of h, ProverX64V3Clmul.Trace.add_apply, ← BitVec.ofNat_add]
   rfl
 
 /-- `segs` rounded down to even. -/
-theorem even_eval [Kraken.Labels] {E : Env} (h : E.vars 201 = BitVec.ofNat 64 s) (hs : s < 2 ^ 59) :
+theorem even_eval [Host] {E : Env} (h : E.vars 201 = BitVec.ofNat 64 s) (hs : s < 2 ^ 59) :
     (Sym.bin .and .W64 (.lit 2305843009213693950) (.var 201)).eval E = BitVec.ofNat 64 (2 * (s / 2)) := by
   show BinOp.apply .and .W64 (BitVec.ofNat 64 2305843009213693950) (E.vars 201) = _
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -111,7 +111,7 @@ theorem even_eval [Kraken.Labels] {E : Env} (h : E.vars 201 = BitVec.ofNat 64 s)
   · simp [h1]
 
 /-- The end's test. -/
-theorem end_cond [Kraken.Labels] {E : Env} {x : Bool} (h : E.vars 201 = BitVec.ofNat 64 s) (hs : s < 2 ^ 59)
+theorem end_cond [Host] {E : Env} {x : Bool} (h : E.vars 201 = BitVec.ofNat 64 s) (hs : s < 2 ^ 59)
     (h282 : E.vars 282 = BitVec.ofNat 64 c) (hc : c < 2 ^ 60) (hx : endS.eval E = x) : 2 * (s / 2) = c + 2 ↔ x = true := by
   have e : endS.eval E = decide (2 * (s / 2) = c + 2) := by
     show CmpOp.apply .eq .W64 ((Sym.bin .and .W64 (.lit 2305843009213693950) (.var 201)).eval E)
@@ -120,7 +120,7 @@ theorem end_cond [Kraken.Labels] {E : Env} {x : Bool} (h : E.vars 201 = BitVec.o
   rw [← hx, e, decide_eq_true_eq]
 
 /-- A quotient plus 5 is a bound. -/
-theorem b5_eval [Kraken.Labels] {E : Env} {i x : Nat} (h : E.vars i = BitVec.ofNat 64 (c * (n - 6) / s))
+theorem b5_eval [Host] {E : Env} {i x : Nat} (h : E.vars i = BitVec.ofNat 64 (c * (n - 6) / s))
     (hx : c * (n - 6) < 2 ^ 63) (e : x = bd n s c) : ((b5 i).eval E).toNat = x := by
   show (BinOp.apply .add .W64 (BitVec.ofNat 64 5) (E.vars i)).toNat = x
   have hd : c * (n - 6) / s ≤ c * (n - 6) := Nat.div_le_self _ _

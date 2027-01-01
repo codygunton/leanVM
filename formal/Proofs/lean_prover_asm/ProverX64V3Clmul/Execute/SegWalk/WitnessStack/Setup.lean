@@ -33,7 +33,7 @@ abbrev blk (sp : BitVec 64) (sid : Nat) : BitVec 64 := sp + BitVec.ofNat 64 (40 
 /-- **The entry's ghosts**: the fixed ones of `c.m0` with `fsz = 8`; the segment, the hint, the
 popped stream; `fp`, the hint's `base` and `len`, the program, the pc, the streams' pointer and
 count, the stream id. -/
-def gE [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat) (j : Nat) :
+def gE [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat) (j : Nat) :
     BitVec 64 :=
   if j < 18 then fixedG c.m0 8 j
   else if j = 20 then c.sa else if j = 21 then c.q else if j = 24 then blk sp c.sid
@@ -52,7 +52,7 @@ structure GhR [Kraken.Labels] (c : HCtx) (sp : BitVec 64) (g : Nat → BitVec 64
   bk : g 24 = blk sp c.sid
 
 /-- **The ghosts every cut before the loop keeps.** -/
-structure Gh [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat)
+structure Gh [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat)
     (g : Nat → BitVec 64) : Prop extends GhR c sp g where
   fp : g 30 = BitVec.ofNat 64 c.fp
   bs : g 33 = BitVec.ofNat 64 base
@@ -81,7 +81,7 @@ def ghPK : List Nat := [17, 20, 21, 24, 36, 37, 39, 41, 43, 47]
 def ghK : List Nat := [17, 20, 21, 24, 30, 33, 36, 37, 38, 39, 41, 43]
 
 /-- The facts at the entry: the ghosts, the entry's memory, the direction flag. -/
-def P0 [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat)
+def P0 [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (base len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh c r sp base len g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 
@@ -229,7 +229,7 @@ theorem entry_wf (H : WitnessPre c rd r sp es) {D : List (Nat × Nat × Nat)} {i
 
 /-- **The handler's own words `hw` at the entry**: each in the hint (region 2) or the frame
 (region 0, from `R - 8`), its bytes the entry's. -/
-@[expose] def HintWordsAt [Kraken.Labels] (c : HCtx) (hw : List Write) (env : Env) : Prop :=
+@[expose] def HintWordsAt [Host] (c : HCtx) (hw : List Write) (env : Env) : Prop :=
   ∀ w ∈ hw, (w.r = 2 ∧ ∀ j < w.n, c.m0.dmem.get? (c.q + BitVec.ofNat 64 (w.off + j)) =
     some (Sym.byteOf (w.v.eval env) j)) ∨
     (w.r = 0 ∧ ∀ j < w.n, c.m0.dmem.get? (c.R - 8#64 + BitVec.ofNat 64 (w.off + j)) =

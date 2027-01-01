@@ -34,7 +34,7 @@ sym_walk wPd2 := run code jumpTargets cuts pd2.i pd2.S
 
 /-- At the full rows' path `rf2`: `Ph`, `2 g` (ghost 47) not covered, its sixty-four rows within
 the table, region 15 (ghost 44) their 1536 bytes. -/
-structure Prf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Prf2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
@@ -49,7 +49,7 @@ def PadAt (d : DataMem) (l : BitVec 64) (v : Array E) (n0 : Nat) : Prop :=
 
 /-- After the padded rows' copy `pd2`: `Ph`, `2 g` (ghost 47) not covered, its rows past the table's
 end, padded with the identity at 4096. -/
-structure Ppd2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Ppd2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)

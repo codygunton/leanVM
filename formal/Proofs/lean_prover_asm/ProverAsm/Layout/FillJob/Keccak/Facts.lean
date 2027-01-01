@@ -62,7 +62,7 @@ def fr : BitVec 64 := ((x.rsp0 - 48#64) &&& 18446744073709551584#64) - 51488#64
 def lo : BitVec 64 := x.rsp0 - BitVec.ofNat 64 x.S
 
 /-- The job's bytes. -/
-def J [Kraken.Labels] (p : BitVec 64) : Prop := FillBytes .keccak x.y x.a x.tb p
+def J [Host] (p : BitVec 64) : Prop := FillBytes .keccak x.y x.a x.tb p
 
 /-- **The outer memory**: the claim's stack below the frame's region and the claim's rows of the windows. -/
 def Out (p : BitVec 64) : Prop :=
@@ -114,7 +114,7 @@ end
 /-! ## The frame -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.lo_toNat (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack.1
@@ -289,7 +289,7 @@ theorem Ok.tbOff (hx : Ok x) {p : BitVec 64} (hp : InRegions x.tb p) : ¬ x.Own 
 theorem Ok.readsOwn (hx : Ok x) {p : BitVec 64} (hp : FillReads .keccak x.y x.a p) : ¬ x.Own p := fun h ↦
   h.elim (fun hs ↦ hx.noJ p hs (.inl (.inr hp))) fun hw ↦ hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hw hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region is its base plus its offset. -/
 theorem eq_add_off {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
     ∃ i < n, p = b + BitVec.ofNat 64 i :=
@@ -298,7 +298,7 @@ theorem eq_add_off {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
 /-- **The memory along a claim**: as at the entry but on the claim's stack and in the windows of the height. -/
 def MemC (x : Ctx) (d : DataMem) : Prop := SameOutside x.m0.dmem d x.Own
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The memory survives the trampoline's writes.** -/
 theorem MemC.frame {d d' : DataMem} (hc : MemC x d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → x.Own p) : MemC x d' :=

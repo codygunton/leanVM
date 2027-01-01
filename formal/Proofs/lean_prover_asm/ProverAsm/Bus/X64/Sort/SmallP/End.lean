@@ -34,7 +34,7 @@ theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y
   simp [hi8, show i < 64 by omega]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `setne` into a byte, then `test`: the condition. -/
 theorem ev_testc (x : Sym) (c : SBool) :

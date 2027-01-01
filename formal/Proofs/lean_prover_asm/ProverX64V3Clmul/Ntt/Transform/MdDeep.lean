@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The plan that the deep pass takes. -/
 def Call.deepPlan (c : Call) : ProverAsm.Model.Ntt.Plan :=
@@ -57,7 +57,7 @@ structure Call.DeepEnv (c : Call) (d : DataMem) : Prop where
   planVt : UsizeAt d (off (c.fr 328) 72) c.a.sink.vtable.toNat
   dataVt : UsizeAt d (off (c.fr 296) 8) c.a.sink.vtable.toNat
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The captures, as the closure's contract states them. -/
 theorem Call.DeepEnv.caps {c : Call} {d : DataMem} (h : c.DeepEnv d) :
     DeepCapsAt d (c.fr 216) (reg c.m0 .rsi) c.deepPlan (c.a.blockLog c.T) c.a.firstRow (some c.a.sink) true :=

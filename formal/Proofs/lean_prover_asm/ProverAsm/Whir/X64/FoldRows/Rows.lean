@@ -39,7 +39,7 @@ abbrev hiOf (rows : List E) (w c t : Nat) : E := rows.getD (2 * w * c + w + t) 0
 
 /-- What every cut of the outputs' loop has, at output `t` of chunk `c`: as `PIh` but for the row
 index and the row. -/
-def Bs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
+def Bs [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
     (g : Nat → BitVec 64) (d : MachineData) (c t : Nat) : Prop :=
   d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧

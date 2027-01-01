@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Shim (CallerObjs WitnessIn)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call of `execute_once`** from `m` at the runtime that owns the shared memory, its callees with `S` bytes of
 stack. -/
@@ -81,7 +81,7 @@ theorem noWrap_of_live {σ : RtState} {d : DataMem} (hl : LiveApart σ d) {a : B
   omega
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
+variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
   {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {seg : Bool}
 

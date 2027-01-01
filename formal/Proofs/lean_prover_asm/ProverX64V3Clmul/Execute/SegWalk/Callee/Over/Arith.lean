@@ -35,7 +35,7 @@ theorem inRange_of_le {b p : BitVec 64} {n : Nat} (h1 : b.toNat ≤ p.toNat) (h2
   omega
 
 /-- **A word written**: the newest write covering its `n` bytes. -/
-theorem word_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem word_of_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
     (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) {x : Nat}
@@ -99,7 +99,7 @@ theorem mirror_le {K V : Type} (g : HashTable.RawTable K V) (I : Nat) :
   unfold HashTable.RawTable.mirrorPos
   omega
 
-theorem bounds_align {env : Env} [Kraken.Labels] {r : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem bounds_align {env : Env} [Host] {r : Nat} {b : BitVec 64} (hb : env.base r = b)
     (ha : b.toNat % 16 = 0) :
     AllOf (fun p : Sym × Nat => (p.1.eval env).toNat < p.2) [alignFact r 16] := by
   refine ⟨?_, trivial⟩

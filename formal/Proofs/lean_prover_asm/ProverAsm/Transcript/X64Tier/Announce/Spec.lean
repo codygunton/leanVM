@@ -34,7 +34,7 @@ theorem vS_eq (m : MachineData) {j : Nat} (hj : j < 8) :
   interval_cases j <;> rfl
 
 /-- A word in memory, byte by byte. -/
-theorem bytes_of_wordAt [Kraken.Labels] {d : DataMem} {a : BitVec 64} {x : Nat}
+theorem bytes_of_wordAt [Host] {d : DataMem} {a : BitVec 64} {x : Nat}
     (h : ProverAsm.Runtime.WordAt d a 8 x) {i : Nat} (hi : i < 8) :
     d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 x) i) := by
   let env : Env := Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]
@@ -48,7 +48,7 @@ theorem bytes_of_wordAt [Kraken.Labels] {d : DataMem} {a : BitVec 64} {x : Nat}
   rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {m : MachineData}
 
 /-- **The stack, the frame and the round constants at the start are held.** -/
 theorem base_of (hS : 16 ≤ S) (h : ProveFrame rt S σ m) : Base rt S σ m := by

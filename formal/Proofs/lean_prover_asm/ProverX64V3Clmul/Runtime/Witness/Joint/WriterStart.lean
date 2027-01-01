@@ -71,7 +71,7 @@ def inRegsK : List (BitVec 64 × Nat) := [(pg, 24), (ins, 48), (ex, 296), (bk, 2
 def argsK : BuildArgs := { argsB with bytecodeCount := #[], layout := layoutW, inputs := fun p ↦ InRegions inRegsK p }
 
 section
-variable [Kraken.Labels] [End] (G C : Label → Nat)
+variable [Host] [End] (G C : Label → Nat)
 
 /-- The memory. Irreducible, so that no check evaluates its bytes. -/
 @[irreducible] noncomputable def dK : DataMem := storeAll (dT G C) entsK

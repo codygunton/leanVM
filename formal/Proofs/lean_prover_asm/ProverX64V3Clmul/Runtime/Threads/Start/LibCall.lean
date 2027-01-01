@@ -31,7 +31,7 @@ def LibPre [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (R W : Mac
     (∀ q, scratchRet m rt.budget q ∨ R m q ∨ W m q → ¬ C.own g q) ∧ Pre m
 
 /-- **A return of `LibCallAt`** from `m`, the library's state `g` to `g'`: its frame and `Post`. -/
-def LibRet [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : MachineData → BitVec 64 → Prop)
+def LibRet [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : MachineData → BitVec 64 → Prop)
     (Post : G → MachineData → MachineData → Prop) (g g' : G) (m : MachineData) (st' : MachineState) : Prop :=
   RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦ libWr rt W m q ∨ C.own g q ∨ C.own g' q) ∧
     SavedOff (fun q ↦ C.own g q ∨ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m') m st'

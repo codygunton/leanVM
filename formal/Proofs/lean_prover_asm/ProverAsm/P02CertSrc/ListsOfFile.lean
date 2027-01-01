@@ -112,7 +112,7 @@ theorem layoutAddr_lib {imps wk : List Kraken.Label} {E : List (Kraken.Label × 
   layoutAddr_append dataSecs_gap hr ha hk.1 hk.2
 
 /-- **The read-only objects of both images are in memory**, from the certificate and the loader's rule, on each host that has the file's labels at their addresses (`hadr`). -/
-theorem LinkedFileFacts.images_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.images_at [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) :
     FileAt proveImageAll d ∧ (∀ r ∈ proveImageAll.readOnly, Mapped d r.1 r.2) ∧ FileAt execOnly d ∧ ∀ r ∈ execOnly.readOnly, Mapped d r.1 r.2 := by
   obtain ⟨f, hf, -⟩ := F.parse
@@ -121,7 +121,7 @@ theorem LinkedFileFacts.images_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts 
   exact ⟨fileAt_of_check hL hadr hP, mapped_of_check hL hadr hP, fileAt_of_check hL hadr hE, mapped_of_check hL hadr hE⟩
 
 /-- **Each read-only table of the pinned list is in memory**, likewise. -/
-theorem LinkedFileFacts.table_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.table_at [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) {t : Kraken.Label × List UInt8} (ht : t ∈ ProverAsm.Statement.X64.proverRodata) : BytesAt d (addrOf t.1) t.2 := by
   obtain ⟨f, hf, -⟩ := F.parse
   have hR : relocsOk f = true := by
@@ -141,7 +141,7 @@ theorem LinkedFileFacts.table_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts X
   rw [← e, ← hadr _ _ ha, BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The constant of the path `/dev/urandom` is in memory.** -/
-theorem LinkedFileFacts.pathMask [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.pathMask [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) : Hrk.PathMaskAt d :=
   F.table_at hadr hL (t := (".LCPI1124_0", Hrk.pathMask)) (by decide +kernel)
 

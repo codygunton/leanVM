@@ -79,7 +79,7 @@ end so far for its writes `fw`; the rows' tables in place, the machine `s` on it
 the own cells the entry's; RSP's alignment, the frame's words the pieces reload. How the handler
 reached `m` is `Pre`'s: a handler that ran other steps before the piece (`KECCAK`'s
 `keccak_steps` push) states the piece from `Loc` and composes the piece's step with its own. -/
-structure Loc [Kraken.Labels] (r : RC) : Prop where
+structure Loc [Host] (r : RC) : Prop where
   mid : OpEnd r.c r.fw r.m
   rows : RowsAt r.σ r.m.dmem r.c.R r.s.seg r.c.rs
   on : SegOn r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.m
@@ -97,7 +97,7 @@ structure Loc [Kraken.Labels] (r : RC) : Prop where
 
 /-- **The piece's precondition** at its entry `m`: its own (`Loc`), the handler's entry
 (`OpPre`), the machine `s` stepped from the handler's entry (`SegStep`). -/
-structure Pre [Kraken.Labels] (r : RC) : Prop extends Loc r where
+structure Pre [Host] (r : RC) : Prop extends Loc r where
   op : OpPre r.c
   step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
     r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
@@ -107,7 +107,7 @@ structure Pre [Kraken.Labels] (r : RC) : Prop extends Loc r where
 instance [Kraken.Labels] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
 
 /-- **The ghosts every cut keeps**: the frame, the segment, `malloc`'s GOT slot, the pc. -/
-structure Gh [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (r : RC) (g : Nat → BitVec 64) : Prop where
   base : g 17 = r.c.R - 8#64
   sa : g 20 = r.c.sa
   got : g 27 = gotAddr "malloc"

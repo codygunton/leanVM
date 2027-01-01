@@ -18,7 +18,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 public section
 
-variable [Kraken.Labels] {cold : Option Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {cold : Option Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem}
 
 /-- With two workers or more the pool is ready. -/

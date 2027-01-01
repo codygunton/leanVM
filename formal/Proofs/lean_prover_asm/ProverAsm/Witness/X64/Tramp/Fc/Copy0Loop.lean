@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessWitness
 open ProverAsm.Witness.X64.Lanes (Tpl align_bound)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's ghosts. -/
 @[expose] public def zlVars (A Sv : BitVec 64) (B c : Nat) (j : Nat) : BitVec 64 :=
@@ -54,9 +54,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zl_wf {m : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : ZLoopOk m A Sv B c) :
     (zlEnv m A Sv B c).WFRo := by
   refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)

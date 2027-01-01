@@ -77,7 +77,7 @@ theorem allOf_mem {α : Type} {P : α → Prop} {l : List α} (h : AllOf P l) {x
     · exact ih h.2 hx
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A failed null check**: the block's ghost is not `0`. -/
 theorem null_ne {cs : List (SBool × Bool)} (hc : CondsOk env cs) {j : Nat}
@@ -201,7 +201,7 @@ theorem or_merge (x y z : BitVec 64) :
   simp only [BinOp.apply, low8_replaceLow]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem s49_eval {s : Nat} (hs : s < 64) (h49 : env.vars 49 = BitVec.ofNat 64 s) :
     s49.eval env = BitVec.ofNat 64 s := by

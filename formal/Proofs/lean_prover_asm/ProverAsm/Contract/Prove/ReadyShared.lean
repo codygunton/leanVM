@@ -45,7 +45,7 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The byte `p` of a static that a call reads, that a pool thread's start writes, or that a set-up writes. -/
 def StatByte (tb p : BitVec 64) : Prop :=
@@ -97,7 +97,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop}
+variable [Host] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop}
   {d d' : DataMem} {ms : MachineData}
 
 /-! ## The ready state across a call that leaves its memory alone -/
@@ -111,12 +111,12 @@ structure Quiet (σ σ' : RtState) (d d' : DataMem) (H : BitVec 64 → Prop) : P
   keep : ∀ b ∈ σ.live, Meets H b → b ∈ σ'.live
   new : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ¬ Meets H b
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Quiet.word (h : Quiet σ σ' d d' H) {a : BitVec 64} {n v : Nat} (hw : ProverAsm.Runtime.WordAt d a n v)
     (hH : ∀ p, InRange a n p → H p) : ProverAsm.Runtime.WordAt d' a n v :=
   hw.of_agree fun _ hi ↦ h.same _ (hH _ (inRange_add hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word at an offset of a held range. -/
 theorem Quiet.wordAt (h : Quiet σ σ' d d' H) {a : BitVec 64} {k n N v : Nat}
     (hw : ProverAsm.Runtime.WordAt d (a + BitVec.ofNat 64 k) n v) (hkn : k + n ≤ N) (hH : ∀ p, InRange a N p → H p) :
@@ -324,7 +324,7 @@ end
 /-! ## The words of the contracts, for the pinned prover -/
 
 section
-variable [Kraken.Labels] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H : BitVec 64 → Prop}
+variable [Host] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H : BitVec 64 → Prop}
   {d : DataMem} {ms : MachineData}
 
 /-- **The ready state as a state of the shared memory.** -/
@@ -371,7 +371,7 @@ theorem ExecWrites.held (hS : ∀ p, StatByte tb p → H p) {p : BitVec 64} (hw 
         fun hp ↦ .inl (hS p (.inr (.inl hp)))
     · exact .inl (hn.2.2.2.2 p (.inr (.inl hp))).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A line that is not empty holds its first byte. -/
 theorem line_first {line : BitVec 64 × Nat} (hpos : 0 < (lineBlock line).2) :
     0 < line.2 ∧ InRange (lineBlock line).1 (lineBlock line).2 (lineBlock line).1 :=

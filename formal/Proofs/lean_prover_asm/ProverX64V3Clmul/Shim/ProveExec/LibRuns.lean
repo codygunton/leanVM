@@ -53,7 +53,7 @@ theorem frame_off_stack {m : MachineData} {S : Nat} (h : StackOk m S) (hF : NoWr
 
 /-- **The frame after a call that leaves its bytes from 8 on**: still data memory, still not the runtime's. The first 8 bytes belong to the stack that the runtime's
 precondition covers. -/
-theorem frame_after [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} (hF : FrameOk m) (hO : FrameOff σ m)
+theorem frame_after [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} (hF : FrameOk m) (hO : FrameOff σ m)
     (hr : rspOf m' = rspOf m) (hrt : RtPre rt (S + 8) σ' m')
     (hk : ∀ o, 8 ≤ o → o < 2208 → m'.dmem.get? (rspOf m + BitVec.ofNat 64 o) = m.dmem.get? (rspOf m + BitVec.ofNat 64 o) ∧
       ¬ σ'.own (rspOf m + BitVec.ofNat 64 o)) : FrameOk m' ∧ FrameOff σ' m' := by

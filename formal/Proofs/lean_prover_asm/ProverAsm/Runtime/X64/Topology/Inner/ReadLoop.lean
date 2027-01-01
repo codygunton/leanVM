@@ -129,7 +129,7 @@ theorem Lp.lt (h : Lp rt S σ0 R m0 d σ P C N M m) : N.toNat ≤ C.toNat ∧ C.
 
 omit [Host] in
 /-- Twice a size whose highest bit is clear. -/
-theorem twice [Kraken.Labels] {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
+theorem twice [Host] {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
     (hc : (SBool.not (.msb .W64 (.bin .and .W64 a a))).eval env = true) :
     (Sym.bin .add .W64 a a).eval env ≠ 0#64 := by
   have h1 := HashSet.not_true hc

@@ -74,7 +74,7 @@ def accS (i t : Nat) : F192Unreduced :=
   fold uxor (x.accT i) ((List.range' (i * x.M.chunk) (t - i * x.M.chunk)).map fun t ↦ mulUnreduced (x.M.eqv t) (x.M.sumv t))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the claim only reads: the job's bytes and its thread's number. -/
 def Fix (q : BitVec 64) : Prop := VRd x.E x.M q ∨ Num x.tb q
@@ -91,7 +91,7 @@ def tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepIn H
 end Cx
 
 /-- **What the claim's entry gives.** -/
-structure Cx.Ok [Kraken.Labels] (x : Cx) : Prop where
+structure Cx.Ok [Host] (x : Cx) : Prop where
   lt : x.c.start < x.c.stop
   le : x.c.stop ≤ x.M.tasks
   w : x.c.worker < x.M.T
@@ -113,7 +113,7 @@ def Rg [Kraken.Labels] (x : Cx) (r : BitVec 64 × Nat) : Prop :=
 
 /-- **The memory that the body keeps**: the claim's stack and accumulator are data memory, the bytes that the claim only reads and the return address
 are as at the entry, and the frame has its words, `l` those that the place in the body adds. -/
-structure Me [Kraken.Labels] (x : Cx) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
+structure Me [Host] (x : Cx) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
   map : ∀ q, scratchRet x.m0 x.S q ∨ InRange x.sl 56 q → (d.get? q).isSome
   fix : ∀ q, x.Fix q → d.get? q = x.m0.dmem.get? q
   ret : ∀ i < 8, d.get? (x.B + BitVec.ofNat 64 (80 + i)) = x.m0.dmem.get? (x.B + BitVec.ofNat 64 (80 + i))
@@ -157,7 +157,7 @@ theorem Win.walk {tr : MachineState → (MachineState → Prop) → Prop} (hl : 
 
 omit [Host] in
 /-- A walk keeps a byte that is not where it may write. -/
-theorem Win.byte [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hwf : (wenv m rs ro ret).WFRo)
+theorem Win.byte [Host] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hwf : (wenv m rs ro ret).WFRo)
     {S : SState} (hm : Match (wenv m rs ro ret) S m') {lim : List (Nat × Nat × Nat)} (hl : writesWithin S lim = true) {q : BitVec 64}
     (hq : ∀ p ∈ lim, ∀ b n, rs[p.1]? = some (b, n) → ∀ i, p.2.1 ≤ i → i < p.2.2 → q ≠ b + BitVec.ofNat 64 i) : m'.dmem.get? q = m.dmem.get? q :=
   hm.sameOutside_within hwf hl q fun ha ↦ by
@@ -167,7 +167,7 @@ theorem Win.byte [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × N
 end
 
 section
-variable [Kraken.Labels] {x : Cx}
+variable [Host] {x : Cx}
 
 namespace Cx.Ok
 variable (hx : x.Ok)
@@ -405,7 +405,7 @@ theorem slot_kept (hx : x.Ok) {m m' : MachineData} {rds : List (BitVec 64 × Nat
     cases hg
     exact hx.sl_stk hq (e ▸ hx.fr_stk (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SlotIs.agree {d d' : DataMem} {u : F192Unreduced} (h : SlotIs x d u) (hs : ∀ q, InRange x.sl 56 q → d'.get? q = d.get? q) : SlotIs x d' u :=
   ⟨h.1.of_agree fun i hi ↦ by rw [add_off]; exact hs _ (inRange_ofNat (by omega) (by decide)),
     fun j hj ↦ (h.2 j hj).of_agree fun i hi ↦ by rw [add_off]; exact hs _ (inRange_ofNat (by omega) (by decide))⟩
@@ -427,22 +427,22 @@ theorem stored {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Na
 
 /-! ## The values -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fold_none (a : F192Unreduced) (f : Nat → F192Unreduced) (s : Nat) : fold uxor a ((List.range' s 0).map f) = a := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem accT_start : x.accT x.c.start = x.a0 :=
   have h : x.accT x.c.start = fold uxor x.a0 ((List.range' x.c.start (x.c.start - x.c.start)).map x.M.tv) := by rw [Cx.accT]
   h.trans ((by rw [Nat.sub_self] : _ = fold uxor x.a0 ((List.range' x.c.start 0).map x.M.tv)).trans (fold_none _ _ _))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem accS_start {i : Nat} : x.accS i (i * x.M.chunk) = x.accT i :=
   have h : x.accS i (i * x.M.chunk) = fold uxor (x.accT i) ((List.range' (i * x.M.chunk) (i * x.M.chunk - i * x.M.chunk)).map fun t ↦
       mulUnreduced (x.M.eqv t) (x.M.sumv t)) := by rw [Cx.accS]
   h.trans ((by rw [Nat.sub_self] : _ = fold uxor (x.accT i) ((List.range' (i * x.M.chunk) 0).map fun t ↦ mulUnreduced (x.M.eqv t) (x.M.sumv t))).trans
     (fold_none _ _ _))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One step more. -/
 theorem accS_succ {i t : Nat} (h : i * x.M.chunk ≤ t) : x.accS i (t + 1) = uxor (x.accS i t) (mulUnreduced (x.M.eqv t) (x.M.sumv t)) := by
   unfold Cx.accS
@@ -450,7 +450,7 @@ theorem accS_succ {i t : Nat} (h : i * x.M.chunk ≤ t) : x.accS i (t + 1) = uxo
   simp only [fold, List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
   rw [show i * x.M.chunk + 1 * (t - i * x.M.chunk) = t by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A task's steps are the task. -/
 theorem accS_end {i : Nat} (h : x.c.start ≤ i) : x.accS i ((i + 1) * x.M.chunk) = x.accT (i + 1) := by
   have e : (i + 1) * x.M.chunk - i * x.M.chunk = x.M.chunk := by rw [Nat.succ_mul]; omega

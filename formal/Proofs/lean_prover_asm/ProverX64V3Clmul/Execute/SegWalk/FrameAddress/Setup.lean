@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 @[expose] public section
 
 /-- What the handler's callees write outside its cuts' regions. -/
-def Out [Kraken.Labels] (c : HCtx) (p : BitVec 64) : Prop :=
+def Out [Host] (c : HCtx) (p : BitVec 64) : Prop :=
   c.σ.own p ∨ c.below p ∨ InRegions c.h.blocks p ∨ OwnCells c.s.seg c.pg c.n p ∨ TableMem c.tb p
 
 /-- No heap part. -/
@@ -46,7 +46,7 @@ def gE [Kraken.Labels] (c : HCtx) (o : Nat) (j : Nat) : BitVec 64 :=
   else if j = 35 then c.gh.strides else 0
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) : Prop where
   base : g 17 = c.R - 8#64
   sa : g 20 = c.sa
   q : g 21 = c.q

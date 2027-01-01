@@ -25,7 +25,7 @@ variable [Host] {x : Cx} {A : PairsIn} {k : Nat} {tr : MachineState → (Machine
 
 omit [Host] in
 /-- The division's ghosts are not the chunk's. -/
-theorem P89.set [Kraken.Labels] {g g' : Nat → BitVec 64} {d : MachineData} (hP : P89 x A t g d) (e : ∀ j, j ≠ 86 → j ≠ 87 → g' j = g j) :
+theorem P89.set [Host] {g g' : Nat → BitVec 64} {d : MachineData} (hP : P89 x A t g d) (e : ∀ j, j ≠ 86 → j ≠ 87 → g' j = g j) :
     P89 x A t g' d where
   keep := hP.keep
   cs := hP.cs.keep fun p hp ↦ by

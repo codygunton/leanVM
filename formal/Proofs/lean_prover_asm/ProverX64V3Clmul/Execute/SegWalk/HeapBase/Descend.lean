@@ -47,7 +47,7 @@ theorem not_window {a r p : BitVec 64} {k S j : Nat} (hT : S + j ≤ r.toNat)
     toNat_sub_of_le (by omega)] at hw
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 

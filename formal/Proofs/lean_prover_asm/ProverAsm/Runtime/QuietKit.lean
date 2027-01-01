@@ -496,7 +496,7 @@ theorem getR_mem {l : List (Reg64 × AV)} {r : Reg64} {v : AV} (h : getR l r = s
   exact h1
 
 section
-variable [Kraken.Labels] {K : Ctx} {t : Nat} {d : DataMem} {E : Env} {l : List (Reg64 × AV)}
+variable [Host] {K : Ctx} {t : Nat} {d : DataMem} {E : Env} {l : List (Reg64 × AV)}
 
 theorem atv_ok (hl : RegsOk K t d E.regs l) {s : Sym} {v : AV} (h : atv l s = some v) : v.Ok K t d (s.eval E) := by
   unfold atv at h
@@ -712,7 +712,7 @@ theorem add_eval (x : BitVec 64) (o : Nat) :
   simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq]
 
 /-- The checker's first state describes each machine state with the pool and RSP in place. -/
-theorem match0 [Kraken.Labels] {d : MachineData} (hp : d.regs.get64 K.pR = K.p) (hsp : d.regs.get64 .rsp = K.sp) :
+theorem match0 [Host] {d : MachineData} (hp : d.regs.get64 K.pR = K.p) (hsp : d.regs.get64 .rsp = K.sp) :
     Match (K.env d) (S0 K.pR K.offs) d :=
   match_ofMachine_ro (ro := List.range' 1 (K.offs.length + 1)) ⟨rfl, rfl, regionsOk K.offs _⟩ trivial trivial trivial
     (Cfg.allOf_of_forall fun x hx ↦ by
@@ -778,7 +778,7 @@ theorem wfS {d : MachineData} (hK : K.Ok) (hsl : ∀ q, K.Slot q → d.dmem.get?
     exact hK.slotMap o hm i hi
   disjointOf r r' b b' n n' hro _ h _ := absurd (regionS h).1 hro
 
-theorem matchS [Kraken.Labels] {d : MachineData} (hsp : d.regs.get64 .rsp = K.sp) : Match (K.envS d) (Ss K.offs) d :=
+theorem matchS [Host] {d : MachineData} (hsp : d.regs.get64 .rsp = K.sp) : Match (K.envS d) (Ss K.offs) d :=
   match_ofMachine_ro (ro := List.range' 0 K.offs.length) (regionsOk K.offs _) trivial trivial trivial
     (Cfg.allOf_of_forall fun x hx ↦ by
       have h0 : BitVec.ofInt 64 0 = 0#64 := rfl
@@ -1353,7 +1353,7 @@ theorem noCall_ne {x : Exit} (h : noCall x = true) (l : Label) : x ≠ .call l :
   cases h
 
 omit [Host] in
-theorem atomOp_form [Kraken.Labels] {ins : Instr} {e : AddrExpr} (h : atomOp ins = some e) {regs : Reg64s} {fs : UInt64} {p : Std.Rco Int64}
+theorem atomOp_form [Host] {ins : Instr} {e : AddrExpr} (h : atomOp ins = some e) {regs : Reg64s} {fs : UInt64} {p : Std.Rco Int64}
     {a : BitVec 64} (ha : operandAddr .W64 e regs fs p = a) : AtomicForm ins regs fs p a 8 := by
   unfold atomOp at h
   split at h

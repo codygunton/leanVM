@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 
 /-- **The loop over the columns of table `t`**, `i` blocks done: `count`'s buffer at `b` has place for `c` blocks, and
 its length in the frame is still the old one. -/
-structure ColP [Kraken.Labels] (rows : Vector Nat 6) (lb lm : Nat) (q : BitVec 64) (t : Nat) (g0 : Nat → BitVec 64)
+structure ColP [Host] (rows : Vector Nat 6) (lb lm : Nat) (q : BitVec 64) (t : Nat) (g0 : Nat → BitVec 64)
     (hP hQ h : List Blk) (c : Nat) (b : BitVec 64) (hR : List Blk) (i : Nat) (g : Nat → BitVec 64) (d : DataMem) :
     Prop where
   kd : KD g0 g
@@ -93,7 +93,7 @@ theorem nT_bd (ht : t < 6) : 0 < nT t ∧ nT t < 32 := by
   have : ∀ t < 6, 0 < nT t ∧ nT t < 32 := by decide
   exact this t ht
 
-theorem gOf_other [Kraken.Labels] {σs : List (Nat × Sym)} {env : Env} {j : Nat} (hk : keepG σs [] [] j = true) :
+theorem gOf_other [Host] {σs : List (Nat × Sym)} {env : Env} {j : Nat} (hk : keepG σs [] [] j = true) :
     gOf σs env j = env.vars j := by
   simp only [keepG, Bool.and_eq_true] at hk
   unfold gOf sv
@@ -103,7 +103,7 @@ theorem gOf_other [Kraken.Labels] {σs : List (Nat × Sym)} {env : Env} {j : Nat
     exact fun h ↦ this h.symm]
   rfl
 
-theorem gC_other [Kraken.Labels] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_other [Host] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {env : Env} {d : MachineData} {j : Nat}
         (hk : keepG σs res resM j = true) : gC σs res resM env d j = env.vars j := by
   have h0 := hk

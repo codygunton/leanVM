@@ -56,15 +56,15 @@ theorem untouched_spec {S : SState} {r o n : Nat} (h : untouched S r o n = true)
   exact h
 
 section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData}
+variable [Host] {env : Env} {Sy : SState} {m : MachineData}
 
 /-! ## Words and tests -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
   simp [BinOp.apply, low, ext]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
   simp [CmpOp.apply, low]
 
@@ -102,7 +102,7 @@ theorem ule_test (x : Sym) (v : Nat) {b : Bool}
     · exact .inl h
     · exact .inr (BitVec.eq_of_toNat_eq h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A load of 8 mapped bytes is the machine's word there. -/
 theorem load_word {r off : Nat} (hmap : Mapped env.mem0 (env.base r + BitVec.ofNat 64 off) 8) :
     env.load r off 8 = word env.mem0 (env.base r + BitVec.ofNat 64 off) :=
@@ -114,21 +114,21 @@ theorem load_word {r off : Nat} (hmap : Mapped env.mem0 (env.base r + BitVec.ofN
 
 /-! ## Writes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An edge's leaf writes within its ranges. -/
 theorem edgeOk2_within {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState} {lim : List (Nat × Nat × Nat)}
     (h : edgeOk2 σ A B p S lim = true) : writesWithin S lim = true := by
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `ret` leaf writes within its ranges. -/
 theorem exitOk_within {fsz : Nat} {A : Cut} {S : SState} {a : Sym} {lim : List (Nat × Nat × Nat)}
     (h : exitOk fsz A S a lim = true) : writesWithin S lim = true := by
   simp only [exitOk, Bool.and_eq_true] at h
   exact h.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A call leaf writes within its ranges. -/
 theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {A B : Cut2} {p : Nat} {S : SState} {lim clim cp : List (Nat × Nat × Nat)}

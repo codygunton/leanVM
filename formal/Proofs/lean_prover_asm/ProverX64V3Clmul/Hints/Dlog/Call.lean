@@ -92,7 +92,7 @@ theorem DPushed.of_agree {m0 : MachineData} {d d' : DataMem} (h : DPushed m0 d)
       exact h.ret j hj⟩
 
 /-- The table's bytes and its blocks are off a call's stack. -/
-theorem tab_off_stack [Kraken.Labels] {V : TableView} {σ : RtState} {m : MachineData} {n : Nat} {tb : Option GPowHdr} (hstk : StackOk m n)
+theorem tab_off_stack [Host] {V : TableView} {σ : RtState} {m : MachineData} {n : Nat} {tb : Option GPowHdr} (hstk : StackOk m n)
     (htab : TabAt V σ m.dmem tb) (htoff : TableOffStack m n) (htboff : TableBlocksOffStack tb m n) :
     ∀ p, TableMem tb p → ¬ scratchRet m n p := by
   have key : ∀ (a : BitVec 64) (l : Nat), NoWrap a l → Apart a l (rspOf m - BitVec.ofNat 64 n) (n + 8) →
@@ -108,7 +108,7 @@ theorem tab_off_stack [Kraken.Labels] {V : TableView} {σ : RtState} {m : Machin
   · exact key _ _ (htab.2.blk b hb).2.1 (htboff g rfl b hb) p hin
 
 /-- `TabOut` from the entry `m0`, given from a later state `m` that the run's stack writes reached. -/
-theorem _root_.ProverX64V3Clmul.Hints.TabOut.from [Kraken.Labels] {C : RunCfg} {V : TableView} {n n' : Nat} {σ σ' : RtState} {tb : Option GPowHdr} {h : GPowHdr}
+theorem _root_.ProverX64V3Clmul.Hints.TabOut.from [Host] {C : RunCfg} {V : TableView} {n n' : Nat} {σ σ' : RtState} {tb : Option GPowHdr} {h : GPowHdr}
     {m0 m m' m'' : MachineData} (O : TabOut C V n' σ σ' tb h m m') (hrt : RtPre C.rt n σ m0) (hk : Kept m0.dmem m.dmem)
     (hh : HoleKept m0 m) (hd : m''.dmem = m'.dmem) : TabOut C V n σ σ' tb h m0 m'' := by
   refine ⟨hd ▸ O.tab, O.step, O.swap, fun b hb ↦ ?_, fun hn q hq ↦ (O.fresh hn q hq).imp_right (isNone_of_kept hk), fun p hp hn ↦ by

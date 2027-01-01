@@ -32,7 +32,7 @@ def blk1026 (x : PCx) (H : StrHdr) (lp : BitVec 64) (L : Nat) (E' : List Region)
   H.s.block 40 ++ (hsBlk x.K x.hp ++ (lsBlk L lp ++ E'))
 
 /-- What they hold. -/
-def mem1026 [Kraken.Labels] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (ps hsv : List Nat) (lp : BitVec 64)
+def mem1026 [Host] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (ps hsv : List Nat) (lp : BitVec 64)
     (L : Nat) (lq : Nat → BitVec 64) (ln fs : Nat → Nat) (G : DataMem → Prop) : DataMem → Prop :=
   MarkedM (KeptM c x H ss hsv G) (markP x H ss ps hsv lp L ln fs) lq L
 

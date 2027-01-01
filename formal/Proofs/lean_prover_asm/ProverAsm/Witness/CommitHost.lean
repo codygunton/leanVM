@@ -41,7 +41,7 @@ open ProverAsm.Contract.Commit.Room (Rooms)
 /-- **All that the commitment's code asks of its start `m`**, at the commitment's stack over 64 bytes for the runtime,
 with two threads: the trusted precondition and the two clauses that it misses. `C` has the offsets of the
 thread-locals. -/
-def CommitPremises [Kraken.Labels] [End] (C : Label → Nat) (m : MachineData) : Prop :=
+def CommitPremises [Host] [End] (C : Label → Nat) (m : MachineData) : Prop :=
   CommitPre (wrt 64) (commitStack 64) sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) m ∧
     KeepTls (commitStack 64) sT 2 pE wE cellW (scW C) (zs 1024) m ∧
     ImageSource (commitStack 64) sT 2 cellW (scW C) m

@@ -63,7 +63,7 @@ theorem trunc32_ofNat {x : Nat} (hx : x < 2 ^ 32) :
   simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-theorem lit_eval [Kraken.Labels] (env : Env) (v : Nat) : (Sym.lit v).eval env = BitVec.ofNat 64 v := rfl
+theorem lit_eval [Host] (env : Env) (v : Nat) : (Sym.lit v).eval env = BitVec.ofNat 64 v := rfl
 
 /-! ## The frame's words -/
 

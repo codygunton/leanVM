@@ -77,7 +77,7 @@ theorem dmem_same [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
     exact (hm.sameOutside_within hwf hw) p fun ⟨_, hq, _⟩ => by cases hq
 
 /-- `σ` keeps the ghosts below 78. -/
-theorem gOf_78 [Kraken.Labels] {σ : List (Nat × Sym)} (h : keeps78 σ = true) (env : Env) {j : Nat} (hj : j < 78) :
+theorem gOf_78 [Host] {σ : List (Nat × Sym)} (h : keeps78 σ = true) (env : Env) {j : Nat} (hj : j < 78) :
     gOf σ env j = env.vars j := by
   have hj' := List.all_eq_true.mp h j (List.mem_range.mpr hj)
   simp only [beq_iff_eq] at hj'
@@ -86,7 +86,7 @@ theorem gOf_78 [Kraken.Labels] {σ : List (Nat × Sym)} (h : keeps78 σ = true) 
   rfl
 
 /-- A ghost an edge leaf gives. -/
-theorem edgeSh_g [Kraken.Labels] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+theorem edgeSh_g [Host] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
     (hok : edgeSh A B p gs os lf = true) {j : Nat} {v : Sym} (hq : (j, v) ∈ gs) (env : Env) :
     gOf (sigmaOf A B lf.S) env j = v.eval env := by
   unfold edgeSh at hok
@@ -137,7 +137,7 @@ def SafeR [Kraken.Labels] (m0 d : MachineData) (Out : BitVec 64 → Prop) (b : B
 
 /-- **A cut's new regions from `p` on**, read-only ranges `SafeR`, the cut's only other regions that are not
 read-only the frame and the result. -/
-theorem fresh_safe [Kraken.Labels] {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g' : Nat → BitVec 64}
+theorem fresh_safe [Host] {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} (h0 : (B.regions g')[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
     (h1 : (B.regions g')[1]? = some (reg m0 .rdi, 120))
     (hro : ∀ r < B.rs.length, p ≤ r → r ∈ B.ro) (hold : ∀ r < B.rs.length, r ∉ B.ro → r = 0 ∨ r = 1)
@@ -156,7 +156,7 @@ theorem fresh_safe [Kraken.Labels] {m0 d : MachineData} {Out : BitVec 64 → Pro
     exact hres
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- Ranges apart from the stack below the entry's RSP and its return address, and from the stack arguments, are
 apart from the frame. -/

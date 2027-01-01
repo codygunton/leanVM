@@ -126,7 +126,7 @@ theorem join_halves (x : BitVec 64) :
       show 32 + (i - 32) = i by omega]
     simp [hi]
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- A form's value. -/
 def fval (f : Form) : BitVec 64 := f.foldr (fun t acc ↦ t.eval env ^^^ acc) 0

@@ -43,7 +43,7 @@ def Lay.nxt {K : Nat} (y : Lay K) (t c : Nat) : BitVec 64 := y.sp t + BitVec.ofN
 
 /-- **The row's vector**: the block of `cap` elements at `V`, off the bytes that the claim had with the blocks `bs0`; it holds the first `i`
 elements of group `t`'s row; and those bytes, where they are data memory, are as in `d0`. -/
-structure Vk [Kraken.Labels] {K : Nat} (x : Ctx K) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (V : BitVec 64) (cap i : Nat) (d : DataMem) : Prop where
+structure Vk [Host] {K : Nat} (x : Ctx K) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (V : BitVec 64) (cap i : Nat) (d : DataMem) : Prop where
   nw : NoWrap V (24 * cap)
   off : ∀ u < 24 * cap, ¬ AllocRd x.S x.R x.W x.m0 bs0 (V + BitVec.ofNat 64 u)
   map : Mapped d V (24 * cap)
@@ -62,7 +62,7 @@ end
 public section
 
 /-- **Bytes that a walk moves**: byte `a + o` of region `r` is written from byte `a' + o` of region `r'` as the walk found it. -/
-theorem moved [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r r' a a' n sz : Nat} {b b' : BitVec 64} (hr : env.regions[r]? = some (b, sz))
+theorem moved [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r r' a a' n sz : Nat} {b b' : BitVec 64} (hr : env.regions[r]? = some (b, sz))
     (ha : a + n ≤ sz) (hb : env.base r' = b') (hf : ∀ o < n, findWrite r (a + o) S.mem = some (.load r' (a' + 8 * (o / 8)) 8, o % 8)) {f : Nat → UInt8}
     (h : ∀ o < n, env.mem0.get? (b' + BitVec.ofNat 64 (a' + o)) = some (f o)) : ∀ o < n, m.dmem.get? (b + BitVec.ofNat 64 (a + o)) = some (f o) := fun o ho ↦ by
   rw [hm.mem r b sz hr (a + o) (by omega), memByte, hf o ho]
@@ -90,11 +90,11 @@ theorem foldAt_move {d d' : DataMem} {a a' T N : BitVec 64} {ws : Array E} (h : 
   rw [← this, add_off]
   exact hT _ (by omega)
 
-theorem NewBlock.kept [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {n : Nat}
+theorem NewBlock.kept [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {n : Nat}
     (h : NewBlock S R W m bs d p n) (hm : ∀ i < n, (d'.get? (p + BitVec.ofNat 64 i)).isSome) : NewBlock S R W m bs d' p n := { h with mapped := hm }
 
 /-- A vector of 64 elements or more asks for twice its space. -/
-theorem maxT_eval [Kraken.Labels] {env : Env} {r : Reg64} {n : Nat} (h64 : 64 ≤ n) (hn : 2 * n < 2 ^ 64) (h : env.regs r = BitVec.ofNat 64 n) : (maxT r).eval env = BitVec.ofNat 64 (2 * n) := by
+theorem maxT_eval [Host] {env : Env} {r : Reg64} {n : Nat} (h64 : 64 ≤ n) (hn : 2 * n < 2 ^ 64) (h : env.regs r = BitVec.ofNat 64 n) : (maxT r).eval env = BitVec.ofNat 64 (2 * n) := by
   have ea : (add64 (.reg r) (.lit 64)).eval env = BitVec.ofNat 64 (n + 64) := by
     simp only [add64, Sym.eval, BinOp.apply, low_W64, ext_W64, h]; rw [← BitVec.ofNat_add]
   have eb : (add64 (.reg r) (.reg r)).eval env = BitVec.ofNat 64 (2 * n) := by
@@ -111,7 +111,7 @@ theorem maxT_eval [Kraken.Labels] {env : Env} {r : Reg64} {n : Nat} (h64 : 64 �
   rw [Sym.eval, hc]
   exact eb
 
-theorem sizeT_eval [Kraken.Labels] {env : Env} {r : Reg64} {n : Nat} (h : (maxT r).eval env = BitVec.ofNat 64 n) : (sizeT r).eval env = BitVec.ofNat 64 (24 * n) := by
+theorem sizeT_eval [Host] {env : Env} {r : Reg64} {n : Nat} (h : (maxT r).eval env = BitVec.ofNat 64 n) : (sizeT r).eval env = BitVec.ofNat 64 (24 * n) := by
   simp only [sizeT, add64, mulL, Sym.eval, BinOp.apply, low_W64, ext_W64, h]
   rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
   congr 1
@@ -153,7 +153,7 @@ theorem shl6 (n : Nat) : BitVec.ofNat 64 n <<< 6 = BitVec.ofNat 64 (64 * n) := b
 
 omit [Host] in
 /-- **The checks of a slot's chunk pass** for a slot whose 64 weights are among the `n`: `a` the weights' length, `b` the slot. -/
-theorem chunk_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
+theorem chunk_ok [Host] {env : Env} {a b : Sym} {n s : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
     (h : 64 * s + 64 ≤ n) (hn : n < 2 ^ 64) : (SBool.cmp .ult .W64 a (.bin .shl .W64 b (.lit 6))).eval env = false ∧
       (SBool.or (.cmp .ult .W64 (.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))) (.lit 63))
         (.cmp .eq .W64 (.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))) (.lit 63))).eval env = false := by
@@ -302,7 +302,7 @@ theorem winsFr (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h : Fm x
 
 omit [Host] in
 /-- A block is one for a claim with fewer blocks. -/
-theorem NewBlock.fewer [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {n : Nat}
+theorem NewBlock.fewer [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {n : Nat}
     (h : NewBlock S R W m bs d p n) (hs : ∀ b ∈ bs', b ∈ bs) : NewBlock S R W m bs' d p n := { h with off := fun q hq hr ↦ h.off q hq (hr.more hs) }
 
 /-- **The call of `BitFold::new`**, for a claim whose vector `(V, 24 cap)` holds the row. -/

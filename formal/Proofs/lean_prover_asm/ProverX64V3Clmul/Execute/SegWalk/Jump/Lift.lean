@@ -216,7 +216,7 @@ theorem planLen (h : On c s m) (PL : PlanLenLaw c.K c.LK) :
 
 omit [Host] in
 /-- **The program's length** is the run's to read, among the loop's shared reads. -/
-theorem len_reads [Kraken.Labels] (h : On c s m) (hI : LoopIn E c s m) : Reads E (InRange (lenAddr (c.opc s m)) 8) := by
+theorem len_reads [Host] (h : On c s m) (hI : LoopIn E c s m) : Reads E (InRange (lenAddr (c.opc s m)) 8) := by
   obtain ⟨-, hr⟩ := h.held.planReads _ (.inr (.inl rfl))
   have hL : lenAddr (c.opc s m) = c.ph.program + 16#64 := by
     show BitVec.ofNat 64 c.ph.program.toNat + 16#64 = _

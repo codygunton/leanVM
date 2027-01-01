@@ -55,7 +55,7 @@ theorem shl1_lit : ∀ s < 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec
   decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem mgSmall_val {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (mgSmall.eval E).toNat = min (n - n / 2) 64 := by

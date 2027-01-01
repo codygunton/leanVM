@@ -41,7 +41,7 @@ def wordsL (d : DataMem) (a : BitVec 64) (i : Nat) : List (BitVec 64) := upToL (
 
 /-- What the drop needs of the blocks `bl` it frees from the `Witness` at RDI: at `witnessFree`'s
 addresses, none empty, the extents within their capacity, what it reads in them inside one. -/
-structure BlOk [Kraken.Labels] (m0 : MachineData) (bl : List Blk) : Prop where
+structure BlOk [Host] (m0 : MachineData) (bl : List Blk) : Prop where
   addrs : bl.map (·.1) = witnessFree m0.dmem (reg m0 .rdi)
   ok : VecOk m0.dmem (reg m0 .rdi)
   pos : ∀ b ∈ bl, 0 < b.2
@@ -83,7 +83,7 @@ theorem vecOk_empty (a : BitVec 64) : VecOk (∅ : DataMem) a := by
   simp [VecOk, fieldOf, wordOf]
 
 /-- `jle` after `cmpq $0` on `padding`'s capacity: its top bit set, or zero. -/
-theorem le24_eval [Kraken.Labels] {env : Env} {w : Nat} (h : env.load 1 24 8 = BitVec.ofNat 64 w)
+theorem le24_eval [Host] {env : Env} {w : Nat} (h : env.load 1 24 8 = BitVec.ofNat 64 w)
     (hw : w < 2 ^ 64) : le24.eval env = decide (w = 0 ∨ 2 ^ 63 ≤ w) := by
   have e : le24.eval env = ((BitVec.ofNat 64 w).msb || BitVec.ofNat 64 w == 0#64) := by
     simp [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, show (0#64).signed = 0 from rfl]
@@ -117,7 +117,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {m0 mp : Ma
 abbrev wObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 40)]
 
 /-- The environment of the `Witness`'s blocks: the frame, the `Witness` and `free`'s GOT slot. -/
-abbrev tEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, 40), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- The extents' buffer. -/

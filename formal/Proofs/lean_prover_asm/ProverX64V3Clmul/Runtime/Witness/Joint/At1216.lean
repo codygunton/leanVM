@@ -34,7 +34,7 @@ theorem putAll_asc {l : List Put} {d : DataMem} (h : ∀ e ∈ l, e.1.toNat + e.
     omega)
 
 /-- `RtNow` for the same blocks in another order. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.congr_blocks [Kraken.Labels] {f : Fr} {σ : RtState} {bl bl' : List (BitVec 64 × Nat)} {d : MachineData}
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.congr_blocks [Host] {f : Fr} {σ : RtState} {bl bl' : List (BitVec 64 × Nat)} {d : MachineData}
     (h : f.RtNow σ bl d) (hb : ∀ b, b ∈ bl' ↔ b ∈ bl) : f.RtNow σ bl' d :=
   ⟨h.at', h.own, fun b ↦ by rw [h.live b, hb b], fun b hm ↦ h.handed b ((hb b).1 hm), h.hole, h.threads⟩
 

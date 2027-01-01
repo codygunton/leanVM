@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Trace.Append (AppendCallPre AppendCallSite InLive rowSetAp
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`SMem`, and `steps`' buffer aligned**: the start's, or an aligned one. -/
 structure SMemAligned (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtState) (h : VecHdr)
@@ -89,7 +89,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx} {σ : RtState} {hh : VecHdr} {d : DataMem}
+variable [Host] {rt : Runtime} {C : SCtx} {σ : RtState} {hh : VecHdr} {d : DataMem}
 
 theorem SMem.aligned {len : Nat} {B : List UInt8} (h : SMem rt C len B σ hh d) (a : C.StepsAl hh) : SMemAligned rt C len B σ hh d :=
   { h with al := a }

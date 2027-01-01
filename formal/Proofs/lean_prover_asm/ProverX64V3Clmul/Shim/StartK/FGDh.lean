@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 @[expose] public section
 
 /-- A leaf's test of a ghost's low half against all ones. -/
-theorem w32_ones [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem w32_ones [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W32 (.var j) (.lit 18446744073709551615)).eval env = b) :
     (env.vars j).toNat % 2 ^ 32 = 2 ^ 32 - 1 ↔ b = true := by
   rw [← h]

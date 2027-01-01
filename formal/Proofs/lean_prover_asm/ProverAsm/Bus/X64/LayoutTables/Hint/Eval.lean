@@ -58,7 +58,7 @@ def stored (S : SState) (dv : Option Nat) (vs : List (Nat × Nat)) (r o n : Nat)
   | none => false
 
 section
-variable [Kraken.Labels] {dv : Option Nat} {vs : List (Nat × Nat)} {env : Env}
+variable [Host] {dv : Option Nat} {vs : List (Nat × Nat)} {env : Env}
 
 /-- The iterator's length in the environment. -/
 def DiffOk (dv : Option Nat) (env : Env) : Prop :=

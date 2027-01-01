@@ -102,7 +102,7 @@ def S' : Nat := libStackW2
 def stk (s : Stop) : Blk := (s.reg .rsp - BitVec.ofNat 64 S', S' + 8)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def itA (s : Stop) : BitVec 64 := s.tbs 0 + addrOf inTaskDtpoffLabel
 def vtSlot (tb : Tbl) : Blk := (tb.vt + BitVec.ofNat 64 vtableCall, 8)
@@ -127,7 +127,7 @@ def fpR (s : Stop) (tb : Tbl) : List Blk :=
 end
 
 /-- `m` at the entry as `AppendCallPre` reads it: one conjunct's check, false when the counts pass `bound`. -/
-def appP (e key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Bool) (ghosts : String := "") : Premise :=
+def appP (e key : String) (f : ∀ [Host], Rec → Stop → Bool) (ghosts : String := "") : Premise :=
   { name := key, stops := [e], proved := false
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (sane s && f c.rcd s.quiet) s!"P = {nP s}, T = {s.threadCount}, a count passes the bound: {!sane s}",
@@ -135,7 +135,7 @@ def appP (e key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Bool) (ghos
 
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def appS : Nat := libStackW2 - 224
 
@@ -317,7 +317,7 @@ def dumpAt (s t : Stop) : String :=
   s!"at the cut: rax {(t.reg .rax).toNat} rbx {(t.reg .rbx).toNat} rsi {(t.reg .rsi).toNat} rdi {(t.reg .rdi).toNat} r13 {(t.reg .r13).toNat} r14 {(t.reg .r14).toNat} rbp {(t.reg .rbp).toNat}; frame words F+8 {w 8} +16 {w 16} +56 {w 56} +64 {w 64} +72 {w 72} +80 {w 80} +88 {w 88} +128 {w 128} +152 {w 152}; at the entry: sf {(s.reg .rdi).toNat} pp {(s.reg .rsi).toNat} P {nP s} F {(Fr s).toNat}"
 
 /-- A premise on the entry `e` and a later stop `a` of the same call. -/
-def twoP (e a key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → Bool) (ghosts : String := "") (why : Stop → Stop → String := fun _ _ ↦ "") : Premise :=
+def twoP (e a key : String) (f : ∀ [Host], Rec → Stop → Stop → Bool) (ghosts : String := "") (why : Stop → Stop → String := fun _ _ ↦ "") : Premise :=
   { name := key, stops := [e, a], proved := false
     check := fun c ↦ c.at e fun s ↦ c.at a fun t ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (sane s && f c.rcd s t) s!"P = {nP s}, rsp at the entry {s.reg .rsp}, at the cut {t.reg .rsp}; {why s t}; {dumpAt s t}", ghosts) }
@@ -352,7 +352,7 @@ def hdrSame (s t : Stop) : Bool :=
   (List.range 32).all fun i ↦ let a := (hA s Tbl.set + BitVec.ofNat 64 i).toNat; byteAt s.dataRegions a == byteAt t.dataRegions a
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def rowsBeforeP (s : Stop) (tb : Tbl) (p c : Nat) : Nat :=
   ((List.range p).map (partRows s tb)).sum + ((List.range c).map (clP s tb p)).sum

@@ -77,7 +77,7 @@ end
 public section
 
 /-- A 32-aligned base of a region meets the executor's `alignFact`. -/
-theorem alignFact_ok [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem alignFact_ok [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : env.regions[r]? = some (b, n)) (ha : b.toNat % 32 = 0) :
     ((alignFact r 32).1.eval env).toNat < (alignFact r 32).2 := by
   have : env.base r = b := by simp [Env.base, hb]

@@ -166,9 +166,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem g0_wf {m : MachineData} {c np inp cm : BitVec 64} {n len t : Nat}
     (h : G0Ok m c np inp cm n len t) : (g0Env m c np).WFRo := by
   refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro _ hb _ ↦ ?_)
@@ -261,7 +261,7 @@ public structure GatherIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) (c np i
   col : ∀ i < 200 * n, Rd (cm + BitVec.ofNat 64 i)
 
 omit [Host] in
-theorem g0_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m : MachineData} {c np inp cm : BitVec 64} {n : Nat}
+theorem g0_in [Host] {Rd Wr : BitVec 64 → Prop} {m : MachineData} {c np inp cm : BitVec 64} {n : Nat}
     (h : GatherIn Rd Wr m c np inp cm n) : ProverAsm.Runtime.EnvIn Rd Wr (g0Env m c np) :=
   .of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0, 1, 2] by decide) h.frame, ProverAsm.Runtime.roIn (show 1 ∈ [0, 1, 2] by decide) h.closure,
     ProverAsm.Runtime.roIn (show 2 ∈ [0, 1, 2] by decide) h.nw, trivial⟩

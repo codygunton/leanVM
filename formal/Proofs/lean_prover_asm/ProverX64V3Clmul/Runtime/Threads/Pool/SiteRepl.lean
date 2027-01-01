@@ -97,7 +97,7 @@ omit [Host] in
 /-- **The counter's room at `replicate`'s site**: its tasks, `chunks · replicas`, are at most the window's words
 (`chunks ≤ msg_len`), and the window does not wrap, so they are below `2^61`; with at most `2^48` threads the
 counter has room for `T + 2` batches past them. -/
-theorem repl_room [Kraken.Labels] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^ 48) :
+theorem repl_room [Host] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^ 48) :
     (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64 := by
   have hch : c.chunks ≤ c.msgLen := by
     have h := Nat.div_mul_le_self (c.msgLen + 16384 - 1) 16384

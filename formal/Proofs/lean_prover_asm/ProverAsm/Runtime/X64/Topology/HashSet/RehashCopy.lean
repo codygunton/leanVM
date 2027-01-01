@@ -42,7 +42,7 @@ theorem apart_in {a : BitVec 64} {N o n o' n' : Nat} (h : NoWrap a N) (h1 : o + 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {ctrl : BitVec 64} {t : SetTab}
   {m0 m m1 : MachineData} {R L : List Blk} {ex : List (Nat × BitVec 64)} {d : Nat} {Ws Rs : List Blk}
   {ret : BitVec 64}
 

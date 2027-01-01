@@ -138,7 +138,7 @@ structure FirstLoadedAt (f : File) (S T : List (Nat × Nat)) (base blk : BitVec 
 
 /-- **The objects of the image `I` at the load base `base`**: `FileAt` for a process. A relocated word moves with the base; the distances in a jump
 table do not. -/
-structure ImageAt [Kraken.Labels] (I : Image) (base : BitVec 64) (d : DataMem) : Prop where
+structure ImageAt [Host] (I : Image) (base : BitVec 64) (d : DataMem) : Prop where
   table : ∀ t ∈ I.tables, BytesAt d (base + addrOf t.1) t.2
   part : ∀ p ∈ I.parts, BytesAt d (base + addrOf p.1 + BitVec.ofNat 64 p.2.1) p.2.2
   slot : ∀ s ∈ I.slots, ProverAsm.Runtime.WordAt d (base + addrOf s.1 + BitVec.ofNat 64 s.2.1) 8 (base + addrOf s.2.2).toNat

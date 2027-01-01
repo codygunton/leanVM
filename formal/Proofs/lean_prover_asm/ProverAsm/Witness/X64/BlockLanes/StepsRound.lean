@@ -38,7 +38,7 @@ theorem gRound_of {x : Ctx} {g : Nat → BitVec 64} {j : Nat} (h40 : j ≠ 40) (
     gRound x g j = g j := by
   simp [gRound, h40, h41]
 
-theorem eval_inc [Kraken.Labels] {env : Env} {j : Nat} :
+theorem eval_inc [Host] {env : Env} {j : Nat} :
     (Sym.bin .add .W64 (.var j) (.lit 1)).eval env = env.vars j + 1#64 := by
   simp [Sym.eval, BinOp.apply, low_W64, ext_W64]
 

@@ -127,7 +127,7 @@ ends in `r`: `Ok(true)` with the objects holding `y`, the rows of the run with s
 holding some state for the caller's drop, an error `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`).
 It does not state the absence of a leak (contract-gaps row 8): a live block that is neither old nor returned may be there,
 its bytes the runtime's, unmapped or the old blocks' at the entry (`LiveFrom`, as `SharedStep.keeps` and `live`). -/
-def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
+def SegRunPost [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),

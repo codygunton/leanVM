@@ -107,7 +107,7 @@ theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R v
 
 omit [Host] in
 /-- The header's words are the `Vec`'s. -/
-theorem vec_of [Kraken.Labels] (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ L ex (hw p1 cap1 len1) m)
+theorem vec_of [Host] (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ L ex (hw p1 cap1 len1) m)
     (hc : cap1 < 2 ^ 64) (hl : len1 ≤ cap1) : VecAt m.dmem v p1 cap1 len1 := by
   have h0 := (h.wds (0, 0, BitVec.ofNat 64 cap1) (by simp [hw])).2.2
   have h8 := (h.wds (0, 8, p1) (by simp [hw])).2.2
@@ -121,7 +121,7 @@ theorem vec_of [Kraken.Labels] (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ 
 
 omit [Host] in
 /-- The `Vec`'s words are the header's. -/
-theorem of_vec [Kraken.Labels] (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ L ex [] m)
+theorem of_vec [Host] (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ L ex [] m)
     (hv : VecAt m.dmem v p1 cap1 len1) :
     St rt S 96 σ0 (bufBlk p cap) R [v] m0 d σ L ex (hw p1 cap1 len1) m := by
   have hc : cap1 < 2 ^ 64 := hv.1.2 ▸ Nat.lt_of_lt_of_eq (wordOf_lt_pow _ _ 8) (by decide)
@@ -141,7 +141,7 @@ theorem str_nil {d : DataMem} {a : BitVec 64} : StrAt d a 0 := ⟨[], fun _ h �
 
 omit [Host] in
 /-- A string in the buffer, after a change elsewhere. -/
-theorem str_keep [Kraken.Labels] {d d' : DataMem} (h : StrAt d p1 len1) (hl : len1 ≤ cap1)
+theorem str_keep [Host] {d d' : DataMem} (h : StrAt d p1 len1) (hl : len1 ≤ cap1)
     (hB : Body rt σ0 (bufBlk p cap) (Inner.Wr S [v] m0) R m0 σ (bufBlk p1 cap1) m)
     (hd : ∀ q, InBlks (bufBlk p1 cap1) q → d'.get? q = d.get? q) : StrAt d' p1 len1 := by
   refine h.of_agree fun i hi ↦ hd _ ?_

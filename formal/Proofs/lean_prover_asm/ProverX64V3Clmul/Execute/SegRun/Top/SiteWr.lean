@@ -24,7 +24,7 @@ variable [Host] {c : Ctx} {P : PoolPlace} {σ σ' : RtState} {l l' : Nat → Bit
 
 omit [Host] in
 /-- A quiet byte is none of what a dispatch may change. -/
-theorem quiet_siteW [Kraken.Labels] {F : SiteG} {q : BitVec 64} (h : F.Still q) : ¬ SiteW F q := by
+theorem quiet_siteW [Host] {F : SiteG} {q : BitVec 64} (h : F.Still q) : ¬ SiteW F q := by
   rintro (hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩)
   · exact h.it hq
   · exact (h.pool hT).1 hq

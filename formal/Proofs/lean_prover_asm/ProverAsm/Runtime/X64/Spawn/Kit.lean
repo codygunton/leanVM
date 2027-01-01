@@ -39,7 +39,7 @@ def Wr (S : Nat) (ws : List Blk) (m0 : MachineData) (p : BitVec 64) : Prop := sc
 
 /-- **The entry of a function** that takes the blocks `take`, with a frame of `F` bytes, the ranges `ws` of its caller's
 to write and `rs` to read. -/
-structure Fn [Kraken.Labels] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take : List Blk) (Ws Rs : List Blk)
+structure Fn [Host] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take : List Blk) (Ws Rs : List Blk)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 take m0
   hF : F ≤ S

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Trace.Append.Body (slotsOk_since)
 /-- **A byte that a job's claims may use** at `d`: data memory, none of the pool's, the runtime's or the workers'
 scratches', and not on the stack
 below the frame at `F`. -/
-structure JobByte [Kraken.Labels] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure JobByte [Host] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (mE : MachineData)
     (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop where
   mapped : (d.dmem.get? q).isSome
@@ -35,7 +35,7 @@ structure JobByte [Kraken.Labels] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp
 
 /-- What a dispatch changes, but what its claims write: the bytes below the frame, the counts, what the workers' starts
 leave, the runtime's memory. -/
-def Hole [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
+def Hole [Host] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
     (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m (Sd + drainFrame) q ∨ (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts
       (reg m .rdi) q) ∨ Free q ∨ RtMem σ T l m.dmem q
@@ -44,7 +44,7 @@ def Hole [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × N
 step, no new hole, what is not the
 runtime's still mapped, each byte that no part of the dispatch and no claim (`Wr`) writes as in the view; and the job's
 own end `End`. -/
-structure JobEnd [Kraken.Labels] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc : Scratches) (Sd : Nat)
+structure JobEnd [Host] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc : Scratches) (Sd : Nat)
     (l : Nat → BitVec 64 × Nat) (σ : RtState)
     (Wr : BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (m : MachineData)
         (d : DataMem) (σ1 : RtState)
@@ -83,7 +83,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
       Woken T wp σ.thr m.dmem st.data.dmem ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem)) o
 
 /-- The site at the opening `o`, for the check of the window. -/
-def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
+def openCtx [Host] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
     (o : MachineData) : Open.Ctx where
   p := pool
   wp := wp
@@ -193,11 +193,11 @@ variable {rt₀ : Runtime} {S' c0 : Nat} {tbs : Nat → BitVec 64} {off : Nat} {
 
 omit [Host] in
 /-- The pool's facts at a dispatch say nothing of the runtime's invariant. -/
-theorem barFix_rt [Kraken.Labels] (h : BarFix (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem)) :
+theorem barFix_rt [Host] (h : BarFix (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem)) :
     BarFix (dispOf rt S' T tbs off job cell σ l c0 md slot priv stop stk mem) := ⟨h.bar, h.fix, h.got⟩
 
 omit [Host] in
-theorem slotsOk_rt [Kraken.Labels]
+theorem slotsOk_rt [Host]
     (h : (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk) :
     (dispOf rt S' T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk := h
 

@@ -26,19 +26,19 @@ open ProverX64V3Clmul.Shim (RtNow TodoOk Rt Ctx inRange_exists inRange_of live_a
 /-! ## Words and conditions -/
 
 /-- A test of a ghost against `0`. -/
-theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
+theorem eval_eq0 [Host] (env : Env) (j : Nat) :
     (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = (env.vars j == 0#64) := by
   show (low .W64 (env.vars j) == low .W64 (BitVec.ofNat 64 0)) = _
   simp [low]
 
 /-- A ghost a leaf's condition finds `0`. -/
-theorem ghost_eq0 [Kraken.Labels] {env : Env} {j : Nat}
+theorem ghost_eq0 [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = true) : env.vars j = 0#64 := by
   rw [eval_eq0] at h
   simpa using h
 
 /-- A ghost a leaf's condition finds not `0`. -/
-theorem ghost_ne0 [Kraken.Labels] {env : Env} {j : Nat}
+theorem ghost_ne0 [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = false) : env.vars j ≠ 0#64 := by
   rw [eval_eq0] at h
   simpa using h

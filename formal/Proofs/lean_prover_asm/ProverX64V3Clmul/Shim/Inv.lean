@@ -49,12 +49,12 @@ instance (c : Ctx) : OutOk c c.NoBuf := ⟨.inl, .inr, fun h ↦ h.imp_right .in
 
 /-- **Bytes no callee claims**: data memory at the entry, not the runtime's, not the callees'
 stack, no GOT slot's. -/
-def Steady [Kraken.Labels] (c : Ctx) (a : BitVec 64) : Prop :=
+def Steady [Host] (c : Ctx) (a : BitVec 64) : Prop :=
   (c.m0.dmem.get? a).isSome ∧ ¬ c.σ₀.own a ∧ ¬ c.Below a ∧
     ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i
 
 /-- **Bytes the runtime's state does not depend on**: not fresh, no GOT slot's. -/
-def Calm [Kraken.Labels] (c : Ctx) (a : BitVec 64) : Prop :=
+def Calm [Host] (c : Ctx) (a : BitVec 64) : Prop :=
   ¬ c.Fresh a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i
 
 theorem not_fresh {c : Ctx} {a : BitVec 64} (h1 : (c.m0.dmem.get? a).isSome)
@@ -65,7 +65,7 @@ theorem not_fresh {c : Ctx} {a : BitVec 64} (h1 : (c.m0.dmem.get? a).isSome)
     rw [Option.isNone_iff_eq_none.mp h'] at h1
     cases h1
 
-theorem Steady.calm [Kraken.Labels] {c : Ctx} {a : BitVec 64} (h : c.Steady a) : c.Calm a :=
+theorem Steady.calm [Host] {c : Ctx} {a : BitVec 64} (h : c.Steady a) : c.Calm a :=
   ⟨not_fresh h.1 h.2.1, h.2.2.2⟩
 
 end Ctx
@@ -75,7 +75,7 @@ def FreshB (c : Ctx) (b : HeapBlock) : Prop := ∀ i < b.2, c.Fresh (b.1 + BitVe
 
 /-- **The runtime at `σ` in `d`**: its invariant, its live blocks apart and mapped, its GOT slots,
 its memory fresh. -/
-def RtNow [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
+def RtNow [Host] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
   c.rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d ∧ ∀ a, σ.own a → c.Fresh a
 
 /-- **The blocks to give back**: distinct, live at `σ`, fresh, in `d` as in `dh`, and not
@@ -85,16 +85,16 @@ def TodoOk (c : Ctx) (σ : RtState) (todo : List HeapBlock) (dh d : DataMem) : P
     (∀ i < b.2, d.get? (b.1 + BitVec.ofNat 64 i) = dh.get? (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2
 
 /-- **The runtime along the entry**: some state, the blocks `todo` to give back. -/
-def Rt [Kraken.Labels] (c : Ctx) (todo : List HeapBlock) (dh d : DataMem) : Prop :=
+def Rt [Host] (c : Ctx) (todo : List HeapBlock) (dh d : DataMem) : Prop :=
   ∃ σ, RtNow c σ d ∧ TodoOk c σ todo dh d
 
 section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 /-- The bytes `d` and `d'` disagree at are calm. -/
 def CalmDiff (c : Ctx) (d d' : DataMem) : Prop := ∀ a, d'.get? a ≠ d.get? a → c.Calm a
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     wordOf d' a n = wordOf d a n := by
@@ -133,7 +133,7 @@ theorem Rt.frame {todo : List HeapBlock} {dh d d' : DataMem} (h : Rt c todo dh d
   let ⟨σ, hn, ht⟩ := h
   ⟨σ, hn.frame hk hs, ht.frame hs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem TodoOk.sub {σ : RtState} {todo todo' : List HeapBlock} {dh d : DataMem}
     (h : TodoOk c σ todo dh d) (hn : todo'.Nodup) (hsub : ∀ b ∈ todo', b ∈ todo) :
     TodoOk c σ todo' dh d :=
@@ -144,7 +144,7 @@ theorem Rt.sub {todo todo' : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh 
   let ⟨σ, hr, ht⟩ := h
   ⟨σ, hr, ht.sub hn hsub⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two live blocks, distinct, share no byte. -/
 theorem live_apart {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : HeapBlock}
     (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') {i j : Nat} (hi : i < b.2) (hj : j < b'.2) :
@@ -160,7 +160,7 @@ theorem live_apart {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : Hea
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of `n` from `a`, not wrapping around, is `a` plus an offset below `n`. -/
 theorem inRange_exists {a p : BitVec 64} {n : Nat} (hnw : NoWrap a n) (h : InRange a n p) :
     ∃ j < n, p = a + BitVec.ofNat 64 j := by
@@ -171,7 +171,7 @@ theorem inRange_exists {a p : BitVec 64} {n : Nat} (hnw : NoWrap a n) (h : InRan
   rw [toNat_add_ofNat _ _ (by have := p.isLt; omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_of {a : BitVec 64} {n j : Nat} (hnw : NoWrap a n) (hj : j < n) :
     InRange a n (a + BitVec.ofNat 64 j) := by
   unfold NoWrap at hnw

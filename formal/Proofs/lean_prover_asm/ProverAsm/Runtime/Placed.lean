@@ -35,7 +35,7 @@ theorem Placed.own {S T : Nat} {σ : RtState} {m : MachineData} (hs : StackOk m 
 
 /-- What `drain`'s precondition says of the real entry (`DrainSpecMachine`), and that the pool's memory and what the pool's code
 reads are off `drain`'s stack, the runtime's memory and the scratches. -/
-structure EntryAt [Kraken.Labels] (D : Disp) : Prop where
+structure EntryAt [Host] (D : Disp) : Prop where
   idsOk : D.idsOk
   idAt : ∀ i, D.idAt i = D.tbs i + addrOf workerIdDtpoffLabel
   rt : RtAt D.rt D.σ D.m.dmem
@@ -159,7 +159,7 @@ theorem got_mapped {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d
 
 omit [Host] in
 /-- A live block's bytes are data memory. -/
-theorem live_mapped [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+theorem live_mapped [Host] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     {q : BitVec 64} (hq : InRange b.1 b.2 q) : (d.get? q).isSome := mapped_at (h.2.1.2.2 b hb).1 hq
 
 omit [Host] in
@@ -596,7 +596,7 @@ theorem SlotJob.dispatch [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim
   exact hm.late_free E P hl a1 a2 a3 a4
 
 /-- The dispatch of `DrainSpecMachine` at the entry `m`, for one place of the claims' stacks. -/
-abbrev dispFor [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
+abbrev dispFor [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (c : Nat) (m : MachineData) (slot priv : BitVec 64 → Prop) (stop : MachineState → Prop)
     (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,

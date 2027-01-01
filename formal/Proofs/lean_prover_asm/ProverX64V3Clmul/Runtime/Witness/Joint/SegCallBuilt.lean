@@ -26,7 +26,7 @@ open ProverAsm.Statement (Input ValidInput)
 open LeanVM.Parameters (E)
 
 /-- The walk's start at the plan with no hint and no stream is the model's. -/
-theorem callState_nil [Kraken.Labels] {c : ProverX64V3Clmul.Execute.ExecOnce.Call} {cp : Compiled} {wit : List (String × List (List E))} {g : Nat → BitVec 64} {Es : List ProverAsm.Statement.TranscriptTier.Region} {F : DataMem → Prop}
+theorem callState_nil [Host] {c : ProverX64V3Clmul.Execute.ExecOnce.Call} {cp : Compiled} {wit : List (String × List (List E))} {g : Nat → BitVec 64} {Es : List ProverAsm.Statement.TranscriptTier.Region} {F : DataMem → Prop}
     {ph : Nat → PlanJob.PartHdr} {pn : Nat → Nat → BitVec 64} {hp : BitVec 64} {mf : Nat} {v0 v1 : E} :
     callState (planPCx c cp.prog.size cp.hints wit g Es F ph pn hp) mf cp.prog.size v0 v1 = seedState cp wit mf v0 v1 := by
   have hm : modelAt (planPCx c cp.prog.size cp.hints wit g Es F ph pn hp) (planPCx c cp.prog.size cp.hints wit g Es F ph pn hp).T = planFold cp wit := modelAt_plan rfl rfl

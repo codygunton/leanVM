@@ -16,20 +16,20 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift)
 @[expose] public section
 
 /-- The entry's ghosts: the machine's (`fixedG`), then the job's words. -/
-def gE [Kraken.Labels] (L : Lay) (x : Ctx) (j : Nat) : BitVec 64 :=
+def gE [Host] (L : Lay) (x : Ctx) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG x.m0 (fsz L) j else
     [gotAddr "memset", addrOf permLabel, x.y.pr, x.y.view, x.y.fr, x.y.f, x.y.gv, x.y.fv, x.y.np, 0, 0, 0, x.y.buf, BitVec.ofNat 64 512,
       BitVec.ofNat 64 x.y.n, x.y.cp, BitVec.ofNat 64 x.y.committed.size, x.y.gp, BitVec.ofNat 64 x.y.gs.length, x.y.fp,
       BitVec.ofNat 64 x.y.gs.length].getD (j - 18) 0
 
 /-- At the entry. -/
-def PE [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := Base x g d ∧ ∀ q, x.Buf q → d.dmem.get? q = x.m0.dmem.get? q
+def PE [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := Base x g d ∧ ∀ q, x.Buf q → d.dmem.get? q = x.m0.dmem.get? q
 
 end
 
 public section
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
 theorem gE_fixed (L : Lay) (x : Ctx) : Fixed x.m0 (fsz L) (gE L x) := by
   have e : ∀ j < 18, gE L x j = fixedG x.m0 (fsz L) j := fun j hj ↦ ite_eq_left hj
@@ -59,13 +59,13 @@ theorem gE_base (h : Ok L x) : Base x (gE L x) x.m0 where
   g38 := rfl
   fr := SameOutside.refl _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a word of memory, as a cut has them. -/
 theorem word_bytes {d : DataMem} {a b : BitVec 64} {off n : Nat} {v : BitVec 64} (h : WordAt d a 8 n) (ha : b + BitVec.ofNat 64 off = a)
     (hv : v.toNat = n) : ∀ i < 8, d.get? (b + BitVec.ofNat 64 (off + i)) = some (Sym.byteOf v i) := fun i hi ↦ by
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, ha, h.byte hi, Sym.byteOf, hv, Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The permutation table's bytes. -/
 theorem perm_bytes : ∀ q < 64, ∀ i < 8, UInt8.ofNat (permValue / 256 ^ (8 * q + i)) =
     Sym.byteOf (BitVec.ofNat 64 (ProverAsm.Model.KeccakGkr.stepOf q)) i := by decide +kernel

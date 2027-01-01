@@ -34,7 +34,7 @@ theorem lin_mod (u v k : Nat) :
   simp [Nat.add_mod, Nat.mul_mod]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`u + (a - 2) v` in `u32` arithmetic**, `u` and `v` ghosts' `u32`s, `a` ghost 30 (`fpA`,
 `nfA`). -/
@@ -61,7 +61,7 @@ theorem lin32 {E : Env} {p q u v a : Nat} (hu : E.vars p = BitVec.ofNat 64 u)
 end
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The run's words at `atW`**, from a leaf's ghosts `σRun cp pc` at a cut of segment `cc`. -/
 theorem runG_of (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}

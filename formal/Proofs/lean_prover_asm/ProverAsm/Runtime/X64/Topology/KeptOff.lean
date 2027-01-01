@@ -16,24 +16,24 @@ open ProverX64V3Clmul.KeccakGkr (stackOk_mapped)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ0 : RtState} {take : List Blk} {m0 m : MachineData} {a p : BitVec 64}
+variable [Host] {rt : Runtime} {S n : Nat} {σ0 : RtState} {take : List Blk} {m0 m : MachineData} {a p : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mapped byte that is not the runtime's, for a function that takes no block. -/
 theorem zone_nil (hm : (m0.dmem.get? p).isSome) (ho : ¬ σ0.own p) : ¬ Zone σ0 [] m0 p := fun h ↦
   h.elim ho fun h ↦ h.elim (ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome hm) not_inBlks_nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry. -/
 theorem kept_start : KeptOff (Zone σ0 take m0) m0.dmem m0.dmem := fun _ _ h ↦ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The caller's bytes, in no block that the function takes. -/
 theorem caller_kept (hk : KeptOff (Zone σ0 take m0) m0.dmem m.dmem) (hc : CallerBytes σ0 S m0 a n)
     (ht : ∀ i < n, ¬ InBlks take (a + BitVec.ofNat 64 i)) (hn : 0 < n) : Win S m0 m (a, n) :=
   ⟨hn, fun i hi ↦ hk _ (not_zone hc ht i hi) (hc.1 i hi), hc.2.1, fun i hi ↦ (hc.2.2 i hi).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The caller's bytes, for a function that takes no block. -/
 theorem caller_nil (hk : KeptOff (Zone σ0 [] m0) m0.dmem m.dmem) (hc : CallerBytes σ0 S m0 a n) (hn : 0 < n) : Win S m0 m (a, n) :=
   caller_kept hk hc (fun _ _ ↦ not_inBlks_nil) hn
@@ -56,7 +56,7 @@ theorem slot_taken {l : Label} (hk : KeptOff (Zone σ0 take m0) m0.dmem m.dmem) 
       h0.1.1.2.2.2.2.1.2.1 b (hR.mem_iff.mpr (List.mem_append_left _ hb)) l hl i hi hin) (h1.1 i hi), h2,
     fun i hi ↦ h0.1.1.2.2.2.2.2 l hl i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The caller's bytes where all data memory is kept. -/
 theorem caller_all (hk : Kept m0.dmem m.dmem) (hc : CallerBytes σ0 S m0 a n) (hn : 0 < n) : Win S m0 m (a, n) :=
   ⟨hn, fun i hi ↦ hk _ (hc.1 i hi), hc.2.1, fun i hi ↦ (hc.2.2 i hi).2⟩

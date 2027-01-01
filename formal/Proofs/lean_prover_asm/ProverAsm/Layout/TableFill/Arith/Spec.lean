@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Witness.TableFill5 (code)
 public section
 
 /-- **`Arith`'s receiver byte is off the stack and the runtime's**: the fill reads it. -/
-theorem self_off [Kraken.Labels] {c : Call} (he : Entry c) {x : Bool} (hk : c.kind = .arith x) : Off c (reg c.m0 .rdi) :=
+theorem self_off [Host] {c : Call} (he : Entry c) {x : Bool} (hk : c.kind = .arith x) : Off c (reg c.m0 .rdi) :=
   off_reads he (he.selfReads x hk)
 
 theorem fn_like : Deref.DerefLike fn := ⟨rfl, rfl, rfl, rfl, rfl, by decide⟩

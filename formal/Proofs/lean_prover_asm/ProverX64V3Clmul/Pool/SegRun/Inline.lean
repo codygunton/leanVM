@@ -27,7 +27,7 @@ def jtInl : List (Nat × Nat) := (2023, 2128) :: jt
 
 /-- **The return of the one claim**, entered at `m`, which ran all tasks of `j` on the caller's thread: the registers that the site keeps, the runtime's
 step, and the job's end `End`; the claim wrote what the job may, its stack, the scratches' cells and the runtime's memory. -/
-structure InlOut [Kraken.Labels] (F : SiteG) (rt : Runtime) (j : PassJob)
+structure InlOut [Host] (F : SiteG) (rt : Runtime) (j : PassJob)
     (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = retOf m
   rsp : rspOf st.data = rspOf m + 8#64

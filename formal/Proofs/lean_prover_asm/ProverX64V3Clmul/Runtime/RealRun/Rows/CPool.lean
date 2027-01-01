@@ -40,7 +40,7 @@ def poolSym : String := poolInitLabel
 def poolA [Kraken.Labels] : BitVec 64 := addrOf poolLabel
 
 /-- The dispatcher's thread-locals that the setup names. -/
-def poolTl [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+def poolTl [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(tb + addrOf workerIdDtpoffLabel, 8), (scratchCell tb scratchOff, scratchCellBytes), (tb + addrOf keysDtpoffLabel, 24), (spawnHooksCell tb, 16)] ++
     startLocals.map fun l ↦ (tb + addrOf l.1, l.2)
 
@@ -49,7 +49,7 @@ def offOwnTB (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (r : BitVec 64 
   regionsApartB [r] (s.ownRanges R) || insideB r.1 r.2 tl
 
 /-- `PoolInitSep` at the stop. -/
-def poolInitSepB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat) : Bool :=
+def poolInitSepB [Host] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat) : Bool :=
   noWrapB (addrOf topologyLabel) topoBytes && ownedOffTB R s tl S (addrOf topologyLabel) topoBytes &&
     regionsApartB [(addrOf topologyLabel, topoBytes)] [(addrOf poolLabel, poolStaticBytes)] &&
     offOwnTB R s tl (addrOf poolLabel, poolStaticBytes) &&
@@ -57,55 +57,55 @@ def poolInitSepB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × N
     regionsApartB [(addrOf globalPanicCountLabel, 8)] [(addrOf poolLabel, poolStaticBytes)]
 
 /-- The cell of `WORKER_ID` is data memory, not the runtime's, apart from the statics a worker's start writes. -/
-def poolCellB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (cell : BitVec 64) : Bool :=
+def poolCellB [Host] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (cell : BitVec 64) : Bool :=
   mappedAtB s cell 8 && offOwnTB R s tl (cell, 8) && regionsApartB [(cell, 8)] (startStatics.map fun l ↦ (addrOf l.1, l.2))
 
 /-- The buffer and the capacity in the dispatcher's `SCRATCH` cell (`line` of `ColdPool`). -/
-def poolLine [Kraken.Labels] (s : Stop) : BitVec 64 × Nat :=
+def poolLine [Host] (s : Stop) : BitVec 64 × Nat :=
   let c := scratchCell s.tbOf scratchOff
   (BitVec.ofNat 64 (wordVal s (c + 16#64) 8), wordVal s (c + 8#64) 8)
 
 /-- The dispatcher's `SCRATCH` cell. -/
-def poolCell [Kraken.Labels] (s : Stop) : BitVec 64 × Nat := (scratchCell s.tbOf scratchOff, scratchCellBytes)
+def poolCell [Host] (s : Stop) : BitVec 64 × Nat := (scratchCell s.tbOf scratchOff, scratchCellBytes)
 
 /-- The dispatcher's `WORKER_ID`. -/
-def poolWid [Kraken.Labels] (s : Stop) : BitVec 64 × Nat := (s.tbOf + addrOf workerIdDtpoffLabel, 8)
+def poolWid [Host] (s : Stop) : BitVec 64 × Nat := (s.tbOf + addrOf workerIdDtpoffLabel, 8)
 
 /-- `ColdPool.scratch`: `TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) m.dmem`, for `σ = Stop.σT`. -/
-def tlsScratchTB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
+def tlsScratchTB [Host] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
   let L := (s.σT R tl).live; let c := poolCell s; let l := poolLine s; let w := poolWid s
   scratchAtB s c.1 l && (decide (l.2 = 0) || L.contains (lineBlock l)) && offOwnTB R s tl c && regionsApartB [c] [lineBlock l] &&
     decide ((s.σT R tl).tls 0 = s.tbOf) && (mappedAtB s w.1 w.2 && offOwnTB R s tl w) && regionsApartB [w] [c] && regionsApartB [c, w] L
 
 /-- `ColdPool.cells`: `CellsGot 1 (fun _ ↦ tb) off`. -/
-def cellsGotTB [Kraken.Labels] (s : Stop) : Bool := regionsApartB [poolCell s, poolWid s] runtimeGotRanges
+def cellsGotTB [Host] (s : Stop) : Bool := regionsApartB [poolCell s, poolWid s] runtimeGotRanges
 
 /-- What a dispatch reads, `IN_TASK`, and what a start only reads. -/
-def poolReadRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def poolReadRanges [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), poolWid s, panicRange, (s.tbOf + addrOf inTaskDtpoffLabel, 1)] ++ threadRoRanges
 
 /-- The program's bytes that `PoolProg` names. -/
-def poolProgRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def poolProgRanges [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   poolReadRanges s ++ startStatics.map fun l ↦ (addrOf l.1, l.2)
 
 /-- `ColdPool.prog`. -/
-def poolProgB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
+def poolProgB [Host] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
   (poolProgRanges s).all fun r ↦ mappedAtB s r.1 r.2 && offOwnTB R s tl r
 
 /-- `ColdPool.starts`. -/
-def poolStartsB [Kraken.Labels] (s : Stop) : Bool :=
+def poolStartsB [Host] (s : Stop) : Bool :=
   startStatics.all fun l ↦ regionsApartB [(addrOf l.1, l.2)] (poolReadRanges s)
 
 /-- The regions that `ColdPool.keeps` names: `TOPOLOGY`, `WORKER_ID`, the scratch's cell and lines. -/
-def poolKeptRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def poolKeptRanges [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   [(addrOf topologyLabel, topoBytes), poolWid s, poolCell s, lineBlock (poolLine s)]
 
 /-- What the setup writes: `POOL`, and with more threads the spawn's statics. -/
-def poolWrittenRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def poolWrittenRanges [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   (addrOf poolLabel, 16) :: if 2 ≤ s.threadCount then spawnStatics s.tbOf else []
 
 /-- `ColdPool.keeps`. -/
-def poolKeepsB [Kraken.Labels] (s : Stop) (S : Nat) : Bool :=
+def poolKeepsB [Host] (s : Stop) (S : Nat) : Bool :=
   offStackB s S (poolKeptRanges s) && regionsApartB (poolKeptRanges s) (poolWrittenRanges s)
 
 end
@@ -113,9 +113,9 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem offOwnT_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} (h : offOwnTB R s tl r = true)
     {p : BitVec 64} (hp : InRange r.1 r.2 p) : ¬ (s.σT R tl).own p := by
   simp only [offOwnTB, Bool.or_eq_true] at h
@@ -124,7 +124,7 @@ theorem offOwnT_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {r : BitV
   · exact regionsApart_of h p ⟨_, List.mem_singleton_self _, hp⟩ ho.1.1
   · exact ho.2 (inside_of h hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tlsGt_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} (h : decide (s.threads.length ≤ 1) = true) :
     ∀ i, 0 < i → (s.σT R tl).tls i = 0 := by
   intro i hi

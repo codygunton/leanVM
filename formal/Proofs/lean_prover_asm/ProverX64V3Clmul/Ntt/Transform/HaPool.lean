@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`hand_over`'s job**, the sink's calls with `Ss` bytes of stack: its words are in the frame. -/
 def Call.hoArgs (c : Call) (Ss : Nat) : HoArgs where

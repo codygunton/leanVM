@@ -57,7 +57,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {f : File} {adr : Label → Option Nat} {d : DataMem} {I : Image}
+variable [Host] {f : File} {adr : Label → Option Nat} {d : DataMem} {I : Image}
 
 /-- **A relocated word in memory.** `hadr`: the labels are at the addresses `adr` (`headAddr_addr` for a checked
 layout). -/

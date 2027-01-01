@@ -555,7 +555,7 @@ theorem filter (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc
 
 omit [Host] in
 /-- The constants `cs` are in the program's file. -/
-theorem consts_fixed [Kraken.Labels] {cs : List (Label × Nat)} (hck : cstCk cs = true) :
+theorem consts_fixed [Host] {cs : List (Label × Nat)} (hck : cstCk cs = true) :
     ∀ q ∈ cs, 0 < q.2 ∧ (addrOf q.1, q.2) ∈ layoutImage.fixed := fun q hq ↦ by
   have h := List.all_eq_true.mp hck q hq
   split at h

@@ -203,14 +203,14 @@ theorem path_reg (h : NextPre S p n R m0) {sz : Nat} (h0 : 0 < sz) (hs : sz ≤ 
       omega
 
 /-- The registers of the body, as the walks name them. -/
-theorem Bs.regs [Kraken.Labels] (h : Bs S m0 m) {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem Bs.regs [Host] (h : Bs S m0 m) {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) :
     AllOf (fun v : Reg64 × Sym ↦ m.regs.get64 v.1 = v.2.eval E) body :=
   ⟨h.rsp.trans (hE.ptr (r := 0) (o := 8) rfl rfl).symm, h.rbp.trans (hE.ptr (r := 0) (o := 120) rfl rfl).symm,
     h.rbx.trans (hE.ptr0 (r := 1) rfl).symm, h.r14.trans (hE.ptr0 (r := 2) rfl).symm, trivial⟩
 
 /-- The body's state at a leaf that keeps its registers. -/
-theorem Bs.leaf [Kraken.Labels] {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem Bs.leaf [Host] {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) {L : SState} {m1 : MachineData} (hm : Match E L m1)
     (h1 : In S 128 (NextG m0) rs kp m0 m1) (q1 : L.reg .rsp = some (.ptr 0 8)) (q2 : L.reg .rbp = some (.ptr 0 120))
     (q3 : L.reg .rbx = some (.ptr 1 0)) (q4 : L.reg .r14 = some (.ptr 2 0)) : Bs S m0 m1 where
@@ -221,7 +221,7 @@ theorem Bs.leaf [Kraken.Labels] {E : Env} {Rs : List (BitVec 64 × Nat)}
   r14 := hE.ptrR hm (r := 2) rfl q4
 
 /-- `self` at a leaf that writes no more of it than the back's state. -/
-theorem Cp.leaf [Kraken.Labels] (h : Cp m0 p len R m) {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem Cp.leaf [Host] (h : Cp m0 p len R m) {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) {L : SState} {m1 : MachineData} (hm : Match E L m1)
     (hw : ((List.range 59).all fun i ↦ i == 57 || findWrite 2 i L.mem == none) = true) : Cp m0 p len R m1 := by
   have hn : ∀ o k, (o + k ≤ 57 ∨ 58 ≤ o) → o + k ≤ 59 → ∀ i < k, findWrite 2 (o + i) L.mem = none :=
@@ -235,7 +235,7 @@ theorem Cp.leaf [Kraken.Labels] (h : Cp m0 p len R m) {E : Env} {Rs : List (BitV
     hE.wordKeep hm (r := 2) rfl (by decide) (hn 58 1 (by decide) (by decide)) h.root⟩
 
 /-- `self` at a leaf that writes its length. -/
-theorem Cp.cut [Kraken.Labels] (h : Cp m0 p len R m) {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem Cp.cut [Host] (h : Cp m0 p len R m) {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) {L : SState} {m1 : MachineData} (hm : Match E L m1) {v : Sym}
     {len' : Nat} (hw : ((List.range 59).all fun i ↦ i == 57 || (8 ≤ i && i < 16) || findWrite 2 i L.mem == none) = true)
     (hv : ∀ i < 8, findWrite 2 (8 + i) L.mem = some (v, i)) (hl : (v.eval E).toNat = len') : Cp m0 p len' R m1 := by
@@ -258,7 +258,7 @@ theorem Cp.comps (h : Cp m0 p len R m) : CompsAt m.dmem (reg m0 .rsi) p len 1 R 
   exact ⟨h1, h.len, h.front, h.root⟩
 
 /-- **The first byte of the result copied from the callee's**, in a walk that copies it. -/
-theorem out_copied [Kraken.Labels] {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem out_copied [Host] {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) {L : SState} {m1 : MachineData} (hm : Match E L m1) {t : Nat}
     (ht : ((Sym.load 0 24 8).eval E).toNat % 256 = t) (hw : findWrite 1 0 L.mem = some (.load 0 24 8, 0)) :
     WordAt m1.dmem (reg m0 .rdi) 1 t := by

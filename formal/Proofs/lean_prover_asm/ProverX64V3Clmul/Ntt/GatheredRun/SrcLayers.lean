@@ -133,7 +133,7 @@ theorem envOW_acc {κ : SrcKind} {y : GJob κ} {d : MachineData} {ro : List Nat}
 
 omit [Host] in
 /-- A word of the frame, as the code reads it around a call. -/
-theorem envOW_load [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : MachineData} {ro : List Nat} {ret : BitVec 64}
+theorem envOW_load [Host] {κ : SrcKind} {y : GJob κ} {d : MachineData} {ro : List Nat} {ret : BitVec 64}
     {o v : Nat} (h : WordAt d.dmem (fr m0 o) 8 v) : (envOW y m0 d ro ret).load 0 (48 + o) 8 = BitVec.ofNat 64 v :=
   ProverX64V3Clmul.Trace.eval_load (by
     show WordAt d.dmem (fr m0 0 - 48#64 + BitVec.ofNat 64 (48 + o)) 8 v

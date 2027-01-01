@@ -28,7 +28,7 @@ open ProverAsm.Contract.Commit.Merkle (absorbTables)
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S T : Nat} {R : BitVec 64 → Prop}
+variable [Host] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S T : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m m0 : MachineData} {sc : Scratches}
 
 /-- The regions of the image that `ImageSource` speaks of: `absorb`'s tables but `keccak_f`'s round constants, the GOT

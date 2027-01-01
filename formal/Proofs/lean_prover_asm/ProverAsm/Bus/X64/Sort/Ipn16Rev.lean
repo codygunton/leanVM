@@ -167,7 +167,7 @@ theorem add_lit (v : BitVec 64) (a c : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `v + 16 n`, as the code computes it. -/
 theorem ev_endS {v : BitVec 64} {n : Nat} (h5 : E.vars 5 = v) (h4 : E.vars 4 = BitVec.ofNat 64 n)

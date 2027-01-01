@@ -69,7 +69,7 @@ sym_walk wCopy := run code (jumpTable code) [] copy.i copy.S
 sym_walk wFin := run code (jumpTable code) [] fin.i fin.S
 
 /-- `write_str`'s precondition: a writer's, RDI the header, the `bs` at RSI, RDX of them. -/
-structure WStrPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure WStrPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop where
   w : WPre rt S σ L a b m
   rdi : reg m .rdi = a
@@ -79,7 +79,7 @@ structure WStrPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- A cut's facts: the `String` `b` holds the text of the entry's, the length in ghost 20 if `len`, room for the bytes
 if `room`, else no room; the bytes behind the text if `done`; the capacity's bound. -/
-def PP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b0 : SBuf)
+def PP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (b0 : SBuf)
     (bs : List UInt8) (m0 : MachineData) (len room pos done : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ b, b.text = b0.text ∧ Run rt σ0 L a b0 m0 σ b d ∧ (len = true → (g 20).toNat = b0.text.length) ∧
     (room = true → b0.text.length + bs.length ≤ b.cap) ∧ (pos = true → 0 < bs.length) ∧
@@ -167,7 +167,7 @@ theorem load_hdr {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
 
 omit [Host] [View] in
 /-- `ja` after `cap - len` against the byte count. -/
-theorem ja_spec [Kraken.Labels] {env : Env} {c l n : Nat} (hc : (env.load 1 0 8).toNat = c)
+theorem ja_spec [Host] {env : Env} {c l n : Nat} (hc : (env.load 1 0 8).toNat = c)
     (hl : (env.load 1 16 8).toNat = l) (hn : (env.vars 3).toNat = n) (hle : l ≤ c) {v : Bool}
     (h : (SBool.and (.not (.cmp .ult .W64 (.var 3) (.bin .sub .W64 (.load 1 0 8) (.load 1 16 8))))
       (.not (.cmp .eq .W64 (.var 3) (.bin .sub .W64 (.load 1 0 8) (.load 1 16 8))))).eval env = v) :

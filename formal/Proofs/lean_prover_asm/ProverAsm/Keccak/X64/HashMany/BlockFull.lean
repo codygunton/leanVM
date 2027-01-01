@@ -37,7 +37,7 @@ def expS (i j : Nat) : Sym :=
   else .var (200 + 4 * i + j)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- State `j` before the 4-way Keccak-f of block `b` of group `G`: the block XORed into the state
 the first `b` blocks absorbed. -/

@@ -78,7 +78,7 @@ def Done [Host] (k b n p0 : Nat) (st : MachineState) : Prop :=
       ∀ q : BitVec 64, q.toNat = b + i → st.data.dmem.get? q = some 32)
 
 /-- **What the search starts from**: the slice of `n` bytes at `b`, readable, and the constants. -/
-structure Ctx [Kraken.Labels] (b n : Nat) (m : MachineData) : Prop where
+structure Ctx [Host] (b n : Nat) (m : MachineData) : Prop where
   hb : (reg m .r12).toNat = b
   hn : (reg m .r15).toNat = n
   rd : Rd m.dmem (reg m .r12) n
@@ -92,7 +92,7 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {b n : Nat} {m m' : MachineData} (h : Ctx b n m) (hk : Kp cl m m') : Ctx b n m' := by
+theorem Ctx.kp [Host] {b n : Nat} {m m' : MachineData} (h : Ctx b n m) (hk : Kp cl m m') : Ctx b n m' := by
   have h1 := hk.regs .r12 rfl
   have h2 := hk.regs .r15 rfl
   exact ⟨by rw [h1]; exact h.hb, by rw [h2]; exact h.hn, by rw [h1, hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs⟩

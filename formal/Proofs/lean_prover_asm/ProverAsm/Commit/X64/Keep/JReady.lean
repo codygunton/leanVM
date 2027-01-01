@@ -41,7 +41,7 @@ theorem eq_of_inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
   bv_omega
 
 /-- `transform`'s regions at `commit_keeping`'s call (`TransformPre`'s) are `callRegions`. -/
-theorem callRegions_eq [Kraken.Labels] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
+theorem callRegions_eq [Host] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
     (keepArgs m0 msg b w buf).regions (frameAt m0 480) (frameAt m0 1712) ev tb ++
       ProverAsm.Statement.tableRegions transformTables = callRegions m0 msg buf (8 * winWords m0 b) ev tb :=
   List.append_assoc _ _ _

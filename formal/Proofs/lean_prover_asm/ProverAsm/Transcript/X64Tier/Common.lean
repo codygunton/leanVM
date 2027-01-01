@@ -45,7 +45,7 @@ theorem not_inRange_of_apart {a b : BitVec 64} {n m i : Nat} (h : Apart a n b m)
 
 /-- A byte of the `n` bytes at offset `o` of region `r`, within its first `hi` bytes, is in the
 range `(r, 0, hi)`. -/
-theorem inLim_of_inRange_off [Kraken.Labels] {env : Env} {r hi o n : Nat} {b : BitVec 64} {sz : Nat}
+theorem inLim_of_inRange_off [Host] {env : Env} {r hi o n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hnw : NoWrap b hi) (hle : o + n ≤ hi) {a : BitVec 64}
     (h : InRange (b + BitVec.ofNat 64 o) n a) : InLim env [(r, 0, hi)] a := by
   unfold NoWrap at hnw
@@ -76,7 +76,7 @@ theorem InRange.mono {b a : BitVec 64} {n m : Nat} (h : InRange b n a) (hnm : n 
   omega
 
 /-- A byte apart from a region's bytes is in none of its ranges. -/
-theorem not_inLim_of_apart [Kraken.Labels] {env : Env} {r hi : Nat} {b : BitVec 64} {sz : Nat}
+theorem not_inLim_of_apart [Host] {env : Env} {r hi : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hhi : hi ≤ sz) (hnwb : NoWrap b sz) {a : BitVec 64}
     {n : Nat} (hap : Apart a n b sz) (hnw : NoWrap a n) {i : Nat} (hin : i < n) :
     ¬InLim env [(r, 0, hi)] (a + BitVec.ofNat 64 i) := fun h =>
@@ -390,7 +390,7 @@ theorem ofBytes_range (f : Nat → UInt8) : ∀ n,
     ring
 
 /-- **A word the environment loads**: its value is the word of its 8 bytes (`wordOf`). -/
-theorem load_toNat_wordOf [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load_toNat_wordOf [Host] (env : Env) (r off : Nat) :
     (env.load r off 8).toNat = ProverAsm.Runtime.wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8 := by
   unfold Env.load ProverAsm.Runtime.wordOf
   rw [ofBytes_natCast, BitVec.ofInt_natCast, BitVec.toNat_ofNat, ofBytes_range]
@@ -409,7 +409,7 @@ theorem load_toNat_wordOf [Kraken.Labels] (env : Env) (r off : Nat) :
   rw [addr_add]
 
 /-- A word in memory, as the environment loads it. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load_of_wordAt [Host] {env : Env} {r off v : Nat}
     (h : ProverAsm.Runtime.WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 8 v) :
     env.load r off 8 = BitVec.ofNat 64 v := by
   apply BitVec.eq_of_toNat_eq
@@ -418,7 +418,7 @@ theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
   exact BitVec.isLt _
 
 /-- **The word of the bytes of a value** is the value. -/
-theorem wordAt_of_bytes [Kraken.Labels] {d : DataMem} {a w : BitVec 64}
+theorem wordAt_of_bytes [Host] {d : DataMem} {a w : BitVec 64}
     (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf w i)) :
     ProverAsm.Runtime.WordAt d a 8 w.toNat := by
   refine ⟨fun i hi => by rw [h i hi]; rfl, ?_⟩
@@ -442,7 +442,7 @@ theorem wordAt_of_bytes [Kraken.Labels] {d : DataMem} {a w : BitVec 64}
 /-! ## The state's tag and count -/
 
 /-- The tag of a state with no challenge waiting, as the environment loads it: zero. -/
-theorem load_tag [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
+theorem load_tag [Host] {env : Env} {r : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r) s) (hg : s.ground = none) : env.load r 0 8 = 0 := by
   obtain ⟨B, hB, hat⟩ := h
   have h8 : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 0) (B.take 8) := fun i hi => by
@@ -454,7 +454,7 @@ theorem load_tag [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
 
 /-- The count of a state `o` bytes into region `r`, as the environment loads it: the number of
 waiting scalars. -/
-theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
+theorem load_count_at [Host] {env : Env} {r o : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r + BitVec.ofNat 64 o) s) :
     env.load r (o + 232) 8 = BitVec.ofNat 64 s.pending.length := by
   obtain ⟨B, hB, hat⟩ := h
@@ -464,7 +464,7 @@ theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
   rfl
 
 /-- The count of a state, as the environment loads it: the number of waiting scalars. -/
-theorem load_count [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
+theorem load_count [Host] {env : Env} {r : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r) s) : env.load r 232 8 = BitVec.ofNat 64 s.pending.length :=
   load_count_at (o := 0) (by rw [BitVec.add_zero]; exact h)
 
@@ -490,7 +490,7 @@ theorem observed_duplexed {s : Sponge} (h : s.pending.length = 4) (x : E) :
 /-- **The state's bytes after a scalar is stored** past `c < 4` waiting ones (`stored`: its limbs
 `x0`, `x1`, `x2` and the tag at lane `4 c`, the count `c + 1`): the bytes of the sponge that
 `observe`d it. -/
-theorem stateBytes_stored [Kraken.Labels] {env : Env} {d : DataMem} {a : BitVec 64}
+theorem stateBytes_stored [Host] {env : Env} {d : DataMem} {a : BitVec 64}
     {B : List UInt8} {s : Sponge} {x : E} {c : Nat} {count x0 x1 x2 : Sym}
     (hs : StateBytes B s) (hc : s.pending.length = c) (hc4 : c < 4)
     (hmem : ∀ j < 240, (d.get? (a + BitVec.ofNat 64 j)).getD 0 =
@@ -505,7 +505,7 @@ theorem stateBytes_stored [Kraken.Labels] {env : Env} {d : DataMem} {a : BitVec 
   exact stateBytes_absorb hs x dsObserve
 
 /-- A byte of a word the environment loads from bytes in memory. -/
-theorem byteOf_load_bytes [Kraken.Labels] {env : Env} {r o t : Nat} {bs : List UInt8}
+theorem byteOf_load_bytes [Host] {env : Env} {r o t : Nat} {bs : List UInt8}
     (h : BytesAt env.mem0 (env.base r) bs) (ht : t < 8) (hlen : o + t < bs.length) :
     byteOf (env.load r o 8) t = bs.getD (o + t) 0 := by
   rw [byteOf_load ht (by omega), h (o + t) hlen, List.getD_eq_getElem?_getD,
@@ -514,7 +514,7 @@ theorem byteOf_load_bytes [Kraken.Labels] {env : Env} {r o t : Nat} {bs : List U
 /-- **The state after the scalar's store**, the state `o` bytes into region `r`: the walk stored
 the limbs `x0`, `x1`, `x2` and the tag at lane `4 c` and incremented the count (`stored`); the state
 is the sponge's that `observe`d the scalar. -/
-theorem fsAt_stored_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem fsAt_stored_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WFRo) {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hsz : o + stateSize ≤ sz) {s : Sponge} {x : E} {c : Nat} (hfs : FsAt env.mem0 (b + BitVec.ofNat 64 o) s)
     (hc : s.pending.length = c) (hc4 : c < 4) {x0 x1 x2 : Sym}
@@ -543,7 +543,7 @@ theorem fsAt_stored_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData
 /-- **The state after the scalar's store**: the walk stored the limbs `x0`, `x1`, `x2` and the tag
 at lane `4 c` of the state at region 1 and incremented its count (`stored`); the state is the
 sponge's that `observe`d the scalar. -/
-theorem fsAt_stored [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem fsAt_stored [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WFRo) {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz))
     (hsz : stateSize ≤ sz) {s : Sponge} {x : E} {c : Nat} (hfs : FsAt env.mem0 b s)
     (hc : s.pending.length = c) (hc4 : c < 4) {x0 x1 x2 : Sym}

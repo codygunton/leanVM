@@ -252,7 +252,7 @@ def ListPtrs (c : Ctx) (d : DataMem) (pc : Nat) (hp sp : BitVec 64) : Prop :=
 /-- **The program's sites** (`SitesAt`, which `ExecError::new` reads): their bytes (`sitesFoot`)
 data memory none of the runtime's, of what the loop writes (its regions, `TABLE`'s memory) or of
 the callees' stack. -/
-def SitesOk [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop :=
+def SitesOk [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop :=
   SitesAt d (BitVec.ofNat 64 c.ph.program.toNat) ∧
     ∀ p, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) p → ¬ s.σ.own p ∧
       ¬ InRegions (s.regions c) p ∧ ¬ TableMem s.tb p ∧
@@ -276,7 +276,7 @@ stack), the Keccak steps (`LK.Lanes`); the run's placeholders at `ra` (the prolo
 plan (`Shared`) and the program's sites; the blocks live, the regions pairwise apart, none the
 runtime's or a GOT slot, apart from `TABLE` and the plan's reads, the blocks off the callees'
 stack. -/
-structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
+structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   frame : FrameOk s.σ d c.R c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb
   lookupsOff : ∀ l ∈ lookupLabels, OffTable s.tb [(addrOf l, 16)]
   fp : WordAt d (c.slot 124) 4 s.r.fp
@@ -342,18 +342,18 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
 
 /-- The rows' blocks apart from the empty tables' static groups (`Held.emptyOff`). -/
-theorem Held.rowsEmpty [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+theorem Held.rowsEmpty [Host] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
     ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16 := fun b hb e he ↦ by
   have := H.emptyOff e he b (List.mem_append_right _ (by simp [LS.blocks, hb]))
   unfold Apart at this ⊢; omega
 
 /-- The loop's blocks apart from the read-only data (`Held.regionsRo`). -/
-theorem Held.blocksRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+theorem Held.blocksRo [Host] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
     ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p := fun b hb ↦
   H.regionsRo b (List.mem_append_right _ hb)
 
 /-- The fixed regions past the frame apart from the read-only data (`Held.regionsRo`). -/
-theorem Held.fixedRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+theorem Held.fixedRo [Host] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
     ∀ r ∈ c.fixedRegs.tail, ∀ p, InRange r.1 r.2 p → ¬ SegWalk.RoByte p := fun r hr ↦
   H.regionsRo r (List.mem_append_left _ hr)
 
@@ -361,7 +361,7 @@ theorem Held.fixedRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held 
 machine on its segment for calls with `hS` bytes of stack (and the return slot) (`SegOn`), the
 objects (`Held`), the fixed locals; R15 `free`'s address, which the prologue loads (directive 113)
 and the error exit calls through (`callq *%r15`). -/
-structure On [Kraken.Labels] (c : Ctx) (s : LS) (m : MachineData) : Prop where
+structure On [Host] (c : Ctx) (s : LS) (m : MachineData) : Prop where
   rsp : rspOf m = c.R
   align : c.R.toNat % 16 = 0
   df : m.df = false
@@ -380,7 +380,7 @@ memory and the callees' stack below the frame; the runtime owns only what it own
 unmapped and the old blocks; the blocks swapped (the segment's, the loop's), each new one (and
 `TABLE`'s, if built, and `eb`) handed out; the segment's machine stepped (its memory's g-power
 table kept, its empty tables' static groups old ones); the taken parts' headers kept. -/
-structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
+structure Step [Host] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
     Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt s.σ s'.σ (fun p ↦ InRegions c.fixedRegs p ∨
       SegW c.sa s.h s.mem.seg c.pg c.n p ∨ TableMem s'.tb p ∨

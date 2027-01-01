@@ -35,7 +35,7 @@ def QPA2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Pr
 
 /-- **At a cell's cut** (`CA`, `CB`): `MulMid` at the slot's machine, region 2 (ghost 63) the
 slot's cell, BL whether the cell is not own. -/
-def QC [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
+def QC [Host] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (s0.slot x).2 d ∧ CellAt d.dmem (g 63) (s0.slot x).1 ∧
     low .W8 (g 65) = (if !(s0.own x) then 1#8 else 0#8) ∧ CellIn r s0 x d (g 63)

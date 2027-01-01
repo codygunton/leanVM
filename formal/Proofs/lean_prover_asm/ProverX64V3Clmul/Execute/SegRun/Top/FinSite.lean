@@ -25,7 +25,7 @@ open ProverAsm.Statement.Commit.X64 (PoolReady)
 @[expose] public section
 
 /-- **The words that a dispatch reads and none writes**: the statics, `WORKER_ID` and, with two threads or more, the threads' read-only words. -/
-def FixWord [Kraken.Labels] (F : SiteG) (q : BitVec 64) : Prop := Statics q ∨ InRange F.cell 8 q ∨ (2 ≤ F.T ∧ ThreadRo q)
+def FixWord [Host] (F : SiteG) (q : BitVec 64) : Prop := Statics q ∨ InRange F.cell 8 q ∨ (2 ≤ F.T ∧ ThreadRo q)
 
 end
 

@@ -61,14 +61,14 @@ theorem blockLanes_spec [Host] {k kL : Nat}
     h.imp_right (·.atStop)
 
 /-- Without a slot the entry states are the same. -/
-theorem blockLanesPre_none [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {depth : Nat}
+theorem blockLanesPre_none [Host] {rt : Runtime} {S : Nat} {σ : RtState} {depth : Nat}
     {m : MachineData} (h : BlockLanesIntoPre rt S σ depth m) : BlockLanesPre rt S σ depth none m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, fun r hr i hi ↦
     ⟨h13 r hr i hi, fun ⟨_, hq, _⟩ ↦ by cases hq⟩⟩
 
 /-- Without a slot the return is `BlockLanesIntoPost` and more. -/
-theorem blockLanesIntoPost_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {depth : Nat}
+theorem blockLanesIntoPost_of [Host] {rt : Runtime} {S : Nat} {σ : RtState} {depth : Nat}
     {m m' : MachineData} (h : BlockLanesPost rt S σ depth none m m') :
     BlockLanesIntoPost rt S σ depth m m' := by
   obtain ⟨σ', ptr, cap, hrt, hng, hhole, hlive, hdf, hv, hcap, hfr, hcol, -⟩ := h

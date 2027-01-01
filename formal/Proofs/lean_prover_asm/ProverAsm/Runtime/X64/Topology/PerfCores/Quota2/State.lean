@@ -64,15 +64,15 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' :
+variable [Host] {rt : Runtime} {S d : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' :
   MachineData} {l : JL} {C P E D Q N : BitVec 64} {e : Nat} {ws ws' : List (Nat × BitVec 64)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JL.wk (l : JL) : ∀ q ∈ l.ws, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JL.fsk (l : JL) (m0 : MachineData) : ∀ q ∈ l.fs m0, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   rcases List.mem_cons.mp hq with rfl | hq
   · simp

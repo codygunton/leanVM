@@ -83,7 +83,7 @@ def EndHeld [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (
 - `ready`, `safe`, `mapped`, `hole`: the ready state with `M` and the buffers of `TABLES` that are there, and with `TABLE`, whose bytes `t` names;
 - `image`, `fixed`: the image and the dispatcher's thread-locals are mapped and off the runtime and the heap; the image's fixed bytes are as at the entry;
 - `extra`: more bytes `X` of the program, which are so at the entry, are as there and off the runtime and the heap. -/
-structure ReturnKept [Kraken.Labels] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (R M X : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ : RtState)
+structure ReturnKept [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (R M X : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ : RtState)
     (m : MachineData) : Prop where
   inv : b.rt.Inv σ m.dmem
   live : LiveApart σ m.dmem
@@ -107,7 +107,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {L : List HeapBlock}
+variable [Host] {σ : RtState} {d : DataMem} {L : List HeapBlock}
 
 /-- If all of `L` is live, nothing is added. -/
 theorem track_self (h : ∀ l ∈ L, l ∈ σ.live) : σ.track L = σ := by

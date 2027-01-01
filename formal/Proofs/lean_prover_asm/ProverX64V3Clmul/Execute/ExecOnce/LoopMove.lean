@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.SegRun (Fr)
 public section
 
 section
-variable [Kraken.Labels] {f : Fr} {σ' σ'' : RtState} {old new rest bl bl' : List Region} {d d1 d2 : MachineData}
+variable [Host] {f : Fr} {σ' σ'' : RtState} {old new rest bl bl' : List Region} {d d1 d2 : MachineData}
 
 /-- The function's blocks matter only as a set. -/
 theorem rtNow_mem (h : f.RtNow σ' bl d) (hb : ∀ b, b ∈ bl' ↔ b ∈ bl) : f.RtNow σ' bl' d :=
@@ -41,7 +41,7 @@ theorem rtNow_apart (h : f.RtNow σ' bl d) {x y : Region} (hx : x ∈ bl) (hy : 
   ProverAsm.Runtime.pairwise_of_mem (fun x y h ↦ by unfold Apart at h ⊢; omega) h.at'.2.1.2.1
     ((h.live x).mpr (.inl hx)) ((h.live y).mpr (.inl hy)) hne
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The live blocks after a call that replaced `old`**, at most one block, by `new`. -/
 theorem swap_live (hold : old.length ≤ 1) (hd : ProverAsm.Runtime.LiveDisjoint σ')
     (hpos : ∀ b ∈ old, 0 < b.2) (h : σ''.live.Perm (new ++ old.foldl List.erase σ'.live)) :
@@ -112,7 +112,7 @@ theorem rtNow_swap (he : f.Ok) (hrt : f.RtNow σ' (old ++ rest) d1) (hk : f.Keep
         exact ⟨hh.elim .inl fun h ↦ .inr (.inl h), (h3 i hi).2.1, he.not_scratchRet_of_heapish hh⟩
     · exact keep b (List.mem_append_right _ hb) hl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The new block is none of the function's others.** -/
 theorem swap_nodup (hold : old.length ≤ 1) (hnew : new.length ≤ 1) (hd : ProverAsm.Runtime.LiveDisjoint σ'')
     (hlive : σ''.live.Perm (new ++ old.foldl List.erase σ'.live)) (hpos : ∀ b ∈ rest, 0 < b.2)

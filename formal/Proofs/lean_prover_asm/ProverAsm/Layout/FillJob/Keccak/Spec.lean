@@ -156,7 +156,7 @@ def StepOk (fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop)
 
 omit [Host] in
 /-- A start ghost of a frame word `o(%rsp)` is the word the start holds there. -/
-theorem startG_word [Kraken.Labels] (y : FillEnv) (m0 : MachineData) {x : Nat} (hx : 1000 ≤ x) :
+theorem startG_word [Host] (y : FillEnv) (m0 : MachineData) {x : Nat} (hx : 1000 ≤ x) :
     startG y m0 x = BitVec.ofNat 64 (wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 (8 * (x - 1000))) 8) := by
   simp only [startG, show ¬ x < 18 by omega, hx, ↓reduceIte]
 

@@ -123,7 +123,7 @@ structure At (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (
   op : OpenL C P.L.guard P.tb n mL o.data
 
 /-- **The site at the opening** (`xopenCtx` for `P.cert`), its slot `F + 8` `IN_TASK`'s address. -/
-def ctx [Kraken.Labels] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
+def ctx [Host] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
   { xopenCtx C Sd P.cert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
 
 end

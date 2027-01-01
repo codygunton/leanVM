@@ -42,7 +42,7 @@ structure Fn where
   m : MachineData
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The contract's precondition. -/
 def Fn.Pre (c : Fn) : Prop :=
@@ -80,7 +80,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn}
+variable [Host] {c : Fn}
 
 /-- The precondition's `RegionsRo`. -/
 theorem Fn.Pre.regionsRo (h : c.Pre) : RegionsRo c.σ c.m c.S c.rw Fn.ro := by
@@ -170,7 +170,7 @@ theorem Fn.Pre.nLog_lt (h : c.Pre) : c.sh.nLog < 60 := by
   have h3 : 25 * 2 ^ c.sh.nLog ≤ c.col.size := h25
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of a table. -/
 theorem wordAt_table {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) {o v : Nat} (hv : v < 256 ^ 8)
     (hb : ∀ i < 8, bs[o + i]? = some (UInt8.ofNat (v / 256 ^ i))) : WordAt d (a + BitVec.ofNat 64 o) 8 v := by
@@ -180,12 +180,12 @@ theorem wordAt_table {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesA
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, he] at this
   exact this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pool_mem (i : Nat) (h : i < fromCommittedPools.length) :
     ((fromCommittedPools[i]).1, (fromCommittedPools[i]).2) ∈ fromCommittedTables :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem h))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pools_bytes : ∀ q ∈ Head.poolVals, ∃ bs, (q.1, bs) ∈ fromCommittedTables ∧ q.2.2 < 256 ^ 8 ∧
     ∀ i < 8, bs[q.2.1 + i]? = some (UInt8.ofNat (q.2.2 / 256 ^ i)) := by
   intro q hq
@@ -198,7 +198,7 @@ theorem pools_bytes : ∀ q ∈ Head.poolVals, ∃ bs, (q.1, bs) ∈ fromCommitt
   · exact ⟨_, pool_mem 4 (by decide), by decide, by decide +kernel⟩
   · exact ⟨_, pool_mem 5 (by decide), by decide, by decide +kernel⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem labR_tables : ∀ q ∈ Head.labR.tail, q = (topologyLabel, 20) ∨ q = (poolLabel, 12) ∨
     ∃ bs, (q.1, bs) ∈ fromCommittedTables ∧ bs.length = q.2 := by
   intro q hq
@@ -213,7 +213,7 @@ theorem labR_tables : ∀ q ∈ Head.labR.tail, q = (topologyLabel, 20) ∨ q = 
   · exact .inl rfl
   · exact .inr (.inl rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The tables of `block_lanes_into`** are among the function's. -/
 theorem tabs_sub {t : Label × List UInt8} (h : t ∈ BlockLanes.Into.tabs) : t ∈ fromCommittedTables := by
   simp only [BlockLanes.Into.tabs, fromCommittedTables, List.mem_append] at *

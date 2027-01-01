@@ -146,7 +146,7 @@ theorem pa_of [Kraken.Labels] {σ' : List (Nat × Sym)} (hv : ∀ i < 8, elAt E 
   exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **`cb`'s ghosts** from the next two comparisons, at a cut with `ca`'s. -/
-theorem pb_of [Kraken.Labels] {σ' : List (Nat × Sym)} (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default)
+theorem pb_of [Host] {σ' : List (Nat × Sym)} (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default)
     {i0 : Nat} (hi0 : i0 ≤ 4)
     (h18 : E.vars 18 = BitVec.ofNat 64 (16 * (k1 lt (grp xs i0)).toNat))
     (h19 : E.vars 19 = BitVec.ofNat 64 (16 * (!k1 lt (grp xs i0)).toNat))
@@ -203,7 +203,7 @@ theorem c5E_eq (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default) {i0 : Nat
 
 /-- **The four `sort4_stable` writes**, at a cut with `cb`'s ghosts: the group's run, from byte `o` of the
 scratch. -/
-theorem copy_run [Kraken.Labels] {Sy : SState} {d' : MachineData} (hm : Match E Sy d') {o : Nat}
+theorem copy_run [Host] {Sy : SState} {d' : MachineData} (hm : Match E Sy d') {o : Nat}
     (hc : CopyRun lt Sy o) {b : BitVec 64} (hb : E.regions[3]? = some (b, 128)) (ho : o + 64 ≤ 128)
     (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default) {i0 : Nat} (hi0 : i0 ≤ 4)
     (h22 : E.vars 22 = BitVec.ofNat 64 (16 * (i0 + jMin lt (grp xs i0))))
@@ -285,7 +285,7 @@ kept, so a fact `X` of it holds on. -/
 theorem ab_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S) {i0 o iA iB : Nat}
     (ho : o = 16 * i0) (hi0 : i0 ≤ 4) {S0 : SState}
     (hE : Edge W.code W.jt (cuts s) (W.σB o) (ca s iA o) (cb s iB o) 4 [] S0)
-    (hsig : ∀ [Kraken.Labels] (E : Env), SigB M.lt (W.σB o) E i0) {X : DataMem → Prop}
+    (hsig : ∀ [Host] (E : Env), SigB M.lt (W.σB o) E i0) {X : DataMem → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : ∀ g d, P g d → PA M.lt rt σ xs i0 g d ∧ X d.dmem)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 40 NoOut (Wr m0) (ca s iA o) P g st)
     (hX : ∀ d', SameOutside st.data.dmem d' (Fr m0) → X d') :

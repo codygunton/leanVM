@@ -40,7 +40,7 @@ theorem lw_basis (w : Nat) :
   ⟨lane_basis w 0, lane_basis w 1, lane_basis w 2⟩
 
 /-- **The basis element's limb index**, `w >> 6 < 3`. -/
-theorem limbS_lt [Kraken.Labels] {env : Env} {w : Nat} (h112 : env.vars 112 = BitVec.ofNat 64 w) (hw : w < 192) :
+theorem limbS_lt [Host] {env : Env} {w : Nat} (h112 : env.vars 112 = BitVec.ofNat 64 w) (hw : w < 192) :
     (limbS.eval env).toNat < 3 := by
   show (BinOp.apply .shr .W64 (env.vars 112) (BitVec.ofNat 64 6)).toNat < 3
   rw [shr64 _ (by decide), h112, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),

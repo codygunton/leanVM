@@ -53,7 +53,7 @@ def e314883Prog : Program := ⸨prog|
   vpxor %xmm4, %xmm5, %xmm4
   vpxor %xmm4, %xmm6, %xmm4⸩
 
-theorem e314883_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
+theorem e314883_spec [Host] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b c : F192)
     (h0 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1)
     (h1 : s.zmms.get (⸨reg| %xmm3 ⸩) = pair (a.c0 ^^^ a.c2) (a.c1 ^^^ a.c2))

@@ -261,7 +261,7 @@ theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
 end
 
 omit [Host] in
-theorem m_e [Kraken.Labels] (hh : reg m0 .rdi = a) :
+theorem m_e [Host] (hh : reg m0 .rdi = a) :
     Match (E m0 m0 [(a, 128)] 0) eS m0 :=
   match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨((frame_rsp (m0 := m0) (m := m0) (rest := [(a, 128)]) (hF.P + 8) 0).trans (BitVec.add_zero _)).symm,

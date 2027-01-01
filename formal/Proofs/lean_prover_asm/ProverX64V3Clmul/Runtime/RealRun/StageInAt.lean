@@ -30,7 +30,7 @@ def skipSb (s : Stop) : ProverAsm.Model.KeccakGkr.Clmul.SkipBlock where
 def skipBlock (s : Stop) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (wordVal s (skipBlk s + BitVec.ofNat 64 (8 * i)) 8)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Closure1's read-only constants' bytes. -/
 def skipConstR : List (BitVec 64 × Nat) := lcpiNs.map (fun n ↦ (addrOf (lcpi n), (lcpiBytes n).length)) ++ (List.range 2).map fun t ↦ (addrOf (skipJt t), 16)

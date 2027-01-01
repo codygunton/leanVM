@@ -117,7 +117,7 @@ def C0 : LibCalls (WLib Th) where
 /-! ## A call's frame, its agreement and its return -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {l : Label} {R W Rel : MachineData → BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {l : Label} {R W Rel : MachineData → BitVec 64 → Prop}
   {Pre : MachineData → Prop} {Post : WLib Th → MachineData → MachineData → Prop}
 
 theorem libCallAt_mono {g : WLib Th} {st : MachineState} {P Q : WLib Th → MachineState → Prop}
@@ -277,7 +277,7 @@ theorem libCallAt_retM {g g' : WLib Th} {st : MachineState} {P : WLib Th → Mac
       revert hn this
       cases d.get? q <;> cases st.data.dmem.get? q <;> simp, hdf, hP⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out stays one in a memory that has the library's bytes and `Old` of the return. -/
 theorem handed_tr {g g' : WLib Th} {Old F : BitVec 64 → Prop} {a0 : DataMem} {m' : MachineData} {p : BitVec 64}
     {n : Nat} (hOld : ∀ q, Old q → F q) (h : Handed C0 WLib.B Old g g' m' p n) :
@@ -293,7 +293,7 @@ end
 /-! ## The entries apart -/
 
 section
-variable [Kraken.Labels] {A : AllocEntries}
+variable [Host] {A : AllocEntries}
 
 set_option hygiene false in
 /-- Two entries of `startHeapAddrs` are apart, `hd` being its `Nodup`. -/
@@ -545,14 +545,14 @@ abbrev retSt (A : AllocEntries) (st : MachineState) : MachineState :=
 /-- `d` with the byte at `q` set to `v`, if it is data memory. -/
 def putIf (d : DataMem) (q : BitVec 64) (v : UInt8) : DataMem := if (d.get? q).isSome then d.insert q v else d
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_putIf_ne {d : DataMem} {q x : BitVec 64} {v : UInt8} (h : x ≠ q) : (putIf d q v).get? x = d.get? x := by
   unfold putIf
   split
   · simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, beq_iff_eq, Ne.symm h, ite_false]
   · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_putIf (d : DataMem) (q x : BitVec 64) (v : UInt8) :
     ((putIf d q v).get? x).isSome = (d.get? x).isSome := by
   by_cases hx : x = q
@@ -563,7 +563,7 @@ theorem isSome_putIf (d : DataMem) (q x : BitVec 64) (v : UInt8) :
     · rfl
   · rw [get?_putIf_ne hx]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_putIf_self {d : DataMem} {q : BitVec 64} {v : UInt8} (h : (d.get? q).isSome) :
     (putIf d q v).get? q = some v := by
   unfold putIf
@@ -576,19 +576,19 @@ def setErrno (e : BitVec 64) (d : DataMem) : DataMem :=
   putIf (putIf (putIf (putIf d (e + BitVec.ofNat 64 0) 12) (e + BitVec.ofNat 64 1) 0) (e + BitVec.ofNat 64 2) 0)
     (e + BitVec.ofNat 64 3) 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_out {e x : BitVec 64} {d : DataMem} (h : ¬ InRange e 4 x) : (setErrno e d).get? x = d.get? x := by
   have hne : ∀ j < 4, x ≠ e + BitVec.ofNat 64 j := fun j hj hx ↦ h (hx ▸ inRange_add hj (by decide))
   unfold setErrno
   rw [get?_putIf_ne (hne 3 (by omega)), get?_putIf_ne (hne 2 (by omega)), get?_putIf_ne (hne 1 (by omega)),
     get?_putIf_ne (hne 0 (by omega))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_isSome (e x : BitVec 64) (d : DataMem) : ((setErrno e d).get? x).isSome = (d.get? x).isSome := by
   unfold setErrno
   simp only [isSome_putIf]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_enomem {e : BitVec 64} {d : DataMem} (h : (d.get? e).isSome) : (setErrno e d).get? e = some 12 := by
   have h0 : e + BitVec.ofNat 64 0 = e := by simp
   unfold setErrno
@@ -757,27 +757,27 @@ theorem errno_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machin
 abbrev futexF (rt : Runtime) (W : MachineData → BitVec 64 → Prop) (st : MachineState) (q : BitVec 64) : Prop :=
   libRd rt futexRd st.data q ∨ libWr rt W st.data q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte among the `n` from `a` of a footprint's region, by its index. -/
 theorem in_of_lt {a : BitVec 64} {n j : Nat} (hj : j < n) (hn : n ≤ 2 ^ 64) : InRange a n (a + BitVec.ofNat 64 j) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem futexRd_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q) :
     ∀ j < 8, st.data.dmem.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) =
       d.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) :=
   fun j hj ↦ hag _ (.inl (.inr (in_of_lt hj (by decide))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wakePre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
     (h : FutexWakeArgs st.data) : FutexWakeArgs { st.data with dmem := d } :=
   ⟨h.1, h.2.1, h.2.2.1, mapped_tr h.2.2.2 (futexRd_tr hag)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem waitPre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
     (h : FutexWaitPre st.data) : FutexWaitPre { st.data with dmem := d } := by
@@ -788,7 +788,7 @@ theorem waitPre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st :
 /-- The caller's footprint of a futex call: the thread's `errno` word. -/
 abbrev errW (off tb : BitVec 64) : MachineData → BitVec 64 → Prop := fun _ ↦ InRange (tb + off) 4
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `errno` word's facts survive the merge of the return's footprint bytes into the old memory. -/
 theorem errno_merge {rt : Runtime} {off tb : BitVec 64} {g g' : WLib Th} {st : MachineState} {d : DataMem}
     {m' : MachineData} (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
@@ -873,11 +873,11 @@ theorem wait_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machine
 /-! ## The witness's futex -/
 
 /-- At `syscall`'s entry with a futex wake's operation. -/
-def WakeAt [Kraken.Labels] (st : MachineState) : Prop :=
+def WakeAt [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! "syscall" ∧ ¬ MemPc st.pc ∧ (reg st.data .rdi).toNat = 202 ∧ (reg st.data .rdx).toNat = 129
 
 /-- At `syscall`'s entry with a futex wait's operation. -/
-def WaitAt [Kraken.Labels] (st : MachineState) : Prop :=
+def WaitAt [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! "syscall" ∧ ¬ MemPc st.pc ∧ (reg st.data .rdi).toNat = 202 ∧ (reg st.data .rdx).toNat = 137
 
 open Classical in

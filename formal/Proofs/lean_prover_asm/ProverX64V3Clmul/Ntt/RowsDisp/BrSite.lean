@@ -65,7 +65,7 @@ theorem Call.Reads.out {O : BitVec 64 → Prop} (hp : Pre X c) (hO : OutOk c O) 
 
 omit [Host] in
 /-- `SCRATCH`'s `tls_index` in a memory that agrees on it. -/
-theorem tlsIndex_agree [Kraken.Labels] {a : BitVec 64} {d d' : DataMem} (h : TlsIndexAt d a)
+theorem tlsIndex_agree [Host] {a : BitVec 64} {d d' : DataMem} (h : TlsIndexAt d a)
     (hag : ∀ q, InRange a 16 q → d'.get? q = d.get? q) : TlsIndexAt d' a :=
   ⟨fun i hi => by rw [hag _ (ProverAsm.Runtime.inRange_ofLt hi)]; exact h.1 i hi, h.2.1,
     h.2.2.of_agree fun i hi => hag _ (LocalJob.inRange_add (k := 8) (n := 16) (by omega) (by decide))⟩

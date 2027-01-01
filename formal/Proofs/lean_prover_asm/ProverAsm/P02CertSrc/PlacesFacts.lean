@@ -34,7 +34,7 @@ theorem toNat_i64 {a : Nat} (h : a < 2 ^ 64) : (Int64.ofNat a).toBitVec.toNat = 
 theorem tableAlignOld_eq : tableAlignOld = OldElf.tableAlign := rfl
 
 /-- **`h_places`**, for any host that labels the layout's addresses `Int64.ofNat a`. -/
-theorem linkedPlaces_of_nat [Kraken.Labels] {A : Label → Option Nat}
+theorem linkedPlaces_of_nat [Host] {A : Label → Option Nat}
     (hlab : ∀ l a, A l = some a → Kraken.label! l = Int64.ofNat a) (hA : ∀ l a, A l = some a → a < 2 ^ 64)
     (h : PlacesNat A (pinnedRelro ++ pinnedTargets) pinnedData) : Frozen.LinkedPlaces where
   near t ht l hl := by

@@ -80,7 +80,7 @@ theorem MHalf.wf_facts {h : MHalf} (hw : h.wfB = true) :
   exact ⟨⟨hw.1.1.1.1, hw.1.1.1.2.1⟩, hw.1.1.2, hw.1.2, hw.2⟩
 
 /-- **The half's registers after a leaf** that keeps them. -/
-theorem MRegs.of_leaf [Kraken.Labels] {c : MCtx} {h : MHalf} {x y : UInt32} {st st' : MachineData}
+theorem MRegs.of_leaf [Host] {c : MCtx} {h : MHalf} {x y : UInt32} {st st' : MachineData}
     (R : MRegs c h x y st) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}
     {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}
     (O : OkAt (lenv c.F c.ma 768 st rs ro ret) true 8 h.ck vr rv mem S st') : MRegs c h x y st' :=

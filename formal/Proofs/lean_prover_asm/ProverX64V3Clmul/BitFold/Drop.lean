@@ -59,7 +59,7 @@ def VecOk (σ : RtState) (m : MachineData) (S : Nat) (v : VecBuf) (o : Nat) : Pr
 precondition with `16` more bytes of stack, the calling rule, the vectors' 48 bytes data
 memory the runtime does not own, apart from the stack, and `free`'s GOT slot; the two vectors,
 whose buffers, when their capacities are not zero, are distinct. -/
-def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 : VecBuf)
+def DropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 : VecBuf)
     (m : MachineData) : Prop :=
   RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem (hdrOf m) 48 ∧ NoWrap (hdrOf m) 48 ∧
     Apart (hdrOf m) 48 (rspOf m - BitVec.ofNat 64 (S + 16)) (S + 24) ∧
@@ -75,11 +75,11 @@ def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 : Ve
 
 /-- The regions: the 16 bytes below the entry's RSP and the return address, the vectors, `free`'s
 GOT slot. -/
-def regsOf [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def regsOf [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBelow m0 16, 16 + 8), (hdrOf m0, 48), (gotAddr "free", 8)]
 
 /-- The environment of `m` with the entry `m0`'s regions. -/
-abbrev midEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev midEnv [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m (regsOf m0) (fun _ ↦ 0) ret
 
 /-- The state at entry. -/
@@ -96,12 +96,12 @@ def midS : SState :=
 def capZero (o : Nat) : SBool := .cmp .eq .W64 (.load 1 o 8) (.lit 0)
 
 /-- A byte none of the drop's runs gives back: off its stack, the vectors, and `free`'s GOT slot. -/
-def Off [Kraken.Labels] (m0 : MachineData) (S : Nat) (a : BitVec 64) : Prop :=
+def Off [Host] (m0 : MachineData) (S : Nat) (a : BitVec 64) : Prop :=
   ¬ scratchRet m0 (S + 16) a ∧ ¬ InRange (hdrOf m0) 48 a ∧ ¬ InRange (gotAddr "free") 8 a
 
 /-- After the push: RSP 8 lower, the entry's RBX in the 8 bytes there, nothing else written, and
 the runtime's precondition with `S + 8` bytes. -/
-structure Pushed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) :
+structure Pushed [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) :
     Prop where
   rsp : rspOf mp = rspOf m0 - 8#64
   kept : Kept m0.dmem mp.dmem
@@ -112,7 +112,7 @@ structure Pushed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp 
 /-- **At a test**: RSP 8 below the entry's, RBX the `BitFold`, the direction flag clear, the other
 callee-saved registers the entry's, and the run's effect since the push `mp` a `Frame` that gives
 back `G`, the live blocks `live`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : MachineData)
     (G : BitVec 64 → Prop) (live : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   rsp : rspOf st.data = rspOf m0 - 8#64
   rbx : reg st.data .rbx = reg m0 .rdi
@@ -171,7 +171,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {m0 mp : MachineData} {S : Nat}
+variable [Host] {m0 mp : MachineData} {S : Nat}
 
 /-! ## The facts at entry -/
 

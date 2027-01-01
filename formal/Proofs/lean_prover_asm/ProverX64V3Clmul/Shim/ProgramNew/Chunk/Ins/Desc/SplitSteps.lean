@@ -227,7 +227,7 @@ theorem byteOf0_congr {x y : BitVec 64} (h : x.setWidth 8 = y.setWidth 8) :
   exact this
 
 /-- `sideS`'s low byte is `1`. -/
-theorem sideS_byte [Kraken.Labels] (env : Env) :
+theorem sideS_byte [Host] (env : Env) :
     byteOf (sideS.eval env) 0 = byteOf ((Sym.lit 1).eval env) 0 := by
   show byteOf (UnOp.apply .trunc .W32 (BinOp.apply .merge .W8
     (BinOp.apply .sub .W64 (env.vars 83) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 1))) 0 =

@@ -89,7 +89,7 @@ def W (c : SCtx) (p : BitVec 64) : Prop :=
 def top (c : SCtx) (d : DataMem) : MachineData := { c.m0 with dmem := d }
 
 /-- **The run's bytes that the call takes**: what `SpreadE` asks, and the run's stack, live blocks and GOT slots. The run keeps all its memory (`full`). -/
-structure In [Kraken.Labels] (c : SCtx) : Prop where
+structure In [Host] (c : SCtx) : Prop where
   seg : SegIn c.E c.T c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.m0
   v : Reads c.E (InRange c.vp 24)
   stk : ∀ d q, c.E.Stk q → c.E.Rd d q ∧ c.E.Wr d q
@@ -98,7 +98,7 @@ structure In [Kraken.Labels] (c : SCtx) : Prop where
   full : c.E.Full
 
 /-- The call's precondition. -/
-structure Pre [Kraken.Labels] (c : SCtx) : Prop where
+structure Pre [Host] (c : SCtx) : Prop where
   acc : c.In
   call : SegCallPre c.rt c.T c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   args : SpreadArgs c.σ c.m0 c.T c.sa c.ga c.pgt c.n c.pg c.h c.s c.gh c.tb c.v
@@ -116,7 +116,7 @@ structure St where
 abbrev Ap (a b : Region) : Prop := Apart a.1 a.2 b.1 b.2
 
 /-- **The run from the call to `m`**, with the blocks `tmp` of `spread`'s own. -/
-structure SInv [Kraken.Labels] (c : SCtx) (x : St) (tmp : List Region) (m : MachineData) : Prop where
+structure SInv [Host] (c : SCtx) (x : St) (tmp : List Region) (m : MachineData) : Prop where
   step : BStep c.rt c.T c.σ c.h.blocks c.tb c.W x.σ (x.h.blocks ++ tmp) x.tb c.m0 m
   held : SegHeld x.σ m.dmem c.sa x.h x.s c.pg c.pgt c.ga c.n c.gh x.tb
   kept : Kept c.m0.dmem m.dmem
@@ -133,11 +133,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
 
 /-! ## The entry -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchRet_of_scratch' {m : MachineData} {S : Nat} {p : BitVec 64} (hp : scratch m S p) :
     scratchRet m S p := by
   unfold scratch scratchRet InRange at *
@@ -309,10 +309,10 @@ theorem SInv.callPre (h : SInv c x tmp m) (P : c.Pre) (hr : rspOf m = c.F) :
 
 /-! ## What the run may write -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fixed_apart {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
     {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
-    {tb : Option GPowHdr} [Kraken.Labels] (H : SegHeld σ d sa h s pg pgt ga n gh tb) {r q : Region}
+    {tb : Option GPowHdr} [Host] (H : SegHeld σ d sa h s pg pgt ga n gh tb) {r q : Region}
     (hr : r ∈ (sa, segBytes) :: (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n ∨
       r ∈ gh.blocks s.mem.g) (hq : q ∈ h.blocks) : Ap r q := by
   have hd := H.disj.2
@@ -324,7 +324,7 @@ theorem fixed_apart {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   · exact (List.pairwise_append.1 h1).2.2 r hr q hq
   · exact Hints.apart_symm (h2 q (List.mem_append_right _ hq) r hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_segRegions_iff {sa ga pgt : BitVec 64} {n : Nat} {pg : Nat → BitVec 64} {h : SegHdrs}
     {gh : GPowHdr} {t : GPow} {r : Region} : r ∈ segRegions sa ga pgt n pg h gh t ↔
       (r ∈ (sa, segBytes) :: (ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n ∨ r ∈ gh.blocks t) ∨

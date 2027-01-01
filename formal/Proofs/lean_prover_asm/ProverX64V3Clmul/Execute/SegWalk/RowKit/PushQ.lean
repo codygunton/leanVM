@@ -56,7 +56,7 @@ structure RowFrame (d : DataMem) : Prop where
     WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 (s.2.1 + o)) n v →
     WordAt d (r.c.R + BitVec.ofNat 64 (s.1 + o)) n v
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- After `malloc`. -/
 def qMret (g : Nat → BitVec 64) (d : MachineData) : Prop :=

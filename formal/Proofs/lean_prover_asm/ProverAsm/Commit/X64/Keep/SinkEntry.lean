@@ -27,7 +27,7 @@ open ProverAsm.Contract.Commit ProverAsm.Contract.Commit.Merkle
 @[expose] public section
 
 /-- A read byte is in the environment's word, or in what the sink's code only reads of the linked file. -/
-theorem readAddrs_cases [Kraken.Labels] {m0 : MachineData} {q : BitVec 64} (hq : q ∈ readAddrs m0) :
+theorem readAddrs_cases [Host] {m0 : MachineData} {q : BitVec 64} (hq : q ∈ readAddrs m0) :
     InRange (frameAt m0 296) 8 q ∨ InRegions sinkRo q := by
   obtain ⟨r, hr, hq⟩ := List.mem_flatMap.mp hq
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq

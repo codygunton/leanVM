@@ -168,7 +168,7 @@ def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 
 end
 
 /-- **The new capacity**: `max (2 · cap) 4`, for a capacity below `2^63`. -/
-theorem ncap_spec [Kraken.Labels] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
+theorem ncap_spec [Host] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
     (hc63 : c < 2 ^ 63) : (ncapS.eval env).toNat = max (2 * c) 4 := by
   have hd : (dblS.eval env).toNat = 2 * c := by
     simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,

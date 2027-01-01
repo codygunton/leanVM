@@ -33,28 +33,28 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **At 10562**, back from `free`: the error in the residual, its blocks the temporary ones. -/
-def QX [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QX [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ maxCells < q.base + placedCells q.cc ∧ ∃ eb, ErrG g eb ∧ q.St eb d
 
 /-- **At 10546**, the residual an error: the cells' block and the error's. -/
-def QF [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QF [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ maxCells < q.base + placedCells q.cc ∧
     ∃ eb, ErrG g eb ∧ q.St ((g 47, 16) :: eb) d
 
 /-- **At 7535**, all `n` cells. -/
-def QC [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QC [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧ q.St [(g 47, 16)] d
 
 /-- **At 7550**, back from `malloc(16 n)`. -/
-def QR [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QR [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧
     ((g 54 = 0 ∧ q.St [(g 47, 16)] d) ∨
       (g 54 ≠ 0 ∧ q.St [(g 47, 16), (g 54, 16 * placedCells q.cc)] d))
 
 /-- **At 7823**, the prior words' block. -/
-def QD [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QD [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧ g 54 ≠ 0 ∧
     q.St [(g 47, 16), (g 54, 16 * placedCells q.cc)] d
@@ -65,7 +65,7 @@ public section
 
 /-! ## The walks' tests -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem c44_eval (j : Nat) :
     (SBool.cmp .eq .W32 (.var j) (.lit 1)).eval env = decide (u32v (env.vars j) = 1) := by
@@ -87,7 +87,7 @@ theorem null_eval (j : Nat) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem u32v_trunc (x : BitVec 64) : u32v (UnOp.apply .trunc .W32 x) = u32v x := by
   show (((x.setWidth 32).setWidth 64).setWidth 32).toNat = (x.setWidth 32).toNat
   simp only [BitVec.toNat_setWidth]
@@ -368,7 +368,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A frame pointer's value**: region `0`'s `o + 8`, the frame from `R - 8`. -/
 theorem ptrF {E : Env} {R : BitVec 64} (hb0 : E.base 0 = R - 8#64) (o : Nat) (i : Int)
@@ -379,29 +379,29 @@ theorem ptrF {E : Env} {R : BitVec 64} (hb0 : E.base 0 = R - 8#64) (o : Nat) (i 
 
 theorem eval_not' {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value below `2^64` is its own `toNat` through `BitVec.ofNat 64`. -/
 theorem toNat_ofNat_lt {v : Nat} (h : v < 2 ^ 64) : (BitVec.ofNat 64 v).toNat = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt64 {v : Nat} (h : v < 2 ^ 40) : v < 2 ^ 64 := Nat.lt_of_lt_of_le h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem p2564 : (256 : Nat) ^ 4 = 4294967296 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `ones` is not a word below `2^63`. -/
 theorem ne_ones {x : BitVec 64} (h : x.toNat < 2 ^ 63) : x ≠ ones := fun he ↦ by
   rw [he] at h
   exact absurd h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two words at the same bytes are equal. -/
 theorem wordAt_uniq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v)
     (h' : WordAt d a n v') : v = v' := h.2.symm.trans h'.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The error's ghosts** from the error `ExecError::new` wrote at `528` and the cut's words. -/
 theorem errG_of_new {d : DataMem} {R : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
     {eb : List Region} (hN : NewErrAt d (R + 528#64) f pc eb) (h6 : WordAt d (R + 552#64) 4 6)
@@ -502,7 +502,7 @@ theorem alias_nil [Kraken.Labels] {B : Cut2} (h : B.aliases = []) {P : Sym × Na
     ∀ q ∈ B.aliases, P q := fun _ hq ↦ by rw [h] at hq; cases hq
 
 omit [Host] in
-theorem eval_notB [Kraken.Labels] {env : Env} (b : SBool) :
+theorem eval_notB [Host] {env : Env} (b : SBool) :
     (SBool.not b).eval env = !(b.eval env) := rfl
 
 /-- **Region `4` of a cut with the cells' block** (`(28, 8)` then `(47, 16)` past the base

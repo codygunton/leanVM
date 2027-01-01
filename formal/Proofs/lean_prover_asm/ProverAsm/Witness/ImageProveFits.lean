@@ -128,7 +128,7 @@ theorem prove_fits : Fits proveImageAll (idxAddr proveLabels) (fun _ ↦ 0x4000)
 
 /-- **`LinkOk` holds for Prove's whole image** under labels that put its objects at `idxAddr proveLabels`, the listed
 GOT slots at `G`, and these and the runtime's in `[lo, hi)` below 16 MiB. -/
-theorem prove_linkOk [Kraken.Labels] {G : Label → Nat} {lo hi : Nat} (hhi : hi ≤ 0x1000000)
+theorem prove_linkOk [Host] {G : Label → Nat} {lo hi : Nat} (hhi : hi ≤ 0x1000000)
     (haddr : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l))
     (hslot : ∀ l ∈ (proveImageAll.got ++ proveImageAll.weak) ++ runtimeSyms,
       gotAddr l = BitVec.ofNat 64 (G l) ∧ lo ≤ G l ∧ G l + 8 ≤ hi)

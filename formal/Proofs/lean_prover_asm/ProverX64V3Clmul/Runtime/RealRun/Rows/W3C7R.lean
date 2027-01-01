@@ -102,7 +102,7 @@ def rtPreK (stop : String) : List Premise := [
 /-- The parts of **`ImageRead I σ S areas m`** at the stop, each with its values when it fails: `LinkOk I` (`linkParts`, `linkOk_of`), `FileAt I`
 (`fileParts`, with `LoaderAt`: `fileLoader_of`), each object of `I.fixed` mapped, and each none of the chosen runtime's (`notOwnedB`), off the `S`
 bytes below RSP (`offStackRangeB`: not `scratchRet m S`) and off `areas`. -/
-def imageReadParts [Kraken.Labels] (R : Rec) (s : Stop) (I : ObjImage) (S : Nat) (areas : List (BitVec 64 × Nat)) : List (String × String × Bool) :=
+def imageReadParts [Host] (R : Rec) (s : Stop) (I : ObjImage) (S : Nat) (areas : List (BitVec 64 × Nat)) : List (String × String × Bool) :=
   let bad := fun (ps : List (String × (Unit → Bool))) ↦ ", ".intercalate ((ps.filter (!·.2 ())).map (·.1))
   let unmapped := I.fixed.filter fun r ↦ !mappedAtB s r.1 r.2
   let near := I.fixed.filter fun r ↦ !(notOwnedB R s r.1 r.2 && offStackRangeB s S r.1 r.2 && regionsApartB [r] areas)
@@ -178,7 +178,7 @@ def cutK (K stop : String) (d : Nat) : List Premise := [
   .notChecked s!"{K}.p" "needs the cut's ghosts g and the segment's model (buffers, windows, the runtime along the fragment)"]
 
 /-- `gPowBlocks m.dmem` (`Build/X64.lean`): `TABLES`' two buffers when it is built (its `Once` word `0`). -/
-def gPowBlocksOf [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def gPowBlocksOf [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   let a := addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel
   if wordVal s (a + 48#64) 4 = 0 then (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordVal s (off a (24 * k + 8)) 8), 8 * wordVal s (off a (24 * k)) 8)
   else []
@@ -186,7 +186,7 @@ def gPowBlocksOf [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
 /-- **`PoolPlaced (s.σP R) T pool wp cell sc m.dmem`** (`Contract/Prove/BuildReady.lean`) by its parts, the pool's ghosts of `Pool.lean`: `Shared`
 is `DispatchReads` (`poolRanges`, `dispatchRanges`, `GLOBAL_PANIC_COUNT`) or `WorkerMem` (`workerRanges`); `TlsByte` a worker's `SCRATCH` cell or
 its words (`wordRanges`). -/
-def poolPlacedParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+def poolPlacedParts [Host] (R : Rec) (s : Stop) : List (String × Bool) :=
   let T := s.threadCount; let scr := s.scratches.regions T
   let shared := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
   let ids := (List.range T).map fun w ↦ (s.tbs w + addrOf workerIdDtpoffLabel, 8)

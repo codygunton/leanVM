@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the way from the start `m0` leaves at `m'`**, the runtime at `σ'`, the scratches with `lines`, the proof's
 block `b`. -/

@@ -62,7 +62,7 @@ def weakRt (rt : Runtime) (t r : Nat → BitVec 64) : Runtime where
   inv_tls σ σ' _ h h' i _ _ := ⟨by rw [h.1, h'.1], by rw [h.2.1, h'.2.1]⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the runtime could write from the start on, and what the pool's setup writes. -/
 def WasNew (σ0 : RtState) (tb : BitVec 64) (off : Nat) (gone : List (BitVec 64 × Nat)) (m0 : MachineData)
@@ -121,7 +121,7 @@ theorem mem_movedRt {σ0 σ σ' : RtState} {gone : List (BitVec 64 × Nat)} {l b
   simp only [List.mem_filter, Bool.not_eq_true', decide_eq_false_iff_not]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {tb p wp : BitVec 64} {off n S Si : Nat}
+variable [Host] {rt : Runtime} {σ0 σ σ' : RtState} {tb p wp : BitVec 64} {off n S Si : Nat}
     {gone : List (BitVec 64 × Nat)} {line : BitVec 64 × Nat}
   {m0 m e : MachineData} {d' : DataMem} {q : BitVec 64}
 
@@ -141,10 +141,10 @@ structure Firm (σ0 : RtState) (tb : BitVec 64) (gone : List (BitVec 64 × Nat))
   image : ¬ InRegions (imageRegions proveImage tb) q
   gone : ¬ InRegions gone q
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem writes_sub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem writes_ne : ∀ o ∈ Obj.static (poolLabel, 16) :: spawnObjs, o ≠ .cell (inTaskDtpoffLabel, 1) ∧
     o ≠ .static (gPowTablesLabel, 56) := by
   decide +kernel
@@ -194,7 +194,7 @@ theorem Firm.not_new (h : Firm σ0 tb gone m0 q) : ¬ WasNew σ0 tb off gone m0 
   · exact h.gone hx
   · exact h.image ⟨_, Obj.region (setupObj_in setup_sub_prove (writes_sub ho)), hx⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the start that is data memory, not the runtime's and in no block that may be gone. -/
 theorem not_loose (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ0.own q) (hg : ¬ InRegions gone q) :
     ¬ (σ0.own q ∨ Unm m0 q ∨ InRegions gone q) := by
@@ -365,7 +365,7 @@ theorem Moved.apart : LiveApart (movedRt σ0 σ σ' gone (lineBlock line)) d' :=
   · obtain ⟨h1, h3⟩ := su.run.2.1.2.2 b (mem_movedRt.mp hb).1
     exact ⟨fun i hi ↦ M.some_of_after (h1 i hi), h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lines_empty {i : Nat} (hi : i ≠ 0) (h : 0 < ((setUpScratches σ' off line).lines i).2) : False := by
   unfold setUpScratches at h
   simp only [hi, ite_false] at h

@@ -128,7 +128,7 @@ theorem nTasks_le {n : Nat} (hn : n < 2 ^ 61) : nTasks n < 2 ^ 50 := by
   omega
 
 /-- `(n + 4095) >> 12` is the task count below `2^61`. -/
-theorem tasksS_eval [Kraken.Labels] {env : Env} (hn : (env.vars 26).toNat < 2 ^ 61) :
+theorem tasksS_eval [Host] {env : Env} (hn : (env.vars 26).toNat < 2 ^ 61) :
     tasksS.eval env = BitVec.ofNat 64 (nTasks (env.vars 26).toNat) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 12) = 12 := rfl
   show BinOp.apply .shr .W64 (BinOp.apply .add .W64 (env.vars 26) (BitVec.ofNat 64 4095)) (BitVec.ofNat 64 12) = _
@@ -286,7 +286,7 @@ end
 /-! ## The loop's conditions and counters -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem not_eval (x : SBool) : (SBool.not x).eval env = !(x.eval env) := rfl
 
@@ -423,7 +423,7 @@ theorem regions_rD {B : Cut2} {n : Nat} (hBr : B.rs = rsD ++ [(103, n)]) (g : Na
 
 omit [Host] in
 /-- A byte of `[(rD, 0, n)]` is one of region `rD`'s. -/
-theorem inLim_rD [Kraken.Labels] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.regions[rD]? = some (b, n))
+theorem inLim_rD [Host] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.regions[rD]? = some (b, n))
     (hnw : b.toNat + n ≤ 2 ^ 64) {q : BitVec 64} (hq : InLim env [(rD, 0, n)] q) : InRange b n q := by
   obtain ⟨p, hp, b', sz, hb', h1, h2⟩ := hq
   rw [List.mem_singleton] at hp
@@ -508,7 +508,7 @@ theorem not_inLim0 [Kraken.Labels] {env : Env} {r : Nat} {q : BitVec 64} : ¬ In
 
 omit [Host] in
 /-- **The written words across a walk that writes nothing.** -/
-theorem Done.walk0 [Kraken.Labels] {env : Env} {S' : SState} {d d' : MachineData} {J : Nat} (hD : Done g d J)
+theorem Done.walk0 [Host] {env : Env} {S' : SState} {d d' : MachineData} {J : Nat} (hD : Done g d J)
     (hm : Match env S' d') (hwf : env.WFRo) (h0 : env.mem0 = d.dmem) (hmem : S'.mem = []) : Done g d' J := by
   have hs := hm.sameOutside_within hwf (lim := []) (by unfold writesWithin; rw [hmem]; rfl)
   rw [h0] at hs
@@ -709,7 +709,7 @@ end
 /-! ## The unrolled loop -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A word's `mul_by_g` with the mask of the word before it doubled**: `(x + x)`'s top bit is `mul_by_g x`'s. -/
 theorem pairStep_eval {x y : Sym} (hy : y.eval env = mulByG (x.eval env)) :
@@ -1090,7 +1090,7 @@ end
 /-! ## The seed's arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A ghost an edge does not give is the source's. -/
 theorem gOf_none {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
@@ -1375,7 +1375,7 @@ end
 /-! ## The tasks' loop's head -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The `div`'s test: the 32-bit `div` only for `n < 2^32`. -/
 theorem small_of (h : small26.eval env = true) : (env.vars 26).toNat < 2 ^ 32 := by

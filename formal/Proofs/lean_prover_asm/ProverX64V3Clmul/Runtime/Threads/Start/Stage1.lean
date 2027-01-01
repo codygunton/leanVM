@@ -17,7 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Runtime.LibcWitness (inRange_ofNat eq_add_of_inRange)
 
 /-- The box's 24 bytes are mapped: its three words. -/
-theorem StartBox.mapped [Kraken.Labels] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
+theorem StartBox.mapped [Host] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
     (h : StartBox d box t dp p num) : Mapped d box 24 := fun j hj ↦ by
   by_cases h8 : j < 8
   · exact h.handle.1 j h8

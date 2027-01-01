@@ -83,7 +83,7 @@ theorem errSlot_eq : ∀ g < 6, errSlot g = rowsOff (grpT g) + 8 := by decide
 
 /-- **The error exit's blocks**: without repeats, the loop's, and the loop's others are the Keccak
 steps'. -/
-theorem errFree_facts [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+theorem errFree_facts [Host] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
     (errFree s).Nodup ∧ (∀ x ∈ errFree s, x ∈ s.blocks) ∧
       ∀ b, b ∈ s.lb ↔ b ∈ s.blocks ∧ b ∉ errFree s := by
   have hP : List.Perm (errFree s) (rowBlocks s.rs ++ s.hc.block 4 ++ s.hs.block 40) := by
@@ -116,7 +116,7 @@ public section
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {me : MachineData} {E : RunCfg}
 
 /-- `free`'s address. -/
-abbrev freeAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! "free").toBitVec
+abbrev freeAddr [Host] : BitVec 64 := (Kraken.label! "free").toBitVec
 
 /-- **Group `g` of the frees**, from its head to the next, its blocks given back, R15 `free`'s
 address throughout. -/

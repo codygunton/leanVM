@@ -39,7 +39,7 @@ def LayoutEntry [Host] (rt : Runtime) (S k : Nat) (d : MachineData) (r : RtState
   LayoutOfFormatPre rt S r (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d) m ∧ LayoutCalled k d m
 
 /-- What `layout_of` leaves at `m'` for that call. -/
-def LayoutBack [Kraken.Labels] (rt : Runtime) (S : Nat) (d : MachineData) (r : RtState) : MachineData → MachineData → Prop :=
+def LayoutBack [Host] (rt : Runtime) (S : Nat) (d : MachineData) (r : RtState) : MachineData → MachineData → Prop :=
   LayoutOfPost rt S r (proveLayoutOfLoc.progLen d).log2 (proveLayoutOfLoc.memLen d).log2 (proveLayoutOfLoc.rows d)
 
 /-- **A stop that a run from the state `d` at directive 69 reaches inside the call of `layout_of`**, with `S`
@@ -81,7 +81,7 @@ def cutObjs (mx : MachineData) : List (BitVec 64 × Nat) :=
     (ProverAsm.Statement.Commit.off (reg mx .rdx) 24, 224)]
 
 /-- The fixed bytes of the image `J`, held as in the memory `d`, the runtime at `σ`. -/
-def imageHold [Kraken.Labels] (J : Image) (σ : RtState) (d : DataMem) : HoldSet :=
+def imageHold [Host] (J : Image) (σ : RtState) (d : DataMem) : HoldSet :=
   ⟨InRegions J.fixed, [], d, σ.tls, σ.thr⟩
 
 end

@@ -56,10 +56,10 @@ theorem ok_dOnce : doneOk poolInitLabel initKr 3131 262 (lvOf (run code jt iCuts
   rw [dOnce]; decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r : RtState} {H M : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r : RtState} {H M : BitVec 64 → Prop}
   {d : MachineData} {t : Option GPowHdr} {line : BitVec 64 × Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem table_in : Obj.In proveImage (.static (gPowTablesLabel, 56)) ∧ Obj.In proveImage (.static (tableLabel, tableBytes)) := by decide +kernel
 
 /-- **The process's cold state** at a point of the walk with no pool. -/

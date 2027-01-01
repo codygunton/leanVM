@@ -96,18 +96,18 @@ theorem faultCallees_runs {Block : Type} (e : ExecError) (x : Input) (p : Prover
   serial := by rintro ks' ⟨⟨h, -⟩ | h, -⟩ <;> cases h
 
 /-- `TopologyIfFrame` depends on the shared bytes only. -/
-theorem keeps_topologyIfFrame [Kraken.Labels] (V : ExecVocab) (program : ProverAsm.Model.Shim.Program) : V.Keeps (TopologyIfFrame program) :=
+theorem keeps_topologyIfFrame [Host] (V : ExecVocab) (program : ProverAsm.Model.Shim.Program) : V.Keeps (TopologyIfFrame program) :=
   fun _ _ _ _ h hs ↦ imp_congr_right fun _ ↦ V.keeps_topology h hs
 
 /-- `post_fault` for the result `None`. -/
-theorem post_fault_none [Kraken.Labels] {Block : Type} {V : ExecVocab} {e : ExecError} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool}
+theorem post_fault_none [Host] {Block : Type} {V : ExecVocab} {e : ExecError} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool}
     {m m' : MachineData} (h : ExecuteOncePost V (OnceRel.none (faultRunAny (Block := Block) e)) (runRepr Block) rt S σ H program seg m m') :
     ExecuteOncePost V (OnceRel.none (faultRun e)) (faultRepr Block) rt S σ H program seg m m' := by
   obtain ⟨σ', H', hS, o, ks', ebl, kbl, ⟨hR, rfl⟩, ⟨h1, h2, h3, h4⟩, hO, hs, ht⟩ := h
   exact ⟨σ', H', hS, _, ⟨[]⟩, ebl, kbl, ⟨⟨hR, rfl⟩, rfl⟩, ⟨h1, h2, (runRepr Block).lanesAt_ptr h3, h4⟩, hO, hs, ht⟩
 
 /-- **A return with any lanes is one with none**, for the caller that reads none. -/
-theorem post_fault [Kraken.Labels] {Block : Type} {V : ExecVocab} {e : ExecError} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool}
+theorem post_fault [Host] {Block : Type} {V : ExecVocab} {e : ExecError} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool}
     {m m' : MachineData} (h : ExecuteOncePost V (faultRunAny (Block := Block) e) (runRepr Block) rt S σ H program seg m m') :
     ExecuteOncePost V (faultRun e) (faultRepr Block) rt S σ H program seg m m' := by
   obtain ⟨σ', H', hS, o, ks', ebl, kbl, hR, ⟨h1, h2, h3, h4⟩, hO, hs, ht⟩ := h

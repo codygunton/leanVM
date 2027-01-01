@@ -131,7 +131,7 @@ theorem live_apart {l : List (BitVec 64 × Nat)} (h : l.Pairwise fun b b' ↦ Ap
     · exact ih b hb b' hb' hne
 
 /-- Two live blocks that share a byte are one. -/
-theorem live_eq [Kraken.Labels] {rt : Runtime} {T : Nat} {γ : Ghost} {d : DataMem} (h : GhostOk rt T γ d)
+theorem live_eq [Host] {rt : Runtime} {T : Nat} {γ : Ghost} {d : DataMem} (h : GhostOk rt T γ d)
     {b b' : BitVec 64 × Nat} (hb : b ∈ γ.rt.live) (hb' : b' ∈ γ.rt.live) {q : BitVec 64} (hq : InRange b.1 b.2 q)
     (hq' : InRange b'.1 b'.2 q) : b = b' :=
   Classical.byContradiction fun hne ↦ apart_off (live_apart h.1.2.1.2.1 b hb b' hb' hne) (h.1.2.1.2.2 b hb).2.1
@@ -148,11 +148,11 @@ theorem line_pos {line : BitVec 64 × Nat} {q : BitVec 64} (h : InRange (lineBlo
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64} {σ : RtState}
+variable [Host] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {m : MachineData} {γ : Ghost} {K : List (BitVec 64 × Nat)} {M : DataMem}
   {g : BitVec 64 → Prop} {d : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Where blocks come from in a dispatch is what the older contract calls the runtime's memory. -/
 theorem src_iff {q : BitVec 64} : Src T ⟨σ, fun w ↦ lineTok (lines w), g⟩ d q ↔ RtMem σ T lines d q := by
   unfold Src RtMem
@@ -263,7 +263,7 @@ end
 /-- **The older contract's post from the machine's END**, for a linearizable model: `Rep` keeps `Since` and says that the
 memory is the model's up to `Same`, but for `Local`, `Free` and the runtime's memory outside the new blocks `K`; the job's
 heap's blocks are live and in no worker's hands, and `K` is in the heap. -/
-theorem drainPostAnyOrder_of_end [Kraken.Labels] {D : Disp} {Loc : Type}
+theorem drainPostAnyOrder_of_end [Host] {D : Disp} {Loc : Type}
     {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {Pre : DataMem → Prop} {Free : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {K : List (BitVec 64 × Nat)} {γ : Ghost} {g : BitVec 64 → Prop}

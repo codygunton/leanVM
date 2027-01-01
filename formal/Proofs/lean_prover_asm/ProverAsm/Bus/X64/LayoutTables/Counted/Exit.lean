@@ -32,7 +32,7 @@ theorem done_three (pre suf : List FormRs) (fc : FormRs) : done pre suf fc 3 = p
   simp [done, slices]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After the drop**: the direction flag clear; the runtime at `σ` in `d`, owning what it owned at the entry,
 what was unmapped then or the counter's tree; the result at RDI holding `fs` in the blocks `sh`, those the live

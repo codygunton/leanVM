@@ -116,9 +116,9 @@ theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (
       owns := ⟨hs ++ [h + 8], [], 0, hb ▸ hw.snoc (n := n) keepH (hv2 ▸ put_word _ a v2), wt, ⟨ht.1, ht.2.1, .inl ⟨rfl, rfl⟩⟩, fun _ ↦ Iff.rfl⟩ }
   · refine out p (fun h1 ↦ hp (ownB p h1.1 (by omega))) fun h1 ↦ hp ((hi.free p (by omega) (by omega)).1)
 
-variable [Kraken.Labels] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+variable [Host] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
 /-- **A process that has made no setup is still one when its heap is full.** -/

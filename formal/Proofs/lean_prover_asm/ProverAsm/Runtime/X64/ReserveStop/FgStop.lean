@@ -89,7 +89,7 @@ end
 theorem nbOf_one (m : MachineData) : nbOf 1 m = (reg m .rcx).toNat := by
   unfold nbOf; rw [Nat.one_mul]
 
-theorem cPos_false [Kraken.Labels] {env : Env} (h : cPos.eval env = false) :
+theorem cPos_false [Host] {env : Env} (h : cPos.eval env = false) :
     2 ^ 63 ≤ (env.vars 2).toNat := by
   simp only [cPos, SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
     BitVec.and_self, BitVec.msb_eq_decide, Bool.not_eq_false', decide_eq_true_eq] at h

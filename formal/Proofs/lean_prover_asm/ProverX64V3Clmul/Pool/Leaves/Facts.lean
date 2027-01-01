@@ -67,7 +67,7 @@ def Out (p : BitVec 64) : Prop :=
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: the claim's precondition and the job's invariant. -/
 structure Ok (x : Ctx) : Prop where
@@ -119,7 +119,7 @@ theorem input_of_usize {I : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {n
   input_of_bytes (bs := LeanVM.Protocol.KeccakHash.wordBytes n.toUInt64) (fun d' h' ↦ (h d' h').2) (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- `ReadsAt` of every memory that agrees with the entry's on the inputs. -/
 theorem Ok.reads (hx : Ok x) {d : DataMem} (h : ∀ p, x.y.inputs p → d.get? p = x.m0.dmem.get? p) :

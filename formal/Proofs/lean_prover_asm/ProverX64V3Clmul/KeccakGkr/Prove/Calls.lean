@@ -24,7 +24,7 @@ open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A cut over the entry's regions alone, with the entry's labels. -/
 structure OnEntry (A : Cut2) : Prop where

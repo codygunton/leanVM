@@ -76,13 +76,13 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.TempSafe.not_mem_new {s s' : LS}
 
 omit [Host] in
 /-- `t < used`, the negation of `used ≤ t`. -/
-theorem aboveS_eval [Kraken.Labels] {env : Env} (t : Sym) :
+theorem aboveS_eval [Host] {env : Env} (t : Sym) :
     (aboveS t).eval env = !(usedS t).eval env := by
   simp only [aboveS, usedS, SBool.eval, Bool.not_or]
 
 omit [Host] in
 /-- The leaf took `used ≤ t` to be `b`, in either test. -/
-theorem usedIs_eval [Kraken.Labels] {env : Env} {lf : Leaf} (hcs : CondsOk env lf.conds)
+theorem usedIs_eval [Host] {env : Env} {lf : Leaf} (hcs : CondsOk env lf.conds)
     {up b : Bool} {t : Sym} (h : usedIs up lf t b = true) : (usedS t).eval env = b := by
   cases up
   · exact condIs_eval hcs h

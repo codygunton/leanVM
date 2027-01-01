@@ -25,7 +25,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64 ProverX64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the statement's next round adds to `StandardPre`: the direction flag clear and RSP `8` modulo `16` at the
 entry, as the System V ABI has them, and `FROBENIUS` (`FrobEntry`). -/

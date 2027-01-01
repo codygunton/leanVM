@@ -287,7 +287,7 @@ def still : NativeRustcX64.Sym → Bool
   | _ => false
 
 omit [Host] [End] in
-theorem still_eval [Kraken.Labels] {e e' : Sym.Env} (hv : e.vars = e'.vars) (hr : e.regions = e'.regions) : ∀ v : NativeRustcX64.Sym, still v = true → v.eval e = v.eval e'
+theorem still_eval [Host] {e e' : Sym.Env} (hv : e.vars = e'.vars) (hr : e.regions = e'.regions) : ∀ v : NativeRustcX64.Sym, still v = true → v.eval e = v.eval e'
   | .lit _, _ => rfl
   | .var j, _ => congrFun hv j
   | .label _, _ => rfl

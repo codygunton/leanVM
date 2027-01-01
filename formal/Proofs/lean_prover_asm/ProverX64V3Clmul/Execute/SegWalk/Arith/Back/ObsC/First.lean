@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `lo ≤ c` (`cmpl`, `setae`/`seta` or `sete`), `lo` loaded. -/
 theorem atLeastL_eval {L : Sym} {y lo c : Nat} (hL : L.eval env = BitVec.ofNat 64 lo)
@@ -70,7 +70,7 @@ theorem atLeastL_eval {L : Sym} {y lo c : Nat} (hL : L.eval env = BitVec.ofNat 6
   rw [hL, ult32v' hy hlo, eq32v' hy hlo]
   by_cases h : lo < c <;> by_cases h' : lo = c <;> simp [h, h'] <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_and (x y : BitVec 64) :
     low .W8 (BinOp.apply .and .W8 x y) = low .W8 x &&& low .W8 y := by
   show low .W8 (ext .W8 (low .W8 x &&& low .W8 y)) = _

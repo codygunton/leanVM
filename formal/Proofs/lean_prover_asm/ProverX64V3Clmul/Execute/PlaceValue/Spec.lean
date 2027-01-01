@@ -67,7 +67,7 @@ theorem placeValue_of_align (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hp : P
 
 omit [Host] in
 /-- **The linked image aligns `.LCPI195_0` to 32 bytes**: it is one of the alignments of what `leanvm_prover_execute` reads. -/
-theorem pool_align [Kraken.Labels] {I : Image} (hI : executeImage.Sub I) (h : LinkOk I) : (addrOf ".LCPI195_0").toNat % 32 = 0 :=
+theorem pool_align [Host] {I : Image} (hI : executeImage.Sub I) (h : LinkOk I) : (addrOf ".LCPI195_0").toNat % 32 = 0 :=
   h.align (".LCPI195_0", 32) (hI.aligns (List.mem_append_right _ (by decide +kernel : (".LCPI195_0", 32) ∈ runAligns)))
 
 /-- **`isa::keccak::place_value` meets `PlaceValueSpec`** in the linked image. -/

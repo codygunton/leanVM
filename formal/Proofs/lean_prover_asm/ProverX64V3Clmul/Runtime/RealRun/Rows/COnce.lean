@@ -29,7 +29,7 @@ def onceStack : Nat := libStack + onceFrame
 def onceWordB (s : Stop) (a : BitVec 64) : Bool := wordAtB s a 4 3 || wordAtB s a 4 0
 
 /-- **`OnceErrnoSlot`** at the stop. -/
-def onceErrnoB [Kraken.Labels] (s : Stop) (S : Nat) : Bool :=
+def onceErrnoB [Host] (s : Stop) (S : Nat) : Bool :=
   mappedAtB s (gotAddr "__errno_location") 8 && noWrapB (gotAddr "__errno_location") 8 &&
     offStackB s S [(gotAddr "__errno_location", 8)]
 
@@ -42,13 +42,13 @@ theorem onceWord_of {s : Stop} {a : BitVec 64} (h : onceWordB s a = true) :
   simp only [onceWordB, Bool.or_eq_true] at h
   exact h.imp wordAt_of wordAt_of
 
-theorem onceErrno_of [Kraken.Labels] {s : Stop} {S : Nat} (h : onceErrnoB s S = true) : OnceErrnoSlot S s.data := by
+theorem onceErrno_of [Host] {s : Stop} {S : Nat} (h : onceErrnoB s S = true) : OnceErrnoSlot S s.data := by
   simp only [onceErrnoB, Bool.and_eq_true] at h
   refine ⟨mappedAt_of h.1.1, noWrap_of h.1.2, fun i hi hs ↦ ?_⟩
   exact offStack_of h.2 _ ⟨_, List.mem_singleton_self _, inRange_add (by omega) hi⟩ hs
 
 /-- **`OncePre` from its checks**, the runtime's invariant of the chosen state given. -/
-theorem oncePre_of [Kraken.Labels] {R : Rec} {s : Stop} {rt : Runtime} {f : Int64}
+theorem oncePre_of [Host] {R : Rec} {s : Stop} {rt : Runtime} {f : Int64}
     (hrt : rtPreB R s onceStack = true) (hinv : rt.Inv (s.σ R) s.data.dmem) (hdf : dfB s = true)
     (hsp : decide ((s.reg .rsp).toNat % 16 = 8) = true) (hw : onceWordB s (s.reg .rdi) = true)
     (hnw : noWrapB (s.reg .rdi) 4 = true) (ho : ownedOffB R s onceStack (s.reg .rdi) 4 = true)

@@ -173,7 +173,7 @@ def TasksNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes
 
 /-- `next`'s return: memory changed only in the result and the iterator; with no task left the result `None` (its
 tag word `0`), else `Some` of the first, the iterator over the rest. -/
-def TasksNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
+def TasksNextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m m' : MachineData) : Prop :=
   let r := reg m .rdi; let a := reg m .rsi
   RtPost rt S σ σ (fun p ↦ InRange r 32 p ∨ InRange a 152 p) m m' ∧ m'.df = false ∧
@@ -213,7 +213,7 @@ def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : L
 /-- `from_iter`'s return: at RDI a `Vec<F192>` of capacity `n = |v| / 2` holding the model's `foldHalves r v`, its
 buffer a block of `24 n` bytes handed out during the call and the one new live block (none for no pairs);
 memory changed only in the result and the runtime's. -/
-def FoldHalvesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E)
+def FoldHalvesPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let n := v.length / 2
   ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 24) m m' ∧
@@ -289,7 +289,7 @@ def Out (p : BitVec 64) : Prop := ∃ l < 3, ∃ s < 3, InRange (y.bases l s) (2
 
 /-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns, the level
 pointers, `F192::ONE` and the constants of `products_into` and `fill`. -/
-def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
+def ReadsAt [Host] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
     NoWrap y.data 8 ∧ NoWrap y.c 32 ∧ NoWrap y.tv 24 ∧ NoWrap y.gv 24 ∧ NoWrap y.cv 24 ∧ NoWrap y.pv 72 ∧
@@ -315,7 +315,7 @@ buffers mapped, not wrapping around, 8-aligned
 (`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
 (`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
 `next_multiple_of(16)` does not overflow (`Model.Bus.Leaves.group_rows`). -/
-def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
+def LeavesInv [Host] (y : LeavesJob) (d : DataMem) : Prop :=
   y.ReadsAt d ∧ (∀ d', (∀ p, y.inputs p → d'.get? p = d.get? p) → y.ReadsAt d') ∧
     (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧
@@ -332,7 +332,7 @@ def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
 def LeavesJ (y : LeavesJob) (p : BitVec 64) : Prop := y.inputs p ∨ y.Out p
 
 /-- The job that `build_leaves` publishes, one task per `(g, start, end)`. -/
-def leavesJob [Kraken.Labels] (y : LeavesJob) (vt : BitVec 64) : Job :=
+def leavesJob [Host] (y : LeavesJob) (vt : BitVec 64) : Job :=
   ⟨y.data, vt, y.tasks.length, Kraken.label! buildLeavesEntryLabel⟩
 
 /-- The slots `xs` written from `base`, 24 bytes each: a written slot (`some`) its scalar's bytes, an unwritten one

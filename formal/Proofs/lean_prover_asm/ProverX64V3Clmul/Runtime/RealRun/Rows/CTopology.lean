@@ -46,7 +46,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`ColdTopology.off`** from its checks. -/
 theorem topoOff_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat} (ho : ownedOffTB R s tl S (addrOf topologyLabel) 24 = true)
@@ -55,7 +55,7 @@ theorem topoOff_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat}
   fun p hp ↦ let t := ownedOffT_of ho p hp
     ⟨t.2, t.1, fun r hr' hin ↦ regionsApart_of hr p ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, hr', hin⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regions_cons {a : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {p : BitVec 64}
     (h : InRange a.1 a.2 p ∨ ∃ r ∈ rs, InRange r.1 r.2 p) : InRegions (a :: rs) p := by
   rcases h with h | ⟨r, hr, hin⟩

@@ -33,16 +33,16 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- At a product's cut: `k` covered, the stride and the first power at ghosts 59, 60. -/
-def PCov [Kraken.Labels] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PCov [Host] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF (px W) frW W.s (fun _ ↦ True) g d ∧ W.s.mem.g.covers j = true ∧ g 59 = strideA W j ∧
     g 60 = firstA W j
 
 /-- After the cache's insert: `g_note(k)` done, `k` covered, the g-power table at ghost 62. -/
-def PIns [Kraken.Labels] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PIns [Host] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF (px W) frW (W.s.gNote j) (fun _ ↦ True) g d ∧ W.s.mem.g.covers j = true ∧ g 62 = W.c.ga
 
 /-- At the product after the insert: `PIns`, the stride and the first power at ghosts 59, 60. -/
-def PPow [Kraken.Labels] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PPow [Host] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PIns W j g d ∧ g 59 = strideA W j ∧ g 60 = firstA W j
 
 /-- At `put`'s entry: `g_note(k)`, `g_pow(k)` done (`powOf`), the power's lane at ghost 61. -/

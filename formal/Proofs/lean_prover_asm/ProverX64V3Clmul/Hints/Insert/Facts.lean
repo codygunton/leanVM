@@ -82,7 +82,7 @@ theorem tagged_tags (t : Index) (x : K) :
 /-- **The probe's table**, at any cut of it: `tc` well formed with room for the key, not holding it,
 in the blocks `hc`, which are apart from the stack and the `Index` and come from the runtime's
 memory, unmapped memory or the old blocks; the slot count in ghost 21, `k` in ghost 22's low half. -/
-structure Ctx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+structure Ctx [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (hc : IndexHdr) (tc : Index) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   df : d.df = false

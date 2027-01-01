@@ -126,7 +126,7 @@ public section
 
 /-- The values the block reads, in the environment: `rk`'s packed limbs (lane `0` of YMM5 to
 YMM10), `lo`'s four entries' limbs (region 0) and the lookups (the variables). -/
-structure BAtoms [Kraken.Labels] (env : Env) (H : ProverAsm.FieldE.F192)
+structure BAtoms [Host] (env : Env) (H : ProverAsm.FieldE.F192)
     (L : Nat → ProverAsm.FieldE.F192) : Prop where
   r5 : lane64 (env.zmms .mm5) 0 = H.c0
   r6 : lane64 (env.zmms .mm6) 0 = H.c1
@@ -182,7 +182,7 @@ macro "block_alg " ha:term:max " [" ids:ident,* "]" : tactic => `(tactic| (
 
 public section
 
-variable [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
+variable [Host] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
 
 set_option linter.unusedSimpArgs false
 

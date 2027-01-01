@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `lb`: the height `0`, the leaf of 544 bytes at ghost 20, the new live block. -/
-def Pb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
+def Pb [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ h = 0 ∧ g 20 ≠ 0 ∧ (g 20).toNat % 16 = 0 ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧
     σ1.live = (g 20, 544) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 20) 544

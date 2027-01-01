@@ -377,7 +377,7 @@ structure Code (s : Shape) where
   le_total : ∀ a b, Le a b ∨ Le b a
   /-- The ancestor test's condition: the pivot (region 1) at most the ancestor pivot (region 2). -/
   anC : SBool
-  hanC : ∀ [Kraken.Labels] (E : Env), anC.eval E = true ↔
+  hanC : ∀ [Host] (E : Env), anC.eval E = true ↔
     Le ((E.load 1 0 8).toNat, (E.load 1 8 8).toNat) ((E.load 2 0 8).toNat, (E.load 2 8 8).toNat)
   /-- The entry: from `33` elements to the loop's head, else to the small sort. -/
   wE : ∃ S0 S1, run code jt (cuts s) (entry s).i (entry s).S =

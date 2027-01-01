@@ -54,7 +54,7 @@ public section
 /-! ## Words -/
 
 /-- An 8-byte write of `v` at `o` in region `r`. -/
-theorem u64_reg [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem u64_reg [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n)) {o : Nat}
     (ho : o + 8 ≤ n) {v : Sym} (hf : ∀ i < 8, findWrite r (o + i) Sy.mem = some (v, i)) :
     wordOf d.dmem (b + BitVec.ofNat 64 o) 8 = (v.eval env).toNat := by

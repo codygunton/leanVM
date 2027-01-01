@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (RunsLiveJob)
 /-- **The entry `m0` of the one claim** of the dispatch whose sequential view of `drain`'s call is `m`: the claim of all
 tasks on worker `0`, on the stack below `drain`'s frame. Memory is `m`'s off `drain`'s stack and off what a worker's
 start writes, and the runtime is at the same `σ`. -/
-structure AloneAt [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64)
+structure AloneAt [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64)
     (σ : RtState) (m m0 : MachineData) : Prop where
   pre : ClaimPre S job cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) ⟨0, job.tasks, 0⟩ m0
   rsp : rspOf m0 = rspOf m - 16#64

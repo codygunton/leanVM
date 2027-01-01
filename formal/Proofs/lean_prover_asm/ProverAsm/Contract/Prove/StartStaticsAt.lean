@@ -58,7 +58,7 @@ private theorem keys_in : ∀ o ∈ Obj.cell (keysDtpoffLabel, 24) :: hrkObjs, o
 private theorem keys_hrk : ∀ o ∈ hrkObjs, Obj.cell (keysDtpoffLabel, 24) ≠ o := by decide +kernel
 
 section
-variable [Kraken.Labels] {tb : BitVec 64}
+variable [Host] {tb : BitVec 64}
 
 /-- **What `start` only reads is fixed by the image.** -/
 theorem startRo_fixed : ∀ r ∈ StartK.startRo, r ∈ proveImageAll.fixed := by
@@ -158,7 +158,7 @@ private theorem opTable_same {k : Nat} (h : DecodeOp.TableAt d k) (e : ∀ q, In
 
 omit [Host] in
 /-- The first nine regions of `startRo`. -/
-private theorem ro_mem [Kraken.Labels] :
+private theorem ro_mem [Host] :
     ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ StartK.startRo ∧
     ((Kraken.label! ".LJTI18_0").toBitVec, 64) ∈ StartK.startRo ∧
     ((Kraken.label! ".LJTI18_1").toBitVec, 64) ∈ StartK.startRo ∧
@@ -357,7 +357,7 @@ theorem keysPre_here (h : ImageHere proveImageAll S σ tb off m) {objs : List (B
 
 omit [Host] in
 /-- The tables that `Program::new`'s callees read are fixed by the image. -/
-private theorem tail_fixed [Kraken.Labels] : ∀ r ∈ tableRegions Bus.clmulRodata ++ tableRegions Keccak.keccakFTables ++
+private theorem tail_fixed [Host] : ∀ r ∈ tableRegions Bus.clmulRodata ++ tableRegions Keccak.keccakFTables ++
     (jumpTables ++ [compiledDropJt]).map (fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)), r ∈ proveImageAll.fixed := fun r hr ↦ by
   rcases List.mem_append.mp hr with hr | hr
   · exact startTables_fixed r hr

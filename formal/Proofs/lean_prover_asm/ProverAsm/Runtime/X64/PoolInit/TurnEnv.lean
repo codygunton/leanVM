@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame.get_eq not_isNone_of_isSome)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d : MachineData} {Bs R : List Topo.Blk}
 
 /-- A GOT slot of the runtime's is read only. -/

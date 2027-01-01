@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64.Ood.Entry (Safe shared_safe scratch_safe)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt rt₀ : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {freed rs ro : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {q : BitVec 64}
 
 /-- A byte that a stage which dispatches and frees the blocks `freed` keeps as data memory of its owner. -/
@@ -33,7 +33,7 @@ def Calm (σ : RtState) (m : MachineData) (T : Nat) (sc : Scratches) (freed : Li
     (q : BitVec 64) : Prop :=
   Safe σ m q ∧ ¬ InRegions (sc.regions T) q ∧ ¬ InRegions freed q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A calm byte is none that the runtime may hand out in the stage. -/
 theorem Calm.not_rt (h : Calm σ m T sc freed q) : ¬ (RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) := by
   rintro ((hx | hx | ⟨i, hi, hx⟩) | hx)

@@ -68,7 +68,7 @@ theorem reg_frame {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P
 omit [Host] in
 /-- **The fragment's memory** `d`: as at the start but in the frame's slots it writes (`SlotW`), what code that
 dispatches may write, and what was not data memory. -/
-def FragSame [Kraken.Labels] (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+def FragSame [Host] (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (m0 d : MachineData) :
     Prop :=
   SameOutside m0.dmem d.dmem fun a => SlotW m0 a ∨ DispatchMem S σ0 pool wp T sc m0 a ∨ Unm m0 a

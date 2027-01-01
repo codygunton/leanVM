@@ -72,7 +72,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **A range inside the call's stack** (from `lo`, `n + 8` bytes). -/
 theorem scratchRet_of (he : Entry c) {x p : BitVec 64} {m : Nat} (hx1 : c.lo.toNat ≤ x.toNat)

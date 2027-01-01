@@ -43,7 +43,7 @@ theorem g0_fix [Kraken.Labels] : ∀ p ∈ fixA a, g0 a m0 p.1 = p.2 := by
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 omit [Host] in
-theorem g0_fixed [Kraken.Labels] : Fixed m0 80 (g0 a m0) := by
+theorem g0_fixed [Host] : Fixed m0 80 (g0 a m0) := by
   refine ⟨fun r => ?_, rfl, BitVec.sub_add_cancel _ _⟩
   have h : r.idx < 18 := by cases r <;> decide
   unfold g0
@@ -147,7 +147,7 @@ def P12 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (g : Na
 
 omit [Host] in
 /-- The slice's length, as a word. -/
-theorem len_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) : a.subs.length < 2 ^ 64 :=
+theorem len_lt [Host] (hpre : NextPre rt S σ0 a m0) : a.subs.length < 2 ^ 64 :=
   hpre.2.2.2.2.2.2.1.1
 
 /-- **From the entry**: `None`, or `c12`. -/

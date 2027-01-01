@@ -31,7 +31,7 @@ set_option Elab.async false
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 

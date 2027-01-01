@@ -38,7 +38,7 @@ theorem starts_off : ∀ t ∈ buildVtables ++ [(Keccak.rcLabel, TranscriptTier.
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- Two labels' objects are apart. -/
 theorem objs_apart (hF : HostFacts G C) {a b : Label × Nat} (ha : a.1 ∈ proveLabels ∧ a.2 ≤ 0x4000)

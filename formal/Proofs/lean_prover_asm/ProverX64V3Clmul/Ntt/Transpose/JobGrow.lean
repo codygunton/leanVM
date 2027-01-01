@@ -39,7 +39,7 @@ def gb (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 304
 abbrev cellAt (D : Disp) (c : Claim) : BitVec 64 := scratchCell (D.tbs c.worker) D.off
 
 /-- **What holds of claim `c` in tile `u`** at each boundary, whatever its scratch. -/
-structure Still [Kraken.Labels] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat) (d : DataMem) :
+structure Still [Host] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat) (d : DataMem) :
     Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
@@ -134,7 +134,7 @@ end
 public section
 
 /-- **A tile's words** are in the output, so their bytes do not wrap around. -/
-theorem Site.chunk_le [Kraken.Labels] {D : Disp} {t : TCapture} {c : Claim} (h : Site D t)
+theorem Site.chunk_le [Host] {D : Disp} {t : TCapture} {c : Claim} (h : Site D t)
     (hco : ClaimOf D.T D.job.tasks c) : 8 * t.chunk ≤ 2 ^ 64 := by
   obtain ⟨-, -, -, hch, hol, -⟩ := h.geom
   have hnw : NoWrap t.out (8 * t.outLen) := h.nw (t.out, 8 * t.outLen) List.mem_cons_self
@@ -217,7 +217,7 @@ end
 /-! ## What stays -/
 
 section
-variable [Kraken.Labels] {D : Disp} {t : TCapture} {c : Claim} {m0 : MachineData} {u : Nat}
+variable [Host] {D : Disp} {t : TCapture} {c : Claim} {m0 : MachineData} {u : Nat}
 
 theorem Still.move {d d' : DataMem} (s : Still D t c m0 u d) (hsh : ∀ q, Shared t D.job.data q → d'.get? q = d.get? q)
     (hw : ∀ q, t.ClaimW c q → d'.get? q = d.get? q) : Still D t c m0 u d' :=

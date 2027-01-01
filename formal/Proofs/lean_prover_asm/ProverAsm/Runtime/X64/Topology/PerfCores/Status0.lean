@@ -33,7 +33,7 @@ namespace Status0
 abbrev noStr : BitVec 64 := 18446744073709551615#64
 
 /-- **What `read_to_string` left** at the offset `o` of the frame: an error, or a `String`. -/
-def Res [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def Res [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (o : Nat) (m : MachineData) : Prop :=
   ∃ σ, (∃ v, IoErrOk v ∧ Cr rt S σ0 tb R m0 8 σ [] [(o, noStr), (o + 8, v)] m) ∨
     ∃ cap p len, Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) [(o, cap), (o + 8, p), (o + 16, len)] m ∧

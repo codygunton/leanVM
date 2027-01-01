@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- **The entry's `Base`**, for the dispatch `mleDisp`. -/
@@ -155,7 +155,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
 /-- **A frame byte above the return slot survives a callee** from the frame's base that writes its

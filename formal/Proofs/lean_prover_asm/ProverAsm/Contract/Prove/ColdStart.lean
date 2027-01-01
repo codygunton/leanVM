@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {tb pool wp q : BitVec 64} {off n : Nat} {line : BitVec 64 × Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {tb pool wp q : BitVec 64} {off n : Nat} {line : BitVec 64 × Nat}
     {m : MachineData}
 
 /-- **With no pool the start is `PoolAtStart (some n)`.** -/
@@ -71,7 +71,7 @@ theorem shared_one (h : Shared σ 1 pool wp (tb + addrOf workerIdDtpoffLabel) (c
   · exact ⟨_, worker_obj, by decide, hq⟩
   · exact absurd hq.1 n2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the dispatcher's scratch. -/
 theorem region_one (hq : InRegions ((coldScratch tb off line).regions 1) q) :
     InRange (scratchCell tb off) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q := by
@@ -132,7 +132,7 @@ theorem ColdAt.tls_fixed (h : ColdAt proveImage rt σ tb off line m) (hl : Image
   · exact obj_fixed hl (setupObj_in setup_sub_proveAll worker_obj) hr hin hq
   · omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The caller's regions `rs` off the dispatcher's cell and line. -/
 theorem scratchPre_cold {rs : List (BitVec 64 × Nat)} (h : RegionsApart [(scratchCell tb off, scratchCellBytes),
     lineBlock line] rs) :

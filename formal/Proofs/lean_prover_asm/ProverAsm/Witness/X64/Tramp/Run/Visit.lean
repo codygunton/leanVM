@@ -251,7 +251,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
 
 omit [Host] in
 /-- The claim holds no block that its caller gave it: the caller's blocks are all others. -/
-theorem lonePre_nil [Kraken.Labels] (h : LonePre x.rt x.S σ0 x.R x.W cs K x.m0) : LonePre x.rt x.S σ0 x.R x.W [] (cs ++ K) x.m0 :=
+theorem lonePre_nil [Host] (h : LonePre x.rt x.S σ0 x.R x.W cs K x.m0) : LonePre x.rt x.S σ0 x.R x.W [] (cs ++ K) x.m0 :=
   ⟨h.rt, h.live, fun _ ⟨_, hb, _⟩ ↦ (nomatch hb), fun p hp ↦ ⟨(h.use p hp).1, fun hz ↦ (h.use p hp).2
     (hz.imp_right (Or.imp_right fun ⟨_, hb, _⟩ ↦ (nomatch hb)))⟩, h.got, h.hole⟩
 

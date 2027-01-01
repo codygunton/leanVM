@@ -55,7 +55,7 @@ def whirRo [Kraken.Labels] (q : BitVec 64) : Prop :=
   (∃ l ∈ runtimeSyms, ∃ i < 8, q = gotAddr l + BitVec.ofNat 64 i) ∨ ∃ r ∈ tableRegions standardTables, ∃ i < r.2, q = r.1 + BitVec.ofNat 64 i
 
 /-- **The function's entry**: the System V ABI's direction flag and RSP, the runtime's state with the stack of the function and of `standard`, and `standard`'s tables at their labels, off the stack and not the runtime's. Two tables may share bytes (`RegionsRo`). -/
-structure WhirEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure WhirEntry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
   rt : RtPre rt (7824 + S) σ m
@@ -67,7 +67,7 @@ abbrev WhirRun [Host] (rt : Runtime) (S k : Nat) (m : MachineData) (t : Nat → 
   OwnRun code k WhirBody (StoreOff whirRo) (CallOk rt (whirStack S m) whirRo) t p σ₀ n σ
 
 /-- The runtime and the function's memory in `d`, in a run whose entry's state is `m`: the stack is mapped and not the runtime's, `whirRo` is not the runtime's and holds what it held at the entry, and the runtime is in the state `σ`. -/
-structure RunAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (d : DataMem) : Prop where
+structure RunAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (d : DataMem) : Prop where
   stack : ∀ q, whirStack S m q → (d.get? q).isSome ∧ ¬ σ.own q
   ro : ∀ q, whirRo q → ¬ σ.own q ∧ d.get? q = m.dmem.get? q
   rt : RtAt rt σ d
@@ -120,9 +120,9 @@ theorem bsr_bounds {x : BitVec 64} (h : 2 ≤ x.toNat) : 1 ≤ (UnOp.apply .bsr 
   omega
 
 section stack
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ₀ σ : RtState} {m m' : MachineData} {d d' : DataMem}
+variable [Host] {rt : Runtime} {S : Nat} {σ₀ σ : RtState} {m m' : MachineData} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The function's stack, by its lowest and its highest address. -/
 private theorem mem_stack (hst : StackOk m (7824 + S)) {q : BitVec 64} : whirStack S m q ↔ (rspOf m).toNat - (7824 + S) ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8 := by
   obtain ⟨h1, h2, -⟩ := hst

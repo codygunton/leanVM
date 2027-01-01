@@ -42,7 +42,7 @@ structure TabHdrAt (c : Call) (d : DataMem) (ctrl : BitVec 64) (t : HashTable.Ra
   items : WordAt d (c.fr.base + BitVec.ofNat 64 832) 8 t.items
 
 /-- **A table with room**, the streams the same. -/
-structure Grown [Kraken.Labels] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h h' : StrHdr) (ss : List StrE)
+structure Grown [Host] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h h' : StrHdr) (ss : List StrE)
     (ps : List Nat) (tm : String → Option Nat) : Prop where
   s : h'.s = h.s
   p : h'.p = h.p

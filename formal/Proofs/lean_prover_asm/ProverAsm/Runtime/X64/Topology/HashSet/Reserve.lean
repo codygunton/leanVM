@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Std.AllocGlobal3 (code jumpTargets)
 @[expose] public section
 
 /-- **The entry**: the contract's precondition. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat)
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 (wordsBlk p cap) m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 16
@@ -65,7 +65,7 @@ theorem saved_all (r : Reg64) (h : calleeSaved r = true) : r ∈ cs ∨ r ∈ pu
     | simp [cs, pu]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {p : BitVec 64} {cap : Nat} {L R : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {p : BitVec 64} {cap : Nat} {L R : List Blk}
   {m0 m m1 : MachineData} {ret : BitVec 64}
 
 theorem Ent.pre (he : Ent rt S σ0 p cap m0) : RtPre rt S σ0 m0 := he.ok.1.1

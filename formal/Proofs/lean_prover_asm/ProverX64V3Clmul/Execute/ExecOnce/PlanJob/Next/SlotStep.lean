@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ctz_eval {m : Sym} : (Sym.un .ctz .W32 m).eval E = BitVec.ofNat 64 (lowB (m.eval E).toNat) := by
   have hlow : low .W32 (m.eval E) = BitVec.ofNat 32 (m.eval E).toNat := by
@@ -45,7 +45,7 @@ theorem slot_eval {a p m kk : Sym} {ctrl : BitVec 64} {pos mask : Nat} (ha : a.e
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ha, hp, hk, hc]
   rw [and_mask_eq hlt, ← BitVec.ofNat_add, BitVec.toNat_ofNat, and_mask_mod hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sum_next {t : RawTable String Nat} {h n : Nat} (hlt : t.mask < 2 ^ 64) :
     (BitVec.ofNat 64 (16 * (n + 1)) + BitVec.ofNat 64 (t.probeAt h n)).toNat &&& t.mask = t.probeAt h (n + 1) := by
   rw [← pos_next hlt, ← BitVec.add_assoc, ← BitVec.ofNat_add 16, show 16 * (n + 1) = 16 + 16 * n by omega]
@@ -79,12 +79,12 @@ variable [Host] {c : NC} {k : Nat} {rt : Runtime} {cur : List Region} {g : Nat �
   {P : (Nat → BitVec 64) → MachineData → Prop} {s : String} {hn : VecHdr} {ctrl : BitVec 64} {t : RawTable String Nat}
 
 omit [Host] in
-theorem InsS.mask0 [Kraken.Labels] {d : MachineData} {vn : List (String × Nat)} (h : InsS c cur g d s hn vn ctrl t) : t.mask ≠ 0 :=
+theorem InsS.mask0 [Host] {d : MachineData} {vn : List (String × Nat)} (h : InsS c cur g d s hn vn ctrl t) : t.mask ≠ 0 :=
   fun h0 ↦ by have := (h.st.rep.empty h0).2.1; have := h.room; omega
 
 omit [Host] in
 /-- **Control bytes** are in the table's block. -/
-theorem ctrl_win [Kraken.Labels] {d : DataMem} {vn : List (String × Nat)} {tm : String → Option Nat} (h : St c cur d hn vn ctrl t tm)
+theorem ctrl_win [Host] {d : DataMem} {vn : List (String × Nat)} {tm : String → Option Nat} (h : St c cur d hn vn ctrl t tm)
     (h0 : t.mask ≠ 0) {j n : Nat} (hj : j + n ≤ t.mask + 17) (hn' : 0 < n) {B : Cut2} {r : Nat} (hr : r ∈ B.born) :
     c.x.Win cur B r (ctrl + BitVec.ofNat 64 j) n ∧ Mapped d (ctrl + BitVec.ofNat 64 j) n ∧ NoWrap (ctrl + BitVec.ofNat 64 j) n := by
   obtain ⟨hm, hN, -⟩ := h.blk h0

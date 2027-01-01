@@ -32,7 +32,7 @@ theorem tableStep_trans {tb0 tb tb' : Option GPowHdr} (h1 : TableStep tb0 tb) (h
   rw [h2 (by rw [e]; exact h), e]
 
 /-- `TABLE`'s memory grows along a `TableStep`. -/
-theorem tableMem_mono [Kraken.Labels] {tb tb' : Option GPowHdr} (h : TableStep tb tb') {p : BitVec 64}
+theorem tableMem_mono [Host] {tb tb' : Option GPowHdr} (h : TableStep tb tb') {p : BitVec 64}
     (hp : TableMem tb p) : TableMem tb' p := by
   rcases hp with hp | ⟨g, rfl, hp⟩
   · exact .inl hp
@@ -58,7 +58,7 @@ theorem mem_tableNew_trans {tb0 tb tb' : Option GPowHdr} (h1 : TableStep tb0 tb)
       simp [tableNew]
 
 /-- A built table's blocks are live. -/
-theorem table_live [Kraken.Labels] {σ : RtState} {d : DataMem} {tb : Option GPowHdr}
+theorem table_live [Host] {σ : RtState} {d : DataMem} {tb : Option GPowHdr}
     (h : DlogTableAt σ d tb) {g : GPowHdr} (hg : tb = some g) {x : Region}
     (hx : x ∈ g.blocks ProverAsm.Model.Hints.babyTable) : x ∈ σ.live := by
   obtain ⟨-, -, -, -, hw⟩ := h
@@ -90,7 +90,7 @@ theorem not_inRange_both {a b p : BitVec 64} {n k : Nat} (hap : Apart a n b k) (
   unfold Apart at hap
   omega
 
-variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb' : Option GPowHdr}
+variable [Host] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb' : Option GPowHdr}
   {d : DataMem}
 
 /-- **`Sofar` across a dispatch that may build `TABLE`**: the callee writes the call's bytes

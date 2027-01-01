@@ -85,7 +85,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {ret a b : BitVec 64} {e : Option (BitVec 64)}
 
 theorem no_out : ∀ o ∈ (none : Option Blk), OutN σ0 S tb m0 o.1 o.2 := fun _ ho ↦ nomatch ho

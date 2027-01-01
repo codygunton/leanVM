@@ -138,7 +138,7 @@ def xorWords (s : LeanVM.Semantics.KeccakState) (inp : List UInt8) (off c : Nat)
   Vector.ofFn fun i => if i.val < c then s[i] ^^^ fromLeBytes inp (off + 8 * i.val) else s[i]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tail's whole words. -/
 def wordsN (m0 : MachineData) : Nat := lenN m0 % 136 / 8
@@ -213,9 +213,9 @@ theorem slotV_eqs : slotV 1096 = .bin .sub .W64 (.bin .mul .W64 (.var 3) (.lit 4
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 section
-variable [Kraken.Labels] {E : Env} {L : Nat}
+variable [Host] {E : Env} {L : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_eq_ofNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
   subst h; simp
 
@@ -286,7 +286,7 @@ theorem laneAt_xorWords_eq (s : LeanVM.Semantics.KeccakState) (inp : List UInt8)
 /-! ## Ghosts below 50 -/
 
 theorem groupAt_of_low {g g' : Nat → BitVec 64} (h : ∀ j < 50, g' j = g j) {G : Nat}
-    [Kraken.Labels] {m0 : MachineData} (hG : GroupAt m0 g G) : GroupAt m0 g' G := by
+    [Host] {m0 : MachineData} (hG : GroupAt m0 g G) : GroupAt m0 g' G := by
   obtain ⟨h30, h33, h34, h35, h36, h37, h38, h39, h41, h31, h32'⟩ := hG
   exact ⟨by rw [h 30 (by decide)]; exact h30, by rw [h 33 (by decide)]; exact h33,
     by rw [h 34 (by decide)]; exact h34, by rw [h 35 (by decide)]; exact h35,
@@ -305,7 +305,7 @@ theorem twC_region (c : Nat) {g : Nat → BitVec 64} {j : Nat} (hj : j < 4) :
   | 0, _ | 1, _ | 2, _ | 3, _ => simp [twC, frameC_rs, rsE]
 
 /-- The inputs' tails' offsets, from the group's pointers. -/
-theorem tail_bases [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64} {G : Nat}
+theorem tail_bases [Host] {m0 : MachineData} {g : Nat → BitVec 64} {G : Nat}
     (hGA : GroupAt m0 g G) (d : Nat) :
     g 38 + BitVec.ofNat 64 d = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + 0 * lenN m0 + (blkN m0 + d)) ∧
     g 39 + BitVec.ofNat 64 d = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + 1 * lenN m0 + (blkN m0 + d)) ∧

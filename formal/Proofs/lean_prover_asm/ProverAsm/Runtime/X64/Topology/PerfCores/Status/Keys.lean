@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Pool.TopologyPerfCores (code jumpTargets)
 @[expose] public section
 
 /-- **The line's text after the key**: `c` bytes, `18` after R13. -/
-structure Rest [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk)
+structure Rest [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk)
     (m0 : MachineData) (B cnt cap : BitVec 64) (p c : Nat) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 8 σ (bufBlk B cap.toNat) (stW B cnt cap) m
   r13 : reg m .r13 = B + BitVec.ofNat 64 p
@@ -57,7 +57,7 @@ sym_walk w855 := run code jumpTargets [871] 855 (wst [840, 8, 8, 8, 8] [1, 2, 3,
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m1 : MachineData} {ex ex' : List (Nat × BitVec 64)} {B cnt cap : BitVec 64} {p c : Nat} {q : BitVec 64}
 
 /-! ## `KEYS` -/
@@ -140,7 +140,7 @@ theorem Rest.next {σ1 : RtState} {m2 : MachineData} (h : Rest rt S σ0 tb R m0 
   rw [addr_add]
   exact hs _ (buf_mem (by omega)) _ (inRange_at hrd.2 (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Same`, one stretch after the other. -/
 theorem same_trans {m2 : MachineData} (h : Same L m m1) (h' : Same L m1 m2) : Same L m m2 := fun b hb q hq ↦
   (h' b hb q hq).trans (h b hb q hq)
@@ -152,13 +152,13 @@ theorem _root_.ProverAsm.Runtime.Topo.PerfCores.CrLeaf.same [Host] {k d : Nat} {
   obtain ⟨i, hi, rfl⟩ := inRange_off hq
   exact h.keeps he hC hb i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The kept words' offsets with the set's. -/
 theorem lw_miss {sp cnt sc c0 c1 c2 c3 k0 k1 : BitVec 64} {lim : List (Nat × Nat × Nat)}
     (h : missOk ([56, 64, 104, 328, 336, 344, 352, 360, 368] ++ pu.map (·.2) ++ [fsz]) lim = true) :
     missOk (kept (listW sp cnt sc c0 c1 c2 c3 k0 k1)) lim = true := h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lw_keep {sp cnt sc c0 c1 c2 c3 k0 k1 : BitVec 64} : keptOk (listW sp cnt sc c0 c1 c2 c3 k0 k1) = true := by
   show (([56, 64, 104, 328, 336, 344, 352, 360, 368] : List Nat) ++ pu.map (fun q : Reg64 × Nat ↦ q.2) ++ [fsz]).all
     (fun o ↦ decide (8 ≤ o) && decide (o ≤ fsz)) = true

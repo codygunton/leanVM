@@ -34,7 +34,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {s y u v : WalkState GPow} {es' : List Emit}
+variable [Host] {c : Ctx} {s y u v : WalkState GPow} {es' : List Emit}
 
 /-- **From the mark's state on.** -/
 theorem PassRows.reaches (h : PassRows c s y u es') : Reaches (execInterp c.plan) y u := by

@@ -80,7 +80,7 @@ theorem GV.gC [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
 
 section eval
 
-variable [Kraken.Labels] {env : Env} {a : Nat}
+variable [Host] {env : Env} {a : Nat}
 
 theorem T_low (h30 : env.vars 30 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     NativeRustcX64.Sym.low .W32 (T.eval env) = BitVec.ofNat 32 a :=
@@ -124,7 +124,7 @@ theorem copyM_ranges {T : Type} (s : SegMem T) (a : Nat) : SegMem.SameRanges s (
 
 omit [Host] in
 /-- **`96(%rsp)` is 16-aligned** (region 0's `104`), RSP `R` 16-aligned. -/
-theorem al96_ok [Kraken.Labels] {R : BitVec 64} (hal : R.toNat % 16 = 0) {env : Env}
+theorem al96_ok [Host] {R : BitVec 64} (hal : R.toNat % 16 = 0) {env : Env}
     (hb : env.base 0 = R - 8#64) : ((alignFactAt 0 104 16).1.eval env).toNat < 1 := by
   have al : (R + BitVec.ofNat 64 96).toNat % 2 ^ 4 = 0 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat,
@@ -154,7 +154,7 @@ theorem At.walk96 (P : r.Pre) (hp : Under ρ k r.ctx) {A : Cut2} {more : List (N
 
 /-- **At `R0`**: the cell `a` in ghost 30, the own range's ends in ghosts 41 and 42, the read's
 lanes in 25, 26, 28; the machine on its segment as the copy's `copyM`; the loop's ghosts. -/
-@[expose] def Q0 [Kraken.Labels] (r : RC) (a : Nat) (v : Nat → BitVec 64) (g : Nat → BitVec 64)
+@[expose] def Q0 [Host] (r : RC) (a : Nat) (v : Nat → BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   g 30 = BitVec.ofNat 64 a ∧ g 41 = BitVec.ofNat 64 r.s.seg.own.1.1 ∧
     g 42 = BitVec.ofNat 64 r.s.seg.own.1.2 ∧ LanesAt g (r.s.read a).1 ∧

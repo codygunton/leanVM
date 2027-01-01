@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState} {H1 : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState} {H1 : BitVec 64 → Prop}
   {d1 : MachineData}
 
 /-- **The kit's frame.** -/

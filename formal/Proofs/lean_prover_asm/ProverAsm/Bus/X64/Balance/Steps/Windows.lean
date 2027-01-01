@@ -181,7 +181,7 @@ def clone1936W : List Write :=
 
 
 /-- The onto byte copied: `trunc (zext b)` of a loaded byte. -/
-theorem onto_copy [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
+theorem onto_copy [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
     {o : Bool} (h : BytesAt env.mem0 (off b 80) [if o then 1 else 0]) :
     (List.range 1).map (Sym.byteOf ((Sym.un .trunc .W8 (.un (.zext .W8) .W32 (.load r 80 1))).eval env)) =
       [if o then 1 else 0] := by

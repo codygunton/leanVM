@@ -26,7 +26,7 @@ variable {Trace Block : Type}
 
 /-- **A return of `execute_with` with the run `e` and the lanes `ks`**, called at `m` with the runtime at `σ` and the shared memory `H`, in the run from `m0`; the program's
 blocks are `bl`, the run's and the lanes' `ebl` and `kbl`. -/
-structure SharedReturn [Kraken.Labels] (V : ExecVocab) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
+structure SharedReturn [Host] (V : ExecVocab) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (bl : List HeapBlock) (σ : RtState) (H : BitVec 64 → Prop) (σ' : RtState) (H' : BitVec 64 → Prop)
     (m m' : MachineData) (ebl kbl : List HeapBlock) : Prop where
   pre : RtPre rt S σ m
@@ -42,7 +42,7 @@ structure SharedReturn [Kraken.Labels] (V : ExecVocab) (XR : ExecRepr Trace Bloc
   topo : ∃ T, TopologyAt T m'.dmem
 
 /-- **The same shared memory, with `TOPOLOGY` detected.** -/
-def ExecVocab.topoed [Kraken.Labels] (V : ExecVocab) : ExecVocab where
+def ExecVocab.topoed [Host] (V : ExecVocab) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ ∃ T, TopologyAt T d
       off := fun h ↦ V.Sh.off h.1
@@ -58,7 +58,7 @@ def ExecVocab.topoed [Kraken.Labels] (V : ExecVocab) : ExecVocab where
 
 /-- **What a return of `prove_execution` leaves with the shared memory**, from its call at `m` with the runtime at `σ` and the shared memory `H`: `ProveExecutionShared`'s postcondition, where the call
 may change all of the shared memory. -/
-def ExecutionSharedRet [Kraken.Labels] (V : ExecVocab) (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program)
+def ExecutionSharedRet [Host] (V : ExecVocab) (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (σ : RtState) (H : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (H' : BitVec 64 → Prop) (F : List HeapBlock), SharedStep V.whole rt S σ σ' H H'
       (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .rdx) 296 p ∨ InRange (reg m .rcx) 24 p ∨ ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) (fun b ↦ b ∈ F ∨ V.whole.frees σ m.dmem H b) m m' ∧

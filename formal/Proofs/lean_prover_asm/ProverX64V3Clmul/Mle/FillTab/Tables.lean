@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 /-- **A table the run allocated**: `2^rr.length` entries of 24 bytes at `a`, live in `σc`, made of
 bytes `Born` at `m0`, off the scratches' lines `linesc`, holding `eq(rr, ·)` in `d`. -/
-structure Table [Kraken.Labels] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
+structure Table [Host] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
     (linesc : Nat → BitVec 64 × Nat) (d : DataMem) (a : BitVec 64) (rr : List E) : Prop where
   live : (a, 24 * 2 ^ rr.length) ∈ σc.live
   born : ∀ i < 24 * 2 ^ rr.length, Born σ m0 (a + BitVec.ofNat 64 i)
@@ -128,7 +128,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
 
@@ -254,14 +254,14 @@ theorem Mid.areaRo_inner (h : Mid rt S σ X lines r m0 σc lines m)
     obtain ⟨h1, h2, h3⟩ := AreaRo.off ha (i := o + i) (by omega)
     exact ⟨h.not_ownW h1 h2 h3, h.not_W h1 h2 h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Apart, smaller.** -/
 theorem Apart.shrink {a b : BitVec 64} {n m n' m' : Nat} (h : Apart a n b m) (ha : n' ≤ n)
     (hb : m' ≤ m) : Apart a n' b m' := by
   unfold Apart at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `malloc`'s size `24 · 2^n`, for `n ≤ 49`, is positive. -/
 theorem size_pos {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 (24 * 2 ^ n)) (hn : n ≤ 49) :
     0 < x.toNat := by

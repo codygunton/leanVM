@@ -84,7 +84,7 @@ def ReadOnly [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m :
 /-- **What a turn and a worker's start read of the loaded image**, at the closure's entry `m`: the GOT slots of the thread
 functions with their functions, the constants, the `tls_index`es and the vtables, all bytes that the run does not write
 (`ReadOnly`), with the words and the alignments that the code needs (`PoolSlots`, `PoolImage`, `WorkerImage`). -/
-structure SpawnImage [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
+structure SpawnImage [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
   slots : ∀ l ∈ "__errno_location" :: (poolLibcSyms ++ workerLibcSyms),
     ReadOnly Sc σ c P tb m (gotAddr l, 8) ∧ WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
   consts : ∀ r ∈ poolConsts, ReadOnly Sc σ c P tb m (addrOf r.1, r.2)
@@ -106,7 +106,7 @@ structure SpawnImage [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 
 /-- **What a closure that starts threads finds at its entry `m`** besides `ClosurePre`: std's private statics usable, data
 memory that does not wrap around, pairwise apart, no GOT slot's and none of the bytes `V` the run writes for itself; the
 `tls_index` of `SPAWN_HOOKS` with the offset word `0`, off all the run writes; the image's slots and constants. -/
-structure SpawnReady [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
+structure SpawnReady [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
   idle : StdUsable tb m.dmem
   std : ∀ r ∈ spawnStatics tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2
   apart : (spawnStatics tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
@@ -126,7 +126,7 @@ structure Settled [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop where
 /-- **Between two turns of the loop**, with the threads `1` to `i - 1` started: from the entry `m`, `σ` to `d`, `σ1`.
 `DLSYM` holds the image's `1`, or what `dlsym` gave for
 `__pthread_get_minstack`: `0` or its address. -/
-structure SpawnInv [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
+structure SpawnInv [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
     (m : MachineData) (p wp : BitVec 64) (i : Nat) (σ1 : RtState) (tbs : Nat → BitVec 64)
     (d : MachineData) : Prop where
   df : d.df = false
@@ -226,7 +226,7 @@ theorem wZ_saves : ∀ x ∈ saves, wZ.S0.reg x.1 = some (.load 0 x.2 8) := by d
 
 /-! ## Values -/
 
-theorem cnt_eval [Kraken.Labels] {env : Env} {p q : Nat} (h1 : env.vars 1 = BitVec.ofNat 64 p)
+theorem cnt_eval [Host] {env : Env} {p q : Nat} (h1 : env.vars 1 = BitVec.ofNat 64 p)
     (h2 : env.vars 2 = BitVec.ofNat 64 q) (hT : 1 ≤ p + q) (hlt : p + q < 2 ^ 64) :
     cntS.eval env = BitVec.ofNat 64 (p + q) := by
   have hd : decide ((BitVec.ofNat 64 q + BitVec.ofNat 64 p).toNat < (BitVec.ofNat 64 1).toNat) = false := by
@@ -236,7 +236,7 @@ theorem cnt_eval [Kraken.Labels] {env : Env} {p q : Nat} (h1 : env.vars 1 = BitV
   rw [hd, ← BitVec.ofNat_add]
   exact BitVec.add_zero _
 
-theorem size_eval [Kraken.Labels] {env : Env} {T : Nat} (h : cntS.eval env = BitVec.ofNat 64 T) :
+theorem size_eval [Host] {env : Env} {T : Nat} (h : cntS.eval env = BitVec.ofNat 64 T) :
     sizeS.eval env = BitVec.ofNat 64 (24 * T) := by
   show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (cntS.eval env) (BitVec.ofNat 64 8)) (BinOp.apply .mul .W64
     (BinOp.apply .mul .W64 (cntS.eval env) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) = _

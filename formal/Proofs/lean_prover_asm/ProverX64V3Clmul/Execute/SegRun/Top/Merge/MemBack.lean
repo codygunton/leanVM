@@ -79,7 +79,7 @@ end
 
 public section
 
-theorem tableNew_disj [Kraken.Labels] {σ : RtState} {d : DataMem} {tb tb' : Option GPowHdr}
+theorem tableNew_disj [Host] {σ : RtState} {d : DataMem} {tb tb' : Option GPowHdr}
     (hT : DlogTableAt σ d tb') : Disjoint (tableNew tb tb') := by
   rcases tb with _ | y <;> rcases tb' with _ | x
   · exact ⟨fun _ hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩

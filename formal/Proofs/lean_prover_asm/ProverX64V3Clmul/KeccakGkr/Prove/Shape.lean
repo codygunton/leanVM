@@ -56,13 +56,13 @@ theorem wordAt_of_natAt {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {
   rw [digits_sum, Nat.mod_eq_of_lt hv]
 
 /-- A load of a word memory holds. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat} {a : BitVec 64}
+theorem load_of_wordAt [Host] {env : Env} {r off v : Nat} {a : BitVec 64}
     (hb : env.base r + BitVec.ofNat 64 off = a) (h : WordAt env.mem0 a 8 v) :
     (Sym.load r off 8).eval env = BitVec.ofNat 64 v := by
   show env.load r off 8 = _
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, h.2]
 
-theorem quotS_eval [Kraken.Labels] {env : Env} {x : Sym} {d : Nat}
+theorem quotS_eval [Host] {env : Env} {x : Sym} {d : Nat}
     (hx : x.eval env = BitVec.ofNat 64 d) (hd : d ∣ 24) (h0 : 0 < d) :
     (quotS x).eval env = BitVec.ofNat 64 (24 / d) := by
   have : d ≤ 24 := Nat.le_of_dvd (by decide) hd
@@ -70,7 +70,7 @@ theorem quotS_eval [Kraken.Labels] {env : Env} {x : Sym} {d : Nat}
     simp [quotS, Sym.eval, SBool.eval, CmpOp.apply, hx]
 
 /-- The code's `x ≤ n` (`jbe`: below or equal). -/
-theorem le_cond [Kraken.Labels] {env : Env} {x : Sym} {d n : Nat}
+theorem le_cond [Host] {env : Env} {x : Sym} {d n : Nat}
     (hx : x.eval env = BitVec.ofNat 64 d) (hd : d < 2 ^ 64) (hn : n < 2 ^ 64) :
     (SBool.or (.cmp .ult .W64 x (.lit n)) (.cmp .eq .W64 x (.lit n))).eval env =
       decide (d ≤ n) := by
@@ -101,7 +101,7 @@ theorem low8_merge (x y : BitVec 64) :
   simp only [show i < 64 by omega, decide_true, Bool.true_and]
   exact h
 
-theorem isZ24_eval [Kraken.Labels] {env : Env} {s : Sym} (h : isZ24 s = true) :
+theorem isZ24_eval [Host] {env : Env} {s : Sym} (h : isZ24 s = true) :
     s.eval env = 24#64 := by
   unfold isZ24 at h
   split at h
@@ -142,7 +142,7 @@ theorem infix_one [Host] {code' : List Directive} {k' i : Nat} {d : Directive}
 theorem code_32 : WitnessProve.code[32]? = some (divbDir .r14) := by heavy_decide
 theorem code_54 : WitnessProve.code[54]? = some (divbDir .r14) := by heavy_decide
 
-theorem match_setReg [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem match_setReg [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (r : Reg64) {v : Sym} (hv : m.regs.get64 r = v.eval env) :
     Match env (S.setReg r (some v)) m := by
   refine ⟨fun r' u h ↦ ?_, hm.flags, hm.regions, hm.mem, hm.labels, hm.bounds, hm.aliases,
@@ -157,7 +157,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame: the `2000` bytes below the entry's RSP, the walks' writes (`lim0`). -/
 def InFrame (c : Call) : BitVec 64 → Prop := InRange (rspOf c.m0 - BitVec.ofNat 64 2000) 2000

@@ -66,9 +66,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData}
+variable [Host] {env : Env} {S : SState} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toUInt64_toNat (x : BitVec 64) : x.toNat.toUInt64 = UInt64.ofBitVec x := by
   apply UInt64.toNat_inj.mp
   rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt x.isLt]

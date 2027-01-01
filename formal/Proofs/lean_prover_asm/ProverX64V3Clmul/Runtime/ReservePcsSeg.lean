@@ -423,13 +423,13 @@ end
 
 public section
 
-theorem cEax_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cEax.eval env = b) :
+theorem cEax_spec [Host] {env : Env} {b : Bool} (h : cEax.eval env = b) :
     b = decide ((env.vars 30).setWidth 32 = 0#32) := by
   subst h
   simp [cEax, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits]
   by_cases hx : BitVec.setWidth 32 (env.vars 30) = 0#32 <;> simp [hx]
 
-theorem cPosOk_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cPosOk.eval env = b) :
+theorem cPosOk_spec [Host] {env : Env} {b : Bool} (h : cPosOk.eval env = b) :
     b = decide ((env.vars 30).setWidth 32 = 0#32 ∧ env.vars 31 ≠ 0#64) := by
   subst h
   have he := cEax_spec (env := env) rfl

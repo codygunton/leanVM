@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `c749`: the head's facts, the task at or past `written`. -/
-def P749 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P749 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Ph x g d ∧ x.written ≤ (g 25).toNat
 
 section

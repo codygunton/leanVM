@@ -34,7 +34,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk hk2 : V
 
 omit [Host] in
 /-- **A word a walk wrote** at `b + o`, `b` its region `r`'s base: the stored value's. -/
-theorem write_word [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem write_word [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (ho : o + 8 ≤ sz)
     {e : Sym} (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (e, i)) :
     WordAt d.dmem (b + BitVec.ofNat 64 o) 8 (e.eval env).toNat := by

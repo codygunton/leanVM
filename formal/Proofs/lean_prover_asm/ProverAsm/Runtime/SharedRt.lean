@@ -45,7 +45,7 @@ def HeldMem (σ : RtState) (H : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
 - `off`: the bytes that it holds are data memory, none of the runtime's and in no GOT slot;
 - `step`: it stays in another memory and at another state of the runtime with the same threads, if the held bytes keep
   their values and stay off the runtime's memory, each live block that has one stays live, and no new block has one. -/
-structure Shared [Kraken.Labels] where
+structure Shared [Host] where
   At : RtState → DataMem → (BitVec 64 → Prop) → Prop
   off : ∀ {σ d H}, At σ d H → ∀ p, H p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1
   step : ∀ {σ σ' d d' H}, At σ d H → SameThreads σ σ' → LiveApart σ' d' → (∀ p, H p → d'.get? p = d.get? p) →
@@ -53,7 +53,7 @@ structure Shared [Kraken.Labels] where
     (∀ b ∈ σ'.live, b ∈ σ.live ∨ ¬ Meets H b) → At σ' d' H
 
 /-- **The bytes `K` stay the program's, and each live block is of bytes of `P`.** -/
-structure Fixed [Kraken.Labels] (K P : BitVec 64 → Prop) (r : RtState) (d : DataMem) : Prop where
+structure Fixed [Host] (K P : BitVec 64 → Prop) (r : RtState) (d : DataMem) : Prop where
   bytes : ∀ p, K p → (d.get? p).isSome ∧ ¬ r.own p ∧ GotApart p 1 ∧ ¬ P p
   live : ∀ b ∈ r.live, ∀ p, InRange b.1 b.2 p → P p
 
@@ -69,7 +69,7 @@ noncomputable def view (r : RtState) (H K : BitVec 64 → Prop) : RtState where
 
 /-- **The runtime `rt` that also owns the shared state's memory.** `d₁` is a memory with the same owned bytes, where
 `rt`'s own facts hold: the invariant speaks of the owned bytes only. -/
-noncomputable def sharedRt [Kraken.Labels] (rt : Runtime) (Sh : Shared) (K P : BitVec 64 → Prop) : Runtime where
+noncomputable def sharedRt [Host] (rt : Runtime) (Sh : Shared) (K P : BitVec 64 → Prop) : Runtime where
   budget := rt.budget
   current := rt.current
   pre _ := False
@@ -140,7 +140,7 @@ theorem isNone_absurd {q : BitVec 64} (h : (d.get? q).isSome) : ¬ (d.get? q).is
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sh : Shared} {S : Nat} {σ r r' : RtState} {H H' : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {Sh : Shared} {S : Nat} {σ r r' : RtState} {H H' : BitVec 64 → Prop}
   {m m' : MachineData} {d : DataMem} {G G' Rel Rel' K P : BitVec 64 → Prop}
 
 /-- The held memory is data memory, none of the runtime's and in no GOT slot. -/
@@ -303,7 +303,7 @@ theorem shared_of_post (hs : Sh.At r m.dmem H) (h : RtPostRel rt S r r' G Rel m 
     · exact isNone_absurd h1 hx
     · exact hG p hp hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem heldMem_sub (h : ∀ b ∈ r'.live, b ∈ r.live ∨ ¬ Meets H b) {p : BitVec 64} (hp : HeldMem r' H p) :
     HeldMem r H p :=
   hp.imp_right fun ⟨b, hb, hm, hin⟩ ↦ ⟨b, (h b hb).resolve_right fun hn ↦ hn hm, hm, hin⟩

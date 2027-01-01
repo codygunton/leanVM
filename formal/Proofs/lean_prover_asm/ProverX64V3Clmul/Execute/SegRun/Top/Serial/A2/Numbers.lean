@@ -56,7 +56,7 @@ section
 variable {p : Prediction Arg} {n s k : Nat}
 
 /-- **A qualified prediction's numbers.** -/
-theorem fits_of_qual [Kraken.Labels] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p.at2.nextFree)
+theorem fits_of_qual [Host] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p.at2.nextFree)
     (hq : qualifies p n nf0 heap0 (segmentCount n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) :
     Fits p n (segmentCount n c.threads) := by
   obtain ⟨h1, h2, -, h4⟩ := qualifies_eq_true.mp hq

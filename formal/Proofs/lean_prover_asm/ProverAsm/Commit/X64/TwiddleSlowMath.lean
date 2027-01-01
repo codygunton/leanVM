@@ -66,9 +66,9 @@ theorem xs_layer {dim layer block : Nat} (hdim : dim ≤ 63) (hl : layer < dim) 
 /-! ## Lanes -/
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and63 {c : BitVec 64} (hc : c.toNat < 64) : c &&& 63#64 = c := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]

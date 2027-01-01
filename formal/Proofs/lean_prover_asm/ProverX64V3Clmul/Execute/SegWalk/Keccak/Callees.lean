@@ -41,7 +41,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 /-- **What `keccak_input` takes**: its stack, the result, the reads' limbs. -/
-structure InputIn [Kraken.Labels] (ρ : RunCfg) (S : Nat) (m : MachineData) : Prop where
+structure InputIn [Host] (ρ : RunCfg) (S : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : Owns ρ (InRange (reg m .rdi) inputBytes)
   reads : Reads ρ (InRange (reg m .rdx) (16 * 17))
@@ -63,7 +63,7 @@ def KeccakInputE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
           ∃ c < 17, WordAt m'.dmem (reg m .rdi + 8#64) 8 c)
 
 /-- **What `{closure#20}` takes**: its stack, the error, the cell that failed, the program's sites, `ExecError::new`'s strings. -/
-structure FaultIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where
+structure FaultIn [Host] (ρ : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : Owns ρ (InRange (reg m .rdi) errBytes)
   cell : Reads ρ (InRange (reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat)) 4)
@@ -90,7 +90,7 @@ def KeccakFaultE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
       HoleKept m m')
 
 /-- **What `place_value` takes**: its stack, the result, the lanes and its pools; the prior words are `n` in a live block. -/
-structure PlaceIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S n : Nat) (m : MachineData) : Prop where
+structure PlaceIn [Host] (ρ : RunCfg) (σ : RtState) (S n : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : Owns ρ (InRange (reg m .rdi) placedBytes)
   prior : (reg m .rsi, 16 * n) ∈ σ.live
@@ -120,7 +120,7 @@ def PlaceValueE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **What `next` takes**: its stack, the iterator's 32 bytes, the residual, the program's pointer and the pc at `env`, `base`
 at `bp`, the program's sites, `ExecError::new`'s strings. -/
-structure ShuntIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S : Nat) (env bp res prog : BitVec 64) (m : MachineData) : Prop where
+structure ShuntIn [Host] (ρ : RunCfg) (σ : RtState) (S : Nat) (env bp res prog : BitVec 64) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   iter : Owns ρ (InRange (reg m .rdi) 32)
   resOwn : Owns ρ (InRange res errBytes)
@@ -138,7 +138,7 @@ def ShuntNextE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ WalkMem.Callee.ShuntNextPost rt S σ res pc base j n m m' ∧ HoleKept m m')
 
 /-- **What `push_mut` on the `Vec` `h` of elements of `size` bytes takes** beside its block, which is live: its stack, the `Vec`, the element. `len`: its length. -/
-structure PushIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S size : Nat) (h : VecHdr) (len : Nat) (m : MachineData) : Prop where
+structure PushIn [Host] (ρ : RunCfg) (σ : RtState) (S size : Nat) (h : VecHdr) (len : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   hdr : Owns ρ (InRange (reg m .rdi) 24)
   elem : Reads ρ (InRange (reg m .rsi) size)

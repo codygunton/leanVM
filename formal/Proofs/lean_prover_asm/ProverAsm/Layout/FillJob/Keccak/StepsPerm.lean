@@ -46,7 +46,7 @@ def regFree : Sym → Bool
   | .un _ _ a => regFree a
   | _ => false
 
-theorem eval_regFree [Kraken.Labels] {E1 E2 : Env} (hv : ∀ x, (x < 100 ∨ 116 ≤ x) → E1.vars x = E2.vars x)
+theorem eval_regFree [Host] {E1 E2 : Env} (hv : ∀ x, (x < 100 ∨ 116 ≤ x) → E1.vars x = E2.vars x)
     (hr : E1.regions = E2.regions) : ∀ {s : Sym}, regFree s = true → s.eval E1 = s.eval E2
   | .lit _, _ | .label _, _ => rfl
   | .var x, h => by

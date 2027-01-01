@@ -25,7 +25,7 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The right back's step: `0` when it is taken from the left back, else one element back. -/
 theorem ev_backR (c : SBool) :
@@ -160,7 +160,7 @@ theorem leaf_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (
 
 omit [Host] in
 /-- A comparison of two scratch elements' keys. -/
-theorem c_sc [Kraken.Labels] {E : Env} {W : List T} (hW : ElemsAt TripleAt 24 E.mem0 (sp m0) W) {r1 r2 i j : Nat}
+theorem c_sc [Host] {E : Env} {W : List T} (hW : ElemsAt TripleAt 24 E.mem0 (sp m0) W) {r1 r2 i j : Nat}
     (h1 : E.regions[r1]? = some (el (sp m0) i, 24)) (h2 : E.regions[r2]? = some (el (sp m0) j, 24))
     (hi : i < W.length) (hj : j < W.length) :
     (SBool.cmp .ult .W64 (.load r1 16 8) (.load r2 16 8)).eval E =

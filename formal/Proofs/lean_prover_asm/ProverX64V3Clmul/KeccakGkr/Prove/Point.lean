@@ -25,7 +25,7 @@ open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The point's length: `n_log - 4` instance variables and the segment's. -/
 def ptLen (c : Call) : Nat := c.w.shape.nLog - 4 + (segment c).length
@@ -43,11 +43,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-! ## Values -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_sub4 {a : Nat} (h : 4 ≤ a) :
     BitVec.ofNat 64 18446744073709551612 + BitVec.ofNat 64 a = BitVec.ofNat 64 (a - 4) := by
   rw [← BitVec.ofNat_add]
@@ -76,21 +76,21 @@ theorem times24_eval {env : Env} {x : Sym} {L : Nat} (hx : x.eval env = BitVec.o
 
 /-! ## Memory -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bytesIn_agree {R : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {bs : List UInt8}
     (h : ProverAsm.Statement.BytesIn R d a bs)
     (hag : ∀ i < bs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     ProverAsm.Statement.BytesIn R d' a bs :=
   ⟨bytesAt_agree h.1 hag, h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem natAt_agree {R : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {n v : Nat}
     (h : ProverAsm.Statement.NatAt R d a n v)
     (hag : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     ProverAsm.Statement.NatAt R d' a n v :=
   ⟨h.1, bytesIn_agree h.2 fun i hi ↦ hag i (by simpa [ProverAsm.Statement.leBytes] using hi)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem f192At_agree {R : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {x : LeanVM.Parameters.E}
     (h : ProverAsm.Statement.F192At R d a x)
     (hag : ∀ i < 24, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
@@ -101,7 +101,7 @@ theorem f192At_agree {R : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {
     natAt_agree h.2.2 fun i hi ↦ by
       rw [ProverAsm.Statement.at', add_add_ofNat]; exact hag _ (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A slice of `F192`s survives** writes off its bytes. -/
 theorem sliceE_agree {R : BitVec 64 → Prop} {d d' : DataMem} {ptr : Nat} {xs : List LeanVM.Parameters.E}
     (h : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At R) d ptr xs)
@@ -169,9 +169,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segBl_congr {g g' : Nat → BitVec 64} (h35 : g' 35 = g 35) (h36 : g' 36 = g 36) :
     segBl c g' = segBl c g := by
   unfold segBl; rw [h35, h36]
@@ -194,7 +194,7 @@ theorem ptLen_bounds (he : Entry c) : 5 ≤ ptLen c ∧ ptLen c < 64 := by
   unfold ptLen
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lookup_none' {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
     σ.lookup j = none := by
   induction σ with

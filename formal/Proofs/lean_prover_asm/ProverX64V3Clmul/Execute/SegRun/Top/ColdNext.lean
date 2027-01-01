@@ -31,7 +31,7 @@ def Plain [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitV
 
 /-- **What the call holds where the setup starts**: its objects and `TABLE` at `tbl` are none of the setups' and none of what the threads' code reads, its
 read-only objects none of the setups' objects, and its blocks not the dispatcher's line. -/
-structure ColdHeld [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) (d : DataMem) :
+structure ColdHeld [Host] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) (d : DataMem) :
     Prop where
   objs : ∀ q, InRegions (objRegions c) q ∨ TableMem tbl q → Plain c σ tb line d q ∧ ¬ ThreadRo q
   ro : ∀ q, InRegions segRunRoRegions q → Plain c σ tb line d q

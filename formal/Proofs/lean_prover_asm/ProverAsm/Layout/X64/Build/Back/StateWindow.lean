@@ -238,7 +238,7 @@ theorem rsp_frag {m : MachineData} (hq : InRange (rspOf m) 2888 q) : Fragment.In
 
 omit [Host] in
 /-- **What the pool's threads may write after a dispatch** they could write, or the pool used, before it. -/
-theorem late_back [Kraken.Labels] (hD : DispatchRt rt σ0 σ pool wp cell T sc freed l m0 d)
+theorem late_back [Host] (hD : DispatchRt rt σ0 σ pool wp cell T sc freed l m0 d)
     (hq : PoolLate σ pool wp T sc.tbs d.dmem q) : PoolLate σ0 pool wp T sc.tbs m0.dmem q := by
   obtain ⟨-, -, -, hpm, -, -, -, hth⟩ := hD
   rcases hq with hq | ⟨hT, hq⟩

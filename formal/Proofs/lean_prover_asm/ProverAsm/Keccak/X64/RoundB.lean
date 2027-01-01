@@ -122,7 +122,7 @@ public theorem nfParB (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (x : Nat) (
 
 section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The second round's value: the 4-way model's round of the first round's lanes, from their
 parities. -/

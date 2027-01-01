@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Calib (stackBelow_toNat)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
   {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}

@@ -47,9 +47,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Values whose bytes are kept. -/
 theorem vals_agree {vs : List (Nat × List LeanVM.Parameters.E)} {d d' : DataMem}
     (h : ∀ v ∈ vs, ElemsAt 24 (F192At fun _ ↦ True) d v.1 v.2)

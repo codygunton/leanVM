@@ -64,7 +64,7 @@ theorem align_off {g F : Nat} (h : g + 8 = F) (hal : F % 32 = 0) : (g + 33768) %
   omega
 
 /-- `b35`'s alignment bound: region 0 the frame from `F - 8`, `F` `32`-aligned. -/
-theorem frame_align [Kraken.Labels] {env : Env} {F : BitVec 64} (hb : env.base 0 = F - 8#64)
+theorem frame_align [Host] {env : Env} {F : BitVec 64} (hb : env.base 0 = F - 8#64)
     (hF8 : (F - 8#64).toNat + 8 = F.toNat) (hal : F.toNat % 32 = 0)
     (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) : ((alignFactAt 0 33768 32).1.eval env).toNat < 1 := by
   simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64, hb]

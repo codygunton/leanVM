@@ -43,7 +43,7 @@ def swSc : Nat := 2208
 def swRoomB (n S : Nat) : Bool := decide (ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor n swSc ≤ S)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Apart`, or one of the two is empty. -/
 def apartOrB (a b : BitVec 64 × Nat) : Bool := apartB a.1 a.2 b.1 b.2 || a.2 == 0 || b.2 == 0
@@ -98,7 +98,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {a : BitVec 64} {n : Nat}
+variable [Host] {R : Rec} {s : Stop} {S : Nat} {a : BitVec 64} {n : Nat}
 
 /-- `Area` with the dispatch's own bytes as `D`. -/
 theorem swArea_of (hf : fits s.dataRegions = true) (h : areaRoB R s (S + frameBytes) a n = true) :
@@ -121,7 +121,7 @@ theorem swAreaX_of (hf : fits s.dataRegions = true) (h : areaDB R s (S + frameBy
   rw [Stop.rsp_data]
   exact Or.symm (apart_of hs.2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pairsApart_of {rs : List (BitVec 64 × Nat)} (h : pairsApartB rs = true) : rs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 ∨ a.2 = 0 ∨ b.2 = 0 := by
   have h : rs.Pairwise fun a b ↦ apartOrB a b = true := of_decide_eq_true h
   refine h.imp fun h ↦ ?_

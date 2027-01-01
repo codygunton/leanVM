@@ -149,7 +149,7 @@ private theorem bucket_noWrap {ctrl : BitVec 64} {j : Nat} (h : 32 * (j + 1) ≤
 
 /-- **What the hint map's loop reads** (`Entry2`), from the map: with each key below the ops' length
 (`Compiled.Good.pcLt`) and fewer than `2^32` entries (`ValidInput`). -/
-theorem Entry2.of_map [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop} {nc : Nat}
+theorem Entry2.of_map [Host] {c : Call} {R : BitVec 64 → Prop} {nc : Nat}
     {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat} (hR : ReadsOff c R)
     (h : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hpc : ∀ e ∈ hs, e.1 < nc)
     (hl : hs.length < 2 ^ 32) : Entry2 c nc hs ctrl N where

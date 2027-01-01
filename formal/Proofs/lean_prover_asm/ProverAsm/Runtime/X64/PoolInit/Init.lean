@@ -69,7 +69,7 @@ def InitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
 
 /-- `PoolInitSpec`'s postcondition with `T` threads, the runtime at `σ` before and the calling thread's block of
 thread-local storage at `tb`. -/
-def PoolInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) (σ : RtState) (T : Nat)
+def PoolInitPost [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) (σ : RtState) (T : Nat)
     (m m' : MachineData) : Prop :=
   ∃ σ' p wp, RtPost rt S (likeAt σ σ') σ' (PoolWrites tb T) m m' ∧ σ'.tls 0 = tb ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     PoolAt p wp T m'.dmem ∧ p.toNat % 128 = 0 ∧
@@ -94,7 +94,7 @@ def PoolInitOrAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) 
 abbrev initStack (Sc : Nat) : Nat := Sc + 736 + onceFrame + 48
 
 /-- **The setup's entry with `T` threads**: `InitPre`'s clauses, named. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (m : MachineData) :
+structure Entry [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (m : MachineData) :
     Prop where
   rtp : RtPre rt (initStack Sc) σ m
   topo : TopologyAt T m.dmem
@@ -138,7 +138,7 @@ abbrev ib (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 48
 /-- **At `Once::call`'s entry** `m`, from the setup's entry `m0`: RDI the `Once` word, RSI the closure's data word at
 `24` in the frame, which points to the captures at `32`, whose first word is `POOL`'s address; RDX the vtable; memory
 changed only in the frame. -/
-structure AtOnce [Kraken.Labels] (m0 m : MachineData) : Prop where
+structure AtOnce [Host] (m0 m : MachineData) : Prop where
   rsp : rspOf m = ib m0
   rdi : reg m .rdi = addrOf poolLabel + 8#64
   rsi : reg m .rsi = ib m0 + BitVec.ofNat 64 24

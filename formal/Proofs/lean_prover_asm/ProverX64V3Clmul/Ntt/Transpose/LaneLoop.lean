@@ -26,7 +26,7 @@ set_option Elab.async false
 
 /-- **At the copy out** (`c306`): the tile's facts, the scratch borrowed with the tile in its buffer
 (ghost `54`). -/
-def P306 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P306 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   TS x g d ∧ ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
     Filled x (g 54) (g 30).toNat x.c.rowWords d.dmem
 
@@ -67,7 +67,7 @@ theorem toNat_ofNat_lt {a : Nat} (ha : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat =
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An `eq` test on numbers. -/
 theorem eq_cond {env : Env} {a b : Sym} {u v : Nat} (ha : a.eval env = BitVec.ofNat 64 u)
@@ -125,9 +125,9 @@ theorem shr3_eval {env : Env} {a : Sym} {u : Nat} (ha : a.eval env = BitVec.ofNa
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a word region's range is the word's. -/
 theorem inLim_word {env : Env} {r : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, 8))
     {a : BitVec 64} (h : InLim env [(r, 0, 8)] a) : ∃ k < 8, a = b + BitVec.ofNat 64 k := by
@@ -219,7 +219,7 @@ theorem lane_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The lanes before `lane` stay filled under a write of a word of lane `lane`. -/
 theorem Filled.keep {b : BitVec 64} {t lane j N : Nat} {d d' : DataMem} (h : Filled x b t lane d)
@@ -252,7 +252,7 @@ theorem Rows.succ {b : BitVec 64} {t lane r : Nat} {d : DataMem} (h : Rows x b t
   · obtain rfl : r' = r := by omega
     exact hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A message lane's word: below the message's length. -/
 theorem msgIdx_lt {t lane r : Nat} (hp : x.c.pad ≤ lane) (hl : lane < x.c.rowWords)
     (ht : (t + 1) * x.c.tileRows ≤ x.c.rows) (hm : x.c.msgLen = (x.c.rowWords - x.c.pad) * x.c.rows) :

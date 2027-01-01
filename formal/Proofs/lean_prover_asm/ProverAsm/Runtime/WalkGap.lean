@@ -351,7 +351,7 @@ end
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {g : Gap} {env : Env} {b : BitVec 64}
+variable [Host] {g : Gap} {env : Env} {b : BitVec 64}
 
 mutual
 /-- **A value over the cut regions is its translation's over the one region.** -/

@@ -52,7 +52,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {σc : RtState} {d : MachineData}
 
 /-- A callee's stack and return address, from the frame, are on the call's stack. -/
@@ -198,7 +198,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat}
   {σc : RtState} {d : MachineData}
 
 /-- **`PV` across a dispatch from the frame** that writes the callee's stack, `W` (none of the

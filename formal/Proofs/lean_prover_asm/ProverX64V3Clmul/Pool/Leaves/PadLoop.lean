@@ -44,7 +44,7 @@ def padEnv [Kraken.Labels] (P : PadLoop) (d : MachineData) (R : BitVec 64) (E o 
 /-- **The padding's head** at offset `o` to the end `E`, RSP `R`: the registers; `E - o` a positive
 multiple of 24; the slots from `o` mapped, not wrapping, apart from `F192::ONE`'s bytes, which are
 in place. -/
-structure PadHead [Kraken.Labels] (P : PadLoop) (R : BitVec 64) (E o : Nat) (d : MachineData) : Prop where
+structure PadHead [Host] (P : PadLoop) (R : BitVec 64) (E o : Nat) (d : MachineData) : Prop where
   rsp : d.regs.get64 .rsp = R
   rax : d.regs.get64 .rax = BitVec.ofNat 64 o
   bnd : d.regs.get64 P.bnd = BitVec.ofNat 64 E
@@ -85,7 +85,7 @@ theorem PadLoop.keep {P : PadLoop} (hP : P.Ok) {r : Reg64} (hr : r ≠ .rax) :
   (hP.2.1 r (mem_allRegs r)).resolve_left hr
 
 section
-variable [Kraken.Labels] {P : PadLoop} {R : BitVec 64} {E o : Nat} {d : MachineData}
+variable [Host] {P : PadLoop} {R : BitVec 64} {E o : Nat} {d : MachineData}
 
 theorem padSlot_toNat (h : PadHead P R E o d) {i : Nat} (hi : i < E - o) :
     (padSlot P R o + BitVec.ofNat 64 i).toNat = (padSlot P R o).toNat + i :=

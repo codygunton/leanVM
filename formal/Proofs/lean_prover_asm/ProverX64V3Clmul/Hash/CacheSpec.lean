@@ -19,7 +19,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Statement.TranscriptTier
 public section
 
 /-- **An entry's `u64` key, at region 5: its `Fold` hash.** -/
-theorem hash8_eval [Kraken.Labels] {env : Env} {k : UInt64} {rest : List UInt8}
+theorem hash8_eval [Host] {env : Env} {k : UInt64} {rest : List UInt8}
     (h : BytesAt env.mem0 (env.base 5) (bytes8 k ++ rest)) : (hash8.eval env).toNat = hash64 k := by
   have hl : ((Sym.load 5 0 8).eval env).toNat = k.toNat := by
     show (env.load 5 0 8).toNat = _

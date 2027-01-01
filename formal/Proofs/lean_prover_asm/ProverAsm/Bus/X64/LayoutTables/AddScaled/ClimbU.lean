@@ -34,7 +34,7 @@ def SplitI (i : Nat) (g' : Nat → BitVec 64) : Prop :=
     (g' 132).toNat = (if i ≤ 5 then i else i - (midOld i + 1))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `uf0`: the parent `p` (100) with room, the child's index `i` (110), `p`'s length (111). -/

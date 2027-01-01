@@ -30,7 +30,7 @@ theorem hd_al {g : Nat → BitVec 64} (h : hd g + 64 ≤ 24 * (g 44).toNat) : ((
 
 /-- **The aliases of the loop**: the callees' return slot, the destination's 64 bytes from RCX and
 RSI, the stage's from RDX. -/
-theorem c360_al [Kraken.Labels] [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
+theorem c360_al [Host] [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (h27 : g 27 = g 17 - BitVec.ofNat 64 8) (a105 : g 109 + g 107 = g 105)
     (a111 : g 111 + g 107 = g 105 + 32#64) (a110 : g 110 + g 107 = g 106 + 32#64) :
     ∀ q ∈ c360.aliases, q.1.eval (c360.envAt k g d) = (c360.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
@@ -53,7 +53,7 @@ theorem c360_al [Kraken.Labels] [Host] {k : Nat} {g : Nat → BitVec 64} {d : Ma
     rw [add64, base_rs (rs := c360.rs) rfl (by decide), show c360.rs[13].1 = 106 from rfl, a110]; rfl
 
 /-- The loop's bound: the destination's 64 bytes 32-aligned. -/
-theorem c360_bd [Kraken.Labels] [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : (g 105).toNat % 32 = 0) :
+theorem c360_bd [Host] [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : (g 105).toNat % 32 = 0) :
     ∀ q ∈ c360.bounds, (q.1.eval (c360.envAt k g d)).toNat < q.2 := by
   intro q hq
   simp only [c360, List.mem_singleton] at hq

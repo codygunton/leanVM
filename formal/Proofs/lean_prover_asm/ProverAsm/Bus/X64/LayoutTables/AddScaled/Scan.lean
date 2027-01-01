@@ -56,7 +56,7 @@ theorem ord3 (a b : BitVec 64) : (a.ult b = true ∧ a ≠ b) ∨ (a = b ∧ a.u
   · exact .inr (.inr ⟨by omega, hne (by omega), h⟩)
 
 section
-variable [Kraken.Labels] {env : Env} {w x y : Sym}
+variable [Host] {env : Env} {w x y : Sym}
 
 /-- The byte's low eight bits: `1` above, `0` equal, `255` below. -/
 theorem ordSel_low :

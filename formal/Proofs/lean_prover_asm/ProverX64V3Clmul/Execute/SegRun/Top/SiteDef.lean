@@ -29,7 +29,7 @@ structure PoolPlace where
   off : Nat
   Sd : Nat
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call's dispatch site** at memory `d`, the runtime at `σ`, the scratches' lines `l`: `segments::run`'s frame, and the stack of the call itself. -/
 abbrev site (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) : SiteG where
@@ -79,7 +79,7 @@ end
 /-- **What a setup of the pool in the call does**, memory `d` to `d'`, the runtime from `σ` to `σ'`: it writes the runtime's memory, unmapped bytes, the
 call's stack and the setup's statics `W`; it takes no memory of the program and frees nothing; and its new blocks are of the runtime's or unmapped
 memory. -/
-structure SetupStep [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) : Prop where
+structure SetupStep [Host] (c : Ctx) (W : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) : Prop where
   kept : KeptOff σ.own d d'
   same : SameOutside d d' fun q ↦ σ.own q ∨ (d.get? q).isNone ∨ scratch c.m0 (c.S + segRunFrame) q ∨ W q
   own : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone
@@ -93,7 +93,7 @@ end
 public section
 
 /-- **`finish`'s stack is the call's own.** -/
-theorem stk_iff [Kraken.Labels] (c : Ctx) (d : DataMem) (q : BitVec 64) :
+theorem stk_iff [Host] (c : Ctx) (d : DataMem) (q : BitVec 64) :
     Pool.FinishCall.stk c.R (c.S + WalkMem.walkFrame) q ↔ scratchRet (c.virt d) (c.S + segRunFrame) q := by
   have e : c.R - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) = rspOf (c.virt d) - BitVec.ofNat 64 (c.S + segRunFrame) := by
     show rspOf c.m0 - BitVec.ofNat 64 2440 - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) = rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)

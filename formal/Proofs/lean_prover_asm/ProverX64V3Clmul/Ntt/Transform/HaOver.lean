@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- **`hand_over`'s setup is over**, the runtime at `σ`, the workers' lines `ls`: the task count in R14, `IN_TASK`'s
 address at `(%rsp)`, and the frame's words for the return, too. No layer is left for a deep pass (`over`), so the
 window is the whole domain. -/
-structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
+structure Call.HandSet [Host] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false
@@ -45,7 +45,7 @@ structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (l
       WordAt m.dmem (c.fr y.1) 8 y.2
 
 /-- **At directive 1246**: the setup is over, and the pool is ready for the dispatch. -/
-structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
+structure Call.HandAt [Host] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
     (m : MachineData) : Prop extends c.HandSet Ss it ls σ m where
   site : PoolSite handSite c it ls σ m
 
@@ -59,7 +59,7 @@ variable [Host] {Stp StpS : MachineState → Prop} {k kh S Ss : Nat} {c : Call} 
 
 omit [Host] in
 /-- No pass was deferred. -/
-theorem Call.HandSet.noDefer [Kraken.Labels] (h : c.HandSet Ss it ls σ s) : false = true ↔ c.ds < c.a.N :=
+theorem Call.HandSet.noDefer [Host] (h : c.HandSet Ss it ls σ s) : false = true ↔ c.ds < c.a.N :=
   ⟨fun e => absurd e Bool.false_ne_true, fun hlt => absurd h.over (Nat.not_le.mpr hlt)⟩
 
 /-- The words of the frame for the return: no pass was deferred. -/

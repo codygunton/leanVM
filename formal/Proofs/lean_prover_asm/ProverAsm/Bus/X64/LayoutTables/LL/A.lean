@@ -26,9 +26,9 @@ set_option Elab.async false
 def PK (P : (Nat → BitVec 64) → Prop) : Prop := ∀ g g' : Nat → BitVec 64, (∀ j < 50, g' j = g j) → P g → P g'
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_low {σs : List (Nat × Sym)} (hσ : ∀ q ∈ σs, 50 ≤ q.1) {j : Nat} (hj : j < 50) : sv σs j = .var j := by
   unfold sv
   suffices hn : σs.lookup j = none by rw [hn]; rfl

@@ -22,10 +22,10 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {T S : Nat} {tbs : Nat → BitVec 64} {a b : Nat} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q p wp cell vt : BitVec 64}
+variable [Host] {σ : RtState} {T S : Nat} {tbs : Nat → BitVec 64} {a b : Nat} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q p wp cell vt : BitVec 64}
   {rs : List (BitVec 64 × Nat)} {rt : Runtime} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchCell_off (e : BitVec.ofNat 64 b = BitVec.ofNat 64 a) (t : BitVec 64) : scratchCell t b = scratchCell t a := congrArg (t + ·) e
 
 theorem tlsScratch_off (e : BitVec.ofNat 64 b = BitVec.ofNat 64 a) (h : TlsScratch σ T tbs a l d) : TlsScratch σ T tbs b l d := by
@@ -40,7 +40,7 @@ theorem offRt_off (e : BitVec.ofNat 64 b = BitVec.ofNat 64 a) (h : OffRt σ T tb
   unfold OffRt at h ⊢
   simpa only [scratchCell_off e] using h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regions_off (e : BitVec.ofNat 64 b = BitVec.ofNat 64 a) : Scratches.regions ⟨tbs, b, l⟩ T = Scratches.regions ⟨tbs, a, l⟩ T := by
   unfold Scratches.regions
   simp only [scratchCell_off e]

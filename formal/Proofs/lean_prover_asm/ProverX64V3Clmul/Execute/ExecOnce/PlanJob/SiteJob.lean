@@ -41,7 +41,7 @@ def PlanEnd (d0 : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : N
     ∀ t < e.tasks, PartIn (HintNames d0 ls hp) d (e.slot t) (hs t) (numberTask (taskHints ls t))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData)
   (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState)
 
 /-- **The job at the site**, in the state `s` before the publication: the memory that the claims read (`PlanMem`), no

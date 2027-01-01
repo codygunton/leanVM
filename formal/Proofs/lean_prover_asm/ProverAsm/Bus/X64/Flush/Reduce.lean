@@ -142,7 +142,7 @@ set_option maxRecDepth 8000 in
 /-- **The reductions of the four sums.** Register `k` of sum `i` (`k = 3 i + c`) holds the qwords `q k`, `.LCPI404_0`
 the table: the 95 instructions end with the reduced coefficients (`red q k`, the fold of `q k`'s two blocks reduced)
 in XMM9, XMM7, XMM8, XMM5, XMM1 and XMM2 and the table in YMM0. -/
-theorem r_spec [Kraken.Labels] (n : Fin 95 → Nat) (s : MachineData) (pc : Int64)
+theorem r_spec [Host] (n : Fin 95 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (q : Fin 12 → Fin 4 → BitVec 64)
     (hl4 : BitVec.take s.zmms.zmm4 128 = pair (q 0 0) (q 0 1))
     (hh4 : BitVec.lane 128 1 (BitVec.take s.zmms.zmm4 256) = pair (q 0 2) (q 0 3))

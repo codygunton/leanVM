@@ -98,7 +98,7 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
 end
 
 /-- A call's ghost below 31, when its `σ` keeps them and its results' are from 31 on. -/
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_low [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (hσ : keepsLow σ = true) (hex : (exOf res resM).all (fun j => decide (31 ≤ j)) = true) (env : Env)
     (d : MachineData) {j : Nat} (hj : j < 31) : gC σ res resM env d j = env.vars j := by
   have hres : res.find? (fun q => q.2 == j) = none := List.find?_eq_none.mpr fun q hq he => by

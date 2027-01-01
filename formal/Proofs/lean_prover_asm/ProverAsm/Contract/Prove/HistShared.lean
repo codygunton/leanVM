@@ -29,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The names of `V` do not grow over a quiet step**: from `σ` in `d` to `σ'` in `d'`, the threads the same, the held bytes `H` and the blocks that have one
 left alone. -/
@@ -86,7 +86,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {σ0 r r' : RtState} {H0 H H' Hq : BitVec 64 → Prop} {m0 d d' : MachineData} {F0 : HeapBlock → Prop}
+variable [Host] {V : ExecVocab} {σ0 r r' : RtState} {H0 H H' Hq : BitVec 64 → Prop} {m0 d d' : MachineData} {F0 : HeapBlock → Prop}
 
 /-- A block that the function may free was live at the entry. -/
 theorem HistPre.freed (h : HistPre V σ0 H0 m0 F0) {b : HeapBlock} (hb : frees0 V σ0 H0 m0 F0 b) (hp : 0 < b.2) : b ∈ σ0.live :=
@@ -158,7 +158,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`HistAt` as a state of the shared memory.** -/
 def histShared (V : ExecVocab) (hV : VStable V) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) (F0 : HeapBlock → Prop)
@@ -194,7 +194,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {hV : VStable V} {σ0 r r' : RtState} {H0 H H' Hq W : BitVec 64 → Prop} {m0 d d' : MachineData}
+variable [Host] {V : ExecVocab} {hV : VStable V} {σ0 r r' : RtState} {H0 H H' Hq W : BitVec 64 → Prop} {m0 d d' : MachineData}
   {F0 : HeapBlock → Prop} {h0 : HistPre V σ0 H0 m0 F0} {F : List HeapBlock} {rt : Runtime} {S : Nat}
 
 /-- **The wide names are stable**, of any vocabulary. -/

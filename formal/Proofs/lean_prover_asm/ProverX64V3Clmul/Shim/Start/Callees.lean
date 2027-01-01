@@ -144,7 +144,7 @@ a hasher `H`: the runtime's; the map at RSI (its table, then `RandomState`'s key
 `32`) holding `mp`, the key absent, room to grow into; its block live; the pool; `out` (24 bytes)
 and the value's header (24 bytes at RCX) data memory; the map's 48 bytes, `out`, the value, the
 stack, the table and the pool pairwise apart, none the runtime's. -/
-def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtState) (k0 k1 : BitVec 64)
+def InsertPre [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtState) (k0 k1 : BitVec 64)
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m : MachineData) : Prop :=
   let a := reg m .rsi; let key := (reg m .rdx).toNat % 2 ^ 32
@@ -237,7 +237,7 @@ names `names` and the sizes `arms`: the frame's with `out` (40 bytes) and `arm` 
 sizes data memory, off the stack and the runtime's memory, as are the pool and the two jump tables
 (`.LJTI18_0` on the kind, `.LJTI18_1` on the tag of a hint the unused words refuse), which are
 placed. -/
-def DecodeHintPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
+def DecodeHintPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m : MachineData) : Prop :=
   let arm := reg m .r8
   Callees.FPre rt S σ [(.rdi, 40), (.r8, 16)] m ∧ (reg m .rcx).toNat = names.length ∧

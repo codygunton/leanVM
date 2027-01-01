@@ -132,7 +132,7 @@ in place, the machine on its segment at `m` (`SegOn`, `FrameOk`), the lookups ap
 the rows' blocks apart from the machine (`RowsOff`); the read's count pending (`nbump = 1`), the
 two bumps' room (`CountsFit 2`), table `3`'s rows as at the entry; RSP's alignment, the segment's
 pointer at `0(%rsp)`, `DerefFrame`'s words, `fp` at `124(%rsp)`, `a1`'s count at `160(%rsp)`. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
+structure Mid [Host] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧

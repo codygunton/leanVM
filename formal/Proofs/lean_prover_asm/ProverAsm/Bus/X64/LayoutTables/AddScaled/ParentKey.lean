@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `uf4`: the key going up written, the edges from `i + 1` on an edge on. -/
@@ -152,7 +152,7 @@ theorem al_uf5 {k : Nat} {gB : Nat → BitVec 64} {D : MachineData}
 
 omit [Host] in
 /-- `σUf5`'s ghosts: the new edge's slot and the length word, from the parent (100) and the index (110). -/
-theorem σUf5_eval [Kraken.Labels] {env : Env} :
+theorem σUf5_eval [Host] {env : Env} :
     (sv σUf5 117).eval env = off (env.vars 100) (552 + 8 * (env.vars 110).toNat) ∧
       (sv σUf5 118).eval env = off (env.vars 100) 538 := by
   refine ⟨?_, rfl⟩
@@ -219,7 +219,7 @@ theorem uf4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec 64 × Nat)}
   {g' : Nat → BitVec 64} {d : MachineData}
 

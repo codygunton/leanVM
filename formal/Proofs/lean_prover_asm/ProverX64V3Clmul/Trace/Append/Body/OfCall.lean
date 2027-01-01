@@ -23,7 +23,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 namespace CallG
 
@@ -180,7 +180,7 @@ theorem bp_B {tb : Tbl} {b : BitVec 64 × Nat} (hb : b ∈ C.Bp) : b ∈ C.B tb 
 end CallG
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 namespace CallG
 

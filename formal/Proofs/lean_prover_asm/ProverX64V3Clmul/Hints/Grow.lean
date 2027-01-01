@@ -86,12 +86,12 @@ sym_walk wPostM := run code (jumpTable code) [] postM.i postM.S
 public section
 
 /-- Two flags that are set pass the test. -/
-theorem cNotBoth_spec [Kraken.Labels] {env : Env} {x y : Sym} {p q : SBool}
+theorem cNotBoth_spec [Host] {env : Env} {x y : Sym} {p q : SBool}
     (hp : p.eval env = true) (hq : q.eval env = true) : (cNotBoth x y p q).eval env = false := by
   simp [cNotBoth, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits,
     setWidth_replaceLow, hp, hq]
 
-theorem cLt17_spec [Kraken.Labels] {env : Env} (h : (env.vars 8).toNat < 17) :
+theorem cLt17_spec [Host] {env : Env} (h : (env.vars 8).toNat < 17) :
     cLt17.eval env = true := by
   simp only [cLt17, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   exact decide_eq_true h

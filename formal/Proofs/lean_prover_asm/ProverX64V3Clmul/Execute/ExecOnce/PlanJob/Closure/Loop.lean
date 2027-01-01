@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 section
-variable [Kraken.Labels] (c : CC) (t : Nat)
+variable [Host] (c : CC) (t : Nat)
 
 /-- After `next`, called with `R` hints left. -/
 def P_next2 (R : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
 /-- **The new capacity's candidate**: `max (cap + n) (2 cap)`. -/
 theorem max_eval {E : Env} {a b : Nat} (h44 : E.vars 44 = BitVec.ofNat 64 a) (h50 : E.vars 50 = BitVec.ofNat 64 b) (ha : a < 2 ^ 34) (hb : b < 2 ^ 34) :

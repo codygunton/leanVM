@@ -252,7 +252,7 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
 
 omit [Host] in
 /-- **The statics that `start` writes**: the frozen set is the one of `start`'s proof. -/
-theorem startWrites_eq [Kraken.Labels] : InRegions (startWrites tls) = StartWrites tls := by
+theorem startWrites_eq [Host] : InRegions (startWrites tls) = StartWrites tls := by
   funext q
   apply propext
   simp only [InRegions, startWrites, ProverX64V3Clmul.Shim.StartK.keysRegions, ProverX64V3Clmul.Shim.StartK.keysCell, hrkWrites, getrandomStatics, StartWrites, List.cons_append, List.nil_append, List.mem_cons,

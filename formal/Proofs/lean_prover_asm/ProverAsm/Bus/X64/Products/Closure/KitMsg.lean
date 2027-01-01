@@ -165,7 +165,7 @@ theorem denD_map_lin (l : List D) : denD v (l.map TermD.lin) = xsD v l := by
   | cons d l ih => simp only [List.map_cons, denD, List.foldr_cons, xsD] at ih ⊢; rw [ih]; rfl
 
 section
-variable [Kraken.Labels] {env : Env} {leaf : Sym → Option (List D)}
+variable [Host] {env : Env} {leaf : Sym → Option (List D)}
 
 /-- A rebuilt lane is the lane. -/
 theorem eval_rejoin (x : Sym) :

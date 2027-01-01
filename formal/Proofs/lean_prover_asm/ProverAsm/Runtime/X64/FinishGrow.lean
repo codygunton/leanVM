@@ -145,7 +145,7 @@ end
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
 `2^63 - align`, for an alignment (ghost 8) of at most `2^63`. -/
-theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 9223372036854775808)
+theorem cOk_spec [Host] {env : Env} (h8 : (env.vars 8).toNat ≤ 9223372036854775808)
     (h : cOk.eval env = true) :
     (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 9).toNat * (env.vars 2).toNat := by
@@ -183,7 +183,7 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 922337
 
 /-- **The size test passes** when the size `size · new_cap` and the alignment (ghost 8) fit in
 `2^63` bytes. -/
-theorem cOk_of_le [Kraken.Labels] {env : Env}
+theorem cOk_of_le [Host] {env : Env}
     (h : (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63) :
     cOk.eval env = true := by
   simp only [cOk, lim8, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
@@ -212,7 +212,7 @@ theorem cOk_of_le [Kraken.Labels] {env : Env}
     simp [BitVec.unsigned, hxy, ← Int.natCast_mul, hP]
   simp [h1, h2]
 
-theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
+theorem cLe_spec [Host] {env : Env} {b : Bool}
     (h : cLe.eval env = b) : b = decide ((env.vars 8).toNat ≤ (nbytes.eval env).toNat) := by
   subst h
   simp only [cLe, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
@@ -228,7 +228,7 @@ theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
     have : ¬a = x := fun h => hx (by simp [← h])
     simp [BitVec.ult, this, show ¬ a.toNat < x.toNat by omega]
 
-theorem cZero_spec [Kraken.Labels] {env : Env} {x : Sym} {b : Bool} (h : (cZero x).eval env = b) :
+theorem cZero_spec [Host] {env : Env} {x : Sym} {b : Bool} (h : (cZero x).eval env = b) :
     b = decide (x.eval env = 0#64) := by
   subst h
   simp [cZero, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits]
@@ -463,7 +463,7 @@ theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
   simp [Nat.mod_eq_of_lt x.isLt]
 
 /-- A word a leaf wrote. -/
-theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem word_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
     word m.dmem (b + BitVec.ofNat 64 off) = v.eval env := by

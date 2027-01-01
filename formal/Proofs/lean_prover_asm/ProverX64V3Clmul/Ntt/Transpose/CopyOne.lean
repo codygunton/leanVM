@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The tile and the scratch's lines are apart. -/
 theorem tile_apart_lines (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t)

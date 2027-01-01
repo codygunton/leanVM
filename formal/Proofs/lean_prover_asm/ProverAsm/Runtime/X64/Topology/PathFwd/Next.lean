@@ -105,7 +105,7 @@ theorem win_nil : Win p n [] := fun _ h ↦ nomatch h
 
 omit [Host] in
 /-- A byte of a window, as the entry's. -/
-theorem win_byte [Kraken.Labels] (h : NextPre S p n f0 h0 m0) {m : MachineData}
+theorem win_byte [Host] (h : NextPre S p n f0 h0 m0) {m : MachineData}
     (hI : In S 32 (NextG m0) rs kp m0 m) {j w o : Nat} {E : Env}
     (hE : EnvOf E m (regsOf 32 m0 (Os m0) [(p + BitVec.ofNat 64 (s + j), w)])) (ho : s + j + o < n) :
     ((Sym.load 3 o 1).eval E).toNat % 2 ^ 8 = bts m0.dmem (p + BitVec.ofNat 64 s) (j + o) := by

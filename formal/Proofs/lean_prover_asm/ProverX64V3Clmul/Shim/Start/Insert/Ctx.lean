@@ -68,7 +68,7 @@ abbrev blkN (c : Ctx) : Nat := 32 * (c.M + 1) + c.M + 17
 end Ctx
 
 /-- `insert`'s precondition at `sipU32`. -/
-abbrev Pre [Kraken.Labels] (c : Ctx) : Prop :=
+abbrev Pre [Host] (c : Ctx) : Prop :=
   StartK.InsertPre sipU32 c.rt c.S c.σ c.k0 c.k1 c.ctrl c.t c.mp c.v c.m0
 
 /-- The outer memory: the stack below the frame. -/
@@ -90,7 +90,7 @@ def InBlk (c : Ctx) (b : BitVec 64) (n : Nat) : Prop :=
   c.blkB.toNat ≤ b.toNat ∧ b.toNat + n ≤ c.blkB.toNat + c.blkN
 
 /-- A window: data memory in `d`, not wrapping, apart from the base regions, not outer memory. -/
-structure Win [Kraken.Labels] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
+structure Win [Host] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
   mapped : Mapped d b n
   noWrap : NoWrap b n
   apart : ∀ q ∈ baseRegs c, Apart b n q.1 q.2
@@ -128,26 +128,26 @@ def Grp (c : Ctx) (pos : Nat) (g : Nat → BitVec 64) : Prop :=
   ∀ q < 16, wbyte (g (27 + q / 8)) (q % 8) = (c.t.ctrl (pos + q)).toNat
 
 /-- `.LBB22_3`: a group, R8 its position before the mask. -/
-def P95 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P95 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (FrW c) g d ∧ ∃ n, Pos c n g ∧ (g 22).toNat &&& c.M = c.t.probeAt c.hs n
 
 /-- `.LBB22_6`: the group's bytes read. -/
-def P116 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P116 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (FrW c) g d ∧ ∃ n, Pos c n g ∧ (g 22).toNat = c.t.probeAt c.hs n ∧
     Grp c (c.t.probeAt c.hs n) g
 
 /-- `.LBB22_4`: matching bytes left, each the hash's `h2`. -/
-def P102 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P102 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (FrW c) g d ∧ ∃ n, Pos c n g ∧ (g 22).toNat = c.t.probeAt c.hs n ∧
     Grp c (c.t.probeAt c.hs n) g ∧ (g 29).toNat < 2 ^ 16 ∧ (g 29).toNat ≠ 0 ∧
     ∀ q, (g 29).toNat.testBit q = true → q < 16 ∧ c.t.ctrl (c.t.probeAt c.hs n + q) = h2 c.hs
 
 /-- `.LBB22_13`: the search's slot. -/
-def P149 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P149 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (FrW c) g d ∧ c.t.slotFrom (c.M + 1) (c.t.probeAt c.hs 0) 0 = some (g 25).toNat
 
 /-- `.LBB22_14`: the search's slot is full (a small table). -/
-def P198 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P198 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (FrW c) g d ∧ ∃ i0, c.t.slotFrom (c.M + 1) (c.t.probeAt c.hs 0) 0 = some i0 ∧ c.t.Full i0
 
 /-- 202: the insert slot. -/

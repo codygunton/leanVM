@@ -34,7 +34,7 @@ open ProverAsm.Statement.RawVec (ReservePreFor ReservePostFor)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
 /-- **A byte the run may hand out is none of an entry region's.** -/
 theorem entry_not_prov (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}

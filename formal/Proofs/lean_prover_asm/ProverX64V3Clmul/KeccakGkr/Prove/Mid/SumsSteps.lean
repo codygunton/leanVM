@@ -48,7 +48,7 @@ theorem mul48_eval (n : Nat) :
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_mul, BitVec.toNat_add]
   omega
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The code's `n`, `1 << n_log`. -/
 theorem sumsN_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 64 c.w.shape.nLog) :
@@ -65,9 +65,9 @@ theorem n48S_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 6
       (BitVec.ofNat 64 2)) = _
   rw [sumsN_eval he h31, mul48_eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The code's `x < b`, unsigned. -/
-theorem ult_lit [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
+theorem ult_lit [Host] {env : Env} {x : Sym} {a b : Nat}
     (hx : x.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .ult .W64 x (.lit b)).eval env = decide (a < b) := by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, hx, low_W64]
@@ -75,10 +75,10 @@ theorem ult_lit [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
   simp only [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
     Nat.mod_eq_of_lt hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nM_pos' : 0 < nM c := Nat.two_pow_pos _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nMax_eq : nMax = 192153584101141162 := rfl
 
 end
@@ -159,7 +159,7 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     exact (stop_leaf hp hA rfl hm w883_stop (by decide) hpc).mono fun _ h ↦ .inl h
 
 omit [Host] in
-theorem c910X0_regions [Kraken.Labels] (g : Nat → BitVec 64) :
+theorem c910X0_regions [Host] (g : Nat → BitVec 64) :
     c910X0.regions g = c903.regions g ++ [(g 127, 8)] := by
   simp [Cut.regions, c910X0, c903, base, List.map_append]
 

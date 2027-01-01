@@ -30,12 +30,12 @@ def innerRegions (d : MachineData) (rb : ℕ → BitVec 64) : List (BitVec 64 ×
   (reg d .rsp, frameLocals) :: (List.range 12).map fun i ↦ (rb i, rowBytes)
 
 /-- The iteration's environment, the row regions read-only. -/
-def innerEnv [Kraken.Labels] (d : MachineData) (rb : ℕ → BitVec 64) : Env :=
+def innerEnv [Host] (d : MachineData) (rb : ℕ → BitVec 64) : Env :=
   { Env.ofMachine d (innerRegions d rb) with roRegions := List.range' 1 12 }
 
 /-- **What the iteration needs**: RSP 32-aligned; the regions mapped, not wrapping, the frame apart
 from the rows; the row regions where `rowBases` (plus RAX's words) put them. -/
-structure InnerOk [Kraken.Labels] (d : MachineData) (rb : ℕ → BitVec 64) : Prop where
+structure InnerOk [Host] (d : MachineData) (rb : ℕ → BitVec 64) : Prop where
   rsp : (reg d .rsp).toNat % 32 = 0
   fMap : Mapped d.dmem (reg d .rsp) frameLocals
   fNw : NoWrap (reg d .rsp) frameLocals
@@ -46,11 +46,11 @@ structure InnerOk [Kraken.Labels] (d : MachineData) (rb : ℕ → BitVec 64) : P
 
 /-- The pairs' words, by the iteration's terms: left (`s = 0`) or right side of pair `m`, entry
 `e`, word `a`. -/
-def pairV [Kraken.Labels] (env : Env) (m s : Nat) (e a : Nat) : BitVec 64 :=
+def pairV [Host] (env : Env) (m s : Nat) (e a : Nat) : BitVec 64 :=
   if s = 0 then (termS m a e).1.eval env else (termS m a e).2.eval env
 
 /-- **Accumulator `m`'s word `w` of slot `t` after the iteration.** -/
-def accAfter [Kraken.Labels] (env : Env) (m t w : Nat) : BitVec 64 :=
+def accAfter [Host] (env : Env) (m t w : Nat) : BitVec 64 :=
   env.load 0 (accOff m t w) 8 ^^^ (if w % 2 = 0 then lo else hi)
     (slot (pairV env m 0 (2 * (w / 2))) (pairV env m 1 (2 * (w / 2))) t ^^^
       slot (pairV env m 0 (2 * (w / 2) + 1)) (pairV env m 1 (2 * (w / 2) + 1)) t)
@@ -83,7 +83,7 @@ public section
 variable [Host] {k : Nat}
 
 omit [Host] in
-theorem innerEnv_regions [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} {r : Nat} :
+theorem innerEnv_regions [Host] {d : MachineData} {rb : ℕ → BitVec 64} {r : Nat} :
     (innerEnv d rb).regions[r]? =
       if r = 0 then some (reg d .rsp, frameLocals)
       else if r < 13 then some (rb (r - 1), rowBytes) else none := by
@@ -96,7 +96,7 @@ theorem innerEnv_regions [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 
     · simp [h, show ¬ r + 1 < 13 by omega]
 
 omit [Host] in
-theorem innerEnv_wf [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (h : InnerOk d rb) :
+theorem innerEnv_wf [Host] {d : MachineData} {rb : ℕ → BitVec 64} (h : InnerOk d rb) :
     (innerEnv d rb).WFRo where
   noWrap r b n hb := by
     rw [innerEnv_regions] at hb
@@ -123,12 +123,12 @@ theorem innerEnv_wf [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
     · cases hb'; exact h.apart _ (by omega)
 
 omit [Host] in
-theorem innerEnv_base [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} {i : Nat}
+theorem innerEnv_base [Host] {d : MachineData} {rb : ℕ → BitVec 64} {i : Nat}
     (hi : i < 12) : (innerEnv d rb).base (i + 1) = rb i := by
   simp [Env.base, innerEnv_regions, show i + 1 < 13 by omega]
 
 omit [Host] in
-theorem innerEnv_base0 [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} :
+theorem innerEnv_base0 [Host] {d : MachineData} {rb : ℕ → BitVec 64} :
     (innerEnv d rb).base 0 = reg d .rsp := by
   simp [Env.base, innerEnv_regions]
 
@@ -145,7 +145,7 @@ theorem allOf_map_range {α : Type} {P : α → Prop} {f : ℕ → α} {n : ℕ}
     exact h i (List.mem_range.mp hi)
 
 omit [Host] in
-theorem match_inner [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (h : InnerOk d rb) :
+theorem match_inner [Host] {d : MachineData} {rb : ℕ → BitVec 64} (h : InnerOk d rb) :
     Match (innerEnv d rb) innerS d := by
   have hal : ∀ n ∈ [32, 16], ((alignFact 0 n).1.eval (innerEnv d rb)).toNat < (alignFact 0 n).2 := by
     intro n hn
@@ -178,7 +178,7 @@ theorem match_inner [Kraken.Labels] {d : MachineData} {rb : ℕ → BitVec 64} (
 
 
 omit [Host] in
-theorem pairW_eval [Kraken.Labels] {env : Env} {m s a e : Nat} (hm : m < 8) (hs : s < 2) (ha : a < 3)
+theorem pairW_eval [Host] {env : Env} {m s a e : Nat} (hm : m < 8) (hs : s < 2) (ha : a < 3)
     (he : e < 4) : (pairW m s a e).eval env = pairV env m s e a := by
   have h := pair_sym m hm a ha e he
   unfold pairV
@@ -189,7 +189,7 @@ theorem pairW_eval [Kraken.Labels] {env : Env} {m s a e : Nat} (hm : m < 8) (hs 
 
 omit [Host] in
 /-- An accumulator's word at the end, from the frame at `594` (`env'`): the pairs' words `pairV` there, the accumulators as they were. -/
-theorem memW_acc [Kraken.Labels] {env env' : Env} {m t w : Nat} (hm : m < 8) (ht : t < 5) (hw : w < 4)
+theorem memW_acc [Host] {env env' : Env} {m t w : Nat} (hm : m < 8) (ht : t < 5) (hw : w < 4)
     (hp : ∀ s < 2, ∀ a < 3, ∀ e < 4, env'.load 0 (pairOff m s a e) 8 = pairV env m s e a)
     (ha : env'.load 0 (accOff m t w) 8 = env.load 0 (accOff m t w) 8) :
     (memW wAcc.S0 (accOff m t w)).eval env' = accAfter env m t w := by
@@ -198,7 +198,7 @@ theorem memW_acc [Kraken.Labels] {env env' : Env} {m t w : Nat} (hm : m < 8) (ht
 
 omit [Host] in
 /-- The writes of a walk in the frame are `innerScratch`'s bytes. -/
-theorem scratch_of_writes [Kraken.Labels] {env : Env} (hwf : env.WFRo) {S : SState} {m : MachineData} (hm : Match env S m) {sp : BitVec 64}
+theorem scratch_of_writes [Host] {env : Env} (hwf : env.WFRo) {S : SState} {m : MachineData} (hm : Match env S m) {sp : BitVec 64}
     (hb : env.regions[0]? = some (sp, frameLocals)) (hN : NoWrap sp frameLocals) (hw : ∀ w ∈ S.mem, wrFr w = true) :
     SameOutside env.mem0 m.dmem (innerScratch sp) := fun a ha ↦ by
   refine hm.sameOutside_ro hwf a fun ⟨w, hw', b, sz, hb', h1, h2⟩ ↦ ha ?_
@@ -213,7 +213,7 @@ theorem scratch_of_writes [Kraken.Labels] {env : Env} (hwf : env.WFRo) {S : SSta
 
 omit [Host] in
 /-- The start of `wAcc` describes the machine at `594`. -/
-theorem match_acc [Kraken.Labels] {d : MachineData} (hal : (reg d .rsp).toNat % 32 = 0) (hdx : reg d .rdx = reg d .rsp + BitVec.ofInt 64 2784)
+theorem match_acc [Host] {d : MachineData} (hal : (reg d .rsp).toNat % 32 = 0) (hdx : reg d .rdx = reg d .rsp + BitVec.ofInt 64 2784)
     (h13 : reg d .r13 = reg d .rsp + BitVec.ofInt 64 1376) (h14 : reg d .r14 = 1280#64) :
     Match (Env.ofMachine d [(reg d .rsp, frameLocals)]) accS d := by
   have hb : (Env.ofMachine d [(reg d .rsp, frameLocals)]).base 0 = reg d .rsp := Env.base_eq (n := frameLocals) rfl

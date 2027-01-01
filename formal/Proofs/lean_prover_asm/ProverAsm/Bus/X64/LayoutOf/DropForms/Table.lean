@@ -218,7 +218,7 @@ theorem μ_zx {j : Nat} (hj : j < 8) :
 end
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs)
   (ns : List (Option Node))
 
 /-- The cuts' facts. -/

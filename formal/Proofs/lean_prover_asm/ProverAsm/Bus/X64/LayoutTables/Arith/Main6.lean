@@ -86,7 +86,7 @@ theorem prod_comm (a b e : Nat) : prod a b e = prod b a e := by
   rw [Nat.min_comm, Nat.max_comm]
 
 /-- `cmpb $0, multiply` (the entry's DL, ghost 3): the branch on `multiply`. -/
-theorem byte0_test [Kraken.Labels] (env : Env) {b : Bool}
+theorem byte0_test [Host] (env : Env) {b : Bool}
     (h : (SBool.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.un .trunc .W32 (.var 3))) (.lit 0)).eval env = b) :
     b = ((env.vars 3).toNat % 256 == 0) := by
   rw [← h]

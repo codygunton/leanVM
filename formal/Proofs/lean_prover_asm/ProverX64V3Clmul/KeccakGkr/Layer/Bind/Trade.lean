@@ -25,7 +25,7 @@ open ProverAsm.Transcript.X64Tier (none_of_kept)
 
 /-- **A step that gives the blocks `O` back and takes the blocks `N`**, from the runtime at `σ` in `d` to `σ'` in `d'`; it writes `W` besides the
 runtime's memory, what was unmapped and `O`. -/
-structure Trade [Kraken.Labels] (rt : Runtime) (W : BitVec 64 → Prop) (O N : List Region) (σ : RtState) (d : DataMem) (σ' : RtState)
+structure Trade [Host] (rt : Runtime) (W : BitVec 64 → Prop) (O N : List Region) (σ : RtState) (d : DataMem) (σ' : RtState)
     (d' : DataMem) : Prop where
   inv : rt.Inv σ' d'
   liveApart : LiveApart σ' d'
@@ -44,13 +44,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {W W' : BitVec 64 → Prop} {O N N' F : List Region} {σ σ1 σ2 : RtState} {d d1 d2 : DataMem} {q : BitVec 64}
+variable [Host] {rt : Runtime} {W W' : BitVec 64 → Prop} {O N N' F : List Region} {σ σ1 σ2 : RtState} {d d1 d2 : DataMem} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_append {A B : List Region} : InRegions (A ++ B) q ↔ InRegions A q ∨ InRegions B q := by
   simp only [InRegions, List.mem_append, or_and_right, exists_or]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem some_of_not_none (h : ¬ (d.get? q).isNone) : (d.get? q).isSome := by
   cases hd : d.get? q with
   | none => rw [hd] at h; exact absurd rfl h
@@ -67,7 +67,7 @@ theorem Trade.safe (t : Trade rt W O N σ d σ1 d1) (h : Firm σ d O q) : Firm �
 theorem Trade.byte (t : Trade rt W O N σ d σ1 d1) (h : Firm σ d O q) (hw : ¬ W q) : d1.get? q = d.get? q :=
   t.same q fun hc ↦ hc.elim h.2.1 fun hc ↦ hc.elim (not_none_of_some h.1) fun hc ↦ hc.elim hw h.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two regions that are apart share no byte. -/
 theorem off_of_apart {a b : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2) (h : Apart a.1 a.2 b.1 b.2) (hp : InRange a.1 a.2 q) :
     ¬ InRange b.1 b.2 q := fun hq ↦ by
@@ -76,7 +76,7 @@ theorem off_of_apart {a b : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2) 
   unfold Apart at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The first byte of a live block that is not given back is firm. -/
 theorem firm_live (hla : LiveApart σ d) (hO : ∀ b ∈ O, b ∈ σ.live) {b : Region} (hb : b ∈ σ.live) (hn : b ∉ O) {q : BitVec 64}
     (hq : InRange b.1 b.2 q) : Firm σ d O q := by
@@ -123,7 +123,7 @@ theorem Trade.frame (t : Trade rt W O N σ d σ1 d1) (hF : ∀ b ∈ F, b ∈ σ
     · exact (t.block q hq).imp_right (.imp_right fun h ↦ inRegions_append.mpr (.inl h))
     · exact .inr (.inr (inRegions_append.mpr (.inr hq)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_comm {A B : List Region} : InRegions (A ++ B) q ↔ InRegions (B ++ A) q := by
   rw [inRegions_append, inRegions_append, or_comm]
 
@@ -174,7 +174,7 @@ theorem Trade.of_trStep {ps : BitVec 64} {h : PsHeap} {pv : VecHdr} (t : ProverA
     · exact .inr (.inr (.inl (.inr h)))
     · exact .inr (.inr (.inr h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks after a `Vec`'s block was replaced. -/
 theorem liveSwap_grown {h h' : VecHdr} {size : Nat} (hd : LiveDisjoint σ) (hp : ∀ b ∈ σ.live, 0 < b.2)
     (heq : σ1.live = h'.block size ++ (h.block size).foldl List.erase σ.live) : LiveSwap σ σ1 (h.block size) (h'.block size) := by
@@ -196,7 +196,7 @@ theorem liveSwap_grown {h h' : VecHdr} {size : Nat} (hd : LiveDisjoint σ) (hp :
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 open ProverAsm.Statement.RawVec
 
 /-- **A growth of a `Vec` by `grow_one`**, called in `m` and returned in `m'`. -/

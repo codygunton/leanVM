@@ -171,7 +171,7 @@ end
 /-! ## Starts without the image -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Byte `i` of `ZERO_STATE`, the zero Keccak state that the Merkle sink reads. -/
 def zeroByte (i : Nat) : BitVec 64 := (Kraken.label! zeroStateTable.1).toBitVec + BitVec.ofNat 64 i

@@ -79,7 +79,7 @@ def vr (cap : Nat) (p : BitVec 64) (n : Nat) : Nat → BitVec 64
   | _ => BitVec.ofNat 64 n
 
 /-- **A state of the body**, holding the blocks `L`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (R : List Blk)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S [] m0) R m0 σ L m
   rsp : reg m .rsp = frm 80 m0 + BitVec.ofNat 64 8
@@ -104,9 +104,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {take R L : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {take R L : List Blk} {m0 m m1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The places of the saved registers. -/
 theorem saves_off {q : Nat × BitVec 64} (hq : q ∈ saves m0) : 48 ≤ q.1 ∧ q.1 + 8 ≤ 88 := by
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq

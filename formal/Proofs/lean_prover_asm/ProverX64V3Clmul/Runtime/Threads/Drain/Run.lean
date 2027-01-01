@@ -44,7 +44,7 @@ structure Rely [Kraken.Labels] (x : MachineData) (job : Job) (R : DataMem → Da
   trans : ∀ a b c, R a b → R b c → R a c
 
 /-- **What `drain`'s own steps read**: `Kd` (its segments) and the counter (its loads and `lock xadd`s). -/
-def DRd [Kraken.Labels] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
+def DRd [Host] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
   Kd x job q ∨ InRange (ctrAt x) 8 q
 
 section
@@ -234,7 +234,7 @@ theorem wordOf_same (g : Geo x) {d d' : DataMem} (hso : SameOutside d d' (InRang
 
 /-- **What a claim gives back** from `st` to `st'`: the return, the callee-saved registers, `Kd` as it was, and the
 counter no lower. -/
-structure Back [Kraken.Labels] (x : MachineData) (job : Job) (st st' : MachineState) : Prop where
+structure Back [Host] (x : MachineData) (job : Job) (st st' : MachineState) : Prop where
   pc : st'.pc = retOf st.data
   rsp : rspOf st'.data = rspOf st.data + 8#64
   saved : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r

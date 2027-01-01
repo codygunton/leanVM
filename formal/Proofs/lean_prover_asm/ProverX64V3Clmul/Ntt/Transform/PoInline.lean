@@ -46,7 +46,7 @@ theorem wIn_regs : wIn.S0.reg .rsp = some (.ptr 0 0) ∧ wIn.S0.reg .rdi = some 
   decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The job's trampoline is the closure. -/
 theorem runEntry_eq : vtEntry gatheredRunVtableLabel =

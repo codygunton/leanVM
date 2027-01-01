@@ -43,7 +43,7 @@ def GhostsKept (σ : List (Nat × Sym)) (ex : List Nat) (js : List Nat) : Bool :
   js.all fun j => !ex.contains j && (σ.lookup j).isNone
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The blocks the function allocated**: the direction flag clear, `xs` as at the entry, the ghosts `fix`
 at their values, and the runtime at some `σ`, its live blocks `bs` then the entry's, each handed out during

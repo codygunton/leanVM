@@ -39,7 +39,7 @@ def stackOffLiveB (R : Rec) (s : Stop) (a : BitVec 64) (n : Nat) : Bool := regio
 def frameRange (s : Stop) (size : Nat) : BitVec 64 × Nat := (s.reg .rsp - BitVec.ofNat 64 8, size + 8)
 
 /-- The parts of `FragmentFrame` with their names. -/
-def fragmentFrameParts [Kraken.Labels] (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 × Nat)) : List (String × Bool) :=
+def fragmentFrameParts [Host] (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 × Nat)) : List (String × Bool) :=
   let f := frameRange s size
   [("8 ≤ rsp", decide (8 ≤ (s.reg .rsp).toNat)), ("NoWrap", noWrapB (s.reg .rsp) size), ("Mapped", mappedAtB s (s.reg .rsp) size),
     ("the frame is not the runtime's", offOwnB R s f), ("the frame is off the scratches", scratchPreB s [f]),
@@ -47,7 +47,7 @@ def fragmentFrameParts [Kraken.Labels] (R : Rec) (s : Stop) (S size : Nat) (rs r
     ("the scratches are off the stack", offStackB s S (s.scratches.regions s.threadCount)), ("StackOffLive", stackOffLiveB R s f.1 f.2)]
 
 /-- `FragmentFrame` for `Stop.σP`. -/
-def fragmentFrameB [Kraken.Labels] (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 × Nat)) : Bool :=
+def fragmentFrameB [Host] (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 × Nat)) : Bool :=
   (fragmentFrameParts R s S size rs ro).all (·.2)
 
 /-- `FragmentFrame σ pool wp cell T sc S size rs m ro` (`fragmentFrame_of`). -/
@@ -328,7 +328,7 @@ theorem frameWord_eq {s : Stop} (hf : fits s.dataRegions = true) (k : Nat) : X64
 
 theorem frameAt_eq (s : Stop) (k : Nat) : X64.frameAt s.data k = s.frameAt k := rfl
 
-theorem fragmentFrame_of [Kraken.Labels] {R : Rec} {s : Stop} {S size : Nat} {rs ro : List (BitVec 64 × Nat)}
+theorem fragmentFrame_of [Host] {R : Rec} {s : Stop} {S size : Nat} {rs ro : List (BitVec 64 × Nat)}
     (hf : fits s.dataRegions = true) (h : fragmentFrameB R s S size rs ro = true) :
     FragmentFrame (s.σP R) s.pool s.workers s.workerIdCell s.threadCount s.scratches S size rs s.data ro := by
   simp only [fragmentFrameB, fragmentFrameParts, List.all_cons, List.all_nil, Bool.and_eq_true, decide_eq_true_eq, and_true] at h

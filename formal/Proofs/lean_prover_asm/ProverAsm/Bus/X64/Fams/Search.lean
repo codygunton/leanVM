@@ -499,7 +499,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
 
 omit [Host] in
 /-- The task's ghosts, kept by an edge that sets none of them. -/
-theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat → BitVec 64} (hv : env.vars = g)
+theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Host] {g : Nat → BitVec 64} (hv : env.vars = g)
     (h : [32, 33, 60, 61, 62].all (fun j => σ.lookup j == none) = true)
     (tq : TQ pairs rows index m0 g) {ps : List (Nat × Nat)} {P : BitVec 64} (sq : SQ ps P g) :
     TQ pairs rows index m0 (gOf σ env) ∧ SQ ps P (gOf σ env) := by
@@ -509,7 +509,7 @@ theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat �
   exact ⟨tq, sq⟩
 
 omit [Host] in
-theorem row0_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index)
+theorem row0_toNat [Host] {env : Env} (h3 : (env.vars 3).toNat = index)
     (h : 32 * index < 2 ^ 64) : (row0.eval env).toNat = 32 * index := by
   show (BinOp.apply .shl .W64 (env.vars 3) 5#64).toNat = _
   rw [shl5, shl5_toNat _ (by rw [h3]; exact h), h3]
@@ -548,7 +548,7 @@ theorem probe_end (hpre : FamsPre rt S pairs rows identity values r identityPair
 omit [Host] in
 /-- **A probe's arithmetic**: the run probed, `ps[base + size / 2]`, against the key; with more than
 one run left the invariant at the new base and size, else at the last step. -/
-theorem probe_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+theorem probe_vals [Host] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
     {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
     (hq : Q70 ps kN P g) (h62 : g 62 = P) (hk : (key.eval env).toNat = kN)
     (hE : ∀ j (hj : j < ps.length), j = (g 34).toNat + (g 37).toNat / 2 →
@@ -623,7 +623,7 @@ theorem probe_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitV
 
 omit [Host] in
 /-- **The last step's arithmetic**: the count of the runs that end at or before the key. -/
-theorem last_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+theorem last_vals [Host] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
     {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
     (hq : Q78 ps kN P g) (hk : (key.eval env).toNat = kN)
     (hE : ∀ j (hj : j < ps.length), j = (g 36).toNat →

@@ -63,7 +63,7 @@ structure StartAt [Host] (k : Nat) (c : HCtx) (s : SegMem GPow) (V : LV) (i : Na
 
 /-- **The put's piece** at `start`'s machine `m`: the context there, the cell `bb + pos + i`, window
 `i`'s power, the loop's ghosts. -/
-def Xp [Kraken.Labels] (c : HCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow)
+def Xp [Host] (c : HCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow)
     (tb' : Option GPowHdr) (m : MachineData) (V : LV) (i : Nat) : PCtx :=
   ⟨c.at σ' h' s tb' m, V.base + i, V.f i, loopEx c.q V i⟩
 

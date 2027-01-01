@@ -30,7 +30,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf load_of_wordAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The prologue's and the latch's regions: the frame, the pushes and the return address. -/
 def fRegions (c : Call) : List (BitVec 64 × Nat) := [(c.F, 640), (c.rsp0 - 16#64, 24)]
@@ -56,12 +56,12 @@ end
 public section
 
 /-- A frame pointer's value, from the frame's. -/
-theorem ptr_eval [Kraken.Labels] {env : Env} {x : Sym} {F : BitVec 64} (hx : x.eval env = F) (o : Nat) :
+theorem ptr_eval [Host] {env : Env} {x : Sym} {F : BitVec 64} (hx : x.eval env = F) (o : Nat) :
     (Sym.bin .add .W64 x (.lit o)).eval env = Transpose.symVal F (.ptr 0 (o : Int)) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Transpose.symVal, hx, BitVec.ofInt_natCast]
 
 /-- A comparison of a register holding `a` with the literal `b`. -/
-theorem cmp_eval [Kraken.Labels] {env : Env} {r : Reg64} {a b : Nat} (hr : env.regs r = BitVec.ofNat 64 a)
+theorem cmp_eval [Host] {env : Env} {r : Reg64} {a b : Nat} (hr : env.regs r = BitVec.ofNat 64 a)
     (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .eq .W64 (.reg r) (.lit b)).eval env = decide (a = b) := by
   show (low .W64 (env.regs r) == low .W64 (BitVec.ofNat 64 b)) = _
@@ -69,7 +69,7 @@ theorem cmp_eval [Kraken.Labels] {env : Env} {r : Reg64} {a b : Nat} (hr : env.r
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 /-- The frame and the pushes, mapped and apart, at a state that keeps the entry's memory mapped. -/
@@ -319,7 +319,7 @@ end
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 omit h in

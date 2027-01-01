@@ -85,7 +85,7 @@ sym_walk wPost2 := run code (jumpTable code) [] post2.i post2.S
 /-! ## The facts the cuts carry -/
 
 /-- **`string_of`'s precondition**, `StringOfSpec`'s, with `out` as `OutPre` states it. -/
-structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (bs : List UInt8)
+structure Facts [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (bs : List UInt8)
     (m0 : MachineData) : Prop where
   out : OutPre rt S σ0 m0
   bytes : BytesAt m0.dmem (reg m0 .rsi) bs
@@ -146,7 +146,7 @@ theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : 
     rfl
 
 /-- The `u32` `4` a leaf wrote, `ALLOC_FAILED`. -/
-theorem u32_four [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem u32_four [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {r : Nat} {b : BitVec 64} {n off : Nat} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 4 ≤ n) (hw : ∀ t < 4, findWrite r (off + t) S'.mem = some (.lit 4, t)) :
     u32At m.dmem b off = 4 := by

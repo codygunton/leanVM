@@ -27,7 +27,7 @@ def PMs [Kraken.Labels] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len sle
   PMd rt σ c v len g d ∧ g 33 = BitVec.ofNat 64 slen
 
 /-- **A failed bounds check is refuted** by the index's bound. -/
-theorem panic_false [Kraken.Labels] {env : Env} {x y : Sym}
+theorem panic_false [Host] {env : Env} {x y : Sym}
     (h : (SBool.not (.cmp .ult .W64 x y)).eval env = true)
     (hxy : (x.eval env).toNat < (y.eval env).toNat) : False := by
   simp only [SBool.eval, CmpOp.apply, low, Bool.not_eq_true'] at h

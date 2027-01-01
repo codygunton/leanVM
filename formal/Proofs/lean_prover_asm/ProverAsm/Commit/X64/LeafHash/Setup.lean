@@ -76,7 +76,7 @@ theorem ceil_div {n p : Nat} (hp : 0 < p) : n / p + (if n % p = 0 then 0 else 1)
     omega
 
 /-- **`ceilS` evaluated**. -/
-theorem ceilS_eval [Kraken.Labels] {env : Env} {X : Sym} {rv q r : Nat} (hX : X.eval env = BitVec.ofNat 64 q)
+theorem ceilS_eval [Host] {env : Env} {X : Sym} {rv q r : Nat} (hX : X.eval env = BitVec.ofNat 64 q)
     (hr : env.vars rv = BitVec.ofNat 64 r) (_hq : q + 1 < 2 ^ 64) (hr' : r < 2 ^ 64) :
     (ceilS X rv).eval env = BitVec.ofNat 64 (q + if r = 0 then 0 else 1) := by
   simp only [ceilS, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hX, hr]
@@ -110,7 +110,7 @@ theorem div_infix [Host] {code : List Directive} {k d : Nat} (hp : Placed code k
   rfl
 
 /-- The ghost `j` not under `σ`: as it was. -/
-theorem gOf_not [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOf_not [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
 
@@ -127,7 +127,7 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
 
 /-- The ghosts after a call without results: `σ`'s. -/
-theorem gC_nil [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat} :
+theorem gC_nil [Host] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat} :
     gC σ [] [] env d j = (sv σ j).eval env := by
   simp [gC]
 
@@ -164,7 +164,7 @@ theorem mul_ofNat {a b : Nat} :
   rw [← Nat.mul_mod]
 
 /-- The ghost `j` under `σ`. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {s : Sym}
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {s : Sym}
     (h : σ.lookup j = some s) : gOf σ env j = s.eval env := by
   simp [gOf, sv, h]
 

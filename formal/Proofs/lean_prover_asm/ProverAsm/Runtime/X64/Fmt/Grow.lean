@@ -77,7 +77,7 @@ def growSym : Label := "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner
 /-- **The precondition**: the buffer `b` (RSI its capacity, RDX its pointer) a live block, or none, `L` the other live
 blocks, off the stack; a positive size in RCX, no less than the text; `out`'s 24 bytes at RDI data memory, not the
 runtime's, off its GOT slots, off the stack and off the buffer. -/
-structure GrowPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf)
+structure GrowPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf)
     (m : MachineData) : Prop where
   df : CallRule m
   rt : RtPre rt S σ m
@@ -98,14 +98,14 @@ structure GrowPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- The buffer regrown to the block `q` of `n` bytes: live in `b`'s place, holding its text, in the runtime's memory at
 the entry, in what was not data memory then, or in `b`'s buffer; the runtime at `σ'`. -/
-def Grown [Kraken.Labels] (rt : Runtime) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m : MachineData)
+def Grown [Host] (rt : Runtime) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m : MachineData)
     (q : BitVec 64) (n : Nat) (σ' : RtState) (d : DataMem) : Prop :=
   RtIn rt σ m b.In σ' d ∧ BytesAt d q b.text ∧ σ'.live = (q, n) :: L ∧
     ∀ p, InRange q n p → σ.own p ∨ Unm m p ∨ b.In p
 
 /-- **The postcondition**: `out` holds `1`, the error, with the alignment `1` behind it when the size is below `2 ^ 63`,
 or `0` and the new block. -/
-structure GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf)
+structure GrowPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf)
     (m m' : MachineData) : Prop where
   df : m'.df = false
   saved : SavedOff (Rl σ b.In) m m'
@@ -119,7 +119,7 @@ structure GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : 
 /-! ## What the cuts know -/
 
 /-- At `.LBB43_4`: no current buffer, the size below `2 ^ 63`, the runtime as at the entry. -/
-def MalP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (b : SBuf) (m0 : MachineData) (_ : Nat → BitVec 64)
+def MalP [Host] (rt : Runtime) (σ0 : RtState) (b : SBuf) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ b.cap = 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ RtIn rt σ0 m0 b.In σ0 d.dmem ∧ HoleKept m0 d
 

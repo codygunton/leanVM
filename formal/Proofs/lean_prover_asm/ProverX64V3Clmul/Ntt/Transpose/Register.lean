@@ -53,7 +53,7 @@ theorem ScratchAt.setAlive {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hb]
   rfl
 
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The callees' stack is the call's stack below the frame. -/
 theorem Ok.fb_sub (hx : Ok x) : x.fb - BitVec.ofNat 64 (x.S + 56) = x.lo := by
@@ -206,7 +206,7 @@ theorem RtNow.setAlive (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Ke
   · exact (hts i hi).1.of_sameOutside hk hs fun j hj _ he ↦
       (hts 0 hx.tlsT).2.2.1 i hi (Ne.symm hi0) _ (.inl hin) (he ▸ .inl (inRange_self hj))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range of the cell (region `8`) is the cell's. -/
 theorem cell_lim {env : Env} (hb8 : env.regions[8]? = some (x.cell, 40)) {o e : Nat} (he : e ≤ 40)
     {a : BitVec 64} (h : InLim env [(8, o, e)] a) : InRange x.cell scratchCellBytes a := by
@@ -221,7 +221,7 @@ theorem cell_lim {env : Env} (hb8 : env.regions[8]? = some (x.cell, 40)) {o e : 
   rw [BitVec.toNat_sub]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The state byte's range is the cell's byte `32`. -/
 theorem cell_lim32 {env : Env} (hb8 : env.regions[8]? = some (x.cell, 40)) {a : BitVec 64}
     (h : InLim env [(8, 32, 33)] a) : a = x.cell + 32#64 := by

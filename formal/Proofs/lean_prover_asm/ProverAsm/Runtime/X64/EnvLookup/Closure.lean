@@ -42,7 +42,7 @@ def GetenvUnsetSpec [Host] (ks : List UInt8) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The closure's entry**: `out` (RDI, 24 bytes), `ENV_LOCK`, free, and `getenv`'s GOT slot are pairwise apart blocks of the caller's or the
 image's; at RSI the bytes `ks`, the variable's name and a zero byte, off the lock. -/
-structure PreAt [Kraken.Labels] (ks : List UInt8) (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure PreAt [Host] (ks : List UInt8) (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   rtp : RtPre rt S σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -62,7 +62,7 @@ structure PreAt [Kraken.Labels] (ks : List UInt8) (rt : Runtime) (S : Nat) (σ :
     ¬ InRange (addrOf envLockLabel) 12 (reg m .rsi + BitVec.ofNat 64 i)
 
 /-- The closure's entry at the key `DBG_PROF`. -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop := PreAt (dbgProfKey ++ [0]) rt S σ m
+abbrev Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop := PreAt (dbgProfKey ++ [0]) rt S σ m
 
 /-- The blocks of the cuts. -/
 def blks [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=

@@ -27,7 +27,7 @@ public section
 theorem tLoop_some : ∀ r ∈ allRegs, (tLoop.S.reg r).isSome = true := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's regions at offset `c`: the destination's and the source's 64 bytes. -/
 @[expose] def nRegions (A Sv : BitVec 64) (c : Nat) : List (BitVec 64 × Nat) :=
@@ -62,7 +62,7 @@ structure NHead (A Sv : BitVec 64) (B c : Nat) (d : MachineData) : Prop where
 @[expose] def NKeep (d d' : MachineData) : Prop :=
   (∀ r, r ≠ .rdx → r ≠ .rsi → d'.regs.get64 r = d.regs.get64 r) ∧ d'.df = d.df
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem NKeep.trans {a b c : MachineData} (h1 : NKeep a b) (h2 : NKeep b c) : NKeep a c :=
   ⟨fun r h h' ↦ (h2.1 r h h').trans (h1.1 r h h'), h2.2.trans h1.2⟩
 
@@ -78,14 +78,14 @@ structure NOk (A Sv : BitVec 64) (B : Nat) : Prop where
 end
 
 section
-variable [Kraken.Labels] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
+variable [Host] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_addc {x : BitVec 64} {B c : Nat} (hx : NoWrap x B) (hc : c + 64 ≤ B) :
     (x + BitVec.ofNat 64 c).toNat = x.toNat + c :=
   toNat_add_ofNat_of (by unfold NoWrap at hx; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem n_wf (hl : NOk A Sv B) (h : NHead A Sv B c d) (hc : c + 64 ≤ B) : (nEnv d A Sv B c).WFRo := by
   have hdw := hl.dstNoWrap
   have hsw := hl.srcNoWrap
@@ -146,7 +146,7 @@ theorem n_match (hl : NOk A Sv B) (h : NHead A Sv B c d) : Match (nEnv d A Sv B 
       rw [show BitVec.ofInt 64 32 = BitVec.ofNat 64 32 from rfl, BitVec.add_assoc, BitVec.add_assoc,
         BitVec.add_comm (BitVec.ofNat 64 32)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An iteration's regions are within what the loop may read. -/
 theorem NIn.rd {Rd Wr : BitVec 64 → Prop} (h : NIn Rd Wr A Sv B) (hc : c + 64 ≤ B) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (nEnv d A Sv B c).regions[r]? = some (b, n) → ∀ i < n,
@@ -160,7 +160,7 @@ theorem NIn.rd {Rd Wr : BitVec 64 → Prop} (h : NIn Rd Wr A Sv B) (hc : c + 64 
     rw [add_ofNat_add]; exact h.src _ (by omega)
   · simp [nRegions] at hb'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An iteration's writable region is within what the loop may write. -/
 theorem NIn.wr {Rd Wr : BitVec 64 → Prop} (h : NIn Rd Wr A Sv B) (hc : c + 64 ≤ B) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (nEnv d A Sv B c).regions[r]? = some (b, n) →
@@ -175,18 +175,18 @@ theorem NIn.wr {Rd Wr : BitVec 64 → Prop} (h : NIn Rd Wr A Sv B) (hc : c + 64 
 
 variable {O : Offs} {S : SState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chkLoop_bytes (h : chkLoop S = true) :
     ∀ i < 64, findWrite 0 i S.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
   simp only [chkLoop, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   exact h.1.1.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chkLoop_rdx (h : chkLoop S = true) : S.reg .rdx = some (.bin .add .W64 (.lit 64) (.var 71)) := by
   simp only [chkLoop, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   exact h.1.1.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chkLoop_regs (h : chkLoop S = true) : ∀ r ∈ allRegs, r ≠ .rdx → r ≠ .rsi → S.reg r = tLoop.S.reg r := by
   simp only [chkLoop, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at h
   intro r hr h1 h2
@@ -195,7 +195,7 @@ theorem chkLoop_regs (h : chkLoop S = true) : ∀ r ∈ allRegs, r ≠ .rdx → 
   · exfalso; revert h2 h3; cases r <;> decide
   · exact h3
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chkLoop_within (h : chkLoop S = true) : writesWithin S [(0, 0, 64)] = true := by
   simp only [chkLoop, Bool.and_eq_true] at h
   exact h.2

@@ -145,9 +145,9 @@ theorem sv_gb_lane : ∀ q < 100, sv σgb (200 + q) = .var (100 + q / 4) := by d
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem groupsOut_length (m0 : MachineData) (G : Nat) : (groupsOut m0 G).length = 128 * G := by
   simp [groupsOut, ProverAsm.Model.Keccak.Sponge.hashGroup, ProverAsm.Model.Keccak.Sponge.digests,
     LeanVM.Protocol.KeccakHash.wordBytes]
@@ -205,7 +205,7 @@ theorem bytes_kept {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameOutside d 
   fun i hi => (h _ (hR i hi)).trans (hb i hi)
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- The aligned frame is apart from `out`. -/
 theorem frame_not_out {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {E : Env}

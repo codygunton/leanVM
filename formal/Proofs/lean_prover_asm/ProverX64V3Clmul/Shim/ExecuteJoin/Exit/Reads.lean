@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Shim.Drop.Trace (sl Runs)
 open ProverX64V3Clmul.Shim.ExecuteJoin (Call entryFrame)
 open Kraken.X64
 
-theorem vat_ok [Kraken.Labels] {m : MachineData} {rs : List Blk} (r : RegMm) : VecOk (Env.ofMachine m rs (fun _ ↦ 0) 0) (vat r).2 (m.zmms.get512 r) := fun j hj ↦ by
+theorem vat_ok [Host] {m : MachineData} {rs : List Blk} (r : RegMm) : VecOk (Env.ofMachine m rs (fun _ ↦ 0) 0) (vat r).2 (m.zmms.get512 r) := fun j hj ↦ by
   have hj8 : j < 8 := by
     have : 64 * j < 512 := hj
     omega

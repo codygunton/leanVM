@@ -135,7 +135,7 @@ def TabAt [Kraken.Labels] (d : DataMem) (l : Label) (bs : List UInt8) : Prop :=
   BytesAt d (addrOf l) bs ∧ (addrOf l).toNat % bs.length = 0
 
 /-- **`fold_lsb`'s job**: `n` outputs in chunks of `ROUND_CHUNK = 2048`, each pair of `xs` folded at `r`. -/
-def foldLsbJob [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) : ChunkJob where
+def foldLsbJob [Host] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) : ChunkJob where
   toChunkEnv := A.toChunkEnv
   sz := 24
   w := 2048
@@ -174,7 +174,7 @@ def eAt (d : DataMem) (a : BitVec 64) : E :=
   E.ofLimbs (K.ofLane (wordOf d a 8).toUInt64) (K.ofLane (wordOf d (a + 8#64) 8).toUInt64) (K.ofLane (wordOf d (a + 16#64) 8).toUInt64)
 
 /-- **`glue`'s job**: `n` entries of the weight in chunks of `w`, each with the two pending weights `b` added, scaled by `s`. -/
-def glueJob [Kraken.Labels] (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : ChunkJob where
+def glueJob [Host] (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : ChunkJob where
   toChunkEnv := A.toChunkEnv
   sz := 24
   w := w
@@ -458,7 +458,7 @@ theorem es_agree {xs : List E} (hr : ∀ p, InRange a (24 * xs.length) p → d'.
 end data
 
 /-- **`fold_lsb`'s data is the family's.** -/
-theorem foldLsb_ok [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) : (foldLsbJob A xs r n).Ok where
+theorem foldLsb_ok [Host] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) : (foldLsbJob A xs r n).Ok where
   size := show 0 < 24 by decide
   new _ _ _ _ _ _ _ _ := rfl
   src d d' h hr := by
@@ -471,7 +471,7 @@ theorem foldLsb_ok [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Na
       ⟨bytes_agree (N := 16) rfl (fun p hp ↦ hr p (.inr (.inr (.inr (.inr (.inr hp)))))) (by decide) t2.1, t2.2⟩⟩
 
 /-- **`glue`'s data is the family's**: the new entry hangs on its own old bytes. -/
-theorem glue_ok [Kraken.Labels] (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : (glueJob A b s w n).Ok where
+theorem glue_ok [Host] (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : (glueJob A b s w n).Ok where
   size := show 0 < 24 by decide
   new d d' j _ _ ho i _ := by
     have hw : ∀ o, o + 8 ≤ 24 → wordOf d (A.base + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 o) 8 =
@@ -500,7 +500,7 @@ theorem glue_ok [Kraken.Labels] (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 �
       ⟨bytes_agree (N := 16) rfl (fun p hp ↦ hr p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))) (by decide) t2.1, t2.2⟩⟩
 
 /-- The outputs are the model's: with an even length, output `j` is entry `j` of `foldPairsA`. -/
-theorem foldLsb_new [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) (hn : 2 * n = xs.length) (d : DataMem) {j : Nat} (hj : j < n) (i : Nat) :
+theorem foldLsb_new [Host] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) (hn : 2 * n = xs.length) (d : DataMem) {j : Nat} (hj : j < n) (i : Nat) :
     (foldLsbJob A xs r n).new d j i = ((LeanVM.Prover.foldPairsA r xs.toArray).getD j 0).toBytes.getD i 0 := by
   have h : ProverAsm.Model.Whir.Recursive.interp (xs.getD (2 * j) 0) (xs.getD (2 * j + 1) 0) r = (LeanVM.Prover.foldPairsA r xs.toArray).getD j 0 := by
     rw [ProverAsm.Model.Whir.Recursive.interp_eq]

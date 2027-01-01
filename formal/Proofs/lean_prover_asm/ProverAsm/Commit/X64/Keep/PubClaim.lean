@@ -96,7 +96,7 @@ structure SinkAt2 [Host] (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc
 /-! ## The runtime and the flag's byte -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d d' : DataMem} {b : BitVec 64 × Nat} {A : BitVec 64}
+variable [Host] {rt : Runtime} {σ : RtState} {d d' : DataMem} {b : BitVec 64 × Nat} {A : BitVec 64}
 
 /-- **A change of one byte of a live block keeps the runtime's clauses.** The byte is neither the runtime's nor in one
 of its GOT slots. -/
@@ -114,7 +114,7 @@ theorem rtAt_flag (h : RtAt rt σ d) (hb : b ∈ σ.live) (hA : InRange b.1 b.2 
     · rw [hs q h1]; exact hq
   · exact hgs.2.1 b hb l hl i hi (by rw [eq_of_sub_lt_one hq]; exact hA)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime can hand out is still `Fresh` after a change of one byte that stays data memory. -/
 theorem rtFresh_flag {j : SinkJob} (hf : RtFresh j σ d) (hs : SameOutside d d' (InRange A 1))
     (hk : (d'.get? A).isSome) : RtFresh j σ d' := by

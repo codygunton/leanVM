@@ -38,11 +38,11 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Na
 /-! ## The entry's facts, for the rebased call -/
 
 omit [Host] in
-theorem rebase_own [Kraken.Labels] {c : Ctx} (h1 : ¬ c.σ0.own q) (h2 : ¬ InRegions c.bl0 q) : ¬ (c.rebase σ1 pn).σ0.own q := fun h ↦
+theorem rebase_own [Host] {c : Ctx} (h1 : ¬ c.σ0.own q) (h2 : ¬ InRegions c.bl0 q) : ¬ (c.rebase σ1 pn).σ0.own q := fun h ↦
   h.elim h1 fun ⟨b, hb, _, hin⟩ ↦ h2 ⟨b, hb, hin⟩
 
 omit [Host] in
-theorem rebase_blk [Kraken.Labels] {c : Ctx} (h : ¬ InRegions c.bl0 q) : ¬ InRegions (c.rebase σ1 pn).bl0 q := fun ⟨b, hb, hin⟩ ↦
+theorem rebase_blk [Host] {c : Ctx} (h : ¬ InRegions c.bl0 q) : ¬ InRegions (c.rebase σ1 pn).bl0 q := fun ⟨b, hb, hin⟩ ↦
   h ⟨b, (rebase_bl0 hb).1, hin⟩
 
 /-- A new block of the setup holds no byte that the program had at the entry. -/

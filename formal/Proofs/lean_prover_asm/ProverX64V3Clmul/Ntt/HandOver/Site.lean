@@ -137,7 +137,7 @@ def headOk (sP s32 s64 : SState) : Bool :=
     s64.reg .rax == some (.load 2 16 8) && s64.reg .r8 == some (.load 2 8 8) && s64.reg .rdx == some (.lit 0)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A copy's walks** in `code`, with their checks: the head (to the panic, or to a division), the
 divisions' directives and the walks after them, the walk after the sink's call, the panic's. -/

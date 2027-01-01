@@ -75,7 +75,7 @@ abbrev SetupNamed [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off T : Nat
 
 /-- **The state after the setup**, `st` at the instruction after the test, from the state `d` at the test, RSP `F`. The
 setup's call is entered at `m`: `d` but for the 16 bytes below `F`, which hold the return address. -/
-structure ColdEnd [Kraken.Labels] (rt : Runtime) (Si : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat)
+structure ColdEnd [Host] (rt : Runtime) (Si : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (T : Nat) (F : BitVec 64)
     (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (d m st : MachineData) (σ' :
         RtState)
@@ -98,7 +98,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {line :
+variable [Host] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {line :
     BitVec 64 × Nat}
   {m m' m2 : MachineData}
 

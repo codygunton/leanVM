@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A tag word's low bit, as `testb $1` reads it. -/
-theorem tag_test [Kraken.Labels] (env : Env) (j : Nat) :
+theorem tag_test [Host] (env : Env) (j : Nat) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval env = decide ((env.vars j).toNat % 2 = 0) := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars j) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
   simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits]
@@ -35,7 +35,7 @@ theorem tag_test [Kraken.Labels] (env : Env) (j : Nat) :
   omega
 
 /-- A tag word's low bit set, as `testb $1; jne` reads it. -/
-theorem tag_not [Kraken.Labels] (env : Env) (j : Nat) :
+theorem tag_not [Host] (env : Env) (j : Nat) :
     (SBool.not (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0))).eval env =
       decide ((env.vars j).toNat % 2 = 1) := by
   show (!(SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval env) = _

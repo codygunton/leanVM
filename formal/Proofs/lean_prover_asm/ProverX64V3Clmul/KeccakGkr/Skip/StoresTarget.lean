@@ -17,7 +17,7 @@ open ProverX64V3Clmul.KeccakGkr
 /-- **C9.06: the carry-less stores.** Three facts on what the selected code stores, as symbolic values: each lane of the two cofactors is the model's `cofactor` of the group's values and weights (`CofAtoms`: what the code loads); each
 of the extension's stores out of the frame is the model's word; and the stores of the group's sum are the words of `addMul 4 3`. The bounds leave out the cofactors that do not exist and the stores that nothing reads. That a machine
 state is the one of the environment, the layout, and the bounds on the degree are C9.08. -/
-def CarrylessStores [Kraken.Labels] : Prop :=
+def CarrylessStores [Host] : Prop :=
   (∀ (env : Env) e w, Skip.CofAtoms env e w → ∀ c < 2, ∀ n < 4, ∀ j : Fin 4,
     (Skip.cofLane c n j).eval env = Skip.cofVal e w c n j) ∧
   (∀ (env : Env) i, i < 92 → (i < 84 ∨ 88 ≤ i) →
@@ -29,7 +29,7 @@ def CarrylessStores [Kraken.Labels] : Prop :=
     ∀ t < 7, ((Skip.amWords gr tr).getD (6 - t) Skip.AM.z).eval env =
       ProverAsm.Model.KeccakGkr.Clmul.addMul 4 3 tot a b t)
 
-theorem CarrylessStores_holds [Kraken.Labels] : CarrylessStores :=
+theorem CarrylessStores_holds [Host] : CarrylessStores :=
   ⟨fun _ _ _ h _ hc _ hn j ↦ Skip.cofLane_eval h hc hn j, Skip.ext_eval, fun _ _ _ _ _ _ ha hb ht ↦ Skip.amWords_eval ha hb ht⟩
 
 #guard_axioms CarrylessStores_holds

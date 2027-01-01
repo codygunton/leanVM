@@ -76,7 +76,7 @@ theorem digit_byte (v : BitVec 64) (i : Nat) : UInt8.ofNat (v.toNat / 256 ^ i) =
   rw [Nat.pow_mul]
 
 /-- The slots from the chunk's first on. -/
-theorem rest_eval [Kraken.Labels] {E : Env} {n w t : Nat} (h1 : E.vars 275 = BitVec.ofNat 64 n)
+theorem rest_eval [Host] {E : Env} {n w t : Nat} (h1 : E.vars 275 = BitVec.ofNat 64 n)
     (h2 : E.vars 276 = BitVec.ofNat 64 w)
     (h3 : E.vars 281 = -BitVec.ofNat 64 t) (hn : n < 2 ^ 64) (ht : w * t < n) : restS.eval E = BitVec.ofNat 64
     (n - w * t) := by
@@ -89,7 +89,7 @@ theorem rest_eval [Kraken.Labels] {E : Env} {n w t : Nat} (h1 : E.vars 275 = Bit
   omega
 
 /-- The bytes of a task's chunk. -/
-theorem bytes_eval [Kraken.Labels] {E : Env} {n w t : Nat} (h2 : E.vars 276 = BitVec.ofNat 64 w)
+theorem bytes_eval [Host] {E : Env} {n w t : Nat} (h2 : E.vars 276 = BitVec.ofNat 64 w)
     (hr : restS.eval E = BitVec.ofNat 64 (n - w * t))
     (hw : w < 2 ^ 64) (hn : n - w * t < 2 ^ 64) :
     (Sym.bin .shl .W64 (.ite (.cmp .ult .W64 (.var 276) restS) (.var 276) restS) (.lit 3)).eval E = BitVec.ofNat 64
@@ -137,7 +137,7 @@ theorem set3 {A : Cut2} {m : Nat} {g : Nat → BitVec 64} (hA : AtT cd m0 A (I5 
 
 omit [Host] in
 /-- A ghost that an edge leaves. -/
-theorem gOf_same [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {E : Env} (h : sameG σ j = true) :
+theorem gOf_same [Host] {σ : List (Nat × Sym)} {j : Nat} {E : Env} (h : sameG σ j = true) :
     gOf σ E j = E.vars j := by
   unfold sameG at h
   rcases Bool.or_eq_true_iff.1 h with h | h
@@ -224,7 +224,7 @@ theorem head_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ
 
 omit [Host] in
 /-- `bytecode_count`'s pointer. -/
-theorem bc_ptr [Kraken.Labels] (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem bc_ptr [Host] (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     ∃ p : BitVec 64, UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56) 200) p.toNat := by
   obtain ⟨-, -, -, -, -, ⟨-, -, -, -, -, -, ⟨p, ⟨cap, -, c1, -⟩, -⟩, -⟩, -⟩ := h.args.1
   rw [off_off] at c1

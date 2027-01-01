@@ -42,7 +42,7 @@ namespace HX
 
 /-- The overlay's probe's facts: cell `k` in RDX, R8 zero, the probe at `pos`, the stride (ghost
 `93`), the key's `h2` (ghost `94`). -/
-def OvB [Kraken.Labels] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
+def OvB [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
     := fun g m ↦
   x.In k g ∧ x.OT.mask ≠ 0 ∧ m.regs.get64 .rdx = BitVec.ofNat 64 k ∧
     m.regs.get64 .r8 = BitVec.ofNat 64 0 ∧ Pr x.OT k F n pos stride ∧

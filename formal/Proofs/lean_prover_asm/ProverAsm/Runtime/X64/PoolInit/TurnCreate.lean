@@ -89,7 +89,7 @@ theorem bytes_start (hN : NoWrap wp (workerBytes * T)) (hiT : i < T)
 
 /-- **The pool with one thread more**, its `Thread` at `t` and its fresh scratch at `x`; its handle is published in entry `i`
 and its `WORKER_ID` holds `i`, or the entry is as it was. The started workers' `WORKER_ID`s are kept (`hid`). -/
-theorem PoolMade.start [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) (hi1 : 1 ≤ i) (hiT : i < T)
+theorem PoolMade.start [Host] (h : PoolMade σ m σa d p wp T i tbs off) (hi1 : 1 ≤ i) (hiT : i < T)
     (hpw : ∀ q, InRange p poolBytes q → ¬ InRange wp (workerBytes * T) q)
     (hsame : ∀ q, PoolUses p wp T i tbs off d q → ¬ InRange (rowAt wp i) 12 q → d'.get? q = d.get? q)
     (hnew : ∀ q, PoolUses p wp T i tbs off d q → NewAt σ m σb d' q) (hl : ∀ b ∈ σa.live, b ∈ σb.live)

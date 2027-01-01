@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `cM1b k`**: placement `k` the first stacked one, its words at ghosts 169 and 170, the pairs' first block
 (ghost 166, `96` bytes) new, apart from the allocations' blocks, not `g_powers`' buffer. -/
@@ -47,7 +47,7 @@ def XB (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (pairsUpTo a.layout.placements k).length ≤ (g 167).toNat ∧ 0 < (pairsUpTo a.layout.placements k).length ∧
     PairsB σs m0 a (pairsUpTo a.layout.placements k) g σ d
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X829` across a step that keeps the blocks handed out and `TABLES`' buffers. -/
 theorem X829.keep {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g : Nat → BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hx : X829 σs m0 a g σ d)

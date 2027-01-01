@@ -38,13 +38,13 @@ theorem lt64' {x : Nat} (h : x < 2 ^ 36) : x < 2 ^ 64 :=
   Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by decide))
 
 /-- **A word's high half zero** as a test of its value. -/
-theorem cond_hi [Kraken.Labels] {E : Env} {x : Sym} {v : Nat} (h : (x.eval E).toNat = v) :
+theorem cond_hi [Host] {E : Env} {x : Sym} {v : Nat} (h : (x.eval E).toNat = v) :
     (SBool.cmp .eq .W64 (.bin .shr .W64 x (.lit 32)) (.lit 0)).eval E = decide (v < 2 ^ 32) := by
   rw [DecodeOp.eval_eq0, DecodeOp.toNat_shr32, h]
   exact decide_eq_decide.mpr div32
 
 /-- A `u32` from a 4-byte write of `v` at `o` in region `r`. -/
-theorem u32_reg [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem u32_reg [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n)) {o : Nat}
     (ho : o + 4 ≤ n) {v : Sym} (hf : ∀ i < 4, findWrite r (o + i) Sy.mem = some (v, i)) :
     wordOf d.dmem (b + BitVec.ofNat 64 o) 4 = (v.eval env).toNat % 2 ^ 32 := by

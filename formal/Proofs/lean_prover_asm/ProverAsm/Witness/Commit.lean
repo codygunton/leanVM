@@ -153,7 +153,7 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 
 /-- The `call` slots of the vtables `vs`, the `i`-th's vtable at `base + 64 i`: each holds its function's address,
 whatever the labels make it. -/
-def vtEnts [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) : List Ent :=
+def vtEnts [Host] (base : Nat) (vs : List (Label × Label)) : List Ent :=
   (List.range vs.length).map fun i ↦
     (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8, wordBytes (Kraken.label! (vs.getD i default).2).toUInt64)
 
@@ -161,12 +161,12 @@ def vtEnts [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) : List Ent 
 def vtLay (base n : Nat) : List (BitVec 64 × Nat) :=
   (List.range n).map fun i ↦ (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8)
 
-theorem vtEnts_lay [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
+theorem vtEnts_lay [Host] (base : Nat) (vs : List (Label × Label)) :
     (vtEnts base vs).map (fun e ↦ (e.1, e.2.1)) = vtLay base vs.length := by
   simp only [vtEnts, vtLay, List.map_map]
   rfl
 
-theorem vtEnts_len [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
+theorem vtEnts_len [Host] (base : Nat) (vs : List (Label × Label)) :
     ∀ e ∈ vtEnts base vs, e.2.2.length = e.2.1 := by
   intro e he
   obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
@@ -174,7 +174,7 @@ theorem vtEnts_len [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
 
 /-- **The vtables `vs` hold their functions** in a memory holding `vtEnts base vs`, when the labels put the `i`-th
 vtable at `base + 64 i`. -/
-theorem vtablesAt_ents [Kraken.Labels] {d : DataMem} {base : Nat} {vs : List (Label × Label)}
+theorem vtablesAt_ents [Host] {d : DataMem} {base : Nat} {vs : List (Label × Label)}
     (hb : base + 0x40 * vs.length ≤ 2 ^ 64)
     (ha : ∀ i < vs.length, addrOf (vs.getD i default).1 = BitVec.ofNat 64 (base + 0x40 * i))
     (hh : ∀ e ∈ vtEnts base vs, HoldsAt d e.1 e.2.2) : VtablesAt d vs := by
@@ -624,7 +624,7 @@ theorem hold_sub {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d 
 theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
 
 /-- The slot of the `j`-th of `runtimeSyms` at `g + 8 j` is the number `g + 8 j`. -/
-theorem toNat_gotAddr [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem toNat_gotAddr [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hgn : g + 104 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
     (gotAddr l).toNat = g + 8 * runtimeSyms.idxOf l := by
   have := runtimeSyms_idxOf_lt l hl
@@ -632,7 +632,7 @@ theorem toNat_gotAddr [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, got
 
 /-- With the runtime's GOT slots the 13 words from `g`, the `n` bytes from `a`, not wrapping around
 and apart from the 104 bytes, hold none of them. -/
-theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem gotApart_at [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 104 ≤ 2 ^ 64)
     (h : g + 104 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
   intro l hl i hi hr
@@ -646,7 +646,7 @@ theorem threadWord_zero [Kraken.Labels] {tbs : Nat → BitVec 64} {p : BitVec 64
     InRange (tbs 0 + addrOf workerIdDtpoffLabel) 8 p := h.resolve_right fun h ↦ Nat.lt_irrefl 0 h.1
 
 /-- **The last clauses of `TlsScratch` on one worker**, a runtime that owns nothing: the `WORKER_ID` word at `cell` is mapped, off the `SCRATCH` cell at `c`, and neither is in a live block. -/
-theorem tls_word [Kraken.Labels] {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so : Nat}
+theorem tls_word [Host] {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so : Nat}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) (hs : scratchCell (tbs 0) so = c) (ho : ∀ p, ¬ σ.own p)
     (hm : Mapped d cell 8)
     (hap : ∀ p, InRange cell 8 p → ¬ InRange c scratchCellBytes p)
@@ -663,7 +663,7 @@ theorem tls_word [Kraken.Labels] {σ : RtState} {d : DataMem} {tbs : Nat → Bit
 
 /-- **`CellsGot` on one worker**, the GOT slots at the 13 words from `g`: the `SCRATCH` cell at `c` and the `WORKER_ID` word at
 `cell` are off them. -/
-theorem cellsGot_one [Kraken.Labels] {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so g : Nat}
+theorem cellsGot_one [Host] {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so g : Nat}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) (hs : scratchCell (tbs 0) so = c)
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l)) (hgn : g + 104 ≤ 2 ^ 64)
     (hcw : cell.toNat + 8 ≤ 2 ^ 64 ∧ (g + 104 ≤ cell.toNat ∨ cell.toNat + 8 ≤ g)) (hw : c.toNat + scratchCellBytes ≤ 2 ^ 64)
@@ -679,7 +679,7 @@ theorem cellsGot_one [Kraken.Labels] {tbs : Nat → BitVec 64} {cell c : BitVec 
     omega
 
 /-- **The memory of the pool's threads on one worker** is its `WORKER_ID` word at `cell`. -/
-theorem workerMem_one [Kraken.Labels] {σ : RtState} {d : DataMem} {wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+theorem workerMem_one [Host] {σ : RtState} {d : DataMem} {wp cell : BitVec 64} {tbs : Nat → BitVec 64}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) {q : BitVec 64} (h : WorkerMem σ wp 1 tbs d q) :
     InRange cell 8 q := by
   obtain ⟨i, hi, h⟩ := h.resolve_right fun h ↦ absurd h.1 (by decide)
@@ -696,7 +696,7 @@ theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (
 
 /-- With the runtime's GOT slots the 13 words from `g`, each holding `v`, every runtime symbol's
 label: the slots of a runtime that owns nothing, its live blocks apart from them. -/
-theorem gotSlots_at [Kraken.Labels] {σ : RtState} {d : DataMem} {g v : Nat}
+theorem gotSlots_at [Host] {σ : RtState} {d : DataMem} {g v : Nat}
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hv : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = v)
     (hw : ∀ j < 13, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 104 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
@@ -1184,7 +1184,7 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
 
 /-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
 `GLOBAL_PANIC_COUNT` at `gp`, and `WORKER_ID` at `cell`. -/
-theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
+theorem statics_in [Host] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
     (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {cell gp q : BitVec 64} (hg : addrOf globalPanicCountLabel = gp)
     (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions (staticsLay cell gp) q := by
@@ -1218,7 +1218,7 @@ theorem workerMem_in {q : BitVec 64} (h : WorkerMem σ 0x5000 1 scr.tbs dm q) : 
 apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
 not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
 stack and the return address, the scratches and `rs`. -/
-theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
+theorem sharedApart_regions [Host] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
     {sc : Scratches} {rs ix : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
     (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
     (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨

@@ -26,7 +26,7 @@ variable {A : Type} {c : Call A}
 /-! ## The prediction's words -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The ghosts the entry's walk gives**, read from the prediction at the entry. -/
 theorem base_ent (he : Entry c) {E : Env} (hb : E.base 2 = c.pr) (hm : E.mem0 = c.m0.dmem) :
@@ -74,7 +74,7 @@ end
 
 /-- **The check of `8 n` against `isize::MAX` holds** below `2 ^ 60` cursors, so `capacity_overflow`'s
 call (directive 16) is not reached. -/
-theorem eval_cap [Kraken.Labels] {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c.nn) (hlt : c.nn < 2 ^ 60) :
+theorem eval_cap [Host] {E : Env} (h : nMinS.eval E = BitVec.ofNat 64 c.nn) (hlt : c.nn < 2 ^ 60) :
     (SBool.or (.cmp .ult .W64 nMinS (.lit 1152921504606846975))
       (.cmp .eq .W64 nMinS (.lit 1152921504606846975))).eval E = true := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, Bool.or_eq_true, BitVec.ult,

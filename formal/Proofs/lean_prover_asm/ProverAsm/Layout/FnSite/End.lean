@@ -64,7 +64,7 @@ end
 
 public section
 
-theorem PoolW.net [Kraken.Labels] {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+theorem PoolW.net [Host] {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
     {d : DataMem} (hT : 2 ≤ T)
     {q : BitVec 64} (h : PoolW σ0 T pool wp tbs q) : BarFix.PoolNet σ0 T pool wp cell tbs d q := by
   rcases h with h | h | h

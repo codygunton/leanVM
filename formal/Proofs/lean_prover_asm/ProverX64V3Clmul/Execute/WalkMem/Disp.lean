@@ -73,7 +73,7 @@ theorem dOpOff_eval {pc : Nat} (hpc : pc < 2 ^ 32) :
   omega
 
 /-- A word a load from a region of `n ≤ 8` bytes reads. -/
-theorem wordAt_load [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem wordAt_load [Host] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
     (hmap : Mapped env.mem0 (b + BitVec.ofNat 64 o) n) (hn : n ≤ 8) :
     WordAt env.mem0 (b + BitVec.ofNat 64 o) n (env.load r o n).toNat := by
   refine ⟨hmap, ?_⟩
@@ -168,7 +168,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 omit [Host] in
 /-- An extra region's base. -/
-theorem Ctx.env_base_ex [Kraken.Labels] (c : Ctx) (m : MachineData) {ex : List Region}
+theorem Ctx.env_base_ex [Host] (c : Ctx) (m : MachineData) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} {j : Nat} {r : Region} (h : ex[j]? = some r) :
     (c.env m ex ro ret).regions[5 + j]? = some r := by
   change (c.fixedRegs ++ ex)[5 + j]? = some r

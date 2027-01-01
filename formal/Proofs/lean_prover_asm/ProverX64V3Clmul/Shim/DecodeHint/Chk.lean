@@ -59,7 +59,7 @@ def BlkOk (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (f : Flds) : Prop :
 /-- **At `chk`**: the runtime at `σ1`; the match on the kind gave the hint `h`, using `used` words,
 on the answers `orc`; R9 at word `j`, the words from `2 + used` before it zero; the hint's words in
 the registers (`fldsOf`), its buffers in memory, its block live. -/
-def ChkP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
+def ChkP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ1 orc h used rest j, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (armPart (recOf (w m0)) names arms) orc (.ok (h, used, rest)) ∧
@@ -157,7 +157,7 @@ theorem blkOf_nil {f : Flds} (h4 : f.tag ≠ 4) (h6 : f.tag ≠ 6) (h7 : f.tag �
 
 /-- **`.LBB18_65`'s stores**: the tag and `u32` at `0` and `4`, the words at `8` to `32`, give the
 words `f`. -/
-theorem stored_of [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem stored_of [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) (hmap : Mapped d.dmem b 40)
     {vt v4 v8 v16 v24 v32 : Sym} {f : Flds}
     (h0 : ∀ i < 4, findWrite 1 (0 + i) Sy.mem = some (vt, 0 + i))

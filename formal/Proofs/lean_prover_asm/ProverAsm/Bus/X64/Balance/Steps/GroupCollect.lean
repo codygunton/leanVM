@@ -234,7 +234,7 @@ theorem GrpR.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
     (e 32 (by simp)).trans h32, (e 33 (by simp)).trans h33⟩
 
 /-- An edge's ghosts that `σl` leaves as they were. -/
-theorem grp_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem grp_keep [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : grpG.all (fun j => sv σl j == .var j) = true) (env : Env) :
     ∀ j ∈ grpG, gOf (sigmaOf A B Sy) env j = env.vars j := fun j hj => by
   rw [gOf_sv hσ, beq_iff_eq.mp (List.all_eq_true.mp h j hj)]

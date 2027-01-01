@@ -65,7 +65,7 @@ def ARecs.recs (r : ARecs) : List (Nat × Nat) :=
 
 /-- **Phase A's facts** in `d`: `Stage` at the records `r`, no result's buffer yet (ghost 22 `0`), the blocks `pad`
 new besides. -/
-def AFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
+def AFacts [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Stage rt σ0 m0 (fun g => g 22 = 0) (fun _ s => s.blocks r) (AAt r) pad g d
 

@@ -43,7 +43,7 @@ def poolVals : List (Label × Nat × Nat) :=
     (".LCPI205_2", 0, 409600), (".LCPI205_3", 0, 819200), (".LCPI205_4", 0, 1228800), (".LCPI205_5", 0, 16)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives.** -/
 structure Ok (y : Ctx) : Prop where
@@ -83,7 +83,7 @@ theorem rs_ix {r j n : Nat} (hr : r < 9) (h : rs[r + 1]? = some (j, n)) : ∃ q,
   | r + 9, _ => omega
 
 section
-variable [Kraken.Labels] {y : Ctx}
+variable [Host] {y : Ctx}
 
 /-- **The fixed regions' bases**: the frame's region, the labels, `IN_TASK`. -/
 def BaseG (y : Ctx) (g : Nat → BitVec 64) : Prop :=
@@ -127,13 +127,13 @@ theorem reg_cases {c : Cut2} {t : List (Nat × Nat)} (hc : c.rs = rs ++ t) {g : 
       Prod.mk.injEq] at h
     exact .inr (.inr ⟨rfl, h.1.symm.trans hB.2.2, h.2.symm⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The window. -/
 theorem reg_win {c : Cut2} {j N : Nat} (hc : c.rs = rs ++ [(j, N)]) {g : Nat → BitVec 64} :
     (c.regions g)[11]? = some (g j, N) := by
   rw [Cut.regions_get, hc]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem reg_le {c : Cut2} {j N : Nat} (hc : c.rs = rs ++ [(j, N)]) {g : Nat → BitVec 64} {r : Nat}
     {q : BitVec 64 × Nat} (h : (c.regions g)[r]? = some q) : r ≤ 11 := by
   rw [Cut.regions_get, hc] at h
@@ -220,7 +220,7 @@ abbrev Hx (y : Ctx) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a ↦ 
 
 variable [Host] {k : Nat}
 
-omit [Kraken.Labels] [Host] in
+omit [Host] [Host] in
 theorem inRange_of {a b : BitVec 64} {n : Nat} (h1 : b.toNat ≤ a.toNat) (h2 : a.toNat < b.toNat + n) : InRange b n a := by
   unfold InRange
   rw [BitVec.toNat_sub]

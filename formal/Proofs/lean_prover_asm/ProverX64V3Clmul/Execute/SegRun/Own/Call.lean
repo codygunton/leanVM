@@ -80,10 +80,10 @@ abbrev Clean (c : Call A) : BitVec 64 → Nat → Prop := c.fr.Clean
 abbrev rtFoot (c : Call A) : RtState → MachineData → (BitVec 64 → Prop) → BitVec 64 → Prop := c.fr.rtFoot
 
 /-- **The entry's facts**: `OwnPre`. -/
-abbrev Entry [Kraken.Labels] (c : Call A) : Prop := OwnPre c.rt c.S c.σ c.p c.hc c.hd c.m0
+abbrev Entry [Host] (c : Call A) : Prop := OwnPre c.rt c.S c.σ c.p c.hc c.hd c.m0
 
 /-- **The runtime at `σ'` in `d`** (`Fr.RtNow`), the function's live blocks `blocks` before the caller's. -/
-structure RtNow [Kraken.Labels] (c : Call A) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
+structure RtNow [Host] (c : Call A) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop extends c.fr.RtNow σ' blocks d where
   list : σ'.live = blocks ++ c.σ.live
 
@@ -91,7 +91,7 @@ end
 
 public section
 
-variable {A : Type} [Kraken.Labels] {c : Call A}
+variable {A : Type} [Host] {c : Call A}
 
 /-! ## The entry's regions -/
 

@@ -42,7 +42,7 @@ abbrev cc (c : HCtx) (cell : Nat) : Nat := c.fp + cell
 
 /-- **At the power** (`pw`, 1436): the ghosts, the direction flag, `c < MAX_CELLS`; the power
 `growPow`'s (ghost 41); the machine stepped from the entry to `growPow`'s. -/
-def PW [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PW [Host] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh c ptr cell g ∧ d.df = false ∧ cc c cell < maxCells ∧
     g 41 = (growPow c.s (cc c cell)).1.lane.toBitVec ∧
     ∃ σ1 h1 tb1, SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1

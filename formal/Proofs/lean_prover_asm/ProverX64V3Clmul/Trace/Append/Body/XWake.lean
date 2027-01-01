@@ -105,7 +105,7 @@ sym_walk wXWO := run xwakeSeg (jumpTable xwakeSeg) xwakeCuts 164 (init [])
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `XOR` table's wake loop**, as the generic loop takes it. -/
 def xwakeW : WakeCode xwakeSeg xwakeR where

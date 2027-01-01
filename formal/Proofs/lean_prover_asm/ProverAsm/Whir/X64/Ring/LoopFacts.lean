@@ -90,7 +90,7 @@ theorem sv_keep {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j)
     exact ih fun q' hq' => h q' (List.mem_cons_of_mem _ hq')
 
 /-- **An edge whose ghosts are all new keeps the others.** -/
-theorem keeps_gOf [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem keeps_gOf [Host] {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q => decide (40 ≤ q.1) && !([110, 111, 112, 113, 114, 160].contains q.1)) = true)
     (env : Env) : Keeps env.vars (gOf σ env) := by
   simp only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hσ
@@ -129,7 +129,7 @@ end
 public section
 
 /-- **A word loaded from bytes in memory**: eight bytes of `bs` from `o'`, which are `w`'s. -/
-theorem load_of_bytes [Kraken.Labels] {env : Env} {r o o' : Nat} {a : BitVec 64} {bs : List UInt8} {w : UInt64}
+theorem load_of_bytes [Host] {env : Env} {r o o' : Nat} {a : BitVec 64} {bs : List UInt8} {w : UInt64}
     (h : BytesAt env.mem0 a bs) (hb : env.base r + BitVec.ofNat 64 o = a + BitVec.ofNat 64 o')
     (hw : ∀ i : Fin 8, bs[o' + i.val]? = (wordBytes w)[i.val]?) : env.load r o 8 = w.toBitVec :=
   NativeRustcProverX64.Transcript.load_word fun i hi => by

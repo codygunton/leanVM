@@ -42,7 +42,7 @@ theorem Wr.not_blk [Kraken.Labels] {a : BitVec 64} (h : Wr σ0 m0 a) : ¬(σ0.ow
     cases this
 
 /-- **The `Vec` across writes** to bytes that were data memory and not the runtime's. -/
-theorem VInv.frame [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
+theorem VInv.frame [Host] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
     (hv : VInv rt σ0 m0 rows w r cap p len d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Wr σ0 m0 a) :
     VInv rt σ0 m0 rows w r cap p len d' := by
@@ -149,7 +149,7 @@ end
 /-- **At the chunks' loop head**, `c` chunks of `2w` rows done, some rows left: the rows left (ghost
 28), the chunk (29), the length `wc` (26); the capacity (24), the challenge's limbs (30, 31, 34);
 the `Vec` of the first `wc` outputs. -/
-def POh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def POh [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧

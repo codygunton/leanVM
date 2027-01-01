@@ -73,7 +73,7 @@ theorem lk_g63 (hex : X.ex = putEx a3 v32) {g : Nat → BitVec 64} (hg : Gh X g)
 
 omit [Host] in
 /-- R12's `a2`: the low 32 bits of `a2`'s 8 bytes. -/
-theorem r12S_eval [Kraken.Labels] {env : Env} (h : env.vars 63 = BitVec.ofNat 64 v32) :
+theorem r12S_eval [Host] {env : Env} (h : env.vars 63 = BitVec.ofNat 64 v32) :
     (r12S.eval env).toNat = v32 % 2 ^ 32 := by
   show (UnOp.apply .trunc .W32 (env.vars 63)).toNat = _
   rw [h]

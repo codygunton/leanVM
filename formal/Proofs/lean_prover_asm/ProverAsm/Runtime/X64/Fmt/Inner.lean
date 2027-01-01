@@ -87,7 +87,7 @@ def evB (v : BitVec 64) : SBool → Bool
 def e0 : SBuf := ⟨0, 0, []⟩
 
 /-- **The scan's facts**: the runtime as at the entry, the template in ghost 29. -/
-structure Sc [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Sc [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   df : d.df = false
   rt : RtIn rt σ0 m0 (fun _ ↦ False) σ0 d.dmem
@@ -96,7 +96,7 @@ structure Sc [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
 
 /-- The pieces `ps` of the template at `q`, `v` the sum of the literals before them: no sum's double is negative as a
 signed number (`M`, the template's length). -/
-structure Tl [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (M : Nat) (ps : List FmtPiece) (q v : BitVec 64) : Prop where
+structure Tl [Host] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (M : Nat) (ps : List FmtPiece) (q v : BitVec 64) : Prop where
   ok : ∀ p ∈ ps, p.ok = true
   tm : BytesAt m0.dmem q (fmtTemplate ps)
   rd : RdN S σ0 (reg m0 .rdi) e0 m0 q (fmtTemplate ps).length
@@ -105,7 +105,7 @@ structure Tl [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData)
 
 /-- **What `format_inner` may use** at its entry `m0`: its stack, the result, what the runtime owns or takes, and the
 bytes `rs` that it reads, in the view. -/
-structure FmtUse [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (rs : List (BitVec 64 × Nat)) :
+structure FmtUse [Host] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (rs : List (BitVec 64 × Nat)) :
     Prop where
   stk : ∀ p, scratchRet m0 S p → View.stk p
   out : ∀ p, InRange (reg m0 .rdi) 24 p → View.wr p
@@ -114,7 +114,7 @@ structure FmtUse [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **The buffer `b`** in `d`, the runtime at `σ`: its text, its block the only new live one, of the runtime's memory at
 the entry or of what was not data memory then. -/
-structure Bf [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (b : SBuf)
+structure Bf [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (b : SBuf)
     (d : MachineData) : Prop where
   df : d.df = false
   rt : RtIn rt σ0 m0 (fun _ ↦ False) σ d.dmem
@@ -129,7 +129,7 @@ structure Bf [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
 end
 
 section
-variable [Kraken.Labels] {env : Env} {j : Nat} {v : BitVec 64}
+variable [Host] {env : Env} {j : Nat} {v : BitVec 64}
 
 private theorem ev_eq (hv : env.vars j = v) : ∀ {s : Sym}, only j s = true → s.eval env = ev v s
   | .lit _, _ => rfl
@@ -204,7 +204,7 @@ end
 /-! ## The bytes read -/
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {m0 d1 : MachineData} {b : SBuf}
+variable [Host] [View] {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {m0 d1 : MachineData} {b : SBuf}
   {a : BitVec 64}
 
 /-- A byte read is none that a callee may change. -/
@@ -725,7 +725,7 @@ private theorem stepM {tr : Steps} [TakesV tr]
           bytes := fun i hi ↦ absurd hi (Nat.not_lt_zero i) }
 
 /-- What the call of `write` needs of the entry: the arguments and the constants, that it reads. -/
-private structure Rds [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (M : Nat) (ps : List FmtPiece) (xs : List FmtArg)
+private structure Rds [Host] [View] (S : Nat) (σ0 : RtState) (m0 : MachineData) (M : Nat) (ps : List FmtPiece) (xs : List FmtArg)
     (ts : List (List UInt8)) : Prop where
   even : (reg m0 .rdx).toNat % 2 = 0
   cnt : fmtArgCount ps = xs.length

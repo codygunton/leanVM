@@ -58,7 +58,7 @@ def CopySpec [Host] (E : RunCfg) (k : Nat) (cp : GLog.Copy) (c : OpCtx) (rdi : B
     GLog.Spec E k cp (pctx c σ' h' s' tb' m) x maxCells
 
 /-- `A2Spec`'s end: `a3`'s entry with `A3Pre`, the error exit, or a stop entry. -/
-def A2Post [Host] [Kraken.Labels] (ρ : RunCfg) (k : Nat) (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pAddr : K)
+def A2Post [Host] [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pAddr : K)
     (p : E) (s : SegMem GPow) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 6485) ∧ ∃ a2 s2,
     a2Res (s.gLogBelow pAddr maxCells) pAddr o2 p = .ok (a2, s2) ∧

@@ -34,7 +34,7 @@ memory changed only where a call on the segment, `TABLE` or the handler writes; 
 under `σ'`; the error's blocks `eb` live and handed out of the runtime's or unmapped memory
 (`ExecError::new` mallocs them); the hole left alone (`HoleKept`); the error stored with its
 fault's tag. -/
-def ErrBody [Kraken.Labels] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
+def ErrBody [Host] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
   ∃ σ' eb, ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
       (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem c.tb p ∨ c.W p)
       (InRegions c.h.blocks) c.m0 m ∧
@@ -45,7 +45,7 @@ def ErrBody [Kraken.Labels] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
 
 /-- The facts after `ExecError::new`: the ghosts, the direction flag, the error's capacity (ghost
 40) below `2 ^ 63`, the exit's body. -/
-def PE [Kraken.Labels] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh c o g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBody c outOfMemoryTag d
 
 end
@@ -65,7 +65,7 @@ theorem word_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8
     BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
 
 /-- **The error's `Ok` niche test fails**: a capacity below `2 ^ 63` is not `-1`. -/
-theorem niche_ne [Kraken.Labels] {env : Env} (h : (env.vars 40).toNat < 2 ^ 63) :
+theorem niche_ne [Host] {env : Env} (h : (env.vars 40).toNat < 2 ^ 63) :
     (SBool.not (SBool.cmp .eq .W64 (.var 40) (.lit 18446744073709551615))).eval env = true := by
   have hne : env.vars 40 ≠ BitVec.ofNat 64 18446744073709551615 := fun he ↦ by
     rw [he] at h

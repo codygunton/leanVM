@@ -45,7 +45,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The walk's memory at the site's first directive. -/
 @[expose] def poEnv (B p : BitVec 64) (d : MachineData) : Env :=

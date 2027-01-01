@@ -30,7 +30,7 @@ set_option Elab.async false
 /-- **The state at 776**, the runtime at `σ`: the samples' facts after the seventeen draws (`PSmAt`: the layouts, the
 `ProverState` but its sponge, the hole and the new live blocks), every push and pull block of at most 16 coordinates,
 and the pool ready with the entry's lines. -/
-def P776 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def P776 [Host] (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PSmAt rt σ0 m0 a (ShQ a) (2 ^ a.L.logBytecode) 17 σ g d ∧ PoolReady σ T pool wp cell sc d.dmem
 

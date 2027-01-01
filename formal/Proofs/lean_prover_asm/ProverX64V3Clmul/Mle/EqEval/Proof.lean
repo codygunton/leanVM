@@ -58,7 +58,7 @@ public section
 
 /-! ## Values -/
 
-theorem memByte_result [Kraken.Labels] (env : Env) (v0 v1 v2 : Sym) (b : BitVec 64) {j t : Nat}
+theorem memByte_result [Host] (env : Env) (v0 v1 v2 : Sym) (b : BitVec 64) {j t : Nat}
     (hj : j < 3) (ht : t < 8) :
     memByte env (resultWrites v0 v1 v2) 1 b (8 * j + t) =
       some (byteOf ((if j = 0 then v0 else if j = 1 then v1 else v2).eval env) t) := by
@@ -70,7 +70,7 @@ theorem memByte_result [Kraken.Labels] (env : Env) (v0 v1 v2 : Sym) (b : BitVec 
 theorem toE_one : F192.toE ⟨1#64, 0#64, 0#64⟩ = 1 := rfl
 
 /-- `n = min(a, b)` as `cmovb` computes it, `a` in RDX and `b` in R8. -/
-theorem minS_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
+theorem minS_eval [Host] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
     minS.eval env = BitVec.ofNat 64 (min a b) := by
   simp only [minS, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h8, hdx]
@@ -78,7 +78,7 @@ theorem minS_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb 
     Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h <;> congr 1 <;> omega
 
 /-- The entry's test of `n = 0`. -/
-theorem minZero_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
+theorem minZero_eval [Host] (env : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
     (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval env = decide (min a b = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
@@ -98,7 +98,7 @@ theorem pair_spillWord : pair (BitVec.ofNat 64 (spillWord % 2 ^ 64)) (BitVec.ofN
   decide
 
 /-- XMM1 after `vmovd` of `ONE`'s low dword: the lanes `1` and `0`. -/
-theorem one_lanes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem one_lanes [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     (hv : S.vreg .mm1 = some [.load 0 0 4]) (hone : WordAt env.mem0 (env.base 0) 4 1) :
     lane64 (d.zmms.get512 .mm1) 0 = 1#64 ∧ lane64 (d.zmms.get512 .mm1) 1 = 0#64 :=
   ⟨(hm.vregs .mm1 _ hv 0 (by decide)).trans (load_of_wordAt' (by
@@ -107,7 +107,7 @@ theorem one_lanes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
     (hm.vregs .mm1 _ hv 1 (by decide)).trans rfl⟩
 
 /-- `24 n` as the entry computes it. -/
-theorem raxS_eval [Kraken.Labels] (env : Env) {a b : Nat} (ha : 24 * a < 2 ^ 64) (hb : 24 * b < 2 ^ 64)
+theorem raxS_eval [Host] (env : Env) {a b : Nat} (ha : 24 * a < 2 ^ 64) (hb : 24 * b < 2 ^ 64)
     (h8 : env.regs .r8 = BitVec.ofNat 64 b) (hdx : env.regs .rdx = BitVec.ofNat 64 a) :
     raxS.eval env = BitVec.ofNat 64 (24 * min a b) := by
   have hmin := minS_eval env (by omega) (by omega) h8 hdx

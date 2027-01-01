@@ -85,7 +85,7 @@ theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = lo
   simp only [show i < 64 by omega, decide_true, Bool.true_and]
   exact h
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 
 /-- **The cell**, the ghost's low `u32`. -/

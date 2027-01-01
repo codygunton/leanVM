@@ -56,7 +56,7 @@ def coordsRs (fss : List (List FormRs)) : List (List Coord) := fss.map (·.map c
 abbrev blkCap : Nat := 1024
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A range that a callee only reads**: data memory, none of the runtime's, off the callee's stack and off the ranges
 `areas`. -/

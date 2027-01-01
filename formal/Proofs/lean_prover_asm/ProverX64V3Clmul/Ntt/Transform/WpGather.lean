@@ -28,7 +28,7 @@ variable [Host] {Stp : MachineState → Prop} {k : Nat} {c : Call} {S s : Nat} {
 
 omit [Host] in
 /-- The regions that the job's claims read. -/
-theorem wjob_reads [Kraken.Labels] : (c.wjob s inP ev tb stream).reads = [(c.fr 216, 32), (c.fr 328, 193),
+theorem wjob_reads [Host] : (c.wjob s inP ev tb stream).reads = [(c.fr 216, 32), (c.fr 328, 193),
     (c.a.win, windowBytes), (c.fr 88, 8), (addrOf srcTable, 16), (addrOf scratchTlsIndexLabel, 16)] ++
       (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables) := by
   cases inP <;> rfl
@@ -97,7 +97,7 @@ theorem Call.wwindow (hp : Pre c) (hin : c.InlShared it) (ht : c.ScratchTls it) 
       exact BarFix.self q
 
 /-- The dispatch in the machine's terms, from `drain`'s entry `m`, the workers' lines `ls`. -/
-abbrev Call.wdisp [Kraken.Labels] (c : Call) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
+abbrev Call.wdisp [Host] (c : Call) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
     (slot : BitVec 64 → Prop) (stop : MachineState → Prop) (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   dispOf c.rt S c.T c.sc.tbs c.sc.off (c.winJob s) c.cell σ ls 0 m slot (fun _ => False) stop stk mem
 

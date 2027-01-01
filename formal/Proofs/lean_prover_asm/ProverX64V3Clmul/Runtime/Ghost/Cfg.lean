@@ -56,7 +56,7 @@ def Fn (E : RunCfg) (S : Nat) (entry : Int64) (P : MachineData → Prop) (Q : Ma
   SpecR E.tr entry (fun m ↦ P m ∧ E.OnStk S m) Q
 
 /-- **A contract whose run may stop** (`E.Stp`) under the run `E`. -/
-def SpecStop [Kraken.Labels] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+def SpecStop [Host] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E.Stp st) ⟨m, entry⟩
 
 /-- **What a proof may take of the run `E`** (see the module's docstring). -/

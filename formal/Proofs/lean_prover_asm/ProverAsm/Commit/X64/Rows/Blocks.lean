@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The call's live blocks** are `bs`, newest first, then the caller's. -/
-def Blks [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bs : List (BitVec 64 × Nat))
+def Blks [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bs : List (BitVec 64 × Nat))
     (d : MachineData) : Prop :=
   ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live = bs ++ σ0.live ∧
     ∀ b ∈ bs, b.1 ≠ 0 ∧ b.1.toNat % 8 = 0 ∧ NewBlk σ0 m0 σ d b.1 b.2

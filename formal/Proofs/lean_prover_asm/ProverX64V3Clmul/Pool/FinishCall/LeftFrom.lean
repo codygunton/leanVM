@@ -28,7 +28,7 @@ namespace FinG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
 /-- **The bytes that `finish` may map, own or give out**, at `L567`: the runtime's own, the unmapped ones, and the regions `rs0`. -/
 def Mine (q : BitVec 64) : Prop := F.σ.own q ∨ (F.d.get? q).isNone ∨ InRegions F.rs0 q
@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
   {m1 m2 d1 dS d : DataMem} {hh : VecHdr} {pp b : BitVec 64} {m : MachineData} {D : List (BitVec 64 × Nat)}
   {W : BitVec 64 → Prop} {obl : Nat → List (BitVec 64 × Nat)}
 
@@ -64,7 +64,7 @@ theorem old_of_not_mine {q : BitVec 64} (h : ¬ F.Mine q)
     (hn : ¬ ∃ i < F.T, InRange (lineBlock (F.lines i)).1 (lineBlock (F.lines i)).2 q) : F.Old q :=
   ⟨fun hr ↦ (mine_of_loose (.inl hr)).elim h hn, fun ⟨s, hs, hin⟩ ↦ h (.inr (.inr ⟨s, steps_rs0 hs, hin⟩))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks that `finish` frees after the append: the outputs' but their array, the count pass's buffer and the parts' array. -/
 theorem mem_dropped (o : F.OutsHeap obl) {b0 : BitVec 64 × Nat} (h : b0 ∈ F.dropped obl pp b F.L) :
     (b0 ∈ F.A.Bs ∧ b0 ≠ (F.base, 584 * F.L)) ∨ b0 = (b, 8 * F.L) ∨ b0 = (pp, 24 * F.L) := by

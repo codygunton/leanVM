@@ -183,7 +183,7 @@ theorem runtimeSyms_idxOf_lt (l : Label) (h : l ∈ runtimeSyms) : runtimeSyms.i
 
 /-- **The runtime's GOT slots are pairwise apart** when the slot of the `j`-th of `runtimeSyms` is
 at `base + 8 j`, as a linker lays out a GOT. -/
-theorem gotPairwise_of [Kraken.Labels] {base : Nat}
+theorem gotPairwise_of [Host] {base : Nat}
     (h : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = base + 8 * runtimeSyms.idxOf l) :
     runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) := by
   have hp : runtimeSyms.Pairwise (fun l l' ↦ runtimeSyms.idxOf l < runtimeSyms.idxOf l') := by

@@ -36,7 +36,7 @@ theorem ofNat_mul8 {n : Nat} (h : 8 * n < 2 ^ 64) :
     Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt h, Nat.mul_comm]
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **`start(a)`'s cursors stay** under a leaf of `start(b)`'s loops: it writes the frame and a
 window of `start(b)`'s block, apart from `start(a)`'s. -/
@@ -92,7 +92,7 @@ theorem one2_ro : one2.ro = roRs ++ [15, 16] := rfl
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- An equality test (`cmp`, `je`). -/
-theorem cond_eqf [Kraken.Labels] {E : Env} {a b : Sym} {bb : Bool}
+theorem cond_eqf [Host] {E : Env} {a b : Sym} {bb : Bool}
     (h : (SBool.cmp .eq .W64 a b).eval E = bb) : a.eval E = b.eval E ↔ bb = true := by
   simp only [SBool.eval, CmpOp.apply, low_W64] at h
   subst h

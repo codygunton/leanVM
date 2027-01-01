@@ -27,7 +27,7 @@ open ProverAsm.Bus.X64.LayoutTables (usize_leaf wrote wrote_spec untouched edgeO
 /-- **At `B`**: DF clear, the runtime as at the entry, the zip past group `idx` (the iterator `⟨sp, gp, idx + 1⟩`
 with no front iterator), whose tasks and those of the groups past it are the tasks `it` has; the ghosts `20`, `21`,
 `25` the addresses of the group's size and of its shape's `κ`, and `idx`. -/
-def PB [Kraken.Labels] (rt : Runtime) (σ : RtState) (shapes : List (Nat × Nat)) (groups : List (List LeafBlock))
+def PB [Host] (rt : Runtime) (σ : RtState) (shapes : List (Nat × Nat)) (groups : List (List LeafBlock))
     (it : TasksIt) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtAt rt σ m0 [] σ d ∧ ∃ idx, idx < shapes.length ∧
     TasksItAt d.dmem (reg m0 .rsi) shapes groups ⟨it.sp, it.gp, idx + 1, none⟩ ∧
@@ -56,7 +56,7 @@ theorem regionsB {g : Nat → BitVec 64} (hf : Fixed m0 112 g) :
 
 omit [Host] in
 /-- A leaf's word at a region's offset, from what it wrote. -/
-theorem usize_wrote [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+theorem usize_wrote [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {sz o v : Nat} {s : Sym} (hb : env.regions[r]? = some (b, sz)) (ho : o + 8 ≤ sz)
     (hw : wrote Sy r o s = true) (hs : s.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
     UsizeAt d.dmem (off b o) v := by

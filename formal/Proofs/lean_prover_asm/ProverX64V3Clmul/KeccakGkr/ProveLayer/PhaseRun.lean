@@ -38,7 +38,7 @@ def ConstB [Kraken.Labels] (q : BitVec 64) : Prop :=
 /-- **What `prove_layer` holds at `2425`** for the whole skip phase, what its body before it must give: the state for
 the dispatch (`SkipStart`), the words that the code after it reads (`TailWords`), the constants and the group weights'
 block apart from what the threads share with a dispatch. -/
-structure SkipPhase [Kraken.Labels] (c : DispCtx) (M : SkipModel) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop)
+structure SkipPhase [Host] (c : DispCtx) (M : SkipModel) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop)
     (W R q G : BitVec 64) (lg gcap : Nat) (s : F192) (bin : ℕ → F192) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) : Prop where
   start : SkipStart c (Plain c σ m) M WitInv WitFp W R q G lg σ lines m
@@ -50,7 +50,7 @@ structure SkipPhase [Kraken.Labels] (c : DispCtx) (M : SkipModel) (WitInv : Data
 
 /-- **The phase's end** (`2952`) from the caller's `m0`: the clauses of `TCallPost` for the phase, the block it frees
 `(G, 24 gcap)`, the one it hands out `(Z, 1944)`, the ternary points' sums. -/
-structure PhaseOut [Kraken.Labels] (c : DispCtx) (M : SkipModel) (G : BitVec 64) (gcap : Nat) (s : F192) (bin : ℕ → F192)
+structure PhaseOut [Host] (c : DispCtx) (M : SkipModel) (G : BitVec 64) (gcap : Nat) (s : F192) (bin : ℕ → F192)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData) (Z : BitVec 64) (σ' : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.base + 16#64
   df : m.df = false
@@ -81,7 +81,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : DispCtx} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : DispCtx} {lines : Nat → BitVec 64 × Nat}
 
 /-- The shared bytes are the same where the workers' array is. -/
 theorem shared_arr {d d' : DataMem} (h : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d'.get? q = d.get? q) (p : BitVec 64) :

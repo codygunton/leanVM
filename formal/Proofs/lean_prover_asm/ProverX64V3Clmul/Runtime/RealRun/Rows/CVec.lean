@@ -66,7 +66,7 @@ theorem blocksApart_of {s : Stop} {S : Nat} {out : BitVec 64} {bs : List (BitVec
   exact ⟨by rw [Stop.rsp_data]; exact apart_of (h r hr).1, apart_of (h r hr).2⟩
 
 /-- **`FgPreAl` from its checks.** -/
-theorem fgPreAl_of [Kraken.Labels] {R : Rec} {s : Stop} {rt : Runtime}
+theorem fgPreAl_of [Host] {R : Rec} {s : Stop} {rt : Runtime}
     (hdf : dfB s = true) (hal : decide ((s.reg .rsp).toNat % 16 = 8) = true) (hrt : rtPreB R s fgStack = true) (hinv : rt.Inv (s.σ R) s.data.dmem)
     (hlt : decide (0 < (s.reg .r8).toNat) = true) (hle : decide ((s.reg .r8).toNat ≤ 8) = true)
     (hle2 : decide ((s.reg .r8).toNat ≤ (s.reg .r9).toNat * (s.reg .rcx).toNat) = true)

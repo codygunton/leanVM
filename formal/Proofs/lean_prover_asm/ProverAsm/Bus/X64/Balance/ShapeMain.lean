@@ -104,7 +104,7 @@ theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 
 omit [Host] in
 /-- `R9 - 40`, the push side's blocks after its first: `40 (n - 1)`. -/
-theorem r9m40_eval [Kraken.Labels] {env : Env} {N : Nat} (h78 : env.vars 78 = BitVec.ofNat 64 (40 * N)) (hN : 0 < N) :
+theorem r9m40_eval [Host] {env : Env} {N : Nat} (h78 : env.vars 78 = BitVec.ofNat 64 (40 * N)) (hN : 0 < N) :
     (addS (.var 78) (.lit 18446744073709551576)).eval env = BitVec.ofNat 64 (40 * (N - 1)) := by
   simp only [addS, Sym.eval, add_apply]
   rw [h78, BitVec.add_comm, show (18446744073709551576 : Nat) = 2 ^ 64 - 40 from rfl, lit_sub (by omega) (by decide)]

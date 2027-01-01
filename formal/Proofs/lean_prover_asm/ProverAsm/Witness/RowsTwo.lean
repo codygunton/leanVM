@@ -150,7 +150,7 @@ def layR : List (BitVec 64 × Nat) :=
     (0x20011000#64, 288), (0x20020000#64, 49152), (off 0x200FFDA8#64 64, 8)]
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- The memory at the dispatches. -/
 abbrev dR (G C : Label → Nat) : DataMem := dT G C (esR itT)
@@ -208,7 +208,7 @@ theorem data_rows (it : BitVec 64) : Data (esR it) where
 theorem ws_lt : ∀ p ∈ wsR, p.2 < 2 ^ 64 := by decide +kernel
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 /-- Word `i` of the list is in memory. -/
 theorem wd (i : Nat) (h : i < wsR.length) : UsizeAt (dR G C) (wsR[i]'h).1 (wsR[i]'h).2 :=
@@ -234,7 +234,7 @@ theorem ntt_rows : NttAt (dR G C) 0x20010000#64 0x20011000#64 0x20020000#64 8 :=
     rw [ProverAsm.Contract.Commit.length_nttTables]
     decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The tables of `run_layers` are in the image. -/
 theorem run_mem {t : Label × List UInt8} (h : t ∈ runLayersTables) : t ∈ transformTables := List.mem_append_left _ h
 
@@ -306,7 +306,7 @@ theorem br_words (hF : HostFacts G C) (v : Arm) {e : BitVec 64} (he : UsizeAt (d
           have h : KsAt (dR G C) 0x20001F10#64 (zs 2) := ⟨by unfold NoWrap; decide, ent 2 (by decide)⟩
           cases v <;> exact h }
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **Its shape.** -/
 theorem br_shape (v : Arm) (e : BitVec 64) : (brT v e).Shape where
   deep := show 7 ≤ 8 by decide
@@ -405,7 +405,7 @@ theorem rb_words (hF : HostFacts G C) : rbT.Words (dR G C) where
           obtain rfl : j = 0 := by omega
           exact wd 74 (by decide) }
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **Its shape.** -/
 theorem rb_shape : rbT.Shape where
   start := show 2 ≤ 4 by decide

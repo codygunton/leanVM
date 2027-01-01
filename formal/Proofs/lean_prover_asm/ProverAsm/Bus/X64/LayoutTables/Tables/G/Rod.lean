@@ -149,7 +149,7 @@ abbrev namesRod : List (Label × List UInt8) := tablesRodataI ++ flushesArithRod
 omit [Host] in
 /-- **A table of `&str`s that `TablesPreI` states** at the label `l`: its pairs `RefTableAt`'s (`tn`: each name's
 label and bytes), the names' bytes `namesRod`'s, the strings `rs`. -/
-def StrTab [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (l : Label) (tn : List (Label × List UInt8))
+def StrTab [Host] (σ0 : RtState) (S : Nat) (m0 : MachineData) (l : Label) (tn : List (Label × List UInt8))
     (rs : List String) : Prop :=
   RefTableAt σ0 S l (strRefs tn) m0 ∧ (∀ t ∈ tn, t ∈ namesRod) ∧
     tn.map (·.2) = rs.map (·.toUTF8.toList) ∧ tn.map (·.2.length) = rs.map (·.utf8ByteSize)

@@ -117,7 +117,7 @@ theorem bit8_32 (w : Nat) : (w % 2 ^ 32 &&& 256 % 2 ^ 32) % 2 ^ 32 = 0 ↔ w / 2
   show w % 2 ^ 32 / 2 ^ 8 % 2 = 0 ↔ w / 2 ^ 8 % 2 = 0
   omega
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A test of bit `0`** of a value `e` (`testb $1`). -/
 theorem bit0_eval {e : Sym} {w : Nat} (h : e.eval env = BitVec.ofNat 64 w) :

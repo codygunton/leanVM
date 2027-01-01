@@ -74,7 +74,7 @@ theorem fact_x0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
 
 omit [Host] in
 /-- A ghost a call gives in RAX. -/
-theorem gC_rax [Kraken.Labels] {σ : List (Nat × Sym)} {r : Nat} {env : Env} {d2 : MachineData} :
+theorem gC_rax [Host] {σ : List (Nat × Sym)} {r : Nat} {env : Env} {d2 : MachineData} :
     gC σ [(.rax, r)] [] env d2 r = d2.regs.get64 .rax := by
   simp [gC]
 

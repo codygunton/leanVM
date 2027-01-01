@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 
 /-- **The site where the segments' dispatch starts with no pool**: two threads or more, `POOL` not set up, `TOPOLOGY` detected; the call's stack is off
 the image and off the dispatcher's line. -/
-structure ColdSite [Kraken.Labels] (I : Image) (c : Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
+structure ColdSite [Host] (I : Image) (c : Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
   cold : ColdAt I c.rt σ tb off line (c.virt d)
   link : ImageLink I tb
   sub : setupImage.Sub I
@@ -50,7 +50,7 @@ def SegSetupAt [Host] (I : Image) (rt : Runtime) (Si : Nat) (σ σ' : RtState) (
   s.pc = Kraken.label! poolInitLabel ∧ ColdAt I rt σ tb off line s.data ∧ SetupStack I Si σ tb line s.data ∧ e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ SetUp I rt Si σ σ' tb off line T p wp s.data e.data
 
 /-- **The site's places before there is a pool.** -/
-def noPool (tb : BitVec 64) (off Sd : Nat) [Kraken.Labels] : PoolPlace := ⟨0, 0, tb + addrOf workerIdDtpoffLabel, fun _ ↦ tb, off, Sd⟩
+def noPool (tb : BitVec 64) (off Sd : Nat) [Host] : PoolPlace := ⟨0, 0, tb + addrOf workerIdDtpoffLabel, fun _ ↦ tb, off, Sd⟩
 
 end
 

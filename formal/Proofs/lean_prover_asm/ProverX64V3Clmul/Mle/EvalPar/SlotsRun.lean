@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
 
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- **A frame word a walk does not write** keeps its value: the walk's writes are in region `0`, the
 frame's `312` bytes from `fb m0`, and miss the word's bytes. -/
@@ -47,7 +47,7 @@ theorem walk_word {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S
   rw [FillDbl.addr_ofNat_add, toNat_add (by omega)] at h1 h2
   exact hnot t ht w hwm ⟨by omega, by omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `eq` of a register's low 32 bits with `0`. -/
 theorem eq32_zero {x : BitVec 64}
     (h : CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) (BitVec.ofNat 64 0) = true) :
@@ -55,7 +55,7 @@ theorem eq32_zero {x : BitVec 64}
   simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits] at h
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem andMask_apply {x : Nat} (hx : x < 2 ^ 57) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 144115188075855868) (BitVec.ofNat 64 x) = BitVec.ofNat 64 (4 * (x / 4)) := by
   apply BitVec.eq_of_toNat_eq
@@ -63,17 +63,17 @@ theorem andMask_apply {x : Nat} (hx : x < 2 ^ 57) :
   rw [Nat.mod_eq_of_lt (a := x) (by omega), Nat.mod_eq_of_lt (a := 144115188075855868) (by decide), and_mask4 hx]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ZeroMem.of_eq {sl : BitVec 64} {T : Nat} {d0 d d' : DataMem} {n : Nat} (h : ZeroMem sl T d0 d n)
     (hk : Kept d d') (he : ∀ q, d'.get? q = d.get? q) : ZeroMem sl T d0 d' n :=
   ⟨fun q hq ↦ hk q (h.kept q hq), fun q hq ↦ (he q).trans (h.same q hq),
     fun w hw ↦ (h.tags w hw).of_agree fun _ _ ↦ he _⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_apply : ∀ x < 256, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x := by
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x << 7` in 32 bits, for `x < 4`. -/
 theorem shl32_7 : ∀ x < 4, BinOp.apply .shl .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 7) =
     BitVec.ofNat 64 (128 * x) := by

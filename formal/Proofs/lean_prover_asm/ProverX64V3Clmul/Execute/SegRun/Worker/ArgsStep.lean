@@ -32,7 +32,7 @@ section
 
 /-! ## The call's ghosts -/
 
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- The call's ghosts but the seeds' table's words are the cut's. -/
 theorem gArgs_keep {env : Env} {d : MachineData} {j : Nat} (h1 : j ≠ 61)

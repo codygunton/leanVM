@@ -32,7 +32,7 @@ theorem findWrite_mem {r i : Nat} : ∀ {ws : List Write} {v : Sym} {t : Nat},
     · obtain ⟨w', hw', he⟩ := findWrite_mem h
       exact ⟨w', List.mem_cons_of_mem _ hw', he⟩
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- **A walk whose writes are zeros in region `1`**: each byte is as before or, in the region, `0`. -/
 theorem zero_walk {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d') (hwf : env.WFRo)
     {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz))

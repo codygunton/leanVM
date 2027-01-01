@@ -161,7 +161,7 @@ theorem poolWords_pos : ∀ q ∈ poolWords, 0 < q.2.length := by decide
 theorem poolWords_lt : ∀ p ∈ poolWords, ∀ w ∈ p.2, w < 2 ^ 64 := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- A table's region. -/
 theorem table_mem {t : Label × List UInt8} (ht : t ∈ balanceRodata) :

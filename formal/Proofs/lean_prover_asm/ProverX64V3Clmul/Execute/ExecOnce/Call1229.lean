@@ -42,7 +42,7 @@ def FrAbove (c : Call) (d d' : DataMem) : Prop :=
 /-- **At the call**, against the state `d0` at 1216: RDI the result (`216`), RSI the plan (`600`), RDX the `Mem`, RCX
 the `Run`, R8 the caller's `Vec<Lanes>`. The code writes the return address (and at 1249 the stop), so the frame above,
 the function's blocks and the entry's areas have the same bytes. -/
-structure SegIn [Kraken.Labels] (c : Call) (d0 d : MachineData) : Prop where
+structure SegIn [Host] (c : Call) (d0 d : MachineData) : Prop where
   rsp : rspOf d = c.fr.base
   df : d.df = d0.df
   rdi : reg d .rdi = c.fr.base + 216#64
@@ -56,7 +56,7 @@ structure SegIn [Kraken.Labels] (c : Call) (d0 d : MachineData) : Prop where
 
 /-- **The memory at the call**: what the dispatch and the parts' loop left (`mem1026`), `nc` zero counts at ghost 168,
 the `Mem` with the public input, the `Run`'s words and its empty `RowSet`. -/
-structure CallMem [Kraken.Labels] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (ps hsv : List Nat)
+structure CallMem [Host] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (ps hsv : List Nat)
     (lp : BitVec 64) (L : Nat) (lq : Nat → BitVec 64) (ln fs : Nat → Nat) (G : DataMem → Prop) (mf nc : Nat) (v0 v1 : E)
     (g : Nat → BitVec 64) (h : GPowHdr) (pt : VecHdr) (pg : Nat → BitVec 64) (d : DataMem) : Prop where
   cnt : CntM (fun d ↦ mem1026 c x H ss ps hsv lp L lq ln fs G d ∧ HintB d) (g 168) nc d

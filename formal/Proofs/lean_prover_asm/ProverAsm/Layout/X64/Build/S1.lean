@@ -121,7 +121,7 @@ private theorem low8_merge (v y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 v
   exact h
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`n` is below `2^61`** past `capacity_overflow`'s branch. -/
 theorem n_lt {x u v : Sym} (h : (ovfC x u v).eval env = true) : (x.eval env).toNat < 2 ^ 61 := by
@@ -192,7 +192,7 @@ theorem n_ge {x u v : Sym} (h : (ovfC x u v).eval env = false) : 2 ^ 60 ≤ (x.e
   simp only [ovfC, SBool.eval, Sym.eval, CmpOp.apply, hor, low8_merge, hN, h8]
   decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The buffer's size `8 n`, `n` below `2^61`. -/
 theorem size_eq {x : BitVec 64} (hx : x.toNat < 2 ^ 61) :
     (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8)).toNat = 8 * x.toNat := by

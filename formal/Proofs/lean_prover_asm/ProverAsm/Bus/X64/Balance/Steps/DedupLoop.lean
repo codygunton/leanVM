@@ -40,7 +40,7 @@ theorem back16 (x : BitVec 64) :
     show BitVec.ofNat 64 16 + BitVec.ofNat 64 16 = BitVec.ofNat 64 32 from rfl, BitVec.add_sub_cancel]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The dedup's comparison of two pairs, word by word. -/
 theorem c_pair (x y x' y' : Sym) :

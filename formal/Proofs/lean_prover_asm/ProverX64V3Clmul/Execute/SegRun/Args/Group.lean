@@ -35,13 +35,13 @@ public section
 /-! ## The masks -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem lane2 (a b : Sym) {q : Nat} (hq : q < 16) :
     byteV E [a, b] q = ((if q / 8 = 0 then a else b).eval E).toNat / 2 ^ (8 * (q % 8)) % 256 := by
   rcases (by omega : q / 8 = 0 ∨ q / 8 = 1) with h | h <;> simp [byteV, vlaneAt, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem testBit7 {x : Nat} (hx : x < 256) : x.testBit 7 = decide (128 ≤ x) := by
   rw [Nat.testBit_eq_decide_div_mod_eq]
   apply decide_eq_decide.mpr
@@ -87,7 +87,7 @@ theorem eval_cz (s : Sym) : (Sym.un .ctz .W32 s).eval E = BitVec.ofNat 64 (cz (s
   rw [toNat_ext, BitVec.toNat_ofNat]
   exact (Nat.mod_eq_of_lt (Nat.lt_trans (BitVec.isLt _) (by decide))).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_ofNat {x m : BitVec 64} {mask P : Nat} (hm : m = BitVec.ofNat 64 mask) (hlt : mask < 2 ^ 64)
     (hP : x.toNat &&& mask = P) : x &&& m = BitVec.ofNat 64 P := by
   apply BitVec.eq_of_toNat_eq
@@ -104,7 +104,7 @@ theorem eval_bucketT {p b : Sym} {pos mask : Nat} (hp : p.eval E = BitVec.ofNat 
   refine and_ofNat hm hlt ?_
   rw [← BitVec.ofNat_add, BitVec.toNat_ofNat, and_mask_mod hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bucket_alg (ctrl : BitVec 64) (I : Nat) :
     ctrl + (-BitVec.ofNat 64 I + -BitVec.ofNat 64 I * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 - BitVec.ofNat 64 40 =
       bucketAt ctrl 40 I := by
@@ -242,7 +242,7 @@ theorem ProbeG.next (h : ProbeG c g i t n) {mp : Nat → Option ProverAsm.Model.
     · omega
     · exact absurd he (hE' n0 (by omega) j hj)
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The group's bytes in XMM2. -/
 theorem GroupG.byte (h : GroupG c g i t n) (h52 : E.vars 52 = g 52) (h53 : E.vars 53 = g 53) :

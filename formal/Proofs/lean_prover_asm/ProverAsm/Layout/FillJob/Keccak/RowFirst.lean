@@ -101,7 +101,7 @@ theorem toNat_ofNat32 {n : Nat} (h : n < 2 ^ 32) : (BitVec.ofNat 64 n).toNat = n
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- **A row past its bound checks whose instruction is a `KECCAK`** has the facts of the cuts past the head. -/
-theorem rowIn_of [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData} (h : RowO J j g m)
+theorem rowIn_of [Host] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData} (h : RowO J j g m)
     (hop : OpAt J.m0.dmem (g 27) (J.a.prog.getD (J.kr j).pc default))
     (hrd : ∀ i < 48, RdB J (g 27 + BitVec.ofNat 64 i)) {mm : Fin 4 → Nat} {tail b8 cap out : Nat} {x : Fin 2 → Nat}
     {f : KeccakFlags} (hk : J.a.prog.getD (J.kr j).pc default = .keccak mm tail b8 cap out x f) : RowIn J j g m := by

@@ -69,7 +69,7 @@ def AtPut [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (D : D
     reg st.data .rbp = BitVec.ofNat 64 (D.f t).c0.lane.toNat
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A `u32` register is `0`. -/
 theorem zero32_eval {r : Reg64} {v : Nat} (h : env.regs r = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :

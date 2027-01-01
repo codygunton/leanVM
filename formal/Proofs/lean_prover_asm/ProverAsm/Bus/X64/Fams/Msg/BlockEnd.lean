@@ -84,7 +84,7 @@ end
 /-! ## The invariants -/
 
 public section
-variable [Kraken.Labels] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
+variable [Host] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
   {index : Nat} {m0 : MachineData} {g g' : Nat → BitVec 64} {d : MachineData}
 
 theorem RunF.core {p : Nat} (hR : RunF pairs identityPairs eq V index m0 p g d) :
@@ -111,7 +111,7 @@ variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : Li
 
 omit [Host] in
 /-- `hi[block]`'s address, as the code computes it. -/
-theorem hiAt4_val [Kraken.Labels] {env : Env} {p0 : Nat} (h40 : env.vars 40 = eqHi m0)
+theorem hiAt4_val [Host] {env : Env} {p0 : Nat} (h40 : env.vars 40 = eqHi m0)
     (h45 : (env.vars 45).toNat = p0 / 2 ^ eq.loBits) :
     hiAt.eval env = eqHi m0 + BitVec.ofNat 64 (24 * (p0 / 2 ^ eq.loBits)) :=
   ProverAsm.Bus.X64.Rms.hiAt_val h40 h45

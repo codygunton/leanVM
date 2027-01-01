@@ -92,7 +92,7 @@ abbrev loopRegions [Kraken.Labels] (F p : BitVec 64) : List (BitVec 64 × Nat) :
   [(F, 520), (p, 1096)] ++ ProverAsm.Statement.tableRegions padTabs
 
 /-- The loop's environment at `d`, the tables read-only. -/
-abbrev loopEnv [Kraken.Labels] (d : MachineData) (F p : BitVec 64) : Env :=
+abbrev loopEnv [Host] (d : MachineData) (F p : BitVec 64) : Env :=
   { Env.ofMachine d (loopRegions F p) with roRegions := (List.range padTabs.length).map (· + 2) }
 
 end
@@ -112,7 +112,7 @@ theorem digits_lt (f : Nat → Nat) (hf : ∀ j, f j < 256) :
     omega
 
 /-- **A table's known words are its bytes.** -/
-theorem knownWords_ok [Kraken.Labels] {env : Env} {r : Nat} {bs : List UInt8}
+theorem knownWords_ok [Host] {env : Env} {r : Nat} {bs : List UInt8}
     (hb : BytesAt env.mem0 (env.base r) bs) :
     ∀ w ∈ knownWords r bs, ∀ i < w.n, env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval env) i) := by
@@ -163,7 +163,7 @@ theorem regionsOk_tables [Kraken.Labels] :
   | _ :: ts => ⟨rfl, regionsOk_tables ts⟩
 
 /-- The loop's region `i + 2` is table `i`. -/
-theorem loop_base [Kraken.Labels] {d : MachineData} {F p : BitVec 64} {i : Nat} {t : Label × List UInt8}
+theorem loop_base [Host] {d : MachineData} {F p : BitVec 64} {i : Nat} {t : Label × List UInt8}
     (h : padTabs[i]? = some t) : (loopEnv d F p).base (i + 2) = (Kraken.label! t.1).toBitVec := by
   simp [Env.base, loopRegions, ProverAsm.Statement.tableRegions, h]
 

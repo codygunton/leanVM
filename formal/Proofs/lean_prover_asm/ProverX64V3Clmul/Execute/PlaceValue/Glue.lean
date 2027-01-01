@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.SegWalk (placedBytes placeValueTables)
 abbrev noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- Each region of `E` is clean or one of the blocks `bl`. -/
-def RegsOk [Kraken.Labels] (c : Call) (bl : List (BitVec 64 × Nat)) (E : Env) : Prop :=
+def RegsOk [Host] (c : Call) (bl : List (BitVec 64 × Nat)) (E : Env) : Prop :=
   ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → Clean c b n ∨ (b, n) ∈ bl
 
 end
@@ -50,7 +50,7 @@ theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   exact h.1.1.1.1.2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_keep {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) {env : Env} :
     gOf σ env j = env.vars j := by
@@ -63,7 +63,7 @@ theorem gC_keep {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {j : Nat}
   simp only [gC, hr, List.find?_nil, sv, h, Option.getD_none]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) :
     scratchRet m S a := by
   unfold scratch InRange at h
@@ -178,7 +178,7 @@ theorem rsp_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mor
 
 omit [Host] in
 /-- **`.LCPI195_0`'s alignment** at a cut whose region 6 is it. -/
-theorem bounds_ok [Kraken.Labels] (he : Entry c) {env : Env}
+theorem bounds_ok [Host] (he : Entry c) {env : Env}
     (h6 : env.base 6 = addrOf ".LCPI195_0") : ∀ q ∈ bounds0, (q.1.eval env).toNat < q.2 := by
   intro q hq
   simp only [bounds0, List.mem_singleton] at hq
@@ -363,7 +363,7 @@ theorem not_inLim_frame (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 
 omit [Host] in
 /-- A byte of a leaf's range `q` inside its region, which does not wrap, is in the region. -/
-theorem inRange_of_lim [Kraken.Labels] {E : Env} {q : Nat × Nat × Nat} {b : BitVec 64} {n : Nat}
+theorem inRange_of_lim [Host] {E : Env} {q : Nat × Nat × Nat} {b : BitVec 64} {n : Nat}
     {a : BitVec 64} (hb : E.regions[q.1]? = some (b, n)) (hle : q.2.2 ≤ n) (hnw : NoWrap b n)
     (h : ∃ b' sz, E.regions[q.1]? = some (b', sz) ∧ b'.toNat + q.2.1 ≤ a.toNat ∧
       a.toNat < b'.toNat + q.2.2) : InRange b n a := by

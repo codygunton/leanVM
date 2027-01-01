@@ -47,7 +47,7 @@ structure RunFields {Block : Type} (e : Execution (EntryTypes RunTrace Block)) (
 
 /-- **The state `d` at 69**, before the call of `layout_of`, for the run `e` with its lanes `ks` and `S` bytes of stack below the frame: the lengths and the row counts that it gets are the
 program's and the run's, and the run and the lanes are in memory at their addresses. -/
-structure RunAt69 [Kraken.Labels] {Block : Type} (rt : Runtime) (S : Nat) (e : Execution (EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program) (ks : Blocks)
+structure RunAt69 [Host] {Block : Type} (rt : Runtime) (S : Nat) (e : Execution (EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program) (ks : Blocks)
     (ebl kbl : List HeapBlock) (σ : RtState) (mx d : MachineData) : Prop where
   at_ : At69 mx d
   progLen : proveLayoutOfLoc.progLen d = program.decoded.prog.length
@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {w d d' : DataMem} {H : BitVec 64 → Prop}
+variable [Host] {σ : RtState} {w d d' : DataMem} {H : BitVec 64 → Prop}
 
 /-- A `TABLES` that was built in `w` and is kept in `d` is there with its buffers and its bytes. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.TablesKept.powers (h : TablesKept w σ d H) (hT : GPowTablesAt σ d) : PowersKept σ w d := by

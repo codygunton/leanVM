@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne handed_ne)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G W' G' : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G W' G' : BitVec 64 → Prop}
   {m m' : MachineData}
 
 /-- **A call that gives the runtime nothing** (`NoGift`): its `RtPost` is a `Frame` that writes its
@@ -93,7 +93,7 @@ public section
 variable [Host] {k : Nat} {rt0 rt1 rt : Runtime} {Sc : Nat} {X : Disp}
 
 omit [Host] in
-theorem shr3_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
+theorem shr3_ofNat [Host] {c : Nat} (h : c < 2 ^ 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (c / 8) := by
   simp only [BinOp.apply, low_W64, ext_W64, FillDbl.shiftCount_ofNat (show 3 < 64 by omega)]
   apply BitVec.eq_of_toNat_eq

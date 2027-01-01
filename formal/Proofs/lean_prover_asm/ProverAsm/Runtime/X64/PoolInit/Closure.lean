@@ -42,7 +42,7 @@ abbrev fb (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 736
 word at RDI points to `c`, whose first word is `P` (`POOL`'s address); `TOPOLOGY` complete; the words
 the closure writes (`c`, `P`) data memory, off the stack, none of the runtime's, no GOT slot's and apart; the words it
 reads off what it writes before. -/
-structure ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (T : Nat)
+structure ClosurePre [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (T : Nat)
     (m : MachineData) : Prop where
   rtp : RtPre rt (Sc + 736) σ m
   df : m.df = false
@@ -88,7 +88,7 @@ def Blk (σ : RtState) (m : MachineData) (σ' : RtState) (d : MachineData) (w : 
 changed only in its memory, the stack, `c`'s word and `POOL`'s first word; two blocks newly live, the `Pool` `p` and
 the workers' array `wp`, each a block the run got; `POOL` holds `p`; the `Pool`'s locks free and not poisoned, no
 panic payload, the array and its length `1`; the one worker's `Once` word `3`: no thread started. -/
-def ClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (m m' : MachineData) :
+def ClosurePost [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (m m' : MachineData) :
     Prop :=
   m'.df = false ∧ HoleKept m m' ∧ ∃ σ' p wp,
     RtPost rt (Sc + 736) (likeAt σ σ') σ' (fun q ↦ InRange c 8 q ∨ InRange P 8 q) m m' ∧ NoGift σ σ' m ∧
@@ -111,7 +111,7 @@ def V (Sc : Nat) (σ : RtState) (c P : BitVec 64) (m : MachineData) (q : BitVec 
 def slots : List Nat := [0, 128, 136, 160, 248]
 
 /-- **What holds along the run** from `m` with `n` threads, at `d` with the runtime at `σ1`. -/
-structure Inv [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (n : Nat) (m : MachineData)
+structure Inv [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P : BitVec 64) (n : Nat) (m : MachineData)
     (σ1 : RtState) (d : MachineData) : Prop where
   df : d.df = false
   fr : Fr rt σ σ1 (V Sc σ c P m) m d

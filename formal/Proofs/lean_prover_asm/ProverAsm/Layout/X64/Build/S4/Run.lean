@@ -119,7 +119,7 @@ theorem free_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0
 
 omit [Host] in
 /-- **`filled` is the column count**: the check after a fill never fails. -/
-theorem filled_dead [Kraken.Labels] {env : Env} (h : env.vars 226 = env.vars 222) {cs : List (SBool × Bool)}
+theorem filled_dead [Host] {env : Env} (h : env.vars 226 = env.vars 222) {cs : List (SBool × Bool)}
     (hr : rfT t 2113 cs = true) (hc : CondsOk env cs) : False := by
   simp only [rfT, show ((2113 : Nat) == 2076) = false from rfl, Bool.false_and, Bool.false_or, beq_self_eq_true,
     Bool.true_and, List.contains_iff_mem] at hr

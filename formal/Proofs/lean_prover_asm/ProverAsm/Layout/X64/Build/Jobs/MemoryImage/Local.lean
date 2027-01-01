@@ -32,7 +32,7 @@ public section
 /-! ## The invariant -/
 
 /-- **The memory image's invariant needs only what the closure reads, and the job's bytes mapped.** -/
-theorem memoryImageInv_of_mapped [Kraken.Labels] {y : MemoryImageEnv} {mem : Memory} {gpow : Array K} {cells : Nat}
+theorem memoryImageInv_of_mapped [Host] {y : MemoryImageEnv} {mem : Memory} {gpow : Array K} {cells : Nat}
     {d d' : DataMem} (h : MemoryImageInv y mem gpow cells d) (hag : ∀ q, InRegions (memoryImageReads y mem gpow) q →
     d'.get? q = d.get? q)
     (hm : ∀ q, MemoryImageJ y mem gpow cells q → (d'.get? q).isSome) : MemoryImageInv y mem gpow cells d' := by
@@ -122,7 +122,7 @@ theorem memoryImage_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k
 /-- **Memory after the dispatch**: word `i < 1024·⌊cells / 1024⌋` of column `c < 4` is the value `c` of cell `i`, every
 byte off the columns is as at `drain`'s call, but for `drain`'s stack, the pool's counts, `Free` and the runtime's
 memory. -/
-theorem memoryImage_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {y : MemoryImageEnv} {vt : BitVec 64}
+theorem memoryImage_end [Host] {rt : Runtime} {S T off : Nat} {y : MemoryImageEnv} {vt : BitVec 64}
     {mem : Memory} {gpow : Array K}
     {cells : Nat} {Free : BitVec 64 → Prop} {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 ×
     Nat} {m m' : MachineData}

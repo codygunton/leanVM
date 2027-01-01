@@ -36,7 +36,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The byte `q` is off all that a stage may write by its contract** but the runtime's memory and the scratches, by
 addresses at the commitment's start `m0`: off the `S` bytes of stack below the frame and the return slot, and off what a

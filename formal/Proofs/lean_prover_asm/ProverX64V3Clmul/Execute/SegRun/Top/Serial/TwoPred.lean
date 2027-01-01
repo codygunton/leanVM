@@ -90,7 +90,7 @@ theorem ult32 {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
   exact decide_eq_decide.mpr (by omega)
 
 /-- The test fails just when the frame did not grow or `next_free` went down. -/
-theorem upB_eval [Kraken.Labels] {E : Env} {f1 f2 n1 n2 : Nat} (h61 : (E.vars 61).toNat / 2 ^ 32 = f1)
+theorem upB_eval [Host] {E : Env} {f1 f2 n1 n2 : Nat} (h61 : (E.vars 61).toNat / 2 ^ 32 = f1)
     (h105 : (E.vars 105).toNat / 2 ^ 32 = f2) (h62 : (E.vars 62).toNat % 2 ^ 32 = n1) (h106 : (E.vars 106).toNat % 2 ^ 32 = n2) :
     upB.eval E = !decide (f1 < f2 ∧ n1 ≤ n2) := by
   have l1 : f1 < 2 ^ 32 := by have := (E.vars 61).isLt; omega

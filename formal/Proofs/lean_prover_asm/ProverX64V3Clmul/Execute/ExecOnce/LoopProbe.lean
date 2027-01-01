@@ -55,7 +55,7 @@ public section
 
 theorem ok_H : edgeOk2 σFin h670 p525 12 wk670.S0 lim0 = true := ok_h670F
 
-theorem hfS_eval [Kraken.Labels] {E : Env} {s : String}
+theorem hfS_eval [Host] {E : Env} {s : String}
     (h : E.vars 92 = BitVec.ofNat 64 (bytesHash s s.utf8ByteSize) ^^^ BitVec.ofNat 64 255) :
     hfS.eval E = BitVec.ofNat 64 (strFoldHash s) := by
   have h2 : hfS.eval E = foldB (BitVec.ofNat 64 (bytesHash s s.utf8ByteSize)) (BitVec.ofNat 64 255) := by

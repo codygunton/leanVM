@@ -24,7 +24,7 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_mul (a b : Sym) : (Sym.bin .mul .W64 a b).eval E = a.eval E * b.eval E := by
   show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _
@@ -71,7 +71,7 @@ theorem sp_off (m0 : MachineData) (j : Nat) :
   rw [← sp_eq, BitVec.add_assoc, BitVec.ofInt_add]
 
 section
-variable [Kraken.Labels] {E : Env} {m0 : MachineData}
+variable [Host] {E : Env} {m0 : MachineData}
 
 /-- `v[h]`'s address. -/
 theorem ev_vH {n : Nat} (h5 : E.vars 5 = reg m0 .rdi) (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
@@ -119,7 +119,7 @@ theorem sp_align {m0 : MachineData} (hal : (rspOf m0).toNat % 16 = 8) (hS0 : 119
   rw [sp_toNat hS0]; omega
 
 /-- `alignFact 3 16`: region 3's base 16-aligned. -/
-theorem align3 [Kraken.Labels] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.regions[3]? = some (b, n))
+theorem align3 [Host] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.regions[3]? = some (b, n))
     (hal : b.toNat % 16 = 0) : ((alignFact 3 16).1.eval env).toNat < (alignFact 3 16).2 := by
   show (BinOp.apply .and .W64 ((Sym.ptr 3 0).eval env) (BitVec.ofNat 64 15)).toNat < 1
   rw [show (Sym.ptr 3 0).eval env = b + BitVec.ofInt 64 0 by show env.base 3 + _ = _; rw [Env.base_eq hb]]
@@ -129,7 +129,7 @@ theorem align3 [Kraken.Labels] {env : Env} {b : BitVec 64} {n : Nat} (hb : env.r
   omega
 
 /-- A comparison's index, `0` or `3`, is below `4`. -/
-theorem t3_lt [Kraken.Labels] (env : Env) (c : SBool) : ((t3 c).eval env).toNat < 4 := by
+theorem t3_lt [Host] (env : Env) (c : SBool) : ((t3 c).eval env).toNat < 4 := by
   show (BinOp.apply .add .W64 ((bitS c).eval env)
     (BinOp.apply .mul .W64 ((bitS c).eval env) (BitVec.ofNat 64 2))).toNat < 4
   show (BinOp.apply .add .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
@@ -142,7 +142,7 @@ theorem t3_lt [Kraken.Labels] (env : Env) (c : SBool) : ((t3 c).eval env).toNat 
 theorem noLim0 [Kraken.Labels] {env : Env} {a : BitVec 64} : ¬InLim env [] a := fun ⟨_, hq, _⟩ => by cases hq
 
 /-- The frame's range in two environments with one frame. -/
-theorem frD_move [Kraken.Labels] {env env' : Env} {a : BitVec 64} {b : BitVec 64}
+theorem frD_move [Host] {env env' : Env} {a : BitVec 64} {b : BitVec 64}
     (h : env.regions[0]? = some (b, 48)) (h' : env'.regions[0]? = some (b, 48)) (ha : InLim env frD a) :
     InLim env' frD a := by
   obtain ⟨q, hq, b1, n1, hb1, h1, h2⟩ := ha
@@ -377,7 +377,7 @@ end
 /-! ## The presort cuts' aliases and bounds -/
 
 section
-variable [Kraken.Labels] {E : Env} {m0 : MachineData} {n : Nat}
+variable [Host] {E : Env} {m0 : MachineData} {n : Nat}
 
 /-- The scratch's words: RSP plus a literal, the scratch's region `3`. -/
 theorem al_spWords (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hb3 : E.base 3 = sp m0)

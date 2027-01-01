@@ -35,7 +35,7 @@ def consts : List (Label × List UInt8) :=
   [(".LCPI396_0", reduceNibbles ++ reduceNibbles), (oneLabel, wordsLE [1, 0, 0])]
 
 /-- The label regions: `memcpy`'s GOT slot and the constants. -/
-abbrev labRs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+abbrev labRs [Host] : List (BitVec 64 × Nat) :=
   ["memcpy"].map (fun l => (gotAddr l, 8)) ++ consts.map fun t => ((Kraken.label! t.1).toBitVec, t.2.length)
 
 /-- The memory the task may change: the stack below the entry's RSP and the result. -/

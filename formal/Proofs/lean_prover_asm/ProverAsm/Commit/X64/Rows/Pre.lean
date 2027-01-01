@@ -17,7 +17,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The byte `q` is data memory at the entry `m`, and off all that a dispatch may write**: the runtime's memory, its
 GOT slots, the stack, the workers' scratches, the pool and what its threads write, and off the result. The dispatcher's
@@ -63,7 +63,7 @@ end
 - `subBlocks`: the words of a codeword kept before its deep layers (tag 1) are `2^e` rows, and no fewer than the
   `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it. The sub-block is
   small, so that the growth of a worker's scratch for it does not overflow. -/
-structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+structure RowsMore [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (N numNtts : Nat) (positions : List Nat) (m : MachineData) : Prop where
   dispatch : InlineDispatchPre S σ T pool wp sc rowsVtables m
   arg : OffStack m S (off (rspOf m) 8) 8 ∧ (∀ i < 8, ¬ σ.own (off (off (rspOf m) 8) i)) ∧

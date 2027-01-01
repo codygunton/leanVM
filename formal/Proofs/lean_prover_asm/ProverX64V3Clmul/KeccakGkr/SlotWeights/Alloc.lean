@@ -36,7 +36,7 @@ abbrev lenOf (sh : Shape) : Nat := 64 * 2 ^ sh.slotLog
 
 /-- **After `malloc`**: `eq`'s `Vec` and entries, `slot_log` (ghost `24`), and the result (ghost
 `25`): the null pointer, or an `8`-aligned block of `24 · len` bytes the run holds. -/
-structure PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
@@ -58,7 +58,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d1 d2 : MachineData}
 

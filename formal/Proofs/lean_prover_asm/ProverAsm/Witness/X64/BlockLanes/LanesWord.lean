@@ -28,7 +28,7 @@ open ProverAsm.Witness.X64.Transpose (FrameRange)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The gather's ghosts: the word, the lane's rows' offset and the state. -/
 def gVars (c : Call) (l w j : Nat) : BitVec 64 :=
@@ -60,7 +60,7 @@ public section
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 omit h [Kraken.Labels] in

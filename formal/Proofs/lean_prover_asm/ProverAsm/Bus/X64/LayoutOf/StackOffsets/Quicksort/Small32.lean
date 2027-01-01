@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
   {e c sp : BitVec 64} {m0 : MachineData} {k : Nat}
 
 /-- The run's end from a state. -/
-abbrev Ends [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+abbrev Ends [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
     (m0 : MachineData)
     (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (Done Stp rt S σ sizes xs m0) st

@@ -57,11 +57,11 @@ def balancePreRs (s : Stop) : List (BitVec 64 × Nat) :=
   (s.reg .rsp + 8#64, 64) :: (s.reg .rdi, 120) :: (balancePs s, ProverAsm.Statement.TranscriptTier.psSize) :: psBlocks s (balancePs s)
 
 /-- `preRs m₀ a ++ [(rcAddr, rcSize)]`. -/
-def balanceRegions [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def balanceRegions [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   balancePreRs s ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
 /-- **`BalanceEntry rt S (s.σ R) a m₀`** by its parts, but `rt.Inv`, `S := buildStack`, `a.ps` read at `balancePs` (`psOf`). -/
-def balanceEntryParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+def balanceEntryParts [Host] (R : Rec) (s : Stop) : List (String × Bool) :=
   let ps := balancePs s
   [("df", dfB s), ("align", decide ((s.reg .rsp).toNat % 16 = 8)), ("rt", rtPreB R s (buildStack s)), ("result", mappedAtB s (s.reg .rdi) 120),
    ("top", decide ((s.reg .rsp).toNat + 72 ≤ 2 ^ 64)), ("args", mappedAtB s (s.reg .rsp + 8#64) 64),

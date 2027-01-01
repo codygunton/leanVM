@@ -52,7 +52,7 @@ def doneBlocks (bl : Nat → List Region) (lo cc : Nat) : List Region :=
 
 /-- **`TABLE` now**: in the state `tb` (`DlogTableAt`, the runtime at `σ'`), reached from the
 entry's `tb0` (`TableStep`), the blocks of the table built since `bl tabIdx` (`tableNew`). -/
-def TabNow [Kraken.Labels] (c : Call T) (σ' : RtState) (bl : Nat → List Region)
+def TabNow [Host] (c : Call T) (σ' : RtState) (bl : Nat → List Region)
     (d : MachineData) : Prop :=
   ∃ tb0 tb, Hints.DlogTableAt c.σ c.m0.dmem tb0 ∧ Hints.DlogTableAt σ' d.dmem tb ∧
     Hints.TableStep tb0 tb ∧ bl tabIdx = Hints.tableNew tb0 tb
@@ -70,7 +70,7 @@ def SegFoot (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) :
 /-- **What the worker keeps between segments**: the done segments' footprint (`SegFoot`), the
 table's blocks (`bl tabIdx`) and `TABLE`'s memory at the entry (`TabW`). A write elsewhere keeps
 the done segments and `TABLE` (`Between.keep`). -/
-def DoneFoot [Kraken.Labels] (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) :
+def DoneFoot [Host] (c : Call T) (cc : Nat) (bl : Nat → List Region) (q : BitVec 64) :
     Prop :=
   (∃ c', c.lo ≤ c' ∧ c' < cc ∧ (InRange (SegRun.slot c.E.base c') outBytes q ∨ OwnedCells c c' q)) ∨
     InRegions (doneBlocks bl c.lo cc) q ∨ c.K.reads q ∨ c.TabW q ∨ InRegions c.K.ro q
@@ -79,7 +79,7 @@ def DoneFoot [Kraken.Labels] (c : Call T) (cc : Nat) (bl : Nat → List Region) 
 (`SegRan`); `TABLE` now (`TabNow`); the runtime at `σ'` with their blocks and the table's live;
 memory as at the entry but in `Heapish`, the stack below the entry's RSP, the done segments' writes
 and `TABLE`'s memory at the entry. -/
-structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
+structure Between [GPowTable T] [SharedGPowTable T] [Host] (c : Call T) (cc : Nat)
     (σ' : RtState) (bl : Nat → List Region) (d : MachineData) : Prop where
   rt : c.fr.RtNow σ' (doneBlocks bl c.lo cc) d
   kept : Kept c.m0.dmem d.dmem
@@ -200,7 +200,7 @@ theorem mem_doneBlocks_tabGrow {bl : Nat → List Region} {tn : List Region} {lo
   simp only [List.mem_append, or_assoc]
 
 /-- The done segments' footprint is the worker's. -/
-theorem SegFoot.done [Kraken.Labels] {c : Call T} {cc : Nat} {bl : Nat → List Region}
+theorem SegFoot.done [Host] {c : Call T} {cc : Nat} {bl : Nat → List Region}
     {q : BitVec 64} (h : SegFoot c cc bl q) : DoneFoot c cc bl q := by
   rcases h with h | ⟨b, hb, hin⟩ | h | h
   · exact .inl h
@@ -208,7 +208,7 @@ theorem SegFoot.done [Kraken.Labels] {c : Call T} {cc : Nat} {bl : Nat → List 
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inr h)))
 
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
 /-- A segment's writes are the worker's. -/
@@ -351,7 +351,7 @@ theorem cellAt_of_same {d d' : DataMem} {a : BitVec 64} {x : ProverAsm.Model.Exe
   exact ⟨z' _ _ (w 0 8 _ (by decide) (z _ _ h.c0)), w 8 8 _ (by decide) h.c1, w 16 8 _ (by decide) h.c2,
     w 24 4 _ (by decide) h.count, w 28 1 _ (by decide) h.state⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The done segments' results stay** under writes off their footprint (`SegFoot`). -/
 theorem done_keepS {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     (hdone : ∀ c', c.lo ≤ c' → c' < cc →

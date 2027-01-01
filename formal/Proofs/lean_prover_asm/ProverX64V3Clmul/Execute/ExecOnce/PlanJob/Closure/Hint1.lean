@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
 /-- **The size hint's terms** at the iterator `o`: `back` is null; `front` is null, or its count is at most the hints left. -/
 theorem front_eval (he : c.Entry) {E : Env} {o : Nat} {h : NumHeap} {names : List (String × Nat)} {pr : Bool} {p : IterPos}

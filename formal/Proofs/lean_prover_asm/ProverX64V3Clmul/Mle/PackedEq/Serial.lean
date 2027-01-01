@@ -55,7 +55,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne)
 
 /-- **`packed_eq`'s precondition on any thread**, `3 ≤ n ≤ 15` coordinates: `64` bytes of frame, below it
 `fill_eq_table`'s `240` and the `Sc` of `malloc` and `posix_memalign`. -/
-structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
+structure PackSerPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : CallRule m
@@ -81,7 +81,7 @@ structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) 
   ap16 : Apart (addrOf spill16) 16 (reg m .rdi) 24
 
 /-- **`packed_eq`'s postcondition on any thread.** -/
-def PackSerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E) (m m' : MachineData) :
+def PackSerPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E) (m m' : MachineData) :
     Prop :=
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (p : BitVec 64),
     Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q) (fun _ ↦ False) m m' ∧
@@ -131,7 +131,7 @@ structure SerAt [Host] (k i : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (m0 :
   run : Run rt S σ m0 σc st.data
 
 /-- The environment of a walk on the frame that reads the GOT slot of `l`. -/
-def pgotEnv [Kraken.Labels] (m0 m : MachineData) (l : Label) (ret : BitVec 64) : Env :=
+def pgotEnv [Host] (m0 m : MachineData) (l : Label) (ret : BitVec 64) : Env :=
   { Env.ofMachine m [(pb m0, 72), (gotAddr l, 8)] (fun _ ↦ 0) ret with roRegions := [1] }
 
 end

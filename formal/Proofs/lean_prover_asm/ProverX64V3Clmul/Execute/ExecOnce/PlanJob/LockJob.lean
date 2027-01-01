@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.Disp (initKr eoVt)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r r1 : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r r1 : RtState}
   {H H1 M Hq : BitVec 64 → Prop} {d d1 s : MachineData} {t : Option GPowHdr} {p wp : BitVec 64} {sc : Scratches} {q : BitVec 64} {L : List Region}
 
 /-! ## The walk's bytes -/

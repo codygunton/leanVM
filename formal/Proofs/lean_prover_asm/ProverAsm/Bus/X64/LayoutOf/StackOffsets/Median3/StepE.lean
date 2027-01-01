@@ -27,7 +27,7 @@ abbrev Elem (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt v len 1 
 
 /-- The facts at `md`: the direction flag clear, the runtime's invariant, the captured `sizes`'
 address, `a`, `b`, `c` words of `xs`. -/
-def PMd [Kraken.Labels] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
+def PMd [Host] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ g 18 = c ∧ Elem v len (g 19) ∧ Elem v len (g 20) ∧
     Elem v len (g 21)
@@ -43,7 +43,7 @@ def PK [Kraken.Labels] (rt : Runtime) (σ : RtState) (m0 : MachineData) (g : Nat
     g 27 = BitVec.ofNat 64 (32 * q8v m0) ∧ g 28 = BitVec.ofNat 64 (56 * q8v m0)
 
 /-- The facts at `k1`: the calls', the first result a word of `xs`. -/
-def PK1 [Kraken.Labels] (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
+def PK1 [Host] (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK rt σ m0 g d ∧ Elem v len (g 25)
 

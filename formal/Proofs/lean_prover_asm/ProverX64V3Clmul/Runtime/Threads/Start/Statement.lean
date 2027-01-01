@@ -61,7 +61,7 @@ def startIdDtpoffLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2i
 `ThreadImage`). The closure's data holds the vector of spawn hooks to run, empty (capacity and length `0`: the program
 installs no spawn hook), no spawn hooks (`0`), the pool `p` and the worker's number `num`. The box's 24 bytes do not
 wrap (a heap block). -/
-structure StartBox [Kraken.Labels] (d : DataMem) (box t dp p : BitVec 64) (num : Nat) : Prop where
+structure StartBox [Host] (d : DataMem) (box t dp p : BitVec 64) (num : Nat) : Prop where
   handle : WordAt d box 8 t.toNat
   data : WordAt d (box + 8#64) 8 dp.toNat
   vtable : WordAt d (box + 16#64) 8 (addrOf startVtableLabel).toNat
@@ -83,7 +83,7 @@ structure StartClosure (d : DataMem) (dp p : BitVec 64) (num : Nat) : Prop where
   num : WordAt d (dp + 40#64) 8 num
 
 /-- The box's closure data. -/
-theorem StartBox.closure [Kraken.Labels] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
+theorem StartBox.closure [Host] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
     (h : StartBox d box t dp p num) : StartClosure d dp p num :=
   ⟨h.cap, h.len, h.hooks, h.pool, h.num⟩
 
@@ -224,7 +224,7 @@ RELRO, the vtables in `.data.rel.ro`. The closure's data stays kept through the 
 only at 72, after the call through the vtable at 68 returns, and that call is the pool's loop, which does not return
 before the start's end. The name is never freed by the start. The box is not here: the start frees it at 66, and then
 its bytes may be another thread's. The others keep it only while it is live (`BoxOn`, `BoxLive`). -/
-def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (_box tp dp p wp np : BitVec 64) (nl num : Nat)
+def StartKept [Host] (L : PoolLayout) (i : Nat) (_box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange dp 56 q ∨
     InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
@@ -233,7 +233,7 @@ def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (_box tp dp p wp np : B
 
 /-- **The bytes the others keep while the box is live** (`BoxLive`): `StartKept` and the box's 24 bytes at `box`. The
 start's stages before the free run within a rely that keeps them (`StartKept`'s rely and `BoxOn`). -/
-def StartKeptB [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+def StartKeptB [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange dp 56 q ∨
     InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
@@ -241,7 +241,7 @@ def StartKeptB [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : B
     InRange (tp + 16#64) 24 q ∨ InRange np (nameCopy nl) q ∨ StartImage q
 
 /-- The bytes the others keep are kept while the box is live. -/
-theorem StartKept.toB [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+theorem StartKept.toB [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     {q : BitVec 64} (h : StartKept L i box tp dp p wp np nl num q) : StartKeptB L i box tp dp p wp np nl num q :=
   h.imp_right (·.imp_right .inr)
 
@@ -249,7 +249,7 @@ theorem StartKept.toB [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp
 block of thread-local storage, the box (which it frees), the handle's count at `tp`, the worker's record (handle and
 `Once` word, `OnceLock::initialize`), std's `DTORS` key (`lazy_init`'s `lock cmpxchg`) and its `errno` word (`L`'s,
 `L.errnoOff` from its block: the TLS call, `pthread_setspecific` and `__cxa_thread_atexit_impl` may write it). -/
-def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (num : Nat) (q : BitVec 64) : Prop :=
+def StartWr [Host] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (num : Nat) (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange tp 8 q ∨
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
     InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
@@ -258,7 +258,7 @@ def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (
 `StartWr` too) and those it writes (`StartWr`: the
 handle's count and std's `DTORS` key, which the others may change, are read in one piece). Every step of the start
 reads within it (`ReadOn`), which tells the other threads which of their bytes the start may read. -/
-def StartRd [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+def StartRd [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
   StartKeptB L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
 
@@ -285,7 +285,7 @@ def StartStackApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (rt : Runtime) (s
 at `tp` are none of them (the `ArcInner` and the box are their own heap blocks; its words at `tp + 16`, which
 `StartKeptB` holds, are other bytes of that
 block), so the count's `lock incq`/`lock decq` change no kept byte. Discharged at the pool's setup. -/
-def StartCountApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat) :
+def StartCountApart [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat) :
     Prop :=
   ∀ q, InRange tp 8 q → ¬ StartKeptB L i box tp dp p wp np nl num q
 
@@ -332,7 +332,7 @@ discharged at the pool's setup, row-checked clause by clause as `StartStackApart
   the layout's, not constants, so their apartness is this premise). Within one block the regions are apart from
   their offsets (the record's handle word at `workerBytes * num`, its `Once` word 8 further; the count at `tp`, the
   words at `tp + 16`), which is proved, not assumed (`Start/WordsApart.lean`). -/
-structure StartWordsApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb box tp dp p wp np : BitVec 64)
+structure StartWordsApart [Host] (L : PoolLayout) (i : Nat) (tb box tp dp p wp np : BitVec 64)
     (nl num : Nat) : Prop where
   cells : ∀ a ∈ startTlsCells, ∀ b ∈ startTlsCells, a ≠ b →
     ∀ q, InRange (blockOf tb (addrOf a.1)) a.2 q → ¬ InRange (blockOf tb (addrOf b.1)) b.2 q
@@ -345,7 +345,7 @@ structure StartWordsApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb box tp 
     ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q
 
 /-- The thread-local words the start stores are apart from std's `DTORS` key (`StartWordsApart.blocks`). -/
-theorem StartWordsApart.tls_dtors [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64}
+theorem StartWordsApart.tls_dtors [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64}
     {nl num : Nat} (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
     ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q := by
   have hb := hw.blocks
@@ -373,7 +373,7 @@ thread to bytes `X` of `W` alone, the same on both sides, `X` holding all or non
 (`Lg`'s states); and it keeps std's `DTORS` key and the handle's count at `tp`, the two words the start reads that it
 does not keep, mapped (`DTORS` is in `.bss`; the count's `ArcInner` is live while this thread holds a reference). A
 premise of `StartSafe`, to be discharged at the pool's setup, where the workers are spawned. -/
-structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Prop) (R : DataMem → DataMem → Prop)
+structure StartHyp [Host] {G : Type} (Call : LibCalls G) (Lg : G → Prop) (R : DataMem → DataMem → Prop)
     (tp : BitVec 64) (K W : BitVec 64 → Prop) : Prop where
   refl : ∀ d, R d d
   trans : ∀ a b c, R a b → R b c → R a c

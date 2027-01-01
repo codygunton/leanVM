@@ -146,7 +146,7 @@ theorem frame_slot_of_off {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hin :
 /-! ## What the resize keeps, but bytes the code writes -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the resize keeps survives a write of some of its kept bytes `W`**, off the runtime's GOT slots, the memory changed
 only there, outside the frame and the stack, the header and the live blocks: the same, but for `W`. -/
@@ -180,7 +180,7 @@ end
 /-! ## What is left of the entry -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {σ : RtState} {d0 d : DataMem}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {σ : RtState} {d0 d : DataMem}
 
 /-- **What is left of the entry after a write of `F + 8` and `IN_TASK`.** -/
 theorem EntrySince.head (h : AppendCallPre rt S Sw Sd C m) (e : EntrySince rt S C tb m σ d0) (hk : Kept d0 d)

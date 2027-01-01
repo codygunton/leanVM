@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (FrLim leaf_of leaf_rsp)
 /-- **What iteration 1 knows of the model**: the walk from `s` stopped at the mark's state `y`, whose mark
 `mk` is the stream `sm` with the entries' slice `e`; the walk from there ended at `t`; the ghosts hold
 `at1`'s words (61, 62) and the streams' count (64). -/
-structure It1 [Kraken.Labels] (c : Ctx) (s y t : WalkState GPow) (mk : Nat) (e : BitVec 64 × Nat)
+structure It1 [Host] (c : Ctx) (s y t : WalkState GPow) (mk : Nat) (e : BitVec 64 × Nat)
     (sm : Stream) (g : Nat → BitVec 64) : Prop where
   walk1 : Walk (execInterp c.plan) .first s (.ok (true, y))
   mark : interpMark c.plan y.2.1.pc = some mk
@@ -56,7 +56,7 @@ end
 public section
 
 /-- The facts of the model stay where their ghosts do. -/
-theorem It1.congr [Kraken.Labels] {c : Ctx} {s y t : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat}
+theorem It1.congr [Host] {c : Ctx} {s y t : WalkState GPow} {mk : Nat} {e : BitVec 64 × Nat}
     {sm : Stream} {g g' : Nat → BitVec 64} (h : It1 c s y t mk e sm g)
     (hg : ∀ j ∈ [47, 51, 55, 56, 58, 61, 62, 64], g' j = g j) : It1 c s y t mk e sm g' where
   walk1 := h.walk1

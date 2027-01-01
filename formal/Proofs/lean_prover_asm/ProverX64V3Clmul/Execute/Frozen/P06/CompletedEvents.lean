@@ -197,7 +197,7 @@ def DispatchGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls cell : 
 def RoomFor (libcStack Sd : Nat) : Prop := libcStack + 3168 + 160 + 2800 + SegRun.workerFrame ≤ Sd
 
 /-- **The texts that a claim can print are short**: the program's names and lines, and each run of the call's shared reads. -/
-def ShortTexts [Kraken.Labels] (c : SegRun.Top.Ctx) : Prop := WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads
+def ShortTexts [Host] (c : SegRun.Top.Ctx) : Prop := WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads
 
 /-- **Each segment's walk has room for its lists.** For a valid input, `eventsFit` gives it (`walkRoom_init`). -/
 def EventsRoom (plan : Plan) : Prop := ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit x p bs i)

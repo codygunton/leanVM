@@ -51,7 +51,7 @@ theorem LinkedFileFacts.staticsGot_lib (F : LinkedFileFacts bs fs ts Xs k top) {
     (adr writeZeroLabel).any fun a ↦ Nat.blt 0 a && Nat.beq (a % 4) 0
 
 /-- **`WriterImage` from the test**, on each host that has the labels at the addresses `adr`. -/
-theorem writerImage_of_test [Kraken.Labels] {adr : Label → Option Nat} (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : writerOk adr = true) :
+theorem writerImage_of_test [Host] {adr : Label → Option Nat} (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : writerOk adr = true) :
     WriterImage := by
   simp only [writerOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h

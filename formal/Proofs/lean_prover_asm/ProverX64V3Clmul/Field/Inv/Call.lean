@@ -158,7 +158,7 @@ theorem frob_kept (hpre : InvPre m0) {A : Cut2} (hrs : A.rs = invRs)
 omit [Host] in
 /-- A ghost below 20 after a call whose results are from 20 on. -/
 theorem gC_low {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (20 ≤ q.1)) = true) {r : Nat}
-    (hr : 20 ≤ r) {j : Nat} (hj : j < 20) [Kraken.Labels] {c : Cut} {g : Nat → BitVec 64}
+    (hr : 20 ≤ r) {j : Nat} (hj : j < 20) [Host] {c : Cut} {g : Nat → BitVec 64}
     {d d2 : MachineData} {ret : BitVec 64} :
     gC σ [(.rax, r)] [] (c.env g d ret) d2 j = g j := by
   have hne : (r == j) = false := beq_false_of_ne (by omega)

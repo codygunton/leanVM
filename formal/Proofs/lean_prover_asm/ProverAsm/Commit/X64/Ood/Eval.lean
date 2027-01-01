@@ -43,11 +43,11 @@ theorem ks_length (xs : List K) : (xs.flatMap K.toBytes).length = 8 * xs.length 
     omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
   {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a worker's scratch is one of the scratches' regions. -/
 theorem inScratch_regions {i : Nat} (hi : i < T) {q : BitVec 64}
     (h : InScratch (scratchCell (sc.tbs i) sc.off) (sc.lines i) q) : InRegions (sc.regions T) q := by
@@ -64,7 +64,7 @@ abbrev restT (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
 abbrev KR (m0 : MachineData) (n : Nat) (it tls : BitVec 64) : List (BitVec 64 × Nat) :=
   (proveOodLoc.stack m0, 8 * n) :: restT it tls
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem argW_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it : BitVec 64) :
     argW m0 buf cap0 n it = [(proveOodLoc.ps m0, 288), (buf, cap0), (proveOodLoc.stack m0, 8 * n),
       (proveOodLoc.claim m0, stackClaimBytes), (it, 1)] := rfl
@@ -226,7 +226,7 @@ theorem reads_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
       exact hF.inFrag_slot (o := s.1) (n := s.2) (hslots s hs) hin'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block of the runtime's or unmapped memory at the start** is apart from data memory the runtime did not
 own then. -/
 theorem apart_heap {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (hnwa : NoWrap a n) (hnwb : NoWrap b k)

@@ -36,7 +36,7 @@ def P27 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Pr
 abbrev endL : List (Nat × Nat × Nat) := [(4, 104, 112), (4, 200, 208)]
 
 /-- A leaf's first condition, `r = 24`. -/
-theorem cond24 [Kraken.Labels] {env : Env} {b : Bool} {rest : List (SBool × Bool)}
+theorem cond24 [Host] {env : Env} {b : Bool} {rest : List (SBool × Bool)}
     (hc : CondsOk env ((SBool.cmp .eq .W64 (.var 38) (.lit 24), b) :: rest)) :
     (env.vars 38 = 24#64 ↔ b = true) := by
   have h : (env.vars 38 == 24#64) = b := hc.1
@@ -227,7 +227,7 @@ theorem end_call (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S') {g : Nat → BitVe
   · exact .inr (.inl h)
 
 /-- What a round's end reaches: the next round's start, or the frees. -/
-def EndR [Kraken.Labels] (x : Ctx) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
+def EndR [Host] (x : Ctx) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
   (∃ g', At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g' st' (rtRel x.Oth) ∧ (g' 38).toNat = (g 38).toNat + 1 ∧
     SameT g g') ∨ ∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g'
 

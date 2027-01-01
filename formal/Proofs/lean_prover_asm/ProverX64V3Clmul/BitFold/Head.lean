@@ -19,11 +19,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- At the entry: the runtime as the caller left it, the direction flag clear. -/
-def Pe [Kraken.Labels] (c : Call) : (Nat → BitVec 64) → MachineData → Prop :=
+def Pe [Host] (c : Call) : (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d ↦ RtNow c c.σ [] d ∧ d.df = false
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize (gotLabs gotSyms)
+abbrev gE [Host] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize (gotLabs gotSyms)
 
 end
 
@@ -38,7 +38,7 @@ theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   exact h j hj (by rw [← hj']; exact inRange_of_lt _ hi)
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem entry_regions (c : Call) :
     entry.regions (gE c) = [(c.base, frameSize + 8), (c.out, outBytes), (gotAddr "malloc", 8),

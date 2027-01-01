@@ -133,7 +133,7 @@ theorem getD_of_lt {l : List E} {n : Nat} (h : n < l.length) : l.getD n 0 = l[n]
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
 
 /-- **A scalar's limb, at offset `o + 8 j` of a region.** -/
-theorem load_limb_at [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
+theorem load_limb_at [Host] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
     (hb : env.base r + BitVec.ofNat 64 o = a) (hx : EsAt env.mem0 a [x]) (j : Fin 3) :
     env.load r (o + 8 * j.val) 8 = (x.limb j).lane.toBitVec := by
   rw [← ProverAsm.Bus.X64.LayoutTables.ofNat_toNat]

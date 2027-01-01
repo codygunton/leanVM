@@ -42,7 +42,7 @@ def coldOk (s back s' : Nat) : Bool :=
   | _, _ => false
 
 /-- What the build wants of the place of a new pool. -/
-def PlAt [Kraken.Labels] (tb : BitVec 64) (off : Nat) (σ : RtState) (line : BitVec 64 × Nat) (T : Nat)
+def PlAt [Host] (tb : BitVec 64) (off : Nat) (σ : RtState) (line : BitVec 64 × Nat) (T : Nat)
     (p wp : BitVec 64) (d : DataMem) :
     Prop :=
   PoolPlaced σ T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ off line) d
@@ -68,7 +68,7 @@ theorem coldOk2 : coldOk 1066 1471 1069 = true := by decide +kernel
 theorem coldOk3 : coldOk 1892 7043 1895 = true := by decide +kernel
 
 section
-variable [Kraken.Labels] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb
+variable [Host] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb
     : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List
       (BitVec 64 × Nat)} {q : BitVec 64}

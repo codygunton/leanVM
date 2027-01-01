@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_gift since_give)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The transcript's heap with its proof's block `pv`. -/
 def hT (c : Call) (pv : VecHdr) : PsHeap := { c.h with proof := pv }
@@ -92,7 +92,7 @@ theorem live_mapped {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b : Regio
   exact (h.2.2 b hb).1 j hj
 
 /-- The blocks of the transcript with its proof's block `pv`: `pv`'s or the entry's. -/
-theorem hT_blocks [Kraken.Labels] {c : Call} {pv : VecHdr} {p : BitVec 64}
+theorem hT_blocks [Host] {c : Call} {pv : VecHdr} {p : BitVec 64}
     (hp : InRegions (hT c pv).blocks p) : InRegions (pv.block 1) p ∨ InRegions c.h.blocks p := by
   obtain ⟨b, hb, hin⟩ := hp
   simp only [hT, PsHeap.blocks, List.mem_append] at hb
@@ -101,7 +101,7 @@ theorem hT_blocks [Kraken.Labels] {c : Call} {pv : VecHdr} {p : BitVec 64}
   · exact .inr ⟨b, by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inr hb), hin⟩
   · exact .inr ⟨b, by simp only [PsHeap.blocks, List.mem_append]; exact .inr hb, hin⟩
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace ProvePre
 
@@ -147,7 +147,7 @@ theorem live_not_prov {b : Region} (hb : b ∈ c.σ.live) (hpos : 0 < b.2)
 
 end ProvePre
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the run may hand out is one that the runtime could hand out at the entry, or the proof's old block's. -/
 theorem Prov.loose {p : BitVec 64} (hp : Prov c p) :
     Loose c.σ c.X.T c.lines (c.h.proof.block 1) c.m0.dmem p := by
@@ -189,11 +189,11 @@ theorem RunT.born (h : RunT c lines bl sp' pf' pv σc d) {p : BitVec 64}
     · exact .inr (.inr h')
     · exact .inr (.inl h')
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the run releases it may hand out. -/
 theorem prov_of_rel {p : BitVec 64} : RelC c p → Prov c p := fun h ↦ h.elim .inl fun h ↦ .inr (.inr h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the run may hand out it may release, or it was unmapped at the entry. -/
 theorem rel_of_prov {p : BitVec 64} (h : Prov c p) : RelC c p ∨ Unm c.m0 p :=
   h.elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)

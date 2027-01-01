@@ -38,7 +38,7 @@ sym_walk wGrown := run code (jumpTable code) cuts grown.i grown.S
 @[expose] public section
 
 /-- At `grown`: `Mid`, the nonce (ghost 38). -/
-def Pr [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pr [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ' pv lines', Mid c x σ' pv lines' d) ∧ g 38 = x.toBitVec
 
 /-- Two ranges of a byte at least, no byte of the first in the second, are apart. -/
@@ -55,7 +55,7 @@ theorem apart_of_inRange {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 <
   omega
 
 /-- `Mid` where memory did not change. -/
-theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv : VecHdr}
+theorem Mid.of_agree [Host] {c : Call} {x : UInt64} {σ' : RtState} {pv : VecHdr}
     {lines' : Nat → BitVec 64 × Nat} {d d' : MachineData} (h : Mid c x σ' pv lines' d)
     (hk : Kept d.dmem d'.dmem) (hag : ∀ q, d'.dmem.get? q = d.dmem.get? q) (hdf : d'.df = d.df) :
     Mid c x σ' pv lines' d' where
@@ -76,7 +76,7 @@ theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv
   blkIt := h.blkIt
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- **The bytes a dispatch reads are data memory at the entry**: the pool's memory, `TOPOLOGY`'s,

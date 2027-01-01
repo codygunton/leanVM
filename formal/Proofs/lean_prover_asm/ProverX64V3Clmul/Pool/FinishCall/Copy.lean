@@ -92,7 +92,7 @@ theorem env_base {env : Env} {r : Nat} {a : BitVec 64} {n : Nat} (h : env.region
 
 /-- **A step of the copy**: `n` words copied from outputs `c` on (region 2) to the buffer's words `c`
 on (region 3). -/
-theorem copy_step [Kraken.Labels] (hf : CopyFix b base L d0) {env : Env} {S : SState}
+theorem copy_step [Host] (hf : CopyFix b base L d0) {env : Env} {S : SState}
     {m : MachineData} (hm : Match env S m) (hwf : env.WFRo) {c n Ns : Nat}
     (hb2 : env.regions[2]? = some (outW base c, Ns))
     (hb3 : env.regions[3]? = some (b + BitVec.ofNat 64 (8 * c), 8 * n)) (hok : copyOk n S = true)
@@ -148,7 +148,7 @@ theorem CopyCtx.it0 (h : CopyCtx R it b base L d0) {d : DataMem} {c : Nat}
 
 /-- The copy's walks' environment is well formed: the frame, `IN_TASK`, `Ns` bytes of the outputs
 from output `s`'s word (read-only), and `Nd` bytes of the buffer from its word `t`. -/
-theorem copy_wf [Kraken.Labels] (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
+theorem copy_wf [Host] (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
     (hc : Copied b base L d0 m.dmem c) {s Ns t Nd : Nat} (hs : 584 * s + 32 + Ns ≤ 584 * L)
     (hNs : 0 < Ns) (ht : 8 * t + Nd ≤ 8 * L) (hNd : 0 < Nd) (vars : Nat → BitVec 64 := fun _ ↦ 0) :
     (renv R m [(it, 1), (outW base s, Ns), (b + BitVec.ofNat 64 (8 * t), Nd)] [0, 1, 2] vars).WFRo := by

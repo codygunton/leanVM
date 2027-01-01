@@ -76,7 +76,7 @@ theorem label_157_eq (hp : Placed code k) :
 
 omit [Host] in
 /-- A word, as an environment's load of it. -/
-theorem load_of_word [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {l o : Nat} {x : Nat}
+theorem load_of_word [Host] {env : Env} {r : Nat} {b : BitVec 64} {l o : Nat} {x : Nat}
     (hb : env.regions[r]? = some (b, l)) (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 x) :
     env.load r o 8 = BitVec.ofNat 64 x := by
   have hbase : env.base r = b := by simp [Env.base, hb]
@@ -95,7 +95,7 @@ theorem slotA_eq (E : SkipEnv) (w : Nat) :
 
 omit [Host] in
 /-- A run from `fS` that keeps every register of `fS`. -/
-theorem fS_keep [Kraken.Labels] {F : BitVec 64} {env : Env} {S' : SState} {m m' : MachineData}
+theorem fS_keep [Host] {F : BitVec 64} {env : Env} {S' : SState} {m m' : MachineData}
     (henv : env = Env.ofMachine m [(F - 8#64, 33896)]) (hrsp : rspOf m = F)
     (hm : Match env S' m') (hk : ∀ r, S'.reg r = fS.reg r) : ∀ r, reg m' r = reg m r := by
   subst henv

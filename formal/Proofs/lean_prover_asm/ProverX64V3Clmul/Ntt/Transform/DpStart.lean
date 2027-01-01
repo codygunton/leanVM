@@ -30,7 +30,7 @@ set_option Elab.async false
 
 /-- **The deep pass's setup is over**, the runtime at `σ`, the workers' lines `ls`: the task count in R14, the defer
 flag `1` in RBP, `IN_TASK`'s address in RBX. -/
-structure Call.DeepSet [Kraken.Labels] (c : Call) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
+structure Call.DeepSet [Host] (c : Call) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
     (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false
@@ -55,7 +55,7 @@ variable [Host] {Stp StpS : MachineState → Prop} {k : Nat} {c : Call} {it : Bi
 omit [Host] in
 /-- **The job stays in the frame** in memory that keeps the frame from offset `40` on, but the four bytes at
 `104`, where the site keeps the lock's flag. -/
-theorem Call.DeepEnv.keep [Kraken.Labels] {d d' : DataMem} (h : c.DeepEnv d)
+theorem Call.DeepEnv.keep [Host] {d d' : DataMem} (h : c.DeepEnv d)
     (hd : ∀ i, 40 ≤ i → i < 632 → (i < 104 ∨ 108 ≤ i) → d'.get? (c.fr i) = d.get? (c.fr i)) : c.DeepEnv d' := by
   have ub : ∀ {a b v : Nat}, 40 ≤ a + b ∧ a + b + 8 ≤ 632 ∧ (a + b + 8 ≤ 104 ∨ 108 ≤ a + b) →
       UsizeAt d (off (c.fr a) b) v → UsizeAt d' (off (c.fr a) b) v := fun {a b v} hab hw => ⟨hw.1, fun i hi => by

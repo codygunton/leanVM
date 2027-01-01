@@ -153,7 +153,7 @@ section
 variable [Host]
 
 /-- The lock's environment over a machine's data. -/
-def lockEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
+def lockEnv [Host] (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
   { Env.ofMachine d [(c.base, K.fsz), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
     (c.X.p, 640)] with roRegions := [1, 2] }
 
@@ -223,7 +223,7 @@ variable [Host] {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat} 
 
 omit [Host] in
 /-- `IN_TASK` is a shared byte of the dispatch. -/
-theorem shared_it [Kraken.Labels] {X : DispPool}
+theorem shared_it [Host] {X : DispPool}
     {lines : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : q = X.it) :
     X.Shared lines d q := by
   subst h

@@ -133,7 +133,7 @@ theorem stop_leaf (href : Host.refuses) (hp : Placed code k) (hx : Ok x) {Out : 
 
 omit [Host] in
 /-- A test of an allocation's result: the ghost `j` is `0`. -/
-theorem zero_of_test [Kraken.Labels] {env : Env} {j : Nat}
+theorem zero_of_test [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
   exact eq_of_beq h

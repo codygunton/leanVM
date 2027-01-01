@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (strFoldHash NoDeleted)
 @[expose] public section
 
 /-- **The buffers with `nS` streams, `nP` pops** and the map `tm`. -/
-structure MidOk [Kraken.Labels] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h : StrHdr) (nS nP : Nat)
+structure MidOk [Host] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h : StrHdr) (nS nP : Nat)
     (tm : String → Option Nat) : Prop where
   sLe : nS ≤ h.s.cap.toNat
   pLe : nP ≤ h.p.cap.toNat
@@ -139,7 +139,7 @@ theorem pops_push {x : BitVec 64} (h : PopsAt d x ps) {w : Nat}
 end
 
 section
-variable [Kraken.Labels] {c : Call} {bl bl0 rest : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
+variable [Host] {c : Call} {bl bl0 rest : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
   {ps : List Nat} {tm : String → Option Nat} {σ' : RtState} {d : MachineData} {nS nP : Nat}
 
 theorem StrA.midOk (hS : StrA c bl0 M0 h ss ps tm) (hr : 0 < h.t.growth) :

@@ -65,7 +65,7 @@ theorem errno_got : "__errno_location" ∈ setupImage.got := by decide +kernel
 /-! ## Bytes and words -/
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m : MachineData} {d : DataMem}
 
 /-- A read-only object is one of the fixed bytes. -/
@@ -83,7 +83,7 @@ theorem part_zero (h : FileAt I d) {l : Label} {bs : List UInt8} (hp : (l, 0, bs
   have := h.part _ hp i hi
   rwa [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two words of 16 bytes. -/
 theorem two_words {a : BitVec 64} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
     (h : BytesAt d a (wordLE x ++ wordLE y)) :
@@ -109,7 +109,7 @@ theorem jumpTab_of (h : FileAt I d) {t : Label} {ts : List Label} (hj : (t, ts) 
   obtain ⟨v, h1, h2⟩ := h.jump _ hj i (Nat.lt_of_lt_of_le hi hn)
   exact ⟨v, h1, h2.trans (congrArg addrOf (he i _))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of zeros in a part of zeros. -/
 theorem zero_word {a : BitVec 64} {n k : Nat} (h : BytesAt d a (List.replicate n 0)) (hk : k + 8 ≤ n) :
     ProverAsm.Runtime.WordAt d (a + BitVec.ofNat 64 k) 8 0 := by
@@ -224,16 +224,16 @@ theorem obj_objs (hl : ImageLink I tb) (hI : setupImage.Sub I) {o : Obj} (ho : o
   obtain ⟨b, hb, hin⟩ := inStatics_objs h
   exact obj_disjoint hl (setupObj_in hI ho) (setupObj_in hI (hs hb)) (fun e => hn (e ▸ hb)) hq hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ne_of_list {os : List Obj} {a b : Obj} (h : b ∈ os) (hn : a ∉ os) : a ≠ b := fun e => hn (e ▸ h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem topology_obj : Obj.static (topologyLabel, 24) ∈ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pool_obj : Obj.static (poolLabel, 16) ∈ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem panic_obj : Obj.static (globalPanicCountLabel, 8) ∈ setupObjs := by decide +kernel
 
 /-- **`TOPOLOGY`'s part.** -/

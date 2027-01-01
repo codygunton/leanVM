@@ -30,7 +30,7 @@ open LeanVM.Parameters (E)
 /-! ## The entry's arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env} {fp o : Nat}
+variable [Host] {env : Env} {fp o : Nat}
 
 /-- **`a = fp + o`**, both below `2^32`. -/
 theorem aSym_eval (h9 : env.regs .r9 = BitVec.ofNat 64 o)

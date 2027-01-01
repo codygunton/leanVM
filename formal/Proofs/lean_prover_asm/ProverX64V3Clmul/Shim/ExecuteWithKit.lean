@@ -42,7 +42,7 @@ abbrev objs (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48), (reg m0 .r9, 24)]
 
 section
-variable [Kraken.Labels] (V : ExecVocab) (H0 : BitVec 64 → Prop) (σ0 : RtState)
+variable [Host] (V : ExecVocab) (H0 : BitVec 64 → Prop) (σ0 : RtState)
 
 /-- The blocks of the shared memory that the call may free. -/
 abbrev Fr (m0 : MachineData) : HeapBlock → Prop := V.frees σ0 m0.dmem H0
@@ -457,7 +457,7 @@ end
 handed
 out. All that the runtime owns or handed out, and all new shared memory, comes from the entry's `Src`; what a next call
 may write or free of the shared memory, this one may, or it is from `Src`. -/
-structure Now [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (rt : Runtime)
+structure Now [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (rt : Runtime)
     (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) (σ1 : RtState) (H1 : BitVec 64 → Prop)
     (hd : List HeapBlock) (d : MachineData) : Prop where
   df : d.df = false

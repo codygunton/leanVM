@@ -26,9 +26,9 @@ open ProverX64V3Clmul.Shim (StartProgram)
 public section
 
 section
-variable [Kraken.Labels] {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+variable [Host] {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The IV and the public input in a memory `d'`** that has the caller's bytes of the memory `d`, for the program in the layout `callRepr`. -/
 theorem seed_bytes_on [CallShape] {d d' : DataMem} {pa pi : BitVec 64} (hv : ValidInput x) (hs : StartProgram x program) (hp : callRepr.programAt d pa program bl) (hm : Mapped d pi 48)
     (hi : ∀ j < 6, fieldOf d pi j = (ProverAsm.Statement.publicInputWords x.input).getD j 0) (h : ∀ q, InRange pa 216 q ∨ InRange pi 48 q → d'.get? q = d.get? q) :
@@ -47,7 +47,7 @@ theorem seed_bytes_on [CallShape] {d d' : DataMem} {pa pi : BitVec 64} (hv : Val
     rw [← h2 i (by rw [ProverAsm.Commit.X64.Ood.Entry.piBytes_len]; exact hi')]
     exact h _ (.inr (inRange_offset hi'))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`seed_bytes_on` for the C entry's program** (`shimRepr`). -/
 theorem seed_bytes {d d' : DataMem} {pa pi : BitVec 64} (hv : ValidInput x) (hs : StartProgram x program) (hp : shimRepr.programAt d pa program bl) (hm : Mapped d pi 48)
     (hi : ∀ j < 6, fieldOf d pi j = (ProverAsm.Statement.publicInputWords x.input).getD j 0) (h : ∀ q, InRange pa 216 q ∨ InRange pi 48 q → d'.get? q = d.get? q) :

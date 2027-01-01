@@ -67,7 +67,7 @@ def VY (inputs : Fin 3 → Vertical.Input) (r : E) (dst : Fin 3 → BitVec 64) (
     Vertical.covered (vRuns inputs (task inputs i).1) (16 * (g 31).toNat) (16 * (g 31).toNat + 16) = false
 
 /-- The block's facts at group `n`. -/
-def Qk [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+def Qk [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (n : Nat)
     (Y : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Ph S inputs dst i m0 g d ∧ Fixed m0 48 g ∧ (g 31).toNat = n ∧ (g 48).toNat = shOf eq ∧

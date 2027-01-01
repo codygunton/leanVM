@@ -99,7 +99,7 @@ end
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
 `2^63 - 8`. -/
-theorem cOk_spec [Kraken.Labels] {env : Env} (h : cOk.eval env = true) :
+theorem cOk_spec [Host] {env : Env} (h : cOk.eval env = true) :
     (env.vars 8).toNat * (env.vars 2).toNat + 8 ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 8).toNat * (env.vars 2).toNat := by
   simp only [cOk, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
@@ -129,7 +129,7 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h : cOk.eval env = true) :
 
 /-- **The size test passes** when the size `size · new_cap` and the alignment `8` fit in `2^63`
 bytes. -/
-theorem cOk_of_le [Kraken.Labels] {env : Env}
+theorem cOk_of_le [Host] {env : Env}
     (h : (env.vars 8).toNat * (env.vars 2).toNat + 8 ≤ 2 ^ 63) :
     cOk.eval env = true := by
   simp only [cOk, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
@@ -155,7 +155,7 @@ theorem cOk_of_le [Kraken.Labels] {env : Env}
   simp [h1, h2]
 
 /-- The size is below `8` when `cSmall` holds. -/
-theorem cSmall_spec [Kraken.Labels] {env : Env} (h : cSmall.eval env = true) :
+theorem cSmall_spec [Host] {env : Env} (h : cSmall.eval env = true) :
     (nbytes.eval env).toNat ≤ 7 := by
   simp only [cSmall, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     Bool.or_eq_true] at h

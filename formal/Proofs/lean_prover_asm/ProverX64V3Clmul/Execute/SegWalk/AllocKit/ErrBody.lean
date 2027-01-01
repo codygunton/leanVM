@@ -29,7 +29,7 @@ open FrameAddress (frame_byte)
 
 public section
 
-variable [Kraken.Labels] {c : HCtx}
+variable [Host] {c : HCtx}
 
 /-- **The body's step as an `OpStep`**, the error's blocks its new rows. -/
 theorem opStep_of_body {s' : SegMem GPow} {m : MachineData} {σ' : RtState} {h' : SegHdrs}

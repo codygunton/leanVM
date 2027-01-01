@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A claim `c`, entered at `m0` with `S` bytes of stack, `fsz` of them (with the word that a call pushes) for the frame, its worker's block `tb`. -/
 structure Cx where
@@ -106,7 +106,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {x : Cx}
+variable [Host] {x : Cx}
 
 theorem Regs.of {A : Cut2} {ros wos : List (Nat × Nat)} (h : regsC x.fsz A ros wos = true) {g : Nat → BitVec 64}
     (hr : ∀ p ∈ ros, Obj x (g p.1) p.2) (hw : ∀ p ∈ wos, WObj x (g p.1) p.2)

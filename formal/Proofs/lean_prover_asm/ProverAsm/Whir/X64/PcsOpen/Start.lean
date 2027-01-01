@@ -100,7 +100,7 @@ theorem slot_off : ∀ i : Fin 15, ∀ j : Fin 4,
         (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * slotIdx (16 + i.val) (1 + j.val)) := by decide +kernel
 
 /-- A `usize` the environment loads is its value. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem load_usize [Host] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
     (h : UsizeAt env.mem0 (off b o) n) : env.load r o 8 = BitVec.ofNat 64 n := by
   rw [← word_of_usizeAt h]
   refine (ProverAsm.Commit.X64.word_of_bytes fun t ht => ?_).symm

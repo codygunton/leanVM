@@ -37,7 +37,7 @@ def turnBlks (s f pk t : BitVec 64) (N : List Topo.Blk) : List Topo.Blk :=
   (s, 24) :: (f, 64) :: (pk, 48) :: (t, 48) :: N
 
 /-- **What the three allocations leave**, from `d0` to `d`. -/
-structure Started [Kraken.Labels] (tb p t : BitVec 64) (i : Nat) (N : List Topo.Blk) (d0 d : DataMem)
+structure Started [Host] (tb p t : BitVec 64) (i : Nat) (N : List Topo.Blk) (d0 d : DataMem)
     (s f pk : BitVec 64) : Prop where
   start : StartAt d s t f
   clos : ClosureAt d f p pk i

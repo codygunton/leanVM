@@ -55,7 +55,7 @@ theorem wordOf8_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := by
   unfold wordOf
   simpa using this
 /-- **The return address's word**, mapped. -/
-theorem wordAt_retOf [Kraken.Labels] {m : MachineData} (hm : Mapped m.dmem (rspOf m) 8) :
+theorem wordAt_retOf [Host] {m : MachineData} (hm : Mapped m.dmem (rspOf m) 8) :
     WordAt m.dmem (rspOf m) 8 (retOf m).toBitVec.toNat := by
   refine ⟨hm, ?_⟩
   have hb : (Env.ofMachine m [(rspOf m, 8)]).base 0 = rspOf m := Env.base_eq rfl

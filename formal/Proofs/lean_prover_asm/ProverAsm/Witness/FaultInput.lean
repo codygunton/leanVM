@@ -120,7 +120,7 @@ theorem input_fault : InputAt argR (frameMem dm) (BitVec.ofNat 64 0x28000000) fI
 /-! ## The state -/
 
 /-- The objects of the image do not depend on the values in the memory. -/
-theorem heldApart_dmem [Kraken.Labels] {I : Image} {σ : RtState} {tb buf : BitVec 64} {n unit cap : Nat} {R : BitVec 64 → Prop} {m : MachineData} {d : DataMem} (hs : ∀ p, (d.get? p).isSome = (m.dmem.get? p).isSome)
+theorem heldApart_dmem [Host] {I : Image} {σ : RtState} {tb buf : BitVec 64} {n unit cap : Nat} {R : BitVec 64 → Prop} {m : MachineData} {d : DataMem} (hs : ∀ p, (d.get? p).isSome = (m.dmem.get? p).isSome)
     (h : HeldApart I σ tb n unit R buf cap m) : HeldApart I σ tb n unit R buf cap { m with dmem := d } where
   held := fun r hr ↦ ⟨fun i hi ↦ (hs _).trans ((h.held r hr).1 i hi), (h.held r hr).2⟩
   cells := fun r hr ↦ ⟨fun i hi ↦ (hs _).trans ((h.cells r hr).1 i hi), (h.cells r hr).2⟩
@@ -155,7 +155,7 @@ theorem proveInput_dmem [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x x' : ProverAsm
   live := I.live
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The state of the call. -/
 @[expose] def mF (G C : Label → Nat) : MachineData := { mX G C with dmem := frameMem (dX G C) }

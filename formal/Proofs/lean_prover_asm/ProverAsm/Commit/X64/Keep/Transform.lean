@@ -572,7 +572,7 @@ theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat
 
 omit [Host] in
 /-- The threads' image depends only on what a worker's start reads. -/
-theorem threadImage_agree [Kraken.Labels] {d d' : DataMem} (hs : ∀ q, ThreadRo q → d'.get? q = d.get? q)
+theorem threadImage_agree [Host] {d d' : DataMem} (hs : ∀ q, ThreadRo q → d'.get? q = d.get? q)
     (h : ThreadImage d) : ThreadImage d' := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   refine ⟨fun l hl ↦ (h1 l hl).of_agree fun i hi ↦ hs _ (.inl (.inl ⟨l, hl, inRange_add _ hi⟩)),

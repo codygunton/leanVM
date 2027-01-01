@@ -64,7 +64,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {pp pg x : Bi
 /-- **At the entry, the cell covered**, with the page buffer `pp`, the page `pg` and the word's limbs
 `x`, `y1`, `y2`: the machine (`HeapCore`); the cell below `used`, its page in the table; the page's
 entry and the cell data memory apart from the stack and the result, the cell not at zero. -/
-structure HeapEnt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg x y1 y2 : BitVec 64)
+structure HeapEnt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (pp pg x y1 y2 : BitVec 64)
     (h : GPowHdr) (t : GPow) (tb : Option GPowHdr) (m : MachineData) : Prop
     extends HeapCore rt S σ h t tb m where
   used : cellOf m < wordOf m.dmem (reg m .rsi + 736#64) 8
@@ -219,7 +219,7 @@ abbrev RetLeaf (Sy : SState) : Prop :=
 
 omit [Host] in
 /-- **The registers at a return**, from a leaf whose frame holds the pushes. -/
-theorem ret_saved [Kraken.Labels] {m0 dm : MachineData} {env : Env} {Sy : SState}
+theorem ret_saved [Host] {m0 dm : MachineData} {env : Env} {Sy : SState}
     (hm : Match env Sy dm) (hbase : env.base 0 = stackBelow m0 hbFrame)
     (hsv : ∀ y ∈ pushed, env.load 0 y.1 8 = reg m0 y.2) (hrbp : env.regs .rbp = reg m0 .rbp)
     (hr13 : env.regs .r13 = reg m0 .r13) (hl : RetLeaf Sy) :

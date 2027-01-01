@@ -174,7 +174,7 @@ end Model
 
 /-- **`end`'s block** (`Prediction::start(b).cursors`, at the frame's word `128`): `8 nn` bytes at
 `a` holding `start(b)`'s cursors, the list `ab` (none for `nn = 0`). -/
-def AEnd [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (b : Nat) (ab : List Region)
+def AEnd [Host] (c : Ctx) (p : Prediction Arg) (b : Nat) (ab : List Region)
     (d : DataMem) : Prop :=
   let nn := min p.at2.cursors.length p.dcur.length
   ∃ a : BitVec 64, WordAt d (c.R + 128#64) 8 a.toNat ∧ (nn = 0 → ab = []) ∧

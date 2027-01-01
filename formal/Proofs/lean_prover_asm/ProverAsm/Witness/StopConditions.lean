@@ -43,14 +43,14 @@ open ProverX64V3Clmul.DispKit
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The bump word of the state with the tables built leaves room. -/
 theorem heap_built {x : Nat} (hi : HeapInv σC (dC G C) x) : x ≤ 0x1fffffe0 := by
   have h : HeapInv σC (dC G C) 0x10100030 := ColdFill.heap_inv
   exact Nat.le_trans (Nat.le_of_eq (hi.bump.2.symm.trans h.bump.2)) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem counter_ne : ((threadIdCounterLabel, 8) : Label × Nat) ≠ (topologyLabel, 24) ∧ ((threadIdCounterLabel, 8) : Label × Nat) ≠ (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56) := by decide +kernel
 
 theorem counter_built (hF : HostFacts G C) : ProverAsm.Runtime.WordAt (dC G C) (addrOf threadIdCounterLabel) 8 0 :=

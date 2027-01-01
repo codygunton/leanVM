@@ -110,7 +110,7 @@ structure Code (s : Shape) {α : Type} (At : DataMem → BitVec 64 → α → Pr
   sz_pos : 0 < s.sz
   /-- The frame ends 8 past a multiple of 16 below the return address: RSP at its offset `24` is 16-aligned. -/
   F_al : s.F % 16 = 8
-  helem : ∀ [Kraken.Labels] (E : Env) (x : Sym),
+  helem : ∀ [Host] (E : Env) (x : Sym),
     (s.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (s.sz * (x.eval E).toNat)
   /-- At `sf`, the right child `2 node + 2` as the code forms it from `2 node` (ghost 24). -/
   hk2 : ∀ [Kraken.Labels] (E : Env), s.k2.eval E = BitVec.ofNat 64 2 + E.vars 24

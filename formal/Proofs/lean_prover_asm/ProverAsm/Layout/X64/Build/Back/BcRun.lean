@@ -53,7 +53,7 @@ theorem nTsk_last {n w t : Nat} (hw : 0 < w) (ht : t + 1 = nTsk n w) : n ≤ w *
 theorem nTsk_next {n w t : Nat} (hw : 0 < w) (ht : t + 1 < nTsk n w) : w * (t + 1) < n := nTsk_lt hw ht
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem chunk_eval {n : Nat} (hl : lenL.eval E = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 60) :
     ∃ w, chunkS.eval E = BitVec.ofNat 64 w ∧ 0 < w ∧ w ≤ max 1 n := by

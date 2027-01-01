@@ -89,7 +89,7 @@ sym_walk wRunClear := run code jtD [729] 724 ceRunS
 /-! ## The whole -/
 
 /-- **The frame's words that the code uses**, at 583: the log of a sub-block's rows, and RBP. -/
-structure RunPre [Kraken.Labels] (c : Call) (x : RbArgs) (d : MachineData) : Prop where
+structure RunPre [Host] (c : Call) (x : RbArgs) (d : MachineData) : Prop where
   log : WordAt d.dmem (c.fr 24) 8 x.ls
   rbp : WordAt d.dmem (c.fr 616) 8 (reg d .rbp).toNat
 

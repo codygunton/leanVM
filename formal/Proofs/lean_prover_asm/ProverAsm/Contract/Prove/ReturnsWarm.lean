@@ -68,7 +68,7 @@ inductive PoolSt where
   | warm (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
   {R M M' : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m mr : MachineData} {d d' : DataMem} {P : PoolSt}
 
 /-- `P` is the pool's state in the memory `d`: the statics, the thread-locals and the runtime's state `σ` say so. -/
@@ -101,7 +101,7 @@ theorem late_returnW {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (hT : 2 �
   · exact .inr (.inr (.inr (.inr (.inr ⟨hT, h⟩))))
   · exact .inl ⟨(addrOf l.1, l.2), List.mem_map.mpr ⟨l, List.mem_append_right _ hl, rfl⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Outside the statics' memory the frame is that of `Returns`**: a byte that is not in `W` and that `Returns` keeps
 is kept. The second premise is the frame's text in `Statement/Prove.lean`. -/
 theorem frame_rest {own W : BitVec 64 → Prop} (h : SameOutside m.dmem d' (RetFrame n unit own W buf cap m))
@@ -109,7 +109,7 @@ theorem frame_rest {own W : BitVec 64 → Prop} (h : SameOutside m.dmem d' (RetF
       InRange (rspOf m - BitVec.ofNat 64 n) n p ∨ own p ∨ (m.dmem.get? p).isNone)) : d'.get? p = m.dmem.get? p :=
   h p fun hx => hp (hx.imp_right fun hx => hx.imp_right fun hx => hx.imp_right fun hx => hx.resolve_left hW)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A run with the frame of `Returns` has the new one.** -/
 theorem frame_of_returns {own W : BitVec 64 → Prop} (h : SameOutside m.dmem d' (fun p ↦
       OutRegion (reg m .rsi) buf cap unit p ∨ InRange (rspOf m - BitVec.ofNat 64 n) n p ∨ own p ∨

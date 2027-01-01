@@ -51,9 +51,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {A : Type} [DecidableEq A] {env : Env}
+variable [Host] {A : Type} [DecidableEq A] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x <<< 3 := by
   rw [BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 3 = BitVec.ofNat 64 8 by decide]
   simp [BinOp.apply, ext, low]

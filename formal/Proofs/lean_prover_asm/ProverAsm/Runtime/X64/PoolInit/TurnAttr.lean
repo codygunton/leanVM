@@ -31,7 +31,7 @@ open ProverX64V3Clmul.DispKit (CallGate)
 
 /-- **What the turn prepared for the thread**: the start block `s`, the closure `f`, the packet `pk`, the `Thread` `t` with its name of
 `l` bytes at `nm`; the counts of the `Thread` and the packet `2`. -/
-structure Given [Kraken.Labels] (d : DataMem) (p t s f pk nm : BitVec 64) (i l : Nat) : Prop where
+structure Given [Host] (d : DataMem) (p t s f pk nm : BitVec 64) (i l : Nat) : Prop where
   start : StartAt d s t f
   clos : ClosureAt d f p pk i
   pack : PacketAt d pk
@@ -132,7 +132,7 @@ public section
 
 /-! ## Arithmetic of the tests -/
 
-theorem size_max (env : Env) [Kraken.Labels] : (maxS.eval env).toNat = max (env.vars 0).toNat (env.vars 1).toNat := by
+theorem size_max (env : Env) [Host] : (maxS.eval env).toNat = max (env.vars 0).toNat (env.vars 1).toNat := by
   show (if (!CmpOp.apply .ult .W64 (env.vars 0) (env.vars 1) && !CmpOp.apply .eq .W64 (env.vars 0) (env.vars 1)) = true
     then env.vars 0 else env.vars 1).toNat = _
   rw [ult_apply, eq_apply]
@@ -201,7 +201,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p
   {A : Attrs} {E : MachineState → Prop} {Rs : List (BitVec 64 × Nat)}
 
 omit [Host] in
-theorem Given.keep [Kraken.Labels] {d d' : DataMem} (h : Given d p t s f pk nm i l)
+theorem Given.keep [Host] {d d' : DataMem} (h : Given d p t s f pk nm i l)
     (he : ∀ q, InBlks (heldBlks t s f pk nm l) q → d'.get? q = d.get? q) : Given d' p t s f pk nm i l := by
   have hs : ∀ q, InRange s 24 q → d'.get? q = d.get? q := fun q hq ↦ he q ⟨(s, 24), by simp [turnBlks], hq⟩
   have hf : ∀ q, InRange f 64 q → d'.get? q = d.get? q := fun q hq ↦ he q ⟨(f, 64), by simp [turnBlks], hq⟩
@@ -224,7 +224,7 @@ theorem lib_effect {σ' : RtState} (h : LibRet rt Sc σ σ' G d d') : Eff rt Sc 
 
 omit [Host] in
 /-- The frame's words are at multiples of `8`. -/
-theorem fb_al [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) {o : Nat} (ho : o % 8 = 0) (hn : o < 744) :
+theorem fb_al [Host] (h : ClosurePre rt Sc σ c P T m) {o : Nat} (ho : o % 8 = 0) (hn : o < 744) :
     (fb m + BitVec.ofNat 64 o).toNat % 8 = 0 := by
   have h1 := h.rtp.1.1
   have h2 := h.rtp.1.2.1
@@ -303,7 +303,7 @@ theorem attr_walk (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
 
 omit [Host] in
 /-- **The kept statics after a stretch that may have written `DLSYM`.** -/
-theorem vals_dlsym [Kraken.Labels] (hs : SpawnReady Sc σ c P tb m)
+theorem vals_dlsym [Host] (hs : SpawnReady Sc σ c P tb m)
     (hw : SameOutside d.dmem d'.dmem (WalkW Sc m [(addrOf minStackDlsymLabel, 8)])) (hv : StdVals 2 tb d.dmem)
     (hf : ∃ f, WordAt d'.dmem (addrOf minStackDlsymLabel) 8 f.toNat ∧ (f = 0 ∨ f = 1 ∨ f = addrOf minStackFnLabel)) :
     StdVals 2 tb d'.dmem := by

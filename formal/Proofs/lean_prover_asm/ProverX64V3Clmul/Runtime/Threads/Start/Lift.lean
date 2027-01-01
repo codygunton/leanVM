@@ -24,18 +24,18 @@ open ProverAsm.Threads.Lift (StepAt)
 /-- **The bytes the others keep, over a span of the start**: they hold the thread's stack and are among the bytes kept
 while the box is live (so the start reads them within `StartRd`). Before the box's free they are `StartKeptB`
 (`KeptIn.b`), after it `StartKept` (`KeptIn.a`). -/
-structure KeptIn [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+structure KeptIn [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (Kp : BitVec 64 → Prop) : Prop where
   stk : ∀ q, InRange (L.stack i).1 (L.stack i).2 q → Kp q
   sub : ∀ q, Kp q → StartKeptB L i box tp dp p wp np nl num q
 
 /-- The bytes kept while the box is live. -/
-theorem KeptIn.b [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
+theorem KeptIn.b [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
     KeptIn L i box tp dp p wp np nl num (StartKeptB L i box tp dp p wp np nl num) :=
   ⟨fun _ h ↦ .inl h, fun _ h ↦ h⟩
 
 /-- The bytes kept after the box's free. -/
-theorem KeptIn.a [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
+theorem KeptIn.a [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
     KeptIn L i box tp dp p wp np nl num (StartKept L i box tp dp p wp np nl num) :=
   ⟨fun _ h ↦ .inl h, fun _ h ↦ h.toB⟩
 

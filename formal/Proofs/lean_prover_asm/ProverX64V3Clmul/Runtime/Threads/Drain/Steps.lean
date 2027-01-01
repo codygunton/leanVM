@@ -54,7 +54,7 @@ abbrev slotAt (job : Job) : BitVec 64 := job.vtable + BitVec.ofNat 64 vtableCall
 
 /-- **The bytes `drain` keeps to**, the counter left out: its frame and the return address, the job's words,
 `TOPOLOGY` and the trampoline's slot. -/
-def Kd [Kraken.Labels] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
+def Kd [Host] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
   InRange (frame x) 88 q ∨ InRange (jobAt x) 24 q ∨ InRange (addrOf topologyLabel) topoBytes q ∨
     InRange (slotAt job) 8 q
 

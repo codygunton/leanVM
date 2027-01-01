@@ -45,7 +45,7 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool w
 
 omit [Host] in
 /-- The first regions of a checked cut. -/
-theorem ext_reg [Kraken.Labels] (hok : extOk B = true) {r : Nat} (hr : r < 24) : (B.regions g')[r]? = (rsE[r]?).map
+theorem ext_reg [Host] (hok : extOk B = true) {r : Nat} (hr : r < 24) : (B.regions g')[r]? = (rsE[r]?).map
     fun p ↦ (g' p.1, p.2) := by
   simp only [extOk, Bool.and_eq_true] at hok
   rw [Cut.regions_get, ← beq_iff_eq.1 hok.1.1.1, List.getElem?_take, ite_eq_left hr]

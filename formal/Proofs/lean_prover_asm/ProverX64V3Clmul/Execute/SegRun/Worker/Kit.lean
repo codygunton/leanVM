@@ -41,7 +41,7 @@ variable {T : Type}
 
 /-- **The entry's regions' ghosts** at a cut: the frame, the environment's word, the GOT slots of
 `malloc`, `calloc`, `memcpy` and `free`, `emptyTable`. -/
-structure BaseG [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) : Prop where
+structure BaseG [Host] (c : Call T) (g : Nat → BitVec 64) : Prop where
   g17 : g 17 = c.fr.base
   rdi : g Reg64.rdi.idx = c.E.env
   g18 : g 18 = gotAddr "malloc"
@@ -71,7 +71,7 @@ variable {T : Type}
 /-! ## Ghosts an edge keeps -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g) (hk : ∀ j ∈ keepIdx, g' j = g j) :
     BaseG c g' where
@@ -83,7 +83,7 @@ theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g) (hk : ∀ j ∈ ke
   g21 := by rw [hk 21 (by decide)]; exact h.g21
   g22 := by rw [hk 22 (by decide)]; exact h.g22
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ghosts.keep {g g' : Nat → BitVec 64} {cc : Nat} (h : Ghosts c g cc)
     (hk : ∀ j ∈ keepIdx, g' j = g j) : Ghosts c g' cc where
   c26 := by rw [hk 26 (by decide)]; exact h.c26
@@ -174,7 +174,7 @@ theorem base_of {B : Cut2} (hrs : B.rs.take 7 = entryRs) (hlab : B.labels = gotL
 end
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **The head's regions are clean**, none of their bytes outer memory: the entry's (the frame,
 the environment's word, the GOT slots, `emptyTable`) and the closures' (windows of the read
@@ -209,15 +209,15 @@ theorem seg_clean (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc : 
       he.read_out Call.empty_mem hi⟩
   | r + 7, _ => exact absurd (Nat.le_add_left 7 r) hr
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The head's region 9 is the prediction, region 10 the bounds' window. -/
 theorem head0_get9 (g : Nat → BitVec 64) : (head0.regions g)[9]? = some (g 24, 96) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem head0_get10 (g : Nat → BitVec 64) : (head0.regions g)[10]? = some (g 25, 16) := rfl
 
 /-! ## Bytes of the segment's own cells and of the done segments -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte on the stack below the entry's RSP is on its stack with the return address. -/
 theorem scratch_ret {m : MachineData} {n : Nat} {q : BitVec 64} (h : scratch m n q) :
     scratchRet m n q := by
@@ -465,7 +465,7 @@ theorem Mid.not_own_ro {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb
 end
 
 /-- **A load of a word memory holds.** -/
-theorem load_of [Kraken.Labels] {E : Env} {r o n v : Nat} {a : BitVec 64} (hb : E.base r = a)
+theorem load_of [Host] {E : Env} {r o n v : Nat} {a : BitVec 64} (hb : E.base r = a)
     (h : WordAt E.mem0 (a + BitVec.ofNat 64 o) n v) : E.load r o n = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, h.2]
 
@@ -479,7 +479,7 @@ theorem CallEff.mono {E : Env} {Out Out' : BitVec 64 → Prop} {m0 : MachineData
   ⟨h.frame, fun a ha ↦ (h.rc a ha).imp_left (hO a), h.apart, h.kept, h.saved⟩
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **A call into the runtime from a worker's cut**: its `RtPost` with `G` given (heapish), every
 region of the cut clean or within a block of `bl` none of whose bytes is in `G`. -/

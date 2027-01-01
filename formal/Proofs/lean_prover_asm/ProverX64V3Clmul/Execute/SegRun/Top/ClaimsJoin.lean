@@ -51,24 +51,24 @@ def SeedCall (c : ExecOnce.Call) (m : MachineData) : Prop :=
   reg m .rcx = c.fr.base + 808#64 ∧ reg m .r8 = c.vec
 
 /-- The pool's caller-owned frame and the cold setup footprint (frozen text). -/
-def DispatchWrites [Kraken.Labels] (c : ExecOnce.Call) (pool : PoolSt) (T : Nat) (q : BitVec 64) : Prop :=
+def DispatchWrites [Host] (c : ExecOnce.Call) (pool : PoolSt) (T : Nat) (q : BitVec 64) : Prop :=
   ReturnW c.σ (c.σ.tls 0) pool c.m0.dmem q ∨ ColdSetupWrites (c.σ.tls 0) T q
 
 /-- The environment received from `execute_once` (frozen text). -/
-def SeedDispatchEnv [Kraken.Labels] (c : SegRun.Top.Ctx) : Prop :=
+def SeedDispatchEnv [Host] (c : SegRun.Top.Ctx) : Prop :=
   ∃ (src : ExecOnce.Call) (pool : PoolSt),
     SeedCall src c.m0 ∧ c.rt = src.rt ∧ c.σ0.tls 0 = src.σ.tls 0 ∧
     c.E = ExecOnce.topoEnv (DispatchWrites src pool c.threads)
 
 /-- A running claim keeps the caller's read set and the empty link group (frozen text). -/
-def ClaimReadsHeld [Kraken.Labels] (c : SegRun.Top.Ctx) (d : DataMem)
+def ClaimReadsHeld [Host] (c : SegRun.Top.Ctx) (d : DataMem)
     (ro group : BitVec 64 → Prop) : Prop :=
   (∀ q, RoByte c q → ro q) ∧
   ∀ (ctrl : BitVec 64), WordAt d (c.ma + 696#64) 8 ctrl.toNat →
     WordAt d (c.ma + 704#64) 8 0 → ∀ q, InRange ctrl 16 q → group q
 
 /-- The old pool's dispatch effects that `Sofar.same` must allow (frozen text). -/
-def WarmDispatchFrame [Kraken.Labels] (c : SegRun.Top.Ctx) (P : PoolPlace) (σ : RtState)
+def WarmDispatchFrame [Host] (c : SegRun.Top.Ctx) (P : PoolPlace) (σ : RtState)
     (l : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   ∀ q, InRange (site c P σ l d).it 1 q ∨
     PoolMem P.p P.wp c.threads d q ∨ (2 ≤ c.threads ∧ LateMem σ c.threads P.tbs q) ∨

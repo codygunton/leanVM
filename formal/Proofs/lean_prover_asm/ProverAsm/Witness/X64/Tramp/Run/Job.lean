@@ -211,7 +211,7 @@ theorem padWord_lt (hpl : e.padLen = 512 * e.slots) {s i j : Nat} (hs : s < e.sl
 
 omit [Host] in
 /-- The column as the job's buffer. -/
-theorem RunEnv.Ok.bufsOk [Kraken.Labels] (he : e.Ok S S') : BufsOk e.bufs := by
+theorem RunEnv.Ok.bufsOk [Host] (he : e.Ok S S') : BufsOk e.bufs := by
   have hsize := colBuf_size he.hn
   refine ⟨fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb b' hb' hne ↦ ?_⟩ <;>
     simp only [RunEnv.bufs, List.mem_singleton] at hb
@@ -398,7 +398,7 @@ end
 
 /-- **A block that is live at a dispatch and is no scratch line is live after it and no scratch line there**: a new line is one of the
 bytes that the runtime or the old lines had. -/
-theorem run_kept [Kraken.Labels] {rt : Runtime} {Sd T c off : Nat} {job : Job} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop}
+theorem run_kept [Host] {rt : Runtime} {Sd T c off : Nat} {job : Job} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop}
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (hla : LiveApart σ m.dmem)
     (htls : TlsScratch σ T tbs off lines m.dmem) (h : DrainEnd Sd T job c eff Free rt σ tbs off lines m m' σ' lines')
     {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hn : ∀ i < T, b ≠ lineBlock (lines i)) :

@@ -42,7 +42,7 @@ theorem callImg_eq : callImg = entryImage := congrArg proveImageAll.add execObjs
 theorem formatObjs_eq : formatObjs = formatImage := rfl
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop} {D : InputDec}
+variable [Host] {R : Rec} {s : Stop} {D : InputDec}
 
 theorem linkOk_of {I : ObjImage} (h : (linkParts I).all (·.2 ()) = true) : LinkOk I := by
   simp only [linkParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
@@ -78,7 +78,7 @@ theorem offOwnC_of {r : BitVec 64 × Nat} (h : offOwnCB R s D r = true) {p : Bit
     exact this ho.1
   · exact ho.2 (inside_of h hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The output's struct and buffer. -/
 theorem outputAt_of {a : BitVec 64} {b : BitVec 64 × Nat} (hf : fits s.dataRegions = true) (h0 : a ≠ 0) (h8 : a.toNat % 8 = 0) (hw : NoWrap a 32) (h1 : bytesB s a (leBytes 8 b.1.toNat) = true)
     (h2 : bytesB s (a + 8#64) (leBytes 8 b.2) = true) (hb2 : b.2 = wordVal s (a + 8#64) 8) (hm : Mapped s.data.dmem a 32) (hb : b.1 ≠ 0 ∧ Mapped s.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2) :
@@ -91,7 +91,7 @@ theorem outputAt_of {a : BitVec 64} {b : BitVec 64 × Nat} (hf : fits s.dataRegi
   · have := hm (16 + i) (by omega)
     rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The call's objects are the regions `callObjs`. -/
 theorem callByte_in {q : BitVec 64} (h : CallByte (ProverX64V3Clmul.Shim.frameSize + callStack s) 1 (InRegions D.regs) (outBuf s).1 (outBuf s).2 s.data q) :
     InRegions (callObjs s D) q := by

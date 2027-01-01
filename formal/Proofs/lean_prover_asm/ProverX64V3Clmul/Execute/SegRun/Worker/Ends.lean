@@ -28,7 +28,7 @@ variable {T : Type}
 /-! ## Values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A word read through a region**: `derefAt r a o` is the word at `a + o`. -/
 theorem deref_eval (E : Env) (r : Nat) (a : Sym) (o : Nat) :
@@ -40,7 +40,7 @@ theorem deref_eval (E : Env) (r : Nat) (a : Sym) (o : Nat) :
   rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm (BitVec.ofNat 64 o),
     ← BitVec.add_assoc, BitVec.add_comm (E.base r), BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of `x`'s bits, as a value. -/
 theorem ofNat_word {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) :
     BitVec.ofNat 64 (wordOf d a 8) = x := by
@@ -51,7 +51,7 @@ end
 /-! ## The frame's writes -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- A byte the frame's range of a leaf writes is on the stack below the entry's RSP. -/

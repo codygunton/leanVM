@@ -192,7 +192,7 @@ instructions (of any sizes `n i`, from any position `pc`) end in the continuatio
 of `xmm1`'s qwords and `rdx` the product of `a`'s and `b`'s, the general registers other than
 `rdx`, `rsi`, `rdi`, `r8`, the vector registers other than `xmm1` to `xmm6`, and the memory
 unchanged, and the flags arbitrary. -/
-theorem mul_spec [Kraken.Labels] (n : Fin 40 → Nat) (s : MachineData) (pc : Int64)
+theorem mul_spec [Host] (n : Fin 40 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h1 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1) (hdx : s.regs.get (⸨reg| %rdx ⸩) = a.c2)
     (h7 : s.zmms.get (⸨reg| %xmm7 ⸩) = FieldE.gSpill)

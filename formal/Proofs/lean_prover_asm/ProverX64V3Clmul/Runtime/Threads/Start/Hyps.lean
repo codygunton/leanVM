@@ -106,7 +106,7 @@ def StartNoRead [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **No state of `Lg` owns a byte the rely keeps**: `R` ignores the library's bytes (`StartHyp.lib`) and keeps `K`
 (`StartHyp.keep`), so a byte of both could be changed and kept at once. So the kept bytes of the view after a library
 call, the library's state then in `Lg`, are those before it (`can_step_buf`'s `Keeps`). -/
-theorem StartHyp.not_own [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+theorem StartHyp.not_own [Host] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
     {g : G} (hg : Lg g) {q : BitVec 64} (hq : K q) : ¬ Call.own g q := fun ho ↦ by
   have h := hy.lib g ∅ ∅ ((∅ : DataMem).insert q 0) hg (hy.refl _) fun q' hq' ↦ by
@@ -117,7 +117,7 @@ theorem StartHyp.not_own [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G 
 
 /-- **No state of `Lg` owns a byte of `DTORS` or of the count**: `R` ignores the library's bytes (`StartHyp.lib`) and
 keeps those bytes mapped (`StartHyp.mapped`), so a byte of both could be unmapped and kept mapped at once. -/
-theorem StartHyp.not_own_mapped [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+theorem StartHyp.not_own_mapped [Host] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
     {g : G} (hg : Lg g) {q : BitVec 64} (hq : InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q) :
     ¬ Call.own g q := fun ho ↦ by
@@ -128,7 +128,7 @@ theorem StartHyp.not_own_mapped [Kraken.Labels] {G : Type} {Call : LibCalls G} {
   simp at this
 
 /-- **`StartHyp` for fewer library states** (a call that asks more of the library's state, as a live key). -/
-theorem StartHyp.mono_lg [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg Lg' : G → Prop}
+theorem StartHyp.mono_lg [Host] {G : Type} {Call : LibCalls G} {Lg Lg' : G → Prop}
     {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
     (h : ∀ g, Lg' g → Lg g) : StartHyp Call Lg' R tp K W :=
   { hy with lib := fun g d₁ d₂ d₃ hg ↦ hy.lib g d₁ d₂ d₃ (h g hg) }
@@ -163,7 +163,7 @@ def boxRel (box : BitVec 64) (R : DataMem → DataMem → Prop) (d d' : DataMem)
   R d d' ∧ ∀ q, InRange box 24 q → d'.get? q = d.get? q
 
 /-- A byte kept while the box is live is kept, or the box's. -/
-theorem StartKeptB.cases [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+theorem StartKeptB.cases [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     {q : BitVec 64} (h : StartKeptB L i box tp dp p wp np nl num q) :
     StartKept L i box tp dp p wp np nl num q ∨ InRange box 24 q := by
   rcases h with h | h | h | h

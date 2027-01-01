@@ -26,7 +26,7 @@ def node : Nat → Cut2
   | 0 => c1 | 1 => c3 | 2 => c3b | 3 => c6 | 4 => cr | 5 => c8 | 6 => c10 | 7 => c12 | _ => c12r
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (proof : List UInt8)
+variable [Host] (rt : Runtime) (σ0 : RtState) (proof : List UInt8)
   (O : List (List UInt8)) (h : PsHeap) (m0 : MachineData)
 
 /-- Their facts. -/
@@ -80,7 +80,7 @@ theorem take_lenAt (O : List (List UInt8)) (c : Nat) : (O.getD c []).take (lenAt
   List.take_length
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 

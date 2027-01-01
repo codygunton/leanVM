@@ -352,7 +352,7 @@ theorem den_prodT (h : Bool) (p q : List Nat) : den b (prodT h p q) = wd h (xorN
 /-! ## The lookup -/
 
 /-- A word from its halves, as `vpshufd` moves them. -/
-theorem halves_sound [Kraken.Labels] {env : Env} (x : Sym) :
+theorem halves_sound [Host] {env : Env} (x : Sym) :
     (Sym.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))).eval env = x.eval env := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := rfl
   simp only [Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, hs]
@@ -364,7 +364,7 @@ theorem halves_sound [Kraken.Labels] {env : Env} (x : Sym) :
   · simp only [h, hi]
     simp [show 32 + (i - 32) = i by omega]
 
-theorem topOf_sound [Kraken.Labels] {env : Env} {s x : Sym} (h : topOf s = some x) : s.eval env = x.eval env >>> 60 := by
+theorem topOf_sound [Host] {env : Env} {s x : Sym} (h : topOf s = some x) : s.eval env = x.eval env >>> 60 := by
   have shr : ∀ y : Sym, (Sym.bin .shr .W64 y (.lit 60)).eval env = y.eval env >>> 60 := fun y ↦ by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show shiftCount .W64 (BitVec.ofNat 64 60) = 60 from rfl]
@@ -381,7 +381,7 @@ theorem topOf_sound [Kraken.Labels] {env : Env} {s x : Sym} (h : topOf s = some 
     · cases h
   · cases h
 
-theorem lookM_sound [Kraken.Labels] {env : Env} {s : Sym} {g : Nat} (h : lookM s = some g) : s.eval env = gSpillOf (env.vars g >>> 60) := by
+theorem lookM_sound [Host] {env : Env} {s : Sym} {g : Nat} (h : lookM s = some g) : s.eval env = gSpillOf (env.vars g >>> 60) := by
   unfold lookM at h
   split at h
   · rename_i m g' _
@@ -425,7 +425,7 @@ theorem add_self_shl (x : BitVec 64) : x + x = x <<< 1 := by
   rw [BitVec.shiftLeft_eq_mul_twoPow, show (BitVec.twoPow 64 1) = 2#64 from rfl]
   bv_omega
 
-theorem nf_sound [Kraken.Labels] {env : Env} {e : Nat → Option (List Term)} (he : ∀ g l, e g = some l → env.vars g = den b l) :
+theorem nf_sound [Host] {env : Env} {e : Nat → Option (List Term)} (he : ∀ g l, e g = some l → env.vars g = den b l) :
     ∀ {s : Sym} {l : List Term}, nf e s = some l → s.eval env = den b l
   | .lit n, l, h => by
     simp only [nf] at h
@@ -566,7 +566,7 @@ theorem den_expandT {D : Nat → List Term} (hD : ∀ i, den b (D i) = b i) (l :
     · rw [den_ins, ih]
 
 /-- **The ghosts' terms are right after an edge.** -/
-theorem stepTab_sound [Kraken.Labels] {env : Env} {D : Nat → List Term} (hD : ∀ i, den b (D i) = b i) {nm : List (Nat × List Nat)}
+theorem stepTab_sound [Host] {env : Env} {D : Nat → List Term} (hD : ∀ i, den b (D i) = b i) {nm : List (Nat × List Nat)}
     {σ : List (Nat × Sym)} {gs : List Nat} {eA eB : Tab} (hA : ∀ g l, look eA g = some l → env.vars g = den b l)
     (h : stepTab D nm σ gs eA = some eB) : ∀ g l, List.lookup g eB = some l → gOf σ env g = den b l := by
   unfold stepTab at h

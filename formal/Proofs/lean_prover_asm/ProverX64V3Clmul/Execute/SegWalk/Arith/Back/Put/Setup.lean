@@ -40,7 +40,7 @@ def bFr : List (Nat × Nat) := [(144, 8), (208, 8)]
 
 /-- **The facts at every cut**: the ghosts, the direction flag clear, the machine stepped to `s'`
 with `Q`. -/
-def BF [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g : Nat → BitVec 64)
+def BF [Host] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Gh X g ∧ d.df = false ∧ Stepped X bFr s' Q d
 
@@ -69,26 +69,26 @@ def BC [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Pr
   BF X (s1 X) (fun h2 ↦ CellAt d.dmem (g 22) (cx X) ∧ SlotPlace X h2 (g 22) ∧ Flag X g) g d
 
 /-- At `stored` (8867): the cell was not written; its old state (ghost 48); the flag. -/
-def BT [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BT [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧ Flag X g) g
 
 /-- At `grow` (8876): not own; the old state; the events' length (ghost 38) below the capacity. -/
-def BG [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BG [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun h2 ↦ X.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
     (s2 X).seg.events.size < h2.x.events.cap.toNat) g
 
 /-- At `evSlot` (8882): as at `grow`, the events' pointer (ghost 39). -/
-def BV [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BV [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun h2 ↦ X.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
     (s2 X).seg.events.size < h2.x.events.cap.toNat ∧ g 39 = h2.x.events.ptr) g
 
 /-- At `linked` (8889): the event pushed if not own; the old state. -/
-def BL [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BL [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s3 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state)) g
 

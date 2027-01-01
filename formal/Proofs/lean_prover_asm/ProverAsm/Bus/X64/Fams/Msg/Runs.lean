@@ -44,7 +44,7 @@ def stgV (b x : BitVec 64) : BitVec 64 :=
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 x (BitVec.ofNat 64 10)) (BitVec.ofNat 64 2)))))
 
 /-- **The loops' words**, as the setup stored them. -/
-structure LF [Kraken.Labels] (identityPairs : List (Nat × Nat)) (eq : SplitEq) (m0 : MachineData)
+structure LF [Host] (identityPairs : List (Nat × Nat)) (eq : SplitEq) (m0 : MachineData)
     (g : Nat → BitVec 64) : Prop where
   fin : g 56 = pairsP m0 + BitVec.ofNat 64 (16 * identityPairs.length)
   hiN : (g 57).toNat = eq.hi.size

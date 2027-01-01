@@ -104,7 +104,7 @@ def IsaTablesKept [Kraken.Labels] (σ' : RtState) (d d' : DataMem) : Prop :=
       d'.get? q = d.get? q
 
 /-- **`start`'s postcondition, with `TABLES` built after a success** (frozen text). -/
-def StartPostTables [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def StartPostTables [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
   let outp := reg m .rdx

@@ -33,7 +33,7 @@ theorem tables_lens (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {c : Cut2} (hc : sh.IsCu
 end
 
 /-- The test `x / 2^16 = 0` on the high half. -/
-theorem hi0_eval [Kraken.Labels] {env : Env} {hi : Sym} {x : Nat} (hh : hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16))
+theorem hi0_eval [Host] {env : Env} {hi : Sym} {x : Nat} (hh : hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16))
     (hlt : x < 2 ^ 32) (h : (SBool.cmp .eq .W32 hi (.lit 0)).eval env = true) : x < 2 ^ 16 := by
   simp only [SBool.eval, Sym.eval, hh, CmpOp.apply, low, Width.bits, beq_iff_eq] at h
   have := congrArg BitVec.toNat h
@@ -48,7 +48,7 @@ def tblStop (e hi : Sym) (cs : List (SBool × Bool)) : Bool :=
     cs.contains (leS (.load 5 16 8) (loIx e), true) || cs.contains (leS (.load 5 40 8) hi, true)
 
 /-- **The bound checks of `TABLES`' buffers never fail**: both tables have `2^16` words. -/
-theorem tbl_dead [Kraken.Labels] {env : Env} (h0 : env.load 5 16 8 = BitVec.ofNat 64 (2 ^ 16))
+theorem tbl_dead [Host] {env : Env} (h0 : env.load 5 16 8 = BitVec.ofNat 64 (2 ^ 16))
     (h1 : env.load 5 40 8 = BitVec.ofNat 64 (2 ^ 16)) {e hi : Sym} {x : Nat} (he : e.eval env = BitVec.ofNat 64 x)
     (hh : hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16)) (hx : x < 2 ^ 32) {cs : List (SBool × Bool)}
     (hcs : CondsOk env cs) (h : tblStop e hi cs = true) : False := by
@@ -66,7 +66,7 @@ theorem tbl_dead [Kraken.Labels] {env : Env} (h0 : env.load 5 16 8 = BitVec.ofNa
     omega
 
 /-- **A row's chunk is in the `Rows`**: the check of `i / 2^14` against the chunks' count never fails. -/
-theorem chunk_dead [Kraken.Labels] {env : Env} {s l : Sym} {i n : Nat} (hs : s.eval env = BitVec.ofNat 64 i)
+theorem chunk_dead [Host] {env : Env} {s l : Sym} {i n : Nat} (hs : s.eval env = BitVec.ofNat 64 i)
     (hi : i < 2 ^ 64) (hl : l.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h : i / 2 ^ 14 < n)
     (hc : (SBool.not (.cmp .ult .W64 (.bin .shr .W64 s (.lit 14)) l)).eval env = true) : False := by
   simp only [SBool.eval, Sym.eval, hs, hl, shr14, ProverAsm.Bus.X64.Coarsen.ult64, Bool.not_eq_true',
@@ -75,7 +75,7 @@ theorem chunk_dead [Kraken.Labels] {env : Env} {s l : Sym} {i n : Nat} (hs : s.e
   exact hc h
 
 /-- **A row is in its chunk**: the check of `i mod 2^14` against the chunk's length never fails. -/
-theorem entry_dead [Kraken.Labels] {env : Env} {s l : Sym} {i n : Nat} (hs : s.eval env = BitVec.ofNat 64 i)
+theorem entry_dead [Host] {env : Env} {s l : Sym} {i n : Nat} (hs : s.eval env = BitVec.ofNat 64 i)
     (hl : l.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (h : i % 2 ^ 14 < n)
     (hc : (SBool.not (.cmp .ult .W64 (.bin .and .W32 s (.lit 16383)) l)).eval env = true) : False := by
   have e : (BinOp.apply .and .W32 (BitVec.ofNat 64 i) (BitVec.ofNat 64 16383)).toNat = i % 2 ^ 14 := by

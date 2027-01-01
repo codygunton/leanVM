@@ -92,7 +92,7 @@ theorem exact_on_path [Host] (hi : StopsInj) {a : MachineState} {E : List Machin
   h.mono fun _ ⟨l, h1, h2⟩ ↦ ⟨l, h1, h2, fun _ _ h ↦ h.elim (allocAbort_exact hi) fun h ↦ h.elim (allocationStop_exact hi) (failStop_exact hi)⟩
 
 /-- **The addresses under one load base**: `base` added to both leaves different addresses different. This is for one part of a process, moved as a whole. It says nothing of two parts that are moved independently, such as the executable and a library. -/
-theorem real_ne [Kraken.Labels] (hi : StopsInj) (base : BitVec 64) {s l : Kraken.Label} (hs : s ∈ stopEntries) (hs' : s ≠ "_Unwind_Resume") (hl : l ∈ stopEntries) (hl' : l ≠ "_Unwind_Resume") (h : l ≠ s) :
+theorem real_ne [Host] (hi : StopsInj) (base : BitVec 64) {s l : Kraken.Label} (hs : s ∈ stopEntries) (hs' : s ≠ "_Unwind_Resume") (hl : l ∈ stopEntries) (hl' : l ≠ "_Unwind_Resume") (h : l ≠ s) :
     (Kraken.label! l).toBitVec + base ≠ (Kraken.label! s).toBitVec + base := fun e ↦
   h (hi s hs hs' l hl hl' (Int64.toBitVec_inj.mp (by simpa using congrArg (· - base) e)))
 

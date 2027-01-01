@@ -64,7 +64,7 @@ def OpOk (isXor : Bool) (B : Blk) (j : Nat) : Prop :=
     B.a.prog[(row isXor B j).pc] = .mul a b c
 
 section
-variable [Kraken.Labels] (isXor : Bool) (B : Blk)
+variable [Host] (isXor : Bool) (B : Blk)
 
 /-- **The row** at `a`, row `j` of the block: its 24 bytes are bytes the claims read, not wrapping. -/
 def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
@@ -87,7 +87,7 @@ end
 def tfKeep : List Nat := [23, 38, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74, 75, 90]
 
 /-- **`Arith`'s sites.** -/
-def sites [Kraken.Labels] (isXor : Bool) : Sites where
+def sites [Host] (isXor : Bool) : Sites where
   TF := TF isXor
   x := fun B j s => xOf isXor B j s
   last := 9

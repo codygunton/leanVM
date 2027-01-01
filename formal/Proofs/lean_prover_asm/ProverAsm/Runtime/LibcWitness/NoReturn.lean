@@ -48,9 +48,9 @@ end
 @[expose] def Goes (a : Int64) (e : Effects) : Prop := ∀ P : MachineState → Prop, e.All P → ∃ m, P ⟨m, a⟩
 
 section
-variable [Kraken.Labels] [AddressSize] {a : Int64} {w : Width}
+variable [Host] [AddressSize] {a : Int64} {w : Width}
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 theorem store_goes (m : MachineData) (addr : BitVec 64) (v : w.type) {ret : MachineData → Effects} (h : ∀ m, Goes a (ret m)) : Goes a (m.store addr v ret) := fun P hP ↦ by
   unfold MachineData.store at hP
   unfold Kraken.require_access at hP

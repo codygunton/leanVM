@@ -47,7 +47,7 @@ def Wr (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨
 def pu : List (Reg64 × Nat) := [(.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)]
 
 /-- **The entry**: the contract's precondition, `R` the other live blocks. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) :
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) :
     Prop where
   ok : CallOk rt S σ0 (Take m0) m0
   live : σ0.live.Perm (Take m0 ++ R)
@@ -59,7 +59,7 @@ structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : Li
   r9 : reg m0 .r9 = 1#64
 
 /-- **The state after the prologue**, holding the blocks `L`; `ex` further words of the frame. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
     (σ : RtState) (L : List Blk) (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   body : Body rt σ0 (Take m0) (Wr S m0) R m0 σ L m
   frame : Fr 80 8 ex pu [] m0 m
@@ -402,7 +402,7 @@ theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he :
 
 omit [Host] in
 /-- **The size's check** fails only for `2 ^ 63` bytes or more. -/
-theorem size_big [Kraken.Labels] {env : Env} {x y n : Sym} (h : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x
+theorem size_big [Host] {env : Env} {x y n : Sym} (h : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x
     (.ite (.and (.not (.cmp .ult .W64 (.bin .mul .W64 (.lit 1) n) (.lit 9223372036854775807)))
       (.not (.cmp .eq .W64 (.bin .mul .W64 (.lit 1) n) (.lit 9223372036854775807)))) (.lit 1) (.lit 0)))
     (.bin .merge .W8 y (.ite (.cmp .mulC .W64 (.lit 1) n) (.lit 1) (.lit 0)))) (.lit 0)).eval env = false) :

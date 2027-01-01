@@ -80,14 +80,14 @@ theorem m8_add {a : Nat} (ha : 1 ≤ a) :
     show BitVec.ofNat 64 8 + BitVec.ofNat 64 18446744073709551608 = 0#64 from rfl, BitVec.add_zero]
 
 /-- The presorted length's bytes as the code computes them. -/
-theorem pres8_eval [Kraken.Labels] {E : Env} {p : Nat} (h : E.vars 32 = BitVec.ofNat 64 p) (hp : p ≤ 8) :
+theorem pres8_eval [Host] {E : Env} {p : Nat} (h : E.vars 32 = BitVec.ofNat 64 p) (hp : p ≤ 8) :
     (Sym.un .trunc .W32 (.bin .mul .W64 (.var 32) (.lit 8))).eval E = BitVec.ofNat 64 (8 * p) := by
   show UnOp.apply .trunc .W32 (BinOp.apply .mul .W64 (E.vars 32) (BitVec.ofNat 64 8)) = _
   rw [h]
   interval_cases p <;> rfl
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 /-- `i + 1 = n / 2`. -/
 theorem cond_last (h23 : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {i : Nat}

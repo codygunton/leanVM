@@ -29,7 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 variable {A : Type}
 
 /-- The base regions' ghosts: the frame, the result, the prediction, the GOT slots, `LOW`. -/
-structure BaseG [Kraken.Labels] (c : Call A) (g : Nat → BitVec 64) : Prop where
+structure BaseG [Host] (c : Call A) (g : Nat → BitVec 64) : Prop where
   g17 : g 17 = c.base
   rdi : g Reg64.rdi.idx = c.out
   rsi : g Reg64.rsi.idx = c.pr
@@ -39,7 +39,7 @@ structure BaseG [Kraken.Labels] (c : Call A) (g : Nat → BitVec 64) : Prop wher
 
 /-- The windows at ghosts `w`, `w + 1`, `w + 2`: `sz` bytes at offset `o` of the steps, the
 cursors and the block `blk`, inside the cursors' `8 n` bytes. -/
-structure WinAt [Kraken.Labels] (c : Call A) (g : Nat → BitVec 64) (w sz : Nat) (blk : BitVec 64)
+structure WinAt [Host] (c : Call A) (g : Nat → BitVec 64) (w sz : Nat) (blk : BitVec 64)
     (o : Nat) : Prop where
   win : Win c g w blk (BitVec.ofNat 64 o)
   pos : 0 < sz
@@ -52,7 +52,7 @@ public section
 variable {A : Type} {c : Call A}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An edge keeps the base ghosts it does not give. -/
 theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g)
@@ -79,7 +79,7 @@ theorem WinAt.within {g : Nat → BitVec 64} {w sz : Nat} {blk : BitVec 64} {o :
 end
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- The steps' window is clean. -/
@@ -226,7 +226,7 @@ end
 /-! ## Writes to the block's window -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A write to the block's window is heapish.** -/
 theorem win_heap {E : Env} {b : BitVec 64} {sz : Nat} (hE : E.regions[8]? = some (b, sz))
@@ -348,7 +348,7 @@ end
 /-! ## The windows' ghosts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_addv (E : Env) (p : Nat) (s : Sym) :
     (Sym.bin .add .W64 (.var p) s).eval E = E.vars p + s.eval E := by
@@ -387,7 +387,7 @@ theorem and_mask (x k m : Nat) (hm : m ≤ k) (hx : x < 2 ^ k) :
   · simp [hi]
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 /-- `8 n`, `malloc`'s argument. -/
 theorem eval_n8 (h : E.vars 22 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
@@ -456,7 +456,7 @@ theorem lookup_lt {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.
     exact ih fun q' hq' => h q' (List.mem_cons_of_mem _ hq')
 
 /-- A ghost below every one `σ` gives is kept. -/
-theorem gOf_lt [Kraken.Labels] {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.1) {j : Nat}
+theorem gOf_lt [Host] {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.1) {j : Nat}
     (hj : j < m) (env : Env) : gOf σ env j = env.vars j :=
   gOf_keep' (lookup_lt h hj)
 
@@ -473,7 +473,7 @@ theorem BaseG.of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ m
 
 omit [Host] in
 /-- An edge whose ghosts are all from `21` keeps the base ghosts. -/
-theorem BaseG.gOf [Kraken.Labels] {g : Nat → BitVec 64} (hb : BaseG c g) {σ : List (Nat × Sym)}
+theorem BaseG.gOf [Host] {g : Nat → BitVec 64} (hb : BaseG c g) {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 21 ≤ q.1) {env : Env} (henv : env.vars = g) : BaseG c (gOf σ env) :=
   hb.keep fun j hj => by
     rw [gOf_lt hσ (by simp at hj; rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> decide), henv]

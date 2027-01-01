@@ -109,7 +109,7 @@ theorem c0_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 
 omit [Host] in
 /-- The commitment's sizes meet `new`'s assertions. -/
-theorem keep_args [Kraken.Labels] (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+theorem keep_args [Host] (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     NewArgs (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 :=
   new_args h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (start_vals h).2.2.2.2.2.1 (start_vals h).2.2.2.2.2.2
 

@@ -90,7 +90,7 @@ further read-only objects `J`:
 - `words`: the `tls_index`es and the writable statics are data memory (`loader` gives it for the GOT slots);
 - `offRun`: no object is the runtime's, the heap's or the call's;
 - `cells`, `cellsNoWrap`, `cellsGot`, `cellsOff`, `cellsApart`: the thread-locals, as in `HeldApart`, and off `J`. -/
-structure ProcessAt [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat)
+structure ProcessAt [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   loader : LoaderAt I off m
   words : ∀ r ∈ (I.tls.map fun l ↦ (addrOf l, 16)) ++ I.writable, Mapped m.dmem r.1 r.2
@@ -186,7 +186,7 @@ theorem proverFile_facts {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {bs
 /-! ## With the process -/
 
 section
-variable [Kraken.Labels] {I J : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
+variable [Host] {I J : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData}
 
 /-- **The image at a call**, from the linked addresses, the file and the process. -/

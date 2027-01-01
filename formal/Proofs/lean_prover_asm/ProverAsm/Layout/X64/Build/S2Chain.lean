@@ -330,7 +330,7 @@ end
 /-! ## The steps -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `σOfX`'s ghosts kept: `gOf` is the source's. -/
 theorem gOf_eq_of_id {σ : List (Nat × Sym)} (h : σId σ = true) : gOf σ env = env.vars :=
@@ -494,7 +494,7 @@ theorem blk_lt {s : Nat} (hs : s < 61) : 8 * 2 ^ s < 2 ^ 64 := by
 
 omit [Host] in
 /-- `steps`' ghost 97, as `malloc`'s size. -/
-theorem g97_toNat [Kraken.Labels] {g : Nat → BitVec 64} (hs : StepsG a g) : (g 97).toNat = 8 * stepsOf a := by
+theorem g97_toNat [Host] {g : Nat → BitVec 64} (hs : StepsG a g) : (g 97).toNat = 8 * stepsOf a := by
   rw [hs.2.2.1, BitVec.toNat_ofNat, stepsOf_eq]
   exact Nat.mod_eq_of_lt (blk_lt hs.2.2.2.1)
 
@@ -503,12 +503,12 @@ theorem stepsOf_pos : 0 < 8 * stepsOf a := Nat.mul_pos (by decide) (Nat.two_pow_
 
 omit [Host] in
 /-- A call's ghosts with none from its leaf: but the result's, the source's. -/
-theorem gC_ne [Kraken.Labels] {env : Env} {res : Nat} {d2 : MachineData} {j : Nat} (hj : j ≠ res) :
+theorem gC_ne [Host] {env : Env} {res : Nat} {d2 : MachineData} {j : Nat} (hj : j ≠ res) :
     gC [] [(.rax, res)] [] env d2 j = env.vars j := by
   rw [gC_nil, ite_eq_right_of_eq_false _ _ (eq_false hj)]
 
 omit [Host] in
-theorem gC_res [Kraken.Labels] {env : Env} {res : Nat} {d2 : MachineData} :
+theorem gC_res [Host] {env : Env} {res : Nat} {d2 : MachineData} :
     gC [] [(.rax, res)] [] env d2 res = reg d2 .rax := by
   rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)]
 

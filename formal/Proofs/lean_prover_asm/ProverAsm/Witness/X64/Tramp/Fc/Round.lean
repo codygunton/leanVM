@@ -73,7 +73,7 @@ theorem slotRound_succ (x : Ctx) (t r : Nat) :
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The slot's done rounds stay** under a change of memory off the claim's blocks of the extent. -/
 theorem SlotDone.frame {x : Ctx} (hx : Ok x) {g : Nat → BitVec 64} (ht : TaskG x g) {r : Nat} (hr : r ≤ 25) {d d' : DataMem}
@@ -82,7 +82,7 @@ theorem SlotDone.frame {x : Ctx} (hx : Ok x) {g : Nat → BitVec 64} (ht : TaskG
   fun r' hr' k hk ↦ WordAt.of_sameOutside (h r' hr' k hk) hs fun j hj _ hw ↦
     hW _ hw (hx.extWord_exts ht.1 ht.2.1 (Nat.lt_of_lt_of_le ht.2.1 hx.inside) (by omega) hk hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The state and `u` stay under a change of memory off them. -/
 theorem RoundSt.frame {x : Ctx} {g : Nat → BitVec 64} {r : Nat} {d d' : DataMem}
     (h : RoundSt x g r d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)

@@ -127,7 +127,7 @@ theorem GJob.need_window {κ : SrcKind} {y : GJob κ} (hκ : κ ≠ .lanes) (hg 
   | replicas => exact h1 false
 
 /-- **R13 after the prologue** is the need. -/
-theorem GJob.Inv.need [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : DataMem} (h : y.Inv d) :
+theorem GJob.Inv.need [Host] {κ : SrcKind} {y : GJob κ} {d : DataMem} (h : y.Inv d) :
     BitVec.ofNat 64 (wordOf d (off y.pass 160) 8) + BitVec.ofNat 64 (wordOf d (off y.pass 168) 8) =
       BitVec.ofNat 64 y.need := by
   obtain ⟨⟨-, -, -, -, -, hw, -⟩, -⟩ := h

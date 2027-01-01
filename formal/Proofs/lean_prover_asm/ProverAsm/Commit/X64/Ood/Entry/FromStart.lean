@@ -46,7 +46,7 @@ def frameLive (m : MachineData) : Prop :=
 abbrev startLoc : CommitLoc := locWith frameLive
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The commitment's tables and vtables. -/
 abbrev commitConsts : List (BitVec 64 × Nat) :=
@@ -87,7 +87,7 @@ def commitWords : List Nat := [1832, 1840, 1992, 136, 920, 2000]
 def SlotsOk (slots : List (Nat × Nat)) : Prop :=
   (∀ s ∈ slots, s.1 + s.2 ≤ 2888) ∧ ∀ o ∈ commitWords, ∀ s ∈ slots, o + 8 ≤ s.1 ∨ s.1 + s.2 ≤ o
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region off the stack and the frame above the return address is off the frame with its return slot. -/
 theorem off_frag (hstk : StackOk m S) (hS : 8 ≤ S) (hnw : NoWrap (rspOf m) 2888) {r : BitVec 64 × Nat}
     (ho : OffStack m S r.1 r.2) (hap : Apart r.1 r.2 (frameAt m 8) 2880) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
@@ -449,7 +449,7 @@ theorem oodEntry_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slot
 
 /-! ## The transcript's code -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem start_slots : SlotsOk (initSlots ++ announceSlots) := by
   constructor
   · decide

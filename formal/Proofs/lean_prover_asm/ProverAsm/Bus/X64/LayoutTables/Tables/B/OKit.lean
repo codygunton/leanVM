@@ -31,7 +31,7 @@ set_option Elab.async false
 def natsW (r o : Nat) (xs : List Nat) : List Write := xs.zipIdx.map fun (x, i) => ⟨r, o + 8 * i, 8, .lit x⟩
 
 /-- **The constants apart from areas reordered.** -/
-theorem fconsts_perm [Kraken.Labels] {σ : RtState} {S : Nat} {as as' : List (BitVec 64 × Nat)} {d : MachineData}
+theorem fconsts_perm [Host] {σ : RtState} {S : Nat} {as as' : List (BitVec 64 × Nat)} {d : MachineData}
     (h : FlushesConstsAt σ S as d) (hp : as.Perm as') : FlushesConstsAt σ S as' d := by
   obtain ⟨hc, ht⟩ := h
   refine ⟨fun c hc' => ?_, fun ts hts => ?_⟩
@@ -41,7 +41,7 @@ theorem fconsts_perm [Kraken.Labels] {σ : RtState} {S : Nat} {as as' : List (Bi
     exact ⟨h1, fun b hb => h2 b (hp.mem_iff.mpr hb), h3⟩
 
 /-- **The constants apart from two lists of areas** are apart from both. -/
-theorem fconsts_append [Kraken.Labels] {σ : RtState} {S : Nat} {as as' : List (BitVec 64 × Nat)} {d : MachineData}
+theorem fconsts_append [Host] {σ : RtState} {S : Nat} {as as' : List (BitVec 64 × Nat)} {d : MachineData}
     (h : FlushesConstsAt σ S as d) (h' : FlushesConstsAt σ S as' d) : FlushesConstsAt σ S (as ++ as') d := by
   obtain ⟨hc, ht⟩ := h
   obtain ⟨hc', ht'⟩ := h'

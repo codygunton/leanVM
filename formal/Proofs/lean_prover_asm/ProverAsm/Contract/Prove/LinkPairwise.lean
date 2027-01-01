@@ -17,7 +17,7 @@ open ProverAsm.Statement (tableRegions)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`LinkOk` with the objects of a group pairwise apart.** -/
 structure LinkOkPairwise (I : Image) : Prop where
@@ -47,7 +47,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {I : Image} {tb : BitVec 64}
+variable [Host] {I : Image} {tb : BitVec 64}
 
 theorem LinkOkPairwise.linkOk (h : LinkOkPairwise I) : LinkOk I :=
   { h with groups := fun g hg ↦ .of_pairwise (h.groups g hg) }

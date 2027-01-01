@@ -21,13 +21,13 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 /-- **The return of a claim's ghost run**, entered at `m`: the registers, and a state of the ghost runtime `rt` with the claim's blocks `bl`, the shared blocks `F` and those
 of `TABLE`, if it is built, live. `Fact` is the claim's effect. -/
-def GhostRet [Kraken.Labels] (rt : Runtime) (F : List Region) (m : MachineData) (Fact : List Region → DataMem → Prop) (s : MachineState) : Prop :=
+def GhostRet [Host] (rt : Runtime) (F : List Region) (m : MachineData) (Fact : List Region → DataMem → Prop) (s : MachineState) : Prop :=
   s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → s.data.regs.get64 g = m.regs.get64 g) ∧ s.data.df = false ∧
     ∃ (σ : RtState) (tb : Option GPowHdr) (bl : List Region), RtAt rt σ s.data.dmem ∧ DlogTableAt σ s.data.dmem tb ∧ σ.live.Perm (bl ++ F ++ tableNew none tb) ∧
       Fact bl s.data.dmem
 
 /-- **The return of the claim's walk**: `Fact` of its blocks, in memory that agrees with the state's on what the claim reads. -/
-def GoRet [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (Fact : List Region → DataMem → Prop) (bs : List Region) (st : MachineState) : Prop :=
+def GoRet [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (Fact : List Region → DataMem → Prop) (bs : List Region) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false ∧
     ∃ bl d, bs.Perm bl ∧ Fact bl d ∧ ∀ q, AllocRd S R W m bs q → st.data.dmem.get? q = d.get? q
 

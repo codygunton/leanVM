@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Runtime (Statics)
 
 /-- **The image in the memory of `m`**, the runtime at `σ`, the dispatcher's thread-local storage at `tb`, during a call entered at `m` with `S` bytes of
 stack: the file's contents and the loader's words, each byte data memory, not the runtime's, in no live block and not on the stack. -/
-structure ImageHere [Kraken.Labels] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
+structure ImageHere [Host] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
   sub : setupImage.Sub I
   link : ImageLink I tb
   file : FileAt I m.dmem
@@ -54,7 +54,7 @@ theorem start_obj : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs := by dec
 private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ≠ .cell (scratchDtpoffLabel, scratchCellBytes) ∧ Obj.static l ≠ .cell (inTaskDtpoffLabel, 1) :=
   fun _ _ ↦ ⟨fun h ↦ Obj.noConfusion h, fun h ↦ Obj.noConfusion h⟩
 
-variable [Kraken.Labels] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData} {q : BitVec 64}
+variable [Host] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData} {q : BitVec 64}
 
 /-- What the threads' code only reads is in the read-only part of the image. -/
 theorem threadRo_sub (hs : setupImage.Sub I) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := by

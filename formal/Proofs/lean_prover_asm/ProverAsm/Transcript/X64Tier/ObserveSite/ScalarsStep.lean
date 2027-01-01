@@ -61,7 +61,7 @@ return slot and the frame, region 1 the first word of the `ProverState`, the `gr
     fun r => r.idx == j).elim 0 (reg m)
 
 /-- The ghosts of the fragment's cuts, from its start's state `m`. -/
-@[expose] def ghostsA [Kraken.Labels] (m : MachineData) (ps : BitVec 64) (j : Nat) : BitVec 64 :=
+@[expose] def ghostsA [Host] (m : MachineData) (ps : BitVec 64) (j : Nat) : BitVec 64 :=
   if j = 17 then Fragment.fragBase m else if j = 19 then ps else if j = 29 then gotAddr "free" else
     if j = 30 then (Kraken.Labels.label! "free").toBitVec else
       if 40 ≤ j then BitVec.ofNat 64 (frameWord m (j - 40)) else regGhost m j
@@ -146,7 +146,7 @@ theorem drawCheck_run {code : List Directive} {jt : List (Nat × Nat)} {s : Scal
 /-! ## The cuts hold -/
 
 section
-variable [Kraken.Labels] {s : ScalarsSite} {rt : Runtime} {S : Nat} {σ : RtState} {sponge sponge' : Sponge}
+variable [Host] {s : ScalarsSite} {rt : Runtime} {S : Nat} {σ : RtState} {sponge sponge' : Sponge}
   {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap} {ps : BitVec 64}
   {m m0 d : MachineData} {R : List (Reg64 × Val)}
 
@@ -155,7 +155,7 @@ theorem ghostsA_reg (m : MachineData) (ps : BitVec 64) (r : Reg64) : ghostsA m p
   cases r <;> rfl
 
 /-- **What a cut takes from the fragment's start** `m0` in a state `m`: RSP, the registers `R`, the slots' words. -/
-structure Held [Kraken.Labels] (s : ScalarsSite) (R : List (Reg64 × Val)) (ps : BitVec 64) (m0 m : MachineData) :
+structure Held [Host] (s : ScalarsSite) (R : List (Reg64 × Val)) (ps : BitVec 64) (m0 m : MachineData) :
     Prop where
   rsp : rspOf m = rspOf m0
   regs : ∀ q ∈ R, reg m q.1 = q.2.at m0 ps
@@ -301,11 +301,11 @@ theorem cA_facts (h1 : SiteAt s.site rt S σ sponge proof openings h ps m) (hS :
 end
 
 section
-variable [Kraken.Labels] {s : ScalarsSite} {rt : Runtime} {S : Nat} {σ : RtState} {sponge sponge' : Sponge}
+variable [Host] {s : ScalarsSite} {rt : Runtime} {S : Nat} {σ : RtState} {sponge sponge' : Sponge}
   {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap} {ps : BitVec 64}
   {m m0 d : MachineData} {R : List (Reg64 × Val)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk's ranges: the return slot, or the `ground`'s tag. -/
 theorem lim_two {env : Env} (h8 : 8 ≤ (rspOf m).toNat) {n : Nat}
     (h0 : env.regions[0]? = some (Fragment.fragBase m, n)) (h1 : env.regions[1]? = some (ps, 8))
@@ -329,7 +329,7 @@ theorem lim_two {env : Env} (h8 : 8 ≤ (rspOf m).toNat) {n : Nat}
     rw [inRange_iff (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk that writes the return slot alone. -/
 theorem lim_one {env : Env} (h8 : 8 ≤ (rspOf m).toNat) {n : Nat}
     (h0 : env.regions[0]? = some (Fragment.fragBase m, n)) {a : BitVec 64} (ha : InLim env [(0, 0, 8)] a) :
@@ -417,7 +417,7 @@ variable [Host] {code : List Directive} {k : Nat} {s : ScalarsSite} {rt : Runtim
 /-- **A state `d` in the run of calls** that started in `m0` with the runtime at `σ0`: the entry facts with the
 runtime at `σ`, the sponge and the proof as they are now and the proof's header `pv`; the round constants still none
 of the runtime's; what `PsKept` says since the start; RSP, the registers `R` and the slots (`Held`). -/
-structure Ran [Kraken.Labels] (s : ScalarsSite) (rt : Runtime) (S : Nat) (σ0 : RtState) (openings : List (List UInt8))
+structure Ran [Host] (s : ScalarsSite) (rt : Runtime) (S : Nat) (σ0 : RtState) (openings : List (List UInt8))
     (h : PsHeap) (ps : BitVec 64) (m0 : MachineData) (R : List (Reg64 × Val)) (sponge : Sponge) (proof : List UInt8)
     (σ : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   site : SiteAt s.site rt S σ sponge proof openings { h with proof := pv } ps d

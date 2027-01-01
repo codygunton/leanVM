@@ -97,7 +97,7 @@ theorem row_eval {x g : Nat} (hx : x < 2 ^ 64) (hg : g < 64) :
 /-! ## The loops' facts -/
 
 /-- **The block, `j` of its `r` words written.** -/
-def Blk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r : Nat) (q : BitVec 64)
+def Blk [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r : Nat) (q : BitVec 64)
     (j : Nat) (d : MachineData) : Prop :=
   d.df = false ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live = (q, 8 * r) :: σ0.live ∧
     NewBlk σ0 m0 σ d q (8 * r) ∧ ∀ i < j, UsizeAt d.dmem (q + BitVec.ofNat 64 (8 * i)) (a.el i % 2 ^ a.g)
@@ -143,7 +143,7 @@ theorem fixD_kept {σ : List (Nat × Sym)} {env : Env} {r : Nat} (hx : ∀ p ∈
   fun p hp => (ghostsKept_gOf (js := (fixD a r).map (·.1)) h (List.mem_map_of_mem hp)).trans (hx p hp)
 
 omit [Host] in
-theorem run_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {r : Nat} (hr : IsRun a.g a.subs r) :
+theorem run_lt [Host] (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {r : Nat} (hr : IsRun a.g a.subs r) :
     0 < r ∧ r ≤ a.subs.length ∧ a.n0 + r < 2 ^ 64 ∧ 8 * r < 2 ^ 64 := by
   have h1 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨hS0, hS1, -⟩ := hpre.1.1

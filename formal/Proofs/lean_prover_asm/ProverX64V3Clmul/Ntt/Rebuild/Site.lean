@@ -130,7 +130,7 @@ structure RecIn (d : DataMem) (i : Nat) : Prop where
   live : ∀ j (h : j < (x.live i).length), UsizeAt d (off (x.lp i) (8 * j)) (x.live i)[j]
 
 /-- **The job's words in memory.** -/
-structure Words [Kraken.Labels] (d : DataMem) : Prop where
+structure Words [Host] (d : DataMem) : Prop where
   e0 : UsizeAt d (off x.env 0) x.aRows.toNat
   e8 : UsizeAt d (off x.env 8) x.aN.toNat
   e16 : UsizeAt d (off x.env 16) x.self.toNat
@@ -388,7 +388,7 @@ structure Cx [Host] (D : Disp) (x : RbArgs) (k ka kf kr kl N0 : Nat) (c : Claim)
   ghost : GhostOk D.rt D.T γ d
 
 /-- The bytes that a claim's own code reads and writes before the copies: no byte of the output. -/
-abbrev Rd0 [Kraken.Labels] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd0 [Host] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) (fun _ _ => False) c m0 γ
 abbrev Wr0 (D : Disp) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True (fun _ _ => False) c m0 γ
@@ -399,7 +399,7 @@ def Loc (D : Disp) (x : RbArgs) (A : Claim → MachineData → List (BitVec 64 �
   RbPre D x c m0 ∧ st.data.df = false ∧ A c m0 tk st
 
 /-- `SegPost` before the last segment: no rows, no fact of the claim's. -/
-abbrev Post0 [Kraken.Labels] (D : Disp)
+abbrev Post0 [Host] (D : Disp)
     (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData)
     (e : Nat) (γ : Ghost) (st : MachineState) (fr : BitVec 64 → Prop) (st' : MachineState) : Prop :=
   SegPost D True False (fun _ _ => False) (fun _ _ _ => True) (fun _ => 0) B c m0 e γ st fr st'

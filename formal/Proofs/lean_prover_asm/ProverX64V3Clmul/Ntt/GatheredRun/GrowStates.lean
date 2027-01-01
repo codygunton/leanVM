@@ -37,7 +37,7 @@ set_option Elab.async false
 abbrev cellOf (D : Disp) (c : Claim) : BitVec 64 := scratchCell (D.tbs c.worker) D.off
 
 /-- **What the growth needs of a dispatch beside `Site`.** -/
-structure GrowOk [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
+structure GrowOk [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
   room : D.rt.budget + 640 ≤ D.S
   cells : CellsGot D.T D.tbs D.off
   small : y.gp.g ≤ 18
@@ -48,7 +48,7 @@ def gbase (m0 : MachineData) : BitVec 64 := fr m0 0 - 128#64
 
 /-- **What holds at every boundary from the borrow on**: the claim's entry, the claim's bytes as at the dispatch, and
 the frame. -/
-structure Still [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (d : DataMem) :
+structure Still [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (d : DataMem) :
     Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
@@ -249,7 +249,7 @@ end
 /-! ## Stability -/
 
 section
-variable [Kraken.Labels] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
+variable [Host] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- What is still, stays so where the claim's bytes and its frame agree. -/
 theorem Still.move {d d' : DataMem} (h : Still D y c m0 d) (hs : ∀ q, y.R q ∨ y.W c q → d'.get? q = d.get? q)

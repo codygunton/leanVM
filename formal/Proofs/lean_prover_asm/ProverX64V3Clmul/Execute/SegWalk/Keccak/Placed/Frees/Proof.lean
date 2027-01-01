@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem cz_eval {env : Env} (j : Nat) :
     (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = decide (env.vars j = 0) := by
@@ -78,21 +78,21 @@ theorem cz_eval {env : Env} (j : Nat) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ne_of_apart {x y : Region} (h : Apart x.1 x.2 y.1 y.2) (hx : 0 < x.2) : x ≠ y := by
   rintro rfl
   have := apart_self_pos h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop3 {x y z : Region} (hxz : x ≠ z) (hyz : y ≠ z) : tempsAfter [x, y, z] [z] [] = [x, y] := by
   simp [tempsAfter, hxz, hyz]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop2 {x y : Region} (hxy : x ≠ y) : tempsAfter [x, y] [y] [] = [x] := by
   simp [tempsAfter, hxy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop1 (x : Region) : tempsAfter [x] [x] [] = [] := by
   simp [tempsAfter]
 

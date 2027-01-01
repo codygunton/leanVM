@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' : List Blk}
   {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {d : Nat}
 
 /-- The blocks in another order. -/
@@ -95,7 +95,7 @@ theorem An.eat (h : An rt S σ0 R m0 d σ w ex rg i T m) {n : Nat} (hn : n ≤ w
     show m.dmem.get? (w.B + BitVec.ofNat 64 (w.P + n) + BitVec.ofNat 64 j) = some (w.C.drop n)[j]
     rw [addr_add, Nat.add_assoc, this, List.getElem_drop], h.text, h.regs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem W.Ok.eat (h : w.Ok) {n : Nat} (hn : n ≤ w.C.length) : (w.eat n).Ok :=
   ⟨h.cap, by
     have := h.chunk

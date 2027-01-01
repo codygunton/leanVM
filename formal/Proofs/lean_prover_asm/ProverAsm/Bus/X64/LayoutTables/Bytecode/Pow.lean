@@ -66,7 +66,7 @@ abbrev HB (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : (Nat → BitVec
 
 omit [Host] in
 /-- A cut whose block is the first vector's buffer. -/
-theorem blk1 [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 24)]) (h2 : c.born = [8]) {g : Nat → BitVec 64} :
+theorem blk1 [Host] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 24)]) (h2 : c.born = [8]) {g : Nat → BitVec 64} :
     BlkIn 8 c g [(g 50, 24)] :=
   mk_blkIn (rs0 := rs0) (bl := [(50, 24)]) h1 rfl (fun q hq => by
     have hq : q < 1 := hq

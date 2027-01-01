@@ -24,7 +24,7 @@ public section
 
 /-- **A transcript call that dispatches has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments, the
 transcript and its blocks. -/
-theorem TCallPre.sharedApart [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
+theorem TCallPre.sharedApart [Host] {rt : Runtime} {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
     {sp : Sponge} {pf : List UInt8} {os : List (List UInt8)} {h : PsHeap} {rs : List Region} {m : MachineData}
     (H : TCallPre rt N σ X lines ps sp pf os h rs m) :
     SharedApart σ N X.p X.wp X.T X.cell ⟨X.tbs, X.off, lines⟩ ((ps, psSize) :: rs ++ h.blocks) m [] := by

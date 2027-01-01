@@ -35,7 +35,7 @@ public section
 variable {T : Type}
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 variable (he : c.Entry)
 include he
@@ -65,14 +65,14 @@ end
 /-! ## Inside the segment -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
   {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d)
 include hhi hmid
 
 include he hlo
 
-omit [Kraken.Labels] he hlo hhi hmid in
+omit [Host] he hlo hhi hmid in
 /-- **What the walk writes, by case**: the frame's objects (frame 96 to 888), a block of the
 segment's, an own cell of segment `cc`. -/
 theorem walkW_cases {d' : MachineData} (hrdi : reg d' .rdi = c.fw 784)
@@ -218,7 +218,7 @@ theorem sitesFoot_back {d d0 : DataMem} {p q : BitVec 64}
         .inr (.inr ⟨i, hi, .inr (.inl ⟨k, hk, rfl⟩)⟩)⟩
 
 section
-variable [Kraken.Labels] {c : Call T} (he : c.Entry)
+variable [Host] {c : Call T} (he : c.Entry)
 include he
 
 /-- **A byte of `walk::<Segment>`'s jump tables is `SafeRo`.** -/
@@ -246,7 +246,7 @@ theorem segJt_pos [Kraken.Labels] : ∀ r ∈ segJtRegions, 0 < r.2 := by
   rcases hr with rfl | rfl <;> simp [segJtTargets]
 
 /-- The read-only data `TABLE`'s calls read is the walk's. -/
-theorem walkRo_sub [Kraken.Labels] {r : Region} (hr : r ∈ SegWalk.walkRo) : r ∈ walkConsts := by
+theorem walkRo_sub [Host] {r : Region} (hr : r ∈ SegWalk.walkRo) : r ∈ walkConsts := by
   unfold SegWalk.walkRo at hr
   unfold walkConsts
   rcases List.mem_cons.mp hr with rfl | hr
@@ -276,7 +276,7 @@ theorem sites_in (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {cc : Nat} (hhi : 
 end
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry)
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry)
 include he
 
 /-- **`walk::<Segment>`'s precondition at its call** for segment `cc`: the frame's words at the

@@ -39,7 +39,7 @@ theorem limOf_anC (s : Shape) (born : Bool) : limOf (anC s born) = [(0, 0, s.F)]
   simp [limOf, anC, rs0]
 
 /-- A pair's words as two loads of a region based at its address. -/
-theorem pair_loads [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : E.regions[r]? = some (b, n))
+theorem pair_loads [Host] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : E.regions[r]? = some (b, n))
     {x : T} (h : PairAt E.mem0 b x) :
     ((E.load r 0 8).toNat, (E.load r 8 8).toNat) = x := by
   obtain ⟨h0, h8⟩ := h

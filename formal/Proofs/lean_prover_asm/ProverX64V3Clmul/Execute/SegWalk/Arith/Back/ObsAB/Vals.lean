@@ -23,7 +23,7 @@ open ProverAsm.Model.Execute (Cell CellState)
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A byte zero-extended (`movzbl`). -/
 theorem zext8_eval {x : Sym} {v : Nat} (hx : x.eval env = BitVec.ofNat 64 v) (hv : v < 256) :
@@ -35,7 +35,7 @@ theorem zext8_eval {x : Sym} {v : Nat} (hx : x.eval env = BitVec.ofNat 64 v) (hv
     BitVec.zeroExtend_eq_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value's low byte as a number. -/
 theorem mod256_low (v : BitVec 64) : v.toNat % 256 = (low .W8 v).toNat := by
   simp only [low, Width.bits, BitVec.toNat_setWidth]

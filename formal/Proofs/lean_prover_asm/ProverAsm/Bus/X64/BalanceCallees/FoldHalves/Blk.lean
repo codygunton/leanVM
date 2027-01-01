@@ -229,7 +229,7 @@ theorem BlkInv.snoc (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S
 
 omit [Host] in
 /-- The output stored at slot `i`, as `w01`, `w01`, `w2` of the coefficients. -/
-theorem out_limbs [Kraken.Labels] {env : Env} {lo y : E} (h50 : env.vars 50 = lw0 lo) (h51 : env.vars 51 = lw1 lo)
+theorem out_limbs [Host] {env : Env} {lo y : E} (h50 : env.vars 50 = lw0 lo) (h51 : env.vars 51 = lw1 lo)
     (h52 : env.vars 52 = lw2 lo) (c0 : red (env.vars 60) (env.vars 61) = lw0 y)
     (c1 : red (env.vars 62) (env.vars 63) = lw1 y) (c2 : red (env.vars 64) (env.vars 65) = lw2 y) :
     (w01 (.var 50) (.var 60) (.var 61) (shufLaneSym tabV mask01 0)).eval env = lw0 (lo + y) ∧

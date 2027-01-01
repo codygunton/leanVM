@@ -51,7 +51,7 @@ frame mapped; `out` (R15) apart from the stack; `memcpy`'s GOT slot; the frame's
 `buf` at `RSP + 32`, the saved RBX, R14 and R15 and the return address; `n` (R14) bytes at `buf`
 and at `src` (RBX) data memory that does not wrap around, the buffer apart from the source, the
 stack and `out`, the source apart from the frame; the direction flag clear. -/
-def CopyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
+def CopyPre [Host] (rt : Runtime) (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .r15; let src := reg m .rbx; let n := (reg m .r14).toNat
   StackOk m (S + 8) ∧ Mapped m.dmem (r - 8#64) 88 ∧ NoWrap (r - 8#64) 88 ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧

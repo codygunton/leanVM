@@ -162,7 +162,7 @@ theorem reads_in {inputs : BitVec 64 → Prop} {d : DataMem} {cp : BitVec 64} {c
 /-! ## The head -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
   {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 

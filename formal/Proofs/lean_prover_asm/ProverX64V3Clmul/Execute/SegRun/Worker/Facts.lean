@@ -91,7 +91,7 @@ segment's own blocks `xb` live; memory as at the entry but in `Heapish`, the sta
 RSP, the writes of segments `lo` to `cc` and `TABLE`'s memory at the entry;
 segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint,
 pairwise apart and not empty. -/
-structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
+structure Mid [GPowTable T] [SharedGPowTable T] [Host] (c : Call T) (cc : Nat)
     (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Option (Nat → Cell))
     (d : MachineData) : Prop where
   rt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d
@@ -111,7 +111,7 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
 
 /-- **At a cut of segment `cc`**: `lo ≤ cc < hi`, the closures' ghosts, the direction flag clear,
 `Mid` with the segment's blocks `xb` and its own cells `F`. -/
-structure InSeg [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
+structure InSeg [GPowTable T] [SharedGPowTable T] [Host] (c : Call T)
     (g : Nat → BitVec 64) (cc : Nat) (xb : List Region) (F : Option (Nat → Cell))
     (d : MachineData) :
     Prop where
@@ -154,7 +154,7 @@ structure WinG (c : Call T) (g : Nat → BitVec 64) (w : Nat) (b : BitVec 64) (o
 /-! ## The cursors -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- After `malloc` of `start(a)`'s block: the block (ghost 40) handed out, or a null pointer. -/
 def Pa1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -230,7 +230,7 @@ structure SeedsG [Kraken.Labels] (g : Nat → BitVec 64) (t : RawTable Nat Cell)
 
 /-- **The seeds' table at the frame holds `mp`**: `SeedTableAt` at frame 192, its control bytes ghost
 61, its ghosts `SeedsG`. -/
-structure SeedsAt [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) (t : RawTable Nat Cell)
+structure SeedsAt [Host] (c : Call T) (g : Nat → BitVec 64) (t : RawTable Nat Cell)
     (mp : Nat → Option Cell) (sb : List Region) (d : DataMem) : Prop where
   at' : SeedTableAt d c.seedsA (g 61) t mp
   g : SeedsG g t sb
@@ -239,7 +239,7 @@ structure SeedsAt [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64) (t : RawT
 abbrev Call.args0 (c : Call T) (cc : Nat) : Nat → Option Cell := seedMap (predArgs c.p (c.ka cc))
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- After `Prediction::args(a)`: the seeds' table `t0` at the frame, its block `sb` live. -/
 def PpB (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -300,7 +300,7 @@ structure BodyAt (d : DataMem) (ctrl : BitVec 64) (t : RawTable Nat Cell) (cf : 
   elems : ∀ i ≤ t.mask, t.Full i → Args.seedEntryAt d (bucketAt ctrl 40 i) (t.key i) (t.val i)
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- **Before the first group's load**: as after `Prediction::args`, the table not empty; its body
 in memory (`BodyAt`), its header the cut's words. -/
@@ -430,7 +430,7 @@ abbrev Call.F1 (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell) : Nat → Cell :
   retCells c cc t0 t0.fullList.length
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- Segment `cc`'s walk's start (`segInit`). -/
 abbrev Call.x0 (c : Call T) (cc : Nat) : WalkState T × SegOut :=
@@ -809,7 +809,7 @@ def node : Nat → Cut2
   | _ => fin
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- Each cut's facts. -/
 def fact (c : Call T) : Nat → (Nat → BitVec 64) → MachineData → Prop
@@ -894,7 +894,7 @@ def μ (c : Call T) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
     (c.hi - (g 26).toNat) * 2 ^ 160 + phOf j + inner j g
 
 /-- The return `WorkerSpec` asks for, or a stop. -/
-def Q [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (ρ : RunCfg) (c : Call T) (st : MachineState) : Prop :=
+def Q [GPowTable T] [SharedGPowTable T] [Host] (ρ : RunCfg) (c : Call T) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     WorkerPost c.K c.rt c.S c.σ c.plan c.s c.p c.bs c.E c.pg c.n c.m0 st.data) ∨ ρ.Stp st
 

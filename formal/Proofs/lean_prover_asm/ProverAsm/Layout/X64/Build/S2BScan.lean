@@ -58,7 +58,7 @@ theorem lookup_ne_none {α : Type} {l : List (Nat × α)} {q : Nat × α} (hq : 
       · exact ih hq
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The ghosts `σIs σ l` gives**: `l`'s entries, the others kept. -/
 theorem σIs_gOf {σ l : List (Nat × Sym)} (h : σIs σ l = true) (env : Env) (j : Nat) :
@@ -99,7 +99,7 @@ theorem g_low (n : Nat) {σ l : List (Nat × Sym)} {env : Env} (hσ : σIs σ l 
     have := of_decide_eq_true (List.all_eq_true.mp hl _ (lookup_mem hq))
     exact absurd this (by show ¬ n ≤ j; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ult_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (BitVec.ofNat 64 x).ult
     (BitVec.ofNat 64 y) = decide (x < y) := by
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
@@ -228,9 +228,9 @@ end
 /-! ## Reading a placement -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem off_off (b : BitVec 64) (x y : Nat) : off (off b x) y = off b (x + y) := by
   unfold off
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

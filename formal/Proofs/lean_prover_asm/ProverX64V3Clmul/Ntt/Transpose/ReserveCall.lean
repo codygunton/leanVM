@@ -284,7 +284,7 @@ theorem acc_fix (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hS : 
 
 /-- **A new block `q` of `n` bytes**, live, with the old blocks: its bytes were the runtime's at the entry, or
 unmapped. -/
-structure NewLines [Kraken.Labels] (σ σ1 : RtState) (m0 : MachineData) (S n : Nat) (q : BitVec 64) : Prop where
+structure NewLines [Host] (σ σ1 : RtState) (m0 : MachineData) (S n : Nat) (q : BitVec 64) : Prop where
   live : σ1.live = (q, n) :: σ.live
   from_ : ∀ i < n, (σ.own (q + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (q + BitVec.ofNat 64 i)).isNone) ∧
     ¬ scratchRet m0 S (q + BitVec.ofNat 64 i)

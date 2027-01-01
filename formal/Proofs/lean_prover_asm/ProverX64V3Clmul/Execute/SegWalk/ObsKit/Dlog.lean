@@ -57,7 +57,7 @@ public section
 
 /-- **A callee's output as `bounded_dlog`'s object**: its bytes, not the runtime's, apart from
 the call's stack. -/
-theorem heapOk_of [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {out : BitVec 64}
+theorem heapOk_of [Host] {σ : RtState} {m : MachineData} {S : Nat} {out : BitVec 64}
     {n : Nat} (h : OutOk σ m S out n) (hst : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8)) :
     HeapOk σ m S (out, n) [] := by
   obtain ⟨hm, hnw, hno, hgot, hap⟩ := h

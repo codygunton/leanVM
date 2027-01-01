@@ -97,7 +97,7 @@ def prodOk (t : Nat → Option Sym) (vs : List (Nat × Nat × Nat × Bool)) (xa 
     | none => false
 
 /-- A term's value. -/
-def Term.val [Kraken.Labels] (env : Env) (t : Term) : BitVec 64 :=
+def Term.val [Host] (env : Env) (t : Term) : BitVec 64 :=
   if t.1 then ph (t.2.1.eval env) (t.2.2.eval env) else pl (t.2.1.eval env) (t.2.2.eval env)
 
 /-- The terms' XOR. -/
@@ -109,7 +109,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem den_append (l l' : List Term) : den env (l ++ l') = den env l ^^^ den env l' := by
   induction l with
@@ -137,25 +137,25 @@ theorem ops_eval : (s : Sym) → s.eval env = xs env (ops s)
   | .lit _ | .reg _ | .var _ | .ptr _ _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr
   | .vreg _ _ | .un _ _ _ | .tern _ _ _ _ _ | .ite _ _ _ => by simp [ops, xs]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pl_zero_left (b : BitVec 64) : pl 0#64 b = 0#64 := by
   have h : pl 0#64 b ^^^ pl 0#64 b = pl 0#64 b := by rw [← pl_xor_left, BitVec.xor_self]
   rw [BitVec.xor_self] at h
   exact h.symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pl_zero_right (a : BitVec 64) : pl a 0#64 = 0#64 := by
   have h : pl a 0#64 ^^^ pl a 0#64 = pl a 0#64 := by rw [← pl_xor_right, BitVec.xor_self]
   rw [BitVec.xor_self] at h
   exact h.symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ph_zero_left (b : BitVec 64) : ph 0#64 b = 0#64 := by
   have h : ph 0#64 b ^^^ ph 0#64 b = ph 0#64 b := by rw [← ph_xor_left, BitVec.xor_self]
   rw [BitVec.xor_self] at h
   exact h.symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ph_zero_right (a : BitVec 64) : ph a 0#64 = 0#64 := by
   have h : ph a 0#64 ^^^ ph a 0#64 = ph a 0#64 := by rw [← ph_xor_right, BitVec.xor_self]
   rw [BitVec.xor_self] at h
@@ -217,7 +217,7 @@ theorem terms_eval : (s : Sym) → ∀ {l : List Term}, terms s = some l → s.e
   | .load _ _ _, _, h | .loadx _ _ _ _, _, h | .retAddr, _, h | .vreg _ _, _, h => by simp [terms] at h
   | .un _ _ _, _, h | .tern _ _ _ _ _, _, h | .ite _ _ _, _, h => by simp [terms] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The carry-less product commutes. -/
 theorem clmul_comm (x y : BitVec 64) : BitVec.clmul x y = BitVec.clmul y x := by
   have e : ∀ v : BitVec 64, v.setWidth 128 = LeanVM.Fast.Field.wide 0 (UInt64.ofBitVec v) := fun v => by
@@ -227,11 +227,11 @@ theorem clmul_comm (x y : BitVec 64) : BitVec.clmul x y = BitVec.clmul y x := by
     (BitVec.ushiftRight_eq_zero (by simp))
   simpa only [UInt64.toBitVec_ofBitVec] using this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pl_comm (a b : BitVec 64) : pl a b = pl b a := by
   unfold pl; rw [clmul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ph_comm (a b : BitVec 64) : ph a b = ph b a := by
   unfold ph; rw [clmul_comm]
 
@@ -288,11 +288,11 @@ theorem sameNet_eval {a b : Sym} (h : sameNet a b = true) : a.eval env = b.eval 
   · cases h
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clmul64 (x y : BitVec 64) : BinOp.apply .clmul .W64 x y = pl x y := by
   simp [BinOp.apply, ext, pl]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clmulhi64 (x y : BitVec 64) : BinOp.apply .clmulhi .W64 x y = ph x y := by
   simp [BinOp.apply, ext, ph]
 

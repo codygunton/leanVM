@@ -34,7 +34,7 @@ open NativeRustcX64.Sym.Cfg (RtPostFree)
 
 /-- The drop's precondition: the `SkipBlock`'s (`DropPre`), the box a live block of `nBox` bytes at
 RDI, off the stack and the return address, other than the vectors' buffers. -/
-def BoxPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
+def BoxPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
     (m : MachineData) : Prop :=
   DropPre rt S σ v1 v2 v3 m ∧ (reg m .rdi, nBox) ∈ σ.live ∧
     (∀ i < nBox, ¬ scratchRet m (S + 16) (reg m .rdi + BitVec.ofNat 64 i)) ∧

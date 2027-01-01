@@ -141,7 +141,7 @@ theorem FillCtxAt.today {kind : TableKind} {a : FillArgs} (h : FillCtxAt d b kin
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {m m' : MachineData} {d : DataMem} {I : Image} {M : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {m m' : MachineData} {d : DataMem} {I : Image} {M : BitVec 64 → Prop}
   {line : BitVec 64 × Nat} {hold rs : List (BitVec 64 × Nat)}
 
 theorem BuildPre.today {loc : BuildLoc} {a : BuildArgs} (h : BuildPre rt S σ T p wp cell tb sc loc a m) : ProverAsm.Contract.Layout.BuildPre rt S σ T p wp cell tb sc loc a m := by

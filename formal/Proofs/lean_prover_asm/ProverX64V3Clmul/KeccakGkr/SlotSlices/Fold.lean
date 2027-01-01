@@ -89,7 +89,7 @@ theorem mask14 {m : MachineData} (h : Mask14 m) : (m.zmms.get512 .mm14).setWidth
   exact mask_lane j hj
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem acc_vec {env : Env} {m : MachineData} (hz : env.zmms = m.zmms.get512) {r : RegMm} {A : BitVec 256} (h : m.zmms.get512 r = A.setWidth 512) :
     VecOk env (atomsL r) A :=

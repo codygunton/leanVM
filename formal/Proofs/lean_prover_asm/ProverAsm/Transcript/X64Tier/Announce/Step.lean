@@ -52,7 +52,7 @@ theorem Site.wf_spec {s : Site} (h : s.wf = true) : s.n < 4 ∧ simple (.var s.v
     (h7 w hw).2⟩⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData} {σ : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData} {σ : RtState} {sponge : Sponge}
   {proof : List UInt8} {pv : VecHdr} {d : MachineData} {v : Nat → BitVec 64}
 
 /-- The frame region is data memory along the fragment. -/

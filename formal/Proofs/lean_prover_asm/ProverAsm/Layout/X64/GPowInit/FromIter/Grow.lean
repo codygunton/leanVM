@@ -43,12 +43,12 @@ def rdxH : Sym :=
 
 theorem rdxH_eq : wH.S1.reg .rdx = some rdxH := by decide +kernel
 
-theorem rdxH_pos [Kraken.Labels] (env : Env) : 1 ≤ (rdxH.eval env).toNat := by
+theorem rdxH_pos [Host] (env : Env) : 1 ≤ (rdxH.eval env).toNat := by
   simp only [rdxH, Sym.eval]
   split <;> decide
 
 /-- The size hint is at most two. -/
-theorem rdxH_le [Kraken.Labels] (env : Env) : (rdxH.eval env).toNat ≤ 2 := by
+theorem rdxH_le [Host] (env : Env) : (rdxH.eval env).toNat ≤ 2 := by
   simp only [rdxH, Sym.eval]
   split <;> decide
 

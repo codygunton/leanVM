@@ -106,7 +106,7 @@ private theorem exec_check : (((ImageWindows.pieces proveImageAll).filter fun q 
     (ImageWindows.pieces execOnly).all fun p ↦ agree p q) = true := by decide +kernel
 
 /-- **All that the image lists agrees.** -/
-theorem entry_consistent [Kraken.Labels] : Consistent (ImageWindows.pieces entryImage) := by
+theorem entry_consistent [Host] : Consistent (ImageWindows.pieces entryImage) := by
   have mixed : ∀ p ∈ ImageWindows.pieces execOnly, ∀ q ∈ ImageWindows.pieces proveImageAll, Agrees p q := fun p hp q hq ↦ by
     by_cases he : labelKey p.label = labelKey q.label
     · refine agree_sound (List.all_eq_true.1 (List.all_eq_true.1 exec_check q (List.mem_filter.2 ⟨hq, ?_⟩)) p hp)
@@ -126,7 +126,7 @@ private theorem once_small : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAl
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- **The host has a window for each label.** -/
 def InWindows : Prop := ∀ l ∈ entryLabels, addrOf l = BitVec.ofNat 64 (idxAddr entryLabels l)

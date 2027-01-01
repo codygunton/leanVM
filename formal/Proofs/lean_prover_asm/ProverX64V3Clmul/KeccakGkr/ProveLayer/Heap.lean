@@ -35,7 +35,7 @@ structure Hp [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (L
   offX : ∀ b ∈ Ls, ∀ q, InRange b.1 b.2 q → ¬ X q
 
 section
-variable [Kraken.Labels] {c : DispCtx} {r : Nat} {X X' : BitVec 64 → Prop} {dr : List (Nat × Nat)}
+variable [Host] {c : DispCtx} {r : Nat} {X X' : BitVec 64 → Prop} {dr : List (Nat × Nat)}
   {m0 m m' : MachineData} {σ σ' : RtState}
 
 /-- Fewer bytes of the caller's. -/

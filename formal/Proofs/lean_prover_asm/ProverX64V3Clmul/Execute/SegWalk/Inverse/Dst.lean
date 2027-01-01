@@ -43,7 +43,7 @@ theorem pD_dirty : ∀ q ∈ pD.dirty, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ (q.1 = 1
   decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The cell `fp + dst`**, as `pD`'s leaf forms it from `fp` and the hint's `dst`. -/
 theorem pS_eval {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)

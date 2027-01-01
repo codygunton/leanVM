@@ -142,13 +142,13 @@ variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData} {fw :
 
 omit [Host] in
 /-- The `Mem`'s pointer, region `2`'s base. -/
-theorem ptr2_eval [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat)
+theorem ptr2_eval [Host] (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) : (Sym.ptr 2 0).eval (c.env m ex ro ret) = c.ma :=
   (eval_ptr (c.env_base_fixed m ex ro ret (j := 2) rfl) 0).trans (BitVec.add_zero _)
 
 omit [Host] in
 /-- The `Run`'s pointer, region `3`'s base. -/
-theorem ptr3_eval [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat)
+theorem ptr3_eval [Host] (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) : (Sym.ptr 3 0).eval (c.env m ex ro ret) = c.ra :=
   (eval_ptr (c.env_base_fixed m ex ro ret (j := 3) rfl) 0).trans (BitVec.add_zero _)
 

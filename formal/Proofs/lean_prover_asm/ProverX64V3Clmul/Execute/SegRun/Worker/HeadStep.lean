@@ -34,7 +34,7 @@ variable {T : Type}
 /-! ## The leaves' tests -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The cursors' count's check (`n > 2 ^ 60 - 1` calls `capacity_overflow`) failed: `n < 2 ^ 60`. -/
 theorem cap_lt {E : Env} {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
@@ -71,7 +71,7 @@ end
 /-! ## The prediction's words -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The prediction's words** a segment's cut reads through region 9, as at the entry: `n`, the
 cursors' and the steps' pointers, `fp`, `next_free`, `stride`, `dnf`. -/
@@ -109,7 +109,7 @@ theorem pred_loads (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List 
 end
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **The page pointers' `Vec` is fresh** at an edge into a cut where it enters as read-only
 region 15 (`preArgs`): clean, apart from the frame, none of it outer memory. -/

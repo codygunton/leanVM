@@ -97,7 +97,7 @@ theorem tab_bytes {ctrl : BitVec 64} {t : RawTable Nat Cell} {mp : Nat → Optio
 end
 
 public section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
 /-- `retain` keeps the buckets. -/
@@ -439,7 +439,7 @@ theorem wordAt_lt4 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) 
 end
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`start(b).fp`** (`fpB`) from the spilled `fp` and `stride` and `b`. -/
 theorem fpB_val {E : Env} {p : Prediction Arg} {b : Nat} (h2 : 2 ≤ b)
@@ -472,7 +472,7 @@ theorem apart_sub {a b : BitVec 64} {n m o o' s s' : Nat} (h : Apart a n b m) (h
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- **A window into a block of the segment**: data memory, not wrapping, heapish. -/
 theorem blk_sub {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}

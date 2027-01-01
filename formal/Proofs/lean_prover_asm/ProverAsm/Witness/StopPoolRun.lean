@@ -31,7 +31,7 @@ abbrev codeE : List Directive := ProverX64V3Clmul.Pool.ParallelPoolClosure0.code
 abbrev codeL : List Directive := ProverX64V3Clmul.Pool.ParallelPoolClosure02.code
 
 /-- What the setup writes before the first allocation: its stack, with the return address, and the `Once` word. -/
-def WP [Kraken.Labels] (Sc : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratchRet m0 (initStack Sc) p ∨ InRange (addrOf poolLabel + 8#64) 4 p
+def WP [Host] (Sc : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratchRet m0 (initStack Sc) p ∨ InRange (addrOf poolLabel + 8#64) 4 p
 
 /-- The setup's entry, with `POOL` read only. -/
 def pS : SState := (initRo [1] [56, 16] [(.rsp, .ptr 0 48)] [(poolLabel, 1)]).withKnownBytes 1 8 4 (.lit 3)

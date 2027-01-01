@@ -41,7 +41,7 @@ def noStops (F : List Directive) : Bool :=
 def Clear [Kraken.Labels] (exits : List Int64) (s : MachineState) : Prop := s.pc ∉ exits ∧ ¬ AtStop s ∧ ¬ AtAllocFailure s
 
 /-- **The place `j` is in a call** of the function at `e` with return address `a`: between a state at its entry and a later one at a return of it, both from `c` to `z`. -/
-def InCall [Kraken.Labels] (r : Nat → MachineState) (e a : Int64) (c z j : Nat) : Prop :=
+def InCall [Host] (r : Nat → MachineState) (e a : Int64) (c z j : Nat) : Prop :=
   ∃ u v, c ≤ u ∧ u ≤ j ∧ j < v ∧ v ≤ z ∧ (r u).pc = e ∧ retOf (r u).data = a ∧ Back (r u) (r v)
 
 end
@@ -112,7 +112,7 @@ theorem off_stops (hs : LabelsAlone stopLabels) (h : noStops F = true) (hn : n �
 end
 
 section
-variable [Kraken.Labels] {r : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {c z j : Nat} {exits : List Int64}
+variable [Host] {r : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {c z j : Nat} {exits : List Int64}
 
 theorem clear_of {s : MachineState} (h1 : s.pc ∉ exits) (h2 : ∀ l ∈ stopLabels, s.pc ≠ Kraken.label! l) : Clear exits s :=
   ⟨h1, fun ⟨l, hl, e⟩ ↦ h2 l (List.mem_append_left _ hl) e, fun ⟨l, hl, e⟩ ↦ h2 l (List.mem_append_right _ hl) e⟩

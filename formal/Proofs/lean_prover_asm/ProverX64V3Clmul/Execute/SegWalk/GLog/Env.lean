@@ -42,9 +42,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {z : HCtx} {m : MachineData}
+variable [Host] {z : HCtx} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gRegs_sizes (z : HCtx) : gSizes = (gRegs z).map (·.2) := rfl
 
 theorem genv_base0 {ex : List Region} {ret : BitVec 64} : (genv z m ex ret).base 0 = z.R - 8#64 :=

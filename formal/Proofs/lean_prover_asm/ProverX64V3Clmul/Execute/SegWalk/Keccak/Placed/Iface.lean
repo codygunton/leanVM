@@ -76,7 +76,7 @@ structure Room (s : SegMem GPow) : Prop where
   fit : CountsFit 1 s
   nbump : s.seg.nbump + 13 < 2 ^ 8
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At 7823** (`.LBB520_1308`), the machine at `s`: the cells, all below `MAX_CELLS`, in their
 block; the prior words' block; RBP `n`; the output's lanes at `848`, `2 cc` at `1320`, the row's words so far `w`. -/

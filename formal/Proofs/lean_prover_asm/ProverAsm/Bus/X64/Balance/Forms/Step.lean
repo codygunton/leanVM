@@ -35,14 +35,14 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
 
 /-- A ghost an edge's `σ` does not set keeps its value. -/
-theorem sv_eval_of [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) (env : Env) :
+theorem sv_eval_of [Host] {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) (env : Env) :
     (sv σ j).eval env = env.vars j := by
   unfold sv
   rw [lookup_none h]
   rfl
 
 /-- **The ghosts the part before reads, across a call** whose `σ` and results set only ghosts from 78 on. -/
-theorem gC_x [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (hσ : ∀ q ∈ σ, 78 ≤ q.1)
+theorem gC_x [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (hσ : ∀ q ∈ σ, 78 ≤ q.1)
     (hres : ∀ q ∈ res, 78 ≤ q.2) (env : Env) (d : MachineData) :
     ∀ j, XGhost j → gC σ res [] env d j = env.vars j := fun j hj => by
   have hnone : res.find? (fun q => q.2 == j) = none :=
@@ -57,13 +57,13 @@ theorem gC_x [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)
 
 /-- **The ghosts the part before reads, across an edge** whose `σ` sets only the claims' (34 to 36) or ghosts from
 78 on. -/
-theorem gOf_x [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_x [Host] {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 78 ≤ q.1 ∨ q.1 = 34 ∨ q.1 = 35 ∨ q.1 = 36) (env : Env) :
     ∀ j, XGhost j → gOf σ env j = env.vars j := fun j hj =>
   sv_eval_of (fun q hq he => by have := hσ q hq; have := hj; unfold XGhost at this; omega) env
 
 /-- **The spans' alias** (`spA`) holds in any cut whose region 7 is the spans' (base ghost 29). -/
-theorem spA_ok [Kraken.Labels] {B : Cut2} (h7 : B.rs[7]? = some (29, 96)) {g : Nat → BitVec 64} {d : MachineData}
+theorem spA_ok [Host] {B : Cut2} (h7 : B.rs[7]? = some (29, 96)) {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} : ∀ q ∈ spA, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   simp only [spA, List.mem_singleton] at hq

@@ -67,7 +67,7 @@ open ProverAsm.Statement.RawVec
 
 namespace Ctx
 
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 
 /-- **The segment workers' kit** (`WorkerSpec`'s): the worker's kit (`SegWalk.Kit.workerKit`), so
 what an output's blocks hold is `HeapAt walkConsts` (`Heap`) whatever its shared reads: a pass's
@@ -125,7 +125,7 @@ def statRegions [Kraken.Labels] : List Region :=
   ProverAsm.Statement.tableRegions runRoData ++ (segRunRoRegions ++ SegWalk.segPoolRegions)
 
 /-- A read-only byte: of the image, of the plan's shared reads or of the plan's first word. -/
-def RoByte [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
+def RoByte [Host] (c : Ctx) (q : BitVec 64) : Prop :=
   InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q
 
 /-- **Static at the entry**: data memory, none of the runtime's, off the call's stack, none of what the call
@@ -136,7 +136,7 @@ def Static0 [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
 
 /-- **A dispatch and the read-only regions**, memory `d`: it writes none of `statRegions`, and the pool's
 environment reads none of them but the constant pools. -/
-def DispOff [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
+def DispOff [Host] (c : Ctx) (d : DataMem) : Prop :=
   (∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q) ∧
     ∀ q, InRegions (segRunRoRegions ++ SegWalk.segPoolRegions) q → ¬ c.E.reads (c.virt d) q
 
@@ -148,7 +148,7 @@ blocks apart, its GOT slots; it owns only what it owned, what was unmapped or th
 blocks; the caller's live blocks `bl0` swapped for `lv` (the objects' blocks and the function's
 own, each handed out); `TABLE` gone from its state to `tb`; the hole left alone; the pool's
 environment kept. -/
-structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb : Option GPowHdr)
+structure Sofar [Host] (c : Ctx) (σ : RtState) (lv : List Region) (tb : Option GPowHdr)
     (d : DataMem) : Prop where
   inv : c.rt.Inv σ d
   apart : LiveApart σ d
@@ -218,12 +218,12 @@ structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
 
 /-- **The continuation**: every run of the model from `s` is one from the entry's `x0`, its steps
 `es0` and then `es'`. -/
-def Cont [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
+def Cont [Host] (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
 
 /-- **What the loop keeps of the model's state** `x` with the steps `es`: the counts in range, the
 counts the steps', every marked stream long enough for a loop, the g-power table sound, the plan's
 streams; and the plan's ops are the program's instructions' kinds (`ins`). Producer: `SegRunPre.goOk`, at the dispatch. -/
-structure GoOk [Kraken.Labels] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) :
+structure GoOk [Host] (c : Ctx) (x : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) :
     Prop where
   counts : CountsOk x.1 x.2.1
   cnts : x.1.cnt = ProverAsm.Model.Trace.esCnt es ∧
@@ -238,7 +238,7 @@ structure GoOk [Kraken.Labels] (c : Ctx) (x : WalkState GPow) (es : List ProverA
 entries) from `yp`, the steps `es'` pushed since the entry the emits of rows `rs`: a merge into `w` of
 the segments' runs to `s'` and the outputs `gs`, whose rows made serial are `rows` (`SegsCountRows`),
 then a run with segments from `w`, makes the rows of a run from `x0`. -/
-def PassE [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow)
+def PassE [Host] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow)
     (es' : List ProverAsm.Model.Trace.Emit) : Prop :=
   GoOk c yp (c.es0 ++ es') ∧
   ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ w y s' gs rows rs'',
@@ -258,7 +258,7 @@ objects (`8` the `Mem`, `120` the `Run`, `272` the steps' `Vec`), the result (`3
 `32`), the addresses `976` (`Mem + 696`), `656` (`Mem + 48`), `968` (`Mem + 728`), `1000`
 (`Run + 24`), `992` (`Run + 48`), `64` (`IN_TASK`'s address `it`), and the constants `744` (`0`),
 `984` (`2 ^ 55 - 2`), `432` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.331`). -/
-structure HeadSlots [Kraken.Labels] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
+structure HeadSlots [Host] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
   ma : WordAt d (c.R + 8#64) 8 c.ma.toNat
   ra : WordAt d (c.R + 120#64) 8 c.ra.toNat
   la : WordAt d (c.R + 272#64) 8 c.la.toNat
@@ -341,7 +341,7 @@ structure ArgsEnv [Host] (c : Ctx) (σ : RtState) (d : DataMem) : Prop where
 /-- **The loop's pass from `Head` at `s` to its dispatch**: `walk` stopped at `t` (`Stop::First`),
 the tests before the dispatch (`prep`) led to the dispatch of `p`, whose stream has `n` entries,
 from `v`, and memory holds `v` prepared (`m.reserve(reach)`, `m.g.grow_to(reach)`): `y`. -/
-structure Pass [Kraken.Labels] (c : Ctx) (s t : WalkState GPow) (p : Prediction Arg) (n : Nat)
+structure Pass [Host] (c : Ctx) (s t : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (y : WalkState GPow) : Prop where
   walk : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))
   prep : prep (execDriver c.plan) c.threads t (.ready p n y)
@@ -406,7 +406,7 @@ def Hdrs.all (h : Hdrs) (t : GPow) (buf : List Region) : List Region :=
 `yp`): `own` is the `Vec`s' blocks (`h`), the g-power table's, `frame1`'s buffer `buf` and the blocks
 `outs` the outputs own, no block twice; the headers and pointers in the frame. The outputs' own `Vec`'s
 words are in the frame from the merge on (`OutsHeld.cap`). -/
-structure OwnHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Region)
+structure OwnHeld [Host] (c : Ctx) (yp : WalkState GPow) (own : List Region)
     (outs : Region → Prop) (h : Hdrs) (buf : List Region) (d : DataMem) : Prop where
   table : GPowAt d (c.R + 1744#64) h.hg yp.1.g
   pages : ∃ n, VecHdrAt d (c.R + 776#64) h.hp n
@@ -428,7 +428,7 @@ the g-power table taken into the frame (`R + 1744`), its blocks the function's a
 the outputs' `Vec`'s capacity (the frame's word `192`); every block of the function's by name (`held`), for the
 tail; the outputs' counts' lengths (`counts`), for `finish`. Producer: part (d), from `Launch.RanKeep` and
 `RanCounts`. -/
-structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List Region)
+structure OutsHeld [Host] (c : Ctx) (yp : WalkState GPow) (own : List Region)
     (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop where
   sub : ∀ i < L, obl i ⊆ own
   fresh : ∀ i < L, ∀ x ∈ obl i, x ≠ (ob, outBytes * L)
@@ -446,7 +446,7 @@ structure OutsHeld [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (own : List R
 `RowSet` holds the rows of segment `i`'s walk (`OutRowsRan`, from the dispatch's state `yp`), which `finish` appends
 and the model's rows are read from. Not after `finish`: its fixups change the rows' counts. Producer: part (d), from
 the segment worker's `SegRan`. -/
-structure OutsRan [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+structure OutsRan [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
     extends OutsHeld c yp own ob obl L d where
   rows : ∀ i < L, OutRowsRan c.plan yp p (Pass.bs n c.threads) i (slot ob i) (obl i) d
@@ -500,7 +500,7 @@ end
 public section
 
 /-- A block of the call's own is live. -/
-theorem Sofar.live_of_lv [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+theorem Sofar.live_of_lv [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) : b ∈ σ.live :=
   h.swap.named b (List.mem_append_left _ hb)
 

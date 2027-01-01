@@ -46,7 +46,7 @@ def Wr [Kraken.Labels] (S : Nat) (gs : List (BitVec 64)) (m0 : MachineData) (p :
   scratch m0 S p ∨ Gs gs p
 
 /-- **The entry.** -/
-structure Ctx [Kraken.Labels] (rt : Runtime) (S F : Nat) (σ0 : RtState) (tb : BitVec 64) (take R : List Blk)
+structure Ctx [Host] (rt : Runtime) (S F : Nat) (σ0 : RtState) (tb : BitVec 64) (take R : List Blk)
     (gs : List (BitVec 64)) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 take m0
   live : σ0.live.Perm (take ++ R)
@@ -59,7 +59,7 @@ structure Ctx [Kraken.Labels] (rt : Runtime) (S F : Nat) (σ0 : RtState) (tb : B
   h16 : F % 16 = 0
 
 /-- **The state between two walks**, RSP `d` above the frame's base. -/
-structure St [Kraken.Labels] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take R : List Blk) (gs : List (BitVec 64))
+structure St [Host] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take R : List Blk) (gs : List (BitVec 64))
     (m0 : MachineData) (d : Nat) (σ : RtState) (L : List Blk) (ex : List (Nat × BitVec 64))
     (ws : List (Nat × Nat × BitVec 64)) (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S gs m0) R m0 σ L m
@@ -130,7 +130,7 @@ public section
 /-! ## The entry's facts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {tb : BitVec 64} {take R L : List Blk}
+variable [Host] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {tb : BitVec 64} {take R L : List Blk}
   {gs : List (BitVec 64)} {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)}
   {ws ws' : List (Nat × Nat × BitVec 64)} {p g : BitVec 64}
 
@@ -266,11 +266,11 @@ end
 /-! ## A walk -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {tb : BitVec 64} {take R L : List Blk}
+variable [Host] {rt : Runtime} {S F : Nat} {σ0 σ : RtState} {tb : BitVec 64} {take R L : List Blk}
   {gs : List (BitVec 64)} {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)}
   {ws ws' : List (Nat × Nat × BitVec 64)} {Xs Rs : List Blk} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_kept {q : Nat × BitVec 64} (hq : q ∈ ex ++ svOf F m0 (pu F)) : q.1 ∈ kept F ex := by
   simp only [svOf, List.mem_append, List.mem_map, List.mem_singleton] at hq
   simp only [kept, List.mem_append, List.mem_map, List.mem_singleton]
@@ -279,7 +279,7 @@ theorem mem_kept {q : Nat × BitVec 64} (hq : q ∈ ex ++ svOf F m0 (pu F)) : q.
   · exact .inl (.inr ⟨x, hx, rfl⟩)
   · exact .inr rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region of a walk's writes. -/
 theorem lim_ws {Ws : List Blk} (hlo : limOk F (Ws.map (·.2)) lim = true) {q : Nat × Nat × Nat} (hq : q ∈ lim)
     {b : BitVec 64} {sz : Nat} (hb : (wenv F m0 Ws Rs m ret).regions[q.1]? = some (b, sz)) :
@@ -334,7 +334,7 @@ theorem Ctx.hdr_byte (c : Ctx rt S F σ0 tb take R gs m0) {n o : Nat} (hn : n < 
   unfold NoWrap at h1
   exact ⟨toNat_add_of_lt (by omega), Hrk.inRange_at h1 ho, hg⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hdr_get {n : Nat} (hn : n < gs.length) : (hdr gs ++ Xs)[n]? = some (gs.getD n 0, 24) := by
   rw [List.getElem?_append_left (by rw [List.length_map]; exact hn), List.getElem?_map, List.getElem?_eq_getElem hn,
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn, Option.map_some, Option.getD_some]
@@ -566,13 +566,13 @@ theorem St.sub [Kraken.Labels] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {
 
 omit [Host] in
 /-- A word of the frame, as a walk loads it. -/
-theorem St.fl [Kraken.Labels] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {o : Nat} {x : BitVec 64} (hq : (o, x) ∈ ex)
+theorem St.fl [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {o : Nat} {x : BitVec 64} (hq : (o, x) ∈ ex)
     {Ws Rs : List Blk} {ret : BitVec 64} : (Sym.load 0 o 8).eval (wenv F m0 Ws Rs m ret) = x :=
   h.frm.load (List.mem_append_left _ hq)
 
 omit [Host] in
 /-- A word of a header, as a walk loads it. -/
-theorem St.gl [Kraken.Labels] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {g o : Nat} {x : BitVec 64}
+theorem St.gl [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {g o : Nat} {x : BitVec 64}
     (hq : (g, o, x) ∈ ws) : (Sym.load (g + 1) o 8).eval (wenv F m0 (hdr gs ++ Xs) Rs m ret) = x := by
   obtain ⟨h1, -, h3⟩ := h.wds _ hq
   have hb : (wenv F m0 (hdr gs ++ Xs) Rs m ret).base (g + 1) = gs.getD g 0 := by
@@ -602,7 +602,7 @@ end
 /-! ## A call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' F : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
+variable [Host] {rt : Runtime} {S S' F : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
   {take R L L' tk gv : List Blk} {gs : List (BitVec 64)} {m0 m m1 m2 : MachineData}
   {ex ex' : List (Nat × BitVec 64)} {ws ws' : List (Nat × Nat × BitVec 64)} {G : BitVec 64 → Prop}
 
@@ -787,7 +787,7 @@ theorem St.call_blk (h : St rt S F σ0 take R gs m0 0 σ L ex ws m1) (c : Ctx rt
   · exact hn h'
   · exact not_isNone_of_isSome hm h'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A string through a change of memory elsewhere. -/
 theorem _root_.ProverAsm.Runtime.Topo.StrAt.of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : StrAt d a n)
     (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : StrAt d' a n := by

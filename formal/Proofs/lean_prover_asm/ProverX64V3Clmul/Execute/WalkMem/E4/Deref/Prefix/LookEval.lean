@@ -35,7 +35,7 @@ public section
 /-! ## The terms, evaluated -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The mix of `x`. -/
 theorem mixR_eval (x : Sym) : (mixR x).eval env = mixB (x.eval env) := by
@@ -277,7 +277,7 @@ theorem find_of_slot {co : Co} (hwf : co.t.WF) {q : Nat} (hq : q < co.n) {y : Bi
   exact find_of_found hwf hne' (j := q) (hslot.trans (congrArg some (Prod.ext hk' rfl)))
 
 /-- **`p`'s upper limbs**, R15 and `96(%rsp)`'s: not both zero. -/
-theorem wildC_eval [Kraken.Labels] {env : Env} {p : LeanVM.Parameters.E}
+theorem wildC_eval [Host] {env : Env} {p : LeanVM.Parameters.E}
     (h15 : env.regs .r15 = BitVec.ofNat 64 p.c2.lane.toNat)
     (h104 : env.load 0 104 8 = BitVec.ofNat 64 p.c1.lane.toNat) :
     wildC.eval env = !decide (p.c1 = 0 ∧ p.c2 = 0) := by

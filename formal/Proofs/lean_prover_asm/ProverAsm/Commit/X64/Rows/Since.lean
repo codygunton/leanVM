@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime, the pool and memory at `m`, since the entry `m0`**, the runtime at `σ`, the scratches with the lines
 `ls`. -/

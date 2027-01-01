@@ -34,7 +34,7 @@ theorem ult_v {a : BitVec 64} {x y : Nat} (hx : a.toNat + x < 2 ^ 64) (hy : a.to
 def endS : Sym := add64 (.var 22) (.bin .mul .W64 (.var 34) (.lit 8))
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_endS {t : Nat} (h : E.vars 34 = BitVec.ofNat 64 t) :
     endS.eval E = E.vars 22 + BitVec.ofNat 64 (8 * t) := by
@@ -59,7 +59,7 @@ abbrev lcopy (q : Nat → Bool) (cur : List Nat) : List Nat :=
 /-- **After a partition's scan**, with the side `q`, `cur`'s words `w`: the loop's facts with `w` in
 place of `cur`, the scan of `cur` done (the scratch's parts), `sizes` (ghosts 43, 44), the left part's
 length (ghost 32). -/
-def PCW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PCW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp : Nat) (w : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 e c g ∧ SubW m0 sizes xs A cur B w g d ∧ 33 ≤ cur.length ∧
     g 25 = BitVec.ofNat 64 ℓ ∧ ℓ < 2 ^ 32 ∧ ℓ ≤ L ∧ Anc m0 sizes cur g ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧

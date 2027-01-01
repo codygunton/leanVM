@@ -73,7 +73,7 @@ def Src (c : SCtx) (p : BitVec 64) : Prop :=
   (c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.B0 p) ∧ ¬ scratchRet c.m0 c.T p
 
 /-- The call's precondition. -/
-def Pre [Kraken.Labels] (c : SCtx) : Prop :=
+def Pre [Host] (c : SCtx) : Prop :=
   MemCallPre c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 c.m0 ∧
     ErrArgs c.σ0 c.T c.ma c.hm0 c.x0 c.tb0 c.v c.m0
 
@@ -90,7 +90,7 @@ structure St where
 its program and pc kept, its empty table at the static group; `tmp` live, not empty, apart from
 the `Mem`'s regions, from each other and from `TABLE`; the direction flag clear; the `Mem`'s table of
 `g`'s powers the call's. -/
-structure SInv [Kraken.Labels] (c : SCtx) (s : St) (tmp : List Region) (m : MachineData) : Prop where
+structure SInv [Host] (c : SCtx) (s : St) (tmp : List Region) (m : MachineData) : Prop where
   step : BStep c.rt c.T c.σ0 c.B0 c.tb0 c.W s.σ (s.hm.blocks s.x ++ tmp) s.tb c.m0 m
   held : MemHeld s.σ m.dmem c.ma s.hm s.x s.tb
   kept : MemKept c.ma c.m0 m
@@ -105,7 +105,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- A byte of a block held is one a run may hand out. -/
 theorem SInv.src (h : SInv c s tmp m) (hP : c.Pre) {b : Region} (hb : b ∈ s.hm.blocks s.x ++ tmp)
@@ -135,11 +135,11 @@ theorem SInv.same (h : SInv c s tmp m) {p : BitVec 64} (ho : ¬ c.σ0.own p)
     · exact hB h'
     · exact not_isNone_of_isSome hm h'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the stack is not one a run hands out. -/
 theorem src_not_stack {p : BitVec 64} (hp : scratchRet c.m0 c.T p) : ¬ c.Src p := fun h ↦ h.2 hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mapped byte, not the runtime's nor a block's of the `Mem` at the start, is not one a run hands
 out. -/
 theorem src_not_ext {p : BitVec 64} (ho : ¬ c.σ0.own p) (hm : (c.m0.dmem.get? p).isSome)

@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the first directive of a site whose job calls the sink**, a task for each block of the window. -/
-structure Call.SinkAt [Kraken.Labels] (c : Call) (X : PubSite) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
+structure Call.SinkAt [Host] (c : Call) (X : PubSite) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop where
   site : PoolSite X c it ls σ m
   late : c.LateM it σ ls m.dmem
@@ -56,7 +56,7 @@ def Call.TrampAt [Host] (c : Call) (Stp : MachineState → Prop) (X : PubSite) (
 
 /-- **The bytes that the dispatch of the sink's claims may change** beside the job's, in the terms of `drain`'s entry
 `m`. -/
-def Call.WaitFree [Kraken.Labels] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
+def Call.WaitFree [Host] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
     (q : BitVec 64) : Prop :=
   scratch m (S + drainFrame) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts c.pool q ∨
     LateFree σ c.wp c.T c.sc.tbs q ∨ RtMem σ c.T ls m.dmem q ∨
@@ -89,7 +89,7 @@ structure Call.Handed [Host] (c : Call) (X : PubSite) (it : BitVec 64) (k S : Na
 def endOffs : List Nat := [32, 72, 136, 64, 168, 528, 576, 584, 592, 600, 608, 616, 624]
 
 /-- **The words of the frame for the return**, and the window's rows, `f` the defer flag: `Call.EndAt`'s fields. -/
-structure Call.EndWords [Kraken.Labels] (c : Call) (f : Bool) (d : DataMem) : Prop where
+structure Call.EndWords [Host] (c : Call) (f : Bool) (d : DataMem) : Prop where
   half : c.a.windowRows < 2 ^ c.a.N → f = true
   ret : ∀ q, InRange (rspOf c.m0) 8 q → d.get? q = c.m0.dmem.get? q
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],

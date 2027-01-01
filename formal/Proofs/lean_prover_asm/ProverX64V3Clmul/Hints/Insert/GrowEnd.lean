@@ -34,7 +34,7 @@ set_option Elab.async false
 /-- At `112`, after the old slots' `free`: the growth `Index.regrow t n` at the `Index` in the
 blocks `h'`, live, which came from the runtime's memory, unmapped memory or the old blocks and are
 apart from the stack and the `Index`; the old blocks given back. -/
-def PG [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PG [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (h' : IndexHdr) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧
     RtI rt S σ m0 (hc.blocks t.slots.size)

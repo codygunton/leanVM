@@ -21,7 +21,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 @[expose] public section
 
 /-- **`TABLE` and the shared blocks `F` against a claim's bytes** and the job's bytes `Z` (`OnceCell.Z`: the pages), in the memory `d` of its entry (see the module's docstring). -/
-structure ClaimTable [Kraken.Labels] (F : List Region) (S : Nat) (R W Z : BitVec 64 → Prop) (m : MachineData) (d : DataMem) : Prop where
+structure ClaimTable [Host] (F : List Region) (S : Nat) (R W Z : BitVec 64 → Prop) (m : MachineData) (d : DataMem) : Prop where
   /-- The claim's own bytes are off `TABLE`. -/
   off : ∀ q, R q ∨ W q ∨ scratchRet m S q → ¬ InRange (addrOf tableLabel) tableBytes q
   got : GotApart (addrOf tableLabel) tableBytes
@@ -47,7 +47,7 @@ private theorem byte_of {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d 
   have := h _ hq
   rwa [at_off] at this
 
-private theorem not_got [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) {l : Label} (hl : l ∈ runtimeSyms) (hq : InRange (gotAddr l) 8 q) : ¬ InRange a n q := fun ha ↦
+private theorem not_got [Host] {a q : BitVec 64} {n : Nat} (h : GotApart a n) {l : Label} (hl : l ∈ runtimeSyms) (hq : InRange (gotAddr l) 8 q) : ¬ InRange a n q := fun ha ↦
   h l hl _ hq (by rwa [at_off])
 
 namespace ClaimTable

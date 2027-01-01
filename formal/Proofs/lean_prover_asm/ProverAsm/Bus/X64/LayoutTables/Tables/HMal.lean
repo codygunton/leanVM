@@ -25,17 +25,17 @@ set_option Elab.async false
 
 /-- After `memset`: the length (ghost 24) `14`, the bytes (25) `336`, the block (23) a new live block of 336 bytes,
 8-aligned, its first 312 bytes zero; JUMP's flushes at the frame's 440. -/
-def PSet [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
+def PSet [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => g 24 = 14 ∧ g 25 = 336 ∧ g 23 ≠ 0 ∧ (g 23).toNat % 8 = 0 ∧
     HFacts rt σ0 m0 440 [(g 23, 336)] g d ∧ BytesAt d.dmem (g 23) (List.replicate 312 0)
 
 /-- At `h347`: `PSet`'s, and the last element (ghost 26) 312 bytes into the block. -/
-def P347 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
+def P347 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => PSet rt σ0 m0 g d ∧ g 26 = g 23 + BitVec.ofNat 64 312
 
-theorem lastElt_eval [Kraken.Labels] {env : Env} (h : env.vars 25 = 336) :
+theorem lastElt_eval [Host] {env : Env} (h : env.vars 25 = 336) :
     lastElt.eval env = env.vars 23 + BitVec.ofNat 64 312 := by
   show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592)
     (BinOp.apply .add .W64 (env.vars 23) (env.vars 25)) = _

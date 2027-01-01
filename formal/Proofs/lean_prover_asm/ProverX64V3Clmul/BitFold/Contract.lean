@@ -76,7 +76,7 @@ byte; memory as `RtPost` allows with the result given; two blocks `malloc` hande
 `T`, the `nc` byte tables, and `N`, the `24 nc` nibble entries; the result's words; table `j`'s
 entry `v` at `T + 6216 j + 24 v` and byte `i` of nibble table `h` of entry `e` at `N + 64 e + 32 h + i`,
 as `bitFoldNew` has them. -/
-def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E) (m m' : MachineData) :
+def NewPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E) (m m' : MachineData) :
     Prop :=
   let n := newStack S; let out := reg m .rdi; let nc := ws.length / 8; let bf := bitFoldNew ws.toArray
   ws.length = 8 * nc ∧ nc ∈ chunkCounts ∧

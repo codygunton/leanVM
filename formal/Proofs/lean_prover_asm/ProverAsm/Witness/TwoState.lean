@@ -124,7 +124,7 @@ theorem heap_lay : LayOk (heapEnts.map fun e ↦ (e.1, e.2.1)) := by
   decide
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {es : List Ent}
+variable [Host] [End] {G C : Label → Nat} {es : List Ent}
 
 theorem dH_off {q : BitVec 64} (h1 : q.toNat < 0x10000000 ∨ 0x10000008 ≤ q.toNat)
     (h2 : q.toNat < 0x100004C8 ∨ 0x100004D0 ≤ q.toNat) : (dH G C).get? q = (dW G C).get? q :=
@@ -176,7 +176,7 @@ theorem hole_unmapped (hD : Data es) : HoleUnmapped (dT G C es) := fun p hp => b
 
 /-! ## The runtime -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The runtime owns heap bytes, none of a block that it gave up. -/
 theorem own_at {q : BitVec 64} (h : sT.own q) : (0x10000000 ≤ q.toNat ∧ q.toNat < 0x20000000) ∧
     ¬ (0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000300) ∧ ¬ (0x10000310 ≤ q.toNat ∧ q.toNat < 0x10000340) ∧
@@ -185,7 +185,7 @@ theorem own_at {q : BitVec 64} (h : sT.own q) : (0x10000000 ≤ q.toNat ∧ q.to
   obtain ⟨h1, h2, h3, h4, h5, -⟩ := own2 h.1
   exact ⟨h1, h2, h3, h4, h5, fun h' => h.2.1 (rgN' (A := 0x100004D0) (n := 64) h' (by decide))⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The live blocks. -/
 theorem live_at {b : BitVec 64 × Nat} (hb : b ∈ sT.live) {q : BitVec 64} (h : InRange b.1 b.2 q) :
     (0x10000350 ≤ q.toNat ∧ q.toNat < 0x10000380) ∨ (0x10000310 ≤ q.toNat ∧ q.toNat < 0x10000340) ∨
@@ -195,7 +195,7 @@ theorem live_at {b : BitVec 64 × Nat} (hb : b ∈ sT.live) {q : BitVec 64} (h :
   · have := live2 hb h
     omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem block_live : (qT, 64) ∈ sT.live := List.mem_cons_self
 
 theorem bump_word : ProverAsm.Runtime.WordAt (dW G C) bumpW 8 0x100004C0 := by
@@ -237,7 +237,7 @@ theorem rtAt (hF : HostFacts G C) (hD : Data es) : RtAt (wrt 64) sT (dT G C es) 
 
 /-! ## The image -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **Two labels' windows are apart.** -/
 theorem win_one {a b : Label} {q : BitVec 64} (ha : Win a q) (hb : Win b q) : a = b :=
   Classical.byContradiction fun hab => by
@@ -270,10 +270,10 @@ theorem win_of0 (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) {n : N
     {q : BitVec 64} (h : InRange (addrOf l) n q) : Win l q :=
   win_of hF hl (o := 0) (n := n) (by omega) (by rwa [BitVec.add_zero])
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem fixed_label {l : Label} (h : l ∈ fixedLabels proveImageAll) : l ∈ proveLabels := fixed_labels h
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem busy_labels : ∀ s ∈ busyStatics, s ∈ proveImageAll.statics := fun s hs =>
   (List.mem_append.mp hs).elim (dispatch_statics s) (start_statics s)
 
@@ -325,7 +325,7 @@ theorem static_win (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ busyStati
   have m := busy_labels s hs
   ⟨s, hs, win_of0 hF (static_labels m) (static_at hF m).2.2.2 h⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem dispatch_mem : ((topologyLabel, 24) : Label × Nat) ∈ busyStatics ∧
     ((poolLabel, 16) : Label × Nat) ∈ busyStatics ∧ ((globalPanicCountLabel, 8) : Label × Nat) ∈ busyStatics :=
   ⟨List.mem_append_left _ List.mem_cons_self, List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self),
@@ -379,7 +379,7 @@ theorem scratch_busy (hT : ThreadFacts C) {q : BitVec 64} (h : InRegions ((scW C
   · obtain rfl := List.mem_singleton.mp hr
     exact absurd h (no_line (i := i))
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem busy_own {q : BitVec 64} (h : Busy q) (hs : ∀ l, Win l q → q.toNat < 0x5000000) : ¬ sT.own q := fun ho => by
   have := own_at ho
   rcases h with h | h | ⟨s, -, h⟩
@@ -434,7 +434,7 @@ theorem pool_readyT (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
       omega
     · exact .inl hb
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem start_slots : ((startVtableLabel, 24, startCallLabel) : Label × Nat × Label) ∈ proveImageAll.slots ∧
     ((handleVtableLabel, 32, handleClosureLabel) : Label × Nat × Label) ∈ proveImageAll.slots := by decide +kernel
 
@@ -488,7 +488,7 @@ theorem start_ready (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : S
 
 /-! ## The kinds are apart -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem busy_area {q : BitVec 64} (hw : ∀ l, Win l q → q.toNat < 0x5000000) (h : Busy q) : ¬ Area q := fun ha => by
   unfold Area at ha
   rcases h with h | h | ⟨s, -, h⟩
@@ -497,7 +497,7 @@ theorem busy_area {q : BitVec 64} (hw : ∀ l, Win l q → q.toNat < 0x5000000) 
   · have := hw _ h
     omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- A label that is no such static has no busy byte. -/
 theorem busy_win {l : Label} (hl : ∀ s ∈ busyStatics, s.1 ≠ l) {q : BitVec 64} (hq : Win l q)
     (hw : q.toNat < 0x5000000) (h : Busy q) : False := by

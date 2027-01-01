@@ -36,9 +36,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xor63 : ∀ c < 64, c ^^^ 63 = 63 - c := by decide
 
 /-- **The top level.** -/
@@ -123,30 +123,30 @@ theorem eq32_iff (a b : Sym) : (SBool.cmp .eq .W32 a b).eval env = true ↔
 /-- A negated condition. -/
 theorem not_eval (c : SBool) : (SBool.not c).eval env = !(c.eval env) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem units_pos {nl j : Nat} (h : 1 ≤ nl >>> j) : 0 < unitsOf nl j := by
   unfold unitsOf
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `2^K >> j`, `j ≤ K`. -/
 theorem pow_shr {K j : Nat} (h : j ≤ K) : 2 ^ K >>> j = 2 ^ (K - j) := by
   rw [Nat.shiftRight_eq_div_pow, Nat.pow_div h (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Level `j`'s nodes, `j` at most the top level: at least one. -/
 theorem nodes_pos {kk j : Nat} (h : j ≤ kk) : 1 ≤ 2 ^ kk >>> j := by
   rw [pow_shr h]
   exact Nat.one_le_two_pow
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The nodes' buffer of a tree with leaves has a node. -/
 theorem lenOf_pos {n : Nat} (h : 1 ≤ n) : 0 < lenOf n := by
   unfold lenOf cutOf
   rw [Nat.shiftRight_eq_div_pow]
   split <;> simp <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The nodes' buffer's bytes, a power of two of leaves. -/
 theorem lenOf_pos32 {nl : Nat} (h : ∃ kk, nl = 2 ^ kk ∧ kk ≤ 62) : 0 < 32 * lenOf nl := by
   obtain ⟨kk, rfl, -⟩ := h
@@ -217,7 +217,7 @@ theorem slot_fresh (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 
 omit [Host] in
 /-- **A block a call handed out is apart from a block live before it.** -/
-theorem apart_new [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {G : BitVec 64 → Prop} {Sr : Nat}
+theorem apart_new [Host] {σ σ' : RtState} {d1 d2 : MachineData} {G : BitVec 64 → Prop} {Sr : Nat}
     {p : BitVec 64} {n : Nat} (hH : Handed Sr σ σ' G d1 d2 p n) (hG : ∀ a, ¬G a) (hn : 0 < n)
     (hf : RtF rt σ0 m0 σ d1.dmem) {b : BitVec 64} {nb : Nat} (hlive : (b, nb) ∈ σ.live) (hnb : 0 < nb)
     (hwb : NoWrap b nb) : Apart p n b nb := by
@@ -257,7 +257,7 @@ theorem cal_of [Host] {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {
 
 omit [Host] in
 /-- The frame's offset `40` is 16-aligned (the entry RSP is 8 above a multiple of 16). -/
-theorem align40 [Kraken.Labels] {env : Env} (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 ≤ S) {b : BitVec 64}
+theorem align40 [Host] {env : Env} (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 ≤ S) {b : BitVec 64}
     (h0 : env.regions[0]? = some (b, 616)) (hb : b = rspOf m0 - BitVec.ofNat 64 608) :
     ((Sym.bin .and .W64 (.ptr 0 40) (.lit 15)).eval env).toNat < 1 := by
   have h16 := NewPre.rsp16 hpre

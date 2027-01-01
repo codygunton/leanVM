@@ -28,7 +28,7 @@ open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 def stateDerivedLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13state_derived"
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::state_derived(&mut self, pc, fp, npc, nfp)`'s precondition, with `S` bytes of stack and the runtime at
 `σ`: as `PairPre` has the `Flushes` at RDI, its `push` with buffer `bP` and `lP` rows and its `pull` with `bL` and
@@ -256,7 +256,7 @@ def HeightsAt (d : DataMem) (a : BitVec 64) (n H : Nat) : Prop :=
   ∀ i < n, ∃ h, UsizeAt d (off a (24 * i + 8)) h ∧ h ≤ H
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `counted`'s closure `side(counter)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a
 multiple of 16 (the ABI's; the code stores a vector to its frame aligned), the return address not the runtime's;

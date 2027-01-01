@@ -48,17 +48,17 @@ public section
 theorem gC_nil [Kraken.Labels] (σ : List (Nat × Sym)) (env : Env) (d : MachineData) :
     gC σ [] [] env d = gOf σ env := funext fun _ ↦ rfl
 
-theorem gC_res [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem gC_res [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d : MachineData} {j : Nat} {r : Reg64} (h : res.find? (fun q ↦ q.2 == j) = some (r, j)) :
     gC σ res [] env d j = d.regs.get64 r := by
   unfold gC; rw [h]
 
-theorem gC_var [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem gC_var [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d : MachineData} {j : Nat} (h1 : res.find? (fun q ↦ q.2 == j) = none) (h2 : σ.lookup j = none) :
     gC σ res [] env d j = env.vars j := by
   unfold gC; rw [h1]; simp [sv, h2, Sym.eval]
 
-theorem gC_some [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem gC_some [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d : MachineData} {j : Nat} {e : Sym} (h1 : res.find? (fun q ↦ q.2 == j) = none)
     (h2 : σ.lookup j = some e) : gC σ res [] env d j = e.eval env := by
   unfold gC; rw [h1]; simp [sv, h2]
@@ -72,7 +72,7 @@ theorem call_fixed {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {A B : C
   simp only [exOf, List.map_nil, List.append_nil, List.all_map] at this
   exact this
 
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem gC_low [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d : MachineData} (hσ : σ.all (fun q ↦ decide (18 ≤ q.1)) = true)
     (hr : res.all (fun q ↦ decide (18 ≤ q.2)) = true) {j : Nat} (hj : j < 18) :
     gC σ res [] env d j = env.vars j := by
@@ -278,7 +278,7 @@ end
 /-! ## The runtime at a call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off' : Nat}
+variable [Host] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off' : Nat}
   {lines : Nat → BitVec 64 × Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **A call into the runtime that gives it nothing keeps it**: as `RtNow.of_rtPost`, the bytes

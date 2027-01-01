@@ -21,7 +21,7 @@ public section
 theorem nib_labels : nib.labels = gotLs := rfl
 
 /-- Two live blocks of the function are apart. -/
-theorem apart_NT [Kraken.Labels] {c : Call} {σ' : RtState} {d : MachineData} {N T : BitVec 64}
+theorem apart_NT [Host] {c : Call} {σ' : RtState} {d : MachineData} {N T : BitVec 64}
     {n t : Nat} (hrt : RtNow c σ' [(N, n), (T, t)] d) : Apart N n T t := by
   exact List.rel_of_pairwise_cons hrt.apart (List.mem_singleton_self (T, t))
 

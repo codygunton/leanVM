@@ -66,7 +66,7 @@ theorem Sofar.lv_not_constRead (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈
 end
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {tb : Option GPowHdr}
+variable [Host] {σ : RtState} {d : DataMem} {tb : Option GPowHdr}
 
 /-- **A byte of a region off `TABLE`** is none of `TABLE`'s memory. -/
 theorem OffTable.notMem {rs : List Region} (h : OffTable tb rs) (ht : DlogTableAt σ d tb)
@@ -208,7 +208,7 @@ variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr
 omit [Host] in
 /-- **A read-only byte of the entry at a cut** (`Sofar`): data memory at the entry, off the call's stack, none of the runtime's, of what the run or a dispatch
 writes or of a live block, and off `TABLE`'s memory at the cut: it holds what it held, the runtime has not taken it and no live block holds it. -/
-theorem ro_of_sofar [Kraken.Labels] {c : Ctx} (so : Sofar c σ lv tb d)
+theorem ro_of_sofar [Host] {c : Ctx} (so : Sofar c σ lv tb d)
     (key : (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ ¬ c.σ0.own q ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q ∧ ¬ c.E.writes c.m0 q ∧
       ∀ b ∈ c.σ0.live, ¬ InRange b.1 b.2 q) (htm : ¬ TableMem tb q) :
     d.get? q = c.m0.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InRegions σ.live q := by

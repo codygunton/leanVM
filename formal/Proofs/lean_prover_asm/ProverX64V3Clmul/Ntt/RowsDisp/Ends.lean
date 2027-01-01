@@ -32,7 +32,7 @@ set_option Elab.async false
 
 /-- **`rows`' stack argument** is data memory that nobody writes: off the call's stack, the runtime, the scratches, what
 a dispatch reads, the output and `IN_TASK`. -/
-structure ArgOk [Kraken.Labels] (c : Call) (O : BitVec 64 → Prop) : Prop where
+structure ArgOk [Host] (c : Call) (O : BitVec 64 → Prop) : Prop where
   nw : NoWrap (c.fr 616) 8
   own : ∀ q, InRange (c.fr 616) 8 q → ¬ c.σ.own q
   stack : ∀ q, InRange (c.fr 616) 8 q → ¬ scratchRet c.m0 c.S q
@@ -65,7 +65,7 @@ def clGood (nR : Reg64) (o : Nat) (S : SState) : Bool :=
 /-- After the job: region `0` the frame, `1` the `IN_TASK` byte, its address in `r`. -/
 def ceS (r : Reg64) : SState := initRo [] [616, 1] [(.rsp, .ptr 0 8), (r, .ptr 1 0)] [] [] []
 
-def ceEnv [Kraken.Labels] (B it : BitVec 64) (d : MachineData) : Env :=
+def ceEnv [Host] (B it : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 616), (it, 1)] with roRegions := [] }
 
 def ceGood (r : Reg64) (rs : List Reg64) (S : SState) : Bool :=
@@ -80,7 +80,7 @@ def PubSite.Off (X : PubSite) (i : Nat) : Prop :=
   (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) ∧ ∀ w ∈ X.pre, i < w.1 ∨ w.1 + w.2 ≤ i
 
 /-- **Before the job.** -/
-structure Armed [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (σ : RtState)
+structure Armed [Host] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (σ : RtState)
     (ls : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   rsp : rspOf d = c.fbase + 8#64
   df : d.df = false
@@ -90,7 +90,7 @@ structure Armed [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop
   frame : ∀ i, 8 ≤ i → i < 616 → X.Off i → d.dmem.get? (c.fr i) = c.m0.dmem.get? (c.fr i)
 
 /-- **After the job**, `v` the byte of `IN_TASK` and `G` the job's result. -/
-structure Ended [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (G : DataMem → Prop) (v : UInt8)
+structure Ended [Host] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (G : DataMem → Prop) (v : UInt8)
     (d : DataMem) : Prop where
   record : ∃ σ' ls', c.Rec O σ' ls' d
   task : d.get? c.it = some v

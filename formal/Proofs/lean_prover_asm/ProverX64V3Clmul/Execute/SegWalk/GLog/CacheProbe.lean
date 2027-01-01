@@ -160,7 +160,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.CacheAt.mask_lt {d : DataMem} {a
   lt_of_lt_of_eq (LoopEnv.lt_of_wordAt hca.1.mask) (by norm_num)
 
 /-- A vector register kept by a leaf (`xL r`): its bytes. -/
-theorem vbyte_keep [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem vbyte_keep [Host] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {r : RegMm} (h : S.vreg r = some (xL r)) {q : Nat} (hq : q < 16) :
     vbyte (m'.zmms.get512 r) q = vbyte (env.zmms r) q := by
   rw [vbyte_of_vecOk (hm.vregs r _ h) (by omega), byteV_xL r hq]

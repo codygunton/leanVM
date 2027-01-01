@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot outBytes CellAt)
 def heldOf (g : SegOut) (last : Bool) : Nat × Nat := if last then (0, 0) else g.2.1.next
 
 /-- **The fourth check passed for output `j`.** -/
-def HeldOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow) :
+def HeldOk [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow) :
     Prop :=
   ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
@@ -48,7 +48,7 @@ def HeldOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : Walk
         (((predArgs p (bnd n c.threads j)).find? (·.1 == k)).map (·.2)).getD .unwritten
 
 /-- **The fifth check passed for output `j`.** -/
-def DeltaOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow) :
+def DeltaOk [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow) :
     Prop :=
   ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
@@ -59,7 +59,7 @@ def DeltaOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : Wal
 
 /-- **`end`'s and `held`'s words in the frame**: `end`'s `fp` and `next_free` (`EndW`); `held`'s first
 cell at the word `160`, its end at `36` (four bytes each). -/
-def HeldW [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow)
+def HeldW [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow)
     (d : DataMem) : Prop :=
   EndW c p (bnd n c.threads j) d ∧ ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
@@ -69,7 +69,7 @@ def HeldW [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkS
 /-- **Output `j`'s overlay's table**, the output at `o`: `t` as a scan of its full buckets reads it
 (`TabF`), each full bucket's key, cell and starting count, the map it holds, and a group with an
 `EMPTY` byte on every probe sequence. -/
-structure OverF [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow)
+structure OverF [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat) (yp : WalkState GPow)
     (own : List Region) (d : DataMem) (o ctrl : BitVec 64)
     (t : ProverAsm.Model.Segments.RawTable Over) : Prop where
   tab : TabF c.KS.ro own d (o + 408#64) ctrl 48 (tview (·.cell) t)
@@ -89,7 +89,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp s' w : WalkState GPow}
+variable [Host] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp s' w : WalkState GPow}
   {gs : List SegOut} {g : SegOut}
 
 /-- The number of the segments' outputs. -/
@@ -98,7 +98,7 @@ theorem runSegs_len (hrs : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0
   rw [hrs.length, Pass.bs, ProverAsm.Model.Segments.bounds_length]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- After the last segment nothing is held. -/
 theorem lastOf_eq {L : Nat} (h : j + 1 = L) : lastOf j L = true := Nat.beq_eq.mpr h
 

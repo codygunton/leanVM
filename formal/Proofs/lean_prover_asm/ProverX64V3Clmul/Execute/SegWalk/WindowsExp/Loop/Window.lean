@@ -47,7 +47,7 @@ def PS [Kraken.Labels] (c : HCtx) (V : LV) (i : Nat) (s : SegMem GPow) (g : Nat 
 
 /-- **At the bits' head after `j` bits**: `start + width · i` (ghost 60), `j` (61), the window's
 first `j` bits (62). -/
-def PB [Kraken.Labels] (c : HCtx) (V : LV) (i : Nat) (s : SegMem GPow) (j : Nat)
+def PB [Host] (c : HCtx) (V : LV) (i : Nat) (s : SegMem GPow) (j : Nat)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF (Xw c V i) frW s (fun _ ↦ True) g m ∧ g 60 = BitVec.ofNat 64 (V.start + V.width * i) ∧
     g 61 = BitVec.ofNat 64 j ∧ g 62 = BitVec.ofNat 64 (part V.w (V.start + i * V.width) j)
@@ -115,7 +115,7 @@ theorem limC_ok : ∀ q ∈ limC, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
 
 omit [Host] in
 /-- The loop's ghosts' numbers. -/
-theorem loopKeys_eq [Kraken.Labels] {q : BitVec 64} :
+theorem loopKeys_eq [Host] {q : BitVec 64} :
     (loopEx q V i).map Prod.fst = [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 69] := rfl
 
 /-- **A loop piece's ghosts across an edge** whose new ghosts `ks` are none of the kit's and none

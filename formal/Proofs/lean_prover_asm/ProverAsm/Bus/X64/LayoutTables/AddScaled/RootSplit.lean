@@ -31,10 +31,10 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A tree's height, by its nodes' bytes**: a node of at least `544` bytes at each height. -/
 theorem height_le_blocks {d : DataMem} : ∀ {h : Nat} {par : Option (BitVec 64 × Nat)} {n : Node},
     NodeAt d h par n → 544 * (h + 1) ≤ (n.blocks.map (·.2)).sum

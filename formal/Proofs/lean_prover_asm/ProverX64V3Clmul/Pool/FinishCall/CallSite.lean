@@ -24,7 +24,7 @@ public section
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
   {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
 
 /-- **At `RowSet::append`'s entry** `m1`: `L731`'s memory `m2`, `IN_TASK` cleared (`d1`), the call site's memory `dS`, the

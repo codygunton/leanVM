@@ -64,7 +64,7 @@ def SinkPost [Host] {Loc : Type} (rt : Runtime) (S T : Nat) (tbs : Nat → BitVe
 
 /-- **The bytes that a dispatch leaves unstated** in the terms of the call of `drain`: its stack, the counter and the
 pool's counts, what the pool's threads can write, what the runtime can change, and the scratches' cells. -/
-def DispFree [Kraken.Labels] (D : Disp) (q : BitVec 64) : Prop :=
+def DispFree [Host] (D : Disp) (q : BitVec 64) : Prop :=
   scratch D.m (D.S + drainFrame) q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
     Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q ∨ RtMem D.σ D.T D.lines D.m.dmem q ∨
       ∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q

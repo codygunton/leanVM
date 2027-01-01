@@ -42,7 +42,7 @@ def BlockG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 abbrev blks (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [(g 38, blockBytes), (g 32, blockBytes)]
 
 /-- A block task's facts, but the blocks: the ghosts, the finished blocks of the column, the direction flag. -/
-def PB0 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PB0 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ BlockG x g ∧ ColDone x x.start (g 25).toNat d.dmem ∧ d.df = false
 
 /-- After the first allocation (`c88`), the claim holding `bs`: the state allocated, or the allocation failed. -/
@@ -56,7 +56,7 @@ def P94 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) 
     BytesAt d.dmem (g 38) (List.replicate blockBytes 0))
 
 /-- At `block`'s first loop's start (`c98`): the state and `u` held, `u` zeros. -/
-def P98 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P98 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0 x g d ∧ g 32 ≠ 0 ∧ g 38 ≠ 0 ∧ Held x (blks g) d.dmem ∧ BytesAt d.dmem (g 38) (List.replicate blockBytes 0)
 
 section

@@ -49,7 +49,7 @@ theorem mapped_inside {d : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped d a n
       omega] at this
 
 section
-variable [Kraken.Labels] {d : DataMem}
+variable [Host] {d : DataMem}
 
 /-- The first 32 bytes of `String`'s `fmt::Write` table are the pieces of `formatImage`. -/
 theorem vt_mapped (hf : ∀ r ∈ formatImage.fixed, Mapped d r.1 r.2) : Mapped d (addrOf strWriteVtLabel) 32 := by
@@ -96,7 +96,7 @@ theorem WarmBase.layoutLinked [Host] {σ₀ : RtState} {m₀ : MachineData} {R :
 /-! ## On a host with windows -/
 
 /-- **`LayoutLinked` on a host with the image's labels in windows.** -/
-theorem layoutLinked_host [Kraken.Labels] {G C : Label → Nat} (hF : HostFacts G C) : LayoutLinked := by
+theorem layoutLinked_host [Host] {G C : Label → Nat} (hF : HostFacts G C) : LayoutLinked := by
   have key : ∀ l ∈ proveLabels, 0x1000000 ≤ (addrOf l).toNat ∧ (addrOf l).toNat + 288 < 2 ^ 64 := fun l hl ↦ by
     have hi : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem hl
     have hn := hF.few

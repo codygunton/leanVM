@@ -47,7 +47,7 @@ structure HintLocals (d : DataMem) (R sa : BitVec 64) (fp prog pc : Nat) : Prop 
 /-- **The frame at `R`** of a walk on the segment's machine: data memory not wrapping, none the
 runtime's, apart from its GOT slots, the machine's regions and its empty groups, `TABLE` and its
 blocks, the module's constants and the vtable's word. -/
-structure FrameOk [Kraken.Labels] (σ : RtState) (d : DataMem) (R sa : BitVec 64) (h : SegHdrs)
+structure FrameOk [Host] (σ : RtState) (d : DataMem) (R sa : BitVec 64) (h : SegHdrs)
     (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr)
     (tb : Option GPowHdr) : Prop where
   mapped : Mapped d (frameReg R).1 (frameReg R).2

@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 /-- At an id's store: ghost 51 its number, 46 its address. -/
-def P_store [Kraken.Labels] (c : CC) (t r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=
+def P_store [Host] (c : CC) (t r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=
   P2 c t (fun g p names ids pr ↦ More c t g 51 p names ids pr ∧ ids.length < (g 44).toNat ∧ g 46 = g 43 + BitVec.ofNat 64 (4 * ids.length)) r
 
 end

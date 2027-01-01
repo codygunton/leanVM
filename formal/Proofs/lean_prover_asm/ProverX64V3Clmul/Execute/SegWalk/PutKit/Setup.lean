@@ -126,14 +126,14 @@ def WP (X : PCtx) (fr : List (Nat × Nat)) (p : BitVec 64) : Prop :=
     ∃ q ∈ fr, InRange (X.d.R + BitVec.ofNat 64 q.1) q.2 p
 
 /-- **The machine at `m` stepped from the entry to `s'`**, in tables `h2` with `Q h2`. -/
-def Stepped [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow)
+def Stepped [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow)
     (Q : SegHdrs → Prop) (m : MachineData) : Prop :=
   ∃ σ2 h2 tb2, SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n
     X.d.gh X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 m ∧ Q h2
 
 /-- **The facts at every cut**: the ghosts, the direction flag clear, the machine stepped to `s'`
 with `Q`. -/
-def PF [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (Q : SegHdrs → Prop)
+def PF [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (Q : SegHdrs → Prop)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   Gh X g ∧ m.df = false ∧ Stepped X fr s' Q m
 
@@ -166,7 +166,7 @@ def PP [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 6
 
 /-- At the cell, the machine at `b`: `b`'s slot's cell at ghost 22, where it lies; the not-own
 flag; the machine after the slot. -/
-def PCb [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
+def PCb [Host] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr (b.slot X.t).2 (fun h2 ↦ CellAt m.dmem (g 22) (b.slot X.t).1 ∧ SlotPlace X h2 (g 22) ∧
     Flag X g) g m
@@ -177,14 +177,14 @@ def PC [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 6
   PCb X fr (s0 X) g m
 
 /-- The cell stored: it was not written; its old state (ghost 48); the flag. -/
-def PT [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+def PT [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     MachineData → Prop :=
   PF X fr (s2 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧ Flag X g) g
 
 /-- The events' `Vec` with room: not own; the old state; the length (ghost 38) below the
 capacity. -/
-def PG [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+def PG [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     MachineData → Prop :=
   PF X fr (s2 X) (fun h2 ↦ X.d.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
@@ -193,7 +193,7 @@ def PG [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 6
 
 /-- The new event's slot: as `PG`, the events' pointer (ghost 39), the event's place (ghost
 23). -/
-def PV [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+def PV [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     MachineData → Prop :=
   PF X fr (s2 X) (fun h2 ↦ X.d.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
@@ -202,7 +202,7 @@ def PV [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 6
     g 23 = h2.x.events.ptr + BitVec.ofNat 64 (32 * (s2 X).seg.events.size)) g
 
 /-- The old state's test: the event pushed if not own; the old state. -/
-def PL [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+def PL [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     MachineData → Prop :=
   PF X fr (s3 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state)) g

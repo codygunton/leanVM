@@ -34,7 +34,7 @@ in `TABLE`'s memory and in `W`; the runtime owns only what it owned, what was un
 segment's old blocks; the machine `s'` in the tables `h'` held (`SegHeld`), its g-power table
 kept; the segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the hole
 left alone (`HoleKept`). -/
-structure SegStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+structure SegStep [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (W : BitVec 64 → Prop) (σ' : RtState) (h' : SegHdrs)
     (s' : SegMem GPow) (tb' : Option GPowHdr) (m m' : MachineData) : Prop where
@@ -53,11 +53,11 @@ structure SegStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : 
   the runtime's posts leave it alone. -/
   hole : HoleKept m m'
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A segment's block is a byte of what a call on it writes. -/
 theorem segW_of_blocks {g : Segment} {p : BitVec 64} (hp : InRegions h.blocks p) :
     SegW sa h g pg n p :=
@@ -109,12 +109,12 @@ theorem SegStep.post {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData �
 
 /-! ## Composing steps -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region is the region's base and its offset. -/
 theorem base_off (b p : BitVec 64) : b + BitVec.ofNat 64 (p - b).toNat = p := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of a handed block**: what it was, not the runtime's after, off the stack. -/
 theorem handed_byte {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' : MachineData}
     {b : BitVec 64} {k : Nat} (hd : Handed S σ σ' G m m' b k) {p : BitVec 64} (hp : InRange b k p) :
@@ -122,7 +122,7 @@ theorem handed_byte {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' 
   have := hd.2.2 _ hp
   rwa [base_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Handed` for a larger gift. -/
 theorem _root_.ProverAsm.Runtime.Handed.mono_gift {S : Nat} {σ σ' : RtState}
     {G G' : BitVec 64 → Prop} {m m' : MachineData}
@@ -130,7 +130,7 @@ theorem _root_.ProverAsm.Runtime.Handed.mono_gift {S : Nat} {σ σ' : RtState}
     Handed S σ σ' G' m m' b k :=
   ⟨hd.1, hd.2.1, fun i hi ↦ ⟨(hd.2.2 i hi).1.imp_right (Or.imp_right (hG _)), (hd.2.2 i hi).2⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block handed with no gift** was the runtime's or unmapped. -/
 theorem _root_.ProverAsm.Runtime.Handed.fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData}
     {b : BitVec 64} {k : Nat}
@@ -163,12 +163,12 @@ theorem tableMem_mono {tb1 tb2 : Option GPowHdr} (ht : TableStep tb1 tb2) {p : B
   · exact .inl hp
   · exact .inr ⟨x, ht (by rw [hx]; rfl) ▸ hx, hp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableStep_trans {tb tb1 tb2 : Option GPowHdr} (h1 : TableStep tb tb1)
     (h2 : TableStep tb1 tb2) : TableStep tb tb2 := fun hs ↦ by
   rw [h2 (h1 hs ▸ hs), h1 hs]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The table's new blocks across two steps. -/
 theorem tableNew_trans {tb tb1 tb2 : Option GPowHdr} (h1 : TableStep tb tb1)
     (h2 : TableStep tb1 tb2) {b : Region} :
@@ -180,13 +180,13 @@ theorem tableNew_trans {tb tb1 tb2 : Option GPowHdr} (h1 : TableStep tb tb1)
     | some y => rw [h2 rfl]; simp [tableNew]
     | none => simp [tableNew]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A step's tables' blocks are among the machine's regions. -/
 theorem mem_segRegions {t : GPow} {b : Region} (hb : b ∈ h.blocks) :
     b ∈ segRegions sa ga pgt n pg h gh t := by
   simp [segRegions, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `TABLE`'s new blocks: the table was not built, and is. -/
 theorem mem_tableNew {tb tb' : Option GPowHdr} {b : Region} (hb : b ∈ tableNew tb tb') :
     tb = none ∧ ∃ x, tb' = some x ∧ b ∈ x.blocks babyTable := by
@@ -199,14 +199,14 @@ theorem SegHeld.table_live {d : DataMem} {x : GPowHdr}
   have := hh.table
   exact (this.2.2.2.2.2.2.2.1 b hb).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A live block's bytes are not the runtime's. -/
 theorem not_own_of_live {d : DataMem} (hl : LiveApart σ d) {b : Region} (hb : b ∈ σ.live)
     {p : BitVec 64} (hp : InRange b.1 b.2 p) : ¬ σ.own p := by
   have := hl.1 b hb _ hp
   rwa [base_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **An error's blocks are not empty.** -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.ErrAt.pos {d : DataMem} {a : BitVec 64}
     {eb : List Region} (h : ErrAt d a eb) :
@@ -225,7 +225,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.ErrAt.pos {d : DataMem} {a : BitV
       exact Nat.pos_of_ne_zero hc.2
     · cases hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Blocks of bytes the runtime owned or that were unmapped are no live block.** -/
 theorem fresh_not_mem {d : DataMem} (hl : LiveApart σ d) {eb L : List Region}
     (hL : ∀ z ∈ L, z ∈ σ.live) (hpos : ∀ b ∈ eb, 0 < b.2)
@@ -255,7 +255,7 @@ theorem SegStep.not_new (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ1 h1 
     have hap := apart_of_pairwise hl.2.1 hbl (hb c hc).1 hne
     exact not_inRange_of_apart' (hl.2.2 b hbl).2.1 (hb c hc).2.2 hap h0 hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The byte at offset `j < n` of `n` bytes is one of them. -/
 theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) :
     InRange b n (b + BitVec.ofNat 64 j) := by
@@ -263,7 +263,7 @@ theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) :
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact lt_of_le_of_lt (Nat.mod_le _ _) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed by a first run stays handed after a second that leaves it mapped and not the
 runtime's. -/
 theorem handed_later {S : Nat} {σ σ1 σ2 : RtState} {G : BitVec 64 → Prop} {m m1 m2 : MachineData}

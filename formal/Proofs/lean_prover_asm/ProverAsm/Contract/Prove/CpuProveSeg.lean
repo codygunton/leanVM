@@ -45,12 +45,12 @@ def SegCall (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat
 /-- **The objects `L` that a call in the run from `m0` only reads** are of bytes that this run may write, or in the GOT
 slots of the runtime. So they are none of the read-only data. The GOT case is there because `ProveExecutionPre` says
 nothing of the GOT slots for these objects. A proof of `prove_execution` may not assume that they are off the slots. -/
-def SegReads [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (L : List (BitVec 64 × Nat)) :
+def SegReads [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (L : List (BitVec 64 × Nat)) :
     Prop :=
   ∀ q, (∃ o ∈ L, InRange o.1 o.2 q) → HeapByte Z σ0 m0 q ∨ GotByte q
 
 /-- `ExecuteWithPostM` with its state `σ'` named. -/
-def ExecuteWithEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime)
+def ExecuteWithEnd [Host] (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime)
     (S : Nat) (σ σ' : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
@@ -79,7 +79,7 @@ def ExecuteWithSeg [Host] (K : DataMem → Prop) (S0 : Nat) (Stp : MachineState 
       ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- `ProveExecutionFreedPost` with its state `σ'` named. -/
-def ProveExecutionFreedEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
+def ProveExecutionFreedEnd [Host] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
     (σ σ' : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block))
     (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi

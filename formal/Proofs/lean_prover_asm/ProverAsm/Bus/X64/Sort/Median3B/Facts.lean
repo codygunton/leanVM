@@ -47,14 +47,14 @@ abbrev Elem (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt v len 1 
 
 /-- `median3_rec`'s entry: the three runs' starts in RDI, RSI, RDX, each of `n` (RCX) `≥ 1` pointers of the slice `ps`
 at `v`; the blocks' `offset`s; the slice off the stack, none of it the runtime's. -/
-def Median3BPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat)
+def Median3BPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat)
     (key : Nat → Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ ElemsAt UsizeAt 8 m.dmem v ps ∧ KeysAt σ S m v ps key ∧ 1 ≤ (reg m .rcx).toNat ∧
     (∀ p ∈ [reg m .rdi, reg m .rsi, reg m .rdx], RunAt v ps.length (reg m .rcx).toNat p) ∧
     Regions σ m S [(v, 8 * ps.length)] ∧ CallRule m
 
 /-- `median3_rec`'s return: memory as it was but for the stack, RAX the address of a word of the slice. -/
-def Median3BPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat)
+def Median3BPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat)
     (m m' : MachineData) : Prop :=
   RtPost rt S σ σ (fun _ ↦ False) m m' ∧ Elem v ps.length (reg m' .rax) ∧ m'.df = false
 

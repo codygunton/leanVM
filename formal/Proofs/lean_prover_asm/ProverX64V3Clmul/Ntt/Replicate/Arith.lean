@@ -52,7 +52,7 @@ theorem mul_ofNat (a b : Nat) :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_mul]
 
-variable [Kraken.Labels] {c : Capture} {t : Nat} {env : Env}
+variable [Host] {c : Capture} {t : Nat} {env : Env}
 
 /-- **The copy's destination** is task `t`'s. -/
 theorem eval_dstOf {D L : Sym} (hD : D.eval env = c.dst) (hL : L.eval env = BitVec.ofNat 64 c.msgLen)

@@ -215,7 +215,7 @@ end
 /-! ## Windows -/
 
 section
-variable [Kraken.Labels] {E : Env} {e : Sym} {i : Nat}
+variable [Host] {E : Env} {e : Sym} {i : Nat}
 
 /-- A window's base. -/
 theorem winS_eval (h : e.eval E = BitVec.ofNat 64 i) :
@@ -357,14 +357,14 @@ theorem idx_add {x y : Nat} {a b : BitVec 64} (ha : a = BitVec.ofNat 64 x) (hb :
   rw [ha, hb, BitVec.ofNat_add]
 
 /-- `cmp`/`jne` on two indices. -/
-theorem ne_eval [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+theorem ne_eval [Host] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
     (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by
   show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
   rw [ha, hb, cmp_eq_nat hx hy]
 
 omit [Host] in
-theorem not_eval [Kraken.Labels] {E : Env} {b : SBool} {p : Prop} [Decidable p] (h : b.eval E = decide p) :
+theorem not_eval [Host] {E : Env} {b : SBool} {p : Prop} [Decidable p] (h : b.eval E = decide p) :
     (SBool.not b).eval E = !decide p := by
   show (!b.eval E) = _
   rw [h]

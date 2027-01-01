@@ -24,10 +24,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {σ1 σ2 σ3 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData}
+variable [Host] {c : Fn} {σ1 σ2 σ3 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData}
   {X : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks of a runtime are distinct. -/
 theorem live_nodup {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.Nodup := by
   have hp := h.2.1

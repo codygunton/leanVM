@@ -65,7 +65,7 @@ theorem frame_of (hS : 48 ≤ S) (hst : StackOk m S) :
 
 /-- **A leaf writes only the frame within `[lo, hi)`**: memory outside the frame and the frame
 outside `[lo, hi)` are as before. -/
-theorem frame_keep [Kraken.Labels] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem frame_keep [Host] {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S' : SState}
     (hwf : (cenv m st rs ro vars ret).WFRo) (hm : Match (cenv m st rs ro vars ret) S' st')
     (hnf : NoWrap (stackBelow m 48) 56) {lo hi : Nat} (hb56 : hi ≤ 56) (hb : memIn S' lo hi = true) :

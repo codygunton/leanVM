@@ -45,7 +45,7 @@ def X (c : HCtx) (t : Nat) (fs : List (Nat × Nat × Nat)) : PCtx := ⟨c, t, wo
 
 /-- **The handler's precondition on its path to the loop**: `HandlerPre`, the other copies of the
 program and the pc, the hint's fields (each at most 8 bytes, within its first `n` bytes). -/
-structure OPre [Kraken.Labels] (c : HCtx) (n : Nat) (fs : List (Nat × Nat × Nat)) : Prop
+structure OPre [Host] (c : HCtx) (n : Nat) (fs : List (Nat × Nat × Nat)) : Prop
     extends HandlerPre c where
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
   fields : ∀ f ∈ fs, WordAt c.m0.dmem (c.q + BitVec.ofNat 64 f.1) f.2.1 f.2.2 ∧ f.2.1 ≤ 8 ∧

@@ -54,7 +54,7 @@ def Small (m : MachineData) : Prop := (reg m .rdx).toNat ≤ 2 ^ 34 ∧ (reg m .
 abbrev objs : List (Reg64 × Nat) := [(.rdi, 32)]
 
 /-- The regions of every cut: the frame, the header, the GOT slots. -/
-def rsAll [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def rsAll [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   frameRs 64 objs m0 ++ [(gotAddr "malloc", 8), (gotAddr "memset", 8)]
 
 /-- The function's return, a failed allocation's stop, or, the sizes not small, a stop. -/
@@ -83,7 +83,7 @@ def nbN (s n : Nat) : Nat := ctrlOff s n + n + 16
 def SzOk (s n : Nat) : Prop := s * n ≤ 2 ^ 64 - 16 ∧ nbN s n ≤ 2 ^ 63 - 16
 
 /-- After `malloc`: its result (ghost `21`) null, or a block of `nbN` bytes. -/
-def Ppm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
+def Ppm [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ BkOk (reg m0 .rdx).toNat (g 20).toNat ∧
     SzOk (reg m0 .rsi).toNat (g 20).toNat ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
@@ -110,7 +110,7 @@ def smallB (x : BitVec 64) : BitVec 64 :=
   else BitVec.ofNat 64 4
 
 /-- After `memset`: the block, its control bytes `EMPTY`; the capacity (ghost `22`). -/
-def Ppz [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
+def Ppz [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ BkOk (reg m0 .rdx).toNat (g 20).toNat ∧
     SzOk (reg m0 .rsi).toNat (g 20).toNat ∧ g 21 ≠ 0 ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
@@ -675,7 +675,7 @@ theorem mulhi_nat (x y : BitVec 64) :
   rw [h1, toNat_lt64 hlt]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The branch conditions -/
 

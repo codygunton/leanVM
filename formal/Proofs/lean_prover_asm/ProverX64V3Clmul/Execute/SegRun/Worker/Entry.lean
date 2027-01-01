@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.SegRun.Args (emptyTableLabel emptyGroupLabel)
 abbrev labs : List (Label × Nat) := gotLabs gotSyms ++ [(emptyTable, 32)]
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] {T : Type} (c : Call T) : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE [Host] {T : Type} (c : Call T) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
 /-- At the entry: the entry's state. -/
 def Pe {T : Type} (c : Call T) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
@@ -38,7 +38,7 @@ theorem word_bytes {d : DataMem} {a v : BitVec 64} {o : Nat} (h : WordAt d (a + 
   exact bytes_of_wordAt h i hi
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 theorem entry_regions (c : Call T) :
     entry.regions (gE c) = [(c.fr.base, frameSize + 8), (reg c.m0 .rdi, 8), (gotAddr "malloc", 8),

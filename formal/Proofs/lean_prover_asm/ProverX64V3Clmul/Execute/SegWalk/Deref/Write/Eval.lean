@@ -19,11 +19,11 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt ult_ofNat)
 
 public section
 
-variable [Kraken.Labels] {env : Env} {x : Sym} {k : Nat}
+variable [Host] {env : Env} {x : Sym} {k : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr6 : shiftCount .W64 (BitVec.ofNat 64 6) = 6 := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr6' : shiftCount .W32 (BitVec.ofNat 64 6) = 6 := rfl
 
 /-- **`k / 64`** (`shrq $6`), `k` a word. -/

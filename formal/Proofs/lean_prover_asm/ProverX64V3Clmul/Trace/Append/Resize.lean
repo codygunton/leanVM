@@ -1065,7 +1065,7 @@ theorem and16383_apply {E : Nat} (hE : E < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt hE, show 16383 % 2 ^ 64 % 2 ^ 32 = 2 ^ 14 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-theorem symC_eval [Kraken.Labels] {env : Env} {E : Nat} (hE : E < 2 ^ 64)
+theorem symC_eval [Host] {env : Env} {E : Nat} (hE : E < 2 ^ 64)
     (h : env.load 0 24 8 = BitVec.ofNat 64 E) : symC.eval env = BitVec.ofNat 64 (chunksOf E) := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BinOp.apply .shr .W64 (env.load 0 24 8)
     (BitVec.ofNat 64 14)) (BitVec.ofNat 64 18446744073709551615))

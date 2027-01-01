@@ -22,7 +22,7 @@ open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy bucketAt ctrlLen)
 @[expose] public section
 
 /-- The bytes that the state's facts read. -/
-def Seen [Kraken.Labels] (c : NC) (cur : List Region) (q : BitVec 64) : Prop :=
+def Seen [Host] (c : NC) (cur : List Region) (q : BitVec 64) : Prop :=
   (c.R q ∨ HeapGot q) ∨ InRegions [(c.a.map, 32), (c.a.names, 24), (c.a.pr, 1)] q ∨ InWords cur q
 
 end
@@ -133,7 +133,7 @@ theorem tbl_agree {N : BitVec 64 → Prop} {d d' : DataMem} {a ctrl : BitVec 64}
       rwa [BitVec.add_zero]
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {d d' : DataMem}
+variable [Host] {c : NC} {cur : List Region} {d d' : DataMem}
 
 theorem Held.kept (h : Held c cur d) (hk : Kept d d') : Held c cur d' := ⟨h.own.kept hk, h.pos, h.apart⟩
 

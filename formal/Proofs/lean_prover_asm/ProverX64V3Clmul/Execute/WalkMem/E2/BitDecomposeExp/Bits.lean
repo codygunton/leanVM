@@ -65,7 +65,7 @@ def AtHeap [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (h : 
 /-! ## `bounded_dlog`'s tag -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `None`: the tag's low bit clear. -/
 theorem noneC_eval {r : Option Nat}

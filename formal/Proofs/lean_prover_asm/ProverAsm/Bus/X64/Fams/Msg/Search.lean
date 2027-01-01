@@ -56,7 +56,7 @@ variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : Li
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
-theorem first_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index) (h : 16 * index < 2 ^ 64) :
+theorem first_toNat [Host] {env : Env} (h3 : (env.vars 3).toNat = index) (h : 16 * index < 2 ^ 64) :
     (first.eval env).toNat = 16 * index := by
   show (BinOp.apply .shl .W64 (env.vars 3) 4#64).toNat = _
   rw [shl4, shl4_toNat _ (by rw [h3]; exact h), h3]
@@ -81,7 +81,7 @@ theorem tqm_keep (hpre : FamsPre rt S pairs rows identity values r identityPairs
 
 omit [Host] in
 /-- The second search's runs kept by an edge that keeps ghosts 61 and 62. -/
-theorem sq_var [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {ps : List (Nat × Nat)} {P : BitVec 64}
+theorem sq_var [Host] {σ : List (Nat × Sym)} {env : Env} {ps : List (Nat × Nat)} {P : BitVec 64}
     (h61 : σ.lookup 61 = some (.var 61)) (h62 : σ.lookup 62 = some (.var 62)) (sq : SQ ps P env.vars) :
     SQ ps P (gOf σ env) := by
   rw [SQ, gOf_lookup h61, gOf_lookup h62]; exact sq

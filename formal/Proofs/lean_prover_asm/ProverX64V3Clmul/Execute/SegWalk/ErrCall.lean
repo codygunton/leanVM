@@ -83,7 +83,7 @@ def DirtyN (fb : Nat) (R p : BitVec 64) : Prop :=
 /-- **At the error exit**: RSP `R`, the direction flag clear, R15 kept, the exit's body with the
 fault's tag `t`, memory changed since `z.m0` only in the dirty ranges, the callees' outer memory
 and unmapped bytes. -/
-structure ZOut [Kraken.Labels] (fb : Nat) (z : HCtx) (t : Nat) (d : MachineData) : Prop where
+structure ZOut [Host] (fb : Nat) (z : HCtx) (t : Nat) (d : MachineData) : Prop where
   rsp : rspOf d = z.R
   df : d.df = false
   r15 : reg d .r15 = reg z.m0 .r15
@@ -270,7 +270,7 @@ public section
 
 /-- **A fault already in the frame** at `o(%rsp)` (above the walk's own writes `limErr`), its
 tag `t` at the path's entry: the tag at the call, for `err_spec`'s `htag`. -/
-theorem tag_kept [Kraken.Labels] {fb i ret o : Nat} {S : SState} (hok : CallOk fb i ret o S)
+theorem tag_kept [Host] {fb i ret o : Nat} {S : SState} (hok : CallOk fb i ret o S)
     (ho : 528 + fb ≤ o) (ho2 : o + 4 ≤ 2800) {R : BitVec 64} (hR : 8 ≤ R.toNat)
     (htop : R.toNat + 2800 ≤ 2 ^ 64) {m : MachineData} {t : Nat}
     (hw : WordAt m.dmem (R + BitVec.ofNat 64 o) 4 t) :

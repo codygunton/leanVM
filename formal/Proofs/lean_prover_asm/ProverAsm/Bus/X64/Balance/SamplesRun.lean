@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A block's test: RAX (ghost `j`) and itself, zero or not. -/
-theorem nz_cond [Kraken.Labels] {env : Env} {j : Nat}
+theorem nz_cond [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = false) : env.vars j ≠ 0 := by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low, ext, BitVec.and_self] at h
   simpa using h

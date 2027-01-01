@@ -36,7 +36,7 @@ open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 /-- **What memory holds of the marked pc of `y`**: its `at` entry `atv` at `aA`, its list at `aL`
 with the mark `mk`, the streams' `Vec` (`sp`, `sn`), and the mark's stream at `aS`, its entries'
 slice `e`. -/
-structure MkMem [Kraken.Labels] (c : Ctx) (y : WalkState GPow) (d : DataMem) (mk atv : Nat)
+structure MkMem [Host] (c : Ctx) (y : WalkState GPow) (d : DataMem) (mk atv : Nat)
     (aA aL sp aS : BitVec 64) (sn : Nat) (e : BitVec 64 × Nat) (s : Stream) : Prop where
   mark : interpMark c.plan y.2.1.pc = some mk
   stream : y.2.1.streams[mk]? = some s

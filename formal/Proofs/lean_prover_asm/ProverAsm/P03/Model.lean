@@ -137,7 +137,7 @@ private theorem block_ge (h : P03C e f fs ts X lib hX run site k size top) :
   omega
 
 /-- **PREMISE on the model's library: its names are at the bound functions**, with the base taken from their addresses. -/
-def LibAt [Kraken.Labels] (run : EntryRun) : Prop :=
+def LibAt [Host] (run : EntryRun) : Prop :=
   ∀ l ∈ loaderNames, (run.bound l).getD 0 ≠ 0 → addrOf l = BitVec.ofNat 64 ((run.bound l).getD 0) - BitVec.ofNat 64 run.image.base
 
 /-- A slot in the model: it holds the function, or `0` for a weak name. -/

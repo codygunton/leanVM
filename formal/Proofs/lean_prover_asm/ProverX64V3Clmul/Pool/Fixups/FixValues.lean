@@ -40,7 +40,7 @@ theorem hi_lt {x : Nat} (hx : x < 2 ^ 32) : foldC.toNat * x / 2 ^ 64 < 2 ^ 32 :=
   calc foldC.toNat * x < 2 ^ 64 * 2 ^ 32 := Nat.mul_lt_mul_of_lt_of_lt this hx
     _ = 2 ^ 64 * 2 ^ 32 := rfl
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_hashS {x : Nat} (hrbx : env.regs .rbx = foldC)
     (hk : env.load 1 4 4 = BitVec.ofNat 64 x)
@@ -62,7 +62,7 @@ theorem eval_hashS {x : Nat} (hrbx : env.regs .rbx = foldC)
   rw [Nat.mod_eq_of_lt (show foldC.toNat * x / 2 ^ 64 < 2 ^ 64 by omega), Nat.mod_eq_of_lt hlt,
     Nat.xor_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low half's top 7 bits are `h2`: the high half is below `2 ^ 32`. -/
 theorem h2_eq {x : Nat} (hx : x < 2 ^ 32) :
     (h2 (foldHash x)).toNat = foldC.toNat * x % 2 ^ 64 / 2 ^ 57 := by
@@ -79,12 +79,12 @@ theorem h2_eq {x : Nat} (hx : x < 2 ^ 32) :
   rw [key]
   exact Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ushiftRight' {n : Nat} (x : BitVec n) (s : Nat) :
     (x.ushiftRight s).toNat = x.toNat >>> s :=
   BitVec.toNat_ushiftRight x s
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rep8bv_byte (y : BitVec 8) {t : Nat} (ht : t < 8) :
     (rep8bv y).toNat / 2 ^ (8 * t) % 256 = y.toNat := by
   apply Nat.eq_of_testBit_eq
@@ -189,7 +189,7 @@ theorem eval_kAddr {row dp i : Nat} (h : env.regs .r15 = BitVec.ofNat 64 row) (h
 
 /-! ## The bounds -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ult64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
@@ -211,7 +211,7 @@ theorem rowDead_ne {row nc len o : Nat} (h15 : env.regs .r15 = BitVec.ofNat 64 r
     rw [decide_eq_true hct]
     decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A comparison of a byte's place: the 8-bit values below `256`. -/
 theorem ult8 {a b : Nat} (ha : a < 256) (hb : b < 256) :
     CmpOp.apply .ult .W8 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by

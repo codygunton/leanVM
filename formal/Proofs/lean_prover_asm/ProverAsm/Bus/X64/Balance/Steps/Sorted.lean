@@ -25,7 +25,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq mul_eq envAt_va
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels] {env : Env} {v w : Sym}
+variable [Host] {env : Env} {v w : Sym}
 
 theorem c_eq_t (h : SBool.eval env (.cmp .eq .W64 v w) = true) : v.eval env = w.eval env := by
   simpa [SBool.eval, cmp_eq] using h
@@ -58,7 +58,7 @@ theorem c_le_f (h : SBool.eval env (.or (.cmp .ult .W64 v w) (.cmp .eq .W64 v w)
   obtain ⟨h1, h2⟩ := h
   refine Nat.lt_of_le_of_ne (Nat.le_of_not_lt h1) fun he => h2 (BitVec.eq_of_toNat_eq he.symm)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `addq $-1`'s carry: the word not zero. -/
 theorem addC_m1 (y : BitVec 64) :
     CmpOp.apply .addC .W64 (BitVec.ofNat 64 18446744073709551615) y = !(y == 0) := by
@@ -91,7 +91,7 @@ theorem c_dec_f (h : SBool.eval env (.not (.cmp .addC .W64 (.lit 184467440737095
 abbrev r24 (x : Sym) : Sym :=
   .bin .add .W64 (.bin .mul .W64 x (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 x (.lit 8)) (.lit 2))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem r24_toNat {x : BitVec 64} (hb : x.toNat ≤ 384307168202282325) :
     (BinOp.apply .add .W64 (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8))
       (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2))).toNat = 24 * x.toNat
@@ -101,7 +101,7 @@ theorem r24_toNat {x : BitVec 64} (hb : x.toNat ≤ 384307168202282325) :
     show (BitVec.ofNat 64 24).toNat = 24 from rfl, Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `24 x` is not zero for `x` from 1 to `384307168202282325`. -/
 theorem r24_ne {x : BitVec 64} (h0 : x.toNat ≠ 0) (hb : x.toNat ≤ 384307168202282325) :
     BinOp.apply .add .W64 (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8))
@@ -123,7 +123,7 @@ theorem c_r24_f {x : Sym} (h : SBool.eval env (.not (.cmp .eq .W64 (.bin .and .W
   simp only [Sym.eval, LayoutOf.DyingNext.and_self] at this
   exact r24_ne h0 hb this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Below 2, within `handle_error`'s bound. -/
 theorem le_bound {x : BitVec 64} (h : x.toNat < (BitVec.ofNat 64 2).toNat) : x.toNat ≤ 384307168202282325 := by
   have : (BitVec.ofNat 64 2).toNat = 2 := rfl

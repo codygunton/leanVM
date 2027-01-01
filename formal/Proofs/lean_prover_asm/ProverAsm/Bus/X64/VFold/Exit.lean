@@ -74,7 +74,7 @@ theorem vfoldValue_eq {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   simp only [vEnd, vNOut, ht, dite_true, Vertical.TASK, Nat.min_comm]
   rfl
 
-theorem fix36_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
+theorem fix36_eval [Host] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
     (fix36 n s).eval env = s.eval env := by
   fun_induction fix36 n s with
   | case1 c a b hc ih =>

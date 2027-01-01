@@ -59,7 +59,7 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
 /-- The build's entry state, over the frozen `TraceAt`. Source: `ProverAsm/Contract/Layout/Build.lean`, `BuildPre`, at `eb503720c4`. -/
-def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def BuildPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
@@ -142,7 +142,7 @@ def FillCtxAt (d : DataMem) (c : BitVec 64) (kind : TableKind) (a : FillArgs) : 
     UsizeAt d (off c 88) a.height
 
 /-- The entry state of a table's fill, over the frozen `TraceAt`. Source: `ProverAsm/Contract/Layout/BuildCallees.lean`, `TableFillPre`, at `eb503720c4`. -/
-def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def TableFillPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
     (m : MachineData) : Prop :=
   let ctx := reg m .rsi
@@ -174,7 +174,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m []  -- ro = []: as `TableFillPre`
 
 /-- The invariant of the job of a table's fill, over the frozen `TraceAt`. Source: `ProverAsm/Contract/Layout/BuildCallees.lean`, `FillInv`, at `eb503720c4`. -/
-def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
+def FillInv [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
     (d : DataMem) : Prop :=
   FillEnvAt d kind y a ∧ FillCtxAt d y.ctx kind a ∧
     (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt d' y.ctx kind a) ∧
@@ -209,7 +209,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady DispatchRt)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Contract.Prove.EntryImage
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The linked addresses. **Changed since**: `groups`, where today has `GroupApart g`. Source: `ProverAsm/Contract/Prove/LoadedImage.lean`, `LinkOk`, at `eb503720c4`. -/
 structure LinkOk (I : Image) : Prop where
@@ -306,7 +306,7 @@ open ProverAsm.Contract.Prove.EntryImage
 open Wave0.Runtime
 
 /-- The state at directive 118, frozen words. -/
-def BuildDispatchAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildDispatchAt [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (off : Nat) (hold rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let cell := tb + addrOf workerIdDtpoffLabel
   let low := rspOf m - BitVec.ofNat 64 S
@@ -390,7 +390,7 @@ def P05TableFillReturn [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVe
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame) in
 open ProverX64V3Clmul.Runtime in
 /-- The site where the segments' dispatch starts with no pool, over the frozen `LinkOk`. Source: `ProverX64V3Clmul/Execute/SegRun/Top/ColdWalk.lean`, `ColdSite`, at `eb503720c4`. -/
-structure ColdSite [Kraken.Labels] (I : Image) (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
+structure ColdSite [Host] (I : Image) (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
   cold : ColdAt I c.rt σ tb off line (c.virt d)
   link : ImageLink I tb
   sub : setupImage.Sub I

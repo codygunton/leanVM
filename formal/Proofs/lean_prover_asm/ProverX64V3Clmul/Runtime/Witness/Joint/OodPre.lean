@@ -45,7 +45,7 @@ def frO : List (BitVec 64 × Nat) :=
   [(0x20100140#64, 24), (0x201001E0#64, 40), (0x20100540#64, 24), (0x20100890#64, 168), (0x20100970#64, 16)]
 
 /-- **The state at 3677**, `ood_sample`'s start: R14 the message's word count. -/
-def mOod [Kraken.Labels] [End] (G C : Label → Nat) : MachineData where
+def mOod [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000, r14 := 8 }
   dmem := dT G C esO
 
@@ -77,7 +77,7 @@ theorem slots_apart : ∀ r ∈ frO, ∀ s ∈ rsO, Apart r.1 r.2 s.1 s.2 := by
   decide
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat}
+variable [Host] {G C : Label → Nat} {S : Nat}
 
 theorem ood_args (hF : HostFacts G C) : ArgRegs rsO 0x200F0000 0x20100000 :=
   arg_regs hF ood_place (by unfold Apart; decide)

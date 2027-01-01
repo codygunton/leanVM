@@ -242,17 +242,17 @@ theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData
 /-! ## The memory of the first entry -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 open ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve ProverAsm.Witness.EntryLoaded
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topo_keys : NativeRustc.ElfWitness.labelKey topologyLabel ∉ (proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
     proveImageAll.jumps.map (·.1)))).map NativeRustc.ElfWitness.labelKey := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topo_once : ∀ o ∈ proveImageAll.onces, o.1 = topologyLabel → 16 ≤ o.2 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The image has no byte for the first two words of `TOPOLOGY`. -/
 theorem topo_piece : ∀ q ∈ ImageWindows.pieces proveImageAll, q.label = topologyLabel → 16 ≤ q.off := fun q hq e ↦ by
   have hn : topologyLabel ∉ proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++ proveImageAll.jumps.map (·.1))) :=
@@ -296,14 +296,14 @@ theorem topo_zero (hF : HostFacts G C) : ∀ i < 16, (dP G C).get? (addrOf topol
   rw [hF.data _ hl]
   exact img_before (holds hF) hl (by decide) topo_piece
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem counter_keys : ∀ k ∈ [X64.PoolInit.threadIdCounterLabel].map NativeRustc.ElfWitness.labelKey, k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The counter of the thread ids is a static of the image. -/
 theorem counter_static : ((X64.PoolInit.threadIdCounterLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- It has another window than `TOPOLOGY` and `POOL`. -/
 theorem counter_apart : proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf topologyLabel ∧ proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf poolLabel := by decide +kernel
 
@@ -322,7 +322,7 @@ theorem static_window (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveI
   unfold idxAddr at h1 h2
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bump word of the first entry is at the start of the heap. -/
 theorem heap_first {d : DataMem} {x : Nat} (hi : HeapInv σ0 d x) : x ≤ 0x1fffffe0 := by
   have ho : σ0.own (BitVec.ofNat 64 0x10000010) := (ProverAsm.Runtime.LibcWitness.SetupRun.heapInvS.free _ (by decide) (by decide)).1

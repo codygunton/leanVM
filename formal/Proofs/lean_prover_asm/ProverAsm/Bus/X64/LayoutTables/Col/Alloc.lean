@@ -39,7 +39,7 @@ sym_walk wPost2 := run code (jumpTable code) cuts post2.i post2.S
 
 
 /-- At `blk1`: the key's buffer of 8 bytes at ghost 21, the new live block. -/
-def PB1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PB1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧
     σ1.live = (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 21) 8
 
@@ -58,7 +58,7 @@ def P2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVe
           (g 22).toNat % 8 = 0))
 
 /-- At `blk2`: the key's buffer and the leaf, the new live blocks. -/
-def PB2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PB2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ (g 22).toNat % 8 = 0 ∧
     ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat ∧
     ∃ σ2, RtOk rt σ0 m0 σ2 d ∧ NewBlk σ0 m0 σ2 d (g 21) 8 ∧ NewBlk σ0 m0 σ2 d (g 22) 544 ∧

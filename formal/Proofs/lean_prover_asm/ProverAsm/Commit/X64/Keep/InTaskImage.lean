@@ -22,7 +22,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
 
 /-- **`IN_TASK`'s byte `it` is off the vtables' `call` slots** (needed with two threads or more) **and off
 `transform`'s tables.** -/
-structure InTaskImage [Kraken.Labels] (T : Nat) (it : BitVec 64) : Prop where
+structure InTaskImage [Host] (T : Nat) (it : BitVec 64) : Prop where
   vtables : 2 ≤ T → ∀ v ∈ transformVtables, ¬ InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 it
   tables : ∀ t ∈ transformTables, ¬ InRange (addrOf t.1) t.2.length it
 

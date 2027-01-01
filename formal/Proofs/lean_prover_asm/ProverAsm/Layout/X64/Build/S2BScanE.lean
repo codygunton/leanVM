@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the sort** (`cSort`): the pairs all the placed columns in column order, two or more, in a block. -/
 def XSort (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)

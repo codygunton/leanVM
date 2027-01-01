@@ -273,13 +273,13 @@ def gsG' : List Nat := gctxG ++ [1020]
 /-- The ghosts the group's facts read. -/
 def gsG : List Nat := gsG' ++ [1012, 1076]
 
-theorem gsG'_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem gsG'_keep [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : gsG'.all (fun j => sv σl j == .var j) = true) (env : Env) :
     ∀ j ∈ gsG', gOf (sigmaOf A B Sy) env j = env.vars j := fun j hj => by
   rw [gOf_sv hσ, beq_iff_eq.mp (List.all_eq_true.mp h j hj)]
   rfl
 
-theorem gsG_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem gsG_keep [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : gsG.all (fun j => sv σl j == .var j) = true) (env : Env) :
     ∀ j ∈ gsG, gOf (sigmaOf A B Sy) env j = env.vars j := fun j hj => by
   rw [gOf_sv hσ, beq_iff_eq.mp (List.all_eq_true.mp h j hj)]
@@ -555,7 +555,7 @@ theorem regs78 {B : Cut2} {j7 j8 : Nat} (hrs : B.rs = rsF ++ [(j7, 88), (j8, 88)
     · exact absurd rfl hne
 
 /-- `48 x`, as the code computes it. -/
-theorem nbytes_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
+theorem nbytes_eval [Host] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
     (hn : 48 * n < 2 ^ 64) :
     (nbytes x).eval env = BitVec.ofNat 64 (48 * n) := by
   show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (x.eval env) (BitVec.ofNat 64 4))
@@ -568,7 +568,7 @@ theorem nbytes_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval
   omega
 
 /-- **A `LeafBlock`'s fields, loaded** through region `r` at it. -/
-theorem lb_loads [Kraken.Labels] {env : Env} {r : Nat} {tp : BitVec 64} {b : LeafBlock}
+theorem lb_loads [Host] {env : Env} {r : Nat} {tp : BitVec 64} {b : LeafBlock}
     (h : LeafBlockAt env.mem0 (env.base r) tp b) :
     env.load r 8 8 = tp ∧ env.load r 16 8 = BitVec.ofNat 64 b.terms.size ∧
       env.load r 24 8 = BitVec.ofNat 64 b.side ∧ env.load r 32 8 = BitVec.ofNat 64 b.offset ∧
@@ -585,7 +585,7 @@ theorem lb_loads [Kraken.Labels] {env : Env} {r : Nat} {tp : BitVec 64} {b : Lea
   rw [load_usize htp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- A condition `x & x = 0`: `x` is zero. -/
-theorem c_and_eq [Kraken.Labels] {env : Env} {v : Sym} (h : (Sym.bin .and .W64 v v).eval env = (Sym.lit 0).eval env) :
+theorem c_and_eq [Host] {env : Env} {v : Sym} (h : (Sym.bin .and .W64 v v).eval env = (Sym.lit 0).eval env) :
     v.eval env = 0 := by
   have e : (Sym.bin .and .W64 v v).eval env = v.eval env := and_self _
   rw [e] at h

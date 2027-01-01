@@ -32,7 +32,7 @@ open ProverAsm.Statement (SliceAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The run's blocks at `c883`, the folds' blocks `tns`. -/
 def blkF (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 64 × BitVec 64)) : List Region :=
@@ -107,9 +107,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `MidK` reads only ghosts below `100` but `82`. -/
 theorem MidK.congr82 (h : MidK c g d) (e : ∀ i < 122, i ≠ 82 → g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide) (by decide); have e31 := e 31 (by decide) (by decide)
@@ -123,7 +123,7 @@ theorem MidK.congr82 (h : MidK c g d) (e : ∀ i < 122, i ≠ 82 → g' i = g i)
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk702_congr82 (e : ∀ i < 122, i ≠ 82 → g' i = g i) : blk702 c g' = blk702 c g := by
   simp only [blk702, keptBl, segBl, e 35 (by decide) (by decide), e 36 (by decide) (by decide),
     e 38 (by decide) (by decide), e 43 (by decide) (by decide), e 51 (by decide) (by decide),
@@ -131,17 +131,17 @@ theorem blk702_congr82 (e : ∀ i < 122, i ≠ 82 → g' i = g i) : blk702 c g' 
     e 100 (by decide) (by decide), e 101 (by decide) (by decide), e 103 (by decide) (by decide),
     e 104 (by decide) (by decide), e 105 (by decide) (by decide), e 106 (by decide) (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotsBuf_congr82 (e : ∀ i < 122, i ≠ 82 → g' i = g i) : slotsBuf g' = slotsBuf g := by
   funext k
   simp only [slotsBuf, e 103 (by decide) (by decide), e 105 (by decide) (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blkF_congr {tns : List (BitVec 64 × BitVec 64)} (e : ∀ i < 122, i ≠ 82 → g' i = g i) :
     blkF c g' tns = blkF c g tns := by
   simp only [blkF, blk702_congr82 e, e 107 (by decide) (by decide), e 108 (by decide) (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FoldsT.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsT c g tns d)
     (e : ∀ i < 122, i ≠ 82 → g' i = g i) : FoldsT c g' tns d := by
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -183,10 +183,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
   {tns : List (BitVec 64 × BitVec 64)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The folds across a change of memory** that keeps the run's blocks at `c883`. -/
 theorem FoldsT.keep (h : FoldsT c g tns d) (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem) :
     FoldsT c g tns d' := by

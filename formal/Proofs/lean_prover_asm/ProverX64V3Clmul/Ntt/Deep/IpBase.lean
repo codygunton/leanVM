@@ -147,7 +147,7 @@ theorem Frame.move (h : Frame ws m0 d) (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + 8
     exact e.trans (h.ret j hj)
 
 /-- A word of the frame, as a walk loads it. -/
-theorem Frame.load [Kraken.Labels] {env : Env} (h : Frame ws m0 env.mem0) (hb : env.base 0 = fr m0 0) {o : Nat}
+theorem Frame.load [Host] {env : Env} (h : Frame ws m0 env.mem0) (hb : env.base 0 = fr m0 0) {o : Nat}
     {v : BitVec 64} (hw : (o, v) ∈ ws) : env.load 0 o 8 = v := by
   have e : env.load 0 o 8 = BitVec.ofNat 64 v.toNat := ProverX64V3Clmul.Trace.eval_load (by
     have e := h.words _ hw

@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A byte that nobody but the pool changes.** -/
-structure Safe [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (q : BitVec 64) :
+structure Safe [Host] (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (q : BitVec 64) :
     Prop where
   rt : ¬RtMem σ0 T sc.lines m0.dmem q
   stack : ¬scratchRet m0 S q

@@ -48,7 +48,7 @@ abbrev L : Lay where
 /-- **The drop's precondition**: `Pre` for the `len` slots left at `p` in the buffer `buf`, the
 iterator's buffer, current pointer and end (`p + 128 len`) at bytes 0, 8 and 24, and each slot's
 words. -/
-structure MapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (buf p cap0 : BitVec 64)
+structure MapPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (buf p cap0 : BitVec 64)
     (len nOut : Nat) (xs : Nat → PartSlot) (m : MachineData) : Prop
     extends Pre L rt S σ cap0 buf p len nOut (fun i ↦ (xs i).blocks) m where
   wbuf : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 0) buf

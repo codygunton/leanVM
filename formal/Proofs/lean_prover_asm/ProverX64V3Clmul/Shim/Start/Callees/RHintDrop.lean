@@ -38,7 +38,7 @@ abbrev rF : Fr := ⟨0, 0, []⟩
 abbrev jtA [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LJTI12_0").toBitVec
 
 /-- `free`'s GOT slot. -/
-abbrev got [Kraken.Labels] : Blk := (gotAddr "free", 8)
+abbrev got [Host] : Blk := (gotAddr "free", 8)
 
 /-- The drop's objects: the `RHint`'s 40 bytes and the jump table. -/
 abbrev objs [Kraken.Labels] (e : BitVec 64) : List Blk := [(e, 40), (jtA, 64)]
@@ -191,7 +191,7 @@ theorem wfN (V : Pre rF rt S σ (objs e) all m0) {d : List Blk} {m : MachineData
 
 omit [Host] in
 /-- `eS` at a state with RSP the entry's, RDI the `RHint`, its tag below 16, `free`'s GOT slot. -/
-theorem m_e [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
+theorem m_e [Host] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
     (hdi : reg m .rdi = e) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) (ret : BitVec 64) :

@@ -64,7 +64,7 @@ def Spl (c : Call) (a : BitVec 64) (d : MachineData) : Prop :=
   ∀ i < c.blk, d.dmem.get? (a + BitVec.ofNat 64 i) = (spliced c.prior c.lanes (2 * c.cc.val))[i]?
 
 /-- **`PlaceValueSpec`'s postcondition** of the call `c`. -/
-def Post [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
+def Post [Host] (c : Call) (m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ (σ' : RtState) (hv : VecHdr), let ws := placeValue c.prior c.lanes c.cc
     RtPost c.rt c.T c.σ σ' (InRange (reg c.m0 .rdi) placedBytes) c.m0 m' ∧
     NotOwned σ' [(reg c.m0 .rdi, placedBytes)] ∧ VecHdrAt m'.dmem (reg c.m0 .rdi) hv ws.length ∧
@@ -75,16 +75,16 @@ def Post [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
     HoleKept c.m0 m'
 
 /-- **The process ends at `raw_vec::handle_error`**, with a layout's alignment in RDI. -/
-def Aborts [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0
+def Aborts [Host] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0
 
 /-- The return `PlaceValueSpec` asks for, or an allocation failure. -/
-def Q [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
+def Q [Host] (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Post c st.data) ∨ c.E.Stp st ∧ Aborts st
 
 /-- At the entry: the entry's state. -/
 def Pe (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- After the first `malloc`. -/
 structure Pa (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -192,9 +192,9 @@ theorem priorBytes_limb (prior : List (K × K)) {k t : Nat} (hk : k < 2 * prior.
   · rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), h1, show 8 * 1 + t - 8 = t by omega]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The executor's load** of the 8 bytes whose bytes are `x`'s. -/
 theorem load_of_bytes {env : Env} {r o : Nat} {x : BitVec 64}
     (h : ∀ t < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (o + t)) = some (Sym.byteOf x t)) :
@@ -211,7 +211,7 @@ theorem load_of_bytes {env : Env} {r o : Nat} {x : BitVec 64}
   have := x.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A limb of the copy**: where region `r` holds `prior`'s bytes, its word `k` is limb `k`. -/
 theorem load_limb {c : Call} {env : Env} {r : Nat}
     (h : ∀ i < c.blk, env.mem0.get? (env.base r + BitVec.ofNat 64 i) = (priorBytes c.prior)[i]?)
@@ -234,20 +234,20 @@ theorem placeFillsOf_eq (prior : List (K × K)) (c : Fin 8) (h : prior.length = 
     interval_cases c <;> first | rfl | (simp only [nOf] at h; omega)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toBitVec_and_ofNat (x : UInt64) (m : Nat) :
     (x &&& UInt64.ofNat m).toBitVec = BitVec.ofNat 64 m &&& x.toBitVec := by
   rw [UInt64.toBitVec_and, BitVec.and_comm]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `byteMask lo hi` is the mask of the bytes `[lo, hi)` (`maskN`). -/
 theorem byteMask_eq : ∀ lo < 9, ∀ hi < 9, lo ≤ hi → byteMask lo hi = UInt64.ofNat (maskN lo hi) := by
   decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_byteMask (x : UInt64) {lo hi : Nat} (hlo : lo ≤ hi) (hhi : hi ≤ 8) :
     (x &&& byteMask lo hi).toBitVec = BitVec.ofNat 64 (maskN lo hi) &&& x.toBitVec := by
   rw [byteMask_eq lo (by omega) hi (by omega) hlo, toBitVec_and_ofNat]
@@ -305,7 +305,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The runtime at the entry. -/
 theorem Entry.rtNow {c : Call} (he : Entry c) : RtNow c c.σ [] c.m0 :=

@@ -34,7 +34,7 @@ inductive Val where
   deriving DecidableEq
 
 /-- The value, the start's state being `m`. -/
-def Val.at [Kraken.Labels] (m : MachineData) (ps : BitVec 64) : Val → BitVec 64
+def Val.at [Host] (m : MachineData) (ps : BitVec 64) : Val → BitVec 64
   | .ps => ps
   | .own r => reg m r
   | .frame o => frameAt m o
@@ -61,7 +61,7 @@ def ScalarsSite.site (s : ScalarsSite) : Site where
   keep := []
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The state before the first call**: the frame, the stack, the runtime and the `ProverState` (`SiteAt`); the
 registers as `start` says; the round constants none of the runtime's; the scalars `xs` in the frame at the offsets `os`.

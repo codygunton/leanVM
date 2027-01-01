@@ -54,13 +54,13 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 /-- **What P1's first buffers read of the program**: the ops' length `nc` at `16` and the hint map's
 items `h` at `96`, `4 nc` without overflow, `32 h` within `Layout::array`'s bound for an alignment
 of `8`. -/
-structure Entry1 [Kraken.Labels] (c : Call) (nc h : Nat) : Prop where
+structure Entry1 [Host] (c : Call) (nc h : Nat) : Prop where
   code : WordAt c.m0.dmem (c.prog + 16#64) 8 nc
   codeLt : 4 * nc < 2 ^ 64
   hints : WordAt c.m0.dmem (c.prog + 96#64) 8 h
   hintsFit : 32 * h ≤ 2 ^ 63 - 8
 
-theorem Entry1.hintsLt [Kraken.Labels] {c : Call} {nc h : Nat} (he1 : Entry1 c nc h) :
+theorem Entry1.hintsLt [Host] {c : Call} {nc h : Nat} (he1 : Entry1 c nc h) :
     32 * h < 2 ^ 64 := by
   have := he1.hintsFit
   omega

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Hints (DlogTableAt GPowHdr TableMem tableLabel tableBytes 
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Two states of the shared memory at the same time**, their bytes apart: a call may write one and leave the other. -/
 @[expose] def _root_.ProverAsm.Runtime.Shared.and (S₁ S₂ : Shared) : Shared where
@@ -43,7 +43,7 @@ variable [Kraken.Labels]
       S₂.step h2 ht hl (fun p hp ↦ hs p (i2 p hp)) (fun p hp ↦ ho p (i2 p hp))
         (fun b hb hm ↦ hk b hb (sub i2 hm)) fun b hb ↦ (hn b hb).imp_right fun h hm ↦ h (sub i2 hm), ha, hH⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem babyTable_inv : babyTable.Inv := by
   rw [babyTable_def]
   exact (GPow.dense_spec (by rw [maxIndex_eq]; omega)).1

@@ -75,7 +75,7 @@ theorem stOk2 : stOk cdG st2 = true := by decide
 
 omit [Host] in
 theorem keep_lookup {σ : List (Nat × Sym)} (hk : (List.range 24).all (fun j => σ.lookup (20 + j) == some (.var (20 + j))) = true)
-    {env : Env} {j : Nat} (h1 : 20 ≤ j) (h2 : j < 44) [Kraken.Labels] : gOf σ env j = env.vars j := by
+    {env : Env} {j : Nat} (h1 : 20 ≤ j) (h2 : j < 44) [Host] : gOf σ env j = env.vars j := by
   have := List.all_eq_true.mp hk (j - 20) (List.mem_range.mpr (by omega))
   rw [show 20 + (j - 20) = j by omega, beq_iff_eq] at this
   rw [gOf_lookup this]

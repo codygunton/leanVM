@@ -288,7 +288,7 @@ theorem to_read (hC : Ctx 608 S [] σ0 m0) (hW : ArmPre rt S σ0 N n ps xs w m0)
 
 omit [Host] in
 /-- An address at 8 times a count. -/
-theorem addr8 [Kraken.Labels] {env : Env} {a b : Sym} {x : BitVec 64} {i : Nat} (ha : a.eval env = x)
+theorem addr8 [Host] {env : Env} {a b : Sym} {x : BitVec 64} {i : Nat} (ha : a.eval env = x)
     (hb : b.eval env = BitVec.ofNat 64 i) :
     (Sym.bin .add .W64 a (.bin .mul .W64 b (.lit 8))).eval env = off x (8 * i) := by
   show BinOp.apply .add .W64 (a.eval env) ((Sym.bin .mul .W64 b (.lit 8)).eval env) = _

@@ -85,7 +85,7 @@ theorem laneSym_eq : ∀ i < 25, ∀ j < 4, laneSym (4 * i + j) = match Full.inL
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A lane in `backC`'s atoms** is the machine's. -/
 theorem laneSym_eval {E : Env} {d : MachineData} (hmem : E.mem0 = d.dmem)

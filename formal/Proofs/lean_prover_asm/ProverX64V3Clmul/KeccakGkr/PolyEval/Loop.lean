@@ -51,7 +51,7 @@ structure AtM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
 
 /-- **After `byte_sums`** (`b17`), chunk `c` on the weights `w` (`s^(8 c + i)`): R14 `n`, the
 frame's table entry `b`'s limb `j` at `400 + 24 b + 8 j`. -/
-structure AtT [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure AtT [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (buf : BitVec 64) (c : Nat) (w : Nat → F192)
     (d : MachineData) : Prop where
   I : In rt S σ s m0 pbuf σc d
@@ -132,7 +132,7 @@ theorem toE_table {s : F192} {N c : Nat} (hc : c < N) {w : Nat → F192}
   simp only []
   rw [hw i hi, ProverAsm.Model.KeccakGkr.Clmul.powers_getD _ (by omega)]
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
 
 /-! ## The chunk's scratch in the frame -/
 
@@ -174,7 +174,7 @@ theorem not_scr_fw' (P : PolyEvalPre rt S σ s m0) {o : Nat} (ho : o < 6600)
 
 variable {pbuf buf : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of table `k < c`'s entry `b`. -/
 theorem tab_byte {c k b i : Nat} (hc : 6144 * c < 2 ^ 64) (hk : k < c) (hb : b < 256) (hi : i < 24) :
     InRange buf (6144 * c) (buf + BitVec.ofNat 64 (6144 * k + 24 * b) + BitVec.ofNat 64 i) := by
@@ -202,7 +202,7 @@ theorem BufOk.not_stack (P : PolyEvalPre rt S σ s m0) (hb : BufOk σ m0 pbuf bu
     rw [inRange_eq h'] at hp
     exact not_fresh_stack P hp (hb.2 _ h')
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An `F192` from its three limbs' words. -/
 theorem F192At.of_limbs {dd : DataMem} {a : BitVec 64} {e : F192}
     (h : ∀ j < 3, KeccakF.WordAt dd (a + BitVec.ofNat 64 (8 * j)) (limb e j)) : F192At dd a e := by
@@ -210,7 +210,7 @@ theorem F192At.of_limbs {dd : DataMem} {a : BitVec 64} {e : F192}
   simp only [Nat.mul_zero, BitVec.add_zero] at h0
   exact ⟨h0, h 1 (by omega), h 2 (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An `F192`'s limb `j`. -/
 theorem F192At.limb_at {dd : DataMem} {a : BitVec 64} {e : F192} (h : F192At dd a e) {j : Nat}
     (hj : j < 3) : KeccakF.WordAt dd (a + BitVec.ofNat 64 (8 * j)) (limb e j) := by
@@ -243,7 +243,7 @@ theorem upTo_frame (P : PolyEvalPre rt S σ s m0) {c c' : MachineData} (hf0 : Fr
     · exact (hX _ hp).2 l hl i hi rfl
     · exact not_got P (hsr _ hp) l hl i hi rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte `UpToScratch`'s result holds off the scratch stack. -/
 theorem upTo_bytes {c c' : MachineData} {Q : MachineData → MachineData → Prop}
     (hup : UpToScratch S Q c c') {a : BitVec 64} {bs : List UInt8}
@@ -252,7 +252,7 @@ theorem upTo_bytes {c c' : MachineData} {Q : MachineData → MachineData → Pro
   obtain ⟨⟨dd, hQ, hdd⟩, -⟩ := hup
   exact BytesAt.of_same (hq _ hQ) fun i hi ↦ hdd _ (hns i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The registers `UpToScratch`'s result keeps. -/
 theorem upTo_saved {c c' : MachineData} {Q : MachineData → MachineData → Prop}
     (hup : UpToScratch S Q c c') (hq : ∀ m', Q c m' → Saved c m') :

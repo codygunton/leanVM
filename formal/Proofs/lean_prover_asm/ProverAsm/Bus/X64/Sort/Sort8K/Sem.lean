@@ -34,11 +34,11 @@ def CopyW (S : SState) (r o : Nat) (src : Env → Nat × Nat) : Prop :=
     ∀ [Kraken.Labels] (E : Env), v.eval E = E.load (src E).1 ((src E).2 + 8 * w) 8
 
 /-- The ghosts' value that the cut's aliases say. -/
-def AlIn [Kraken.Labels] (c : Cut2) (E : Env) : Prop :=
+def AlIn [Host] (c : Cut2) (E : Env) : Prop :=
   ∀ q ∈ c.aliases, q.1.eval E = E.base q.2.1 + BitVec.ofInt 64 q.2.2
 
 /-- The cut's aliases, as a `Match` with its state has them. -/
-def AlHyp [Kraken.Labels] (c : Cut2) (E : Env) : Prop :=
+def AlHyp [Host] (c : Cut2) (E : Env) : Prop :=
   ∀ x r o, c.S.aliases.lookup x = some (r, o) → x.eval E = E.base r + BitVec.ofInt 64 o
 
 section
@@ -101,7 +101,7 @@ def m0f (E : Env) : Bool := lt (elAt E 1 (E.vars 22).toNat) (elAt E 3 0)
 def m0b (E : Env) : Bool := lt (elAt E 1 (E.vars 23).toNat) (elAt E 3 48)
 
 /-- The pointers after the first step from each end, the scratch region 3. -/
-def SigM1 [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) : Prop :=
+def SigM1 [Host] (σ : List (Nat × Sym)) (E : Env) : Prop :=
   gOf σ E 26 = E.base 3 + BitVec.ofNat 64 (16 * (!m0f lt E).toNat) ∧
     gOf σ E 27 = E.base 3 + BitVec.ofNat 64 (64 + 16 * (m0f lt E).toNat) ∧
     gOf σ E 28 = E.base 3 + BitVec.ofNat 64 48 - BitVec.ofNat 64 (16 * (m0b lt E).toNat) ∧
@@ -154,7 +154,7 @@ structure Sem {s : Shape} (W : Walks s) where
   lt : Nat × Nat → Nat × Nat → Bool
   Le : Nat × Nat → Nat × Nat → Prop
   hlt : LtOf lt Le
-  sigA0 : ∀ [Kraken.Labels] (E : Env), SigA lt (W.σA 0) E 0
+  sigA0 : ∀ [Host] (E : Env), SigA lt (W.σA 0) E 0
   sigA4 : ∀ [Kraken.Labels] (E : Env), SigA lt (W.σA 64) E 4
   sigB0 : ∀ [Kraken.Labels] (E : Env), SigB lt (W.σB 0) E 0
   sigB4 : ∀ [Kraken.Labels] (E : Env), SigB lt (W.σB 64) E 4

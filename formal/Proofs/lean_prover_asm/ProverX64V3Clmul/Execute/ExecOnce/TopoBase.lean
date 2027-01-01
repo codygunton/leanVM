@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Shim.ExecuteWith (OnceLeft)
 
 public section
 
-variable [Kraken.Labels] {V : ExecVocab} {b : Bool} {Trace Block : Type} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {b : Bool} {Trace Block : Type} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop}
   {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
 
 /-- **What a call of `execute_once` left, without the fact.** -/

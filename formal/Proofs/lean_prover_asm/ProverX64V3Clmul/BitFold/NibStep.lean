@@ -32,7 +32,7 @@ theorem gC_rax26 [Kraken.Labels] {env : Env} {d : MachineData} {i : Nat} (hi : i
   simp [gC, sv, show (26 == i) = false from by simpa using Ne.symm hi]
   rfl
 
-theorem eval_nibsSym [Kraken.Labels] (env : Env) (h : (env.vars 3).toNat < 1025) :
+theorem eval_nibsSym [Host] (env : Env) (h : (env.vars 3).toNat < 1025) :
     (nibsSym.eval env).toNat = 192 * (env.vars 3).toNat := by
   show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.vars 3) (BitVec.ofNat 64 6))
     (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.vars 3) (BitVec.ofNat 64 6))

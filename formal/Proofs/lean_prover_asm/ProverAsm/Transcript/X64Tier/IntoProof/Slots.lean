@@ -66,7 +66,7 @@ theorem eq_of_add_eq_zero {b : BitVec 64} {n j : Nat} (hb : b ≠ 0) (hnw : NoWr
   · omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 

@@ -22,7 +22,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs B R take give : List Topo.Blk} {G : BitVec 64 → Prop}
 
 /-- **A byte a call leaves alone**: data memory that is neither the runtime's nor on the call's stack, not written for the

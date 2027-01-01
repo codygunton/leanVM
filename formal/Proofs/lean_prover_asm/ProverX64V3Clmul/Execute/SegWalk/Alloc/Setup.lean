@@ -44,7 +44,7 @@ def gE [Kraken.Labels] (c : HCtx) (ptr nf : Nat) (j : Nat) : BitVec 64 :=
   else if j = 47 then reg c.m0 .rbp else 0
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (c : HCtx) (ptr size nf : Nat) (g : Nat → BitVec 64) : Prop where
   base : g 17 = c.R - 8#64
   sa : g 20 = c.sa
   ga : g 22 = c.ga

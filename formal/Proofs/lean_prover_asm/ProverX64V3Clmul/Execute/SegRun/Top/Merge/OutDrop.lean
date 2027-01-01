@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Hints (inRange_off0)
 public section
 
 /-- **The drop's precondition**: the output's blocks `bl` in the order of the drop, `bl'`. -/
-theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 → Prop}
+theorem outDrop_pre [Host] {rt : Runtime} {S : Nat} {reads : BitVec 64 → Prop}
     {entries : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} {σ : RtState} {g : SegOut} {bl : List Region}
     {m : MachineData} (h : RtPre rt S σ m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       (SegWalk.Kit.workerKit reads entries).Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
@@ -73,7 +73,7 @@ theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 
     exact ⟨b, hz.mem_iff.2 (by simp only [List.mem_append]; exact .inr (.inr (.inr (.inl hb)))), h⟩
 
 /-- **The drop's postcondition**, by the output's blocks. -/
-theorem outDrop_post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {bl bl' : List Region} {m m' : MachineData} (hrt : RtPre rt S σ m)
+theorem outDrop_post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {bl bl' : List Region} {m m' : MachineData} (hrt : RtPre rt S σ m)
     (hp : bl'.Perm bl) (hin : InBlocks bl' = InRegions bl) (h : GluePost rt S σ bl' m m' ∧ HoleKept m m') :
     ∃ σ', RtPostRel rt S σ σ' (InRegions bl) (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false ∧ HoleKept m m' := by
   obtain ⟨⟨σ', hpost, hlive, hdf'⟩, hhole⟩ := h

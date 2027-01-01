@@ -30,7 +30,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **The end of the run**: back at the entry's return address, RSP `8` up, `MemCallPost` with the
 `Mem` `x'`, the new blocks `eb`, the result `ret`. -/
-def Fin [Kraken.Labels] (c : SCtx) (x' : Mem GPow) (eb : List Region)
+def Fin [Host] (c : SCtx) (x' : Mem GPow) (eb : List Region)
     (ret : MemHdrs → MachineData → Prop) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     MemCallPost c.rt c.T c.σ0 c.ma c.hm0 c.x0 c.tb0 x' (InRange c.out errBytes) eb ret c.m0 st.data
@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
   {σ' : RtState} {G : BitVec 64 → Prop}
 
 /-- **A byte of the call's stack at or above a callee's RSP** keeps its value across the callee's

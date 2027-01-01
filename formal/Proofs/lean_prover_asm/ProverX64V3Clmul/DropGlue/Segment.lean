@@ -69,7 +69,7 @@ theorem shl_apply {s : Nat} (hs : shiftCount .W64 (BitVec.ofNat 64 s) = s) (x : 
     Nat.mul_mod_mod]
 
 section
-variable [Kraken.Labels] {env : Env} {m : Nat}
+variable [Host] {env : Env} {m : Nat}
 
 theorem seedZ_eval (h : env.regs .rcx = BitVec.ofNat 64 m) (hm : 40 * m < 2 ^ 64) :
     seedZ.eval env = BitVec.ofNat 64 (40 * m / 16 * 16) := by

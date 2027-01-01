@@ -44,7 +44,7 @@ theorem mem_need127 {T Te : CutT} (h : ∀ w ∈ need127 T, w ∈ Te.words) {w :
   · exact List.mem_append_right _ hw
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A variable word of a template as memory, its variable's value. -/
 theorem var_wordAt {L : Layout} {T : CutT} {V : Nat → BitVec 64} {m : MachineData} (h : AtCut L T V m)
@@ -156,7 +156,7 @@ theorem wordAt_apart {F box : BitVec 64} {d0 d : DataMem} (hs : SKept F box d0 d
     rw [addr_add]; exact skept_apart hs hFN hbN hbl h1 h2 (by omega)
 
 /-- A literal word's bytes, from the word. -/
-theorem lit_bytes [Kraken.Labels] {env : Env} {d : DataMem} {F : BitVec 64} {o n x : Nat}
+theorem lit_bytes [Host] {env : Env} {d : DataMem} {F : BitVec 64} {o n x : Nat}
     (h : WordAt d (F + BitVec.ofNat 64 o) n x) (hx : x < 2 ^ 64) :
     ∀ i < n, d.get? (F + BitVec.ofNat 64 (o + i)) = some (byteOf ((Sym.lit x).eval env) i) :=
   fun _ hi ↦ by rw [← addr_add]; exact byte_wordAt h hx hi

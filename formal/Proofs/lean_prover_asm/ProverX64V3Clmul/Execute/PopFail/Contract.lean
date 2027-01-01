@@ -43,7 +43,7 @@ entry at the stream's cursor, if any, a `Vec<F192>` on `rd` (`EntryVecAt`: its l
 the code compares with `len`, the model entry's length); the stream's name on `rd`
 (`StreamNameIn`); `Stream::pop`'s three templates (`PopTemplatesAt`); every byte of `rd` data
 memory, none of the runtime's, off the call's stack and apart from the result. -/
-def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
+def PopFailPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
     (e : BitVec 64 × Nat) (len : Nat) (rd : BitVec 64 → Prop) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     OutOk σ m S (reg m .rdi) faultBytes ∧ StreamAt m.dmem (reg m .rsi) e st ∧
@@ -57,7 +57,7 @@ def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Str
 /-- **The entry at the cursor has its model length in memory**: under `PopFailPre`, the length
 word of the entry's `Vec` (at `16`, which `Stream::pop` compares with `len`) is the model entry's
 length, so the code takes the failing path exactly when the model's pop fails. -/
-theorem PopFailPre.entryLen [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {st : Stream}
+theorem PopFailPre.entryLen [Host] {rt : Runtime} {S : Nat} {σ : RtState} {st : Stream}
     {e : BitVec 64 × Nat} {len : Nat} {rd : BitVec 64 → Prop} {m : MachineData}
     (h : PopFailPre rt S σ st e len rd m) {ents : Array (List LeanVM.Parameters.E)}
     (he : st.entries = some ents) (hn : st.next < ents.size) :
@@ -83,7 +83,7 @@ def PopFailHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f :
 
 /-- **The bytes of the run `E` that the failing call takes**, the runtime in `σ`: its stack, the result's 72 bytes, the reads `rd`, the
 templates. -/
-structure PopIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (rd : BitVec 64 → Prop) (m : MachineData) : Prop where
+structure PopIn [Host] (E : RunCfg) (S : Nat) (σ : RtState) (rd : BitVec 64 → Prop) (m : MachineData) : Prop where
   stk : E.OnStk S m
   out : Owns E (InRange (reg m .rdi) faultBytes)
   rd : ∀ q, rd q → RdLive E σ q

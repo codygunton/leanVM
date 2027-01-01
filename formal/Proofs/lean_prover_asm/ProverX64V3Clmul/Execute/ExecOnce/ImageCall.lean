@@ -23,7 +23,7 @@ open ProverAsm.Contract.Prove.EntryImage
 
 public section
 
-theorem cov_labs [Kraken.Labels] : ∀ r ∈ (labRs : List Region), Cov r := by
+theorem cov_labs [Host] : ∀ r ∈ (labRs : List Region), Cov r := by
   unfold labRs
   simp only [List.forall_mem_cons]
   exact ⟨cov_label (by decide +kernel), cov_label (by decide +kernel), fun _ h ↦ absurd h List.not_mem_nil⟩

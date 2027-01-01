@@ -34,7 +34,7 @@ open ProverX64V3Clmul
 - `tables`: no buffer of `TABLES` is the program's block or one of the layout's;
 - `layout`: no block of the layout is one that the build frees;
 - `threads`: a worker's thread-local bytes are off what the image fixes. -/
-structure WindowRest [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs)
+structure WindowRest [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs)
     (m : MachineData) : Prop where
   image : WideImage S σ tb tlsOff m
   link : BuildLink
@@ -58,15 +58,15 @@ end
 public section
 
 /-- `BuildRest` has it. -/
-theorem _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest.window [Kraken.Labels] {S : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {a : BuildArgs} {m : MachineData}
+theorem _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest.window [Host] {S : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {a : BuildArgs} {m : MachineData}
     (R : BuildRest S σ tb tlsOff a m) : WindowRest S σ tb tlsOff a m :=
   ⟨R.image, R.link, R.record, R.objs, R.setup, R.tables, fun b hb h ↦ R.layout b hb (List.mem_append_left _ h), R.threads⟩
 
 /-- The image's bytes for `proveImage`. -/
-theorem fileAt_sub [Kraken.Labels] {d : DataMem} (h : FileAt proveImageAll d) : FileAt proveImage d := h.of_sub prove_sub_all
+theorem fileAt_sub [Host] {d : DataMem} (h : FileAt proveImageAll d) : FileAt proveImage d := h.of_sub prove_sub_all
 
 /-- The loader's words for `proveImage`. -/
-theorem loaderAt_sub [Kraken.Labels] {o : Nat} {m : MachineData} (h : LoaderAt proveImageAll o m) :
+theorem loaderAt_sub [Host] {o : Nat} {m : MachineData} (h : LoaderAt proveImageAll o m) :
     LoaderAt proveImage o m := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   exact ⟨fun l hl ↦ h1 l (prove_sub_all.got hl), fun l hl ↦ h2 l (prove_sub_all.weak hl), fun l hl ↦

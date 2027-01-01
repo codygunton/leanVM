@@ -41,12 +41,12 @@ def callerRegions (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
   argRegions a m ++ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)
 
 /-- All bytes of the image at `tb`. -/
-def imageList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+def imageList [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   proveImageAll.fixed ++ proveImageAll.writable ++ proveImageAll.cells tb
 
 /-- The bytes of the image that a warm call holds: what the image fixes, the statics of the pool, of its threads and
 of `TABLES`, and the dispatcher's `IN_TASK` and `WORKER_ID`. -/
-def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+def warmList [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   proveImageAll.fixed ++ warmStatics.map (fun l ↦ (addrOf l.1, l.2)) ++
     [(tb + addrOf inTaskDtpoffLabel, 1), (tb + addrOf workerIdDtpoffLabel, 8)]
 
@@ -120,7 +120,7 @@ theorem imageM_rsi (m : MachineData) : reg (imageM m) .rsi = rspOf m := by
   rfl
 
 /-- These are bytes of the image. -/
-theorem warmList_image [Kraken.Labels] {tb q : BitVec 64} (h : InRegions (warmList tb) q) :
+theorem warmList_image [Host] {tb q : BitVec 64} (h : InRegions (warmList tb) q) :
     InRegions (imageList tb) q := by
   obtain ⟨r, hr, hq⟩ := h
   refine ⟨r, ?_, hq⟩

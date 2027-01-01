@@ -73,7 +73,7 @@ end
 theorem lit (k : Nat) : BitVec.ofNat 64 k = ((k : ℕ) : BitVec 64) := rfl
 
 /-- **The multiples of `n` at the first arm** (`encMult`): `.LBB188_7`'s `lea`s, ring identities. -/
-theorem arm_mult [Kraken.Labels] {E : Env} {N : Nat} (hN : N < 2 ^ 56)
+theorem arm_mult [Host] {E : Env} {N : Nat} (hN : N < 2 ^ 56)
     (h30 : E.vars 30 = BitVec.ofNat 64 N) (h40 : E.vars 40 = BitVec.ofNat 64 (16 * N))
     (h55 : E.vars 55 = BitVec.ofNat 64 (128 * N)) :
     ∀ i (h : i < encMult.length), i ≠ 8 →

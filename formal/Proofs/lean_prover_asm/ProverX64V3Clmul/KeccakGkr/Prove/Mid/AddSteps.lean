@@ -52,7 +52,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The run with the blocks `bl`, of positive size and apart, the transcript's sponge `sp`. -/
 def MidRunS (c : Call) (bl : List Region) (sp : Sponge) (d : MachineData) : Prop :=

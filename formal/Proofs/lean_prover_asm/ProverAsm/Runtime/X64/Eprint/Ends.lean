@@ -35,7 +35,7 @@ def ArgOk [Host] (rt : Runtime) (Cm : Hrk.CallRel) (U : AskRel) (I : RtState →
   ∀ (a : BitVec 64) (top : Nat) (E D : Nat → Kept → MachineState → Prop), Keeps rt Cm U I e top E D → ArgSpec E rt S e a top x
 
 /-- **The message** of the pieces `ps` at `T` and the arguments `xs` at `A`. -/
-def message [Kraken.Labels] (T A : BitVec 64) (ps : List FmtPiece) (xs : List Arg) : Message where
+def message [Host] (T A : BitVec 64) (ps : List FmtPiece) (xs : List Arg) : Message where
   tpl := T
   args := A
   foot p := InRange T (fmtTemplate ps).length p ∨ (∃ j < xs.length, InRange (argAt A j) 16 p) ∨ ∃ x ∈ xs, x.foot p
@@ -157,7 +157,7 @@ theorem keeps_at (ht : Trace t) {m : MachineData} {N : Nat} (hN : ∀ j, N ≤ j
 
 omit [Host] in
 /-- The entry for a message of pieces and arguments. -/
-theorem WritePre.fmtTo [Kraken.Labels] {σ : RtState} {m : MachineData} (hM : Shape A ps xs) (h : WritePre rt S σ (message T A ps xs) m) :
+theorem WritePre.fmtTo [Host] {σ : RtState} {m : MachineData} (hM : Shape A ps xs) (h : WritePre rt S σ (message T A ps xs) m) :
     FmtToPre rt S σ (reg m .rdi) (rspOf m).toNat ps xs m := by
   obtain ⟨g1, g2, g3, g4⟩ := h.msg.is
   have hf : ∀ p, (message T A ps xs).foot p → Unwritten σ S (writerRegions (reg m .rdi)) m p := h.msg.foot

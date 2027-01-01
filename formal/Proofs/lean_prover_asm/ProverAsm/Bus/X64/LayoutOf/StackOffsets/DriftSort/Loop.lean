@@ -50,7 +50,7 @@ def MgOk (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
 /-- **The facts at `hd`**, a run's creation: the closure, the good run's length; the loop's state,
 the scan (ghost 23) at `W`'s end, the rest (24) `R`'s length and not zero, the previous run (25),
 the stack's length (26). -/
-def PHd [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PHd [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ ∃ W R rs ds, Loop m0 sizes xs eager W R rs ds (g 25).toNat d.dmem ∧
     (g 23).toNat = W.length ∧ (g 24).toNat = R.length ∧ 0 < R.length ∧ (g 26).toNat = rs.length
@@ -65,20 +65,20 @@ def Next (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (g : Nat → Bi
     (g 23).toNat = W.length ∧ (g 26).toNat = rs.length ∧ Q N ds
 
 /-- **The facts at `dp`**, the next run's depth: the next run is not empty. -/
-def PDp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PDp [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ Next m0 sizes xs eager g d.dmem fun N _ => 0 < N.length
 
 /-- **The facts at `ps`**, the push: the depth (ghost 49) at most `64`, `0` past the last run, above
 the top's when the stack has two entries or more. -/
-def PPs [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PPs [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Next m0 sizes xs eager g d.dmem fun N ds =>
     (N = [] → (g 49).toNat = 0) ∧ (ds.length < 2 ∨ ds.getLastD 0 < (g 49).toNat)
 
 /-- **The facts at `mh`**, the merge loop's head: the depth at most `64`, `0` past the last run, two
 entries or more. -/
-def PMh [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PMh [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧
     Next m0 sizes xs eager g d.dmem fun N ds => (N = [] → (g 49).toNat = 0) ∧ 2 ≤ ds.length
@@ -110,7 +110,7 @@ theorem stackAt_of_eq {d d' : DataMem} {b : BitVec 64} {rs ds : List Nat} (h : S
     exact (h.2 i hi).2 t (by simpa using ht)
 
 /-- **The stack after a leaf** that writes none of its bytes (`StackKept`). -/
-theorem stackAt_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem stackAt_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 824)) (hs : StackKept Sy = true) {rs ds : List Nat}
     (h : StackAt env.mem0 b rs ds) (hd : DepthsOk ds) : StackAt m.dmem b rs ds :=
   stackAt_of_eq h (by rw [← h.1]; exact hd.length_le) fun o h1 h2 => by

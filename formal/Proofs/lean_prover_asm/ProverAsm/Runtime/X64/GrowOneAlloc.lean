@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- **`grow_one`'s entry**, for elements of `size` bytes: the 16 bytes at RDI are `W`'s, off the stack, and hold the capacity and the pointer `h`; its block
 is `cs`, off the function's own bytes. -/
-structure GrowIn [Kraken.Labels] (size S : Nat) (h : VecHdr) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) :
+structure GrowIn [Host] (size S : Nat) (h : VecHdr) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop where
   df : CallRule m
   stack : StackOk m S
@@ -53,7 +53,7 @@ def GrowOut (size align : Nat) (h : VecHdr) (m : MachineData) (cs' : List (BitVe
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, the error's first word (ghost 22) not `0` for a size
 in bounds, or `0` and the pointer (ghost 22) the new block. -/
-def PostA [Kraken.Labels] (size al S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
+def PostA [Host] (size al S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
     ((g 21 = 1#64 ∧ (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → g 22 ≠ 0)) ∨ (g 21 = 0#64 ∧ size * (g 20).toNat < 2 ^ 63 ∧ (g 22).toNat % 8 = 0 ∧

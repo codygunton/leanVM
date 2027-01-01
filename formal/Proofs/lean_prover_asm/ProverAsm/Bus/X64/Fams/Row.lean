@@ -72,7 +72,7 @@ theorem esAt_get {d : DataMem} {a : BitVec 64} {xs : List E} {i : Nat} {x : E} (
   exact esBytes_get? xs i j hx hj'
 
 /-- **A scalar's limb, loaded** from a region at offset `o + 8 j`. -/
-theorem load_elem [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
+theorem load_elem [Host] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
     (hb : env.base r + BitVec.ofNat 64 o = a) (hx : EsAt env.mem0 a [x]) {j : Nat} (hj : j < 3) :
     env.load r (o + 8 * j) 8 = lwk j x := by
   rw [lwk_eq hj, ProverAsm.Bus.X64.ProductsInto.limbW, ← ofNat_toNat]
@@ -435,7 +435,7 @@ theorem body_next (hpre : FamsPre rt S pairs rows identity values r identityPair
 
 omit [Host] in
 /-- A step of the body keeps the row. -/
-theorem body_row [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {b : Bool}
+theorem body_row [Host] {σ : List (Nat × Sym)} {env : Env} {b : Bool}
     (hkc : (((List.range 100).all fun j => σ.lookup j == none) && b) = true) : rowOf (gOf σ env) = rowOf env.vars := by
   rw [Bool.and_eq_true] at hkc
   rw [rowOf, rowOf, gOf_keep (beq_iff_eq.mp (List.all_eq_true.mp hkc.1 54 (by simp)))]
@@ -610,7 +610,7 @@ def keepN : List Nat := (List.range 40) ++ (List.range 58).drop 42 ++ [58, 59, 6
 theorem keepRf_ok : keepRf.all (fun j => σRf.lookup j == none) = true := by decide
 theorem keepN_ok : keepN.all (fun j => σN.lookup j == none) = true := by decide
 
-theorem gOf_keepL [Kraken.Labels] {σ : List (Nat × Sym)} {L : List Nat} (h : L.all (fun j => σ.lookup j == none) = true)
+theorem gOf_keepL [Host] {σ : List (Nat × Sym)} {L : List Nat} (h : L.all (fun j => σ.lookup j == none) = true)
     {env : Env} {j : Nat} (hj : j ∈ L := by decide) : gOf σ env j = env.vars j :=
   gOf_keep (beq_iff_eq.mp (List.all_eq_true.mp h j hj))
 

@@ -131,7 +131,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slot_kept (h : On c s L m) {e
 /-! ## A leaf's writes -/
 
 /-- The bytes a leaf may have written: the ranges `lim` of the walk's regions. -/
-def LeafW [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
+def LeafW [Host] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
   ∃ q ∈ lim, ∃ b sz, (c.env m ex ro ret).regions[q.1]? = some (b, sz) ∧
     b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2
@@ -263,7 +263,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.rtPost_keeps {m0 m m' : Machi
 omit [Host] in
 /-- **A leaf's copy**: where each of the `n` bytes from `b` (region `r`) the leaf's newest writes
 take from a load of region `r0` at the byte `off + i`, mapped, `m'` holds the environment's byte. -/
-theorem copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+theorem copy_bytes [Host] {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') {r r0 : Nat} {b : BitVec 64} {sz n off : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hn : n ≤ sz)
     (hcp : ∀ i < n, ∃ o w t, findWrite r i S.mem = some (.load r0 o w, t) ∧ t < w ∧ w ≤ 8 ∧
@@ -451,7 +451,7 @@ end
 omit [Host] in
 /-- **A leaf's word**: where the leaf's newest writes to the `n` bytes at `o` of region `r` are
 `v`'s low bytes, and `v` fits them, they hold `v`. -/
-theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem wordAt_of_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
     (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 256 ^ n) :
@@ -600,7 +600,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
 
 omit [Host] in
 /-- A call's new blocks: each an old one of the `Mem`'s or handed out. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.eb_handed [Kraken.Labels]
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.eb_handed [Host]
     {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
     {x x' : ProverAsm.Model.Execute.Mem GPow} {tb : Option Hints.GPowHdr} {W : BitVec 64 → Prop}
     {eb : List Region} {ret : MemHdrs → MachineData → Prop} {m m' : MachineData}
@@ -611,7 +611,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.eb_handed [Kraken.La
 
 omit [Host] in
 /-- A call's result, weakened. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.ret_mono [Kraken.Labels]
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.ret_mono [Host]
     {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
     {x x' : ProverAsm.Model.Execute.Mem GPow} {tb : Option Hints.GPowHdr} {W : BitVec 64 → Prop}
     {eb : List Region} {ret ret2 : MemHdrs → MachineData → Prop} {m m' : MachineData}
@@ -676,7 +676,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
 
 /-- **A later machine matches `handlerS`** (`On.handler_match`): from the loop at `m`, at `m'`
 with RSP `R` and the fixed locals kept. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.handler_match_at [Kraken.Labels] (h : On c s L m)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.handler_match_at [Host] (h : On c s L m)
     {m' : MachineData} (hrsp : rspOf m' = c.R) (hsl : KeepsSlots c m m') {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
     {labs : List (Label × Nat)} {bd : List (Sym × Nat)}

@@ -28,7 +28,7 @@ open ProverAsm.Statement.TranscriptTier
 
 /-- **`TABLE` as a claim sees it**: the word is not complete; or the cell's value is published, its blocks off the runtime's GOT slots and the
 job's bytes `Z` (`OnceCell.Z`). -/
-def cellView [Kraken.Labels] (Z : BitVec 64 → Prop) : TableView where
+def cellView [Host] (Z : BitVec 64 → Prop) : TableView where
   unseen d := Mapped d (addrOf tableLabel) tableBytes ∧ ¬ WordAt d tableCell.a 4 0
   seen h d := tableCell.Built (h.blocks babyTable) d ∧ (∀ b ∈ h.blocks babyTable, GotApart b.1 b.2) ∧ ∀ q, InWords (h.blocks babyTable) q → ¬ Z q
   new h := h.blocks babyTable

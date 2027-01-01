@@ -78,7 +78,7 @@ def s154495Prog : Program := ⸨prog|
   vpxor %ymm0, %ymm1, %ymm0
   vmovdqa %ymm0, 480(%rsp)⸩
 
-theorem s154495_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
+theorem s154495_spec [Host] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)
     (ha0 : s.zmms.get (⸨reg| %ymm1 ⸩) = a 0)

@@ -46,11 +46,11 @@ public theorem ok_copied :
 
 public section
 
-theorem eval_j1 [Kraken.Labels] (env : Env) : j1.eval env = env.vars 23 + BitVec.ofNat 64 1 := by
+theorem eval_j1 [Host] (env : Env) : j1.eval env = env.vars 23 + BitVec.ofNat 64 1 := by
   show BinOp.apply .add .W64 (env.vars 23) (BitVec.ofNat 64 1) = _
   simp [BinOp.apply]
 
-theorem eval_rbxSym [Kraken.Labels] (env : Env) :
+theorem eval_rbxSym [Host] (env : Env) :
     rbxSym.eval env = env.vars 4 + BitVec.ofNat 64 (192 * ((env.vars 23).toNat + 1)) := by
   show BinOp.apply .add .W64 (env.vars 4) (BinOp.apply .shl .W64
     (BinOp.apply .add .W64 (j1.eval env) (BinOp.apply .mul .W64 (j1.eval env) (BitVec.ofNat 64 2)))

@@ -27,7 +27,7 @@ open LeanVM.Protocol.Compile LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 /-- The block and the loop's constants. -/
-structure Cst [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (D : Nat) (m0 : MachineData)
+structure Cst [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (D : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lab : NewVec.Labs g
   mal : MalQ rt Sm N σ m0 (g 21) d
@@ -80,14 +80,14 @@ def PD [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) 
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 40) (sampled s).1.toBytes
 
 /-- At the inner head: the block's next word at region 4, the challenge's limbs in the frame at `40`. -/
-def PI [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
+def PI [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cst rt Sm N σ D m0 g d ∧ g 30 = g 21 + BitVec.ofNat 64 (8 * (g 28).toNat) ∧ ∃ f out c s j take,
     Inner sp pf D m0 g d f out c s j take ∧ FsAt d.dmem (reg m0 .rsi) s ∧
       Limbs d.dmem (g 17 + BitVec.ofNat 64 40) c
 
 /-- The return. -/
-def Done [Kraken.Labels] (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
+def Done [Host] (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (ph : PsHeap) (D : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CallPost rt N σ sp pf os ph D m0 st.data
 
@@ -96,7 +96,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N D : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N D : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **The constants after a step** that writes `Low` bytes and the block's word `c`. -/
@@ -114,7 +114,7 @@ theorem Cst.step (h : Cst rt Sm N σ D m0 g d) (hl : QNums N m0 g) (hN : frameSi
   rw [h21]
   exact h.mal.step hk hdf hs fun a ha ↦ (hV a ha).elim (W_of_low hl hN) (W_of_el hl hc)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A position is left. -/
 theorem Inner.pos {f : Nat} {out : List Nat} {c : E} {s : Sponge} {j take : Nat}
     (h : Inner sp pf D m0 g d f out c s j take) : (g 28).toNat < nOf m0 := by
@@ -124,7 +124,7 @@ theorem Inner.pos {f : Nat} {out : List Nat} {c : E} {s : Sponge} {j take : Nat}
   have h4 := h.lt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The position's bits lie in the challenge. -/
 theorem Inner.bits_lt {f : Nat} {out : List Nat} {c : E} {s : Sponge} {j take : Nat}
     (h : Inner sp pf D m0 g d f out c s j take) (h0 : 0 < D) : j * D + D ≤ 192 := by
@@ -133,17 +133,17 @@ theorem Inner.bits_lt {f : Nat} {out : List Nat} {c : E} {s : Sponge} {j take : 
   have h3 := (Nat.le_div_iff_mul_le h0).mp (show j + 1 ≤ 192 / D by omega)
   rwa [Nat.succ_mul] at h3
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem length_wins (D : Nat) (c : E) (j : Nat) : (wins D c j).length = j := by
   rw [List.length_map, List.length_range]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wins_succ (D : Nat) (c : E) (out : List Nat) (j : Nat) :
     out ++ wins D c (j + 1) = (out ++ wins D c j) ++ [window c D (2 ^ D) j] := by
   rw [wins, List.range_succ, List.map_append, ← List.append_assoc]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem small_wins {out : List Nat} (h : ∀ q ∈ out, q < 2 ^ D) (c : E) (j : Nat) :
     ∀ q ∈ out ++ wins D c j, q < 2 ^ D := fun q hq ↦ by
   rcases List.mem_append.mp hq with hq | hq

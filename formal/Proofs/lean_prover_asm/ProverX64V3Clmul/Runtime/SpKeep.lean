@@ -147,7 +147,7 @@ private theorem rmw_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (w :
     | none => rw [hop] at h2; exact hret _ _ hm h2
     | some v => rw [hop] at h2; exact hret _ _ hm h2
 
-variable [Kraken.Labels] [AddressSize]
+variable [Host] [AddressSize]
 
 private theorem regOrMem_sp {w : Width} (o : RegOrMem w) (p : Std.Rco Int64) {m : MachineData} (hm : Sp b c m) {ret₁ ret₂ : w.type → MachineData → Effects}
     {P Q : MachineState → Prop} (hret : ∀ v m₁, Sp b c m₁ → (ret₁ v m₁).All P → (ret₂ v m₁).All Q) (h : (o.interp m p ret₁).All P) : (o.interp m p ret₂).All Q := by
@@ -213,7 +213,7 @@ private theorem interpLowBytes_sp {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Na
     | none => rw [hl] at h1; exact False.elim h1
     | some v => rw [hl] at h1; exact hret _ m hm h1
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem foldr_sp {α β : Type} (l : List α) {f₁ f₂ : α → (β → MachineData → Effects) → β → MachineData → Effects} {k₁ k₂ : β → MachineData → Effects}
     {P Q : MachineState → Prop} (hk : ∀ v m₁, Sp b c m₁ → (k₁ v m₁).All P → (k₂ v m₁).All Q)
     (hf : ∀ i {g₁ g₂ : β → MachineData → Effects}, (∀ v m₁, Sp b c m₁ → (g₁ v m₁).All P → (g₂ v m₁).All Q) →
@@ -223,7 +223,7 @@ private theorem foldr_sp {α β : Type} (l : List α) {f₁ f₂ : α → (β �
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem foldr_sp' {α : Type} (l : List α) {f₁ f₂ : α → (MachineData → Effects) → MachineData → Effects} {k₁ k₂ : MachineData → Effects}
     {P Q : MachineState → Prop} (hk : ∀ m₁, Sp b c m₁ → (k₁ m₁).All P → (k₂ m₁).All Q)
     (hf : ∀ i {g₁ g₂ : MachineData → Effects}, (∀ m₁, Sp b c m₁ → (g₁ m₁).All P → (g₂ m₁).All Q) → ∀ m₁, Sp b c m₁ → (f₁ i g₁ m₁).All P → (f₂ i g₂ m₁).All Q) :
@@ -232,14 +232,14 @@ private theorem foldr_sp' {α : Type} (l : List α) {f₁ f₂ : α → (Machine
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem loadMasked_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (n : Width) {w : AvxWidth} (mask : BitVec w.bits)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop} (hret : ∀ v m₁, Sp b c m₁ → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
     (h : (m.loadMasked addr n mask ret₁).All P) : (m.loadMasked addr n mask ret₂).All Q := by
   unfold MachineData.loadMasked at h ⊢
   exact foldr_sp _ hret (fun _ _ _ hg _ _ h1 h2 => ite_All (fun h3 => load_sp h1 _ n (fun _ _ h4 h5 => hg _ _ h4 h5) h3) (fun h3 => hg _ _ h1 h3) h2) _ _ hm h
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem storeMasked_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (n : Width) {w : AvxWidth} (mask v : BitVec w.bits)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop} (hret : ∀ m₁, Sp b c m₁ → (ret₁ m₁).All P → (ret₂ m₁).All Q)
     (h : (m.storeMasked addr n mask v ret₁).All P) : (m.storeMasked addr n mask v ret₂).All Q := by
@@ -297,7 +297,7 @@ private theorem avx_sp {w : AvxWidth} (op : AvxOperation w) (hop : flatAvx op = 
     | with_reducible exact hnext _ (hm.setReg hop _) h
     | exact hnext _ hm h
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem udivSet_sp {w : Width} (d : w.type) (n : Nat) {s : MachineData} (hs : Sp b c s) : Sp b c (udivSet w d n s) := by
   cases w with
   | W8 => exact hs.setReg (r := .low .rax .W16) rfl _

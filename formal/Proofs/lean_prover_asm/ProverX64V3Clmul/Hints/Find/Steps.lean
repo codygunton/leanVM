@@ -35,7 +35,7 @@ theorem mem_removeAll {r : Reg64} {l : List Reg64} (h1 : r ∈ loopRegs) (h2 : L
   simp only [List.removeAll, List.mem_filter, h2, Bool.not_false, and_true]
   exact h1
 
-theorem load_eq_wordOf [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem load_eq_wordOf [Host] (env : Env) (r off n : Nat) :
     env.load r off n = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
       env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i := fun i ↦ by
@@ -45,7 +45,7 @@ theorem load_eq_wordOf [Kraken.Labels] (env : Env) (r off n : Nat) :
   simp only [ha]
 
 /-- An environment's load of the byte `b`. -/
-theorem load1_of_get? [Kraken.Labels] {env : Env} {r off : Nat} {b : UInt8}
+theorem load1_of_get? [Host] {env : Env} {r off : Nat} {b : UInt8}
     (h : env.mem0.get? (env.base r + BitVec.ofNat 64 off) = some b) :
     env.load r off 1 = BitVec.ofNat 64 b.toNat := by
   rw [load_eq_wordOf]

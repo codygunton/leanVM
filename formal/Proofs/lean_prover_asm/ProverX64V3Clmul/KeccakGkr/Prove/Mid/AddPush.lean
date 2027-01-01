@@ -35,10 +35,10 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the proof's block below its capacity. -/
 theorem pv_in {i : Nat} (hi : i < pv.cap.toNat) :
     InRegions (pv.block 1) (pv.ptr + BitVec.ofNat 64 i) := by
@@ -225,9 +225,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `K` word from its lane's value. -/
 theorem kOf_of_toNat {w : BitVec 64} {x : LeanVM.Parameters.K} (h : w.toNat = x.lane.toNat) :
     ProverAsm.FieldE.kOf w = x := by
@@ -237,7 +237,7 @@ theorem kOf_of_toNat {w : BitVec 64} {x : LeanVM.Parameters.K} (h : w.toNat = x.
     congr 1
     exact UInt64.toNat_inj.mp h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The committed value from its limbs** (`CvAt`). -/
 theorem cvM_toE {c : Call} {g : Nat → BitVec 64} (h : CvAt c g) :
     cvM c = (⟨g 64, g 65, g 66⟩ : ProverAsm.FieldE.F192).toE := by

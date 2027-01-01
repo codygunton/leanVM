@@ -30,7 +30,7 @@ open LeanVM.Parameters (E)
 /-! ## Ghosts -/
 
 /-- **An edge that keeps every ghost**: each substitution `j ↦ var j`. -/
-theorem gOf_id [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_id [Host] {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q ↦ decide (q.2 = .var q.1)) = true) {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) : gOf σ env = g := by
   funext j

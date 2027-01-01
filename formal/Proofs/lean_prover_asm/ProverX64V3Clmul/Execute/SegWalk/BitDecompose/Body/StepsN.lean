@@ -34,7 +34,7 @@ open LeanVM.Parameters (E)
 
 /-- **An iteration's piece's facts**: the kit's (`LPre`: the handler's frame at the head, the
 loop's own ghosts, the cell below `2^28`), the bit's word's zero lanes. -/
-structure BPre [Kraken.Labels] (X : PCtx) : Prop extends LPre X fr alOs where
+structure BPre [Host] (X : PCtx) : Prop extends LPre X fr alOs where
   v1 : X.v.c1.lane.toNat = 0
   v2 : X.v.c2.lane.toNat = 0
 

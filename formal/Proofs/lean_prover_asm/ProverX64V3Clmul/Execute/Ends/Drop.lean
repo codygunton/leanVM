@@ -48,7 +48,7 @@ def CS (R : BitVec 64) (Sc : Nat) (p : BitVec 64) : Prop :=
 
 /-- **The exits' environment** at `m`: the frame (`F` bytes from `R - 8`), `free`'s GOT slot, then
 `ex`; all but the frame read-only; `ret` the return address of the walk's calls. -/
-def denv [Kraken.Labels] (F : Nat) (R : BitVec 64) (m : MachineData) (ex : List Region)
+def denv [Host] (F : Nat) (R : BitVec 64) (m : MachineData) (ex : List Region)
     (ret : BitVec 64) : Env :=
   { Env.ofMachine m ((R - 8#64, F) :: (gotAddr "free", 8) :: ex) (ret := ret) with roRegions := [1, 2] }
 
@@ -66,7 +66,7 @@ runtime's precondition for calls with `Sc` bytes of stack; the frame (`F` bytes 
 memory, not wrapping, none the runtime's, apart from its GOT slots; the loop's blocks `bl` live,
 pairwise apart, of positive size, none the runtime's, apart from the frame and the callees'
 stack. -/
-structure Base [Kraken.Labels] (rt : Runtime) (Sc F : Nat) (R : BitVec 64) (σ : RtState)
+structure Base [Host] (rt : Runtime) (Sc F : Nat) (R : BitVec 64) (σ : RtState)
     (bl : List Region) (me : MachineData) : Prop where
   rsp : rspOf me = R
   /-- RSP is aligned at the calls of `free`. -/
@@ -98,7 +98,7 @@ structure Dropping [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ
 
 /-- **The exit's run that also leaves the hole alone** (`HoleKept`), as `walk::<Segment>`'s error
 exit needs it for `SegWalkPost`: its walks write data memory, `free`'s post states it. -/
-structure DroppingH [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ : RtState)
+structure DroppingH [Host] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ : RtState)
     (EW X : BitVec 64 → Prop) (me : MachineData) (d : List Region) (σ' : RtState)
     (m : MachineData) : Prop extends Dropping rt Sc R σ EW X me d σ' m where
   hole : HoleKept me m

@@ -34,7 +34,7 @@ def namePieces : List FmtPiece := [.lit [0x70, 0x61, 0x72, 0x61, 0x6c, 0x6c, 0x6
 def fmtUsizeLabel : Label := "_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt"
 
 /-- What `NameFormatSpec` asks of the entry. -/
-abbrev NameFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (i : Nat) (a : BitVec 64)
+abbrev NameFormatPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (i : Nat) (a : BitVec 64)
     (m : MachineData) : Prop :=
   CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 24 ∧ (reg m .rdx).toNat % 2 = 0 ∧
     BytesAt m.dmem (reg m .rsi) (fmtTemplate namePieces) ∧

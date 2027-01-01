@@ -288,7 +288,7 @@ end
 
 /-- **A standard cut**: its region 0 the frame of `F` bytes; its regions `1` to `N - 1` the function's to read
 (`Mine`), those of `W` apart from the runtime's GOT slots. -/
-structure StdCut [Kraken.Labels] (F N : Nat) (W : List Nat) (xs : List (BitVec 64 × Nat)) (σ0 : RtState) (S : Nat)
+structure StdCut [Host] (F N : Nat) (W : List Nat) (xs : List (BitVec 64 × Nat)) (σ0 : RtState) (S : Nat)
     (m0 : MachineData) (c : Cut2) (g : Nat → BitVec 64) : Prop where
   frame : (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8)
   mine : ∀ i b n, 0 < i → i < N → (c.regions g)[i]? = some (b, n) →

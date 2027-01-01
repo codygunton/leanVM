@@ -132,7 +132,7 @@ theorem Geo.part (G : Geo x m r) (hr : 0 < r) :
     refine (NativeRustcX64.Sym.inRange_iff (x := x.p) (n := 24 * x.cap) (by omega)).mpr ?_
     omega
 
-theorem Geo.sep [Kraken.Labels] {z : Pm} {op : List Blk} {P : DataMem → Prop} {σ : RtState} {dd : MachineData}
+theorem Geo.sep [Host] {z : Pm} {op : List Blk} {P : DataMem → Prop} {σ : RtState} {dd : MachineData}
     (G : Geo x m r) (hr : 0 < r) (H : HeldO z L op P σ dd) (e : L = h ++ x.blocks) : Sep x m r h := by
   obtain ⟨e1, e2⟩ := G.blk_nat hr
   obtain ⟨e3, e4⟩ := G.tup_nat hr
@@ -160,7 +160,7 @@ theorem Geo.sep [Kraken.Labels] {z : Pm} {op : List Blk} {P : DataMem → Prop} 
     omega
 
 /-- The open places, as open ranges. -/
-theorem Geo.opIn [Kraken.Labels] {z : Pm} {op : List Blk} {P : DataMem → Prop} {σ : RtState} {dd : MachineData}
+theorem Geo.opIn [Host] {z : Pm} {op : List Blk} {P : DataMem → Prop} {σ : RtState} {dd : MachineData}
     (G : Geo x m r) (hr : 0 < r) (H : HeldO z L op P σ dd) (e : L = h ++ x.blocks) : OpIn L [x.blk m, x.tup r] := by
   obtain ⟨e1, e2⟩ := G.blk_nat hr
   obtain ⟨e3, e4⟩ := G.tup_nat hr

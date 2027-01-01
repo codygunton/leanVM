@@ -38,7 +38,7 @@ def AtDOpen {D : DrowTab} (P : DrowPool D) (K0 : Nat) (rt : Runtime) (S : Nat) (
     OpenG C 24 D.t ((C.Q D.t).idx (C.Q D.t).P 0) mL o.data
 
 /-- **The site at the opening, with its slot's value**: `xopenCtx` for `P.cert`, `sl 8` `IN_TASK`'s address. -/
-def DrowPool.ctx [Kraken.Labels] {D : DrowTab} (P : DrowPool D) (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
+def DrowPool.ctx [Host] {D : DrowTab} (P : DrowPool D) (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
   { xopenCtx C Sd P.cert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
 
 end

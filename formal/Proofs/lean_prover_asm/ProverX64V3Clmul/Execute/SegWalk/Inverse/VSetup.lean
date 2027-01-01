@@ -72,7 +72,7 @@ def m0 (v : VC) : MachineData :=
 
 /-- **The piece's precondition**: the handler's frame at the entry; `k`'s lanes in R13, R14,
 R12; the cell `p` in RBX; the segment at `0(%rsp)`; `F64::inv`'s stack within the callees'. -/
-structure Pre [Kraken.Labels] (v : VC) : Prop extends HFrame v.d where
+structure Pre [Host] (v : VC) : Prop extends HFrame v.d where
   stack : Field.Inv.invStack ≤ v.d.S
   r13 : reg v.d.m0 .r13 = v.w.c0.lane.toBitVec
   r14 : reg v.d.m0 .r14 = v.w.c1.lane.toBitVec
@@ -85,7 +85,7 @@ def WrF (v : VC) (p : BitVec 64) : Prop :=
   ∃ q ∈ dirtyV, (v.d.R - 8#64).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (v.d.R - 8#64).toNat + q.2.2
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (v : VC) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (v : VC) (g : Nat → BitVec 64) : Prop where
   base : g 17 = v.d.R - 8#64
   lk : g 62 = addrOf spill1Label
   k0 : g 13 = v.kF.c0

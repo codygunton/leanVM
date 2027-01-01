@@ -173,7 +173,7 @@ end
 omit [Host] in
 /-- **R14 at a leaf of `Mem::get`'s walks** (`r14S`) from `d`: as at `d`, given R14 the hint
 (region `r` at `a`) unless `nh`. -/
-theorem r14_leaf [Kraken.Labels] {nh : Bool} {d d' : MachineData} {ex : List Region}
+theorem r14_leaf [Host] {nh : Bool} {d d' : MachineData} {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} {S : SState} {r sz : Nat} {a : BitVec 64}
     (hm : Match (c.env d ex ro ret) S d') (hS : S.reg .r14 = some (r14S nh r))
     (hb : (c.env d ex ro ret).regions[r]? = some (a, sz)) (h0 : nh = false → reg d .r14 = a) :

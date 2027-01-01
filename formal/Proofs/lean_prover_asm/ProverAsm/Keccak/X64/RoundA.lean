@@ -106,7 +106,7 @@ public theorem nfA (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (i : Nat) (h :
 
 /-- **Each output lane is the 4-way model's round** of the input lanes and parities, with the
 round constant at offset `16 * k`. -/
-public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 11) {rc : UInt64}
+public theorem lanesA [Host] (env : Env) {k : Nat} (hk : k < 11) {rc : UInt64}
     (hrc : env.load 1 (16 * k) 8 = rc.toBitVec) (j : Fin 4) (i : Nat) (h : i < 25) :
     (outSym (outA k) j outLoc[i]).eval env =
       ((round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg) rc).1[i][j]).toBitVec :=

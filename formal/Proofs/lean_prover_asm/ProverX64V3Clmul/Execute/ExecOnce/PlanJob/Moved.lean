@@ -23,7 +23,7 @@ open ProverAsm.Model.End (HeapBlock)
 @[expose] public section
 
 /-- The blocks of the shared memory that the dispatch may free. -/
-def FdOf [Kraken.Labels] (V : ExecVocab) (r : RtState) (d : MachineData) (H : BitVec 64 → Prop) (b : HeapBlock) : Prop := V.frees r d.dmem H b ∧ 0 < b.2
+def FdOf [Host] (V : ExecVocab) (r : RtState) (d : MachineData) (H : BitVec 64 → Prop) (b : HeapBlock) : Prop := V.frees r d.dmem H b ∧ 0 < b.2
 
 /-- What the dispatch writes of the function's bytes: the stack and the parts' slots. -/
 def WrOf (c : Call) (Wr : BitVec 64 → Prop) (q : BitVec 64) : Prop := OnStk c q ∨ Wr q
@@ -31,13 +31,13 @@ def WrOf (c : Call) (Wr : BitVec 64 → Prop) (q : BitVec 64) : Prop := OnStk c 
 /-- **The walk's shared memory `Sh'` at a dispatch**, where it holds the bytes `Hq`: a state of `V` with some bytes `H`, each held byte of it in `Hq`; the image's bytes `X` are
 of `Hq` and in no live block; and after a step of `V` to a memory with `Q` that writes none of `Hq` beside what `V` names, `Sh'` holds again with bytes `Hq'`: the held bytes of `V` and old ones that the
 step could not take. -/
-def HeldLinkOf [Kraken.Labels] (Q : DataMem → Prop) (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
+def HeldLinkOf [Host] (Q : DataMem → Prop) (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
   (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, Q d'.dmem → (∀ p, W p → ¬ Hq p) →
     SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
       (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d (FdOf V r d H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q
 
 /-- **`HeldLinkOf` for a step to each memory.** -/
-def HeldLink [Kraken.Labels] (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
+def HeldLink [Host] (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
   (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) →
     SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
       (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d (FdOf V r d H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q
@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb : BitVec 64} {off T : Nat} {V : ExecVocab} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop} {d0 d1 m : MachineData}
+variable [Host] {rt : Runtime} {c : Call} {tb : BitVec 64} {off T : Nat} {V : ExecVocab} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop} {d0 d1 m : MachineData}
   {Fd : HeapBlock → Prop} {Wr Nm : BitVec 64 → Prop} {tasks : Nat} {slot : Nat → BitVec 64} {part : Nat → List (String × Nat) × List Nat × Bool} {bs : List Region} {ph : Nat → PartHdr}
 
 theorem HeldLink.of {Q : DataMem → Prop} {Sh' : Shared} {X Hq : BitVec 64 → Prop} (h : HeldLink Sh' V rt X r d0 Hq) : HeldLinkOf Q Sh' V rt X r d0 Hq :=

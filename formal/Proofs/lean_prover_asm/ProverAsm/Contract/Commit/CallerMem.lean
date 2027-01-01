@@ -32,7 +32,7 @@ def passTable : Label := ".LJTI627_0"
 def passArms : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **That jump table in the memory `d`**: its word `i` is the distance of the target `i` from the table. -/
 def PassTableAt (d : DataMem) : Prop :=
@@ -98,7 +98,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem inTaskIndex_ro : (addrOf inTaskTlsIndexLabel, 16) ∈ callerRo :=
   List.mem_append_left _ List.mem_cons_self

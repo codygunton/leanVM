@@ -35,7 +35,7 @@ set_option Elab.async false
 section
 
 /-- **A word a leaf wrote** whose value is `v`: a `usize`. -/
-theorem usize_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
+theorem usize_sym [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
     {b : BitVec 64} {n o v : Nat} {x : Sym} (hb : env.regions[r]? = some (b, n)) (ho : o + 8 ≤ n)
     (hw : ∀ t < 8, findWrite r (o + t) Sy.mem = some (x, t)) (hx : x.eval env = BitVec.ofNat 64 v)
     (hv : v < 2 ^ 64) : UsizeAt m.dmem (b + BitVec.ofNat 64 o) v := by
@@ -43,7 +43,7 @@ theorem usize_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (h
   rwa [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
 
 /-- **A byte a leaf copied** word by word from region `rs`, data memory at the cut. -/
-theorem byte_copy [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem byte_copy [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} {n o rs os : Nat} (hb : env.regions[0]? = some (b, n)) (ho : o + 8 ≤ n)
     (hw : ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (.load rs os 8, t)) {t : Nat} (ht : t < 8)
     (hs : (env.mem0.get? (env.base rs + BitVec.ofNat 64 (os + t))).isSome) :
@@ -161,7 +161,7 @@ theorem nttEvals_pos {dim : Nat} (h : 0 < dim) : 0 < (nttEvals dim).length := by
 end
 
 /-- **A result's word a leaf wrote**, `j` bytes into the frame slot `o` (region 0 the frame from `fragBase`). -/
-theorem usize_out [Kraken.Labels] {env : Env} {Sy : SState} {m m0 : MachineData} (hm : Match env Sy m)
+theorem usize_out [Host] {env : Env} {Sy : SState} {m m0 : MachineData} (hm : Match env Sy m)
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {o j v : Nat} {x : Sym}
     (hw : ∀ t < 8, findWrite 0 (o + 8 + j + t) Sy.mem = some (x, t)) (ho : o + j + 16 ≤ 2896)
     (hx : x.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) : UsizeAt m.dmem (off (frameAt m0 o) j) v := by
@@ -171,7 +171,7 @@ theorem usize_out [Kraken.Labels] {env : Env} {Sy : SState} {m m0 : MachineData}
 /-! ## The blocks handed out -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **A block handed out along the fragment is fresh** at the end: its bytes were the runtime's or unmapped at the

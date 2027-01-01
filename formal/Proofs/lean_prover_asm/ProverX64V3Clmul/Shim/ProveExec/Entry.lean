@@ -29,7 +29,7 @@ open ProverAsm.Model.End (fieldOf)
 arguments in RSI, RCX, R8 and R9 as at the entry, the result in R14, `0` in R15; in the frame the pushed registers, the
 execution's address at `192(%rsp)` and that of its unconstrained reads at `144(%rsp)`; memory changed only in the frame,
 no byte unmapped; the direction flag clear. -/
-structure At69 [Kraken.Labels] (m d : MachineData) : Prop where
+structure At69 [Host] (m d : MachineData) : Prop where
   rsp : rspOf d = rspOf m - BitVec.ofNat 64 hF.P
   df : d.df = false
   kept : Kept m.dmem d.dmem
@@ -44,7 +44,7 @@ structure At69 [Kraken.Labels] (m d : MachineData) : Prop where
 
 /-- **The return with `Err(UnconstrainedReads)`**: the result's tag, the reads' `Vec` (capacity, buffer, length) in its
 next three words, the reads' buffer still live, and what every error exit leaves (`ErrPost`). -/
-def HeadErr [Kraken.Labels] (rt : Runtime) (N : Nat) (σ : RtState) (a : RunMem) (F : List Blk) (m m' : MachineData) :
+def HeadErr [Host] (rt : Runtime) (N : Nat) (σ : RtState) (a : RunMem) (F : List Blk) (m m' : MachineData) :
     Prop :=
   ∃ σ', ErrPost rt N σ σ' F m m' ∧ fieldOf m'.dmem (reg m .rdi) 0 = 2 ^ 63 + 2 ∧
     fieldOf m'.dmem (reg m .rdi) 1 = a.urCap ∧ fieldOf m'.dmem (reg m .rdi) 2 = a.urBuf.toNat ∧

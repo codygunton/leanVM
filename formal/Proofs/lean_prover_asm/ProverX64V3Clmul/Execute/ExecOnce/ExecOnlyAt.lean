@@ -32,7 +32,7 @@ open ProverAsm.Contract.Prove.EntryImage
 - `held`: they are data memory, off the runtime, the heap and the call's objects;
 - `off`: they are off the statics and the dispatcher's thread-locals of `I`;
 - `gotOff`, `tlsOff`: they are apart from its other GOT slots and its `tls_index`es. -/
-structure ObjectsAt [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
+structure ObjectsAt [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   file : FileAt J m.dmem
   align : ∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0
   noWrap : ∀ r ∈ J.readOnly, NoWrap r.1 r.2
@@ -43,7 +43,7 @@ structure ObjectsAt [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64
   tlsOff : ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2
 
 /-- **What the C entry's relation lacks of the executor's image**: the objects of `execOnly`. -/
-abbrev ExecOnlyAt [Kraken.Labels] := ObjectsAt proveImage execOnly
+abbrev ExecOnlyAt [Host] := ObjectsAt proveImage execOnly
 
 /-- The image lists read-only objects only, no word of the loader and no static. -/
 structure ObjectsOnly (J : Image) : Prop where
@@ -59,7 +59,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## Two images together -/
 
@@ -69,7 +69,7 @@ private theorem add_readOnly {r : BitVec 64 × Nat} (h : r ∈ (I.add J).readOnl
   simp only [Image.readOnly, Image.add, ProverAsm.Statement.tableRegions, List.map_append, List.mem_append] at h ⊢
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem add_nil (hJ : ObjectsOnly J) : (I.add J).got = I.got ∧ (I.add J).weak = I.weak ∧ (I.add J).tls = I.tls ∧ (I.add J).statics = I.statics ∧
     (I.add J).locals = I.locals ∧ (I.add J).groups = I.groups := by
   simp only [Image.add, hJ.got, hJ.weak, hJ.tls, hJ.statics, hJ.locals, hJ.groups, List.append_nil, and_self]
@@ -138,7 +138,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.CallImage.add (h : CallImage 
     · rw [e5]
       exact h.held.cellsApart
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `execOnly` lists read-only objects only. -/
 theorem execOnly_objects : ObjectsOnly execOnly := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -148,7 +148,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.CallImage.exec (h : CallImage
 
 /-! ## The address `0` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A mapped object is not at `0`** where no data memory is there. -/
 theorem addr_ne_zero {d : DataMem} {a : BitVec 64} {k : Nat} (h : Mapped d a k) (hk : 0 < k) (h0 : d.get? 0 = none) : a ≠ 0 := by
   rintro rfl

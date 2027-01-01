@@ -104,7 +104,7 @@ theorem off32 (a : Nat) :
 
 /-! ## Loads -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A load of a word in memory.** -/
 theorem load_of {r off n v : Nat} {b : BitVec 64} (hb : env.base r = b)
@@ -145,15 +145,15 @@ theorem page_eval {n : Nat} (he : e.eval env = BitVec.ofNat 64 c)
   simp only [SBool.eval, Sym.eval, he, ha, trunc32 hc]
   rw [shr16 hc, ult64 (by unfold pageCells; omega) hn]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y :=
   low8_replaceLow x (low .W8 y)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_or (x y : BitVec 64) :
     low .W8 (BinOp.apply .or .W8 x y) = low .W8 x ||| low .W8 y := low_ext _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem own_cond (lo hi c : Nat) :
     (decide (lo ≤ c) && decide (c < hi)) = (!decide (c < lo) && !decide (hi ≤ c)) := by
   by_cases h1 : lo ≤ c <;> by_cases h2 : c < hi <;> simp [h1, h2]
@@ -212,7 +212,7 @@ theorem st1b_eval {st : CellState} (hx : x.eval env = BitVec.ofNat 64 (stateCode
 
 /-! ## A word's lanes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A word is zero** exactly when its three lanes are. -/
 theorem E_zero_iff (v : E) :
     v = 0 ↔ v.c0.lane.toBitVec = 0#64 ∧ v.c1.lane.toBitVec = 0#64 ∧ v.c2.lane.toBitVec = 0#64 := by
@@ -224,7 +224,7 @@ theorem E_zero_iff (v : E) :
   · rintro ⟨h1, h2, h3⟩
     exact ⟨UInt64.toBitVec_inj.1 h1, UInt64.toBitVec_inj.1 h2, UInt64.toBitVec_inj.1 h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem or3_eq_zero (p q r : BitVec 64) : (p ||| q) ||| r = 0#64 ↔ p = 0#64 ∧ q = 0#64 ∧ r = 0#64 := by
   constructor
   · intro h

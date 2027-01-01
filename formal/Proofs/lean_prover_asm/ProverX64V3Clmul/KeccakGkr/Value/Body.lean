@@ -139,7 +139,7 @@ theorem qOf_mul (a b : F192) : qOf (mulUnreduced a b) 0 = lo a.c0 b.c0 ^^^ lo (a
   simp only [qOf, List.getD_cons_zero, List.getD_cons_succ, mulUnreduced_eq, lane_xor, (lane_clmul _ _).1, (lane_clmul _ _).2, and_self]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_x (a b : Sym) : (xS a b).eval E = a.eval E ^^^ b.eval E := by simp [xS, Sym.eval, BinOp.apply]
 theorem ev_cl (a b : Sym) : (clS a b).eval E = lo (a.eval E) (b.eval E) := by simp [clS, Sym.eval, BinOp.apply, lo]
@@ -179,7 +179,7 @@ end
 /-! ## The regions that the body reads -/
 
 section
-variable [Kraken.Labels] {x : Cx} (hx : x.Ok)
+variable [Host] {x : Cx} (hx : x.Ok)
 include hx
 
 /-- The numbers of a claim's tasks. -/

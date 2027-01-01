@@ -26,11 +26,11 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (word_agree nameIn_agree inR
 @[expose] public section
 
 /-- **The bytes that every claim reads**: the captures' words, the lists, their hints and names (as `d` has them), the constants. -/
-def JobRd [Kraken.Labels] (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (q : BitVec 64) : Prop :=
+def JobRd [Host] (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (q : BitVec 64) : Prop :=
   (∃ w ∈ e.words, InRange w.1 8 q) ∨ PlanReads d e ls hp q ∨ InWords planConstRegions q
 
 /-- **The memory `d` at the dispatch**: the captures' words, the lists, the constants; the slots off all of these. -/
-structure PlanMem [Kraken.Labels] (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) : Prop where
+structure PlanMem [Host] (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) : Prop where
   words : ∀ w ∈ e.words, WordAt d w.1 8 w.2 ∧ NoWrap w.1 8
   lists : ListsAt d e ls hp
   few : (ls.flatMap (·.1)).length < 2 ^ 32
@@ -111,7 +111,7 @@ theorem lists_agree (h : ListsAt d e ls hp) (hd : ∀ q, PlanReads d e ls hp q �
 end
 
 /-- **The constants stay** while their bytes do. -/
-theorem consts_agree [Kraken.Labels] {d d' : DataMem} (h : PlanConsts d)
+theorem consts_agree [Host] {d d' : DataMem} (h : PlanConsts d)
     (hd : ∀ b ∈ planConstRegions, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) : PlanConsts d' := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := h
   have m1 : ((Kraken.label! ProverX64V3Clmul.Shim.emptyTableLabel).toBitVec, 32) ∈ planConstRegions := by simp [planConstRegions]

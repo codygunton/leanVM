@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte off all that changes during the dispatch**, at the base. -/
 structure Far (c : Call) (O : BitVec 64 → Prop) (q : BitVec 64) : Prop where

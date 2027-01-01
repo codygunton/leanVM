@@ -84,7 +84,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
   Md rt S 80 σ0 [] (wsN m0) σ0.live m0 pu [] d σ L (kr0 m0 ++ kr) m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 [] m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 32
   src : CallerBytes σ0 S m0 (reg m0 .rsi) (len m0)

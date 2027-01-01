@@ -30,13 +30,13 @@ set_option Elab.async false
 
 /-- F's facts: the records `r0` and the forms `fs`, the blocks `bl` being filled, the ghost facts `Q`; the first `c`
 columns of `cols` in their ghosts (F's seven by default). -/
-abbrev FS [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
+abbrev FS [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
     (fs : List (Nat × FormRs)) (bl : List (Nat × Nat)) (Q : (Nat → BitVec 64) → Prop) (c : Nat := 7) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GFacts rt σ0 m0 c { r0 with fs := fs } (blksAt bl g) g d ∧ Q g
 
 /-- `FS` after a `malloc` of `sz` bytes, its result the ghost `j`. -/
-abbrev FM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
+abbrev FM [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
     (fs : List (Nat × FormRs)) (bl : List (Nat × Nat)) (j sz : Nat) (Q : (Nat → BitVec 64) → Prop) (c : Nat := 7) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GMal rt σ0 m0 c { r0 with fs := fs } (blksAt bl g) j sz g d ∧ Q g

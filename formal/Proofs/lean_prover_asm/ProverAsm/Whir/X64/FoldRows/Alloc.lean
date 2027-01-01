@@ -136,7 +136,7 @@ theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
 
 omit [Host] in
 /-- The `Vec`'s invariant for no capacity, at the dangling pointer `8`. -/
-theorem vInv_nil [Kraken.Labels] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
+theorem vInv_nil [Host] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
     VInv rt σ0 m0 rows w r 0 (BitVec.ofNat 64 8) 0 d :=
   ⟨σ0, hrt, fun _ h => h, by decide, by decide, le_refl _,
     ⟨by unfold NoWrap; simp, fun i hi => by simp at hi⟩, fun h => absurd h (by decide)⟩

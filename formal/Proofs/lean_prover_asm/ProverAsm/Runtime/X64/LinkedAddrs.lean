@@ -97,7 +97,7 @@ public section
 /-! ## Regions as numbers -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Rg.at_lo {r : Rg} (h : r.Fits) : r.at.1.toNat = r.lo := by
   unfold Rg.Fits Rg.lo at h

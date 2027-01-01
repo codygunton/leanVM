@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
 
 public section
 
-theorem HeapSeen.growGot [Kraken.Labels] {m : MachineData} {S : Nat} (h : HeapSeen m S) : FinishGrow.GrowGot S m := fun l hl ↦
+theorem HeapSeen.growGot [Host] {m : MachineData} {S : Nat} (h : HeapSeen m S) : FinishGrow.GrowGot S m := fun l hl ↦
   h l (by revert l; decide) (by rintro rfl; revert hl; decide)
 
 /-- **`grow_one` in a claim**, with 128 bytes of stack above the allocator's. The new size is in bounds (`GrowPre.fits`), so its stop is a failed allocation. -/

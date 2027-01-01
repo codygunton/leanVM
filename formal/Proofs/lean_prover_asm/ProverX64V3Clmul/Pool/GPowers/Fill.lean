@@ -97,7 +97,7 @@ theorem filled_step {d0 d d' : DataMem} {p s : BitVec 64} {j w L : Nat} (hf : Fi
     · have h1 : ¬ (q - p).toNat < 8 * j := by omega
       simp only [hin, h, h1, ↓reduceIte]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Memory after a block run in the environment of one region `b`, `n` bytes: the region's bytes
 as the writes give them, every other byte `env.mem0`'s. -/
@@ -211,7 +211,7 @@ theorem add_ofNat_eq_iff {p : BitVec 64} {a b : Nat} (ha : p.toNat + a < 2 ^ 64)
 
 /-! ## The fill, block by block -/
 
-theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem reg_of_keepsAll [Host] {env : Env} {S : SState} {m : MachineData}
     {rs : List Reg64} (hregs : ∀ r v, S.reg r = some v → reg m r = v.eval env)
     (h : keepsAll S rs = true) {r : Reg64} (hr : r ∈ rs) : reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -247,7 +247,7 @@ theorem ult24_ofNat {L : Nat} (h1 : 1 ≤ L) (h2 : 8 * L < 2 ^ 64) :
   omega
 
 /-- The four words of an iteration of the unrolled loop. -/
-theorem memByte4 [Kraken.Labels] (env : Env) (b : BitVec 64) {i : Nat} (hi : i < 32) :
+theorem memByte4 [Host] (env : Env) (b : BitVec 64) {i : Nat} (hi : i < 32) :
     memByte env [⟨0, 24, 8, a3S⟩, ⟨0, 16, 8, a2S⟩, ⟨0, 8, 8, a1S⟩, ⟨0, 0, 8, a0S⟩] 0 b i =
       some (Sym.byteOf (gIter (env.regs .rax) (i / 8)) (i % 8)) := by
   have e1 : gIter (env.regs .rax) 1 = mulByG (env.regs .rax) := rfl

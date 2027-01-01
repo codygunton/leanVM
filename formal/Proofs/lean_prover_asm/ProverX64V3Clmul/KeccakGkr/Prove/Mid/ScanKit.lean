@@ -30,7 +30,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **A range the run owns** (each byte outer memory, or not data memory at the entry) is apart
 from a clean range. -/
@@ -213,7 +213,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem lit_eval (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
 
@@ -253,7 +253,7 @@ theorem ult_cond {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
   simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_lane_eq_zero (u : UInt64) : BitVec.ofNat 64 u.toNat = 0 ↔ u = 0 := by
   constructor
   · intro h
@@ -270,14 +270,14 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
 
 /-- The words of an `E` at `a`. -/
 def LimbsAt (dm : DataMem) (a : BitVec 64) (x : LeanVM.Parameters.E) : Prop :=
   wordOf dm a 8 = x.c0.lane.toNat ∧ wordOf dm (a + BitVec.ofNat 64 8) 8 = x.c1.lane.toNat ∧
     wordOf dm (a + BitVec.ofNat 64 16) 8 = x.c2.lane.toNat
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem limbsAt_of_f192At {R : BitVec 64 → Prop} {dm : DataMem} {a : BitVec 64}
     {x : LeanVM.Parameters.E} (h : ProverAsm.Statement.F192At R dm a x) : LimbsAt dm a x :=
   ⟨(wordAt_of_natAt h.1).2, (wordAt_of_natAt h.2.1).2, (wordAt_of_natAt h.2.2).2⟩
@@ -348,9 +348,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The tables before `k ≤ 1` are among `preBl g k`. -/
 theorem prior_mem (hk : k ≤ 1) {j : Nat} (hj : j < k) : ∀ b ∈ tblBl g j, b ∈ preBl g k := by
   obtain rfl : k = 1 := by omega
@@ -361,23 +361,23 @@ theorem prior_mem (hk : k ≤ 1) {j : Nat} (hj : j < k) : ∀ b ∈ tblBl g j, b
 /-- The table ghosts: the slots' `Vec`s and counts. -/
 abbrev TblG (g' g : Nat → BitVec 64) : Prop := ∀ i ∈ [67, 70, 103, 104, 105, 106], g' i = g i
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem preBl_congr (e : TblG g' g) (k : Nat) : preBl g' k = preBl g k := by
   simp only [preBl, tblBl_congr e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wBuf_congr (e : ∀ i < 64, g' i = g i) (k : Nat) : wBuf g' k = wBuf g k := by
   simp only [wBuf, e 61 (by decide), e 54 (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotsBuf_congr' (e : TblG g' g) (k : Nat) : slotsBuf g' k = slotsBuf g k := by
   simp only [slotsBuf, e 103 (by simp), e 105 (by simp)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotsCap_congr (e : TblG g' g) (k : Nat) : slotsCap g' k = slotsCap g k := by
   simp only [slotsCap, e 104 (by simp), e 106 (by simp)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotsCnt_congr (e : TblG g' g) (k : Nat) : slotsCnt g' k = slotsCnt g k := by
   simp only [slotsCnt, e 67 (by simp), e 70 (by simp)]
 
@@ -447,9 +447,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem writesWithin_of_edgeOkF {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat}
     {S : SState} {lim : List (Nat × Nat × Nat)} (h : edgeOkF k0 σ A B p S lim = true) :
     writesWithin S lim = true := by
@@ -461,14 +461,14 @@ theorem gOf_lt64 {σ : List (Nat × Sym)} {env : Env} (hσ : ∀ q ∈ σ, 64 �
     (hj : j < 64) : gOf σ env j = env.vars j :=
   gOf_keep fun q hq h ↦ by have := hσ q hq; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rs0_lt64 : ∀ p ∈ rs0, p.1 < 64 := by
   intro p hp
   rw [rs0_eq] at hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two cuts over the entry's regions first: their first eight regions are the same for ghosts that
 agree below `64`. -/
 theorem regions_pre_eq {A B : Cut2} {ex ex' : List (Nat × Nat)} (hA : A.rs = rs0 ++ ex)
@@ -541,7 +541,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
 
 /-- A slot of table `k`'s weights (`s < nSlots`) lies in them. -/
 theorem slot_lt {s z : Nat} (hs : s < nSlots c k) (hz : z < 64) : 64 * s + z < (wM c k).size := by
@@ -623,7 +623,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
 
 theorem toList_len_cw : (cwM c).toList.length = (wM c 0).size := by rw [wM_zero]; simp
 
@@ -893,7 +893,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
 
 /-- Table `t`'s weights' length, ghost `lenV t`. -/
 theorem ScanK.len (h : ScanK c ex g d) {t : Nat} (ht : t < 2) :
@@ -1061,7 +1061,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
 
 theorem not_eval_false {env : Env} {b : SBool} (h : (SBool.not b).eval env = false) :
     b.eval env = true := by
@@ -1179,7 +1179,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
 
 /-- Two blocks of the run, one among the scans' kept and `committed_weights`' blocks, the other
 among `ex`, share no byte. -/
@@ -1243,7 +1243,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **Writes into the last of the scans' blocks** keep the others before it. -/
 theorem ScanK.agree_pre (he : Entry c) {pre : List Region} {x : Region} (h : ScanK c (pre ++ [x]) g d)
@@ -1332,7 +1332,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData} {ex : List Region}
 
 theorem mu_stack (he : Entry c) {i : Nat} (hi : i < 24 * (firstM c).mu.length) :
     scratchRet c.m0 c.n (BitVec.ofNat 64 (fr c 1560) + BitVec.ofNat 64 i) := by
@@ -1366,7 +1366,7 @@ theorem ScanK.muEx (he : Entry c) (h : ScanK c ex g d) {env : Env}
   · exact mu_off he h0 i hi hl
   · exact he.block_not_stack hr (ex_scanBl x hx) hin (mu_stack he hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write range in region `r` of a leaf's environment: in the region's bytes. -/
 theorem inLim_region {env : Env} {r lo hi : Nat} {b : BitVec 64} {n : Nat}
     (hb : env.regions[r]? = some (b, n)) (hhi : hi ≤ n) (hnw : b.toNat + n ≤ 2 ^ 64) {p : BitVec 64}
@@ -1395,7 +1395,7 @@ theorem slotRcx_eval {env : Env} {ws j : Nat} {s : Nat} (hs : env.vars j = BitVe
 theorem ptr9_eval {env : Env} {b : BitVec 64} (h : env.base 9 = b) : (Sym.ptr 9 0).eval env = b := by
   simp [Sym.eval, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The one slot pushed: `[s]` at the block. -/
 theorem usizesAt_one {dm : DataMem} {a : BitVec 64} {s : Nat}
     (h : ProverAsm.Statement.Commit.UsizeAt dm a s) (hnw : a.toNat + 8 ≤ 2 ^ 64) :

@@ -26,13 +26,13 @@ open ProverAsm.Statement.Commit.X64 (PoolReady)
 @[expose] public section
 
 /-- **What the pool needs to stay as it is**: the image's words, `WORKER_ID`, the pool's bytes, the scratches' cells. -/
-def Needed [Kraken.Labels] (F : SiteG) (q : BitVec 64) : Prop :=
+def Needed [Host] (F : SiteG) (q : BitVec 64) : Prop :=
   ImageWord F q ∨ InRange F.cell 8 q ∨ 2 ≤ F.T ∧ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q ∨
     ∃ i < F.T, InRange (scratchCell (F.tbs i) F.off) scratchCellBytes q
 
 /-- **A step between two dispatches**, memory `d` to `d'`, the runtime from `σ` to `σ'`: it gives back at most the blocks `rs` of the call; it writes the
 runtime's memory, unmapped bytes, the call's stack, objects and blocks, and `TABLE`; a new block was free. -/
-structure SiteStep [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv rs : List Region) (d : DataMem) (σ' : RtState) (d' : DataMem) :
+structure SiteStep [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv rs : List Region) (d : DataMem) (σ' : RtState) (d' : DataMem) :
     Prop where
   sub : ∀ b ∈ rs, b ∈ lv
   kept : KeptOff (fun q ↦ σ.own q ∨ InRegions rs q) d d'

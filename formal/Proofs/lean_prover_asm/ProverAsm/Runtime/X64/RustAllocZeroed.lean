@@ -114,7 +114,7 @@ end
 
 /-! ## The leaves' conditions -/
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = decide ((env.vars 4).toNat ≤ (env.vars 5).toNat) := by
   subst h
   simp only [cA, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
@@ -132,7 +132,7 @@ theorem ite01 (c : Bool) :
       if c = true then 1#8 else 0#8 := by
   cases c <;> rfl
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = (!decide (env.vars 22 = 0) && decide ((env.vars 21).setWidth 32 = 0)) := by
   subst h
   have e1 : zA.eval env = decide (env.vars 22 = 0) := by

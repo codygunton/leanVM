@@ -283,7 +283,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
 def H34 (x : Ctx) (g : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start ((g 25).toNat + 1)
 
 /-- At a task's end (`c34`): the head's facts, the current task's block done. -/
-def P34 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P34 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ColDone x x.start ((g 25).toNat + 1) d.dmem ∧ d.df = false
 
 omit [Host] in

@@ -36,7 +36,7 @@ def eqF (eq : SplitEq) (j : Nat) : Fin 8 → E := eq.lo8 (j % 2 ^ shiftOf eq)
 
 /-- The facts at the block's entry: `Bs`, the frame's ghosts, `LoopQ` of group `j` and message `m`,
 the shift (ghost 32), the `eq` factors at RAX + RCX (ghost 35). -/
-def Qk [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def Qk [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j : Nat) (m : Vertical.Message) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Bs S m0 g d ∧ Fixed m0 48 g ∧ LoopQ values ones eq task m0 j m g ∧ (g 32).toNat = shiftOf eq ∧
     j % 2 ^ shiftOf eq < eq.lo.size / 8 ∧ g 35 = eqP m0 + BitVec.ofNat 64 (192 * (j % 2 ^ shiftOf eq))

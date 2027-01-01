@@ -35,7 +35,7 @@ open LeanVM.Protocol.KeccakHash
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb q : BitVec 64} {sc : Scratches} {kind : TableKind}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb q : BitVec 64} {sc : Scratches} {kind : TableKind}
   {a : FillArgs} {m : MachineData}
 
 /-- `FillGap` keeps `IN_TASK` off the windows. -/

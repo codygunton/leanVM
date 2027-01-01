@@ -118,7 +118,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n'
 
 /-- **A runtime GOT slot as `GotAt` has it**, for a call with `n` bytes of stack and an area apart
 from the runtime's GOT slots. -/
-theorem gotAt_of_rt [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData}
+theorem gotAt_of_rt [Host] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData}
     (h : RtPre rt n σ m) {a : BitVec 64} {len : Nat} (hlen : 0 < len) (hnw : NoWrap a len)
     (hga : GotApart a len) {l : Label} (hl : l ∈ runtimeSyms) : GotAt m n [(a, len)] [l] := by
   refine ⟨fun l' hl' ↦ ?_, List.pairwise_singleton _ _⟩
@@ -267,7 +267,7 @@ theorem BytesAt.of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h :
     BytesAt d' a bs := fun i hi ↦ by rw [hag i hi]; exact h i hi
 
 /-- A constant area stays apart from a stack inside the one it was apart from. -/
-theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+theorem ConstArea.of_stack [Host] {σ : RtState} {m m' : MachineData} {n n' : Nat}
     {a : BitVec 64} {len : Nat} (h : ConstArea σ m n a len) (hn : n ≤ (rspOf m).toNat)
     (hn' : n' ≤ (rspOf m').toNat) (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n')
     (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) : ConstArea σ m' n' a len := by
@@ -304,7 +304,7 @@ theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData}
     exact inRange_off0 (by omega)
 
 /-- **`bounded_dlog`'s table stays** where memory agrees on `TABLE` and its blocks. -/
-theorem DlogTableAt.of_agree [Kraken.Labels] {σ : RtState} {d d' : DataMem} {tb : Option GPowHdr}
+theorem DlogTableAt.of_agree [Host] {σ : RtState} {d d' : DataMem} {tb : Option GPowHdr}
     (h : DlogTableAt σ d tb) (hag : ∀ p, TableMem tb p → d'.get? p = d.get? p) :
     DlogTableAt σ d' tb := by
   obtain ⟨hmap, hnw, hown, hgot, hw⟩ := h

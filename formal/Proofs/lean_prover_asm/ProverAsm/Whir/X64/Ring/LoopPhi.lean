@@ -102,7 +102,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 
 omit [Host] in
 /-- **`f_p`'s limb `l`**, R9 `24 p`. -/
-theorem fS_eval [Kraken.Labels] {env : Env}
+theorem fS_eval [Host] {env : Env}
     (hb : BytesAt env.mem0 (off (rspOf m0) 9888) ((ch16 sponge).flatMap E.toBytes))
     (h8 : env.base 8 = fragBase m0 + BitVec.ofNat 64 9864) {p : Nat} (hp : p < 8)
     (h115 : env.vars 115 = BitVec.ofNat 64 (24 * p)) {l : Nat} (hl : l < 3) :

@@ -54,7 +54,7 @@ structure Base [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   ret : g 24 = g 23 - BitVec.ofNat 64 8
 
 /-- At `f` and `ft`: `Base`, and the environment's words as ghosts. -/
-structure Penv [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Penv [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Base S inputs dst i m0 g d where
   env : ∀ j < 7, g (envG j) = envW m0 j

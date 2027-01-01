@@ -68,7 +68,7 @@ end
 /-! ## What the leaves read -/
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The run's streams' and counts' `Vec`s' words**, read through regions 13 and 14. -/
 theorem run_loads (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}

@@ -27,7 +27,7 @@ set_option Elab.async false
 
 /-- At `c52`, the gather's start: the head's facts, the slots' array (ghost `30`), the inputs'
 block, allocated, the task's slot (ghost `39`). -/
-def P52 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P52 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ g 30 = x.arr ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧
     x.Held [(g 32, 102400)] ∧ g 39 = x.arr + BitVec.ofNat 64 (16 * (g 25).toNat)
@@ -129,7 +129,7 @@ theorem Ok.belowIn8 (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr) (bs : 
 
 omit [Host] in
 /-- A test of an allocation's result: the ghost `j` is `0`. -/
-theorem eq_of_test [Kraken.Labels] {env : Env} {j : Nat}
+theorem eq_of_test [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
   exact eq_of_beq h

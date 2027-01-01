@@ -53,7 +53,7 @@ theorem ownKids_in {n : Node} (hsz : Node.size n.edges = 640) {q : BitVec 64} (h
   · exact ⟨x, by rw [Clone.blocks_mk]; exact List.mem_cons_of_mem _ (List.mem_append_right _ hx), hr⟩
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The full parent splitting**: the climb at `d1` below the full parent `p` (100), its right half's block
@@ -192,7 +192,7 @@ end
 /-! ## The new node -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `us3`: the new node's header written (no parent, the length `10 - mid`), the parent intact; three times the

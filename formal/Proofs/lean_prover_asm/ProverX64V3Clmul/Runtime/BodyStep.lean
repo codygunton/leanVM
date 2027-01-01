@@ -26,10 +26,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **The state `s'` is at the return address of the state `s`, with RSP 8 above**: `s` is at a callee's entry, and `s'` after its return. -/
-def Back [Kraken.Labels] (s s' : MachineState) : Prop := s'.pc = retOf s.data ∧ rspOf s'.data = rspOf s.data + 8#64
+def Back [Host] (s s' : MachineState) : Prop := s'.pc = retOf s.data ∧ rspOf s'.data = rspOf s.data + 8#64
 
 /-- **From the place `i` to the place `n` of the execution `t`, outside the calls of `e` with return address `a` each state is at an address of `On`.** -/
-inductive Own [Kraken.Labels] (t : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) : Nat → Nat → Prop
+inductive Own [Host] (t : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) : Nat → Nat → Prop
   | refl (n : Nat) : Own t On e a n n
   /-- One machine step from an address of `On`. -/
   | step {i n : Nat} : On (t i).pc → Own t On e a (i + 1) n → Own t On e a i n
@@ -63,7 +63,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {t : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {i j n m : Nat}
+variable [Host] {t : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {i j n m : Nat}
 
 theorem Own.le (h : Own t On e a i n) : i ≤ n := by
   induction h with
@@ -97,7 +97,7 @@ variable [Host]
 
 omit [Host] in
 /-- A return is another state than its call. -/
-theorem Back.ne [Kraken.Labels] {s s' : MachineState} (h : Back s s') : s' ≠ s := fun e ↦ by
+theorem Back.ne [Host] {s s' : MachineState} (h : Back s s') : s' ≠ s := fun e ↦ by
   have h2 := h.2
   rw [e] at h2
   bv_omega

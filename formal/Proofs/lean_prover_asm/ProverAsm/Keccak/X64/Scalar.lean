@@ -41,7 +41,7 @@ theorem node_odd (q : Nat) : node (2 * q + 1) = mid q := by
 theorem entry_label : ProverX64V3Clmul.Keccak.Keccak256KeccakF.code[0]? = some (.label Statement.Keccak.keccakFSym) := rfl
 
 section
-variable [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64}
+variable [Host] {m0 : MachineData} {g : Nat → BitVec 64}
 
 /-- The entry's regions, the frame of `n` bytes and the state, are within `keccakFRdAt n` and
 `keccakFWrAt n`. -/

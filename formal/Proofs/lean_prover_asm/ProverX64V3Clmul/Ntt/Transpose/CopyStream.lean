@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The stream copy's counts: the tile's bytes, the first count, the rest, the blocks. -/
 theorem PC.counts (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} {o : Nat} (h : PC x g d o) :

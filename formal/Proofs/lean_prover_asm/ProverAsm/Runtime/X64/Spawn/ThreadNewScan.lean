@@ -92,7 +92,7 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : MachineData}
+theorem Ctx.kp [Host] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : MachineData}
     (h : Ctx Ok b n m) (hk : Kp scanCl m m') :
     Ctx Ok b n m' := by
   have h1 := hk.regs .rdx rfl
@@ -118,7 +118,7 @@ theorem ok_at {Ok : BitVec 64 → Prop} {a p : BitVec 64} {n o k : Nat} (h : ∀
   exact h _ (by omega)
 
 /-- **A byte of the name that a walk found to be zero**: there is none. -/
-theorem byte_zero [Kraken.Labels] {m : MachineData} {b p : BitVec 64} {n o : Nat} (hrd : Rd m.dmem b n)
+theorem byte_zero [Host] {m : MachineData} {b p : BitVec 64} {n o : Nat} (hrd : Rd m.dmem b n)
     (hnz : m.dmem.get? (b + BitVec.ofNat 64 o) ≠ some 0) (ho : o < n) (hp : p.toNat = b.toNat + o)
     (h : (SBool.cmp .eq .W8 (.load 0 0 1) (.lit 0)).eval (roE m [(p, 1)]) = true) : False := by
   have e : p = b + BitVec.ofNat 64 o := by

@@ -29,7 +29,7 @@ set_option Elab.async false
 
 /-- The first child's clone `c` of the source's first child `e0`, at ghost 25 with its height (26)
 and count (27), the height minus one (28); the spare blocks `xs g`. -/
-def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def PC [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ 0 < h ∧ (g 28).toNat = h - 1 ∧ (g 26).toNat = h - 1 ∧ ∃ e0 σ c,
     (edgesOf n)[0]? = some e0 ∧ (g 27).toNat = count e0 ∧ c.entries = e0.entries ∧ g 25 = c.addr ∧

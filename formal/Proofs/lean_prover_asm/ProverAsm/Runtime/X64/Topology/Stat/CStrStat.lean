@@ -99,7 +99,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {L : List Blk} {kr : List (Reg64 × BitVec 64)} {ret a b q : BitVec 64} {win : Option Blk} {e : Option (BitVec 64)}
 
 theorem outs (h : AttrPre rt S σ0 tb m0) : ∀ o ∈ ou m0, OutN σ0 S tb m0 o.1 o.2 := fun o ho ↦ by
@@ -148,7 +148,7 @@ theorem attr_keep {d d' : DataMem} (h : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0)
   · exact .inr (.inl (hk _ _ _ h0 hr))
   · exact .inr (.inr ⟨hk _ _ _ h0 hr, v, hv.imp (fun hv ↦ ⟨hv.1, hk _ _ _ hos hv.2⟩) id, hk _ _ _ h8 hr8⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The count as a register's value. -/
 theorem len_val (hn : len m0 + 1 < 2 ^ 63) : (BitVec.ofNat 64 (len m0 + 1)).toNat = len m0 + 1 := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

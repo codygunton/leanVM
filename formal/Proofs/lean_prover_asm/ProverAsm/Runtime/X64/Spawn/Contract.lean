@@ -50,7 +50,7 @@ def hooksDropLabel : Label :=
   "_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
 
 /-- What `HooksDropSpec` asks of the entry. -/
-abbrev HooksDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+abbrev HooksDropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 8 ∧ WordAt m.dmem (reg m .rdi) 8 0
 
 /-- What `HooksDropSpec` says of the return. -/
@@ -145,7 +145,7 @@ def threadNewLabel : Label := "_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6
 def tnConst [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI1071_0").toBitVec
 
 /-- What `ThreadNewSpec` asks of the entry. The name has no zero byte, or the function would panic. -/
-abbrev ThreadNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
+abbrev ThreadNewPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
     (m : MachineData) : Prop :=
   CallOk rt S σ [(p, cap)] m ∧ CallerBytes σ S m (reg m .rsi) 24 ∧ OffBlks [(p, cap)] (reg m .rsi) 24 ∧
     VecAt m.dmem (reg m .rsi) p cap n ∧ Mapped m.dmem tnConst 16 ∧ NoWrap tnConst 16 ∧ tnConst.toNat % 16 = 0 ∧

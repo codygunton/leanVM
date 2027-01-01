@@ -114,7 +114,7 @@ structure TrampCode where
   c1 : SBool
   m3_pos : 0 < m3
   m3_le : m3 ≤ 3
-  sa_eval : ∀ [Kraken.Labels] (env : Env), sa.eval env = env.load 2 0 8 + env.regs .rax * BitVec.ofNat 64 stride
+  sa_eval : ∀ [Host] (env : Env), sa.eval env = env.load 2 0 8 + env.regs .rax * BitVec.ofNat 64 stride
   in_code : ∀ i < 13, (b i).IsInfixAt code (o i)
   entry_at : code[o 0]? = some (.label entry)
   l3_at : code[o 7]? = some (.label L3)

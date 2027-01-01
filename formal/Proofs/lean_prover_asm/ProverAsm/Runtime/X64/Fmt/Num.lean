@@ -186,7 +186,7 @@ end
 def Fn.max (f : Fn) : Nat := 256 ^ f.lo
 
 /-- **What a function's expressions and tests are**, for a rest (ghost 21) in its argument's range. -/
-structure Fn.Sem [Kraken.Labels] (f : Fn) : Prop where
+structure Fn.Sem [Host] (f : Fn) : Prop where
   dec : f.max ≤ 10 ^ (20 - f.off)
   le : f.max ≤ 2 ^ 64
   q : ∀ {env : Env}, (env.vars 21).toNat < f.max → (f.qE.eval env).toNat = (env.vars 21).toNat / 10000
@@ -202,7 +202,7 @@ end
 
 public section
 
-theorem usize_sem [Kraken.Labels] : fUsize.Sem where
+theorem usize_sem [Host] : fUsize.Sem where
   dec := by decide +kernel
   le := by decide +kernel
   q := fun {env} h ↦ by
@@ -232,7 +232,7 @@ theorem usize_sem [Kraken.Labels] : fUsize.Sem where
     rfl
   k := fun {env} _ ↦ ult64 (env := env) (.load 1 0 8) (.lit 1000)
 
-theorem u32_sem [Kraken.Labels] : fU32.Sem where
+theorem u32_sem [Host] : fU32.Sem where
   dec := by decide +kernel
   le := by decide +kernel
   q := fun {env} h ↦ by
@@ -472,7 +472,7 @@ structure TP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64
     BytesAt d.dmem (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 (12 + a)) t ∧ ds ++ t = text n
 
 /-- **The precondition** for the number `n` at RDI, the `Formatter` at RSI. -/
-structure NumPre [Kraken.Labels] [View] (f : Fn) (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
+structure NumPre [Host] [View] (f : Fn) (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
     (p : BitVec 64) (b : SBuf) (n : Nat) (m : MachineData) : Prop where
   c : FCtx rt S σ L p b (reg m .rsi) m
   num : WordAt m.dmem (reg m .rdi) f.lo n

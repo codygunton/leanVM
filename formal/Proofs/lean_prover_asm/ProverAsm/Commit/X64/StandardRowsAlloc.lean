@@ -27,7 +27,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 def nOf (dim : Nat) : Nat := dim * (dim + 1) / 2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of a block that calls `l` through its GOT slot, `ret` the return address. -/
 def gotEnv (m0 d : MachineData) (l : Label) (ret : BitVec 64) : Env :=
@@ -45,7 +45,7 @@ theorem nS_eval : ∀ d < 64, BinOp.apply .shr .W64 (BinOp.apply .mul .W64 (BinO
 theorem nOf_ge : ∀ d < 64, 1 ≤ d → d ≤ nOf d ∧ nOf d < 2 ^ 11 := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- **A block that calls through a GOT slot**: its environment is well formed, and the state it starts from. -/
 theorem gotEnv_ok (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
@@ -94,7 +94,7 @@ theorem W_frame_block {env : Env} {S' : SState} {d' : MachineData} (hm : Match e
     rw [addr_add, ← frame_addr, Sym.toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The pushed registers kept where each frame word from `6584` is. -/
 theorem Pushed.keep {d d' : DataMem} (h : Pushed m0 d)
     (hk : ∀ o, 6584 ≤ o → o + 8 ≤ 6640 → ∀ x, W d (fbase m0 + BitVec.ofNat 64 o) x → W d' (fbase m0 + BitVec.ofNat 64 o) x) :

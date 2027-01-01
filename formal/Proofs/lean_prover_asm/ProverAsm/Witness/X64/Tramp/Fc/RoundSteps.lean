@@ -58,7 +58,7 @@ theorem bufOf_of_bufIs {d : DataMem} {a : BitVec 64} {n : Nat}
   exact UInt64.ofNat_toNat
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **A byte from the claim's stack's bottom to the entry's return address** is on the claim's
 stack. -/
@@ -130,7 +130,7 @@ theorem slot_le {w t r : Nat} (ht : t < w) (hr : r < 25) :
   omega
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- Slot `t`'s round `r` (`102400` bytes) does not wrap, its address `8·((r·w + t)·12800)` bytes
 into the extent. -/
@@ -169,7 +169,7 @@ theorem Ok.extWord_not_slot (hx : Ok x) {t r t' r' k j : Nat} (ht : t < x.writte
   have : A = B := by omega
   exact hne this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two of the extent's blocks of different tasks, or of different rounds, are different. -/
 theorem ext_index_ne {w t r t' r' : Nat} (ht : t < w) (ht' : t' < w) (h : t' ≠ t ∨ r' < r) :
     r' * w + t' ≠ r * w + t := by
@@ -218,7 +218,7 @@ theorem SlotDone.step (hx : Ok x) {t r : Nat} (h1 : x.start ≤ t) (h2 : t < x.s
     · exact hx.extWord_not_slot htw hr htw (by omega) hk hj
         (ext_index_ne htw htw (.inr (by omega))) hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of `n` bytes copied to another address. -/
 theorem WordAt.shift {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d a n v)
     (he : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :

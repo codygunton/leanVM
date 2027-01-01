@@ -50,7 +50,7 @@ def RunCfg.hide (C : RunCfg) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : RunC
 
 /-- **What hiding `F` takes**: the runtime's invariant sees of a state its bytes, its blocks in any order, and its threads; and the
 blocks `F` are good live blocks in `d0`, off the GOT slots. -/
-structure HideOk [Kraken.Labels] (rt : Runtime) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : Prop where
+structure HideOk [Host] (rt : Runtime) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : Prop where
   ext : ∀ σ σ' d, rt.Inv σ d → (∀ q, σ'.own q ↔ σ.own q) → σ'.live.Perm σ.live → σ'.tls = σ.tls → σ'.thr = σ.thr → σ'.arg = σ.arg → rt.Inv σ' d
   live : ∀ b ∈ F, Mapped d0 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   apart : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2

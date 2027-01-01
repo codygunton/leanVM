@@ -162,7 +162,7 @@ theorem base_lane {i k : Nat} (hk8 : k < 8) (hk : R.p ≤ k) (d : MachineData) :
   rw [env_base, region_getElem? (by omega), Nat.add_comm]
   simp only [region, show ¬k < R.p by omega, ↓reduceIte, Option.map_some, Option.getD_some]
 
-variable [Kraken.Labels] {i : Nat} {d : MachineData}
+variable [Host] {i : Nat} {d : MachineData}
 
 /-- Lane `k`'s base, where the loop with padding keeps it. -/
 theorem eval_laneBaseS (hd : R.Head i d) {k : Nat} (hk8 : k < 8) (hk : R.p ≤ k) :

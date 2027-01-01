@@ -33,7 +33,7 @@ abbrev HG (S : Nat) (σ : RtState) (m0 : MachineData) (hc : IndexHdr) (t : Index
 abbrev nblk (g : Nat → BitVec 64) (t : Index) : Region := (g 29, 32 * t.slots.size)
 
 /-- **Zeroing the new slots**, `j` done. -/
-structure ZI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure ZI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58

@@ -46,7 +46,7 @@ def glibcAlloc : AllocEntries := ⟨"malloc", "calloc", "realloc", "posix_memali
 
 /-- The entries that a pool worker's start calls, and the allocator's `A`: `__cxa_thread_atexit_impl`, the five
 pthread calls, `__errno_location`, then `A`'s `free`, `malloc`, `calloc`, `realloc` and `posix_memalign`. -/
-def startHeapAddrs [Kraken.Labels] (A : AllocEntries) : List Int64 :=
+def startHeapAddrs [Host] (A : AllocEntries) : List Int64 :=
   [Kraken.label! "__cxa_thread_atexit_impl", Kraken.label! "pthread_self", Kraken.label! "pthread_setname_np",
     Kraken.label! "pthread_setspecific", Kraken.label! "pthread_key_delete", Kraken.label! "pthread_key_create",
     Kraken.label! "__errno_location", Kraken.label! A.free, Kraken.label! A.malloc, Kraken.label! A.calloc,
@@ -54,7 +54,7 @@ def startHeapAddrs [Kraken.Labels] (A : AllocEntries) : List Int64 :=
 
 /-- **The entries that a pool worker's start calls, and the allocator's, are apart**: pairwise, and from the memory
 functions, `__tls_get_addr` and `syscall`. -/
-def StartApart [Kraken.Labels] (A : AllocEntries) : Prop :=
+def StartApart [Host] (A : AllocEntries) : Prop :=
   (startHeapAddrs A).Nodup ∧ ∀ a ∈ startHeapAddrs A,
     a ∉ [Kraken.label! "memcpy", Kraken.label! "memmove", Kraken.label! "memset", Kraken.label! "bcmp",
       Kraken.label! "__tls_get_addr", Kraken.label! "syscall"]

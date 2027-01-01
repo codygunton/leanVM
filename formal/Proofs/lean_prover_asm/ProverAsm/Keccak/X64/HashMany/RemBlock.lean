@@ -56,7 +56,7 @@ def preSt (m0 : MachineData) (i b : Nat) : LeanVM.Semantics.KeccakState :=
   xorRate (remSt m0 i b) (blockOf (input (dataB m0) (lenN m0) i) (b * rate))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's facts across its call: the aligned frame and the return address's slot below it,
 input `i`, `out` the digests before it, block `b` and its base (ghost 73). -/
@@ -135,7 +135,7 @@ theorem find_resL_none {j : Nat} (hj : j < 100 ∨ 125 ≤ j) :
   simp only [beq_iff_eq]
   omega
 
-theorem gC_lane [Kraken.Labels] {E : Env} {d : MachineData} {q : Nat} (hq : q < 25) :
+theorem gC_lane [Host] {E : Env} {d : MachineData} {q : Nat} (hq : q < 25) :
     gC [] [] resL E d (100 + q) = word d.dmem (E.base 9 + BitVec.ofNat 64 (1472 + 8 * q)) := by
   simp only [gC, List.find?_nil, find_resL_lane q hq]
 

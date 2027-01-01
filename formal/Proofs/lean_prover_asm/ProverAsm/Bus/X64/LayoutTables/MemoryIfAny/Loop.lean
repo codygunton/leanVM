@@ -32,7 +32,7 @@ def FG (m0 : MachineData) (n i f : Nat) (g : Nat → BitVec 64) : Prop := LG m0 
 def KG (m0 : MachineData) (n i f : Nat) (g : Nat → BitVec 64) : Prop :=
   LG m0 n i g ∧ (g 55).toNat = min f (reg m0 .r8).toNat ∧ (g 56).toNat = max f (reg m0 .r8).toNat
 
-theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem minS_toNat [Host] (env : Env) (x y : Sym) :
     ((minS x y).eval env).toNat = min (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) = true then x.eval env else y.eval env).toNat = _
   generalize x.eval env = a
@@ -40,7 +40,7 @@ theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
   rw [Limb.ult_apply]
   by_cases h1 : a.toNat < b.toNat <;> simp [h1] <;> omega
 
-theorem maxS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxS_toNat [Host] (env : Env) (x y : Sym) :
     ((maxS x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (!(CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) && !(CmpOp.apply .eq .W64 (x.eval env) (y.eval env)))
     = true then x.eval env else y.eval env).toNat = _

@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.Disp (eoK)
 @[expose] public section
 
 /-- **The image at the call of `execute_once`**, at the runtime's state `σe`: its fixed bytes are none of the walk's runtime at the entry, and in none of its live blocks. -/
-structure EoImage [Kraken.Labels] (c : Call) (tb : BitVec 64) (off : Nat) (σe : RtState) : Prop where
+structure EoImage [Host] (c : Call) (tb : BitVec 64) (off : Nat) (σe : RtState) : Prop where
   here : ImageHere proveImage (c.S + frameSize) σe tb off c.m0
   fixed : ∀ q, InRegions proveImage.fixed q → ¬ c.σ.own q ∧ ∀ b ∈ c.σ.live, ¬ InRange b.1 b.2 q
 

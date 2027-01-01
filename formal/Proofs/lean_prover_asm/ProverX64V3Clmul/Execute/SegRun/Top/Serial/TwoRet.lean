@@ -53,7 +53,7 @@ theorem t3_malloc : wW3.S5.reg .rsp = some (.ptr 0 0) ∧ wW3.S5.reg .rdi = some
   decide +kernel
 
 /-- The test of the result's `bool`. -/
-theorem bool_iff [Kraken.Labels] {E : Env} {j : Nat} {b x : Bool} (hv : (E.vars j).toNat % 256 = if b then 1 else 0)
+theorem bool_iff [Host] {E : Env} {j : Nat} {b x : Bool} (hv : (E.vars j).toNat % 256 = if b then 1 else 0)
     (h : (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var j))) (.lit 1)) (.lit 0)).eval E = x) :
     b = false ↔ x = true := by
   subst h

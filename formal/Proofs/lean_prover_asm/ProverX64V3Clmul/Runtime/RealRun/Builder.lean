@@ -124,12 +124,12 @@ def builderAtB (s : Stop) (p : BitVec 64) (lanes : Nat) (v : BView) : Bool :=
 
 /-- **`OnceErrnoOk S m w`** at the stop: the GOT slot of `__errno_location` mapped, not wrapping, off the `S` bytes of
 scratch stack, apart from the `Once` word at `w`. -/
-def onceErrnoOkB [Kraken.Labels] (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
+def onceErrnoOkB [Host] (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
   let g := gotAddr "__errno_location"
   mappedAtB s g 8 && stackB s S && offStackRangeB s S g 8 && apartB w 4 g 8
 
 /-- **`ClaimOnceVtableAt d`** at the stop: the vtable's `call_mut` slot holds the closure. -/
-def claimOnceVtableAtB [Kraken.Labels] (s : Stop) : Bool :=
+def claimOnceVtableAtB [Host] (s : Stop) : Bool :=
   let vt := ProverAsm.Runtime.addrOf ProverAsm.Statement.Commit.X64.claimOnceVtableLabel
   wordAtB s (vt + BitVec.ofNat 64 ProverAsm.Statement.Commit.X64.vtableCallMut) 8
       (Kraken.label! ProverAsm.Statement.Commit.X64.claimOnceClosureLabel).toBitVec.toNat &&
@@ -378,7 +378,7 @@ theorem flagsAt_of {s : Stop} {p : BitVec 64} {lanes : Nat} (h : flagsAtB s (bvi
   flagsAtV_of (fun j u hu ↦ by rw [bview_units]; exact unitsOf_zero s _ _ j u hu)
     (fun j u hj ↦ by rw [bview_units]; unfold unitsOf; exact ite_eq_right hj) h
 
-theorem onceErrnoOk_of [Kraken.Labels] {s : Stop} {S : Nat} {w : BitVec 64} (h : onceErrnoOkB s S w = true) :
+theorem onceErrnoOk_of [Host] {s : Stop} {S : Nat} {w : BitVec 64} (h : onceErrnoOkB s S w = true) :
     ProverAsm.Contract.Commit.Merkle.OnceErrnoOk S s.data w := by
   simp only [onceErrnoOkB, Bool.and_eq_true] at h
   obtain ⟨⟨⟨hm, hs⟩, ho⟩, ha⟩ := h
@@ -386,7 +386,7 @@ theorem onceErrnoOk_of [Kraken.Labels] {s : Stop} {S : Nat} {w : BitVec 64} (h :
   exact ⟨⟨mappedAt_of hm, ho'.1, fun i hi ↦
     ProverAsm.Runtime.Fragment.not_scratchRet_of_offStack (stack_of hs) ho' (inRange_add (by omega) hi)⟩, apart_of ha⟩
 
-theorem claimOnceVtableAt_of [Kraken.Labels] {s : Stop} (h : claimOnceVtableAtB s = true) :
+theorem claimOnceVtableAt_of [Host] {s : Stop} (h : claimOnceVtableAtB s = true) :
     ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt s.data.dmem := by
   simp only [claimOnceVtableAtB, Bool.and_eq_true] at h
   exact ⟨wordAt_of h.1, noWrap_of h.2⟩

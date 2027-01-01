@@ -56,7 +56,7 @@ def gHd [Kraken.Labels] (X : PCtx) (a : BitVec 64) (i : Nat) : BitVec 64 :=
 the segment at `0(%rsp)`, the values' pointer at `24`, `24 len` at `144`; value `j` (the word
 `X.v`) at `ptr + 24 j`, data memory that does not wrap, apart from the frame and the segment, none
 of the callees' outer memory; `j < len`; the cell below `2^28`; the piece's own ghosts the loop's. -/
-structure LoopAt [Kraken.Labels] (X : PCtx) (n : Nat) (ptr : BitVec 64) (j : Nat) : Prop where
+structure LoopAt [Host] (X : PCtx) (n : Nat) (ptr : BitVec 64) (j : Nat) : Prop where
   r13 : reg X.d.m0 .r13 = BitVec.ofNat 64 (24 * j)
   rbx : reg X.d.m0 .rbx = BitVec.ofNat 64 X.t
   segW : WordAt X.d.m0.dmem X.d.R 8 X.d.sa.toNat
@@ -276,7 +276,7 @@ theorem head_at (H : HFrame X.d) (L : LoopAt X n ptr j) :
 
 omit [Host] in
 /-- **`ensure`'s new `used`**, the cell `t` below `2^32`: `max used (t + 1)`. -/
-theorem usedT_eval [Kraken.Labels] {env : Env} {t u : Nat}
+theorem usedT_eval [Host] {env : Env} {t u : Nat}
     (h33 : env.vars 33 = BitVec.ofNat 64 t) (h44 : env.vars 44 = BitVec.ofNat 64 u)
     (ht : t + 1 < 2 ^ 32) (hu : u < 2 ^ 64) : usedT.eval env = BitVec.ofNat 64 (max u (t + 1)) := by
   have htr := trunc_eval (e := .var 33) (env := env) h33 (by omega)

@@ -29,7 +29,7 @@ open LeanVM LeanVM.Prover
 @[expose] public section
 
 /-- **The words that name the pool `p` with the workers `wp`.** -/
-def PoolWords [Kraken.Labels] (p wp : BitVec 64) (d : DataMem) : Prop :=
+def PoolWords [Host] (p wp : BitVec 64) (d : DataMem) : Prop :=
   ProverAsm.Runtime.WordAt d (addrOf poolLabel) 8 p.toNat ∧ ProverAsm.Runtime.WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ ProverAsm.Runtime.WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
 
 end
@@ -37,7 +37,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {T : Nat} {p p' wp wp' cell : BitVec 64} {sc : Scratches} {d : DataMem}
+variable [Host] {σ : RtState} {T : Nat} {p p' wp wp' cell : BitVec 64} {sc : Scratches} {d : DataMem}
 
 theorem PoolWords.of_ready (h : PoolReady σ T p wp cell sc d) (h2 : 2 ≤ T) : PoolWords p wp d := by
   obtain ⟨a1, a2, -, -, -, -, -, a3, -⟩ := (h.1.2.1 h2).pool

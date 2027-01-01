@@ -25,7 +25,7 @@ set_option Elab.async false
 /-! ## The loops' values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_nx32 : nx32.eval E = E.vars 44 + BitVec.ofNat 64 32 := by
   show BinOp.apply .add .W64 (BitVec.ofNat 64 32) (E.vars 44) = _

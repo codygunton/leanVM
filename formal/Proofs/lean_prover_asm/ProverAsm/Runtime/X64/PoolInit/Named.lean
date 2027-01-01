@@ -39,7 +39,7 @@ open ProverX64V3Clmul.DispKit (PoolInitIn)
 @[expose] public section
 
 /-- **The capacity overflow with too many threads**: `TOPOLOGY` holds a count of at least `threadCap`. -/
-def CapacityEnd [Kraken.Labels] (st : MachineState) : Prop :=
+def CapacityEnd [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! capacityOverflowLabel ∧ ∃ T, threadCap ≤ T ∧ TopologyAt T st.data.dmem
 
 /-- **The named ends of a setup with few threads**, its closure at `k`: a failed allocation, a refusal, or an end of a worker's

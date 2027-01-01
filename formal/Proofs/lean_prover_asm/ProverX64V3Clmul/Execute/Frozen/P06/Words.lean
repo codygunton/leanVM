@@ -59,7 +59,7 @@ def ClaimRoom (libcStack Sw Sd S : Nat) : Prop :=
     Sd + drainFrame + 232 ≤ S
 
 /-- **The site of a dispatch with no pool** (frozen text): `SegRun/Top/ColdWalk.lean` at `eb503720c4`, with the frozen `ImageLink`. -/
-structure ColdSite [Kraken.Labels] (I : Image) (c : SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
+structure ColdSite [Host] (I : Image) (c : SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (d : DataMem) : Prop where
   cold : ColdAt I c.rt σ tb off line (c.virt d)
   link : ImageLinkPairwise I tb
   sub : ProverAsm.Contract.Prove.EntryImage.setupImage.Sub I
@@ -75,7 +75,7 @@ end
 public section
 
 /-- The frozen site is one of main's. -/
-theorem ColdSite.main [Kraken.Labels] {I : Image} {c : SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat} {d : DataMem} (h : ColdSite I c σ tb off line d) :
+theorem ColdSite.main [Host] {I : Image} {c : SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat} {d : DataMem} (h : ColdSite I c σ tb off line d) :
     SegRun.Top.ColdSite I c σ tb off line d :=
   { h with link := h.link.imageLink }
 

@@ -99,7 +99,7 @@ theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_1_eq : label_1Offset = b2Offset := by decide +kernel
 
 /-- The test of the word `v` in EAX. -/
-theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :
+theorem wordNe_eval [Host] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :
     wordNe.eval env = decide (v ≠ 0) := by
   simp only [wordNe, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low, ext, Width.bits, h]
   rw [Bool.eq_iff_iff]
@@ -111,7 +111,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The stack of `OnceLock::initialize` with its frame, for the closure with `S` bytes below its frame. -/
 abbrev initStack (S : Nat) : Nat := onceStack S + initFrame

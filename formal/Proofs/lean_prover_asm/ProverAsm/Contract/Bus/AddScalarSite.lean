@@ -38,7 +38,7 @@ def balanceSite : Site where
 
 /-- **The entry state** (5909): the fragment's (`SiteAt`), and the scalar `x` at `xa`, whose address is in the frame,
 apart from the stack and the frame. -/
-structure SitePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+structure SitePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (xa ps : BitVec 64) (m : MachineData) : Prop
     extends SiteAt balanceSite rt S σ sponge proof openings h ps m where
   argX : WordAt m.dmem (frameAt m 56) 8 xa.toNat
@@ -55,7 +55,7 @@ def jobSite : Site where
   keep := [.rbp, .rbx, .r12, .r13, .r14, .r15]
 
 /-- **The entry state of a job's value** (5274): the fragment's (`SiteAt`), and the value `x` at `1248(%rsp)`. -/
-structure JobPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+structure JobPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m : MachineData) : Prop
     extends SiteAt jobSite rt S σ sponge proof openings h ps m where
   xAt : BytesAt m.dmem (frameAt m 1248) x.toBytes
@@ -70,7 +70,7 @@ def shareSite : Site where
 
 /-- **The entry state of a table's value** (5552): the fragment's (`SiteAt`), and the value `x`, its first two words at
 `208(%rsp)` and the third in RBX. -/
-structure SharePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+structure SharePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m : MachineData) : Prop
     extends SiteAt shareSite rt S σ sponge proof openings h ps m where
   words : BytesAt m.dmem (frameAt m 208) (K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1))

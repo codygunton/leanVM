@@ -73,7 +73,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
 /-- The bytes that a ready pool fixes are the entry's along the run. -/
 theorem RInv.fixed {σc : RtState} {lc : Nat → BitVec 64 × Nat} {d : DataMem} (h : X.Pre rt)
@@ -95,7 +95,7 @@ theorem fb_apart_reads (h : X.Pre rt) (hS : 176 ≤ X.S) {a : BitVec 64} {n : Na
   exact ProverX64V3Clmul.Mle.EqTabSer.apart_of_out (by decide) hn hFnw fun j hj hin ↦
     (h.reads (hr j hj)).1 (h.fb_scratchRet hS hin)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's bytes `FrameAt` reads are the frame's. -/
 theorem frameBytes_fb (hFnw : NoWrap X.fb 184) {q : BitVec 64} (hq : FrameBytes X q) : InRange X.fb 184 q := by
   unfold NoWrap at hFnw
@@ -132,7 +132,7 @@ theorem not_word {p : BitVec 64} (hnw : NoWrap p poolBytes) {i o : Nat} (hi : i 
 omit [Host] in
 /-- **`Pub` at the sequential view of `drain`'s call**: the window writes the generation and `Pool::entry`, the view the
 call's return slot. -/
-theorem Pub.view [Kraken.Labels] (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ1 : RtState} {d d' : DataMem}
+theorem Pub.view [Host] (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ1 : RtState} {d d' : DataMem}
     (hP : Pub rt X σ1 d) (hk : Kept d d')
     (hs : SameOutside d d' fun q ↦ InRange X.fb 8 q ∨ InRange X.pool 8 q ∨ InRange (X.pool + BitVec.ofNat 64 256) 8 q) :
     Pub rt X σ1 d' := by

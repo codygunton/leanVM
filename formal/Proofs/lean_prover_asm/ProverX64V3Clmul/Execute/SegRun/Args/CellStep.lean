@@ -42,7 +42,7 @@ theorem ratio_eq {i : Nat} (hi : i < c.nArgs) : ratio c i = c.p.args[i].2.2 := b
 theorem stateCode_lt (s : ProverAsm.Model.Execute.CellState) : stateCode s < 256 := by cases s <;> decide
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **The key**: `start(k).fp` as a `u32` plus the offset, in `u32` arithmetic. -/
 theorem eval_keyS {f o : Nat} (h24 : E.vars 24 = BitVec.ofNat 64 (f % 2 ^ 32)) (ho : E.load 7 32 4 = BitVec.ofNat 64 o)

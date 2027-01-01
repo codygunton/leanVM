@@ -64,7 +64,7 @@ def TabAt (d : DataMem) (ctrl : BitVec 64) (t : Tab C) : Prop :=
 /-- The control bytes `f` with byte `j` set to `b` (and not its mirror). -/
 def set1 (f : Nat → UInt8) (j : Nat) (b : UInt8) (x : Nat) : UInt8 := if x = j then b else f x
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Every cut's facts**: the old table's ghosts, the direction flag clear, the hole left alone. -/
 structure Base (c : Ctx C) (x1 x2 x3 : BitVec 64) (d : MachineData) : Prop where

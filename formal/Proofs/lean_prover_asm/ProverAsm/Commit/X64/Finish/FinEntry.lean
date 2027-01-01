@@ -34,7 +34,7 @@ def NpSame (st : Builder) (np : BitVec 64) (m0 d : MachineData) : Prop :=
   ∀ i < 32 * lenOf st, d.dmem.get? (np + BitVec.ofNat 64 i) = m0.dmem.get? (np + BitVec.ofNat 64 i)
 
 /-- At `h`: the flags (ghosts 19, 20) initialized, the first `g 21` set. -/
-def PFh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
+def PFh [Host] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 (Xf st np) σ0 d ∧ NpSame st np m0 d ∧
     fp = some (g 19, (g 20).toNat) ∧ (g 21).toNat ≤ (g 20).toNat ∧
@@ -47,7 +47,7 @@ def PFl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitV
 
 /-- After `realloc`: the builder's words (ghosts 24, 26, 27, 28), the tree, and `realloc`'s result
 (ghost 23): null, which only `Full` allows, with the runtime's live blocks as they were, or the nodes' new buffer. -/
-def PFrv [Kraken.Labels] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option
+def PFrv [Host] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option
     (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 24).toNat = lenOf st ∧ g 26 = np ∧ (g 27).toNat = st.cut ∧

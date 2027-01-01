@@ -26,7 +26,7 @@ abbrev cellJob (n : Nat) (J Rd Wr : BitVec 64 → Prop) (W : Claim → BitVec 64
 `l'`: a tiling `cs` of the tasks; for each claim its fact `Q` of the blocks `gs c` that it kept, which are live, in no scratch, no other claim's and none of the value's; the new live
 blocks are those, the value's and the lines; the lines are the same as at the start; and the cell: as in `m`, with the word INCOMPLETE; or built with the blocks `hs`, in `m` already or by one of the
 claims, whose blocks are then live and none of the `gs`. -/
-def CellOut [Kraken.Labels] (F : SiteG) (n : Nat) (O : OnceCell) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (m : MachineData) (d : DataMem)
+def CellOut [Host] (F : SiteG) (n : Nat) (O : OnceCell) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (m : MachineData) (d : DataMem)
     (σ' : RtState) (l' : Nat → BitVec 64 × Nat) : Prop :=
   ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (new : List (BitVec 64 × Nat)), Tiles F.T 0 n cs ∧ (∀ c ∈ cs, Q c (gs c) d) ∧
     (∀ b, (∃ c ∈ cs, b ∈ gs c) ∨ b ∈ new → b ∈ σ'.live ∧ (∀ w < F.T, b ∉ lineTok (l' w)) ∧ (b ∉ F.σ.live ∨ ∃ w < F.T, b ∈ lineTok (F.lines w))) ∧

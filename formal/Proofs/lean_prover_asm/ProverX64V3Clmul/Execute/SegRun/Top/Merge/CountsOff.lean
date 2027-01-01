@@ -72,7 +72,7 @@ theorem wordAt_ptr {d : DataMem} {a x y : BitVec 64} (h : WordAt d a 8 x.toNat)
 /-- **What an output's fixups read and change**, whatever segment and headers they are stated with
 (memory's words fix the headers): its slot, its blocks but the chunks and the read-only data; and
 each count lies in a chunk. -/
-theorem out_split [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 64} {r : Run}
+theorem out_split [Host] {ro : List Region} {d : DataMem} {o : BitVec 64} {r : Run}
     {g : Segment} {ks : Array KeccakState} {bl : List Region}
     (H : HeapAt ro d o (o + 288#64) (o + 560#64) r g ks bl) (hD : Disjoint bl)
     (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) :

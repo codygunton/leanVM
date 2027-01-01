@@ -47,7 +47,7 @@ dispatcher raises a claim's panic again. -/
 def OnceStop [Host] (st : MachineState) : Prop := ColdStop st ∨ st.pc = Kraken.label! resumeUnwindLabel
 
 /-- The image's bytes that the runtime does not own: the statics and the thread-locals. -/
-abbrev ImgRw [Kraken.Labels] (tb : BitVec 64) : BitVec 64 → Prop :=
+abbrev ImgRw [Host] (tb : BitVec 64) : BitVec 64 → Prop :=
   InRegions (proveImage.writable ++ proveImage.cells tb)
 
 /-- The shared memory's names at an entry `m` in the ready state: `TABLES`, built in `w0`, keeps its bytes. -/

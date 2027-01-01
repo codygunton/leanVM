@@ -76,7 +76,7 @@ theorem rowV_eq {g : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : LaneG a g s
     exacts [h46, h61, h62, h63]
 
 omit [Host] in
-theorem a84_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
+theorem a84_eval [Host] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
     (h58 : E.vars 58 = BitVec.ofNat 64 c) : (a84 b).eval E = x + BitVec.ofNat 64 (8 * (c + 4)) := by
   show BinOp.apply .add .W64 (E.vars b)
     (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (E.vars 58) (BitVec.ofNat 64 4)) (BitVec.ofNat 64 8)) = _

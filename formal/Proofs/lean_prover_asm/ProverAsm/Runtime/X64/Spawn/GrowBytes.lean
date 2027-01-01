@@ -64,7 +64,7 @@ def saves (m0 : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m0 .rbx), (24, reg m0 .r14), (32, reg m0 .r15), (40, reg m0 .rbp), (48, (retOf m0).toBitVec)]
 
 /-- **A state of the body** but for RSP, holding the blocks `L`, the new size in R14. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R : List Blk) (m0 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R : List Blk) (m0 : MachineData) (σ : RtState)
     (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S (wsL m0) m0) R m0 σ L m
   rbp : reg m .rbp = frm 48 m0 + BitVec.ofNat 64 40
@@ -77,7 +77,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R :
   saved : ∀ q ∈ saves m0, WordAt m.dmem (frm 48 m0 + BitVec.ofNat 64 q.1) 8 q.2.toNat
 
 /-- What the function's run reaches. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap n : Nat) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap n : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     ((WordAt st.data.dmem (reg m0 .rdi) 8 1 ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 1 ∧
@@ -91,7 +91,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {take R L gv : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {take R L gv : List Blk} {m0 m m1 : MachineData}
   {ret : BitVec 64}
 
 /-- **A walk's state.** -/
@@ -113,7 +113,7 @@ theorem mid_regs (hM : Mid rt S σ0 take R m0 σ L m) (hsp : reg m .rsp = frm 48
     AllOf (fun q ↦ m.regs.get64 q.1 = q.2.eval (env 48 (wsL m0) [] rsL m0 (fun _ ↦ 0) ret m)) body :=
   ⟨hsp.trans (ptr_frm 8).symm, hM.rbp.trans (ptr_frm 40).symm, hM.rbx.trans (BitVec.add_zero _).symm, hM.r15, trivial⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The places of the saved registers. -/
 theorem saves_off {q : Nat × BitVec 64} (hq : q ∈ saves m0) : 16 ≤ q.1 ∧ q.1 + 8 ≤ 56 := by
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq

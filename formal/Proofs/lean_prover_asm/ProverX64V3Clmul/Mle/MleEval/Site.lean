@@ -88,7 +88,7 @@ word (`c2`), the `F64` `k` in XMM2's low word and `G_SPILL_256` in XMM1, the twe
 instructions end with the `E` word of R9, XMM3's high word and R13 equal to `a`'s times `ofK k`;
 the general registers other than R9, R10, R11, R13 and the vector registers other than XMM2 to
 XMM5 kept. -/
-theorem k_spec [Kraken.Labels] (n : Fin 25 → Nat) (s : MachineData) (pc : Int64)
+theorem k_spec [Host] (n : Fin 25 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a : F192) (k : BitVec 64)
     (h6 : s.zmms.get (⸨reg| %xmm6 ⸩) = pair a.c0 a.c1)
     (h0 : s.zmms.get (⸨reg| %xmm0 ⸩) = pair a.c2 0)
@@ -129,7 +129,7 @@ set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- **A row's reductions**: XMM2 the reductions of the low and high words `l_j, h_j`, R11 that of
 `e0, e1`; R9, R10, R11 and XMM1 to XMM4 changed. -/
-theorem rowTail_spec [Kraken.Labels] (n : Fin 18 → Nat) (s : MachineData) (pc : Int64)
+theorem rowTail_spec [Host] (n : Fin 18 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (l0 l1 h0 h1 e0 e1 : BitVec 64)
     (h0' : s.zmms.get (⸨reg| %xmm0 ⸩) = gSpill)
     (h2 : s.zmms.get (⸨reg| %xmm2 ⸩) = pair h0 h1)

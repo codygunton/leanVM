@@ -71,7 +71,7 @@ def padLastB : Sym := .bin .xor .W8 (.un (.bytes 0 1) .W64 (padB 135)) (.lit 184
 def tailB (m0 : MachineData) (i : Nat) : List UInt8 := (input (dataB m0) (lenN m0) i).drop (blkN m0)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts across the input's tail: the aligned frame and the return address's slot, input `i`,
 `out` the digests before it. -/
@@ -129,7 +129,7 @@ theorem zeroW_mem {q : Nat} (hq : q < 17) : (⟨9, 1280 + 8 * q, 8, .lit 0⟩ : 
 /-! ## The model -/
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 theorem inputL_length {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
     (input (dataB m0) (lenN m0) l).length = lenN m0 := by
@@ -163,7 +163,7 @@ theorem byteOf_bytes01 (x : BitVec 64) : byteOf (UnOp.apply (.bytes 0 1) .W64 x)
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte of the padding**: over the frame's bytes at `1280` the tail `tl` (zero past it), byte
 `o` of the padding's walk is `padBlock tl`'s. -/

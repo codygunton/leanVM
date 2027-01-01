@@ -109,14 +109,14 @@ def covered (I : Image) (l : Label) (o n : Nat) : Bool :=
     I.reads.any (fun r ↦ r.1 == l && o + n ≤ r.2) || I.tls.any fun t ↦ t == l && o + n ≤ 16)
 
 /-- **The region `r` is in one read-only object of the image.** -/
-def Cov [Kraken.Labels] (r : Region) : Prop := 0 < r.2 ∧ ∃ g ∈ execImage.fixed, ∃ k, r.1 = g.1 + BitVec.ofNat 64 k ∧ k + r.2 ≤ g.2
+def Cov [Host] (r : Region) : Prop := 0 < r.2 ∧ ∃ g ∈ execImage.fixed, ∃ k, r.1 = g.1 + BitVec.ofNat 64 k ∧ k + r.2 ≤ g.2
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {l : Label} {o n : Nat}
+variable [Host] {l : Label} {o n : Nat}
 
 theorem cov_of (h : covered execImage l o n = true) : Cov (addrOf l + BitVec.ofNat 64 o, n) := by
   rw [covered, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -164,7 +164,7 @@ end
 /-! ## The regions of the executor -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem cov_ro : ∀ r ∈ (roData : List Region), Cov r := by
   unfold roData

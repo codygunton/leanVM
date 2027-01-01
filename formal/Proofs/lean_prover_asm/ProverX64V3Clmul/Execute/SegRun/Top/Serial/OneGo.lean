@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 abbrev grew (y t : WalkState GPow) : Nat := t.2.1.fp - y.2.1.fp
 
 /-- **`frame1` and iteration 1's cursors**: `fb` is `frame1`'s block, none for no cells (the flag 101 then set). -/
-structure F1Own [Kraken.Labels] (c : Ctx) (y t : WalkState GPow) (g : Nat → BitVec 64) (fb : List Region) (d : DataMem) :
+structure F1Own [Host] (c : Ctx) (y t : WalkState GPow) (g : Nat → BitVec 64) (fb : List Region) (d : DataMem) :
     Prop where
   small : grew y t ≤ 65536
   len : g 102 = BitVec.ofNat 64 (grew y t)

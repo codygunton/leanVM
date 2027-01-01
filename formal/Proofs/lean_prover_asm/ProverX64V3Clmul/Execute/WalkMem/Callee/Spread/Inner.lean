@@ -34,7 +34,7 @@ open ProverAsm.Model.Hints (GPow)
 holding the stack's and the moved `Vec`'s blocks), the moved `Vec` `mh` holding the cells `ps`
 (each a `u32`), its capacity and pointer in the frame; with a cell left, RBX `4 |ps|` and R13 `4 i`
 (at the free, the miss and an empty `Vec` leave them unset). -/
-structure Elem [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
+structure Elem [Host] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
     (ps : List Nat) (i : Nat) (m : MachineData) : Prop where
   inv : SInv c s (th.block 4 ++ mh.block 4) m
   regs : BodyRegs c m

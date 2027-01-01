@@ -168,7 +168,7 @@ def dataSecs (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr C
 - `path`, `claim`, `gPow`: the other fields of `ProveLink`;
 - `tableAt`, `tablePos`: with `path`, the fields of `ExecLink`;
 - `tables`: `TABLES` is not at the address `0`. -/
-structure LinkedFacts [Kraken.Labels] (I J : Image) : Prop where
+structure LinkedFacts [Host] (I J : Image) : Prop where
   link : LinkOk I
   align : ∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0
   noWrap : ∀ r ∈ J.readOnly, NoWrap r.1 r.2

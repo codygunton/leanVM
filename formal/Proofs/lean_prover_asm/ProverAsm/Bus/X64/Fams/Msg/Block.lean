@@ -50,7 +50,7 @@ def blkFG : List Nat := runFG ++ blkKG ++ pairKG
 /-- **The pairs' loop's head** at pair `p` of the block from `p0`: the run's invariant from `p0`, the
 block's words (its end in ghost 52), the pair in R13, `8 (p - first)` in R9, `2 p + 1` in R14, its first
 row in the stage in R15 (ghost 39 the stage less `192 · first`). -/
-structure BlkF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+structure BlkF [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : RunF pairs identityPairs eq V index m0 p0 g d
   w : BlkW 52 eq p0 g
@@ -62,7 +62,7 @@ structure BlkF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat))
   r15 : g 63 = g 39 + BitVec.ofNat 64 (192 * p)
 
 /-- **The pairs' loop's head** (`h994`): the accumulators the block's terms `p0 … p`. -/
-def QH4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QH4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BlkF pairs identityPairs eq V index m0 p0 p g d ∧ Rms.AccInv Fh0 g (sumAt eq V p0 p)
 
@@ -97,7 +97,7 @@ def pairR4 (V : Array E) (eq : SplitEq) (p : Nat) : Arith RD :=
 
 /-- **The pair's body** at a cut with the facts `F`: `lo[idx]` (ghost 108), the first row (109) R15's,
 the second (110) 96 bytes past it when in the stage. -/
-def QB4 [Kraken.Labels] (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
+def QB4 [Host] (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (identityPairs : List (Nat × Nat)) (eq : SplitEq) (index : Nat) (m0 : MachineData) (p0 p : Nat)
     (sec : Option Nat) (F : List (Nat × Fact RD)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BlkF pairs identityPairs eq (famsV values r identity pairs rows index) index m0 p0 p g d ∧
@@ -126,7 +126,7 @@ end
 /-! ## The invariants read only the loops' ghosts -/
 
 public section
-variable [Kraken.Labels] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
+variable [Host] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
   {index : Nat} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 theorem LF.congr (h : ∀ j ∈ runFG, g' j = g j) (hL : LF identityPairs eq m0 g) : LF identityPairs eq m0 g' := by
@@ -204,7 +204,7 @@ theorem famsV_get {values : Array E} {r : E} {identity : List (Nat × Nat)} {pai
     show (8 * p + c) / 8 = p by omega, show 8 * p + c - 128 * index = 8 * (p - 16 * index) + c by omega, ite_false]
 
 /-- The pair's low factor's address from the pair in R13, as the code computes it. -/
-theorem loAt4_val [Kraken.Labels] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
+theorem loAt4_val [Host] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
     (h47 : env.vars 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (BitVec.ofNat 64 n))
     (hn : n < 64) (h54 : (env.vars 54).toNat = p) : loAt.eval env = lo + BitVec.ofNat 64 (24 * (p % 2 ^ n)) := by
   rw [← h46]

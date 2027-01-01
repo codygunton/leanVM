@@ -35,7 +35,7 @@ theorem bytes_sub {d d' : DataMem} {b : BitVec 64} {bs : List UInt8} {N : Nat} (
     BytesAt d' b bs := fun i hi ↦ (he _ (by omega)).trans (h i hi)
 
 section
-variable [Kraken.Labels] {S S' : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData} {d d' : DataMem}
+variable [Host] {S S' : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData} {d d' : DataMem}
 
 theorem jumpTab_sub {t : Label} {n N : Nat} {f : Nat → Label} (h : JumpTab d t n f) (hle : 4 * n ≤ N)
     (he : ∀ i < N, d'.get? ((Kraken.label! t).toBitVec + BitVec.ofNat 64 i) =
@@ -70,10 +70,10 @@ theorem topoReads_lab {l : Label} {n : Nat} (h : (l, n) ∈ topoImageOwn ++ topo
     ((Kraken.label! l).toBitVec, n) ∈ topoImageReads :=
   List.mem_append_right _ (List.mem_map.mpr ⟨(l, n), h, rfl⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_strings : ∀ s ∈ topoStrings, (s.1, s.2.length) ∈ topoImageOwn ++ topoImageCallees := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_vectors : ∀ v ∈ topoVectors, (v.1, 16) ∈ topoImageOwn ++ topoImageCallees := by decide +kernel
 
 /-! ## Memory that changes elsewhere -/

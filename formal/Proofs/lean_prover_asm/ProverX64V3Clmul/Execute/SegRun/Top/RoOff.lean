@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Trace.Append (not_own_of_live)
 @[expose] public section
 
 /-- **The call's read-only bytes are off the setups' objects, the GOT slots and what the pool's environment writes**: a fact of the call, no cut in it. -/
-def RoOff [Kraken.Labels] (c : Ctx) : Prop :=
+def RoOff [Host] (c : Ctx) : Prop :=
   ∀ q, RoByte c q → GotApart q 1 ∧ ¬ c.E.writes c.m0 q ∧ ∀ o ∈ setupObjs, ¬ InRange (o.at (c.σ0.tls 0)).1 (o.at (c.σ0.tls 0)).2 q
 
 end

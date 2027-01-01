@@ -215,7 +215,7 @@ def loopEx (D : DL) (q : BitVec 64) (j : Nat) : List (Nat × BitVec 64) :=
 frame; `j < ndigits < 2^32`, the run below `MAX_CELLS`, `st < 2^32`, `n` a `u128`,
 `digit_bits ≤ 64`; the hint's facts and `digit_bits` its `u32` at `16`; the piece's cell
 `bb + j`, its word digit `j`, its own ghosts the loop's. -/
-structure LoopAt [Kraken.Labels] (X : PCtx) (D : DL) (j : Nat) : Prop where
+structure LoopAt [Host] (X : PCtx) (D : DL) (j : Nat) : Prop where
   rbp : reg X.d.m0 .rbp = BitVec.ofNat 64 j
   segW : WordAt X.d.m0.dmem X.d.R 8 X.d.sa.toNat
   ndW : WordAt X.d.m0.dmem (X.d.R + 504#64) 8 D.nd
@@ -338,7 +338,7 @@ end
 
 public section
 
-theorem pure_eval [Kraken.Labels] {s : Sym} (h : pureSym s = true) {e1 e2 : Env}
+theorem pure_eval [Host] {s : Sym} (h : pureSym s = true) {e1 e2 : Env}
     (hv : e1.vars = e2.vars) (hr : e1.regions = e2.regions) : s.eval e1 = s.eval e2 := by
   cases s <;> simp_all [pureSym, Sym.eval, Env.base]
 

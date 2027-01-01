@@ -66,7 +66,7 @@ def cSo : Nat → Nat
   | _ => 192
 
 section
-variable [Kraken.Labels] (x : Ctx)
+variable [Host] (x : Ctx)
 
 /-- **During copy `l`**, `c` bytes copied. -/
 def PCb (l c ci j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

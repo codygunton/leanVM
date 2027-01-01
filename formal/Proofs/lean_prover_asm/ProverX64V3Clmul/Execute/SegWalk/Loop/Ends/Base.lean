@@ -43,13 +43,13 @@ def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
 
 /-- **The exit's run from the loop's state `s` at `me`**, the blocks `d` given back, its own writes
 `X`. -/
-abbrev Dropping [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+abbrev Dropping [Host] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.Dropping c.rt c.hS c.R s.σ c.ExitW X me d σ' m
 
 /-- **The exit's run from the loop's state `s` at `me`, the hole left alone** (`Ends.DroppingH`):
 the error exit's frees. -/
-abbrev DroppingH [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+abbrev DroppingH [Host] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.DroppingH c.rt c.hS c.R s.σ c.ExitW X me d σ' m
 

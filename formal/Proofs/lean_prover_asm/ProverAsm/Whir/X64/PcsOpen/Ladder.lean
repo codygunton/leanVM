@@ -43,7 +43,7 @@ def lastAt (x : BitVec 64) (n : Nat) : Bool :=
 /-- The next level's rate: `x + 4 - 1`. -/
 def nx (v : Sym) : Sym := .bin .sub .W64 (.bin .add .W64 (.lit 4) v) (.lit 1)
 
-theorem nx_eval [Kraken.Labels] {env : Env} {v : Sym} {n : Nat} (h : v.eval env = BitVec.ofNat 64 n) :
+theorem nx_eval [Host] {env : Env} {v : Sym} {n : Nat} (h : v.eval env = BitVec.ofNat 64 n) :
     (nx v).eval env = BitVec.ofNat 64 (n + 3) := by
   show BinOp.sub.apply .W64 (BinOp.add.apply .W64 (BitVec.ofNat 64 4) (v.eval env)) (BitVec.ofNat 64 1) = _
   rw [h, add64]

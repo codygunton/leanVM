@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.StepSums (Layout JobEnv Inv Reads RdG Bytes)
 @[expose] public section
 
 /-- **The sums job's layout**: its words in the frame, the groups', the folds' and the sums' blocks (ghosts `101`, `108`, `82`), `committed`. -/
-def layM [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 64 × BitVec 64)) (sps : List (BitVec 64)) : Layout where
+def layM [Host] (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 64 × BitVec 64)) (sps : List (BitVec 64)) : Layout where
   e := c.base + BitVec.ofNat 64 184
   pr := c.base + BitVec.ofNat 64 344
   fr := c.base + BitVec.ofNat 64 568
@@ -49,15 +49,15 @@ def layM [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 
   tramp := sumsTramp
 
 /-- A frame byte that the job reads: in the words from `104` to `632`, none of the lock's slot (`312`). -/
-def JobFrame [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def JobFrame [Host] (c : Call) (q : BitVec 64) : Prop :=
   c.base.toNat + 104 ≤ q.toNat ∧ q.toNat < c.base.toNat + 632 ∧ ¬ (c.base.toNat + 312 ≤ q.toNat ∧ q.toNat < c.base.toNat + 320)
 
 /-- **Where a byte that the job reads lies.** -/
-def JobSrc [Kraken.Labels] (c : Call) (bl : List Region) (q : BitVec 64) : Prop :=
+def JobSrc [Host] (c : Call) (bl : List Region) (q : BitVec 64) : Prop :=
   JobFrame c q ∨ (∃ b ∈ bl, InRange b.1 b.2 q) ∨ c.Rd q
 
 /-- **The sums job at the dispatch's head**, in memory `d`. -/
-structure SumsHead [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 64 × BitVec 64)) (sps : List (BitVec 64)) (d : MachineData) : Prop where
+structure SumsHead [Host] (c : Call) (g : Nat → BitVec 64) (tns : List (BitVec 64 × BitVec 64)) (sps : List (BitVec 64)) (d : MachineData) : Prop where
   folds : FoldsT c g tns d
   run : MidRun c (sumsBl c g :: blkF c g tns) d
   env : JobEnv (layM c g tns sps) d.dmem
@@ -80,7 +80,7 @@ theorem mem_splitGroups : ∀ (fuel : Nat) (l : List Nat), ∀ g ∈ splitGroups
     · exact List.mem_of_mem_take hs
     · exact List.mem_of_mem_drop (mem_splitGroups fuel _ g hg s hs)
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- A group's table is one of the two, its slots that table's weighted ones, below `2 ^ slot_log`. -/
 theorem group_slot (he : Entry c) {x : Nat × List Nat} (hx : x ∈ groupsM c) {s : Nat} (hs : s ∈ x.2) : s < 2 ^ (shM c).slotLog := by
@@ -97,7 +97,7 @@ theorem group_slot (he : Entry c) {x : Nat × List Nat} (hx : x ∈ groupsM c) {
   rw [hsz] at h2
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the first entries of a `Vec` is in its block. -/
 theorem mem_capBl {b cap : BitVec 64} {size n : Nat} (hn : n ≤ cap.toNat) {q : BitVec 64} (hq : InRange b (size * n) q) :
     ∃ r ∈ capBl b cap size, InRange r.1 r.2 q := by
@@ -114,7 +114,7 @@ theorem mem_capBl {b cap : BitVec 64} {size n : Nat} (hn : n ≤ cap.toNat) {q :
     unfold InRange at hq ⊢
     exact Nat.lt_of_lt_of_le hq this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The groups with their slots' pointers.** -/
 theorem slotPtrs {d : DataMem} {a : BitVec 64} {gs : List (Nat × List Nat)} {sb : Nat → BitVec 64} {len : Nat → Nat} (h : GroupsAt d a gs sb len) :
     ∃ sps : List (BitVec 64), sps.length = gs.length ∧ ∀ i < gs.length, ∃ o, sps.getD i 0 = sb (gs.getD i (0, [])).1 + BitVec.ofNat 64 (8 * o) ∧

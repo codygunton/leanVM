@@ -100,7 +100,7 @@ theorem ite01 (c : Bool) :
       if c = true then 1#8 else 0#8 := by
   cases c <;> rfl
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = !(decide ((env.vars 4).toNat < 17) && decide ((env.vars 4).toNat ≤ (env.vars 5).toNat)) := by
   subst h
   have e1 : c1.eval env = decide ((env.vars 4).toNat < 17) := by
@@ -122,7 +122,7 @@ theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
   generalize decide ((env.vars 4).toNat ≤ (env.vars 5).toNat) = y
   cases x <;> cases y <;> decide
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = decide ((env.vars 20).setWidth 32 = 0) := by
   subst h
   simp only [cZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits,
@@ -130,7 +130,7 @@ theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
   rw [show ∀ y : BitVec 32, BitVec.setWidth 32 (ext Width.W32 y) = y from fun y => low_ext .W32 y]
   by_cases hy : BitVec.setWidth 32 (env.vars 20) = 0#32 <;> simp [hy]
 
-theorem alignS_spec [Kraken.Labels] {env : Env} :
+theorem alignS_spec [Host] {env : Env} :
     (alignS.eval env).toNat = if 9 ≤ (env.vars 4).toNat then (env.vars 4).toNat else 8 := by
   simp only [alignS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]

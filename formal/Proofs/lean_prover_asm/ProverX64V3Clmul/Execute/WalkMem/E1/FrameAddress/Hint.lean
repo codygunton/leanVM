@@ -32,7 +32,7 @@ open ProverAsm.Model.Hints (GPow)
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `K >> 6` in 32 bits, `K` below `2^32`. -/
 theorem shr6_eval {e : Sym} {K : Nat} (h : e.eval env = BitVec.ofNat 64 K) (hK : K < 2 ^ 32) :

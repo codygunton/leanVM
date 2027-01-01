@@ -123,7 +123,7 @@ theorem traceAt_of_today {d : DataMem} {b : BitVec 64} {tr : ProverAsm.Model.Wit
   ⟨h1, h2, h3, h4, h5, h6, ⟨p, ⟨cap, a1, a2, a3, a4, a5, a6, h8 _ a2⟩, h7⟩, h9⟩
 
 /-- **The frozen `BuildPre` is the one of today with the buffer of `bytecode_count` at a multiple of 8.** -/
-theorem buildPre_of_today [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S T : Nat} {σ : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
+theorem buildPre_of_today [Host] {rt : ProverAsm.Runtime.Runtime} {S T : Nat} {σ : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
     (h : ProverAsm.Contract.Layout.BuildPre rt S σ T p wp cell tb sc loc a m)
     (h8 : ∀ p, UsizeAt m.dmem (off (off (off (loc.exec m) 56) 192) 8) p → p % 8 = 0) : Frozen.P05.BuildPre rt S σ T p wp cell tb sc loc a m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h7', h9, h10, h11, h12⟩ := h

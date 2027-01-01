@@ -32,7 +32,7 @@ theorem mapped_of_tableAt {d : DataMem} {a : BitVec 64} {flat : Vector UInt64 25
   rw [this]
   rfl
 
-variable [Kraken.Labels] (env : Env) {flat : Vector UInt64 256}
+variable [Host] (env : Env) {flat : Vector UInt64 256}
 
 theorem idxS_lt {p : Nat} (hp : p < 16) : ((idxS p).eval env).toNat < 256 := by
   rw [toNat_idxS env hp]

@@ -70,7 +70,7 @@ theorem words_zero : ∀ w ∈ LibcWitness.SetupRun.words, 0x201004E0 ≤ w.1 �
   decide +kernel
 
 /-- The model's bytes of the `ProverState` are zero. -/
-theorem byte_zero {G C : Label → Nat} [Kraken.Labels] {i : Nat} (h1 : 0x201003C0 ≤ i) (h2 : i < 0x201004E0) :
+theorem byte_zero {G C : Label → Nat} [Host] {i : Nat} (h1 : 0x201003C0 ≤ i) (h2 : i < 0x201004E0) :
     bytP G C i = 0 := by
   have hf : LibcWitness.SetupRun.words.find? (fun w => w.1 ≤ i && i < w.1 + 8) = none := by
     rw [List.find?_eq_none]
@@ -84,7 +84,7 @@ theorem byte_zero {G C : Label → Nat} [Kraken.Labels] {i : Nat} (h1 : 0x201003
 theorem lay_zero : ∀ r ∈ layC, r.1.toNat + r.2 ≤ 0x201003C0 ∨ 0x201004E0 ≤ r.1.toNat := by decide +kernel
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat}
+variable [Host] {G C : Label → Nat} {S : Nat}
 
 theorem ood_image : oodRo = partsO.map partOf := by
   unfold partsO
@@ -125,13 +125,13 @@ theorem start_cases {r : BitVec 64 × Nat} (hr : r ∈ startR (scW C) (mC G C) (
       rw [show (zs 1024).length = 1024 from List.length_replicate]))
   · exact .inr (List.mem_cons.mp hr)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem msg_area {q : BitVec 64} (h : InRange 0x20003000#64 8192 q) : Area q := by
   have := rgN (A := 0x20003000) (n := 8192) h (by decide)
   unfold Area
   omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem frame_byte {q : BitVec 64} (h : InRange 0x20100008#64 2880 q) : Area q := by
   have := rgN (A := 0x20100008) (n := 2880) h (by decide)
   unfold Area

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.DispKit (isNone_of_kept)
 
 /-- **The state `m` after the job**, from the head `d1` with the runtime at `r1` and the shared memory `H1`. `Fd`: the shared blocks that the job may free; `Wr`: the
 slots; `Nm`: the names' bytes. -/
-structure JobDone [Kraken.Labels] (rt : Runtime) (c : Call) (V : ExecVocab) (Fd : HeapBlock → Prop) (Wr Nm : BitVec 64 → Prop) (tasks : Nat) (slot : Nat → BitVec 64)
+structure JobDone [Host] (rt : Runtime) (c : Call) (V : ExecVocab) (Fd : HeapBlock → Prop) (Wr Nm : BitVec 64 → Prop) (tasks : Nat) (slot : Nat → BitVec 64)
     (part : Nat → List (String × Nat) × List Nat × Bool) (r1 : RtState) (H1 : BitVec 64 → Prop) (d1 : MachineData) (r2 : RtState) (H2 : BitVec 64 → Prop)
     (bs : List Region) (ph : Nat → PartHdr) (m : MachineData) : Prop where
   freed : ∀ b, Fd b → b ∈ r1.live ∧ Meets H1 b
@@ -60,9 +60,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {d d' : DataMem} {a : BitVec 64}
+variable [Host] {d d' : DataMem} {a : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte `0` is the word `0`. -/
 theorem wordAt_zero_byte (h : d.get? a = some 0) : WordAt d a 1 0 := by
   have e : a + BitVec.ofNat 64 0 = a := BitVec.add_zero a
@@ -78,7 +78,7 @@ theorem wordAt_zero_byte (h : d.get? a = some 0) : WordAt d a 1 0 := by
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
   {H1 M : BitVec 64 → Prop} {d1 : MachineData} {t : Option GPowHdr} {p wp : BitVec 64} {sc : Scratches} {q : BitVec 64} {Sh : Shared}
 
 /-- The dispatcher's thread-locals are objects of the setups. -/

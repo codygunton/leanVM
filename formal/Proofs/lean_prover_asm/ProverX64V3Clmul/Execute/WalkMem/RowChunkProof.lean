@@ -535,7 +535,7 @@ def CallW (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
 omit [Host] in
 /-- **The runtime's precondition at a call** (RSP 8 below `m0`'s), after a run from `m0`, with `S`
 of `m0`'s `T` bytes of stack, the gifts off `m0`'s stack. -/
-theorem rtPre_call [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
+theorem rtPre_call [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {m0 m : MachineData} {T S : Nat} (h : RtPre rt T σ m0) (hf : KeccakGkr.Frame rt σ σ' W G m0 m)
     (hr : rspOf m = rspOf m0 - 8#64) (hS : S + 8 ≤ T) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
     RtPre rt S σ' m := by

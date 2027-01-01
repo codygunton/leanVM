@@ -60,7 +60,7 @@ def rdTabs : List Tab :=
 def tabR [Kraken.Labels] (t : Tab) : BitVec 64 × Nat := (addrOf t.1, t.2.1.length)
 
 /-- `TablesIn`. -/
-def tablesInB [Kraken.Labels] (s : Stop) (ts : List Tab) : Bool :=
+def tablesInB [Host] (s : Stop) (ts : List Tab) : Bool :=
   ts.all fun t ↦ bytesB s (addrOf t.1) t.2.1 && noWrapB (addrOf t.1) t.2.1.length && decide ((addrOf t.1).toNat % t.2.2 = 0)
 
 /-- `PadLanes.padVal`: slot `k` of the padding block is lane `k mod 25` of the zero state after `depth · (k / 25)` rounds, in each of its 512 instances (`padVal_of`). -/

@@ -135,7 +135,7 @@ structure MAt (lt : Nat × Nat → Nat × Nat → Bool) (xs : List (Nat × Nat))
 /-! ## The merge's pointers -/
 
 /-- A pointer to element `t` of the scratch. -/
-theorem el_at [Kraken.Labels] {E : Env} {r t : Nat} {b C : BitVec 64} {L : List (Nat × Nat)}
+theorem el_at [Host] {E : Env} {r t : Nat} {b C : BitVec 64} {L : List (Nat × Nat)}
     (hr : E.regions[r]? = some (b, 16)) (hb : b = C + BitVec.ofNat 64 (16 * t))
     (hs : ElemsAt PairAt 16 E.mem0 C L) (ht : t < L.length) : elAt E r 0 = L.getD t default :=
   elAt_eq hr (by rw [add_ofNat_zero, hb]; exact pair_of hs ht)
@@ -383,7 +383,7 @@ theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
     (hj : j < 3) {σ' : List (Nat × Sym)} {S0 : SState}
     (hE : Edge W.code W.jt (cuts s) σ' (cm s j) (cm s (j + 1)) 3
       [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)] S0)
-    (hsig : ∀ [Kraken.Labels] (E : Env), SigM M.lt σ' E)
+    (hsig : ∀ [Host] (E : Env), SigM M.lt σ' E)
     (hcp : UpW M.lt S0 (16 * j) ∧ DownW M.lt S0 (16 * (7 - j)))
     (hal : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
       AlHyp (cm s j) ((cm s j).toCut.env g d ret) →

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Trace (eval_load ofNat_toNat')
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The doubling before its floor `4`: `cap + cap`, `cap` nonzero. -/
 theorem dCap_eval {env : Env} {j a : Nat} (h : env.vars j = BitVec.ofNat 64 a) (ha0 : a ≠ 0)
@@ -74,7 +74,7 @@ theorem RtPost.monoG {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 
       hp (hx.imp_right (Or.imp_right (Or.imp_left (hG p)))),
     fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got, h.threads⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`usize`s at a new address** whose bytes are the old ones'. -/
 theorem usizesAt_moved {d d' : DataMem} {a a' : BitVec 64} {xs : List Nat} (h : UsizesAt d a xs)
     (hcp : ∀ i < 8 * xs.length, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))

@@ -30,7 +30,7 @@ sym_walk wE := run code (jumpTable code) cuts entry.i entry.S
 
 public section
 
-theorem bytesZ_eval [Kraken.Labels] {env : Env} (h : bytesZ.eval env = true) : (bytesS.eval env).toNat = 0 := by
+theorem bytesZ_eval [Host] {env : Env} (h : bytesZ.eval env = true) : (bytesS.eval env).toNat = 0 := by
   simp only [bytesZ, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
     beq_iff_eq] at h
   have := congrArg BitVec.toNat h

@@ -34,7 +34,7 @@ def needOf (x : Ctx) : Nat := (x.c.chunk + 7) / 8
 /-- **In the lines' growth** (`c379`, `c117`, `c132`): the tile's facts, the old length (ghost `j`:
 `69`, then `73`), the tile longer than its words, the lines to add (ghost `70`), the scratch
 borrowed at lines `l` enough for the tile, its length the old one. -/
-def PG [Kraken.Labels] (x : Ctx) (j : Nat) (l : BitVec 64 × Nat) (g : Nat → BitVec 64)
+def PG [Host] (x : Ctx) (j : Nat) (l : BitVec 64 × Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g j).toNat) ∧
     RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2
@@ -58,7 +58,7 @@ theorem block_hdrOf {l : BitVec 64 × Nat} (hl : l.2 < 2 ^ 64) :
     simp [VecHdr.block, hdrOf, h, e, lineBlock, lineBytes, h']
 
 /-- The lines to add, as the code computes them: `need - len`. -/
-theorem v70_toNat [Kraken.Labels] {env : Env} {len c : Nat} (hl : (Sym.load 8 24 8).eval env = BitVec.ofNat 64 len)
+theorem v70_toNat [Host] {env : Env} {len c : Nat} (hl : (Sym.load 8 24 8).eval env = BitVec.ofNat 64 len)
     (h43 : env.vars 43 = BitVec.ofNat 64 c) (hc : c + 7 < 2 ^ 64) (hlen : len * 8 < 2 ^ 64)
     (hle : len ≤ (c + 7) / 8) : (v70S.eval env).toNat = (c + 7) / 8 - len := by
   have hn := needS_eval h43 hc
@@ -77,7 +77,7 @@ theorem scratch_mono_le {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toN
   omega
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The frame's base. -/
 theorem Ok.fb_toNat (hx : Ok x) : x.fb.toNat = x.rsp0.toNat - 176 := by
@@ -116,7 +116,7 @@ theorem Ok.stackNotRtMem (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p
     cases this
   · exact hx.scratchOff i hi p (.inr h) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `RawVecInner`'s bytes, the cell's from `8` to `24`, are a range of region `8`. -/
 theorem inLim_cell8 {env : Env} (hb8 : env.regions[8]? = some (x.cell, 40))
     (hnw : NoWrap x.cell scratchCellBytes) {a : BitVec 64} (h : InRange (x.cell + 8#64) 16 a) :

@@ -31,7 +31,7 @@ variable {T : Type}
 /-! ## Values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem laneW_eval (E : Env) (o : Nat) :
     (laneW o).eval E = E.load 16 o 8 + E.load 15 o 8 * (E.vars 30 + 18446744073709551614#64) := by
@@ -78,7 +78,7 @@ theorem cond_ge8 {E : Env} {j n : Nat} (hj : E.vars j = BitVec.ofNat 64 n) (hn :
 end
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The value a loop writes** at entry `i0 + j`: the windows of the steps and the cursors at
 entry `i0`, `k = a`, read as at the entry; `start(a)`'s cursor. -/
@@ -144,7 +144,7 @@ theorem and_mask (x k m : Nat) (hm : m ≤ k) (hx : x < 2 ^ k) :
   · simp [hi]
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 theorem eval_n8 (h : E.vars 39 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
     (n8S.eval E).toNat = 8 * n := by
@@ -187,7 +187,7 @@ end
 /-! ## Writes of a loop's leaf -/
 
 /-- **A word a leaf writes**: 8 bytes at `o` of region `r`, as `findWrite` finds them. -/
-theorem word_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem word_of_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
@@ -204,7 +204,7 @@ theorem Filled.ext {c : Call T} {d : DataMem} {b : BitVec 64} {k m n : Nat} (h :
     rwa [show m + (i - m) = i by omega] at this
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **A block's first entries stay** under a loop leaf's writes: the frame and the block's window
 past them. -/
@@ -405,7 +405,7 @@ theorem cov_loop {A : Cut2} (hA : A.dirty = lim0) {E E' : Env} {D : List (Nat ×
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A byte of a block's window is heapish. -/
-theorem win_heapish [Kraken.Labels] {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
+theorem win_heapish [Host] {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {d : MachineData} (hrt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d)
     {blk : BitVec 64} (hq : (blk, c.blk) ∈ xb) {o sz : Nat} (hle : o + sz ≤ c.blk) (hpos : 0 < sz)
     {E : Env} (h17 : E.regions[17]? = some (blk + BitVec.ofNat 64 o, sz)) :

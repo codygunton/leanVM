@@ -109,7 +109,7 @@ def fixS (n cnt : Nat) : List (Nat × BitVec 64) :=
 
 omit [Host] in
 /-- The words of a list that fits are less than `2 ^ 61`. -/
-theorem size_shr [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_shr [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63) : (Sym.bin .shr .W64 a (.lit 61)).eval env = 0#64 := by
   show BinOp.apply .shr .W64 (a.eval env) (BitVec.ofNat 64 61) = 0#64
   refine BitVec.eq_of_toNat_eq ?_
@@ -119,7 +119,7 @@ theorem size_shr [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval en
 
 omit [Host] in
 /-- Its bytes are at most `2 ^ 63 - 8`. -/
-theorem size_le [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_le [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63) : (SBool.or (.cmp .ult .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))
       (.cmp .eq .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))).eval env = true := by
   have h2 : (Sym.bin .mul .W64 a (.lit 8)).eval env = BitVec.ofNat 64 (s * 8) := mul_ev ha rfl
@@ -135,7 +135,7 @@ theorem size_le [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env
 
 omit [Host] in
 /-- **The test of a list's size does not fail for a list that fits**: `s` words, `8 * s` bytes. -/
-theorem size_fits [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .and .W8
       (.bin .merge .W8 (.bin .shr .W64 a (.lit 61)) (.ite (.cmp .eq .W64 (.bin .shr .W64 a (.lit 61)) (.lit 0))
@@ -155,7 +155,7 @@ theorem size_fits [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval e
 
 omit [Host] in
 /-- `size_fits` for the test as the other arm has it. -/
-theorem size_fits' [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits' [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .or .W8
       (.bin .merge .W8 (.lit 9223372036854775800) (.ite (.and

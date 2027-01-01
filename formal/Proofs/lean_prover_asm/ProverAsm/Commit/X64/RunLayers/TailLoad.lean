@@ -255,7 +255,7 @@ theorem ld_call {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
 omit [Host] hL in
 /-- **A half-row loaded whole**, row `j`'s first: its ghosts the words of a region at the row's
 input at lane `c`. -/
-theorem lanes_whole [Kraken.Labels] (h : pre S a m0) {E : Env} {g' : Nat → BitVec 64} {b i c j r : Nat}
+theorem lanes_whole [Host] (h : pre S a m0) {E : Env} {g' : Nat → BitVec 64} {b i c j r : Nat}
     (hi : i < (shape a).q) (hj : j < (shape a).k) (hrows : (shape a).Rows m0.dmem E.mem0 i c)
     (hsrc : ∀ p len, src a = some (p, len) → ∀ x < 8 * be a,
       E.mem0.get? ((shape a).srcBlk p + BitVec.ofNat 64 x) = m0.dmem.get? ((shape a).srcBlk p + BitVec.ofNat 64 x))
@@ -355,7 +355,7 @@ theorem lanes_pad {sh : Shape} {d0 : DataMem} {i c lim b : Nat} {g : Nat → Bit
 
 
 /-- **The half-rows loaded, kept** by an edge that sets only ghosts past theirs. -/
-theorem lanes_keepK [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {sh : Shape}
+theorem lanes_keepK [Host] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {sh : Shape}
     {d0 : DataMem} {i c lim b k : Nat} (hL : LanesG sh d0 i c lim b g (halfL k)) {σ : List (Nat × Sym)}
     (hk : ∀ q ∈ σ, b + 4 * k ≤ q.1) : LanesG sh d0 i c lim b (gOf σ E) (halfL k) := by
   intro e he t ht hl
@@ -368,7 +368,7 @@ theorem lanes_keepK [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.va
 
 /-- **A half-row from the buffer** at region `4`'s offset `bo`: its ghosts the buffer's words,
 half-row `k`. -/
-theorem lanes_buf [Kraken.Labels] {E : Env} {g' : Nat → BitVec 64} {sh : Shape} {d0 : DataMem}
+theorem lanes_buf [Host] {E : Env} {g' : Nat → BitVec 64} {sh : Shape} {d0 : DataMem}
     {fb : BitVec 64} {fsz bo b i c k lim : Nat} (hR4 : E.regions[4]? = some (fb, fsz))
     (hbuf : ∀ t < 4, c + 4 * (k % 2) + t < lim →
       kAt E.mem0 (fb + BitVec.ofNat 64 (bo + 8 * t)) = sh.val d0 i (c + 4 * (k % 2) + t) 0 (k / 2))

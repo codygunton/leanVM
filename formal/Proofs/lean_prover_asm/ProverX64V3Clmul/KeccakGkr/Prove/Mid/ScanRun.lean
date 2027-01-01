@@ -23,7 +23,7 @@ open ProverAsm.Statement.RawVec (GrowOneSpecFor)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- **The scans' facts at `267`**: `P267`'s run with its blocks reordered (`committed_weights`'
 last), the output claim's value from the entry. -/

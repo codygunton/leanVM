@@ -58,7 +58,7 @@ theorem replaceLow8 (x : BitVec 64) (b : BitVec 8) : (x.replaceLow b).setWidth 8
   simp only [BitVec.getLsbD_setWidth, BitVec.replaceLow, BitVec.drop, e, BitVec.getLsbD_append,
     hi, show i < 64 by omega, decide_true, Bool.true_and, ↓reduceIte]
 
-theorem sideIte_eval [Kraken.Labels] (env : Env) : sideIte.eval env = (Sym.ptr 13 0).eval env := by
+theorem sideIte_eval [Host] (env : Env) : sideIte.eval env = (Sym.ptr 13 0).eval env := by
   have hx : low .W8 (sideX.eval env) = 1#8 := by
     show ((((env.vars 125).replaceLow ((BitVec.ofNat 64 1).setWidth 8)).setWidth 32).setWidth 64).setWidth 8 = _
     rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_setWidth_of_le _ (by decide),

@@ -41,7 +41,7 @@ open ProverAsm.Model.Execute (maxCells)
 /-- **The rows' blocks apart from the segment's machine** in the tables `h`, `s`'s g-power table
 and `TABLE` `tb`: its regions, its empty tables' static groups, `TABLE` and its blocks, the
 callees' stack (`OpPre`'s `rowsSeg`, `rowsEmpty`, `rowsTable`, `rowsStack` after a step). -/
-structure RowsOff [Kraken.Labels] (c : OpCtx) (h : SegHdrs) (s : SegMem GPow) (tb : Option GPowHdr) :
+structure RowsOff [Host] (c : OpCtx) (h : SegHdrs) (s : SegMem GPow) (tb : Option GPowHdr) :
     Prop where
   seg : ∀ b ∈ rowBlocks c.rs, ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h c.gh s.mem.g,
     Apart b.1 b.2 r.1 r.2
@@ -55,7 +55,7 @@ rows), the rows' tables in place, the machine on its segment at `m` (`SegOn`, fo
 calls), the frame apart from it (`FrameOk`), the lookups apart from `TABLE`, the rows' blocks
 apart from the machine (`RowsOff`); the cell `ac`
 and the tag in the frame; RSP's alignment, the segment's pointer at `0(%rsp)` and `ArithFrame`'s words. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
+structure Mid [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧

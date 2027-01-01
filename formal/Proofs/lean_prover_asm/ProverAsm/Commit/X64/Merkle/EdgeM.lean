@@ -34,7 +34,7 @@ public section
 theorem kOf_pow {k : Nat} : kOf (2 ^ k) = k := Nat.log2_two_pow
 
 /-- **The levels' ghosts.** -/
-theorem mf_of [Kraken.Labels] {env : Env} {nl : Nat} (h4 : (env.vars 4).toNat = nl) (hp : Pow nl) :
+theorem mf_of [Host] {env : Env} {nl : Nat} (h4 : (env.vars 4).toNat = nl) (hp : Pow nl) :
     MF nl (gOf σM env) := by
   obtain ⟨kk, rfl, h62⟩ := hp
   have hc : (clzS.eval env).toNat = 63 - kk := by

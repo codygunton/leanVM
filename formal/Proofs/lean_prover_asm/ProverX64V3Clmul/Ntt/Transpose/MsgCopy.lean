@@ -20,7 +20,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem msg_mem : (x.c.msg, 8 * x.c.msgLen) ∈ roRegions x := by simp [roRegions, bodyRegions]
 

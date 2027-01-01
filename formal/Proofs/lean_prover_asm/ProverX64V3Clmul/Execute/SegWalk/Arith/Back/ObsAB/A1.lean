@@ -42,7 +42,7 @@ def QPA1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Pr
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536))
 
 /-- At `CA1` (6283): `a` own, its page in range, region 2 the cell. -/
-def QCA1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QCA1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.aa = true ∧ r.aa / 65536 < r.c.n ∧
     g 63 = cellAddr r.c.pg r.aa
 

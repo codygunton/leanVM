@@ -58,7 +58,7 @@ def CallWalk (j : Nat) (l : Label) (i : Nat) (kr : List Reg64) (S : SState) : Pr
 
 omit [Host] in
 /-- The `Mem`'s pointer plus `o`, as a walk's `ptr 2 o`. -/
-theorem ptr2_add [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat)
+theorem ptr2_add [Host] (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) (o : Nat) :
     (Sym.ptr 2 o).eval (c.env m ex ro ret) = c.ma + BitVec.ofNat 64 o := by
   have := eval_ptr (c.env_base_fixed m ex ro ret (j := 2) (r := (c.ma, memBytes)) rfl) o

@@ -101,7 +101,7 @@ end
 
 public section
 
-theorem tz_eval [Kraken.Labels] {env : Env} {v : Sym} {b : Bool} (h : (tz v).eval env = b) :
+theorem tz_eval [Host] {env : Env} {v : Sym} {b : Bool} (h : (tz v).eval env = b) :
     (v.eval env).toNat = 0 ↔ b = true := by
   rw [← h]
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, beq_iff_eq]

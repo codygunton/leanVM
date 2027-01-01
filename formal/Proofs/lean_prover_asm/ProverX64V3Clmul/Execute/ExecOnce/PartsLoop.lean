@@ -55,7 +55,7 @@ def modelAt (x : PCx) (t : Nat) : RenState :=
   (List.range t).foldl (fun st q ↦ renumberStep x.wit st (x.part q)) ([], [], [], [], false)
 
 /-- **What the loop asks of its data.** -/
-structure PartsH [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (x : PCx) : Prop where
+structure PartsH [Host] (c : Call) (g0 : Nat → BitVec 64) (x : PCx) : Prop where
   held : HeldM c x.E0 x.G0
   slots : x.T ≠ 0 → (x.sp, 56 * x.T) ∈ x.E0
   sp : g0 48 = x.sp
@@ -228,7 +228,7 @@ theorem mem_hsBlk {K : Nat} {p : BitVec 64} (h : K ≠ 0) : (p, 4 * K) ∈ hsBlk
   exact List.mem_singleton_self _
 
 /-- The same blocks in another order, a weaker fact. -/
-theorem PAft.perm [Kraken.Labels] {g0 g : Nat → BitVec 64} {d : MachineData} (h : PAft c g0 bl M g d)
+theorem PAft.perm [Host] {g0 g : Nat → BitVec 64} {d : MachineData} (h : PAft c g0 bl M g d)
     (hb : ∀ b, b ∈ bl' ↔ b ∈ bl) (hM : ∀ d, M d → M' d) : PAft c g0 bl' M' g d :=
   { df := h.df
     ghosts := h.ghosts

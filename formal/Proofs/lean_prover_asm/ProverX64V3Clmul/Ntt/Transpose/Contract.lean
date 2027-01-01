@@ -180,7 +180,7 @@ def TlsAt [Kraken.Labels] (d : DataMem) (off : Nat) : Prop :=
 
 /-- The regions the closure reads and writes but the stack and the scratches: the output, the message,
 the closure's words and captures, the `tls_index`. -/
-def tlmRegions [Kraken.Labels] (c : TCapture) (a : BitVec 64) : List (BitVec 64 × Nat) :=
+def tlmRegions [Host] (c : TCapture) (a : BitVec 64) : List (BitVec 64 × Nat) :=
   (c.out, 8 * c.outLen) :: (c.msg, 8 * c.msgLen) :: (tlsIndex, 16) :: c.reads a
 
 /-- **The closure's entry**, with `S` bytes of stack for its callees, the runtime at `σ`, `T` workers'
@@ -195,7 +195,7 @@ not null; the output word-aligned, as a `&mut [u64]` is. The stream copy out (di
 needs the alignment: it copies the tile's bytes to the output's next 64-byte boundary, the 64-byte
 blocks, then the rest masked by `56`, so with the output off by `4` modulo `8` the tile's last 4 bytes
 would not be written. -/
-def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
+def TlmPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   let rs := tlmRegions c (reg m .rdi)
@@ -216,7 +216,7 @@ the scratches as the pool's `RtStep` has them, every worker's lines but worker `
 worker `0`'s lines; the
 callee-saved registers, the mapped memory but what the runtime may release (`RtMem`) and the direction flag kept;
 the hole left alone, as the trampoline's post (`ClaimPost`) asks. -/
-def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
+def TlmPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   (∀ t, lo ≤ t → t < hi → ∀ i < c.chunk, BytesAt m'.dmem (c.outAddr t i) (c.tileBytes m.dmem t i)) ∧

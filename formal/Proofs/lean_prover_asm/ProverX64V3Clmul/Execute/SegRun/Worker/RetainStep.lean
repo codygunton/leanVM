@@ -226,7 +226,7 @@ theorem wr_mBS1 : writesWithin wMirB.S1 [(16, 0, 1)] = true := by
   have h := ok_retainLeaves.1; simp only [Bool.and_eq_true] at h; exact h.2
 
 /-- **A window on the control bytes** at `ctrl + p` holds `t`'s bytes from `p`. -/
-theorem ctrlAt_of [Kraken.Labels] {E : Env} {r p : Nat} {ctrl : BitVec 64} {T t : RawTable Nat Cell}
+theorem ctrlAt_of [Host] {E : Env} {r p : Nat} {ctrl : BitVec 64} {T t : RawTable Nat Cell}
     {cf : Nat → UInt8} (hb : E.base r = ctrl + BitVec.ofNat 64 p) (h : BodyAt E.mem0 ctrl T cf)
     (hp : p + 16 ≤ ctrlLen T.mask) (hcf : ∀ j < 16, cf (p + j) = t.ctrl (p + j)) :
     CtrlAt E r t p := fun j hj ↦ by
@@ -234,7 +234,7 @@ theorem ctrlAt_of [Kraken.Labels] {E : Env} {r p : Nat} {ctrl : BitVec 64} {T t 
   exact h.ctrlBytes _ (by omega)
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The seeds' table's block**, the table not empty: one of the segment's, live, not wrapping,
 below `2 ^ 63` bytes (`LiveMapped`). -/

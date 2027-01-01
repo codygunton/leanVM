@@ -74,7 +74,7 @@ theorem limb_ofE_add (a b : E) (q : Nat) :
   | _ + 2 => exact congrArg UInt64.toBitVec (K.lane_add _ _)
 
 /-- An element's limbs, loaded from its region. -/
-theorem load_of_EAt [Kraken.Labels] {env : Env} {r e : Nat} {x : E}
+theorem load_of_EAt [Host] {env : Env} {r e : Nat} {x : E}
     (h : EAt env.mem0 (env.base r + BitVec.ofNat 64 (24 * e)) x) :
     ∀ q < 3, env.load r (24 * e + 8 * q) 8 = limb (ProverAsm.Mle.F192.ofE x) q := by
   intro q hq
@@ -102,7 +102,7 @@ theorem eAt_of_bytes {d : DataMem} {a : BitVec 64} {x : E}
   exact ⟨by simpa [limb] using hw 0 (by decide), by simpa [limb] using hw 1 (by decide),
     by simpa [limb] using hw 2 (by decide)⟩
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-! ## Vector registers -/
 

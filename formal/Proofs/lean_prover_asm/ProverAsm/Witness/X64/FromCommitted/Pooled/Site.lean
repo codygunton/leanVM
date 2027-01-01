@@ -28,7 +28,7 @@ open ProverAsm.Witness.X64.Tramp.Fc (FcEnv)
 def Ext (c : Fn) (ext q : BitVec 64) : Prop := InRange ext (2560000 * c.w) q
 
 /-- The job. -/
-def job [Kraken.Labels] (c : Fn) (ext sv : BitVec 64) : Job :=
+def job [Host] (c : Fn) (ext sv : BitVec 64) : Job :=
   forEachJob fromCommittedTrampoline (c.env ext sv).data (addrOf fromCommittedVtableLabel) c.w
 
 end
@@ -36,13 +36,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {q : BitVec 64} {Sd : Nat}
+variable [Host] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {q : BitVec 64} {Sd : Nat}
 
 /-- The vtable's region is one of the precondition's. -/
 theorem vt_mem : (addrOf fromCommittedVtableLabel, vtableCall + 8) ∈ c.rs := by
   simp [Fn.rs, vtableRegions, dispatchVtables, fromCommittedVtables]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vt_in {vt : BitVec 64} (h : InRange (vt + BitVec.ofNat 64 vtableCall) 8 q) : InRange vt (vtableCall + 8) q :=
   BarFix.sub h (Nat.le_refl _) (by decide)
 

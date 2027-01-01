@@ -100,7 +100,7 @@ theorem runAt_start (hr : RunW c g d) (hG : StrG H ss.length g) (hle : ss.length
       count := fun i hi ↦ ProverX64V3Clmul.Runtime.wordAt_zero_iff.mpr fun j hj ↦ by
         rw [addr_add, hz _ (by rw [List.length_replicate]; omega), List.getElem_replicate] }
 
-variable [Kraken.Labels] {u n : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {v0 v1 : E} {hk : VecHdr}
+variable [Host] {u n : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {v0 v1 : E} {hk : VecHdr}
   {R : BitVec 64 → Prop} {K : HeldLaws}
 
 /-- **The walk's first state in memory**, for the kit with the shared reads `R`. `hR`: they have the program's bytes;

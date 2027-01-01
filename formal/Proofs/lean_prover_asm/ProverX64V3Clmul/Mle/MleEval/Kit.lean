@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m0 m : MachineData}
 
 /-- **An entry's region is a callee's**, `d` bytes below the entry's RSP with `T` bytes of stack,
 after a run from the entry that gives the runtime none of it. -/
@@ -49,7 +49,7 @@ theorem Area.below {S T d : Nat} {a : BitVec 64} {n : Nat} (h : Area S σ m0 a n
   rw [toNat_sub_of (by omega), hrd]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Apartness of a region's bytes from offset `o`. -/
 theorem Apart.sub_left {a b : BitVec 64} {n N o : Nat} (h : Apart a n b N) (hnw : NoWrap a n) (ho : o ≤ n) :
     Apart (a + BitVec.ofNat 64 o) (n - o) b N := by
@@ -59,7 +59,7 @@ theorem Apart.sub_left {a b : BitVec 64} {n N o : Nat} (h : Apart a n b N) (hnw 
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Apart.sub_right {a b : BitVec 64} {n N o : Nat} (h : Apart b N a n) (hnw : NoWrap a n) (ho : o ≤ n) :
     Apart b N (a + BitVec.ofNat 64 o) (n - o) := by
   have := Apart.sub_left (by unfold Apart at h ⊢; omega) hnw ho (b := b) (N := N)
@@ -126,7 +126,7 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The caller's writes in its frame leave the hole alone**: the frame, as in `frame_writes`, is
 mapped at the entry. -/
 theorem hole_writes {S d n : Nat} (h : StackOk m0 S)
@@ -137,12 +137,12 @@ theorem hole_writes {S d n : Nat} (h : StackOk m0 S)
 /-- Every live block has a byte. -/
 @[expose] def LivePos (σ : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The runtime's live blocks are data memory of at least one byte (`LiveMapped`), so each has a byte. -/
 theorem livePos_of_liveMapped {σ : RtState} {d : DataMem} (h : LiveMapped σ d) : LivePos σ :=
   fun b hb ↦ (h b hb).2.2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The live blocks kept**, with every live block of a byte (`LivePos`): a callee keeping the
 live blocks of a byte that are no scratch line keeps those that are none of the scratches'
 blocks (`DispatchRt`'s form). -/

@@ -99,7 +99,7 @@ end Run
 
 /-- **The facts at a loop's cut on element `i`**: the drop loops' facts with the blocks `todo`,
 the element's index (ghost `40`) and address (`41`). -/
-structure LP [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+structure LP [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (st : Bool) (todo : List HeapBlock) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   lf : LF C c x r st todo g d
@@ -168,7 +168,7 @@ theorem Rt.noWrap {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) 
   (hn.2.1.2.2 b (ht.2 b hb).1).2.1
 
 /-- An 8-byte load is the word `wordOf` reads. -/
-theorem load8 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load8 [Host] (env : Env) (r off : Nat) :
     env.load r off 8 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
   congr 3

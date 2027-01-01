@@ -87,15 +87,15 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.loopRegs_sizes (c : Ctx) : c.loopRegs.map (·.2) = loopSizes := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.loopRegs_frame (c : Ctx) : c.loopRegs[0]? = some (c.R - 8#64, frameRegBytes) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The loop's regions in a piece's environment are the first of the state's. -/
 theorem Ctx.loopRegs_sublist (c : Ctx) (s : LS) : List.Sublist c.loopRegs (s.regions c) := by
   unfold Ctx.loopRegs LS.regions
@@ -103,7 +103,7 @@ theorem Ctx.loopRegs_sublist (c : Ctx) (s : LS) : List.Sublist c.loopRegs (s.reg
   exact List.Sublist.append_left
     (List.singleton_sublist.mpr (List.mem_append_left _ List.mem_cons_self)) _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The loop's regions are not empty. -/
 theorem Ctx.loopRegs_pos (c : Ctx) : ∀ r ∈ c.loopRegs, 0 < r.2 := by
   intro r hr
@@ -111,7 +111,7 @@ theorem Ctx.loopRegs_pos (c : Ctx) : ∀ r ∈ c.loopRegs, 0 < r.2 := by
     or_false] at hr
   rcases hr with (rfl | rfl | rfl | rfl) | rfl <;> dsimp only [frameReg] <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The loop's regions in a piece's environment are among those the shared reads keep off. -/
 theorem Ctx.loopRegs_own (c : Ctx) (s : LS) : ∀ r ∈ c.loopRegs, r ∈ s.ownRegions c := by
   intro r hr
@@ -175,7 +175,7 @@ theorem Ctx.env_base_ex {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j 
   rw [List.getElem?_append_right (by simp [Ctx.loopRegs, Ctx.fixedRegs]),
     show 5 + j - c.loopRegs.length = j by simp [Ctx.loopRegs, Ctx.fixedRegs], hj]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot, as the frame region's byte. -/
 theorem Ctx.slot_eq (c : Ctx) (o : Nat) : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
   unfold Ctx.slot
@@ -250,7 +250,7 @@ theorem slot_written {env : Env} {S : SState}
   rw [c.slot_eq] at hb
   exact ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A slot a leaf did not write**: the leaf's write ranges, all in region 0, miss it. -/
 theorem slot_kept {env : Env} (hr0 : env.regions[0]? = some (c.R - 8#64, frameRegBytes))
     {lim : List (Nat × Nat × Nat)} (hs : SameOutside m.dmem m'.dmem (limW env lim))
@@ -276,7 +276,7 @@ theorem slot_kept {env : Env} (hr0 : env.regions[0]? = some (c.R - 8#64, frameRe
 
 /-! ## A leaf that wrote the frame -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the slot `o`'s `n` bytes is region `0`'s, at the offsets `[o + 8, o + 8 + n)`. -/
 theorem slot_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
     (hle : o + 8 + n ≤ frameRegBytes) (hn : 0 < n) {p : BitVec 64} (h : InRange (c.slot o) n p) :
@@ -290,7 +290,7 @@ theorem slot_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hta]; omega), hta] at h
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte a piece keeps is in a range of `keepRanges`.** -/
 theorem keep_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {st : Bool} {p : BitVec 64}
     (hp : slotBytes c p ∨ heldFrame c p ∨ (st ∧ InRange (c.slot 1384) 8 p)) :

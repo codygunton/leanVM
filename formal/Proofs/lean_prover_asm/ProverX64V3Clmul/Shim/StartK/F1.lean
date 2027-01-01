@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 /-! ## A call's ghosts -/
 
 section
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+variable [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData} {j : Nat}
 
 theorem gC_sv (h1 : res.find? (fun q ↦ q.2 == j) = none)

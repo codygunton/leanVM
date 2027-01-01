@@ -67,7 +67,7 @@ theorem and_low {x : Nat} (hx : x < 2 ^ 64) {k : Nat} (hk : k ≤ 64) :
     Nat.mul_comm]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
   simp [Sym.eval, BinOp.apply, low, ext]

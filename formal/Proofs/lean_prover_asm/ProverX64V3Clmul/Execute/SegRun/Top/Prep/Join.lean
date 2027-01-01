@@ -65,7 +65,7 @@ end
 public section
 
 /-- **The counts that a dispatch starts from.** -/
-theorem launch_room [Kraken.Labels] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (hs : CountsBy s) (hp : Pass c s t p n v)
+theorem launch_room [Host] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg} {n : Nat} (hs : CountsBy s) (hp : Pass c s t p n v)
     (hyp : yp = (execDriver c.plan).prepare v (reach p n)) : RoomIn yp p := by
   have ht : CountsBy t := CountsBy.reaches (plan := c.plan) hp.walk.reaches hs
   obtain ⟨hv, ha⟩ := Merge.countsBy_prep ht hp.prep
@@ -137,7 +137,7 @@ theorem Sofar.frameFit (so : Sofar c σ lv tb d) : FrameFit (c.S + WalkMem.walkF
   exact ⟨by omega, by omega⟩
 
 omit [Host] in
-theorem Layout.align16 [Kraken.Labels] {c : Ctx} (hL : Layout c) (h : 2440 ≤ (rspOf c.m0).toNat) : c.R.toNat % 16 = 0 := by
+theorem Layout.align16 [Host] {c : Ctx} (hL : Layout c) (h : 2440 ≤ (rspOf c.m0).toNat) : c.R.toNat % 16 = 0 := by
   have := hL.align
   have e : c.R.toNat = (rspOf c.m0).toNat - 2440 := by
     show (rspOf c.m0 - BitVec.ofNat 64 2440).toNat = _

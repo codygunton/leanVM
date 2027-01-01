@@ -37,7 +37,7 @@ open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 /-- **The words for the shared memory**: its state, what a call writes of it, and the blocks of it that a call may free.
 `H` is the memory that the state holds at the call. `topology`: it has `TOPOLOGY`. `congr`: the two
 sets read only that memory. -/
-structure ExecVocab [Kraken.Labels] where
+structure ExecVocab [Host] where
   Sh : Shared
   writes : RtState → DataMem → (BitVec 64 → Prop) → BitVec 64 → Prop
   frees : RtState → DataMem → (BitVec 64 → Prop) → HeapBlock → Prop
@@ -49,7 +49,7 @@ structure ExecVocab [Kraken.Labels] where
 
 /-- **The widest names for the same shared memory**: a call may write all of it and free each of its live blocks.
 `prove_execution` has them: it may also build `g_pow`'s `TABLES`, which `execute_with`'s names leave out. -/
-def ExecVocab.whole [Kraken.Labels] (V : ExecVocab) : ExecVocab where
+def ExecVocab.whole [Host] (V : ExecVocab) : ExecVocab where
   Sh := V.Sh
   writes σ _ H p := HeldMem σ H p
   frees σ _ H b := b ∈ σ.live ∧ Meets H b
@@ -60,7 +60,7 @@ def ExecVocab.whole [Kraken.Labels] (V : ExecVocab) : ExecVocab where
 
 /-- **The shared memory at a call** from `m` with `S` bytes of stack and the objects `L`: its state holds, off the stack
 and the objects. -/
-def SharedAt [Kraken.Labels] (V : ExecVocab) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
+def SharedAt [Host] (V : ExecVocab) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
     (L : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   V.Sh.At σ m.dmem H ∧ ∀ p, HeldMem σ H p → ¬ scratchRet m S p ∧ ∀ o ∈ L, ¬ InRange o.1 o.2 p
 
@@ -86,7 +86,7 @@ shared memory `H`) to `m'` (at `σ'`, `H'`), writing its objects `W`, with the b
 - `state`, `grow`: the shared memory's state at the end, and where its bytes come from;
 - `next`, `nextFrees`: what a later call may write or free is what this one may, or comes from `Source`. So two calls,
 one after the other, have the named sets of the first (`execute_with` calls `execute_once` two times). -/
-structure SharedStep [Kraken.Labels] (V : ExecVocab) (rt : Runtime) (S : Nat) (σ σ' : RtState) (H H' : BitVec 64 → Prop)
+structure SharedStep [Host] (V : ExecVocab) (rt : Runtime) (S : Nat) (σ σ' : RtState) (H H' : BitVec 64 → Prop)
     (W : BitVec 64 → Prop) (Fd : HeapBlock → Prop) (m m' : MachineData) : Prop where
   post : CallPost rt S σ σ' (fun p ↦ W p ∨ V.writes σ m.dmem H p ∨ ∃ b, Fd b ∧ InRange b.1 b.2 p)
     (fun p ↦ ∃ b, Fd b ∧ InRange b.1 b.2 p) m m'
@@ -108,14 +108,14 @@ def HandedOut (σ : RtState) (m : MachineData) (Fd : HeapBlock → Prop) (σ' : 
 
 /-- **The shared memory of the start that stays the program's**: no `SrcByte` of the start `m0`, so memory that the
 runtime cannot get (`Fixed`): the crate's statics. -/
-def outKept [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (H0 : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def outKept [Host] (σ0 : RtState) (m0 : MachineData) (H0 : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   H0 q ∧ ¬ SrcByte σ0 m0 q
 
 /-! ## `execute_with` -/
 
 /-- `execute_with`'s postcondition: `SharedStep` with the slot and the `Vec` written, where only blocks of the shared
 memory may be freed; the `Vec` the model's lanes, the slot the model's run or its error, as in `ExecuteWithPostM`. -/
-def ExecuteWithSharedPost [Kraken.Labels] {Trace Block : Type} (V : ExecVocab) (C : Callees (EntryTypes Trace Block))
+def ExecuteWithSharedPost [Host] {Trace Block : Type} (V : ExecVocab) (C : Callees (EntryTypes Trace Block))
     (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
@@ -179,7 +179,7 @@ public section
 /-! ## A step at `sharedRt` -/
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' σ0 : RtState} {H H' H0 W : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' σ0 : RtState} {H H' H0 W : BitVec 64 → Prop}
   {K P : BitVec 64 → Prop} {Fd : HeapBlock → Prop} {F : List HeapBlock} {m m' m0 : MachineData} {bl : List HeapBlock}
       {Z : BitVec 64 → Prop}
 
@@ -338,7 +338,7 @@ theorem callerObjs_view {L : List (BitVec 64 × Nat)} (h : CallerObjs σ m S L)
   ⟨(h o ho).1, (h o ho).2.1, fun i hi ↦
     ⟨fun hx ↦ hx.elim ((h o ho).2.2 i hi).1 fun hx ↦ hL _ hx o ho (inRange_add hi), ((h o ho).2.2 i hi).2⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem source_nil {p : BitVec 64} (h : Source σ m (· ∈ ([] : List HeapBlock)) p) :
     σ.own p ∨ (m.dmem.get? p).isNone :=
   h.imp_right fun h ↦ h.resolve_right fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil

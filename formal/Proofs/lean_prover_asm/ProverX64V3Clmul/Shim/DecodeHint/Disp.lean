@@ -78,7 +78,7 @@ private theorem lt16_cases {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (
   | 13, _ => h13 | 14, _ => h14 | 15, _ => h15 | _ + 16, h => absurd h (by omega)
 
 /-- An alignment fact of a region from its base's alignment to `16`. -/
-theorem align16 [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
+theorem align16 [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
     ((alignFact r 16).1.eval env).toNat < (alignFact r 16).2 := by
   simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat,
     BitVec.toNat_and, BitVec.toNat_ofNat, Nat.reduceSub]

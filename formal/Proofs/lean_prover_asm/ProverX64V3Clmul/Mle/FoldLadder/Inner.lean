@@ -71,7 +71,7 @@ end
 @[expose] public section
 
 /-- What every state of the run keeps, from `m1` (the entry's memory after the pushes). -/
-structure Base [Kraken.Labels] (F buf pend : BitVec 64) (len : Nat) (m1 d : MachineData) : Prop where
+structure Base [Host] (F buf pend : BitVec 64) (len : Nat) (m1 d : MachineData) : Prop where
   rsp : reg d .rsp = F + 8#64
   rsi : reg d .rsi = BitVec.ofNat 64 len
   rdi : reg d .rdi = pend
@@ -121,7 +121,7 @@ theorem match_withAtoms [Kraken.Labels] {env : Env} {m : MachineData}
     match_withAtoms henv rs (hm.withVReg r (by rw [← henv r]; exact vecOk_vreg r))
 
 /-- An XMM register kept as its atoms. -/
-theorem xmm_of_atoms [Kraken.Labels] {env : Env} {S : SState} {d d' : MachineData} {X : RegMm}
+theorem xmm_of_atoms [Host] {env : Env} {S : SState} {d d' : MachineData} {X : RegMm}
     (henv : ∀ r, env.zmms r = d.zmms.get512 r) (hm : Match env S d')
     (hv : S.vreg X = some (mkLanes 8 (.vreg X))) :
     d'.zmms.get (AvxReg.xmm X) = d.zmms.get (AvxReg.xmm X) := by
@@ -130,17 +130,17 @@ theorem xmm_of_atoms [Kraken.Labels] {env : Env} {S : SState} {d d' : MachineDat
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some, Sym.eval, henv]
 
 /-- An XMM register whose two lanes the executor knows. -/
-theorem xmm_of_vreg [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
+theorem xmm_of_vreg [Host] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
     {s0 s1 : Sym} (hm : Match env S d) (hv : S.vreg X = some [s0, s1]) :
     d.zmms.get (AvxReg.xmm X) = pair (s0.eval env) (s1.eval env) := by
   rw [get_xmm, hm.vregs X _ hv 0 (by decide), hm.vregs X _ hv 1 (by decide)]
   rfl
 
-theorem xr_eval [Kraken.Labels] (env : Env) (a b : Sym) : (xr a b).eval env = a.eval env ^^^ b.eval env := by
+theorem xr_eval [Host] (env : Env) (a b : Sym) : (xr a b).eval env = a.eval env ^^^ b.eval env := by
   simp only [xr, Sym.eval, BinOp.apply, low_W64, ext_W64]
 
 /-- An element's words, loaded from a region. -/
-theorem eAt_loads [Kraken.Labels] {env : Env} {r o : Nat} {x : E}
+theorem eAt_loads [Host] {env : Env} {r o : Nat} {x : E}
     (h : EAt env.mem0 (env.base r + BitVec.ofNat 64 o) x) :
     env.load r o 8 = (ProverAsm.Mle.F192.ofE x).c0 ∧ env.load r (o + 8) 8 = (ProverAsm.Mle.F192.ofE x).c1 ∧
       env.load r (o + 16) 8 = (ProverAsm.Mle.F192.ofE x).c2 := by
@@ -150,7 +150,7 @@ theorem eAt_loads [Kraken.Labels] {env : Env} {r o : Nat} {x : E}
   exact ⟨(load_of_wordAt' h0).trans (ofNat_toNat_eq _), (load_of_wordAt' h1).trans (ofNat_toNat_eq _),
     (load_of_wordAt' h2).trans (ofNat_toNat_eq _)⟩
 
-theorem cmp_eq_regs [Kraken.Labels] {env : Env} {a b : Reg64}
+theorem cmp_eq_regs [Host] {env : Env} {a b : Reg64}
     (h : (SBool.cmp .eq .W64 (.reg a) (.reg b)).eval env = true) : env.regs a = env.regs b := by
   simpa [SBool.eval, Sym.eval, CmpOp.apply, low_W64] using h
 

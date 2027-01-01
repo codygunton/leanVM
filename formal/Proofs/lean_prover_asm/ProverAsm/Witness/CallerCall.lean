@@ -68,7 +68,7 @@ attribute [local instance] callerShape
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
+variable [Host] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
 
 /-- **The byte at `p`**, the bump value `bp`: the bump word, the program's blocks, the caller's three objects (the result and the public input are `0`), and else that of `LaterCall`. -/
 noncomputable def byteQ (ws : List Nat) (bp : Nat) (G C : Label → Nat) (p : BitVec 64) : UInt8 :=
@@ -97,7 +97,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
+variable [Host] [End] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
 
 theorem dQ_get (p : BitVec 64) : (dQ ws bp G C).get? p = if p.toNat < 0x40001000 then some (byteQ ws bp G C p) else none := by
   rw [dQ, get?_writeBytes _ _ _ _ _ (by decide), BitVec.sub_zero, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -180,7 +180,7 @@ theorem heap0Q (hF : HostFacts G C) : HeapQ ws G C σL 0x10100750 := by
 /-- The bump values at which the program's blocks are handed out, and their sizes. -/
 def heads : List (Nat × Nat) := [(0x10100750, 48), (0x10100790, 1), (0x101007B0, 32), (0x101007E0, 4), (0x10100800, 128), (0x10100890, 24)]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem heads_ok : ∀ e ∈ heads, newHeap ≤ e.1 ∧ e.1 + 16 ≤ newHeap + 368 ∧ 0 < e.2 ∧ e.1 + e.2 ≤ 0x1fffffe0 ∧
     ProverAsm.Model.End.Repr.bsWord heapBytes (e.1 + 8 - newHeap) 8 = e.2 := by decide +kernel
 
@@ -211,11 +211,11 @@ theorem heapQ (hF : HostFacts G C) : HeapQ ws G C σQ 0x101008C0 :=
     (n := 4) (h' := 0x10100800) (by decide) (by decide) (by decide)) (n := 128) (h' := 0x10100890) (by decide) (by decide) (by decide))
     (n := 24) (h' := 0x101008C0) (by decide) (by decide) (by decide)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- Its own bytes are some of those before. -/
 theorem own_subQ {q : BitVec 64} (h : σQ.own q) : σL.own q := h.1.1.1.1.1.1
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_eqQ : σQ.live = callerBlocks.reverse ++ σL.live := by
   have h1 : BitVec.ofNat 64 (0x10100890 + 16) = 0x101008A0#64 := by decide
   have h2 : BitVec.ofNat 64 (0x10100800 + 16) = 0x10100810#64 := by decide
@@ -227,22 +227,22 @@ theorem live_eqQ : σQ.live = callerBlocks.reverse ++ σL.live := by
   rw [h1, h2, h3, h4, h5, h6]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_blocks {b : HeapBlock} (h : b ∈ callerBlocks) : b ∈ σQ.live := by
   rw [live_eqQ]
   exact List.mem_append_left _ (List.mem_reverse.2 h)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_oldQ {b : HeapBlock} (h : b ∈ σL.live) : b ∈ σQ.live := by
   rw [live_eqQ]
   exact List.mem_append_right _ h
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_casesQ {b : HeapBlock} (h : b ∈ σQ.live) : b ∈ callerBlocks ∨ b ∈ σL.live := by
   rw [live_eqQ] at h
   exact (List.mem_append.1 h).imp_left List.mem_reverse.1
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The addresses of the program's blocks. -/
 theorem block_at {b : HeapBlock} (hb : b ∈ callerBlocks) {q : BitVec 64} (h : InRange b.1 b.2 q) : 0x10100760 ≤ q.toNat ∧ q.toNat < 0x101008B8 := by
   simp only [callerBlocks, List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -260,7 +260,7 @@ theorem block_at {b : HeapBlock} (hb : b ∈ callerBlocks) {q : BitVec 64} (h : 
   · have := rgN (A := 0x101008A0) (n := 24) h (by decide)
     omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The live blocks are in the heap. -/
 theorem live_atQ {b : HeapBlock} (hb : b ∈ σQ.live) {q : BitVec 64} (h : InRange b.1 b.2 q) : 0x10000080 ≤ q.toNat ∧ q.toNat < 0x101008B8 := by
   rcases live_casesQ hb with hb | hb
@@ -303,7 +303,7 @@ theorem rtQ (hF : HostFacts G C) (B : Nat) : RtPre (wrt B) stackX σQ (mQ ws G C
   have h2 := (Two.own2 (own_sub (own_subQ ho))).1
   omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- A slice without elements. -/
 theorem slice_nil {α : Type} {elem : DataMem → BitVec 64 → α → Prop} {d : DataMem} : ProverAsm.Statement.SliceAt 48 8 elem d 8 [] :=
   ⟨by decide, by decide, (by decide : 8 + 48 * 0 ≤ 2 ^ 64), fun i h ↦ absurd h (Nat.not_lt_zero _)⟩
@@ -314,10 +314,10 @@ structure Shaped (L : CallShape) (ws : List Nat) (bl : List HeapBlock) : Prop wh
   prog : ∀ d, HasProgram ws d → (@callRepr L).programAt d (BitVec.ofNat 64 progAt) wProgram bl
   sub : ∀ b ∈ bl, b ∈ callerBlocks
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem shaped_caller : Shaped callerShape progWords callerBlocks := ⟨headOk.1, fun _ ↦ caller_program, fun _ h ↦ h⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem shaped_shim : Shaped shimShape shimWords shimBlocks := ⟨headOk.2, fun _ ↦ shim_program, by decide⟩
 
 variable {L : CallShape} {bl : List HeapBlock}

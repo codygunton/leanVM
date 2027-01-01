@@ -154,7 +154,7 @@ formatter's: the first's value a
 `u32`, formatted by `u32DisplayLabel`; RDI the 24 bytes of the returned `String` (`OutOk`);
 every byte the call reads `ReadOk`, those of `format_inner`'s two constants (`fmtConstRegions`, whose bytes
 `errConsts` holds) included. -/
-def SiteFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def SiteFormatPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
   ∃ ps pn q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
     reg m .rsi = addrOf lineTemplateLabel ∧ ErrBytesAt m.dmem ∧
@@ -231,7 +231,7 @@ theorem sitesFoot_of_agree {d d' : DataMem} {p q : BitVec 64}
 fault's 72 bytes data memory apart from `out` and a `ConstArea` (none of the runtime's, off the
 stack), so that they stay what the error copies; the program's sites (`SitesAt`) and their bytes
 (`SitesOff`); the strings it reads (`ErrConstsAt`). -/
-def ErrNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def ErrNewPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     OutOk σ m S (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
     ConstArea σ m S (reg m .rcx) faultBytes ∧
@@ -283,7 +283,7 @@ def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **A call on the segment writing a result to `out` of `n` bytes** (`OutOk`): apart from the
 machine's regions and from its empty tables' static groups, and off `TABLE`, which the call may
 build. -/
-def SegOutOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
+def SegOutOk [Host] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
     (n : Nat) (pg : Nat → BitVec 64) (h : SegHdrs) (gh : GPowHdr) (t : GPow)
     (tb : Option GPowHdr) (out : BitVec 64) (len : Nat) : Prop :=
   OutOk σ m S out len ∧ (∀ r ∈ segRegions sa ga pgt n pg h gh t, Apart out len r.1 r.2) ∧
@@ -305,7 +305,7 @@ def OverSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 reads again after each of its own calls, so its 24 bytes are none of the runtime's, off the callees'
 stack, and apart from the machine's regions and from `TABLE` and its blocks; and the segment's own
 cells in its `n` pages, so that no store is to a cell without a page (`segments.rs:539`). -/
-def SpreadArgs [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
+def SpreadArgs [Host] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
     (n : Nat) (pg : Nat → BitVec 64) (h : SegHdrs) (s : SegMem GPow) (gh : GPowHdr)
     (tb : Option GPowHdr) (v : E) : Prop :=
   WordE m.dmem (reg m .rdx) v ∧

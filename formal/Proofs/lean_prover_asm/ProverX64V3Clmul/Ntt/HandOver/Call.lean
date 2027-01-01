@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs Lean
 /-- **After the claim's last task**: the calls' effects up to `Same` but for the bytes `Acc` leaves
 unstated, RSP the frame's `8`, RBP, R12, R13 and the frame's bytes from `8` kept, the kept bytes the
 start's, memory changed only in `Wr`, the direction flag clear. -/
-structure Exit [Kraken.Labels] (x : Ctx) (m : MachineData) : Prop where
+structure Exit [Host] (x : Ctx) (m : MachineData) : Prop where
   acc : ∃ G σ, Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ m.dmem (x.E x.c.stop)
   rsp : reg m .rsp = x.F + 8#64
   saved : x.Saved3 m

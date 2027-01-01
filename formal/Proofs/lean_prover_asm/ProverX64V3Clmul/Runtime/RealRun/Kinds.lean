@@ -35,7 +35,7 @@ def bufAtB (s : Stop) (n : Nat) (a : BitVec 64) (len : Nat) : Bool :=
   mappedAtB s a len && noWrapB a len && apartB a len (s.reg .rsp - BitVec.ofNat 64 n) (n + 8)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `SlotBound` at the stop. -/
 def slotBoundB (s : Stop) (l : Label) : Bool := wordAtB s (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
@@ -114,7 +114,7 @@ theorem bufAt_of {s : Stop} {n : Nat} {a : BitVec 64} {len : Nat} (h : bufAtB s 
   exact ⟨mappedAt_of h.1.1, noWrap_of h.1.2, by rw [stackOf, Stop.rsp_data]; exact apart_of h.2⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem slotBound_of {s : Stop} {l : Label} (h : slotBoundB s l = true) : SlotBound s.data l := wordAt_of h
 

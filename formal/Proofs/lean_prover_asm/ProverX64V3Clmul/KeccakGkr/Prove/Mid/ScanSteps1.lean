@@ -27,7 +27,7 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **`GrpDone` at table `1`'s start**, table `0` without a weighted slot: no group yet. -/
 theorem grpDone_start1 {g : Nat → BitVec 64} {d : MachineData} (h0 : slotsM c 0 = [])
@@ -35,7 +35,7 @@ theorem grpDone_start1 {g : Nat → BitVec 64} {d : MachineData} (h0 : slotsM c 
   ⟨Nat.zero_le _, by rw [groupsM_eq]; simp [tblGroups, h0, grps_nil], groupsAt_nil, h102,
     Nat.zero_le _, by rw [h72]; simp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The first push's block, `[(69, 32)]`, as table `1`'s `Vec` of capacity `4` at `69`. -/
 theorem tblBl1_four {g g' : Nat → BitVec 64} (h105 : g' 105 = g 69)
     (h106 : g' 106 = BitVec.ofNat 64 4) : tblBl g' 1 = [(g 69, 32)] := by
@@ -51,7 +51,7 @@ theorem tblDone1_one {g g' : Nat → BitVec 64} {d : MachineData} {s : Nat}
     by rw [h1]; show 1 ≤ (g' 106).toNat; rw [h106]; decide,
     by rw [h1]; exact h70⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Table `0`'s blocks at ghosts that keep its buffer and capacity: the tables before table `1`. -/
 theorem preBl1_congr {g g' : Nat → BitVec 64} (e3 : g' 103 = g 103) (e4 : g' 104 = g 104) :
     preBl g' 1 = preBl g 1 :=

@@ -31,7 +31,7 @@ def Std (c : Cut2) : Bool := c.rs.take 6 == rs0 && c.labels == labsAt
 theorem lits_gen : LitsOk [2, 0, 0] := by unfold LitsOk; decide
 
 /-- `E::GEN`'s words. -/
-theorem gen_lits [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} :
+theorem gen_lits [Host] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} :
     ∀ w ∈ litsW 4 [2, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,
@@ -42,7 +42,7 @@ theorem gen_lits [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [e
   · exact (esAt_byte hx (j := 16 + i) (by omega)).trans (gen_bytes 2 (by decide) i hi)
 
 /-- `E::ONE`'s words, in region 5. -/
-theorem one_lits5 [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} :
+theorem one_lits5 [Host] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} :
     ∀ w ∈ litsW 5 [1, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,
@@ -125,7 +125,7 @@ theorem lab_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∀ r ∈
     exact ⟨esAt_mapped hes, hoff, hown⟩
 
 /-- The regions 1 to 5 of every cut: the address, then the label regions. -/
-abbrev regs0 [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) := (reg m0 .rsi, 24) :: labRegs
+abbrev regs0 [Host] (m0 : MachineData) : List (BitVec 64 × Nat) := (reg m0 .rsi, 24) :: labRegs
 
 theorem regs0_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∀ r ∈ regs0 m0, LabOk σ0 S m0 r := by
   intro r hr

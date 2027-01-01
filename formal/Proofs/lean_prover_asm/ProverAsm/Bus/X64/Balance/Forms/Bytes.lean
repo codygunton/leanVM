@@ -36,7 +36,7 @@ def LimOk (A : Cut2) (E : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
     decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **A byte of the entry's stack** is data memory then and none of the runtime's. -/
 theorem stack_entry (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hs : scratchRet m0 S p) :
@@ -52,7 +52,7 @@ theorem stack_entry (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hs : scra
     (by rw [hlo]; omega) (by rw [hlo]; omega)
   exact hpre.1.2.2 i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the entry's data memory, none of the runtime's then, is not where the blocks come from. -/
 theorem not_src {p : BitVec 64} (hm : (m0.dmem.get? p).isSome) (hn : ¬σ0.own p) : ¬(σ0.own p ∨ Unm m0 p) :=
   fun h => h.elim hn fun hu => by unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
@@ -93,7 +93,7 @@ theorem inBlk_of {x : BitVec 64 × Nat} (hx : x ∈ L) (hnw : NoWrap x.1 x.2) {i
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {d : MachineData}
   {L : List (BitVec 64 × Nat)} {A : Cut2} {E : List Nat} {g : Nat → BitVec 64}
 

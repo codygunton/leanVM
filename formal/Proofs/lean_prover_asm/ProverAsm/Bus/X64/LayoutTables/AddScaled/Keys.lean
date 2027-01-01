@@ -91,7 +91,7 @@ theorem off_mul8 (b x : BitVec 64) : off b (8 * x.toNat) = b + BinOp.apply .mul 
     Nat.mul_comm]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The keys' end**: key `i` is the end exactly when `i` is the node's length. -/
 theorem cEnd_eval {a : BitVec 64} {i L : Nat} (hi : i ≤ 11) (hL : L ≤ 11) (hb : env.base 6 = a)
@@ -526,7 +526,7 @@ def ScanNext (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Op
 
 omit [Host] in
 /-- **Down an edge** from key `i` or its words: the child's height (31) one less, below the node's keys. -/
-theorem mu_sdn [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {e : Sym} {i : Nat}
+theorem mu_sdn [Host] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {e : Sym} {i : Nat}
     {p : Pos} (hp : p = .sk i ∨ p = .sw i) (h0 : 0 < (g' 31).toNat) :
     μ .sd (gOf (σsdn e) env) < μ p g' := by
   have e31 : (gOf (σsdn e) env 31).toNat + 1 = (g' 31).toNat := by
@@ -732,7 +732,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 
 omit [Host] in
 /-- `cmpq` of two words, negated: they differ. -/
-theorem cWne_eval [Kraken.Labels] {env : Env} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+theorem cWne_eval [Host] {env : Env} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
     (h8 : (Sym.load 8 0 8).eval env = BitVec.ofNat 64 x) (h7 : (Sym.load 7 0 8).eval env = BitVec.ofNat 64 y) :
     cWne.eval env = !decide (x = y) := by
   show (!CmpOp.apply .eq .W64 ((Sym.load 8 0 8).eval env) ((Sym.load 7 0 8).eval env)) = _
@@ -744,7 +744,7 @@ theorem cWne_eval [Kraken.Labels] {env : Env} {x y : Nat} (hx : x < 2 ^ 64) (hy 
 
 omit [Host] in
 /-- Words left: the shorter length is not the next word's index. -/
-theorem cMore_eval [Kraken.Labels] {env : Env} {j n : Nat} (hn : n < 2 ^ 64) (hj : j + 1 < 2 ^ 64)
+theorem cMore_eval [Host] {env : Env} {j n : Nat} (hn : n < 2 ^ 64) (hj : j + 1 < 2 ^ 64)
     (h44 : (env.vars 44).toNat = j) (h45 : (env.vars 45).toNat = n) : cMore.eval env = !decide (n = j + 1) := by
   show (!CmpOp.apply .eq .W64 (env.vars 45) (BinOp.apply .add .W64 (env.vars 44) (BitVec.ofNat 64 1))) = _
   rw [eq64, add1_eq, eq_ofNat_toNat _ h45, eq_ofNat_toNat _ h44,

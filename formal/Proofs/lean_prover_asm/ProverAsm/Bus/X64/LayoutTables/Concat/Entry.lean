@@ -34,7 +34,7 @@ def fixT (n : Nat) : List (Nat × BitVec 64) := [(21, BitVec.ofNat 64 n)]
 def bufOf (g : Nat → BitVec 64) : Buf := ⟨(g 21).toNat, g 22⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `vec`**, the total `n`: the buffer's capacity `n`, its pointer nonzero and 8-byte aligned, its block the
 call's one new live block. -/
@@ -45,7 +45,7 @@ def PV (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) : (Nat → Bi
 end
 
 /-- `x < v` unsigned, the branch's test. -/
-theorem ult_test [Kraken.Labels] {env : Env} (x : Sym) (v : Nat) {b : Bool}
+theorem ult_test [Host] {env : Env} (x : Sym) (v : Nat) {b : Bool}
     (h : (SBool.cmp .ult .W64 x (.lit v)).eval env = b) :
     b = true ↔ (x.eval env).toNat < (BitVec.ofNat 64 v).toNat := by
   rw [← h]

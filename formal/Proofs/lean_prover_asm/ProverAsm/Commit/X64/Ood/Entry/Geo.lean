@@ -31,7 +31,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `IN_TASK`'s byte. -/
 abbrev itR (sc : Scratches) : BitVec 64 × Nat := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)

@@ -21,7 +21,7 @@ public section
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
   {b : BitVec 64}
 
 /-- **What is known at `L731`**, memory `m2`, the runtime at `σ2`, the lines `l2`: what holds at `L567`, the runtime and the

@@ -31,7 +31,7 @@ set_option Elab.async false
 /-! ## The facts -/
 
 /-- **After `l` layouts**: `LysAt` at some `σ`, the `ProverState` as at the entry. -/
-def PLy [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
+def PLy [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, LysAt rt σ0 m0 a n l σ g d ∧ PsKept σ0 m0 a σ d
 
@@ -43,7 +43,7 @@ theorem ply_of_p75 [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineD
 
 /-! ## The ghosts after a call -/
 
-theorem gC_res [Kraken.Labels] (env : Env) (d : MachineData) {l i : Nat} (hl : l < 3) (hi : i < 4) :
+theorem gC_res [Host] (env : Env) (d : MachineData) {l i : Nat} (hl : l < 3) (hi : i < 4) :
     gC [] [] (resL l) env d (42 + 4 * l + i) = word d.dmem (env.base 0 + BitVec.ofNat 64 (1304 + 32 * l + 8 * i)) := by
   interval_cases l <;> interval_cases i <;> rfl
 

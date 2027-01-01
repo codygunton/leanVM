@@ -160,7 +160,7 @@ def laneOk (Sy : SState) (rt rv : Reg64) : Option Nat → Bool
   | none => decide (Sy.reg rt = some (.lit 0))
   | some n => decide (Sy.reg rt = some (.lit 1)) && decide (Sy.reg rv = some (.lit n)) && decide (n < 2 ^ 64)
 
-theorem optIs_of_laneOk [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem optIs_of_laneOk [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {rt rv : Reg64}
     {e : Option Nat} (h : laneOk Sy rt rv e = true) : OptIs (reg d rt) (reg d rv) e := by
   cases e with

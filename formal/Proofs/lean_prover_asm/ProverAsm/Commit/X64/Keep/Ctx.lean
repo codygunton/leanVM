@@ -116,7 +116,7 @@ omit [Host] in
 /-- **The Merkle sink's context of `commit_keeping`** at a start `m0` (`T` workers, the message `msg`, the batch
 width `lanes`): `new`'s tree of `2^N` leaves and cut, the block log `keepLog`, the batch width, the committed
 word, `new`'s leaf hasher, the codeword's blocks of rows. -/
-structure KeepCtx [Kraken.Labels] (cx : Ctx) (T lanes : Nat) (m0 : MachineData) (msg : List K) : Prop where
+structure KeepCtx [Host] (cx : Ctx) (T lanes : Nat) (m0 : MachineData) (msg : List K) : Prop where
   hh : cx.sh.h = codeLogOf m0
   hb : cx.sh.b = keepLog T m0
   hc : cx.sh.c = (builder0 lanes m0).cut

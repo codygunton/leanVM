@@ -181,7 +181,7 @@ theorem max_ite' (m c : BitVec 64) :
   by_cases h1 : m.toNat < c.toNat <;> by_cases h2 : m.toNat = c.toNat <;> simp [h1, h2] <;> omega
 
 /-- `len + additional` overflowed (`add rsi, rdx; jb` taken). -/
-theorem cOvf_carry [Kraken.Labels] {env : Env} (h : cOvf.eval env = true) :
+theorem cOvf_carry [Host] {env : Env} (h : cOvf.eval env = true) :
     2 ^ 64 ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
   simp only [cOvf, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     bne_iff_ne, ne_eq, BitVec.unsigned] at h
@@ -189,7 +189,7 @@ theorem cOvf_carry [Kraken.Labels] {env : Env} (h : cOvf.eval env = true) :
   omega
 
 /-- The least capacity: 8 for elements of one byte (ghost 8 the size), else 4. -/
-theorem minS_toNat [Kraken.Labels] {env : Env} :
+theorem minS_toNat [Host] {env : Env} :
     (minS.eval env).toNat = if env.vars 8 = 1#64 then 8 else 4 := by
   simp only [minS, Sym.eval, BinOp.apply, SBool.eval, CmpOp.apply, low, ext, Width.bits,
     BitVec.setWidth_eq]
@@ -200,7 +200,7 @@ theorem minS_toNat [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity is at most `newCap`'s** (the word at region 1 the capacity): it is one of
 `len + additional`, twice the capacity and the least capacity, each modulo `2^64`. -/
-theorem ncap_le [Kraken.Labels] {env : Env} :
+theorem ncap_le [Host] {env : Env} :
     (ncapS.eval env).toNat ≤ max ((env.vars 3).toNat + (env.vars 4).toNat)
       (max (2 * (env.load 1 0 8).toNat) (if env.vars 8 = 1#64 then 8 else 4)) := by
   have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
@@ -235,7 +235,7 @@ theorem ncap_le [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity is the largest** of `len + additional`, twice the capacity and the least
 capacity, as the machine computes them. -/
-theorem ncap_max [Kraken.Labels] {env : Env} :
+theorem ncap_max [Host] {env : Env} :
     (sumS.eval env).toNat ≤ (ncapS.eval env).toNat ∧ (dblS.eval env).toNat ≤ (ncapS.eval env).toNat ∧
       (minS.eval env).toNat ≤ (ncapS.eval env).toNat := by
   have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
@@ -252,7 +252,7 @@ theorem ncap_max [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity** is at least `len + additional` (which does not overflow), at least 4, and
 at least 8 for elements of one byte. -/
-theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncap_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapS.eval env).toNat ∧
       4 ≤ (ncapS.eval env).toNat ∧ (env.vars 8 = 1#64 → 8 ≤ (ncapS.eval env).toNat) := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by
@@ -267,7 +267,7 @@ theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
 
 /-- **The new capacity is at least the old one** (the word at region 1, `c`), for an old capacity
 below `2^63`, so that twice it does not wrap. -/
-theorem cap_le_ncap [Kraken.Labels] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
+theorem cap_le_ncap [Host] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
     (hc63 : c < 2 ^ 63) : c ≤ (ncapS.eval env).toNat := by
   have hd : (dblS.eval env).toNat = 2 * c := by
     simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
@@ -1051,7 +1051,7 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
 
 omit [Host] in
 /-- A `RawVecInner` grown, with a weaker fact of the new capacity. -/
-theorem grown_mono [Kraken.Labels] {P P' : Nat → Prop} {n keep : Nat} {σ : RtState} {hh : VecHdr}
+theorem grown_mono [Host] {P P' : Nat → Prop} {n keep : Nat} {σ : RtState} {hh : VecHdr}
     {m m' : MachineData} (hP : ∀ c, P c → P' c) (h : GrownPost n align rt S σ hh P keep m m') :
     GrownPost n align rt S σ hh P' keep m m' := by
   obtain ⟨σ', h', h1, h2, h3, h4⟩ := h

@@ -389,7 +389,7 @@ end
 
 /-! ## A leaf's words -/
 
-theorem wordsIn_bytes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem wordsIn_bytes [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r off : Nat} {v : Sym} (h : wordsIn S r off v = true) {b : BitVec 64} {n : Nat}
     (hr : env.regions[r]? = some (b, n)) (hn : off + 8 ≤ n) :
     ∀ i < 8, d.dmem.get? (b + BitVec.ofNat 64 (off + i)) = some (Sym.byteOf (v.eval env) i) := by

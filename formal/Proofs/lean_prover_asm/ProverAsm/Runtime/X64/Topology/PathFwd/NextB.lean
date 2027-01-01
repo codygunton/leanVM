@@ -31,7 +31,7 @@ end
 public section
 
 section
-variable {S : Nat} {p : BitVec 64} {n s : Nat} {m0 m m1 : MachineData} [Kraken.Labels]
+variable {S : Nat} {p : BitVec 64} {n s : Nat} {m0 m m1 : MachineData} [Host]
   {Rs : List (BitVec 64 × Nat)} {E : Env} {L : SState}
 
 /-- The body's registers in a walk's environment. -/

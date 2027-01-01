@@ -71,7 +71,7 @@ variable {Trace Block : Type}
 /-- **The run is `start`'s**: the model's preconditions, `start` returning the program, the
 program's bytes (in the slot) and blocks (its layout's), the witness's elements, their shape, the
 blocks fresh and distinct. -/
-structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
+structure RunOk [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
   encodes : Encodes x r.A
   mainFrame : x.adv.mainFrame < 2 ^ 32
   areas : ProverAsm.Model.Shim.AreaOk r.pI r.A.instructions.length 8 ∧
@@ -99,7 +99,7 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
 
 /-- **The run's program at `a`**: its 216 bytes there, in memory that agrees with `start`'s on its
 blocks. -/
-theorem RunOk.programAt [Kraken.Labels] {PR : ProgramRepr} {c : Ctx} {x : Input} {r : Run}
+theorem RunOk.programAt [Host] {PR : ProgramRepr} {c : Ctx} {x : Input} {r : Run}
     (hr : RunOk PR c x r) {d : DataMem} {a : BitVec 64} (hb : BytesAt d a r.pbytes)
     (hag : ∀ b ∈ r.bl, ∀ i < b.2,
       d.get? (b.1 + BitVec.ofNat 64 i) = r.dh.get? (b.1 + BitVec.ofNat 64 i)) :
@@ -134,7 +134,7 @@ def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (s
 
 /-- **`EntryPost` from a run**: the status, the output's words and the buffer's bytes `W`
 says. -/
-theorem entryPost_of {PR : ProgramRepr} [Kraken.Labels] {C : Callees (EntryTypes Trace Block)}
+theorem entryPost_of {PR : ProgramRepr} [Host] {C : Callees (EntryTypes Trace Block)}
     {c : Ctx} {x : Input} {r : Run} (hr : RunOk PR c x r) {m : MachineData}
     (hs : status m = (r.W C c x).status)
     (ho : OutputWritten m.dmem c.outp (r.W C c x).length (r.W C c x).faultPc)

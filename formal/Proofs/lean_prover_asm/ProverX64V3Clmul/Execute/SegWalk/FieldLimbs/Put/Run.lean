@@ -81,7 +81,7 @@ theorem add32 {a b : Nat} (h : a + b < 2 ^ 32) :
 
 
 section
-variable [Kraken.Labels] {env : Env} {len : Nat}
+variable [Host] {env : Env} {len : Nat}
 
 /-- `len = 0` (`testl %ebp, %ebp`). -/
 theorem len0_eval (h : env.vars 50 = BitVec.ofNat 64 len) (hl : len < 2 ^ 32) :

@@ -102,11 +102,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem RX.cap_replicas : X.cap.replicas = X.R := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem RX.cap_msgLen : X.cap.msgLen = X.L := rfl
 
 /-- The window's bytes are the captures'. -/
@@ -115,7 +115,7 @@ theorem RX.Pre.capWin (h : X.Pre rt) : X.cap.winBytes = X.winB := by
   show 8 * (X.R * X.L) = 8 * (X.held * X.numNtts)
   rw [hR, RX.L]; ring
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A task exists only with a replica. -/
 theorem R_pos {t : Nat} (ht : t < ntask X.cap) : 0 < X.R := Nat.pos_of_ne_zero fun h0 ↦ by
   unfold ntask at ht; rw [RX.cap_replicas, h0, Nat.mul_zero] at ht; omega
@@ -183,9 +183,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's bytes `FrameAt` reads, numerically. -/
 theorem frameBytes_toNat (hnw : X.fb.toNat + 184 ≤ 2 ^ 64) {q : BitVec 64} (hq : FrameBytes X q) :
     X.fb.toNat + 16 ≤ q.toNat ∧ q.toNat < X.fb.toNat + 176 := by

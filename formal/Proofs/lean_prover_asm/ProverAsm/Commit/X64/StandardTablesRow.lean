@@ -170,7 +170,7 @@ theorem ofInt_neg (o : Nat) (h0 : 0 < o) (ho : o < 2 ^ 64) :
   omega
 
 /-- A word in region `r` at `o`. -/
-theorem load_at [Kraken.Labels] {env : Env} {r o : Nat} {a x : BitVec 64} (hb : env.base r = a)
+theorem load_at [Host] {env : Env} {r o : Nat} {a x : BitVec 64} (hb : env.base r = a)
     (h : W env.mem0 (a + BitVec.ofNat 64 o) x) : env.load r o 8 = x :=
   NativeRustcProverX64.Transcript.Sample.load_slot fun i hi => by rw [hb, ← addr_add]; exact h i hi
 
@@ -183,7 +183,7 @@ theorem and63 {c : Nat} (hc : c < 64) : BitVec.ofNat 64 63 &&& BitVec.ofNat 64 c
 
 /-- **Lane `j` of a 4-wide loop's load**: word `j` where bit `c` of `X` is set, YMM0's lane `X`, YMM2's `c`, YMM11's
 `63`. -/
-theorem sel4_eval [Kraken.Labels] {env : Env} {j c : Nat} {X : BitVec 64} (hx : lane64 (env.zmms .mm0) j = X)
+theorem sel4_eval [Host] {env : Env} {j c : Nat} {X : BitVec 64} (hx : lane64 (env.zmms .mm0) j = X)
     (hc : lane64 (env.zmms .mm2) j = BitVec.ofNat 64 c) (hc64 : c < 64)
     (hm : lane64 (env.zmms .mm11) j = BitVec.ofNat 64 63) :
     (sel4 j).eval env = if X.getLsbD c then env.load 0 (8 * j) 8 else 0 := by
@@ -203,7 +203,7 @@ theorem sel4_eval [Kraken.Labels] {env : Env} {j c : Nat} {X : BitVec 64} (hx : 
   simp [BitVec.msb_eq_getLsbD_last, BitVec.ushiftRight_eq]
 
 /-- What `vpshufd $238` leaves of lane 1 is the lane. -/
-theorem halves_eval [Kraken.Labels] (env : Env) (x : Sym) : (halves x).eval env = x.eval env := by
+theorem halves_eval [Host] (env : Env) (x : Sym) : (halves x).eval env = x.eval env := by
   simp only [halves, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64]
   generalize x.eval env = y
   show (y.setWidth 32).setWidth 64 ||| BitVec.setWidth 64 (BitVec.setWidth 64 (y >>> shiftCount .W64 32#64) <<<
@@ -217,20 +217,20 @@ theorem halves_eval [Kraken.Labels] (env : Env) (x : Sym) : (halves x).eval env 
   simp [show i - 32 < 64 by omega, BitVec.getLsbD_eq_getElem hi]
 
 /-- **The four lanes' XOR** as `b75`, `b98`, `b121` fold them. -/
-theorem red4_eval [Kraken.Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)} :
+theorem red4_eval [Host] {d : MachineData} {rs : List (BitVec 64 × Nat)} :
     red4.eval (Env.ofMachine d rs) = X4 d := by
   simp only [red4, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [halves_eval]
   rfl
 
 /-- `S` with YMM11 and YMM12 their atoms. -/
-theorem match_vk [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem match_vk [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (h11 : env.zmms .mm11 = m.zmms.get512 .mm11) (h12 : env.zmms .mm12 = m.zmms.get512 .mm12) :
     Match env (vk S) m :=
   (hm.withVReg .mm11 (vecOk_vin' h11)).withVReg .mm12 (vecOk_vin' h12)
 
 /-- A vector register a block leaves as its atoms keeps its lanes, in an environment of the machine's. -/
-theorem lane_kept' [Kraken.Labels] {env : Env} {d d' : MachineData} {S : SState} {r : RegMm} (hm : Match env S d')
+theorem lane_kept' [Host] {env : Env} {d d' : MachineData} {S : SState} {r : RegMm} (hm : Match env S d')
     (hz : env.zmms r = d.zmms.get512 r) (h : S.vreg r = some (mkLanes 8 (Sym.vreg r))) {j : Nat} (hj : j < 8) :
     lane64 (d'.zmms.get512 r) j = lane64 (d.zmms.get512 r) j := by
   rw [hm.vregs r _ h j (show 64 * j < 512 by omega), vlaneAt_mkLanes]
@@ -238,7 +238,7 @@ theorem lane_kept' [Kraken.Labels] {env : Env} {d d' : MachineData} {S : SState}
   show lane64 (env.zmms r) j = _
   rw [hz]
 
-theorem frameV_match [Kraken.Labels] {m0 d : MachineData} (h : rspOf d = fbase m0) (ret : BitVec 64 := 0) :
+theorem frameV_match [Host] {m0 d : MachineData} (h : rspOf d = fbase m0) (ret : BitVec 64 := 0) :
     Match (frameEnv m0 d ret) frameV d :=
   match_vk (frame_match h ret) rfl rfl
 
@@ -247,7 +247,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
   {B P T : BitVec 64}
 
 theorem slot_wf (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) {u : Nat}
@@ -341,10 +341,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
   {B P T : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Entry `j` of part `t` of row `i`** in the vector. -/
 theorem part_word {d : DataMem} (h : Scaled d P dim dim 0) {i t j : Nat} (hi : i < dim)
     (hj : j < (partW dim i t).length) :
@@ -387,20 +387,20 @@ theorem low_out (c : Env0 rt S σ0 dim m0) {o : Nat} (ho : 440 ≤ o) (ho' : o +
   rw [addr_add, inRange_iff (by omega), Sym.toNat_add_ofNat _ _ (by omega)] at hin
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Slots.head {d : DataMem} {o : Nat} {os : List Nat} {x : BitVec 64} {xs : List (BitVec 64)}
     (h : Slots d m0 (o :: os) (x :: xs)) : W d (fbase m0 + BitVec.ofNat 64 o) x := h _ List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Slots.tail {d : DataMem} {o : Nat} {os : List Nat} {x : BitVec 64} {xs : List (BitVec 64)}
     (h : Slots d m0 (o :: os) (x :: xs)) : Slots d m0 os xs := fun p hp => h p (List.mem_cons_of_mem _ hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Buf.keep {d d' : DataMem} {R : BitVec 64 → Prop} {i u : Nat} (h : Buf d m0 dim i u) (hs : SameOutside d d' R)
     (hR : ∀ v < u, ∀ j < 8, ¬ R (fbase m0 + BitVec.ofNat 64 (440 + 8 * v) + BitVec.ofNat 64 j)) : Buf d' m0 dim i u :=
   fun v hv => W_keep (h v hv) hs (hR v hv)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Buf.mono {d : DataMem} {i u u' : Nat} (h : Buf d m0 dim i u) (hu : u' ≤ u) : Buf d m0 dim i u' :=
   fun v hv => h v (by omega)
 

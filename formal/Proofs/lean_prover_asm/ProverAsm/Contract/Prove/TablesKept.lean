@@ -38,7 +38,7 @@ open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 public section
 
-theorem tablesBuilt_same [Kraken.Labels] {d d' : DataMem} (h : TablesBuilt d)
+theorem tablesBuilt_same [Host] {d d' : DataMem} (h : TablesBuilt d)
     (hs : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d'.get? q = d.get? q) : TablesBuilt d' := by
   refine Eq.trans (ProverAsm.Runtime.wordOf_congr fun i hi ↦ ?_) h
   have e : addrOf gPowTablesLabel + 48#64 + BitVec.ofNat 64 i = addrOf gPowTablesLabel + BitVec.ofNat 64 (48 + i) := by
@@ -51,7 +51,7 @@ end
 @[expose] public section
 
 /-- **The same shared memory with `TABLES` built**, its 56 bytes shared and in no live block. -/
-def builtVocab [Kraken.Labels] (V : ExecVocab) : ExecVocab where
+def builtVocab [Host] (V : ExecVocab) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ TablesBuilt d ∧
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
@@ -72,7 +72,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ σ0 σs : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R H : BitVec 64 → Prop}
+variable [Host] {σ σ0 σs : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R H : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m m0 ms : MachineData} {d : DataMem} {q : BitVec 64}
 
 /-- `TABLES` is of the shared statics. -/
@@ -217,7 +217,7 @@ def TablesKept [Kraken.Labels] (w : DataMem) (σ : RtState) (d : DataMem) (H : B
     (∀ p, TablesMem w p → H p ∧ d.get? p = w.get? p) ∧ ∀ b ∈ gPowBlocks w, b ∈ σ.live ∧ 0 < b.2
 
 /-- **The same shared memory, with a `TABLES` built in `w` as it was.** -/
-def ExecVocab.tabled [Kraken.Labels] (V : ExecVocab) (w : DataMem) : ExecVocab where
+def ExecVocab.tabled [Host] (V : ExecVocab) (w : DataMem) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ TablesKept w σ d H
       off := fun h ↦ V.Sh.off h.1
@@ -238,7 +238,7 @@ public section
 private theorem setups_ok : ∀ o ∈ topoObjs ++ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {H H' W : BitVec 64 → Prop} {d w : DataMem} {p : BitVec 64}
+variable [Host] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {H H' W : BitVec 64 → Prop} {d w : DataMem} {p : BitVec 64}
   {b : HeapBlock} {rt : Runtime} {S : Nat} {F : List HeapBlock}
 
 /-- The buffers of a built `TABLES` are live and not empty. -/

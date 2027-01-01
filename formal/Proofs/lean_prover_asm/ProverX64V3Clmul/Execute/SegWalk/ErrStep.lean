@@ -44,7 +44,7 @@ machine held in the tables `h'`, its g-power table and own ranges the entry's; t
 swapped for `h'`'s, `TABLE`'s and the error's `eb`, each new one handed out, none of `eb` the
 machine's or `TABLE`'s new blocks; the new tables' static empty groups old ones; the hole left
 alone; the error `Res eb m`. -/
-def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region → MachineData → Prop)
+def ErrBodyS [Host] (c : HCtx) (s' : SegMem GPow) (Res : List Region → MachineData → Prop)
     (m : MachineData) : Prop :=
   ∃ σ' h' tb' eb,
     ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
@@ -397,12 +397,12 @@ def FaultAt (d : DataMem) (a : BitVec 64) (tag : Nat) (ef : List Region) : Prop 
 /-- The facts after `ExecError::new` with the machine at `s1`, the error at `eo(%rsp)`: the cut's
 own `Q`, the direction flag, the error's capacity (ghost `gc`) below `2 ^ 63`, the exit's body
 with the error and its fault's tag stored. -/
-def PErrAt [Kraken.Labels] (c : HCtx) (eo gc : Nat) (s1 : SegMem GPow) (tag : Nat)
+def PErrAt [Host] (c : HCtx) (eo gc : Nat) (s1 : SegMem GPow) (tag : Nat)
     (Q : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Q g ∧ d.df = false ∧ (g gc).toNat < 2 ^ 63 ∧ ErrBodyS c s1 (ErrStoredAt c eo tag) d
 
 /-- `PErrAt` at `192(%rsp)`, the capacity ghost 40. -/
-def PErr [Kraken.Labels] (c : HCtx) (s1 : SegMem GPow) (tag : Nat) (Q : (Nat → BitVec 64) → Prop)
+def PErr [Host] (c : HCtx) (s1 : SegMem GPow) (tag : Nat) (Q : (Nat → BitVec 64) → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PErrAt c 192 40 s1 tag Q g d
 
@@ -432,7 +432,7 @@ theorem WordAt.of_agree' {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : Wo
   rw [he i (List.mem_range.1 hi)]
 
 /-- The error's capacity after the call, ghost `gc`: the word at region 0's `eo + 8`. -/
-theorem gC_errResAt [Kraken.Labels] (eo gc gp : Nat) (env : Env) (d : MachineData) :
+theorem gC_errResAt [Host] (eo gc gp : Nat) (env : Env) (d : MachineData) :
     gC [] [] (errResAt eo gc gp) env d gc =
       word d.dmem (env.base 0 + BitVec.ofNat 64 (eo + 8)) := by
   simp only [gC, errResAt, List.find?_nil, List.find?_cons, beq_self_eq_true]

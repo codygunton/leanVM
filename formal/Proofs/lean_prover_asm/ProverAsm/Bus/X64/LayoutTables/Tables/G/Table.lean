@@ -36,23 +36,23 @@ set_option Elab.async false
 def TabG (len : Nat) (g : Nat → BitVec 64) : Prop := g 53 = BitVec.ofNat 64 len ∧ g 54 = BitVec.ofNat 64 (24 * len)
 
 /-- After `malloc(24 · len)` for the padding (ghost 48): `GMal`. -/
-def TabM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
+def TabM [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GMal rt σ0 m0 c r [] 48 (24 * len) g d ∧ TabG len g
 
 /-- The padding's block among the blocks the code is filling. -/
-def TabB [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
+def TabB [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GFacts rt σ0 m0 c r [(g 48, 24 * len)] g d ∧ TabG len g
 
 /-- After `memset`: the padding's first `len - 1` elements zero. -/
-def TabS [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
+def TabS [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => TabB rt σ0 m0 c r len g d ∧ BytesAt d.dmem (g 48) (List.replicate (24 * len - 24) 0)
 
 /-- A region of the padding, base ghost `jb`, `o` bytes into the block: E's, F's and D's last element (ghost 55, 24
 bytes before the block's end), C's whole block (ghost 48). -/
-def TabL [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len jb o : Nat) :
+def TabL [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs) (len jb o : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => TabS rt σ0 m0 c r len g d ∧ g jb = g 48 + BitVec.ofNat 64 o
 
@@ -73,14 +73,14 @@ theorem add_neg24 {n : Nat} (hn : 24 ≤ n) :
   rw [show n = (n - 24) + 24 by omega, BitVec.ofNat_add, Nat.add_sub_cancel, BitVec.add_assoc,
     show BitVec.ofNat 64 24 + BitVec.ofNat 64 18446744073709551592 = 0#64 by decide, BitVec.add_zero]
 
-theorem tabBytes_eval [Kraken.Labels] {env : Env} {o n : Nat} (h : env.load 0 o 8 = BitVec.ofNat 64 n) :
+theorem tabBytes_eval [Host] {env : Env} {o n : Nat} (h : env.load 0 o 8 = BitVec.ofNat 64 n) :
     (tabBytes o).eval env = BitVec.ofNat 64 (24 * n) := by
   show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (env.load 0 o 8) (BitVec.ofNat 64 8))
     (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (env.load 0 o 8) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) = _
   rw [binAdd64, binMul64, binMul64, h, BitVec.mul_assoc, ← BitVec.mul_add, Nat.mul_comm, BitVec.ofNat_mul]
   rfl
 
-theorem lastAt_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 54 = BitVec.ofNat 64 (24 * n))
+theorem lastAt_eval [Host] {env : Env} {n : Nat} (h : env.vars 54 = BitVec.ofNat 64 (24 * n))
     (hn : 1 ≤ n) : lastAt.eval env = env.vars 48 + BitVec.ofNat 64 (24 * n - 24) := by
   show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) (BinOp.apply .add .W64 (env.vars 48)
     (env.vars 54)) = _
@@ -607,7 +607,7 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064
 
 omit [Host] in
 /-- `gOf` of one ghost: the others unchanged. -/
-theorem gOf_ne [Kraken.Labels] {env : Env} {j : Nat} {v : Sym} {i : Nat} (h : i ≠ j) :
+theorem gOf_ne [Host] {env : Env} {j : Nat} {v : Sym} {i : Nat} (h : i ≠ j) :
     gOf [(j, v)] env i = env.vars i := by
   have hb : (i == j) = false := beq_false_of_ne h
   simp [gOf, sv, List.lookup, hb, Sym.eval]

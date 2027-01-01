@@ -50,7 +50,7 @@ def Rest (cap p : BitVec 64) (N : Nat) (m : MachineData) : Prop :=
   ∃ o, reg m .rbx = p + BitVec.ofNat 64 o ∧ o + (reg m .r15).toNat ≤ cap.toNat ∧ (Nl m → (reg m .r15).toNat < N)
 
 /-- **The state in a line**, `xs` more words of the frame. -/
-structure Fs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Fs [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (N : Nat) (xs : List (Nat × BitVec 64)) (cap p c q len : BitVec 64) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat ++ cgB c q) (xs ++ base cap p q len) m
   le : c ≠ noCg → len.toNat ≤ c.toNat
@@ -85,15 +85,15 @@ public section
 
 /-! ## Values -/
 
-theorem nl_of [Kraken.Labels] {env : Env} (h : (SBool.cmp .eq .W8 (.reg .rbp) (.lit 10)).eval env = true) :
+theorem nl_of [Host] {env : Env} (h : (SBool.cmp .eq .W8 (.reg .rbp) (.lit 10)).eval env = true) :
     (env.regs .rbp).setWidth 8 = 10#8 := by
   simp only [SBool.eval, CmpOp.apply, beq_iff_eq] at h
   exact h
 
-theorem eqv [Kraken.Labels] {env : Env} {a b : Sym} (h : (SBool.cmp .eq .W64 a b).eval env = true) :
+theorem eqv [Host] {env : Env} {a b : Sym} (h : (SBool.cmp .eq .W64 a b).eval env = true) :
     a.eval env = b.eval env := of_decide_eq_true (eq64.symm.trans h)
 
-theorem nev [Kraken.Labels] {env : Env} {a b : Sym} (h : (SBool.cmp .eq .W64 a b).eval env = false) :
+theorem nev [Host] {env : Env} {a b : Sym} (h : (SBool.cmp .eq .W64 a b).eval env = false) :
     a.eval env ≠ b.eval env := of_decide_eq_false (eq64.symm.trans h)
 
 theorem pos_of_ne {x : BitVec 64} (h : x ≠ 0) : 0 < x.toNat :=
@@ -124,7 +124,7 @@ theorem Rest.kp {cl : List Reg64} (h : Rest cap p N m) (hk : Kp cl m m1)
   h.eq (hk.regs _ hc.1) (hk.regs _ hc.2.1) (hk.regs _ hc.2.2)
 
 /-- Through a walk that leaves the three registers. -/
-theorem Rest.leaf [Kraken.Labels] {m0 : MachineData} {Ws Rs : List Blk} {ret : BitVec 64} {S1 : SState}
+theorem Rest.leaf [Host] {m0 : MachineData} {Ws Rs : List Blk} {ret : BitVec 64} {S1 : SState}
     (h : Rest cap p N m) (hm : Match (cenv m0 Ws Rs m ret) S1 m1) (hk : keepsAll [.rbx, .rbp, .r15] S1 = true) :
     Rest cap p N m1 := by
   have g : ∀ r ∈ [Reg64.rbx, .rbp, .r15], reg m1 r = reg m r := fun r hr ↦
@@ -143,11 +143,11 @@ theorem Rest.lt (h : Rest cap p N m) (hn : Nl m) : (reg m .r15).toNat < N :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S N : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S N : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 m m1 : MachineData}
   {xs ys ex : List (Nat × BitVec 64)} {cap p c q len : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buf_mem : ∀ b ∈ bufBlk p cap.toNat, b ∈ bufBlk p cap.toNat ++ cgB c q := fun _ h ↦ List.mem_append_left _ h
 
 theorem Fs.now (h : Fs rt S σ0 tb R m0 N xs cap p c q len m) :
@@ -172,12 +172,12 @@ theorem Fs.none (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat ++ L) (xs ++ 
     (hr : Rest cap p N m) : Fs rt S σ0 tb R m0 N xs cap p noCg q len m :=
   ⟨⟨σ, by rw [cgB, ite_eq_left rfl, List.append_nil]; exact hC.leak List.perm_append_comm⟩, fun h ↦ absurd rfl h, hr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem base_miss {lim : List (Nat × Nat × Nat)} (h : missOk ([112, 120, 104, 16] ++ pu.map (·.2) ++ [fsz]) lim = true)
     :
     missOk (kept (base cap p q len)) lim = true := miss_of [112, 120, 104, 16] rfl h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem base_ok : keptOk (base cap p q len) = true := keptOk_of [112, 120, 104, 16] rfl (by decide +kernel)
 
 end

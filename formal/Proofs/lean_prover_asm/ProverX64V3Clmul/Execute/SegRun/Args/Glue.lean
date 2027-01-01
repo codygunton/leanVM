@@ -36,7 +36,7 @@ theorem entry_labels : entry.labels = baseLabels := rfl
 /-! ## Ghosts an edge does not give -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_keep' {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) {env : Env} :
     gOf σ env j = env.vars j := by
@@ -126,7 +126,7 @@ theorem rsp_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mor
 omit [Host] in
 /-- **The cuts' alignment facts** at any cut whose first regions are the base ones: the pools
 16-aligned, the frame's spills aligned. -/
-theorem align_ok [Kraken.Labels] (he : Entry c) {env : Env} {n : Nat}
+theorem align_ok [Host] (he : Entry c) {env : Env} {n : Nat}
     (h0 : env.regions[0]? = some (c.base, n))
     (h4 : env.regions[4]? = some (addrOf mulLookupLabel, 16))
     (h5 : env.regions[5]? = some (addrOf lanesLookupLabel, 16))
@@ -183,7 +183,7 @@ theorem RtNow.within {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Machine
   rw [heq]
   exact ⟨hrt.heapish hq _ (by omega), hrt.safe hq (by omega), hH.1 _ (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A window `[o, o + n)` of a block. -/
 theorem within_of {q : BitVec 64 × Nat} (hnw : NoWrap q.1 q.2) {o n : Nat} (h : o + n ≤ q.2)
     (hn : 0 < n) :

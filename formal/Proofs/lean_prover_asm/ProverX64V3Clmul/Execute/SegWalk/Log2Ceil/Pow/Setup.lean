@@ -56,7 +56,7 @@ def X [Kraken.Labels] (c : HCtx) (w fl dst : Nat) : PCtx := ⟨c, 0, wordOf 0, p
 def fr : List (Nat × Nat) := [(0, 2800)]
 
 /-- **The piece's own ghosts** among a cut's. -/
-structure PGh [Kraken.Labels] (c : HCtx) (w fl dst : Nat) (g : Nat → BitVec 64) : Prop where
+structure PGh [Host] (c : HCtx) (w fl dst : Nat) (g : Nat → BitVec 64) : Prop where
   q : g 50 = c.q
   w0 : g 53 = BitVec.ofNat 64 (w % 2 ^ 64)
   w1 : g 54 = BitVec.ofNat 64 (w / 2 ^ 64)

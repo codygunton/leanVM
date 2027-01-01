@@ -32,7 +32,7 @@ theorem num_add {a : BitVec 64} {k : Nat} (h : a.toNat + k < 2 ^ 64) : (a + BitV
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.add_mod_mod, Nat.mod_eq_of_lt h]
 
 /-- **The window's words fit in an allocation**: at most `2^28` rows of at most 64 words. -/
-theorem CommitSizes.window [Kraken.Labels] {msg : List K} {m : MachineData} (h : CommitSizes msg m)
+theorem CommitSizes.window [Host] {msg : List K} {m : MachineData} (h : CommitSizes msg m)
     (h4 : frameWord m 136 ≤ 4) : 8 * ProverAsm.Commit.X64.Keep.winWords m 0 < 2 ^ 63 := by
   have h1 : ProverAsm.Commit.X64.Keep.codeLogOf m ≤ 28 := by
     show frameWord m 1992 - 6 + frameWord m 136 ≤ 28
@@ -43,7 +43,7 @@ theorem CommitSizes.window [Kraken.Labels] {msg : List K} {m : MachineData} (h :
   exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.mul_le_mul h3 h2)) (by decide)
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {H : HoldSet} {S T : Nat} {σe σ σ1 σ2 : RtState}
+variable [Host] {rt rt₀ : Runtime} {H : HoldSet} {S T : Nat} {σe σ σ1 σ2 : RtState}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {me mx d m1 m2 : MachineData} {o n unit : Nat}
   {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
   {q : BitVec 64}
@@ -148,7 +148,7 @@ def ArgsKnown (H : HoldSet) (d m1 : MachineData) (a : BuildArgs) : Prop :=
   a.layout = proveLayoutOfLoc.layoutRs d ∧
   ∀ b ∈ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∉ H.L
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `ArgsKnownAt` says more than `ArgsKnown`: the block of the layout's placements is live and not freed. -/
 theorem ArgsKnownAt.argsKnown (h : ArgsKnownAt H d σ1 m1 a) : ArgsKnown H d m1 a := ⟨h.1, h.2.1, h.2.2.1⟩
 

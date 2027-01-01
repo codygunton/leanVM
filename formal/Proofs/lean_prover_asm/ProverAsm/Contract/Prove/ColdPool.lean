@@ -34,7 +34,7 @@ def coldObjs : List Obj := [.static (spawnMinLabel, 8), .static (minStackDlsymLa
   .static (poolLabel, 16), .static (globalPanicCountLabel, 8), .cell (workerIdDtpoffLabel, 8)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What a setup keeps**, from the runtime at `σ` in `m` to `σ'` in `m'`, where it writes the objects `os` of the
 program:
@@ -128,7 +128,7 @@ private theorem inTask_obj : Obj.cell (inTaskDtpoffLabel, 1) ∈ setupObjs := by
 private theorem start_objs : ∀ l ∈ startStatics, Obj.static l ∈ spawnObjs := by decide +kernel
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m m' : MachineData} {d d' : DataMem}
 
 /-! ## The values that `ColdAt` states -/
@@ -515,7 +515,7 @@ theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
 end
 
 /-- A static that a set-up writes is one of the setups' objects. -/
-theorem setupStatic_obj [Kraken.Labels] {tb q : BitVec 64} (h : SetupStatic tb q) : ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q := by
+theorem setupStatic_obj [Host] {tb q : BitVec 64} (h : SetupStatic tb q) : ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q := by
   rcases h with h | h
   · obtain ⟨o, ho, hin⟩ := inStatics_objs (topoStatics_eq (tb := tb) ▸ h)
     exact ⟨o, topo_sub ho, hin⟩
@@ -523,7 +523,7 @@ theorem setupStatic_obj [Kraken.Labels] {tb q : BitVec 64} (h : SetupStatic tb q
     exact ⟨o, spawn_sub ho, hin⟩
 
 /-- **`PoolPlaces` after the setup.** `hs`: the statics that a set-up writes are the program's. -/
-theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat}
+theorem PoolPlaces.of_setup [Host] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat}
     {m m' : MachineData} (hc : ColdPool S σ T tb cell off line m) (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hst : StartApart σ' T σ'.tls)
     (hs : ∀ q, SetupStatic tb q → (m.dmem.get? q).isSome ∧ ¬ σ.own q) :
     PoolPlaces σ' T p wp cell (setUpScratches σ' off line) m'.dmem where
@@ -554,7 +554,7 @@ theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ �
     exact not_taken h1 h2 (hq.elim (fun hq ↦ ((h.workers i h0 hi).2.1 q hq).1) fun hq ↦ ((h.workers i h0 hi).2.2.1 q hq).1)
 
 /-- **What `POOL`'s setup leaves** in a process with no pool, `TOPOLOGY` detected with two threads or more: the pool ready for each dispatch. -/
-theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+theorem SetUp.of_post [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
     {p wp : BitVec 64} {m m' : MachineData} (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
     (hI : setupImage.Sub I) (h2 : 2 ≤ T) (ht : TopologyAt T m.dmem) (hq : PoolInitPost rt S off σ T m m' σ' p wp) :
     SetUp I rt S σ σ' tb off line T p wp m m' := by
@@ -632,14 +632,14 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
     · exact word i hi (.inl hq)
 
 /-- **The pool's bytes after the setup** are in `SetUpMem`. -/
-theorem SetUp.mem [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+theorem SetUp.mem [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
     {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') {q : BitVec 64}
     (hq : PoolMem p wp T m'.dmem q ∨ InRegions ((setUpScratches σ' off line).regions T) q ∨ (∃ i < T, ThreadWord σ'.tls i q) ∨ 2 ≤ T ∧ LateOwn σ' T σ'.tls q) : SetUpMem σ σ' tb off line m q :=
   (su.src q hq).imp_left fun hq => hq.elim .inl fun hq => .inr (.inl hq)
 
 /-- **The pool's bytes after the setup are off what no dispatch writes**, if `TABLES`' buffers were live before it and are none of the dispatcher's line: the setup's
 new memory was the runtime's or unmapped, and the image is neither. -/
-theorem SetUp.still_off [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+theorem SetUp.still_off [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
     {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) (hs : HasStatics I)
     (hg : ∀ b ∈ gPowBlocks m'.dmem, b ∈ σ.live) (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks m'.dmem) q) {q : BitVec 64}
@@ -675,7 +675,7 @@ theorem SetUp.still_off [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 
   · exact obj (o := .cell (spawnHooksDtpoffLabel, 16)) hs.hooks (by decide +kernel) (by decide +kernel) hin
 
 /-- **The pool after the setup is between two dispatches**, under the same conditions. -/
-theorem SetUp.warm [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+theorem SetUp.warm [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
     {p wp : BitVec 64} {m m' : MachineData} (su : SetUp I rt S σ σ' tb off line T p wp m m') (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) (hs : HasStatics I)
     (hg : ∀ b ∈ gPowBlocks m'.dmem, b ∈ σ.live) (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks m'.dmem) q) :

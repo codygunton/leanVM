@@ -37,7 +37,7 @@ def MemDropAt (d : DataMem) (a : BitVec 64) (hm : MemHdrs) (y : Mem GPow) : Prop
 
 /-- **`drop_glue::<Mem>`'s precondition**: the `Mem` at RDI holds `y` in the blocks `hm` (`MemDropAt`), the blocks it frees `bl` the `Mem`'s
 (`MemHdrs.blocks`), and `GluePre` with the `Mem`'s 768 bytes the caller's object and the blocks' addresses the frees. -/
-def MemDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hm : MemHdrs) (y : Mem GPow) (bl : List Region) (m : MachineData) : Prop :=
+def MemDropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hm : MemHdrs) (y : Mem GPow) (bl : List Region) (m : MachineData) : Prop :=
   MemDropAt m.dmem (reg m .rdi) hm y ∧ bl = hm.blocks y ∧ GluePre rt S σ [(reg m .rdi, memBytes)] (bl.map (·.1)) bl bl m
 
 /-- **`drop_glue::<Mem>`'s contract**: the runtime takes the `Mem`'s blocks back (`GluePost`), the hole left alone (`HoleKept`). -/
@@ -105,7 +105,7 @@ theorem inBlocks_perm {l₁ l₂ : List Region} (h : l₁.Perm l₂) (a : BitVec
     InBlocks l₁ a ↔ InBlocks l₂ a :=
   ⟨fun ⟨b, hb, hi⟩ ↦ ⟨b, h.subset hb, hi⟩, fun ⟨b, hb, hi⟩ ↦ ⟨b, h.symm.subset hb, hi⟩⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`Run`'s precondition from `MemDropPre`**, with the callees' stack `S - 64`. -/
 theorem pre_of_memDropPre {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} {y : Mem GPow}

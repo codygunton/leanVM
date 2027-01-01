@@ -32,12 +32,12 @@ open ProverAsm.Runtime (WordAt addrOf)
 @[expose] public section
 
 /-- Back at the caller with the contract's postcondition. -/
-def Final [Kraken.Labels] (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
+def Final [Host] (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillDblPost r m0 st.data
 
 /-- The entry's environment: region 0 the frame, region 1 `out[0]`, regions 2 and 3 the constants
 (read-only). -/
-abbrev entryEnv [Kraken.Labels] (m0 : MachineData) : Env :=
+abbrev entryEnv [Host] (m0 : MachineData) : Env :=
   { Env.ofMachine m0 [(stackBelow m0 152, 160), (reg m0 .rdx, 24), (addrOf oneConst, 16),
       (addrOf spill32, 32)] with roRegions := [2, 3] }
 
@@ -60,7 +60,7 @@ theorem entryWrites_in : ∀ w ∈ entryWrites,
     (w.r = 0 ∧ w.off + w.n ≤ 152) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by
   decide
 
-variable [Kraken.Labels] {r : List E} {m0 : MachineData}
+variable [Host] {r : List E} {m0 : MachineData}
 
 theorem entry_wf (hpre : FillDblPre r m0) : (entryEnv m0).WFRo := by
   have h1n : 1 ≤ 2 ^ r.length := Nat.one_le_two_pow

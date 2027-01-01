@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Witness.X64.T
 open ProverAsm.Witness.X64.Lanes (Tpl)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The scatter's environment: the frame, read only, and the lane's words of the state from
 `RSI − 192`. -/
@@ -38,7 +38,7 @@ public structure ScPre (m : MachineData) : Prop where
   apart : Apart (reg m .rsi - 192#64) 4040 (rspOf m) fcFrameBytes
   rdi : reg m .rdi = 0#64
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem scEnv_wf {m : MachineData} (h : ScPre m) : (scEnv m).WFRo :=
   Tpl.wf_of (t := scT) (fun e he ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
@@ -70,11 +70,11 @@ public theorem scEnv_match {m : MachineData} (h : ScPre m) : Match (scEnv m) scT
     exact (BitVec.sub_add_cancel _ _).symm
   · exact h.rdi
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem scEnv_regions0 (m : MachineData) :
     (scEnv m).regions[0]? = some (rspOf m, fcFrameBytes) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem scEnv_regions1 (m : MachineData) :
     (scEnv m).regions[1]? = some (reg m .rsi - 192#64, 4040) := rfl
 

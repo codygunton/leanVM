@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- **What the dispatch leaves** in the memory `d`, from `drain`'s entry `m`: every tile of the output, the runtime's
 step with the workers' lines `lines'`, no new live block but lines, and memory as it was but in the output, the
 scratches, the runtime's memory and the pool's bytes. -/
-structure TlmEnd [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (wp : BitVec 64)
+structure TlmEnd [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (wp : BitVec 64)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (t : TCapture) (d0 : DataMem) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   tiles : ∀ i < t.tiles, ∀ j < t.chunk, BytesAt d (t.outAddr i j) (t.tileBytes d0 i j)

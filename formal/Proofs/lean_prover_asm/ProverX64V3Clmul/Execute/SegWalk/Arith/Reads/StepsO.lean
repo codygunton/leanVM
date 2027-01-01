@@ -30,7 +30,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- A base plus `8 v`, `v` the ghost holding `sz`. -/
-theorem add8_eval [Kraken.Labels] {env : Env} {base : Sym} {p : BitVec 64} {v sz : Nat}
+theorem add8_eval [Host] {env : Env} {base : Sym} {p : BitVec 64} {v sz : Nat}
     (hb : base.eval env = p) (hv : env.vars v = BitVec.ofNat 64 sz) :
     (mkAdd64 base (mkBin .mul .W64 (.var v) (.lit 8))).eval env = p + BitVec.ofNat 64 (8 * sz) := by
   rw [eval_mkAdd64, eval_mkBin, hb]
@@ -42,7 +42,7 @@ theorem add8_eval [Kraken.Labels] {env : Env} {base : Sym} {p : BitVec 64} {v sz
   omega
 
 /-- `c`'s count raised (`cnt1`, `u32`) as a number. -/
-theorem cnt1_eval [Kraken.Labels] {env : Env} {x : Nat}
+theorem cnt1_eval [Host] {env : Env} {x : Nat}
     (h : (Sym.load 3 24 4).eval env = BitVec.ofNat 64 x) (hx : x + 1 < 2 ^ 32) :
     ((cnt1 3).eval env).toNat = x + 1 := by
   have h' : env.load 3 24 4 = BitVec.ofNat 64 x := h
@@ -51,7 +51,7 @@ theorem cnt1_eval [Kraken.Labels] {env : Env} {x : Nat}
   omega
 
 /-- `nbump`, zero-extended, as a number. -/
-theorem nbumpS_eval [Kraken.Labels] {env : Env} {x : Nat}
+theorem nbumpS_eval [Host] {env : Env} {x : Nat}
     (h : (Sym.load 1 265 1).eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 8) :
     nbumpS.eval env = BitVec.ofNat 64 x := by
   have h' : env.load 1 265 1 = BitVec.ofNat 64 x := h
@@ -61,7 +61,7 @@ theorem nbumpS_eval [Kraken.Labels] {env : Env} {x : Nat}
   omega
 
 /-- The pending counts' fullness test, `len != cap`, as `full`. -/
-theorem full_iff [Kraken.Labels] {env : Env} {x y : Sym} {full : Bool}
+theorem full_iff [Host] {env : Env} {x y : Sym} {full : Bool}
     (h : (SBool.not (.cmp .eq .W64 x y)).eval env = !full) :
     full = true ↔ x.eval env = y.eval env := by
   simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq] at h

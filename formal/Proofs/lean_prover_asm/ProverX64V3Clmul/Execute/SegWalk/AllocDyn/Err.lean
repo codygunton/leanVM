@@ -62,14 +62,14 @@ theorem gC_other [Kraken.Labels] {eo gc gp : Nat} {env : Env} {d : MachineData} 
   rfl
 
 /-- The error's capacity after the call, ghost `gc`: the word at region 0's `eo + 8`. -/
-theorem gC_cap [Kraken.Labels] (eo gc gp : Nat) (env : Env) (d : MachineData) :
+theorem gC_cap [Host] (eo gc gp : Nat) (env : Env) (d : MachineData) :
     gC [] [] (errResAt eo gc gp) env d gc =
       word d.dmem (env.base 0 + BitVec.ofNat 64 (eo + 8)) := by
   simp only [gC, errResAt, List.find?_nil, List.find?_cons, beq_self_eq_true]
 
 /-- **The cell `fp + size`** as the code forms it from `fp` (ghost 55) and a `u32` field (ghost
 `j`, `size` at 61). -/
-theorem t_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
+theorem t_eval [Host] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
     (h61 : env.vars j = BitVec.ofNat 64 sz) (hsz : sz < 2 ^ 32) :
     (Sym.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var j))).eval env =
       BitVec.ofNat 64 (fp + sz) := by
@@ -78,7 +78,7 @@ theorem t_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = 
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofNat_add]
 
 /-- **The test `fp + size < MAX_CELLS`.** -/
-theorem tLt_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
+theorem tLt_eval [Host] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
     (h61 : env.vars j = BitVec.ofNat 64 sz) (hfp : fp < 2 ^ 32) (hsz : sz < 2 ^ 32) :
     (SBool.cmp .ult .W64 (.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var j)))
       (.lit 268435456)).eval env = decide (fp + sz < 268435456) := by
@@ -86,7 +86,7 @@ theorem tLt_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 
   rw [t_eval h55 h61 hsz, FrameAddress.ult_ofNat (by omega) (by decide)]
 
 /-- **`ExecError::new`'s result is not the `Ok` niche**: its first word, below `2^63`. -/
-theorem niche_false [Kraken.Labels] {env : Env} {o : Nat}
+theorem niche_false [Host] {env : Env} {o : Nat}
     (hm : Mapped env.mem0 (env.base 0 + BitVec.ofNat 64 o) 8)
     (hcap : (word env.mem0 (env.base 0 + BitVec.ofNat 64 o)).toNat < 2 ^ 63) :
     (SBool.cmp .eq .W64 (.load 0 o 8) (.lit 18446744073709551615)).eval env = false := by
@@ -132,7 +132,7 @@ theorem k_zero_iff (a : K) : a = 0 ↔ a.lane.toBitVec = 0#64 := by
   exact ⟨fun h ↦ by rw [h]; rfl, UInt64.toBitVec_inj.1⟩
 
 /-- **The test `in_k`** (`movq %r13, %rax; orq %r14, %rax; je`): lane `2`, lane `1` zero. -/
-theorem inK_eval [Kraken.Labels] {env : Env} {a b : Sym} {v : E}
+theorem inK_eval [Host] {env : Env} {a b : Sym} {v : E}
     (ha : a.eval env = v.c2.lane.toBitVec) (hb : b.eval env = v.c1.lane.toBitVec) :
     (SBool.cmp .eq .W64 (.bin .or .W64 a b) (.lit 0)).eval env = decide (v.c1 = 0 ∧ v.c2 = 0) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, ha, hb]

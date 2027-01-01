@@ -126,7 +126,7 @@ def QAt (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState
 /-! ## `w339`'s conditions -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`log_n_rows` above `5`** past `panic_fmt`'s branch. -/
 theorem mu_gt (h : ((SBool.cmp .ult .W64 (.var 42) (.lit 5)).or (SBool.cmp .eq .W64 (.var 42) (.lit 5))).eval env =

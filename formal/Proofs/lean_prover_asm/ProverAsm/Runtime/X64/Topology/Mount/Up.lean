@@ -17,11 +17,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m : MachineData}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ : RtState} {m : MachineData}
 
 theorem callPre_down (hle : S ≤ S') (h : CallPre rt S' σ m) : CallPre rt S σ m := ⟨RtPre.down hle h.1, h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem callerBytes_down {a : BitVec 64} {n : Nat} (hs : StackOk m S') (hle : S ≤ S') (h : CallerBytes σ S' m a n) :
     CallerBytes σ S m a n :=
   ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1, fun hq ↦ (h.2.2 i hi).2 (scratch_mono hs hle hq)⟩⟩

@@ -74,7 +74,7 @@ sym_walk wBr2Clear := run code jtD [2161] 2159 (ceS .r14)
 /-! ## The whole -/
 
 /-- **The registers and the frame's words that the code uses**, at 2024. -/
-structure Br2Pre [Kraken.Labels] (c : Call) (d : MachineData) : Prop where
+structure Br2Pre [Host] (c : Call) (d : MachineData) : Prop where
   task : reg d .r14 = c.it
   r13 : WordAt d.dmem (c.fr 16) 8 (reg d .r13).toNat
   r15 : WordAt d.dmem (c.fr 56) 8 (reg d .r15).toNat

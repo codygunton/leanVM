@@ -120,7 +120,7 @@ theorem vecOk_setWidth [Kraken.Labels] {env : Env} {ls : List Sym} {x : BitVec 5
   · simp [h64]
 
 section
-variable [Kraken.Labels] {env : Env} {r s : E}
+variable [Host] {env : Env} {r s : E}
 
 theorem net_c0 (h30 : env.vars 30 = lw0 r) (h31 : env.vars 31 = lw1 r) (h34 : env.vars 34 = lw2 r)
     (h52 : env.vars 52 = lw0 s) (h53 : env.vars 53 = lw1 s) (h55 : env.vars 55 = lw2 s) :

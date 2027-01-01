@@ -35,7 +35,7 @@ theorem stackOk_zero {m : MachineData} {S : Nat} (h : StackOk m S) : StackOk m 0
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at this
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- `PCb` under ghosts that keep the context and the products'. -/
 theorem PCb.congr {l c ci j : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h : PCb x l c ci j g d)

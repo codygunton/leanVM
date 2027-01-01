@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The GOT slots of `malloc` and `realloc`**: each holds its function, off the `S` bytes of stack. -/
 def GrowGot (S : Nat) (m : MachineData) : Prop :=
@@ -72,7 +72,7 @@ def MalQ (size : Nat) (m0 : MachineData) (_g : Nat → BitVec 64) (d : MachineDa
   d.df = false ∧ reg m0 .rsi = 0 ∧ nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63
 
 /-- After the allocator, RAX the ghost 20: it failed and the function has the old block, or it gave a block. -/
-def PostQ [Kraken.Labels] (size S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
+def PostQ [Host] (size S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧
     ((g 20 = 0 ∧ cs' = old size m0) ∨
@@ -85,7 +85,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S S' : Nat} {m m' : MachineData}
+variable [Host] {S S' : Nat} {m m' : MachineData}
 
 theorem growGot_heap {l : Label} (hl : l ∈ ["malloc", "realloc"]) {q : BitVec 64} (hq : InRange (gotAddr l) 8 q) : HeapGot q :=
   ⟨l, fgGot_sub.subset hl, by rintro rfl; revert hl; decide, hq⟩
@@ -102,7 +102,7 @@ theorem GrowGot.byte (h : GrowGot S m) : ∀ l ∈ ["malloc", "realloc"], ∀ i 
   unfold byteOf
   rw [Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a word. -/
 theorem word_congr {d d' : DataMem} {a : BitVec 64} (h : ∀ q, InRange a 8 q → d'.get? q = d.get? q) : word d' a = word d a := by
   unfold word

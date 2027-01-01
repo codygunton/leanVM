@@ -68,7 +68,7 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q =>
   rfl
 
 /-- The ghosts below 21 that a call leaves. -/
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q => decide (21 ≤ q.1)) = true)
+theorem gC_low [Host] {σ : List (Nat × Sym)} (hσ : σ.all (fun q => decide (21 ≤ q.1)) = true)
     {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (hx : (exOf res resM).all (fun j => decide (21 ≤ j)) = true) {env : Env} {d : MachineData} {j : Nat} (hj : j < 21) :
     gC σ res resM env d j = env.vars j := by

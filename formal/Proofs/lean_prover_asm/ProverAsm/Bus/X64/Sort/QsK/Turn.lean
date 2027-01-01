@@ -301,7 +301,7 @@ theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
 
 
 omit [Host] in
-theorem tEdge_parts [Kraken.Labels] {cnt : Bool → Sym → Sym → Sym → Sym → Bool} {A B : Cut2} {eq same copy : Bool}
+theorem tEdge_parts [Host] {cnt : Bool → Sym → Sym → Sym → Sym → Bool} {A B : Cut2} {eq same copy : Bool}
     {kA kB : Sym} {lf : Leaf} (h : tEdge cnt A B eq same copy kA kB lf = true) :
     edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) = true ∧ keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] = true ∧
       turnW same copy lf.S.mem = true ∧ cnt eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB) = true ∧
@@ -312,7 +312,7 @@ theorem tEdge_parts [Kraken.Labels] {cnt : Bool → Sym → Sym → Sym → Sym 
   exact ⟨h1, h2, h3, h4, fun h => h5.resolve_left (by rw [h]; decide), fun h => h6.resolve_left (by rw [h]; decide)⟩
 
 omit [Host] in
-theorem keeps_eq [Kraken.Labels] {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
+theorem keeps_eq [Host] {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
     (hj : j ∈ js) : gOf σ' E j = E.vars j := by
   have := List.all_eq_true.mp h j hj
   simp only [beq_iff_eq] at this
@@ -321,7 +321,7 @@ theorem keeps_eq [Kraken.Labels] {σ' : List (Nat × Sym)} {js : List Nat} (h : 
 
 omit [Host] in
 /-- The count's element's address under an edge's ghosts. -/
-theorem ev_substLeft [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {x : Sym} (hx : gs x = true) {k : Nat}
+theorem ev_substLeft [Host] {σ' : List (Nat × Sym)} {E : Env} {x : Sym} (hx : gs x = true) {k : Nat}
     (hk : gev x (gOf σ' E) = BitVec.ofNat 64 k) (hk' : 16 * k < 2 ^ 64) :
     (substG σ' (leftOf x)).eval E = gOf σ' E 20 + BitVec.ofNat 64 (16 * (k + 1)) := by
   show BinOp.apply .add .W64 (BinOp.apply .add .W64 ((sv σ' 20).eval E) (BitVec.ofNat 64 16))
@@ -509,7 +509,7 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 open Classical in
 /-- **After the partition**, at `fs` or `fe` (`zero`: the count `0`): `ys` partitioned as `M'` at the count `kk`
 (ghost 30), by the pivot `p` at `v[0]`. -/
-def PFn [Kraken.Labels] (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
+def PFn [Host] (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
     (eq zero : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σc pre p ys M' kk, Qs.Part PairAt 16 C.Le rt S L σ xs m0 eq g d σc pre p ys M' ∧ M'.Perm ys ∧
     Split (Qf C.Le eq p) kk M' ∧ g 30 = BitVec.ofNat 64 kk ∧ kk ≤ ys.length ∧ (zero = true ↔ kk = 0)

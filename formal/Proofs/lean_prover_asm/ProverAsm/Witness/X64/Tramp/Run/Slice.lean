@@ -37,7 +37,7 @@ def StU (x : Ctx) (g : Nat → BitVec 64) (r : Nat) (d : DataMem) : Prop :=
   BufIs d (g 32) 12800 (states (blk x g) r).1 ∧ BufIs d (g 38) 12800 (states (blk x g) r).2
 
 /-- At `block`'s first loop's end (`c507`): the state and `u` held, the inputs sliced. -/
-def P507 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P507 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0 x g d ∧ g 32 ≠ 0 ∧ g 38 ≠ 0 ∧
     Held x (blks g) d.dmem ∧ StU x g 0 d.dmem
 

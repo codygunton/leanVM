@@ -72,7 +72,7 @@ theorem withY_succ (n : Nat) (S : SState) :
   rfl
 
 /-- **The `ymm`s' lanes as atoms** may be added, their upper lanes zero. -/
-theorem match_withY [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem match_withY [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hz : ∀ r, env.zmms r = m.zmms.get512 r) {a : Nat → BitVec 64} :
     ∀ {n : Nat}, YAt n m a → Match env (withY n S) m
   | 0, _ => hm
@@ -89,14 +89,14 @@ theorem match_withY [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
       rfl
 
 /-- A `ymm`'s lanes after a block that leaves four of them. -/
-theorem lane_of_match [Kraken.Labels] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
+theorem lane_of_match [Host] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
     {r : RegMm} {f : Nat → Sym} (h : S.vreg r = some (mkLanes 4 f)) {j : Nat} (hj : j < 8) :
     lane64 (st.zmms.get512 r) j = if j < 4 then (f j).eval env else 0 := by
   rw [hm.vregs r _ h j (by show 64 * j < 512; omega), vlaneAt_mkLanes]
   split <;> rfl
 
 /-- A spill's word. -/
-theorem wordAt_spill [Kraken.Labels] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
+theorem wordAt_spill [Host] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
     {b : BitVec 64} {sz o : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ t < 8, findWrite 0 (o + t) S.mem = some (v, t)) :
     WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=

@@ -87,7 +87,7 @@ theorem wr_of_edge {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {L : SState}
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
-theorem regions0 [Kraken.Labels] {c : Cut2} (h0 : c.rs[0]? = some (17, 32)) {g : Nat → BitVec 64}
+theorem regions0 [Host] {c : Cut2} (h0 : c.rs[0]? = some (17, 32)) {g : Nat → BitVec 64}
     {d : MachineData} {k : Nat} [Host] :
     (c.envAt k g d).regions[0]? = some (g 17, 32) := by
   show (c.regions g)[0]? = _
@@ -140,26 +140,26 @@ theorem g_ofNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat :=
 
 /-! ## Edges to the loop's cuts and to the ends -/
 
-theorem adv_eval [Kraken.Labels] {S : SState} {c : Nat} (h : advOf S = some c) (env : Env) :
+theorem adv_eval [Host] {S : SState} {c : Nat} (h : advOf S = some c) (env : Env) :
     ((S.reg .rax).getD (.lit 0)).eval env = env.vars 19 + BitVec.ofNat 64 c := by
   unfold advOf at h
   split at h <;> simp_all [Sym.eval, BinOp.apply, BitVec.add_comm]
 
 /-- RAX at a leaf that moved the index by `c`, below `n < 2 ^ 63`. -/
-theorem adv_toNat [Kraken.Labels] {L : SState} {c : Nat} (h : advOf L = some c) {env : Env}
+theorem adv_toNat [Host] {L : SState} {c : Nat} (h : advOf L = some c) {env : Env}
     {g : Nat → BitVec 64} (hv : env.vars 19 = g 19) {n : Nat} (hc : (g 19).toNat + c ≤ n)
     (hn : n < 2 ^ 63) : (((L.reg .rax).getD (.lit 0)).eval env).toNat = (g 19).toNat + c := by
   rw [adv_eval h, hv]
   exact toNat_add_ofNat _ _ (Nat.lt_of_le_of_lt hc (Nat.lt_trans hn (by decide)))
 
-theorem geq_eval [Kraken.Labels] {env : Env} {j1 j2 a b : Nat}
+theorem geq_eval [Host] {env : Env} {j1 j2 a b : Nat}
     (h1 : env.vars j1 = BitVec.ofNat 64 a) (h2 : env.vars j2 = BitVec.ofNat 64 b) (ha : a < 2 ^ 64)
     (hb : b < 2 ^ 64) : (SBool.not (.cmp .ult .W64 (.var j1) (.var j2))).eval env = decide (b ≤ a) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h1, h2]
   rw [BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
   simp only [← Nat.not_lt, decide_not]
 
-theorem neq1_eval [Kraken.Labels] {env : Env} {i n : Nat} (h19 : env.vars 19 = BitVec.ofNat 64 i)
+theorem neq1_eval [Host] {env : Env} {i n : Nat} (h19 : env.vars 19 = BitVec.ofNat 64 i)
     (h3 : env.vars 3 = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) (hi : i < n) :
     (SBool.not (.cmp .eq .W64 (.var 3) (.bin .add .W64 (.var 19) (.lit 1)))).eval env =
       decide (n ≠ i + 1) := by
@@ -176,14 +176,14 @@ theorem neq1_eval [Kraken.Labels] {env : Env} {i n : Nat} (h19 : env.vars 19 = B
     · rintro rfl; rfl
   rw [e, decide_not]
 
-theorem ascHigh_eval [Kraken.Labels] {env : Env} {n : Nat} (hx : env.load 2 0 1 = BitVec.ofNat 64 n)
+theorem ascHigh_eval [Host] {env : Env} {n : Nat} (hx : env.load 2 0 1 = BitVec.ofNat 64 n)
     (hn : n < 256) : (SBool.msb .W8 (.bin .sub .W8 (.load 2 0 1) (.lit 0))).eval env = decide (128 ≤ n) := by
   simp only [SBool.eval, Sym.eval, hx]
   clear hx
   revert n
   decide +kernel
 
-theorem word_eval [Kraken.Labels] {env : Env} :
+theorem word_eval [Host] {env : Env} :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .or .W64 (.load 2 8 8) (.load 2 0 8)) (.lit highs))
       (.lit 0)).eval env =
       ((env.load 2 8 8 ||| env.load 2 0 8) &&& BitVec.ofNat 64 highs == 0#64) := by

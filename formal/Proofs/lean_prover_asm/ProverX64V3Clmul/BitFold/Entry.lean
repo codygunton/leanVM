@@ -63,9 +63,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the frame's region by its offset. -/
 theorem frame_byte {b a : BitVec 64} {n : Nat} (h : b.toNat ≤ a.toNat) (h2 : a.toNat < b.toNat + n) :
     ∃ i < n, a = b + BitVec.ofNat 64 i := by

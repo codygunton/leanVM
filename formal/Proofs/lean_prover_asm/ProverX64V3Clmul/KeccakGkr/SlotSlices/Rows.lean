@@ -100,7 +100,7 @@ theorem row_ok : wordsOk w414.S0.mem 1 96 rowF = true := by heavy_decide
 theorem mul_ok : mulOk w454.S1.mem = true := by heavy_decide
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 @[expose] def xsum (env : Env) (l : List Sym) : BitVec 64 := l.foldr (fun s acc ↦ s.eval env ^^^ acc) 0
 
@@ -179,7 +179,7 @@ theorem load_wordB {r o : Nat} {a : BitVec 64} (hb : env.base r = a) {f : Nat �
   congr 1
   exact List.map_congr_left fun i hi ↦ by rw [add_off, hm i (List.mem_range.1 hi)]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteOf_xor (u v : BitVec 64) (i : Nat) : Sym.byteOf (u ^^^ v) i = Sym.byteOf u i ^^^ Sym.byteOf v i := by
   apply UInt8.toNat_inj.1
   apply Nat.eq_of_testBit_eq

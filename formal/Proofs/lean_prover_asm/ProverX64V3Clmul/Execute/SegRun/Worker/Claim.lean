@@ -97,7 +97,7 @@ abbrev Wr (j : SegJob T) (lo hi : Nat) : BitVec 64 → Prop := WorkerW j.s j.p j
 abbrev W (j : SegJob T) (c : Claim) : BitVec 64 → Prop := j.Wr c.start c.stop
 
 /-- **What the job's claims read**, but for the claim's own cells. -/
-def Rd [Kraken.Labels] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop :=
+def Rd [Host] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop :=
   WorkerR j.K j.s j.p j.bs j.E j.hc j.hd j.ha j.hp j.hs 0 j.segs j.pg j.n q ∨
     InRegions (walkConsts ++ HashTable.poolRegions SegWalk.segConsts ++ segJtRegions) q ∨ InRange j.E.ga gpowBytes q ∨ InRegions (j.F e) q ∨
       InRange (j.E.pl + 72#64) 8 q ∨ (∃ prog, WordAt e (j.E.pl + 72#64) 8 prog ∧ sitesFoot e (BitVec.ofNat 64 prog) q) ∨ j.X q
@@ -109,7 +109,7 @@ def Rd0 [Kraken.Labels] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop := j
 def Pages (j : SegJob T) (q : BitVec 64) : Prop := ∃ i < j.n, InRange (j.pg i) (cellBytes * pageCells) q
 
 /-- **A worker's call for segments `lo` to `hi` at `m`**, the runtime `rt` at `σ`: the machine's facts there. `e` is memory at the job's dispatch. -/
-structure ClaimAt [Kraken.Labels] (j : SegJob T) (e : DataMem) (rt : Runtime) (lo hi : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure ClaimAt [Host] (j : SegJob T) (e : DataMem) (rt : Runtime) (lo hi : Nat) (σ : RtState) (m : MachineData) : Prop where
   rt : RtPre rt j.Sd σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -125,7 +125,7 @@ structure ClaimAt [Kraken.Labels] (j : SegJob T) (e : DataMem) (rt : Runtime) (l
     ∀ q, TableMem tb q → ¬ scratchRet m j.Sd q ∧ ¬ (j.Rd e q ∨ j.Wr lo hi q ∨ j.Pages q)
 
 /-- **The segments' job at its dispatch**, memory `e`: the machine's facts that its launch proves. `J` is the job's bytes. -/
-structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) (J : BitVec 64 → Prop) : Prop where
+structure Ok [Host] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) (J : BitVec 64 → Prop) : Prop where
   /-- The worker's precondition at a call in any state of any runtime. -/
   pre : ∀ rt σ m lo hi, lo < hi → hi ≤ j.segs → j.ClaimAt e rt lo hi σ m → (j.call rt σ m).Entry
   room : ∀ c < j.segs, CountsRoom ((segMachine j.plan).init j.s j.p j.bs c)
@@ -155,7 +155,7 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
 
 /-- **What a claim needs to stop only at a failed allocation**, at the job's dispatch memory `e`: the names that the program's sites and the streams give to the error texts are
 short, and each segment's walk has room for its lists (`walkRoom_init`). -/
-structure Narrow [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
+structure Narrow [Host] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
   /-- The names in the program's sites. -/
   short : ∀ prog, WordAt e (j.E.pl + 72#64) 8 prog → SegWalk.NoLong (sitesFoot e (BitVec.ofNat 64 prog))
   /-- The streams' names. -/

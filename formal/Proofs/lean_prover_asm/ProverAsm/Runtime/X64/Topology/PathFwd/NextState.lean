@@ -195,7 +195,7 @@ theorem nwalk (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
 
 omit [Host] in
 /-- The body's registers in a walk's environment. -/
-theorem body_ok [Kraken.Labels] (hL : Loc S p n m0 m f s) {Rs : List (BitVec 64 × Nat)} {E : Env}
+theorem body_ok [Host] (hL : Loc S p n m0 m f s) {Rs : List (BitVec 64 × Nat)} {E : Env}
     (hE : EnvOf E m (regsOf 32 m0 (Os m0) Rs)) : AllOf (fun q ↦ m.regs.get64 q.1 = q.2.eval E) body :=
   ⟨hL.rsp.trans (hE.ptr (r := 0) rfl rfl).symm, hL.rbp.trans (hE.ptr (r := 0) rfl rfl).symm,
     hL.rdi.trans (hE.ptr0 (r := 1) rfl).symm, hL.rsi.trans (hE.ptr0 (r := 2) rfl).symm, trivial⟩

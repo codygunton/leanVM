@@ -331,7 +331,7 @@ private theorem back_match (h : Back rt S σ0 tb m0 σ m) {v : Sym} {w ret : Bit
 
 omit [Host] in
 /-- A free `stderr` is 24 bytes of `0`. -/
-private theorem free_byte [Kraken.Labels] {d : DataMem} (h : StderrFree d) {i : Nat} (hi : i < 24) :
+private theorem free_byte [Host] {d : DataMem} (h : StderrFree d) {i : Nat} (hi : i < 24) :
     d.get? (addrOf stderrLabel + BitVec.ofNat 64 i) = some 0 := by
   have hz : ∀ j, UInt8.ofNat (0 / 256 ^ j) = 0 := fun j ↦ by rw [Nat.zero_div]; rfl
   by_cases h1 : i < 8

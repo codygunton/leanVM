@@ -44,7 +44,7 @@ theorem alias320 {x y b : BitVec 64} (h : x = y) (hb : b = y + BitVec.ofNat 64 3
   rw [h, hb, BitVec.add_assoc, show BitVec.ofNat 64 320 + BitVec.ofInt 64 (-320) = 0#64 by decide, BitVec.add_zero]
 
 /-- A region's base that is a multiple of `2 ^ k`, as the executor's bound says it (`alignFact`). -/
-theorem aligned_bound [Kraken.Labels] {env : Env} {r k : Nat} (hk : k < 64) (h : (env.base r).toNat % 2 ^ k = 0) :
+theorem aligned_bound [Host] {env : Env} {r k : Nat} (hk : k < 64) (h : (env.base r).toNat % 2 ^ k = 0) :
     ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ k - 1))).eval env).toNat < 1 := by
   have h2 : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) hk
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -72,7 +72,7 @@ theorem Kp.widen {cl cl' : List Reg64} {m0 m : MachineData} (h : Kp cl m0 m)
     exact h1)⟩
 
 /-- The counter's value after a round. -/
-theorem reg_inc [Kraken.Labels] {env : Env} {r : Reg64} :
+theorem reg_inc [Host] {env : Env} {r : Reg64} :
     (Sym.bin .add .W64 (.reg r) (.lit 1)).eval env = env.regs r + BitVec.ofNat 64 1 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 

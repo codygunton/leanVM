@@ -67,7 +67,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`num_threads()` is below `2^64`**: with two threads the workers' array does not wrap
 around. -/
@@ -79,7 +79,7 @@ theorem DispAt.T_lt {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     omega
   · omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `T << 7` for `T` below `2^57`. -/
 theorem shl7_toNat {T : Nat} (hT : T < 2 ^ 57) :
     (BinOp.apply .shl .W64 (BitVec.ofNat 64 T) (BitVec.ofNat 64 7)).toNat = 128 * T := by
@@ -200,7 +200,7 @@ end
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {G : BitVec 64 → Prop}
   {m m' : MachineData}
 
 /-- A call that gives the runtime nothing (`NoGift`): its `RtPost` is a `Frame` that writes its

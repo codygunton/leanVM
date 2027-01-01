@@ -60,7 +60,7 @@ set_option Elab.async false
 
 /-- **A byte that the deep pass's claims read**, at the entry: in the frame's words of the job, or off the call's stack;
 none of the runtime's, the scratches', the pool's or the sink's; and in no GOT slot but those of the closure's calls. -/
-public structure Call.IpByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop where
+public structure Call.IpByte [Host] (c : Call) (q : BitVec 64) : Prop where
   stk : scratchRet c.m0 c.S q → c.fbase.toNat + 40 ≤ q.toNat ∧ q.toNat < c.fbase.toNat + 632
   own : ¬ c.σ.own q
   scr : ¬ InRegions (c.sc.regions c.T) q
@@ -72,7 +72,7 @@ public structure Call.IpByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop w
 
 /-- **The regions that the claims read and `transform` never writes**: the sink's `call` slot, the `tls_index` of
 `SCRATCH`, the table and the read-only tables. -/
-@[expose] public def Call.ipIn [Kraken.Labels] (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
+@[expose] public def Call.ipIn [Host] (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(c.a.sink.vtable + BitVec.ofNat 64 vtableCall, 8), (addrOf scratchTlsIndexLabel, 16)] ++
     (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)
 

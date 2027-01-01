@@ -141,7 +141,7 @@ theorem mapped_ret [Kraken.Labels] {m0 : MachineData} (hpre : SamplePre m0) :
   exact hpre.1.2.2 (288 + (32 + i)) (by show 288 + (32 + i) < 320 + 8; omega)
 
 /-- **The regions of a state that keeps the entry's bytes mapped** are well formed. -/
-theorem wf_regions [Kraken.Labels] {m0 m : MachineData} (hpre : SamplePre m0)
+theorem wf_regions [Host] {m0 m : MachineData} (hpre : SamplePre m0)
     (hk : Kept m0.dmem m.dmem) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (Env.ofMachine m (regions m0) vars ret).WF := by
   have g := geo_of hpre
@@ -185,7 +185,7 @@ theorem match_entry [Host] {k : Nat} {m0 : MachineData} (g : Geo m0) :
 
 /-- **The addresses a block's writes cover**: each region's first bytes, as many as `writesIn`
 bounds. -/
-theorem written_regions [Kraken.Labels] {m m0 : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem written_regions [Host] {m m0 : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {lims : List Nat} (hS : writesIn S.mem lims = true) {p : BitVec 64}
     (hw : Written (Env.ofMachine m (regions m0) vars ret) S p) :
     ((frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + lims.getD 0 0) ∨
@@ -211,7 +211,7 @@ theorem written_regions [Kraken.Labels] {m m0 : MachineData} {vars : Nat → Bit
 
 /-- **The bytes a block zeroes**: where the writes into a region are zeros at the offsets `P`,
 its bytes are zero there and the environment's elsewhere. -/
-theorem get?_zeroed [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem get?_zeroed [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {P : Nat → Prop} [DecidablePred P] {f : Nat → Nat}
     (hw : ∀ j < sz, findWrite r j S.mem = if P j then some (.lit 0, f j) else none) {j : Nat}

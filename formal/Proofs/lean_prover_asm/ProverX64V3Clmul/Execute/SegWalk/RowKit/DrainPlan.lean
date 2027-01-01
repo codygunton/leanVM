@@ -56,7 +56,7 @@ abbrev P0 : Array (Nat × Nat) := r.sD.seg.pending
 /-- **The machine after `i` passes of the drain.** -/
 abbrev D (i : Nat) : SegMem GPow := r.sD.drained r.t i
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The machine on its segment as `sc`**, the tables' facts `E`. -/
 def SegQ (sc : SegMem GPow) (E : RtState → SegHdrs → Option GPowHdr → Prop)

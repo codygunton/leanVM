@@ -29,7 +29,7 @@ set_option Elab.async false
 /-- **The bytes that a run of these functions may use**: `rd` those that its own steps read, `wr` those that they write,
 `stk` the stack, for the runtime's functions too, and `fr` the runtime's memory at the entry with what was not data
 memory then, where the buffer lies: only the runtime's functions write there. -/
-class View [Kraken.Labels] where
+class View [Host] where
   rd : BitVec 64 → Prop
   wr : BitVec 64 → Prop
   stk : BitVec 64 → Prop
@@ -77,7 +77,7 @@ structure AtF [Host] [View] (k : Nat) (m0 : MachineData) (F : Nat) (Out : BitVec
     View.wr (b + BitVec.ofNat 64 i)
 
 /-- A region that a function uses besides its frame (`Own`), in the view. -/
-def OwnV [Kraken.Labels] [View] (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) (x : BitVec 64 × Nat) : Prop :=
+def OwnV [Host] [View] (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) (x : BitVec 64 × Nat) : Prop :=
   Own σ0 S F X m0 x ∧ ∀ i < x.2, View.rd (x.1 + BitVec.ofNat 64 i)
 
 end
@@ -125,7 +125,7 @@ theorem entryV (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hX : ∀ p, X p → ¬
 
 omit [Host] [View] in
 /-- **A GOT slot** is the function's to read (`own_got`), in the view. -/
-theorem own_gotV [Kraken.Labels] [View] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
+theorem own_gotV [Host] [View] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
     (hX : ∀ p, X p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i) {l : Label}
     (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr" := by decide) : OwnV σ0 S F X m0 (gotAddr l, 8) :=
   ⟨own_got hpre hF hX hl, View.got l hl hne⟩

@@ -61,7 +61,7 @@ theorem gGrow_of_covers {x : Mem GPow} {K : Nat} (h : x.g.covers K = true) : x.g
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `K >> 6` in 32 bits, `K` below `2^32`. -/
 theorem shr6_eval {e : Sym} {K : Nat} (h : e.eval env = BitVec.ofNat 64 K) (hK : K < 2 ^ 32) :

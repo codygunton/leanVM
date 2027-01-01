@@ -19,7 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {L : Nat} {R : BitVec 64}
+variable [Host] {env : Env} {L : Nat} {R : BitVec 64}
 
 theorem e83_p (hL : L < 63) (h9 : 9 ≤ L) (h216 : env.load 0 216 8 = BitVec.ofNat 64 (c0 L))
     (h24 : env.load 0 24 8 = BitVec.ofNat 64 (c1 L)) (h144 : env.load 0 144 8 = BitVec.ofNat 64 4611686018427387900)

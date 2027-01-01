@@ -157,7 +157,7 @@ theorem Px.call (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (h
 
 omit [Host] in
 /-- **A callee that writes only its stack** leaves the runtime as it was. -/
-theorem quiet_ret [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (hpre : RtPre rt S σ m)
+theorem quiet_ret [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (hpre : RtPre rt S σ m)
     (hs : SameOutside m.dmem m'.dmem (scratch m S)) (hsv : NativeRustcX64.Saved m m') :
     RtPost rt S σ σ (fun _ ↦ False) m m' ∧ HoleKept m m' := by
   obtain ⟨hst, hinv, hla, hsr, hgs, hgo⟩ := hpre

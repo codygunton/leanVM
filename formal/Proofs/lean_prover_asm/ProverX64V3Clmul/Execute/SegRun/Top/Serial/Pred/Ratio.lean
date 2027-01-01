@@ -89,7 +89,7 @@ theorem Rat.argG (h : Rat k1 k2 g) {r : K} (hg : ∀ j ∈ ratGh, g' j = g j) (h
     (hg 170 (by decide)).trans h.n, h.lt, h.arg.2.1, by rw [hg 186 (by decide)]; exact h.s, hr⟩
 
 omit [Host] in
-theorem rt_gh [Kraken.Labels] {gh : List Nat} (h : rtOk A B S gh = true) {E : Env} : edOk A B S = true ∧
+theorem rt_gh [Host] {gh : List Nat} (h : rtOk A B S gh = true) {E : Env} : edOk A B S = true ∧
     ∀ j ∈ gh, gOf (sg A B S) E j = E.vars j := by
   obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
   refine ⟨h1, fun j hj ↦ ?_⟩
@@ -99,7 +99,7 @@ theorem rt_gh [Kraken.Labels] {gh : List Nat} (h : rtOk A B S gh = true) {E : En
 
 omit [Host] in
 /-- `m`'s lanes from their terms. -/
-theorem mG_opF [Kraken.Labels] {s : List (Nat × Sym)} (E : Env) (h0 : sv s 251 = BQ.mT 0) (h1 : sv s 252 = BQ.mT 1)
+theorem mG_opF [Host] {s : List (Nat × Sym)} (E : Env) (h0 : sv s 251 = BQ.mT 0) (h1 : sv s 252 = BQ.mT 1)
     (h2 : sv s 250 = BQ.mT 2) : mG (gOf s E) = opF BQ.mT E := by
   show (⟨(sv s 251).eval E, (sv s 252).eval E, (sv s 250).eval E⟩ : F192) = _
   rw [h0, h1, h2]
@@ -107,7 +107,7 @@ theorem mG_opF [Kraken.Labels] {s : List (Nat × Sym)} (E : Env) (h0 : sv s 251 
 
 omit [Host] in
 /-- `t`'s lanes from their terms. -/
-theorem tG_opF [Kraken.Labels] {s : List (Nat × Sym)} (E : Env) (h0 : sv s 253 = BQ.tT 0) (h1 : sv s 254 = BQ.tT 1)
+theorem tG_opF [Host] {s : List (Nat × Sym)} (E : Env) (h0 : sv s 253 = BQ.tT 0) (h1 : sv s 254 = BQ.tT 1)
     (h2 : sv s 255 = BQ.tT 2) : tG (gOf s E) = opF BQ.tT E := by
   show (⟨(sv s 253).eval E, (sv s 254).eval E, (sv s 255).eval E⟩ : F192) = _
   rw [h0, h1, h2]
@@ -154,12 +154,12 @@ theorem no_ok : edOk rq pn wRq.S0 = true ∧ edOk rq pn wRq.S2 = true ∧ edOk r
   decide +kernel
 
 /-- `t` (923): `m` times the inverse. -/
-theorem rj_tG [Kraken.Labels] (E : Env) : tG (gOf (sg rj rk wRj.S0) E) = mulBase (mG E.vars) (E.vars 173) := by
+theorem rj_tG [Host] (E : Env) : tG (gOf (sg rj rk wRj.S0) E) = mulBase (mG E.vars) (E.vars 173) := by
   rw [tG_opF E rj_ok.2.1 rj_ok.2.2.1 rj_ok.2.2.2, tT_eval]
   rfl
 
 /-- `c2`'s word's lanes. -/
-theorem Rat.cOf [Kraken.Labels] {k1 k2 : Cell} {g : Nat → BitVec 64} (h : Rat k1 k2 g) {E : Env} (hE : E.vars = g) :
+theorem Rat.cOf [Host] {k1 k2 : Cell} {g : Nat → BitVec 64} (h : Rat k1 k2 g) {E : Env} (hE : E.vars = g) :
     cOfEnv E = laneF k2.word := by
   show (⟨E.vars 184, E.vars 185, E.vars 183⟩ : F192) = ⟨_, _, _⟩
   rw [hE, h.x0, h.x1, h.x2]

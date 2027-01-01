@@ -22,16 +22,16 @@ open ProverX64V3Clmul.Execute.WalkMem (LinksKept memBytes)
 public section
 
 section
-variable [Kraken.Labels] {ma : BitVec 64} {d d' : DataMem}
+variable [Host] {ma : BitVec 64} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two words of the links' table are the same. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.LinksKept.of_words
     (h : ∀ i, 696 ≤ i → i < 712 → d'.get? (ma + BitVec.ofNat 64 i) = d.get? (ma + BitVec.ofNat 64 i)) : LinksKept ma d d' := linksKept_of fun i hi ↦ by
   rw [show ma + 696#64 + BitVec.ofNat 64 i = ma + BitVec.ofNat 64 (696 + i) by rw [BitVec.add_assoc, BitVec.ofNat_add]]
   exact h _ (by omega) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `Mem`'s bytes are the same. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.LinksKept.of_same (h : ∀ q, InRange ma memBytes q → d'.get? q = d.get? q) : LinksKept ma d d' :=
   .of_words fun _ _ hi ↦ h _ (ProverX64V3Clmul.Hints.inRange_off0 (Nat.lt_trans hi (show 712 < 768 by decide)))

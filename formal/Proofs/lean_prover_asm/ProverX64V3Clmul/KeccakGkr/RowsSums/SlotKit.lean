@@ -152,7 +152,7 @@ theorem full_iff {v : BitVec 64} (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) 
 end
 
 /-- The code's test of the slot's first word. -/
-theorem full_cmp [Kraken.Labels] {E : Env} (j : Nat) :
+theorem full_cmp [Host] {E : Env} (j : Nat) :
     (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var j)) (.lit 1)).eval E = decide ((E.vars j).toNat % 2 ^ 32 = 1) := by
   show CmpOp.apply .eq .W32 (Sym.bytesOf (E.vars j) 0 4) (BitVec.ofNat 64 1) = _
   generalize E.vars j = v
@@ -219,7 +219,7 @@ theorem obj_sub [Kraken.Labels] {x : Cx} {a : BitVec 64} {M o m : Nat} (h : NoWr
   exact in_of h (by omega)
 
 /-- An input's bytes at a cut. -/
-theorem elt_bytes [Kraken.Labels] {x : Cx} (h : Good x) {d : MachineData} (hK : Keep x d) {a : BitVec 64} {m : Nat} {f : ℕ → F192} (hf : F192sAt x.m0.dmem a m f)
+theorem elt_bytes [Host] {x : Cx} (h : Good x) {d : MachineData} (hK : Keep x d) {a : BitVec 64} {m : Nat} {f : ℕ → F192} (hf : F192sAt x.m0.dmem a m f)
     (hw : NoWrap a (24 * m)) (hR : ∀ q, InRange a (24 * m) q → x.R q) {j : Nat} (hj : j < m) {b : BitVec 64} (hb : b = a + BitVec.ofNat 64 (24 * j)) :
     ∀ o < 24, d.dmem.get? (b + BitVec.ofNat 64 o) = some (f192Byte (f j) o) := fun o ho ↦ by
   rw [hb, BitVec.add_assoc, ← BitVec.ofNat_add, hK.read h (.inl (hR _ (in_of hw (by omega))))]
@@ -235,7 +235,7 @@ theorem row_chunk {x : Cx} {t : Nat} (hn : 96 * x.n < 2 ^ 64) {s m i : Nat} (hs 
   omega
 
 /-- The rows before step `s`, after a run that writes the claim's stack, its slot and rows from `s` on. -/
-theorem rows_before [Kraken.Labels] {x : Cx} (h : Good x) {d d' : DataMem} {b : BitVec 64} {s m : Nat} (hb : b = x.E.rowsP + BitVec.ofNat 64 (96 * s)) (hsm : s + m ≤ x.n)
+theorem rows_before [Host] {x : Cx} (h : Good x) {d d' : DataMem} {b : BitVec 64} {s m : Nat} (hb : b = x.E.rowsP + BitVec.ofNat 64 (96 * s)) (hsm : s + m ≤ x.n)
     (hs : SameOutside d d' fun a ↦ scratch x.m0 x.S a ∨ InRange x.sl 104 a ∨ InRange b (96 * m) a) (hR : RowsTo x d s) : RowsTo x d' s := by
   have hn := h.geo.rowsN
   refine hR.keep hs fun p hp hr ↦ ?_
@@ -249,7 +249,7 @@ theorem rows_before [Kraken.Labels] {x : Cx} (h : Good x) {d d' : DataMem} {b : 
     exact Nat.le_add_right _ _
 
 /-- The slot is found: a chunk of one slot is not empty. -/
-theorem slot_check [Kraken.Labels] {x : Cx} (h : Good x) {E : Env} (h32 : E.vars 32 = BitVec.ofNat 64 x.T) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker) :
+theorem slot_check [Host] {x : Cx} (h : Good x) {E : Env} (h32 : E.vars 32 = BitVec.ofNat 64 x.T) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker) :
     let r : Sym := .bin .sub .W64 (.var 32) (.var 38)
     let c : Sym := .ite (.not (.cmp .ult .W64 r (.lit 1))) (.lit 1) r
     (SBool.cmp .eq .W64 (.bin .and .W64 c c) (.lit 0)).eval E = false := by
@@ -266,7 +266,7 @@ theorem slot_check [Kraken.Labels] {x : Cx} (h : Good x) {E : Env} (h32 : E.vars
   exact absurd h4 (by decide)
 
 /-- A word of a `Vec`'s header that the closure reads, from its bytes. -/
-theorem head_word [Kraken.Labels] {x : Cx} (h : Good x) {d : MachineData} (hK : Keep x d) {g : Nat → BitVec 64} {j v : Nat} {a b : BitVec 64}
+theorem head_word [Host] {x : Cx} (h : Good x) {d : MachineData} (hK : Keep x d) {g : Nat → BitVec 64} {j v : Nat} {a b : BitVec 64}
     {f : ℕ → BitVec 64} (hw : WordsAt x.m0.dmem (b + 8#64) 2 f) (hn : NoWrap b 24) (hR : ∀ q, InRange (b + 8#64) 16 q → x.R q) (ha : a = b + 8#64)
     (hj : j < 2) (hk : ∀ i < 8, d.dmem.get? (a + BitVec.ofNat 64 (8 * j + i)) = some (Sym.byteOf (g v) i)) : g v = f j := byteOf_inj fun i hi ↦ by
   have h1 := hk i hi
@@ -281,7 +281,7 @@ theorem num_inj {y z : Nat} (h : BitVec.ofNat 64 y = BitVec.ofNat 64 z) (hy : y 
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hy, Nat.mod_eq_of_lt hz] at h1
 
 /-- **The condition of the loop over a chunk's pairs**: the next pair's rows at `a`, the pairs' end at `b`. -/
-theorem loop_cond [Kraken.Labels] {E : Env} {R : BitVec 64} {a b : Sym} {T p m : Nat} (ha : a.eval E = R + BitVec.ofNat 64 (T + 192 * (p + 1)))
+theorem loop_cond [Host] {E : Env} {R : BitVec 64} {a b : Sym} {T p m : Nat} (ha : a.eval E = R + BitVec.ofNat 64 (T + 192 * (p + 1)))
     (hb : b.eval E = R + BitVec.ofNat 64 (T + 192 * m)) (hm : T + 192 * m < 2 ^ 64) (hp : p < m) :
     SBool.eval E (.not (.cmp .eq .W64 a b)) = !decide (p + 1 = m) := by
   have hT : T + 192 * (p + 1) < 2 ^ 64 := by omega

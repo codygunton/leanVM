@@ -52,7 +52,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`o ≤ c`** as this copy tests it (`o < c ∨ o = c`), `o` any value the code reads (`L`). -/
 theorem atMostL_eval {c o : Nat} {L : Sym} (h33 : env.vars 33 = BitVec.ofNat 64 c)

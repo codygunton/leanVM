@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 
 /-- **The `XOR` site at the opening, with its slot's value**: `xopenCtx`, but `sl 8` the frame's word at `F + 8` at the opening,
 `IN_TASK`'s address (`AtXOpen.slot8`; `xopenCtx` has `0`). -/
-def xctx [Kraken.Labels] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
+def xctx [Host] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
   { xopenCtx C Sd xcert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
 
 end

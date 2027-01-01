@@ -78,7 +78,7 @@ theorem BaseG.of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ m
 
 omit [Host] in
 /-- A cut's windows: its regions from 7 on. -/
-theorem regions_tail [Kraken.Labels] {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+theorem regions_tail [Host] {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     {g : Nat → BitVec 64} (hb : BaseG c g) {r : Nat} (hr : 7 ≤ r) :
     (B.regions g)[r]? = (more.map fun p => (g p.1, p.2))[r - 7]? := by
   rw [cut_regions hrs hb, List.getElem?_append_right (by rw [baseList_len]; omega), baseList_len]

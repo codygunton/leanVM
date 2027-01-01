@@ -84,7 +84,7 @@ def ft : Nat := x.firstRow / 2 ^ x.lt
 def rowAddr (i : Nat) : BitVec 64 := x.w + BitVec.ofNat 64 (8 * (i * x.chunk))
 
 /-- The regions of the job's words and of its tables. -/
-def rs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def rs [Host] : List (BitVec 64 × Nat) :=
   [(x.env, 8), (x.e, 16), (x.clp, 8), (x.view, 24), (x.cl, 80), (x.a0, 8), (x.a1, 81), (x.a2, 8), (x.a4, 8), (x.a5, 8),
     (x.a6, 8), (x.a7, 8), (x.a8, 16), (x.a9, 8), (x.s.vtable + BitVec.ofNat 64 vtableCall, 8),
     (addrOf scratchTlsIndexLabel, 16), winRegion x.w x.p.numNtts x.held] ++
@@ -96,7 +96,7 @@ def R [Kraken.Labels] (q : BitVec 64) : Prop :=
 
 /-- **The job's words in memory**, for a deferred task: the environment, the captures and what they point to, the sink's
 `call` slot, the window mapped, the table, and the read-only tables. -/
-structure Words [Kraken.Labels] (d : DataMem) : Prop where
+structure Words [Host] (d : DataMem) : Prop where
   env : ChunksEnvAt d x.env x.e x.clp x.cl x.view x.w x.chunk x.len
   caps : WordsAt d x.cl [(0, x.a0.toNat), (8, x.a1.toNat), (16, x.a2.toNat), (24, x.ntt.toNat), (32, x.a4.toNat),
     (40, x.a5.toNat), (48, x.a6.toNat), (56, x.a7.toNat), (64, x.a8.toNat), (72, x.a9.toNat)]
@@ -325,7 +325,7 @@ def IpFin (D : Disp) (c : Claim) (m0 : MachineData) (tk : List (BitVec 64 × Nat
     st.data.df = false ∧ Rested D c tk st.data.dmem
 
 /-- **What holds between any two moves of the dispatch.** -/
-structure IpGlob [Kraken.Labels] {Loc : Type} (D : Disp) (x : IpArgs) (P : SinkParts Loc) (M : DataMem) (γ : Ghost) :
+structure IpGlob [Host] {Loc : Type} (D : Disp) (x : IpArgs) (P : SinkParts Loc) (M : DataMem) (γ : Ghost) :
     Prop where
   words : ∀ q, x.R q → M.get? q = D.mem.get? q
   loc : ∀ q, D.Local q → (M.get? q).isSome

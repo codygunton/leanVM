@@ -89,7 +89,7 @@ structure Copy where
 
 /-- Key `i` of the source: its buffer (22), its length (23) and its bytes (24) the ghosts'; the copy
 so far a node at ghost `K.a` that `K.C` describes, and the spare blocks `xs`. -/
-def KeyAt [Kraken.Labels] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
+def KeyAt [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
     (i : Nat) (g : Nat → BitVec 64) (d : MachineData) (key : Buf × List Nat × E)
     (xs : List (BitVec 64 × Nat)) : Prop :=
   (keysOf n)[i]? = some key ∧ g 22 = key.1.ptr ∧ (g 23).toNat = key.2.1.length ∧
@@ -97,19 +97,19 @@ def KeyAt [Kraken.Labels] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : Machin
       K.C g t ∧ t.addr = g K.a ∧ Built rt σ0 m0 σ d K.ht t xs
 
 /-- After the key's `malloc`: its result (`K.b`) null with no spare block, or the key's new buffer. -/
-def Pk [Kraken.Labels] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
+def Pk [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ ∃ key, (g K.b = 0 ∧ KeyAt K rt σ0 m0 n i g d key []) ∨
     (g K.b ≠ 0 ∧ (g K.b).toNat % 8 = 0 ∧ KeyAt K rt σ0 m0 n i g d key [(g K.b, 8 * key.2.1.length)])
 
 /-- Before the key's `memcpy`: the key's new buffer. -/
-def Pq [Kraken.Labels] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
+def Pq [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ ∃ key, g K.b ≠ 0 ∧ (g K.b).toNat % 8 = 0 ∧
     KeyAt K rt σ0 m0 n i g d key [(g K.b, 8 * key.2.1.length)]
 
 /-- After the key's `memcpy`: the key's new buffer holds the key. -/
-def Pc [Kraken.Labels] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
+def Pc [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ ∃ key, g K.b ≠ 0 ∧ (g K.b).toNat % 8 = 0 ∧
     KeyAt K rt σ0 m0 n i g d key [(g K.b, 8 * key.2.1.length)] ∧

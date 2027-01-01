@@ -118,7 +118,7 @@ theorem powAcc_lane (e : Nat) :
 /-! ## The core: the terms' values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The low-bit test** of an exponent `e` (its low word `x`). -/
 theorem bitT_eval {x : Sym} {e : Nat} (he : x.eval env = BitVec.ofNat 64 e) :

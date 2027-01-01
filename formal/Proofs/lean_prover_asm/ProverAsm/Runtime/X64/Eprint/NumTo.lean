@@ -28,7 +28,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 def usizeFmtLabel : Label := "_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt"
 
 /-- **The `usize` at `p` as an argument.** The function reads it and the table of the pairs of digits. -/
-def usizeArg [Kraken.Labels] (p : BitVec 64) : Arg where
+def usizeArg [Host] (p : BitVec 64) : Arg where
   val := p
   fn := usizeFmtLabel
   foot q := InRange p 8 q ∨ InRange (addrOf fmtDigitsLabel) 200 q
@@ -42,7 +42,7 @@ def usizeArg [Kraken.Labels] (p : BitVec 64) : Arg where
 
 /-- **The entry of `Formatter::pad_integral`** for a number that is not negative, with no prefix: the `Formatter` at RDI, the digits at R8,
 R9 bytes. -/
-def PadIntPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (m : MachineData) : Prop :=
+def PadIntPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (m : MachineData) : Prop :=
   WriterAt rt S σ a m ∧ (rspOf m).toNat ≤ top ∧ FormatterAt σ S a m (reg m .rdi) ∧ reg m .rsi = 1#64 ∧ reg m .rcx = 0#64 ∧
     TextAt σ S a m (reg m .r8) (reg m .r9).toNat
 
@@ -80,7 +80,7 @@ private theorem svs_off [Kraken.Labels] : ∀ q ∈ svs m0, q.1 ≤ 48 ∧ 32 �
   rcases hq with rfl | rfl | rfl <;> simp only <;> omega
 
 omit [Host] in
-private theorem i1_val [Kraken.Labels] {env : Env} : (i1.eval env).toNat < 100 ∧ (i2.eval env).toNat < 100 := by
+private theorem i1_val [Host] {env : Env} : (i1.eval env).toNat < 100 ∧ (i2.eval env).toNat < 100 := by
   have hr := r_eval (env := env) usize_sem (env.vars 21).isLt
   have hr' : ((ProverAsm.Runtime.X64.Fmt.Num.rE fUsize).eval env).toNat < 10000 := by rw [hr]; exact Nat.mod_lt _ (by decide)
   have h1 : (i1.eval env).toNat = ((ProverAsm.Runtime.X64.Fmt.Num.rE fUsize).eval env).toNat / 100 := by
@@ -156,7 +156,7 @@ private theorem allOf_mem {α : Type} {P : α → Prop} : ∀ {l : List α}, All
   | _ :: _, h, _, .tail _ hx => allOf_mem h.2 _ hx
 
 omit H hS hd [Host] in
-private theorem and15 [Kraken.Labels] {env : Env} {x : Sym} : ((Sym.bin .and .W32 x (.lit 15)).eval env).toNat < 16 := by
+private theorem and15 [Host] {env : Env} {x : Sym} : ((Sym.bin .and .W32 x (.lit 15)).eval env).toNat < 16 := by
   show ((((x.eval env).setWidth 32 &&& (BitVec.ofNat 64 15).setWidth 32).setWidth 64 : BitVec 64)).toNat < 16
   rw [BitVec.toNat_setWidth, BitVec.toNat_and, show ((BitVec.ofNat 64 15).setWidth 32).toNat = 15 by decide]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))

@@ -23,7 +23,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
 
 /-- **Where things are at `Once::call`'s entry** in `OnceLock::initialize`: RSP `r0`, `TABLE` at `t`, off the stack and the
 caller's frame, and the constants off all of them. -/
-structure SiteGeo [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (r0 t : Nat) : Prop where
+structure SiteGeo [Host] (S : Nat) (σ : RtState) (m : MachineData) (r0 t : Nat) : Prop where
   sp : (rspOf m).toNat = r0
   tb : (addrOf tableLabel).toNat = t
   tTop : t + 664 ≤ 2 ^ 64

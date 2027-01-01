@@ -23,12 +23,12 @@ open ProverAsm.Runtime
 @[expose] public section
 
 /-- What every claim reads and none writes: the tables, the words, the byte `low_vars`, the constant, the `tls_index`. -/
-def MleR [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
+def MleR [Host] (y : MleLayout) (p : BitVec 64) : Prop :=
   y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨ InRange (addrOf mleConst) 16 p ∨
     InRange (addrOf mleTlsIndex) 16 p
 
 /-- The job's bytes: the slots and what the claims read. -/
-def MleJob [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop := y.Slots p ∨ MleR y p
+def MleJob [Host] (y : MleLayout) (p : BitVec 64) : Prop := y.Slots p ∨ MleR y p
 
 /-- Worker `w`'s slot. -/
 def mleV (y : MleLayout) (w : Nat) (p : BitVec 64) : Prop := w < y.T ∧ InRange (y.slot w) 32 p
@@ -52,7 +52,7 @@ end
 
 public section
 
-theorem mleJ_split [Kraken.Labels] {y : MleLayout} {cell p : BitVec 64} (h : MleJ y cell p) :
+theorem mleJ_split [Host] {y : MleLayout} {cell p : BitVec 64} (h : MleJ y cell p) :
     MleJob y p ∨ InRange cell 8 p := by
   rcases h with h | h | h | h | h | h | h
   · exact .inl (.inl h)
@@ -64,7 +64,7 @@ theorem mleJ_split [Kraken.Labels] {y : MleLayout} {cell p : BitVec 64} (h : Mle
   · exact .inr h
 
 /-- What the claims read and none writes is no slot. -/
-theorem mleR_notSlot [Kraken.Labels] {y : MleLayout} {d : DataMem} (h : MleInv y d) {p : BitVec 64} (hp : MleR y p) :
+theorem mleR_notSlot [Host] {y : MleLayout} {d : DataMem} (h : MleInv y d) {p : BitVec 64} (hp : MleR y p) :
     ¬ y.Slots p :=
   hp.elim (fun hp hs ↦ h.ok.apart p hs hp) (inv_notSlot h)
 

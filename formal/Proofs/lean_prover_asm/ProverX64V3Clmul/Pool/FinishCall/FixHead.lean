@@ -141,7 +141,7 @@ abbrev headRs [Kraken.Labels] (it : BitVec 64) : List (BitVec 64 × Nat) :=
 `IN_TASK`; `TOPOLOGY` initialized with `T` threads; `IN_TASK` clear, apart from `TOPOLOGY`; the
 frame's words `L` (at `16`), `base` (at `24`) and `it` (at `64`). `T59` is no assumption: for two threads or more the workers' array is a live
 block of `24 T` bytes, below `2 ^ 63` (`FinG.FinPre.T59`, in `FixPre`). -/
-structure HeadPre [Kraken.Labels] (R it base : BitVec 64) (L T : Nat) (d : DataMem) : Prop where
+structure HeadPre [Host] (R it base : BitVec 64) (L T : Nat) (d : DataMem) : Prop where
   frame : Mapped d (R - 8#64) 2456
   frameNw : NoWrap (R - 8#64) 2456
   frameTopo : Apart (R - 8#64) 2456 (addrOf topologyLabel) topoBytes
@@ -167,7 +167,7 @@ def nTasksOf (L T : Nat) : Nat := (L + chunkW L T - 1) / chunkW L T
 /-- What the head leaves at the publication: RSP, the frame mapped, the registers of `headKeep`,
 the direction flag; RBX the task count; memory as before but the frame's `[448, 1048)` and
 `IN_TASK`, now set; the environment's chain. -/
-structure HeadOut [Kraken.Labels] (R it base : BitVec 64) (L T : Nat) (st st' : MachineData) :
+structure HeadOut [Host] (R it base : BitVec 64) (L T : Nat) (st st' : MachineData) :
     Prop where
   rsp : rspOf st' = R
   frame : Mapped st'.dmem (R - 8#64) 2456
@@ -188,7 +188,7 @@ public section
 
 /-- **The frame bytes a walk does not write**, between frame offsets `lo` and `hi` of region `0`
 at `F`: as at the walk's start, where the other regions written do not hold them. -/
-theorem frame_hole [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem frame_hole [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WFRo) {F : BitVec 64} (hb0 : env.regions[0]? = some (F, 2456)) {lo hi : Nat}
     {q : BitVec 64} (hq1 : F.toNat + lo ≤ q.toNat) (hq2 : q.toNat < F.toNat + hi)
     (hws : ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ lo ∨ hi ≤ w.off)

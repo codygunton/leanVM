@@ -175,7 +175,7 @@ def hintAddr (hp : BitVec 64) (i : Nat) : BitVec 64 := hp + BitVec.ofNat 64 (40 
 `sid`, the loop in `s`: RSP `R` (`On`), RDI the hint (also at `32(%rsp)`), R14D its stream, R10 the
 segment; the iteration's locals and the hint loop's; the hint's tag and fields (`LK.HintAt`), its
 40 bytes the shared reads; `hintWF` and not a print hint. -/
-structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec 64) (h : RHint)
+structure HintPre [Host] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec 64) (h : RHint)
     (sid : Nat) (m : MachineData) : Prop where
   on : On c s m
   iter : IterLocals c s.r.pc s.r.fp m.dmem
@@ -248,7 +248,7 @@ the g-power cover and the bytecode count: the state the op runs from): RSP `R` (
 op in registers (`OpRegs`, over `Ctx.octx`, the count before the dispatch's increment at
 `816(%rsp)`), R10 the segment, the iteration's locals; the op's tag and fields (`LK.OpAt`), its 48
 bytes the shared reads. -/
-structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) : Prop where
+structure OpPre [Host] (c : Ctx) (s : LS) (op : Op) (m : MachineData) : Prop where
   on : On c s m
   iter : IterLocals c s.r.pc s.r.fp m.dmem
   pcLt : s.r.pc < c.plan.prog.size

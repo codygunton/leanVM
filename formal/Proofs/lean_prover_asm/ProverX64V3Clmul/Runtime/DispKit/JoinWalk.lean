@@ -178,14 +178,14 @@ theorem counter_pool {p q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 poolCou
 
 omit [Host] in
 /-- `entry`'s `cmpxchg` succeeds when RAX and `entry` are `0`. -/
-theorem cCas_eval [Kraken.Labels] {env : Env} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+theorem cCas_eval [Host] {env : Env} (h1 : env.regs .rax = BitVec.ofNat 64 0)
     (h2 : env.load 0 256 8 = BitVec.ofNat 64 0) : cCas.eval env = true := by
   show CmpOp.apply .eq .W64 (env.regs .rax) (env.load 0 256 8) = true
   rw [h1, h2]; decide
 
 omit [Host] in
 /-- `exited` is the joined count `0` when RAX and `exited` are `0`, `cR` `CLOSED`. -/
-theorem cExitJ_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+theorem cExitJ_eval [Host] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
     (h2 : env.regs cR = BitVec.ofNat 64 9223372036854775808)
     (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : (cExitJ cR).eval env = true := by
   show CmpOp.apply .eq .W64 (env.load 0 384 8) (BinOp.apply .bzhi .W64 (env.regs .rax)
@@ -195,7 +195,7 @@ theorem cExitJ_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax
 
 omit [Host] in
 /-- `exited` is the joined count `0` when RAX and `exited` are `0`, `cR` `CLOSED` (`cExitR`'s form). -/
-theorem cExitR_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+theorem cExitR_eval [Host] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
     (h2 : env.regs cR = BitVec.ofNat 64 9223372036854775808)
     (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : (cExitR cR).eval env = true := by
   show CmpOp.apply .eq .W64 (env.load 0 384 8) (BinOp.apply .bzhi .W64 (env.regs .rax)
@@ -316,25 +316,25 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     rwa [show (BitVec.ofNat 64 entryClosed).toNat = entryClosed by decide] at h
 
 /-- The locks' release's environment: the frame, `IN_TASK`, the `Pool`, `GLOBAL_PANIC_COUNT`. -/
-@[expose] def unEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) : Env :=
+@[expose] def unEnv [Host] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(c.base, K.fsz), (c.X.it, 1), (p, poolBytes), (addrOf globalPanicCountLabel, 8)]
     with roRegions := [3] }
 
 omit [Host] in
 /-- The release's environment's regions. -/
-theorem unEnv_regions [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
+theorem unEnv_regions [Host] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
     (unEnv K c p d).regions = [(c.base, K.fsz), (c.X.it, 1), (p, poolBytes), (addrOf globalPanicCountLabel, 8)] := by
   unfold unEnv; rfl
 
 omit [Host] in
 /-- The release's environment's read-only region: `GLOBAL_PANIC_COUNT`'s. -/
-theorem unEnv_roRegions [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
+theorem unEnv_roRegions [Host] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) :
     (unEnv K c p d).roRegions = [3] := by
   unfold unEnv; rfl
 
 omit [Host] in
 /-- **The release's environment in another state**: well formed when its regions stay mapped. -/
-theorem unEnv_wfRo [Kraken.Labels] {K : DispSite} {c : DispCtx} {p : BitVec 64} {d d' : MachineData}
+theorem unEnv_wfRo [Host] {K : DispSite} {c : DispCtx} {p : BitVec 64} {d d' : MachineData}
     (h : (unEnv K c p d).WFRo)
     (hm : ∀ q, InRange c.base K.fsz q ∨ q = c.X.it ∨ InRange p poolBytes q ∨ InRange (addrOf globalPanicCountLabel) 8 q →
       (d.dmem.get? q).isSome → (d'.dmem.get? q).isSome) : (unEnv K c p d').WFRo := by

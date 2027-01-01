@@ -38,7 +38,7 @@ theorem req_okw {R W : BitVec 64 → Prop} {P : MachineState → Prop} {A : BitV
   · exact h.2.2
 
 /-- **A call reads its target's word only**, and writes the word below RSP. -/
-theorem call_acc [Kraken.Labels] {t : RelRegOrMem} {d : MachineData} {p : Std.Rco Int64} {R R' W : BitVec 64 → Prop} {P : MachineState → Prop}
+theorem call_acc [Host] {t : RelRegOrMem} {d : MachineData} {p : Std.Rco Int64} {R R' W : BitVec 64 → Prop} {P : MachineState → Prop}
     (h : (Directive.interp (.instr (.regular .W64 .W64 (.call t))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc R W P)
     (hw : ∀ j < 8, W (d.regs.get64 .rsp - 8#64 + BitVec.ofNat 64 j))
     (hr : ∀ a, t = .mem a → ∀ j < 8, R' (operandAddr .W64 a d.regs d.fsBase p + BitVec.ofNat 64 j)) :
@@ -64,7 +64,7 @@ theorem call_acc [Kraken.Labels] {t : RelRegOrMem} {d : MachineData} {p : Std.Rc
     · exact id
 
 section
-variable [Kraken.Labels] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St}
+variable [Host] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St}
 
 theorem form_reg {E : Env} {S : SState} {d : MachineData} (hm : Match E S d) {r : Reg64} {v : Sym} (h : (S.reg r).map form = some (form v)) :
     d.regs.get64 r = v.eval E := by
@@ -78,7 +78,7 @@ theorem sp8_eval {E : Env} (hE : E.vars = K.v t w) : sp8.eval E = K.F - 8#64 := 
   rw [hE]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two values of the same bytes. -/
 theorem Bytes.same {d d' : DataMem} {a : BitVec 64} {n : Nat} {v : BitVec 64} (h : Bytes d a n v) (h' : Bytes d' a n v) {q : BitVec 64} (hq : InRange a n q) :
     d.get? q = d'.get? q := by
@@ -93,7 +93,7 @@ theorem written {E : Env} {a : BitVec 64} {i : Nat} (hi : i < 8) : memByte E [�
   rw [hf]
   simp only [Sym.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two pieces of memory with no common byte are apart. -/
 theorem apart_of {a b : BitVec 64} {n m : Nat} (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + m ≤ 2 ^ 64) (hn : 0 < n) (hm : 0 < m)
     (h : ∀ q, InRange a n q → ¬ InRange b m q) : a.toNat + n ≤ b.toNat ∨ b.toNat + m ≤ a.toNat := by
@@ -212,7 +212,7 @@ theorem drain_ok (hK : K.Ok) {fin : Vals} {c : RelRegOrMem} (h : callDrain K.C f
     exact inRange_at hj (by decide)
 
 omit [Host] in
-theorem two_regions [Kraken.Labels] {a b c : BitVec 64} {r n : Nat} {ret : BitVec 64} (h : (K.env t w d [(a, 8), (b, 8)] [1] ret).regions[r]? = some (c, n)) :
+theorem two_regions [Host] {a b c : BitVec 64} {r n : Nat} {ret : BitVec 64} (h : (K.env t w d [(a, 8), (b, 8)] [1] ret).regions[r]? = some (c, n)) :
     n = 8 ∧ (r = 0 ∧ c = a ∨ r = 1 ∧ c = b) := by
   have h : [(a, 8), (b, 8)][r]? = some (c, n) := h
   match r, h with
@@ -326,7 +326,7 @@ theorem saved_callee {r : Reg64} (h : saved.contains r = true) (hne : r ≠ .rsp
 
 omit [Host] in
 /-- The return address that the word below the frame holds. -/
-theorem ret_eq [Kraken.Labels] {st : MachineState} {ret : Int64} (hsp : rspOf st.data = K.F - 8#64) (h : Bytes st.data.dmem (K.F - 8#64) 8 ret.toBitVec) :
+theorem ret_eq [Host] {st : MachineState} {ret : Int64} (hsp : rspOf st.data = K.F - 8#64) (h : Bytes st.data.dmem (K.F - 8#64) 8 ret.toBitVec) :
     retOf st.data = ret := by
   have hw := h.wordAt (BitVec.isLt _)
   rw [NativeRustcX64.retOf_eq_word, hsp, word_of_wordAt hw, BitVec.ofNat_toNat, BitVec.setWidth_eq, Int64.ofBitVec_toBitVec]
@@ -359,7 +359,7 @@ theorem AtSys.back (hK : K.Ok) {ret : Int64} {st st' : MachineState} (h : AtSys 
 /-! ## The other threads -/
 
 /-- What the others keep of the words that the window uses. -/
-structure Kept' [Kraken.Labels] (K : Ctx) (keep : BitVec 64 → Prop) : Prop where
+structure Kept' [Host] (K : Ctx) (keep : BitVec 64 → Prop) : Prop where
   own : ∀ q, K.In .own q → keep q
   stk : ∀ q, K.In .stk q → keep q
   gen : ∀ q, InRange K.p 8 q → keep q
@@ -367,7 +367,7 @@ structure Kept' [Kraken.Labels] (K : Ctx) (keep : BitVec 64 → Prop) : Prop whe
   got : ∀ q, K.In .got q → keep q
 
 omit [Host] in
-theorem thr_bytes [Kraken.Labels] {d : DataMem} {j : Nat} {x : BitVec 64} (hm : ∀ o < 8, (d.get? (K.wp + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 o)).isSome)
+theorem thr_bytes [Host] {d : DataMem} {j : Nat} {x : BitVec 64} (hm : ∀ o < 8, (d.get? (K.wp + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 o)).isSome)
     (h : threadOf d K.wp j = x) : Bytes d (K.wp + BitVec.ofNat 64 (24 * j)) 8 x := by
   have hw : WordAt d (K.wp + BitVec.ofNat 64 (24 * j)) 8 (wordOf d (K.wp + BitVec.ofNat 64 (24 * j)) 8) := ⟨hm, rfl⟩
   have := Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
@@ -375,14 +375,14 @@ theorem thr_bytes [Kraken.Labels] {d : DataMem} {j : Nat} {x : BitVec 64} (hm : 
   exact this
 
 omit [Host] in
-theorem thr_of_bytes [Kraken.Labels] {d : DataMem} {j : Nat} {x : BitVec 64} (h : Bytes d (K.wp + BitVec.ofNat 64 (24 * j)) 8 x) : threadOf d K.wp j = x := by
+theorem thr_of_bytes [Host] {d : DataMem} {j : Nat} {x : BitVec 64} (h : Bytes d (K.wp + BitVec.ofNat 64 (24 * j)) 8 x) : threadOf d K.wp j = x := by
   have hw := h.wordAt (BitVec.isLt _)
   show BitVec.ofNat 64 (wordOf d (K.wp + BitVec.ofNat 64 (24 * j)) 8) = x
   rw [hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 omit [Host] in
 /-- **What the others do keeps the memory's part.** -/
-theorem MemS.others [Kraken.Labels] (hK : K.Ok) {keep : BitVec 64 → Prop} (hk : Kept' K keep) {d d' : DataMem} (h : MemS K t w s d)
+theorem MemS.others [Host] (hK : K.Ok) {keep : BitVec 64 → Prop} (hk : Kept' K keep) {d d' : DataMem} (h : MemS K t w s d)
     (ho : OthersOpen K.T K.p K.wp K.thr (K.F - 8#64) keep d d') : MemS K t w s d' := by
   obtain ⟨h1, h2, h3⟩ := ho
   have harr := hK.arr
@@ -437,7 +437,7 @@ theorem Pos.others (hK : K.Ok) {fin : Vals} {hd : St} {M r : Nat} {keep : BitVec
 
 omit [Host] in
 /-- A state that meets the cut's is one of the cut's, for the index that `e` gives. -/
-theorem meets_ok [Kraken.Labels] {e : Sym} {h : St} (hm : meets e s h = true) (hh : h.isHead K.C = true) (hs : Sat K t w s d) {t0 : Nat}
+theorem meets_ok [Host] {e : Sym} {h : St} (hm : meets e s h = true) (hh : h.isHead K.C = true) (hs : Sat K t w s d) {t0 : Nat}
     (he : e.eval (K.E t w) = BitVec.ofNat 64 t0) (ht : t0 + 1 < K.T) : Sat K t0 1#64 h d := by
   unfold meets at hm
   unfold St.isHead at hh
@@ -682,7 +682,7 @@ theorem Pos.move (hf : Frag f k) (hK : K.Ok) (hh : hd.isHead K.C = true) (hhd : 
 
 omit [Host] in
 /-- A store of a literal reads nothing. -/
-theorem mov_acc [Kraken.Labels] {e : AddrExpr} {c : ConstExpr} {d : MachineData} {p : Std.Rco Int64} {R W : BitVec 64 → Prop} {P : MachineState → Prop}
+theorem mov_acc [Host] {e : AddrExpr} {c : ConstExpr} {d : MachineData} {p : Std.Rco Int64} {R W : BitVec 64 → Prop} {P : MachineState → Prop}
     (h : (Directive.interp (.instr (.regular .W64 .W64 (.mov (.mem e) (.imm c)))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc R W P)
     (hw : ∀ j < 8, W (operandAddr .W64 e d.regs d.fsBase p + BitVec.ofNat 64 j)) :
     (Directive.interp (.instr (.regular .W64 .W64 (.mov (.mem e) (.imm c)))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc

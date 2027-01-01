@@ -76,7 +76,7 @@ def ncapVS : Sym := .ite (.not (.cmp .ult .W64 m1S (.lit 5))) m1S (.lit 4)
 end
 
 /-- **The new capacity** is at least `len + additional` (which does not overflow) and 4. -/
-theorem ncapV_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncapV_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapVS.eval env).toNat ∧
       4 ≤ (ncapVS.eval env).toNat := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by
@@ -104,7 +104,7 @@ theorem ncapV_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
     omega
 
 /-- **The new capacity is at most** the largest of `len + additional`, twice the capacity and 4. -/
-theorem ncapV_le [Kraken.Labels] {env : Env} :
+theorem ncapV_le [Host] {env : Env} :
     (ncapVS.eval env).toNat ≤ max ((env.vars 3).toNat + (env.vars 4).toNat) (max (2 * (env.load 1 0 8).toNat) 4) := by
   have hs : (sumS.eval env).toNat ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
     simp only [sumS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
@@ -150,7 +150,7 @@ def GrowFits (size : Nat) (h : VecHdr) (m : MachineData) : Prop :=
 
 /-- **Where the function stops**, from `m0` with the `RawVecInner` `h`: at `handle_error`, with RDI not `0` when neither
 `len + additional` nor the new block's layout overflows. -/
-def Stop [Kraken.Labels] (size : Nat) (h : VecHdr) (m0 : MachineData) (st : MachineState) : Prop :=
+def Stop [Host] (size : Nat) (h : VecHdr) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = Kraken.label! rawVecHandleErrorLabel ∧ ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 →
     GrowFits size h m0 → reg st.data .rdi ≠ 0)
 
@@ -162,7 +162,7 @@ def ReserveAllocSpec [Host] (rt : Runtime) (S size : Nat) : Prop :=
 
 end
 
-theorem Stop.atStop [Kraken.Labels] {size : Nat} {h : VecHdr} {m0 : MachineData} {st : MachineState}
+theorem Stop.atStop [Host] {size : Nat} {h : VecHdr} {m0 : MachineData} {st : MachineState}
     (hs : Stop size h m0 st) : AtStop st := ⟨_, by simp [rawVecHandleErrorLabel, stopEntries], hs.1⟩
 
 /-! ## The proof -/

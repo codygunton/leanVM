@@ -50,13 +50,13 @@ theorem keeps_σT (S : SState) : KeepsRegions (σT S) := by
   rcases hq with rfl | ⟨l, -, rfl⟩ <;> simp only [rdiG, testG] <;> omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A substitution keeping a ghost keeps its value. -/
 theorem gOf_keep {σ : List (Nat × Sym)} {E : Env} {a : Nat} (h : σ.lookup a = none) :
     gOf σ E a = E.vars a := gOf_none h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt100_ne_first_sigmaOf (S : SState) (L : List (VLoc × Nat)) (P : List RegMm) :
     ∀ a < 62, a ≠ firstG → (sigmaOf S L P).lookup a = none :=
   fun _ ha _ => sigmaOf_lookup S L P (by omega)
@@ -64,7 +64,7 @@ theorem lt100_ne_first_sigmaOf (S : SState) (L : List (VLoc × Nat)) (P : List R
 theorem firstG_sigmaOf (S : SState) (L : List (VLoc × Nat)) (P : List RegMm) {E : Env} :
     gOf (sigmaOf S L P) E firstG = E.vars firstG := gOf_keep (sigmaOf_lookup S L P (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The state of a batch from the ghosts. -/
 theorem stOf_eq {m0 : MachineData} {g g' : Nat → BitVec 64} (h : g' firstG = g firstG) (l : Nat) :
     stOf m0 g' l = stOf m0 g l := by

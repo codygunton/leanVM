@@ -26,7 +26,7 @@ public section
 /-! ## One byte of `IN_TASK` -/
 
 section
-variable [Kraken.Labels] {F : SiteG} {rt : Runtime} {e : DataMem}
+variable [Host] {F : SiteG} {rt : Runtime} {e : DataMem}
 
 /-- A memory that differs in `IN_TASK` only is a memory of the site. -/
 theorem near_it (hk : Kept F.d e) (hs : SameOutside F.d e (InRange F.it 1)) : F.Near e := ⟨hk, fun q hq ↦ hs q fun h ↦ hq (.inr (.inl h))⟩

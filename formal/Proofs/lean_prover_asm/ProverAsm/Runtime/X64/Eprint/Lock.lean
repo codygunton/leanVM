@@ -38,7 +38,7 @@ open ProverX64V3Clmul.Runtime.LockContended (code jumpTargets entryLabel)
 
 /-- **The entry of `lock_contended`** for the lock's word at `mu`: 4 bytes of the caller's, off the runtime's GOT slots and `OS_FUNCTIONS`, and
 `__errno_location` in its GOT slot. -/
-structure LockPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mu : BitVec 64) (m : MachineData) : Prop where
+structure LockPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mu : BitVec 64) (m : MachineData) : Prop where
   call : CallPre rt S σ m
   rdi : reg m .rdi = mu
   word : CallerBytes σ S m mu 4
@@ -48,7 +48,7 @@ structure LockPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mu : 
     ∀ i < 8, ¬ InRange mu 4 (gotAddr "__errno_location" + BitVec.ofNat 64 i)
 
 /-- **The entry of `syscall` for a futex wait** on the word at `mu`, which is `2`: `futex(mu, FUTEX_WAIT_BITSET_PRIVATE, 2, …)`. -/
-def WaitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mu : BitVec 64) (m : MachineData) : Prop :=
+def WaitPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mu : BitVec 64) (m : MachineData) : Prop :=
   CallPre rt S σ m ∧ reg m .rdi = 202#64 ∧ reg m .rsi = mu ∧ reg m .rdx = 137#64 ∧ reg m .rcx = 2#64 ∧ WordAt m.dmem mu 4 2
 
 /-- The return of a futex wait: the caller's memory as before. -/
@@ -95,7 +95,7 @@ def okRegs (S1 : SState) : Bool :=
       decide (S1.reg .rsi = some (.ptr 1 0)) && decide (S1.reg .rdx = some (.lit 137)) && decide (S1.reg .rcx = some (.lit 2))
 
 /-- A walk's environment. -/
-def envL [Kraken.Labels] (mu : BitVec 64) (m0 m : MachineData) (ex : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
+def envL [Host] (mu : BitVec 64) (m0 m : MachineData) (ex : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
   { Env.ofMachine m ([(fr m0, 88), (mu, 4)] ++ ([(gotAddr "syscall", 8), (gotAddr "__errno_location", 8)] ++ ex)) (fun _ ↦ 0) ret with
     roRegions := List.range' 2 (2 + ex.length) }
 

@@ -44,7 +44,7 @@ def env [Host] (k t : Nat) (d : MachineData) : Env :=
     roRegions := [1, 2, 3, 4, 5, 6] }
 
 /-- **The task loop's head**, task `t`. -/
-structure Head [Kraken.Labels] (t : Nat) (d : MachineData) : Prop where
+structure Head [Host] (t : Nat) (d : MachineData) : Prop where
   lo_le : R.lo ≤ t
   lt_hi : t < R.hi
   r14 : reg d .r14 = BitVec.ofNat 64 t
@@ -68,7 +68,7 @@ variable {R : Run}
 
 public section
 
-variable [Kraken.Labels] (h : R.Pre)
+variable [Host] (h : R.Pre)
 include h
 
 theorem capture : CaptureAt R.m0.dmem (reg R.m0 .rdi) R.c := h.2.2.1

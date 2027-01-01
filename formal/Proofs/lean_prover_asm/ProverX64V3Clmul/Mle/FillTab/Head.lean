@@ -59,7 +59,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add apart_of_out toNat_sub_of Mapped.s
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- The entry's geometry: the stack, the frame's region. -/

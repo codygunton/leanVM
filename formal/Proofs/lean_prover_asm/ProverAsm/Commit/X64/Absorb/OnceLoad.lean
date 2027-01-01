@@ -70,7 +70,7 @@ theorem cOut_regs : cOut.reg .rsp = some (.ptr 0 0) ∧ cOut.reg .rdi = some (.b
     cOut.reg .rsi = some (.ptr 0 16) ∧ cOut.reg .rdx = some (.label claimOnceVtableLabel) := by decide +kernel
 
 /-- The test of EAX, for the values that a `Once` word has. -/
-theorem eaxNe_eval [Kraken.Labels] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v)
+theorem eaxNe_eval [Host] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v)
     (hv : v = 0 ∨ v = 1 ∨ v = 3 ∨ v = 5) : eaxNe.eval env = decide (v ≠ 0) := by
   simp only [eaxNe, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, h]
   rcases hv with rfl | rfl | rfl | rfl <;> decide

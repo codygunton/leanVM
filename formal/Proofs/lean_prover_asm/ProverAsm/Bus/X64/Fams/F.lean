@@ -59,7 +59,7 @@ def Wr (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData) (a : BitVec
 /-- What every cut from `f` on carries: the direction flag clear; memory as at the entry outside
 `Wr`; the local area 3784 bytes below the frame, the return slot 8 below it; the label regions'
 bases (ghosts 18 to 21); the environment's objects' (24 to 30) and `loBits`' (31). -/
-structure Bs [Kraken.Labels] (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData)
+structure Bs [Host] (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   mem : SameOutside m0.dmem d.dmem (Wr S outs m0)

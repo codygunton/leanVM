@@ -49,7 +49,7 @@ theorem block4_pairwise {hv : VecHdr} {R : Region → Region → Prop} : (hv.blo
   split <;> simp
 
 /-- **`grow_one`'s precondition on the unwritten reads**, from a call on the `Mem`. -/
-theorem readsGrowPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
+theorem readsGrowPre [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
     {hm : MemHdrs} {x : Mem GPow} {tb : Option GPowHdr} {m : MachineData}
     (P : MemCallPre0 rt S σ ma hm x tb m) (h16 : (rspOf m).toNat % 16 = 8) (hdi : reg m .rdi = ma + 24#64) :
     GrowOnePreFor 4 rt S σ hm.rd m := by

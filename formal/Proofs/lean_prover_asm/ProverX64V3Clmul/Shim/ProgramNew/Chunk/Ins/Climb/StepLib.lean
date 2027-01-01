@@ -199,7 +199,7 @@ theorem fr_ins {ns : List FNode} {root : BitVec 64} {H : Nat} {D : BitVec 64 →
       omega
 
 /-- **The `_330` panic is dead**: the split's height in R14 and R11 are one ghost. -/
-theorem c330_dead [Kraken.Labels] (env : Env) : c330.eval env ≠ true := by
+theorem c330_dead [Host] (env : Env) : c330.eval env ≠ true := by
   simp [c330, SBool.eval, Chunk.eq64]
 
 /-- A ghost at or below `n`, which `σ` (its ghosts above `n`) does not set. -/

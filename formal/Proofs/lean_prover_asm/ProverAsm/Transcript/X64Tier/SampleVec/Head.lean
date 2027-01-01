@@ -28,20 +28,20 @@ set_option Elab.async false
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- At the entry: the label, the direction flag, memory as at the entry outside the frame. -/
-def PE [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- Past the length check: also `n` below `isize::MAX / 24`. -/
-def PP [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PP [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ nOf m0 < 384307168202282326 ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- After `malloc`: the block, ghost 21, null only if `Full` allows it; the transcript's state as at the entry. -/
-def PM [Kraken.Labels] (rt : Runtime) (Full : Prop) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
+def PM [Host] (rt : Runtime) (Full : Prop) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ FsAt d.dmem (reg m0 .rsi) sp ∧ (g 21 = 0 → Full)
 
 /-- Past `malloc`'s check: the block nonzero. -/
-def PS [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
+def PS [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ FsAt d.dmem (reg m0 .rsi) sp
 
@@ -72,20 +72,20 @@ theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m
     fun p hp ↦ h.2.2.2.1 p (scratchRet_mono h.1.1 hle hp), h.2.2.2.2.1,
     fun l hl i hi hp ↦ h.2.2.2.2.2 l hl i hi (scratchRet_mono h.1.1 hle hp)⟩
 
-theorem regions_base [Kraken.Labels] {c : Cut} (hrs : c.rs = baseRs) {g : Nat → BitVec 64} {d : MachineData}
+theorem regions_base [Host] {c : Cut} (hrs : c.rs = baseRs) {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} :
     (c.env g d ret).regions = [(g 17, 120), (g Reg64.rdi.idx, 24), (g Reg64.rsi.idx, 240),
       (g 18, 8)] := by
   simp [Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs]
 
-theorem regions_loop [Kraken.Labels] {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → BitVec 64}
+theorem regions_loop [Host] {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} :
     (c.env g d ret).regions = [(g 17, 120), (g Reg64.rdi.idx, 24), (g Reg64.rsi.idx, 240),
       (g 18, 8), (g 30, 24)] := by
   simp [Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs]
 
 /-- `24 n`, as the code computes it, for `n` below `isize::MAX / 24`. -/
-theorem eval_n24 [Kraken.Labels] {env : Env} (h : (env.vars 3).toNat < 384307168202282326) :
+theorem eval_n24 [Host] {env : Env} (h : (env.vars 3).toNat < 384307168202282326) :
     n24S.eval env = BitVec.ofNat 64 (24 * (env.vars 3).toNat) := by
   simp only [n24S, nS, Sym.eval, BinOp.apply, low_W64, ext_W64]
   apply BitVec.eq_of_toNat_eq
@@ -116,7 +116,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n'
     omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-- The frame's base as a number. -/

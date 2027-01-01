@@ -46,7 +46,7 @@ structure Site.Ok (s : Site) : Prop where
 /-- **The entry state**, with `S` bytes of stack below RSP and the runtime at `σ`: the `ProverState` at `ps` with no
 grind's challenge, its address in the frame; the stack with the frame, the round constants, the `ProverState` and its
 blocks pairwise apart; the frame and the `ProverState` none of the runtime's and off its GOT slots. -/
-structure SiteAt [Kraken.Labels] (s : Site) (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+structure SiteAt [Host] (s : Site) (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (ps : BitVec 64) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 0
@@ -65,7 +65,7 @@ structure SiteAt [Kraken.Labels] (s : Site) (rt : Runtime) (S : Nat) (σ : RtSta
 at the start; the scalar in its spill slot; the runtime at some `σ'`, the proof's block the old one or a new one that
 replaces it among the live blocks, made of bytes the runtime owned or of the old block; memory changed only on the stack
 below RSP, in the written slots, in the `ProverState`, its old block and the runtime's memory. -/
-structure SitePost [Kraken.Labels] (s : Site) (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
+structure SitePost [Host] (s : Site) (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m m' : MachineData)
     (σ' : RtState) (pv : VecHdr) : Prop where
   df : m'.df = false

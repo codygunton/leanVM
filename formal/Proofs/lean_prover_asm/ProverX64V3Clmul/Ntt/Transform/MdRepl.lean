@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The read-only data that the code from 820 on needs**: the `call` slot of the vtable of `replicate`'s job, and
 `IN_TASK`'s `tls_index`. -/

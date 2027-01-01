@@ -105,7 +105,7 @@ theorem indexAt_empty {d : DataMem} {a sl tg : BitVec 64} {N : Nat}
   · rw [Array.toList_replicate]; exact ht
 
 /-- Two tracked blocks of the growth, a sublist in order, are apart. -/
-theorem GC.blk_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.blk_apart [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r r' : Region} (h : [r, r'].Sublist bs) :
     Apart r.1 r.2 r'.1 r'.2 :=
@@ -113,14 +113,14 @@ theorem GC.blk_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc
     (List.pairwise_cons.mp (List.pairwise_cons.mp gc.apart.2).2).2)
 
 /-- A tracked block is apart from the `Index`. -/
-theorem GC.idx_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.idx_apart [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r : Region} (h : r ∈ bs) :
     Apart (aOf m0) indexBytes r.1 r.2 :=
   (List.pairwise_cons.mp (List.pairwise_cons.mp gc.apart.2).2).1 r h
 
 /-- A tracked block does not wrap around. -/
-theorem GC.blk_nw [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.blk_nw [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r : Region} (h : r ∈ bs) : r.1.toNat + r.2 ≤ 2 ^ 64 :=
   gc.apart.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))

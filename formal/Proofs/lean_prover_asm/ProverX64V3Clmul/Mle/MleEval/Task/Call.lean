@@ -61,7 +61,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {table : List K} {point : List E}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {table : List K} {point : List E}
   {m0 : MachineData}
 
 /-- **`fill_eq_doubling`'s constants**, from `mle_eval`'s tables. -/

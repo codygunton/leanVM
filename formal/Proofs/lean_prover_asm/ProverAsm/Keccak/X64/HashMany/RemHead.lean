@@ -75,7 +75,7 @@ def remSt (m0 : MachineData) (i b : Nat) : LeanVM.Semantics.KeccakState :=
   absorbBlocks keccakF (input (dataB m0) (lenN m0) i) b (stW m0)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the whole-block loop's head**: input `i`, block `b`, the lanes the first `b` blocks
 absorbed. -/

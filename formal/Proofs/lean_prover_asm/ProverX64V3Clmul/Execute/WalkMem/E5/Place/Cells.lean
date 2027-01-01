@@ -86,7 +86,7 @@ theorem KeepsP.q {c : Ctx} {m m' : MachineData} (h : KeepsP c m m') : KeepsQ c m
   fun w hw ↦ h w (List.mem_append_left _ hw)
 
 /-- A placed byte's cells: `(pb + 35) >> 4` in 32 bits. -/
-theorem nP_eval [Kraken.Labels] {env : Env} {pb : Nat}
+theorem nP_eval [Host] {env : Env} {pb : Nat}
     (h : env.load 0 1304 8 = BitVec.ofNat 64 pb) (hpb : pb < 256) :
     nP.eval env = BitVec.ofNat 64 ((pb + 35) / 16) := by
   apply BitVec.eq_of_toNat_eq
@@ -101,14 +101,14 @@ theorem nP_eval [Kraken.Labels] {env : Env} {pb : Nat}
   omega
 
 /-- `malloc`'s null test not taken: RAX not `0`. -/
-theorem rax_ne_of_null [Kraken.Labels] {env : Env}
+theorem rax_ne_of_null [Host] {env : Env}
     (h : E4.Deref.Tail.nullC.eval env = false) : env.regs .rax ≠ 0 := by
   simp only [E4.Deref.Tail.nullC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self, beq_eq_false_iff_ne] at h
   exact h
 
 /-- `next`'s result's test, `EAX` against `1`. -/
-theorem noneC_eval [Kraken.Labels] {env : Env} {x : Nat}
+theorem noneC_eval [Host] {env : Env} {x : Nat}
     (h : ((env.regs .rax).setWidth 32).toNat = x) : noneC.eval env = !decide (x = 1) := by
   show (!CmpOp.apply .eq .W32 (env.regs .rax) (BitVec.ofNat 64 1)) = _
   congr 1

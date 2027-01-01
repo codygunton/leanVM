@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 /-- **An early error's return**: to the caller, with `P0Err`'s error in the result (`ErrOut`), the callee-saved registers
 kept, the entry's data memory still mapped but the runtime's, and memory changed only in the frame, the result, the `Vec`,
 and where the function may write (`Fr.Heapish`, `Fr.Out`). -/
-structure EarlyErr [Kraken.Labels] (c : Call) (st : MachineState) : Prop where
+structure EarlyErr [Host] (c : Call) (st : MachineState) : Prop where
   pc : st.pc = retOf c.m0
   rsp : rspOf st.data = rspOf c.m0 + 8#64
   saved : SavedRel c.fr.rel c.m0 st.data

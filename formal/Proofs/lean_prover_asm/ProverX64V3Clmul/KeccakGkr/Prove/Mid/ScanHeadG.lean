@@ -27,7 +27,7 @@ open ProverAsm.Model.KeccakGkr (grpSize grpSize_le)
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The code's `102 == 100` taken. -/
 theorem var_eq_of_cond {env : Env} {a b : Nat}
@@ -39,7 +39,7 @@ theorem var_ne_of_cond {env : Env} {a b : Nat}
     (h : (SBool.cmp .eq .W64 (.var a) (.var b)).eval env = false) : env.vars a ≠ env.vars b :=
   fun he ↦ by simp [SBool.eval, CmpOp.apply, low_W64, Sym.eval, he] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grpSize_pos (n : Nat) : 0 < grpSize n :=
   Nat.lt_min.mpr ⟨by decide, Nat.two_pow_pos _⟩
 
@@ -57,7 +57,7 @@ theorem grp_sz {env : Env} {S : SState} {r : Reg64} {rbp rr : Sym} (hb : S.reg .
   rw [regOf_eq hb, regOf_eq hr]
   exact push_size h71 hn hn64 hbr
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Fewer slots left** after a group: `n - grpSize n < n`. -/
 theorem left_lt {a b : BitVec 64} {n : Nat} (ha : a = BitVec.ofNat 64 n) (hn : 0 < n)
     (hn64 : n < 2 ^ 64) (hb : b = BitVec.ofNat 64 (n - grpSize n)) : b.toNat < a.toNat := by

@@ -249,7 +249,7 @@ theorem raceFree (y : ChunksView) : RaceFree y.W (fun _ _ ↦ False) (fun _ ↦ 
 
 /-- **The job's invariant reads no chunk**: its words, constants and inputs are apart from the
 destination. -/
-theorem invFrame [Kraken.Labels] (P : DataMem → Prop) (inputs : BitVec 64 → Prop) :
+theorem invFrame [Host] (P : DataMem → Prop) (inputs : BitVec 64 → Prop) :
     InvFrame (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧
       ∀ p, inputs p ∨ RodataBytes p → ¬ y.Dst p) y.W := by
   rintro d d' ⟨⟨hw, hm, hnw, hpos⟩, hro, hr, hap⟩ hk hs
@@ -274,7 +274,7 @@ theorem invFrame [Kraken.Labels] (P : DataMem → Prop) (inputs : BitVec 64 → 
 /-- **A `chunks_mut` job meets `DrainReturnAt`'s hypotheses** but the trampoline's contract:
 no claim allocates (`Same` is equality), none needs readiness, none keeps a heap block; the claims
 are confined to their chunks, race-free and commute; the invariant reads no chunk. -/
-theorem admissible [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
+theorem admissible [Host] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
     {cell : BitVec 64} (hcell : ∀ i < 8, ¬ y.Dst (cell + BitVec.ofNat 64 i))
     (P : DataMem → Prop) (inputs : BitVec 64 → Prop) :
     UpToBlocks (y.eff vals) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
@@ -355,7 +355,7 @@ trampoline's stack, the callee-saved registers and mapped memory kept, the direc
 the hole left alone (the claim writes only the destination and its stack, data memory); the
 runtime's state and the workers' scratches untouched (the job's bytes and the stack are off them),
 no heap. -/
-theorem Done.post [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
+theorem Done.post [Host] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
     {rt : Runtime} {S T off' : Nat} {tbs : Nat → BitVec 64} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {J : BitVec 64 → Prop} (hJ : ∀ p, y.Dst p → J p) {c : Claim}
     {m m' : MachineData} (hmD : Mapped m.dmem y.dst (24 * y.len)) (hst : StackOk m S)

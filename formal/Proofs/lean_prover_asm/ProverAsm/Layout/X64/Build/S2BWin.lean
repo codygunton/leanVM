@@ -134,7 +134,7 @@ theorem pairs_call (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
 
 omit [Host] in
 /-- `.LCPI325_1`'s bytes at the start: `8` and `0`. -/
-theorem lcpi1_bytes [Kraken.Labels] (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) :
+theorem lcpi1_bytes [Host] (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) :
     BytesAt m0.dmem (addrOf ".LCPI325_1") (LeanVM.Protocol.KeccakHash.wordBytes 8 ++ List.replicate 8 0) :=
   (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _

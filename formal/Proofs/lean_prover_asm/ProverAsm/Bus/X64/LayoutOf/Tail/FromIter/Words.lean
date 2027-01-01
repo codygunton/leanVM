@@ -53,7 +53,7 @@ theorem byte7 (x : BitVec 64) : (BinOp.apply .and .W32 (UnOp.apply (.zext .W8) .
   rw [show 7 % 2 ^ 64 % 2 ^ 32 = 7 from rfl, low3_eq]
   omega
 
-variable [Kraken.Labels] {env : Env} {x : Sym}
+variable [Host] {env : Env} {x : Sym}
 
 /-- `testb $7`. -/
 theorem c_and7b : (SBool.cmp .eq .W8 (.bin .and .W8 x (.lit 7)) (.lit 0)).eval env =

@@ -148,7 +148,7 @@ theorem ctr_next {p i : Nat} :
   abel
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 /-- `i + 1 = n - n / 2`. -/
 theorem cond_last2 (h23 : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {i : Nat}

@@ -42,7 +42,7 @@ abbrev L : Lay where
   bufAt := [8]
 
 /-- **The drop's precondition**: `VecPre` for the blocks the slots free, and each slot's words. -/
-structure BoxVecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure BoxVecPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (xs : Nat → BoxSlot) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ (xs i).blocks) m where
   slots : ∀ i < lenBV.toNat, (xs i).At m.dmem (sb L p i)

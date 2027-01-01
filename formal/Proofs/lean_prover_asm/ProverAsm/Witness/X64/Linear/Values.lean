@@ -72,7 +72,7 @@ theorem linearB_eq (B v : Buf) {p w : Nat} (hp : p < 1600) (hw : w < 8) :
   rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `c`'s word, as the walk computes it from `a`'s words at region 0. -/
 theorem cSym_eval {env : Env} {B : Buf} {x z w : Nat}

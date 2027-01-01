@@ -72,7 +72,7 @@ def AtHead [Host] (c : Ctx) (k iH : Nat) (s1 : LS) (L : Nat) (m1 : MachineData) 
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **An unsigned `≤`**, both sides below `2^64`: `x < y ∨ x = y`. -/
 theorem ule_eval {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 64)

@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
   (P : Pm) (K : Ky)
 
 /-- **An empty bucket for the key**, at `2551`: AL is its control byte. -/
@@ -59,7 +59,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a : BitVec 64} {c : UInt8}
+variable [Host] {env : Env} {a : BitVec 64} {c : UInt8}
 
 /-- The loaded byte. -/
 theorem bySym_eval (hb : env.regions[1]? = some (a, 1)) (hc : env.mem0.get? a = some c) :

@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 def CntM (M : DataMem → Prop) (p : BitVec 64) (n : Nat) (d : DataMem) : Prop := M d ∧ Zeros d p (4 * n)
 
 /-- **After `calloc(4 nc, 1)`** (1145): its result (ghost 168), a block of zeros unless null. -/
-structure PCntR [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
+structure PCntR [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
     (h : GPowHdr) (pt : VecHdr) (pg : Nat → BitVec 64) (n used : Nat) (cells : Nat → Cell) (nc : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false

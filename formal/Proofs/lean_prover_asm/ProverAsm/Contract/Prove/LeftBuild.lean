@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash 
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ3 σe : RtState} {pool wp cell tb : BitVec 64}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' σ3 σe : RtState} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {bs : List (BitVec 64 × Nat)} {m m' m3 me : MachineData} {off n unit : Nat}
   {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {msg : List K} {iv pi : Digest256} {p w : BitVec 64}
   {len : Nat} {q : BitVec 64}

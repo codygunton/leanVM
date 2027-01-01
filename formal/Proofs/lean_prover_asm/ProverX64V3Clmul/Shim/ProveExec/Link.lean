@@ -43,7 +43,7 @@ variable {Trace Block : Type} {PR : ProgramRepr} {XR : ExecRepr Trace Block} {rt
   {e : Execution (EntryTypes Trace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} {ρ : Nat} {m : MachineData}
 
 /-- **`HeadPre` from the function's precondition.** -/
-theorem headPre_of [Kraken.Labels] (hX : HeadRepr XR)
+theorem headPre_of [Host] (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m) :
     ∃ (a : RunMem) (B : BitVec 64 → Nat), HeadPre rt S σ a B m ∧ a.urLen = e.unconstrainedReads.length ∧
       ∀ b, b ∈ a.given B m.dmem (reg m .rdx) ↔ b ∈ ebl ++ kbl := by
@@ -71,7 +71,7 @@ theorem headPre_of [Kraken.Labels] (hX : HeadRepr XR)
 /-- **The function's postcondition at an error exit**: from what every error exit leaves (`ErrPost`), the result's words
 and the blocks `rbl` of the result. -/
 theorem ErrPost.freed {C : Callees (EntryTypes Trace Block)} {a : RunMem} {B : BitVec 64 → Nat} {σ' : RtState}
-    {m' : MachineData} [Kraken.Labels]
+    {m' : MachineData} [Host]
         (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hH : HeadPre rt S σ a B m) (hin : ∀ b, b ∈ a.given B m.dmem (reg m .rdx) ↔ b ∈ ebl ++ kbl)
     (hE : ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m m') {rbl : List HeapBlock}

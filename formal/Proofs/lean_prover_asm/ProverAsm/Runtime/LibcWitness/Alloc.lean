@@ -41,7 +41,7 @@ theorem slot_scratchRet {S : Nat} {m : MachineData} (hs : StackOk m S) {i : Nat}
   omega
 
 /-- The return address's bytes are not the runtime's. -/
-theorem slot_not_own [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+theorem slot_not_own [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
     (hpre : RtPre rt S σ m) : ∀ i < 8, ¬ σ.own (rspOf m + BitVec.ofNat 64 i) :=
   fun _ hi => hpre.2.2.2.1 _ (slot_scratchRet hpre.1 hi)
 
@@ -67,7 +67,7 @@ theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots 
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 /-- The reason of a null answer, changed: only a null answer needs the new one. -/
-theorem _root_.ProverAsm.Runtime.Allocated.because [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
+theorem _root_.ProverAsm.Runtime.Allocated.because [Host] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {align : BitVec 64 → Prop} {why why' : Prop} (h : Allocated rt S σ σ' m m' p n align why) (hw : p = 0 → why') :
     Allocated rt S σ σ' m m' p n align why' :=
   ⟨h.1, h.2.1.imp_left fun ⟨h1, h2, _⟩ ↦ ⟨h1, h2, hw h1⟩, h.2.2⟩

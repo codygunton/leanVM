@@ -44,7 +44,7 @@ def quotRegsW : List (Reg64 × Sym) :=
 
 /-- **The memory of this part**: the frame, which it writes, and the pass, the window's record, the word with the
 window's address and `memcpy`'s GOT slot, which it reads. -/
-structure StageEnv [Kraken.Labels] (d : DataMem) (b pass win basep : BitVec 64) (Rd Wr : BitVec 64 → Prop) : Prop where
+structure StageEnv [Host] (d : DataMem) (b pass win basep : BitVec 64) (Rd Wr : BitVec 64 → Prop) : Prop where
   fram : Mapped d b 520 ∧ NoWrap b 520
   pas : Mapped d pass 193 ∧ NoWrap pass 193 ∧ Apart b 520 pass 193
   recd : Mapped d win 40 ∧ NoWrap win 40 ∧ Apart b 520 win 40
@@ -63,7 +63,7 @@ def envS (b pass win basep : BitVec 64) (R : Nat) (d : MachineData) : Env :=
     with roRegions := [1, 2, 3] }
 
 /-- The environment from 482: the frame and `memcpy`'s GOT slot. -/
-def envQ [Kraken.Labels] (b : BitVec 64) (d : MachineData) : Env :=
+def envQ [Host] (b : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(b, 520), (gotAddr "memcpy", 8)] with roRegions := [1] }
 
 /-- **At the quotient** (482), from the memory `d0`: the window's words at `w`, rows of `n` words `step` rows apart, a
@@ -158,7 +158,7 @@ theorem inRange_slot {b q : BitVec 64} {o : Nat} (h1 : o ≤ (q - b).toNat) (h2 
   rwa [e] at h
 
 /-- A walk that writes one slot of the frame changes only its bytes. -/
-theorem slot_same [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {b : BitVec 64} (hm : Match env S m)
+theorem slot_same [Host] {env : Env} {S : SState} {m : MachineData} {b : BitVec 64} (hm : Match env S m)
     (hwf : env.WFRo) (hb0 : env.regions[0]? = some (b, 520)) {o : Nat}
     (gw : ProverX64V3Clmul.Trace.writesIn [0] S = true)
     (gm : ProverX64V3Clmul.Runtime.keepsOff 0 520 [(o, o + 8)] S.mem = true) {q : BitVec 64}
@@ -181,7 +181,7 @@ variable [Host] {k n R step : Nat} {b pass win basep w sg : BitVec 64} {Rd Wr : 
 
 omit [Host] in
 /-- The regions from 461 are well formed. -/
-theorem envS_wf [Kraken.Labels] {d : MachineData} (E : StageEnv d.dmem b pass win basep Rd Wr) :
+theorem envS_wf [Host] {d : MachineData} (E : StageEnv d.dmem b pass win basep Rd Wr) :
     (envS b pass win basep R d).WFRo := by
   refine Env.wf_of_ro ⟨E.fram, ⟨E.pas.1, E.pas.2.1⟩, ⟨E.recd.1, E.recd.2.1⟩, ⟨E.base.1, E.base.2.1⟩, trivial⟩
     fun r r' x x' m m' hr hne h1 h2 => ?_
@@ -202,7 +202,7 @@ theorem envS_wf [Kraken.Labels] {d : MachineData} (E : StageEnv d.dmem b pass wi
 
 omit [Host] in
 /-- The accesses from 461. -/
-theorem envS_acc [Kraken.Labels] {d : MachineData} (E : StageEnv d.dmem b pass win basep Rd Wr) :
+theorem envS_acc [Host] {d : MachineData} (E : StageEnv d.dmem b pass win basep Rd Wr) :
     (∀ (r : Nat) (a : BitVec 64) (m : Nat), (envS b pass win basep R d).regions[r]? = some (a, m) → ∀ i < m,
       Rd (a + BitVec.ofNat 64 i)) ∧
     ∀ (r : Nat) (a : BitVec 64) (m : Nat), (envS b pass win basep R d).regions[r]? = some (a, m) →

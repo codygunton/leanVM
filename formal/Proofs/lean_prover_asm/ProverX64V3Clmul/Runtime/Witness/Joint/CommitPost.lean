@@ -101,7 +101,7 @@ def Written (q : BitVec 64) : Prop :=
     (0x20100A80 ≤ q.toNat ∧ q.toNat < 0x20100B48)
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- The memory after the allocations. -/
 def dA (G C : Label → Nat) : DataMem := storeAll (dT G C esC) allocEnts
@@ -170,7 +170,7 @@ theorem storeAll_append (d : DataMem) (a b : List Ent) : storeAll d (a ++ b) = s
   | cons e a ih => exact ih _
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- **An allocation**, from the two words that `malloc` writes. -/
 theorem HeapAt.step {σ : RtState} {d : DataMem} {h n h' : Nat} (H : HeapAt σ d h) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0)
@@ -251,7 +251,7 @@ theorem res_nat {i : Nat} {a : BitVec 64} {v : Nat} (h : resEnts[i]? = some (a, 
   have := ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat v) (res_holds (G := G) (C := C) (List.mem_of_getElem? h))
   rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem res_at {e : Ent} (he : e ∈ resEnts) : (e.1, e.2.1) ∈ resLay :=
   show _ ∈ resEnts.map (fun e ↦ (e.1, e.2.1)) from List.mem_map.mpr ⟨e, he, rfl⟩
 
@@ -279,7 +279,7 @@ theorem post_some {q : BitVec 64} (h : q.toNat < 0x40001000) : ((dP3 G C).get? q
 
 /-! ## The runtime -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- What the runtime owns after the allocations it owned before, off the three blocks. -/
 theorem own_post {q : BitVec 64} (h : σP.own q) : sT.own q ∧ ¬ (0x10000520 ≤ q.toNat ∧ q.toNat < 0x10000730) ∧
     ¬ (0x10000740 ≤ q.toNat ∧ q.toNat < 0x10010F40) ∧ ¬ (0x10010F50 ≤ q.toNat ∧ q.toNat < 0x10030F30) :=
@@ -324,7 +324,7 @@ theorem rt_post_room (hF : HostFacts G C) {r : Nat} (hr : 0x10030F30 + r ≤ 0x1
 theorem inv_start (hF : HostFacts G C) {r : Nat} (hr : 0x10000510 + r ≤ 0x1fffffe0) : (wrtR 64 r).Inv sT (mC G C).dmem :=
   ⟨_, (heap_start hF).1, hr⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_post : σP.live = (0x10010F50#64, 131040) :: (0x10000740#64, 67584) :: (0x10000520#64, 528) :: sT.live := rfl
 
 omit [End] in

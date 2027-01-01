@@ -46,7 +46,7 @@ end
 public section
 
 /-- **`TABLE` has one header.** -/
-theorem table_unique [Kraken.Labels] {σ σ' : RtState} {d : DataMem} {t t' : Option GPowHdr} (h : DlogTableAt σ d t) (h' : DlogTableAt σ' d t') : t = t' := by
+theorem table_unique [Host] {σ σ' : RtState} {d : DataMem} {t t' : Option GPowHdr} (h : DlogTableAt σ d t) (h' : DlogTableAt σ' d t') : t = t' := by
   have w : ∀ {a : BitVec 64} {x y : BitVec 64}, WordAt d a 8 x.toNat → WordAt d a 8 y.toNat → x = y := fun h1 h2 ↦
     BitVec.eq_of_toNat_eq (h1.2.symm.trans h2.2)
   obtain ⟨-, -, -, -, h⟩ := h
@@ -94,7 +94,7 @@ theorem Sofar.free_src (so : Sofar c σ lv tb d) (hq : σ.own q ∨ (d.get? q).i
 
 omit [Host] in
 /-- The caller's blocks, in the rebased call. -/
-theorem rebase_bl [Kraken.Labels] {c : Ctx} {σ' : RtState} {pn : List Region} (hq : InRegions c.bl0 q) :
+theorem rebase_bl [Host] {c : Ctx} {σ' : RtState} {pn : List Region} (hq : InRegions c.bl0 q) :
     (c.rebase σ' pn).σ0.own q ∨ InRegions (c.rebase σ' pn).bl0 q := by
   obtain ⟨b, hb, hin⟩ := hq
   by_cases hp : b ∈ pn
@@ -102,7 +102,7 @@ theorem rebase_bl [Kraken.Labels] {c : Ctx} {σ' : RtState} {pn : List Region} (
   · exact .inr ⟨b, List.mem_filter.2 ⟨hb, by simpa using hp⟩, hin⟩
 
 omit [Host] in
-theorem rebase_bl0 [Kraken.Labels] {c : Ctx} {σ' : RtState} {pn : List Region} {b : Region} (hb : b ∈ (c.rebase σ' pn).bl0) : b ∈ c.bl0 ∧ b ∉ pn := by
+theorem rebase_bl0 [Host] {c : Ctx} {σ' : RtState} {pn : List Region} {b : Region} (hb : b ∈ (c.rebase σ' pn).bl0) : b ∈ c.bl0 ∧ b ∉ pn := by
   obtain ⟨h1, h2⟩ := List.mem_filter.1 hb
   exact ⟨h1, by simpa using h2⟩
 

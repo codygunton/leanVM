@@ -45,7 +45,7 @@ def aEnv [Kraken.Labels] (R : BitVec 64) (m : MachineData) (ret : BitVec 64 := 0
 
 /-- **What the walks read**, in `d`: the frame mapped, not wrapping; the lookup's 16 bytes,
 16-aligned, not wrapping, apart from the frame; the reduction constant `27` at `96(%rsp)`. -/
-structure LoopOk [Kraken.Labels] (R : BitVec 64) (d : DataMem) : Prop where
+structure LoopOk [Host] (R : BitVec 64) (d : DataMem) : Prop where
   frame : Mapped d (R - 8#64) 2808 ∧ NoWrap (R - 8#64) 2808
   lk : BytesAt d (addrOf spillLabel) ProverX64V3Clmul.Field.Inv.spillBytes ∧
     (addrOf spillLabel).toNat % 16 = 0 ∧ NoWrap (addrOf spillLabel) 16
@@ -60,7 +60,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {R : BitVec 64} {m : MachineData}
+variable [Host] {R : BitVec 64} {m : MachineData}
 
 theorem aEnv_base0 {ret : BitVec 64} : (aEnv R m ret).base 0 = R - 8#64 :=
   Env.base_eq (show (aEnv R m ret).regions[0]? = some (R - 8#64, 2808) from rfl)

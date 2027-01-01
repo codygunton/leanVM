@@ -14,7 +14,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 /-- `JobAt` of an `append` job from its words and its vtable's `call` slot. -/
-theorem jobAt_of [Kraken.Labels] {k : RowKind} {data vt p : BitVec 64} {n : Nat} {d : DataMem} (h0 : data ≠ 0)
+theorem jobAt_of [Host] {k : RowKind} {data vt p : BitVec 64} {n : Nat} {d : DataMem} (h0 : data ≠ 0)
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat) (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n)
     (hs : WordAt d (vt + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! k.trampoline).toBitVec.toNat)

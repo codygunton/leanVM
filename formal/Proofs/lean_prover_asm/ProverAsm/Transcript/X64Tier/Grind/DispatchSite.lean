@@ -32,13 +32,13 @@ open ProverX64V3Clmul.Runtime.WakeLoop (wakeSt)
 
 /-- **The statics that a dispatch uses are off the runtime's GOT slots**: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` and the statics that a
 worker's start writes. A fact of the linked program (each GOT slot is an object of its own); `GrindPre` does not state it. -/
-def StaticsGot [Kraken.Labels] : Prop :=
+def StaticsGot [Host] : Prop :=
   ∀ q, Statics q ∨ (∃ l ∈ startStatics, InRange (addrOf l.1) l.2 q) → GotApart q 1
 
 /-- **What the dispatch keeps of memory** `d`, from `d0` at the dispatch to `drain`'s call: changed only where the lock and the window
 write (`PreW`); the `Pool` at the publication's offsets only, the workers' array not at all; the job's words, the counter and `exited`
 `0`, the dispatch lock taken, its address in the guard. -/
-structure Pub [Kraken.Labels] (S : Nat) (F p wp : BitVec 64) (T : Nat) (d0 d : DataMem) : Prop where
+structure Pub [Host] (S : Nat) (F p wp : BitVec 64) (T : Nat) (d0 d : DataMem) : Prop where
   kept : Kept d0 d
   same : SameOutside d0 d (PreW S F p wp T d0)
   pool : ∀ i < poolBytes, ¬ PubOff i → d.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i)

@@ -28,7 +28,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 public section
 
 /-- `TABLES` with the same buffers live for another reason. -/
-theorem gPowMem_live [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d)
+theorem gPowMem_live [Host] {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d)
     (hb : ∀ b ∈ gPowBlocks d, L' b) : GPowTablesMem L' d := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   refine ⟨h1, h2, h3, h4.imp_right fun ⟨h0, hv⟩ ↦ ⟨h0, fun k hk ↦ ?_⟩⟩
@@ -40,7 +40,7 @@ theorem gPowMem_live [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : Dat
     BitVec.setWidth_eq]
 
 /-- What the code after the build reads is data memory. -/
-theorem lateReads_some [Kraken.Labels] {S : Nat} {σ : RtState} {bs : List (BitVec 64 × Nat)}
+theorem lateReads_some [Host] {S : Nat} {σ : RtState} {bs : List (BitVec 64 × Nat)}
     {iv pi : LeanVM.Protocol.Digest256} {p w : BitVec 64} {len : Nat} {m : MachineData}
     (h : LateIn S σ bs iv pi p len w m) (q : BitVec 64) (hq : InRegions (lateReads p len w m) q) :
     (m.dmem.get? q).isSome := by

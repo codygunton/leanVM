@@ -103,7 +103,7 @@ theorem dirty_cov {c' : Cut2} (hc : sh.IsCut c = true) (hc' : sh.IsCut c' = true
 end
 
 /-- **A frame byte is one a step of the block writes.** -/
-theorem frame_wr [Kraken.Labels] {B : Blk} (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {p : BitVec 64}
+theorem frame_wr [Host] {B : Blk} (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {p : BitVec 64}
     (h : InFrameB B.m0 sh.frameSize p) : B.Wr sh p :=
   (inFrameB_cases hS8 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.1 h).imp_left scratchRet_of_scratch
 

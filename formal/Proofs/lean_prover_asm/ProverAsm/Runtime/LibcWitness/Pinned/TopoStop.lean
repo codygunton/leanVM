@@ -51,7 +51,7 @@ def coreReads [Kraken.Labels] : List Blk :=
   [((Kraken.label! pathL).toBitVec, 17), (gotAddr "sched_getaffinity", 8), (gotAddr "open64", 8)]
 
 /-- **The entry with `TOPOLOGY` fresh**: the contract's clauses that the stopping run needs, named. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (m0 : MachineData) : Prop where
+structure Entry [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (m0 : MachineData) : Prop where
   pre : RtPre rt (Sc + 176) σ m0
   map : Mapped m0.dmem (addrOf topologyLabel) 24
   nw : NoWrap (addrOf topologyLabel) 24
@@ -79,7 +79,7 @@ def WI [Kraken.Labels] (Sc : Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
 
 /-- **At `Once::call`'s entry** `m`: RDI the `Once` word, RSI the closure's data word, `24` above the frame's base,
 which points to the captures `8` above it, whose word is `TOPOLOGY`'s address; RDX the vtable. -/
-structure AtOnce [Kraken.Labels] (m0 m : MachineData) : Prop where
+structure AtOnce [Host] (m0 m : MachineData) : Prop where
   rsp : rspOf m = ib m0
   rdi : reg m .rdi = addrOf topologyLabel + 16#64
   rsi : reg m .rsi = ib m0 + BitVec.ofNat 64 24
@@ -113,7 +113,7 @@ public section
 /-! ## The entry's facts -/
 
 section Nums
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData} {p : BitVec 64}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData} {p : BitVec 64}
 
 theorem Entry.r0 (h : Entry rt Sc σ m0) : Sc + 176 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨h.pre.1.1, h.pre.1.2.1⟩
@@ -145,7 +145,7 @@ theorem Entry.wr (h : Entry rt Sc σ m0) : WrOk σ [] m0 (WI Sc m0) := by
     · exact h.pre.2.2.2.2.2 l hl i hi (scr_ret h.pre.1 hp)
     · exact h.got l hl i hi hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A range off the stack is a walk's. -/
 theorem win_of {S n : Nat} {a : BitVec 64} (hn : 0 < n) (hm : Mapped m.dmem a n) (hw : NoWrap a n)
     (ho : ∀ p, InRange a n p → ¬ scratchRet m0 S p) : Win S m0 m (a, n) :=

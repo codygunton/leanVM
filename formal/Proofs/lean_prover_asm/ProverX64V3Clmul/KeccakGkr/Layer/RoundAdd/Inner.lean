@@ -113,7 +113,7 @@ theorem pairs_regs : frPtr wPairs.S0 .rdx 2784 = true ∧ frPtr wPairs.S0 .r13 1
     (∀ r ∈ allRegs, r ≠ .rdx → r ≠ .r13 → r ≠ .r14 → wPairs.S0.reg r = some (.reg r)) := by
   heavy_decide
 
-theorem frPtr_eval [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Reg64} {o : Nat} (h : frPtr S r o = true) :
+theorem frPtr_eval [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Reg64} {o : Nat} (h : frPtr S r o = true) :
     NativeRustcX64.reg m r = env.regs .rsp + BitVec.ofNat 64 o := by
   unfold frPtr at h
   split at h

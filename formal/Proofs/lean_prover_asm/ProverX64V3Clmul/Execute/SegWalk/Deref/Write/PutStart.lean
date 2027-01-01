@@ -210,7 +210,7 @@ theorem start_at (H : HFrame X.d) (S : StartAt X a3 v32) {P : PutIx} {regs : Lis
 
 omit [Host] in
 /-- `ensure`'s `used` from `a2`'s 8 bytes: as from the cell. -/
-theorem usedT_eq [Kraken.Labels] {env : Env} (hl : Low33 env 63) :
+theorem usedT_eq [Host] {env : Env} (hl : Low33 env 63) :
     (PutKit.usedT (.var 63)).eval env = (PutKit.usedT (.var 33)).eval env := by
   simp only [PutKit.usedT, PutKit.usedS, SBool.eval, Sym.eval, UnOp.apply, hl]
   rfl

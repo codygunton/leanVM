@@ -85,7 +85,7 @@ any sizes `n i`, from any position `pc`) end in the continuation with the `E` wo
 qwords and `rsi` equal to `a`'s times `ofK k`; the general registers other than `rax`, `rcx`,
 `rdx`, `rsi`, the vector registers other than `xmm0` to `xmm4`, and the memory unchanged, the
 flags arbitrary. -/
-theorem mulBase_spec [Kraken.Labels] (n : Fin 29 → Nat) (s : MachineData) (pc : Int64)
+theorem mulBase_spec [Host] (n : Fin 29 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a : F192) (k : BitVec 64)
     (ha01 : Mem.loadInt s.dmem s.regs.r15.toBitVec 16 = some ((pair a.c0 a.c1).toNat : Int))
     (ha2 : Mem.loadInt s.dmem (s.regs.r15.toBitVec + 16) 8 = some (a.c2.toNat : Int))

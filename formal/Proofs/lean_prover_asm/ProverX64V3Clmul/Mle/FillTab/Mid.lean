@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes the runtime owned or that were unmapped at `m0`: the blocks handed out later are
 made of them. -/
@@ -65,7 +65,7 @@ structure Mid (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat �
   saves : Saves m0 m.dmem
   hole : HoleKept m0 m
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gf_iff {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
     {q : BitVec 64} : Gf σ X lines m0 q ↔ RtMem σ X.T lines m0.dmem q := by
   unfold Gf Born RtMem
@@ -85,7 +85,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σc σc' : RtState} {W G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σc σc' : RtState} {W G : BitVec 64 → Prop}
   {m m' m0 : MachineData}
 
 /-- **`Born` drops out**: writes to and gifts of bytes the runtime owned or that were unmapped at
@@ -131,7 +131,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- The dispatch's shared bytes, at `m0`, are none of the stack's. -/
@@ -268,7 +268,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m m' : MachineData}
 
@@ -304,7 +304,7 @@ theorem AreaRo.off {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n) {
       ¬ X.W lines m0.dmem (a + BitVec.ofNat 64 i) :=
   ⟨ha.1 i hi, (ha.2.2.2.2 i hi).1, (ha.2.2.2.2 i hi).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block made of `Born` bytes is apart** from a run of bytes mapped and not the runtime's at
 `m0`. -/
 theorem born_apart {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (hnw : NoWrap a n)
@@ -365,7 +365,7 @@ theorem Mid.fb_mapped (h : Mid rt S σ X lines r m0 σc linesc m)
   have hb := hpre.stack_byte (hpre.fb_scratch (inRange_add (by decide) hi))
   h.kept_at hb.1 hb.2.1 hb.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Saves` survives memory that agrees on the pushed words and the return address. -/
 theorem Saves.of_agree {d d' : DataMem} (h : Saves m0 d)
     (hag : ∀ q, InRange (fb m0 + BitVec.ofNat 64 192) 56 q → d'.get? q = d.get? q) :

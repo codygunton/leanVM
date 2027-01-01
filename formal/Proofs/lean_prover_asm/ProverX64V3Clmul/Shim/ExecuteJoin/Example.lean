@@ -171,7 +171,7 @@ theorem wrote_same {d : DataMem} {n : Nat} {w : BitVec 64} {q : BitVec 64} (h : 
   unfold Written at h
   rw [wrote_get, ite_eq_right (by bv_omega), ite_eq_right (by bv_omega), ite_eq_right (by bv_omega)]
 
-theorem wrote_some [Kraken.Labels] {G C : Label → Nat} {n : Nat} {w : BitVec 64} (q : BitVec 64) : ((wrote (FirstCall.dX G C) n w).get? q).isSome = ((FirstCall.dX G C).get? q).isSome := by
+theorem wrote_some [Host] {G C : Label → Nat} {n : Nat} {w : BitVec 64} (q : BitVec 64) : ((wrote (FirstCall.dX G C) n w).get? q).isSome = ((FirstCall.dX G C).get? q).isSome := by
   by_cases h : Written q
   · have hd : ((FirstCall.dX G C).get? q).isSome := by
       unfold Written at h
@@ -219,7 +219,7 @@ theorem wrote_out (d : DataMem) {n : Nat} (w : BitVec 64) (hn : n < 2 ^ 64) : Ou
     exact congrArg some (z i _)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The caller's registers and memory at the call: `s` in RAX, `v` in RDX, `b` in RBP. -/
 def mW (G C : Label → Nat) (s v b w : BitVec 64) (n : Nat) : MachineData :=

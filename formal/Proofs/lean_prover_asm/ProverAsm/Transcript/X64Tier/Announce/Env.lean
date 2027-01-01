@@ -47,7 +47,7 @@ def WordsHold (m0 : MachineData) (v : Nat → BitVec 64) (ws : List Write) (d : 
   ∀ w ∈ ws, ∀ i < 8, d.dmem.get? (frameAt m0 (w.off - 8 + i)) = some (byteOf (ev m0 v w.v) i)
 
 section
-variable [Kraken.Labels] {env : Env} {m0 : MachineData} {v : Nat → BitVec 64} {len slot : BitVec 64}
+variable [Host] {env : Env} {m0 : MachineData} {v : Nat → BitVec 64} {len slot : BitVec 64}
 
 /-- A simple term's value in a site's environment. -/
 theorem ev_eval (hv : ∀ j, (Sym.var j).eval env = gS m0 v len slot j) (h0 : env.base 0 = Fragment.fragBase m0)
@@ -164,7 +164,7 @@ theorem fs_words {d : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a s) (hg
     exact word_byte this hi
 
 /-- **The store of a site**: the state is that of the sponge that observed the scalar. -/
-theorem fs_stored [Kraken.Labels] {env : Env} {m0 : MachineData}
+theorem fs_stored [Host] {env : Env} {m0 : MachineData}
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896))
     {T : SState} {d : MachineData} (hm : Match env T d) {s : Site} (hs : storedIn s T = true) {x : BitVec 64}
     (hx : (Sym.var s.val).eval env = x) {sponge : Sponge} (hfs : FsAt env.mem0 (frameAt m0 960) sponge)

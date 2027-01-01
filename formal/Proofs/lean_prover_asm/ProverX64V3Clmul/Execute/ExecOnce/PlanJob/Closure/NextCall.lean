@@ -50,7 +50,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {cur : List Region} {g : Nat → BitVec 64} {t : Nat} {hs : Nat → PartHdr} {own rest : List Region}
+variable [Host] {c : CC} {cur : List Region} {g : Nat → BitVec 64} {t : Nat} {hs : Nat → PartHdr} {own rest : List Region}
   {d1 : MachineData} {h : NumHeap} {names : List (String × Nat)} {ids : List Nat} {pr : Bool} {p : IterPos} {o : Nat}
 
 /-- **The lists in a memory** that agrees on what the closure reads. -/

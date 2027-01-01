@@ -44,7 +44,7 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW grpSize)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The slot (ghost `64`). -/
 abbrev sOf (g : Nat → BitVec 64) : Nat := (g 64).toNat
@@ -205,7 +205,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
 
 theorem prior_zero : Prior c 0 g d := fun _ h ↦ absurd h (Nat.not_lt_zero _)
 

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Pool (exec_at_ro load_eq_wordOf pc_cond_false pc_cond_true
 @[expose] public section
 
 /-- The value of a vector iteration's word `t`: the word at `24 t` of region 0. -/
-theorem vv_eval [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 16) :
+theorem vv_eval [Host] (env : Env) {t : Nat} (ht : t < 16) :
     (vv t).eval env = env.load 0 (24 * t) 8 := by
   rcases vv_form t ht with h | h | h
   · rw [h]; rfl
@@ -87,7 +87,7 @@ theorem setb_and (a b : BitVec 64) (p q : Bool) :
 
 omit [Host] in
 /-- A block from `noS`: the registers it keeps. -/
-theorem noS_reg [Kraken.Labels] {S' : SState} {m m' : MachineData} {rs : List Reg64}
+theorem noS_reg [Host] {S' : SState} {m m' : MachineData} {rs : List Reg64}
     (hm : Match (Env.ofMachine m []) S' m') (hk : KeepsBut S' rs) {r : Reg64}
     (hr : rs.all (· != r) = true) : reg m' r = reg m r := by
   rw [NativeRustcX64.reg, hm.regs r _ (hk r (mem_allRegs r) hr)]

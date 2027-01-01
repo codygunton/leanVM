@@ -97,7 +97,7 @@ theorem r9_add {j : Nat} : BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BitVec.of
   omega
 
 /-- **R9's exit test**: `24 + 24 j = 192` when `j + 1 = 8`. -/
-theorem r9_test [Kraken.Labels] {env : Env} {c : Bool}
+theorem r9_test [Host] {env : Env} {c : Bool}
     (hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.var 115)) (.lit 192)).eval env = c) {j : Nat}
     (hj : j < 8) (h115 : env.vars 115 = BitVec.ofNat 64 (24 * j)) : c = decide (j + 1 = 8) := by
   have e := ProverAsm.Bus.X64.LayoutTables.eq_test _ 192 hc
@@ -122,7 +122,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 
 omit [Host] in
 /-- **`g_j`'s limb `l`**, R9 `24 j`. -/
-theorem gS_eval [Kraken.Labels] {env : Env} (hb : BytesAt env.mem0 (off (rspOf m0) 9888) ((ch16 sponge).flatMap
+theorem gS_eval [Host] {env : Env} (hb : BytesAt env.mem0 (off (rspOf m0) 9888) ((ch16 sponge).flatMap
     E.toBytes))
     (h8 : env.base 8 = fragBase m0 + BitVec.ofNat 64 9864) {j : Nat} (hj : j < 8)
     (h115 : env.vars 115 = BitVec.ofNat 64 (24 * j)) {l : Nat} (hl : l < 3) :
@@ -245,7 +245,7 @@ theorem pG_step (hp : Placed code k)
 
 omit [Host] in
 /-- A leaf's condition `¬ c` taken (`true`) or not (`false`): `c`'s value. -/
-theorem cond_not [Kraken.Labels] {env : Env} {c : SBool} {t : Bool} (h : CondsOk env [(.not c, t)]) :
+theorem cond_not [Host] {env : Env} {c : SBool} {t : Bool} (h : CondsOk env [(.not c, t)]) :
     c.eval env = !t := by
   have := h.1
   simp only [SBool.eval] at this

@@ -32,14 +32,14 @@ def esOf (s : Stop) (a : BitVec 64) (n : Nat) : List E :=
 /-- The scalars `xs` are at `a`. -/
 def esAtB (s : Stop) (a : BitVec 64) (xs : List E) : Bool := bytesB s a (xs.flatMap E.toBytes)
 
-def vtablesAtB [Kraken.Labels] (s : Stop) (vs : List (Label × Label)) : Bool :=
+def vtablesAtB [Host] (s : Stop) (vs : List (Label × Label)) : Bool :=
   vs.all fun v ↦ wordAtB s (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! v.2).toBitVec.toNat && noWrapB (addrOf v.1) (vtableCall + 8)
 
 /-- A list of regions, from the host's labels and the stop. -/
 abbrev Areas := Host → Stop → List (BitVec 64 × Nat)
 
 /-- For the ghosts: the program has no `tls_index` (`Pool.lean`). -/
-def indexText [Kraken.Labels] (R : Rec) : String :=
+def indexText [Host] (R : Rec) : String :=
   if (addrOf inTaskTlsIndexLabel).toNat == R.base then "the …@TLSLD labels are at the load base: the linker relaxed the accesses, and the code never reads these bytes" else ""
 
 /-- A check that needs the pool's ghosts. `parts`: its parts with names, for the text of a failure. -/
@@ -109,7 +109,7 @@ public section
 
 theorem esAt_of {s : Stop} {a : BitVec 64} {xs : List E} (h : esAtB s a xs = true) : BytesAt s.data.dmem a (xs.flatMap E.toBytes) := bytes_of h
 
-theorem vtablesAt_of [Kraken.Labels] {s : Stop} {vs : List (Label × Label)} (h : vtablesAtB s vs = true) : VtablesAt s.data.dmem vs := by
+theorem vtablesAt_of [Host] {s : Stop} {vs : List (Label × Label)} (h : vtablesAtB s vs = true) : VtablesAt s.data.dmem vs := by
   intro v hv
   have := List.all_eq_true.mp h v hv
   rw [Bool.and_eq_true] at this

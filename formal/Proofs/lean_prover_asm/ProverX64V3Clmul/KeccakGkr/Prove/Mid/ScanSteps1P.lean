@@ -23,9 +23,9 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Table `1`'s `Vec` at ghosts that keep its buffer and capacity. -/
 theorem tblBl1_congr {g g' : Nat → BitVec 64} (e5 : g' 105 = g 105) (e6 : g' 106 = g 106) :
     tblBl g' 1 = tblBl g 1 := by

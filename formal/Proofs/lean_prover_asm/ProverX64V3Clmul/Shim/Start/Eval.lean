@@ -110,7 +110,7 @@ theorem bit_eq0 (p : Bool) : ((if p then 1#8 else 0#8) == 0#8) = !p := by
   cases p <;> rfl
 
 /-- An 8-byte load is the word `wordOf` reads. -/
-theorem load8 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load8 [Host] (env : Env) (r off : Nat) :
     env.load r off 8 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
   congr 3

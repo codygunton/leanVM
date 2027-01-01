@@ -56,7 +56,7 @@ structure Mnt [Kraken.Labels] (v : JV) : Prop where
   at_ : v.K.toNat ≤ v.kb ∨ ∃ n, (v.M, n) ∈ topoImageReads ∧ v.K.toNat ≤ n
 
 /-- **The state while a mount point is held.** -/
-structure JS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure JS [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (u : JU) (v : JV) (d : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop where
   pv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) d C P E D Q N m
   mt : Mnt v
@@ -97,7 +97,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' d : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S S' d : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m' : MachineData} {u : JU} {v : JV} {C P E D Q N : BitVec 64} {ex : List (Nat × BitVec 64)}
 
 /-- A mount point of `2 ^ 61` bytes is in a block. -/
@@ -116,12 +116,12 @@ theorem JS.big_rest (h : JS rt S σ0 tb R m0 u v d C P E D Q N m) (h1 : 2 ^ 61 �
   ⟨(u.ag, u.cg.toNat), List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (mem_buf (by omega))))), by simp only; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JU.wk (u : JU) : ∀ q ∈ u.ws, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JV.wk (v : JV) (u : JU) : ∀ q ∈ v.ws u, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   rcases List.mem_cons.mp hq with rfl | hq
   · simp
@@ -191,7 +191,7 @@ theorem mnt_cap {env : Env} {r : Reg64} (h : (v.cr.toNat = v.kb ∧ v.kb < 2 ^ 6
   · rw [h1, h2]
     decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The mount point's block first. -/
 theorem mnt_perm : (pL C P D Q (v.B u)).Perm (bufBlk v.M v.kb ++ pL C P D Q u.B) :=
   ((List.perm_append_comm_assoc _ _ _).append_left _).trans (List.perm_append_comm_assoc _ _ _)

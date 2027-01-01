@@ -18,12 +18,12 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 
 /-- **The file's read-only objects at `prove`'s entry**, off what the call writes. -/
-@[expose] public def EntryImage [Kraken.Labels] (c : Call) : Prop :=
+@[expose] public def EntryImage [Host] (c : Call) : Prop :=
   ImageOff c.σ c.X c.lines (c.S + proveFrame) (reg c.m0 .rdx) [(reg c.m0 .rdi, 48)] c.h c.m0
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
 /-- **At a state of the run** the file's objects are as at the entry, for a call whose stack is in `prove`'s and whose regions `rs` are the opening's, on the stack, or handed out by the run. -/
 theorem RunT.imageOff (h : RunT c lines bl sp pf pv σc d) (hI : EntryImage c) {N : Nat} {rs : List Region}

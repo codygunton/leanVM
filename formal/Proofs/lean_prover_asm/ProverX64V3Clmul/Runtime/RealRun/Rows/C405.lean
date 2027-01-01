@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Ntt.GatheredRun (GJob)
 def runClosure0Sym : String := "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_"
 
 /-- The ghosts that the entry gives, as text. -/
-def claimText [Kraken.Labels] (s : Stop) : String :=
+def claimText [Host] (s : Stop) : String :=
   let y := gjobOf s; let c := claimOf s
   s!"T = {s.threadCount}, claim {c.start}..{c.stop} of worker {c.worker}; D {y.gp.D}, layer {y.gp.layer}, g {y.gp.g}, numNtts {y.gp.numNtts}, firstRow {y.gp.firstRow}, held {y.gp.held}; msg {y.msgPtr.toNat}, " ++
     s!"len {y.len}, nLanes {y.nLanes}, stream {y.stream}, env {y.env.toNat}, pass {y.pass.toNat}, w {y.w.toNat}; tasks {(poolJobOf s).tasks}"

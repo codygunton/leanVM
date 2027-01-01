@@ -57,7 +57,7 @@ sym_walk wRowX := run code jt [xorT.fin] xorT.row (rowCut xorT).S
 public section
 
 /-- The row's offset in its chunk, `24 len`. -/
-theorem rowOffS_eval [Kraken.Labels] (E : Env) (x : Sym) (n : Nat)
+theorem rowOffS_eval [Host] (E : Env) (x : Sym) (n : Nat)
     (hx : x.eval E = BitVec.ofNat 64 n) :
     (rowOffS x).eval E = BitVec.ofNat 64 (24 * n) := by
   show (mkBin .mul .W64 (RowKit.n3Of x) (.lit 8)).eval E = _

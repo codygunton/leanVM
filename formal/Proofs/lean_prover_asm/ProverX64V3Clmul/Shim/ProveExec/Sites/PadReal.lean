@@ -45,7 +45,7 @@ def ObjsOff [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (m : MachineData) : 
   ∀ o ∈ padObjs, ∀ q, InRange (o.at tb).1 (o.at tb).2 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ Fragment.InFrag m 2888 q
 
 /-- The slice holds no byte of the frame's first 2208 and of a GOT slot. -/
-def SliceOff [Kraken.Labels] (base : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
+def SliceOff [Host] (base : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   GotApart base (8 * n) ∧ ∀ q, InRange base (8 * n) q → ¬ InRange (rspOf m) 2208 q
 
 /-- **What the pad tail asks of the state at 1038**, for `n` words at `base`, with the runtime at `σ` and `T` threads: the runtime with its stack, the
@@ -247,7 +247,7 @@ theorem past_rtPre (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 omit [Host] in
 /-- The threads' count fits a word. -/
-theorem threads_lt [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 64 := by
+theorem threads_lt [Host] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 64 := by
   by_cases hT : 2 ≤ T
   · have h1 := (h.held.1.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 hT).2.1).2.2.2.1
     have h2 : T ≤ workerBytes * T := Nat.le_mul_of_pos_left _ (by decide)
@@ -290,14 +290,14 @@ theorem slice_facts {it : BitVec 64} {d : MachineData}
 
 omit [Host] in
 /-- The frame's first 2208 bytes do not wrap around. -/
-theorem frame_noWrap [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : NoWrap (rspOf m0) 2208 := by
+theorem frame_noWrap [Host] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : NoWrap (rspOf m0) 2208 := by
   have hrn : NoWrap (rspOf m0) 2888 := h.held.1.frame.2.1
   unfold NoWrap at hrn ⊢
   omega
 
 omit [Host] in
 /-- They are bytes of the build's frame. -/
-theorem frame_in [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (q : BitVec 64) (hq : InRange (rspOf m0) 2208 q) :
+theorem frame_in [Host] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (q : BitVec 64) (hq : InRange (rspOf m0) 2208 q) :
     Fragment.InFrag m0 2888 q := by
   have hrn' := frame_noWrap h
   rw [NativeRustcX64.Sym.inRange_iff hrn'] at hq

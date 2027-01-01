@@ -28,7 +28,7 @@ open ProverAsm.Model.End (HeapBlock)
 
 public section
 
-variable [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' W : BitVec 64 → Prop} {F : List HeapBlock} {m m' : MachineData}
+variable [Host] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' W : BitVec 64 → Prop} {F : List HeapBlock} {m m' : MachineData}
 
 /-- **A step for the names of `V` is one for the wide names.** -/
 theorem SharedStep.whole (hs : V.Sh.At σ m.dmem H) (hl : LiveApart σ m.dmem) (hF : ∀ b ∈ F, b ∈ σ.live)
@@ -96,11 +96,11 @@ open ProverX64V3Clmul.Hints (tableLabel tableBytes)
 abbrev InTopo [Kraken.Labels] (p : BitVec 64) : Prop := InRange (addrOf topologyLabel) 24 p
 
 /-- The vocabulary of the walk up to 381: the history since the entry `m`, a `TOPOLOGY` detected there as it was, the image's bytes `X` in no live block. -/
-abbrev preVocab [Kraken.Labels] (V : ExecVocab) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (F0 : HeapBlock → Prop)
+abbrev preVocab [Host] (V : ExecVocab) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (F0 : HeapBlock → Prop)
     (h0 : HistPre V.whole σ H m F0) (X : BitVec 64 → Prop) : ExecVocab := (histVocab V.whole (whole_stable V) σ H m F0 h0).sinceTopo X m.dmem
 
 /-- The vocabulary of the walk from 381 on: the history since the entry `m`, `TOPOLOGY` as in `w`, `X` in no live block. -/
-abbrev topoVocab [Kraken.Labels] (V : ExecVocab) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (F0 : HeapBlock → Prop)
+abbrev topoVocab [Host] (V : ExecVocab) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (F0 : HeapBlock → Prop)
     (h0 : HistPre V.whole σ H m F0) (X : BitVec 64 → Prop) (w : DataMem) : ExecVocab := (histVocab V.whole (whole_stable V) σ H m F0 h0).withTopo X w
 
 end
@@ -108,7 +108,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off n : Nat} {σs σ r : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {p : BitVec 64} {d w : DataMem}
+variable [Host] {tb cell : BitVec 64} {off n : Nat} {σs σ r : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {p : BitVec 64} {d w : DataMem}
 
 theorem topoCold_of (h : TopoIs w d) (hc : TopoCold d) : TopoCold w :=
   WordAt.of_agree hc fun i hi ↦ by
@@ -119,13 +119,13 @@ theorem topoCold_of (h : TopoIs w d) (hc : TopoCold d) : TopoCold w :=
 private def spawnObjs : List Obj :=
   [.static (spawnMinLabel, 8), .static (minStackDlsymLabel, 8), .static (envLockLabel, 12), .cell (spawnHooksDtpoffLabel, 16)] ++ startStatics.map .static
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem spawnObjs_ok : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topoSt_mem : (topologyLabel, 24) ∈ proveImage.statics := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem tableSt_mem : (tableLabel, tableBytes) ∈ proveImage.statics := by decide +kernel
 
 private theorem spawn_off (hI : ImageHere proveImage n σ tb off m) {o : Obj} (ho : o ∈ spawnObjs) (hp : InRange (o.at tb).1 (o.at tb).2 p) : ¬ InTopo p :=
@@ -180,7 +180,7 @@ end
 /-! ## The history -/
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {σ r : RtState} {H Hq X : BitVec 64 → Prop} {m : MachineData} {F0 : HeapBlock → Prop} {d : DataMem} {q : BitVec 64}
+variable [Host] {V : ExecVocab} {σ r : RtState} {H Hq X : BitVec 64 → Prop} {m : MachineData} {F0 : HeapBlock → Prop} {d : DataMem} {q : BitVec 64}
 
 /-- **Bytes held at the entry and in no live block** are bytes that the function cannot get. -/
 theorem limbo_of (h0 : HistPre V σ H m F0) (hX : ∀ q, X q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) (hq : X q) : Limbo V σ H m F0 q := by

@@ -59,7 +59,7 @@ pages' `Vec` (`776`), the captures and `GPow::new`'s table (`1024` to `1671`) an
 @[expose] def InTab [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.ma + 48#64) 648 p
 
 /-- The `Mem`'s table's bytes are the `Mem`'s. -/
-theorem inTab_ma [Kraken.Labels] {c : Ctx} {p : BitVec 64} (h : InTab c p) : InRange c.ma WalkMem.memBytes p :=
+theorem inTab_ma [Host] {c : Ctx} {p : BitVec 64} (h : InTab c p) : InRange c.ma WalkMem.memBytes p :=
   ProverX64V3Clmul.Hints.inRange_sub (o := 48) (N := 648) (M := 768) (by decide) h
 
 /-- **From `Ready`'s runtime `σ` and memory `d`** to `σ'`, `d'` along part (b). -/

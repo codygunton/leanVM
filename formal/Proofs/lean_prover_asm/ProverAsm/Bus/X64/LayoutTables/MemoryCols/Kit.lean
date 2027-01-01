@@ -218,7 +218,7 @@ theorem node_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL
 
 omit [Host] in
 /-- `XN` across a change of memory that keeps the blocks and the records' bytes on the frame. -/
-theorem XN.move [Kraken.Labels] {r : GRecs} {s : GShape} {l b : BitVec 64} {c : Nat} {d d' : MachineData}
+theorem XN.move [Host] {r : GRecs} {s : GShape} {l b : BitVec 64} {c : Nat} {d d' : MachineData}
     (hX : XN m0 r s l b c d) (hag : Agree d.dmem d'.dmem ([(l, 544), (b, 8)] ++ s.blocks r))
     (hr : ∀ q ∈ r.recs, Same d.dmem d'.dmem (off (frB 224 m0) q.1) (off (frB 224 m0) q.1) q.2) :
     XN m0 r s l b c d' :=

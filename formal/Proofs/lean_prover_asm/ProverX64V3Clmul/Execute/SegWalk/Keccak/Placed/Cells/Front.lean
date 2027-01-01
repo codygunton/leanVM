@@ -35,7 +35,7 @@ open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the entry** (6768): `free`'s GOT slot (ghost 28), RCX the base (40), the word `2c` at
 `1320` (41), the flags' `u32` at `1080` with the place bit set (42). -/

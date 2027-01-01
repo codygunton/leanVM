@@ -158,7 +158,7 @@ theorem regions_two (e : Int64) :
   rw [show (aT e).N = 8 from rfl, length_evals, win_bytes, msg_len]
   rfl
 
-theorem tab_parts [Kraken.Labels] (ts : List (Label × List UInt8)) :
+theorem tab_parts [Host] (ts : List (Label × List UInt8)) :
     tableRegions ts = (tabParts ts).map partOf := by
   unfold tableRegions tabParts
   rw [List.map_map]

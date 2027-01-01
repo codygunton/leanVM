@@ -56,7 +56,7 @@ reads in them `reads`: the runtime's precondition with `S` bytes of stack, the c
 the objects data memory, apart from the runtime's memory, the stack and the GOT slots; the blocks
 live, distinct, at `addrs`, none of their bytes in an object or on the stack; each read inside a
 block. -/
-def GluePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List HeapBlock)
+def GluePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List HeapBlock)
     (addrs : List (BitVec 64)) (reads : List HeapBlock) (bl : List HeapBlock) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ Shim.CallerObjs σ m S objs ∧ (∀ o ∈ objs, GotApart o.1 o.2) ∧

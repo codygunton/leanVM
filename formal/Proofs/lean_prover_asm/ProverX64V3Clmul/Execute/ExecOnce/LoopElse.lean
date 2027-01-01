@@ -58,7 +58,7 @@ theorem ok_c543E : edgeOk2 [(125, clrS)] c543 b537 12 wk543.S0 lim0 = true ∧
   ⟨ok_c543F.1, ok_c543F.2.1, ok_c543F.2.2.1⟩
 
 section
-variable [Kraken.Labels] {E : Env} {t : HashTable.RawTable String Nat} {s : String} {n : Nat}
+variable [Host] {E : Env} {t : HashTable.RawTable String Nat} {s : String} {n : Nat}
 
 theorem emp2S_lt : (emp2S.eval E).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 

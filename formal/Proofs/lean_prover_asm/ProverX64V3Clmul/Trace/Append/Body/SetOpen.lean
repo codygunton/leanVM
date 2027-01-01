@@ -54,7 +54,7 @@ def AtSOpen (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (o
     OpenG C 160 .set ((C.Q .set).idx (C.Q .set).P 0) mL o.data
 
 /-- **The `SET` site at the opening, with its slot's value**: `xopenCtx` for `scert`, `sl 8` `IN_TASK`'s address. -/
-def sctx [Kraken.Labels] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
+def sctx [Host] (C : CallG) (Sd : Nat) (o : MachineData) : Open.Ctx :=
   { xopenCtx C Sd scert C.σ.thr o with sl := fun o' ↦ if o' = 8 then C.it else 0 }
 
 end

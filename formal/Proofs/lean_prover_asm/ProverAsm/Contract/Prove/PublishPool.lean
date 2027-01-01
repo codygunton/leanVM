@@ -23,7 +23,7 @@ open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 public section
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {rt : Runtime}
+variable [Host] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {rt : Runtime}
 
 /-- What the state says of `TABLES`, `IN_TASK`, the threads and `TOPOLOGY`. -/
 theorem ready_facts {d : DataMem} (h : (readyVocab tb cell off σs ms).Sh.At σ d H) : GPowTablesAt σ d ∧ ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧

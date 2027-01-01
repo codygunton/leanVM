@@ -367,7 +367,7 @@ theorem wordOf_of_bytes {d : DataMem} {a v : BitVec 64}
     exact h i hi).2
 
 /-- **A word a leaf wrote**, as a number. -/
-theorem wordOf_at [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem wordOf_at [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S'.mem = some (v, t)) :
     wordOf m.dmem (b + BitVec.ofNat 64 off) 8 = (v.eval env).toNat :=

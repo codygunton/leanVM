@@ -18,7 +18,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The inner loop's step is below `32`. -/
 theorem InnerAt.tOf_lt {t : Nat} {g : Nat → BitVec 64} (h : InnerAt c t g) : tOf g < 32 := by

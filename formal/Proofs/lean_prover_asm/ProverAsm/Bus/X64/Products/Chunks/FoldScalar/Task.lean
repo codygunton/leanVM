@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Calib (stackBelow_toNat)
 @[expose] public section
 
 /-- The claim's hypotheses: `Ctx`, `FoldScalarJobSpec`'s, the job's invariant's and the runtime's. -/
-structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
+structure Hyp [Host] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (dtp : Nat) (lines : Nat → BitVec 64 × Nat) (S S' : Nat) (y : ChunksView)
     (a b p c e : BitVec 64) (R fullRows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (inputs : BitVec 64 → Prop) (cl : Claim) (m : MachineData) : Prop
@@ -98,7 +98,7 @@ theorem bytes24 {P : BitVec 64 → Prop} {x : BitVec 64} (h0 : ∀ i < 8, P (x +
     rwa [off_add, show 16 + (i - 16) = i by omega] at this
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
   {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}

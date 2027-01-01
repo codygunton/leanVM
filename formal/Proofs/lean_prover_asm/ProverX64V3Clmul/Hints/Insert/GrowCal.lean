@@ -169,7 +169,7 @@ abbrev tblk (g : Nat → BitVec 64) (t : Index) : Region := (g 33, 2 * t.slots.s
 
 /-- After `calloc` with a block: both new blocks tracked, the slots zero, the tags zero, the slots'
 header new, the tags' header old. -/
-structure CI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure CI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   gc : GC rt S σ hc t m0 (LS σ [] [nblk g t, tblk g t])
     (tblk g t :: nblk g t :: hc.blocks t.slots.size) d
@@ -180,7 +180,7 @@ structure CI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
 
 /-- At `78`, after `calloc(2 n, 1)`: the tags' block in ghost `33` (maybe null), the old slots in
 ghost `34`, their capacity in ghost `37`. -/
-def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PC [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧ g 34 = hc.slots ∧
     g 37 = BitVec.ofNat 64 t.slots.size ∧ g 29 ≠ 0 ∧ (g 33 ≠ 0 → CI rt S σ hc t m0 g d)

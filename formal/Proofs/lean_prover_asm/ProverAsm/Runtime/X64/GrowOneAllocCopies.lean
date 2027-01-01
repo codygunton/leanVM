@@ -69,7 +69,7 @@ def GrowFn [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (stop : MachineState
   ∀ h, AllocFn rt S tb stop 1 (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h)
 
 /-- `raw_vec::handle_error` is a stop. -/
-def StopsAtError [Kraken.Labels] (stop : MachineState → Prop) : Prop :=
+def StopsAtError [Host] (stop : MachineState → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → stop st
 
 end

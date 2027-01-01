@@ -55,7 +55,7 @@ open ProverAsm.Model.End (fullPos bucketOf)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the hint map's loop reads of the program** (producers in the module's doc). -/
 structure Entry2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) :

@@ -13,7 +13,7 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads.X64
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The layout of the pool at the stop. -/
 def layoutAt (s : Stop) : PoolLayout where
@@ -27,7 +27,7 @@ def layoutAt (s : Stop) : PoolLayout where
   errnoOff := 0
   statics _ := False
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_nat {a n : Nat} {q : BitVec 64} (h1 : a ≤ q.toNat) (h2 : q.toNat < a + n) : InRange (BitVec.ofNat 64 a) n q := by
   have := q.isLt
   have ha : (BitVec.ofNat 64 a).toNat = a := by simp; omega
@@ -35,7 +35,7 @@ theorem inRange_nat {a n : Nat} {q : BitVec 64} (h1 : a ≤ q.toNat) (h2 : q.toN
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, ha]; exact h1), ha]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_bv {a : BitVec 64} {n : Nat} {q : BitVec 64} (h1 : a.toNat ≤ q.toNat) (h2 : q.toNat < a.toNat + n) : InRange a n q := by
   have := inRange_nat h1 h2
   rwa [show BitVec.ofNat 64 a.toNat = a by simp] at this

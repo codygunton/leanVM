@@ -54,7 +54,7 @@ def resHiV (c : Call A) (g : Nat → BitVec 64) : BitVec 64 :=
 /-- At the entry: the entry's state. -/
 def Pe (c : Call A) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts of every cut past the entry. -/
 structure Base (c : Call A) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -209,7 +209,7 @@ theorem nn_le_dl (c : Call A) : c.nn ≤ c.p.dcur.length := Nat.min_le_right _ _
 theorem bv_toNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by simp
 
 section
-variable [Kraken.Labels] {c : Call A} (he : Entry c)
+variable [Host] {c : Call A} (he : Entry c)
 include he
 
 /-- A window of the steps is clean. -/
@@ -256,7 +256,7 @@ theorem curs_apart {o n : Nat} (h : o + n ≤ c.blk) (hn : 0 < n) :
 
 end
 
-variable [Kraken.Labels] {c : Call A}
+variable [Host] {c : Call A}
 
 /-- A function block's window: its bytes heapish, safe, mapped. -/
 theorem RtNow.within {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
@@ -283,7 +283,7 @@ theorem within_apart {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Machine
     (hn2 : 0 < n2) : Apart b n b2 n2 :=
   Fr.apart_of_heapish hn hn2 (fun i hi ↦ (hrt.within hq hw i hi).1) hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A window `[o, o + n)` of a block. -/
 theorem within_of {q : BitVec 64 × Nat} (hnw : NoWrap q.1 q.2) {o n : Nat} (h : o + n ≤ q.2)
     (hn : 0 < n) :

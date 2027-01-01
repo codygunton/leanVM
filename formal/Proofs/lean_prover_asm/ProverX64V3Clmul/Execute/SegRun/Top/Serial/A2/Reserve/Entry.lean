@@ -37,7 +37,7 @@ def frW [Kraken.Labels] (c : Ctx) (d : DataMem) (o : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (c.R + BitVec.ofNat 64 o) 8)
 
 /-- **The virtual entry of `Mem::reserve`'s loop**, `u` the `Mem`'s `used`. -/
-def resM [Kraken.Labels] (c : Ctx) (d : DataMem) (u : Nat) : MachineData :=
+def resM [Host] (c : Ctx) (d : DataMem) (u : Nat) : MachineData :=
   { c.virt d with regs := (((((((c.m0.regs.set64 .rsp (c.R + 40#64)).set64 .rdi c.ma).set64 .rsi (BitVec.ofNat 64 (u -
       1))).set64
       .rbx (frW c d 0)).set64 .r12 (frW c d 8)).set64 .r13 (frW c d 16)).set64 .r14 (frW c d 24)).set64 .r15 (frW c d 32) }
@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Ctx} {d : DataMem} {u : Nat}
+variable [Host] {c : Ctx} {d : DataMem} {u : Nat}
 
 theorem resM_rsp : rspOf (resM c d u) = c.R + 40#64 := rfl
 theorem resM_rdi : reg (resM c d u) .rdi = c.ma := rfl

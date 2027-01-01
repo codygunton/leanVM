@@ -127,7 +127,7 @@ theorem execPath_of_part {ps : List (List Directive × Option Label)} {S S' : SS
     cases h
     exact ⟨r.2, rfl, rfl⟩
 
-theorem condsB_eval [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)}, (condsB cs).eval env = true →
+theorem condsB_eval [Host] {env : Env} : ∀ {cs : List (SBool × Bool)}, (condsB cs).eval env = true →
     ∀ p ∈ cs, p.1.eval env = p.2
   | [], _, p, hp => nomatch hp
   | (c, t) :: cs, h, p, hp => by
@@ -136,7 +136,7 @@ theorem condsB_eval [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)
     · cases t <;> simpa [SBool.eval] using h.1
     · exact condsB_eval h.2 p hp
 
-theorem condsB_eval_of [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)}, (∀ p ∈ cs, p.1.eval env = p.2) →
+theorem condsB_eval_of [Host] {env : Env} : ∀ {cs : List (SBool × Bool)}, (∀ p ∈ cs, p.1.eval env = p.2) →
     (condsB cs).eval env = true
   | [], _ => rfl
   | (c, t) :: cs, h => by
@@ -325,7 +325,7 @@ end
 variable {env : Env} {m : MachineData} {S : SState}
 
 /-- **Bounds the machine state satisfies** may be added. -/
-theorem Match.withBounds [Kraken.Labels] {x : Nat → Sym} {B : Nat} {ps : List Nat}
+theorem Match.withBounds [Host] {x : Nat → Sym} {B : Nat} {ps : List Nat}
     (hm : Match env S m) (h : ∀ p ∈ ps, ((x p).eval env).toNat < B) :
     Match env (ProverX64V3Clmul.Calib.withBounds x B ps S) m := by
   induction ps generalizing S with
@@ -356,7 +356,7 @@ theorem frame_add (F j : Nat) :
   rw [stackBelow, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
 
 /-- RSP at entry is the frame's offset `F`. -/
-theorem frame_rsp [Kraken.Labels] {rest : List (BitVec 64 × Nat)} (F o : Nat) :
+theorem frame_rsp [Host] {rest : List (BitVec 64 × Nat)} (F o : Nat) :
     (Sym.ptr 0 ((F + o : Nat) : Int)).eval (frameEnv m0 m F rest) = rspOf m0 + BitVec.ofNat 64 o := by
   show stackBelow m0 F + BitVec.ofInt 64 ((F + o : Nat) : Int) = _
   rw [BitVec.ofInt_natCast, frame_add]

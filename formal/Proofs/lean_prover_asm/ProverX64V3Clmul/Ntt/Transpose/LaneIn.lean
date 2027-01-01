@@ -40,12 +40,12 @@ def LaneWr (x : Ctx) (b q : BitVec 64) : Prop := InRange b (8 * x.c.chunk) q
 
 /-- **What the closure's own code reads in the lane loop**: the frame, the worker's `SCRATCH` cell, the message, the
 closure's words and captures, the GOT slots of `memcpy` and `memset`, and the buffer at `b`. -/
-def LaneRd [Kraken.Labels] (x : Ctx) (b q : BitVec 64) : Prop :=
+def LaneRd [Host] (x : Ctx) (b q : BitVec 64) : Prop :=
   InRange x.fb 184 q ∨ InRange x.cell scratchCellBytes q ∨ (∃ r ∈ roRegions x, InRange r.1 r.2 q) ∨
     InRange (gotAddr "memcpy") 8 q ∨ InRange (gotAddr "memset") 8 q ∨ LaneWr x b q
 
 /-- **The buffer is at `b`**: the scratch is borrowed at lines with room for the tile, and `b` is their address. -/
-def Buf [Kraken.Labels] (x : Ctx) (b : BitVec 64) (d : MachineData) : Prop :=
+def Buf [Host] (x : Ctx) (b : BitVec 64) (d : MachineData) : Prop :=
   ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ b = l.1
 
 end
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx} {g : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {x : Ctx} {g : Nat → BitVec 64} {d d' : MachineData}
 
 theorem PL.buf (h : PL x g d) : Buf x (g 54) d := by
   obtain ⟨-, -, -, -, -, -, -, -, -, l, len, h1, h2, h3, -⟩ := h

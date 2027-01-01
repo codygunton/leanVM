@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the run after a transpose needs of the caller's memory**; `it` is `IN_TASK`'s byte. -/
-structure Call.CallerOff [Kraken.Labels] (c : Call) (it : BitVec 64) : Prop where
+structure Call.CallerOff [Host] (c : Call) (it : BitVec 64) : Prop where
   argWindow : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q
   argScr : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ InRegions (c.sc.regions c.T) q
   itStack : ¬ scratchRet c.m0 c.S it
@@ -69,7 +69,7 @@ theorem c424_kept : c424.S.reg .rbx = some itS ∧ c424.S.reg .rbp = some (.var 
   decide +kernel
 
 /-- **A value of ghosts** in two environments with the same ghosts and the same regions. -/
-theorem ghostVal_same [Kraken.Labels] {E E' : Env} (hv : E.vars = E'.vars) (hr : E.regions = E'.regions) :
+theorem ghostVal_same [Host] {E E' : Env} (hv : E.vars = E'.vars) (hr : E.regions = E'.regions) :
     ∀ {s : Sym}, ghostVal s = true → s.eval E = s.eval E'
   | .lit _, _ | .label _, _ => rfl
   | .var j, _ => congrFun hv j

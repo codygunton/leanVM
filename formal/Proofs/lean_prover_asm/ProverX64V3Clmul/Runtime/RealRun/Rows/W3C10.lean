@@ -49,7 +49,7 @@ def ringFrame (s : Stop) : List (BitVec 64 × Nat) :=
 
 /-- What `RingPost`'s `SameOutside` leaves out, at the ring switch's start `s0`: the runtime's memory, the 2048 bytes of stack, unmapped bytes,
 the sponge, the states' `Vec`, the weights and the frame's clobbered slots. -/
-def ringPostEx [Kraken.Labels] (R : Rec) (s0 : Stop) : Nat → Bool :=
+def ringPostEx [Host] (R : Rec) (s0 : Stop) : Nat → Bool :=
   let own := ownPF R s0
   let rs := [(s0.reg .rsp - 2048#64, 2048), (ringPs s0, ProverAsm.Statement.Transcript.stateSize), (rspAt s0 232, 24), (rspAt s0 5248, 4608)] ++
     ringFrame s0
@@ -57,7 +57,7 @@ def ringPostEx [Kraken.Labels] (R : Rec) (s0 : Stop) : Nat → Bool :=
 
 /-- **`RingPost rt 2048 (s0.σP R) openRingLoc sponge point sHat s0.data s.data`** by its parts, but `rt.Inv σ'`: `σ' := s.σP R`, the sponge,
 the point and the slices as `RingPre` reads them at `s0`, `sp` and `pp` the states' and the point's buffers at `s`. -/
-def ringPostParts [Kraken.Labels] (R : Rec) (s0 s : Stop) : List (String × (Unit → Bool)) :=
+def ringPostParts [Host] (R : Rec) (s0 s : Stop) : List (String × (Unit → Bool)) :=
   let ps := ringPs s0; let c := vecPtr s0 (ringOpen s0)
   let point := esOf s0 (vecPtr s0 c) (vLen s0 c); let sHat := esOf s0 (vecPtr s0 (c + 24#64)) (vLen s0 (c + 24#64))
   let ch := (ProverAsm.Statement.Commit.X64.sampledN (fsOf s0 ps) 16).1

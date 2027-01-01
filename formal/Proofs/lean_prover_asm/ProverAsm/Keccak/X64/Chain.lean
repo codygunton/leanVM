@@ -65,7 +65,7 @@ public theorem rounds_24 (A : Vector (Vector UInt64 4) 25) (l : Fin 4) :
 
 section
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 public theorem rcOk_envOf {n : Nat} (hn : n ≤ 24) (hm : Match env S m) (hwf : env.WFRo)
     (hreg : S.regions[1]? = some 192)
@@ -84,7 +84,7 @@ public theorem lanesV_envOf (hm : Match env S m) (hwf : env.WFRo) {L : Vector Lo
   simp only [lanesV, Vector.getElem_ofFn]
   exact congrArg _ (eval_inSym_envOf hm hwf (hL i hi) hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Ranges of regions read in another environment with the same regions. -/
 public theorem inLim_regions {env env' : Env} (h : env.regions = env'.regions)
     {lim : List (Nat × Nat × Nat)} {a : BitVec 64} (ha : Cfg.InLim env lim a) : Cfg.InLim env' lim a := by
@@ -110,7 +110,7 @@ public theorem frame_run {T : SState} {m' : MachineData} (hm0 : Match env T m) (
   rw [hm0.dmem_eq_ro hwf hT]
   exact ⟨hm.kept_ro hwf, sameOutside_lim hm hwf h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Lanes whose values are a model's, as `UInt64`s. -/
 public theorem ofFn_eq {V : Vector (Vector UInt64 4) 25} {g : Fin 25 → Fin 4 → BitVec 64}
     (h : ∀ (i : Fin 25) (j : Fin 4), g i j = (V[i][j]).toBitVec) :

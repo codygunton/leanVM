@@ -26,12 +26,12 @@ open ProverX64V3Clmul.Execute.SegRun.Fr (apart_of_heapish)
 @[expose] public section
 
 /-- The base regions. -/
-def baseList [Kraken.Labels] (c : Call) : List (BitVec 64 × Nat) :=
+def baseList [Host] (c : Call) : List (BitVec 64 × Nat) :=
   [(c.base, frameSize + 8), (c.out, 32), (c.pr, 96), (addrOf emptyTableLabel, 32),
     (addrOf mulLookupLabel, 16), (addrOf lanesLookupLabel, 16), (addrOf stepLabel, 16)]
 
 /-- The base regions' ghosts. -/
-structure BaseG [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop where
+structure BaseG [Host] (c : Call) (g : Nat → BitVec 64) : Prop where
   g17 : g 17 = c.base
   rdi : g Reg64.rdi.idx = c.out
   rsi : g Reg64.rsi.idx = c.pr
@@ -47,7 +47,7 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An edge keeps the base ghosts it does not give. -/
 theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g)
@@ -57,7 +57,7 @@ theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g)
     by rw [hk 19 (by decide)]; exact h.g19, by rw [hk 20 (by decide)]; exact h.g20,
     by rw [hk 21 (by decide)]; exact h.g21⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `σ` gives no ghost below all of its own. -/
 theorem lookup_lt {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.1) {j : Nat} (hj : j < m) :
     σ.lookup j = none := by
@@ -90,7 +90,7 @@ theorem baseList_len : (baseList c).length = 7 := rfl
 end
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The base regions are clean**, and none empty. -/

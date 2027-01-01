@@ -33,7 +33,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes that the `XOR` table's dispatch writes after its head**: the spill slot, the inline rows, `IN_TASK`, the table's
 length and the chunks' lengths from chunk `start / 2^14` on. -/
@@ -81,7 +81,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {b : BitVec 64 × Nat}
+variable [Host] {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {b : BitVec 64 × Nat}
 
 /-- **A byte a free keeps**: mapped, not the runtime's, off the call's stack and none of the block's. -/
 theorem XFree.keepAt (x : XFree rt S F σ d σ' d' b) {q : BitVec 64} (hm : (d.get? q).isSome) (ho : ¬ σ.own q)

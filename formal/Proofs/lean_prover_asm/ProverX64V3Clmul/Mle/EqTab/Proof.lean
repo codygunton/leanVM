@@ -44,7 +44,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne handed_ne)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
   {m0 m m' : MachineData}
 
 /-- **A run that only writes bytes the runtime does not own, off its GOT**, from a state where the
@@ -134,7 +134,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {X : Disp}
 
 omit [Host] in
-theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
+theorem nS_eval [Host] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
     (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n :=
   ProverX64V3Clmul.Mle.EqTabSer.nS_eval h hn
 

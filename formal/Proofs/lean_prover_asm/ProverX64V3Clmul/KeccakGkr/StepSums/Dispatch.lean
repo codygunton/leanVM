@@ -24,7 +24,7 @@ open ProverAsm.Statement (F192At)
 
 public section
 
-variable [Kraken.Labels] {y : Layout} {d d' : DataMem}
+variable [Host] {y : Layout} {d d' : DataMem}
 
 /-- **The job's memory, from the bytes that it reads.** -/
 theorem JobEnv.congr (h : JobEnv y d) (hd : ∀ q, Reads y q → d'.get? q = d.get? q) : JobEnv y d' := by
@@ -115,7 +115,7 @@ end
 
 /-- **What a dispatch site shows of the job's bytes**: they are off `drain`'s stack, the workers' numbers, the bytes that no claim may touch and
 the runtime's memory; the pool's code reads none of the buffer's. -/
-structure SiteBytes [Kraken.Labels] (y : Layout) (D : ProverAsm.Runtime.Disp) : Prop where
+structure SiteBytes [Host] (y : Layout) (D : ProverAsm.Runtime.Disp) : Prop where
   off : ∀ q, Bytes y q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   fixed : ∀ q, InRange y.buf (24 * y.N) q → ¬ D.Fixed q
 
@@ -129,7 +129,7 @@ variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
 
 omit [Host] in
 /-- A site's bytes are the job's, for the pool's contract. -/
-theorem SiteBytes.jobOk [Kraken.Labels] {y : Layout} {D : ProverAsm.Runtime.Disp} (h : SiteBytes y D) (hm : ∀ q, Bytes y q → (D.m.dmem.get? q).isSome) :
+theorem SiteBytes.jobOk [Host] {y : Layout} {D : ProverAsm.Runtime.Disp} (h : SiteBytes y D) (hm : ∀ q, Bytes y q → (D.m.dmem.get? q).isSome) :
     JobOk D (Bytes y) (fun _ ↦ RdG y) (regionsW y.reg y.tasks) where
   mapped := hm
   off := h.off

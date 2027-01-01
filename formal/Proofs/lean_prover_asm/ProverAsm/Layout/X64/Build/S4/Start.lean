@@ -52,9 +52,9 @@ theorem mem_r15 : (⟨0, 168, 8, .var 206⟩ : Write) ∈ c1856.words := by deci
 /-! ## The model -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The inputs that `witness::run` reads are the steps' lanes.** -/
 theorem decode_blocks {buf : BitVec 64} {blocks : Array (Vector UInt64 25)} {d m : DataMem}
     (hw : ∀ x (h : x < blocks.size), ∀ l (hl : l < 25), WordAt m (off buf (200 * x + 8 * l)) 8 (blocks[x][l]).toNat)
@@ -74,7 +74,7 @@ theorem decode_blocks {buf : BitVec 64} {blocks : Array (Vector UInt64 25)} {d m
   show UInt64.ofNat (wordOf d (buf + BitVec.ofNat 64 (8 * (25 * x + l))) 8) = _
   rw [e, UInt64.ofNat_toNat]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A word of `witness::run`'s column** is the slot that `place` writes. -/
 theorem col_word {L : Nat} (hL : 9 ≤ L) (hfit : 8 * (50 * 2 ^ L) ≤ 2 ^ 64) {col : BitVec 64}
     {blocks : Array (Vector UInt64 25)} {d : DataMem}

@@ -45,7 +45,7 @@ structure HeadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : R
 blocks `F` freed: memory changed only in the runtime's memory, the stack, the result's first 32 bytes and `F`, which may
 be gone; the runtime owns only what it owned, what was unmapped, and `F`; every other live block is live, and no block
 is new; the hole left alone, the direction flag clear. -/
-structure ErrPost [Kraken.Labels] (rt : Runtime) (N : Nat) (σ σ' : RtState) (F : List Blk) (m m' : MachineData) :
+structure ErrPost [Host] (rt : Runtime) (N : Nat) (σ σ' : RtState) (F : List Blk) (m m' : MachineData) :
     Prop where
   post : RtPostRel rt N σ σ' (fun p ↦ InRange (reg m .rdi) 32 p ∨ InBlocks F p) (InBlocks F) m m'
   own : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InBlocks F p

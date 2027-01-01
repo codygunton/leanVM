@@ -457,7 +457,7 @@ end
 /-! ## From the precondition -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry's facts** from `BlockLanesPre` (with the round constants among the tables), for
 a callee's stack `S'` of at least `linear`'s and the `lanes` closure's. -/

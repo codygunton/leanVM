@@ -35,11 +35,11 @@ def divR (D : Nat) : BitVec 64 := divbRax 192#64 (low .W8 (BitVec.ofNat 64 D))
 def g0 (D : Nat) (m0 : MachineData) [Kraken.Labels] : Nat → BitVec 64 := setG (entryG m0 frameSize labs) 41 (divR D)
 
 /-- At the entry. -/
-def PE [Kraken.Labels] (D : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (D : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   NewVec.Labs g ∧ g 41 = divR D ∧ d = m0
 
 /-- After `malloc`: the block as ghost 21. -/
-def PM [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (D : Nat) (m0 : MachineData)
+def PM [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (D : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   NewVec.Labs g ∧ MalQ rt Sm N σ m0 (g 21) d ∧ g 41 = divR D ∧ g 42 = BitVec.ofNat 64 D ∧ FsAt d.dmem (reg m0 .rsi) sp
 

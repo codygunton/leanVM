@@ -41,7 +41,7 @@ def vals (cur : List E) (y : ChunksView) (t : Nat) : List E :=
     (cur.toArray.extract (4 * (y.chunk t).1) (4 * ((y.chunk t).1 + (y.chunk t).2))))).toList
 
 /-- The claim's hypotheses at the trampoline's entry. -/
-structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
+structure Hyp [Host] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (dtp : Nat) (lines : Nat → BitVec 64 × Nat) (S Spi Sm : Nat) (y : ChunksView)
     (a h cp : BitVec 64) (cur : List E) (inputs : BitVec 64 → Prop) (cl : Claim) (m : MachineData) :
     Prop where
@@ -166,7 +166,7 @@ theorem ofInt_lit (n : Nat) : BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := b
 /-! ## The frame -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
   {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 

@@ -30,7 +30,7 @@ structure PC.Run [Host] (ρ : RunCfg) (r : PC) : Prop where
   room : Room ρ r.s 2 1
 
 /-- **Where the slot's cell of `x` lies**: an own cell in its page, any other in a block of the tables. -/
-def CellIn [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (d : MachineData) (a : BitVec 64) : Prop :=
+def CellIn [Host] (r : PC) (s0 : SegMem GPow) (x : Nat) (d : MachineData) (a : BitVec 64) : Prop :=
   (s0.own x = true ∧ x / 65536 < r.c.n ∧ a = cellAddr r.c.pg x) ∨ InBlock r.c (s0.slot x).2 d a
 
 /-- **At the event's slot's cut**: `Gh`, `MulMid` at `s0`, the events' capacity and pointer words
@@ -50,7 +50,7 @@ public section
 variable [Host] {ρ : RunCfg} {r : PC} {B : Cut2} {g : Nat → BitVec 64} {s0 : SegMem GPow} {x : Nat}
 
 omit [Host] in
-theorem CellIn.of_same [Kraken.Labels] {d d' : MachineData} {a : BitVec 64} (h : CellIn r s0 x d a) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) :
+theorem CellIn.of_same [Host] {d d' : MachineData} {a : BitVec 64} (h : CellIn r s0 x d a) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) :
     CellIn r s0 x d' a := h.imp_right fun h ↦ h.of_same he
 
 omit [Host] in

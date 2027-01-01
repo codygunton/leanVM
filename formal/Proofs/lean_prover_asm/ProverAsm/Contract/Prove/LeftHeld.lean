@@ -46,7 +46,7 @@ open LeanVM.Prover LeanVM.Protocol LeanVM.Parameters
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
   {R M Z : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m m' : MachineData}
 
 /-- The byte `q` is in one of the statics whose values a call reads. -/
@@ -382,7 +382,7 @@ def holeHold (σ : RtState) (d : DataMem) : HoldSet where
   tls := σ.tls
   thr := σ.thr
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem holeHold_held (hla : LiveApart σ m.dmem) (hh : HoleUnmapped m.dmem) :
     ProverAsm.Runtime.Held (holeHold σ m.dmem) σ m.dmem where
   same _ _ := rfl

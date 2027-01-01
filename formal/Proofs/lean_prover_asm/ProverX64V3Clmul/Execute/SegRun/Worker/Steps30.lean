@@ -34,7 +34,7 @@ variable {T : Type}
 /-! ## The segment after the walk -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi)
 include he hlo hhi
 
@@ -503,7 +503,7 @@ theorem gW_low [Kraken.Labels] (E : Env) (d : MachineData) {j : Nat} (hj : j < 1
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The call's ghosts `150` to `162`: the result's words. -/
-theorem gW_res [Kraken.Labels] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
+theorem gW_res [Host] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
     gC [] [] walkRes E d (150 + i) = word d.dmem (E.base 0 + BitVec.ofNat 64 (784 + 8 * i)) := by
   have key : ∀ i < 13, walkRes.find? (fun q ↦ q.2.2 == 150 + i) = some (0, 784 + 8 * i, 150 + i) := by
     decide

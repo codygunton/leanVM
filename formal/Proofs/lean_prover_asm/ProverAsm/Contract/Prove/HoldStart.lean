@@ -29,7 +29,7 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 public section
 
 /-- **`start` writes only statics and thread-locals of the image.** -/
-theorem startWrites_image [Kraken.Labels] {tb : BitVec 64} : ∀ r ∈ startWrites tb, r ∈ proveImageAll.writable ++ proveImageAll.cells tb := by
+theorem startWrites_image [Host] {tb : BitVec 64} : ∀ r ∈ startWrites tb, r ∈ proveImageAll.writable ++ proveImageAll.cells tb := by
   have l : (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56) ∈ proveImageAll.statics ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals ∧
       (hrkDevice, 8) ∈ proveImageAll.statics ∧ (hrkAvail, 1) ∈ proveImageAll.statics ∧ (hrkInsecure, 1) ∈ proveImageAll.statics ∧
       (hrkOsFunctions, 8) ∈ proveImageAll.statics := by decide +kernel
@@ -47,7 +47,7 @@ theorem startWrites_image [Kraken.Labels] {tb : BitVec 64} : ∀ r ∈ startWrit
   · exact st l6
 
 /-- **No live block has a byte that `start` writes.** -/
-theorem live_off_writes [Kraken.Labels] {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
+theorem live_off_writes [Host] {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
     (h : CallImage proveImageAll σ tb off n unit R buf cap m) :
     ∀ b ∈ σ.live, ∀ i < b.2, ¬ InRegions (startWrites tb) (b.1 + BitVec.ofNat 64 i) := fun b hl i hi ⟨r, hr, hx⟩ ↦ by
   rcases List.mem_append.mp (startWrites_image r hr) with hr | hr

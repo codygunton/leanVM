@@ -98,7 +98,7 @@ def Clean [Host] (c : Call) : MachineState → (MachineState → Prop) → Prop 
 /-! ## What the text does not say of the call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The result's 296 bytes and the program's 216 are apart.** -/
 def ResultApart (c : Call) : Prop := ∀ q, InRange (reg c.m .rsi) 216 q → ¬ InRange (reg c.m .rdi) 296 q
@@ -139,7 +139,7 @@ def SetupRoom (c : Call) : Prop := c.Si + 15624 ≤ c.S
 def DrainStacks [Host] (c : Call) : Prop := ∀ S', c.lib ≤ S' → S' ≤ c.lib + 8224 → DrainSpecMachine c.rt S' (c.tb + addrOf workerIdDtpoffLabel) c.tlsOff
 
 /-- **The runtime has the program's cell of the current thread, and no condition on its state.** -/
-def RuntimeOk [Kraken.Labels] (c : Call) : Prop := c.rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, c.rt.pre σ
+def RuntimeOk [Host] (c : Call) : Prop := c.rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, c.rt.pre σ
 
 /-! ## The run -/
 

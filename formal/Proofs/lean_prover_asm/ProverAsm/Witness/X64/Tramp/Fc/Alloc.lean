@@ -31,7 +31,7 @@ def SlotG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
     g 37 = BitVec.ofNat 64 x.depth
 
 /-- A task's facts from the slot's read on, but the state's and `u`'s allocations. -/
-def PT [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PT [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ SlotG x g ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧ InpOk x g d.dmem
 
@@ -45,7 +45,7 @@ def P147 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
     Alloc x (g 34) [(g 33, 102400), (g 32, 102400)] bs d.dmem
 
 /-- At the slice's start (`c150`): the three blocks held, `u` zeros. -/
-def P150 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P150 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT x g d ∧ g 33 ≠ 0 ∧ Mapped d.dmem (g 33) 102400 ∧ NoWrap (g 33) 102400 ∧
     g 34 ≠ 0 ∧ Mapped d.dmem (g 34) 102400 ∧ NoWrap (g 34) 102400 ∧
     BufIs d.dmem (g 34) 12800 (fun _ ↦ 0) ∧ x.Held (blks g)

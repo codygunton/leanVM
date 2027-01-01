@@ -45,7 +45,7 @@ abbrev cl : List Reg64 := [.rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r12, .r14, .
 def cst : Label := ".LCPI584_2"
 
 /-- **What the search reads**: the text of `n` bytes at `B`, its length in RBP, the frame's slot and the constant. -/
-structure Ctx [Kraken.Labels] (B : BitVec 64) (n : Nat) (m : MachineData) : Prop where
+structure Ctx [Host] (B : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   rd : Rd m.dmem B n
   hn : (reg m .rbp).toNat = n
   c2 : Rd m.dmem (Kraken.label! cst).toBitVec 16
@@ -71,7 +71,7 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {B : BitVec 64} {n : Nat} {m m' : MachineData} (h : Ctx B n m) (hk : Kp cl m m') :
+theorem Ctx.kp [Host] {B : BitVec 64} {n : Nat} {m m' : MachineData} (h : Ctx B n m) (hk : Kp cl m m') :
     Ctx B n m' :=
   ⟨by rw [hk.mem]; exact h.rd, by rw [hk.regs .rbp rfl]; exact h.hn, by rw [hk.mem]; exact h.c2,
     by rw [hk.mem, hk.regs .rsp rfl]; exact h.slot, by rw [hk.mem, hk.regs .rsp rfl]; exact h.word⟩
@@ -81,7 +81,7 @@ theorem alias48 {x y b : BitVec 64} (h : x = y) (hb : b = y + BitVec.ofNat 64 48
   rw [h, hb, BitVec.add_assoc, show BitVec.ofNat 64 48 + BitVec.ofInt 64 (-48) = 0#64 by decide, BitVec.add_zero]
 
 /-- The text's address, as the frame's slot gives it. -/
-theorem Ctx.load [Kraken.Labels] {B : BitVec 64} {n : Nat} {m : MachineData} (h : Ctx B n m) :
+theorem Ctx.load [Host] {B : BitVec 64} {n : Nat} {m : MachineData} (h : Ctx B n m) :
     (Sym.load 0 0 8).eval (roE m [(reg m .rsp + BitVec.ofNat 64 48, 8)]) = B := by
   have h1 : WordAt m.dmem (reg m .rsp + BitVec.ofNat 64 48 + BitVec.ofNat 64 0) 8 B.toNat := by
     rw [BitVec.add_zero]

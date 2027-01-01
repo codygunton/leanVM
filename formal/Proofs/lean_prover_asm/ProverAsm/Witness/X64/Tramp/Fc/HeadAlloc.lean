@@ -28,7 +28,7 @@ def Alloc [Host] (x : Ctx) (p : BitVec 64) (bs bs' : List (BitVec 64 × Nat)) (d
   (p = 0 ∧ Host.refuses) ∨ (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ BytesAt d p (List.replicate 102400 0) ∧ x.Held ((p, 102400) :: bs) ∧
     bs' = (p, 102400) :: bs)
 
-theorem held_nil [Kraken.Labels] {x : Ctx} : x.Held [] := ⟨fun _ h ↦ (nomatch h), .nil⟩
+theorem held_nil [Host] {x : Ctx} : x.Held [] := ⟨fun _ h ↦ (nomatch h), .nil⟩
 
 /-- **The newest block and the claim's**: what the return of `calloc` for `102400` bytes says of them. -/
 theorem alloc_of_back [Host] {x : Ctx} {bs bs' : List (BitVec 64 × Nat)} (h : x.Held bs) (hpos : ∀ b ∈ bs, 0 < b.2)

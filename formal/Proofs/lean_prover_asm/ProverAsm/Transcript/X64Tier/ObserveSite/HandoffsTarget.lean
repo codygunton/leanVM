@@ -47,7 +47,7 @@ private def newProofCap (oldLen oldCap additional : Nat) : Nat := max 8 (max (ol
 /-- C3.07, classified stop destinations of the pinned `RawVec` copy. The ABI is
 shared: error tag at the destination alone is not evidence of `malloc`/`realloc`
 failure. -/
-private def rawVecStopAt [Kraken.Labels] (align : BitVec 64) (s : MachineState) : Prop :=
+private def rawVecStopAt [Host] (align : BitVec 64) (s : MachineState) : Prop :=
   s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi = align
 
 /-- C3.07, same-run allocation failure, from the placed `finish_grow` entry.

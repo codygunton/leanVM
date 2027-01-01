@@ -40,11 +40,11 @@ theorem cap_ne {h : VecHdr} {size : Nat} {b : Region} (hb : b ∈ h.block size) 
 
 omit [Host] in
 /-- `RowSet::append`'s vtables are among its read-only objects. -/
-theorem vt_append [Kraken.Labels] (t : Tbl) : (t.vtLabel, t.kind) ∈ appendVts := by
+theorem vt_append [Host] (t : Tbl) : (t.vtLabel, t.kind) ∈ appendVts := by
   cases t <;> decide
 
 omit [Host] in
-theorem vt_ro [Kraken.Labels] (t : Tbl) : (t.vt + BitVec.ofNat 64 vtableCall, 8) ∈ segRunRoRegions :=
+theorem vt_ro [Host] (t : Tbl) : (t.vt + BitVec.ofNat 64 vtableCall, 8) ∈ segRunRoRegions :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨_, vt_append t, rfl⟩)))
 
 omit [Host] in

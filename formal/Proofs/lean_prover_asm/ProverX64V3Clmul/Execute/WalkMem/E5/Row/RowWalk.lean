@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail (FrameAt lastHdr_eval endA_e
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The row (`rowS`): the chunk's pointer `Q` plus `176` its length `r`. -/
 theorem rowS_eval {Q : BitVec 64} {r : Nat} (hq : env.load 5 8 8 = Q)

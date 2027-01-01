@@ -32,17 +32,17 @@ sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 @[expose] public section
 
 /-- `grind` returned from the entry as `GrindSpec` says, or stopped. -/
-def Ret [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
+def Ret [Host] (c : Call) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     GrindPost c.rt c.S c.tb c.cell c.σ c.T c.p c.wp c.sc c.sponge c.proof c.openings c.h c.m0
       st.data
 
 /-- `grind` returned as `GrindSpec` says, or the run is at `W` (the stops, a parameter). -/
-def DoneW [Kraken.Labels] (W : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
+def DoneW [Host] (W : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
   Ret c st ∨ W st
 
 /-- `grind` returned as `GrindSpec` says, or stopped. -/
-def Done [Kraken.Labels] (c : Call) (st : MachineState) : Prop := DoneW AtStop c st
+def Done [Host] (c : Call) (st : MachineState) : Prop := DoneW AtStop c st
 
 /-- `MovedD` reads the later memory only for the new block's mapping. -/
 theorem MovedD.kept {S : Nat} {σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -52,13 +52,13 @@ theorem MovedD.kept {S : Nat} {σ σ' : RtState} {T : Nat} {lines : Nat → BitV
     ⟨fun i hi => hk _ (h'.1 i hi), h'.2.1, h'.2.2⟩
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The openings, at the entry. -/
 theorem open0 : OpenAt c c.σ c.m0.dmem := ⟨he.ps.2.2.1, he.ps.2.2.2.1, he.ps.2.2.2.2.2.1⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- An opening's block is a block of the `ProverState`. -/
 theorem oblock_mem {q : Region} (hq : q ∈ c.oblocks) : q ∈ c.h.blocks := by
   simp only [PsCall.oblocks, PsHeap.blocks, List.mem_append] at hq ⊢

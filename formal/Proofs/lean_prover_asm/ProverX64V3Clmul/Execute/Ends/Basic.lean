@@ -78,7 +78,7 @@ def limMisses (lim : List (Nat × Nat × Nat)) (j lo hi : Nat) : Bool :=
   lim.all fun q ↦ q.1 != j || decide (q.2.2 ≤ lo) || decide (hi ≤ q.2.1)
 
 /-- The bytes a walk writes in the ranges `lim` of the environment's regions. -/
-def LimW [Kraken.Labels] (env : Env) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
+def LimW [Host] (env : Env) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
   ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ p.toNat ∧
     p.toNat < b.toNat + q.2.2
 
@@ -135,7 +135,7 @@ theorem LeafIs.conds [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (h : L
   unfold LeafIs at h; rw [← h.1]; exact hc
 
 /-- A leaf's register, from its shape's. -/
-theorem LeafIs.reg [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
+theorem LeafIs.reg [Host] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
     {m : MachineData} (hm : Match env lf.S m) {r : Reg64} {v : Sym} (hr : (r, v) ∈ sp.regs) :
     reg m r = v.eval env := by
   unfold LeafIs at h
@@ -150,25 +150,25 @@ theorem leaf_pc [Host] {env : Env} {k : Nat} {lf : Leaf} {sp : LSpec} (his : Lea
   exact h
 
 /-- A shape's single condition. -/
-theorem cond1 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
+theorem cond1 [Host] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
     (hc : CondsOk env lf.conds) {b : SBool} {v : Bool} (hsp : sp.conds = [(b, v)]) : b.eval env = v := by
   have := his.conds hc
   rw [hsp] at this
   exact this.1
 
 /-- A shape's two conditions. -/
-theorem cond2 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
+theorem cond2 [Host] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
     (hc : CondsOk env lf.conds) {b b' : SBool} {v v' : Bool} (hsp : sp.conds = [(b, v), (b', v')]) :
     b.eval env = v ∧ b'.eval env = v' := by
   have := his.conds hc
   rw [hsp] at this
   exact ⟨this.1, this.2.1⟩
 
-theorem cZ_eval [Kraken.Labels] (env : Env) (x : Sym) : (cZ x).eval env = decide (x.eval env = 0) := by
+theorem cZ_eval [Host] (env : Env) (x : Sym) : (cZ x).eval env = decide (x.eval env = 0) := by
   simp only [cZ, SBool.eval, CmpOp.apply, Sym.eval, low_W64]
   exact beq_eq_decide _ _
 
-theorem cT_eval [Kraken.Labels] (env : Env) (x : Sym) : (cT x).eval env = decide (x.eval env = 0) := by
+theorem cT_eval [Host] (env : Env) (x : Sym) : (cT x).eval env = decide (x.eval env = 0) := by
   simp only [cT, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   exact beq_eq_decide _ _
 
@@ -183,7 +183,7 @@ theorem ofNat_eq_zero {v : Nat} (hv : v < 2 ^ 64) : BitVec.ofNat 64 v = 0 ↔ v 
 /-! ## Write ranges -/
 
 section
-variable [Kraken.Labels] {m : MachineData} {fixed : List Region} {ro : List Nat} {ret : BitVec 64}
+variable [Host] {m : MachineData} {fixed : List Region} {ro : List Nat} {ret : BitVec 64}
 
 /-- A region of the environment of the regions `fixed` alone. -/
 theorem env_regions {j : Nat} {x : Region} (h : (LoopEnv.env m fixed [] ro ret).regions[j]? = some x) :
@@ -271,7 +271,7 @@ theorem writesWords_spec {mem : List Write} {ws : List (Nat × Nat × Nat × Sym
   simpa using this
 
 /-- **A word a walk wrote**, `n ≤ size` bytes of `v` at offset `o` of region `r`. -/
-theorem Match.word_written [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+theorem Match.word_written [Host] {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') {ws : List (Nat × Nat × Nat × Sym)} (hws : writesWords S.mem ws = true)
     {r o n : Nat} {v : Sym} (hq : (r, o, n, v) ∈ ws) {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) :
@@ -340,7 +340,7 @@ theorem errAt_of_agree {d d' : DataMem} {a : BitVec 64} {eb : List Region} (h : 
 /-! ## Frames -/
 
 /-- **Writes after a run, apart from what the runtime came to own**, extend its frame. -/
-theorem frame_extend [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {W G Y : BitVec 64 → Prop}
+theorem frame_extend [Host] {rt : Runtime} {σ0 σ : RtState} {W G Y : BitVec 64 → Prop}
     {m0 m m' : MachineData} (F : Frame rt σ0 σ W G m0 m) (hk : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem Y)
     (hY : ∀ p, Y p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ G p)

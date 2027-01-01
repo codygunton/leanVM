@@ -25,11 +25,11 @@ public section
 
 variable {c : Call}
 
-theorem key_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : keyN c i < 2 ^ 32 := by
+theorem key_lt [Host] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : keyN c i < 2 ^ 32 := by
   rw [show keyN c i = _ from congrArg Prod.fst (seed_eq hi)]
   exact he.fits _ (List.getElem_mem _)
 
-theorem hash_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : hashN c i < 2 ^ 64 :=
+theorem hash_lt [Host] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : hashN c i < 2 ^ 64 :=
   foldHash_lt _ (key_lt he hi)
 
 theorem lane_scale (a : LeanVM.Parameters.K) {p : BitVec 64} {r : LeanVM.Parameters.K} (h : kOf p = r) :
@@ -39,7 +39,7 @@ theorem lane_scale (a : LeanVM.Parameters.K) {p : BitVec 64} {r : LeanVM.Paramet
   exact (congrArg (fun x : LeanVM.Parameters.K => x.lane.toBitVec) h1).symm
 
 /-- **`h2` in each byte.** -/
-theorem eval_bcast [Kraken.Labels] {E : Env} {s : Sym} {h : Nat} (hs : s.eval E = BitVec.ofNat 64 h)
+theorem eval_bcast [Host] {E : Env} {s : Sym} {h : Nat} (hs : s.eval E = BitVec.ofNat 64 h)
     (hlt : h < 2 ^ 64) :
     (bcastT (.bin .shr .W64 s (.lit 57))).eval E = rep8bv (BitVec.ofNat 8 (HashTable.h2 h).toNat) := by
   show (rep8 (mkUn .trunc .W8 (.un .trunc .W32 (.bin .shr .W64 s (.lit 57))))).eval E = _

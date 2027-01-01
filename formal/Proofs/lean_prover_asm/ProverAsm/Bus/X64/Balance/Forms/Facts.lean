@@ -42,7 +42,7 @@ def InputsKept (a : BalanceArgs) (m0 : MachineData) (d : DataMem) : Prop :=
   ∀ p, a.inputs p → d.get? p = m0.dmem.get? p
 
 /-- The stack arguments' ghosts, across a step that keeps the ghosts the part before reads. -/
-theorem ArgsG.keepX [Kraken.Labels] {m0 : MachineData} {g g' : Nat → BitVec 64} (h : ArgsG g m0)
+theorem ArgsG.keepX [Host] {m0 : MachineData} {g g' : Nat → BitVec 64} (h : ArgsG g m0)
     (hg : ∀ j, XGhost j → g' j = g j) : ArgsG g' m0 := fun k hk =>
   (hg (23 + k) (by unfold XGhost; omega)).trans (h k hk)
 
@@ -66,7 +66,7 @@ def Blocks (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
   L.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ ∀ x ∈ L, 0 < x.2 ∧ NewBlk σ0 m0 σ d x.1 x.2 ∧ x ∈ σ.live
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
 /-- **The state's facts**: the runtime at `σ`, the entry's data memory kept, the part before's facts on a snapshot,
 the blocks `L` this part allocated, the inputs as at the entry. -/
@@ -115,7 +115,7 @@ def SidesOk (g : Nat → BitVec 64) (s : Nat) : Prop := ∀ s' < s, SideOk d L (
 end
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
 /-- The block a nonnull result names: none for a null one. -/
 def got (p : BitVec 64) (n : Nat) : List (BitVec 64 × Nat) := if p = 0 then [] else [(p, n)]

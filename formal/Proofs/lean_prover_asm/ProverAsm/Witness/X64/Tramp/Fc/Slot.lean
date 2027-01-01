@@ -46,7 +46,7 @@ theorem wordOf_shift {d d' : DataMem} {a a' : BitVec 64} {n : Nat}
   exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
 
 /-- A pointer's value depends only on its region's base. -/
-theorem ptr_eval [Kraken.Labels] {E E' : Env} {r : Nat} {o : Int} (h : E.base r = E'.base r) :
+theorem ptr_eval [Host] {E E' : Env} {r : Nat} {o : Int} (h : E.base r = E'.base r) :
     (Sym.ptr r o).eval E = (Sym.ptr r o).eval E' := by
   show E.base r + _ = E'.base r + _
   rw [h]

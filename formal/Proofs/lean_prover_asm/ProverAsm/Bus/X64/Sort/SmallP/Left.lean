@@ -75,7 +75,7 @@ end
 /-! ## The code's tests -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `h`, as the code computes it. -/
 theorem ev_h {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
@@ -376,7 +376,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 
 /-- **A scratch element a leaf stores at slot `j`**: its range `[lo, lo + 24)` of region `r` (the scratch's element `t`
 on) the slot's bytes, the others kept. -/
-theorem sp_eat_at (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r t n lo : Nat}
+theorem sp_eat_at (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {r t n lo : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[r]? = some (el (sp m0) t, n))
     {o j : Nat} (hpos : 24 * t + lo = 24 * (o + j)) {d d' : DataMem}
     (hso : SameOutside d d' (InLim E (frD ++ [(r, lo, lo + 24)]))) {M : List T} (hM : 24 * (o + M.length) ≤ 1152)
@@ -389,7 +389,7 @@ theorem sp_eat_at (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] 
 omit [Host] in
 omit [Host] in
 /-- `tmp`'s words: `v[i]`'s first two, its key from ghost 26. -/
-theorem tmp_src [Kraken.Labels] {E : Env} (h26 : E.vars 26 = E.load 1 16 8) :
+theorem tmp_src [Host] {E : Env} (h26 : E.vars 26 = E.load 1 16 8) :
     ∀ w, 8 * w < 24 → (tmpW w).eval E = E.load 1 (0 + 8 * w) 8 := by
   intro w hw
   rw [Nat.zero_add]
@@ -484,7 +484,7 @@ theorem moveC (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat
   · exact hlt r h h2
 
 /-- The right half's presorted part kept by a leaf that writes the scratch's left half. -/
-theorem keepR (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {t n lo : Nat}
+theorem keepR (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {t n lo : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[2]? = some (el (sp m0) t, n))
     (hlo : 24 * t + (lo + 24) ≤ 24 * hl xs) {d d' : DataMem}
     (hso : SameOutside d d' (InLim E (frD ++ [(2, lo, lo + 24)]))) {p0 : Nat} {R : List T}

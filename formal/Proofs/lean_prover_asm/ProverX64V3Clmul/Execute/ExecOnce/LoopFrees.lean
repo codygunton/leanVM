@@ -64,7 +64,7 @@ theorem sub_start (x : BitVec 64) (t : Nat) :
   bv_omega
 
 section
-variable [Kraken.Labels] {E : Env} {ctrl : BitVec 64} {m : Nat}
+variable [Host] {E : Env} {ctrl : BitVec 64} {m : Nat}
 
 theorem tabS_eval (h63 : E.vars 63 = BitVec.ofNat 64 m) (hm : 24 * m < 2 ^ 64) :
     tabS.eval E = BitVec.ofNat 64 (24 * m / 16 * 16) := by

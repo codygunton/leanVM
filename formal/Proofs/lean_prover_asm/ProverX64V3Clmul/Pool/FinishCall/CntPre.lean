@@ -23,9 +23,9 @@ namespace FinG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the count pass writes: each pc's counts, the run's and the segments'. -/
 def CntW (q : BitVec 64) : Prop := ∃ j < F.P, slotReg F.tot F.seg F.L j q
 
@@ -87,7 +87,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {rs : BitVec 64} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {m1 : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {rs : BitVec 64} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {m1 : DataMem}
 
 /-- **A `Still` byte that no fixup writes is as at `L567`** after the first pass. -/
 theorem FixOut.still (h1 : F.FixOut rt σ1 l1 m1) {q : BitVec 64} (hq : F.Still q) (hw : ¬ F.FixWrites q) : m1.get? q = F.d.get? q :=
@@ -138,7 +138,7 @@ theorem CntPre.at (hc : F.CntPre rs) (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 
     vtNw := hc.vtNw
     vtOff := fun q hq ↦ ⟨mv (hc.vtOff q hq).1, fun hw ↦ (hc.vtOff q hq).2.1 (.inr hw), (hc.vtOff q hq).2.2⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem outW_eq (base : BitVec 64) (j : Nat) : Cnt.outW base j = outA base j + 32#64 := by
   rw [Cnt.outW, outA, BitVec.add_assoc, BitVec.ofNat_add]
 

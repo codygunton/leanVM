@@ -598,7 +598,7 @@ end
 /-- **Segment `j` stops where `b = bounds[j + 1]` starts** (`segments.rs:374`, `start_of(r) == end`
 holds): of the segments' runs `gs`, output `j`'s run starts as `Prediction::start(b)`. The model's
 fact alone (`HeadOk`'s second half), so no write touches it. -/
-@[expose] def StartOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat)
+@[expose] def StartOk [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat)
     (yp : WalkState GPow) : Prop :=
   ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →

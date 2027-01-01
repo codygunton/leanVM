@@ -95,7 +95,7 @@ theorem extW_regions : (∀ i < 120, (extW i).r = extRegion i) ∧ ext.out.mem.l
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval0 [Kraken.Labels] (env : Env) : ∀ i, 0 ≤ i → i < 8 →
+theorem extW_eval0 [Host] (env : Env) : ∀ i, 0 ≤ i → i < 8 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -111,7 +111,7 @@ theorem extW_eval0 [Kraken.Labels] (env : Env) : ∀ i, 0 ≤ i → i < 8 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval1 [Kraken.Labels] (env : Env) : ∀ i, 8 ≤ i → i < 28 →
+theorem extW_eval1 [Host] (env : Env) : ∀ i, 8 ≤ i → i < 28 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -127,7 +127,7 @@ theorem extW_eval1 [Kraken.Labels] (env : Env) : ∀ i, 8 ≤ i → i < 28 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval2 [Kraken.Labels] (env : Env) : ∀ i, 28 ≤ i → i < 48 →
+theorem extW_eval2 [Host] (env : Env) : ∀ i, 28 ≤ i → i < 48 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -143,7 +143,7 @@ theorem extW_eval2 [Kraken.Labels] (env : Env) : ∀ i, 28 ≤ i → i < 48 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval3 [Kraken.Labels] (env : Env) : ∀ i, 48 ≤ i → i < 68 →
+theorem extW_eval3 [Host] (env : Env) : ∀ i, 48 ≤ i → i < 68 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -159,7 +159,7 @@ theorem extW_eval3 [Kraken.Labels] (env : Env) : ∀ i, 48 ≤ i → i < 68 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval4 [Kraken.Labels] (env : Env) : ∀ i, 68 ≤ i → i < 76 →
+theorem extW_eval4 [Host] (env : Env) : ∀ i, 68 ≤ i → i < 76 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -175,7 +175,7 @@ theorem extW_eval4 [Kraken.Labels] (env : Env) : ∀ i, 68 ≤ i → i < 76 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval6 [Kraken.Labels] (env : Env) : ∀ i, 76 ≤ i → i < 84 →
+theorem extW_eval6 [Host] (env : Env) : ∀ i, 76 ≤ i → i < 84 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -191,7 +191,7 @@ theorem extW_eval6 [Kraken.Labels] (env : Env) : ∀ i, 76 ≤ i → i < 84 →
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in
-theorem extW_eval5 [Kraken.Labels] (env : Env) : ∀ i, 88 ≤ i → i < 92 →
+theorem extW_eval5 [Host] (env : Env) : ∀ i, 88 ≤ i → i < 92 →
     (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i h1 h2
   delta extW ext.out
@@ -206,7 +206,7 @@ theorem extW_eval5 [Kraken.Labels] (env : Env) : ∀ i, 88 ≤ i → i < 92 →
   all_goals xor_close
 
 /-- **The run's stores out of the frame are the model's** (`extModel`). -/
-theorem ext_eval [Kraken.Labels] (env : Env) :
+theorem ext_eval [Host] (env : Env) :
     ∀ i < 92, (i < 84 ∨ 88 ≤ i) → (extW i).v.eval env = extModel env (extW i).r (extW i).off := by
   intro i hi hi'
   by_cases h0 : i < 8

@@ -280,7 +280,7 @@ end
 
 omit [Host] in
 /-- The table's alignment. -/
-theorem tab_bound [Kraken.Labels] {env : Env} (hb : env.base 5 = tabA) (hal : tabA.toNat % 16 = 0) :
+theorem tab_bound [Host] {env : Env} (hb : env.base 5 = tabA) (hal : tabA.toNat % 16 = 0) :
     ∀ q ∈ [alignFact 5 16], (q.1.eval env).toNat < q.2 := by
   intro q hq
   rw [List.mem_singleton] at hq

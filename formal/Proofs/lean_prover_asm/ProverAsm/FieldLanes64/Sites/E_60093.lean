@@ -56,7 +56,7 @@ def e60093Prog : Program := ⸨prog|
   xorq %rdi, %rax
   xorq %rsi, %rax⸩
 
-theorem e60093_spec [Kraken.Labels] (n : Fin 42 → Nat) (s : MachineData) (pc : Int64)
+theorem e60093_spec [Host] (n : Fin 42 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm0 ⸩) = pair a.c0 a.c1)
     (h1 : s.regs.get (⸨reg| %rbx ⸩) = a.c0)

@@ -242,7 +242,7 @@ theorem Tw.congr (h : Tw c s y t u mk e sm es' g)
 end
 
 section
-variable [Kraken.Labels] {c : Ctx} {s y t u v : WalkState GPow} {mk n i : Nat} {p : Prediction Arg} {e : BitVec 64 × Nat}
+variable [Host] {c : Ctx} {s y t u v : WalkState GPow} {mk n i : Nat} {p : Prediction Arg} {e : BitVec 64 × Nat}
   {sm : Stream} {es' : List Emit} {g g' : Nat → BitVec 64}
 
 /-- The length of the mark's stream (57). -/

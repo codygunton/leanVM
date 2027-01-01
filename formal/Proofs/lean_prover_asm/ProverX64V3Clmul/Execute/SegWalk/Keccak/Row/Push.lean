@@ -80,7 +80,7 @@ end
 
 /-- **After `push_mut`**: table `5` before the row's push (`PreOk`), the new chunk among its
 chunks. -/
-def qPm [Kraken.Labels] (r : DC) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
+def qPm [Host] (r : DC) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ b σc y, r.PreOk d b σc y
 
 end

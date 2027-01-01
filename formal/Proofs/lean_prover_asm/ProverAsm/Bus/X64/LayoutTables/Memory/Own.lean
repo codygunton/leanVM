@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **Blocks that the method owns**: `Bl` new and live besides the entry's, the ghosts' facts `P`, the memory's `X`. -/
-def Own [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : (Nat → BitVec 64) → Prop)
+def Own [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : (Nat → BitVec 64) → Prop)
     (Bl : List (BitVec 64 × Nat)) (X : MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ P g ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (Bl ++ σ0.live) ∧
     (∀ x ∈ Bl, NewBlk σ0 m0 σ d x.1 x.2) ∧ X d
@@ -232,7 +232,7 @@ variable {bs : List (BitVec 64 × Nat)}
 
 omit [Host] in
 /-- The runtime's state, seen from the entry's state with `bs` given to it. -/
-theorem rtOk_give [Kraken.Labels] {σ : RtState} {d : MachineData} (h : RtOk rt σ0 m0 σ d) :
+theorem rtOk_give [Host] {σ : RtState} {d : MachineData} (h : RtOk rt σ0 m0 σ d) :
     RtOk rt (give σ0 bs) m0 σ d :=
   ⟨h.rtAt, fun a ha => (h.own a ha).imp_left .inl, h.hole, h.threads⟩
 
@@ -255,7 +255,7 @@ theorem at_give (hC : Ctx F S [] (give σ0 bs) m0) {c : Cut2} (hcl : c.rs.length
 
 omit [Host] in
 /-- **The read-only data, `bs` given to the runtime**: the constants and the tables are apart from `bs`. -/
-theorem consts_give [Kraken.Labels] {areas : List (BitVec 64 × Nat)} (hc : FlushesConstsAt σ0 S areas m0)
+theorem consts_give [Host] {areas : List (BitVec 64 × Nat)} (hc : FlushesConstsAt σ0 S areas m0)
     (hbs : ∀ x ∈ bs, x ∈ areas ∧ NoWrap x.1 x.2) : FlushesConstsAt (give σ0 bs) S areas m0 := by
   refine ⟨fun c hc' => ?_, fun ts hts => ?_⟩
   · obtain ⟨h1, h2, h3, h4⟩ := hc.1 c hc'

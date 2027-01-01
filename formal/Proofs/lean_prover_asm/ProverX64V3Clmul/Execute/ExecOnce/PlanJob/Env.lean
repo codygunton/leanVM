@@ -46,24 +46,24 @@ abbrev eoBlks (g : Nat → BitVec 64) (hs : List (Nat × List RHint)) (bl : List
   chBlk (eoTasks hs) g ++ evBlk hs.length g ++ bl
 
 /-- **The bytes of the head's memory `d0` that `d` still has.** -/
-structure EoAgree [Kraken.Labels] (c : Call) (L : List Region) (d0 d : DataMem) : Prop where
+structure EoAgree [Host] (c : Call) (L : List Region) (d0 d : DataMem) : Prop where
   frame : ∀ o, 48 ≤ o → o < 2896 → d.get? (c.fr.base + BitVec.ofNat 64 o) = d0.get? (c.fr.base + BitVec.ofNat 64 o)
   block : ∀ b ∈ L, ∀ q, InRange b.1 b.2 q → d.get? q = d0.get? q
   area : ∀ a n, c.fr.Area a n → ∀ q, InRange a n q → d.get? q = d0.get? q
 
 /-- **What the claims read**: a word of the frame, the events' block, an area of the caller's. -/
-def EnvByte [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (hs : List (Nat × List RHint)) (q : BitVec 64) : Prop :=
+def EnvByte [Host] (c : Call) (g : Nat → BitVec 64) (hs : List (Nat × List RHint)) (q : BitVec 64) : Prop :=
   (∃ o, 48 ≤ o ∧ o < 2896 ∧ q = c.fr.base + BitVec.ofNat 64 o) ∨ InRange (g 34) (32 * hs.length) q ∨
     ∃ a n, c.fr.Area a n ∧ GotApart a n ∧ InRange a n q
 
 /-- **The closure's constants at the entry**, areas of the caller's. -/
-structure EoPlanRo [Kraken.Labels] (c : Call) : Prop where
+structure EoPlanRo [Host] (c : Call) : Prop where
   consts : PlanConsts c.m0.dmem
   area : ∀ r ∈ planConstRegions, c.fr.Area r.1 r.2
   got : ∀ r ∈ planConstRegions, GotApart r.1 r.2
 
 /-- **The hints' bytes are in no GOT slot of the runtime.** -/
-structure EoGot [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (hp : Nat → BitVec 64) : Prop where
+structure EoGot [Host] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (hp : Nat → BitVec 64) : Prop where
   hints : ∀ i (hi : i < (eoLists nc hs).length), GotApart (hp i) (40 * (eoLists nc hs)[i].1.length)
   names : ∀ i (hi : i < (eoLists nc hs).length), ∀ j (hj : j < (eoLists nc hs)[i].1.length), ∀ s, (eoLists nc hs)[i].1[j].streamName = some s →
     ∀ p : BitVec 64, WordAt c.m0.dmem (hp i + BitVec.ofNat 64 (40 * j) + 24#64) 8 p.toNat → GotApart p s.utf8ByteSize
@@ -73,9 +73,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {nc N : Nat} {hs : List (Nat × List RHint)} {ctrl q : BitVec 64} {hp : Nat → BitVec 64}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {nc N : Nat} {hs : List (Nat × List RHint)} {ctrl q : BitVec 64} {hp : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word at `a'` whose bytes are another's at `a`. -/
 theorem wordAt_move {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d a n v)
     (he : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' a' n v := by

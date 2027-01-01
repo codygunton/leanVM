@@ -155,7 +155,7 @@ theorem modify_last (l : List (String × Nat)) (s : String) :
 end
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem r14_eval {n : Nat} (h : E.vars 49 = BitVec.ofNat 64 n) (hn : n < 2 ^ 32) : r14S.eval E = BitVec.ofNat 64 n := by
   simp only [r14S, Sym.eval, BinOp.apply, low_W64, ext_W64, h]

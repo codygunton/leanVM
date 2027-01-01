@@ -123,7 +123,7 @@ end
 
 /-! ## The result's bytes -/
 
-theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem byte_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) {o : Nat} (ho : o < 40) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
     d.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval env) t) := by
@@ -132,7 +132,7 @@ theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
   rw [hf]
 
 /-- **A `u32` of the result** from a write of `v` covering it, at `v`'s byte `s`. -/
-theorem u32_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem u32_out [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) {o : Nat} (ho : o + 4 ≤ 40) {v : Sym}
     {s : Nat} (hf : ∀ i < 4, findWrite 1 (o + i) S.mem = some (v, s + i)) :
     u32At d.dmem b o = (v.eval env).toNat / 2 ^ (8 * s) % 2 ^ 32 := by
@@ -146,7 +146,7 @@ theorem u32_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm :
   exact (digit_eq _ _ _ hi).symm
 
 /-- **A `u64` of the result** from an 8-byte write of `v`. -/
-theorem u64_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem u64_out [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) {o : Nat} (ho : o + 8 ≤ 40) {v : Sym}
     (hf : ∀ i < 8, findWrite 1 (o + i) S.mem = some (v, i)) :
     u64At d.dmem b o = (v.eval env).toNat := by
@@ -158,7 +158,7 @@ theorem u64_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm :
 
 /-- **The error status** `0x1_FFFF_FFFF` (`movabsq $8589934591, (%rbx)`): the tag all ones and
 `BAD_INPUT`. -/
-theorem bad_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem bad_out [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40))
     (hf : ∀ i < 8, findWrite 1 i S.mem = some (.lit 8589934591, i)) :
     StatusRHintAt d.dmem b (.error ProverAsm.Model.Shim.badInput) := by

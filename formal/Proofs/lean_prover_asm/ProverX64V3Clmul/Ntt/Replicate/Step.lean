@@ -31,7 +31,7 @@ namespace Run
 @[expose] public section
 
 /-- **After task `t`**, at `.L…_9`: as at the head, memory as after `[lo, t + 1)`. -/
-structure Next [Kraken.Labels] (R : Run) (t : Nat) (d : MachineData) : Prop where
+structure Next [Host] (R : Run) (t : Nat) (d : MachineData) : Prop where
   lo_le : R.lo ≤ t
   lt_hi : t < R.hi
   r14 : reg d .r14 = BitVec.ofNat 64 t

@@ -33,14 +33,14 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 
 /-- **The model's part of `J`** at the blocks `pin`, the Merkle sink's context `cx`, `T` workers, the scratches
 `sc`, the batch width `lanes`. -/
-abbrev keepModel [Kraken.Labels] (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
+abbrev keepModel [Host] (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
     (m0 : MachineData) (msg : List K) (pin : JPins) : JModel :=
   merkleModelX cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
     (builder0 lanes m0).cut (builder0 lanes m0).leaves [] (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
     (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) (keepX T lanes m0 msg pin)
 
 section
-variable [Kraken.Labels] {cx : Ctx} {T lanes : Nat} {m0 : MachineData} {msg : List K} {pin : JPins}
+variable [Host] {cx : Ctx} {T lanes : Nat} {m0 : MachineData} {msg : List K} {pin : JPins}
 
 /-- **One window on**: the window `w`'s blocks `bs` (`Blocks` of `transform`'s call) absorbed in turn after the
 windows before, their tasks done, the block log and the by-halves flag within the codeword's log. -/
@@ -68,7 +68,7 @@ theorem keepX_step (hcx : KeepCtx cx T lanes m0 msg) (hbb : keepLog T m0 + pin.b
   rw [← e3, List.range'_append_1, show M + M * (2 ^ pin.b - w) = M * (2 ^ pin.b - w + 1) by
     rw [Nat.mul_succ, Nat.add_comm]]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The invariant's bytes are none of those `Out` reads the places at (`F`): the header's but its `OnceLock`,
 and the units' slices, a region apart from the header. -/
 theorem read_off_F {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
@@ -107,7 +107,7 @@ theorem keepModel_frame {rt : Runtime} {σ0 σ : RtState} {pool wp cell : BitVec
     ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups (keepModel cx σ0 T sc lanes m0 msg pin) :=
   merkleModelX_frame ⟨_, rfl⟩ (ups_of_pin hps).1 (ups_of_pin hps).2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **With no block left at its first step every flag is set**: the flags are allocated, one for each block of the tree,
 and none of their bytes is `0`. -/
 theorem merkleModel_set {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}

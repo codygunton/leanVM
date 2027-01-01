@@ -19,7 +19,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 public section
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m m' m2 : MachineData}
 
 /-- **The stack at the next setup's call**, at the same RSP, after a setup from `m` to `m'`. -/

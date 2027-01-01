@@ -81,7 +81,7 @@ end
 public section
 
 /-- **The accumulators kept.** -/
-theorem accInv_keep [Kraken.Labels] {σ : List (Nat × Sym)} {F F' : List (Nat × Fact At)} {env : Env}
+theorem accInv_keep [Host] {σ : List (Nat × Sym)} {F F' : List (Nat × Fact At)} {env : Env}
     {S : Nat → E} (hI : AccInv F env.vars S) (h : accKeep σ F F' = true) :
     AccInv F' (gOf σ env) S := by
   intro k hk c hc

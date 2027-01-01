@@ -31,7 +31,7 @@ def σ514 : List (Nat × Sym) :=
     (.bin .add .W64 (.var 85) (.bin .mul .W64 (.var 85) (.lit 2))) (.lit 8)))]
 
 /-- **At 595, before name `i`** of the part's `n`: the global ids' buffer (ghost 72) one of the function's blocks. -/
-structure PNm [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PNm [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (h : PartHdr) (part : List (String × Nat) × List Nat × Bool) (i : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends PAft c g0 (hsBlk part.1.length (g 72) ++ bl) M g d where
   hdr : PartG g1 h part g

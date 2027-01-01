@@ -19,7 +19,7 @@ open ProverAsm.Commit.X64.RunLayers (Agree length_flatMap_toBytes)
 public section
 
 section
-variable [Kraken.Labels] {x : BrArgs} {d d' : DataMem}
+variable [Host] {x : BrArgs} {d d' : DataMem}
 
 /-- **The job's words move to memory that agrees on the job's regions.** -/
 theorem BrArgs.Words.of_agree (h : x.Words d) (hs : ∀ i < x.cnt, (x.ys i).length = x.words)

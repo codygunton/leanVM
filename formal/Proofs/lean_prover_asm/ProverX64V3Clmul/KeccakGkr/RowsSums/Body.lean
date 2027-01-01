@@ -19,7 +19,7 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At a cut of the code of `n` rows** that started with the memory `d0` and the ghosts `g0`, its other ghosts' terms `e`, the rows written from the
 ghost `rv` on. -/

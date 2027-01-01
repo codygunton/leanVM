@@ -48,7 +48,7 @@ abbrev osT [Kraken.Labels] : BitVec 64 := (Kraken.label! hrkOsTable).toBitVec
 abbrev wsI [Kraken.Labels] : List Blk := [(osF, 8), (stSt, 1)]
 
 /-- What they read of the image. -/
-def rsI [Kraken.Labels] : List Blk :=
+def rsI [Host] : List Blk :=
   [(gotAddr "__errno_location", 8), (gotAddr "stat64", 8), (gotAddr "fstat64", 8), (gotAddr "lseek64", 8),
     (gotAddr "statx", 8), (osT, 24), ((Kraken.label! ".LJTI1108_0").toBitVec, 16),
     ((Kraken.label! decodeKindTable).toBitVec, 122), ((Kraken.label! nulMsgLabel).toBitVec, 24),
@@ -79,7 +79,7 @@ abbrev wsF [Kraken.Labels] (out : Option Blk) : List Blk := out.toList ++ wsI
 /-! ## A state of the body -/
 
 /-- **A state of the body**, RSP `d` above the frame's base, holding the blocks `L`. -/
-structure Md [Kraken.Labels] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take ws R : List Blk) (m0 : MachineData)
+structure Md [Host] (rt : Runtime) (S F : Nat) (σ0 : RtState) (take ws R : List Blk) (m0 : MachineData)
     (pu : List (Reg64 × Nat)) (cs : List Reg64) (d : Nat) (σ : RtState) (L : List Blk) (kr : List (Reg64 × BitVec 64))
     (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S ws m0) R m0 σ L m
@@ -112,7 +112,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
+variable [Host] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
   {take ws rs wins L L' R tk gv : List Blk} {m0 m m1 m2 : MachineData} {vars : Nat → BitVec 64} {ret a p : BitVec 64}
   {n o v : Nat} {G : BitVec 64 → Prop} {lim : List (Nat × Nat × Nat)} {out win : Option Blk} {e : Option (BitVec 64)}
 
@@ -293,7 +293,7 @@ theorem ro_words (h : IoOk rt S σ0 tb [] m0) (hf : Fn rt S F σ0 [] ws rsI m0)
 
 /-! ## A walk's state -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_append {α : Type} {P : α → Prop} : ∀ {l l' : List α}, AllOf P l → AllOf P l' → AllOf P (l ++ l')
   | [], _, _, h => h
   | _ :: _, _, h, h' => ⟨h.1, allOf_append h.2 h'⟩
@@ -333,7 +333,7 @@ theorem img_match (h : IoOk rt S σ0 tb [] m0) (hf : Fn rt S F σ0 [] (wsF out) 
 
 /-! ## `errno` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_exL {r : Blk} (h : r ∈ exL e) : ∃ a ∈ e, r = (a, 4) := by
   obtain ⟨a, ha, rfl⟩ := List.mem_map.mp h
   exact ⟨a, Option.mem_toList.mp ha, rfl⟩
@@ -342,7 +342,7 @@ theorem ErrCell.of_owned (hB : Body rt σ0 take (Wr S ws m0) R m0 σ L m) (hw : 
     (h : ErrnoOwned σ m.dmem a) : ErrCell σ0 take m0 wins m a :=
   ⟨h.1, h.2.1, fun i hi ↦ ⟨hB.own _ (h.2.2 i hi), fun hp ↦ (hB.blk_byte (Spawn.wins_in hw hp)).2 (h.2.2 i hi)⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ErrCell.kept {a : BitVec 64} (h : ErrCell σ0 take m0 wins m a) (hk : Kept m.dmem m1.dmem) :
     ErrCell σ0 take m0 wins m1 a := ⟨fun i hi ↦ hk _ (h.1 i hi), h.2⟩
 
@@ -406,7 +406,7 @@ theorem env_wfE (h : Fn rt S F σ0 take ws rs m0) (hB : Body rt σ0 take (Wr S w
     · cases hq
       exact Or.symm (apart_of_off (by decide) hk0 (he _ ha).2.1 hnw fun i hi hp ↦ hno _ hp ((he _ ha).2.2 i hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Where the writes are does not depend on what is read. -/
 theorem inLim_of {rs' : List Blk} (hl : LimIn ((frm F m0, F) :: (ws ++ wins)) lim)
     (hp : InLim (env F ws wins rs' m0 vars ret m) lim p) : InLim (env F ws wins rs m0 vars ret m) lim p := by
@@ -430,7 +430,7 @@ theorem lim_off {rs' : List Blk} {Sy : SState} (hm : Match (env F ws wins rs' m0
 
 /-! ## A state of the body -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_off {b : Nat} {pu : List (Reg64 × Nat)} (h : puOk b F pu = true) {q : Nat × BitVec 64}
     (hq : q ∈ svOf F m0 pu) : b ≤ q.1 ∧ q.1 + 8 ≤ F + 8 := by
   simp only [puOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
@@ -483,7 +483,7 @@ theorem Md.leaf (h : Fn rt S F σ0 take ws rs m0) (hM : Md rt S F σ0 take ws R 
     omega
   · exact (hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp hc r hr))).trans (hM.cs r hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_saved {Q : Reg64 → Bool} (hq : (kr.all fun q ↦ Q q.1) = true) (hs : ∀ r, Q r = true → reg m2 r = reg m1 r)
     (h : AllOf (fun q ↦ reg m1 q.1 = q.2) kr) : AllOf (fun q ↦ reg m2 q.1 = q.2) kr := by
   induction kr with
@@ -505,7 +505,7 @@ theorem Md.call (h : Fn rt S F σ0 take ws rs m0) (hM : Md rt S F σ0 take ws R 
   obtain ⟨h1, h2⟩ := sv_off hb hq
   exact h.call_frm hM.body ef hr1 hS hL (by omega) (fun i hi ↦ hGf _ (by omega) (by omega)) (hM.saved q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem saved_cases (h : allSaved cs pu = true) {r : Reg64} (hr : calleeSaved r = true) :
     r ∈ cs ∨ r ∈ pu.map (·.1) := by
   have h1 := List.all_eq_true.mp h r (calleeSaved_mem hr)
@@ -591,7 +591,7 @@ theorem frm_same {hi : Nat} (h : Fn rt S F σ0 take ws rs m0) (hh : hi ≤ F)
     (hs : SameOutside m.dmem m1.dmem (InLim (env F ws wins rs m0 vars ret m) [(0, 0, hi)]))
     (hp : ¬ scratchRet m0 S p) : m1.dmem.get? p = m.dmem.get? p := hs p fun h' ↦ hp (h.lim_frm hh h').2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inBlks_cons {b : Blk} {bs : List Blk} (h : InBlks (b :: bs) p) : InRange b.1 b.2 p ∨ InBlks bs p := by
   obtain ⟨c, hc, hp⟩ := h
   rcases List.mem_cons.mp hc with rfl | hc
@@ -670,7 +670,7 @@ theorem tab_eval {E : Env} {t : Label} {w : BitVec 32} {r : Nat} {b : BitVec 64}
   simp only [BinOp.apply, low_W64, ext_W64]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte as a word. -/
 theorem word1 {d : DataMem} {x : BitVec 64} (hx : x.toNat < 256) (h : d.get? a = some (byteOf x 0)) :
     WordAt d a 1 x.toNat := wordAt_of_bytes (by simpa using hx) fun i hi ↦ by

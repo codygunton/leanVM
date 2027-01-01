@@ -47,7 +47,7 @@ def rowsL (d : DataMem) (T : BitVec 64) (j : Nat) : List (BitVec 64) :=
 
 /-- What the drop needs of the blocks `bl` it frees from the value at RDI: at `vecVecsFree`'s
 addresses, none empty, each row within its capacity, what it reads in them inside one. -/
-structure BlOk [Kraken.Labels] (sh : Sh) (m0 : MachineData) (bl : List Blk) : Prop where
+structure BlOk [Host] (sh : Sh) (m0 : MachineData) (bl : List Blk) : Prop where
   addrs : bl.map (·.1) = vecVecsFree sh.K m0.dmem (reg m0 .rdi)
   ok : FieldsOk 24 sh.K m0.dmem (reg m0 .rdi)
   pos : ∀ b ∈ bl, 0 < b.2
@@ -131,7 +131,7 @@ variable [Host] {sh : Sh} {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {
 abbrev tObj (sh : Sh) (m0 : MachineData) : List Blk := [(reg m0 .rdi, sh.size)]
 
 /-- The environment of the value's blocks: the frame, the value and `free`'s GOT slot. -/
-abbrev tEnv [Kraken.Labels] (sh : Sh) (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv [Host] (sh : Sh) (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, sh.size), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- Row `j`'s chunks' buffer. -/

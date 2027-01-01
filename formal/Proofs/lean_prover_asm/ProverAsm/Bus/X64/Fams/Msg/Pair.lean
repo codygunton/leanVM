@@ -49,7 +49,7 @@ set_option Elab.async false
 
 /-- **The block's end** (`e1034`): the run's invariant from `p0`, the block's words, the accumulators
 the block's terms. -/
-def QE4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QE4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RunF pairs identityPairs eq V index m0 p0 g d ∧ BlkW 52 eq p0 g ∧ Rms.AccInv Fh0 g (sumAt eq V p0 (g 52).toNat)
 

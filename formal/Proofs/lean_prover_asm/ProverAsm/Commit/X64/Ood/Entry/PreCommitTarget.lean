@@ -18,7 +18,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood.Entry (OodStart LendOff LateIn startLoc)
 open LeanVM.Protocol LeanVM.Parameters
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The state at 2656**: `Built2656` without `TablesApart`. -/
 structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -87,7 +87,7 @@ def PreCommitPacket [Host] : Prop :=
           (announcedBytes (sizesOf m)) pv 8 st.data) ⟨m, Host.addrOf (k + 2656)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {bs rs ro : List (BitVec 64 × Nat)} {m m' : MachineData}
 
 /-- **`TABLES` through a piece that leaves it alone**: its 56 bytes and its buffers are off the stack, the frame and the blocks `bs` that the piece may

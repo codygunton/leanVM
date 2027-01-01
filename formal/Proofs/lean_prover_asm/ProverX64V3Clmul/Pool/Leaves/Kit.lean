@@ -26,7 +26,7 @@ open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Statement.Commit ProverAsm.
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.rsp_toNat (hx : Ok x) : x.S ≤ x.rsp0.toNat ∧ x.rsp0.toNat + 8 ≤ 2 ^ 64 :=
   ⟨hx.stack.1, hx.stack.2.1⟩
@@ -143,7 +143,7 @@ theorem wordAt_of_usize {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a
     simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 /-- **A symbolic load of a `usize`.** -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat}
+theorem load_usize [Host] {env : Env} {r o v : Nat}
     (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) v) :
     (Sym.load r o 8).eval env = BitVec.ofNat 64 v :=
   ProverAsm.Runtime.LibcWitness.load_of_wordAt (wordAt_of_usize h)
@@ -152,7 +152,7 @@ theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat}
 
 /-- **The frame's dirty range carries over** an edge between cuts whose dirty ranges are the
 frame's, region `0` kept. -/
-theorem cov0 [Kraken.Labels] {A B : Cut2} {envA envB : Env} (hA : A.dirty = [(0, 0, fsz)])
+theorem cov0 [Host] {A B : Cut2} {envA envB : Env} (hA : A.dirty = [(0, 0, fsz)])
     (hB : B.dirty = [(0, 0, fsz)]) (h0 : envA.regions[0]? = envB.regions[0]?) {a : BitVec 64}
     (h : InLim envA (A.dirty ++ [(0, 0, fsz)]) a) : InLim envB B.dirty a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h

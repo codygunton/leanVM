@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Mle.FoldLadder (match_withAtoms xmm_of_atoms cmp_eq_regs t
 /-- What the loop keeps from `m1`, its head's first state: the registers it does not write, the
 coordinate `a` in XMM6 and XMM0, the reduction's table in XMM1, the direction flag; memory but the
 buffer's `n` entries. -/
-structure LowBase [Kraken.Labels] (buf : BitVec 64) (n : Nat) (a : F192) (m1 d : MachineData) :
+structure LowBase [Host] (buf : BitVec 64) (n : Nat) (a : F192) (m1 d : MachineData) :
     Prop where
   regs : ∀ r ∈ [Reg64.rbx, .rcx, .rsi, .rsp, .rdi, .rbp, .r12, .r14, .r15], reg d r = reg m1 r
   x6 : d.zmms.get (AvxReg.xmm .mm6) = pair a.c0 a.c1
@@ -60,7 +60,7 @@ end
 public section
 
 /-- An XMM register whose low lane the executor knows: its high lane is zero. -/
-theorem xmm_of_vreg1 [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
+theorem xmm_of_vreg1 [Host] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
     {s0 : Sym} (hm : Match env S d) (hv : S.vreg X = some [s0]) :
     d.zmms.get (AvxReg.xmm X) = pair (s0.eval env) 0 := by
   rw [get_xmm, hm.vregs X _ hv 0 (by decide), hm.vregs X _ hv 1 (by decide)]

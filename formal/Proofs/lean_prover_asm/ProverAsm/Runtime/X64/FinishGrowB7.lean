@@ -147,7 +147,7 @@ theorem holeKept_ent {σ0 : RtState} {S fsz : Nat} {m0 d d' : MachineData} {R : 
 
 omit [Host] in
 /-- The size's sign bit (`js`): set exactly when the size is at least `2 ^ 63`. -/
-theorem msb_and_self [Kraken.Labels] {env : Env} {x : Sym} :
+theorem msb_and_self [Host] {env : Env} {x : Sym} :
     (SBool.msb .W64 (.bin .and .W64 x x)).eval env = decide (2 ^ 63 ≤ (x.eval env).toNat) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
     BitVec.and_self]

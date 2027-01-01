@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 d : MachineData}
 
 /-- **A byte that no code of the build writes**, `IN_TASK` at `it`. -/
@@ -49,7 +49,7 @@ theorem Quiet.same {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) (P
     a it m0 σ d) :
     d.dmem.get? q = m0.dmem.get? q := P.same q fun h => h.elim hq.dispatch fun h => h.elim hq.frame hq.task
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem src_quiet {q : BitVec 64} (hs : σs.own q ∨ Unm m0 q) (h1 : ¬ σs.own q) (h2 : (m0.dmem.get? q).isSome) : False :=
   hs.elim h1 fun hu => unm_none hu h2
 
@@ -167,13 +167,13 @@ def PlAt (a : BuildArgs) (m0 : MachineData) (b : BitVec 64) (pl : List (Option L
   NoWrap b (24 * pl.length) ∧ (∀ q, InRange b (24 * pl.length) q → PlByte a m0 q) ∧
     ∀ i (hi : i < pl.length), OptPlacementAt d (off b (24 * i)) pl[i]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inR2 (a : BitVec 64) {k j n : Nat} (h : k + j < n) : InRange a n
     (a + BitVec.ofNat 64 k + BitVec.ofNat 64 j) := by
   rw [add_ofNat_add]
   exact inR a h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PlAt` across memory that keeps its bytes. -/
 theorem PlAt.keep {b : BitVec 64} {pl : List (Option LeanVM.Protocol.Verifier.Placement)} {d d' : DataMem}
     (h : PlAt a m0 b pl d) (hag : ∀ q, PlByte a m0 q → d'.get? q = d.get? q) : PlAt a m0 b pl d' := by

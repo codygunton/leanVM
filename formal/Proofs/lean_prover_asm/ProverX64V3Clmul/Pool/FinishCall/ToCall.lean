@@ -157,7 +157,7 @@ open ProverX64V3Clmul.Trace (ofNat_toNat' add_ofInt_zero)
 
 omit [Host] in
 /-- The call's stack and return slot are the frame's stack. -/
-theorem scr_stk [Kraken.Labels] {S : Nat} {R q : BitVec 64} {m : MachineData} (hF : FrameFit S R)
+theorem scr_stk [Host] {S : Nat} {R q : BitVec 64} {m : MachineData} (hF : FrameFit S R)
     (hrsp : rspOf m = R) (h : scratchRet m S q) : stk R S q := by
   have hlo := hF.lo
   have hhi := hF.hi
@@ -323,7 +323,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa : Nat} {rows : BitV
 omit [Host] in
 /-- **The stack in no live block of the loop's**: a live block is one of `L731`'s, none of which
 holds a stack byte, or made of `Born` bytes, none of which is the stack's (`SMem.liveIn`). -/
-theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : RestPre rt C it Sa rows) {d1 : DataMem}
+theorem SMem.stkLive [Host] {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : RestPre rt C it Sa rows) {d1 : DataMem}
     (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr}
     {len : Nat} {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {q : BitVec 64}
     (hq : stk C.R C.S q) : ¬ InLive σ q := by
@@ -336,7 +336,7 @@ theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa : Nat} {rows : BitVec 
 
 omit [Host] in
 /-- A word of the frame off the stack below it, from `L731` to the call site. -/
-theorem RestPre.word {rows it : BitVec 64} {Sa : Nat} [Kraken.Labels] (h : RestPre rt C it Sa rows) {d1 : DataMem}
+theorem RestPre.word {rows it : BitVec 64} {Sa : Nat} [Host] (h : RestPre rt C it Sa rows) {d1 : DataMem}
     (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr} {len : Nat}
     {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {o v : Nat} (ho : o + 8 ≤ 2448)
     (hw : WordAt C.d0 (C.R + BitVec.ofNat 64 o) 8 v) : WordAt d (C.R + BitVec.ofNat 64 o) 8 v :=

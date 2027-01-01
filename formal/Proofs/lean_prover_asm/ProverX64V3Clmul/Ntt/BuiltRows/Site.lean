@@ -139,7 +139,7 @@ def Q (c : Claim) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   bs = [] ∧ ∀ i, c.start ≤ i → i < c.stop → x.Good i d
 
 /-- **Part `i` in memory**: its six words, the first position, the live rows, the source. -/
-structure PartIn [Kraken.Labels] (d : DataMem) (i : Nat) : Prop where
+structure PartIn [Host] (d : DataMem) (i : Nat) : Prop where
   dst : UsizeAt d (off (x.partAt i) 0) (x.part i).dst.toNat
   dstLen : UsizeAt d (off (x.partAt i) 8) (x.part i).dstLen
   run : UsizeAt d (off (x.partAt i) 16) (x.part i).run.toNat
@@ -151,7 +151,7 @@ structure PartIn [Kraken.Labels] (d : DataMem) (i : Nat) : Prop where
   src : KsAt d (x.srcAt i) (x.ys i)
 
 /-- **The job's words in memory.** -/
-structure Words [Kraken.Labels] (d : DataMem) : Prop where
+structure Words [Host] (d : DataMem) : Prop where
   env : UsizeAt d x.env x.e.toNat
   e0 : UsizeAt d (off x.e 0) x.clp.toNat
   e8 : UsizeAt d (off x.e 8) x.view.toNat
@@ -432,7 +432,7 @@ structure Cx [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) (c : Claim) (m
   ghost : GhostOk D.rt D.T γ d
 
 /-- The bytes that a claim's own code reads and writes before the copies: no byte of the output. -/
-abbrev Rd0 [Kraken.Labels] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd0 [Host] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) (fun _ _ => False) c m0 γ
 abbrev Wr0 (D : Disp) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True (fun _ _ => False) c m0 γ
@@ -444,7 +444,7 @@ def Loc (D : Disp) (x : BrArgs) (i : Nat)
   BrPre D x c m0 ∧ st.data.df = false ∧ i < c.stop ∧ A c m0 i tk st
 
 /-- `SegPost` before the copies: no rows, no fact of the claim's. -/
-abbrev Post0 [Kraken.Labels] (D : Disp)
+abbrev Post0 [Host] (D : Disp)
     (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData)
     (e : Nat) (γ : Ghost) (st : MachineState) (fr : BitVec 64 → Prop) (st' : MachineState) : Prop :=
   SegPost D True False (fun _ _ => False) (fun _ _ _ => True) (fun _ => 0) B c m0 e γ st fr st'

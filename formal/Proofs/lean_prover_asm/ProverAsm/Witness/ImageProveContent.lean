@@ -113,7 +113,7 @@ theorem prove_words : proveImageAll.slots.map (repWord proveImageAll.slots) = pr
 theorem others_split : splitAll 8 otherPieces = true := by decide +kernel
 
 /-- **All that Prove's image lists agrees.** -/
-theorem prove_consistent [Kraken.Labels] : Consistent (pieces proveImageAll) := by
+theorem prove_consistent [Host] : Consistent (pieces proveImageAll) := by
   intro p hp q hq
   have ho : ∀ {r : Piece}, r ∈ pieces proveImageAll → labelKey r.label ≠ frobKey → r ∈ otherPieces := fun hr h =>
     List.mem_filter.mpr ⟨hr, bne_iff_ne.mpr h⟩
@@ -127,13 +127,13 @@ theorem prove_consistent [Kraken.Labels] : Consistent (pieces proveImageAll) := 
 
 /-- **`FileAt` for Prove's whole image**, in a memory with its pieces, under labels at `idxAddr proveLabels` and jump
 targets below `2 ^ 31`. -/
-theorem prove_fileAt [Kraken.Labels] {d : DataMem} (hd : Holds proveLabels (pieces proveImageAll) d)
+theorem prove_fileAt [Host] {d : DataMem} (hd : Holds proveLabels (pieces proveImageAll) d)
     (haddr : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l))
     (hnear : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (addrOf l).toNat < 2 ^ 31) : FileAt proveImageAll d :=
   fileAt hd prove_consistent prove_fits (fun _ h => h) (by decide +kernel) haddr hnear
 
 /-- Each `Once` word that Prove's image lists is `3` in that memory. -/
-theorem prove_onceAt [Kraken.Labels] {d : DataMem} (hd : Holds proveLabels (pieces proveImageAll) d)
+theorem prove_onceAt [Host] {d : DataMem} (hd : Holds proveLabels (pieces proveImageAll) d)
     (haddr : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)) :
     ∀ o ∈ proveImageAll.onces, ProverAsm.Runtime.WordAt d (addrOf o.1 + BitVec.ofNat 64 o.2) 4 3 := by
   have hin : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAll.statics.map (·.1) ∧ o.2 + 4 ≤ 0x4000 := by decide +kernel

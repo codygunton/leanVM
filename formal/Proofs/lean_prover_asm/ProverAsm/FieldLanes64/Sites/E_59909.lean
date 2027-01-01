@@ -54,7 +54,7 @@ def e59909Prog : Program := ⸨prog|
   xorq %rdi, %rdx
   xorq %rsi, %rdx⸩
 
-theorem e59909_spec [Kraken.Labels] (n : Fin 40 → Nat) (s : MachineData) (pc : Int64)
+theorem e59909_spec [Host] (n : Fin 40 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1)
     (h1 : s.regs.get (⸨reg| %rdx ⸩) = a.c2)

@@ -58,7 +58,7 @@ def Ctx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (sponge : Spong
   IntoProofPre rt S σ0 sponge proof O h m0
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
@@ -103,7 +103,7 @@ theorem Ctx.blocksLive : ∀ b ∈ h.blocks, b ∈ σ0.live := fun b hb => by
 theorem Ctx.nonNull : ∀ b ∈ h.blocks, b.1 ≠ 0 := fun b hb =>
   (hc.liveApart.2.2 b (hc.blocksLive b hb)).2.2.1
 
-omit [Kraken.Labels] hc in
+omit [Host] hc in
 /-- A `Vec`'s block, of elements of `size > 0` bytes, has bytes. -/
 theorem vecBlock_pos {hv : VecHdr} {size : Nat} (hs : 0 < size) {c : Region} (hc : c ∈ hv.block size) :
     0 < c.2 := by
@@ -116,7 +116,7 @@ theorem vecBlock_pos {hv : VecHdr} {size : Nat} (hs : 0 < size) {c : Region} (hc
     have : hv.cap.toNat ≠ 0 := fun h0 => hne (BitVec.eq_of_toNat_eq (by simpa using h0))
     exact Nat.mul_pos hs (Nat.pos_of_ne_zero this)
 
-omit [Kraken.Labels] hc in
+omit [Host] hc in
 /-- The state's blocks have bytes. -/
 theorem blockPos : ∀ b ∈ h.blocks, 0 < b.2 := fun b hb => by
   simp only [PsHeap.blocks, List.mem_append] at hb

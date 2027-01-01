@@ -35,7 +35,7 @@ def Pm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
       (g 20).toNat % 16 = 0))
 
 /-- Before the first child's clone: a positive height. -/
-def Pe [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
+def Pe [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ 0 < h ∧ RtOk rt σ0 m0 σ0 d
 

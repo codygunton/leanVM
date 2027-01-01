@@ -99,7 +99,7 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- `x`, `n` words on. -/
-theorem eval_plusN [Kraken.Labels] {E : Env} (h47 : E.vars 47 = BitVec.ofNat 64 a.n) (x : Sym) :
+theorem eval_plusN [Host] {E : Env} (h47 : E.vars 47 = BitVec.ofNat 64 a.n) (x : Sym) :
     (plusN x).eval E = x.eval E + BitVec.ofNat 64 (8 * a.n) := by
   show BinOp.apply .add .W64 (x.eval E) (BinOp.apply .mul .W64 (E.vars 47) (BitVec.ofNat 64 8)) = _
   rw [add64, mul64, h47, ← BitVec.ofNat_mul, Nat.mul_comm]

@@ -42,7 +42,7 @@ namespace Job
 variable (J : Job)
 
 /-- The block's outer memory. -/
-abbrev Out [Kraken.Labels] : BitVec 64 → Prop := Block.Blk.Out shape J
+abbrev Out [Host] : BitVec 64 → Prop := Block.Blk.Out shape J
 
 /-- The rows of the block. -/
 abbrev len : Nat := blen J.a J.t
@@ -95,7 +95,7 @@ def slotG : Nat → Nat
   | 0 => 209 | 1 => 208 | 2 => 207 | 3 => 206 | 4 => 205 | 5 => 115 | 6 => 112 | _ => 114
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- **Every cut's facts**: memory the start's but on the block's stack, the live slots, the direction flag, the
 start's
@@ -248,7 +248,7 @@ def node (n : Nat) : Cut2 :=
   else if n = 53 then cV else if n = 54 then cB else if n = 55 then cW else if n = 56 then cO else cE
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The cuts' facts. -/
 def fact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

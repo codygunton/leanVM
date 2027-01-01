@@ -44,7 +44,7 @@ def PsKept (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (
   (∀ b ∈ σ0.live, b ∈ σ.live) ∧ (∀ p, InRegions (psRegs m0 a) p → d.dmem.get? p = m0.dmem.get? p) ∧ Fresh σ0 m0 σ d
 
 /-- **A leaf leaves the hole alone**: it writes only bytes of its regions, which are data memory. -/
-theorem leaf_hole [Kraken.Labels] {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
+theorem leaf_hole [Host] {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
     (hwf : env.WFRo) (hd : env.mem0 = d.dmem) : HoleKept d d' := by
   intro p _ hn
   rw [← hd] at hn
@@ -55,14 +55,14 @@ theorem leaf_hole [Kraken.Labels] {env : Env} {Sy : SState} {d d' : MachineData}
   cases this
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **An input's byte**: in none of the stack arguments, the result and the `ProverState`'s regions, none of the
 runtime's, off the stack, data memory. -/
 theorem pre_input (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬InRegions (preRs m0 a) p ∧ ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := h.apart p hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No byte is in the scratches of no thread. -/
 theorem no_scratch {sc : Scratches} {p : BitVec 64} : ¬InRegions (sc.regions 0) p := fun ⟨_, hr, _⟩ ↦ by
   simp [Scratches.regions] at hr
@@ -144,12 +144,12 @@ theorem rtAt_entry (h : BalanceEntry rt S σ0 a m0) : RtAt rt σ0 m0 σ0 m0 :=
   ⟨(pre_rt h).2.1, ⟨(pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1, rfl, rfl⟩,
       fun _ h => .inl h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PsKept` at the entry. -/
 theorem psKept_entry : PsKept σ0 m0 a σ0 m0 :=
   ⟨fun _ h => h, fun _ _ => rfl, HoleKept.refl _, fun _ hb hn => absurd hb hn⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`PsKept` across a change of memory** outside the `ProverState` that leaves the hole alone, the live blocks kept
 and each other one new. -/
 theorem PsKept.frame {σ σ' : RtState} {d d' : MachineData} (hk : PsKept σ0 m0 a σ d)

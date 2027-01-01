@@ -47,7 +47,7 @@ theorem combW_eq {fb : BitVec 64} {d : DataMem} {n : ℕ} {acc : ℕ → ℕ →
   rw [← h.p m, ← wordsPoly_combW, wordsPoly_eq_wordsAt]
 
 omit [Host] in
-theorem cbW_eval [Kraken.Labels] {env : Env} {acc : ℕ → ℕ → Ymm} {fb : BitVec 64} (hb : env.base 0 = fb) {m : ℕ}
+theorem cbW_eval [Host] {env : Env} {acc : ℕ → ℕ → Ymm} {fb : BitVec 64} (hb : env.base 0 = fb) {m : ℕ}
     (h : ∀ tt < 5, ∀ w : Fin 4, WordAt env.mem0 (fb + BitVec.ofNat 64 (accOff m tt w)) 8 (acc m tt w).toNat) {q : ℕ} (hq : q < 6) :
     (cbW m q).eval env = combW (acc m) q := by
   have hl : ∀ tt < 5, ∀ w : Fin 4, env.load 0 (accOff m tt w) 8 = acc m tt w := fun tt htt w ↦

@@ -41,7 +41,7 @@ def PartIn (N : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (h : PartHdr) 
 
 /-- **The closure's precondition**, with `S` bytes of stack: the environment at RDI, the tasks in RSI and RDX; the words of the captures, the
 lists, the hints and their names, the constants among `R`; the slots `W`'s; fewer than `2 ^ 32` hints; no block. -/
-structure ClosPre [Kraken.Labels] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
+structure ClosPre [Host] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
   fn : FnPre S R W cs m
   gotStack : ∀ q, scratchRet m S q → GotApart q 1
   block : cs = []
@@ -61,7 +61,7 @@ structure ClosPre [Kraken.Labels] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → 
   wr : ∀ q, y.e.Slots y.start y.stop q → W q
 
 /-- **The closure's postcondition**: each task's part is in its slot; the claim's blocks are the parts'. -/
-def ClosPost [Kraken.Labels] (y : ClosArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
+def ClosPost [Host] (y : ClosArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ hs, cs'.Perm (prevBlocks hs y.start y.stop) ∧ BlocksIn m'.dmem cs' ∧
     cs'.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ ∀ t, y.start ≤ t → t < y.stop →
       PartIn (HintNames m.dmem y.ls y.hp) m'.dmem (y.e.slot t) (hs t) (numberTask (taskHints y.ls t))

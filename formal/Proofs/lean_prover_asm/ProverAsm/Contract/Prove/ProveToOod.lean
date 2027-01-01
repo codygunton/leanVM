@@ -62,13 +62,13 @@ open LeanVM LeanVM.Prover LeanVM.Parameters
 
 /-- **The linked file's part for the run up to the end of the build**, that `LinkOk` does not have: the read-only data
 that the build and a pool's threads read are apart (`BuildLink`), and std's path error is not at the address `0`. -/
-structure BuildRunLink [Kraken.Labels] : Prop where
+structure BuildRunLink [Host] : Prop where
   build : BuildLink
   path : addrOf hrkPathError ≠ 0
 
 /-- **The linked file's part for the run into the commitment**: `BuildRunLink`, and the vtables of the claims' and of `TABLES`' `Once` do not wrap
 around. -/
-structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
+structure ProveLink [Host] : Prop extends BuildRunLink where
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
 
@@ -86,7 +86,7 @@ structure ProveModel {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (R
 
 /-- **The memory that the prover's calls share** in one call of Prove, once `start` has built `TABLES` in the memory
 `d`: `M`, that a call holds at Prove's entry, `TABLES`' buffers, the statics, and `TABLE`'s if it is built (`t`). -/
-abbrev callMem [Kraken.Labels] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
+abbrev callMem [Host] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
     (d : DataMem) : BitVec 64 → Prop :=
   sharedMem tb (withTables M d) t
 

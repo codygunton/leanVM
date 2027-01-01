@@ -41,7 +41,7 @@ def ToEndPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v p : Bit
     len ≤ len' ∧ (reg m' .rax = 0#64 ∨ (reg m' .rax = 1#64 ∧ IoErrOk (reg m' .rdx)))
 
 /-- The entry of a function that reads from the descriptor at `fd` into the `Vec` at `v`. -/
-def ReadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fd v p : BitVec 64) (cap len : Nat)
+def ReadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (fd v p : BitVec 64) (cap len : Nat)
     (m : MachineData) : Prop :=
   CallOk rt S σ (bufBlk p cap) m ∧ IoArgs σ S (bufBlk p cap) v [(fd, 4)] m ∧ VecAt m.dmem v p cap len
 

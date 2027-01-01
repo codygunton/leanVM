@@ -56,7 +56,7 @@ def capOk : SBool :=
 def hsBlk (K : Nat) (p : BitVec 64) : List Region := if K = 0 then [] else [(p, 4 * K)]
 
 /-- **After `malloc(4 K)`** (414): its result (ghost 53), a block unless null. -/
-structure PHsRet [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PHsRet [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   ghosts : ∀ j < 53, g j = g0 j
@@ -66,7 +66,7 @@ structure PHsRet [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List 
   mem : M d.dmem
 
 /-- **At 451**: `hint_streams`' buffer (ghost 53), `4` for no hint, and its capacity `K` (ghost 54). -/
-structure PHs [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PHs [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (hsBlk K (g 53) ++ bl) M g d where
   buf : K = 0 → g 53 = 4#64

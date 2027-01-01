@@ -24,9 +24,9 @@ open ProverAsm.FieldE (mul64 kOf kOf_mul64)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A lane as a word. -/
 theorem lane_ofNat (q : K) : BitVec.ofNat 64 q.lane.toNat = q.lane.toBitVec := by
   rw [show q.lane.toNat = q.lane.toBitVec.toNat from rfl, BitVec.ofNat_toNat, BitVec.setWidth_eq]

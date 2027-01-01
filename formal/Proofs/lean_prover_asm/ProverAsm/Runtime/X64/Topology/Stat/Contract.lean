@@ -76,7 +76,7 @@ def AttrRes [Kraken.Labels] (d : DataMem) (o : BitVec 64) : Prop :=
   WordAt d o 8 0 ∨ WordAt d o 8 1 ∨ (WordAt d o 8 2 ∧ ∃ v, StatErr d v ∧ WordAt d (o + 8#64) 8 v.toNat)
 
 /-- The entry of `metadata` and of `run_with_cstr_allocating::<FileAttr>`: `(out, p, n)` in RDI, RSI, RDX. -/
-def AttrPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
+def AttrPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 176 ∧ CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat
 
 /-- Their return. -/

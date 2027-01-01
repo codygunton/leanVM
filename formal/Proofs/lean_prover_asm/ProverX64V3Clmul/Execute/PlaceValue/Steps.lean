@@ -52,7 +52,7 @@ theorem alloc_stop : ∀ cc : Fin 8,
 
 omit [Host] in
 /-- RDI at `handle_error`. -/
-theorem stop_rdi [Kraken.Labels] {E : Env} {S : SState} {d : MachineData} {i j : Nat} {S0 : SState} {cs : List (SBool × Bool)} {ls : List Leaf}
+theorem stop_rdi [Host] {E : Env} {S : SState} {d : MachineData} {i j : Nat} {S0 : SState} {cs : List (SBool × Bool)} {ls : List Leaf}
     (hm : Match E S d) (h : ((run code (jumpTable code) cuts i S0).getD []).all alignLeaf = true)
     (hw : run code (jumpTable code) cuts i S0 = some (⟨cs, S, .call handleErrorLabel j⟩ :: ls)) : reg d .rdi ≠ 0 := by
   rw [hw] at h

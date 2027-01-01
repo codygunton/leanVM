@@ -38,7 +38,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
   {S lo R : Nat}
 
 theorem calm_area (hF : HostFacts G C) {q : BitVec 64} (h : Area q) : Calm q :=

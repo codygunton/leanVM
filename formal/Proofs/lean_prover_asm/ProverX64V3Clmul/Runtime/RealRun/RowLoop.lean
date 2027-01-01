@@ -179,7 +179,7 @@ theorem rowVal_data {s : Stop} (hf : fits s.dataRegions = true) (X : RowCtx) (h 
     rowVal s.data.dmem X.wp X.tp X.P X.W8 h = rowValS s X h := by
   simp only [rowVal, rowValS, dotBaseYmm, sums_eq, weightsAt_data hf, ksRow_data hf]
 
-theorem eAtE_of [Kraken.Labels] {s : Stop} {a : BitVec 64} {e : E} (h : eAtEB s a e = true) : EAt s.data.dmem a e := by
+theorem eAtE_of [Host] {s : Stop} {a : BitVec 64} {e : E} (h : eAtEB s a e = true) : EAt s.data.dmem a e := by
   simp only [eAtEB, Bool.and_eq_true] at h
   exact ⟨wordAt_of h.1.1, wordAt_of h.1.2, wordAt_of h.2⟩
 
@@ -271,20 +271,20 @@ theorem sameOutside_f {s0 s : Stop} {R : List (BitVec 64 × Nat)} (h : sameOutsi
     · simp only [not_exists, not_and, Bool.not_eq_true] at hex'
       rw [byteAt_none hex']
 
-theorem rowBase_of [Kraken.Labels] {s1 s : Stop} {X : RowCtx} (h : rowBaseB s1 s X = true) : RowBase X s1.data s.data := by
+theorem rowBase_of [Host] {s1 s : Stop} {X : RowCtx} (h : rowBaseB s1 s X = true) : RowBase X s1.data s.data := by
   simp only [rowBaseB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨⟨hr, hx⟩, hdf⟩, hk⟩, hs⟩ := h
   refine ⟨fun r hr' ↦ hr r hr', hx, by simpa [Stop.df_data] using hdf, kept_of hk, ?_⟩
   intro p hp
   exact sameOutside_f hs p fun ⟨r, hr', hin⟩ ↦ hp (by rw [List.mem_singleton.mp hr'] at hin; exact hin)
 
-theorem rowPre_of [Kraken.Labels] {s1 : Stop} (h : rowPreB s1 = true) : RowPre (rowCtxOf s1) s1.data := by
+theorem rowPre_of [Host] {s1 : Stop} (h : rowPreB s1 = true) : RowPre (rowCtxOf s1) s1.data := by
   simp only [rowPreB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, mappedAt_of h8, noWrap_of h9, mappedAt_of h10, noWrap_of h11, mappedAt_of h12, noWrap_of h13,
     apart_of h14, apart_of h15⟩
 
-theorem doneRowsOf [Kraken.Labels] {s1 s : Stop} {X : RowCtx} {h : Nat} (hf1 : fits s1.dataRegions = true) (hr : doneRowsB s1 s X h = true) :
+theorem doneRowsOf [Host] {s1 s : Stop} {X : RowCtx} {h : Nat} (hf1 : fits s1.dataRegions = true) (hr : doneRowsB s1 s X h = true) :
     ∀ x < h, EAt s.data.dmem (X.buf + BitVec.ofNat 64 (24 * x)) (rowVal s1.data.dmem X.wp X.tp X.P X.W8 x) := by
   intro x hx
   rw [rowVal_data hf1]

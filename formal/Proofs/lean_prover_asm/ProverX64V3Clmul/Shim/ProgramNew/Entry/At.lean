@@ -34,13 +34,13 @@ set_option linter.unusedSectionVars false
 abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 fsz labs
 
 /-- The entry's regions, as `ProgramNewPre` names them. -/
-def entryRs [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def entryRs [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 216), (reg m0 .rsi, 128),
     (gotAddr "calloc", 8), (gotAddr "malloc", 8), (gotAddr "free", 8), (gotAddr "memcpy", 8),
     (gotAddr "memmove", 8), (addrOf gPowTablesLabel, 56), (addrOf ".LJTI188_0", 24),
     (addrOf ".LJTI188_1", 24)]
 
-theorem entry_regions [Kraken.Labels] {m0 : MachineData} : entry.regions (g0 m0) = entryRs m0 := rfl
+theorem entry_regions [Host] {m0 : MachineData} : entry.regions (g0 m0) = entryRs m0 := rfl
 
 /-- Two ranges apart, when no byte of the first is in the second. -/
 theorem apart_of_notIn {x y : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m) (hy : NoWrap y m)
@@ -55,7 +55,7 @@ theorem apart_of_regions {x y : BitVec 64} {n m : Nat} {rs : List (BitVec 64 × 
     h _ ⟨_, List.mem_singleton_self _, Iv.inRange_self hx hi⟩ ⟨_, hmem, hin⟩
 
 /-- A range apart from the runtime's GOT slots is apart from slot `l`. -/
-theorem apart_got [Kraken.Labels] {a : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap a n)
+theorem apart_got [Host] {a : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap a n)
     (hg : GotApart a n) {l : Label} (hl : l ∈ runtimeSyms) : Apart (gotAddr l) 8 a n :=
   apart_of_notIn (by decide) hn hnw fun i hi => hg l hl i hi
 
@@ -217,7 +217,7 @@ theorem tables_apart (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {r : 
     exact (apart_of_regions (by decide) (by decide) hnw hT.2.1.1 hap List.mem_cons_self).symm
 
 /-- An entry region, its size positive. -/
-theorem entryRs_pos {r : Nat} {b : BitVec 64} {n : Nat} [Kraken.Labels]
+theorem entryRs_pos {r : Nat} {b : BitVec 64} {n : Nat} [Host]
     (h : (entryRs m0)[r]? = some (b, n)) : 0 < n := by
   have hr11 : r < 11 := by
     by_contra h11

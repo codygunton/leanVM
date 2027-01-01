@@ -116,7 +116,7 @@ public section
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {E : Env} {n t : Nat}
+variable [Host] {E : Env} {n t : Nat}
 
 theorem tasks2_eval (h : E.vars 183 = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 61) : tasks2.eval E = BitVec.ofNat 64 (nT n) :=
     by

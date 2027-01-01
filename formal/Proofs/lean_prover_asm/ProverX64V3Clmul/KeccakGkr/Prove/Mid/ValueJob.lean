@@ -83,7 +83,7 @@ def F192W (d : DataMem) (a : BitVec 64) (x : F192) : Prop :=
 
 /-- **The bytes the job reads**: the pointer chain's words, `WORKER_ID`'s `tls_index`
 (`WORKER_ID@TLSLD`, the closure's `leaq`), `eq`'s and `sums`' entries. -/
-def VRd [Kraken.Labels] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
+def VRd [Host] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
   InRange E.env 16 p ∨ InRange E.view 24 p ∨ InRange E.run 24 p ∨ InRange E.foldRef 8 p ∨
     InRange E.fold 32 p ∨ InRange E.chunkP 8 p ∨ InRange E.ai 24 p ∨
     InRange (addrOf workerIdTlsIndex) 16 p ∨ InRange E.eq (24 * M.eqLen) p ∨
@@ -95,13 +95,13 @@ def VJ [Kraken.Labels] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
 
 /-- The job's bytes and `WORKER_ID`'s cell, which the trampoline also reads: the bytes its contract
 keeps off its stack and the runtime. -/
-def VJc [Kraken.Labels] (E : VEnv) (M : VModel) (cell : BitVec 64) (p : BitVec 64) : Prop :=
+def VJc [Host] (E : VEnv) (M : VModel) (cell : BitVec 64) (p : BitVec 64) : Prop :=
   VJ E M p ∨ InRange cell 8 p
 
 /-- **The job's invariant**, the `tls_index`'s offset word `dtp`: memory holds the pointer chain,
 the `tls_index`, `eq`'s and `sums`' entries; the regions do not wrap around; the accumulators are
 data memory apart from the bytes the job reads; each task's steps have their entries in both tables. -/
-structure VInv [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) (d : DataMem) : Prop where
+structure VInv [Host] (dtp : Nat) (E : VEnv) (M : VModel) (d : DataMem) : Prop where
   env : WordsAt d E.env 2 fun j ↦ [E.view, E.run].getD j 0
   view : WordsAt d E.view 3 fun j ↦ [E.slots, 1#64, BitVec.ofNat 64 M.T].getD j 0
   run : WordAt d (E.run + 16#64) 8 E.foldRef.toNat ∧ Mapped d E.run 24
@@ -123,7 +123,7 @@ structure VInv [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) (d : DataMem)
 
 /-- The invariant states `WORKER_ID`'s `tls_index` as `WorkerTls` has it, for the dispatch's offset
 word. -/
-theorem VInv.workerTls [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {E : VEnv}
+theorem VInv.workerTls [Host] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {E : VEnv}
     {M : VModel} {d : DataMem} (h : VInv X.dtp E M d) : WorkerTls (VJ E M) d X :=
   ⟨h.tls.1, h.noWrap.2.2.2.2.2.2.2.1, h.tls.2, fun _ hi ↦
     .inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (inRange_of_lt _ hi))))))))) ⟩
@@ -131,7 +131,7 @@ theorem VInv.workerTls [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {
 /-! ## The contract -/
 
 /-- The job: the closure on the environment, `tasks` tasks. -/
-def vJob [Kraken.Labels] (E : VEnv) (M : VModel) : Job :=
+def vJob [Host] (E : VEnv) (M : VModel) : Job :=
   ⟨E.env, addrOf vVt, M.tasks, Kraken.label! vTramp⟩
 
 /-- The job's effect: `vEff` on the `T` accumulators with the tasks' values. -/
@@ -168,7 +168,7 @@ theorem vEff_kept (E : VEnv) (M : VModel) (c : Claim) (d : DataMem) :
     Kept d (vEffJ E M c d) := kept_vEff _ _ _ _ _
 
 /-- What a claim writes depends only on its accumulator's bytes. -/
-theorem vEff_reads [Kraken.Labels] (E : VEnv) (M : VModel) (c : Claim) {d d' : DataMem}
+theorem vEff_reads [Host] (E : VEnv) (M : VModel) (c : Claim) {d d' : DataMem}
     (h : ∀ p, vR E M c p ∨ vW E M c p → d.get? p = d'.get? p) {p : BitVec 64} (hp : vW E M c p) :
     (vEffJ E M c d).get? p = (vEffJ E M c d').get? p := by
   obtain ⟨hc, hp⟩ := hp
@@ -189,7 +189,7 @@ theorem vEff_reads [Kraken.Labels] (E : VEnv) (M : VModel) (c : Claim) {d d' : D
   rw [get?_slotWrite_in _ _ _ _ hi, get?_slotWrite_in _ _ _ _ hi]
 
 /-- **The claims' footprints**, for `WORKER_ID`'s cell apart from the job's bytes. -/
-theorem vConfined [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64}
+theorem vConfined [Host] {E : VEnv} {M : VModel} {cell : BitVec 64}
     (hnw : NoWrap E.slots (128 * M.T))
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) :
     Confined (vEffJ E M) (vW E M) (vR E M) cell :=
@@ -198,14 +198,14 @@ theorem vConfined [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64}
 
 /-- **No race**: concurrent claims write their own workers' accumulators, apart from each other and
 from the bytes the job reads. -/
-theorem vNoRace [Kraken.Labels] {E : VEnv} {M : VModel} (hnw : NoWrap E.slots (128 * M.T))
+theorem vNoRace [Host] {E : VEnv} {M : VModel} (hnw : NoWrap E.slots (128 * M.T))
     (hap : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p) :
     RaceFree (vW E M) (vR E M) (fun _ ↦ False) := fun _ _ hcc p ⟨hc, hs⟩ h' ↦
   h'.elim (fun hr ↦ hap p (slotByte_inRange hnw hc hs) hr)
     fun ⟨hc', hs'⟩ ↦ slot_apart hnw hc hc' hcc.1 hs hs'
 
 /-- **The invariant needs only the bytes the job reads**, and that the accumulators are data memory. -/
-theorem VInv.of_rd [Kraken.Labels] {dtp : Nat} {E : VEnv} {M : VModel} {d d' : DataMem} (hI : VInv dtp E M d)
+theorem VInv.of_rd [Host] {dtp : Nat} {E : VEnv} {M : VModel} {d d' : DataMem} (hI : VInv dtp E M d)
     (hag : ∀ p, VRd E M p → d'.get? p = d.get? p) (hm : Mapped d' E.slots (128 * M.T)) : VInv dtp E M d' := by
   -- A word inside a region of read bytes reads the same.
   have hW : ∀ {a : BitVec 64} {n o v : Nat}, (∀ i < n, VRd E M (a + BitVec.ofNat 64 i)) →
@@ -250,13 +250,13 @@ theorem VInv.of_rd [Kraken.Labels] {dtp : Nat} {E : VEnv} {M : VModel} {d d' : D
     exact hW rSums (by omega) h
 
 /-- **The invariant reads no accumulator.** -/
-theorem vInvFrame [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) :
+theorem vInvFrame [Host] (dtp : Nat) (E : VEnv) (M : VModel) :
     InvFrame (VInv dtp E M) (vW E M) := fun _ _ hI hk hs ↦
   hI.of_rd (fun p hp ↦ hs p fun ⟨_, hc, hsl⟩ ↦ hI.slotsApart p (slotByte_inRange hI.noWrap.2.2.2.2.2.2.2.2.2.2 hc hsl) hp)
     fun i hi ↦ hk _ (hI.slotsMapped i hi)
 
 /-- **Concurrent claims commute.** -/
-theorem vCommute [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64}
+theorem vCommute [Host] {E : VEnv} {M : VModel} {cell : BitVec 64}
     (hnw : NoWrap E.slots (128 * M.T))
     (hap : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p)
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) : CommuteUpTo Eq (vEffJ E M) :=
@@ -267,7 +267,7 @@ apart from the bytes the job reads (as the invariant has them), and `WORKER_ID`'
 the job's bytes: equality as the renaming (no block allocated), no heap, the footprints `vW`, `vR`,
 the invariant's frame, no readiness (`True`), no thread-local memory, no race and no atomic word,
 the claims' commutation. -/
-theorem vRaceFree [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64} (dtp : Nat)
+theorem vRaceFree [Host] {E : VEnv} {M : VModel} {cell : BitVec 64} (dtp : Nat)
     (hnw : NoWrap E.slots (128 * M.T)) (hap : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p)
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) :
     UpToBlocks (vEffJ E M) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧

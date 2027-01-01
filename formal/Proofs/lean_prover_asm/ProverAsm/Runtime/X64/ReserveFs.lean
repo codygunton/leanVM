@@ -79,7 +79,7 @@ def ncapFsS : Sym := .ite (.not (.cmp .ult .W64 m1S (.lit 9))) m1S (.lit 8)
 end
 
 /-- **The new capacity** is at least `len + additional` (which does not overflow) and 8. -/
-theorem ncapFs_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncapFs_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapFsS.eval env).toNat ∧
       8 ≤ (ncapFsS.eval env).toNat := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by
@@ -107,7 +107,7 @@ theorem ncapFs_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
     omega
 
 /-- **The new capacity is at most `newCap`'s** (the word at region 1 the capacity). -/
-theorem ncapFs_le [Kraken.Labels] {env : Env} :
+theorem ncapFs_le [Host] {env : Env} :
     (ncapFsS.eval env).toNat ≤ Reserve.newCap (env.vars 4).toNat (env.vars 3).toNat (env.load 1 0 8).toNat 1 := by
   have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
       !(sumS.eval env) == (dblS.eval env)) = true then sumS.eval env else dblS.eval env := by
@@ -181,7 +181,7 @@ theorem ReserveGrowSpec.full [Host] {rt : Runtime} {S : Nat} (h : ReserveGrowSpe
   (h True σ v m hm fun _ => ⟨h1, h2⟩).mono fun _ hs => hs.imp_right fun hs => hs.2 trivial
 
 /-- **Why `do_reserve_and_handle` stops**: a failed allocation, or a `Vec` of `2^63` bytes or more. -/
-def GrowStop [Kraken.Labels] (Full : Prop) (N : Nat) (st : MachineState) : Prop :=
+def GrowStop [Host] (Full : Prop) (N : Nat) (st : MachineState) : Prop :=
   AtStop st ∧ ((Full ∧ FailStop st) ∨ 2 ^ 63 ≤ N)
 
 end

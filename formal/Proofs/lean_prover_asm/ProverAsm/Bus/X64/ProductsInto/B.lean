@@ -37,7 +37,7 @@ def tblConst (i : Nat) : BitVec 64 :=
 /-- **The tail's product**: in an environment whose region 5 holds the limbs of `x 0 … x 3` and
 whose ghosts 30 to 33 are the table's words, the body's write at offset `8k` of region 6 is limb
 `k` of `(x 0 · x 1) · (x 2 · x 3)`. -/
-def TailMulEq [Kraken.Labels] : Prop :=
+def TailMulEq [Host] : Prop :=
   ∀ (env : Env) (x : Fin 4 → E),
     (∀ (e : Fin 4) (k : Fin 3), env.load 5 (24 * e.1 + 8 * k.1) 8 = limbW (x e) k) →
     (∀ i < 4, env.vars (30 + i) = tblConst i) →

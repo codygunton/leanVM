@@ -42,7 +42,7 @@ abbrev pu : List (Reg64 × Nat) :=
   [(.rbx, 784), (.r12, 792), (.r13, 800), (.r14, 808), (.r15, 816), (.rbp, 824)]
 
 /-- **The entry.** -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
   call : CallPre rt S σ0 m0
   keys : TopoKeys S σ0 tb m0
 
@@ -54,7 +54,7 @@ def WrC [Kraken.Labels] (S : Nat) (tb : BitVec 64) (m0 : MachineData) (p : BitVe
 def Stat [Kraken.Labels] (p : BitVec 64) : Prop := ∃ r ∈ getrandomStatics, InRange r.1 r.2 p
 
 /-- **The state between two walks**, RSP `d` above the frame's base. -/
-structure Cr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Cr [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (d : Nat) (σ : RtState) (L : List Blk) (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   body : Body rt σ0 [] (WrC S tb m0) R m0 σ L m
   fr : Fr fsz d ex pu [] m0 m
@@ -102,7 +102,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)}
 
 /-! ## The entry's facts -/
@@ -118,7 +118,7 @@ theorem Ent.std (he : Ent rt S σ0 tb m0) :
 
 theorem Ent.img (he : Ent rt S σ0 tb m0) : TopoImage S σ0 tb m0 := he.keys.2.2.2.2.2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_blk (p : BitVec 64) : InBlks [] p → ¬ scratchRet m0 S p := fun h ↦ absurd h not_inBlks_nil
 
 theorem statx_std : (addrOf statxStateLabel, 1) ∈ stdStatics tb := by simp [stdStatics]
@@ -166,7 +166,7 @@ theorem Ent.wr (he : Ent rt S σ0 tb m0) : WrOk σ0 [] m0 (WrC S tb m0) := by
     · exact hk.2.2.1 l hl i hi hp
     · exact hgw r hr l hl i hi hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One more kept word that the writes miss. -/
 theorem missOk_add {o : Nat} {x : BitVec 64} {ex : List (Nat × BitVec 64)} {lim : List (Nat × Nat × Nat)}
     (h : missOk (kept ex) lim = true) (ho : missOk [o] lim = true) : missOk (kept ((o, x) :: ex)) lim = true := by
@@ -185,7 +185,7 @@ theorem Ent.stat_still (he : Ent rt S σ0 tb m0) {p : BitVec 64} (hp : Stat p) :
   exact ⟨fun h' ↦ h'.elim (h.2.2 i hi).2 fun h' ↦ h'.elim (not_isNone_of_isSome (h.1 i hi)) not_inBlks_nil,
     (h.2.2 i hi).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `i`th byte of a short range is in it. -/
 theorem inRange_small {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 8) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
@@ -468,7 +468,7 @@ end
 /-! ## A call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)} {G : BitVec 64 → Prop}
 
 /-- The state with other registers and flags. -/
@@ -550,7 +550,7 @@ theorem Cr.wr {cl : List Reg64} {d : Nat} {p : BitVec 64} {n : Nat} (h : Cr rt S
   rw [addr_add] at hp
   exact zone_off_stack he.pre no_blk (frame_scr he.stk hS (by omega)) (h.body.zone _ ⟨_, hb, hp⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two pieces of the frame with no byte in common. -/
 theorem frame_miss (h0 : StackOk m0 S) (hF : fsz ≤ S) {a n o : Nat} (hn : 0 < n) (ha : a + n ≤ fsz + 8)
     (ho : o < fsz + 8) (h : o < a ∨ a + n ≤ o) :

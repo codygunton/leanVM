@@ -62,7 +62,7 @@ def gE [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineD
   else 0
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (g : Nat → BitVec 64) :
+structure Gh [Host] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (g : Nat → BitVec 64) :
     Prop where
   base : g 17 = c.R - 8#64
   sa : g 20 = c.sa

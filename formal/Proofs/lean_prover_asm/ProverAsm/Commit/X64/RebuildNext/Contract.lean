@@ -124,7 +124,7 @@ def NextMem (a : NextArgs) (x : BitVec 64) : Prop :=
   InRange a.out 48 x ∨ InRange a.it 16 x ∨ InRange a.pn 8 x
 
 /-- `next`'s entry state, with `S` bytes of stack. -/
-def NextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m : MachineData) : Prop :=
+def NextPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ reg m .rdi = a.out ∧ reg m .rsi = a.it ∧ Mapped m.dmem a.out 48 ∧
     UsizeAt m.dmem a.it a.p.toNat ∧ UsizeAt m.dmem (off a.it 8) a.subs.length ∧
     UsizeAt m.dmem (off a.it 16) a.pg.toNat ∧ UsizeAt m.dmem (off a.it 24) a.pn.toNat ∧
@@ -139,7 +139,7 @@ def NextNone [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextAr
 
 /-- `next`'s return with an item, the run of `r` elements: the item, its group rows in the fresh block at `q`, the rest
 of `subs` in the iterator, the counter. -/
-def NextSome [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m' : MachineData) (r : Nat)
+def NextSome [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m' : MachineData) (r : Nat)
     (σ' : RtState) (q : BitVec 64) : Prop :=
   IsRun a.g a.subs r ∧ RtPost rt S σ σ' (NextMem a) m m' ∧ NoGift σ σ' m ∧ σ'.live = (q, 8 * r) :: σ.live ∧
     Fresh S σ σ' m m' q (8 * r) ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
@@ -150,7 +150,7 @@ def NextSome [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextAr
     UsizeAt m'.dmem a.pn (a.n0 + r) ∧ UsizesAt m'.dmem q ((a.subs.take r).map (· % 2 ^ a.g))
 
 /-- `next`'s return. -/
-def NextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m' : MachineData) : Prop :=
+def NextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m' : MachineData) : Prop :=
   m'.df = false ∧ ((a.subs = [] ∧ NextNone rt S σ a m m') ∨
     ∃ r σ' q, NextSome rt S σ a m m' r σ' q)
 

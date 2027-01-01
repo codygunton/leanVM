@@ -153,7 +153,7 @@ theorem pairsKey_sound : ∀ {P : List Piece}, WordsOne P → pairsKey P = true 
 theorem WordsOne.filter {P : List Piece} (H : WordsOne P) (f : Piece → Bool) : WordsOne (P.filter f) :=
   fun p hp q hq ↦ H p (List.mem_filter.mp hp).1 q (List.mem_filter.mp hq).1
 
-theorem splitCheck_sound [Kraken.Labels] : ∀ {n : Nat} {P : List Piece}, WordsOne P → splitCheck n P = true → Consistent P
+theorem splitCheck_sound [Host] : ∀ {n : Nat} {P : List Piece}, WordsOne P → splitCheck n P = true → Consistent P
   | 0, _, H, h => checkPairs_sound (pairsKey_sound H h)
   | n + 1, P, H, h => fun p hp q hq ↦ by
     obtain ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
@@ -164,7 +164,7 @@ theorem splitCheck_sound [Kraken.Labels] : ∀ {n : Nat} {P : List Piece}, Words
       | false => exact splitCheck_sound (H.filter _) h2 p (List.mem_filter.mpr ⟨hp, by rw [hc]; rfl⟩) q (List.mem_filter.mpr ⟨hq, by rw [← hb, hc]; rfl⟩)
     · exact agrees_of_key he
 
-theorem consistent_of_split [Kraken.Labels] {n : Nat} {P : List Piece} (H : WordsOne P) (h : splitAll n P = true) : Consistent P := by
+theorem consistent_of_split [Host] {n : Nat} {P : List Piece} (H : WordsOne P) (h : splitAll n P = true) : Consistent P := by
   intro p hp q hq
   by_cases he : labelKey p.label = labelKey q.label
   · have hb : pieceBit p = pieceBit q := congrArg (Nat.mod · 65537) he

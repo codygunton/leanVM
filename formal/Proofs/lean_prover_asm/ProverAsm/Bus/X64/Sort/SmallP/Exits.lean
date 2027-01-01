@@ -38,7 +38,7 @@ theorem el0 (b : BitVec 64) : el b 0 = b := BitVec.add_zero b
 theorem el_el (b : BitVec 64) (o j : Nat) : el (el b o) j = el b (o + j) := el_add b o j
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
   show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _

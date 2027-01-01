@@ -47,7 +47,7 @@ theorem ofNat_toNat_u64 (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := b
 /-! ## The entry's cut -/
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem entry_regions (c : Call) :
     entry0.regions (entryG c.m0 fsz labs) =

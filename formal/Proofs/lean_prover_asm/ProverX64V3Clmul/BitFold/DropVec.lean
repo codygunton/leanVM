@@ -40,7 +40,7 @@ def ElemV.blocks (e : ElemV) : List Blk := vb e.tab ++ vb e.nib
 
 /-- **The drop's precondition**: `VecPre` for the blocks the `BitFold`s free, and each one's vectors'
 words. -/
-structure ElemPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure ElemPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (es : Nat → ElemV) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ (es i).blocks) m where
   elems : ∀ i < lenBV.toNat, VecAt m.dmem (sb L p i) 0 (es i).tab ∧ VecAt m.dmem (sb L p i) 24 (es i).nib

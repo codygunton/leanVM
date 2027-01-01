@@ -49,11 +49,11 @@ def poolPieces : List FmtPiece :=
     114, 107, 101, 114, 32], .arg, .lit [58, 32], .arg, .lit [10]]
 
 /-- The message's arguments, from the state at `721`. -/
-def poolArgs [Kraken.Labels] (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : List Arg :=
+def poolArgs [Host] (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : List Arg :=
   [usizeArg (rspOf m + 40#64), errorArg (rspOf m + 48#64) (reg m .r14) cst]
 
 /-- **The message.** -/
-def poolMessage [Kraken.Labels] (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : Message :=
+def poolMessage [Host] (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : Message :=
   message (addrOf poolTemplateLabel) (rspOf m + 240#64) poolPieces (poolArgs m cst)
 
 /-- **The message's constants** in the memory, which neither the closure's frame nor `__eprint` writes. -/
@@ -70,7 +70,7 @@ variable [Host] {rt : Runtime} {S S0 S1 Sa k ke kf ks ka ki kn kg kp : Nat} {σ 
   {cst : List (BitVec 64 × List UInt8)}
 
 omit [Host] in
-theorem poolShape {A : BitVec 64} (h : A.toNat % 2 = 0) [Kraken.Labels] : Shape A poolPieces (poolArgs m cst) :=
+theorem poolShape {A : BitVec 64} (h : A.toNat % 2 = 0) [Host] : Shape A poolPieces (poolArgs m cst) :=
   ⟨by decide, Nat.le_refl 2, h⟩
 
 /-- **The closure calls `__eprint` in `EprintPre`** for the message. -/
@@ -197,7 +197,7 @@ private theorem to_abort (hp : NativeRustcX64.Placed code k) {m1 : MachineData} 
   exact .done _ g.2.2.1
 
 omit [Host] in
-private theorem args_even [Kraken.Labels] (h : Site rt S σ tb 272 m) : (rspOf m + 240#64).toNat % 2 = 0 := by
+private theorem args_even [Host] (h : Site rt S σ tb 272 m) : (rspOf m + 240#64).toNat % 2 = 0 := by
   have h1 := h.align
   have h2 := h.room
   unfold NoWrap at h2

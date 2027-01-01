@@ -94,7 +94,7 @@ def vr (cap : Nat) (p : BitVec 64) (n : Nat) : Nat → BitVec 64
   | _ => BitVec.ofNat 64 n
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap n : Nat)
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap n : Nat)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 (bufBlk p cap) m0
   vc : CallerBytes σ0 S m0 (reg m0 .rdi) 24
@@ -103,7 +103,7 @@ structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : Bi
   lt : n + 1 < 2 ^ 63
 
 /-- **A state of the body**, holding the blocks `L`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat) (R : List Blk)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 (bufBlk p cap) (Wr S [] m0) R m0 σ L m
   rsp : reg m .rsp = frm 64 m0 + BitVec.ofNat 64 8
@@ -127,10 +127,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {p : BitVec 64} {cap n : Nat}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {p : BitVec 64} {cap n : Nat}
   {R L : List Blk} {m0 m m1 m2 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk_pos (h : cap ≠ 0) : bufBlk p cap = [(p, cap)] := ite_eq_right h
 
 /-- The block, live. -/
@@ -184,7 +184,7 @@ theorem Entry.vec_at (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
   exact ⟨hf.rs_word hB hr (o := 0) (by simp) (at0 h1), hf.rs_word hB hr (o := 8) (by simp) h2,
     hf.rs_word hB hr (o := 16) (by simp) h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The places of the saved registers. -/
 theorem saves_off {q : Nat × BitVec 64} (hq : q ∈ saves m0) : 32 ≤ q.1 ∧ q.1 + 8 ≤ 72 := by
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq

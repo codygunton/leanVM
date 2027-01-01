@@ -80,7 +80,7 @@ structure F1Ctx [Host] (X : Px f1Fx) (t : WalkState GPow) (L : Nat) (hm : MemHdr
 abbrev f1B [Host] (X : Px f1Fx) (L N : Nat) : List Region := [(X.g0 90, 32 * L), (X.g0 65, 8 * N)]
 
 /-- **The cells copied**: iteration 1's cursors, the first `j` cells of `frame1`. -/
-def F1D [Kraken.Labels] (c : Ctx) (t : WalkState GPow) (N j : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
+def F1D [Host] (c : Ctx) (t : WalkState GPow) (N j : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   Fill (g 65) (curs c t) N d ∧ ∀ i < j, CellAt d (g 90 + BitVec.ofNat 64 (32 * i)) (t.1.cells (t.2.1.fp + i))
 
 /-- **The loop's ghosts** at cell `j`. -/
@@ -131,7 +131,7 @@ theorem f1_copy : ∀ T ∈ [wZc.S0, wZc.S1], ∀ m < 4, ∀ i < 8,
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env} {x y : Sym} {a b : Nat} {r : Bool}
+variable [Host] {E : Env} {x y : Sym} {a b : Nat} {r : Bool}
 
 /-- `≤` in 32 bits. -/
 theorem le32 (hx : x.eval E = BitVec.ofNat 64 a) (hy : y.eval E = BitVec.ofNat 64 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32)

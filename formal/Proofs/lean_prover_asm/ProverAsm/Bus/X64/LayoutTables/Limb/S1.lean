@@ -53,7 +53,7 @@ theorem gk_hmal {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitV
   rcases h with ⟨-, hF⟩ | ⟨-, hF⟩ <;> exact hF.2.1
 
 omit [Host] in
-theorem lit_toNat [Kraken.Labels] {env : Env} {x : Nat} (hx : x < 2 ^ 64) : ((Sym.lit x).eval env).toNat = x := by
+theorem lit_toNat [Host] {env : Env} {x : Nat} (hx : x < 2 ^ 64) : ((Sym.lit x).eval env).toNat = x := by
   show (BitVec.ofNat 64 x).toNat = x
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx]
 

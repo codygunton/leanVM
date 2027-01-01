@@ -27,7 +27,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The template: the 200 bytes at the entry's RDI. -/
 def tplOf (m0 : MachineData) : KeccakState := lanesOf (bytesOf m0.dmem (reg m0 .rdi) 200)

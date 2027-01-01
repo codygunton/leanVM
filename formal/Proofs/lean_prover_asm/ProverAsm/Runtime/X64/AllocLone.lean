@@ -41,7 +41,7 @@ structure LonePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R W 
 abbrev LoneWr (S : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Prop := W p ∨ scratchRet m0 S p
 
 /-- **A state `m` of the function** entered at `m0`, which holds the blocks `bs`. -/
-structure LoneAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (cs K : List Blk) (m0 : MachineData)
+structure LoneAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (cs K : List Blk) (m0 : MachineData)
     (σ : RtState) (bs : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 cs (LoneWr S W m0) K m0 σ bs m
   live : σ.live.Perm (bs ++ K)

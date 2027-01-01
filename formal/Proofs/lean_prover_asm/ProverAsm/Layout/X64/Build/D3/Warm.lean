@@ -33,7 +33,7 @@ set_option Elab.async false
 def HeadW (F it q : BitVec 64) : Prop := q = it ∨ ∃ w ∈ headR, InRange (F + BitVec.ofNat 64 w.1) w.2 q
 
 /-- **`x` is `e`'s memory with the head's bytes as at `s`.** -/
-structure BackAt [Kraken.Labels] (F it : BitVec 64) (s e x : DataMem) : Prop where
+structure BackAt [Host] (F it : BitVec 64) (s e x : DataMem) : Prop where
   head : ∀ q, HeadW F it q → x.get? q = s.get? q
   off : ∀ q, ¬ HeadW F it q → x.get? q = e.get? q
 
@@ -41,7 +41,7 @@ end
 
 public section
 
-theorem exists_back [Kraken.Labels] (F it : BitVec 64) (s e : DataMem) : ∃ x, BackAt F it s e x := by
+theorem exists_back [Host] (F it : BitVec 64) (s e : DataMem) : ∃ x, BackAt F it s e x := by
   classical
   obtain ⟨x, h⟩ := ProverAsm.Runtime.exists_mem fun q ↦ if HeadW F it q then s.get? q else e.get? q
   exact ⟨x, fun q hq ↦ (h q).trans (ite_eq_left hq), fun q hq ↦ (h q).trans (ite_eq_right hq)⟩
@@ -91,7 +91,7 @@ theorem headW_firm (hq : HeadW (rspOf m0) (tb + addrOf inTaskDtpoffLabel) q) :
     omega
 
 omit [Host] in
-theorem firm_kept [Kraken.Labels] {it : BitVec 64} (hq : Fragment.InFrag m0 2888 q ∨ InRange it 1 q) :
+theorem firm_kept [Host] {it : BitVec 64} (hq : Fragment.InFrag m0 2888 q ∨ InRange it 1 q) :
     InRegions (keptRegions it m0) q := by
   rcases hq with hq | hq
   · exact ⟨(rspOf m0 - BitVec.ofNat 64 8, 2896), by simp [keptRegions, buildRegions], hq⟩

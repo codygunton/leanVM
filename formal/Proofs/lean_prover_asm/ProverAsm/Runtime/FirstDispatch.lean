@@ -134,7 +134,7 @@ theorem cellsGot_of_poolInit [Kraken.Labels] {S T off : Nat} {σ σ' : RtState}
 scratch at `tb`'s `SCRATCH` holding `line0`, apart from its cell, and worker `i > 0` has the fresh
 scratch of `WorkersFresh`; the threads are those that the setup's end names (`hthr`). The dispatcher's cell and `WORKER_ID`
 word are none of the runtime's at the call, nor given (`G`), and in no block live after it (`hapart`, `hword`, `hlive`). -/
-theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState}
+theorem tlsScratch_of_poolInit [Host] {rt : Runtime} {S T off : Nat} {σ σ' : RtState}
     {p wp tb : BitVec 64} {tbs : Nat → BitVec 64} {m m' : MachineData} {line0 : BitVec 64 × Nat} {G : BitVec 64 → Prop}
     (hpost : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' G m m')
     (hthr : ∀ i < T, σ'.tls i = if i = 0 then tb else tbs i) (hkl : KeepsLive σ σ')
@@ -249,7 +249,7 @@ holds `0` when the setup is called (`WORKER_ID`'s const initializer, `crates/pro
 word in the pinned asm; only `worker_main` sets it, and the dispatcher is no pool worker). The setup changes only what it is
 given (`G`: `POOL`'s 16 bytes and std's statics), the runtime's memory, the scratch stack and unmapped memory (`RtPost`, from
 the entry's state with the threads that the setup names, as `PoolInitSpec` states it), so the word still holds `0`. -/
-theorem workerId_of_poolInit [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState}
+theorem workerId_of_poolInit [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState}
     {cell : BitVec 64} {m m' : MachineData} {G : BitVec 64 → Prop}
     (hpost : RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' G m m') (hw : WordAt m.dmem cell 8 0)
     (hapart : ∀ i < 8, ¬ σ.own (cell + BitVec.ofNat 64 i) ∧ ¬ scratch m S (cell + BitVec.ofNat 64 i) ∧

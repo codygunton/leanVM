@@ -163,19 +163,19 @@ def Lanes (bs : List UInt8) (g : Nat → BitVec 64) : Prop :=
     Sym.byteOf (g 21) t = bs.getD (16 + t) 0
 
 /-- After `do_reserve_and_handle`: the run with room for the words, the words. -/
-def Pp [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
+def Pp [Host] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   (∃ σ' pv, PushMidRt c S c.sponge 24 σ' pv d) ∧ Lanes bs g ∧ d.df = false
 
 /-- At `slot`: the run with room for the words, region 3 the bytes after the proof's, ghost 23 its
 length, the words. -/
-def Ps [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
+def Ps [Host] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   (∃ σ' pv, PushMidRt c S c.sponge 24 σ' pv d ∧ g 22 = pv.ptr + BitVec.ofNat 64 c.proof.length ∧
     g 23 = BitVec.ofNat 64 c.proof.length) ∧ Lanes bs g ∧ d.df = false
 
 /-- The call: `SendPre`'s facts on the `PsCall` `c`, the words `bs`. -/
-structure Entry [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) : Prop where
+structure Entry [Host] (c : PsCall) (S : Nat) (bs : List UInt8) : Prop where
   pre : PsPre c S [(reg c.m0 .rsi, 24)]
   len : bs.length = 24
   words : BytesAt c.m0.dmem (reg c.m0 .rsi) bs

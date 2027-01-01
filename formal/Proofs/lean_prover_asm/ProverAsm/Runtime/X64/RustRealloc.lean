@@ -151,7 +151,7 @@ end
 
 /-! ## The leaves' conditions -/
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = !(decide ((env.vars 3).toNat < 17) && decide ((env.vars 3).toNat ≤ (env.vars 2).toNat)) := by
   subst h
   have e1 : c1.eval env = decide ((env.vars 3).toNat < 17) := by
@@ -173,7 +173,7 @@ theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
   generalize decide ((env.vars 3).toNat ≤ (env.vars 2).toNat) = y
   cases x <;> cases y <;> decide
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = (!decide (env.vars 23 = 0) && decide ((env.vars 22).setWidth 32 = 0)) := by
   subst h
   have e1 : zA.eval env = decide (env.vars 23 = 0) := by
@@ -192,7 +192,7 @@ theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
   generalize decide ((env.vars 22).setWidth 32 = 0) = y
   cases x <;> cases y <;> decide
 
-theorem alignS_spec [Kraken.Labels] {env : Env} :
+theorem alignS_spec [Host] {env : Env} :
     (alignS.eval env).toNat = if 9 ≤ (env.vars 3).toNat then (env.vars 3).toNat else 8 := by
   simp only [alignS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]
@@ -200,7 +200,7 @@ theorem alignS_spec [Kraken.Labels] {env : Env} :
   · simp [h, show ¬(env.vars 3).toNat < 9 by omega]
   · simp [h, show (env.vars 3).toNat < 9 by omega]
 
-theorem minS_spec [Kraken.Labels] {env : Env} :
+theorem minS_spec [Host] {env : Env} :
     (minS.eval env).toNat = min (env.vars 4).toNat (env.vars 2).toNat := by
   simp only [minS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]

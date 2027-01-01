@@ -55,9 +55,9 @@ open ProverX64V3Clmul.Execute.LoopEnv (inRegions_mono)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {s : LS}
+variable [Host] {c : Ctx} {s : LS}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Four bytes written little-endian are the word, below `2 ^ 32`. -/
 theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
     (h : BytesAt d a ((List.range 4).map (NativeRustcX64.Sym.byteOf x))) : WordAt d a 4 x.toNat :=
@@ -66,7 +66,7 @@ theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
     simp only [List.getElem_map, List.getElem_range] at this
     rw [this, ProverAsm.Runtime.LibcWitness.byteOf_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the taken streams', rows' or Keccak steps' is a block of the loop's. -/
 theorem LS.mem_blocks_rest {y : Region} (hy : y ∈ s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) :
     y ∈ s.blocks := by
@@ -79,7 +79,7 @@ theorem LS.mem_blocks_rest {y : Region} (hy : y ∈ s.hs.block 40 ++ rowBlocks s
 /-- The loop's state under the runtime's state `σ'`. -/
 @[expose] def LS.withRt (s : LS) (σ' : RtState) : LS := { s with σ := σ' }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' stack, as `Held` and the shared reads state it. -/
 theorem Ctx.win_eq (c : Ctx) :
     c.R - BitVec.ofNat 64 (c.hS + 8) = c.R - 8#64 - BitVec.ofNat 64 c.hS := by
@@ -154,7 +154,7 @@ theorem Held.of_rt {d : DataMem} (H : Held c s d) {d' : DataMem} {σ' : RtState}
 section
 variable {m0 m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's address. -/
 theorem slot_toNat (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o : Nat} (ho : o + 8 < frameRegBytes) :
     (c.slot o).toNat = (c.R - 8#64).toNat + (o + 8) := by
@@ -163,7 +163,7 @@ theorem slot_toNat (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o : Nat} (ho : o +
   rw [← c.slot_eq, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o + 8) (by omega),
     Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's bytes are the frame's. -/
 theorem slot_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
     (hle : o + 8 + n ≤ frameRegBytes) (hn : 0 < n) {p : BitVec 64} (hp : InRange (c.slot o) n p) :
@@ -193,7 +193,7 @@ theorem On.frame_not_scratch (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) {p : 
   rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, e8] at hp'
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' stack lies in the window `Held` keeps its regions off. -/
 theorem scratch_win (hrsp : rspOf m = c.R - 8#64) {p : BitVec 64} (hp : scratch m c.hS p) :
     InRange (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) p := by
@@ -230,7 +230,7 @@ end
 section
 variable {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the pieces keep in the frame is the frame's. -/
 theorem inFrame_of_keep (hnw : NoWrap (c.R - 8#64) frameRegBytes) {st : Bool} {p : BitVec 64}
     (hp : slotBytes c p ∨ heldFrame c p ∨ (st ∧ InRange (c.slot 1384) 8 p)) : c.inFrame p := by
@@ -634,7 +634,7 @@ theorem Held.fixed_seg {d : DataMem} (H : Held c s d) : ∀ r ∈ c.fixedRegs,
     H.disj.2
   exact (List.pairwise_append.mp (List.pairwise_append.mp hp).1).2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LS.mod_self (s : LS) : s.mod s.r.steps s.mem.seg.abandoned s.r.bytecodeCount = s := rfl
 
 /-- **A byte of a fixed region is none the segment's machine reads.** -/
@@ -789,7 +789,7 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     exact .of_block fun p hp ↦ hagF p (hnr p (.inr (.inl (inRegions_mono (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hp))))
       (H.blocks_off (inRegions_mono (fun _ ↦ LS.hs_blocks) hp))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The error at `out` copied**: memory whose `errBytes` at `res` are those at `out` holds the
 `ErrAt` at `res`, owning the same blocks. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.ErrAt.copy {d d' : DataMem} {out res : BitVec 64}

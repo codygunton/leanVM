@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (execOnly)
 
 /-- **What stays for the process** at the entry `m` of any call: `ProcessLeft`, and the statics and the thread-locals are
 data memory. -/
-structure ProcessHeld [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
+structure ProcessHeld [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop
     extends ProcessLeft I J σ tb n unit R buf cap m where
   mapped : ∀ r ∈ I.writable ++ I.cells tb, Mapped m.dmem r.1 r.2

@@ -49,7 +49,7 @@ theorem RowsMid.keep {d d' : DataMem} (h : RowsMid c a s0 s d) (hO : RowsOld d d
   obtain ⟨l, hl, hh⟩ := h prog hi
   exact ⟨l, hl, hh.keep hO hc⟩
 
-variable [Kraken.Labels] {m m' : MachineData}
+variable [Host] {m m' : MachineData}
 
 /-- **A step of the loop that pushes no row.** -/
 theorem AccR.step (h : AccR c a s0 s m) (hon : On c s m) (hown : s.mem.seg.own = a.x0.2.2.1.own)
