@@ -256,18 +256,25 @@ theorem Wins.wf {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   ⟨fun _ _ _ hb ↦ (h.each _ (List.mem_of_getElem? hb)).noWrap, fun _ _ _ hb ↦ (h.each _ (List.mem_of_getElem? hb)).mapped,
     fun _ _ _ _ _ _ hr hne hb hb' ↦ ((h.ro _ _ hb).resolve_left hr).2 _ _ (Ne.symm hne) hb'⟩
 
+/-- **A walk of a loop's body**, by the steps of any relation `tr` that has the code's own steps on the segment's bytes. -/
+theorem Wins.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → tr s P) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
+    (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
+    {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually tr P st') lv) :
+    Eventually tr P st := by
+  obtain ⟨m, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun s P h ↦ hl s P (step1Acc_iff.mpr h)) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
+    (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ (h.each _ (List.mem_of_getElem? hb)).rd i hi) fun r b n hb hr i hi ↦ ((h.ro r _ hb).resolve_left hr).1 i hi))
+    fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+
 /-- **A walk of a loop's body, inside a segment.** -/
 theorem Wins.walk {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
     (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
     {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) :
-    Eventually (x.tr bs) P st := by
-  obtain ⟨m, pc⟩ := st
-  simp only at hpc
-  subst hpc
-  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ h ↦ .inl h) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
-    (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ (h.each _ (List.mem_of_getElem? hb)).rd i hi) fun r b n hb hr i hi ↦ ((h.ro r _ hb).resolve_left hr).1 i hi))
-    fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hw hpc hm hret cont
 
 /-- A walk changes only what it writes. -/
 theorem Wins.same {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (h : Wins x bs m.dmem rs ro) {S : SState}
