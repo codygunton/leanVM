@@ -62,8 +62,13 @@ def hFrame : SState := init [128] [(.rsp, .ptr 0 0)]
 /-- The frame, and the pool's words up to the workers' array (region 1, read only), R14 at the pool. -/
 def hPool : SState := { init [128, 592] [(.rsp, .ptr 0 0), (.r14, .ptr 1 0)] with roRegions := [1] }
 
+/-- The loop's directives off the start's path (`HeadPath`'s complement, the code's 286 directives): the loop after the
+first generation load (51 to 239) and after the overflow's `ud2` (283 to 285). Every walk of the start cuts at them, so
+each step of a walk is on the path; no walk reaches them. -/
+def hOff : List Nat := List.range' 51 189 ++ [283, 284, 285]
+
 /-- The cuts. -/
-def hCuts : List Nat := [11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]
+def hCuts : List Nat := [11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282] ++ hOff
 
 /-- At a thread-local access: the `n` bytes at RAX plus the `@DTPOFF` operand `l` alone. -/
 def hTls (l : Label) (n : Nat) : SState := init [n] [] [] [] [(.bin .add .W64 (.reg .rax) (.label l), 0, 0)]
@@ -82,8 +87,8 @@ def hGot (l : Label) : SState :=
   ({ init [8] [] [] [] [(.label (l ++ "@GOTPCREL"), 0, 0)] with roRegions := [0] }).withKnownBytes 0 0 8 (.label l)
 
 /-- The cold paths' cuts: the calls of `init_current`, `OnceLock::initialize` and `panic_bounds_check`, the `Once`
-word's load, and the way back (34, `.LBB576_4`). -/
-def cCuts : List Nat := [34, 242, 244, 250, 255]
+word's load, the way back (34, `.LBB576_4`), and the directives off the path (`hOff`). -/
+def cCuts : List Nat := [34, 242, 244, 250, 255] ++ hOff
 
 end
 
