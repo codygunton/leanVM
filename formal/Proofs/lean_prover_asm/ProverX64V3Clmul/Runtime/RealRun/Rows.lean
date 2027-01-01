@@ -54,17 +54,20 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_09
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -151,18 +154,21 @@ def rows : List Row := ([
   Rows.rowC5_03_complete,
   Rows.rowC5_05_finish,
   Rows.rowC8_03,
+  Rows.rowC9_01,
+  Rows.rowC9_02,
   Rows.rowC9_05,
-  Rows.rowD9_05,
-  Rows.rowD9_06,
-  Rows.rowD9_07,
-  Rows.rowD9_08,
-  Rows.rowD9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
   Rows.rowC1205Budget,
   Rows.rowC1207,
   Rows.rowC1218Vec,
+  Rows.rowD9_05,
+  Rows.rowD9_06,
+  Rows.rowD9_07,
+  Rows.rowD9_08,
+  Rows.rowD9_09,
+  Rows.rowD9_10,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,
