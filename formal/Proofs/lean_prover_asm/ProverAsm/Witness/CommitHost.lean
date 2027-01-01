@@ -242,6 +242,25 @@ the run goes from 3267 to the entry of `transform`, and does not stop on the way
 
 `hroom` is a fact of the host's own `malloc` and `calloc` (`rooms_host`): with room, they do not fail. The theorem on
 the code, `commit_to_transformAt`, does not take it: there an allocation can fail, and then the run stops. -/
+theorem commit_call_twoTo {StpS : MachineState → Prop} (hsink : ∀ kf,
+      NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf →
+        ∀ st, ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kf) st → StpS st)
+    (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
+    (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP)
+    (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
+    ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
+        retOf st.data = Host.addrOf (k + 3568) ∧
+          TransformCallTo StpS (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)
+            st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
+  obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
+  have hi := room_start hF
+  exact ⟨k, hp, (commit_to_transformAtTo (a := 0x1000000) hsink hP hp hroom.1 (LibcWitness.wrtR_wrt _ _) hfit.1
+    hL.memcpy hL.memset hL.calloc hroom.2 (Nat.le_refl _) (h1.of_inv hi) h2 h3).mono fun _ h => h.resolve_right
+      fun h => h.2.elim (fun h => h.1) fun h => h sized_two⟩
+
+/-- `commit_call_twoTo` with each stop entry as a stop of the sink. -/
 theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
     (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP)
     (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
@@ -249,13 +268,8 @@ theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlac
       Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
         retOf st.data = Host.addrOf (k + 3568) ∧
           TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)
-            st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
-  obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
-  obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
-  have hi := room_start hF
-  exact ⟨k, hp, (commit_to_transformAt (a := 0x1000000) hP hp hroom.1 (LibcWitness.wrtR_wrt _ _) hfit.1
-    hL.memcpy hL.memset hL.calloc hroom.2 (Nat.le_refl _) (h1.of_inv hi) h2 h3).mono fun _ h => h.resolve_right
-      fun h => h.2.elim (fun h => h.1) fun h => h sized_two⟩
+            st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ :=
+  commit_call_twoTo (fun _ _ _ h => (h.alloc ProverAsm.Commit.X64.Once.boxCalls_exits).atStop) hF hT hP hfit hL hroom
 
 /-- **The commitment through its first call of `transform` from that state**, on a host where all of the runtime's
 contracts hold: the run goes from 3267 to the entry of `transform` with no stop. From there it goes to the return of
@@ -282,6 +296,7 @@ end
 end
 
 #guard_axioms commit_premises_two
+#guard_axioms commit_call_twoTo
 #guard_axioms commit_call_two
 #guard_axioms commit_transform_two
 

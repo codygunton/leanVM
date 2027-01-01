@@ -41,6 +41,13 @@ theorem AllocAbort.of_raw [Kraken.Labels] {st : MachineState} (h : st.pc = Krake
     AllocAbort st :=
   ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩⟩
 
+/-- A failed allocation's entry is a stop entry. -/
+theorem AllocAbort.atStop [Kraken.Labels] {st : MachineState} (h : AllocAbort st) : AtStop st := by
+  obtain ⟨⟨l, hl, h⟩, -⟩ := h
+  refine ⟨l, ?_, h⟩
+  simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl <;> simp [stopEntries]
+
 theorem SpecOrAbort.orAlloc [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : SpecOrAbort entry P Q) :
     Shim.SpecOrAlloc entry P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right (·.1)
 
