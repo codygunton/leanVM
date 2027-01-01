@@ -27,13 +27,20 @@ open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm
 /-- An address is off the gap. -/
 def outK (_ a : Nat) : Bool := Nat.blt a libLo || Nat.ble libHi a
 
+/-- **The labels of the library are closed in the layout with the library**: each label of the layout at the address of one is a label of the library. -/
+def LibClosed (fs : List FnAt) (ts : List TabAt) (X lib : List (FlatSec Instr ConstExpr)) : Prop :=
+  ∀ l ∈ secLabels lib, ∀ a, layoutAddr (specOf fs ts) (layOf fs ts) (X ++ lib) l = some a →
+    ∀ e ∈ labelTab (dataSecs (specOf fs ts) (layOf fs ts) (X ++ lib)) ++ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib)),
+      e.2 = a → ∃ l' ∈ secLabels lib, labelKey l' = e.1
+
 /-- **What the library's addresses give**: the layout with the library in its gap is structurally right; in the host of that layout each import is at its entry's address; and no other label is at the address of a stop entry. -/
 def LibraryFacts (fs : List FnAt) (ts : List TabAt) (X : List (FlatSec Instr ConstExpr)) (E : List (Kraken.Label × Option Nat))
     (lib : List (FlatSec Instr ConstExpr)) : Prop :=
   ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true,
     (letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
      ∀ l a, (l, some a) ∈ E → (ProverAsm.Runtime.addrOf l).toNat = a) ∧
-    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true
+    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧
+    apartOf topoStd [] (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ LibClosed fs ts X lib
 
 end
 
@@ -264,6 +271,75 @@ theorem names_with_lib {f : NativeRustc.Binary.Elf64.File} {C : ProverAsm.Runtim
     rw [h1, h2, h3]
     rfl
 
+/-- **The labels of the library are closed in the layout with the library in its gap**: the library's addresses are in the gap, the prover's are not, and the library's names are none of the prover's. -/
+theorem lib_closed (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
+    (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (h : LibAddrs imps wk E lib) :
+    LibClosed fs ts X lib := by
+  have hr := raw_gap (fs := fs) (ts := ts) (X := X) (Y := lib)
+  have hr0 := raw_eq (fs := fs) (ts := ts) (X := X)
+  have hr' : (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib) = (layOf fs ts).rawSectionsExt (specOf fs ts) X ++ lib := by
+    rw [hr, hr0]
+  have hCt : ∀ B : List (FlatSec Instr ConstExpr), codeTab (B ++ lib) = codeTab B ++ codeTab lib := fun B ↦ List.flatMap_append
+  have hLt : ∀ B : List (FlatSec Instr ConstExpr), labelTab (B ++ lib) = labelTab B ++ labelTab lib := fun B ↦ List.flatMap_append
+  have hD : dataSecs (specOf fs ts) (layOf fs ts) (X ++ lib) = dataSecs (specOf fs ts) (layOf fs ts) X ++ lib := by
+    unfold dataSecs
+    rw [hr']
+    exact List.drop_append_of_le_length (by rw [hr0]; simp [specOf])
+  have sub : labelTab (dataSecs (specOf fs ts) (layOf fs ts) X) ⊆ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) X) := fun x hx ↦ by
+    obtain ⟨s, hs, hx⟩ := List.mem_flatMap.mp hx
+    exact List.mem_flatMap.mpr ⟨s, dataSecs_sub hs, labelsFrom_sub _ _ _ hx⟩
+  have subL : labelTab lib ⊆ codeTab lib := fun x hx ↦ by
+    obtain ⟨s, hs, hx⟩ := List.mem_flatMap.mp hx
+    exact List.mem_flatMap.mpr ⟨s, hs, labelsFrom_sub _ _ _ hx⟩
+  have L1 : ∀ e ∈ codeTab lib, libLo ≤ e.2 ∧ e.2 < libHi := fun e he ↦ by
+    obtain ⟨-, s, hs, h1, h2⟩ := codeTab_entry h.own he
+    have := h.place s hs
+    omega
+  have L2 : ∀ e ∈ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) X), outK e.1 e.2 = true := fun e he ↦ by
+    rw [hr0] at he
+    obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp he
+    exact KTree.all_mem hout _ (KTree.get_mem (passOk_get hP.labels m hm))
+  have L3 : ∀ e ∈ codeTab lib, ∀ e' ∈ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) X), e.1 ≠ e'.1 := fun e he e' he' heq ↦ by
+    have h1 := new_entry hnew h he
+    rw [hr0] at he'
+    obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp he'
+    have h2 := passOk_get hP.labels m hm
+    rw [← heq, h1] at h2
+    cases h2
+  intro l hl a ha e he hea
+  -- `l` has an entry in the library
+  obtain ⟨⟨s', w⟩, hE, rfl⟩ := List.mem_map.mp (h.once.mem_iff.mpr (h.known l hl))
+  cases w with
+  | none => exact absurd hl (h.weak _ hE).2
+  | some a0 =>
+    have e0 := h.here _ _ hE
+    -- its address `a` is in the gap
+    have hgap : libLo ≤ a ∧ a < libHi := by
+      have hm := layoutAddr_mem ha
+      rw [hD, hr', hCt, hLt] at hm
+      rcases List.mem_append.mp hm with hm | hm
+      · rcases List.mem_append.mp hm with hm | hm
+        · exact absurd rfl (L3 _ e0 (labelKey s', a) (sub hm))
+        · exact L1 _ (subL hm)
+      · rcases List.mem_append.mp hm with hm | hm
+        · exact absurd rfl (L3 _ e0 (labelKey s', a) hm)
+        · exact L1 _ hm
+    rw [hD, hr', hCt, hLt] at he
+    have he' : e ∈ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) X) ∨ e ∈ codeTab lib := by
+      simp only [List.mem_append] at he
+      rcases he with (he | he) | he | he
+      · exact Or.inl (sub he)
+      · exact Or.inr (subL he)
+      · exact Or.inl he
+      · exact Or.inr he
+    rcases he' with he' | he'
+    · have := L2 e he'
+      unfold outK at this
+      simp only [Bool.or_eq_true, Nat.blt_eq, Nat.ble_eq] at this
+      omega
+    · obtain ⟨⟨l', hl', e1⟩, -⟩ := codeTab_entry h.own he'
+      exact ⟨l', hl', e1.symm⟩
+
 /-- **The stop entries are apart in the layout with the library in its gap.** -/
 theorem stops_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
     (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (hst : ∀ s ∈ importedStops, s ∈ imps)
@@ -278,10 +354,27 @@ theorem ends_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n
     endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true :=
   apart_lib hP hnew hout hst (fun _ hs ↦ absurd hs (List.not_mem_nil)) hS h
 
+/-- **The two functions of std at which `TOPOLOGY`'s setup can end and that the file defines are apart in the layout with the library in its gap.** -/
+theorem topo_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
+    (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (hst : ∀ s ∈ importedStops, s ∈ imps)
+    (hS : apartOf topoStd [] (specOf fs ts) (layOf fs ts) X = true) (h : LibAddrs imps wk E lib) :
+    apartOf topoStd [] (specOf fs ts) (layOf fs ts) (X ++ lib) = true :=
+  apart_lib hP hnew hout hst (fun _ hs ↦ absurd hs (List.not_mem_nil)) hS h
+
+/-- **A label of the prover's part in the gap is refused**: the test `outK` of the tree of labels. -/
+theorem gap_label_refused : outK 0 libLo = false := by decide +kernel
+
+/-- The same for a label at the gap's last address but one. -/
+theorem gap_label_refused' : outK 0 (libHi - 1) = false := by decide +kernel
+
 end
 
 #guard_axioms apart_lib
 #guard_axioms stops_lib
 #guard_axioms ends_lib
+#guard_axioms lib_closed
+#guard_axioms topo_lib
+#guard_axioms gap_label_refused
+#guard_axioms gap_label_refused'
 
 end ProverAsm.P02CertSrc
