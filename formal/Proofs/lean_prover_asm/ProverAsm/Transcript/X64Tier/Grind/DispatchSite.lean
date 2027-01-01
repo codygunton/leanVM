@@ -193,11 +193,18 @@ theorem Pub.ro (hM : Pub S (rspOf st.data) p wp T st.data.dmem d) (h : DispatchP
 /-- **From the dispatch to the published job** nothing was handed out and no worker started. -/
 theorem Pub.since (hM : Pub S (rspOf st.data) p wp T st.data.dmem d) (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
     CallSince T p wp [] σ sc.lines st.data.dmem σ sc.lines d := by
-  refine .write hM.kept (PoolAt.array h.pool.pool).2 fun q hq ↦ hq.elim (fun hq ↦ ?_) (hM.arr q)
-  obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = p + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
-    ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
-  rw [add_add]
-  exact hM.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
+  refine .write hM.kept (PoolAt.array h.pool.pool).2 (fun q hq ↦ hq.elim (fun hq ↦ ?_) (hM.arr q)) fun q ⟨i, h0, hi, hq⟩ ↦ ?_
+  · obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = p + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
+      ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
+    rw [add_add]
+    exact hM.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
+  · -- a worker's `WORKER_ID`: off the frame (`workers`) and off the pool's memory (`PoolReady.idMem_off`)
+    rw [(h.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+    have hw := h.workers q (.inl ⟨i, hi, .inr hq⟩)
+    have h2 := h.hi
+    have hfb : frameBytes = 672 := rfl
+    exact hM.same q fun hn ↦ (DispCall.preW_cases h hn).elim (fun ⟨a, b⟩ ↦ hw.2.2 (inArea h.lo h2 a (by omega)))
+      (h.ready.idMem_off h.rtAt.2.1 ⟨i, h0, hi, hq⟩)
 
 /-- **At the opening**, after the lock. -/
 theorem Pub.of_lock (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {m : MachineData}

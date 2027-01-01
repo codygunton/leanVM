@@ -692,6 +692,7 @@ theorem to_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P
     have e3 : st3.data.dmem.get? q = st2.data.dmem.get? q := hso3 q fun hin ↦ hnew hq.1 (hin.elim
       (fun h ↦ ⟨128, by decide, h⟩) fun h ↦ ⟨160, by decide, h⟩)
     exact ⟨e3.trans (e2.1.trans e1), e2.2⟩) (fun b hb ↦ by rw [hlive]; exact hb) hpost.threads.2
+    fun _ h0 h1 ↦ absurd h1 (by omega)
   have hcell : (Sym.bin .add .W64 (.reg .rax) (.label spawnHooksDtpoffLabel)).eval env2 = spawnHooksCell tb := by
     show BinOp.apply .add .W64 (reg st2.data .rax) (Kraken.label! spawnHooksDtpoffLabel).toBitVec = _
     rw [add_apply, hax]; rfl
@@ -867,7 +868,9 @@ theorem finish_many (hp : NativeRustcX64.Placed code k) (hT2 : 2 ≤ T) (h : Clo
   refine .done _ ⟨?_, ?_, hdf.trans hi.df, hi.hole.trans (hole_walk hm' hwf rfl), σ1, p, w,
     rtPost_of_frame hreg hfr (fun q hq ↦ ?_),
     fun q hq ↦ (hfr.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim, ?_,
-    hi.tls ▸ hi.made.move (fun q hq ↦ ⟨hso q (new_off h hs hq.1).2.1, hq.2.1⟩) (fun _ hb ↦ hb) rfl, hth, fun _ ↦
+    hi.tls ▸ hi.made.move (fun q hq ↦ ⟨hso q (new_off h hs hq.1).2.1, hq.2.1⟩) (fun _ hb ↦ hb) rfl
+      (fun j h0 hj q hq ↦ hi.threads.keep_ids (fun q hq _ _ _ ↦ hso q (new_off h hs hq).2.1) j h0 hj q
+        (by rw [hi.tls]; exact hq)), hth, fun _ ↦
       usable_agree hi.usable fun q hq ↦ hso q fun hP ↦ (hs.stdOff q hq).1 (.inr (.inl (.inr hP)))⟩
   · -- the return address
     refine Eq.trans (show st'.pc = Int64.ofBitVec (env.load 0 736 8) from hh.2.2) (retOf_load (fun j hj ↦ ?_)
