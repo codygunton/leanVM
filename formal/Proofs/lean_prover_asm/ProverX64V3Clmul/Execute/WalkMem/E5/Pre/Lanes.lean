@@ -404,6 +404,26 @@ structure RoundsDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : Li
     Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
     WordAt m.dmem (c.slot o) n v → WordAt d.dmem (c.slot o) n v
 
+/-- **The rounds' frame writes keep the loop's state** (`PushDone`'s machine `m`): they are in `Rounds.lim0`, off what `Held` reads and the fixed locals. -/
+theorem PushDone.after {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
+    {pb out : Nat} {lanes : KeccakState} {s : LS} {m : MachineData}
+    (hP : PushDone c s0 L m0 offs fl pb out lanes s m) {d : MachineData} (hrsp : rspOf d = rspOf m) (hdf : d.df = m.df) (hk : Kept m.dmem d.dmem)
+    (hs : SameOutside m.dmem d.dmem (Rounds.Wr (rspOf m - 8#64))) : On c s L d := by
+  have hon := hP.on
+  have hnw := hon.frame_noWrap
+  rw [hon.rsp] at hs hrsp
+  set env := c.env m [] [] 0 with henv
+  have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hq0 : ∀ q ∈ Rounds.lim0, q.1 = 0 := by decide
+  -- The rounds' writes, as the leaf's ranges of region `0`.
+  have hW : ∀ p, Rounds.Wr (c.R - 8#64) p → limW env Rounds.lim0 p := by
+    rintro p ⟨q, hq, h1, h2⟩
+    exact ⟨q, hq, _, _, by rw [hq0 q hq]; exact hb0, h1, h2⟩
+  have hok := hon.spills_okS (ex := []) (ret := 0) rounds_slotFree
+  have hs' : SameOutside m.dmem d.dmem (limW env Rounds.lim0) := fun p hp ↦
+    hs p fun hw' ↦ hp (hW p hw')
+  exact hon.of_frame hrsp (hdf.trans hon.df) hk hs' hok
+
 /-- **After the inlined `keccak_f`** (4718, `RoundsPost` from `PushDone`'s machine `m`): the
 rounds wrote only their frame ranges (`Rounds.lim0`), off what `Held` reads and the fixed locals,
 so `RoundsDone`. -/

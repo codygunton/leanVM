@@ -81,11 +81,11 @@ theorem stagedOk_ret {lf : Leaf} (h : stagedOk lf = true) {env : Env} : lf.stop.
 
 /-- **The row's staging and push** (`6557`): at `KStageRun`, the row of the step `e` pushed into
 the `Krow` table (a new chunk or the last one); the back edge (`KPushPost`), or a stop. -/
-theorem kpush_ok (hmal : MallocSpec c.rt c.S)
+theorem kpush_ok {iE : Nat} (hE : RowEnd iE) (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat} {s : LS} {m : MachineData}
     (hb : KStageRun c s0 L m0 e g s m) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushAt iE c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6557)⟩ := by
   have hon := hb.on
   have hnw := hon.frame_noWrap
@@ -156,7 +156,7 @@ theorem kpush_ok (hmal : MallocSpec c.rt c.S)
     have hz' : n % chunkRows = 0 := by
       have := htest.symm.trans (E2.cond_of hcs hz); simpa using this
     rw [state_eta hpc1]
-    exact push_newChunkK hmal hgo hpl h0 hrun hn hz'
+    exact push_newChunkK hE hmal hgo hpl h0 hrun hn hz'
   · -- Else the last chunk.
     rw [hstop] at hpc1
     have hz' : n % chunkRows ≠ 0 := by
@@ -176,7 +176,7 @@ theorem kpush_ok (hmal : MallocSpec c.rt c.S)
       rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, hsl] at h1
       exact slot_load (o := 1664) (back (by decide) (by decide) (by omega) h1)
     rw [state_eta hpc1]
-    exact push_inChunkK hpl h0 hrun hn hz' hptr hlen
+    exact push_inChunkK hE hpl h0 hrun hn hz' hptr hlen
 
 end
 
