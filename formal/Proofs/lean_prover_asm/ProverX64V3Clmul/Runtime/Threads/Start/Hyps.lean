@@ -74,6 +74,20 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
 
+/-- **A key thread `i`'s start made stays live across the others' moves** (from `n` up to `M`): a key `v` that a step
+of thread `i` made live at some `j` (not live before it) and that has been live since, is still live after another
+thread's move at `k`. An internal premise of `start_safe` beside `DtorsLive`, discharged at the pool's setup: only a
+key's maker deletes it, and each live key is distinct. The program's deletes of a pthread key are the two in std's
+`LazyKey::lazy_init` (22 and 33), each of a key that `lazy_init` made itself; thread 0 makes and deletes no pthread key
+between dispatches (the between-calls scan lists `pthread_key_delete` only in std's thread-local destructor fallback,
+dead under `CxaThreadAtexitLinked`). `lazy_init`'s deletes ask the key live where they start. -/
+def KeysHeld [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (K : G → Nat → Prop) (n M : Nat) : Prop :=
+  ∀ k, n ≤ k → k < M → ¬ Lift.IS r i k → ∀ v,
+    (∃ j, n ≤ j ∧ j < k ∧ Lift.IS r i j ∧ ¬ K (r.s j).lib v ∧ ∀ j', j < j' → j' ≤ k → K (r.s j').lib v) →
+    K (r.s (k + 1)).lib v
+
 /-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
 `M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the
 box's 24 bytes at `box` are a block of `B` in the library's state, in the form of `between_jobs`' `LiveHeld` for the

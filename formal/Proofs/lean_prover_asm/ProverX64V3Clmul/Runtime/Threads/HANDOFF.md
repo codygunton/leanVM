@@ -2184,10 +2184,62 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - **The row**: `boxApartB` now also checks that neither the box nor the regions wrap (`boxApartR`, `boxOthersR`);
     `RealRun/C12_09StartOf.lean` `boxApart_of` shows the check gives `StartBoxApart`, so the row's `StartBoxApart` is
     `holds` (both workers).
-  - **Left, in order:** (2) `clos_run` (67 → 68) with `KeptIn.a`, `call68_run`, the shim; (3) the 90 path
-    (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13:
-    `plt_stub` + `lcall_upto`-like for their frame), the loop head (TLS at 11), `initialize`, `Once::call`,
-    `start_safe` (premise `Placed tlsStubCode ks`), `#print axioms`, `once_mem`, `once_buf`.
+  - **Stage 16 → 17** (second commit, `Start/Stage15.lean` `adv_at67`): `clos_run` (now with DF) by `fr_upto`
+    (`KeptIn.a`, guard `Inv := True`), then `call68_image` (now a run of `CodePc` steps whose post keeps the frame
+    mapped) by `frun_upto` (now for any frame `b`/`len` and any kept set `Kp`), to `StartAt.atShim` (stage 17, the shim
+    placed at `ks`, RSP `sp - 80`, RDI `dp`; `startStages` 18). `adv_at67` takes `Placed Closure0Closure1Shim.code ks`
+    (internal premise of `start_safe`, as the stub's). `Stage9.lean`: `factsC_call`/`factsC_frame` (the facts but the
+    box; `facts_call`/`facts_frame` add it).
+  - **The closure's data mapped** (Main: internal premises): `StartBox` and `StartClosure` gain `dpMapped : Mapped d
+    dp 56` and `dpNoWrap : NoWrap dp 56`; the row checks both at the entry (`StartBox.dpMapped`, `StartBox.dpNoWrap`).
+    `shHead_run` now also gives DF.
+  - **Left, in order:** (2) the shim: `adv_atShim` with `shHead_run` (fb = `sp - 248`, 16-aligned since
+    `(sp - 80) % 16 = 8`; reads `dp`'s 56 bytes, `StartKept`, `dpMapped`/`dpNoWrap`), by `frun_upto` with the
+    frame `(sp - 248, 176)`; `shHead_run` must first also give the copied words at `fb + 64` (the vector's capacity
+    and length `0`, the hooks `0`, and at `fb + 96`/`fb + 104` the pool and `num`, which `shLoop_run` loads), as leaf
+    facts of the walk; then a stage at the hooks' call (23); (3) the 90 path (`lazy_init`, `lazy_run`, the call at 93
+    by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13: `plt_stub` and a `lcall_upto` for their
+    frame), the loop head (TLS at 11), `initialize`, `Once::call`, `start_safe` (premises `Placed tlsStubCode ks`,
+    `Placed Closure0Closure1Shim.code ks`), `#print axioms`, `once_mem`, `once_buf`.
+- **Worker `ThreadStart23`** (the gate list built before each commit: all `Start/*`, `Pool/*`, `Drain/*`, `Site/*`,
+  `Atom`, `Lift`, `Between*`, `Instance`, `RealRun.IdleOf`, `RealRun.C12_09StartOf`, `Shim.C12.OnceWaitTarget`, the row,
+  `realrun`; `run.py complete --rows C12_09Start` ok, 37 keys; `check`: no FAILS; `all` not run):
+  - **The shim to the hooks' call** (3b46556958): `shHead_run` states the copy (the seven words at `fb + 64 + 8 w` are
+    the closure's at `dp + 8 w`); `Stage16.lean` `adv_atShim` (stage 17 → new `StartAt.atHooks`, stage 18, at the
+    shim's 23: frame `sp - 248`, RDI the copy, `StartClosure` of the copy, `closure_copy`). `StageKit`: `stkFrame` (any
+    frame below `sp`; `tFrame` its instance) and `carry_upto` (the count/`DTORS` carry that `word_upto`, `ro_upto`,
+    `fr_upto` and `frun_upto` had copied).
+  - **Main's rulings for the 90 path**: `KeysHeld` (`Hyps.lean`, internal premise of `start_safe` beside `DtorsLive`: a
+    key thread i's own step made live stays live across the others' moves); std's `DTORS + 8` (LazyKey's destructor
+    word, read at `lazy_init` 5 and 14) is in `StartImage` (kept), `StartCommon.dtorsFn` (mapped; row key `dtorsFn`,
+    holds). ThreadPool29 told.
+  - **Lemmas for the 90 path** (0312fe335b, 0eb6225404): `Run.call_upto_w` (a library call whose contract asks a fact of
+    the library's state only where it starts, by `Lift.step_upto3`: `pthread_key_delete`'s live key; `call_upto` is
+    its instance and takes `hRo`); `Stage9.got_upto`, `lcall_upto`, `siteOk_of` for any frame before the free
+    (`tgot_upto` an instance; `lcall_upto` takes the frame `b nF oF` and the depth `e` below `sp`, `e ≤ 152`,
+    `e % 16 = 8`); `Stage2.callStk_regE`; `Places.LzPc`, `InvOk.lazy`; `LSegs`' runs stand at `LzPc` (`LAcc`) and carry
+    `LKeep` (R14, R15, DF, the saved RBX/RBP and the return address at `fb + 24..48`), the messages' addresses at 47
+    and 55 (`noKeysMsg`, `zeroKeyMsg`), `lret_run` (42), `lend_run` (47, 55, 60 to `write_fmt`/`key::unix::fail`:
+    `Spawn.StartRefused`); `Frame.leaf_bytes_kept`. `StartAt.at94` (stage 8 beside `at30`: back from the
+    `pthread_setspecific` at 93); `adv_at30` handles both; `spec_run` covers 30 and 94.
+  - **Left for the 90 path (`adv_at90`, stage 7 → 8 `at94` or an end), in order:**
+    1. `DTORS + 8`'s loads (5, 14): the walks `dtors5`, `dtors14` now start from `LazyInit.lFn` (the word alone, an
+       alias of `DTORS - 8`; the leaf reads `load 0 0 8` into RSI). Left: their run lemma (as `reg_read`, the region
+       at `addrOf dtorsKeyLabel + 8`) and `ro_upto` (`KeptIn.b`, the word in `StartImage`).
+    2. `cas30` in the run: a `cas_stepA` (from every view, one-piece read of `DTORS`, write `DTORS` ⊆ `StartWr`) and a
+       `cas_upto` like `rmw_upto` (the lock drains; installed: `DTORS` holds the key on the view after; lost: RAX the
+       view's word, not `0`), `DTORS` set after either way (`dtors_keep` needs it for `at94.dtors`).
+    3. key liveness across thread i's own steps: a program step keeps `Sys.lib` (arch `step`'s second disjunct passes
+       `P g`; no lemma yet), `startKeep`/`LiveKept` keep other keys at `pthread_key_create`; the others by `KeysHeld`.
+    4. `pthread_key_delete` (22, 33) by a `lcall_upto` variant over `call_upto_w` (`Lw := (K · key)`).
+    5. the call at 90 (walk `tsLazy90`, checked: `.call lazy_init 91`; `LazyKeyLazyInit.code[0]?` is its label),
+       `lazy_init` at `fb = sp - 120` (calls at RSP `sp - 120`, `e = 120`; `got_upto` with `lzMake8`… frame
+       `sp - 128`, 56), `lret_run`, `lazy_run`, `tcall_upto` at 93 (key live by `DtorsLive` from the `lock cmpxchg`'s
+       moment), to `at94`.
+  - Then item 3 of the assignment: the hooks (stage 18 on: the call at the shim's 23, `hkHead` … their TLS call at 13,
+    `register` at 91, `SpawnHooks::drop` at 23, the drop glue at 72, the return; each hooks segment must also carry
+    the return address at `fb + 104` as `LKeep` does), the loop head, `initialize`, `Once::call`, `start_safe`,
+    `#print axioms`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

@@ -185,6 +185,7 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
+    ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
     ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
@@ -256,12 +257,12 @@ def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
 def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
 
 /-- `StartImage`'s regions: the GOT slots of `threadSyms` and `startRtSyms`, the worker closure's vtable, the handle
-closure's slot and the `tls_index`es. -/
+closure's slot, the `tls_index`es and `DTORS`' destructor word. -/
 def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
   threadSyms.map (fun l ↦ (gotAddr l, 8)) ++
     startRtSymsR.map (fun l ↦ (gotAddr l, 8)) ++
     [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
-    threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
+    threadTlsIndexes.map (fun l ↦ (addrOf l, 16)) ++ [(addrOf dtorsKeyLabel + 8#64, 8)]
 
 /-- A region apart from the box's 24 bytes at `b`, neither wrapping. -/
 def boxApartR (b : BitVec 64) (r : BitVec 64 × Nat) : Bool :=

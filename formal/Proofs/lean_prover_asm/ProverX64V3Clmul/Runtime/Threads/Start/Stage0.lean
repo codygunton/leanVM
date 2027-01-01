@@ -144,10 +144,10 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       have hi : StartImage q := .inr (.inr (.inr (.inl hq)))
       hoff q (ko_img hi) (hX.image q hi),
     fun l hl ↦ wa_tr (h.image.2.2.2 l hl) (by decide) fun q hq ↦
-      have hi : StartImage q := .inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))
+      have hi : StartImage q := .inr (.inr (.inr (.inr (.inl ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩))))
       hoff q (ko_img hi) (hX.image q hi)⟩
   roMapped := ⟨fun l hl ↦ ⟨mp_tr (h.roMapped.1 l hl).1 (by decide) fun q hq ↦
-      have hi : StartImage q := .inr (.inr (.inr (.inr ⟨l, hl, hq⟩)))
+      have hi : StartImage q := .inr (.inr (.inr (.inr (.inl ⟨l, hl, hq⟩))))
       hoff q (ko_img hi) (hX.image q hi), (h.roMapped.1 l hl).2⟩,
     mp_tr h.roMapped.2.1 (by decide) fun q hq ↦
       have hi : StartImage q := .inr (.inr (.inl hq))
@@ -176,6 +176,9 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     hoff q (ko_workers hw) (hX.workers q hw)
   dtors := hD
   gotNoWrap := h.gotNoWrap
+  dtorsFn := mp_tr h.dtorsFn (by decide) fun q hq ↦
+    have hi : StartImage q := .inr (.inr (.inr (.inr (.inr hq))))
+    hoff q (ko_img hi) (hX.image q hi)
 
 /-- The closure's data carried to `d'`. -/
 theorem closure_trX (h : StartClosure d dp p num) : StartClosure d' dp p num where

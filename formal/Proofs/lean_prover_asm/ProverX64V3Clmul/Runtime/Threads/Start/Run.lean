@@ -78,6 +78,7 @@ below `sp` (the calls of `thread_start` and `lazy_init` before the free), and on
 live and the thread is not at `free`'s entry, is one. -/
 structure InvOk (sp : BitVec 64) (Inv : MachineState → Prop) : Prop where
   code : ∀ s, TsBox s.pc → Inv s
+  lazy : ∀ s, LzPc s.pc → Inv s
   call : ∀ s, lib s.pc → s.pc ≠ Kraken.label! glibcAlloc.free → InRange (sp - 160#64) 160 (rspOf s.data) → Inv s
   stub : ∀ ks s, Placed tlsStubCode ks → s.pc = Kraken.label! "__tls_get_addr@PLT" →
     InRange (sp - 160#64) 160 (rspOf s.data) → Inv s
@@ -336,21 +337,28 @@ theorem spos_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : 
       hinv hs)
 
 include hsys hsp in
-/-- **A library call that changes the library's state, taken alone** (as `drain_safe` takes its `lock xadd`): the
-call is a step within `R` that keeps `F₂`, larger than `F` (for the start: the kept bytes `K` that the call does not
-write), from library states of `Lg`, which the guard gives from `m` on (a call may ask more of the library's state than
-`StartSafe`'s `Lg`, as a live key: `Guard.and`). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from
-a place of `Ok`, or took it at some `m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of
-`K` and `F₂` is on its view as it was at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂`
-outside the library's bytes (`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for
-`StartKeptB`). So too a byte of `F₂` that `R` keeps mapped and no library state owns stays mapped on the view. The
-thread stood at the call, a state of `Inv`, from `m` to `m'`. -/
-theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
+/-- **A library call that changes the library's state, taken alone, its library fact asked only where it starts**
+(`Lift.step_upto3`, as the box's `free`): the call is a step within `R` that keeps `F₂`, larger than `F` (for the
+start: the kept bytes `K` that the call does not write), from library states of `Lg` where also `Lw` holds (a call's
+contract may ask of the library's state what its end no longer holds, as `pthread_key_delete` a live key: `hw`, while
+the thread waits at the call), reading atomically from the guard's `Lg`; `R` ignores the library's bytes of `Lg`'s
+states (`hRo`). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from a place of `Ok`, or took it at
+some `m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of `K` and `F₂` is on its view as
+it was at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside the library's bytes
+(`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKeptB`). So too a byte of `F₂`
+that `R` keeps mapped and no library state owns stays mapped on the view. The thread stood at the call, a state of
+`Inv`, from `m` to `m'`. -/
+theorem call_upto_w (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
     (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
-    {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop}
-    (hs : StepP lib Call Spawn tb F₂ W Rd R Lg Ok Inv s mid) {m : Nat} (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
-    (hG : Guard r i F R Lg Inv n m M) (hnr : Lift.NoReadOn r i F W n m M) :
+    {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop} {Lw : G → Prop}
+    (hS : Lift.StepAt lib Call Spawn tb F₂ R (fun g ↦ Lg g ∧ Lw g) s mid)
+    (hA : Lift.AtomAt lib Call tb W Rd R Lg s) (hok : Ok s.pc) (hinv : Inv s)
+    (hRo : lib s.pc → ∀ g', Lg g' → ∀ d₁ d₂ d₃, R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) →
+      R d₁ d₃)
+    {m : Nat} (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
+    (hG : Guard r i F R Lg Inv n m M) (hnr : Lift.NoReadOn r i F W n m M)
+    (hw : ∀ k, m ≤ k → k ≤ M → (∀ j, m ≤ j → j < k → ¬ Lift.IS r i j) → Lw (r.s k).lib) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
       Lift.Quiet r i F₂ m (m' + 1) ∧
       (∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
@@ -366,15 +374,28 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : 
   have hnr2 : Lift.NoReadOn r i F₂ W m m (m + (M - m)) := by
     rw [show m + (M - m) = M by omega]
     exact DrainWalk.noReadOn_restart r i n hF hnr hq
-  rcases step_upto_g hsys hsp r i htr m n hs.1 hs.2.2 (M - m) m t (Nat.le_refl _) hfr DrainWalk.quiet_nil ht htb hr
-      hat hG2 hnr2 with
-    ⟨hte, hate, hqM, haM, hrM, -⟩ |
+  -- until its step the thread stands at the call, a state of `Inv`
+  have hsw : ∀ k, m ≤ k → (∀ j, m ≤ j → j < k → ¬ Lift.IS r i j) → StandsAt r i Inv k :=
+    fun k h1 h2 ↦ stands_wait r i hG.onView ht hr hat hinv h1 h2
+  rcases Lift.step_upto3 hsys hsp r i htr m n (R₀ := R) (R' := R) (Lg₂ := Lg) (fun _ _ h ↦ h) (fun _ _ h ↦ h)
+      hS hA (fun hl g' hg₂ ↦ hRo hl g' hg₂) (M - m) m t
+      (fun k h1 h2 hno ↦ ⟨hG.now k h1 (by omega) (hsw k h1 hno), hw k h1 (by omega) hno⟩)
+      (fun k h1 h2 hno ↦ by
+        have h := hG.next (k - 1) (by omega) (by omega) (hsw (k - 1) (by omega) fun j h1' h2' ↦ hno j h1' (by omega))
+        rwa [show k - 1 + 1 = k by omega] at h)
+      (fun k h1 h2 hno ↦ hG.now k h1 (by omega) (hsw k h1 hno))
+      (Nat.le_refl _) hfr DrainWalk.quiet_nil ht htb hr hat
+      (fun k h1 h2 hno hIS hq' ↦ hG2.keep k h1 h2 hIS hq' (hsw k h1 hno)) hnr2 with
+    ⟨hte, hate, hqM, haM, hrM, hnoM⟩ |
       ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, -, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
-  · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
-    exact .inl (runsOk_of hsys hsp r i n hG hmM (DrainWalk.quiet_restart r i n hF hq hqM) (ha.trans haM)
-      (hrd.trans hrM) hte htb hr hate hs.2.1 hs.2.2 (DrainWalk.stepA_anti hF hs.1))
+  · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM hnoM
+    have hstM := hsw M hmM hnoM
+    exact .inl ⟨⟨DrainWalk.quiet_restart r i n hF hq hqM, ha.trans haM, t, hte, hr, fun hb ↦
+        (Lift.can_step hsys hsp hte htb hr hate ⟨hG.now M hmM (Nat.le_refl _) hstM, hw M hmM (Nat.le_refl _) hnoM⟩
+          (DrainWalk.stepA_anti hF ⟨hS, fun g d hg hd ↦ hA g d hg.1 hd⟩).1).1 (.inl hb)⟩,
+      hrd.trans hrM, t, hte, by rw [at_pc hate]; exact hok⟩
   have hst : ∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j := fun j h1 h2 ↦
-    stands_wait r i hG.onView ht hr hat hs.2.2 h1 fun j' h1' h2' ↦ hno' j' h1' (by omega)
+    hsw j h1 fun j' h1' h2' ↦ hno' j' h1' (by omega)
   -- the library's state just after the call
   have hgm : Lg (r.s (m' + 1)).lib := hG.next m' hm' (by omega) (hst m' hm' (Nat.le_refl _))
   -- the call kept `F₂` outside the library's bytes
@@ -400,6 +421,33 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : 
     rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
     · exact hm
     · exact hmR _ _ (hc hlt) hm
+
+include hsys hsp in
+/-- **A library call that changes the library's state, taken alone** (as `drain_safe` takes its `lock xadd`;
+`call_upto_w` with no fact asked of the library's state but `Lg`, which the guard gives from `m` on: a call may ask more
+of it than `StartSafe`'s `Lg`, as a live key that the call keeps, by `Guard.and`). -/
+theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
+    {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
+    (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
+    {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop}
+    (hs : StepP lib Call Spawn tb F₂ W Rd R Lg Ok Inv s mid)
+    (hRo : lib s.pc → ∀ g', Lg g' → ∀ d₁ d₂ d₃, R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) →
+      R d₁ d₃)
+    {m : Nat} (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
+    (hG : Guard r i F R Lg Inv n m M) (hnr : Lift.NoReadOn r i F W n m M) :
+    RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
+      Lift.Quiet r i F₂ m (m' + 1) ∧
+      (∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
+        ((r.s m).view (arch lib Call Spawn) i).get? q) ∧
+      (∀ q, (∀ d d', R d d' → (d.get? q).isSome → (d'.get? q).isSome) → (∀ g, Lg g → ¬ Call.own g q) → F₂ q →
+        (((r.s m).view (arch lib Call Spawn) i).get? q).isSome →
+        (((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q).isSome) ∧
+      ∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j :=
+  call_upto_w hsys hsp r i n htr hF hK hno (Lw := fun _ ↦ True)
+    (hs.1.1.imp id fun ⟨hl, hs', h⟩ ↦ ⟨hl, hs', fun g d hg hd ↦
+      let ⟨a, b, c, e, f, k, l⟩ := h g d hg.1 hd
+      ⟨a, b, c, e, f, fun g' d₁ d₂ d₃ hg' ↦ k g' d₁ d₂ d₃ hg'.1, l⟩⟩) hs.1.2 hs.2.1 hs.2.2 hRo hp hmM hG
+    hnr fun _ _ _ _ ↦ trivial
 
 /-- **Bytes that `R` keeps and thread `i`'s steps keep stay on its view** over a span: from `m` up to `b`, thread `i`
 stands at states of `Inv` (`hst`), the others keep `R` there (the guard), and its steps keep `F₂` (`Quiet`); a byte of

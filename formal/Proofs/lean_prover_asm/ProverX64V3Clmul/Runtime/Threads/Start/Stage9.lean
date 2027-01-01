@@ -69,22 +69,76 @@ theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) hrun hp1 hm1M Lift.noReadOn_none with
     hrun | ⟨m2, s2, hm2, hm2M, hQ, hp2, hq2, -, hst2⟩
   · exact .inl hrun
-  refine .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, ?_, ?_⟩
-  · have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
-      (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hown hp1.1.1.1 v hc1 (m2 - m1)
-      (by omega)
-    rw [show m1 + (m2 - m1) = m2 by omega] at h
-    exact h hp2.1.1.2.1 hq2
-  · intro hd1
-    have h := dtors_keep r i n hy hG (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
-      (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1.1.1.1 hd1 (m2 - m1) (by omega)
-    rw [show m1 + (m2 - m1) = m2 by omega] at h
-    exact h hp2.1.1.2.1 hq2 hst2
+  exact .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, carry_upto hy hG hcnt hown
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1 hm2 hm2M hp2 hq2 hst2 hc1⟩
 
-/-- **A call instruction through the GOT at `thread_start`'s frame, up to `M`** (`got_callOk` by `frun_upto`): at `j`,
-the call of `l` (one of `threadSyms` or `startRtSyms`), from the state `s1` at a position at `m1`: the start runs at
-`M`, or at `m2` it stands at `l`'s label (`CallEnd`), the count its `v` references plus the others', `DTORS` still set
-if it was. -/
+/-- **A call instruction through the GOT at a frame of the start, up to `M`** (`got_callOk` by `frun_upto`): at
+directive `j` of `code` placed at `k` (each directive not a cut a place of `Ok₀`, one of the start's places and a
+state of the guard there), the call of `l` (one of `threadSyms` or `startRtSyms`), from the state `s1` at a position
+at `m1`, the frame the `nF` bytes at `b` in the start's stack region, RSP `b + oF`: the start runs at `M`, or at `m2`
+it stands at `l`'s label (`CallEnd`), the count its `v` references plus the others', `DTORS` still set if it was. -/
+theorem got_upto (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : LibOffProg lib)
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
+    {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
+    (hcnt : CountOn r i F tp o n M)
+    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k j : Nat} (hpl : Placed code k)
+    {Ok₀ : Int64 → Prop} (hok : ∀ j, j ∉ cuts → j < code.length → Ok₀ (Host.addrOf (k + j)))
+    (hcode : ∀ pc, Ok₀ pc → CodePc pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
+    {b : BitVec 64} {nF oF : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
+    {l : Label} {S' : Sym.SState}
+    (hw : Sym.run code jt cuts j (cGot l nF oF) = some [⟨[], S', .call l (j + 1)⟩])
+    (hcl : CallLeaf S' oF) (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (hj : j ∉ cuts)
+    (hls : l ∈ threadSyms ++ startRtSyms)
+    {s1 : MachineState} {m1 : Nat} (hpc : s1.pc = Host.addrOf (k + j))
+    (hrsp : rspOf s1.data = b + BitVec.ofNat 64 oF) (hmf : Mapped s1.data.dmem b nF)
+    (himg : ThreadImage s1.data.dmem)
+    (hrt : ∀ l ∈ startRtSyms, WordAt s1.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+    (hgnw : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8)
+    (hp1 : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M) {v : Nat}
+    (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (v + o m1)) :
+    RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
+      ∃ m2 s2, m1 ≤ m2 ∧ m2 ≤ M ∧ CallEnd k j b nF oF (Kraken.label! l) s1 s2 ∧
+        SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s2 m2 ∧
+        WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
+        (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
+          ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
+  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
+    hap q hq.2 (hfr q hf)
+  have hslot : WordAt s1.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat :=
+    (List.mem_append.1 hls).elim (himg.1 _) (hrt _)
+  have hgn := hgnw _ hls
+  have hgK : ∀ q, InRange (gotAddr l) 8 q → KO L i box tp dp p wp np nl num q := fun q hq ↦
+    ko_img ((List.mem_append.1 hls).elim (fun h ↦ .inl ⟨_, h, hq⟩) fun h ↦ .inr (.inl ⟨_, h, hq⟩))
+  have hn0 : 0 < nF := by omega
+  have hapG : Apart b nF (gotAddr l) 8 :=
+    apart_of_not (by decide) hn0 fun j hj ↦ hoffF _ (hgK _ (inRange_ofNat hj (by decide)))
+  have hwc := got_callOk (Ok := Ok₀) hpl hw hcl ho8 hpc hrsp hmf hnwf hslot hslot.1 hgn hapG hok hj
+  have hKf : ∀ q, InRange b nF q → StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦
+    .inl (hstk q (hfr q hq))
+  exact frun_upto hsys hsp hy hap hfr hG hcnt hown
+    (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
+        (fun q h ↦ .inl (h.elim (hKf q) fun h ↦ (hgK q h).1)) (fun _ h ↦ h))
+      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
+        (fun _ h ↦ CodePc.prog (hcode _ h)) hy
+        (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
+        (fun q hq ↦ .inl (hstk q (hfr q hq)))
+        (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
+        (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
+        (fun _ h ↦ .inr (.inl (hcode _ h))) hinv hwc))
+    hp1 hm1M hc1
+
+/-- **A call instruction through the GOT at `thread_start`'s frame, up to `M`** (`got_upto` at `thread_start`'s
+directives before the box's free): at `j`, the call of `l` (one of `threadSyms` or `startRtSyms`), from the state
+`s1` at a position at `m1`: the start runs at `M`, or at `m2` it stands at `l`'s label (`CallEnd`), the count its
+`v` references plus the others', `DTORS` still set if it was. -/
 theorem tgot_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
@@ -113,34 +167,40 @@ theorem tgot_upto (hsys : lib (Kraken.label! "syscall"))
         WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
         ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
   obtain ⟨hfr, -, hnwf⟩ := tFrame hstack
-  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
-    hap q hq.2 (hfr q hf)
-  have hslot : WordAt s1.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat :=
-    (List.mem_append.1 hls).elim (himg.1 _) (hrt _)
-  have hgn := hgnw _ hls
-  have hgK : ∀ q, InRange (gotAddr l) 8 q → KO L i box tp dp p wp np nl num q := fun q hq ↦
-    ko_img ((List.mem_append.1 hls).elim (fun h ↦ .inl ⟨_, h, hq⟩) fun h ↦ .inr (.inl ⟨_, h, hq⟩))
-  have hapG : Apart (sp - 80#64) 88 (gotAddr l) 8 :=
-    apart_of_not (by decide) (by decide) fun j hj ↦ hoffF _ (hgK _ (inRange_ofNat hj (by decide)))
-  have hwc := got_callOk (Ok := TsBox) hpl hw hcl (Nat.le_refl _) hT.pc hT.rsp hT.mapped hnwf hslot hslot.1 hgn
-    hapG (ThreadStart.tsOk hpl) hj
-  have hKf : ∀ q, InRange (sp - 80#64) 88 q → StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦
-    .inl (hstk q (hfr q hq))
-  refine (frun_upto hsys hsp hy hap hfr hG hcnt hown
-    (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
-        (fun q h ↦ .inl (h.elim (hKf q) fun h ↦ (hgK q h).1)) (fun _ h ↦ h))
-      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
-        (fun _ h ↦ CodePc.prog h.code) hy
-        (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
-        (fun q hq ↦ .inl (hstk q (hfr q hq)))
-        (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
-        (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
-        (fun _ h ↦ .inr (.inl h.code)) hI.code hwc))
-    hp1 hm1M hc1).imp_right fun ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6 hd1⟩
+  exact (got_upto hsys hsp hlib hy hFW hstk hap hG hcnt hown hpl (ThreadStart.tsOk hpl) (fun _ h ↦ h.code) hI.code
+    hfr hnwf hw hcl (Nat.le_refl _) (by decide) hj hls hT.pc hT.rsp hT.mapped himg hrt hgnw hp1 hm1M hc1).imp_right
+    fun ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6 hd1⟩
 
-/-- **A library call at `thread_start`'s frame, from the callee's entry to the view after its return.** At `s2`, the
-entry of `l` (a place of the library other than `free`'s) that the call instruction at `j` reached from the site `s1`
-(`CallEnd`), at a position at `m2`, the library's step given (`hstep`, with library states where `Kx` holds from `m2`
+omit [Host] in
+/-- **A call site of the start before the box's free**: the frame (`nF` bytes at `b`, RSP `b + oF`) in the start's
+stack region, RSP `e` bytes below `sp` (8 modulo 16, as `sp`), the call's stack mapped, DF clear. -/
+theorem siteOk_of {L : PoolLayout} {i : Nat} {rt : Runtime} {sp b : BitVec 64} {nF oF e : Nat} {s1 : MachineState}
+    (hstk : StartStackIn L i rt sp) (hstack : StartStack s1.data.dmem rt sp)
+    (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF) (ho8 : 8 ≤ oF) (hon : oF ≤ nF)
+    (hrsp : rspOf s1.data = b + BitVec.ofNat 64 oF) (hdeep : rspOf s1.data = sp - BitVec.ofNat 64 e)
+    (he : e + 8 ≤ startFrames) (hal : e % 16 = 8) (hdf : s1.data.df = false) : SiteOk L i rt b nF oF s1 := by
+  have hnw := hstack.noWrap
+  unfold NoWrap at hnw
+  exact
+    { o8 := ho8
+      on := hon
+      noWrap := hnwf
+      rsp := hrsp
+      frame := fun q hq ↦ hstk q (hfr q hq)
+      budget := by
+        rw [hdeep]; unfold startDepth startFrames at *; bv_omega
+      stk := fun q hq ↦ hstk q (callStk_regE hstack he hdeep hq)
+      stkMapped := fun q hq ↦ by
+        obtain ⟨he', hlt⟩ := eq_add_of_inRange (callStk_regE hstack he hdeep hq)
+        rw [he']; exact hstack.mapped _ hlt
+      align := by
+        rw [hdeep]; have := hstack.align; unfold startDepth startFrames at *; bv_omega
+      df := hdf }
+
+/-- **A library call at a frame of the start before the box's free, from the callee's entry to the view after its
+return.** At `s2`, the entry of `l` (a place of the library other than `free`'s) that the call instruction at `j` of
+the code placed at `k` reached from the site `s1` (`CallEnd`, the frame the `nF` bytes at `b`, RSP `b + oF`, `e` bytes
+below `sp`), at a position at `m2`, the library's step given (`hstep`, with library states where `Kx` holds from `m2`
 on, its named writes `Wn` in the start's stack or the thread's `errno` word, its return `Qp` keeping the callee-saved
 registers, the direction flag clear and the stack mapped): the start runs at `M`, or at `m3 + 1` it stands on its view
 at `j + 1`, where the kept bytes off the stack and the `errno` word, and the stack's bytes outside the call's stack and
@@ -157,10 +217,13 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} {l : Label} (hl : lib (Kraken.label! l)) (hlf : Kraken.label! l ≠ Kraken.label! glibcAlloc.free)
-    {s1 : MachineState} (hT : ThreadStart.TAt k (sp - 80#64) j s1)
+    {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
+    (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he : e ≤ 152) (hal : e % 16 = 8)
+    {s1 : MachineState} (hrsp : rspOf s1.data = b + BitVec.ofNat 64 oF)
+    (hdeep : rspOf s1.data = sp - BitVec.ofNat 64 e)
     (hstack : StartStack s1.data.dmem rt sp) (hdf : s1.data.df = false)
     (hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8)
-    {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j (sp - 80#64) 88 8 (Kraken.label! l) s1 s2)
+    {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2)
     (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M)
     (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2))
     {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
@@ -168,7 +231,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
       ∀ q, StkOf L i q → (s1.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
-    (hstep : SiteOk L i rt (sp - 80#64) 88 8 s1 →
+    (hstep : SiteOk L i rt b nF oF s1 →
       Lift.StepA lib Call Spawn (L.tls i).1 (callF F L i rt s1.data Wn) (callW L i box)
         (StartRd L i box tp dp p wp np nl num) R (fun g ↦ Lg g ∧ Kx g) s2
         (LibBack k j rt.budget s1.data (StkOf L i) Wn Qp)) :
@@ -186,34 +249,23 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := by
-  obtain ⟨hfr, -, hnwf⟩ := tFrame hstack
   have hnw := hstack.noWrap
   unfold NoWrap at hnw
-  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
+  have he2 : e + 8 ≤ startFrames := by unfold startFrames; omega
+  have hcs : ∀ q, callStk s1.data rt.budget q → StackReg rt sp q := fun q hq ↦ callStk_regE hstack he2 hdeep hq
+  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
     hap q hq.2 (hfr q hf)
   -- the site
-  have hsite : SiteOk L i rt (sp - 80#64) 88 8 s1 :=
-    { o8 := Nat.le_refl _
-      on := by decide
-      noWrap := hnwf
-      rsp := hT.rsp
-      frame := fun q hq ↦ hstk q (hfr q hq)
-      budget := by
-        rw [hT.rsp]; unfold startDepth startFrames at hnw; bv_omega
-      stk := fun q hq ↦ hstk q (callStk_reg hstack hT.rsp hq)
-      stkMapped := fun q hq ↦ by
-        obtain ⟨he, hlt⟩ := eq_add_of_inRange (callStk_reg hstack hT.rsp hq)
-        rw [he]; exact hstack.mapped _ hlt
-      align := by
-        rw [hT.rsp]; have := hstack.align; unfold startDepth startFrames at hnw; bv_omega
-      df := hdf }
-  -- the library's step, at its entry (RSP `sp - 80`): a state of the guard
+  have hsite : SiteOk L i rt b nF oF s1 :=
+    siteOk_of hstk hstack hfr hnwf ho8 hon hrsp hdeep he2 hal hdf
+  -- the library's step, at its entry (RSP `e + 8` below `sp`): a state of the guard
   have hl2 : lib s2.pc := hce.1 ▸ hl
   have hinv2 : Inv s2 := hI.call s2 hl2 (by rw [hce.1]; exact hlf) (by
-    rw [hce.2.2.1, hT.rsp]; unfold InRange; bv_omega)
+    rw [hce.2.2.1, hdeep]; unfold startDepth startFrames at hnw; unfold InRange; bv_omega)
   have hF₂ : ∀ q, F q → callF F L i rt s1.data Wn q := fun _ h ↦ .inl h
   rcases call_upto (Lg := fun g ↦ Lg g ∧ Kx g) hsys hsp r i n hy.trans hF₂ hy.keep
       (fun g hg q hq ↦ hy.not_own hg.1 hq) ⟨hstep hsite, place_lib hl2, hinv2⟩
+      (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
       hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hKx k' hk)
       (hnr.mono hp2.1.1.1 (Nat.le_refl _)) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3⟩
@@ -224,7 +276,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨⟨⟨-, -, -, -, -, -, -, hR2⟩, -, -⟩, -⟩ := hp2
   obtain ⟨⟨⟨-, -, -, -, -, -, -, hR3⟩, -, -⟩, -⟩ := hp3
   have hoffE : ∀ q, KO L i box tp dp p wp np nl num q → ¬ callStk s1.data rt.budget q := fun q hq hc ↦
-    hap q hq.2 (callStk_reg hstack hT.rsp hc)
+    hap q hq.2 (hcs q hc)
   have hoff3 : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
       ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q := fun q hq he ↦ by
     rw [hK3 q hq.1 (.inr ⟨hoffE q hq, he, fun hw ↦ (hWn q hw).elim (hap q hq.2) he⟩), hy.keep _ _ hR2 q hq.1,
@@ -240,7 +292,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     exact (hQp _ hback.post).2.2 _ (hstk _ hq) (hstack.mapped j hj)
   have hc3 : WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) := by
     have h := count_keep r i n hcnt (F₂ := callF F L i rt s1.data Wn)
-      (fun q hq ↦ .inr ⟨fun hc ↦ hap q (off_tp (in_wide hq (by decide))) (callStk_reg hstack hT.rsp hc),
+      (fun q hq ↦ .inr ⟨fun hc ↦ hap q (off_tp (in_wide hq (by decide))) (hcs q hc),
         fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide)),
         fun hw ↦ (hWn q hw).elim (hap q (off_tp (in_wide hq (by decide))))
           fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide))⟩) hown hnm2 2 hc2 (m3 + 1 - m2)
@@ -250,7 +302,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
   have hd3 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
       ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := fun hd2 ↦ by
     have h := dtors_keep r i n hy hG (F₂ := callF F L i rt s1.data Wn)
-      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (callStk_reg hstack hT.rsp hc),
+      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs q hc),
         (dtors_apart hwa).2.1 _ hq,
         fun hw ↦ (hWn q hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) hnm2 hd2 (m3 + 1 - m2)
       (by omega)
@@ -260,7 +312,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
     refine hmp3 _ (fun d d' hd h ↦ hy.mapped d d' hd _ (.inl hq) h)
       (fun g hg ↦ hy.not_own_mapped hg.1 (.inl hq))
-      (.inr ⟨fun hc ↦ hap _ (off_dtors hq) (callStk_reg hstack hT.rsp hc),
+      (.inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs _ hc),
         (dtors_apart hwa).2.1 _ hq,
         fun hw ↦ (hWn _ hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) ?_
     refine hy.mapped _ _ hR2 _ (.inl hq) ?_
@@ -330,7 +382,9 @@ theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
     hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, hd2⟩
   · exact .inl hrun
   -- the library's step
-  rcases lcall_upto hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl hlf hT hstack hdf hD1 hce hp2 hm2M hc2
+  rcases lcall_upto hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl hlf
+      (tFrame hstack).1 (tFrame hstack).2.2 (Nat.le_refl _) (by decide) (e := 72) (by decide) (by decide) hT.rsp
+      (by rw [hT.rsp]; bv_omega) hstack hdf hD1 hce hp2 hm2M hc2
       (fun k' hk ↦ hKx k' (by omega)) (fun q h ↦ .inl (hWn q h)) hQp (hstep s2 hce) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3⟩
   · exact .inl hrun
