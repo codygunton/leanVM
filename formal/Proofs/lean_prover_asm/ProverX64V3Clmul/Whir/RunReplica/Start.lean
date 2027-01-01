@@ -127,6 +127,9 @@ theorem sCut {L : Lay} {i : Nat} {rx own : List (Nat × Nat)} {regs : List (Reg6
     {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)} : Shape L rx own (L.cut i rx own regs vregs words al bd) := Lay.cut_shape ..
 
 omit [Host] in
+theorem sW (p : Nat) : Shape (L p) [(57, 1)] [(52, 384)] (cW p) := ⟨rfl, rfl, rfl, rfl⟩
+
+omit [Host] in
 /-- No own regions. -/
 theorem noOwn {x : Fx} {g : Nat → BitVec 64} : OwnOk x [] g := ⟨by simp, .nil⟩
 
@@ -357,7 +360,7 @@ theorem toRows (hA : At2 k m0 (L (pd b)).F ((Cx R D m0 S).Out (L (pd b)).F) noH 
         show BinOp.apply .add .W64 (g2 32) (BinOp.apply .mul .W64 (g2 38) (g2 2)) = _
         rw [add64, mul64, g32, g38, hB.g2, ← BitVec.ofNat_mul, Nat.mul_comm, Nat.add_zero]
       obtain ⟨hx, ho⟩ := rowReg (S := S) (m0 := m0) hi hN h0 q52 q57
-      exact .done _ ⟨_, step h hC hA2 sCut noOwn sCut hm hpc hk (by simp) hx ho (rowAl (D := D) (R := R) hB.g2 g38 g32 q50 q57) (fun _ hq ↦ by cases hq)
+      exact .done _ ⟨_, step h hC hA2 sCut noOwn (sW _) hm hpc hk (by simp) hx ho (rowAl (D := D) (R := R) hB.g2 g38 g32 q50 q57) (fun _ hq ↦ by cases hq)
         fun _ ↦ ⟨⟨hB.g2, hB.g3, hB.g4⟩, h0, q50, e3 _ rfl, q52, q57, fun i hi ↦ absurd hi (by omega)⟩⟩
 
 end

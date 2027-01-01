@@ -80,10 +80,11 @@ def rowsR (pad : Nat) : List (Reg64 × Sym) :=
 
 def zR : List (RegMm × List Sym) := [(.mm0, [.lit 0, .lit 0])]
 
-/-- **A row's start** (`o = 556`), and its zeros (`612`, `z` bytes done): region `15` the window's byte of `occupied`, region `16` the row. -/
+/-- **A row's start**, whose call of `memcpy` returns to `587`, and its zeros (`612`, `z` bytes done): region `15` the window's byte of `occupied`, region `16` the row. -/
 def cW (pad : Nat) : Cut2 :=
-  (L pad).cut 556 [(57, 1)] [(52, 384)] (rowsR pad) zR (rowsW pad)
-    [(.bin .add .W64 (.var 32) (.bin .add .W64 rowsW.firstW (.var 50)), 15, 0), (.var 52, 16, 0)]
+  { (L pad).cut 556 [(57, 1)] [(52, 384)] (rowsR pad) zR (rowsW pad)
+    [(.bin .add .W64 (.var 32) (.bin .add .W64 rowsW.firstW (.var 50)), 15, 0), (.var 52, 16, 0)] with
+    ret := 587 }
 def cZ (z pad : Nat) : Cut2 :=
   (L pad).cut 612 [(57, 1)] [(52, 384)] (rowsR pad ++ [(.rax, .bin .add .W64 (.var 52) (.lit z)), (.rcx, .bin .add .W64 (.var 52) (.lit 384))]) zR (rowsW pad)
     [(.var 52, 16, 0)]

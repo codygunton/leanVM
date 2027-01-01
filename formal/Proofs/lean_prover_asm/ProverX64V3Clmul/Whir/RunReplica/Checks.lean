@@ -100,7 +100,8 @@ def badStep (cs : List (SBool × Bool)) : Bool := cs.contains (.cmp .eq .W64 (.v
   cs.contains (.and (.not (.cmp .ult .W64 hi (.var 43))) (.not (.cmp .eq .W64 hi (.var 43))), true)
 def lastJ : SBool := .cmp .eq .W64 (.bin .add .W64 (.var 50) (.lit 1)) (.var 39)
 def emptyS : SBool := .cmp .eq .W64 lo hi
-def σJ : List (Nat × Sym) := [(50, .bin .add .W64 (.var 50) (.lit 1)), (51, .bin .add .W64 (.var 51) (.lit 1)), (57, .bin .add .W64 (.var 57) (.lit 8))]
+def σJ : List (Nat × Sym) := [(50, .bin .add .W64 (.var 50) (.lit 1)), (51, .bin .add .W64 (.var 51) (.lit 1)),
+  (57, .bin .add .W64 (.var 35) (.bin .mul .W64 (.bin .add .W64 (.var 51) (.lit 1)) (.lit 8)))]
 /-- A block's elements, half of them, and the words of a half. -/
 def lenS : Sym := .bin .shr .W64 (.var 3) (.bin .add .W32 (.un (.bytes 0 4) .W64 (.var 39)) (.un .not .W32 (.var 50)))
 def halfS : Sym := .bin .shr .W64 lenS (.lit 1)
