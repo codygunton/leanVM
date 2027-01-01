@@ -229,58 +229,72 @@ theorem name_run {u : MachineState} (hu : TAt k fb 38 u) :
     (tsOkB hp) (by decide)
 
 /-- **After the name's length** (41, in RAX, with its nul): an empty name to `pthread_self` (53), else to `memcpy`
-(49) of at most 15 bytes (RDX) from the name (RSI, kept) into the frame's buffer at `fb + 24` (RDI). -/
+(49) of at most 15 bytes (RDX) from the name (RSI, kept) into the frame's buffer at `fb + 24` (RDI). Both clear the
+buffer's 16 bytes at `fb + 24` first; the empty name also clears the copy at `fb + 8`. So the copy's last byte
+(`fb + 23`) is `0` at 53, and the buffer's (`fb + 39`, which `memcpy`'s at most 15 bytes do not reach) at 49. -/
 theorem copy_run (hal : fb.toNat % 16 = 8) {u : MachineState} (hu : TAt k fb 41 u) :
     Eventually (TAccB fb) (fun st ↦
-      (TAt k fb 53 st ∧ reg u.data .rax - 1#64 = 0 ∧ Saved u.data st.data ∧ st.data.df = u.data.df) ∨
+      (TAt k fb 53 st ∧ reg u.data .rax - 1#64 = 0 ∧ Saved u.data st.data ∧ st.data.df = u.data.df ∧
+        st.data.dmem.get? (fb + 23#64) = some 0) ∨
       (TAt k fb 49 st ∧ reg u.data .rax - 1#64 ≠ 0 ∧ Saved u.data st.data ∧ reg st.data .rdi = fb + 24#64 ∧
         reg st.data .rdx = (if (reg u.data .rax - 1#64).ult 15#64 then reg u.data .rax - 1#64 else 15#64) ∧
-        reg st.data .rsi = reg u.data .rsi ∧ st.data.df = u.data.df)) u :=
+        reg st.data .rsi = reg u.data .rsi ∧ st.data.df = u.data.df ∧
+        st.data.dmem.get? (fb + 39#64) = some 0)) u :=
   fwalkOk (ret := 0) hp wCopy hnw hu.pc hu.mapped (frA_match hal hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩),
+        simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df,
+        leaf_byte_zero hs (o := 23) (t := 7) (by omega) rfl⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl,
         (hs.regs .rdi _ rfl).trans (by show fb + BitVec.ofInt 64 24 = _; rfl),
         (hs.regs .rdx _ rfl).trans (by
           simp [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, Env.ofMachine, NativeRustcX64.reg]),
-        hs.regs .rsi _ rfl, hs.df⟩),
+        hs.regs .rsi _ rfl, hs.df, leaf_byte_zero hs (o := 39) (t := 7) (by omega) rfl⟩),
       trivial⟩
     (tsOkB hp) (by decide)
 
-/-- **After `memcpy`** (50): to `pthread_self` (53). -/
+/-- **After `memcpy`** (50): to `pthread_self` (53), the buffer's 16 bytes at `fb + 24` copied to `fb + 8` (its last
+byte among them). -/
 theorem self_run (hal : fb.toNat % 16 = 8) {u : MachineState} (hu : TAt k fb 50 u) :
-    Eventually (TAccB fb) (fun st ↦ TAt k fb 53 st ∧ Saved u.data st.data) u :=
+    Eventually (TAccB fb) (fun st ↦ TAt k fb 53 st ∧ Saved u.data st.data ∧
+      st.data.dmem.get? (fb + 23#64) = u.data.dmem.get? (fb + 39#64) ∧ st.data.df = u.data.df) u :=
   fwalkOk (ret := 0) hp wSelf hnw hu.pc hu.mapped (frA_match hal hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
-    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl⟩, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
+      leaf_byte_load hs hu.mapped (o := 23) (off := 32) (t := 7) (by omega) (by omega) (by omega) rfl, hs.df⟩,
+      trivial⟩
     (tsOkB hp) (by decide)
 
 /-- **After `pthread_self`** (54): to `pthread_setname_np` (56) with RDI the thread (RAX) and RSI the buffer at
-`fb + 8`. -/
+`fb + 8`, whose last byte is kept. -/
 theorem setn_run {u : MachineState} (hu : TAt k fb 54 u) :
     Eventually (TAccB fb) (fun st ↦ TAt k fb 56 st ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rax ∧
-      reg st.data .rsi = fb + 8#64) u :=
+      reg st.data .rsi = fb + 8#64 ∧ st.data.dmem.get? (fb + 23#64) = u.data.dmem.get? (fb + 23#64) ∧
+      st.data.df = u.data.df) u :=
   fwalkOk (ret := 0) hp wSetn hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
-      hs.regs .rdi _ rfl, (hs.regs .rsi _ rfl).trans (by show fb + BitVec.ofInt 64 8 = _; rfl)⟩, trivial⟩
+      hs.regs .rdi _ rfl, (hs.regs .rsi _ rfl).trans (by show fb + BitVec.ofInt 64 8 = _; rfl),
+      leaf_byte_kept hs (o := 23) (by omega) rfl, hs.df⟩, trivial⟩
     (tsOkB hp) (by decide)
 
 /-- **After `pthread_setname_np`** (57): to the box's load (58). -/
 theorem named_run {u : MachineState} (hu : TAt k fb 57 u) :
-    Eventually (TAccB fb) (fun st ↦ TAt k fb 58 st ∧ Saved u.data st.data) u :=
+    Eventually (TAccB fb) (fun st ↦ TAt k fb 58 st ∧ Saved u.data st.data ∧ st.data.df = u.data.df) u :=
   fwalkOk (ret := 0) hp wNamed hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
-    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl⟩, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩,
+      trivial⟩
     (tsOkB hp) (by decide)
 
 /-- **After the handle's `lock decq`** (61): a count left (ZF clear) to `free` of the box (66, RDI RBX), the last
 reference to the box's load before `drop_slow` (62). -/
 theorem drop_run {u : MachineState} (hu : TAt k fb 61 u) :
     Eventually (TAccB fb) (fun st ↦
-      (TAt k fb 66 st ∧ u.data.status.zf = false ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rbx) ∨
+      (TAt k fb 66 st ∧ u.data.status.zf = false ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rbx ∧
+        st.data.df = u.data.df) ∨
       (TAt k fb 62 st ∧ u.data.status.zf = true ∧ Saved u.data st.data)) u :=
   fwalkOk (ret := 0) hp wDrop hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [SBool.eval, envT, Env.ofMachine] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rdi _ rfl⟩),
+        simpa [SBool.eval, envT, Env.ofMachine] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rdi _ rfl,
+        hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩), trivial⟩
     (tsOkB hp) (by decide)

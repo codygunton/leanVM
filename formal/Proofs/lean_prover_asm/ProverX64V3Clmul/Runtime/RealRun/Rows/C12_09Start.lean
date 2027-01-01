@@ -80,6 +80,9 @@ def threadImageB [Kraken.Labels] (s : Stop) : Bool :=
     wordAtB s (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat &&
     threadTlsIndexes.all fun l ↦ wordAtB s (addrOf l + 8#64) 8 0
 
+/-- The runtime's GOT slots a worker's start reads beside `threadSyms`' (`Start.startRtSyms`). -/
+def startRtSymsR : List Label := ["syscall", "memcpy", "free", "__cxa_thread_atexit_impl", "__tls_get_addr"]
+
 /-- The library calls' stack budget taken in `StartStack`'s check: `rt.budget`. -/
 def startBudget : Nat := 2048
 
@@ -173,12 +176,12 @@ def startStops (nth : Nat) : List StopReq :=
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
-    ("syscall", slotBoundB s "syscall"), ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("startRtSyms", startRtSymsR.all (slotBoundB s)), ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
-    ("gotNoWrap", threadSyms.all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
@@ -248,12 +251,21 @@ def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
 /-- **`StartWordsApart.blocks`** on the blocks the record fixes. -/
 def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
 
-/-- `StartImage`'s regions: the GOT slots of `threadSyms` and `syscall`, the worker closure's vtable, the handle
+/-- `StartImage`'s regions: the GOT slots of `threadSyms` and `startRtSyms`, the worker closure's vtable, the handle
 closure's slot and the `tls_index`es. -/
 def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
   threadSyms.map (fun l ↦ (gotAddr l, 8)) ++
-    [(gotAddr "syscall", 8), (addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
+    startRtSymsR.map (fun l ↦ (gotAddr l, 8)) ++
+    [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
     threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
+
+/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes apart from the closure's data, the
+workers' array, the name's copied bytes and the image's words (`startImageR`). -/
+def boxApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let b := (boxOf s).toNat
+  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ b || b + 24 ≤ a.toNat
+  ([(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR).all
+    apart
 
 /-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
 workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
@@ -276,6 +288,8 @@ def startChecks (e g : String) : List Premise :=
     { atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
+    { atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes" with proved := false },
     { atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
       (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)" with proved := false },
     { atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)

@@ -197,6 +197,71 @@ variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spa
   (htr : ∀ a b c, R a b → R b c → R a c) (n₀ n : Nat)
 
 include hsys hsp htr in
+/-- **A step with two relies, the library's states after it in their own set** (`step_upto2`): the step is within
+`R₀` (between the wait's `R` and the end's `R'`) from the states `Lg'` the thread steps from, the state just after its
+first step is one of `Lg₂`, whose bytes `R'` ignores (`hRo₂`), and its end is within `R'`. As for `free`: its contract
+asks of the library's state a block that its end no longer holds, and it reads the box that `R` keeps. -/
+theorem step_upto3 {R₀ R' : DataMem → DataMem → Prop} {Lg' Lg₂ : G → Prop} (hR0 : ∀ d d', R d d' → R₀ d d')
+    (hRR : ∀ d d', R₀ d d' → R' d d')
+    {s : MachineState} {mid : MachineState → Prop} (hS : StepAt lib Call Spawn tb F R₀ Lg' s mid)
+    (hA : AtomAt lib Call tb W Rd R Lg s)
+    (hRo₂ : lib s.pc → ∀ g', Lg₂ g' → ∀ d₁ d₂ d₃, R' d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) →
+      R' d₁ d₃) :
+    ∀ e m t, (∀ k, m ≤ k → k ≤ m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → Lg' (r.s k).lib) →
+      (∀ k, m < k → k ≤ m + e → (∀ j, m ≤ j → j + 1 < k → ¬ IS r i j) → Lg₂ (r.s k).lib) →
+      (∀ k, m ≤ k → k < m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → Lg (r.s k).lib) →
+      n₀ ≤ m → Fresh r i n m → Quiet r i F n₀ m → (r.s m).thr i = some t → t.tb = tb → t.mode = .run →
+      At R t ((r.s m).view (arch lib Call Spawn) i) s →
+      (∀ k, m ≤ k → k < m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → ¬ IS r i k → Quiet r i F n₀ k →
+        R ((r.s k).view (arch lib Call Spawn) i) ((r.s (k + 1)).view (arch lib Call Spawn) i)) →
+      NoReadOn r i F W n₀ m (m + e) →
+      ((r.s (m + e)).thr i = some t ∧ At R t ((r.s (m + e)).view (arch lib Call Spawn) i) s ∧
+          Quiet r i F n₀ (m + e) ∧ AtomOn r i n m (m + e) ∧ ReadOn r i Rd m (m + e) ∧
+          ∀ j, m ≤ j → j < m + e → ¬ IS r i j) ∨
+        ∃ m', m ≤ m' ∧ m' < m + e ∧ IS r i m' ∧ (∀ j, m ≤ j → j < m' → ¬ IS r i j) ∧
+          Quiet r i F n₀ (m' + 1) ∧ AtomOn r i n m (m' + 1) ∧ ReadOn r i Rd m (m' + 1) ∧
+          (r.s m').thr i = some t ∧ At R t ((r.s m').view (arch lib Call Spawn) i) s ∧ ∃ l m₁,
+          (r.s (m' + 1)).thr i = some { t with st := l } ∧
+          (¬ lib s.pc → (r.s (m' + 1)).view (arch lib Call Spawn) i = l.data.dmem) ∧
+          mid ⟨m₁, l.pc⟩ ∧ R' m₁.dmem ((r.s (m' + 1)).view (arch lib Call Spawn) i) ∧
+          { l.data with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } =
+            { m₁ with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } := by
+  intro e
+  induction e with
+  | zero =>
+    exact fun m t _ _ _ _ _ hq ht _ _ hat _ _ ↦
+      Or.inl ⟨ht, hat, hq, AtomOn.nil, ReadOn.nil, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
+  | succ e ih =>
+    intro m t hg' hg₂ hg hn hfr hq ht htb hr hat hk hnr
+    rcases ih m t (fun k h1 h2 ↦ hg' k h1 (by omega)) (fun k h1 h2 ↦ hg₂ k h1 (by omega))
+        (fun k h1 h2 ↦ hg k h1 (by omega)) hn hfr hq ht htb hr hat
+        (fun k h1 h2 ↦ hk k h1 (by omega)) (hnr.mono (Nat.le_refl _) (by omega))
+      with ⟨hte, hate, hqe, hae, hre, hno⟩ | ⟨m', h1, h2, rest⟩
+    · -- no step of `i` since `m`: the rely over the window
+      have hkw : KeepOn r i F R n₀ m (m + e) := fun k h1 h2 hk' hq' ↦
+        hk k h1 (by omega) (fun j hj1 hj2 ↦ hno j hj1 (by omega)) hk' hq'
+      have hgs : Lg' (r.s (m + e)).lib := hg' _ (by omega) (by omega) hno
+      by_cases hIS : IS r i (m + e)
+      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
+          (can_step_buf2 hsys hsp hte htb hr ⟨hate.1, hR0 _ _ hate.2⟩ hgs hS hRR hRo₂).2 _ hIS.2
+            (hg₂ _ (by omega) (by omega) fun j h1 h2 ↦ hno j h1 (by omega))
+        have hat' := atom_step htr hfr (by omega) hte htb hate hS hR0 hgs hA
+          (hg _ (by omega) (by omega) hno) hkw hqe (hnr.mono (Nat.le_refl _) (by omega))
+        exact .inr ⟨m + e, by omega, by omega, hIS, hno, hqe.next fun _ ↦ ⟨hkp, hbuf⟩,
+          hae.next fun _ ↦ hat', hre.next fun _ t' ht' ↦ by
+            obtain rfl := Option.some.inj (hte.symm.trans ht')
+            exact read_step htb hate hA (hg _ (by omega) (by omega) hno),
+          hte, hate, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+      · refine .inl ⟨(not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hno hIS hqe),
+          hqe.next fun h ↦ absurd h hIS, hae.next fun h ↦ absurd h hIS, hre.next fun h ↦ absurd h hIS,
+          fun j h1 h2 ↦ ?_⟩
+        rcases Nat.lt_or_ge j (m + e) with h | h
+        · exact hno j h1 h
+        · obtain rfl : j = m + e := by omega
+          exact hIS
+    · exact .inr ⟨m', h1, by omega, rest⟩
+
+include hsys hsp htr in
 /-- **A step with two relies, up to a moment**: thread `i` waits at the step within `R`, which the others keep, and
 the step reads atomically within `R` from library states `Lg` (`AtomAt`), but the step itself is within a larger
 rely `R'` from library states `Lg'` (`StepAt`: as a library call after which `R` no longer holds, the bytes `R` keeps
@@ -225,41 +290,13 @@ theorem step_upto2 {R' : DataMem → DataMem → Prop} {Lg' : G → Prop} (hRR :
           (¬ lib s.pc → (r.s (m' + 1)).view (arch lib Call Spawn) i = l.data.dmem) ∧
           mid ⟨m₁, l.pc⟩ ∧ R' m₁.dmem ((r.s (m' + 1)).view (arch lib Call Spawn) i) ∧
           { l.data with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } =
-            { m₁ with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } := by
-  intro e
-  induction e with
-  | zero =>
-    exact fun m t _ _ _ _ hq ht _ _ hat _ _ ↦
-      Or.inl ⟨ht, hat, hq, AtomOn.nil, ReadOn.nil, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
-  | succ e ih =>
-    intro m t hg' hg hn hfr hq ht htb hr hat hk hnr
-    rcases ih m t (fun k h1 h2 ↦ hg' k h1 (by omega)) (fun k h1 h2 ↦ hg k h1 (by omega)) hn hfr hq ht htb hr hat
-        (fun k h1 h2 ↦ hk k h1 (by omega)) (hnr.mono (Nat.le_refl _) (by omega))
-      with ⟨hte, hate, hqe, hae, hre, hno⟩ | ⟨m', h1, h2, rest⟩
-    · -- no step of `i` since `m`: the rely over the window
-      have hkw : KeepOn r i F R n₀ m (m + e) := fun k h1 h2 hk' hq' ↦
-        hk k h1 (by omega) (fun j hj1 hj2 ↦ hno j hj1 (by omega)) hk' hq'
-      by_cases hIS : IS r i (m + e)
-      · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
-          (can_step_buf hsys hsp hte htb hr ⟨hate.1, hRR _ _ hate.2⟩
-            (hg' _ (by omega) (by omega) fun j h1 h2 ↦ hno j h1 (by omega)) hS).2 _ hIS.2
-            (hg' _ (by omega) (by omega) fun j h1 h2 ↦ hno j h1 (by omega))
-        have hat' := atom_step htr hfr (by omega) hte htb hate hS hRR
-          (hg' _ (by omega) (by omega) fun j h1 h2 ↦ hno j h1 (by omega)) hA
-          (hg _ (by omega) (by omega) hno) hkw hqe (hnr.mono (Nat.le_refl _) (by omega))
-        exact .inr ⟨m + e, by omega, by omega, hIS, hno, hqe.next fun _ ↦ ⟨hkp, hbuf⟩,
-          hae.next fun _ ↦ hat', hre.next fun _ t' ht' ↦ by
-            obtain rfl := Option.some.inj (hte.symm.trans ht')
-            exact read_step htb hate hA (hg _ (by omega) (by omega) hno),
-          hte, hate, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
-      · refine .inl ⟨(not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hno hIS hqe),
-          hqe.next fun h ↦ absurd h hIS, hae.next fun h ↦ absurd h hIS, hre.next fun h ↦ absurd h hIS,
-          fun j h1 h2 ↦ ?_⟩
-        rcases Nat.lt_or_ge j (m + e) with h | h
-        · exact hno j h1 h
-        · obtain rfl : j = m + e := by omega
-          exact hIS
-    · exact .inr ⟨m', h1, by omega, rest⟩
+            { m₁ with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } :=
+  fun e m t hg' hg hn hfr hq ht htb hr hat hk hnr ↦
+    step_upto3 hsys hsp r i htr n₀ n hRR (fun _ _ h ↦ h) hS hA (fun hl g' hg₂ d₁ d₂ d₃ ↦
+      ((hS.resolve_left fun h ↦ h.1 hl).2.2 _ _ (hg' m (Nat.le_refl _) (by omega) fun j h1 h2 ↦ by omega)
+        (hRR _ _ hat.2)).2.2.2.2.2.1 g' d₁ d₂ d₃ hg₂) e m t
+      (fun k h1 h2 hno ↦ hg' k h1 h2 fun j h1' h2' ↦ hno j h1' (by omega)) (fun k h1 h2 hno ↦ hg' k (by omega) h2 hno)
+      hg hn hfr hq ht htb hr hat hk hnr
 
 include hsys hsp htr in
 /-- **A step within `R` that reads atomically, up to a moment, the library's states in `Lg` over the window**
