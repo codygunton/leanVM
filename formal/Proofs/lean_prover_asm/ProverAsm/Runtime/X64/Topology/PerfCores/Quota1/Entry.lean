@@ -39,7 +39,7 @@ def MountRes [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R
     (i : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop :=
   (WordAt m.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 8 (2 ^ 64 - 2) ∧
       PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N m) ∨
-    ∃ v : JV, v.i = i ∧ Mnt m v ∧ v.cr.toNat ≠ 2 ^ 64 - 2 ∧
+    ∃ v : JV, v.i = i ∧ Mnt v ∧ v.cr.toNat ≠ 2 ^ 64 - 2 ∧
       (∃ o : Nat, v.rp = u.ag + BitVec.ofNat 64 o ∧ o + v.rl.toNat ≤ u.cg.toNat) ∧
         ∃ σ, Cr rt S σ0 tb R m0 8 σ (pL C P D Q (v.B u)) (resW u v C P E D Q N) m
 
@@ -88,8 +88,8 @@ theorem Cr.addRes [Kraken.Labels] {L : List Blk} {v : JV} {m : MachineData}
 
 /-- **A constant mount point.** -/
 theorem const_res {f s : Label} {n : Nat} (hs : MountConstSpec f s n rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
-    (hu : u.len.toNat ≤ u.cg.toNat) (hl : s ∈ topoMountLabels) (hr : ((Kraken.label! s).toBitVec, n) ∈ topoImageReads)
-    (h1 : 1 < n) (hn : n < 2 ^ 64) (h : PV rt S σ0 tb R m0 u.B u.ws 0 C P E D Q N st.data)
+    (hu : u.len.toNat ≤ u.cg.toNat) (hr : ((Kraken.label! s).toBitVec, n) ∈ topoImageReads)
+    (hn : n < 2 ^ 64) (h : PV rt S σ0 tb R m0 u.B u.ws 0 C P E D Q N st.data)
     (hpc : st.pc = Kraken.label! f ∧ retOf st.data = Host.addrOf (k + 1452))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = u.ag)
     (hdx : reg st.data .rdx = u.len) :
@@ -107,19 +107,10 @@ theorem const_res {f s : Label} {n : Nat} (hs : MountConstSpec f s n rt S') (he 
     (fun _ h ↦ h) (pcOk_in (in24 hwk) (by decide +kernel))
   have hK : (BitVec.ofNat 64 n).toNat = n := nlit hn
   let v : JV := ⟨(Kraken.label! s).toBitVec, BitVec.ofNat 64 n, 18446744073709551615#64, u.ag, u.len, 0, i⟩
-  refine ⟨⟨g1.trans hpc.2, e.post.1.1⟩, .inr ⟨v, rfl, ⟨.inr ⟨rfl, rfl⟩, .inr ⟨n, hr, Nat.le_of_eq hK⟩, 1, ?_, ?_⟩,
+  refine ⟨⟨g1.trans hpc.2, e.post.1.1⟩, .inr ⟨v, rfl, ⟨.inr ⟨rfl, rfl⟩, .inr ⟨n, hr, Nat.le_of_eq hK⟩⟩,
     (show (18446744073709551615#64).toNat ≠ 2 ^ 64 - 2 by decide), ⟨0, (BitVec.add_zero _).symm,
     by rw [Nat.zero_add]; exact hu⟩, σ,
     hC1.addRes (v := v) w1 w2 (by rw [show v.K.toNat = n from hK]; exact w3) w4 w5⟩⟩
-  · rw [show v.K.toNat = n from hK]
-    exact h1
-  · have h2 : bt st1.data.dmem ((Kraken.label! s).toBitVec + BitVec.ofNat 64 1) = 115 := by
-      unfold bt
-      rw [he.img_get hC1.body hr (i := 1) h1]
-      exact congrArg (fun x : Option UInt8 ↦ (x.getD 0).toNat) (he.img.2.2.2.2.2.2.2.1 s hl)
-    show bt st1.data.dmem ((Kraken.label! s).toBitVec + BitVec.ofNat 64 1) ≠ 47 ∧ _
-    rw [h2]
-    exact ⟨by decide, by decide⟩
 
 /-- **`find_mountpoint`'s answer.** -/
 theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
@@ -128,18 +119,18 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = u.ag)
     (hdx : reg st.data .rdx = u.len) :
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data) ∨
-      TopoStop st') st := by
+      TopoOut st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hcg := (hC.bufC (p := u.ag) (cap := u.cg.toNat) (o := 0) (n := u.len.toNat) he hS (fun _ h ↦
     List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h))) (by omega)).1
   rw [BitVec.add_zero] at hcg
-  refine (stop_apply (hs σ) hpc.1 ⟨hC.io he hS (tk := []) (.refl _),
+  refine (TopoOrOut.call (hs σ) hpc.1 ⟨hC.io he hS (tk := []) (.refl _),
     by rw [hdi]; exact hC.outN he hS (by decide) (by decide), by rw [hsi, hdx]; exact hcg⟩).mono
       fun st1 h1 ↦ h1.imp (fun ⟨g1, g2, σ', h1⟩ ↦ ?_) id
   have hG : ∀ p, FindMountG st.data p → Pc m0 [(328, 40)] p := fun p hp ↦ by
     rw [FindMountG, hdi] at hp
     exact hp.imp (fun hp ↦ ⟨_, List.mem_singleton_self _, hp⟩) .inl
-  rcases h1 with ⟨e, w1⟩ | ⟨q, n, a, b, e, hn, ⟨w1, w2, w3, _⟩, ho, hab, hb, w4, w5⟩
+  rcases h1 with ⟨e, w1⟩ | ⟨q, n, a, b, e, hn, ⟨w1, w2, w3, _⟩, hab, hb, w4, w5⟩
   · obtain ⟨hC1, -⟩ := hC.callF he hS e g2 (.refl _) [(328, 40)] hG (fun _ h ↦ h) (pcOk_in (in24 hwk)
       (by decide +kernel))
     rw [hdi] at w1
@@ -154,7 +145,7 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     obtain ⟨y, hy⟩ := word_reg w5
     let v : JV := ⟨q, x, x, u.ag + BitVec.ofNat 64 a, y, n, i⟩
     refine ⟨⟨g1.trans hpc.2, e.post.1.1⟩, .inr ⟨v, rfl, ⟨.inl ⟨hx, hC1.buf_lt fun _ h ↦ List.mem_append_left _ h⟩,
-      .inl (Nat.le_of_eq hx), by rw [show v.K.toNat = n from hx]; exact ho⟩, ?_, ⟨a, rfl, ?_⟩, σ', ?_⟩⟩
+      .inl (Nat.le_of_eq hx)⟩, ?_, ⟨a, rfl, ?_⟩, σ', ?_⟩⟩
     · rw [show v.cr.toNat = n from hx]
       omega
     · rw [show v.rl.toNat = b - a from hy]
@@ -199,10 +190,6 @@ theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   have eax : reg st1.data .rax = v.cr := (h1.hm.regs .rax _ rfl).trans (ld (by simp) _)
   have ld1 : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ resW u v C P E D Q N → ∀ ret,
       (Sym.load 0 o 8).eval (cenv m0 [] [] st1.data ret) = x := fun hx _ ↦ hC1.fr.load (List.mem_append_left _ hx)
-  have hK : v.K ≠ 0 := fun h0 ↦ by
-    have := hm.pos
-    rw [h0] at this
-    exact absurd this (Nat.lt_irrefl _)
   -- The words kept: all but the path's length.
   have hsub : ∀ q ∈ (24, C) :: (32, P) :: (vecW 72 D Q N ++ u.ws), q ∈ resW u v C P E D Q N := fun q hq ↦ by
     simp only [resW, pW, vecW, List.cons_append, List.nil_append, List.mem_cons] at hq ⊢
@@ -214,32 +201,31 @@ theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine Cr.step0 (j := 0) (ex' := (24, C) :: (32, P) :: (vecW 72 D Q N ++ u.ws)) hp w1455 he (by omega) hC1 h1.pc
     (by decide +kernel) ⟨hC1.fr.rsp, trivial⟩ trivial [(0, 40, 48), (0, 56, 72)] (by decide +kernel) rfl hsub
     (missOk_in hkin2 (by decide +kernel)) ⟨fun st2 h2 ↦ ?_, fun st2 h2 ↦ ?_, fun st2 h2 ↦ ?_, fun st2 h2 ↦ ?_, trivial⟩
-  · exact absurd ((ld1 (o := 344) (x := v.K) (by simp) _).symm.trans (zero64 h2.hc.2.1)) hK
-  · exact absurd ((ld1 (o := 344) (x := v.K) (by simp) _).symm.trans (zero64 h2.hc.2.1)) hK
+  · exact absurd (zero64 h2.hc.2.1) (of_decide_eq_false (eq64.symm.trans (not_true h2.hc.1)))
   all_goals
     have hC2 := h2.cr 8 rfl
     have hJ : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st2.data := by
-      have hC3 := ((hC2.addW (x := 0#64) (h2.word (o := 40) (v := .lit 0) (by decide) (by decide +kernel) rfl)).addW
+      have hC3 := ((hC2.addW (x := 0#64) (by
+          first
+            | exact h2.word (o := 40) (v := .lit 0) (by decide) (by decide +kernel) rfl
+            | exact h2.word (o := 40) (v := .load 0 344 8) (by decide) (by decide +kernel) (zero64 h2.hc.2.1))).addW
         (x := v.rp) (h2.word (o := 56) (v := .load 0 352 8) (by decide) (by decide +kernel) (ld1 (by simp) _))).addW
         (x := v.M) (h2.word (o := 64) (v := .load 0 336 8) (by decide) (by decide +kernel) (ld1 (by simp) _))
-      refine ⟨⟨⟨⟨σ, hC3.withFr (hC3.fr.sub fun q hq ↦ ?_)⟩, Nat.zero_le _, hle2, v.wk u⟩, ?_,
+      refine ⟨⟨⟨⟨σ, hC3.withFr (hC3.fr.sub fun q hq ↦ ?_)⟩, Nat.zero_le _, hle2, v.wk u⟩, hm,
         (h2.hm.regs .r12 _ rfl).trans (ld1 (by simp) _), (h2.hm.regs .r14 _ rfl).trans eax, hrest⟩,
         (h2.hm.regs .rbx _ rfl).trans (ld1 (by simp) _),
         (h2.hm.regs .r15 _ rfl).trans ((h1.hm.regs .r15 _ rfl).trans h15)⟩
-      · simp only [pW, vecW, List.cons_append, List.nil_append, List.mem_cons] at hq ⊢
-        rcases hq with h | h | h | h | h | h | h | h | h <;> simp only [h, true_or, or_true]
-      · refine hm.move he hC hC2 (fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
-          h))) fun q ⟨b, h3, h4⟩ ↦ ?_
-        have h5 : InBlks (pL C P D Q (v.B u)) q :=
-          ⟨b, List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h3)), h4⟩
-        exact (h2.keepsL he hC1 h5).trans (h1.keepsL he hC h5)
+      simp only [pW, vecW, List.cons_append, List.nil_append, List.mem_cons] at hq ⊢
+      rcases hq with h | h | h | h | h | h | h | h | h <;> simp only [h, true_or, or_true]
+  · exact e1498_run hp hfr hex hcp hre he hS hJ ((h2.hm.regs .r13 _ rfl).trans (zero64 h2.hc.2.1)) h2.pc
   · have h3 := gt64 h2.hc.1
     rw [ld1 (o := 24) (x := C) (by simp), ld1 (o := 344) (x := v.K) (by simp)] at h3
     exact e1570_run hp hfr hex hcp hre he hS hJ h3 h2.pc
   · have h3 := le_max h2.hc.1
     rw [ld1 (o := 24) (x := C) (by simp), ld1 (o := 344) (x := v.K) (by simp)] at h3
     exact e1468_run hp hfr hex hcp hre he hS hJ (h2.hm.regs .r13 _ rfl) ((h2.hm.regs .rbp _ rfl).trans
-      ((h1.hm.regs .rbp _ rfl).trans hb)) h3 h2.pc
+      ((h1.hm.regs .rbp _ rfl).trans hb)) (Nat.pos_of_ne_zero fun h ↦ ne64 h2.hc.2.1 ((ld1 (by simp) _).trans
+      (BitVec.eq_of_toNat_eq (y := 0#64) h))) h3 h2.pc
 
 /-- The table's word for the place `i`. -/
 theorem table_known (he : Ent rt S σ0 tb m0) {m : MachineData} {L : List Blk} (hB : Body rt σ0 [] (WrC S tb m0)
@@ -276,8 +262,7 @@ theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
       ⟨hC.fr.rsp, h15, trivial⟩ ⟨rfl, trivial⟩ (fun w hw ↦ by rw [List.mem_singleton] at hw; subst hw; exact known)
       trivial trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (missOk_in (in24 u.wk) (by decide +kernel))
       (fun _ h ↦ nomatch h) ⟨fun st1 h1 ↦ ?_, trivial⟩
-    exact Eventually.bind (const_res hm0 he hS hu (by simp [topoMountLabels, mount0Str])
-      (topoReads_lab (by simp [topoImageCallees, mount0Str])) (by decide) (by decide)
+    exact Eventually.bind (const_res hm0 he hS hu (topoReads_lab (by simp [topoImageCallees, mount0Str])) (by decide)
       ⟨⟨σ, h1.cr 0 rfl⟩, h.le, h.le2, h.wk⟩ h1.pc (h1.hm.regs .rdi _ rfl)
       ((h1.hm.regs .rsi _ rfl).trans (hC.fr.load (List.mem_append_left _ (by simp)))) ((h1.hm.regs .rdx _ rfl).trans
       hdx))
@@ -288,8 +273,7 @@ theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
       ⟨hC.fr.rsp, h15, trivial⟩ ⟨rfl, trivial⟩ (fun w hw ↦ by rw [List.mem_singleton] at hw; subst hw; exact known)
       trivial trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (missOk_in (in24 u.wk) (by decide +kernel))
       (fun _ h ↦ nomatch h) ⟨fun st1 h1 ↦ ?_, trivial⟩
-    exact Eventually.bind (const_res hm1 he hS hu (by simp [topoMountLabels, mount1Str])
-      (topoReads_lab (by simp [topoImageCallees, mount1Str])) (by decide) (by decide)
+    exact Eventually.bind (const_res hm1 he hS hu (topoReads_lab (by simp [topoImageCallees, mount1Str])) (by decide)
       ⟨⟨σ, h1.cr 0 rfl⟩, h.le, h.le2, h.wk⟩ h1.pc (h1.hm.regs .rdi _ rfl)
       ((h1.hm.regs .rsi _ rfl).trans (hC.fr.load (List.mem_append_left _ (by simp)))) ((h1.hm.regs .rdx _ rfl).trans
       hdx))
@@ -312,7 +296,7 @@ theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) : ∀ n i, i + (n + 1) = 3 → ∀ st, Head rt S k σ0 tb R m0 u i st →
       Eventually (step1 Host.exe) (fun st' ↦ MountFound rt S k σ0 tb R m0 u st' ∨ (st'.pc = Host.addrOf (k + 1651) ∧
-        ∃ C P E D Q N, PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st'.data ∧ reg st'.data .rbp = P) ∨ TopoStop st') st
+        ∃ C P E D Q N, PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st'.data ∧ reg st'.data .rbp = P) ∨ TopoOut st') st
   | n, i, hi, st, h => by
     refine Eventually.bind (quota1_head hp hfr hex hcp hre hm0 hm1 hfm he hS hu (by omega) h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hpc, h15, C, P, E, D, Q, N, h1, hb⟩ | h1

@@ -443,6 +443,18 @@ theorem onceCall_of_state (h : OnceCallStateSpec rt S) : OnceCallSpec rt S := by
   obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (state_kept hcb hret).2
   exact ⟨m1, m2, hcb.1, hret, hQ, hk, hw, hs⟩
 
+/-- **The pinned `Once::call` for any set of ends.** -/
+theorem onceCallOr_of_placed {E : MachineState → Prop} (hp : NativeRustcX64.Placed OnceCall.code k) : OnceCallOr rt S E := by
+  intro σ f P Q hcl m hPm
+  have key := onceCallState_spec (rt := rt) (S := S) hp E σ f P (fun m m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)
+    (fun m hP m1 hcb ↦ (hcl m hP m1 hcb.1).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hret, hQ⟩ ↦
+      ⟨h1, h2, ⟨0, hret.1, hret.2.1, fun p hp ↦ hret.2.2.1 p (hp.imp_left (·.1)), state_kept hcb hret, hret.2.2.2⟩,
+        hret, hQ⟩) m hPm
+  refine key.mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hsv, hdf, hw3, hw0, hhk⟩ ↦ ⟨h1, h2, hsv, hdf, fun h3 ↦ ?_, hw0, hhk⟩
+  obtain ⟨m1, m2, w, hcb, hsr, ⟨hret, hQ⟩, hk, hw, hs⟩ := hw3 h3
+  obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (state_kept hcb hret).2
+  exact ⟨m1, m2, hcb.1, hret, hQ, hk, hw, hs⟩
+
 /-- **`Once::call` meets `OnceCallSpec`**, a conjunct of `Contracts`, on a host that places its pinned code. -/
 theorem onceCall_spec (hp : NativeRustcX64.Placed OnceCall.code k) : OnceCallSpec rt S :=
   onceCall_of_state (onceCallState_spec hp)

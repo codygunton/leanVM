@@ -345,9 +345,9 @@ end
 /-! ## The premises of `coldTopology_ends_named` -/
 
 /-- **The premises of `coldTopology_ends_named`** for the setup's entry in the state `m`. -/
-structure TopologyPremises [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S Sc : Nat) (tb e : BitVec 64) (σ : RtState) (m : MachineData) : Prop where
+structure TopologyPremises [Host] (rt : Runtime) (S Sc : Nat) (tb e : BitVec 64) (σ : RtState) (m : MachineData) : Prop where
   code : SetupCode
-  libc : SetupLibc R M Sc tb e
+  libc : SetupLibc rt Sc tb e
   stack : 2400 + Sc ≤ S
   place : addrOf topologyLabel ≠ 0
   few : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩
@@ -356,7 +356,7 @@ structure TopologyPremises [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo
   entry : ColdTopology rt S tb σ m
 
 /-- They are the premises of that theorem. -/
-example [Host] {rt : Runtime} {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} {tb e : BitVec 64} {σ : RtState} {m : MachineData} (h : TopologyPremises R M S Sc tb e σ m) :=
+example [Host] {rt : Runtime} {S Sc : Nat} {tb e : BitVec 64} {σ : RtState} {m : MachineData} (h : TopologyPremises rt S Sc tb e σ m) :=
   coldTopology_ends_named h.code h.libc h.stack h.place h.few h.memory h.cpus h.entry
 
 attribute [local instance high] instLabelsOfHost
@@ -393,7 +393,7 @@ theorem topology_ne : addrOf topologyLabel ≠ 0 := fun h0 ↦ by
   exact absurd this (by decide)
 
 /-- The C library and the kernel of `TOPOLOGY`'s setup, for each budget and each stack. -/
-theorem setupLibcS (B Sc : Nat) : SetupLibc (againE (wrt B)) (emptyMount (wrt B)) Sc tbP bumpW :=
+theorem setupLibcS (B Sc : Nat) : SetupLibc (wrt B) Sc tbP bumpW :=
   let ⟨_, hlib⟩ := StopLib.libc_in
   let ⟨_, hmc⟩ := StopLib.memcpy_in
   let ⟨_, hms⟩ := StopLib.memset_in
@@ -468,7 +468,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
     exact (topology_full hp hp' hpp hq hlib topology_ne (by decide) he hf).step1.monoR fun _ h ↦ ⟨h.1, h.2.1⟩
 
 /-- **All premises of `coldTopology_ends_named` hold together, in a run that stops at its first allocation**, and that run is at `raw_vec::handle_error` then. No premise is left. It is no example of a setup that completes. -/
-theorem topology_premises_stops_early : ∃ (σ : RtState) (m : MachineData), TopologyPremises (againE (wrt 64)) (emptyMount (wrt 64)) 0x4000 0x2000 tbP bumpW σ m ∧
+theorem topology_premises_stops_early : ∃ (σ : RtState) (m : MachineData), TopologyPremises (wrt 64) 0x4000 0x2000 tbP bumpW σ m ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   let ⟨σ, m, hc, hs, hf, hr⟩ := topology_start 64
   ⟨σ, m, ⟨StopLib.setupCodeS, setupLibcS 64 0x2000, by decide, topology_ne, hf, (hs.topology m (.refl _)).memory, (hs.topology m (.refl _)).cpus, hc⟩, hr⟩
