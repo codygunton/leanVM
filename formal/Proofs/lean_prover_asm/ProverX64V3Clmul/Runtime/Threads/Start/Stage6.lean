@@ -210,6 +210,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       place_lib hl2, hinv2⟩
   have hF₂ : ∀ q, F q → F₂ q := fun _ h ↦ .inl h
   rcases call_upto (Lg := Lg') hsys hsp r i n hy.trans hF₂ hy.keep (fun g hg q hq ↦ hy.not_own hg.1 hq) hstep
+      (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
       hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hlv k' (by omega))
       (hnr.mono hp2.1.1.1 (Nat.le_refl _)) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3⟩

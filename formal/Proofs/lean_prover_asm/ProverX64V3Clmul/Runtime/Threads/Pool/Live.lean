@@ -53,7 +53,7 @@ theorem step_lib {Q : G → Prop} {S S' : Sys MachineState DataMem Ent G} {i : N
   | exec ht _ _ _ _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
   | execD ht _ _ _ _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
   | sleep => exact hQ
-  | wake _ ht _ _ _ hm _ _ _ => exact moves_lib hm hQ (hc _ ht _)
+  | wake _ _ ht _ _ _ hm _ _ _ => exact moves_lib hm hQ (hc _ ht _)
   | spurious => exact hQ
   | resume ht _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
   | spawn _ ht _ _ _ hs => exact hsp _ ht _ _ _ _ hs.1

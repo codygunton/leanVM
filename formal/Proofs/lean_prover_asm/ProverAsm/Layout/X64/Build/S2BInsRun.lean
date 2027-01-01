@@ -114,7 +114,7 @@ theorem insFinish (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBui
       exact (hgv 192).trans h192
 
 /-- **The outer loop's head**: pair `i` in place, or out and the inner loop. -/
-theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cO_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {i : Nat} {L : List Tri}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st) :
@@ -236,7 +236,7 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
       exact hN hW1.2.2.1 hW1.2.2.2.2.2
 
 /-- **The inner loop's head**: the pair below the hole one place up. -/
-theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cI_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {i t : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i t L y) g st) :
@@ -369,7 +369,7 @@ theorem insEnd_eval {A : Cut2} {i n : Nat} (h196 : g 196 = g 166 + BitVec.ofNat 
     rw [BitVec.add_sub_cancel, h196]
 
 /-- **At `cI2`**: the hole one place down more, or pair `i` in it. -/
-theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cI2_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i t : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L y) g st) :
     Eventually (step1 Host.exe) (fun st2 => InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 ∨
@@ -466,7 +466,7 @@ theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
       exact .inr ⟨hE, h3⟩
 
 /-- **At `c1418`**: pair `i` first. -/
-theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c1418_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c1418 (X1418 σs m0 a i L y) g st) :
     Eventually (step1 Host.exe) (InsNext cold rt S σs T pool wp cell sc a k tb m0 i) st := by
@@ -509,7 +509,7 @@ theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
 /-! ## The runs -/
 
 /-- **The inner loop**: to the next pair or the join. -/
-theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem ins_inner (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i : Nat} {L : List Tri} :
     ∀ t {y : Tri} {g : Nat → BitVec 64} {st : MachineState}, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI
         (XI σs m0 a i t L y) g st →
@@ -528,7 +528,7 @@ theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     · exact (cI2_step hp h hS8 h1).bind fun st2 h2 => h2.elim (.done _) fun ⟨_, h2⟩ => ih h2
 
 /-- **The insertion sort** from the outer loop's head: to the join. -/
-theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem ins_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     :
     ∀ n i, i + n = (placedCols a.layout.placements).length → ∀ {L : List Tri} {g : Nat → BitVec 64} {st : MachineState},
@@ -551,7 +551,7 @@ theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     exact (cO_step hp h hS8 hA).bind fun st1 h1 => h1.elim (next st1) fun ⟨_, h1⟩ => (ins_inner hp h hS8 i h1).bind next
 
 /-- **The sort** (`cSort`): `ipnsort` from `21` pairs on, else the insertion sort; to the join, or a stop. -/
-theorem sort_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem sort_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hsort : SortS Stp rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g
