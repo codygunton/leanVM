@@ -1854,6 +1854,44 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `once_buf`. After lane B's land42 (the PLT stub as one step reading its GOT slot), merge main and move the TLS
     call at 14 off `TlsCallRun` (the stub's place a `StartPlace`); on a modify/delete conflict of
     `RealRun/Rows.lean`, `git rm --cached` it.
+- **Worker `ThreadStart21`** (all `Start/*`, `Pool/*`, `Drain/*`, `Site/*`, `Atom`, `Lift`, `Between*`, `Instance`,
+  the row and `realrun` built before each commit; `run.py complete --rows C12_09Start` ok, 37 keys; `all` not run):
+  - **`run.py check --rows C12_09Start`** on the records: no FAILS; `StartBoxApart` holds on keccak (worker 1) and
+    recursion (workers 1 and 7).
+  - **The free, stage 15** (b306023a5c, `Stage13.lean` `adv_atFree`, for any `Rs` with `Rs 15 = boxRel box R`,
+    `Rs 16 = R`): `free_upto` (Switch) restated on `Atom.step_upto3` with `BoxBlock` (the step from `Lg ∧ B · box 24`,
+    `stepAt_free`, its end within `R`); it returns `StandsAt … BoxLive` up to the step. `StartAt.at67` (stage 16,
+    `startStages` 17) carries `StartClosure` (the closure's words of `StartBox`) in place of the box. `FactsOff` lost its
+    `box` field (`box_trX` takes `hXb`: `errno_box`, `tls_box`); `factsOff_box` from `StartBoxApart`/`StartWordsApart`.
+  - **Any kept set** (9ab0b8f432): `Start/Lift.lean`'s `KeptIn L i … Kp` (`KeptIn.b` = `StartKeptB`, `KeptIn.a` =
+    `StartKept`); `frame_stepAt`, `frameRo_*`, `got/plt_then*`, SiteLib's lemmas, `frame_keep`, `word_upto`, `ro_upto`,
+    `fr_upto` take `StartHyp … Kp` and a last argument `hKi` that defaults to `KeptIn.b`. The stages after the free pass
+    `(hKi := KeptIn.a)` with `hy : StartHyp … StartKept …`.
+  - **The TLS call at glibc's entry** (0722030a01, trusted: `drafts/live/TLS-ENTRY.diff`, reviewer's 28th read OK):
+    `TlsCall`, `TlsCalls`, `tls_own`, `tls_two`, `LibApart`, `StartApart` name `"__tls_get_addr"`. `Start/TlsCall.lean`:
+    `stub_stepA` (land42's `P03.plt_step` as a `StepA`) and `plt_tls` (call instruction + stub + `TlsCalls`, a run of
+    `StepP`; it needs `hStub`/`hLib`: `Ok` and `Inv` at the stub and at the library's entry). NOTE: importing
+    `ProverAsm.P03.Stub` makes `inRange_ofNat` ambiguous (`ProverAsm.Runtime.inRange_ofNat`, ClaimIn): a file importing
+    `TlsCall` must write `LibcWitness.inRange_ofNat`.
+  - **The stub a place of the start** (080fd978ca, local, Main's rulings): `Places.tlsStubCode` (= `P03.stubCode`,
+    `tlsStub_eq`) in `startCodes`, so `StartPlace`'s shape is unchanged; `BoxLive`'s last case holds at the stub too;
+    `StartCommon.roMapped` (the `tls_index`es' 16 bytes, the start vtable's 32, mapped, not wrapping; row-checked).
+  - **Merges**: fork main 7f8a43135f (land42, pushed) and ea6180480e (9547b93e36, NOT pushed: main's `Pool/Table.lean`
+    lacks `StartBoxApart` until the pool line's joint landing; Main says when, then merge main again, build, push).
+    Do not merge a-threads3 (Main).
+  - **Left, in order:**
+    1. `adv_at14` off `TlsCallRun`: a `tplt_upto` like `tgot_upto` (the call instruction by `plt_callOk` with
+       `tsTls14`, then `stub_stepA` at `Placed tlsStubCode ks`, by `spos_keep`) to a `CallEnd … (label "__tls_get_addr")`
+       state, then `call_upto` with `tls_at`/`tls_atom` (as `tcall_upto`: best refactor `tcall_upto` into a part from
+       the `CallEnd` state, shared by both). `InvOk` needs a `stub` field (the stub's state, RSP in `[sp - 160, sp)`, is
+       `Inv`; `boxInv_ok`: `BoxLive`'s `.inr` case and `pc ≠ free` by `LibOffProg` at the placed stub). `hidx` from
+       `common.roMapped` kept by `hy.keep` (StartImage); `Placed tlsStubCode ks` becomes a `start_safe` premise
+       (discharged by the certificate, P03's `plt_recorded`). Then drop `TlsCallRun`.
+    2. `clos_run` (67 → 68) with `KeptIn.a`, `call68_run` (`roMapped.2`, `ThreadImage`), the shim (`shHead_run` reads
+       `StartClosure`'s 56 bytes, in `StartKept`).
+    3. The 90 path (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`).
+    4. The hooks (their TLS call at 13 by the same `tplt_upto`), the loop head (TLS at 11), `initialize`, `Once::call`,
+       `start_safe`, `#print axioms`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
