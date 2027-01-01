@@ -5,6 +5,7 @@ public import ProverAsm.Contract.Prove.HoldProve
 public import ProverAsm.Contract.Prove.HoldAlloc
 public import ProverAsm.Contract.Prove.ExecutionFreed
 public import ProverAsm.Runtime.Ranges
+import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
 /-!
@@ -262,6 +263,10 @@ end
 
 section
 variable [Host] {rt : Runtime} {Z : BitVec 64 → Prop} {σ0 : RtState} {m0 : MachineData} {S : Nat}
+
+/-- `memcpy`'s contract at the segment's runtime, which has the fixed bytes of `rt`. -/
+theorem memcpySpec_seg (h : MemcpySpec rt S) : MemcpySpec (segRt rt Z σ0 m0) S :=
+  h.of_inv fun _ d ⟨⟨r, e, hi, _⟩, _⟩ ↦ ⟨r, d, hi, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
 /-- `free`'s contract at `segRt`: it makes no new live block. -/
 theorem freeSpec_seg (h : FreeSpec rt S) : FreeSpec (segRt rt Z σ0 m0) S := fun σ n m ⟨⟨hp, hb⟩, h1⟩ ↦ by
