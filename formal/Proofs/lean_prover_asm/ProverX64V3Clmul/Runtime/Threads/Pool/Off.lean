@@ -1645,7 +1645,7 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
     have hmin : ∀ n', n_s ≤ n' → n' < n₁ → ¬ StartEndAt r i sp0 tb p wp t x0 num n' := fun n' h1 h2 h ↦
       Nat.find_min hE h2 ⟨h1, by omega, h⟩
     have hq1 : Lift.Quiet r i (WordByte p) n_s n₁ := by
-      rcases hso.2 n₁ hn1 with ⟨hq, -⟩ | ⟨n'', h1, h2, hq, -, t'', ht'', hr'', he''⟩
+      rcases hso.2 n₁ hn1 with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, hq, -, t'', ht'', hr'', he''⟩
       · exact hq
       · rcases Nat.eq_or_lt_of_le h2 with e | e
         · rw [← e]; exact hq
@@ -1690,7 +1690,7 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
     have hnb : ¬ Back k r i (m + 1) := hpc (m + 1) fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩
     refine ⟨fun hIS ↦ ?_, fun hB ↦ absurd hB hnb⟩
     have hm : n_s ≤ m := Nat.le_of_not_lt fun h ↦ hpre m h hIS
-    rcases hso.2 (m + 1) (by omega) with ⟨hq, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
+    rcases hso.2 (m + 1) (by omega) with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
     · exact hq m hm (by omega) hIS
     · exact absurd ⟨n'', h1, h2, t'', ht'', hr'', he''⟩ hE
 

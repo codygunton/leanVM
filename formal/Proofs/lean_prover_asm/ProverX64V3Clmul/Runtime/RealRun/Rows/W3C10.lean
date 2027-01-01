@@ -69,8 +69,8 @@ def ringPostParts [Kraken.Labels] (R : Rec) (s0 s : Stop) : List (String × (Uni
    ("Fresh states", fun _ ↦ freshB R s0 s 2048 sp (1560 * wAt s st 0)),
    ("VecEAt point", fun _ ↦ vecEAtR s sp && esOf s pp (vLen s sp) == point),
    ("Fresh point", fun _ ↦ pcap == 0 || freshB R s0 s 2048 pp (24 * pcap)),
-   ("EsAt slices", fun _ ↦ esAtB s (off sp 24) sHat),
-   ("EsAt weights", fun _ ↦ esAtB s wt (ProverAsm.Statement.Whir.coordinateWeights ch))]
+   ("EsAt slices", fun _ ↦ noWrapB (off sp 24) (24 * sHat.length) && esAtB s (off sp 24) sHat),
+   ("EsAt weights", fun _ ↦ let w := ProverAsm.Statement.Whir.coordinateWeights ch; noWrapB wt (24 * w.length) && esAtB s wt w)]
 
 /-- The premise `RingPost` of C10.04 on the states `ring` (`m0`) and `batch` (`m`), `batch` with the threads' `rseq` blocks as at `ring`
 (`Stop.keepRseq`: the kernel writes them, no code does). -/
@@ -81,7 +81,7 @@ def ringPostPremise : Premise :=
       let st := rspAt s0 232
       (if bad.isEmpty then .holds else
         .fails s!"{", ".intercalate bad}; states {(vecPtr s st).toNat} cap {wAt s st 0}, rsp {s0.reg .rsp} and {s.reg .rsp}{if bad.contains "SameOutside" then s!"; differ: {sameOffText s0 s (ringPostEx R s0)}" else ""}",
-       "partly: rt.Inv σ' (free) not checked; σ := σP at ring, σ' := σP at batch, S = 2048; sponge, point, slices as RingPre reads them at ring; m := batch.keepRseq ring") }
+       "partly: rt.Inv σ' (free) not checked; SameOutside and the rest are decided on batch with the threads' rseq blocks set back to ring's (batch.keepRseq ring), which amounts to SameOutside with the rseq blocks also excluded; σ := σP at ring, σ' := σP at batch, S = 2048; sponge, point, slices as RingPre reads them at ring") }
 
 /-- `open_batch_mixed_whir_stacked`'s arguments at its entry: the claims at R9, their count the stack word `1`, the stack's `Vec` at RDX,
 μ in RSI, the `RingSwitchOpen` the stack word `2`. -/
@@ -110,12 +110,15 @@ def roundsGhosts : String := "loc.lanes := rsp + 2176, loc.ps := the frame word 
 def roundsP (stop key : String) : Premise :=
   let lane := fun (o : Nat) (s : Stop) ↦ off (rLanes s) o
   let at_ := fun (f : Stop → Bool) ↦ atStop stop key f rText roundsGhosts
+  let framed := fun (p : Premise) ↦ ({ p with check := fun c ↦ let r := p.check c
+    (r.1, s!"{r.2}; loc.frame (free) within the stack from RSP to its top, as in CalleesPre: the check passes that whole stack, so the clause holds for each such frame; {roundsGhosts}") } : Premise)
   match key with
   | "FragmentPre.Regions" => onPool key stop false (fun h R s ↦ letI : Host := h; regionsB R s 2048 (roundsRegions s))
       (fun h R s ↦ letI : Host := h; eachArea (fun r ↦ regionsB R s 2048 [r]) (roundsRegions s) ++ [("pairwise apart", false)])
-  | "FragmentPre.ScratchPre" => scratchPremise key stop fun h s ↦ letI : Host := h
-      roundsRegions s ++ ProverAsm.Statement.tableRegions (ProverAsm.Statement.Whir.X64.openTables ++ ProverAsm.Statement.Whir.X64.calleeTables)
-  | "FragmentPre.SharedApart" => sharedPremise key stop 2048 (fun _ s ↦ roundsRegions s) (fun _ _ ↦ [])
+  | "FragmentPre.ScratchPre" => framed <| scratchPremise key stop fun h s ↦ letI : Host := h
+      roundsRegions s ++ [frameAbove s] ++
+        ProverAsm.Statement.tableRegions (ProverAsm.Statement.Whir.X64.openTables ++ ProverAsm.Statement.Whir.X64.calleeTables)
+  | "FragmentPre.SharedApart" => framed <| sharedPremise key stop 2048 (fun _ s ↦ roundsRegions s ++ [frameAbove s]) (fun _ _ ↦ [])
   | "lanes" => chosen key "loc.lanes := rsp + 2176"
   | "toNat" => chosen key "loc.ps := the frame word 7824"
   | "rounds" => chosen key "loc.rounds := 6"
@@ -501,7 +504,8 @@ def w3C1002 : Row := Row.gid {
     atStop "call" "StackClaimsAt.forall" (fun s ↦ stackClaimsAtR s (s.reg .rcx) (s.reg .r8).toNat)
       (fun s ↦ s!"rcx {s.reg .rcx}, r8 {s.reg .r8}: {claimsText s (s.reg .rcx) (s.reg .r8).toNat}")
       "partly: the claims as the memory holds them (a.rest's ClaimDescs, a column claim's layout, are not read)",
-    atStop "call" "exists" (fun s ↦ stackClaimAtR s (s.reg .rsi + 168#64)) (fun s ↦ s!"rsi {s.reg .rsi}") "oodPoint, oodValue: the StackClaim at rsi + 168",
+    atStop "call" "exists" (fun s ↦ stackClaimAtR s (s.reg .rsi + 168#64) && wAt s (s.reg .rsi + 168#64) 24 == 0)
+      (fun s ↦ s!"rsi {s.reg .rsi}, offset {wAt s (s.reg .rsi + 168#64) 24}") "oodPoint, oodValue: the StackClaim at rsi + 168, its offset 0",
     atStop "call" "length" (fun s ↦ vLen s (s.reg .rsi + 168#64) == wAt s (s.reg .rsi) 224)
       (fun s ↦ s!"oodPoint length {vLen s (s.reg .rsi + 168#64)}, μ {wAt s (s.reg .rsi) 224}"),
     atStop "call" "RingOpenAt.VecAt" (fun s ↦ vecAtB s (s.reg .r9) (vecPtr s (s.reg .r9)) 1) (fun s ↦ ringText s (s.reg .r9)) "a.ringBufs.claims: the Vec at r9",
@@ -624,9 +628,10 @@ def w3C1004 : Row := Row.gid {
     codeAt (symOf openCode) "batch",
     ringPostPremise,
     { name := "StateBuffers", stops := ["ring", "batch"], check := fun c ↦ c.at "ring" fun s0 ↦ c.at "batch" fun s ↦
-        (verdictOf (whirPsB c.rcd s (ringPs s) && ringPs s == ringPs s0 && sampledAtB s0 s (ringPs s))
-          s!"{psText c.rcd s (ringPs s)}; ps at ring {(ringPs s0).toNat}, sampled sponge's bytes {sampledAtB s0 s (ringPs s)}",
-         "a.ps := the frame word 280; a.sponge := fsOf at ring; (sampledN a.sponge 16).2 compared with the bytes at batch") },
+        let live0 := (psBlocks s (ringPs s)).all fun b ↦ decide (b ∈ (s0.σ c.rcd).live)
+        (verdictOf (whirPsB c.rcd s (ringPs s) && live0 && ringPs s == ringPs s0 && sampledAtB s0 s (ringPs s))
+          s!"{psText c.rcd s (ringPs s)}; blocks live at ring {live0}; ps at ring {(ringPs s0).toNat}, sampled sponge's bytes {sampledAtB s0 s (ringPs s)}",
+         "a.ps := the frame word 280; a.sponge := fsOf at ring; (sampledN a.sponge 16).2 compared with the bytes at batch; the blocks live in σ, the state at ring (m0)") },
     twoStops "StackClaimsAt.NoWrap" (fun e _ ↦ noWrapB (openClaims e) (56 * openCount e)) (fun e _ ↦ s!"claims {openClaims e}, count {openCount e}")
       "a.claims := r9 at entry, a.rest.length := its stack word 1",
     chosen "StackClaimsAt.length" "a.claimPtrs := the points' buffers of the claims",
