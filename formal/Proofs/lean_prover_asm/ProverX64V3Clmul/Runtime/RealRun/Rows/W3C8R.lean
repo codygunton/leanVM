@@ -16,8 +16,8 @@ checked.
 
 The variables, and how each is read from the record:
 
-- `rt`: the model's runtime: `rt.budget` free, `S` = 2048 where `RtPre` names it (`libStack`, as the other C8 rows); `S0`, `Sw`, `Sm`: the library's,
-  the workers' and the evaluator's stacks: free.
+- `rt`: the model's runtime: `rt.budget` free; `S`: all of the thread's stack below RSP at `entry` (`buildStack`); `S0`: the library's stack,
+  2048 where a bound names it (`W3C7R.budget`); `Sw`, `Sm`: the workers' and the evaluator's stacks: free.
 - `T`, `pool`, `wp`, `sc`: the pool at `entry` (`Pool.lean`); `cell`: `sc.tbs 0 + addrOf workerIdDtpoffLabel`.
 - `k`: where the code is placed on the record's host (`placeOf`).
 - `σ`: `Stop.σ` at `entry`; `a`: a ghost, not read (no check builds `BalanceArgs`); `g`: the cut's ghosts, not recorded.
@@ -53,7 +53,8 @@ def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts"
 def entryK : List Premise := [
   keyed (dfAt "entry" "") "+ BalanceEntry.df",
   keyed (rspModAt "entry" "" 16 8) "+ BalanceEntry.align",
-  rtPrePremise "+ BalanceEntry.rt" "entry" 2048,
+  onPool "+ BalanceEntry.rt" "entry" false (fun h R s ↦ letI : Host := h; rtPreB R s (buildStack s))
+    fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {buildStack s}", false)],
   keyed (mappedAt "entry" "" "rdi" 120) "+ BalanceEntry.result",
   keyed (rspTopAt "entry" 72) "+ BalanceEntry.top",
   keyed (frameRangeAt "entry" "" 8 64) "+ BalanceEntry.args",
@@ -92,7 +93,8 @@ def cutK (K stop : String) (d : Nat) : List Premise := [
 
 /-- What the four rows share: the entry, the code placed and its bytes at `entry`, `BusCalls`. -/
 def commonK : List Premise :=
-  entryK ++ busCallsK "entry" ++ [placedPremise "Placed" leafCode, codeAt (symOf leafCode) "entry"]
+  entryK ++ busCallsK "entry" ++ [placedPremise "Placed" leafCode, codeAt (symOf leafCode) "entry",
+    W3C7R.stackK "le" "entry" (W3C7R.budget + 2464) "S0 + fsz (S0 = rt.budget = 2048, fsz = 2464: Balance/Cuts.lean)"]
 
 end W3C8R
 
@@ -113,7 +115,7 @@ def w3C806Mle : Row := Row.gid {
   work := ["C8.06"]
   stops := [entryStop leafCode, afterD "call" leafCode 5273 "entry"]
   premises := commonK ++ [
-    .notChecked "le" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)",
+    .notChecked "le#2" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)",
     ⟨"lt", [], fun _ ↦ (.holds, "s = 0: the first arrival at 5273 is side 0's first job")⟩] ++ cutK "At2" "call" 5273 }
 
 /-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's fall-through at 5321 (`C8Dec.cDone`, the three sides done). -/
@@ -130,7 +132,7 @@ def w3C807Slot : Row := Row.gid {
   thm := "DeploymentDraft.C8_07.PublicSlotMleCall"
   work := ["C8.07"]
   stops := [entryStop leafCode, afterD "cut" leafCode 5456 "entry"]
-  premises := commonK ++ [.notChecked "le" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)"] ++ cutK "At2" "cut" 5456 ++ [
+  premises := commonK ++ [.notChecked "le#2" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)"] ++ cutK "At2" "cut" 5456 ++ [
     regLt "cut" "+ At2.p: the slot (RDI, ghost 162) is one of the 16 bytecode columns" "rdi" 16] }
 
 end
