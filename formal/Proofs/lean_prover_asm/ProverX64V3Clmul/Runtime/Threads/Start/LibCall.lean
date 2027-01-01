@@ -52,32 +52,33 @@ def noBytes : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
 
 section
 variable {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {g : G} {st : MachineState}
-  {Q : G → MachineState → Prop}
+  {Q : G → MachineState → Prop} {off tb : BitVec 64}
 
-theorem startIn_atexit (h : LibCallAt rt C "__cxa_thread_atexit_impl" noBytes noBytes noBytes (fun _ ↦ True)
-    (startKeep C B K g) g st Q) : StartCallIn rt C B K g st Q := .inl h
+theorem startIn_atexit (h : LibCallAt rt C "__cxa_thread_atexit_impl" noBytes (fun _ ↦ InRange (tb + off) 4)
+    noBytes (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel) (startKeep C B K g) g st Q) :
+    StartCallIn rt C off tb B K g st Q := .inl h
 
 theorem startIn_self (h : LibCallAt rt C "pthread_self" noBytes noBytes noBytes (fun _ ↦ True)
-    (startKeep C B K g) g st Q) : StartCallIn rt C B K g st Q := .inr (.inl h)
+    (startKeep C B K g) g st Q) : StartCallIn rt C off tb B K g st Q := .inr (.inl h)
 
 theorem startIn_setname (h : LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) noBytes noBytes
     (fun m ↦ Mapped m.dmem (reg m .rsi) 16 ∧ NoWrap (reg m .rsi) 16 ∧
       ∃ i < 16, m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = some 0) (startKeep C B K g) g st Q) :
-    StartCallIn rt C B K g st Q := .inr (.inr (.inl h))
+    StartCallIn rt C off tb B K g st Q := .inr (.inr (.inl h))
 
-theorem startIn_setspecific (h : LibCallAt rt C "pthread_setspecific" noBytes noBytes noBytes
-    (fun m ↦ K g (keyOf m)) (startKeep C B K g) g st Q) : StartCallIn rt C B K g st Q :=
+theorem startIn_setspecific (h : LibCallAt rt C "pthread_setspecific" noBytes (fun _ ↦ InRange (tb + off) 4) noBytes
+    (fun m ↦ K g (keyOf m)) (startKeep C B K g) g st Q) : StartCallIn rt C off tb B K g st Q :=
   .inr (.inr (.inr (.inl h)))
 
 theorem startIn_keyDelete (h : LibCallAt rt C "pthread_key_delete" noBytes noBytes noBytes (fun m ↦ K g (keyOf m))
     (fun g' m m' ↦ LiveKept B K (· = keyOf m) g g' ∧ (∀ q, C.own g q → C.own g' q) ∧ (reg m' .rax).setWidth 32 = 0)
-    g st Q) : StartCallIn rt C B K g st Q := .inr (.inr (.inr (.inr (.inl h))))
+    g st Q) : StartCallIn rt C off tb B K g st Q := .inr (.inr (.inr (.inr (.inl h))))
 
 theorem startIn_keyCreate (h : LibCallAt rt C "pthread_key_create" noBytes (fun m ↦ InRange (reg m .rdi) 4) noBytes
     (fun m ↦ Mapped m.dmem (reg m .rdi) 4 ∧ NoWrap (reg m .rdi) 4 ∧ GotApart (reg m .rdi) 4 ∧
       ∀ q, InRange (reg m .rdi) 4 q → ¬ scratchRet m rt.budget q)
     (fun g' m m' ↦ startKeep C B K g g' m m' ∧ ((reg m' .rax).setWidth 32 = 0 →
-      ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ K g' n ∧ ¬ K g n)) g st Q) : StartCallIn rt C B K g st Q :=
+      ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ K g' n ∧ ¬ K g n)) g st Q) : StartCallIn rt C off tb B K g st Q :=
   .inr (.inr (.inr (.inr (.inr h))))
 
 end
@@ -150,17 +151,18 @@ theorem stepAt_lib {rt : Runtime} {Rl Wl Rel : G → MachineData → BitVec 64 �
     · exact hq.2.2 ho
 
 /-- **A call of `StartCalls`** at the place `s` (one of `startLabels`), by the disjunct `LibCallAt … l …` of
-`StartCallIn` (`hin`): `stepAt_lib` with the footprint `libWr rt (startW s.pc)` and the contract's `returns`. -/
-theorem stepAt_start {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
+`StartCallIn` (`hin`): `stepAt_lib` with the footprint `libWr rt (startW (tb + off) s.pc)` and the contract's
+`returns`. -/
+theorem stepAt_start {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    {s : MachineState} {P : MachineState → Prop} (hS : StartCalls rt Call B K) (hst : StartPc s.pc)
+    {s : MachineState} {P : MachineState → Prop} (hS : StartCalls rt Call off B K) (hst : StartPc s.pc)
     (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! l)
     (hin : ∀ g st Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g st Q →
-      StartCallIn rt Call B K g st Q)
+      StartCallIn rt Call off tb B K g st Q)
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
     (hpre : ∀ g d, Lg g → R s.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view s d).data)
-    (hW0 : ∀ q, libWr rt (startW s.pc) s.data q → Wr q)
+    (hW0 : ∀ q, libWr rt (startW (tb + off) s.pc) s.data q → Wr q)
     (hWl : ∀ g d, Lg g → R s.data.dmem d → ∀ q, libWr rt (Wl g) (view s d).data q → Wr q)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hown : ∀ g d g' m', Lg g → R s.data.dmem d → Post g g' (view s d).data m' →
@@ -199,10 +201,11 @@ theorem stepAt_errno {rt : Runtime} {off : BitVec 64} {Wr : BitVec 64 → Prop} 
     (fun _ _ _ _ _ _ h q hq ↦ h.1 ▸ hq) hP hrefl hRo
 
 /-- **A call of `free`** by `AllocCalls A`, the block at RDI live or RDI null: `stepAt_lib` with the footprint
-`libWr rt (heapW A B g s.pc)`, within `Wr` for each state of `Lg`. -/
-theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    {Img : BitVec 64 → Prop} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState} {P : MachineState → Prop}
-    (hAl : AllocCalls rt A Call B K Img) (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall")
+`libWr rt (heapW A B g (tb + off) s.pc)`, within `Wr` for each state of `Lg`. -/
+theorem stepAt_free {rt : Runtime} {A : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
+    {K : G → Nat → Prop} {Img : BitVec 64 → Prop} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState}
+    {P : MachineState → Prop} (hAl : AllocCalls rt A Call off B K Img) (hl : lib s.pc)
+    (hsys : s.pc ≠ Kraken.label! "syscall")
     (hpc : s.pc = Kraken.label! A.free)
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
     (hpre : ∀ g d, Lg g → R s.data.dmem d →
@@ -210,7 +213,7 @@ theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → N
         Mapped m.dmem (reg m .rdi) n ∧ NoWrap (reg m .rdi) n ∧ ∀ i < n,
           ¬ scratchRet m rt.budget (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ Call.own g (reg m .rdi + BitVec.ofNat 64 i))
         g (view s d).data)
-    (hW0 : ∀ g, Lg g → ∀ q, libWr rt (heapW A B g s.pc) s.data q → Wr q)
+    (hW0 : ∀ g, Lg g → ∀ q, libWr rt (heapW A B g (tb + off) s.pc) s.data q → Wr q)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hP : ∀ g d g' st', Lg g → R s.data.dmem d → LibRet rt Call (oldBlk B g) (fun _ _ ↦ False)
       (fun g' m _ ↦ ((∀ p n, B g p n → ¬ p = reg m .rdi → B g' p n) ∧ ∀ n, K g n → K g' n) ∧
@@ -234,18 +237,20 @@ theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → N
 /-- `Site.retWith` with the direction flag clear: a return of `TlsCall`. -/
 def retWithF (m : MachineData) (rax : BitVec 64) : MachineState := Site.retWith { m with df := false } rax m.dmem
 
-/-- **A call of `__tls_get_addr`** by `TlsCalls`, the library's state unchanged: it writes its stack alone, returns
-RAX the thread's block plus the `tls_index`'s offset (`retWithF` is a return), and each return meets `P`. -/
-theorem stepAt_tls {rt : Runtime} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState}
-    {P : MachineState → Prop} (hT : TlsCalls rt Call)
+/-- **A call of `__tls_get_addr`** by `TlsCalls`, the library's state unchanged: entered as `TlsPre` asks (`hpre`),
+it writes its stack and the thread's `errno` word alone, returns RAX the thread's block plus the `tls_index`'s offset
+(`retWithF` is a return), and each return meets `P`. -/
+theorem stepAt_tls {rt : Runtime} {off : BitVec 64} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    {s : MachineState} {P : MachineState → Prop} (hT : TlsCalls rt Call off)
     (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! "__tls_get_addr@PLT")
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
-    (hW0 : ∀ q, scratch s.data rt.budget q → Wr q)
+    (hpre : ∀ g d, Lg g → R s.data.dmem d → TlsPre rt (Call.ok g) (Call.own g) (view s d).data)
+    (hW0 : ∀ q, libWr rt (fun _ ↦ InRange (tb + off) 4) s.data q → Wr q)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hP : ∀ g d st', Lg g → R s.data.dmem d → RetOf (fun m m' ↦
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
-      SameOutside m.dmem m'.dmem (fun q ↦ scratch m rt.budget q ∨ Call.own g q) ∧ SavedOff (Call.own g) m m' ∧
-      HoleKept m m' ∧ m'.df = false) (view s d).data st' → P st')
+      SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) m q ∨ Call.own g q) ∧
+      SavedOff (Call.own g) m m' ∧ HoleKept m m' ∧ m'.df = false) (view s d).data st' → P st')
     (hrefl : ∀ d, R d d)
     (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃) :
     StepAt lib Call Spawn tb F R Lg s P := by
@@ -253,16 +258,16 @@ theorem stepAt_tls {rt : Runtime} {Wr : BitVec 64 → Prop} {wl : List (BitVec 6
   obtain ⟨-, hw, hiff⟩ := hT tb g (view s d) hpc
   have hwv : ∀ q, Call.wr tb g (view s d) q → Wr q := fun q hq ↦ by
     rw [hw] at hq
-    exact hW0 q (hq.elim id False.elim)
+    exact hW0 q hq
   refine ⟨fun g' st' o ↦ hsp g d g' st' o hg hd, fun q hq hFq ↦ hF q hFq (hwv q hq),
     fun q hq ↦ hM g hg q (hwv q hq), ⟨g, retWithF (view s d).data
       (tb + BitVec.ofNat 64 (wordOf d (reg s.data .rdi + 8#64) 8)), fun _ h ↦ h, fun Q hQ ↦
-        ((hiff Q).1 hQ).2 _ ⟨rfl, Site.retWith_rsp _ _ _, Site.retWith_rax _ _ _, fun _ _ ↦ rfl,
+        ((hiff Q).1 hQ).2.2 _ ⟨rfl, Site.retWith_rsp _ _ _, Site.retWith_rax _ _ _, fun _ _ ↦ rfl,
           ⟨(Site.retWith_saved _ _ (dm := d) fun _ h ↦ h).1, fun _ _ h ↦ h⟩, fun _ _ h ↦ h, rfl⟩⟩,
-    ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo, fun Q hQ ↦ (hiff Q).2 ⟨hpc, fun st' hr ↦ ?_⟩⟩
+    ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo, fun Q hQ ↦ (hiff Q).2 ⟨hpc, hpre g d hg hd, fun st' hr ↦ ?_⟩⟩
   refine hQ g st' (fun q _ h ↦ h) ⟨st'.data, hP g d st' hg hd hr, hrefl _, rfl⟩ fun q hq ↦ hr.2.2.2.1 q ?_
-  rintro (hs | ho)
-  · exact hF q hq.1 (hW0 q hs)
+  rintro (hw | ho)
+  · exact hF q hq.1 (hW0 q hw)
   · exact hq.2.1 ho
 
 end
