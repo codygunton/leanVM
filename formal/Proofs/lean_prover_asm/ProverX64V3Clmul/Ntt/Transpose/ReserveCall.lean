@@ -9,6 +9,7 @@ import ProverAsm.Runtime.BarFix
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
 import ProverAsm.Runtime.X64.CallRuleTac
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, as one call

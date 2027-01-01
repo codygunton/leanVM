@@ -326,7 +326,7 @@ theorem append_tls (hcode : Placed code K0) (htls : TlsGetAddrSpec rt S C.tbk) (
       rwa [hpt (x := 112) 104 rfl] at this
   -- The call, its premises from the state.
   refine Eventually.bind (TlsGetAddrSpec.plt htls hplt σ d1 ⟨hrs1.rtPre hry hrsp1, by rw [hrdi1]; exact hidxM,
-    by rw [hrdi1]; exact hx.noWrap, (by call_rule hdf1)⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hlive, hrax2, hhole⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1]; exact hx.noWrap, .of_push h.frameFit.al hrsp1 hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hlive, hrax2, hhole⟩, hdf2⟩ ↦ ?_
   have hsv := hpost.1
   -- A call that hands out nothing is an allocation that failed: what the resize keeps survives it.
   have ha : Allocated rt S σ σ' d1 st2.data 0 0 (fun _ ↦ True) := ⟨hpost, .inl ⟨rfl, hlive⟩, hhole⟩

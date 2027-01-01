@@ -58,7 +58,7 @@ theorem SegOn.of_rt (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       exact inRange_off0 (by omega)
     · rw [(hro _ (rEr i hi)).2]
       exact he.1 i hi
-  refine ⟨hrt, (by call_rule hdf), hH, consts,
+  refine ⟨hrt, hdf, hH, consts,
     ⟨⟨⟨fun i hi ↦ ?_, ?_⟩, O.vtable.1.2⟩, hca O.vtable.2 rVt⟩, O.constsOff,
     ⟨stk O.tableOff.1, fun x hx b hb ↦ stk (O.tableOff.2 x hx b hb)⟩, fun r hr ↦ stk (O.stack r hr),
     fun c hc ↦ stk (O.emptyStack c hc), ?_, ?_, ?_, O.poolsOff⟩

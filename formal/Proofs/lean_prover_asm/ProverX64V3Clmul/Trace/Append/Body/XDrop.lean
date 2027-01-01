@@ -4,8 +4,10 @@ public import ProverX64V3Clmul.Trace.Append.Body.XWay
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.Bytes
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.XWay
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The frees after the `XOR` table's dispatch (x86-64)
@@ -339,7 +341,7 @@ theorem xd_free (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ
     rcases hd : d.get? q with _ | v
     · rfl
     · exact absurd hn (isSome_not_isNone (hk1 q (by rw [hd]; rfl)))
-  refine KeccakGkr.free_call_off hfree hpc1 hpre hdf1 (by rw [hrdi]; exact hl) hoff fun st2 σ' h1 h2 h3 h4 hf hl2 _ ↦ ?_
+  refine KeccakGkr.free_call_off hfree hpc1 hpre (by call_rule hdf1) (by rw [hrdi]; exact hl) hoff fun st2 σ' h1 h2 h3 h4 hf hl2 _ ↦ ?_
   rw [hrdi] at hf hl2
   have hscr : ∀ {q}, scratch st1.data S q → InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) q := fun {q} hq ↦ by
     have hst := hF.stack_toNat

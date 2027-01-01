@@ -390,7 +390,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
     (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
-    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0)
     (hr13 : reg st.data .r13 = fc) (hr12 : reg st.data .r12 = slot)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 t) (ht : t < len * written) (ht64 : t < 2 ^ 64)
     (hfc0 : WordAt st.data.dmem fc 8 wp.toNat) (hfc8 : WordAt st.data.dmem (fc + 8#64) 8 nbp.toNat)
@@ -557,7 +557,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at h
     rw [scratchRet_iff hS0 h0.1.2.1]
     omega
-  refine memset_call hms hpc3.1 hpre3 (by call_rule hm3.df.trans hdf2)
+  refine memset_call hms hpc3.1 hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
     (by rw [hrdi3, hrdx3]; exact fun i hi ↦ hk03 _ (hbO i hi) (hbM i hi))
     (by rw [hrdi3, hrdx3]; exact hbN) (by rw [hrdx3]; decide)
     (by rw [hrdi3, hrdx3]; exact hbS3) (by rw [hrdi3, hrdx3]; exact hbO)

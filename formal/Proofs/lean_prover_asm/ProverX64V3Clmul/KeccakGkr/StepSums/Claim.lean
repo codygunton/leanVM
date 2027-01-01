@@ -51,7 +51,7 @@ theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Hos
 /-- `memset` in a claim's segment. -/
 theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr S := by
   rintro m ⟨⟨hpre, hst, hdf⟩, hstk, hdst⟩
-  refine .step _ (RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m) (.inr (.inr (.inr (.inl ⟨S, hS, rfl, hpre, hst, hdf,
+  refine .step _ (RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m) (.inr (.inr (.inr (.inl ⟨S, hS, rfl, hpre, hst, .loose hdf.call,
     fun q hq ↦ (hstk q hq).1, fun q hq ↦ hq.elim (hdst q) fun hq ↦ (hstk q (LibcWitness.scratch_scratchRet hq)).2, fun _ h ↦ h⟩)))) fun st h ↦ .done _ h
 
 /-- `fold_group`'s instances in a claim's segment. -/

@@ -315,7 +315,7 @@ theorem entry_at (hpre : FgPreFs rt S size σ0 m0) (hS : 32 ≤ S) :
     (lw := gotWords 1 ["malloc", "realloc"]) (ret := 18) (ro := gotRo 1 2) (entry_wf hpre hS)
     (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := 18) (k := k)
       (fun _ hl _ hi => (got hpre).1.1.byte hl hi))
-    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.1.df
 
 /-! ## Facts across the cuts -/
 

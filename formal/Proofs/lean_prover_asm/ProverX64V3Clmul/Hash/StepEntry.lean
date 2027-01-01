@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Hash.StepCalls
 public import ProverAsm.Runtime.Word
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # hashbrown's `reserve_rehash` copies, x86v3clmul: the entry
@@ -223,7 +225,8 @@ theorem step0 {lim : Nat} (hfc : FallibleFor c.E c.Stp lim c.rt c.S) (hlim : 2 *
       (σ := Copy.σE33) (res := []) (resM := [(0, 32, 24), (0, 40, 25), (0, 48, 26)]) (p := 5)
       (lim := [(0, (0, 112))]) (clim := [(0, (32, 64))])
       (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ (st1.data.dmem.get? a).isNone) hok3 ?_) fun st2 h2 => ?_
-    · rw [hWr.df, hst]; exact he.df.df
+    · have hd1 : st1.data.df = false := by rw [hWr.df, hst]; exact he.df.df
+      call_rule hd1
     · rw [hout]
       intro i hi
       rw [addr_add]

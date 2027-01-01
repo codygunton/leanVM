@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.RegisterCall
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GatheredPass::run`'s job, segment 1: from `__tls_get_addr`'s return to the borrow or to the C library
@@ -237,7 +238,7 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hq1 : QuietCall D m0 γ st.data.dmem (D.rt.budget + 56) s.data :=
       QuietCall.of hO hco r.stk hs0 hg hpl hL.kept hsame (hL.df.trans a.df) (j := 512) hrsp0 (by omega)
     have hpre : ProverX64V3Clmul.Runtime.Register.RegisterPre D.rt D.rt.budget γ.rt s.data :=
-      ⟨hq1.pre, hq1.df, (RtPre.gotAt hq1.pre
+      ⟨hq1.pre, (by call_rule hq1.df), (RtPre.gotAt hq1.pre
         (List.singleton_sublist.mpr (show "__cxa_thread_atexit_impl" ∈ runtimeSyms by decide)) (areas := [])
         fun _ h => absurd h List.not_mem_nil).1, h.cxa⟩
     have hrun := ProverX64V3Clmul.Runtime.Register.register_call hkr hpre

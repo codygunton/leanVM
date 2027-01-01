@@ -528,7 +528,7 @@ theorem mcp_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
     hrE ▸ .of_inv (by call_rule hm.df.trans hdf) hrt1.1 fun q hq ↦ hq.elim (fun hq ↦ by
       rw [hrdi, hrdx] at hq
       obtain ⟨i, hi, rfl⟩ := InRange.offset hq
-      exact hrt1.2.1.1 _ hlive i hi) fun hq ho ↦ (hrt1.2.2.2 q ho).elim (fun h ↦ hpre.pre.1.2.2.2.1 q (scr_callee hpre hS hrsp hq) h)
+      exact hrt1.2.1.1 _ hlive i hi) fun hq ho ↦ (hrt1.2.2.2.1 q ho).elim (fun h ↦ hpre.pre.1.2.2.2.1 q (scr_callee hpre hS hrsp hq) h)
         fun h ↦ not_unm (ProverX64V3Clmul.KeccakGkr.stackOk_mapped hpre.pre.1.1 (scr_callee hpre hS hrsp hq)) h⟩, hrd1, hwr1⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := []) (res := []) (resM := []) (p := 4) (lim := [(0, 0, 8)])
     (clim := []) (cp := [])
     (Rc := fun a ↦ InRange (g 26) (g 25).toNat a ∨ scratch st1.data S' a)
