@@ -727,6 +727,11 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
+  /-- Worker `i`'s thread record: the `Arc` block of its `std::thread::Thread` (`threadBytes`, `RtState.thr`), which
+  the spawn allocates before the worker runs. Its strong count (offset 0) changes at each `thread::current()` of the
+  worker (its start, each `park`), and its parker word (offset `threadParker`) at each sleep and wake. It is never
+  freed: the pool is leaked and no worker ends, so the count stays positive (`PoolLive`). -/
+  record : Nat → BitVec 64
   /-- The distance from a thread's block of thread-local storage to its `errno` word (4 bytes, a thread-local of the
   C library): what `__errno_location` adds to the thread's block (`ErrnoCalls`). -/
   errnoOff : BitVec 64
@@ -736,12 +741,13 @@ structure PoolLayout where
   statics : BitVec 64 → Prop
 
 /-- **The bytes an idle pool still touches** after a dispatch's end: the generation and `Pool::entry` (a late worker
-reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' records (parked, handle, `Once`),
-their parker words, and each worker's own thread-locals and stack. Not the counter, `exited`, the job's words or the
-panic slots: only a worker that joined touches those. -/
-def PoolIdle (L : PoolLayout) (d : DataMem) (q : BitVec 64) : Prop :=
+reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' entries of the array (handle,
+`Once`, parked), each worker's thread record (`L.record`: its `Arc`'s counts and its parker word, of a worker started
+or not), and each worker's own thread-locals and stack. Not the counter, `exited`, the job's words or the panic
+slots: only a worker that joined touches those. -/
+def IdleBytes (L : PoolLayout) (q : BitVec 64) : Prop :=
   InRange L.p 8 q ∨ InRange (L.p + BitVec.ofNat 64 poolEntry) 8 q ∨ InRange L.wp (workerBytes * L.T) q ∨
-    (∃ i < L.T, InRange (parkerOf d L.wp i) 4 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+    (∃ i < L.T, InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
       InRange (L.stack i).1 (L.stack i).2 q)
 
 /-- **The next opening**: `Pool::entry` holds an open count again in memory (`movq $0`, 41518 at site 205, once it
@@ -756,11 +762,11 @@ def WritesOff (tb : BitVec 64) (g : G) (l : MachineState) (m : DataMem) (F : Bit
     (¬ lib l.pc → stepS Host.exe (view l m) fun _ _ ws ↦ ∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ F a)
 
 /-- **After the end, the other threads keep off the job**: no other thread's next step writes, and no other
-thread's buffer holds, a byte that an idle pool does not touch (`PoolIdle`, `L.statics`) and that the library does
+thread's buffer holds, a byte that an idle pool does not touch (`IdleBytes`, `L.statics`) and that the library does
 not own: the job's memory, this dispatch's counter words, the caller's frame. Reads are not excluded: a late worker
 may read what an idle pool reads, and reading changes nothing for thread 0. -/
 def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
-  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.own S.lib q
+  let F := fun q ↦ ¬ IdleBytes L q ∧ ¬ L.statics q ∧ ¬ Call.own S.lib q
   ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb S.lib t.st (S.view (arch lib Call Spawn) j) F ∧
     ∀ e ∈ (S.buf j).flatten, ∀ x ∈ e.bytes, ¬ F x.1
 
