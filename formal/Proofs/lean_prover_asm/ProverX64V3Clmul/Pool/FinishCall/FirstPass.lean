@@ -130,7 +130,7 @@ theorem pass_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRu
     have hst : StackOk st1.data 208 := by
       refine ⟨by rw [hrsp1, hF.fb]; omega, by rw [hrsp1, hF.fb]; omega, fun i hi ↦ N1.kept _ (h.stk_off (hbelow ?_).1).1⟩
       exact inRange_add (by decide) hi
-    have hrun := (Fixups.trampoline_run (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hpT (S := 208) (by decide) (F := F.fixF sb) (fx := F.fx)
+    have hrun := Eventually.step1 (tp := Host.tp) (Fixups.trampoline_run (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hpT (S := 208) (by decide) (F := F.fixF sb) (fx := F.fx)
       (c := ⟨0, F.nT, 0⟩) hn (Nat.le_refl _) (m := st1.data) hrdi (by rw [hrsi]; rfl) (by rw [hrdx]; exact Nat.mod_eq_of_lt (by omega)) hst
       (fun q hq hj ↦ by
         obtain ⟨hs, hb⟩ := hbelow hq
@@ -138,7 +138,7 @@ theorem pass_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRu
         · have := h.env_above hj
           omega
         · exact (hx.still q hj).stk hs) (hx.inv h N1 henv1)
-      ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ _ _ _ _ _ _ ↦ ⟨trivial, trivial⟩⟩).step1
+      ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ _ _ _ _ _ _ ↦ ⟨trivial, trivial⟩⟩)
     have est : st1 = ⟨st1.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc1]
     rw [est]
     refine hrun.mono fun st2 h2 ↦ ?_

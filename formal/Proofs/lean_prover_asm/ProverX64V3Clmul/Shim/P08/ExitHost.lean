@@ -51,8 +51,8 @@ section
 variable [H : Host] {A : List Int64} {Fs : List (List Directive)} {P : MachineState → Prop} {s : MachineState}
 
 /-- **A run at `exitHost A` steps from no address of `A`.** -/
-theorem run_of_exitHost (h : Eventually (@Host.step (exitHost A)) P s) : Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) P s :=
-  eventually_shut h
+theorem run_of_exitHost (hb : s.data.fsBase = Host.tp) (h : Eventually (@Host.step (exitHost A)) P s) : Eventually (fun st next ↦ st.pc ∉ A ∧ _root_.step1 Host.exe st next) P s :=
+  eventually_shut hb h
 
 theorem Clear.placed (h : Clear Fs A) {F : List Directive} {k : Nat} (hF : F ∈ Fs) (hp : Placed F k) : @Placed (exitHost A) F k :=
   hp.mask fun j hj hz hc ↦ h F hF k hp _ hc ⟨j, hj, hz, rfl⟩

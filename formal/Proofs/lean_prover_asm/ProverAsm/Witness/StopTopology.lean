@@ -205,7 +205,7 @@ end
 
 /-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. `hW`: the 64 bytes below RSP there are in `W`; what the run calls after it writes only these. -/
 theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {P P' : MachineState → Prop} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
-    (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (@Host.step (H.mask (AtBad Ends))) P' ⟨m0, e⟩)
+    (hb : m0.fsBase = Host.tp) (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (@Host.step (H.mask (AtBad Ends))) P' ⟨m0, e⟩)
     (hP : ∀ st, P st → ProverX64V3Clmul.Runtime.AllocAbort st) (hW : ∀ st, P st → ∀ p, InRange (rspOf st.data - 64#64) 64 p → W p)
     (hP' : ∀ st, P' st → ProverX64V3Clmul.Runtime.AllocAbort st ∧ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
   refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
@@ -214,7 +214,7 @@ theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : I
     rcases abort_runs hc ha (hP p hp) hr' with rfl | h2
     · exact h1
     · exact fun q hq ↦ ((h2.at hc).2 q fun hx ↦ hq (hW p hp q hx)).trans (h1 q hq)
-  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut h') hr with h1 | ⟨p, hp, hr'⟩
+  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut hb h') hr with h1 | ⟨p, hp, hr'⟩
     · exact .inl h1
     rcases abort_runs hc ha (hP' p hp).1 hr' with rfl | h2
     · exact .inr (hP' _ hp).2

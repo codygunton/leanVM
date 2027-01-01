@@ -340,7 +340,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
   simp only [Kraken.Effects.All]
   rw [hfold]
   -- After the product, `d2`: the accumulator `a · b`.
-  generalize hd2 : ({ regs := regs, zmms := z, status := sf, df := d1.df, dmem := d1.dmem } :
+  generalize hd2 : ({ regs := regs, zmms := z, status := sf, df := d1.df, dmem := d1.dmem, fsBase := d1.fsBase } :
     MachineData) = d2
   have hreg2 : ∀ q, q ≠ .r8 → q ≠ .r9 → q ≠ .r10 → q ≠ .r11 → reg d2 q = reg d1 q := fun q h1 h2 h3 h4 ↦ by
     rw [← hd2]

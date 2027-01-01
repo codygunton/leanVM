@@ -398,7 +398,7 @@ theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop}
 at `2`. -/
 theorem setup_end : ∃ (m' : MachineData) (σ' : RtState) (p wp : BitVec 64), WordAt m'.dmem (addrOf threadCounterLabel) 8 2 ∧
     p.toNat % 128 = 0 ∧ PoolPost (wrt 64) 64 0 σ0 2 mS m' σ' p wp ∧ ∀ q, WorkerMem σ' wp 2 σ'.tls m'.dmem q → ¬ σ'.own q := by
-  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached rfl setup_returns.2.2
+  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached host_tp.symm setup_returns.2.2
   exact ⟨st.data, σ', p, wp, h1, h0, h2, h3⟩
 
 #guard_axioms setup_returns

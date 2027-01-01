@@ -53,12 +53,12 @@ theorem all_meet {Q : MachineState → Prop} {e : Effects} (h : e.All Q) :
   | _ => exact h.elim
 
 /-- **A run that surely ends in `Q` ends there in a state that it can lead to.** -/
-theorem eventually_runTo {exe : Executable} {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (_root_.step1 exe) Q s) : Eventually (_root_.step1 exe) (fun st ↦ Q st ∧ RunTo exe s st) s := by
+theorem eventually_runTo {exe : Executable} {tp : UInt64} {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1At tp exe) Q s) : Eventually (step1At tp exe) (fun st ↦ Q st ∧ RunTo exe s st) s := by
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
-    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (all_meet hs) fun st h ↦
+    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (fun ht ↦ all_meet (hs ht)) fun st h ↦
       eventually_weaken _ _ _ st (fun _ h' ↦ ⟨h'.1, .step h.2 h'.2⟩) (ih st h.1)
 
 variable [Host]
