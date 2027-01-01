@@ -116,7 +116,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     {box tp dp p wp np : BitVec 64} {num nl : Nat}
     (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hSO : SpawnOk Call Spawn L) (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
     {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 4 < 2 ^ 63)

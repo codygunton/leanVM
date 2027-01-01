@@ -2164,7 +2164,7 @@ theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {
 theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} (hS : Start.StartSafe lib Call Spawn rt L S0 Lg R F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hSO : SpawnOk Call Spawn L) {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     {i : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
     (hH : Start.StartHyp Call Lg R tp (Start.StartKept L i box tp dp p wp np nl num) (Start.StartWr L i box tp wp num))
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)

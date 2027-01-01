@@ -13,7 +13,9 @@
 # every path into the call puts in `%edi`. It checks them against `lib-calls-expected.txt`, next to this script, one
 # line per symbol (`group`, name, references) and per syscall number (`group`, `syscall N`, call sites), and checks
 # that the A lines are `otherRows` of `Design/X64.lean` (names, and for `syscall` the number) and that no B function
-# is an entry the contracts name (`libEntries`, `startLabels`; `syscall`'s other numbers have no clause).
+# is an entry the contracts name (`libEntries`, `startLabels`; `syscall`'s other numbers have no clause), and that
+# every entry the contracts name (`libEntries`, with `startLabels`, `otherRows` and `glibcAlloc` of `LibApart.lean`)
+# is an external function symbol of the pin, so that `TextOk.entries` is not vacuous of a name the pin lacks.
 # A text check of the assembly, not a proof. Exit 0 when the findings are the list; 1 when they differ (a call of a
 # new function, a function no longer called, a new syscall number, or `otherRows` changed without the list), printing
 # each difference, which needs the groups reviewed against `Design/X64.lean` (LIB_SCAN_WRITE=1 writes the symbol
@@ -25,7 +27,9 @@ expected=$(dirname "$0")/lib-calls-expected.txt
 x64=$(dirname "$0")/../ProverX64V3Clmul/Runtime/Threads/Design/X64.lean
 [ -f "$asm" ] || { echo "lib-calls-scan: no $asm" >&2; exit 2; }
 [ -f "$x64" ] || { echo "lib-calls-scan: no $x64" >&2; exit 2; }
-exec python3 - "$asm" "$expected" "$x64" << 'EOF'
+libapart=$(dirname "$x64")/../LibApart.lean
+[ -f "$libapart" ] || { echo "lib-calls-scan: no $libapart" >&2; exit 2; }
+exec python3 - "$asm" "$expected" "$x64" "$libapart" << 'EOF'
 import os, re, sys
 from collections import Counter
 
@@ -33,7 +37,7 @@ def die(msg):
     print("lib-calls-scan: " + msg, file=sys.stderr)
     sys.exit(2)
 
-path, exp_path, x64_path = sys.argv[1:4]
+path, exp_path, x64_path, libapart_path = sys.argv[1:5]
 lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
 
 def parse(i):
@@ -201,6 +205,10 @@ for d in ("libEntries", "startLabels"):
     if not m:
         die("no %s in %s" % (d, x64_path))
     entries |= set(re.findall(r"\"([\w.$]+)\"", m.group(1)))
+m = re.search(r"^def glibcAlloc : AllocEntries := ⟨(.*?)⟩", open(libapart_path, encoding="utf-8").read(), re.M)
+if not m:
+    die("no glibcAlloc in %s" % libapart_path)
+named = entries | set(re.findall(r"\"([\w.$]+)\"", m.group(1))) | {n.split()[0] for n in rows}
 
 if not os.path.isfile(exp_path) and "LIB_SCAN_WRITE" not in os.environ:
     die("no %s" % exp_path)
@@ -241,6 +249,8 @@ for n in sorted(rows - groupA):
     bad.append("otherRows\t%s: a row of otherRows, not in group A" % n)
 for n in sorted(n for n, (g, _) in listed.items() if g == "B" and n in entries):
     bad.append("entries\t%s: in group B, but an entry the contracts name" % n)
+for n in sorted(named - set(refs)):
+    bad.append("imports\t%s: an entry the contracts name, no external function symbol of the pin" % n)
 for x in bad:
     print(x)
 name = path.rsplit("/", 1)[-1]
@@ -249,5 +259,6 @@ if bad:
           file=sys.stderr)
     sys.exit(1)
 print("lib-calls-scan: the %d external function symbols and %d syscall numbers of %s are those of %s; group A is "
-      "otherRows (%d rows)" % (len(found) - len(sys_sites), len(sys_sites), name, exp_path.rsplit("/", 1)[-1], len(rows)))
+      "otherRows (%d rows); the %d entries the contracts name are symbols of the pin"
+      % (len(found) - len(sys_sites), len(sys_sites), name, exp_path.rsplit("/", 1)[-1], len(rows), len(named)))
 EOF

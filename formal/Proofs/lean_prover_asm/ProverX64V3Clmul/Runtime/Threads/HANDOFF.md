@@ -1314,16 +1314,23 @@ Trusted text changed in `Design/X64.lean` (plan owner's rulings P0, P1, M3; revi
 `LibCallAt`'s return keeps data memory off `own g' ∨ Rel` (not `own g ∨ own g' ∨ Rel`); `FatalEnd` unmaps nothing
 the library does not own at the end; `LibContracts` gains `mapsKept` (`MapsKept`), `others` (`OtherCalls`: group A
 of `otherRows`, 24 rows; no call at `pthread_create`), `otherApart` (`OtherApart`) and `text` (`TextOk lib`:
-`entries`, `off`, the rebuild's form); `DrainEnds` and `StartSafe` take `SpawnOk Call Spawn L`. `StartLibs` loses its
+`entries`, `off`, the rebuild's form); `DrainEnds` and `StartSafe` take `SpawnOk Call Spawn rt L` (32nd read, L1:
+the frame names the new thread's index by its block, `NewThr L i`, and holds the creator's stack scratch; the creator
+returns as a library call with EAX `0` exactly when a thread is made; the new thread starts at the routine (RDX),
+argument (RCX) in RDI, DF clear, RSP `8` modulo `16` in `L.stack i`). `StartLibs` loses its
 fields `sys`, `startLib`, `memLib`, `tlsLib`, `freeLib`: they are theorems from `text.entries` (same names).
 
 - The witness (`Start/Witness.lean`, `libModel_exists`) meets every clause: its merge set is
   `mergeL F g g' d' = F ∨ own g' ∨ (own g ∧ mapped in d')`; group A by `rowAt` (unique by `OtherApart`, `other_uniq`).
 - Right and wrong libraries: `LibExamples.lean` (`unmapLib_maps`, `wrongLib_fails`, `wrongLib_not_others`,
-  `unmapSpawn_fails`, `newSpawn_ok`).
-- `TextOk.off` at P.02's host: `Instance.libEntry_off` (ported from the rebuild); `entries` not shown at a host.
+  `newSpawn_ok`, `unmapSpawn_fails`, `otherSpawn_fails`, `noThreadSpawn_fails`).
+- `TextOk.off` at P.02's host: `Instance.libEntry_off` (ported from the rebuild); `TextOk` whole and `OtherApart` at
+  the recorded host: `text_ok`, `other_apart` (`scripts/p03record/library.lean.in`).
 - Gate: `scripts/lib-calls-scan.sh` against `scripts/lib-calls-expected.txt` (61 external functions, syscall 202, 318,
-  332, 186; group A equal to `otherRows`), in `check-all.sh`'s lean_prover_asm gate.
+  332, 186; group A equal to `otherRows`; every entry the contracts name an external symbol of the pin), in
+  `check-all.sh`'s lean_prover_asm gate.
+- Next premises to get a giver (the pool's setup): `ThreadsAt`, `OwnApart`, and `L`'s stacks, blocks and records
+  apart (what makes `SpawnOk`'s `NewThr L i` no running thread's).
 - The stack rows: `sysconf` 8 KiB, `dlsym` 16 KiB, `__xpg_strerror_r` 4 KiB, checked against glibc 2.41's source and
   the local glibc 2.44's code (stack painting): 1.4 KiB measured on `/sys`'s path, at most about 4.2 KiB on the
   `sched_getaffinity` fallback (a 4 KiB mask, `getsysstats.c`); `dlsym` 1.4 KiB; `__xpg_strerror_r` 1.9 KiB for an

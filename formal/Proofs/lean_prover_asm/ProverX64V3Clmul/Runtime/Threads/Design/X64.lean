@@ -703,8 +703,9 @@ of the library, those with no contract included, which `frame` alone does not gi
   conjunct), also when it moves the block and unmaps the old chunk at once; the new block's bytes are data memory
   (`Handed.mapped`); on failure the old block is as it was;
 - `pthread_create` is `Spawn`, not a `C.call`: `SpawnOk` says the same of it;
-- `munmap` and `mmap64` are called only by std's backtrace symbolizer, after a panic (group B of `otherRows`): they
-  unmap only the debug files that the symbolizer mapped itself.
+- `munmap` and `mmap64` are called only by std's backtrace symbolizer, after a panic (group B of `otherRows`): the
+  clause holds of them because the library takes the symbolizer's mapping back into its own bytes (`own g'`) when it
+  unmaps it. Group B has no clause of its own, and no thread stands at one in a window (the proofs' ends).
 
 Presumed with it, together with `OwnApart (ThreadsOwn L)`: no thread of `L` ends. A thread's end lets glibc unmap its
 stack and TLS block (at a later `pthread_create`, `__nptl_free_stacks`), which `OwnApart` keeps off `own`, so the two
@@ -734,10 +735,16 @@ loader's tables (`dlsym`), an `iovec` array and its buffers (`writev`):
 - `log10(x)`: no memory (`Log10Spec`), called in a claim (`execute_once`, asm 181598);
 - `getpid()`, `sysconf(n)` (8 KiB of stack: `_SC_NPROCESSORS_ONLN` reads `/sys`'s list of CPUs into a buffer of
   1 KiB on it, and its fallback asks `sched_getaffinity` with a mask of 4 KiB on it, glibc 2.41 `getsysstats.c`),
-  `close(fd)`, `lseek64(fd, o, w)`, `pthread_detach(h)`: none;
+  `close(fd)`, `lseek64(fd, o, w)`, `pthread_detach(h)`: none (`pthread_detach` of a thread that has ended gives
+  its stack and descriptor back to the library; in the model no thread ends, `MapsKept`'s presumption and
+  `formal/LIMITATIONS.md`, and the pin detaches, once, at asm 239179 in the pool's setup, a worker that loops
+  forever);
 - `sched_getaffinity(pid, size, mask)`: the `size` bytes at `mask` (RDX, RSI);
 - `open64(path, flags, mode)`: reads the path; `getenv(name)`, `strlen(s)`, `dlsym(h, name)` (16 KiB of stack, the
-  loader's lookup): read, write none;
+  loader's lookup): read, write none. A FAILED `dlsym` writes the library's `dlerror` word, a thread-local of the C
+  library in the caller's block of thread-local storage, which the row does not name; the pin's one lookup (std's
+  `min_stack_size`, `dlsym(RTLD_DEFAULT, "__pthread_get_minstack")`, asm 239277) succeeds, glibc exporting the name
+  since 2.34;
 - `read(fd, buf, n)`: the `n` bytes at `buf` (RSI, RDX);
 - `fstat64(fd, buf)`, `stat64(path, buf)`: the 144 bytes of a `struct stat64` at `buf` (RSI);
 - `statx(fd, path, flags, mask, buf)`: the 256 bytes of a `struct statx` at `buf` (R8), none for a null `buf`;
@@ -750,6 +757,10 @@ loader's tables (`dlsym`), an `iovec` array and its buffers (`writev`):
 - `syscall(318, buf, n, flags)` (`getrandom` of a library without it): the `n` bytes at `buf` (RSI, RDX);
 - `syscall(332, fd, path, flags, mask, buf)` (`statx` of a library without it): the 256 bytes at `buf` (R9), none
   for a null `buf`.
+
+`close`, `read`, `write`, `open64` and `writev` are cancellation points, where a thread may end if another cancels
+it; the pin references no `pthread_cancel`, `pthread_setcancelstate`, `pthread_setcanceltype` or
+`pthread_testcancel`, so no thread is cancelled: none ends at one (whether it returns is not said: `OtherCallIn`).
 
 **Group B**, reached only behind a panic, a backtrace, a thread's end or an abort, have NO clause: at their places a
 call is not constrained. That no thread stands at one in a window is what the proofs give (a claim does not panic,
@@ -1090,27 +1101,47 @@ def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
     InRange ((L.tls i).1 + L.errnoOff) 4 q
 
 omit [Host] in
-/-- **A new thread's own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
-storage and its thread record (`L.record`). -/
-def NewThr (L : PoolLayout) (q : BitVec 64) : Prop :=
-  ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-    InRange (L.record i) threadBytes q
+/-- **Thread `i`'s bytes that its spawn may write** in the layout `L`: its stack, its block of thread-local storage
+and its thread record (`L.record`). -/
+def NewThr (L : PoolLayout) (i : Nat) (q : BitVec 64) : Prop :=
+  InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.record i) threadBytes q
 
 omit [Host] in
 /-- **`pthread_create` in the thread model** (trusted, of the library that the program is linked with), the threads'
-layout `L`: a spawn by the thread whose block is at `tb` changes only the handle's word (the 8 bytes at RDI), the
-creator's `errno` word (`L.errnoOff` from its block: a failed `mmap` of the stack sets it), the library's own bytes
-before or after it (the new thread's descriptor, glibc's `struct pthread`) and the new thread's bytes (`NewThr L`:
-its stack, its TLS block, its start record); and no byte of data memory that the library does not own after it loses
-its mapping. Its writes reach memory at once: `Step.spawn` asks the creator's buffer empty and gives the new thread an
-empty one (`Design/Run.lean`), so what the creator stored before the call is memory when the new thread starts.
-`Spawn` constrained nowhere else could change any byte (the 29th read's M3); the pinned program's only
-`pthread_create` is in the pool's setup (asm 239167). -/
-def SpawnOk (L : PoolLayout) : Prop :=
+layout `L`: a spawn by the thread whose block is at `tb` changes only the creator's stack below its return address
+(`pthread_create`'s frame, `rt.budget` bytes: `libWr`, as a library call), the handle's word (the 8 bytes at RDI),
+the creator's `errno` word (`L.errnoOff` from its block: a failed `mmap` of the stack sets it), the library's own bytes
+before or after it (the new thread's descriptor, glibc's `struct pthread`) and the new thread's bytes (`NewThr L i`:
+its stack, its TLS block, its start record, for the `i < L.T` whose block is the new thread's, `t.tb`; a failed spawn,
+`o = none`, has none), so no other thread's: a worker that runs keeps its stack while the next one is spawned; and no
+byte of data memory that the library does not own after it loses its mapping. The creator returns as from a library
+call (`LibCallAt`'s `RetOf`: at its return address, RSP 8 higher, the callee-saved registers kept, the direction flag
+clear), with EAX (RAX's low 32 bits) `0` exactly when a thread was made (`o = some t`). The new thread `t` is running
+at the start routine (RDX) with its argument (RCX) in RDI, the direction flag clear and RSP `8` modulo `16` (the ABI
+at a function's entry: glibc's `start_thread` calls the routine), RSP's word in its stack `L.stack i`, its block
+`t.tb` at `L.tls i`. Its writes reach memory at once: `Step.spawn` asks the creator's buffer empty and gives the new
+thread an empty one (`Design/Run.lean`), so what the creator stored before the call is memory when the new thread
+starts. `Spawn` constrained nowhere else could change any byte (the 29th read's M3); the pinned program's only
+`pthread_create` is in the pool's setup (asm 239167).
+
+Not said here, and where it is: (1) the new thread's thread-locals, the loader's image of `.tdata` with zeros after
+it in its block: the machine has no FS base, the program reaching its thread-locals only through `__tls_get_addr`,
+which returns `t.tb` plus the offset (`TlsCalls`; `L.tp i`, the thread pointer, only places the `rseq` area), and the
+words a worker's start reads are `FreshTls` of `StartSafe`'s `StartMid` at the start's entry, a premise discharged
+at the pool's setup, with `StartTlsIn`; (2) that `NewThr L i` is no running thread's: `Step.spawn` gives the new
+thread a free number `j` and `ThreadsAt` puts it at `L.tls j` in every reached state, so `i = j` and no running
+thread is `j`'s when `L`'s blocks are apart, and `L`'s stacks, blocks and records apart from each other, which no
+premise states yet: a premise of the pool's setup. -/
+def SpawnOk (rt : Runtime) (L : PoolLayout) : Prop :=
   ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-    SameOutside st.data.dmem st'.data.dmem (fun q ↦ InRange (reg st.data .rdi) 8 q ∨ InRange (tb + L.errnoOff) 4 q ∨
-      Call.own g q ∨ Call.own g' q ∨ NewThr L q) ∧
-    ∀ q, ¬ Call.own g' q → (st.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome
+    RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦
+        libWr rt (fun m q ↦ InRange (reg m .rdi) 8 q ∨ InRange (tb + L.errnoOff) 4 q) m q ∨
+        Call.own g q ∨ Call.own g' q ∨ ∃ t, o = some t ∧ ∃ i < L.T, t.tb = (L.tls i).1 ∧ NewThr L i q) ∧
+      SavedOff (Call.own g') m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 = 0#32 ↔ o.isSome)) st.data st' ∧
+    ∀ t, o = some t → ∃ i < L.T, t.tb = (L.tls i).1 ∧ t.mode = .run ∧
+      t.st.pc = Int64.ofBitVec (reg st.data .rdx) ∧ reg t.st.data .rdi = reg st.data .rcx ∧ t.st.data.df = false ∧
+      (rspOf t.st.data).toNat % 16 = 8 ∧ InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
+      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 /-- **The layout is the threads'**: in every state reachable from `S0`, thread `i` is one of `L`'s `T` threads and
 its block of thread-local storage is at `L`'s (`Thr.tb`, which its `__tls_get_addr` returns); and each thread of
@@ -1187,7 +1218,7 @@ word is where its `__errno_location` says, the library's calls meeting their con
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
-  SpawnOk Call Spawn L →
+  SpawnOk Call Spawn rt L →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) (EndStop lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
       (fun S ↦ ∃ t, S.thr 0 = some t ∧ I (view t.st (S.view (arch lib Call Spawn) 0)) ∧

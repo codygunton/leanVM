@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Design.X64
+import Elf.X64.Sym.Lemmas
 
 /-!
 # Right and wrong libraries for the clauses `MapsKept`, `OtherCalls` and `SpawnOk` (threads)
@@ -13,8 +14,10 @@ should accept (`formal-statements`, the vacuity checks); that one library meets 
 - `OtherCalls`: `wrongLib` writes its byte at every call, `log10`'s among them, where group A's row writes no byte of
   the caller's but the stack and the `errno` word: it fails the clause (`wrongLib_not_others`), from any state at
   `log10` at which its byte is neither.
-- `SpawnOk`: a `pthread_create` that unmaps a byte of the caller's that the library does not own fails it
-  (`unmapSpawn_fails`); one that succeeds, giving a new thread and changing no byte, meets it (`newSpawn_ok`).
+- `SpawnOk`: a `pthread_create` that succeeds, returning `0` and giving a thread at the start routine with its
+  argument, on a stack of the layout, meets it (`newSpawn_ok`); one that unmaps a byte of the caller's that the
+  library does not own (`unmapSpawn_fails`), one whose thread starts at another routine (`otherSpawn_fails`) and one
+  that returns `0` with no thread (`noThreadSpawn_fails`) fail it.
 -/
 
 namespace ProverAsm.Threads.LibExamples
@@ -105,31 +108,88 @@ theorem wrongLib_not_others [Kraken.Labels] (q0 : BitVec 64) (rt : Runtime) (off
 
 /-! ## `SpawnOk` -/
 
-/-- A WRONG `pthread_create`: it unmaps the caller's byte `q0` and starts no thread. -/
+open NativeRustcX64.Sym (get64_set64_self get64_set64_ne)
+
+/-- The creator's return from `pthread_create` entered at `st`: at its return address, RSP 8 higher, RAX `rax`, the
+direction flag clear, the memory `d`, the other registers kept. -/
+def spawnRet (st : MachineState) (rax : BitVec 64) (d : DataMem) : MachineState :=
+  ⟨{ st.data with regs := (st.data.regs.set64 .rax rax).set64 .rsp (rspOf st.data + 8#64), dmem := d, df := false },
+    retOf st.data⟩
+
+/-- The thread that `pthread_create` entered at `st` starts: running at `pc`, its argument (RCX) in RDI, RSP `sp`,
+the direction flag clear, its block `L.tls i`. -/
+def newThr (L : PoolLayout) (i : Nat) (sp : BitVec 64) (pc : Int64) (st : MachineState) : Thr MachineState :=
+  ⟨⟨{ st.data with regs := (st.data.regs.set64 .rdi (reg st.data .rcx)).set64 .rsp sp, df := false }, pc⟩,
+    (L.tls i).1, .run⟩
+
+/-- A `pthread_create` that succeeds: it returns `0`, changes no byte and no state of the library, and gives thread
+`i` of `L`, at the start routine (RDX) on the RSP `sp`. -/
+def newSpawn {G : Type} (L : PoolLayout) (i : Nat) (sp : BitVec 64) (_ : BitVec 64) (g : G) (st : MachineState)
+    (g' : G) (st' : MachineState) (o : Option (Thr MachineState)) : Prop :=
+  g' = g ∧ st' = spawnRet st 0#64 st.data.dmem ∧ o = some (newThr L i sp (Int64.ofBitVec (reg st.data .rdx)) st)
+
+/-- A WRONG `pthread_create`: it unmaps the caller's byte `q0`, returns an error and starts no thread. -/
 def unmapSpawn {G : Type} (q0 : BitVec 64) (_ : BitVec 64) (g : G) (st : MachineState) (g' : G)
     (st' : MachineState) (o : Option (Thr MachineState)) : Prop :=
-  g' = g ∧ st' = unmapAt q0 st ∧ o = none
+  g' = g ∧ st' = spawnRet st 1#64 (unmapAt q0 st).data.dmem ∧ o = none
 
-/-- A `pthread_create` that succeeds: it gives the thread `t` and changes no byte and no state of the library. -/
-def newSpawn {G : Type} (t : Thr MachineState) (_ : BitVec 64) (g : G) (st : MachineState) (g' : G)
-    (st' : MachineState) (o : Option (Thr MachineState)) : Prop :=
-  g' = g ∧ st' = st ∧ o = some t
+/-- A WRONG `pthread_create`: as `newSpawn`, but its thread starts at `a`, not at the start routine. -/
+def otherSpawn {G : Type} (L : PoolLayout) (i : Nat) (sp : BitVec 64) (a : Int64) (_ : BitVec 64) (g : G)
+    (st : MachineState) (g' : G) (st' : MachineState) (o : Option (Thr MachineState)) : Prop :=
+  g' = g ∧ st' = spawnRet st 0#64 st.data.dmem ∧ o = some (newThr L i sp a st)
+
+/-- A WRONG `pthread_create`: it returns `0`, success, and starts no thread. -/
+def noThreadSpawn {G : Type} (_ : BitVec 64) (g : G) (st : MachineState) (g' : G) (st' : MachineState)
+    (o : Option (Thr MachineState)) : Prop :=
+  g' = g ∧ st' = spawnRet st 0#64 st.data.dmem ∧ o = none
+
+theorem spawnRet_rax (st : MachineState) (rax : BitVec 64) (d : DataMem) :
+    reg (spawnRet st rax d).data .rax = rax :=
+  (get64_set64_ne (st.data.regs.set64 .rax rax) (r := .rsp) (r' := .rax) _ (by decide)).trans
+    (get64_set64_self _ _ _)
 
 section
-variable {G : Type} (Call : LibCalls G) (L : PoolLayout)
+variable {G : Type} (Call : LibCalls G) (rt : Runtime) (L : PoolLayout)
 
-/-- **The wrong `pthread_create` fails `SpawnOk`**: from a state where `q0` is data memory and not the library's, its
-spawn leaves `q0` unmapped. -/
+/-- **A `pthread_create` that succeeds meets `SpawnOk`**, for a thread `i` of `L` on an RSP `sp` in its stack, `8`
+modulo `16`. -/
+theorem newSpawn_ok {i : Nat} {sp : BitVec 64} (hi : i < L.T) (hal : sp.toNat % 16 = 8)
+    (h0 : InRange (L.stack i).1 (L.stack i).2 sp) (h7 : InRange (L.stack i).1 (L.stack i).2 (sp + 7#64)) :
+    SpawnOk Call (newSpawn L i sp) rt L := by
+  rintro tb g st g' st' o ⟨rfl, rfl, rfl⟩
+  have hsp : rspOf (newThr L i sp (Int64.ofBitVec (reg st.data .rdx)) st).st.data = sp := by
+    exact get64_set64_self (st.data.regs.set64 .rdi (reg st.data .rcx)) .rsp sp
+  refine ⟨⟨rfl, get64_set64_self (st.data.regs.set64 .rax 0#64) .rsp (rspOf st.data + 8#64), fun _ _ ↦ rfl,
+    ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), fun _ _ h ↦ h⟩, rfl, ?_⟩, ?_⟩
+  · rw [spawnRet_rax]
+    simp
+  · rintro t ⟨⟩
+    exact ⟨i, hi, rfl, rfl, rfl,
+      (get64_set64_ne (st.data.regs.set64 .rdi (reg st.data .rcx)) (r := .rsp) (r' := .rdi) _ (by decide)).trans
+        (get64_set64_self _ _ _), rfl, hsp ▸ hal, hsp ▸ h0, hsp ▸ h7⟩
+
+/-- **A `pthread_create` that unmaps the caller's byte fails `SpawnOk`**: from a state where `q0` is data memory and
+not the library's, its spawn leaves `q0` unmapped. -/
 theorem unmapSpawn_fails (q0 tb : BitVec 64) (g : G) (st : MachineState) (hm : (st.data.dmem.get? q0).isSome)
-    (hno : ¬ Call.own g q0) : ¬ SpawnOk Call (unmapSpawn q0) L := fun h ↦ by
-  have h2 := (h tb g st g (unmapAt q0 st) none ⟨rfl, rfl, rfl⟩).2 q0 hno hm
+    (hno : ¬ Call.own g q0) : ¬ SpawnOk Call (unmapSpawn q0) rt L := fun h ↦ by
+  have h2 := (h tb g st g _ none ⟨rfl, rfl, rfl⟩).1.2.2.2.1.2 q0 hno hm
+  change ((unmapAt q0 st).data.dmem.get? q0).isSome = true at h2
   rw [unmapAt_get, ite_eq_left rfl] at h2
   exact Bool.false_ne_true h2
 
-/-- **A `pthread_create` that succeeds and changes no byte meets `SpawnOk`.** -/
-theorem newSpawn_ok (t : Thr MachineState) : SpawnOk Call (newSpawn t) L := by
-  rintro tb g st g' st' o ⟨rfl, rfl, rfl⟩
-  exact ⟨fun _ _ ↦ rfl, fun _ _ h ↦ h⟩
+/-- **A `pthread_create` whose thread starts at another routine fails `SpawnOk`**: from a state whose RDX is not
+`a`. -/
+theorem otherSpawn_fails {i : Nat} {sp : BitVec 64} {a : Int64} (tb : BitVec 64) (g : G) (st : MachineState)
+    (ha : a ≠ Int64.ofBitVec (reg st.data .rdx)) : ¬ SpawnOk Call (otherSpawn L i sp a) rt L := fun h ↦ by
+  obtain ⟨_, _, _, _, hpc, _⟩ := (h tb g st g _ _ ⟨rfl, rfl, rfl⟩).2 _ rfl
+  exact ha hpc
+
+/-- **A `pthread_create` that returns `0` with no thread fails `SpawnOk`.** -/
+theorem noThreadSpawn_fails (tb : BitVec 64) (g : G) (st : MachineState) : ¬ SpawnOk Call noThreadSpawn rt L :=
+  fun h ↦ by
+    have h2 := (h tb g st g _ none ⟨rfl, rfl, rfl⟩).1.2.2.2.2.2
+    rw [spawnRet_rax] at h2
+    exact Bool.false_ne_true (h2.mp rfl)
 
 end
 
