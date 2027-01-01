@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Runtime.X64.StageStop
 public import ProverAsm.Runtime.X64.BuildStage
+public import ProverAsm.Runtime.X64.Reach
 public import ProverX64V3Clmul.Runtime.SetupStopIn
 
 /-!
@@ -17,6 +18,8 @@ on from there), so `Stp` can name the call (`StageStop`). The walks give the cal
 - at the call, `c` is a stop of `Stp` (the run stops there) or it is not (`¬ Stp c`, kept for the cause);
 - the callee's contract gives the run from `c` to its return (`Spec.runs`), the walk from there the run to the stop.
 
+`StopOkC.named` names a failed call of the C library; `StopOkC.namedVia` one of our functions that answers `0` because
+a call inside it failed (`LibSite.through`, the call kept with its reason, `CallRecVia`).
 `named_stopOkC`: with `Stp` the named stops of `G` from `s0` or a state that no run from `s0` reaches, the arguments'
 facts give `StopOkC`; `untie` takes the second kind away at the end, as `Cx.nest_untie` does.
 `StopOkC.of_stopOk`: `StopOk` gives it, for a stage whose calls all end at `FailStop`.
@@ -51,12 +54,6 @@ end
 public section
 
 variable [Host] {G : Stage} {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
-
-/-- A run of the proofs is a possible run of the statement. -/
-theorem Runs.reaches {x y : MachineState} (h : Runs Host.exe x y) : Reaches x y := by
-  induction h with
-  | refl a => exact .refl a
-  | step _ h2 h3 _ ih => exact .step h2 h3 ih
 
 /-- **`StopOk` gives `StopOkC`** for a stage whose calls all end at a failed allocation, and whose callees' ends are
 failed allocations: it asks more of `Stp`. -/
@@ -131,6 +128,31 @@ theorem StopOkC.named [StopOkC G Stp a] {l : Label} {ret : Int64} {exit : Machin
   · exact .inr hs
   · exact .inr (StopOkC.fail (G := G) (Stp := Stp) (a := a) _ hG c ⟨d, p⟩ s hnc
       ⟨hcpc, hcret.trans hpc, hruns, hpc, hrsp, h0, trivial, hr⟩ he)
+
+/-- **The call of `l` that returned to `ret` with the data `d`, and why a `0` answer failed**: as `CallRec`, and a `0`
+in RAX has the reason `why`, from the call's entry to its return (the failed call inside `l`, `Stage.FailedIn`). -/
+@[expose] def CallRecVia (Stp : MachineState → Prop) (l : Label) (ret : Int64)
+    (why : MachineState → MachineState → Prop) (d : MachineData) : Prop :=
+  ∃ c : MachineState, ¬ Stp c ∧ c.pc = Kraken.label! l ∧ retOf c.data = ret ∧ Runs Host.exe c ⟨d, ret⟩ ∧
+    rspOf d = rspOf c.data + 8#64 ∧ (reg d .rax = 0 → why c ⟨d, ret⟩)
+
+/-- **A run from the return of a call of our function `l` that may come to the stage's exit with the call's answer
+`0`**: that exit is a stop of `Stp`, with the call and the failed call inside it named (`StopOkC.fail`). -/
+theorem StopOkC.namedVia [StopOkC G Stp a] {l : Label} {ret : Int64} {G' : Stage} {exit : MachineState → Prop}
+    (hG : LibSite.through l ret G' exit ∈ G.libs) {st : MachineState} (hpc : st.pc = ret)
+    (hc : CallRecVia Stp l ret G'.FailedIn st.data) {Q : MachineState → Prop}
+    (h : Eventually (step1 Host.exe) (fun s ↦ Q s ∨ Stp s ∨ (exit s ∧ reg st.data .rax = 0)) st) :
+    Eventually (step1 Host.exe) (fun s ↦ Q s ∨ Stp s) st := by
+  obtain ⟨c, hnc, hcpc, hcret, hruns, hrsp, hwhy⟩ := hc
+  rcases st with ⟨d, p⟩
+  dsimp only at hpc
+  subst hpc
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h).mono fun s ⟨hs, hr⟩ ↦ ?_
+  rcases hs with hq | hs | ⟨he, h0⟩
+  · exact .inl hq
+  · exact .inr hs
+  · exact .inr (StopOkC.fail (G := G) (Stp := Stp) (a := a) _ hG c ⟨d, p⟩ s hnc
+      ⟨hcpc, hcret, hruns, rfl, hrsp, h0, hwhy h0, hr⟩ he)
 
 /-- **A callee of the stage with its own named ends** (`d ∈ G.subs`): its contract, a run from its entry to its return
 or to an end of `d` for that call, gives the contract with the stops `Stp` (`SpecS`'s form). -/
