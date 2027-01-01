@@ -519,6 +519,11 @@ lean_prover_asm() {
     fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
+  step "lean_prover_asm: each function whose address the ingested code takes is ingested or listed (rustc_prover/ingest/address-taken.py)"
+  python3 -I Bridge/rustc_prover/ingest/address-taken.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s ||
+    fail "lean_prover_asm: a function that the pin calls by its address is not accounted for (address-taken.py)"
+  python3 -I Bridge/rustc_prover/ingest/address-taken-test.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s ||
+    fail "lean_prover_asm: address-taken.py accepts a change"
   step "lean_prover_asm: the image's lists from the pinned assembly (image-gen.py)"
   python3 -I Proofs/lean_prover_asm/scripts/image-gen.py || fail "lean_prover_asm: the pinned assembly (image-gen.py)"
   step "lean_prover_asm: the host of the pinned functions, written (scripts/place-gen.py)"

@@ -287,9 +287,9 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' s
     have hl' : ¬ lib t.st.pc := by rw [hpc]; exact hl
     rw [Lift.landed_nolib hl', Lift.held_nolib hl']
     exact ⟨e, rfl, fun j hj ↦ by simp [Sys.set, hj], by simp [Sys.set], hz⟩
-  | execD ht' _ _ _ _ hd => rw [ht] at ht'; cases ht'; exact absurd (hd.resolve_right hns) hnd
+  | execD ht' _ _ _ _ hd => rw [ht] at ht'; cases ht'; exact absurd (hd.resolve_right fun h ↦ hns h.1) hnd
   | sleep ht' _ _ hw' => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw'
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs'.1) (hpc ▸ hl)

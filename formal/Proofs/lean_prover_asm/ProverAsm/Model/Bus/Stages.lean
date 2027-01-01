@@ -277,14 +277,14 @@ theorem opened_run {π : KeccakState → KeccakState} {α β : Type} (xs : List 
   · rw [play_sendList] at h1; cases h1
   rw [play_sendList] at h1
   obtain rfl : ps.addScalars π a = ps1 := congrArg Prod.snd (Option.some.inj h1)
-  rw [h2]
+  rw [h2.run]
   show ∃ z ps', _ ∧ proveFrom π ((readOod μ).bind (f a)) (some ((oodFast μ stack).bind g)) ((ps.addScalars π a).addRoot π (Id.run (buildTreeM (m := Id) π ht word)).root)
     ([] ++ [(Id.run (buildTreeM (m := Id) π ht word), row)]) = _
   rw [hroot, List.nil_append]
   rcases L2.run (π := π) (f a) g ((ps.addScalars π a).addRoot π root.root) [(root, row)] with ⟨h3, -⟩ | ⟨c, ⟨z, v⟩, ps2, h3, ⟨rfl, hv⟩, h4⟩
   · exact absurd h3 (play_ood π stack μ _ id)
   · obtain rfl : v = mleK stack z := hv
-    exact ⟨z, ps2, h3, h4⟩
+    exact ⟨z, ps2, h3, h4.run⟩
 
 /-- **The specification's prover comes to the bus in the state `opened`.** Beside a verifier that reads the sizes, the stack's commitment and the out-of-domain value, and
 goes on with `f`, its run is the run from `opened` on, with the stack's tree. -/
