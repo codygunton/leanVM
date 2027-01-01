@@ -100,7 +100,7 @@ def rowC1218Vec : Row where
      .notChecked "MallocSpec" "a contract over all states",
      .notChecked "ReallocSpec" "a contract over all states",
      atStop e "le" (fun _ ↦ decide (libStack + 80 ≤ fgStack)) (fun _ ↦ "") s!"Sr = {libStack}, S = {fgStack}",
-     atStop e "pre.FgPreAl.df" dfB fun _ ↦ "df is set",
+     atStop e "pre.FgPreAl.CallRule" callRuleB fun s ↦ showRegs s ["rsp"],
      { name := "pre.FgPreAl.RtPre", stops := [e]
        check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
          (verdictOf (rtPreB c.rcd s fgStack) s!"rsp = {(s.reg .rsp).toNat}, live: {s.live.isSome}",
