@@ -36,12 +36,12 @@ include hp
 changed. -/
 theorem data9_run {u : MachineState} {dp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 9))
     (hrb : reg u.data .rdi = dp) (hf : Mapped u.data.dmem dp 32) (hnw : NoWrap dp 32) :
-    Eventually (step1Acc (InRange dp 32) (fun _ ↦ False) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 10) ∧
+    Eventually (AccPc (InRange dp 32) (fun _ ↦ False)) (fun st ↦ st.pc = Host.addrOf (k + 10) ∧
       reg st.data .r15 = BitVec.ofNat 64 (wordOf u.data.dmem (dp + BitVec.ofNat 64 24) 8) ∧
       (∀ r, r ≠ .r15 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp data9 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc (base0 hrb) hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw (codeOk hp)
 
 omit hp in
 /-- The state at the vector's loads: the closure's first 32 bytes at RBX, the capacity's and the length's words
@@ -58,7 +58,7 @@ other register kept, no byte changed. -/
 theorem vec0_run {j : Nat} {rd : Reg64} (hj : (j = 32 ∧ rd = .r12) ∨ (j = 34 ∧ rd = .rax)) {u : MachineState}
     {dp : BitVec 64} (hpc : u.pc = Host.addrOf (k + j)) (hrb : reg u.data .rbx = dp) (hf : Mapped u.data.dmem dp 32)
     (hnw : NoWrap dp 32) (hcap : WordAt u.data.dmem dp 8 0) (hlen : WordAt u.data.dmem (dp + 16#64) 8 0) :
-    Eventually (step1Acc (InRange dp 32) (fun _ ↦ False) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + (j + 1)) ∧
+    Eventually (AccPc (InRange dp 32) (fun _ ↦ False)) (fun st ↦ st.pc = Host.addrOf (k + (j + 1)) ∧
       reg st.data rd = 0#64 ∧ (∀ r, r ≠ rd → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u := by
   have hw : ∃ S', run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [j + 1] j hkVecData =
@@ -70,8 +70,9 @@ theorem vec0_run {j : Nat} {rd : Reg64} (hj : (j = 32 ∧ rd = .r12) ∨ (j = 34
     · exact ⟨_, data34, rfl, rfl, fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
         exact absurd rfl h2⟩
   obtain ⟨S', hrun, hd, hb, hrest⟩ := hw
-  exact (acc_one hp hrun (envR_wf hf hnw) (envR_in (by unfold NoWrap at hnw; omega)) envR_ro hpc
-    (match_vec hrb hcap hlen)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', (hs.regs rd _ hd).trans rfl, fun r hr ↦ by
+  exact (acc_oneOk hp hrun (envR_wf hf hnw) (envR_in (by unfold NoWrap at hnw; omega)) envR_ro hpc
+    (match_vec hrb hcap hlen) (codeOk hp) (by simp)).monoR
+    fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', (hs.regs rd _ hd).trans rfl, fun r hr ↦ by
       by_cases hrb' : r = .rbx
       · subst hrb'
         exact (hs.regs .rbx _ hb).trans (base0 hrb).symm
@@ -81,12 +82,12 @@ theorem vec0_run {j : Nat} {rd : Reg64} (hj : (j = 32 ∧ rd = .r12) ∨ (j = 34
 theorem data33_run {u : MachineState} {dp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 33))
     (hrb : reg u.data .rbx = dp) (hf : Mapped u.data.dmem dp 32) (hnw : NoWrap dp 32) (hcap : WordAt u.data.dmem dp 8 0)
     (hlen : WordAt u.data.dmem (dp + 16#64) 8 0) :
-    Eventually (step1Acc (InRange dp 32) (fun _ ↦ False) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 34) ∧
+    Eventually (AccPc (InRange dp 32) (fun _ ↦ False)) (fun st ↦ st.pc = Host.addrOf (k + 34) ∧
       reg st.data .r15 = BitVec.ofNat 64 (wordOf u.data.dmem (dp + BitVec.ofNat 64 8) 8) ∧
       (∀ r, r ≠ .r15 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
-  (acc_one hp data33 (envR_wf hf hnw) (envR_in (by unfold NoWrap at hnw; omega)) envR_ro hpc
-    (match_vec hrb hcap hlen)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
+  (acc_oneOk hp data33 (envR_wf hf hnw) (envR_in (by unfold NoWrap at hnw; omega)) envR_ro hpc
+    (match_vec hrb hcap hlen) (codeOk hp) (by decide)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
       (hs.regs .r15 _ rfl).trans (load_envR hf (by omega)), fun r hr ↦ by
         by_cases hrb' : r = .rbx
         · subst hrb'
@@ -107,11 +108,12 @@ theorem match_state {u : MachineData} {a : BitVec 64} (ha : reg u .rax + addrOf 
 the byte, every other register kept, no byte changed. -/
 theorem state15_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 15))
     (ha : reg u.data .rax + addrOf hooksDtpoffLabel = a) (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (step1Acc (InRange a 16) (InRange a 16) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 16) ∧
+    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 16) ∧
       reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem (a + 8#64) 1) ∧
       (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
-  (w_one hp state15 hpc hf hnw (match_state ha)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
+  (w_oneOk hp state15 hpc hf hnw (match_state ha) (codeOk hp) (by decide)).monoR
+    fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
       refine (hs.regs .rax _ rfl).trans ?_
       have h := load_frame (ret := 0) hf (off := 8) (m := 1) (by omega)
       have hlt : wordOf u.data.dmem (a + 8#64) 1 < 256 := by simpa using wordOf_lt_pow u.data.dmem (a + 8#64) 1
@@ -131,10 +133,11 @@ theorem match_r14 {u : MachineData} {a : BitVec 64} (h : reg u .r14 = a) : Match
 /-- **`SPAWN_HOOKS`' word** (19, the word at R14 into RAX): every other register kept, no byte changed. -/
 theorem tls19_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 19)) (h14 : reg u.data .r14 = a)
     (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (step1Acc (InRange a 16) (InRange a 16) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
+    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
       reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem a 8) ∧ (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
-  (w_one hp tls19 hpc hf hnw (match_r14 h14)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
+  (w_oneOk hp tls19 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
+    fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
       have h := load_frame (ret := 0) hf (off := 0) (m := 8) (by omega)
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h
       exact (hs.regs .rax _ rfl).trans h,
@@ -148,10 +151,11 @@ theorem tls19_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
 changed. -/
 theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 21)) (h14 : reg u.data .r14 = a)
     (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (step1Acc (InRange a 16) (InRange a 16) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 22) ∧
+    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 22) ∧
       WordAt st.data.dmem a 8 (reg u.data .r15).toNat ∧ (∀ r, reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 16)) u :=
-  (w_one hp tls21 hpc hf hnw (match_r14 h14)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
+  (w_oneOk hp tls21 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
+    fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
       have h := word_sym_at hs (r := 0) (o := 0) (v := .reg .r15) rfl (by omega) (by decide)
       rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h,
     fun r ↦ by
@@ -164,10 +168,11 @@ theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
 other byte changed. -/
 theorem tls92_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 92)) (h14 : reg u.data .r14 = a)
     (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (step1Acc (InRange a 16) (InRange a 16) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 93) ∧
+    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 93) ∧
       WordAt st.data.dmem (a + 8#64) 1 0 ∧ (∀ r, reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 16)) u :=
-  (w_one hp tls92 hpc hf hnw (match_r14 h14)).monoR fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
+  (w_oneOk hp tls92 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
+    fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
       word_val_at hs (r := 0) (o := 8) (m := 1) (v := .lit 0) rfl (by omega) (by decide) (by decide) rfl
         (by decide),
     fun r ↦ by

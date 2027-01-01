@@ -99,11 +99,13 @@ theorem leaf_tat (hnw : fb.toNat + 88 ≤ 2 ^ 64) {u : MachineState} (hf : Mappe
 variable (hp : Placed ThreadStart.code k) (hnw : fb.toNat + 88 ≤ 2 ^ 64)
 include hp hnw
 
-/-- **The prologue** (0 → 8): the pushes and the frame. -/
+/-- **The prologue** (0 → 8): the pushes and the frame; RDI (the box) and the direction flag kept. -/
 theorem head_run {u : MachineState} (hu : TEntry k fb u) :
-    Eventually (TAcc fb) (fun st ↦ TAt k fb 8 st ∧ Saved u.data st.data) u :=
+    Eventually (TAcc fb) (fun st ↦ TAt k fb 8 st ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rdi ∧
+      st.data.df = u.data.df) u :=
   fwalk (ret := 0) hp wHead hnw hu.pc hu.mapped (entry_match hu.rsp 0) ⟨trivial, trivial⟩
-    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl⟩, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
+      hs.regs .rdi _ rfl, hs.df⟩, trivial⟩
 
 /-- **After the handle's `lock incq`** (10): to the overflow's `ud2` (99) where the count went to `0` or below as a
 signed word, else to `CURRENT`'s address (14) with the box in RBX. -/
