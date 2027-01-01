@@ -107,6 +107,16 @@ theorem lhead_run {u : MachineState} (hu : LEntry k fb u) :
   fwalk (ret := 0) hp lHead hnw hu.pc hu.mapped (lentry_match hu.rsp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_lat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl⟩, trivial⟩
 
+/-- **The prologue's saved words** (0 → 5): RBP and RBX at the entry pushed to `fb + 32` and `fb + 24`, the words
+`LRet` restores them from. -/
+theorem lhead_saved {u : MachineState} (hu : LEntry k fb u) :
+    Eventually (FAcc fb 48) (fun st ↦ LAt k fb 5 st ∧ Saved u.data st.data ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 24) 8 (reg u.data .rbx).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 32) 8 (reg u.data .rbp).toNat) u :=
+  fwalk (ret := 0) hp lHead hnw hu.pc hu.mapped (lentry_match hu.rsp 0) ⟨trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_lat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
+      leaf_word_reg hs (by omega) (by decide), leaf_word_reg hs (by omega) (by decide)⟩, trivial⟩
+
 /-- **After the destructor's load** (6): to `pthread_key_create` (8), RDI the first key's word at `fb + 16`. -/
 theorem make_run {u : MachineState} (hu : LAt k fb 6 u) :
     Eventually (FAcc fb 48) (fun st ↦ LAt k fb 8 st ∧ Saved u.data st.data ∧ reg st.data .rdi = fb + 16#64) u :=

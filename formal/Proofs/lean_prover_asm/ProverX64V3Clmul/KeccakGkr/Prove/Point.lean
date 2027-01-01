@@ -130,14 +130,19 @@ theorem block_not_stack {lines : Nat → BitVec 64 × Nat} {bl : List Region}
 
 end ProvePre
 
+/-- **The bytes that no code writes keep their values** along the run. -/
+theorem RunAt.ro_get {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {σc : RtState} {d : MachineData}
+    (h : RunAt c lines bl sp σc d) {p : BitVec 64} (hp : Ro c p) (hm : (c.m0.dmem.get? p).isSome) :
+    d.dmem.get? p = c.m0.dmem.get? p := by
+  obtain ⟨ho, hs, -, hps, -, hw, -⟩ := hp
+  exact h.frame.get_eq ho (fun hx ↦ hx.elim hs fun hx ↦ hx.elim hps hw) (fun hg ↦ hw (.inr (.inr hg))) hm
+
 /-- **The read bytes keep their values** along the run. -/
 theorem RunAt.rd_get (he : Entry c) {lines : Nat → BitVec 64 × Nat}
     {bl : List Region} {sp : Sponge} {σc : RtState} {d : MachineData}
     (h : RunAt c lines bl sp σc d) {p : BitVec 64} (hp : c.Rd p)
-    (hm : (c.m0.dmem.get? p).isSome) : d.dmem.get? p = c.m0.dmem.get? p := by
-  obtain ⟨ho, hs, -, hps, -⟩ := he.rd p hp
-  exact h.frame.get_eq ho (fun hw ↦ hw.elim hs fun hw ↦ hw.elim hps fun hw ↦
-    (he.rdX p hp).1 (.inl hw)) (fun hg ↦ (he.oldLine_off hg).2.2.1 hp) hm
+    (hm : (c.m0.dmem.get? p).isSome) : d.dmem.get? p = c.m0.dmem.get? p :=
+  h.ro_get (he.ro hp) hm
 
 /-- The segment's slice's bytes are in its block. -/
 theorem seg_bytes {bl : List Region} {g : Nat → BitVec 64} {d : MachineData} (h : PK c bl g d)

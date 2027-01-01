@@ -143,7 +143,8 @@ it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover
 another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal. The start of the pool drops what a
 refused thread leaves. A thread starts in `thread_start`, which creates the key of its destructors with `lazy_init`
 The worker's spawn hooks drop an empty slice of boxed closures. The openings' bytes grow a `Vec<Vec<u8>>`. The prover's steps
-drop tracing spans (`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
+drop tracing spans. A new thread initializes its `OnceLock<Thread>` with a closure (`RUNTIME` in
+`rustc_prover/ingest/wrappers.py`).
 
 `proverFunctionsAside`, the last of them ({len(aside)}), is not among the functions that the hosts of the examples are built
 from (`proverFunctionsMain` is): they have a stand-in at its label, until the start of a thread (`thread_start`) is proved
