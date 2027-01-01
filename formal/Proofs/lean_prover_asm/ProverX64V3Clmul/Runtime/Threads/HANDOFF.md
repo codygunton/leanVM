@@ -1237,6 +1237,37 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `StartEnd.fatal`; one statement diff with ExtraPage's text to Main before landing; tell ThreadPool17 the commit
     (Pool/Off treats `.fatal` as a stop); (4) `start_safe` (C1), `#print axioms`, then `Start.once_mem`,
     `Start.once_buf` (for ThreadPool16's successor).
+- **Worker `ThreadStart15`** (each changed module built, all `Start/*` and `Pool/*` before each commit; none landed:
+  main is frozen until lane B's callrule-land, then merge main and port to the full calling rule,
+  `drafts/live/CALLRULE-PORT.md`):
+  - **Stage 1 advances** (83583d0e75, Main's rulings, internal premises, row-checked): `StartBox.noWrap` (the box's
+    24 bytes), `StartCountApart` (the count's 8 bytes at `tp` none of `StartKept`; a premise of `StartSafe`);
+    `StartHandle` states the count's 8 bytes and the words at `tp + 16` mapped, not the whole 40 (a weaker premise: the
+    weak count is neither kept nor read). `StartAt.at14` (stage 2, the call of `__tls_get_addr` at 14: RBX the box,
+    R15 the handle, the count `2 + c`). `Stage1.lean`'s `adv_at8`: `box8_run`, `rmw_upto` with `cnt_stepA`/`cnt_inc`
+    (the `ud2` at 99 excluded by `x0 + 3 < 2 ^ 63` and `countOn_le`), `inc_run`. `Stage0`'s transports carry `KO`
+    (kept and off the stack), the count's mapping apart.
+  - **`StageKit.lean`** (473cde7644): `word_upto`, `ro_upto`, `fr_upto` (a piece of a stage as a run that carries
+    the count), `tFrame`. `cur_run`/`id_run` also give RAX and DF.
+  - **The `hlib` change, Start's part** (b0bd491de7, on ThreadPool17's 4bf9e4b3b7): `LibOffProg lib` in place of
+    "no directive at a library place"; the Start lifts take `step1AccP` runs (`got_call`/`plt_call` by
+    `walk_thenP`); `eventually_stepP_ok`, `ro_stepP`, `word_stepP`, `frame_upto`, `frame_keep` take `hprog`
+    (`CodePc.prog`); Lift's `_nocode` pair deleted.
+  - **The fatal end** (7a73b345e0, f5b97c0649; statement diff `drafts/live/ATEXIT-END-threads.diff`, read by Main,
+    with the plan owner and the reviewer; do not land before their word): Design's `FatalStop lib` (lane B's text,
+    `lib` a parameter until the one rebuild makes it `Host.lib`), `FatalEnd`, `StartCallIn`'s atexit clause
+    `LibCallAt … (EAX 0) ∧ FatalEnd` (no `N`: the thread model allows the end at every such call; the sequential
+    `DtorNoMemory` names the refused `calloc`), `StartCalls`/`LibContracts`/`LibModel` take `lib`, `StartEnd lib`
+    with `.fatal`, `DrainEnds`' abort set `ProcAbort lib` (`AbortStop` has no C `abort`). Witness: `fatal_mono`,
+    `fatal_frame`, `fatal_agree`, `libModel_exists` for every `lib`. Pool/Off: `.fatal` is a stop (`abort` ∈
+    `stopEntries`). Row: `run.py complete --rows C12_09Start` ok, 32 keys.
+  - **Left, in order**: (1) stage 2 (`at14`): the TLS call at 14. `TlsCalls` is keyed at `"__tls_get_addr@PLT"`,
+    the program's stub; Main's ruling: the stub (`jmp *GOT`) is a program instruction, the call keyed at glibc's
+    `__tls_get_addr`, after lane B's ingestion (`plt-host`'s `PltJmp`); then 15 (`tls15_run`), `cur_run`, 18, `id_run`
+    (85 with `StartWordsApart`, approved by Main: the stored thread-local, record and `DTORS` words apart from
+    `box`/`dp`/workers/`tp + 16`/name/`StartImage` across blocks, internal and row-checked; apartness within one
+    block PROVED from the offsets), 24 …, each stage an `Advance` with a `StartAt` constructor, `startStages` bumped;
+    (2) `start_safe` (C1), `#print axioms`, `Start.once_mem`, `Start.once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
