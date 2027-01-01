@@ -136,15 +136,15 @@ def AtOpening (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp tb cel
 
 /-- **`pcs::open` from its entry to the call of `open_batch_mixed_whir_stacked`**: there the opening's whole precondition holds, for the arguments `openArgs`, and what `pcs::open` needs at its own return is kept. The one other end is `Stp`, which contains the refused allocations (`Names`). -/
 theorem opening_run {k Sg : Nat} {Stp : MachineState → Prop} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)
-    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) :
+    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length + 1 < 512) (hStp : Names m0 k Stp) :
     Eventually (step1 Host.exe) (fun st ↦ AtOpening rt S σ0 T pool wp tb cell sc a m0 st ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
-  refine (open_call hp hmal hcpy hfree hgrow hSg hS h0.pre hn hStp).mono fun st h => h.imp_left fun ⟨hpc, g, c, ps, p, H⟩ => ?_
-  obtain ⟨σ, h, hpre⟩ := open_pre h0 hlow hpt hS H
+  refine (open_call hp hmal hcpy hfree hgrow hSg hS h0.pre (by omega) hStp).mono fun st h => h.imp_left fun ⟨hpc, g, c, ps, p, H⟩ => ?_
+  obtain ⟨σ, h, hpre⟩ := open_pre h0 hlow hpt hn hS H
   exact ⟨hpc, σ, _, _, hpre, ⟨g, _, rfl⟩, levels_queries (entryOf h0.pre).adm, open_kept h0 hlow H h hpre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- **`opening_run` with its failure named**: the run comes to the opening's call, or an allocation of `pcs::open` or of `grow_one` is refused. -/
 theorem opening_entry {k Sg : Nat} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)
-    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length < 512) :
+    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length + 1 < 512) :
     Eventually (step1 Host.exe) (fun st ↦ AtOpening rt S σ0 T pool wp tb cell sc a m0 st ∨ PcsRefused k ⟨m0, Host.addrOf k⟩ st) ⟨m0, Host.addrOf k⟩ :=
   (eventually_reaches (opening_run hp hmal hcpy hfree hgrow hSg hS h0 hlow hpt hn names_refused)).mono fun _ ⟨h, hr⟩ => h.imp_right fun h => h.resolve_right fun h => h hr
 

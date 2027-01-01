@@ -70,7 +70,7 @@ theorem shape_small {μ ρ : Nat} (h : Whir.Admissible μ ρ) : ∀ x ∈ Whir.l
 
 set_option maxHeartbeats 1000000 in
 /-- **The opening's precondition.** -/
-theorem open_pre (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hS : 352 ≤ S) (H : OpenStart rt S σ0 a m0 g c ps p d) :
+theorem open_pre (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length + 1 < 512) (hS : 352 ≤ S) (H : OpenStart rt S σ0 a m0 g c ps p d) :
     ∃ σ, Heap rt σ0 m0 (scratchRet m0 S) [a.oodBlock m0.dmem] (copyBlocks a g c (ps ++ [(p, oodPoint a)])) (copyText a g (ps ++ [(p, oodPoint a)])) σ d ∧ OpenPre rt (S - 352) σ T pool wp tb cell sc (openArgs a m0 g (ps ++ [(p, oodPoint a)])) d := by
   have hE := entryOf h0.pre
   have hst := stk hE
@@ -143,7 +143,8 @@ theorem open_pre (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low 
     q30, q31, q32, q33, q34, ?_, fun b hb => stay' b (by unfold callerRs; simp [show b ∈ a.owned from hb]) (q35 b hb), fun b hb => q37 b (by rwa [htk] at hb), fun b hb => stay' b (List.mem_append_right _ hb) (q38 b hb),
     ⟨C.regions hlow hpt hS H.rsp hqb q9.2.1 hnew hnpw hp, fun t ht => ⟨off_open hE hS H.rsp (mro ht).stack, fun i hi => C.not_own ((mro ht).still h0.pre hi), (h0.ro.2.1 t ht).2.2⟩, fun t ht => C.ro_apart hlow hS hnew hp (mro ht) (h0.counts t ht)⟩,
     C.scratchPre hS hnew hp, C.sharedApart hS H.rsp hnew hp, C.tables hS H.rsp (fun t ht => mro (by unfold openRo; simp [ht])) h0.consts.1, fun j hj i hi => ?_, tls (by unfold openRo tlsIndexRegions; simp) h0.tls.1, tls (by unfold openRo tlsIndexRegions; simp) h0.tls.2,
-    C.rodata (fun t ht i hi => (mro ht).still h0.pre hi) h0.safe.1, h0.safe.2.1, fun r hr => off_open hE hS H.rsp (h0.safe.2.2 r hr), ⟨?_, h0.once.1.2⟩, ⟨(mro merr).mapped_at C, h0.once.2.2.1, fun i hi hs => h0.once.2.2.2 i hi (scratch_open hE hS H.rsp hs)⟩, h0.links.1, h0.links.2⟩
+    C.rodata (fun t ht i hi => (mro ht).still h0.pre hi) h0.safe.1, h0.safe.2.1, fun r hr => off_open hE hS H.rsp (h0.safe.2.2 r hr), ⟨?_, h0.once.1.2⟩, ⟨(mro merr).mapped_at C, h0.once.2.2.1, fun i hi hs => h0.once.2.2.2 i hi (scratch_open hE hS H.rsp hs)⟩, h0.links.1, h0.links.2,
+    by show a.all.length + 1 ≤ 512; simp only [PcsOpenArgs.all, List.length_append, List.length_cons, List.length_nil]; omega⟩
   · -- the runtime's precondition on the stack that is left
     refine ⟨⟨by rw [H.rsp, e1]; omega, by rw [H.rsp, e1]; omega, fun i hi => ?_⟩, h.rtAt.1, h.rtAt.2.1, fun q hq ho => ((stOk hE (fun _ h => List.mem_singleton.mp h)) q (scratch_open hE hS H.rsp hq)).1 (h.own q ho), h.rtAt.2.2, fun l hl i hi hq => q1.2.2.2.2.2 l hl i hi (scratch_open hE hS H.rsp hq)⟩
     have hq : scratchRet m0 S (rspOf d - BitVec.ofNat 64 (S - 352) + BitVec.ofNat 64 i) := scratch_open hE hS H.rsp (inRange_lt hi)
