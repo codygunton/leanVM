@@ -656,7 +656,7 @@ theorem threadRo_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     have := (h.2.2.1.sharedApart.2.2.2.2.2 hT).1 q (.inr hq)
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
-  have hro := (h.2.2.2.2.1.2.2.2 hT).2.2 q hq
+  have hro := (h.2.2.2.2.1.2.2.2.1 hT).2.2 q hq
   refine hf q ?_
   rintro (hw | (hw | hw | hw | (hw | ⟨-, hw⟩) | (⟨i, hi, hw | hw⟩ | hw | hw)) | hw)
   · exact h5 (slotW_frag h hw)

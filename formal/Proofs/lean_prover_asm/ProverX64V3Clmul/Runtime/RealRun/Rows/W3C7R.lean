@@ -148,6 +148,31 @@ def cutK (K stop : String) (d : Nat) : List Premise := [
   .notChecked s!"{K}.born" "needs the cut's ghosts g: its born regions",
   .notChecked s!"{K}.p" "needs the cut's ghosts g and the segment's model (buffers, windows, the runtime along the fragment)"]
 
+/-- `gPowBlocks m.dmem` (`Build/X64.lean`): `TABLES`' two buffers when it is built (its `Once` word `0`). -/
+def gPowBlocksOf [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  let a := addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel
+  if wordVal s (a + 48#64) 4 = 0 then (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordVal s (off a (24 * k + 8)) 8), 8 * wordVal s (off a (24 * k)) 8)
+  else []
+
+/-- **`PoolPlaced (s.σP R) T pool wp cell sc m.dmem`** (`Contract/Prove/BuildReady.lean`) by its parts, the pool's ghosts of `Pool.lean`: `Shared`
+is `DispatchReads` (`poolRanges`, `dispatchRanges`, `GLOBAL_PANIC_COUNT`) or `WorkerMem` (`workerRanges`); `TlsByte` a worker's `SCRATCH` cell or
+its words (`wordRanges`). -/
+def poolPlacedParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+  let T := s.threadCount; let scr := s.scratches.regions T
+  let shared := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
+  let ids := (List.range T).map fun w ↦ (s.tbs w + addrOf workerIdDtpoffLabel, 8)
+  [("scratch", regionsApartB shared scr),
+   ("starts", decide (T < 2) || regionsApartB (startRanges R s) ids && (ids.drop 1).all fun r ↦ noWrapB r.1 r.2),
+   ("tables", (List.range T).all fun i ↦
+     regionsApartB ((scratchCell (s.tbs i) scratchOff, scratchCellBytes) :: wordRanges s i) [(addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel, 56)]),
+   ("buffers", regionsApartB (gPowBlocksOf s) (shared ++ scr))]
+
+/-- The premise `PoolPlaced.part` at the stop `stop`. -/
+def poolPlacedK (stop : String) : List Premise :=
+  ["scratch", "starts", "tables", "buffers"].map fun part ↦
+    onPool s!"PoolPlaced.{part}" stop false (fun h R s ↦ letI : Host := h; ((poolPlacedParts R s).lookup part).getD false)
+      fun h _ s ↦ letI : Host := h; [(s!"{part}: TABLES' blocks {gPowBlocksOf s}", false)]
+
 /-- The stops of a fill row for the tables `ts`: the build's start, then for each `t` the cut `cPd t` (2076, the arrival `t + 1`) and the callee's
 entry. -/
 def fillStopsR (ts : List Nat) : List StopReq :=
@@ -168,12 +193,8 @@ def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf : Stri
     .notChecked "FillStack.exists" "free: Sf, Sw and rt.budget, the model's stacks (a drain stack Sd ≤ Sw for each kind's jobs)"] ++
     buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ [
     onLayout "TausFit" "build" (fun _ L ↦ (List.range 6).all fun t ↦ decide (L.taus.toList.getD t 0 < 64)) fun _ L ↦ s!"taus = {L.taus.toList}",
-    .notChecked "PoolPlaced.scratch" "needs poolPlacedB: the shared words off the workers' scratches (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.starts" "needs poolPlacedB: StartApart of the workers' starts (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.tables" "needs poolPlacedB: the threads' TLS bytes off TABLES (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.buffers" "needs poolPlacedB: the g_powers blocks off the shared words and the scratches (no check of PoolPlaced yet)",
-    { name := "tbs", stops := [], check := fun _ ↦ (.holds, "tb := sc.tbs 0, as BuildPre's check takes it") }] ++
-    buildPreK "build" ++ cutK "AtT" s!"pd{ts.headD 0}" 2076 ++
+    ⟨"tbs", [], fun _ ↦ (.holds, "tb := sc.tbs 0, as BuildPre's check takes it")⟩] ++
+    poolPlacedK "build" ++ buildPreK "build" ++ cutK "AtT" s!"pd{ts.headD 0}" 2076 ++
     (ts.drop 1).map (fun t ↦ atHost s!"pd{t}" s!"+ t = {t}: the cut cPd {t} at 2076" (fun h s ↦ letI : Host := h; match @placeOf h proveCode with
       | some k => decide (s.pc = (Host.addrOf (k + 2076)).toBitVec.toNat) | none => false) fun _ s ↦ s!"pc = {s.pc}") ++
     ts.map fun t ↦ retIsAt s!"entry{t}" s!"+ [conclusion] t = {t}, FillCallAt" proveCode 2113
@@ -224,11 +245,11 @@ def w3C704 : Row := Row.gid {
 
 /-- **C7.05, the ARITH fills** (`ArithFillAtBuildCall`), `t = 0` (XOR) by key, `t = 1` (MUL) by place. -/
 def w3C705 : Row := Row.gid (fillRowR "C7.05" "DeploymentDraft.C7_05.ArithFillAtBuildCall" [0, 1]
-  [{ name := "lt", stops := [], check := fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076") }] "le")
+  [⟨"lt", [], fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076")⟩] "le")
 
 /-- **C7.06, SET, DEREF, JUMP** (`SetDerefJumpAtBuildCall`), `t = 2` by key, `t = 3, 4` by place. -/
 def w3C706 : Row := Row.gid (fillRowR "C7.06" "DeploymentDraft.C7_06.SetDerefJumpAtBuildCall" [2, 3, 4]
-  [{ name := "le & le#2", stops := [], check := fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076") }] "le#3")
+  [⟨"le & le#2", [], fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076")⟩] "le#3")
 
 /-- **C7.07, KECCAK** (`KeccakFillAtBuildCall`), `t = 5`. -/
 def w3C707 : Row := Row.gid (fillRowR "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" [5] [] "le")

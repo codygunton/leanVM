@@ -4,6 +4,7 @@ public import ProverAsm.Heavy
 public import ProverAsm.Runtime.Bytes
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Machine
+public import ProverAsm.Runtime.WorkerIds
 
 /-! # The pool's bytes at a dispatch, from the entry of the call that dispatches
 
@@ -29,8 +30,8 @@ def Loose (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (rs : List
 
 /-- **From one memory of a call to a later one**, with the runtime's states and the workers' lines there: nothing is unmapped, owned by the
 runtime or a worker's line that was not `Loose`; the threads and the workers' array's place are the same; a worker started since has
-the record that the runtime's state names. -/
-structure CallSince (T : Nat) (pool wp : BitVec 64) (rs : List (BitVec 64 × Nat)) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
+the record that the runtime's state names; the workers' own numbers, in the blocks that the runtime's state names, are kept (`ids`). -/
+structure CallSince [Kraken.Labels] (T : Nat) (pool wp : BitVec 64) (rs : List (BitVec 64 × Nat)) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
     (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d' : DataMem) : Prop where
   kept : KeptOff (Loose σ T lines rs d) d d'
   own : ∀ q, σ'.own q → Loose σ T lines rs d q
@@ -39,9 +40,10 @@ structure CallSince (T : Nat) (pool wp : BitVec 64) (rs : List (BitVec 64 × Nat
   workers : wordOf d' (pool + BitVec.ofNat 64 poolWorkers) 8 = wordOf d (pool + BitVec.ofNat 64 poolWorkers) 8
   started : ∀ i < T, WordAt d' (onceAddr wp i) 4 0 →
     (WordAt d (onceAddr wp i) 4 0 ∧ threadOf d' wp i = threadOf d wp i) ∨ (0 < i ∧ threadOf d' wp i = σ.thr i)
+  ids : WorkerIdsSet T wp σ.tls d → WorkerIdsSet T wp σ.tls d'
 
 section
-variable {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
+variable [Kraken.Labels] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
   {d d1 d2 : DataMem}
 
 theorem CallSince.refl : CallSince T pool wp rs σ l d σ l d where
@@ -51,6 +53,7 @@ theorem CallSince.refl : CallSince T pool wp rs σ l d σ l d where
   threads := ⟨rfl, rfl⟩
   workers := rfl
   started _ _ h := .inl ⟨h, rfl⟩
+  ids := id
 
 /-- What is loose later was loose. -/
 theorem CallSince.loose (h : CallSince T pool wp rs σ l d σ1 l1 d1) {q : BitVec 64} (hq : Loose σ1 T l1 rs d1 q) : Loose σ T l rs d q := by
@@ -80,12 +83,14 @@ theorem CallSince.trans (h : CallSince T pool wp rs σ l d σ1 l1 d1) (h' : Call
       · exact .inl ⟨h3, h2.trans h4⟩
       · exact .inr ⟨h3, h2.trans h4⟩
     · exact .inr ⟨h1, h2.trans (congrFun h.threads.2 i)⟩
+  ids hi := h.threads.1 ▸ h'.ids (h.threads.1 ▸ h.ids hi)
 
-/-- `CallSince`, where the workers' array and its pointer are as they were. -/
+/-- `CallSince`, where the workers' array and its pointer and the workers' `WORKER_ID` words are as they were. -/
 theorem CallSince.of_agree (hk : KeptOff (Loose σ T l rs d) d d1) (ho : ∀ q, σ1.own q → Loose σ T l rs d q)
     (hl : ∀ w < T, ∀ q, InRange (lineBlock (l1 w)).1 (lineBlock (l1 w)).2 q → Loose σ T l rs d q) (ht : SameThreads σ σ1)
     (hnw : NoWrap wp (workerBytes * T))
-    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q) :
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q)
+    (hid : ∀ q, IdMem T σ.tls q → d1.get? q = d.get? q) :
     CallSince T pool wp rs σ l d σ1 l1 d1 := by
   have hin : ∀ i < T, ∀ o n, o + n ≤ workerBytes → ∀ j < n,
       InRange wp (workerBytes * T) (wp + BitVec.ofNat 64 (workerBytes * i + o) + BitVec.ofNat 64 j) := by
@@ -96,7 +101,8 @@ theorem CallSince.of_agree (hk : KeptOff (Loose σ T l rs d) d d1) (ho : ∀ q, 
     unfold InRange
     rw [add_ofNat_add, toNat_add_ofNat_sub wp (by omega)]
     omega
-  refine ⟨hk, ho, hl, ht, wordOf_congr fun j hj ↦ ha _ (.inl ?_), fun i hi hs ↦ .inl ⟨hs.of_agree fun j hj ↦ (ha _ (.inr ?_)).symm, ?_⟩⟩
+  refine ⟨hk, ho, hl, ht, wordOf_congr fun j hj ↦ ha _ (.inl ?_), fun i hi hs ↦ .inl ⟨hs.of_agree fun j hj ↦ (ha _ (.inr ?_)).symm, ?_⟩,
+    fun h ↦ h.of_same (fun _ q hq ↦ ha q (.inr hq)) hid⟩
   · unfold InRange
     rw [toNat_add_ofNat_sub _ (by omega)]
     exact hj
@@ -107,34 +113,38 @@ theorem CallSince.of_agree (hk : KeptOff (Loose σ T l rs d) d d1) (ho : ∀ q, 
 
 /-- **Own writes**: the runtime's state and the lines are the same, and all that was mapped still is. -/
 theorem CallSince.write (hk : Kept d d1) (hnw : NoWrap wp (workerBytes * T))
-    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q) :
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q)
+    (hid : ∀ q, IdMem T σ.tls q → d1.get? q = d.get? q) :
     CallSince T pool wp rs σ l d σ l d1 :=
-  .of_agree (fun q _ hm ↦ hk q hm) (fun _ h ↦ .inl (.inl h)) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ⟨rfl, rfl⟩ hnw ha
+  .of_agree (fun q _ hm ↦ hk q hm) (fun _ h ↦ .inl (.inl h)) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ⟨rfl, rfl⟩ hnw ha hid
 
 /-- **A call of the runtime** that may take the blocks `G` and unmap `Rel`, both among `rs`: from the clauses of its post (`RtPost`, or
 `RtPostRel` in the text that has it) on what stays mapped, what the runtime owns and the threads. -/
 theorem CallSince.call {G Rel : BitVec 64 → Prop} (hk : KeptOff (fun q ↦ σ.own q ∨ Rel q) d d1)
     (ho : ∀ q, σ1.own q → σ.own q ∨ (d.get? q).isNone ∨ G q) (ht : SameThreads σ σ1) (hG : ∀ q, G q → InRegions rs q)
     (hRel : ∀ q, Rel q → InRegions rs q) (hnw : NoWrap wp (workerBytes * T))
-    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q) :
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q)
+    (hid : ∀ q, IdMem T σ.tls q → d1.get? q = d.get? q) :
     CallSince T pool wp rs σ l d σ1 l d1 := by
-  refine .of_agree (fun q hn hm ↦ hk q (fun h ↦ hn ?_) hm) (fun q hq ↦ ?_) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ht hnw ha
+  refine .of_agree (fun q hn hm ↦ hk q (fun h ↦ hn ?_) hm) (fun q hq ↦ ?_) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ht hnw ha hid
   · exact h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (hRel q h)
   · rcases ho q hq with h | h | h
     · exact .inl (.inl h)
     · exact .inl (.inr (.inl h))
     · exact .inr (hG q h)
 
-/-- **An earlier dispatch**, or a claim run in place: the runtime's step (`RtStep`), with the workers that started in it. -/
-theorem CallSince.dispatch [Kraken.Labels] {rt : Runtime} {tbs : Nat → BitVec 64} {off : Nat} {m m' : MachineData}
+/-- **An earlier dispatch**, or a claim run in place: the runtime's step (`RtStep`), with the workers that started in it and the workers'
+numbers it keeps (`hid`, from the dispatch's `Late`). -/
+theorem CallSince.dispatch {rt : Runtime} {tbs : Nat → BitVec 64} {off : Nat} {m m' : MachineData}
     (h : RtStep rt T tbs off σ l σ1 l1 m m') (hk : KeptOff (RtMem σ T l m.dmem) m.dmem m'.dmem)
     (hw : wordOf m'.dmem (pool + BitVec.ofNat 64 poolWorkers) 8 = wordOf m.dmem (pool + BitVec.ofNat 64 poolWorkers) 8)
     (hs : ∀ i < T, WordAt m'.dmem (onceAddr wp i) 4 0 →
       (WordAt m.dmem (onceAddr wp i) 4 0 ∧ threadOf m'.dmem wp i = threadOf m.dmem wp i) ∨
-        (0 < i ∧ threadOf m'.dmem wp i = σ.thr i)) :
+        (0 < i ∧ threadOf m'.dmem wp i = σ.thr i))
+    (hid : WorkerIdsSet T wp σ.tls m.dmem → WorkerIdsSet T wp σ.tls m'.dmem) :
     CallSince T pool wp rs σ l m.dmem σ1 l1 m'.dmem := by
   obtain ⟨-, -, hl, -, ho, -, ht⟩ := h
-  exact ⟨fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm, fun q hq ↦ .inl (ho q hq), fun w hw q hq ↦ .inl (hl w hw q hq), ht, hw, hs⟩
+  exact ⟨fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm, fun q hq ↦ .inl (ho q hq), fun w hw q hq ↦ .inl (hl w hw q hq), ht, hw, hs, hid⟩
 
 end
 

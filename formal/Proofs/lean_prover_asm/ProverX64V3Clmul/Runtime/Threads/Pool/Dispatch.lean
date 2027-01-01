@@ -118,11 +118,12 @@ def DispB (D : Nat → Prop) (X : Nat → MachineData) (job : Job) (J R : BitVec
 counter mapped and at most the tasks at the window's start `a` (`hm0`, `hc0`) with room for `T + 2` batches past
 them (`hroom`), what their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the
 counter: `hBc`), no entry unmapping a byte of the job in the window (`hJs`), what the threads out of `drain` write
-and read (`hC`, `hCo`, `hCr`, and never the counter: `hCc`), none of the dispatch's bytes the library's (each a byte
+and read in the window (`hC`, `hCo`, `hCr`, and never the counter: `hCc`; the threads in `Q`, the dispatcher at its
+site's code, given their own rely `Rq`: `hAq`, `hBq`), none of the dispatch's bytes the library's (each a byte
 of a live block, of the image or of a thread's own, in every state in order: `hlive`, `hAC` from `AllocCalls`, `hok`,
 `hTh`), and one value per byte in each group of the start's buffers (`h0`): the counter does not fall or wrap in
-the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and
-every thread is within its footprint at every move. -/
+the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), each
+thread in `Q` has its rely, and every thread is within its footprint at every move of the window. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
@@ -143,24 +144,39 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
-    (hC : ∀ j m, ¬ InD r D n X b j m → FootAt r j m (Wo j m) (Ro j m))
+    {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop}
+    (hQ : ∀ j m, Q j m → ¬ InD r D n X b j m ∧ a ≤ m ∧ m < b)
+    (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
+        Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → Q j m →
+        FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
+    (hBq : ∀ i m, Q i m → ¬ IS r i m →
+      (r.who m ≠ i → FootAt r (r.who m) m (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo (r.who m) m)
+        (RdS r (InD r D n X b) n X job R W S wk Ro (r.who m) m)) →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hC : ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → ¬ InD r D n X b j m → ¬ Q j m →
+      FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n X b j m → j ≠ i →
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
     (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n X b j m → j ≠ i →
       ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
-    (hB0 : ∀ i j m, KpD D n b i m → InD r D n X b j m → j ≠ i →
+    (hB0 : ∀ i j m, KpD D n b i m → KpD D n b j m → j ≠ i →
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
-    (hCc : ∀ j m, ¬ InD r D n X b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
+    (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n X b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (h0 : BufsOk (r.s 0)) :
     CtrUp r ctr a b ∧
     (∀ j M, D j → n j ≤ M → M ≤ b →
       SafeRd r j (n j) (F := F j) (X j) job (SiteJ Inv J (cell j) (wk j) (X j) S) (siteW (X j) W S (wk j))
         (siteRd (X j) R W S (wk j)) M) ∧
-    ∀ j m, FootAt r j m
-      (fun q ↦ (InD r D n X b j m ∧ WrD r j (n j) (X j) W S (wk j) (B j) m q) ∨ (¬ InD r D n X b j m ∧ Wo j m q))
-      (fun q ↦ (InD r D n X b j m ∧ RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m q) ∨
-        (¬ InD r D n X b j m ∧ Ro j m q)) := by
+    (∀ i m, Q i m → ¬ IS r i m →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
+    ∀ j m, a ≤ m → m < b → FootAt r j m (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j m)
+      (RdS r (InD r D n X b) n X job R W S wk Ro j m) := by
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
   have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
@@ -197,12 +213,12 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
       (hg j hD) (by omega)
       (fun m' h1 h2 hIS ↦ ⟨(hk m' (by omega) (hin m' h1 h2) hIS).1, (hk m' (by omega) (hin m' h1 h2) hIS).2.1⟩)
       (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf j hD) hnm
-  obtain ⟨hc, hK, hF⟩ := site_keeps hl hc0 hm0 hroom hJs (fun j _ h ↦ hbuf j h.1) hInKp hKp
-    (fun j _ h ↦ hDT j h.1) hrunK hAd hC hCo hCr hB0 hBc hCc hlb hlc h0
+  obtain ⟨hc, hK, hKq, hF⟩ := site_keeps hl hc0 hm0 hroom hJs (fun j _ h ↦ hbuf j h.1) hInKp hKp hQ
+    (fun j _ h ↦ hDT j h.1) hrunK hAd hAq hBq hC hCo hCr hB0 hBc hCc hlb hlc h0
   exact ⟨hc, fun j M hD hnM hMb ↦ entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom' htn hst hsys hspL (sh j hD) (hrun j hD)
     (E j hD) (hg j hD) hnM
     (fun m h1 h2 hIS ↦ ⟨(hK j m ⟨hD, h1, by omega⟩ hIS).1, (hK j m ⟨hD, h1, by omega⟩ hIS).2.1⟩)
-    (fun m h1 h2 hIS ↦ (hK j m ⟨hD, h1, by omega⟩ hIS).2.2), hF⟩
+    (fun m h1 h2 hIS ↦ (hK j m ⟨hD, h1, by omega⟩ hIS).2.2), hKq, hF⟩
 
 /-- **A thread's `drain` from a dispatch window, up to every moment before it ends**: `SafeRd` up to the window's
 end `b` (`site_dispatch`) gives `SafeAt` up to every `M` before which `drain` has not ended, as `drain` ends before

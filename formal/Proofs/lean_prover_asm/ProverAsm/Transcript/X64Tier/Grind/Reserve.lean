@@ -61,7 +61,7 @@ theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv
   df := hdf.trans h.df
   it := h.it.of_agree fun _ _ => hag _
   found := h.found
-  rt := h.rt.keep hk (W := fun _ => False) (fun q _ => hag q) (fun _ h => h.elim) fun _ _ _ _ h => h
+  rt := h.rt.keep hk (W := fun _ => False) (fun q _ => hag q) (fun _ h => h.elim) (fun _ _ _ _ h => h) fun _ _ h => h
   fs := FsAt.keep h.fs (R := fun _ => False) (fun q _ => hag q) fun _ _ h => h
   vec := BytesVecAt.keep h.vec hk (R := fun _ => False) (fun q _ => hag q) (fun _ _ h => h) fun _ _ h => h
   room := h.room
@@ -356,9 +356,9 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
       (fun i hi q hq hb => hq.elim (hcell i hi q · hb) fun hw =>
         (he.threadWord_off hi hw).1 (oldReg hb))
       (fun q hq hb => (he.pool_off (.of_later hrt1 hq)).1 (oldReg hb))
-      fun i h0 hi hb => (he.pool_off (.of_record h0 hi (inRange_self (show 0 < threadBytes by decide)))).1
+      (fun i h0 hi hb => (he.pool_off (.of_record h0 hi (inRange_self (show 0 < threadBytes by decide)))).1
         (oldReg ⟨_, (congrFun (disp_threads hrt1).2 i) ▸ hb,
-          inRange_self (show 0 < threadBytes by decide)⟩)
+          inRange_self (show 0 < threadBytes by decide)⟩)) fun q hq => ?_
     · obtain ⟨hno, hreg⟩ := reads_rt he hrt1 (by simp) hq
       refine hG q hmap hno (fun h => hreg ⟨_, List.mem_cons_self .., h⟩) (fun h => hreg ⟨_,
         List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
@@ -369,6 +369,14 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h⟩)
       · exact .inr (.inr h)
     · exact hlinesNo i hi hpos hb
+    · -- a worker's `WORKER_ID`: a worker's byte (`WorkerMem`), in no region of the call, mapped and not the runtime's
+      obtain ⟨i, -, hi, hin⟩ := hq
+      have hw := (he.workers q (.inl ⟨i, hi, .inr hin⟩)).1
+      have hmo := PoolReady.tlsByte hrt1.2.2.1 hi (.inr (.inl hin))
+      exact hG q hmo.1 hmo.2 (fun h => hw ⟨_, List.mem_append_left _ (List.mem_cons_self ..), h⟩)
+        (fun h => hw ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..))),
+          InRange.of_off (m := psSize) h (by unfold proofOff psSize; omega) he.ps_nw⟩)
+        fun hb => hw (oldReg hb)
   have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.T c.sc c.old lines1 c.m0 st2.data := by
     have h := hrt1.trans hrt2' (hk01.off.mono fun _ h => .inl h) ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
     rwa [List.nil_append] at h

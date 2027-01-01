@@ -78,6 +78,7 @@ structure Call.Handed [Host] (c : Call) (X : PubSite) (it : BitVec 64) (k S : Na
   hole : HoleKept m { m with dmem := st.data.dmem }
   kept : KeptOff (RtMem σ c.T ls m.dmem) m.dmem st.data.dmem
   woken : Woken c.T c.wp σ.thr m.dmem st.data.dmem
+  ids : WorkerIdsSet c.T c.wp c.sc.tbs m.dmem → WorkerIdsSet c.T c.wp c.sc.tbs st.data.dmem
   order : bs.Perm ((List.range (c.a.windowRows / 2 ^ c.a.blockLog c.T)).map fun i =>
     c.a.firstRow + i * 2 ^ c.a.blockLog c.T)
   same : c.WaitSame S σ ls (fun q => JobByte c.J c.H c.m0.dmem q ∨ c.j.Fresh q) m st.data.dmem
@@ -239,13 +240,13 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
           ∃ w < c.T, InRange (scratchCell (c.sc.tbs w) c.sc.off) scratchCellBytes q := hq
       rw [ew, E.rdi] at hq
       exact hq
-  obtain ⟨_, _, -, -, -, -, -, -, -, -, a8⟩ := fin (G := fun _ => False) (e := m.dmem) (fun _ hq => hq.elim)
+  obtain ⟨_, _, -, -, -, -, -, -, -, -, -, a8⟩ := fin (G := fun _ => False) (e := m.dmem) (fun _ hq => hq.elim)
     ⟨m.dmem, hC.refl _, fun _ _ => rfl⟩
-  obtain ⟨ls', bs, b1, b2, b3, b3', b4, b5, b6, b7, d, b8, b9⟩ := fin (G := fun q => m.dmem.get? q ≠ c.m0.dmem.get? q)
+  obtain ⟨ls', bs, b1, b2, b3, b3', b4, b5, b6, bid, b7, d, b8, b9⟩ := fin (G := fun q => m.dmem.get? q ≠ c.m0.dmem.get? q)
     (e := c.m0.dmem) (fun q hq => ⟨fun hj => hq (jm q (.inl hj)), fun hj => hq (jm q ((hiff q).1 (.inr hj)))⟩)
     ⟨c.m0.dmem, hC.refl _, fun q hq => Classical.not_not.mp hq⟩
   refine ⟨m, γ.rt, ls', bs, h1, h2, h3, ⟨o, E⟩, b1, b2, b3,
-    fun q hq => (b3' q hq).imp_left fun ⟨b, hb, hx⟩ => ⟨b, (congrArg (b ∈ ·) eH).mp hb, hx⟩, b4, b5, b6,
+    fun q hq => (b3' q hq).imp_left fun ⟨b, hb, hx⟩ => ⟨b, (congrArg (b ∈ ·) eH).mp hb, hx⟩, b4, b5, b6, bid,
     by rw [← h.tasks]; exact b7, fun q q1 q2 q3 q4 q5 q6 q7 => ?_, d, b8,
     fun q hq => b9 q fun hx => hq ⟨hx.1.imp_right (free q), hx.2⟩⟩
   refine sinkRel_same hC S0.agree a8 (fun hx => q7 (.inl ((hiff q).1 hx))) (fun hx => q7 (.inr hx))
@@ -315,7 +316,7 @@ theorem Call.Handed.record (H : c.Handed X it k S ls σ s.dmem m σ' ls' bs st) 
       ⟨r7.1.trans L.threads.1, r7.2.trans L.threads.2⟩,
       fun b hb hne => r4 b (L.live b hb hne) fun i hi => L.old_ne hp hb hne hi, fun b hb hnb p hx => ?_,
       fun p hg hm => H.kept p (fun hx => hg (rtm p hx)) (E.mem.kept p (L.kept p hg hm)),
-      fun p hp0 hu => H.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_⟩
+      fun p hp0 hu => H.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_, H.ids E.there.vals⟩
     · by_cases hl : b ∈ σ.live
       · exact L.fresh b hl hnb p hx
       · exact rtm p (r6 b hb hl p hx)
@@ -340,7 +341,7 @@ theorem Call.Handed.record (H : c.Handed X it k S ls σ s.dmem m σ' ls' bs st) 
     · have hw := H.woken
       rw [L.threads.2] at hw
       exact (L.woken two).trans ((Woken.of_kept fun q hq => E.mem.arr h.site hX hp hs hq).trans hw)
-  refine ⟨core.write hrel.kept (W' := InRange c.pool poolBytes) hrel.far fun q hq => ?_,
+  refine ⟨core.write hrel.kept (W' := InRange c.pool poolBytes) hrel.far (fun q hq => ?_) (fun _ hq => hp.pool_not_id two hq),
     H.same.words E h.site hX hp hs hS (fun _ hq => hp.job_off hP two (.inl hq)) H.waited hrel,
     fun b hb hn => ?_⟩
   · have hr : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inl ⟨two, .inl hq⟩

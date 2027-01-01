@@ -323,13 +323,17 @@ theorem PoolLeftNew.frees (h : F.FinPre rt) (hT : 2 ≤ F.T) (w : F.PoolLeftNew 
       rcases hbR b hb with hO | hb
       · exact hO _ hin (h.clean hm hs ho hl hr).1
       · exact hr ⟨b, hb, hin⟩
-  have pm : ∀ {q}, PoolMem F.p F.wp F.T F.d q → dE.get? q = d.get? q := fun {q} hq ↦ by
-    have hq' : PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q := .inl (.inl hq)
+  have pb : ∀ {q}, PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q → dE.get? q = d.get? q := fun {q} hq' ↦ by
     have hm := E.poolBytes_mapped hT hq'
     have a := Fct.shared q hq' hm
     obtain ⟨h1, h2, -, h4⟩ := E.shared.2.2.2.1 q hq'
     exact keep hm h1 h2 (fun ⟨r, hr, hi⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hi⟩)
       (fun ⟨r, hr, hi⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hi⟩) a.2.2 a.1.1
+  have pm : ∀ {q}, PoolMem F.p F.wp F.T F.d q → dE.get? q = d.get? q := fun hq ↦ pb (.inl (.inl hq))
+  -- A worker's `WORKER_ID` is of the pool's threads' bytes.
+  have pid : ∀ q, IdMem F.T σ.tls q → dE.get? q = d.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    exact pb (.inr (.inl ⟨i, hi, .inr hx⟩))
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hanw, -, -⟩ := (E.ready.1.2.1 hT).pool
   exact
     { since := CallSince.trans' (rs' := bl) w.since
@@ -341,8 +345,8 @@ theorem PoolLeftNew.frees (h : F.FinPre rt) (hT : 2 ≤ F.T) (w : F.PoolLeftNew 
             · exact .inl (.inr (.inl h1))
             · exact .inr h1)
           (fun w' hw _ h' ↦ .inl (.inr (.inr ⟨w', hw, h'⟩))) x.threads hanw
-          fun q hq ↦ pm ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
-            (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+          (fun q hq ↦ pm ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
+            (by decide))) fun hq ↦ .inr (.inl hq)⟩) pid)
         fun q hq ↦ hbL q hq
       live := fun b0 h0 hn hr ↦ by
         refine (x.live b0).mpr ⟨w.live b0 h0 hn hr, fun hb ↦ ?_⟩
@@ -440,8 +444,10 @@ theorem PoolLeftNew.write (h : F.FinPre rt) (hT : 2 ≤ F.T) (w : F.PoolLeftNew 
     (E.shared.2.2.2.1 q (.inl (.inl hq))).1 (h.stack.low q (hW q hw))
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hanw, -, -⟩ := (E.ready.1.2.1 hT).pool
   exact
-    { since := w.since.trans (.write hk hanw fun q hq ↦ pm ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq
-        (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+    { since := w.since.trans (.write hk hanw (fun q hq ↦ pm ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq
+        (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦ .inr (.inl hq)⟩) fun q ⟨i, _, hi, hx⟩ ↦ by
+          rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+          exact hs q fun hw ↦ (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))).1 (h.stack.low q (hW q hw)))
       live := w.live
       new := w.new
       idle := w.idle.of_agree fun i hi ↦ pm ⟨hT, .inl (inRange_ofLt hi)⟩

@@ -271,6 +271,20 @@ theorem Call.LateP.lone_pool (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c
   · exact a4 hx
   · exact not_gone a2 (hp.reads_some (.inl hq)) a4 hx
 
+/-- A worker's `WORKER_ID` is not written. -/
+theorem Call.LateP.lone_id (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlShared it) (hS : S + 1384 ≤ c.S)
+    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
+    (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
+    (hq : IdMem c.T c.sc.tbs q) : st.data.dmem.get? q = e.dmem.get? q := by
+  have hP := c.idMem_poolBytes (d := c.m0.dmem) hq
+  obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off hP
+  refine h.same q fun hx => ?_
+  rcases L.lone_foot hp hS hsp hcl hW hx with hx | hx | hx | hx
+  · exact (hp.window_off hin hx).1 hP
+  · exact a1 hx.1
+  · exact a4 hx
+  · exact not_gone a2 (hp.ids_off hq).2.2.1 a4 hx
+
 /-- **The record after a claim that ran alone**, for a job that writes the window and keeps no block. -/
 theorem Call.LateP.lone (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlShared it) (hS : S + 1384 ≤ c.S)
     (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
@@ -284,7 +298,9 @@ theorem Call.LateP.lone (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlS
     ⟨r7.1.trans L.core.threads.1, r7.2.trans L.core.threads.2⟩,
     fun b hb hne => r4 b (L.core.live b hb hne) fun i hi => L.core.old_ne hp hb hne hi, fun b hb hnb p hx => ?_,
     fun p hg hm => hkept p (fun hx => hg (rtm p hx)) (L.core.kept p hg hm),
-    fun p hp0 hu => hhole p hp0 (L.core.hole p hp0 hu), fun q hq => ?_, fun hT => ?_⟩, fun hT => ?_,
+    fun p hp0 hu => hhole p hp0 (L.core.hole p hp0 hu), fun q hq => ?_, fun hT => ?_,
+    L.core.ids.of_same (fun hT q hq => L.lone_pool hp hin hS hsp h hcl hW ⟨hT, .inr (.inl hq)⟩)
+      fun q hq => L.lone_id hp hin hS hsp h hcl hW hq⟩, fun hT => ?_,
     newLive_trans L.new hnew⟩⟩
   · by_cases hl : b ∈ σ.live
     · exact L.core.fresh b hl hnb p hx

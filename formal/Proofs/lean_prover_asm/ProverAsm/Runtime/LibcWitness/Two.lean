@@ -541,6 +541,7 @@ theorem there2 : PoolThere 512 2 tbE 0 widCell σ2 lines job wE m where
     obtain rfl : i = 1 := by omega
     decide
   ids := idsOk2
+  vals _ _ hi hw := absurd hw (not_started hi)
   far q hq := by
     have h : ((0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000300) ∨ (0x10000310 ≤ q.toNat ∧ q.toNat < 0x10000340)) ∨ ((0x8000 ≤ q.toNat ∧ q.toNat < 0x9900) ∨
         (0x30000080 ≤ q.toNat ∧ q.toNat < 0x30000088)) ∨ ((0x10000350 ≤ q.toNat ∧ q.toNat < 0x10000380) ∨

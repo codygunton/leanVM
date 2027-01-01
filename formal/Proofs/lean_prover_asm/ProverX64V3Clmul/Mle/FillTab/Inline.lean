@@ -214,10 +214,31 @@ theorem inline_path (hp : Placed code k)
       · exact hdisp.linesApart j hj q hl hf
   have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc M2 := fun hT ↦
     (hdisp.pool hT).of_agree hT (d' := M2) (σ' := σc) (hpag hT) (hdisp.pool hT).own
+  -- A worker's `WORKER_ID` is shared: untouched.
+  have hidag : ∀ q, IdMem X.T σc.tls q → M2.get? q = dz.get? q := fun q hq ↦ by
+    have hs : X.Shared linesc dz q := hdisp.shared_of_id hq
+    have hqi := (hdisp.id_off hq).1
+    obtain ⟨i, -, hi, hx⟩ := hq
+    rw [(hdisp.tls i hi).2.2.2.2.1] at hx
+    have hnf : ¬ InRange (fb m0) 8 q := fun hin ↦
+      (hmid.stack hpre (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))).2.2.1 hs
+    rw [hso12 q fun h' ↦ ?_, hag1 q hqi hnf]
+    rcases h' with (hout | hsc) | hrm
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hout
+      obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
+      exact hmid.not_shared h1 h2 h3 hs
+    · exact (hmid.stack hpre (Trace.scratchRet_of_scratch (hscr hsc).1)).2.2.1 hs
+    · rcases hrm with ho | hn | ⟨j, hj, hl⟩
+      · exact (hdisp.own q hs).1 ho
+      · exact KeccakGkr.not_isNone_of_isSome (hk1 _ (hdisp.mapped q hs)) hn
+      · have hpos : 0 < (linesc j).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+          simp only [lineBlock, lineBytes, InRange, h0] at hl
+          omega
+        exact (hdisp.tls i hi).2.2.2.2.2.2 q (.inr (.inl hx)) _ ((hdisp.tls j hj).2.1 hpos) hl
   have hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc M2 := fun hT ↦
-    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hk1))))) (hk1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ hpag hT q (.inl
+    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hk1))))) (hk1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 (fun q hq ↦ hpag hT q (.inl
       (hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
-        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))) hidag
   have hrbx : reg st2.data .rbx = X.it :=
     (hsv2.1 .rbx rfl).trans ((reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep1 (by simp)).trans h.rbx)
   exact claims_tail hp hfree hpre h (B := InRange (fb m0) 8) (d1 := d1) (d2 := st2.data)

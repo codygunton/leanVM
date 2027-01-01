@@ -54,6 +54,10 @@ def tBox (r : Reg64) : SState := { init [24] [(r, .ptr 0 0)] with roRegions := [
 length (40 bytes). -/
 def tArc : SState := init [40] [(.r15, .ptr 0 0)]
 
+/-- At a read of the handle's `Thread` words that never change (its id, name and the name's length, the 24 bytes
+16 past R15), read only: R15 is the region's base less 16. -/
+def tArcRo : SState := { init [24] [(.r15, .ptr 0 (-16))] with roRegions := [0] }
+
 /-- At a thread-local access: the `n` bytes at RAX plus the `@DTPOFF` operand `l` alone. -/
 def tTls (l : Label) (n : Nat) : SState := init [n] [] [] [] [(.bin .add .W64 (.reg .rax) (.label l), 0, 0)]
 
@@ -123,6 +127,9 @@ sym_walk cur35 := run ThreadStart.code ThreadStart.jumpTargets [36] 35 tAt
 sym_walk box36 := run ThreadStart.code ThreadStart.jumpTargets [37] 36 (tBox .rbx)
 sym_walk name37 := run ThreadStart.code ThreadStart.jumpTargets [38] 37 tArc
 sym_walk len40 := run ThreadStart.code ThreadStart.jumpTargets [41] 40 tArc
+sym_walk idRo19 := run ThreadStart.code ThreadStart.jumpTargets [20] 19 tArcRo
+sym_walk nameRo37 := run ThreadStart.code ThreadStart.jumpTargets [38] 37 tArcRo
+sym_walk lenRo40 := run ThreadStart.code ThreadStart.jumpTargets [41] 40 tArcRo
 sym_walk box58 := run ThreadStart.code ThreadStart.jumpTargets [59] 58 (tBox .rbx)
 sym_walk box59 := run ThreadStart.code ThreadStart.jumpTargets [60] 59 (tBox .rbx)
 sym_walk dec60 := run ThreadStart.code ThreadStart.jumpTargets [61] 60 tArc

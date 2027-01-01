@@ -313,6 +313,7 @@ theorem poolThere_unhole (h : PoolThere S T tbs off cell (withHole σ d0) lines 
   start := h.start
   made := h.made
   ids w hw q hq := let ⟨a, b⟩ := h.ids w hw q hq; ⟨offRt_unhole a, b⟩
+  vals := h.vals
   far q hq := let ⟨a, b⟩ := h.far q hq; ⟨offRt_unhole a, b⟩
   apart := h.apart
   late := h.late
@@ -396,7 +397,7 @@ theorem drainSpec_hole [Host] {rt : Runtime} {d0 : DataMem} {S : Nat} {cell : Bi
           exact hM q hq
     exact hp j hj d hd (withHole σ' d0) d' ⟨rtAt_withHole hlate.rt fun q hq ↦ hlate.hole q hq.1 (hdn q hq), hlate.live, hlate.threads,
       fun q hq ↦ hq.elim (fun hq ↦ (hlate.own q hq).imp_left .inl) fun hq ↦ .inl (.inr hq), fun q hq hm ↦ hlate.kept q (fun hx ↦ hq (.inl hx)) hm,
-      fun q hq ↦ hlate.same q fun hx ↦ hq (hx.imp_right fun hx ↦ hx.imp_left .inl), hlate.hole, hlate.woken⟩
+      fun q hq ↦ hlate.same q fun hx ↦ hq (hx.imp_right fun hx ↦ hx.imp_left .inl), hlate.hole, hlate.woken, hlate.ids⟩
 
 /-- **All the runtime's contracts with the hole owned**, from the ones at `rt`. -/
 theorem contracts_holeRt [Host] {rt : Runtime} {d0 : DataMem} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off) :

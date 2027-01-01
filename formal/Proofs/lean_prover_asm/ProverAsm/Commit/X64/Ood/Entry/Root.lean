@@ -100,7 +100,8 @@ theorem call_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
   have hfrag : ∀ q, InRange (Fragment.fragBase m0) 8 q → Fragment.InFrag m0 2888 q := fun q hq =>
     ProverAsm.Transcript.X64Tier.InRange.mono hq (by decide)
   refine c.rt.keep a.kept a.same (fun q hq => ⟨?_, fun hr => (reads_off_call h e c hr).2.2.1 (hfrag q hq)⟩)
-    fun l hl i hi hq => hRt.2.2.2.2.2 l hl i hi (retSlot_scr hRt.1 e.frame.1 hS hq)
+    (fun l hl i hi hq => hRt.2.2.2.2.2 l hl i hi (retSlot_scr hRt.1 e.frame.1 hS hq))
+    fun q hq hw => Fragment.idMem_offFrag e.frame hq (hfrag q hw)
   exact (c.byte fun hr => (held_frag hRt hS e (hfrag q hq)).1 (.inl hr)).2.1
 
 /-- **`add_root`'s precondition at its entry.** -/
@@ -354,7 +355,7 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hD3 : DispatchRt rt σ1 σ2 pool wp cell T { sc with lines := lines } (pv.block 1) lines m2 m3 := by
     refine DispatchRt.of_swap (new := pv'.block 1) ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩ hready
       hpost.2.2.2.2.2.2 hpost.1.2 (fun q hq hm => hpost.2.2.2.1 q ?_) hswap (fun b hb _ q hq => ?_) hown
-      (fun i hi hpos hb => ?_) (fun i hi q hq hb => ?_) (fun q hq hb => ?_) fun i h0 hi hb => ?_
+      (fun i hi hpos hb => ?_) (fun i hi q hq hb => ?_) (fun q hq hb => ?_) (fun i h0 hi hb => ?_) fun q hq => ?_
     · obtain ⟨h1, h2, h3, h4⟩ := hreads q hq
       rintro (h | h | (h | h | h) | h)
       · exact h1 h
@@ -377,6 +378,21 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
       refine (block_off hRt e (q := σ0.thr i) ⟨(σ0.thr i, threadBytes), ?_, hq⟩).2.2.2.2
         (shared_of_pool (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl hq⟩)⟩))
       rwa [c.rt.2.2.2.2.2.2.2.2] at hb
+    · -- a worker's `WORKER_ID`: a worker's byte (`WorkerMem`), held, off the frame and the proof's block
+      obtain ⟨i, -, hi, hx⟩ := hq
+      have hs : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q := .inr (.inl ⟨i, hi, .inr hx⟩)
+      obtain ⟨h1, -, -, hin⟩ := e.frame.sharedApart.2.2.2.1 q hs
+      have hc := clean q fun hr => (held_shared h e hs).1 (.inl hr)
+      refine hpost.2.2.2.1 q ?_
+      rintro (h | h | (h | h | h) | h)
+      · exact hc.2.1 h
+      · exact h1 (Fragment.callee_scratchRet hstk hSx a.rsp
+          (ProverAsm.Transcript.X64Tier.InRange.mono h (Nat.le_add_right _ _)))
+      · exact hin ⟨_, List.mem_append_right _ List.mem_cons_self, hpsF q h⟩
+      · obtain ⟨b, hb, hb1⟩ := h
+        exact hin ⟨b, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hb)), hb1⟩
+      · exact h
+      · exact not_none_of_some hc.1 h
   have hkm : KeptOff (CallRel σ0 T sc [] m0.dmem) m0.dmem m2.dmem := fun q hq hm =>
     a.kept q (c.kept q (fun h => hq (.inl h)) hm)
   have hrsp0 : rspOf m3 = rspOf m0 := by

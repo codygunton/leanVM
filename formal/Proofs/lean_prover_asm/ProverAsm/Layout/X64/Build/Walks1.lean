@@ -44,18 +44,18 @@ theorem stops1_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some 
 theorem wM_fail : failLf ⟨[], wM.S0, .at 7571⟩ = true := by
   decide +kernel
 
-/-- **`n = 0` to `cZ`**: the dangling buffer `8` (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyB`. -/
-theorem w0_z_ok : edgeOk2 ((22, .lit 8) :: σ0) c0 cZ 19 w0.S1 dirtyB = true ∧
-    dirtyB.all (covered ((22, .lit 8) :: σ0) [] c0 cZ) = true := by
+/-- **`n = 0` to `cZ`**: the dangling buffer `8` (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyF`. -/
+theorem w0_z_ok : edgeOk2 ((22, .lit 8) :: σ0) c0 cZ 19 w0.S1 dirtyF = true ∧
+    dirtyF.all (covered ((22, .lit 8) :: σ0) [] c0 cZ) = true := by
   decide +kernel
 
 /-- `malloc`'s call leaf of `w0`: its size `8 n` (RDI), RSP the callees' return slot. -/
 theorem w0_malloc_regs : w0.S2.reg .rdi = some (.bin .mul .W64 nS (.lit 8)) ∧ w0.S2.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
-/-- **`malloc`'s call to `cM`**: RAX the block (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyB`. -/
-theorem w0_malloc_ok : callOk2 σ0 [(.rax, 22)] [] c0 cM 19 w0.S2 dirtyB [] [] = true ∧
-    dirtyB.all (covered σ0 [22] c0 cM) = true := by
+/-- **`malloc`'s call to `cM`**: RAX the block (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyF`. -/
+theorem w0_malloc_ok : callOk2 σ0 [(.rax, 22)] [] c0 cM 19 w0.S2 dirtyF [] [] = true ∧
+    dirtyF.all (covered σ0 [22] c0 cM) = true := by
   decide +kernel
 
 /-- **A block to `cZ`**: no write. -/
@@ -68,9 +68,9 @@ theorem wZ_tls_regs : wZ.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsI
   decide +kernel
 
 /-- **`__tls_get_addr`'s call to `cT`**: RAX the thread's block of thread-local storage (ghost 23); the walk's
-writes in `dirtyB`. -/
-theorem wZ_tls_ok : callOk2 [] [(.rax, 23)] [] cZ cT 19 wZ.S0 dirtyB [] [] = true ∧
-    (cZ.dirty ++ dirtyB).all (covered [] [23] cZ cT) = true := by
+writes in `dirtyF`. -/
+theorem wZ_tls_ok : callOk2 [] [(.rax, 23)] [] cZ cT 19 wZ.S0 dirtyF [] [] = true ∧
+    (cZ.dirty ++ dirtyF).all (covered [] [23] cZ cT) = true := by
   decide +kernel
 
 end

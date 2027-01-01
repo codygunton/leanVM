@@ -72,12 +72,11 @@ theorem scratchRet_call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first coun
   unfold frameBytes at *
   omega
 
-/-- **A range of the precondition** that is none of the dispatch's shared bytes is, from offset
-`j`, `k` bytes of a `FillTab.Area` at the call. -/
-theorem Area.fill_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+/-- **A range of the precondition** is, from offset `j`, `k` bytes of a `FillTab.AreaRo` at the call: `D` holds what the
+dispatch writes. -/
+theorem Area.ro_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hc : EqCallPre rt S σ D m0 sh c pp m) {b : BitVec 64} {n j k : Nat} (h : Area S σ D m0 b n)
-    (hs : ∀ i < n, ¬ X.Shared lines m0.dmem (b + BitVec.ofNat 64 i)) (hjk : j + k ≤ n) :
-    Mle.FillTab.Area S σ X lines m (b + BitVec.ofNat 64 j) k := by
+    (hjk : j + k ≤ n) : Mle.FillTab.AreaRo S σ X lines m (b + BitVec.ofNat 64 j) k := by
   obtain ⟨h1, h2, h3⟩ := call_geo hpre hc
   have hnw : b.toNat + n ≤ 2 ^ 64 := h.2.1
   have hap := h.2.2.1
@@ -111,9 +110,26 @@ theorem Area.fill_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count 
       omega
     · exact Nat.not_lt_zero _ hin
   · rw [hidx]
-    refine ⟨(h.2.2.2.2 _ (by omega)).1, ?_⟩
-    rw [shared_iff hpre hc]
-    exact hs _ (by omega)
+    have hi := h.2.2.2.2 (j + i) (by omega)
+    exact ⟨hi.1, fun hw ↦ hi.2 (hpre.dW _ ((w_iff hpre hc _).mp hw))⟩
+
+/-- **A range of the precondition** that is none of the dispatch's shared bytes is, from offset
+`j`, `k` bytes of a `FillTab.Area` at the call. -/
+theorem Area.fill_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hc : EqCallPre rt S σ D m0 sh c pp m) {b : BitVec 64} {n j k : Nat} (h : Area S σ D m0 b n)
+    (hs : ∀ i < n, ¬ X.Shared lines m0.dmem (b + BitVec.ofNat 64 i)) (hjk : j + k ≤ n) :
+    Mle.FillTab.Area S σ X lines m (b + BitVec.ofNat 64 j) k := by
+  obtain ⟨a1, a2, a3, a4, a5⟩ := Area.ro_sub hpre hc h hjk
+  refine ⟨a1, a2, a3, a4, fun i hi ↦ ⟨(a5 i hi).1, ?_⟩⟩
+  rw [shared_iff hpre hc, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hs _ (by omega)
+
+/-- **An `Area` of the precondition** is a `FillTab.AreaRo` at the call. -/
+theorem Area.fillRo (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hc : EqCallPre rt S σ D m0 sh c pp m) {b : BitVec 64} {n : Nat} (h : Area S σ D m0 b n) :
+    Mle.FillTab.AreaRo S σ X lines m b n := by
+  have := Area.ro_sub hpre hc h (j := 0) (k := n) (by omega)
+  rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
 /-- **An `AreaX` of the precondition** is a `FillTab.Area` at the call. -/
 theorem AreaX.fill (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
@@ -175,11 +191,11 @@ theorem eqTabPre_of (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hrA : Mle.FillTab.Area S σ X lines m (reg m .rsi) (24 * (rOf sh c).length) := by
     rw [hc.rsi]
     exact Area.fill_sub hpre hc hpre.pointA hpre.pointS (by rw [hlen]; omega)
-  have hwd : ∀ {a : BitVec 64} {n v : Nat}, AreaX S σ X lines D m0 a n → WordAt m0.dmem a n v →
-      WordAt m.dmem a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ Area.same hpre ha.1 hc.same hi
+  have hwd : ∀ {a : BitVec 64} {n v : Nat}, Area S σ D m0 a n → WordAt m0.dmem a n v →
+      WordAt m.dmem a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ Area.same hpre ha hc.same hi
   refine ⟨hc.rt, hc.df, hc.rsp16, by rw [hlen]; exact hpre.eqStack, hpre.hSc, hc.len, hc.rdx,
-    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA hpre.one, (AreaX.fill hpre hc hpre.oneA).ro,
-    hwd hpre.s32A hpre.s32, hpre.s32Al, (AreaX.fill hpre hc hpre.s32A).ro, hwd hpre.s16A hpre.s16,
+    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA.1 hpre.one, (AreaX.fill hpre hc hpre.oneA).ro,
+    hwd hpre.s32A hpre.s32, hpre.s32Al, Area.fillRo hpre hc hpre.s32A, hwd hpre.s16A.1 hpre.s16,
     hpre.s16Al, (AreaX.fill hpre hc hpre.s16A).ro,
     hpre.disp.of_kept hc.kept fun q hq ↦ shared_get hpre hc hq,
     fun q hq hsh ↦ hpre.stackX q (scratchRet_call hpre hc hq) ((shared_iff hpre hc q).mp hsh),

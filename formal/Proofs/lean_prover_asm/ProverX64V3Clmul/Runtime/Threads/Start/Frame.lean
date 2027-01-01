@@ -3,15 +3,19 @@ module
 public import ProverAsm.Runtime.X64.Drain.Steps
 public import Elf.X64.Sym.WalkAcc
 public import ProverAsm.Runtime.X64.Hrk.Kit
+public import ProverX64V3Clmul.Runtime.Threads.Start.Places
+public import ProverX64V3Clmul.Runtime.Threads.Start.WalkPc
 
 /-!
 # A walk on one frame (threads, a thread's start)
 
 The start's functions are walked between their cuts with one region, their frame: the `n` bytes at `b`. Such a walk
-is a run whose every step reads and writes only the frame (`FAcc b n`), so each of its steps is a step of the thread
-model whatever the other threads write elsewhere (`Start/Lift.lean`'s `frame_stepAt`). `fwalk` runs a walk of any
-function from a state the thread matches; at each leaf the frame is still mapped (`leaf_mapped`) and a register the
-leaf gives as a place of the frame is that address (`leaf_ptr`).
+is a run whose every step reads and writes only the frame, from a directive of one of the start's functions (`FAcc b
+n`, the place `CodePc`), so each of its steps is a step of the thread model whatever the other threads write
+elsewhere (`Start/Lift.lean`'s `frame_stepAt`), at a place of the start. `fwalk` runs a walk of any of the start's
+functions from a state the thread matches (`fwalkAcc`, without the places, any function: the loop head's); at each
+leaf the frame is still mapped (`leaf_mapped`) and a register the leaf gives as a place of the frame is that address
+(`leaf_ptr`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -22,8 +26,13 @@ open ProverAsm.Runtime.LibcWitness (inRange_ofNat)
 @[expose] public section
 
 /-- A step that reads and writes only the frame, the `n` bytes at `b`. -/
-abbrev FAcc [Host] (b : BitVec 64) (n : Nat) : MachineState → (MachineState → Prop) → Prop :=
+abbrev FAccR [Host] (b : BitVec 64) (n : Nat) : MachineState → (MachineState → Prop) → Prop :=
   step1Acc (InRange b n) (InRange b n) Host.exe
+
+/-- A step that reads and writes only the frame, the `n` bytes at `b`, from a directive of one of the start's
+functions (`CodePc`). -/
+abbrev FAcc [Host] (b : BitVec 64) (n : Nat) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  step1Acc (InRange b n) (InRange b n) Host.exe s P ∧ CodePc s.pc
 
 /-- A frame walk's environment: the frame alone. -/
 abbrev envF (b : BitVec 64) (n : Nat) (u : MachineData) (ret : BitVec 64) : Env :=
@@ -56,16 +65,37 @@ theorem envF_in {u : MachineData} {ret : BitVec 64} (hn : n ≤ 2 ^ 64) :
   | _ + 1, hb => simp at hb
 
 /-- **A walk on one frame**, of the function `code` placed at `k`, from its place `i` and a start state `S0` that the
-thread matches. -/
+thread matches (no places: `FAccR`). -/
+theorem fwalkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
+    {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
+    (hm : Match (envF b n u.data ret) S0 u.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv)
+    {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAccR b n) Q st) lv) :
+    Eventually (FAccR b n) Q u :=
+  have hn : n ≤ 2 ^ 64 := by omega
+  walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
+
+/-- **A walk on one frame of one of the start's functions**, `code` placed at `k`, from its place `i` (not a cut)
+and a start state `S0` that the thread matches: each step from a directive of `code` (`CodePc`, by `walk_okPc`). -/
 theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
     {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
     (hm : Match (envF b n u.data ret) S0 u.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv)
     {Q : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv) :
-    Eventually (FAcc b n) Q u :=
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv)
+    (hc : code ∈ startCodes := by simp [startCodes]) (hi : i ∉ cuts := by decide) :
+    Eventually (FAcc b n) Q u := by
   have hn : n ≤ 2 ^ 64 := by omega
-  walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
+  obtain ⟨d, pc⟩ := u
+  simp only at hpc
+  subst hpc
+  have h := walk_okPc (jt := jt) hp (envF_wf hf hnw ret).toWFRo _ [] i _ S0 lv hw (dropN_eq i code).symm hi
+    (fun _ h => mem_of_allOf hret h) trivial d hm
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ ⟨h1, _, h2, _, j, h4, _, h6⟩ =>
+      ⟨Kraken.Effects.AllAcc.mono (Env.rd_sub (envF_in hn)) (Env.wr_sub fun r b n h _ ↦ envF_in hn r b n h) h1,
+        code, hc, k, j, hp, h6, h4 ▸ h2⟩) h)
+    fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
 /-- At a leaf the frame is still mapped. -/
 theorem leaf_mapped (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineData} (hf : Mapped u.dmem b n) {ret : BitVec 64}
@@ -132,6 +162,79 @@ theorem load_frame {u : MachineData} {ret : BitVec 64} (hf : Mapped u.dmem b n) 
   Hrk.load_eval rfl ⟨fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hf (off + i) (by omega), rfl⟩
+
+/-! Words at a leaf: each byte is the last write's over it, or the start's (`Match.mem`). The `_at` forms are for any
+region `r` of any walk; the `leaf_` forms for a frame walk's region. -/
+
+/-- **A word a leaf wrote from one value**: where the leaf's last writes over the 8 bytes at `o` of the region `r` are
+the bytes of `v` (checked on the walk's list of writes), the word there is `v`'s. -/
+theorem word_sym_at {E : Env} {S : SState} {st : MachineData} (hs : Match E S st) {r : Nat} {a : BitVec 64}
+    {n' o : Nat} (hr : E.regions[r]? = some (a, n')) (ho : o + 8 ≤ n') {v : Sym}
+    (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
+    WordAt st.dmem (a + BitVec.ofNat 64 o) 8 (v.eval E).toNat :=
+  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+    simp only [memByte, hw i hi, List.getElem_map, List.getElem_range]
+
+/-- **A word a leaf wrote, of a known value**: where the leaf's last writes over the `m` bytes at `o` of the region
+`r` are the bytes of `v`, whose value is `c` (below `256 ^ m`), the word there is `c`. -/
+theorem word_val_at {E : Env} {S : SState} {st : MachineData} (hs : Match E S st) {r : Nat} {a : BitVec 64}
+    {n' o m : Nat} (hr : E.regions[r]? = some (a, n')) (ho : o + m ≤ n') {v : Sym} {c : Nat} (hc : c < 256 ^ m)
+    (hc64 : c < 2 ^ 64) (hv : v.eval E = BitVec.ofNat 64 c)
+    (hw : ∀ i < m, findWrite r (o + i) S.mem = some (v, i)) :
+    WordAt st.dmem (a + BitVec.ofNat 64 o) m c :=
+  wordAt_of_digits hc fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+    simp only [memByte, hw i hi, hv, LibcWitness.byteOf_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc64]
+
+/-- **A word a leaf did not write**: where no write of the leaf covers the `m` bytes at `o` of the region `r`, the
+word there is the start's. -/
+theorem word_kept_at {u : MachineData} {L : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    {S : SState} {st : MachineData} (hs : Match (Env.ofMachine u L vars ret) S st) {r : Nat} {a : BitVec 64}
+    {n' o m : Nat} (hr : L[r]? = some (a, n')) (ho : o + m ≤ n')
+    (hw : ∀ i < m, findWrite r (o + i) S.mem = none) :
+    wordOf st.dmem (a + BitVec.ofNat 64 o) m = wordOf u.dmem (a + BitVec.ofNat 64 o) m := by
+  unfold wordOf
+  congr 1
+  refine List.map_congr_left fun i hi ↦ ?_
+  have hi' := List.mem_range.mp hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+  simp only [memByte, hw i hi']
+  rfl
+
+/-- **A frame word a leaf wrote from a register**: where the leaf's last writes over the 8 bytes at `o` are the
+register `r`'s at the start, the word there is `r`'s. The pushes of the callee-saved registers, the stores of
+arguments. -/
+theorem leaf_word_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o : Nat} {r : Reg64} (ho : o + 8 ≤ n)
+    (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg r, i)) :
+    WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (reg u r).toNat :=
+  word_sym_at hs rfl ho hw
+
+/-- **A frame word a leaf did not write**: where no write of the leaf covers the `m` bytes at `o`, the word there is
+the start's. -/
+theorem leaf_word_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
+    (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
+    wordOf st.dmem (b + BitVec.ofNat 64 o) m = wordOf u.dmem (b + BitVec.ofNat 64 o) m :=
+  word_kept_at hs rfl ho hw
+
+omit [Host] in
+/-- **Bytes apart from a step's writes stay mapped.** -/
+theorem mapped_same {d d' : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside d d' W) {a : BitVec 64} {m : Nat}
+    (hm : m ≤ 2 ^ 64) (hW : ∀ q, InRange a m q → ¬ W q) (hf : Mapped d a m) : Mapped d' a m := fun i hi ↦ by
+  rw [hso _ (hW _ (inRange_ofNat hi hm))]
+  exact hf i hi
+
+omit [Host] in
+/-- **A word apart from a step's writes stays.** -/
+theorem wordOf_same {d d' : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside d d' W) {a : BitVec 64} {m : Nat}
+    (hm : m ≤ 2 ^ 64) (hW : ∀ q, InRange a m q → ¬ W q) : wordOf d' a m = wordOf d a m := by
+  unfold wordOf
+  congr 1
+  refine List.map_congr_left fun i hi ↦ ?_
+  rw [hso _ (hW _ (inRange_ofNat (List.mem_range.mp hi) hm))]
 
 /-- A register that a state gives as the register `r'` at the start holds its value there. -/
 theorem leaf_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}

@@ -232,6 +232,8 @@ def rowC2_06_linearRunJob : Row where
         -- `loc:DrainEnd.hole` [plain]: HoleKept m m'
         -- `loc:DrainEnd.saved` [plain]: SavedOff (RtMem σ T l m.dmem) m m'
         -- `loc:DrainEnd.df` [plain]: m'.df = false
+        -- `loc:DrainEnd.ids` [plain]: ∀ (wp : BitVec 64), WordAt m.dmem (reg m rdi + ofNat 64 poolWorkers) 8 wp.toNat → WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet
+        --   T wp sc.tbs m'.dmem
       .notChecked "loc:DrainEnd.run" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       .notChecked "loc:DrainEnd.step" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       .notChecked "loc:DrainEnd.heap" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
@@ -239,6 +241,7 @@ def rowC2_06_linearRunJob : Row where
       .notChecked "loc:DrainEnd.hole" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       .notChecked "loc:DrainEnd.saved" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       .notChecked "loc:DrainEnd.df" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
+      .notChecked "loc:DrainEnd.ids" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       -- `loc:forall` [plain]: ∀ (q : BitVec 64), e.J q → get? m.dmem q = get? s.dmem q
       .notChecked "loc:forall" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
       -- `loc:not_WordsHole` [plain]: ¬WordsHole Sd T σ l (LateFree σ wp T sc.tbs) m q

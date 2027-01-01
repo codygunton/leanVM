@@ -1119,6 +1119,13 @@ theorem poolLive_w {e : UInt64} (he : e.toNat ≤ 1) :
   simp only [thrW, BitVec.toNat_ofNat, wpA] at this
   omega
 
+/-- **Worker `1` holds its own number**, `1`, in its `WORKER_ID`. -/
+theorem workerIds_w {e : UInt64} (he : e.toNat ≤ 1) :
+    WorkerIdsSet (1 + e.toNat) (BitVec.ofNat 64 wpA) scW.tbs (dmT e) := fun i h0 hi _ ↦ by
+  obtain rfl : i = 1 := by omega
+  rw [show scW.tbs 1 + addrOf workerIdDtpoffLabel = BitVec.ofNat 64 cell1W by decide +kernel]
+  exact wordAt8 (holds (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+
 /-- `IN_TASK` is none of the bytes the pool's readiness reads. -/
 theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
     ¬ PoolReads (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (BitVec.ofNat 64 cellA)
@@ -1312,7 +1319,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
     ⟨⟨topologyAt e, fun _ ↦ poolPre_w he, wordIdx 26 rfl rfl, tlsScratch_w he (liveOff_w he), by decide,
       by unfold NoWrap; decide, fun _ ↦ poolLive_w he, poolStatic_w, by rw [NoPanic, gpc_eq]; exact wordIdx 12 rfl rfl⟩, cellsGot_w he, lateOff_w he,
-      fun _ ↦ ⟨lateTask_w he, workers_w, fun _ ↦ ro_off he⟩⟩,
+      fun _ ↦ ⟨lateTask_w he, workers_w, fun _ ↦ ro_off he⟩, workerIds_w he⟩,
     fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
