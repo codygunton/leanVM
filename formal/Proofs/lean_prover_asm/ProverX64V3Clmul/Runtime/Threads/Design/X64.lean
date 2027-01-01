@@ -765,12 +765,6 @@ has left thread 0's buffer). -/
 def Opens (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
   ∃ v < entryClosed, WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 v
 
-/-- **The step of a thread at `l`, seeing `m`, the library's state `g`, writes no byte of `F`**: its library call's
-footprint, or its instruction's write spans. -/
-def WritesOff (tb : BitVec 64) (g : G) (l : MachineState) (m : DataMem) (F : BitVec 64 → Prop) : Prop :=
-  (lib l.pc → ∀ q, Call.wr tb g (view l m) q → ¬ F q) ∧
-    (¬ lib l.pc → stepS Host.exe (view l m) fun _ _ ws ↦ ∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ F a)
-
 omit [Host] in
 /-- **A thread's `rseq` area**, for the thread pointer `tp`: the 32 bytes of glibc's `struct rseq` at `tp - 352`
 (glibc's `__rseq_offset` at the pin; measured on real runs: the kernel wrote 28 of them, at `fs_base - 352`). The
@@ -790,8 +784,9 @@ def Mine (L : PoolLayout) (H : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :
     ¬ Rseq (L.tp 0) q ∧ ¬ IdleBytes L q ∧ ¬ L.statics q
 
 omit [Host] in
-/-- **The held blocks after one call of the allocator `A`** at `pc`, from the caller's data `m` to `m'` (`m'`'s memory
-its view after the call), read off the call's own arguments and result: `malloc`, `calloc`, a `realloc` that
+/-- **The held blocks after one call of the allocator `A`** at `pc`, from the caller's data `m` to the call's end `m'`
+(its memory the call's own end, as its contract speaks of it), read off the call's own arguments and result:
+`malloc`, `calloc`, a `realloc` that
 returns a block and a `posix_memalign` that returns `0` add the block they return, of the size asked; `free`, and a
 `realloc` that moves or frees, drop the block at RDI. Any other call keeps `H`; so does `pthread_create`, whose
 start block the caller hands over: a list from before a spawn must leave it out already. -/
@@ -821,21 +816,26 @@ noncomputable def Held (r : Run (arch lib Call Spawn)) (H : List (BitVec 64 × N
     match (r.s (n + e)).thr 0, (r.s (n + e + 1)).thr 0 with
     | some t, some t' =>
       if r.who (n + e) = 0 ∧ Step (arch lib Call Spawn) 0 (r.s (n + e)) (r.s (n + e + 1)) ∧ lib t.st.pc then
-        heldStep glibcAlloc t.st.pc t.st.data
-          { t'.st.data with dmem := (r.s (n + e + 1)).view (arch lib Call Spawn) 0 } (Held r H n e)
+        heldStep glibcAlloc t.st.pc t.st.data t'.st.data (Held r H n e)
       else Held r H n e
     | _, _ => Held r H n e
 
 /-- **After the end, the other threads keep off thread 0's bytes**: at the moment `k` of the run `r`, whose dispatch
-ended at `n` with thread 0 holding the blocks `H`, no other thread's next step writes, and no other thread's buffer
-holds, a byte of `Mine L (Held r H n (k - n))`: thread 0's stack, thread-locals, image and the blocks it holds by
-then. It says what they may NOT write: a byte left out is unprotected, not wrongly promised. Reads are not
-excluded: reading changes nothing for thread 0. -/
+ended at `n` with thread 0 holding the blocks `H`, no other thread's buffer holds a byte of
+`Mine L (Held r H n (k - n))`: thread 0's stack, thread-locals, image and the blocks it holds by then; and if
+another thread steps at `k`, its step leaves every such byte that the library does not own after it as it was on
+its own view, and adds no entry naming one to its buffer (a store of an equal value is one). It says what they may
+NOT write: a byte left out is unprotected, not wrongly promised. It speaks of what the step DOES, not of its write
+spans: the model also buffers the bytes a step changed outside them (`Changed`). Reads are not excluded: reading
+changes nothing for thread 0. -/
 def KeepMine (L : PoolLayout) (H : List (BitVec 64 × Nat)) (r : Run (arch lib Call Spawn)) (n k : Nat) : Prop :=
   let M := Mine L (Held lib Call Spawn r H n (k - n))
-  ∀ j t, j ≠ 0 → (r.s k).thr j = some t →
-    WritesOff lib Call t.tb (r.s k).lib t.st ((r.s k).view (arch lib Call Spawn) j) M ∧
-      ∀ e ∈ ((r.s k).buf j).flatten, ∀ x ∈ e.bytes, ¬ M x.1
+  (∀ j, j ≠ 0 → ∀ e ∈ ((r.s k).buf j).flatten, ∀ x ∈ e.bytes, ¬ M x.1) ∧
+    (r.who k ≠ 0 → Step (arch lib Call Spawn) (r.who k) (r.s k) (r.s (k + 1)) →
+      (∀ q, M q → ¬ Call.own (r.s (k + 1)).lib q →
+        ((r.s (k + 1)).view (arch lib Call Spawn) (r.who k)).get? q =
+          ((r.s k).view (arch lib Call Spawn) (r.who k)).get? q) ∧
+      ∀ e ∈ ((r.s (k + 1)).buf (r.who k)).flatten, e ∈ ((r.s k).buf (r.who k)).flatten ∨ ∀ y ∈ e.bytes, ¬ M y.1)
 
 /-- **The proof obligation `LibOff`** on a run: no instruction of the program reads or writes a byte that the library
 owns when it steps. -/
