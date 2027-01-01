@@ -53,6 +53,8 @@ structure Sg [Kraken.Labels] (A : SumAt) (D : SumData) (c : Claim) (m : MachineD
   stk : ∀ q, scratchRet m S q → (d.get? q).isSome
   out : ∀ q, sumW A D c q → (d.get? q).isSome
   blk : ∀ b ∈ bs, NoWrap b.1 b.2 ∧ (∀ q, InRange b.1 b.2 q → (d.get? q).isSome ∧ ¬ Fixs A D q ∧ ¬ sumW A D c q ∧ ¬ scratchRet m S q)
+  pos : ∀ b ∈ bs, 0 < b.2
+  apart : bs.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 /-- The elements of a buffer. -/
 abbrev El (D : SumData) : Nat := D.rows * 16

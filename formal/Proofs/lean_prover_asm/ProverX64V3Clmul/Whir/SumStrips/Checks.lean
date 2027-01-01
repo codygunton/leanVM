@@ -69,8 +69,13 @@ def okTo (σ : List (Nat × Sym)) (A B : Cut2) (lim : List (Nat × Nat × Nat)) 
 
 /-- The claim has no strip. -/
 def noneS : SBool := .not (.cmp .ult .W64 (.var 4) (.var 3))
+/-- The lanes of the vector registers that later code reads. -/
+def σV (S : SState) : List (Nat × Sym) := vt1.flatMap fun p ↦ (List.range 4).map fun l ↦ (p.2 + l, vlaneAt ((S.vreg p.1).getD []) l)
 def okC (lf : Leaf) : Bool := match lf.stop with
-  | .at i => lf.conds.contains (noneS, true) || (i == 268 && edge L [] cC (cV 268 []) lf.S)
+  | .at i => lf.conds.contains (noneS, true) || (i == 268 && edge L (σV lf.S) cC (cV 268 vt1) lf.S)
+  | _ => false
+def okV (lf : Leaf) : Bool := match lf.stop with
+  | .at i => i == 270 && edge L (σV lf.S) (cV 269 vt1) (cV 270 vt1) lf.S
   | _ => false
 /-- **The call of `run_replica`** for the buffer `b` and the replica `r`. -/
 def okRep (A B : Cut2) (b : Nat) (r : Sym) (lf : Leaf) : Bool := match lf.stop with
@@ -165,8 +170,8 @@ def okX2 (lf : Leaf) : Bool := match lf.stop with
   | .ret a => exitOk L.F cX2.toCut lf.S a []
   | _ => false
 /-- The call of `handle_error`. -/
-def okErr (lf : Leaf) : Bool := match lf.stop with
-  | .call l _ => l == "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" && lf.S.reg .rdi == some (.lit 8)
+def okErr (r : Nat) (lf : Leaf) : Bool := match lf.stop with
+  | .call l i => l == "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" && i == r && lf.S.reg .rdi == some (.lit 8)
   | _ => false
 
 end
@@ -182,7 +187,7 @@ theorem wB8 : walkOf (cB8) (ok8 cB8 cB7) = true := by decide +kernel
 theorem wB7 : walkOf (cB7) (ok7 cB7 cB1) = true := by decide +kernel
 theorem wB1 : walkOf (cB1) (okTo [] cB1 cC [(13, 0, 24)]) = true := by decide +kernel
 theorem wC : walkOf (cC) (okC) = true := by decide +kernel
-theorem wV269 : walkOf (cV 269 vt1) (okTo [] (cV 269 vt1) (cV 270 []) []) = true := by decide +kernel
+theorem wV269 : walkOf (cV 269 vt1) okV = true := by decide +kernel
 theorem wV271 : walkOf (cV 271 vt1) (okTo [(53, .var 4)] (cV 271 vt1) cD []) = true := by decide +kernel
 theorem wD : walkOf (cD) (okRep cD cF 40 (.lit 0)) = true := by decide +kernel
 theorem wF : walkOf (cF) (okF) = true := by decide +kernel
@@ -203,9 +208,9 @@ theorem wC4 : walkOf (cC4) (okC4) = true := by decide +kernel
 theorem wX : walkOf cX (okFree cX cX1 41) = true := by decide +kernel
 theorem wX1 : walkOf cX1 (okFree cX1 cX2 40) = true := by decide +kernel
 theorem wX2 : walkOf cX2 okX2 = true := by decide +kernel
-theorem wF1 : walkOf cF1 okErr = true := by decide +kernel
+theorem wF1 : walkOf cF1 (okErr 569) = true := by decide +kernel
 theorem wF2 : walkOf cF2 (okTo [] cF2 cF3 []) = true := by decide +kernel
-theorem wF3 : walkOf cF3 okErr = true := by decide +kernel
+theorem wF3 : walkOf cF3 (okErr 106) = true := by decide +kernel
 
 theorem div_rows : ∀ b : Bool, let A := if b then cS32 else cS64; code[A.i]? = some (divDir (if b then .W32 else .W64) .rsi) ∧
     edge L [] A (cT (if b then 425 else 419)) (afterDiv 60 61 A.S) = true ∧ stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧
