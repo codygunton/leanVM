@@ -109,6 +109,15 @@ theorem ThreadsAt.write_off (h : ThreadsAt σ m σ1 d off i)
 theorem word_of {tbs : Nat → BitVec 64} {j : Nat} (h0 : 0 < j) {q : BitVec 64} : ThreadWord tbs j q ↔ WordOf (tbs j) q :=
   or_congr Iff.rfl ⟨fun h ↦ h.2, fun h ↦ ⟨h0, h⟩⟩
 
+/-- **The threads' `WORKER_ID` words are kept** by a change that keeps the memory the run got outside the live blocks. -/
+theorem ThreadsAt.keep_ids (h : ThreadsAt σ m σ1 d off i)
+    (hk : ∀ q, (σ.own q ∨ (m.dmem.get? q).isNone) → (d.get? q).isSome → ¬ σ1.own q → ¬ InLive σ1 q →
+      d'.get? q = d.get? q) :
+    ∀ j, 0 < j → j < i → ∀ q, InRange (σ1.tls j + addrOf workerIdDtpoffLabel) 8 q → d'.get? q = d.get? q :=
+  fun j h0 hj q hq ↦
+    have g := h.mine j h0 hj q (.inl ((word_of h0).mpr (.inl hq)))
+    hk q g.1 g.2.1 g.2.2.1 g.2.2.2
+
 /-- **The threads with one more**, number `i`, whose block of thread-local storage is at `tb`: its words and its `SCRATCH` were
 the runtime's or no data memory in `d`, `σ1`, and are neither the runtime's nor in a live block now (`hnew`); those of
 different use are apart (`hw`, `hid`). The other threads' memory is as it was (`hk`), and no block became live. -/

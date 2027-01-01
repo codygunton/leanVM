@@ -509,12 +509,19 @@ theorem finish_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker r
           · exact .inl ho
           · exact .inr (.inl hu)
           · exact .inr (.inr ⟨_, List.mem_append_left _ List.mem_cons_self, hn⟩))
-      fun q ho => by
+      (fun q ho => by
         rcases hpost.2.2.2.2.1 q ho with h1 | h1 | ht | ⟨r, hr, hq⟩
         · exact .inl h1
         · exact .inr (.inl h1)
         · exact absurd ho (hno q ⟨_, List.mem_singleton_self _, ht⟩)
-        · exact .inr (.inr ⟨r, List.mem_append_left _ hr, hq⟩)
+        · exact .inr (.inr ⟨r, List.mem_append_left _ hr, hq⟩))
+      -- a worker's `WORKER_ID`: none of the bytes the fragment uses, nor the runtime's memory
+      fun q ⟨i, _, hi, hin⟩ hx => by
+        rcases hx with hs | ht | hr
+        · exact not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩)) (.inr (.inl (hbel q hs)))
+        · exact not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩))
+            (.inr (.inr (slotW_frame (o := 240) (n := 40) (by decide) ht)))
+        · exact tls_not_rtMem h hi (.inr (.inl hin)) (rtmT q hr)
   have hD : DispatchRt rt' σ0 σ' pool wp cell T sc [] lines m0 st2.data :=
     dispatchRt_drop (DispatchRt.trans hrt1 hD2 (hk1.mono fun _ => .inl) ⟨(rtK_start h).1, hla0, (rtK_start h).2.2.1⟩
       h.2.2.2.2.1 (fun _ h => absurd h List.not_mem_nil)) fun c hc => by

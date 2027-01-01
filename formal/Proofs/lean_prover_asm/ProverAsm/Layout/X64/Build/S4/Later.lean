@@ -258,7 +258,7 @@ theorem later_past (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
   · have L := hL hT
     exact (P.since hT).trans ⟨fun q hn hm ↦ L.kept q (fun hx ↦ hn (weak hx)) hm, fun q hq ↦ weak (L.own q hq),
         fun w hw q hq ↦ weak (L.lines w hw q hq),
-      L.threads, L.workers, L.started⟩
+      L.threads, L.workers, L.started, L.ids⟩
   · have hb : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := .inl (.inr hq)
     have hx := pool_byte h hb
     rintro (hy | hy | hy | ⟨r, hr, hy⟩ | hy)

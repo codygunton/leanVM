@@ -231,6 +231,14 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
       rcases h with hs | hr
       · exact hss q ⟨_, hmem, hq⟩ (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
+  -- The workers' `WORKER_ID`s are off the stack and apart from the result (`SharedApart`).
+  have hid : ∀ q, IdMem T sc.tbs q → m'.dmem.get? q = m.dmem.get? q := fun q ⟨i, _, hi, hq⟩ ↦ hso q fun h ↦ by
+    obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))
+    rcases h with hs | hr
+    · exact h1 (hscr q hs)
+    · exact h4 (by
+        obtain ⟨r, hr', hq'⟩ := hrdiIn q hr
+        exact ⟨r, List.mem_append_right _ hr', hq'⟩)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
   have hitR := hrg.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
   have hpw := hrg.1.2
@@ -242,7 +250,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     rcases h with hs | hr
     · exact Fragment.not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
     · exact ProverAsm.Runtime.not_both_of_apart hap hrdiR.1.1 hitR.1.1 hr hq
-  refine ⟨⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr ⟨rfl, rfl⟩ (Kept.off hsv.2) hag rfl fun q h ↦ .inl h,
+  refine ⟨⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr ⟨rfl, rfl⟩ (Kept.off hsv.2) hag rfl (fun q h ↦ .inl h) hid,
     ⟨hsv.1, Kept.off hsv.2⟩, hdf,
     fun q hq ↦ hso q fun h ↦ hq ?_⟩, hit, ?_⟩, HoleKept.of_sameOutside hso fun q hq ↦
       hq.elim (fun h ↦ hstk.isSome_of_scratch le_rfl h) fun h ↦ hmo.isSome_of_inRange h⟩

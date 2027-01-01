@@ -316,11 +316,28 @@ theorem dispatch_live (hp : NativeRustcX64.Placed (libcOf { topology := lt, once
   have hfr : ∀ q, ¬ scratch m (S + drainFrame) q → (RtMem σ T lines m.dmem q → NewLive σ σ' T lines lines' q) →
       ¬ RtFrame S σ σ' T lines lines' m0 q := fun q h1 h2 h => h.elim
     (fun h => h1 (callee_scratch hrsp (scratch_scratchRet h))) fun h => h.2 (h2 (rtMem_back hkept h.1))
+  -- the workers' array and their `WORKER_ID` words are as at `drain`'s entry
+  have harr : ∀ q, InRange wp (workerBytes * T) q → st.data.dmem.get? q = m.dmem.get? q := fun q hq => by
+    have ha : PoolMem (reg m .rdi) wp T m.dmem q := ⟨P.two, .inr (.inl hq)⟩
+    rw [hsd q fun h => arr_pool hrt P hq (entry_pool h), hso q (hfr q (fun h => (hpool q ha).2 (scratch_scratchRet h))
+      fun h => absurd h (hRt (hpool q ha).1 (live_mapped hrt P.live.2.1 hq))),
+      F.conf.1 _ _ q fun h => (hJS q (hV q h)).2.2.1 ha]
+    exact hsame q (fun h => (hpool q ha).2 (scratch_scratchRet h)) fun h => (hlate q (.inl h)).2.1 hq
+  have idk : ∀ q, IdMem T tbs q → st.data.dmem.get? q = m.dmem.get? q := fun q ⟨i, h0, hi, hin⟩ => by
+    have hlm : LateMem σ T tbs q := .inr ⟨i, h0, hi, hin⟩
+    have hf := P.far q (.inr (.inr (.inr (.inl hlm))))
+    have hm : (m.dmem.get? q).isSome := ((htls i hi).2.2.2.2.2.1 q (.inl hin)).1
+    have hI := (hA.entry (fun _ ↦ rspOf m - 16#64) m.dmem).id_of ⟨i, h0, hi, hin⟩
+    rw [hsd q fun h => (hlate q hlm).1 (entry_pool h), hso q (hfr q (fun h => hf.2 (scratch_scratchRet h))
+      fun h => absurd h (hRt hf.1 hm)), F.conf.1 _ _ q fun h => (O.off q (hV q h)).2.1 hI]
+    exact hsame q (fun h => hf.2 (scratch_scratchRet h)) fun h => (P.start P.two).2.1.1 q h i hi hin
   refine ⟨hpc, hi, ⟨0, hw⟩, ⟨σ', lines', ⟨⟨[⟨0, job.tasks, 0⟩], ⟨rfl, hn, Nat.le_refl _, hT, Nat.le_refl _⟩,
     fun q hq => ?_⟩, ⟨?_, ?_, fun i hi p hp => rtMem_back hkept (r3 i hi p hp), r4,
       fun p ho => rtMem_back hkept (r5 p ho), fun b hb hn p hp => rtMem_back hkept (r6 b hb hn p hp), r7⟩,
     fun _ h => (nomatch h), hnew, fun p hp hn => ?_, ⟨fun _ _ => rfl, fun q hq hm =>
-      hkd' q (hkd q (fun h => hq (rtMem_back hkept h)) (hkept q hm))⟩, hpre.2.2.2.2.2.2.2.2⟩⟩, .of_kept fun q hq => ?_⟩
+      hkd' q (hkd q (fun h => hq (rtMem_back hkept h)) (hkept q hm))⟩, hpre.2.2.2.2.2.2.2.2, fun wp' hw' hids => by
+        obtain rfl : wp' = wp := BitVec.eq_of_toNat_eq (hw'.2.symm.trans P.array.1.2)
+        exact hids.of_same (fun _ q hq => harr q hq) idk⟩⟩, .of_kept harr⟩
   · simp only [not_or, not_and, Classical.not_not] at hq
     obtain ⟨n1, ⟨-, n2⟩, n3, n4⟩ := hq
     show st.data.dmem.get? q = (eff ⟨0, job.tasks, 0⟩ m.dmem).get? q
@@ -336,11 +353,6 @@ theorem dispatch_live (hp : NativeRustcX64.Placed (libcOf { topology := lt, once
     refine hhole p hp ?_
     rw [hsame p (fun h => hnone hn (hstM p h)) fun h => hnone hn ((P.start P.two).1 p (.inl h))]
     exact hn
-  · have ha : PoolMem (reg m .rdi) wp T m.dmem q := ⟨P.two, .inr (.inl hq)⟩
-    rw [hsd q fun h => arr_pool hrt P hq (entry_pool h), hso q (hfr q (fun h => (hpool q ha).2 (scratch_scratchRet h))
-      fun h => absurd h (hRt (hpool q ha).1 (live_mapped hrt P.live.2.1 hq))),
-      F.conf.1 _ _ q fun h => (hJS q (hV q h)).2.2.1 ha]
-    exact hsame q (fun h => (hpool q ha).2 (scratch_scratchRet h)) fun h => (hlate q (.inl h)).2.1 hq
 
 end
 

@@ -684,9 +684,33 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     have hpb : poolBytes = 640 := rfl
     rw [hd6p _ (by omega) (by unfold JoinOff; omega), hkDp _ (by omega) (by omega)]
     exact hM1.pool _ (by omega) (by unfold PubOff; omega)
+  -- The workers' numbers: kept by the publication (a `WORKER_ID` is shared, not `IN_TASK`, none of the pool's memory), by
+  -- `drain` (`DrainEnd.ids`) and by the join, which writes only the `Pool`.
+  have idsZ : WorkerIdsSet X.T X.wp σc.tls dz → WorkerIdsSet X.T X.wp σc.tls M6 := fun hw ↦ by
+    have e : ∀ i < X.T, σc.tls i = X.tbs i := fun i hi ↦ (hdisp.tls i hi).2.2.2.2.1
+    have off : ∀ q, IdMem X.T X.tbs q → q ≠ X.it ∧ ¬ PoolMem X.p X.wp X.T dz q ∧ X.Shared linesc dz q :=
+      fun q ⟨i, h0, hi, hx⟩ ↦
+        have hq : IdMem X.T σc.tls q := ⟨i, h0, hi, by rw [e i hi]; exact hx⟩
+        ⟨(hdisp.id_off hq).1, (hdisp.id_off hq).2, hdisp.shared_of_id hq⟩
+    have hw1 : WorkerIdsSet X.T X.wp X.tbs M1 :=
+      (hw.congr_tbs e).of_same (fun _ q hq ↦ hM1.arr hT hpp (fun q hsc hm ↦ hnscD q (hsr hsc) (hPMs hm)) hq) fun q hq ↦ by
+        obtain ⟨hne, hnp, hs⟩ := off q hq
+        refine hM1.agree q hne fun hb ↦ hb.elim (fun ⟨hsc, _⟩ ↦ hnscD q (hsr hsc) hs) fun hpo ↦ ?_
+        rcases hpo.2 with hin | ⟨j, hj, ho, hin⟩
+        · exact hnp ⟨hT, .inl hin⟩
+        · exact hnp ⟨hT, .inr (.inr ⟨j, hj, ho, hin⟩)⟩
+    have hwM1 : WordAt M1 (X.p + BitVec.ofNat 64 poolWorkers) 8 X.wp.toNat :=
+      hpp.pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ by
+        rw [FillDbl.addr_ofNat_add]
+        have hw : poolWorkers = 576 := rfl
+        have hpb : poolBytes = 640 := rfl
+        exact hM1.pool _ (by omega) (by unfold PubOff; omega)
+    have hw2 := hend.ids X.wp (by rw [hrdi]; exact hwM1) hw1
+    exact (hw2.of_same (fun _ q hq ↦ h26o q (hanp hq)) fun q hq ↦ h26o q fun hin ↦ (off q hq).2.1 ⟨hT, .inl hin⟩).congr_tbs
+      fun i hi ↦ (e i hi).symm
   have hsiZ : CallSince X.T X.p X.wp [] σc linesc dz σc linesc M6 :=
     ⟨fun q hn hq ↦ hk26 q (hk12 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)), fun q hq ↦ .inl (.inl hq), fun w hw q hq ↦ .inl (.inr (.inr ⟨w, hw, hq⟩)), ⟨rfl, rfl⟩,
-      wordOf_congr hwords, fun i hi ho ↦ hwkn.started hentry0 hi ho⟩
+      wordOf_congr hwords, fun i hi ho ↦ hwkn.started hentry0 hi ho, idsZ⟩
   -- The runtime after the dispatch, and the pool ready again.
   obtain ⟨hrt2, htls2, hnl2, hlv2, hown2, -, hthr2⟩ := id hstep
   have hL6 : CallSince X.T X.p X.wp [] σ lines m0.dmem σ' lines' M6 :=

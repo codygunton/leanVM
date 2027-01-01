@@ -185,7 +185,9 @@ theorem Call.HandSet.inlined (hk : NativeRustcX64.Placed AdditiveNttF64Transform
       ⟨A.threads.1.trans L.threads.1, A.threads.2.trans L.threads.2⟩,
       fun b hb hne => A.keeps b (L.live b hb hne) fun i hi => L.old_ne hp hb hne hi, fun b hb hnb q hx => ?_,
       fun q hg hm => A.kept q (fun hx => hg (gone q hx)) (L.kept q hg hm),
-      fun q h0 hu => A.hole q h0 (L.hole q h0 hu), fun q hq => ?_, fun hT => ?_⟩
+      fun q h0 hu => A.hole q h0 (L.hole q h0 hu), fun q hq => ?_, fun hT => ?_,
+      L.ids.of_same (fun hT q hq => pool hT q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (hp.reads_some (.inl ⟨hT, .inr (.inl hq)⟩)))
+        fun q hq => pool (by obtain ⟨_, h0, hi, _⟩ := hq; omega) q (c.idMem_poolBytes hq) (hp.ids_off hq).2.2.1⟩
     · by_cases hl : b ∈ σ.live
       · exact L.fresh b hl hnb q hx
       · exact gone q (A.newMem b hb hl q hx)

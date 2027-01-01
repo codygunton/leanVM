@@ -267,7 +267,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have hro : ∀ q, ThreadRo q → (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet mE (S + 2880) q ∧ ¬ InRange pool poolBytes q := fun q hq ↦ by
     obtain ⟨a1, a2, -⟩ := E.shared.2.2.2.2.1 hT q hq
     refine ⟨by rw [← ed]; exact (E.shared.2.2.2.2.2 hT).1 q (.inr hq), a2, a1, fun hin ↦ ?_⟩
-    exact ((E.ready.2.2.2 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
+    exact ((E.ready.2.2.2.1 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
   -- The view of `drain`'s call.
   have hfrag : Quiet.Frag code k := by
     have := Quiet.Frag.of_placed hp 0 code.length
@@ -368,7 +368,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have hSO : SiteOn mE m (S + 2880) Sd pool K.Slot (fun _ ↦ False) := ⟨hrdi, hstkm, hsub, fun q hq ↦ by
     have hq := hKs q (hq.elim id False.elim)
     exact ⟨(hsc q).2 (by omega), fun hs ↦ by rw [hsm] at hs; omega⟩⟩
-  have Lm : CallSince T pool wp a.taken σ sc.lines mE.dmem σ' sc.lines m.dmem := L.trans (CallSince.write hk1 hanw fun q hq ↦ by
+  have Lm : CallSince T pool wp a.taken σ sc.lines mE.dmem σ' sc.lines m.dmem := L.trans (CallSince.write hk1 hanw (fun q hq ↦ by
     rcases hq with hq | hq
     · have e := hpw (c := poolWorkers) (w := 8) (by decide) (by decide) (by decide) h.workers
       have hb := h.workers
@@ -380,6 +380,11 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     · have hb : PoolBytes σ T pool wp cell sc.tbs m0.dmem q := .inl (.inl ⟨hT, .inr (.inl hq)⟩)
       refine hkeep q (fun hin ↦ ?_) fun hs ↦ absurd hs (hpb q hb).2.1
       exact Fragment.not_apart (show NoWrap pool poolBytes from hpnw) hanw hin hq PP.workers)
+    fun q ⟨i, h0, hi, hx⟩ ↦ by
+      -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+      rw [L.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+      have hb : PoolBytes σ T pool wp cell sc.tbs m0.dmem q := .inr (.inl ⟨i, hi, .inr hx⟩)
+      exact hkeep q (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 fun hs ↦ absurd hs (hpb q hb).2.1)
   -- `drain`'s precondition.
   have hda : (envA (rspOf m0)).toNat = (rspOf m0).toNat + 320 := toNat_add_ofNat _ _ (by omega)
   have hDP : DrainPre Sd T (d1Job (rspOf m0) n) cell 0 0 m := by

@@ -262,7 +262,7 @@ theorem frame_end (a : After rt S σ0 T pool wp cell sc pv m0 σ' lines (ptr, ca
           obtain ⟨hs, -, -, -, hrg⟩ := hsh.2.2.2.2.1 hT q hq
           refine a.get (held_thread e hT hq) ⟨hs, fun hp => ?_, fun hf =>
             argRo_size (hrg _ List.mem_cons_self hf) rfl⟩
-          obtain ⟨h1, h2⟩ := (h.2.2.2.2.1.2.2.2 hT).2.2 q hq
+          obtain ⟨h1, h2⟩ := (h.2.2.2.2.1.2.2.2.1 hT).2.2 q hq
           exact hp.elim h1 fun hl => h2 hl.2
       have hst' : StartReady σ' T sc.tbs m'.dmem := by
         unfold StartReady StartApart StartMem at hst ⊢

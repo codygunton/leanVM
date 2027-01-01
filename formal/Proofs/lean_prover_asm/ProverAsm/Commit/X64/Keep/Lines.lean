@@ -177,7 +177,8 @@ theorem dispatchRt_walk {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {p
     LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi => hs _ fun hw => hF.gotApart l hl i hi (hfr _ hw)⟩,
     hrt.2.1, PoolReady.of_agree hrt.2.2.1 ⟨rfl, rfl⟩ (LibcWitness.LiveApart.kept hrt.1.2.1 hk) (Kept.off hk)
       (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
-      (fun _ hb => hb) fun _ ho => .inl ho,
+      (fun _ hb => hb) (fun _ ho => .inl ho)
+      fun q ⟨i, _, hi, hin⟩ => hs q fun hw => not_used h hS (.inr (.inl ⟨i, hi, .inr hin⟩)) (.inr (.inr (hW q hw))),
     fun q hq => hrt.2.2.2.1 q (poolMem_back hrt.2.2.1 hs hP hq), hrt.2.2.2.2⟩
   exact hF.not_own hstk hS (X := fun a => InRegions ([] ++ sc.blocks T) a)
     (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2.1 a ho) (hfr p hw) hp

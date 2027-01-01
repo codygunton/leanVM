@@ -164,7 +164,8 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     · exact (h.disp.own_W hq).2 l hl i hi (inRange_self _)
   · have hag : ∀ q, X.Shared lines m0.dmem q → m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
       hs q fun h' ↦ h'.elim (fun hs' ↦ h.stack q (hscr q hs') hq) fun ho ↦ (hout q ho).2.1 hq
-    exact ⟨h.disp.of_kept hsv.2 hag, fun hT ↦ .write hsv.2 (PoolAt.array (h.disp.pool hT).pool).2 fun q hq ↦ hag q (Disp.shared_of_workers hT hq),
+    exact ⟨h.disp.of_kept hsv.2 hag, fun hT ↦ .write hsv.2 (PoolAt.array (h.disp.pool hT).pool).2
+      (fun q hq ↦ hag q (Disp.shared_of_workers hT hq)) fun q hq ↦ hag q (h.disp.shared_of_id hq),
       .of_live_eq rfl⟩
 
 end

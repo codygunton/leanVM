@@ -119,7 +119,7 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T 
     hstart, hwid, hlate⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
     hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp,
-    fun q h ↦ hsh q (.inl h), fun q h ↦ hsh q (.inr h), hro, hstart, hwid, hlate, fun h2 ↦ htb ▸ (hready.2.2.2 h2).1⟩
+    fun q h ↦ hsh q (.inl h), fun q h ↦ hsh q (.inr h), hro, hstart, hwid, hlate, fun h2 ↦ htb ▸ (hready.2.2.2.1 h2).1⟩
 
 variable {c : Call} (he : Entry c)
 include he

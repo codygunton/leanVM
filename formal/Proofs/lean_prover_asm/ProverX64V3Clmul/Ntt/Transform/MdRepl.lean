@@ -280,7 +280,7 @@ theorem Call.LateM.fnPost (h : c.LateM it σ ls m.dmem) (hp : Pre c)
   refine ⟨σ', ls', ⟨rt, ready.1.2.2.2.1, fun q hq => ?_, fun i hi q hq => ?_,
     ⟨thr.1.trans L.threads.1, thr.2.trans L.threads.2⟩, fun b hb hne => ?_, fun b hb hnb q hq => ?_,
     fun q hg hm => kept q (fun hx => hg (L.rtMem_gone hx)) (L.kept q hg hm),
-    fun p h1 h2 => hhole p h1 (L.hole p h1 h2), fun q hq => ?_, fun hT => ?_⟩, fun hT => (ready.1.2.1 hT).words, ?_⟩
+    fun p h1 h2 => hhole p h1 (L.hole p h1 h2), fun q hq => ?_, fun hT => ?_, ready.2.2.2.2⟩, fun hT => (ready.1.2.1 hT).words, ?_⟩
   · rcases own q hq with hx | hx | ⟨b, hb, hx⟩
     · exact L.own q hx
     · exact L.rtMem_gone (.inr (.inl hx))
