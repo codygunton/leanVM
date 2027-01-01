@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Whir.X64.PcsOpen.Body
 public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Bus.X64.Kit

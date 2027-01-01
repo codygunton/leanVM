@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Entry
 public import ProverX64V3Clmul.Mle.FillTab.Exec

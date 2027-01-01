@@ -229,8 +229,8 @@ theorem preC_of_pre {rt : Runtime} {S S0 : Nat} {st : Builder} {np up : BitVec 6
     unfold StackOk at h1 ⊢
     rw [hr, hd]; exact h1
   · show DataRule rt (fun a ↦ scratchRet m S a ∨ InRegions (builderRegions (reg m .rdi) np up ups none st).tail a) m
-    refine ⟨ProverAsm.Runtime.CallRule.of (by rw [hr]; exact h2.1.align) (hf.trans h2.1.df), fun q b hq ↦ ?_⟩
-    simpa only [scratchRet, hd, hr, hp] using h2.2 q b hq
+    exact h2.sub (ProverAsm.Runtime.CallRule.same h2.call hr (hf.trans h2.call.df)) (fun q _ ↦ by rw [hd])
+      fun q hq ↦ by simpa only [scratchRet, hr, hp] using hq
   · show BuilderAt m.dmem (reg m .rdi) 4 st np up ups fp
     rw [hd, hp]; exact h3
   · show Mapped m.dmem (reg m .rdi) builderBytes

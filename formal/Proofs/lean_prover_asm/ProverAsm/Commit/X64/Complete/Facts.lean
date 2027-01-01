@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Commit.X64.Complete.Model
 public import ProverAsm.Commit.X64.Complete.Cuts
 public import ProverAsm.Contract.Commit.Merkle
@@ -138,7 +139,7 @@ variable [Kraken.Labels] {c : Call} (h : PreC c)
 include h
 
 /-- The calling rule at the entry. -/
-theorem df : ProverAsm.Runtime.CallRule c.m0 := h.data.1
+theorem df : ProverAsm.Runtime.CallRule c.m0 := h.data.call
 
 /-- The tree: `2^h` leaves, `h ≤ 62`, the cut at most `h`, the batch width `4`. -/
 theorem shape : ∃ h, c.N = 2 ^ h ∧ h ≤ 62 ∧ c.cut ≤ h ∧ c.st.lanes = 4 := by

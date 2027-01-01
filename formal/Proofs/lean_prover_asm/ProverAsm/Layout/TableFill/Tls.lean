@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Layout.TableFill.Win
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Runtime.Common
