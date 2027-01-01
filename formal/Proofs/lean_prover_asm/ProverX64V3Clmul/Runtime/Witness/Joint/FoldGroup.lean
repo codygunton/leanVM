@@ -97,7 +97,7 @@ theorem fold32_pre {ws : List E} {cs : List K} (hw : ws.length = 256) (hc : cs.l
     have := rgN (A := 0x20030000) (n := 1536) h (by decide); omega
   have nw : ∀ (a : BitVec 64) (n : Nat), a.toNat + n ≤ 2 ^ 64 → NoWrap a n := fun _ _ h ↦ h
   have u : ∀ (a : BitVec 64) (v : Nat), v < 2 ^ 64 → (a, 8, Commit.w v) ∈ esFold ws cs → UsizeAt (mFold ws cs).dmem a v := fun _ _ hv h ↦ fold_usize hc hv h
-  refine ⟨0x20010000#64, hs.rtPre factsS hD rfl |>.1, rfl, by rw [hw], ⟨?_, ?_, ?_, nw 0x20002000#64 56 (by decide), nw 0x20010000#64 49152 (by decide), ?_⟩, ⟨?_, ?_⟩, by rw [hc]; rfl, rfl, ⟨rfl, show (0x20100008#64).toNat + 24 ≤ 2 ^ 64 by decide, ?_, ?_, rfl, ?_⟩,
+  refine ⟨0x20010000#64, hs.rtPre factsS hD rfl |>.1, ⟨by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, rfl⟩, by rw [hw], ⟨?_, ?_, ?_, nw 0x20002000#64 56 (by decide), nw 0x20010000#64 49152 (by decide), ?_⟩, ⟨?_, ?_⟩, by rw [hc]; rfl, rfl, ⟨rfl, show (0x20100008#64).toNat + 24 ≤ 2 ^ 64 by decide, ?_, ?_, rfl, ?_⟩,
     by decide, ?_, ?_, ?_, dT_mapped hD (A := 0x20030000) (by decide), by unfold NoWrap; decide, ?_, ?_, ?_, ?_⟩
   · exact u 0x20002020#64 0x20010000 (by decide) (by simp [esFold])
   · exact u 0x20002028#64 768 (by decide) (by simp [esFold])
