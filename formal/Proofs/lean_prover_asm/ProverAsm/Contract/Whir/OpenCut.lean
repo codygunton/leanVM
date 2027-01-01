@@ -108,8 +108,8 @@ structure OpenFrees (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
   held : ∀ b ∈ openFreed e pt pw ct cw, b ∈ own
   distinct : (openFreed e pt pw ct cw).Nodup
 
-/-- **Directive 3574, the call of the recursive prover, as the opening's return needs it.** `lines` are the scratches' lines after the dispatch on the way. What the recursive prover gets is `RecEntry`, for
-the same state with the return address pushed. -/
+/-- **Directive 3574, the call of the recursive prover, as the opening's return needs it.** `lines` are the scratches' lines after the dispatch on the way. What the recursive prover gets is `AtRecArgs`
+(`OpenTerms.lean`), and from it `RecEntry`, for the same state with the return address pushed. -/
 structure AtRecCall (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines own m
   frees : OpenFrees m0 own m e pt pw ct cw
