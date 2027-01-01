@@ -206,7 +206,7 @@ theorem load_stepAt {tb : BitVec 64} {F : BitVec 64 → Prop} {s : MachineState}
 /-- **The loads of the loop, from the worker's state on its view**: a step within equality on the view to the next
 place, memory as it was, DF, RBX, RBP and R13 kept. -/
 theorem load_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hlib : LibOffProg lib) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
     {tb : BitVec 64} {F : BitVec 64 → Prop} {j : Nat} (hj : j ∈ [63, 191, 195, 207]) {st : MachineState}
     {d : DataMem} (hw : WReg k sp p j st) (hmG : Mapped d (p + BitVec.ofNat 64 0) 8)
     (hmE : Mapped d (p + BitVec.ofNat 64 256) 8) :
@@ -233,10 +233,7 @@ theorem load_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
   have hl : ∀ {S' : Sym.SState}, oneStep Closure0Closure1Closure12.code j (tWordRo 0) S' = true ∨
       oneStep Closure0Closure1Closure12.code j (tWordRo 256) S' = true → ¬ lib (view st d).pc := fun h hl ↦ by
     rw [hpc] at hl
-    obtain ⟨dd, hd, hz⟩ := h.elim (oneStep_placed hp) (oneStep_placed hp)
-    obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
-    have h2 := h1.symm.trans (hlib _ hl)
-    simp at h2
+    exact hlib _ k j hp (h.elim DrainWalk.oneStep_lt DrainWalk.oneStep_lt) hl
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
   rcases hj with rfl | rfl | rfl | rfl
   · refine load_stepAt (hl (.inl ok63R)) ?_ (hpc ▸ word_nowr hp (by decide) (by decide) ok63R hb hnw hmG)
@@ -484,7 +481,7 @@ section
 variable {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i : Nat}
   {Bo : BitVec 64 → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+  (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hnw : NoWrap p poolBytes) (W : WorkerHyp k r p sp cura q56 T i)
 
 omit [Host] in
@@ -497,8 +494,8 @@ include hlib in
 /-- A run of the loop's frame is a run within `RW` writing and reading only the frame. -/
 theorem wsegA {tb : BitVec 64} {Q : MachineState → Prop} {s : MachineState} (h : Eventually (WAcc sp) Q s) :
     Eventually (WA lib Call Spawn tb sp) Q s :=
-  Lift.eventually_stepA hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
-    (fun _ h ↦ mem_bytesOf h) (fun _ hq ↦ hq) h
+  Lift.eventually_stepA (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
+    (fun _ h ↦ mem_bytesOf h) (fun _ hq ↦ hq) (Eventually.offLib hlib h)
 
 /-- **Ready from a segment to a cut**, not joined. -/
 theorem ready_seg {m : Nat} {t : Thr MachineState} {s : MachineState} (ht : (r.s m).thr i = some t)
@@ -820,7 +817,7 @@ end
 a stop entry: the premise of `poolInv_run_workers`, and of the opening windows' moves (`Pool/Window.lean`). -/
 theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
@@ -844,7 +841,7 @@ is by a thread below `T`, thread 0's steps keep it (the sites' obligation), ever
 (`JoinsBounded`, OPEN, internal). -/
 theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat} (hjb : JoinsBounded r p T) (h0 : PoolAt r p T 0)

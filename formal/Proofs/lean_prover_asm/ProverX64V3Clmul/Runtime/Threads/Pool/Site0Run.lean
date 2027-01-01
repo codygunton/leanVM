@@ -355,12 +355,11 @@ the pool's counts: `hRo`, `hRk`, `hRw`); at the futex wake (`open_wake`) it writ
 word (`hWk`), which are none of the pool's, the array's or the records' bytes, nor the library's (`hown`, `hstk`,
 `herr`). In the wait its buffer names what its `drain` left (`WrE`, from its footprint at the last move of `drain`). -/
 theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64} (hFx : FutexCalls rt Call off)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall") {Ss T : Nat}
     {wp : BitVec 64} {σ : RtState}
     {slot priv : BitVec 64 → Prop} {o : MachineState} {mc : MachineData} {Jo I : MachineState → Prop}
     {μ : MachineState → Nat} {out : Int64} (hQo : QuietOpen Host.exe rt Ss T wp σ slot priv o mc Jo μ)
-    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I)
+    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) (hoff : SeqOffLib.Open lib rt Ss mc Jo μ)
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
     (hD0 : D 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
@@ -413,11 +412,11 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
       (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inl ⟨g1, by omega⟩)) hn)
         (hp.imp fun _ h ↦ ⟨h.1, h.2.1⟩) fun h _ ↦ absurd h (by omega)).1 g1 (by omega)
     have hpos := open_upto hsys hsp hQo has hs (fun m' g1 g2 ↦ hnd m' g1 (by omega))
-      (fun m' g1 g2 hp hlt hr ↦ (open_wake hsys hQo hFx hlib hsps hown hstk (Wo := fun _ ↦ True)
+      (fun m' g1 g2 hp hlt hr ↦ (open_wake hsys hQo hFx hoff hsps hown hstk (Wo := fun _ ↦ True)
         (Ro := fun _ ↦ True) hp hlt (hnd m' g1 (by omega)) (herr m' g1 (by omega)) hr (fun _ _ ↦ trivial)
         (fun _ _ _ _ ↦ trivial) fun _ _ _ _ ↦ trivial).2) hR' m h1 (Nat.le_refl m)
     by_cases hlt : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc
-    · exact (open_wake hsys hQo hFx hlib hsps hown hstk hpos hlt (hnd m h1 h2) (herr m h1 h2)
+    · exact (open_wake hsys hQo hFx hoff hsps hown hstk hpos hlt (hnd m h1 h2) (herr m h1 h2)
         (fun hn ↦ (hRq m _ _ (hR m hmM hq hn) (hpos.imp fun _ h ↦ ⟨h.1, h.2.1⟩)
           fun h _ ↦ absurd h (by omega)).1 h1 h2)
         (fun q h ↦ .inl (hWo m h1 h2 q h))
@@ -434,7 +433,7 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     rw [show e₀ - 1 + 1 = e₀ by omega] at hb
     -- thread 0 at `drain`'s entry, in `OpenPos`, so in its wait where `drain` returns
     have hpos0 := open_upto hsys hsp hQo has hs (fun m' g1 g2 ↦ hnd m' g1 g2)
-      (fun m' g1 g2 hp hlt hr ↦ (open_wake hsys hQo hFx hlib hsps hown hstk (Wo := fun _ ↦ True)
+      (fun m' g1 g2 hp hlt hr ↦ (open_wake hsys hQo hFx hoff hsps hown hstk (Wo := fun _ ↦ True)
         (Ro := fun _ ↦ True) hp hlt (hnd m' g1 g2) (herr m' g1 g2) hr (fun _ _ ↦ trivial)
         (fun _ _ _ _ ↦ trivial) fun _ _ _ _ ↦ trivial).2)
       (fun m' g1 g2 hp hn ↦ (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inl ⟨g1, g2⟩)) hn)

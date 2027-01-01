@@ -54,7 +54,7 @@ writes only its loop frame, `Bo` and the entry word, and reads only its loop fra
 stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked), whose footprints come from
 `drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. -/
 theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat} (Wh : WorkerHyp k r p sp cura q56 T i)
     {Bo : BitVec 64 → Prop} {m : Nat}
     (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) :

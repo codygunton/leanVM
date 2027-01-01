@@ -208,6 +208,18 @@ theorem rely_ok (g : Geo x) :
 
 end
 
+/-- **The internal premise `SeqOffLib`, for a job's claims** (`drafts/live/SEQ-OFF-LIB.diff.md`, until the one rebuild
+puts it in the Bridge's `RunStepIn`): the claims' `ClaimRunIn` with each instruction step off the C library's places
+(`RunStepOff`). A claim reaches the library only by a call; the sequential proofs' walks never step at a place of the
+library, so the rebuilt `ClaimRunIn` is this. -/
+def SeqOffLib.Claims [Host] (lib : Int64 → Prop) (rt : Runtime) (S T : Nat) (job : Job) (cell : BitVec 64)
+    (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop)
+    (stop : MachineState → Prop) : Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ m, ClaimPre S job cell Inv J (fun _ _ ↦ True) c m → GotSeen m S →
+    Eventually (RunStepOff lib Host.exe rt (fun q ↦ R c q ∨ W c q ∨ scratchRet m S q) (fun q ↦ W c q ∨ scratchRet m S q))
+      (fun st ↦ RetOf (fun m m' ↦ SameOutside (eff c m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) m st ∨
+        stop st) ⟨m, job.entry⟩
+
 /-! ## At a call of the trampoline -/
 
 section
@@ -245,9 +257,9 @@ variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {rt : Runtime} {stop : MachineState → Prop}
 
 /-- **`Hyp.claim` at the site**, from the claims' `ClaimRunIn`. -/
-theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
@@ -265,7 +277,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
   refine eventually_weaken _ _ _ _ ?post (Lift.eventually_rel
     (fun _ _ h ↦ ⟨h.1, h.2.mono (fun q hq ↦ hq.imp id (own_ret hrsp))
       fun q hq ↦ hq.imp id fun h ↦ h.imp id (own_ret hrsp)⟩)
-    (eventually_runStepIn hC0 hA hlibM hlib hsp ?hAg ?hM ?hRo ?hW ?hF hrun))
+    (eventually_runStepIn hC0 hA hlibM hsp ?hAg ?hM ?hRo ?hW ?hF hrun))
   case hM =>
     intro g hg q hq
     exact hg q (hq.elim (fun h' ↦ .inl (hWJ q h')) fun h' ↦ .inr (.inl (.inr (.inr (.inl (own_ret hrsp h'))))))
@@ -321,10 +333,10 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
       · exact hunJ q (hs.gotJ q hq) fun h ↦ (hs.own q h).2.2.1 hq
 
 /-- **`drain`'s `Hyp` at the site.** -/
-theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
@@ -380,7 +392,7 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
   rcOf v w d₁ d₂ h := ⟨⟨fun _ _ ↦ rfl, h.2.1, Nat.le_refl _, fun _ _ ↦ id⟩, fun _ _ ↦ rfl⟩
   rcTrans v w a b c' h₁ h₂ := ⟨(rely_ok g).trans _ _ _ h₁.1 h₂.1,
     fun q hq ↦ (h₁.2 q hq).trans (h₂.2 q hq)⟩
-  claim v w r st hC hI hJ := site_claim (tb := tb) sh hrun hC0 hA hlibM hlib hsp g hs hC hI hJ
+  claim v w r st hC hI hJ := site_claim (tb := tb) sh hrun hC0 hA hlibM hsp g hs hC hI hJ
   wcCtr v w r st hC hI hJ q hq hc := by
     obtain ⟨hco, -, -⟩ := claimPre g hs hC hI hJ
     rcases hq with h | h
@@ -393,10 +405,10 @@ view, or a stop entry, in every fair run in which the other moves keep `relyR` f
 thread has claimed the tasks from `v` (`hkeepC`), while its own steps have kept `F`. `LibApart` is an OPEN premise,
 for P.02's certificate. -/
 theorem site_drain_ends (sh : Shape T job Inv J R eff W)
-    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
@@ -428,10 +440,10 @@ claimed the tasks from `v`, they keep `relyC v w`), and `hnr` (once it claimed t
 the claim's or of thread `i`'s stack, `siteW`, which the claims' library calls write). `LibApart` is an OPEN premise,
 for P.02's certificate. -/
 theorem site_drain_safe (sh : Shape T job Inv J R eff W)
-    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
@@ -459,10 +471,10 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
 and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (with `siteRd`: `R`, the claim's bytes,
 the thread's stack). -/
 theorem site_drain_rd (sh : Shape T job Inv J R eff W)
-    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
@@ -494,10 +506,10 @@ after `drain` returns). Whatever a dispatch's threads change is thus within the 
 counter: `Keep`'s other half, that no thread writes the job after the dispatch's end, is the pool's (a worker's exit
 is a locked step, which drains its buffer). -/
 theorem site_drain_keep (sh : Shape T job Inv J R eff W)
-    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)

@@ -58,10 +58,11 @@ theorem repl_cell (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) ce
   fun i hi h ↦ (hs.cellJ _ (in_add hi (by decide))).1 (win_J h)
 
 /-- **`drain`'s `Hyp` at `replicate`'s site.** -/
-theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem repl_hyp (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cell (ReplInv env c B) (replJ env c)
+      (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
@@ -73,15 +74,16 @@ theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClos
       (siteRd x (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
       (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop
       (siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) :=
-  site_hyp (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM hsp hp
+  site_hyp (repl_shape (repl_cell hs)) hoff hC0 hA hlibM hsp hp
     hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr
 
 /-- **`drain` at `replicate`'s site in a fair run** (`site_drain_ends`). `LibApart` is an OPEN premise, for P.02's
 certificate. -/
-theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem repl_drain_ends (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cell (ReplInv env c B) (replJ env c)
+      (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
@@ -107,17 +109,18 @@ theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     ∃ n', n ≤ n' ∧ Lift.Quiet r i F n n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
       EndsAt x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) t'
         ((r.s n').view (arch lib Call Spawn) i) :=
-  site_drain_ends (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
+  site_drain_ends (repl_shape (repl_cell hs)) hoff hC0 hA hlibM
     hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg hfair i n
     hkeep hkeepC t ht htb hr hat
 
 /-- **`drain` at `replicate`'s site up to a moment, with `Atomic`** (`site_drain_safe`): the premises on the others
 are `hkeep`, `hkeepC` and `hnr` (no other thread reads a claim's tasks' regions or thread `i`'s stack, which the
 claims' `memcpy` writes). `LibApart` is an OPEN premise, for P.02's certificate. -/
-theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem repl_drain_safe (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cell (ReplInv env c B) (replJ env c)
+      (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
@@ -141,7 +144,7 @@ theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) M :=
-  site_drain_safe (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
+  site_drain_safe (repl_shape (repl_cell hs)) hoff hC0 hA hlibM
     hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     hkeep hkeepC hnr t ht htb hr hat
 

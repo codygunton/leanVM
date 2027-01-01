@@ -115,7 +115,7 @@ the generation (`stkLay`). -/
 structure ParkPool (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
     (cur wp tb off : BitVec 64) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
-  hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []
+  hlib : LibOffProg lib
   hsys : lib (Kraken.label! "syscall")
   herr : lib (Kraken.label! "__errno_location")
   hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall"
@@ -203,7 +203,7 @@ and at each parking (where `ParkAt` holds) the worker running, with its thread b
 `Bo` holding the parking path's accesses. -/
 theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i : Nat}
     {Bo : BitVec 64 → Prop} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hsys : lib (Kraken.label! "syscall"))
+    (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
     (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)

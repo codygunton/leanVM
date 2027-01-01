@@ -65,6 +65,16 @@ theorem step1Acc_of_interp {d : Directive} {p : Program} {j : Nat} (hdp : (d :: 
   simp only [Directives.interp, hsucc] at h ⊢
   exact h
 
+omit [Host] in
+/-- A directive `oneStep` checks is one of the code's. -/
+theorem oneStep_lt {code : List Directive} {j : Nat} {S S' : SState} (h : oneStep code j S S' = true) :
+    j < code.length := by
+  unfold oneStep at h
+  split at h
+  · rename_i hj
+    exact (List.getElem?_eq_some_iff.mp hj).1
+  · exact absurd h (by decide)
+
 /-- What `oneStep` checks is at a place of the code, of positive size. -/
 theorem oneStep_placed {code : List Directive} (hp : Placed code k) {j : Nat} {S S' : SState}
     (h : oneStep code j S S' = true) :

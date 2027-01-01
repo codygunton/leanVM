@@ -37,7 +37,7 @@ stands (`WPos`). At a walked place its loop frame, `Bo`, the entry word and the 
 this dispatch's `drain` at `e` and took no step since (`hret`), `exited` in `Wo`/`Ro` and mapped (`ret_foot`); no
 worker is past a stop entry (`hst`); on a path not walked its footprint is PoolOff's (`hoff`). -/
 theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat}
     (Wh : WorkerHyp k r p sp cura q56 T i) {Bo : BitVec 64 → Prop}
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
@@ -78,7 +78,7 @@ include hsys hsp in
 `hob`, the pool's invariant up to `b`), and then `worker_hC` with that worker's window premises; a thread from `T` on
 takes no step and holds no buffer (`hnone`). -/
 theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
     {sp cura q56 : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
