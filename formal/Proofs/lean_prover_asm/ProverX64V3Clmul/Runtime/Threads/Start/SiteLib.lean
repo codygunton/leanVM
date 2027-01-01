@@ -262,19 +262,19 @@ word (`tb + off`), which is none of the library's (`hEo`) and none of `F` (`hEF`
 thread's block `tb` plus the `tls_index`'s offset on the view. -/
 theorem tls_at {off : BitVec 64} (hT : TlsCalls rt Call off)
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
-    (hl : lib (Kraken.label! "__tls_get_addr@PLT"))
-    (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
-    (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ Spawn tb g s g' st' o)
+    (hl : lib (Kraken.label! "__tls_get_addr"))
+    (hsys : Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall")
+    (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr" → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hF : ∀ q, F q → ¬ StkOf L i q)
     (hEo : ∀ g q, InRange (tb + off) 4 q → ¬ Call.own g q) (hEF : ∀ q, F q → ¬ InRange (tb + off) 4 q)
-    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! "__tls_get_addr@PLT") u st)
+    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! "__tls_get_addr") u st)
     (hidx : ∀ g d, Lg g → R st.data.dmem d → Mapped d (reg u.data .rdi) 16 ∧ NoWrap (reg u.data .rdi) 16)
     (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     StepAt lib Call Spawn tb F R Lg st (LibBack k j rt.budget u.data (StkOf L i) (InRange (tb + off) 4) fun m' ↦
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ d, R st.data.dmem d ∧ reg m' .rax = tb + BitVec.ofNat 64 (wordOf d (reg u.data .rdi + 8#64) 8)) := by
-  have hpc : st.pc = Kraken.label! "__tls_get_addr@PLT" := hce.1
+  have hpc : st.pc = Kraken.label! "__tls_get_addr" := hce.1
   have hB := hs.budget
   have hrdi : reg st.data .rdi = reg u.data .rdi := hce.2.2.2.1 .rdi (by decide)
   refine stepAt_tls (Wr := fun q ↦ StkOf L i q ∨ InRange (tb + off) 4 q)
@@ -352,41 +352,6 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     lib_at hy hl hsys hcall hspw hok hown hRel hkeep (fun q hq h ↦ hF q hq (hs.stk q h)) hs h (hRWo st h)
       (hWn st h) hWnF hWnO (hPre st h) hKi
-
-/-- **A direct call of `__tls_get_addr`, from the site to its return** (`plt_then` with `tls_at`): RAX the thread's
-block plus the offset in the `tls_index` at the site's RDI (kept, apart from the frame); the thread's `errno` word
-may be written. -/
-theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
-    (hlib : LibOffProg lib)
-    {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
-    (hp : Placed code k)
-    (hw : run code jt cuts j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
-    (hi : j ∉ cuts)
-    (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
-    (hf : Mapped u.data.dmem b n) (hl : lib (Kraken.label! "__tls_get_addr@PLT"))
-    (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
-    (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ Spawn tb g s g' st' o)
-    (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hF : ∀ q, F q → ¬ StkOf L i q)
-    (hDs : ∀ q, StkOf L i q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
-    (hEo : ∀ g q, InRange (tb + off) 4 q → ¬ Call.own g q) (hEF : ∀ q, F q → ¬ InRange (tb + off) 4 q)
-    (hidx : ∀ st, CallEnd k j b n 8 (Kraken.label! "__tls_get_addr@PLT") u st → ∀ g d, Lg g → R st.data.dmem d →
-      Mapped d (reg u.data .rdi) 16 ∧ NoWrap (reg u.data .rdi) 16)
-    (hiK : ∀ x < 8, Kp (reg u.data .rdi + 8#64 + BitVec.ofNat 64 x))
-    (hiF : ∀ x < 8, ¬ InRange b n (reg u.data .rdi + 8#64 + BitVec.ofNat 64 x))
-    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
-    Eventually (StepAt lib Call Spawn tb F R Lg) (LibBack k j rt.budget u.data (StkOf L i) (InRange (tb + off) 4)
-      fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
-        (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
-        reg m' .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8)) u :=
-  plt_then (hi := hi) (hKi := hKi) hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame
-    (fun q h ↦ hDs q (hs.frame q h))
-    (wl := allAddrs)
-    (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
-    DrainWalk.stepAt_mono (fun st' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h7,
-      hrax.trans (by
-        rw [DrainWalk.wordOf_tr (d' := d) (d := u.data.dmem) fun x hx ↦
-          (hy.keep _ _ hd _ (hiK x hx)).trans (h.2.2.2.2.2.1 _ (hiF x hx))])⟩)
-      (tls_at hT hy hl hsys hspw hok hown hF hEo hEF hs h (hidx st h) hKi)
 
 /-! ## The contracts cut to a label (`got_lib`'s `hcall`) -/
 
@@ -478,7 +443,7 @@ theorem free_rd {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G
 
 /-- **What `__tls_get_addr` reads** (`TlsCalls`' `rd`): its stack and the `tls_index`'s 16 bytes at RDI. -/
 theorem tls_rd {off : BitVec 64} (hT : TlsCalls rt Call off) {g : G} {s : MachineState}
-    (hpc : s.pc = Kraken.label! "__tls_get_addr@PLT") :
+    (hpc : s.pc = Kraken.label! "__tls_get_addr") :
     ∀ q, Call.rd tb g s q → libRd rt (fun m ↦ InRange (reg m .rdi) 16) s.data q :=
   fun q hq ↦ by rw [(hT tb g s hpc).1] at hq; exact hq
 
@@ -541,7 +506,7 @@ theorem free_atom {A : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → 
 `StartImage`). It writes, of the caller's, its stack and the thread's `errno` word at `tb + off` (in `W`). -/
 theorem tls_atom {off : BitVec 64} (hT : TlsCalls rt Call off) {W : BitVec 64 → Prop}
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
-    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! "__tls_get_addr@PLT") u st)
+    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! "__tls_get_addr") u st)
     (hl : lib st.pc) (hidx : ∀ q, InRange (reg u.data .rdi) 16 q → Kp q)
     (hE : ∀ q, InRange (tb + off) 4 q → W q) (hW : ∀ q, StkOf L i q → W q)
     (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :

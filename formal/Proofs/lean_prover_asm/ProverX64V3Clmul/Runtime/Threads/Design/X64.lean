@@ -316,17 +316,19 @@ data memory but the library's still data memory, the hole still unmapped and the
 `LibCallAt`'s return, and the System V ABI's that `TlsGetAddrSpec` follows). -/
 def TlsCall [Kraken.Labels] (rt : Runtime) (ok : Prop) (own : BitVec 64 → Prop) (off tb : BitVec 64)
     (st : MachineState) (P : MachineState → Prop) : Prop :=
-  st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ TlsPre rt ok own st.data ∧
+  st.pc = Kraken.label! "__tls_get_addr" ∧ TlsPre rt ok own st.data ∧
     ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
       SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) m q ∨ own q) ∧
       SavedOff own m m' ∧ HoleKept m m' ∧ m'.df = false) st.data st' →
       P st'
 
-/-- **`__tls_get_addr` in the thread model** (trusted): at its entry a call by any thread is `TlsCall` on the thread's
+/-- **`__tls_get_addr` in the thread model** (trusted): at glibc's entry `__tls_get_addr` (a place of the library; the
+program's `callq __tls_get_addr@PLT` reaches it through the stub `__tls_get_addr@PLT`, an instruction of the program
+that jumps through the function's GOT slot), a call by any thread is `TlsCall` on the thread's
 view, the library's state unchanged, reading `libRd` with the `tls_index` (the 16 bytes at RDI) as its named read, and
 writing `libWr` with the thread's `errno` word (`off` from its block, as `ErrnoCalls`). -/
 def TlsCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
-  ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
+  ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr" →
     C.rd tb g st = libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data ∧
       C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
       ∀ P, (C.call tb g st P ↔ TlsCall rt (C.ok g) (C.own g) off tb st (P g))
@@ -692,7 +694,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     {tb : BitVec 64} {rt : Runtime} {C : LibCalls G} {off : BitVec 64} (hC : TlsCalls rt C off) {g g' : G}
     {s : MachineState × DataMem} {s' : MachineState × List Ent} (hl : lib s.1.pc)
-    (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT") (h : Moves (arch lib C Sp) tb g s g' s') :
+    (hpc : s.1.pc = Kraken.label! "__tls_get_addr") (h : Moves (arch lib C Sp) tb g s g' s') :
     reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) := by
   have hiff := (hC tb g (view s.1 s.2) hpc).2.2
   obtain ⟨-, hc⟩ | ⟨hn, -⟩ := h.1
@@ -704,7 +706,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
 theorem tls_two [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {g g' g'' : G} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent}
-    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr")
     (ht : tb ≠ tb') {rt : Runtime} {C : LibCalls G} {off : BitVec 64} (hC : TlsCalls rt C off)
     (h : Moves (arch lib C Sp) tb g s g' s')
     (h' : Moves (arch lib C Sp) tb' g s g'' s'') :
