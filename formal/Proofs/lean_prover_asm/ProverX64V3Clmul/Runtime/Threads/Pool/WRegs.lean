@@ -39,7 +39,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
     (hn : n₀ ≠ 0) :
     ∃ t, (r.s n₀).thr i = some t ∧ ParkAt k sp p cura q56 t.st ((r.s n₀).view (arch lib Call Spawn) i) := by
   rcases h with h | ⟨t, ht, hw, hr, h64, -⟩
-  · exact absurd h hn
+  · exact absurd h.1 hn
   · exact ⟨t, ht, parkAt_of hw hr h64⟩
 
 /-- **`drain` keeps the fixed registers**: entered in a state whose registers are `x`'s, with `WRegs`, at its return

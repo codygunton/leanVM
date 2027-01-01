@@ -75,8 +75,8 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
 include hsys hsp in
 /-- **Every worker out of the dispatch's `drain` is within its footprint at each move of the window** (`site_hC`'s
 `hW`): a worker `j < T` stands somewhere by `wpos_upto` (its premises `hWh`, what its paths not walked leave buffered
-`hob`, the pool's invariant up to `b`), and then `worker_hC` with that worker's window premises; a thread from `T` on
-takes no step and holds no buffer (`hnone`). -/
+`hob`, its buffer at moment 0 `hb0`, the pool's invariant up to `b`), and then `worker_hC` with that worker's window
+premises; a thread from `T` on takes no step and holds no buffer (`hnone`). -/
 theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
@@ -84,6 +84,7 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
     {sp cura q56 : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
     (hWh : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j)
     (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j))
+    (hb0 : ∀ j, 1 ≤ j → j < T → BufIn r j 0 (fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q))
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b : Nat} (hpool : ∀ m' ≤ b, PoolAt r p T m')
     (hnone : ∀ j m, T ≤ j → a ≤ m → m < b → ¬ IS r j m ∧ (r.s m).buf j = [])
@@ -113,8 +114,8 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
   intro j m hj ha hb hF hn
   by_cases hjT : j < T
   · exact worker_hC hsys hsp hl hp hlib hl201 hl205 hnw (hWh j hj hjT)
-      (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) hl201 hl205 hmapE hmapX hj hjT hpool m
-        (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
+      (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) (hb0 j hj hjT) hl201 hl205 hmapE hmapX hj hjT
+        hpool m (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
       (hret j m hj hjT ha hb) (hmX j m hj hjT ha hb) (hXW j m hj hjT ha hb) (hXR j m hj hjT ha hb)
       (hst j m hj hjT ha hb) (hoff j m hj hjT ha hb)
   · obtain ⟨hnis, hbe⟩ := hnone j m (by omega) ha hb

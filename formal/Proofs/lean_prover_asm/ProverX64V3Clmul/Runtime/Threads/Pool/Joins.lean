@@ -802,7 +802,8 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
       have := hst (l - (a + 1)) (by omega)
       rw [show a + 1 + (l - (a + 1)) = l by omega] at this
       rw [this]
-  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all hl201 hl205 hmapE hmapX hi hT hpool (a + 1) (by omega)
+  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all (fun _ _ _ _ ↦ .inr trivial) hl201 hl205 hmapE hmapX hi hT
+    hpool (a + 1) (by omega)
   obtain ⟨ph₀, h0⟩ := jpos_of_wpos (g := BitVec.ofNat 64 (wordsAt (r.s (a + 1)).mem p).gen) (a := a) hw (.inl ha)
   obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0
     (c - (a + 1)) (by omega)
