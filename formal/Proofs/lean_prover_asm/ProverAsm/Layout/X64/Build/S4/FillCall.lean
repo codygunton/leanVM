@@ -511,7 +511,7 @@ end
 
 /-- **`fill`** (2076 to 2113). -/
 theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hst : StopOk Stp a) (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
+    (hst : PanicOk Stp a) (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
     (RowS σ0 T sc m0 t (freed1 a)))
