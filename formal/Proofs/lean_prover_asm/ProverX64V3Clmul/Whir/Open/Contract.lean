@@ -60,11 +60,13 @@ def GroupPositionsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `ProverState::add_merkle_opening` -/
 
 /-- **The entry of `add_merkle_opening`**: the `ProverState` at RDI, with the buffers `b`, and at RSI the `Vec<u8>` of `bytes` in the buffer of `cap` bytes at `ptr`, which the call takes. The
-openings' vector and the opening are off the stack, none of the runtime's and apart; the buffers of a positive capacity are live and pairwise other blocks. The openings are so few that the vector grows with no overflow. -/
+`ProverState` and the opening's `Vec` are off the stack, none of the runtime's and apart; the buffers of a positive capacity are live blocks, off the stack and apart from these two, and the
+openings' buffer is none of the others. The openings are so few that the vector grows with no overflow. -/
 def AddPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
     (ptr : BitVec 64) (cap : Nat) (bytes : List UInt8) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ ProverStateAt m.dmem (reg m .rdi) sponge proof openings b ∧ VecBytesAt m.dmem (reg m .rsi) ptr cap bytes ∧
-    Regions σ m S [(reg m .rdi, proverStateBytes), (reg m .rsi, 24)] ∧ (∀ x ∈ (ptr, cap) :: b.proof :: (b.openings.1, 24 * b.openings.2) :: b.each, 0 < x.2 → x ∈ σ.live) ∧
+    Regions σ m S [(reg m .rdi, proverStateBytes), (reg m .rsi, 24)] ∧ (∀ x ∈ (ptr, cap) :: b.proof :: (b.openings.1, 24 * b.openings.2) :: b.each, 0 < x.2 →
+      x ∈ σ.live ∧ OffStack m S x.1 x.2 ∧ Apart x.1 x.2 (reg m .rdi) proverStateBytes ∧ Apart x.1 x.2 (reg m .rsi) 24) ∧
     (b.proof :: (ptr, cap) :: b.each).Forall (fun x ↦ 0 < x.2 → x ≠ (b.openings.1, 24 * b.openings.2)) ∧ openings.length < 2 ^ 51
 
 /-- **The return of `add_merkle_opening`**: the same transcript with `bytes` after the other openings, the opening's buffer among the `ProverState`'s; its openings' vector is in the buffer `v`,
