@@ -155,7 +155,7 @@ theorem insert_for {Stp : MachineState → Prop} {B : Nat} (hE : E.Ok) (hF : E.F
   have P1 := hP _ List.mem_cons_self
   have P2 := hP _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
   rw [show Kraken.label! cacheInsertLabel = Host.addrOf k from hp.label (j := 0) (l := cacheInsertLabel) rfl]
-  refine (entry_stage hE (A.use hE hT) hp A h0 rfl h.1).bindR fun st1 ⟨hpc1, R1, F1, h1⟩ ↦ ?_
+  refine (entry_stage hE (A.use hE hT) hp A h0 rfl h.1.df).bindR fun st1 ⟨hpc1, R1, F1, h1⟩ ↦ ?_
   rcases hpc1 with ⟨hpc1, hg⟩ | ⟨hpc1, hg⟩
   · refine (grow_stage (g := withVal t (last8 m.dmem ctrl)) hE hF hp hrh hT A hB h0 (ProverX64V3Clmul.Hash.fpre_of_table h) P2
       hpc1 R1 F1 h1).bindR fun st2 h2 ↦ ?_

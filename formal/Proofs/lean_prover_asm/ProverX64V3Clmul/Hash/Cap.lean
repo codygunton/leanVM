@@ -57,7 +57,7 @@ theorem entry_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0
       ∃ g, At2 k m0 64 (Out σ0 S 64 m0 []) NoH bk (Pb E.rt σ0 m0) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) h hS
   have he : (entry.envAt k (g0 m0) m0).regions = rsAll m0 := entry_regions m0
-  have hP0 : Pov E.rt σ0 m0 (g0 m0) m0 := ⟨h.1, h.2.1.2.1, h.2.1.2.2.2.2.1, fun _ _ hu ↦ hu, .refl _⟩
+  have hP0 : Pov E.rt σ0 m0 (g0 m0) m0 := ⟨h.1.df, h.2.1.2.1, h.2.1.2.2.2.2.1, fun _ _ hu ↦ hu, .refl _⟩
   have hx3 : (entry.envAt k (g0 m0) m0).vars 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have to_bk : ∀ {S' : SState} {st' : MachineState} {X : Sym},
       Match (entry.envAt k (g0 m0) m0) S' st'.data → st'.pc = Host.addrOf (k + bk.i) →
@@ -394,7 +394,23 @@ theorem pm_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
         · exact .inl hx
         · exact .inr (.inr (.inr hx))
         · exact hx.elim
-    refine Eventually.monoR (At2.callR hA hm hpc hms.spec ⟨⟨⟨hpre, hstS, hm.df.trans hdf⟩, hwr1⟩, onStk_at hU h (by omega) hrsp⟩ rfl (σ := [(22, capS)])
+    have hsS : ∀ q, scratchRet st1.data Sc q → scratchRet m0 S q := fun q hq ↦ by
+      have hS0 := h.2.1.1.1
+      have hS1 := h.2.1.1.2.1
+      rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp, rsp_sub (by omega)]; omega) (by rw [hrsp, rsp_sub (by omega)]; omega), hrsp,
+        rsp_sub (by omega)] at hq
+      rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff hS0 hS1]
+      omega
+    have hrule : DataRule E.rt (CopyMem Sc st1.data) st1.data := .of_inv (h.1.sub hrsp (by decide) (hm.df.trans hdf)) hrt1.1 fun q hq ↦ hq.elim
+      (fun hq ↦ by
+        rw [hrdi, hrdx] at hq
+        obtain ⟨i, hi, rfl⟩ := hin hq
+        exact hrt1.2.1.1 _ (by rw [hlv]; exact List.mem_cons_self) i hi) fun hq ho ↦ (hrt1.2.2.2 q ho).elim (h.2.1.2.2.2.1 q (hsS q hq)) fun hu ↦ by
+          have h1 := ProverX64V3Clmul.KeccakGkr.stackOk_mapped h.2.1.1 (hsS q hq)
+          unfold Unm at hu
+          rw [Option.isNone_iff_eq_none.mp hu] at h1
+          cases h1
+    refine Eventually.monoR (At2.callR hA hm hpc hms.spec ⟨⟨⟨hpre, hstS, hrule⟩, hwr1⟩, onStk_at hU h (by omega) hrsp⟩ rfl (σ := [(22, capS)])
       (res := []) (resM := []) (p := 4) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
       (Rc := fun a ↦ InRange (ctrlOf (reg m0 .rsi).toNat g) ((g 20).toNat + 16) a ∨ scratch st1.data Sc a)
       (by decide +kernel) ?_) fun st2 h2 ↦ .inr ⟨_, h2⟩

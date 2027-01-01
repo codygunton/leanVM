@@ -2,12 +2,14 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Pay
 public import ProverAsm.Model.KeccakGkr.Layer.Model
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Model.KeccakGkr.Layer.Model
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Base
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.SlotInit
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Setup
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Pay
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `skip_sums`' buffer and the mixed points' indices (x86-64)
@@ -316,7 +318,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     rwa [show ((Sym.lit (mixP i)).eval _).toNat = mixP i from by
       show (BitVec.ofNat 64 (mixP i)).toNat = _
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]] at this
-  refine memcpy_call hmc hpc5.1 (L5.rtPre hSm) L5.df (by
+  refine memcpy_call hmc hpc5.1 (L5.rtPre hSm) (by call_rule L5.df) (by
       rw [hdi5', hdx5']; intro i hi; rw [add_add_ofNat]; exact (L5.frameAt (by omega)).1)
     (by rw [hdi5', hdx5']; exact hoN (by decide)) (by rw [hdx5']; decide)
     (by rw [hsi5', hdx5']; intro i hi; rw [add_add_ofNat]; exact (L5.frameAt (by omega)).1)

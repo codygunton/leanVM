@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Spread.Pop
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Segment::spread` (x86-64): the entry, the free of a pass's links, the end
@@ -152,7 +154,7 @@ theorem malloc_step (hE : c.E.Ok) (hS : c.E.rt.budget ≤ c.S) {σ : RtState} {s
       Eventually c.E.tr R st') : Eventually c.E.tr R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
-  exact Eventually.bindR (hE.malloc c.S hS σ m ⟨⟨hpre, h0, hdf⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ cont st' σ' h1 h2 h4 h3
+  exact Eventually.bindR (hE.malloc c.S hS σ m ⟨⟨hpre, h0, (by call_rule hdf)⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ cont st' σ' h1 h2 h4 h3
 
 /-- **`free` of a block of `spread`'s own**, RSP the frame's base or the entry's. -/
 theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SInv c x tmp st.data) (P : c.Pre) (hE : c.E.Ok)
@@ -169,7 +171,7 @@ theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SIn
   have hne : reg st.data .rdi ≠ 0 := (h.la.2.2 _ hl).2.2.1
   obtain ⟨m, pc⟩ := st
   subst hpc
-  refine Eventually.bindR (hE.free c.S hS x.σ o.2 m ⟨⟨h.rtPre P hr, hl, fun i hi hs ↦ h.tmp_stack P (hin (Hints.inRange_off0 hi)) (hsub _ hs), h.df,
+  refine Eventually.bindR (hE.free c.S hS x.σ o.2 m ⟨⟨h.rtPre P hr, hl, fun i hi hs ↦ h.tmp_stack P (hin (Hints.inRange_off0 hi)) (hsub _ hs), (by call_rule h.df),
     fun q hq ↦ h.tmp_thaw P (hin hq)⟩, fun q hq ↦ P.acc.seg.stk q (hsub q hq)⟩) fun st' ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ?_
   rcases h3 with ⟨h0, -⟩ | ⟨-, hF, hl'⟩
   · exact absurd h0 hne

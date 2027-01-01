@@ -89,7 +89,7 @@ theorem formatInnerPre_of_twice (h : TwiceFormatPre rt S σ m) :
     ∃ args ts, FormatInnerPre rt S σ twicePieces args ts m := by
   unfold TwiceFormatPre at h
   dsimp only at h
-  obtain ⟨ps, q, sl, hrt, hdf, -, hev, -, ht, w0, w8, hq, hsl, -, ⟨o1, o2, o3, o4, o5⟩, hfc, hr⟩ := h
+  obtain ⟨ps, q, sl, hrt, hdf, h16, hev, -, ht, w0, w8, hq, hsl, -, ⟨o1, o2, o3, o4, o5⟩, hfc, hr⟩ := h
   obtain ⟨t0, hl0, hb0⟩ := exists_bytesAt (hr (BitVec.ofNat 64 q, sl) (by simp)).1
   refine ⟨[.string ps q sl], [t0], hrt, .of h16 hdf, hev, twicePieces_ok, by rw [fmtTemplate_twice]; decide +kernel, rfl, ?_,
     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, trivial⟩, hfc,

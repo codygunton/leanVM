@@ -258,7 +258,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
       rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [e8]; omega), e8]
     have hblk : ∀ y ∈ r.xT.outer.block 24, y ∈ r.xT.outer.block 24 ++ (r.cBk ++ [(g 48, r.cb)]) :=
       fun y hy ↦ List.mem_append_left _ hy
-    refine ⟨(by call_rule hm.df.trans hdf), hRP, by rw [hrdi1]; exact ⟨hTa1.outer.1, hTa1.outer.2.1⟩, hTa1.cap,
+    refine ⟨.of_push P.align hr1 (hm.df.trans hdf), hRP, by rw [hrdi1]; exact ⟨hTa1.outer.1, hTa1.outer.2.1⟩, hTa1.cap,
       fun y hy ↦ ⟨H1.mem_live (hblk y hy), (H1.blk (hblk y hy)).1, (H1.blk (hblk y hy)).2.1⟩,
       ⟨fun x hx ↦ ?_, ?_⟩, fun p ⟨q, hq, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ ?_⟩
     · simp only [List.mem_cons] at hx
