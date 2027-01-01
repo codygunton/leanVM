@@ -367,7 +367,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       · exact .inr (.inr hq)
       · exact .inr (.inl hq)
       · exact .inl (.inr (.inr (.inl hq))))
-    hfrRt (fun b hb => hnl b (hsubl b hb)) (fun b hb hor => by
+    hfrRt (fun b hb => .inl (hnl b (hsubl b hb))) (fun b hb hor => by
       obtain ⟨h1, h2, h3⟩ := (hmem b).mp hb
       rcases hs.new b h3 hor with h | h
       · rcases List.mem_cons.mp h with h | h

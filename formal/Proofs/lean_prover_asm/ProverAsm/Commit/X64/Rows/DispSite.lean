@@ -40,7 +40,7 @@ structure AtSite (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
   since : Since rt S σ0 T pool wp cell sc m0 σ ls bs W { m0 with dmem := d }
   wr : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem σ0 T sc.lines m0.dmem q
   live : ∀ b ∈ L, b ∈ σ.live
-  new : ∀ b ∈ L, ∀ j < b.2, σ0.own (b.1 + BitVec.ofNat 64 j) ∨ Unm m0 (b.1 + BitVec.ofNat 64 j)
+  new : ∀ b ∈ L, ∀ j < b.2, RtMem σ0 T sc.lines m0.dmem (b.1 + BitVec.ofNat 64 j)
   noline : ∀ b ∈ L, ∀ i < T, b ≠ lineBlock (ls i)
 
 namespace AtSite
@@ -57,16 +57,17 @@ theorem block {b : BitVec 64 × Nat} (hb : b ∈ L) {q : BitVec 64} (hq : InRang
   have hbl := h.live b hb
   obtain ⟨hmap, hnw, -⟩ := hla.2.2 b hbl
   obtain ⟨i, hi, he⟩ := InRange.exists hq
-  have hnew := h.new b hb i hi
-  rw [← he] at hnew
-  have hrt : RtMem σ0 T sc.lines m0.dmem q := hnew.imp id .inl
+  have hrt : RtMem σ0 T sc.lines m0.dmem q := by rw [he]; exact h.new b hb i hi
   refine ⟨hrt, by rw [he]; exact hmap i hi, by rw [he]; exact hla.1 b hbl i hi, fun l hl j hj hx => ?_, fun hx => ?_,
     fun ⟨r, hr, hx⟩ => ?_, fun hx => ?_, fun hT hx => ?_⟩
   · refine h.since.disp.1.2.2.2.1 b hbl l hl j hj ?_
     rw [BarFix.one hx]
     exact hq
   · obtain ⟨hm, ho⟩ := stack_ok h.ctx hx
-    exact hnew.elim ho (not_none_of_some hm)
+    rcases hrt with hr | hr | ⟨i, hi, hr⟩
+    · exact ho hr
+    · exact not_none_of_some hm hr
+    · exact h.more.dispatch.2.1 q (Ood.inScratch_regions hi (.inr hr)) hx
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hi := List.mem_range.mp hi
     rcases List.mem_cons.mp hr with rfl | hr

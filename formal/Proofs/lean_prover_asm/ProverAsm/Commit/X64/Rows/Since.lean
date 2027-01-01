@@ -73,12 +73,12 @@ theorem Since.back (h : Since rt S σ0 T pool wp cell sc m0 σ ls bs W m) (hsp :
   · exact hrt (.inr (.inl hq))
 
 /-- **Freed blocks that are the runtime's own at the entry need no mention**: their bytes were the runtime's or unmapped
-then, and none was live. -/
+then, and none was live but for a scratch's line. -/
 theorem unfree {freed : List (BitVec 64 × Nat)} (h : DispatchRt rt σ0 σ pool wp cell T sc freed ls m0 m)
-    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live) :
+    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live ∨ b ∈ sc.blocks T) :
     DispatchRt rt σ0 σ pool wp cell T sc [] ls m0 m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  refine ⟨h1, fun b hb0 hns _ => h2 b hb0 hns fun hf => hl b hf hb0, h3, h4,
+  refine ⟨h1, fun b hb0 hns _ => h2 b hb0 hns fun hf => (hl b hf).elim (fun h => h hb0) hns, h3, h4,
     fun i hi q hq => .inl ((h5 i hi q hq).elim id (hb q)),
     fun b hb1 hn q hq => .inl ((h6 b hb1 hn q hq).elim id (hb q)),
     fun q hq => ?_, h8⟩
@@ -99,7 +99,7 @@ theorem Since.step (h : Since rt S σ0 T pool wp cell sc m0 σ ls bs W m) (hrt :
     (hk : KeptOff (fun q => RtMem σ T ls m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem (fun q => DispatchMem S σ pool wp T { sc with lines := ls } m q ∨
       InRegions freed q ∨ W' q))
-    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live)
+    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live ∨ b ∈ sc.blocks T)
     (hn : NewLiveIn σ0 σ' T sc.lines ls' bs') :
     Since rt S σ0 T pool wp cell sc m0 σ' ls' bs' (fun q => W q ∨ W' q) m' := by
   have hrtD : ∀ {q}, RtMem σ0 T sc.lines m0.dmem q → DispatchMem S σ0 pool wp T sc m0 q := fun {q} hq => by
