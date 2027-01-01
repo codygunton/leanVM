@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Table.Prove.CutState
 import ProverAsm.Bus.X64.Kit
+import all ProverAsm.Contract.Bus.Lanes
 import ProverAsm.Heavy
 
 /-!
@@ -102,10 +103,7 @@ theorem FormAt.keep {b : TableBufs} {s : Summand} (h : FormAt d p b s) (hs : Sam
   exact ⟨usize_keep a1 (h2.part _ _ (by omega)), a2.keep (h2.part _ _ (by omega)), lin_keep a3 ((h4 g (by rw [h.groups.2]; exact hg)).head (by omega))⟩
 
 theorem x8_keep {v : Nat → E} (h : X8At d p v) (hs : Same d d' p 192) : X8At d' p v := by
-  obtain ⟨hx, hy⟩ := h
-  unfold X4At at hx hy
-  obtain ⟨x, h1, h2⟩ := hx
-  obtain ⟨y, h3, h4⟩ := hy
+  obtain ⟨⟨x, h1, h2⟩, y, h3, h4⟩ := h
   exact ⟨⟨x, h1.keep (by rw [regBytes_length]; exact hs.head (by omega)), h2⟩, y, h3.keep (by rw [regBytes_length]; exact hs.part _ _ (by omega)), h4⟩
 
 theorem StateAt.keep {w rows : Nat} {v : Option (BitVec 64 × Nat)} {X : Option State} (h : StateAt d p w rows v X) (hs : Same d d' p 24) (hb : ∀ b ∈ v, Same d d' b.1 (192 * b.2)) : StateAt d' p w rows v X := by
