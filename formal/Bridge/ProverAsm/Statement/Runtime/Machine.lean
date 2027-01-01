@@ -247,7 +247,8 @@ freed and the open call, meets `G`, and is
   claim may read unless the instruction only reads it; if it writes, no byte of the word is in a `Once` word on which a call is
   open, the claim's own call included (a write would lose the bit that a waiting caller sets, and nobody would wake it), or
 - after a call of `free` or `realloc`, which give a block back, or
-- after a call of the C library that uses the runtime's memory (`RtCallIn`), or
+- after a call of the C library that uses the runtime's memory (`RtCallIn`), or at a state in which that call ends the process, where the dispatch's claims may
+  stop (`stop`), or
 - at the entry of the closure of `Once::call`, which has set the word RUNNING (`OnceBeginIn`); a claim opens one call at a time, or
 - at the return of the open call, which has set the word COMPLETE (`OnceEndIn`), the word at a multiple of 4, as the futex wake of a waiting caller asks, or
 - at the return of a call of `Once::call` on a COMPLETE word (`OnceDoneIn`), or
@@ -261,18 +262,18 @@ The `Once` word is a shared word as an atomic instruction's: no other claim may 
 changed. A cut is no synchronization, and needs none: no footprints conflict in the state before the cut and in the state after it, and
 another claim's code runs in both of them. A caller that waits has begun no access that the
 machine records: `OnceDoneIn`, its only way on, asks the call's precondition (its stack, the GOT slots) when it returns. A plain access to a word that another claim may touch is never an end. -/
-def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (on : Option OnceRun)
-    (Rd Wr oR oW held Sh : BitVec 64 → Prop) (st : MachineState)
+def SegEnd [Host] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (on : Option OnceRun)
+    (Rd Wr oR oW held Sh : BitVec 64 → Prop) (stop : MachineState → Prop) (st : MachineState)
     (G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop) : Prop :=
   let word := fun (a : BitVec 64) ↦ ∀ q, InRange a 4 q → Sh q ∧ ¬ oW q
   let quiet := fun (a : BitVec 64) ↦ ∀ q, InRange a 4 q → ¬ oR q
   let closed := fun q ↦ (∀ a, held a → ¬ InRange a 4 q) ∧ ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q
   G (fun _ ↦ False) on st ∨
   (∃ a, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q) ∧ AtomicAt exe [a] st ∧
-    (((∀ q, InRange a.1 a.2 q → ¬ oR q ∧ closed q) ∧ step1 exe st (G (fun _ ↦ False) on)) ∨
+    (((∀ q, InRange a.1 a.2 q → ¬ oR q ∧ closed q) ∧ _root_.step1 exe st (G (fun _ ↦ False) on)) ∨
       step1In exe (fun q ↦ Rd q ∨ InRange a.1 a.2 q) Wr st (G (fun _ ↦ False) on))) ∨
   FreeIn rt Rd Wr st (fun fr ↦ G fr on) ∨ ReallocIn rt Rd Wr st (fun fr ↦ G fr on) ∨
-  RtCallIn rt tb Rd Wr st (G (fun _ ↦ False) on) ∨
+  RtCallIn rt tb Rd Wr st (fun st' ↦ stop st' ∨ G (fun _ ↦ False) on st') ∨
   (on = none ∧ word (reg st.data .rdi) ∧ quiet (reg st.data .rdi) ∧
     OnceBeginIn rt Rd Wr st fun o ↦ G (fun _ ↦ False) (some o)) ∨
   (∃ o, on = some o ∧ word (reg o.m .rdi) ∧ quiet (reg o.m .rdi) ∧ (reg o.m .rdi).toNat % 4 = 0 ∧ OnceEndIn Rd Wr o st (G (fun _ ↦ False) none)) ∨
@@ -312,7 +313,7 @@ structure Safe [Host] (D : Disp) (Post : Ghost → DataMem → Prop) {X : Type} 
   move : ∀ x C w r k, Inv x C → C.thr w = some r → r.left = k + 1 →
     Eventually (RunStepIn Host.exe D.rt (fp x C w).rd (fp x C w).wr)
       (fun st ↦ D.stop st ∨ SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs w) r.once (fp x C w).rd (fp x C w).wr (C.othRd (fp x C) w)
-        (C.othWr (fp x C) w) (C.held w) (C.Shared D) st fun fr on st' ↦ ∃ γ,
+        (C.othWr (fp x C) w) (C.held w) (C.Shared D) D.stop st fun fr on st' ↦ ∃ γ,
           GhostStep w C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
           ∀ C', C.Moved D w (some { r with left := k, st := st', once := on }) st'.data.dmem γ C.next C' →
             ∃ x', Inv x' C' ∧ ∀ v, v ≠ w → (∀ q, (fp x C v).rd q → (fp x' C' v).rd q) ∧
@@ -473,7 +474,7 @@ structure QuietWait [Kraken.Labels] (exe : Executable) (p : BitVec 64) (slot : B
         WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v ∨
           v < entryClosed ∧ WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 (entryClosed + v)
   ends : ∀ st, I st → AllLeft p st.data.dmem →
-    Eventually (step1 exe) (fun st' ↦ st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st
+    Eventually (_root_.step1 exe) (fun st' ↦ st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st
 
 /-- **The real memory `d` when the wait is over**, but for what the pool's threads wrote at a late start or while they waited (`Late`),
 `mem` the machine's at its END: without the claims' stacks at their places `stk`

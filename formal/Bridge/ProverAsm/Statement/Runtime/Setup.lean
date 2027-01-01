@@ -499,13 +499,13 @@ The first return is not asked for: where the code after the return address comes
 def ErrnoFrom [Host] (m : MachineData) (e : BitVec 64) : Prop :=
   Eventually (step1 Host.exe) (fun st ↦ BackFrom m st ∧ reg st.data .rax = e) ⟨m, Kraken.label! "__errno_location"⟩
 
-/-- **A request without an answer.** At `st` the machine enters one of `topoRequests`, and there is an execution from here in which
+/-- **A request without an answer.** At `st` the machine enters one of `topoRequests`, `syscall` only with the number of `getrandom` (318) or `statx` (332) in RDI, so that a wait on a futex is not meant, and there is an execution from here in which
 
 - no later place is a return of this call; or
 - after each place there is one more return to this address, at this RSP, with a result that asks for the same call again (`EINTR`, or `getrandom` with a count of `0`). So std makes the
   request again for ever. `errno` is read at the address that `__errno_location` returns if it is called in the place of this request. -/
 def Unanswered [Host] (st : MachineState) : Prop :=
-  ∃ l ∈ topoRequests, st.pc = Kraken.label! l ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧
+  ∃ l ∈ topoRequests, st.pc = Kraken.label! l ∧ (l = "syscall" → reg st.data .rdi = 318#64 ∨ reg st.data .rdi = 332#64) ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧
     ((∀ j, 0 < j → ¬ BackFrom st.data (t j)) ∨
       ∃ e, ErrnoFrom st.data e ∧ ∀ N, ∃ j, N ≤ j ∧ BackFrom st.data (t j) ∧ Hrk.Asks e l (t j).data)
 
@@ -583,8 +583,8 @@ the C library copies `.tdata` into a thread's block when it creates the thread),
 index in its `WORKER_ID` (`WorkerIdsSet`). The blocks it adds to the live ones
 come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
 
-Or it comes to one of six named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
-attributes; no thread id left; a new thread that could not make or set its key; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
+Or it comes to one of seven named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
+attributes; no thread id left; a new thread that could not make or set its key; no memory to record a destructor; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
 What follows is not stated here; by reading, none of them returns to the caller. The postcondition asks for `POOL`'s bytes, and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
 memory, nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return

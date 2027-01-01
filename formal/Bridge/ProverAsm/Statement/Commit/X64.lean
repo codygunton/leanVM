@@ -970,7 +970,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
     Eventually (SegStepIn exe (rt.at σ₀) (Rd c i σ m0 b s) (Wr c i σ m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
-        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
+        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ _root_.step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
   wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
     JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)

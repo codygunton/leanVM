@@ -543,14 +543,11 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 
 /-! ### A linearizable job's code, step by step -/
 
-/-- The address that the memory operand `e` of an instruction with address size `as` names, with the
-registers `regs`, the instruction spanning `p` (Kraken's `AddrExpr.interp`, zero-extended as Kraken's
-read-modify-writes take it). The operand is taken by pattern: if `AddrExpr` gets a field, Lean refuses this definition until it says what the field does to the address. -/
-def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
+/-- The linear address that the memory operand `e` of an instruction with address size `as` names, with the
+registers `regs` and the FS base `fs`, the instruction spanning `p` (Kraken's `MachineData.linear`, which also takes the operand's segment). -/
+def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) :
     BitVec 64 :=
-  letI : AddressSize := ⟨as⟩
-  match e with
-  | ⟨b, i, d⟩ => ((AddrExpr.mk b i d).interp regs p).zeroExtend 64
+  @MachineData.linear _ ⟨as⟩ { regs := regs, fsBase := fs } e p
 
 /-- **The atomic instruction forms**: the instruction `i`, spanning `p`, with the registers `regs`,
 accesses the word of `w` bytes at `a` as a whole, in one of the forms that x86-64 performs atomically:
@@ -558,12 +555,12 @@ a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, `lock cmpxchg`
 `compare_exchange` and each try of `fetch_min`'s loop, `lock inc`, `lock dec`), an `xchg` with a memory
 operand (`swap`, atomic without a prefix), or a `mov` load of the whole word into a register (an
 aligned load reads one write whole). The operand's width is the word's. -/
-def AtomicForm [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64)
+def AtomicForm [Kraken.Labels] (i : Instr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) (a : BitVec 64)
     (w : Nat) : Prop :=
   match i with
-  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.mov (.reg _) (.regOrMem (.mem e))) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.mov (.reg _) (.regOrMem (.mem e))) => ow.bytes = w ∧ operandAddr as e regs fs p = a
   | _ => False
 
 /-- The machine at `st`, running the laid out program `exe`, is about to run an atomic access
@@ -572,7 +569,7 @@ that instruction. -/
 def AtomicAt [Kraken.Labels] (exe : Executable) (L : List (BitVec 64 × Nat)) (st : MachineState) :
     Prop :=
   ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧
-    exe.addrOf k = st.pc ∧ ∃ a ∈ L, AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
+    exe.addrOf k = st.pc ∧ ∃ a ∈ L, AtomicForm i st.data.regs st.data.fsBase ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
 
 /-- The words `L` are naturally aligned words of 1, 2, 4 or 8 bytes, which x86-64 accesses whole. A
 job's atomic words may live in a block a claim allocates during the dispatch (the Merkle builder's
@@ -754,11 +751,12 @@ its code never runs as plain instructions: on a worker the host's code would ret
 `__cxa_thread_atexit_impl` (the tail call of `std`'s `register`), `posix_memalign` (the new line) and `free`
 (`FreeIn`, the old line), both in `finish_grow`. `__tls_get_addr` is here too: its contract (`TlsGetAddrSpec`)
 lets it change the runtime's memory, as for a block that the loader makes at the first use. Each is called at its entry as its runtime contract asks, and every
-return that the contract allows reaches `post`. Its stack and return address, and the caller's bytes that its
+return that the contract allows reaches `post`, and so does the state at which the C library ends the process (`LibAbort`) for `__cxa_thread_atexit_impl`, which ends there if the C library has no memory for
+the record (`DtorNoMemory`; the cause is not repeated here, as the call starts in a view of the memory). Its stack and return address, and the caller's bytes that its
 contract names (the 16-byte `tls_index`, the 8-byte `out`, the freed block), are within `Rd` and `Wr`; its
 accesses to the runtime's memory and to unmapped memory are the runtime's, as `calloc`'s (`CallocIn`, the last case). That
 a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/
-def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop)
+def RtCallIn [Host] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
@@ -772,7 +770,7 @@ def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 
     reg m .rdx = addrOf dsoHandleWordLabel ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      HoleKept m m') ∧ m'.df = false) m st' → post st') ∨
+      HoleKept m m') ∧ (reg m' .rax).setWidth 32 = 0#32 ∧ m'.df = false) m st' ∨ LibAbort st' → post st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st') ∨

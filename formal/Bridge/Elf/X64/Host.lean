@@ -1,5 +1,6 @@
 module
 
+public import Kraken.X64.FsBase
 public import Kraken.X64.OmniSemantics
 public import Bridge.Elf.Infix
 
@@ -64,6 +65,8 @@ public structure HostLib (p : Program) (l : Kraken.Layout p) where
   ans : MachineState → MachineState → Prop
   /-- The program has no code at an entry: what has bytes there is data, which the machine does not run. An import's label stands before the bytes of the library's section. -/
   off : ∀ k d, p[k]? = some d → 0 < l.size k → entry ((l.apply p).addrOf k) → IsData d
+  /-- An answer keeps the thread's FS base. -/
+  fs : ∀ s t, ans s t → t.data.fsBase = s.data.fsBase
 
 /-- **Each call of the library gives some answer**, if it does not return to an entry of the library. This is a fact on the real library, which an end theorem asks for: without it, a contract that no call
 can meet would be true. It is no field of `HostLib`, as no proof of the prover's code needs it, and the proof of a failure's cause uses a library that gives no answer where memory is full. -/
@@ -75,6 +78,7 @@ can meet would be true. It is no field of `HostLib`, as no proof of the prover's
   entry _ := False
   ans _ _ := False
   off _ _ _ _ h := h.elim
+  fs _ _ h := h.elim
 
 /-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/
 public class Host where
@@ -89,18 +93,40 @@ public class Host where
   library : HostLib prog layout
   /-- What a null answer to a request for memory proves. -/
   refuses : Prop := True
+  /-- The base of FS, the thread pointer, in the thread that runs the program. No default: a host made from another one must say that it keeps it. -/
+  tp : UInt64
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
 /-- The laid out program. -/
 @[expose] public def Host.exe [Host] : Executable := Host.prog.toExecutable
 
+/-- **A step of the program `exe` with the C library beside it**: at an entry of the library each of its answers, elsewhere the machine's. -/
+@[expose] public def Host.stepOn [Host] (exe : Executable) (s : MachineState) (Q : MachineState → Prop) : Prop :=
+  (Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → Q t) ∨ (¬ Host.library.entry s.pc ∧ _root_.step1 exe s Q)
+
+/-- A step of the host: its laid out program, with the C library beside it. -/
+public abbrev Host.step [Host] : MachineState → (MachineState → Prop) → Prop := Host.stepOn Host.exe
+
+/-- **A step of the host in the thread whose FS base is `Host.tp`**: as `Host.stepOn`, but it claims nothing of a state with another base. No instruction changes the base (Kraken's `step1_fsBase`) and no answer
+of the library does (`HostLib.fs`), so a run that starts with this base keeps it. In the namespaces below, `step1` is this one; Kraken's is `_root_.step1`. -/
+public abbrev NativeRustcX64.step1 [Host] (exe : Executable) (s : MachineState) (Q : MachineState → Prop) : Prop := s.data.fsBase = Host.tp → Host.stepOn exe s Q
+
+namespace ProverAsm export NativeRustcX64 (step1) end ProverAsm
+namespace ProverX64V3Clmul export NativeRustcX64 (step1) end ProverX64V3Clmul
+namespace NativeRustcVmX64 export NativeRustcX64 (step1) end NativeRustcVmX64
+namespace Deployment export NativeRustcX64 (step1) end Deployment
+namespace ProverEnd export NativeRustcX64 (step1) end ProverEnd
+namespace Frozen export NativeRustcX64 (step1) end Frozen
+namespace ProverFVDraft export NativeRustcX64 (step1) end ProverFVDraft
+namespace SphincsAsm export NativeRustcX64 (step1) end SphincsAsm
+namespace XmssAsm export NativeRustcX64 (step1) end XmssAsm
+namespace VmAsm export NativeRustcX64 (step1) end VmAsm
+namespace Wave0 export NativeRustcX64 (step1) end Wave0
+namespace NativeRustcProverX64 export NativeRustcX64 (step1) end NativeRustcProverX64
+
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k
-
-/-- **A step of the program with the C library beside it**: at an entry of the library each of its answers, elsewhere the machine's. -/
-@[expose] public def Host.step [Host] (s : MachineState) (Q : MachineState → Prop) : Prop :=
-  (Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → Q t) ∨ (¬ Host.library.entry s.pc ∧ step1 Host.exe s Q)
 
 public instance [Host] : Labels := Kraken.Executable.labels Host.exe
 
@@ -156,7 +182,7 @@ public theorem Host.eventually_of_interp {k : Nat} {d : Directive} {p : Program}
     (hdp : (d :: p).IsInfixAt Host.prog k) {post : @Post MachineState} {s : MachineData}
     (h : (d.interp s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post) :
-    Eventually (step1 Host.exe) post ⟨s, Host.addrOf k⟩ := by
+    Eventually (NativeRustcX64.step1 Host.exe) post ⟨s, Host.addrOf k⟩ := by
   have hd := hdp.cons.1
   have hsucc := Host.addrOf_succ hd
   match hsize : Host.layout.size k with
@@ -165,8 +191,30 @@ public theorem Host.eventually_of_interp {k : Nat} {d : Directive} {p : Program}
     have haddr : Host.addrOf (k + 1) = Host.addrOf k := by simpa [hsize] using hsucc
     simpa [haddr, inert_of_size_zero hd hsize _ ⟨_, _⟩ rfl, Kraken.Effects.All] using h
   | _ + 1 =>
-    refine .step _ post ?_ fun _ => .done _
-    unfold step1 Executable.step
+    have hz : 0 < Host.layout.size k := by rw [hsize]; exact Nat.succ_pos _
+    refine .step _ post (fun _ ↦ .inr ⟨fun he ↦ ?_, ?_⟩) fun _ => .done _
+    · -- At an entry of the library stands data, which does not run.
+      have hdt := Host.library.off k d hd hz he
+      unfold Kraken.Layout.size at hz
+      rw [hd] at hz
+      revert h hdt hz
+      cases d with
+      | byteArray b =>
+        intro h hz _
+        have hb : b.isEmpty = false := by
+          simp only [ByteArray.isEmpty, beq_eq_false_iff_ne, ne_eq]
+          exact Nat.ne_of_gt hz
+        simp only [Directive.interp, hb, Bool.false_eq_true, ↓reduceIte] at h
+        exact h.elim
+      | word n c =>
+        intro h hz _
+        have hb : (n == 0) = false := by
+          simp only [beq_eq_false_iff_ne, ne_eq]
+          exact Nat.ne_of_gt hz
+        simp only [Directive.interp, hb, Bool.false_eq_true, ↓reduceIte] at h
+        exact h.elim
+      | _ => exact fun _ _ h => h.elim
+    unfold _root_.step1 Executable.step
     dsimp only
     rw [show Host.exe = Host.prog.toExecutable from rfl,
       Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)

@@ -284,6 +284,7 @@ Each is a Rust function of type `!` or a C function that does not return (`abort
 process aborts, or the unwinding ends at the C entry point's error path). -/
 def stopEntries : List Label := [
     "abort",
+    "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal",
     "_Unwind_Resume",
     "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
     "_RNvCs5fGHjzWXRav_7___rustc18___rust_start_panic",
@@ -326,8 +327,10 @@ def stopEntries : List Label := [
     "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
 
-/-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). -/
+/-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). Std's `abort_internal` has the program's only call of the C library's `abort`, so a run of the
+program stops at `abort_internal` first. A run that is at `abort` with no such stop before it is one that the C library ended from its own code. -/
 def abortEntries : List Label := [
+    "abort", "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal",
     "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
     "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler", "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom", "_RNvNtCs8ZKwes1zzDd_3std7process5abort"]
 
@@ -339,6 +342,17 @@ def resumeUnwindLabel : Label := "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind"
 
 /-- The machine is at a stop entry. -/
 def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = Kraken.label! l
+
+/-- **The C library ends the process**: the machine is at `abort`. -/
+def LibAbort [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! "abort"
+
+/-- **What a linked instance owes for its library**: each function that the contracts name is an entry of it. That the program has no code there, `HostLib.off` says. -/
+def TextOk [Host] : Prop := ∀ l ∈ runtimeSyms, Host.library.entry (Kraken.label! l)
+
+/-- **A possible run from `a` to `b`**, calls of the library as one step each: each state before `b` can step, and the next one is among the results of its step, whatever the machine or the library leaves open. -/
+inductive Reaches [Host] : MachineState → MachineState → Prop
+  | refl (a : MachineState) : Reaches a a
+  | step {a b c : MachineState} : (∃ Q, Host.step a Q) → (∀ Q : MachineState → Prop, Host.step a Q → Q b) → Reaches b c → Reaches a c
 
 /-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with

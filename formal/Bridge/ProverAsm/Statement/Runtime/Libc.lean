@@ -126,19 +126,23 @@ def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- The word of the image's writable data that holds `__dso_handle`. `std`'s `register` passes its address to `__cxa_thread_atexit_impl`. -/
 def dsoHandleWordLabel : Label := "_rust_extern_with_linkage_68c81ae915296b05___dso_handle"
 
+/-- **A call of `__cxa_thread_atexit_impl` ends the process, as the C library has no memory for the destructor's record**: the call entered at `m` ends at `abort` (`LibAbort`), which is so only if a request for memory was refused
+(`Host.refuses`). Read in glibc 2.44: the function asks `calloc` for one record of 32 bytes; on `0` it calls `__libc_fatal`, which writes a message to `stderr` and calls `abort`. This is its only end that is no
+return. It is assumed that the system answers the write: if it does not, the call never returns and does not come to `abort`. -/
+def DtorNoMemory [Host] (m : MachineData) (st : MachineState) : Prop := LibAbort st ∧ Host.refuses ∧ Reaches ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ st
+
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack. RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
+stack, or the process ends at this call for want of memory (`DtorNoMemory`). RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
 follow a null pointer. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
-blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX (`0`,
-or an error that `register` ignores) is not stated.
+blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX is `0`.
 
-**It is assumed that the call returns.** If glibc has no memory for the record, it ends the process instead (`__libc_fatal`). The statements
-say nothing of such a run. -/
+It is assumed that the C library's lock on the list of loaded objects is released in the end by the thread that holds it. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      HoleKept m m') ∧ m'.df = false)
+  ∀ σ m, RtPre rt S σ m → CallRule m → reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧ HoleKept m st.data) ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧ st.data.df = false) ∨
+      DtorNoMemory m st) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩
 
 end
 
