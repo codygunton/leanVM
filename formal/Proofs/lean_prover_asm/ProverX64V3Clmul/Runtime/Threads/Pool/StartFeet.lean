@@ -20,7 +20,8 @@ dropped inside `pool()`, before the first dispatch, and `unpark` takes no clone)
 - `startKeeps_move`, `startR_move`: one move of another thread within a footprint keeps the start's bytes and the
   count, so meets `StartR`;
 - `start_foot`, `countOn_of_keeps`: a start within its footprint from its `Quiet`, the count from its bytes kept;
-- `StartRl`, `feet_starts`: the joint induction with the starting workers as a phase.
+- `StartRl`, `startRl_move`, `feet_starts`: the start's rely at one move from the mover's footprint; the joint
+  induction with the starting workers as a phase.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -205,6 +206,27 @@ theorem startR_mono {K K' : BitVec 64 → Prop} {tp : BitVec 64} {d d' : DataMem
     (hK : ∀ q, K q → K' q) : StartR K tp d d' :=
   ⟨fun q hq ↦ h.1 q (hK q hq), h.2⟩
 
+/-- **The start's rely at one move from the mover's footprint**: the mover within `Wf`, apart from the start's kept
+bytes `K`, its count `tp` and `Kb` (`hap`), the library owning none of them nor `DTORS` (`hlib`, K4), `DTORS`
+changing only from `0` (`hD`, K1) and mapped after (`hmap`, K2). -/
+theorem startRl_move (h0 : BufsOk (r.s 0)) {i m : Nat} (hthr : ((r.s 0).thr i).isSome) (hn : ¬ IS r i m)
+    {K Kb : BitVec 64 → Prop} {tp : BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop}
+    (hmv : r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (fun _ ↦ True))
+    (hap : ∀ j, j ≠ i → ∀ q, StartK K tp q ∨ Kb q → ¬ Wf j m q)
+    (hlib : ∀ q, (StartK K tp q ∨ Kb q) ∨ DtorsB q → ¬ Call.own (r.s (m + 1)).lib q)
+    (hD : DtorsOnce r i m) (hmap : DtorsMapped r i (m + 1)) :
+    StartRl K tp Kb ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+  -- the start's kept bytes at this move: `K` and `Kb`
+  have e1 : ∀ q, StartK (fun q ↦ K q ∨ Kb q) tp q → StartK K tp q ∨ Kb q :=
+    fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+  have e2 : ∀ q, StartK K tp q ∨ Kb q → StartK (fun q ↦ K q ∨ Kb q) tp q :=
+    fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+  have hM : StartMove r i (fun q ↦ K q ∨ Kb q) tp m :=
+    startMove_of_feet hmv (fun j hw q hq ↦ hap j hw q (e1 q hq)) fun q hq ↦ hlib q (hq.imp (e1 q) id)
+  have hthr' := thr_some_run r hthr m
+  have hk := startKeeps_move h0 hthr' hn hM
+  exact ⟨startR_mono (startR_move h0 hthr' hn hM hD hmap) fun _ h ↦ .inl h, fun q hq ↦ hk q (e2 q hq)⟩
+
 /-- **The joint induction with the workers' starts** (POOL-INV): every thread `j` is within its footprint
 `Wf j m` at every move (`FootAt`, reads not tracked). Phases:
 
@@ -251,19 +273,8 @@ theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Na
       exact (start_foot hq (hb0 j hs.1)).mono (hWs j m hs.1 hs.2) fun _ h ↦ h
     · exact hA j M (fun m' hm' hin' hn ↦ (hrely m' hm' (.inr hin') hn).2 hin') m hm hg (hin.resolve_left hs)
   · intro i m hg hin hn hmv
-    refine ⟨fun hs ↦ ?_, fun h' ↦ hB i m hg h' hn hmv⟩
-    -- the start's kept bytes at this move: `K i` and `Kb i m`
-    have e1 : ∀ q, StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q → StartK (K i) (tp i) q ∨ Kb i m q :=
-      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
-    have e2 : ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q :=
-      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
-    have hM : StartMove r i (fun q ↦ K i q ∨ Kb i m q) (tp i) m :=
-      startMove_of_feet hmv (fun j hw q hq ↦ hap i j m hs.1 hs.2 hw q (e1 q hq))
-        fun q hq ↦ hlib i m hs.1 hs.2 q (hq.imp (e1 q) id)
-    have hthr' := thr_some_run r (hthr i hs.1) m
-    have hk := startKeeps_move h0 hthr' hn hM
-    exact ⟨startR_mono (startR_move h0 hthr' hn hM (hD i m hs.1) (hmap i (m + 1) hs.1)) fun _ h ↦ .inl h,
-      fun q hq ↦ hk q (e2 q hq)⟩
+    exact ⟨fun hs ↦ startRl_move h0 (hthr i hs.1) hn hmv (hap i · m hs.1 hs.2) (hlib i m hs.1 hs.2) (hD i m hs.1)
+      (hmap i (m + 1) hs.1), fun h' ↦ hB i m hg h' hn hmv⟩
 
 end
 

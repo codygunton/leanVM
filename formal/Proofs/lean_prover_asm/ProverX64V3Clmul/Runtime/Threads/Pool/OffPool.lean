@@ -17,7 +17,7 @@ the bytes kept and what those paths may leave buffered:
   `CURRENT`, which the start writes but the parking path only loads, and `ParkHyp`'s conditions on `F` (`fF`, `curF`
   and the accesses' `AccOk`) are layout (from `ParkPool`);
 - `offHyp_of`: `OffHyp` at `F := OffFs p sp Bo`, the buffer at the run's start from an empty buffer;
-- `parkBack_of_off`: PoolJoins' `ParkBack` from `OffHyp`'s parking premise; `workerHyp_of`: `WorkerHyp` with
+- `parkBack_of_off`: PoolJoins' `ParkBack` from `OffHyp`'s parking premise; `DrainHyp`, `workerHyp_of`: `WorkerHyp` with
   `off := worker_off`;
 - `off_footAt`, `workers_hoff`: `workers_hC`'s `hoff`, the footprint on a path not walked: its writes and buffer
   from `OffHyp` within the frame and `Bo`; its reads are not tracked by the walks (`hrd`, open).
@@ -433,33 +433,43 @@ theorem parkBack_of_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56
     let ⟨hr, rt, cur, wp, off, Fp, HP, _, hG, _⟩ := H.park n₀ t₀ ht hpk hX
     ⟨hr, rt, cur, wp, off, Fp, HP, hG⟩
 
-/-- **`WorkerHyp`, assembled**: `off` is `worker_off`, the frame's facts and the words' `OffHyp`'s; `drain` keeping
-`CURRENT` and the count (`drainX`) is the site's. -/
+/-- **What a site's `drain` gives a worker of the pool** (`WorkerHyp`'s site clauses at every horizon): from each entry
+of `drain` by worker `i` from its loop, joined there, its buffer naming only its loop frame,
+- `drain`: `drain` safe (`drain_safe`) up to every moment `M` before the first stop entry of a worker, up to which
+  the pool's invariant holds and before which `drain` has not ended;
+- `drainW`, `drainX`: `drain`'s steps, until it has ended, keep the loop's two frame words of `WRegs` and the words
+  (`CURRENT` and the count, `XB cura cv`) on its view. -/
+structure DrainHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura cv : BitVec 64) (T i : Nat) : Prop where
+  drain : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → NoStopBefore r T M →
+    (∀ m, m < M → PoolAt r p T m) →
+    (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
+    ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M
+  drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
+    (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
+    ∀ q, FWordByte sp q →
+      ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q
+  drainX : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
+    (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
+    IS r i m →
+    Lift.Keeps (XB cura cv) ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)
+
+/-- **`WorkerHyp`, assembled**: `off` is `worker_off`, the frame's facts and the words' `OffHyp`'s; `drain`,
+`drainW` and `drainX` are the site's (`DrainHyp`), at the horizon `N`. -/
 theorem workerHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {T i N Ns : Nat}
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 cv i Bo F T N Ns)
     (apart : Apart (wframe sp) 80 p poolBytes)
     (mapE : ∀ m, Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
-    (drain : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-      AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-      BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → M ≤ N → NoStopBefore r T M →
-      (∀ m, m < M → PoolAt r p T m) →
-      (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
-      ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M)
-    (drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-      AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-      BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
-      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
-      ∀ q, FWordByte sp q →
-        ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q)
-    (drainX : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-      AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-      BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
-      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
-      IS r i m →
-      Lift.Keeps (XB cura cv) ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (lw : WordsOff r p i) :
+    (D : DrainHyp k r p sp cura cv T i) (lw : WordsOff r p i) :
     WorkerHyp k r p sp cura q56 cv T i N :=
-  ⟨H.nwF, apart, H.frame, H.mapF, H.mapG, mapE, drain, worker_off H, drainW, lw, H.xF, H.xown, H.kx, drainX⟩
+  ⟨H.nwF, apart, H.frame, H.mapF, H.mapG, mapE,
+    fun n t ht hr hd hj hb M h1 _ ↦ D.drain n t ht hr hd hj hb M h1, worker_off H, D.drainW, lw, H.xF, H.xown,
+    H.kx, D.drainX⟩
 
 /-! ## The footprint on a path not walked (`workers_hC`'s `hoff`) -/
 
