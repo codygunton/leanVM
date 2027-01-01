@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 /-!
 # The return of `leaf::prove_balance`: the walks (x86-64)
 
-From the return of the last `send` (directive 5925) to the function's. The code frees the share's two tables, moves the claims, the point and the forms to the result, frees the count side's weights, `w`, the three
+The check before the last scalar (directive 5907), and from the return of the last `send` (directive 5925) to the function's. The code frees the share's two tables, moves the claims, the point and the forms to the result, frees the count side's weights, `w`, the three
 layouts' offsets and the bytecode's columns, and restores the caller's registers. Each `free` is through its GOT slot, two of them by RBX.
 -/
 
@@ -35,6 +35,9 @@ def tmpl (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   labels := [(gotLabel "free", 1)]
   ro := [1]
   ret := ret
+
+/-- **The check that a slot is left**: RBP is the slots' number. -/
+def atT : Cut2 := tmpl 5907 [(.rbp, .var 19), (.r13, .var 20), (.r14, .var 21)] []
 
 /-- **The weights' buffer**, its capacity at `32`. -/
 def atW : Cut2 := tmpl 5925 [(.r13, .var 19), (.r14, .var 20)] [fw 32 (.var 21)] [] 5929
@@ -59,10 +62,11 @@ def atC : Cut2 := tmpl 5970 [] [fw 600 (.var 19)] [] 5973
 def atR : Cut2 := tmpl 5973 [] [fw 2408 (.var 19), fw 2416 (.var 20), fw 2424 (.var 21), fw 2432 (.var 22), fw 2440 (.var 23), fw 2448 (.var 24), fw 2456 (.var 25)]
 
 /-- The jumps of this stretch. -/
-def jt : List (Nat × Nat) := [(5926, 5929), (5931, 5934), (5957, 5960), (5962, 5965), (5967, 5970)]
+def jt : List (Nat × Nat) := [(5908, 6003), (5926, 5929), (5931, 5934), (5957, 5960), (5962, 5965), (5967, 5970)]
 
-def cuts : List Nat := [5929, 5934, 5954, 5956, 5960, 5965, 5970, 5973]
+def cuts : List Nat := [5909, 6003, 5929, 5934, 5954, 5956, 5960, 5965, 5970, 5973]
 
+sym_walk wT := run code jt cuts atT.i atT.S
 sym_walk wW := run code jt cuts atW.i atW.S
 sym_walk wS := run code jt cuts atS.i atS.S
 sym_walk wM := run code jt cuts atM.i atM.S

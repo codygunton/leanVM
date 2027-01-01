@@ -61,10 +61,10 @@ public section
 section
 variable {bs : List (BitVec 64 × Nat)}
 
-/-- The claims go over a step that leaves their header and their blocks. -/
-theorem ClaimsAt.keep {d d' : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : List ColumnClaim} (h : ClaimsAt d p B cs) (he : Eqs d d' p 24) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks cs, b ∈ bs) : ClaimsAt d' p B cs := by
+/-- The claims go over a step that leaves their blocks, if the header is at `p'` then. -/
+theorem ClaimsAt.moved {d d' : DataMem} {p p' : BitVec 64} {B : ClaimBufs} {cs : List ColumnClaim} (h : ClaimsAt d p B cs) (he : VecOf d' p' B.buf cs.length) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks cs, b ∈ bs) : ClaimsAt d' p' B cs := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨h1.keep he, h2, fun i hi ↦ ?_⟩
+  refine ⟨he, h2, fun i hi ↦ ?_⟩
   obtain ⟨g1, g2, g3, g4⟩ := h3 i hi
   have hbuf : Held bs B.buf.1 (56 * B.buf.2) := held_vb (fun b hx ↦ hb b (List.mem_append_left _ hx)) le_rfl
   have hle : 56 * i + 56 ≤ 56 * B.buf.2 := by have := h1.le; omega
@@ -73,10 +73,13 @@ theorem ClaimsAt.keep {d d' : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : Lis
     rw [List.getD_eq_getElem _ _ hi]; exact hx⟩))) le_rfl
   refine ⟨g1.keep (hq.mono (by omega)), (Eqs.ofOwn ho hp).es g2, (hq.sub (o := 24) (k := 8) (by omega)).usize g3, (hq.sub (o := 32) (k := 24) (by omega)).bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes _)) g4⟩
 
+theorem ClaimsAt.keep {d d' : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : List ColumnClaim} (h : ClaimsAt d p B cs) (he : Eqs d d' p 24) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks cs, b ∈ bs) : ClaimsAt d' p B cs :=
+  h.moved (h.1.keep he) ho hb
+
 /-- The forms too. -/
-theorem FormsAt.keep {d d' : DataMem} {p : BitVec 64} {B : FormBufs} {fs : Array BusForm} (h : FormsAt d p B fs) (he : Eqs d d' p 24) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks, b ∈ bs) : FormsAt d' p B fs := by
+theorem FormsAt.moved {d d' : DataMem} {p p' : BitVec 64} {B : FormBufs} {fs : Array BusForm} (h : FormsAt d p B fs) (he : VecOf d' p' (B.buf, 6) 6) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks, b ∈ bs) : FormsAt d' p' B fs := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨h1.keep he, h2, h3, fun t ht ↦ ?_⟩
+  refine ⟨he, h2, h3, fun t ht ↦ ?_⟩
   obtain ⟨g1, g2, g3, g4, g5⟩ := h4 t ht
   have hbuf : Held bs B.buf 432 := .inr ⟨_, hb _ List.mem_cons_self, rfl, le_rfl⟩
   have hq := (Eqs.ofOwn ho hbuf).sub (o := 72 * t) (k := 72) (by omega)
@@ -87,6 +90,9 @@ theorem FormsAt.keep {d d' : DataMem} {p : BitVec 64} {B : FormBufs} {fs : Array
   refine ⟨g1.keep (hq.mono (by omega)), (Eqs.ofOwn ho hc).es g2, g3.keep (hq.sub (o := 24) (k := 24) (by omega)), ⟨g4.1, fun i hi ↦ ?_⟩, (hq.sub (o := 48) (k := 24) (by omega)).bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes _)) g5⟩
   obtain ⟨f1, f2, f3⟩ := g4.2 i hi
   exact ⟨(hpe.sub (o := 40 * i) (k := 8) (by omega)).usize f1, (hpe.sub (o := 40 * i + 8) (k := 8) (by omega)).usize f2, (hpe.sub (o := 40 * i + 16) (k := 24) (by omega)).bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes _)) f3⟩
+
+theorem FormsAt.keep {d d' : DataMem} {p : BitVec 64} {B : FormBufs} {fs : Array BusForm} (h : FormsAt d p B fs) (he : Eqs d d' p 24) (ho : OwnSame bs d d') (hb : ∀ b ∈ B.blocks, b ∈ bs) : FormsAt d' p B fs :=
+  h.moved (h.1.keep he) ho hb
 
 end
 

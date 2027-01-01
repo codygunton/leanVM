@@ -140,37 +140,48 @@ theorem Body.dispatch (hE : AtEntry c) (h : Body c σ' lines own δ m) (hSr : Sr
     Body c σ'' lines'' own' δ' m' :=
   ⟨h.call.dispatch hE.home (by omega) hSr hD hK hold hs hW hsp hdf how hn, holeKept_trans h.hole hh⟩
 
-/-- **The runtime as the rows say it**, with the proof's block as the one that the call may take: the `ProverState`'s other blocks are held, so nothing of them went to the runtime or to a new block. -/
-theorem Body.runProof (hE : AtEntry c) (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
-    DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc c.a.ps.proofBlock lines c.m0 m := by
-  obtain ⟨freed, hf, hD, -⟩ := h.call.run
-  have key : ∀ q, InRegions freed q → InRegions c.a.ps.proofBlock q ∨ ∃ b ∈ own, b ∈ freed ∧ InRange b.1 b.2 q := fun q ⟨b, hb, hq⟩ ↦ (ho b (hf b hb)).imp (fun h' ↦ ⟨b, h', hq⟩) fun h' ↦ ⟨b, h', hb, hq⟩
-  have la := h.call.la
+section
+variable {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks P : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 : MachineData} {f : Nat}
+
+/-- **The runtime as the rows say it**, where the call gave away only the blocks `P`: the other blocks that it took are held, so nothing of them went to the runtime or to a new block. -/
+theorem run_taken (hlive : ∀ b ∈ blocks, b ∈ σ.live) (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own m) (ho : ∀ b ∈ blocks, b ∈ P ∨ b ∈ own) : DispatchRt rt σ σ' pool wp cell T sc P lines m0 m := by
+  obtain ⟨freed, hf, hD, -⟩ := h.run
+  have key : ∀ q, InRegions freed q → InRegions P q ∨ ∃ b ∈ own, b ∈ freed ∧ InRange b.1 b.2 q := fun q ⟨b, hb, hq⟩ ↦ (ho b (hf b hb)).imp (fun h' ↦ ⟨b, h', hq⟩) fun h' ↦ ⟨b, h', hb, hq⟩
+  have la := h.la
   refine ⟨hD.1, fun b hb hn hp ↦ ?_, hD.2.2.1, hD.2.2.2.1, fun i hi q hq ↦ ?_, fun b hb hn q hq ↦ ?_, fun q hq ↦ ?_, hD.2.2.2.2.2.2.2⟩
   · by_cases hbf : b ∈ freed
-    · exact h.call.own.live b ((ho b (hf b hbf)).resolve_left hp)
+    · exact h.own.live b ((ho b (hf b hbf)).resolve_left hp)
     · exact hD.2.1 b hb hn hbf
-  · refine (hD.2.2.2.2.1 i hi q hq).imp_right fun hx ↦ (key q hx).elim id fun ⟨b, hb, _, hin⟩ ↦ absurd hq (h.call.own_line hb hin hi)
-  · refine (hD.2.2.2.2.2.1 b hb hn q hq).imp_right fun hx ↦ (key q hx).elim id fun ⟨b', hb', hf', hin⟩ ↦ absurd (hE.home.live b' (hf b' hf')) ?_
-    rw [← live_eq la hb (h.call.own.live b' hb') hq hin]
+  · refine (hD.2.2.2.2.1 i hi q hq).imp_right fun hx ↦ (key q hx).elim id fun ⟨b, hb, _, hin⟩ ↦ absurd hq (h.own_line hb hin hi)
+  · refine (hD.2.2.2.2.2.1 b hb hn q hq).imp_right fun hx ↦ (key q hx).elim id fun ⟨b', hb', hf', hin⟩ ↦ absurd (hlive b' (hf b' hf')) ?_
+    rw [← live_eq la hb (h.own.live b' hb') hq hin]
     exact hn
   · rcases hD.2.2.2.2.2.2.1 q hq with hx | hx | hx
     · exact .inl hx
     · exact .inr (.inl hx)
     · rcases inRegions_app.mp hx with hx | hx
-      · refine (key q hx).elim (fun hx ↦ .inr (.inr (inRegions_app.mpr (.inl hx)))) fun ⟨b, hb, _, hin⟩ ↦ absurd hq (live_byte la (h.call.own.live b hb) hin).2
+      · refine (key q hx).elim (fun hx ↦ .inr (.inr (inRegions_app.mpr (.inl hx)))) fun ⟨b, hb, _, hin⟩ ↦ absurd hq (live_byte la (h.own.live b hb) hin).2
       · exact .inr (.inr (inRegions_app.mpr (.inr hx)))
 
-/-- **What was data memory still is**, as the rows say it: of the `ProverState`'s blocks only the proof's can have gone. -/
-theorem Body.keptProof (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
-    KeptOff (fun q ↦ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions c.a.ps.proofBlock q) c.m0.dmem m.dmem := fun q hq hm ↦ by
-  obtain ⟨freed, hf, -, hK⟩ := h.call.run
+/-- **What was data memory still is**, as the rows say it: of the blocks that the call took only those of `P` can have gone. -/
+theorem kept_taken (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own m) (ho : ∀ b ∈ blocks, b ∈ P ∨ b ∈ own) : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions P q) m0.dmem m.dmem := fun q hq hm ↦ by
+  obtain ⟨freed, hf, -, hK⟩ := h.run
   by_cases hx : InRegions freed q
   · obtain ⟨b, hb, hin⟩ := hx
     rcases ho b (hf b hb) with h' | h'
     · exact absurd (.inr ⟨b, h', hin⟩) hq
-    · exact (live_byte h.call.la (h.call.own.live b h') hin).1
+    · exact (live_byte h.la (h.own.live b h') hin).1
   · exact hK q (fun h' ↦ h'.elim (fun h' ↦ hq (.inl h')) hx) hm
+
+end
+
+/-- `run_taken` with the proof's block as the one that the call may take. -/
+theorem Body.runProof (hE : AtEntry c) (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
+    DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc c.a.ps.proofBlock lines c.m0 m := run_taken hE.home.live h.call ho
+
+/-- `kept_taken` with the proof's block. -/
+theorem Body.keptProof (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
+    KeptOff (fun q ↦ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions c.a.ps.proofBlock q) c.m0.dmem m.dmem := kept_taken h.call ho
 
 #guard_axioms AtEntry.home
 #guard_axioms AtEntry.args

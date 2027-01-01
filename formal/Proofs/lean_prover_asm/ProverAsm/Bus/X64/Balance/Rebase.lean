@@ -17,7 +17,7 @@ the run is as good from another entry: `m0` with the bytes that the body writes 
 
 namespace ProverAsm.Bus.X64.Balance.Rebase
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Statement.Whir (proverStateBytes)
 open ProverAsm.Whir.Rec.Kit
 
@@ -48,7 +48,7 @@ theorem isNone_back (hk : Kept m0.dmem d) (h : (d.get? q).isNone) : (m0.dmem.get
 /-- **Another entry** runs to the same runtime and pool. -/
 theorem run_onto (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hW : ∀ q, W q → Idle S σ T pool wp tb cell sc blocks ps m0 q) (hs : SameOutside m0.dmem d W) (hk : Kept m0.dmem d) :
     DispatchRt rt σ σ pool wp cell T sc [] sc.lines m0 { m0 with dmem := d } := by
-  have hrt : RtAt rt σ d := ProverX64V3Clmul.Runtime.RtAt.of_same ⟨H.rt.2.1, H.rt.2.2.1, H.rt.2.2.2.2.1⟩ hk hs (fun q hq ho ↦ (hW q hq).still.1 (.inl ho)) fun l hl i hi hq ↦ (hW _ hq).got l hl i hi rfl
+  have hrt : rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d := ProverX64V3Clmul.Runtime.RtAt.of_same ⟨H.rt.2.1, H.rt.2.2.1, H.rt.2.2.2.2.1⟩ hk hs (fun q hq ho ↦ (hW q hq).still.1 (.inl ho)) fun l hl i hi hq ↦ (hW _ hq).got l hl i hi rfl
   exact DispatchRt.of_agree hrt H.ready ⟨rfl, rfl⟩ (fun q _ hq ↦ hk q hq) (fun q hq _ ↦ hs q fun hx ↦ (hW q hx).still.2.1 (hq.elim .inl fun h ↦ .inr (.inr h))) rfl (fun q hq ↦ .inl hq)
     fun q ⟨i, _, hi, hin⟩ ↦ hs q fun hx ↦ (hW q hx).still.2.1 (.inr (.inl (.inl ⟨i, hi, .inr hin⟩)))
 
