@@ -91,7 +91,6 @@ structure PacketCall.Legal (c : PacketCall) : Prop where
   walkStack : c.b.rt.budget + 6128 ≤ c.Sc
   workerStack : c.Sc + SegRun.workerFrame ≤ c.Sw
   onceStack : c.Sc + SegRun.workerFrame + drainFrame + 232 ≤ c.S + WalkMem.walkFrame
-  rule : CallRule c.b.m0
   call : LegalCall c.b c.x c.R c.tb (c.tb + addrOf workerIdDtpoffLabel) c.off c.M c.t
   keptOff : ∀ q, c.M q → ¬ InRegions ProverX64V3Clmul.Execute.ExecOnce.execOnly.readOnly q
   valid : ProverAsm.Statement.ValidInput c.x
@@ -196,7 +195,7 @@ theorem packetEach_of (hfront : FrontNamed) (hbuild : BuildNamed) (hrefused : Re
     · exact ⟨i, .inr h⟩
   obtain ⟨szs, secs, sp, sq, sv, hsecs⟩ := L.secs
   rcases prove_to_buildEnd_each (C₀ := noRun (Block := Unit)) (md := .alloc) L.fits L.listed L.more L.shim L.body L.once L.run L.walk L.link hsecs L.execLink L.execOnly L.tables L.library
-    L.profile L.walkStack L.workerStack L.onceStack L.rule L.call L.keptOff L.valid L.rate L.halts c.Rp L.replay L.witness hr.trace hr.start hr.random L.mask with
+    L.profile L.walkStack L.workerStack L.onceStack ⟨L.call.hyp.align, L.call.hyp.df⟩ L.call L.keptOff L.valid L.rate L.halts c.Rp L.replay L.witness hr.trace hr.start hr.random L.mask with
     ⟨i, σ, T, pool, wp, sc, msg, p, len, w, hb⟩ | h
   · exact ⟨i, .inl ⟨σ, T, pool, wp, sc, msg, p, len, w, hb⟩⟩
   cases h with
