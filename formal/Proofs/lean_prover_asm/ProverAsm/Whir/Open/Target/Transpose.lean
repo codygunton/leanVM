@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.Open.Target.Middle
 public import ProverAsm.Whir.Open.Target.Loops
+import all ProverAsm.Whir.Open.Target.Loops
 import ProverAsm.Whir.X64.FoldRows.Body
 import ProverAsm.Model.RingSwitch.Bits
 import ProverAsm.Heavy

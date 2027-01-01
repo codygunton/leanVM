@@ -29,7 +29,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **What the stretch is given**: the placed code, the call's entry, and the callees' contracts, each with its stack. -/
+/-- **What the stretch is given**: the placed code, the call's entry, and the callees' contracts, each with its stack. The conditions are not shown together: no state that has them all, `OpenImage` among them, is given. -/
 structure RingEnv [Host] (rt : Runtime) (S Sr : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (k : Nat) : Prop where
   placed : Placed code k
   pre : OpenPre rt S σ T pool wp tb cell sc a m0

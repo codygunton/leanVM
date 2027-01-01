@@ -95,7 +95,8 @@ theorem rings_at (B : Base a m0 pt ct pw d1) (b : Bag' [] openFrame σ' own (bat
 theorem env_of (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hn : a.rest.length + 1 ≤ maxStackedClaims)
     {off : Nat} (hc : Contracts rt Sr tb cell off) (hSr : Sr + 8 + openFrame ≤ S) (hDS : duplexStack + 8 + openFrame ≤ S) (hDup : DuplexSpec) (hPow : PowersSpec rt Sr) (hsp : ∃ ks, Placed ProverX64V3Clmul.Runtime.EnteredSpanDrop.code ks) : Env' := by
   obtain ⟨-, -, c1, c2, c3, -, c4, -, c5, -, c6, -⟩ := hc
-  exact ⟨hp, hE, hI, htb, hn, by omega, by omega, c1, c2, c3, c4, c5, c6, hDup, hPow, hsp⟩
+  have swap : ∀ {x f : Nat}, x + 8 + f ≤ S → x + (f + 8) ≤ S := fun {x f} h ↦ by rwa [Nat.add_assoc, Nat.add_comm 8 f] at h
+  exact ⟨hp, hE, hI, htb, hn, swap hSr, swap hDS, c1, c2, c3, c4, c5, c6, hDup, hPow, hsp⟩
 
 /-- **From 1627 to 2271**, or a refused allocation. The environment `RingEnv` and the cut `AtBatch` are not shown together: no state that has them both is given. -/
 theorem batch_rings (E : Env') (h : AtBatch rt S σ T pool wp tb cell sc a m0 σ' st.data sb pt cb ct) (hpc : st.pc = Host.addrOf (k + 1627)) (hr : Reaches s0 st) (calls : List LibSite) :

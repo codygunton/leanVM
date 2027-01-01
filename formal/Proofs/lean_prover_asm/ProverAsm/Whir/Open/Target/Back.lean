@@ -2,6 +2,10 @@ module
 
 public import ProverAsm.Whir.Open.Target.Others
 public import ProverAsm.Contract.Whir.OpenTerms
+public import ProverAsm.Whir.Open.Target.Walks
+public import ProverAsm.Whir.Open.Target.More
+import all ProverAsm.Whir.Open.Target.Walks
+import all ProverAsm.Whir.Open.Target.More
 import ProverAsm.Whir.Open.Calls.Args
 import ProverAsm.Model.Whir.StackOpen.OpenEq
 import ProverAsm.Whir.X64.FoldRows.Body

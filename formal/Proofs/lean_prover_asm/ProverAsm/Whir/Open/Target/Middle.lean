@@ -1,6 +1,10 @@
 module
 
 public import ProverAsm.Whir.Open.Target.Front
+public import ProverAsm.Whir.Open.Target.Walks
+public import ProverAsm.Whir.Open.Target.More
+import all ProverAsm.Whir.Open.Target.Walks
+import all ProverAsm.Whir.Open.Target.More
 import ProverAsm.Whir.X64.FoldRows.Body
 import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Values
 import ProverAsm.Bus.X64.LayoutTables.Kit
@@ -129,7 +133,7 @@ theorem to_block (E : Env') (b : Bag' [(13400, 4608)] openFrame σ' own s ((344,
     have := of_decide_eq_true hc
     omega
   obtain ⟨b1, f1, o1⟩ := b.leaf (ws' := (344, a.rest.length + 1) :: (352, pw.toNat) :: (440, 2) :: baseW a) (fs' := [(13400, 4608)]) (f' := openFrame + 8) E (Nat.le_refl 16) T4 hl1
-    [(0, 0, 8), (0, 48, 72), (0, 88, 112), (0, 152, 160), (0, 176, 184), (0, 232, 240)] (o := 0) (wo := [344, 352, 440, 16, 72, 216, 256, 280, 336, 18064, 128, 272])
+    [(0, 0, 8), (0, 48, 80), (0, 88, 112), (0, 152, 160), (0, 176, 184), (0, 232, 240)] (o := 0) (wo := [344, 352, 440, 16, 72, 216, 256, 280, 336, 18064, 128, 272])
     (by unfold startW; sub_words) (fun _ h ↦ h) rfl (by decide +kernel)
   have b1' : Bag' [(13400, 4608)] (openFrame + 8) σ' own s (blkW a sb cb pw) s1.data := by
     have w40 : OfrWord m0 40 4656 s1.data := leaf_ofr T4 hl1 40 (.lit 4656) (by decide +kernel) rfl rfl

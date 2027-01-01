@@ -1,6 +1,10 @@
 module
 
 public import ProverAsm.Whir.Open.Target.Done
+public import ProverAsm.Whir.Open.Target.More
+public import ProverAsm.Whir.Open.Target.Loops
+import all ProverAsm.Whir.Open.Target.More
+import all ProverAsm.Whir.Open.Target.Loops
 import ProverAsm.Whir.Open.Calls.Args
 import ProverAsm.Whir.X64.FoldRows.Body
 import ProverAsm.Whir.X64.FoldRows.Prologue

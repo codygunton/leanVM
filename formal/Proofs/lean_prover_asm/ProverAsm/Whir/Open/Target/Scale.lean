@@ -2,6 +2,10 @@ module
 
 public import ProverAsm.Whir.Open.Target.Transpose
 public import ProverAsm.Whir.X64.Ring.Loops
+public import ProverAsm.Whir.Open.Target.Walks
+public import ProverAsm.Whir.Open.Target.Loops
+import all ProverAsm.Whir.Open.Target.Walks
+import all ProverAsm.Whir.Open.Target.Loops
 import ProverAsm.Whir.X64.Ring.Phi
 import ProverAsm.Bus.X64.TableInputs.Powers
 import ProverAsm.Bus.X64.LayoutTables.Kit

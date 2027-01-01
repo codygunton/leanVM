@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Whir.Open.Target.Bag
 public import ProverAsm.Whir.Open.Target.More
+public import ProverAsm.Whir.Open.Target.Walks
+import all ProverAsm.Whir.Open.Target.Walks
 import ProverAsm.Whir.X64.FoldRows.Body
 import ProverAsm.Transcript.X64Tier.Draw
 import ProverAsm.Bus.X64.Kit

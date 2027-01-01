@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Whir.Open.Target.Scale
+public import ProverAsm.Whir.Open.Target.Walks
+import all ProverAsm.Whir.Open.Target.Walks
 import ProverAsm.Whir.X64.FoldRows.Body
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Runtime.Mono
