@@ -163,7 +163,7 @@ theorem ret_scratchRet (P : MuAtPre rt S σ s m0) {j : Nat} (hj : j < 8) :
 theorem to_mid (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp)
     (hmal : MallocSpec rt S) (P : MuAtPre rt S σ s m0) {R : MachineState → Prop}
-    (hstop : ∀ st, ProverAsm.Statement.AtAllocFailure st → R st)
+    (hstop : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → R st)
     (cont : ∀ st buf σc, AtSums k rt S σ s m0 buf σc st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! muAtLabel⟩ := by
   rw [show muAtLabel = entryLabel from rfl, hp.label entry_at,
@@ -240,7 +240,7 @@ theorem to_mid (hp : Placed code k) {kp : Nat}
     · rw [hrdi1]; exact area_apart_fa P P.spill (by decide) (by decide)
   have hpc1' : pc1 = Kraken.Labels.label! ProverX64V3Clmul.Field.FieldPowers.entryLabel := hpc1
   subst hpc1'
-  refine Eventually.bind (powers_spec hpp hmal σ s d1 hpre) fun st2 h ↦ ?_
+  refine Eventually.bind (powers_abort hpp hmal σ s d1 hpre) fun st2 h ↦ ?_
   rcases h with ⟨hpc2, hrsp2, hpost⟩ | hst
   · obtain ⟨σ2, buf, hf12, h0, h8, h16, hel, hc⟩ := powers_frame hpre hpost
     have hsv := hpost.1.regs
