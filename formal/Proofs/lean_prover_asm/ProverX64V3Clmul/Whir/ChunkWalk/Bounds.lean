@@ -17,6 +17,7 @@ The ghosts are the same in every job: `24` the width, `25` the length, `50` the 
 namespace ProverX64V3Clmul.Whir.ChunkWalk
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.Whir.Chunks
+open ProverAsm.Statement.Commit (KsAt)
 
 @[expose] public section
 
@@ -170,6 +171,20 @@ theorem rdReg_of {x : Ctx} {b : BitVec 64} {n : Nat} (hN : NoWrap b n) (hn : 0 <
 
 /-! ## Mapped bytes -/
 
+/-- The bytes of an array of words. -/
+theorem ks_length (xs : List LeanVM.Parameters.K) : (xs.flatMap LeanVM.Parameters.K.toBytes).length = 8 * xs.length := by
+  simp [List.length_flatMap, length_kBytes, Nat.mul_comm]
+
+/-- An array of words whose bytes did not change. -/
+theorem ks_agree {d d' : DataMem} {a : BitVec 64} {xs : List LeanVM.Parameters.K} (hr : ∀ p, InRange a (8 * xs.length) p → d'.get? p = d.get? p) (h : KsAt d a xs) :
+    KsAt d' a xs := by
+  have hN := h.1
+  simp only [NoWrap] at hN
+  refine ⟨h.1, fun i hi ↦ ?_⟩
+  have hl := ks_length xs
+  rw [hr _ (by rw [InRange, toNat_add_ofNat_sub a (by omega)]; omega)]; exact h.2 i hi
+
+/-- A byte of a word. -/
 theorem mapped_word {d : DataMem} {a q : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (hq : InRange a 8 q) : (d.get? q).isSome := by
   have := h.1 _ hq
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
