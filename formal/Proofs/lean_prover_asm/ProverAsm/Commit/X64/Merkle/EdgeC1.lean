@@ -352,8 +352,8 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         have := hc.1
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
-    exact (alloc_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.1, .inl ⟨hcal0.1.1 h43', h.2⟩⟩
+    exact (fail_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.atStop, .inl ⟨hcal0.1.1 h43', h⟩⟩
 
 end
 

@@ -119,6 +119,13 @@ theorem PM.of_low {rt : Runtime} {F : Prop} {σ0 : RtState} {T : Nat} {pool wp c
   · rw [he 42 (by omega), he 38 (by omega)]
     exact h6
 
+/-- `PM` with why a null block. -/
+theorem PM.full {rt : Runtime} {F F' : Prop} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {lanes : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} (h : PM rt F σ0 T pool wp cell sc lanes m0 g d)
+    (hF : g 42 = 0#64 → F') : PM rt F' σ0 T pool wp cell sc lanes m0 g d :=
+  let ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, _, h10⟩ := h
+  ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, hF, h10⟩
+
 /-- **The facts at `cL`**, the windows' loop head, `J` what the Merkle builder is after `w` windows: `PM`'s
 facts but the builder's, the buffer handed out (ghost 42), a window's rows `2^(N - b)` (47), the windows left
 `w` (48) from `1` to `2^b`, the flag's byte (49) the flag, RBP's low byte (46) whether the window has `2^23`
@@ -364,16 +371,21 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
-/-- **From `cP`**: the size checks' stops, and `malloc` of the window's bytes to `cM` with `PM` (`Sr + 8 ≤ S`
-bytes of stack for `malloc`). -/
-theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hSr : Sr + 8 ≤ S) (hmal : ∀ b ≤ 1, MallocTo rt rt' F Sr (8 * winWords m0 b)) {g : Nat → BitVec 64}
-      {st : MachineState}
+/-- **From `cP`, the window's `malloc` a parameter**: `malloc` runs from the call at 3496 to its return, with one more fact
+`X` of the two states, or stops (`Stp`). At `cM` the fact holds between the call `c`, which returns to `cM`, and the return. The size
+checks stop only for sizes that are not `Sized`. -/
+theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → Prop} {X : MachineData → MachineData → Prop}
+    (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (hz : ∀ s, AtStop s → ¬ Sized m0 → Stp s)
+    (hmal : ∀ b ≤ 1, ∀ (σ : RtState) (m : MachineData), (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧
+      retOf m = Host.addrOf (k + cM.i) → Eventually (step1 Host.exe) (fun s => (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+        ((∃ σ', Allocated rt' Sr σ σ' m s.data (reg s.data .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+          s.data.df = false) ∧ X m s.data) ∨ Stp s) ⟨m, Kraken.label! "malloc"⟩) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
-      (PM rt' F σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
+      (fun g d => PM rt' True σ0 T pool wp cell sc lanes m0 g d ∧ ∃ c, retOf c = Host.addrOf (k + cM.i) ∧ X c d ∧ g 42 = reg d .rax)
+        g' s (rtRel σ0.own)) ∨ Stp s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   obtain ⟨⟨⟨hdf, hG, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap⟩, v34⟩, v44, hfl⟩ := hA.p
   have hS8 : 8 ≤ S := by omega
@@ -400,7 +412,7 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
     ⟨fun s hs => (hdead hs.2.1.2.1 hs.2.1.2.2.1).elim, fun s hs => (hdead hs.2.1.2.2.1 hs.2.1.2.2.2.1).elim,
       fun s hs => (hdead hs.2.1.2.2.2.1 hs.2.1.2.2.2.2.1).elim,
       fun s hs => (hdead hs.2.1.2.2.2.1 hs.2.1.2.2.2.2.1).elim, fun s ⟨hm, hc, hpc⟩ => ?_,
-      fun s hs => (stop_leaf hp hA rfl hs.1 r5 (by decide) hs.2.2).mono fun _ h' => .inr ⟨h', .inr fun hz => ?_⟩,
+      fun s hs => (stop_leaf hp hA rfl hs.1 r5 (by decide) hs.2.2).mono fun _ h' => .inr (hz _ h' fun hz => ?_),
         trivial⟩
   rotate_left
   · -- the window's bytes above `isize::MAX`
@@ -435,9 +447,13 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
   have hn1 : NttKe σ0 m0 ev tb σ s.data := hnk.same h hS8 hrt hk0 (Kept.off hkw) (fun _ h => h) hs1
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
-  refine (At2.call (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone) hA hm hpc
-    (hmal b hble σ) ⟨hpre, hrdi, ProverAsm.Runtime.CallRule.of (rsp_call h hrsp) (hm.df.trans hdf)⟩ rfl hok fun st2 hq => ?_).mono fun _ h => .inl ⟨_, h⟩
-  obtain ⟨⟨⟨σ', hpost, hal⟩, hfull⟩, hdf2⟩ := hq
+  refine (At2.callS (Stp := Stp) (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone)
+    (Pc := fun m => (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧ retOf m = Host.addrOf (k + cM.i))
+    (Qc := fun m m' => ((∃ σ', Allocated rt' Sr σ σ' m m' (reg m' .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+      m'.df = false) ∧ X m m') hA hm hpc
+    (hmal b hble σ) ⟨⟨hpre, hrdi, ProverAsm.Runtime.CallRule.of (rsp_call h hrsp) (hm.df.trans hdf)⟩, hpc.2⟩ rfl hok fun st2 hq => ?_).mono
+      fun _ h => h.imp_left fun h => ⟨_, h⟩
+  obtain ⟨⟨⟨σ', hpost, hal⟩, hdf2⟩, hx⟩ := hq
   replace h := h.weak hw
   replace hrt1 := hrt1.weak hw
   have hng : NoGift σ σ' s.data := fun p hp => (hpost.2.2.2.2.1 p hp).elim .inl fun h => h.elim .inr False.elim
@@ -463,7 +479,7 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
       (fun a ha => ha.elim) hpost, fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
     fun q hq => by simp [cM] at hq, fun q hq => by simp [cM] at hq,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
-    hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
+    ⟨hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
     σ', hrt1.post hk1 hpost hng hkl hal.2 (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim)
       (call_notId h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
       rcases hal with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
@@ -478,13 +494,14 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
           · exact hf.elim
         · exact absurd hb hn),
     np, up, ups, ev, tb, hb1.same h hS8 hrt1 hk1 hpost.keepOff hkl hpost.2.2.2.1 fun a hw => hWr a hw 1344 328,
-    hn1.same h hS8 hrt1 hk1 hpost.keepOff hkl hpost.2.2.2.1 fun a hw => hWr a hw 1712 48, hap, ?_⟩
+    hn1.same h hS8 hrt1 hk1 hpost.keepOff hkl hpost.2.2.2.1 fun a hw => hWr a hw 1712 48, hap, ?_⟩,
+    s.data, hpc.2, hx, rfl⟩
   · rcases hfl with e | ⟨e, hr⟩
     · exact .inl ((look 38 (by omega)).trans e)
     · exact .inr ⟨(look 38 (by omega)).trans e, hr⟩
   · -- the block: null, or handed out with the window's bytes
     rw [e38]
-    refine ⟨fun h0 => hfull h0, ?_⟩
+    refine ⟨fun _ => trivial, ?_⟩
     show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data ∧
       (reg st2.data .rax).toNat % 8 = 0 ∧
       (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (reg st2.data .rax) (8 * winWords m0 b) r.1 r.2) ∧
@@ -504,20 +521,35 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
         ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by omega), hali 3 (by decide) (show 8 ≤ _ by omega),
         fun r hr hn => hd.1 r (hn1.2 r hr hn).1, fun r hr hn he => hnot (he ▸ (hb1.2.1 r hr hn).1)⟩
 
-/-- **From `cM` to the windows' loop** (`cL`): `handle_error` on a null block, the panics, or the division of the
+/-- **From `cP`**: the size checks' stops, and `malloc` of the window's bytes to `cM` with `PM` (`Sr + 8 ≤ S`
+bytes of stack for `malloc`). -/
+theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hSr : Sr + 8 ≤ S) (hmal : ∀ b ≤ 1, MallocTo rt rt' F Sr (8 * winWords m0 b)) {g : Nat → BitVec 64}
+      {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
+      (PM rt' F σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st :=
+  (cP_stepIn (X := fun _ m' => reg m' .rax = 0#64 → F) hw hp h hSr (fun _ h1 h2 => ⟨h1, .inr h2⟩)
+    (fun b hb σ m hm => (hmal b hb σ m hm.1).mono fun _ ⟨h1, h2, ⟨h3, h4⟩, h5⟩ => .inl ⟨h1, h2, ⟨h3, h5⟩, h4⟩) hA).mono
+    fun _ hs => hs.imp_left fun ⟨g', hM⟩ => ⟨g', At2.weaken hM fun ⟨hP, _, _, hx, e⟩ => hP.full fun h0 => hx (e ▸ h0)⟩
+
+/-- **From `cM` to the windows' loop** (`cL`): `handle_error` on a null block (`Stp`), or the division of the
 window's words by `row_words` (32- or 64-bit, exact) to `cL` with `PL`, no window done, `J 0` from the builder
 `new` left. -/
-theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem cM_stepIn {F : Prop} {Stp : MachineState → Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt F σ0 T pool wp cell sc lanes m0) g st
-      (rtRel σ0.own)) :
+      (rtRel σ0.own))
+    (hS0 : g 42 = 0#64 → ∀ s, FailStop s → Stp s) :
     Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
       ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s
         (relK σ0 T sc m0)) ∨
-      KeepStop F m0 s) st := by
+      Stp s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
-  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, hnull, hbuf⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, -, hbuf⟩ := hA.p
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -556,7 +588,7 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s
           (relK σ0 T sc m0)) ∨
-        KeepStop F m0 s) s := by
+        Stp s) s := by
     intro Sy s h42 hm hpc hok hw
     have hσL : ∀ j, j < 46 → ∀ q ∈ σL, j < q.1 := fun j hj q hq => by
       simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -668,8 +700,8 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       rw [ProverAsm.Commit.X64.Absorb.and_self_apply, elow 42 (by omega)] at h42
       simp only [CmpOp.apply, low_W64, beq_iff_eq] at h42
       exact he h42
-    exact (Merkle.alloc_leaf_of hp wStop3487 wStop3487_rdi hA1 h0 (by decide) hs.1 r0 (c := 8)
-      wM_rdi (by decide) hs.2.2).mono fun _ h => .inr ⟨h.1, .inl ⟨hnull h42, h.2⟩⟩
+    exact (Merkle.fail_leaf_of hp wStop3487 wStop3487_rdi hA1 h0 (by decide) hs.1 r0 (c := 8)
+      wM_rdi (by decide) hs.2.2).mono fun _ h => .inr (hS0 h42 _ h)
   · -- the 32-bit `div`
     have h42 := hne hc.2.2.2.1
     obtain ⟨d, pc⟩ := s
@@ -715,6 +747,20 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
         fun s'' ⟨hm', _, hpc'⟩ => hnext h42 hm' hpc' ok4 ?_, trivial⟩
     simp only [edgeOk2, Bool.and_eq_true] at ok4
     exact ok4.1.1.2
+
+/-- `cM_stepIn` with the stops of `KeepStop`. -/
+theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hS : 8 ≤ S) {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt F σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+      ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s
+        (relK σ0 T sc m0)) ∨
+      KeepStop F m0 s) st :=
+  cM_stepIn hp h hS hJ hA fun h0 _ hs =>
+    let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hnull, _⟩ := hA.p
+    ⟨hs.alloc.atStop, .inl ⟨hnull h0, hs.alloc⟩⟩
 
 end
 

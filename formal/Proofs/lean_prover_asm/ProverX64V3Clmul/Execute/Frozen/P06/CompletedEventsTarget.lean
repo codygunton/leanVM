@@ -41,7 +41,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 - Any environment that reads only `TOPOLOGY` will do, and any `Held` of the kit.
 - It covers a pass after a setup of the pool in the same call.
 - The launch comes with the pool's state.
-- With no pool the stops inside the setup have names; the old text allows any stop entry inside `TOPOLOGY`'s, and inside `POOL`'s the ends of its contract (`PoolInitEnd`). One of these ends, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
+- With no pool the stops inside the setup have names; the old text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). One of these ends, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
 
 So neither text gives the other. `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem. -/
 def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=

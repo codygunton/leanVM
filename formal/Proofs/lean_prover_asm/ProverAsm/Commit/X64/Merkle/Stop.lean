@@ -1,7 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Rt
-public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.FailStop
 
 /-!
 # A call of a stop entry
@@ -9,7 +9,7 @@ public import ProverAsm.Runtime.X64.AllocStop
 `stop_of_run`: at a direct call of a panic or abort entry (`ProverAsm.Runtime.stopEntries`), with the 8
 bytes below RSP data memory, the machine reaches the entry. The executor runs the call from the state that
 knows only RSP, whose walk is the one call leaf (`hw`, a closed computation for each call site).
-`alloc_leaf_of`: at a call of `raw_vec::handle_error` with a nonzero alignment, the stop is `AllocStop`.
+`fail_leaf_of`: at a call of `raw_vec::handle_error` with a nonzero alignment, the stop is `FailStop`, one of `AllocStop`.
 -/
 
 namespace ProverAsm.Commit.X64.Merkle
@@ -100,8 +100,8 @@ theorem call_of_run {code : List Directive} {k i : Nat} (hp : Placed code k) {jt
   exact ⟨h.2.2.1, h.1.regs .rdi _ hr⟩
 
 /-- **`raw_vec::handle_error` called with a layout's alignment** `c` in RDI, from a walk's leaf with RSP 8 into region
-0: the stop of a failed allocation. -/
-theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {jt : List (Nat × Nat)}
+0: the stop of a failed `Vec` allocation. -/
+theorem fail_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {jt : List (Nat × Nat)}
     {cs : List (SBool × Bool)} {S' : SState}
     (hw : run code jt [] i stopS = some [⟨cs, S', .call rawVecHandleErrorLabel (i + 1)⟩])
     (hr : S'.reg .rdi = some (.reg .rdi)) {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
@@ -111,7 +111,7 @@ theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {c : Nat}
     (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∧ AllocStop st) st' := by
+    Eventually (step1 Host.exe) FailStop st' := by
   have hnw := hA.wf.noWrap 0 b n h0
   have hrs : rspOf st'.data = b + 8#64 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
@@ -122,10 +122,23 @@ theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {
   refine (call_of_run hp hw hr hpc (fun i hi => ?_) (by rw [hrs, hb8]; omega)).mono fun st ⟨h1, h2⟩ => ?_
   · rw [hrs, BitVec.add_sub_cancel]
     exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 b n h0 i (by omega))
-  · have h : AllocStop st := .inr ⟨h1, by
+  · exact ⟨h1, by
       rw [h2, show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
       exact hc⟩
-    exact ⟨h.atStop, h⟩
+
+/-- `fail_leaf_of` as one of the stops of a failed allocation. -/
+theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {jt : List (Nat × Nat)}
+    {cs : List (SBool × Bool)} {S' : SState}
+    (hw : run code jt [] i stopS = some [⟨cs, S', .call rawVecHandleErrorLabel (i + 1)⟩])
+    (hr : S'.reg .rdi = some (.reg .rdi)) {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz Out H A P g st rel) {b : BitVec 64} {n : Nat}
+    (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {c : Nat}
+    (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (hpc : st'.pc = Host.addrOf (k + i)) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∧ AllocStop st) st' :=
+  (fail_leaf_of hp hw hr hA h0 hn hm hrsp hrdi hc hpc).mono fun _ h => ⟨h.alloc.atStop, h.alloc⟩
 
 end
 

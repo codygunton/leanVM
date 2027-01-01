@@ -49,6 +49,16 @@ def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! keyFailLabel ∨
     st.pc = Kraken.label! stderrFmtLabel ∧ (reg st.data .rsi = addrOf noKeysMessageLabel ∨ reg st.data .rsi = addrOf zeroKeyMessageLabel)
 
+/-- **One step can lead from `a` to `b`**: `b` is in each set that the step surely reaches. -/
+def _root_.ProverX64V3Clmul.DispKit.StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 exe a Q → Q b
+
+/-- **One modeled execution**: from each state that can step, the next one is one of its next states; a state that can not step stays. -/
+def _root_.ProverX64V3Clmul.DispKit.Trace [Host] (t : Nat → MachineState) : Prop :=
+  ∀ n, ((∃ Q, step1 Host.exe (t n) Q) ∧ ProverX64V3Clmul.DispKit.StepTo Host.exe (t n) (t (n + 1))) ∨ ((¬ ∃ Q, step1 Host.exe (t n) Q) ∧ t (n + 1) = t n)
+
+/-- **`r` is a return of the call entered with `c`**: at its return address, with RSP 8 above. -/
+def _root_.ProverX64V3Clmul.DispKit.BackFrom (c : MachineData) (r : MachineState) : Prop := r.pc = retOf c ∧ rspOf r.data = rspOf c + 8#64
+
 /-- **A possible run from `a` to `b`**: each state before `b` can step, and the next one is among the results of its step, whatever the machine leaves open. -/
 inductive Reaches [Host] : MachineState → MachineState → Prop
   | refl (a : MachineState) : Reaches a a

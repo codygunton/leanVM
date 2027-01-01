@@ -41,16 +41,16 @@ end
 
 public section
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- **From `cC2`**: a stop entry, `cL` or `cC1`. -/
 theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 6 g)) S σ0 nl rw dw lw m0)
     (hS : 608 + Sc Srt ≤ S)
-    (hR : Rooms R F Srt) {st : MachineState}
+    (hR : RoomsVia R G Stp Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC2 (fact (R (left nl 6 g)) F σ0 m0 nl rw dw lw 6)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 6 g st.data) st := by
+    Eventually (step1 Host.exe) (fun s => Next k R F G S Srt lanes σ0 m0 nl rw dw lw 6 g st.data s ∨ Stp s) st := by
   obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC2.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have h6 : (cC2.envAt k g st.data).regions[6]? = some (g 30 + BitVec.ofNat 64 (16 * (g 40).toNat), 16) := by
@@ -131,14 +131,15 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
     have e6 : left nl 6 g = blockRoom (8 * unitsOf nl kk) + 0 := by
       show restRoom nl ((g 40).toNat + 1) = _
       rw [← hjk, rest_step (by omega), rest_top (by omega)]
-    refine (calloc_callTo hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl kk)
+    refine (calloc_callVia hpre hS (hR.weak (Nat.zero_le _)) (rt := R (left nl 7 g)) (n := 8 * unitsOf nl kk)
       (by rw [e6]; exact hR.calloc _ 0 (by omega)) (B := cC1)
         hA h0 hreg hbox hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
       (by omega) hsl1.1 (Nat.le_refl _) hsl1.2 (σ := σCC) (p := 6) (lim := limL) (by decide +kernel)
       (fun _ a h => by exact coverL h0 (by exact region0_of rfl) (by decide) h6 hbox.blk (by omega) (by decide) h)
-      (P' := fact (R (left nl 7 g)) F σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
-        fun st2 h => .inr ⟨7, gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data, h, ?_⟩
+      (G := G "calloc") (Stp := Stp)
+      (P' := fun g' d => fact (R (left nl 7 g)) (NullAt G k 7 d) σ0 m0 nl rw dw lw 7 g' d) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
+        fun st2 h => h.elim (fun h => .inl (.inr ⟨7, gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data, at2_same h fun h => h, ?_⟩)) .inr
     · have hfix' : Fixed m0 608 (gC σCC [(.rax, 43)] [] (cC2.envAt k g st.data) st2.data) :=
         hA.fixed.of_low fun j hj => by
           have h43 : ((43 : Nat) == j) = false := by simp; omega
@@ -218,10 +219,10 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
     have e5 : left nl 5 (gOf σCL (cC2.envAt k g st.data)) = left nl 6 g := by
       show restRoom nl (gOf σCL (cC2.envAt k g st.data) 40).toNat = restRoom nl ((g 40).toNat + 1)
       rw [h40']
-    refine .done _ (.inr ⟨5, _, hA.next (B := cL) (σ := σCL) (p := 6) (lim := limL) (H' := Hp Srt σ0 m0)
+    refine .done _ (.inl (.inr ⟨5, _, hA.next (B := cL) (σ := σCL) (p := 6) (lim := limL) (H' := Hp Srt σ0 m0)
       hm hpc (by decide +kernel)
       (slot_fresh hpre hS hfix' hgot rfl rfl hrtf1 hbox' (j := (g 40).toNat + 1) (by omega) h42')
-      (fun q hq => ?_) (fun q hq => by cases hq) (fun a h => ?_) ?_, ?_⟩)
+      (fun q hq => ?_) (fun q hq => by cases hq) (fun a h => ?_) ?_, ?_⟩))
     · simp only [cL, List.mem_singleton] at hq
       subst hq
       have h6' : (cL.envAt k (gOf σCL (cC2.envAt k g st.data)) st1.data).regions[6]? =
@@ -261,8 +262,8 @@ theorem stepC2 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (l
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
     have hF : F := hcal0.1.1 h43'
-    exact (alloc_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inr ⟨h.1, .inl ⟨hF, h.2⟩⟩)
+    exact (fail_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inl (.inr ⟨h.atStop, .inl ⟨hF, h⟩⟩))
 
 end
 

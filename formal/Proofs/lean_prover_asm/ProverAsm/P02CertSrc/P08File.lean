@@ -225,7 +225,65 @@ theorem ends_of_lib {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr
     rcases List.mem_append.mp hs with hs | hs
     · exact hownB s hs
     · exact h.own s hs
-  exact labelsAlone_poolEnds hL.choose hown hstops.2
+  exact labelsAlone_poolEnds hL.choose hown hstops.2.1
+
+/-- A label that the library defines, or an import that is not weak, has an entry in the library. -/
+theorem lib_entry {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
+    (h : LibAddrs imps wk E lib) {l : Label} (hl : l ∈ imps) (hw : l ∉ wk ∨ l ∈ secLabels lib) : ∃ a, (labelKey l, a) ∈ codeTab lib := by
+  obtain ⟨⟨s', o⟩, he, rfl⟩ := List.mem_map.mp (h.once.mem_iff.mpr hl)
+  cases o with
+  | none => exact hw.elim (fun hw ↦ absurd (h.weak _ he).1 hw) fun hw ↦ absurd hw (h.weak _ he).2
+  | some a => exact ⟨a, h.here _ _ he⟩
+
+/-- **`TopoEndsOff` for the linked file with the library**: no instruction of `cpu::prove` before 67 or of `prove_execution` before 69 is at the address of a function at which `TOPOLOGY`'s setup can end. The two functions of std are alone at their addresses (`topoStd`, apart in the file's part); the requests to the C library are imports that the recording gives an address (`hE`; `statx` is weak, so `LibAddrs` alone does not say so), in the gap, and every label there is a label of the library (`LibClosed`), not a label of these functions (`hno`, a test on the imports). -/
+theorem topo_of_lib {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr ConstExpr)}
+    {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)} {imps wk : List Kraken.Label}
+    (hL : LibraryFacts fs ts Xs E lib) (h : LibAddrs imps wk E lib) (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true)
+    (hE : ∀ l ∈ topoRequests, ∃ a, (l, some a) ∈ E)
+    (hno1 : ProverX64V3Clmul.Execute.ExecOnce.noLabels Prove.CpuProve.code (topoStd ++ imps) = true)
+    (hno2 : ProverX64V3Clmul.Execute.ExecOnce.noLabels Prove.CpuProveExecution.code (topoStd ++ imps) = true) :
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose
+    ∀ {kp ke : Nat}, Placed Prove.CpuProve.code kp → Placed Prove.CpuProveExecution.code ke →
+      ProverX64V3Clmul.Execute.ExecOnce.TopoEndsOff kp ke := by
+  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose
+  obtain ⟨-, -, -, hT, hC⟩ := hL.choose_spec
+  have hr := raw_gap (fs := fs) (ts := ts) (X := Xs) (Y := lib)
+  have hr' : (layOf fs ts).rawSectionsExt (specOf fs ts) (Xs ++ lib) = (layOf fs ts).rawSectionsExt (specOf fs ts) Xs ++ lib := by
+    rw [hr, raw_secs]
+  have hown : ∀ s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) (Xs ++ lib), ownOk s = true := by
+    rw [hr]
+    intro s hs
+    rcases List.mem_append.mp hs with hs | hs
+    · exact hownB s hs
+    · exact h.own s hs
+  have hsome : ∀ l ∈ secLabels lib, (layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l).isSome = true := fun l hl ↦ by
+    obtain ⟨a, ha⟩ := lib_entry h (h.known l hl) (Or.inr hl)
+    refine layoutAddr_isSome hown (a := a) ?_
+    have hc' : codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs ++ lib) = codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs) ++ codeTab lib := List.flatMap_append
+    rw [hr', hc']
+    exact List.mem_append_right _ ha
+  have hA : LabelsAlone topoStd := by
+    refine labelsAlone_of_apart hL.choose hown hT fun l hl ↦ ⟨hl, ?_⟩
+    have h1 := List.all_eq_true.mp hT l hl
+    cases ha : layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l with
+    | some _ => rfl
+    | none =>
+      rw [ha] at h1
+      exact absurd h1 (by simp)
+  have hB : LabelsAlone (secLabels lib) := labelsAlone_of_closed hL.choose hown hsome hC
+  have hsub : ∀ l ∈ ProverX64V3Clmul.Execute.ExecOnce.topoEndLabels, l ∈ topoStd ++ secLabels lib := fun l hl ↦ by
+    rcases List.mem_append.mp hl with hl | hl
+    · exact List.mem_append_left _ hl
+    · refine List.mem_append_right _ ?_
+      obtain ⟨a, hEa⟩ := hE l hl
+      have ha := h.here _ _ hEa
+      obtain ⟨⟨l', hl', e1⟩, -⟩ := codeTab_entry h.own ha
+      exact labelKey_inj e1 ▸ hl'
+  have hmono : ∀ {F : List Directive}, ProverX64V3Clmul.Execute.ExecOnce.noLabels F (topoStd ++ imps) = true →
+      ProverX64V3Clmul.Execute.ExecOnce.noLabels F (topoStd ++ secLabels lib) = true := fun {F} hF ↦
+    ProverX64V3Clmul.Execute.ExecOnce.noLabels_mono hF fun l hl ↦ (List.mem_append.mp hl).elim (List.mem_append_left _)
+      fun hl ↦ List.mem_append_right _ (h.known l hl)
+  exact fun {kp ke} hkp hke ↦ ProverX64V3Clmul.Execute.ExecOnce.topoEndsOff_of (hA.append hB) hsub hkp hke (hmono hno1) (hmono hno2)
 
 end
 

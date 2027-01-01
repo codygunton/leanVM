@@ -23,7 +23,7 @@ a failed allocation: no capacity overflow and no `resume_unwind` is an end of th
 
 The four parts are separate statements on the same run from Prove's entry. Nothing says that the states that `seed`, `walk` and `join` name are on the path of `run`; only `run` is one path.
 
-**Not said**: anything of an input outside the premise. A stop inside `TOPOLOGY`'s setup, and one inside `layout_of`, can still be any stop entry; `POOL`'s setup has six named ends (`PoolInitEnd`).
+**Not said**: anything of an input outside the premise. An end inside `TOPOLOGY`'s setup can still be any of its contract (`TopologyInitEnd`), and a stop inside `layout_of` any stop entry; `POOL`'s setup has six named ends (`PoolInitEnd`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -62,7 +62,7 @@ structure ExecutorFits [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrac
   /-- The first dispatch, from its launch to its join, in a call of `segments::run` with few shared reads (`FirstLaunchTight`: `tightKit R`, `NoLong R`). "No launch came before" is said of the launches of such calls. -/
   join : Eventually (step1 Host.exe) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
   /-- The whole call, on the list of all states of the run up to `st`. -/
-  run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩
+  run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.LoadedLayout
 public import ProverAsm.Runtime.X64.ProverLayout
 public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 import ProverAsm.Heavy
 
 /-!
@@ -53,6 +54,9 @@ def stopsApart (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr
 /-- The three functions of std at which `POOL`'s setup can end and that are no stop entries: a used up count of thread ids, a
 failed thread-local key, and the print of a message on keys. -/
 def poolEnds : List Label := [PoolInit.idExhaustedLabel, Spawn.keyFailLabel, Spawn.stderrFmtLabel]
+
+/-- The two functions of std at which `TOPOLOGY`'s setup can end and that are no stop entries (`Topo.findMountLabel`, `Topo.PathFwd.startsWithLabel`): their own code is in the file. Its other ends are requests to the C library. -/
+def topoStd : List Label := [Topo.findMountLabel, Topo.PathFwd.startsWithLabel]
 
 /-- **No other label of the layout is at the address of one of `poolEnds`**, and each has an address. -/
 def endsApart (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) : Bool :=

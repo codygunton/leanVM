@@ -2,7 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Contract.Commit.Merkle
-public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -17,8 +17,10 @@ runtime to one with less room:
 - `Rooms R Full S`: `R r` is a runtime with room for `r` bytes. An allocation of `n` bytes takes `blockRoom n` of them.
   With `Full` false, no allocation with room fails. `Rooms.const`: each runtime with the C library's contracts, with
   `Full` true, so that the contracts with stops are instances.
+- `MallocVia`, `CallocVia`, `RoomsVia`: the same with a failure told of by the state at the call's return, and with runs that end inside
+  the call. So a proof can say which call failed.
 - `NewSpecAt`: `MerkleBuilder::new`'s contract from `rt` to `rt'`. Its stops are exact: a failed allocation
-(`AllocStop`) if `Full` holds, or an assertion that its arguments do not meet (`NewArgs`). Its return is
+(`FailStop`) if `Full` holds, or an assertion that its arguments do not meet (`NewArgs`). Its return is
 `NewPostAligned`; `NewSpecAt.spec` gives `NewSpec`.
 -/
 
@@ -44,7 +46,7 @@ variable [Kraken.Labels]
 
 /-- **Why `new` stops**: a failed allocation, or arguments that do not meet its assertions. -/
 def NewStop (Full : Prop) (nl rw dw lw : Nat) (st : MachineState) : Prop :=
-  (Full ∧ AllocStop st) ∨ ¬ NewArgs nl rw dw lw
+  (Full ∧ FailStop st) ∨ ¬ NewArgs nl rw dw lw
 
 end
 
@@ -71,6 +73,36 @@ structure Rooms (R : Nat → Runtime) (Full : Prop) (S : Nat) : Prop where
   weak : ∀ {a b}, a ≤ b → Weaker (R b) (R a)
   malloc : ∀ n a, 0 < n → MallocTo (R (blockRoom n + a)) (R a) Full S n
   calloc : ∀ n a, 0 < n → CallocTo (R (blockRoom n + a)) (R a) Full S n
+
+/-- **A contract whose run may end in `Stp` instead of its return.** -/
+def SpecVia (Stp : MachineState → Prop) (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Q m s.data) ∨ Stp s) ⟨m, e⟩
+
+/-- `malloc`'s end, where a null answer has its reason `G` in the state at the call's return. -/
+def MallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+
+/-- `calloc`'s end, as `MallocEnd`. -/
+def CallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
+    (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
+      (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+
+/-- **`malloc` of `n` bytes from `rt` to `rt'`, its failure told of by the return state**: after a null answer `G` holds of the state at the
+call's return. The run may end in `Stp` instead. -/
+def MallocVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S n : Nat) : Prop :=
+  ∀ σ, SpecVia Stp (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m) (MallocEnd rt' G S n σ)
+
+/-- **`calloc` of `n` bytes from `rt` to `rt'`**, as `MallocVia`. -/
+def CallocVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S n : Nat) : Prop :=
+  ∀ σ, SpecVia Stp (Kraken.label! "calloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ CallRule m)
+    (CallocEnd rt' G S n σ)
+
+/-- **`Rooms` with the failures told of by the return states**: `G l` for a null answer of the function `l`. -/
+structure RoomsVia (R : Nat → Runtime) (G : Kraken.Label → MachineState → Prop) (Stp : MachineState → Prop) (S : Nat) : Prop where
+  weak : ∀ {a b}, a ≤ b → Weaker (R b) (R a)
+  malloc : ∀ n a, 0 < n → MallocVia (R (blockRoom n + a)) (R a) (G "malloc") Stp S n
+  calloc : ∀ n a, 0 < n → CallocVia (R (blockRoom n + a)) (R a) (G "calloc") Stp S n
 
 /-- **`new`'s contract from `rt` to `rt'`**, for `nl` leaves, with its exact stops. -/
 def NewSpecAt (rt rt' : Runtime) (Full : Prop) (S lanes nl : Nat) : Prop :=
@@ -123,6 +155,15 @@ theorem MallocTo.of_weak {rt1 rt' : Runtime} {F : Prop} {n : Nat} (h : MallocTo 
 
 theorem callocTo_of (h : CallocSpec rt S) {n : Nat} (hn : 0 < n) : CallocTo rt rt True S n := fun σ m ⟨h1, h2, h3⟩ ↦
   (h σ m ⟨h1, by omega, h3⟩).mono fun _ ⟨p1, p2, ⟨σ', hal⟩, p3⟩ ↦ ⟨p1, p2, ⟨⟨σ', h2 ▸ hal⟩, fun _ ↦ trivial⟩, p3⟩
+
+theorem MallocTo.via {rt' : Runtime} {F : Prop} {Stp : MachineState → Prop} {n : Nat} (h : MallocTo rt rt' F S n) :
+    MallocVia rt rt' (fun _ ↦ F) Stp S n := fun σ m hm ↦ (h σ m hm).mono fun _ ↦ .inl
+
+theorem CallocTo.via {rt' : Runtime} {F : Prop} {Stp : MachineState → Prop} {n : Nat} (h : CallocTo rt rt' F S n) :
+    CallocVia rt rt' (fun _ ↦ F) Stp S n := fun σ m hm ↦ (h σ m hm).mono fun _ ↦ .inl
+
+theorem Rooms.via {R : Nat → Runtime} {F : Prop} {Stp : MachineState → Prop} (h : Rooms R F S) : RoomsVia R (fun _ _ ↦ F) Stp S :=
+  ⟨h.weak, fun n a hn ↦ (h.malloc n a hn).via, fun n a hn ↦ (h.calloc n a hn).via⟩
 
 /-- **Each runtime with the C library's contracts**, whose allocations can always fail. -/
 theorem Rooms.const (hm : MallocSpec rt S) (hc : CallocSpec rt S) : Rooms (fun _ ↦ rt) True S :=

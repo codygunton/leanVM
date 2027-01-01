@@ -25,16 +25,16 @@ sym_walk wMB := run code (jumpTable code) cuts cM.i cM.S
 
 public section
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- **From `cM`**: `cB`. -/
 theorem stepM (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 3 g)) S σ0 nl rw dw lw m0)
     (hS : 608 + Sc Srt ≤ S)
-    (hR : Rooms R F Srt) {st : MachineState}
+    (hR : RoomsVia R G Stp Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cM (fact (R (left nl 3 g)) F σ0 m0 nl rw dw lw 3)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 3 g st.data) st := by
+    Eventually (step1 Host.exe) (fun s => Next k R F G S Srt lanes σ0 m0 nl rw dw lw 3 g st.data s ∨ Stp s) st := by
   obtain ⟨σr, hbase, hmf⟩ := hA.p
   have h0 : (cM.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
@@ -57,7 +57,7 @@ theorem stepM (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
   have hdf1 : st1.data.df = false := hm.df.trans hbase.cm.df
   have hrdi : st1.data.regs.get64 .rdi = (Sym.var 33).eval (cM.envAt k g st.data) :=
     hm.regs .rdi (.var 33) (by decide +kernel)
-  have hspec : Spec (Kraken.Labels.label! "malloc") _ _ :=
+  have hspec :=
     hR.malloc (16 * (kOf nl + 1)) (restRoom nl 0) (by omega) σr
   have hn : (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) := by
     rw [show reg st1.data .rdi = _ from hrdi]
@@ -65,13 +65,15 @@ theorem stepM (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
   have hw : Weaker (R (left nl 3 g)) (R (left nl 4 g)) := hR.weak (Nat.le_add_left _ _)
   have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩ :
     RtPre (R (left nl 3 g)) Srt σr st1.data ∧ (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) ∧ CallRule st1.data)
-  have hcall := At2.call (B := cB) (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 6)
+  have hcall := At2.callS (Stp := Stp) (B := cB) (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 6)
     (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0)
-    (P' := fact (R (left nl 4 g)) F σ0 m0 nl rw dw lw 4)
+    (P' := fun g' d => fact (R (left nl 4 g)) (NullAt G k 4 d) σ0 m0 nl rw dw lw 4 g' d)
     (Rc := fun a => σr.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
     hA hm hpc hspec hPc rfl (by decide +kernel)
-  refine Eventually.mono (hcall ?_) fun st2 h => .inr ⟨4, gC [] [(.rax, 30)] [] (cM.envAt k g st.data) st2.data, h, ?_⟩
+  refine Eventually.mono (hcall ?_) fun st2 h => h.elim (fun h => .inl
+    (.inr ⟨4, gC [] [(.rax, 30)] [] (cM.envAt k g st.data) st2.data, at2_same h fun h => h, ?_⟩)) .inr
   · rintro st2 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf2⟩
+    rw [hpc.2] at hfull
     replace hrtf1 := hrtf1.weak hw
     replace hpre := hpre.weak hw
     refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ ?_)))))
