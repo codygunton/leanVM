@@ -77,9 +77,9 @@ theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   have he := Entry.of_pre htb hpre
-  exact entry_win he hp hD hT hplt
+  exact (entry_win he hp hD hT hplt
     (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb (fun _ h => .inr h) hA kN)
-      (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)
+      (fun _ _ _ hJ kW => join_done he hp hD hFN hR hJ kW) 0)).mono fun _ h => h.imp_left fun h => ⟨h.1, h.2.1, h.2.2.1⟩
 
 #guard_axioms grind_spec
 
