@@ -4,6 +4,7 @@ import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.PackedEq.Contract
 public import ProverX64V3Clmul.Mle.PackedEq.Exec
 public import ProverX64V3Clmul.Mle.EqTab.Proof
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # `packed_eq`'s packing loop (x86-64)
@@ -215,14 +216,17 @@ end
 public section
 
 variable [Host] {k : Nat} {buf p out F rbp0 : BitVec 64} {W : Nat} {r : List E} {m6 : MachineData}
+  {Rd Wr : BitVec 64 → Prop}
 
-/-- **The loop**: from its head with `c < W` blocks packed, it packs the rest and reaches
+/-- **The loop within `buf` and `p`**: from its head with `c < W` blocks packed, it packs the rest and reaches
 directive 80 with all `W` packed. -/
-theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineState → Prop}
+theorem loop_in (hp : Placed code k) (ok : LoopOk buf p W r m6)
+    (hRb : ∀ i < 192 * W, Rd (buf + BitVec.ofNat 64 i) ∧ Wr (buf + BitVec.ofNat 64 i))
+    (hRp : ∀ i < 192 * W, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + 80) → LoopAt buf p out F rbp0 W r m6 W st.data →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (step1Acc Rd Wr Host.exe) R st) :
     ∀ n c (st : MachineState), W - c = n → c < W → st.pc = Host.addrOf (k + 48) →
-      LoopAt buf p out F rbp0 W r m6 c st.data → Eventually (step1 Host.exe) R st := by
+      LoopAt buf p out F rbp0 W r m6 c st.data → Eventually (step1Acc Rd Wr Host.exe) R st := by
   intro n
   induction n with
   | zero => intro c st h hc; omega
@@ -354,7 +358,9 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       omega
     · intro h
       rw [h]
-  refine walk_then hp wLoop hwf.toWFRo ⟨trivial, trivial, trivial⟩ hpc hm
+  have hin : EnvIn Rd Wr env := .of ⟨rwIn fun i hi ↦ by rw [hAdef, addr_ofNat_add]; exact hRb _ (by omega),
+    rwIn fun i hi ↦ by rw [hBdef, addr_ofNat_add]; exact hRp _ (by omega), trivial⟩
+  refine walk_thenIn hp wLoop hwf.toWFRo hin ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · obtain ⟨hm', hc', hpc'⟩ := h
     have hx : (!(SBool.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 192) (.reg .rcx))).eval env) =
@@ -372,6 +378,14 @@ theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineSta
       · rfl)
     exact cont st' hpc' (he ▸ step st' hm')
 
+/-- **The loop on the machine.** -/
+theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineState → Prop}
+    (cont : ∀ st, st.pc = Host.addrOf (k + 80) → LoopAt buf p out F rbp0 W r m6 W st.data →
+      Eventually (step1 Host.exe) R st) :
+    ∀ n c (st : MachineState), W - c = n → c < W → st.pc = Host.addrOf (k + 48) →
+      LoopAt buf p out F rbp0 W r m6 c st.data → Eventually (step1 Host.exe) R st :=  fun n c st hn hc hpc L ↦
+  (loop_in (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp ok (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ ⟨trivial, trivial⟩)
+    (fun _ h h' ↦ .done _ (And.intro h h')) n c st hn hc hpc L).step1.bind fun st h ↦ cont st h.1 h.2
 
 end
 

@@ -409,16 +409,16 @@ theorem pathB (hp : Placed code k)
       (BitVec.ofNat 64 (wordOf m2.dmem (addrOf reduceConst + BitVec.ofNat 64 8) 8)) = _
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hxc.1,
       show BitVec.ofNat 64 8 = 8#64 from rfl, hxc.2, FoldLadder.pair_constWord]
-  refine low_run (tab := fun j ↦ table.getD j 0) (p := p0) (F := fb m0) (ptv := (reg m0 .rcx).toNat)
+  refine Eventually.bind (low_run (tab := fun j ↦ table.getD j 0) (p := p0) (F := fb m0) (ptv := (reg m0 .rcx).toNat)
     hp (by omega) (by omega) (fun i hi ↦ by rw [hd12]; exact hh.1 i hi) hh.2.1
     ((hk3 .r12 (by simp)).trans hr12) htab'
     (by have := htbA.2.1; simp only at this; rw [htl] at this; unfold NoWrap at *; omega)
     (by have := hbufAp (by simp only; omega) htbA; simp only at this; rw [htl] at this; unfold Apart at *; omega)
     ((hreg3 _ _ hsp2).trans rfl) (fun i hi ↦ by rw [hd12]; exact hFm2 i hi)
     (ProverX64V3Clmul.Calib.frame_noWrap hst160) hFbuf (by rw [hd12]; exact w16)
-    ((hreg3 _ _ hcx2).trans ?_) ((hreg3 _ _ hsi2).trans ?_) ?_ n 0 st3 (by omega)
+    ((hreg3 _ _ hcx2).trans ?_) ((hreg3 _ _ hsi2).trans ?_) 0 st3
     ⟨hpc3, ⟨fun r _ ↦ rfl, ?_, ?_, hx1, hm3.df.trans (hdf2), fun _ h ↦ h, fun _ _ ↦ rfl⟩,
-      hreg3 _ _ hax2, (hreg3 _ _ hdx2).trans ?_, by omega, fun x hx ↦ absurd hx (by omega)⟩
+      hreg3 _ _ hax2, (hreg3 _ _ hdx2).trans ?_, by omega, fun x hx ↦ absurd hx (by omega)⟩) ?_
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     show (reg m2 .r15 + BitVec.ofNat 64 1) &&& BitVec.ofNat 64 18446744073709551614 = _
     rw [hr15]
@@ -426,7 +426,6 @@ theorem pathB (hp : Placed code k)
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     show reg m2 .r14 + reg m2 .r14 = _
     rw [hr14, ← BitVec.ofNat_add]; congr 1; omega
-  rotate_left
   · rw [FoldLadder.xmm_of_vreg hm3 hv62]
     show ProverAsm.FieldE.pair (env2.load 0 56 8) (env2.load 0 64 8) = _
     rw [hload0 (by omega) w56, hload0 (by omega) w64, EqEval.ofNat_toNat_eq, EqEval.ofNat_toNat_eq]
@@ -437,7 +436,7 @@ theorem pathB (hp : Placed code k)
     show BitVec.ofNat 64 16 + reg m2 .rax = _
     rw [BitVec.add_comm]
   -- From 268: `fold_ladder` on the buffer.
-  intro st4 hpc4 hregs4 hrcx4 hdf4 hk4 hs4 hvals4
+  rintro st4 ⟨hpc4, hregs4, hrcx4, hdf4, hk4, hs4, hvals4⟩
   set d4 := st4.data with hd4def
   have hr4 : ∀ r ∈ [Reg64.rbx, .rsi, .rsp, .rdi, .rbp, .r12, .r14, .r15], reg d4 r = reg m1 r := hregs4
   have hrsp4 : reg d4 .rsp = fb m0 + 8#64 := (hr4 .rsp (by simp)).trans ((hreg3 _ _ hsp2).trans rfl)

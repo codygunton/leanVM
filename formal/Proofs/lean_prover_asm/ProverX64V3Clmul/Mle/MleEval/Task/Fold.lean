@@ -23,7 +23,8 @@ open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre mleEvalTables mleValue
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Born)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
-open ProverX64V3Clmul.Mle.FoldLadder (FoldPre FoldPost FoldLadderSpec)
+open ProverX64V3Clmul.Mle.FoldLadder (FoldPre FoldPost FoldLadderFn)
+open NativeRustcX64.Sym.Cfg (call_leafR)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
@@ -51,14 +52,14 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table : List K} {point : List E}
-  {m0 : MachineData} {p buf : BitVec 64}
+  {m0 : MachineData} {p buf : BitVec 64} {ρ : RunCfg}
 
 /-- **`fold_ladder` on the rows**: from `L24`, to 261 (`At261`). -/
-theorem fold_task (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : taskStack Sc ≤ S)
+theorem fold_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hfold : FoldLadderFn ρ rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState}
     (H : At247 k rt S σ table point m0 σc p buf st) (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
-    (cont : ∀ σc' st', At261 k rt S σ table point m0 σc' p st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ σc' st', At261 k rt S σ table point m0 σc' p st' → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -, -, -, hpt, hpl, hle, -, htabs, -⟩ := hpre0
@@ -88,7 +89,7 @@ theorem fold_task (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : task
   let env : Env := Env.ofMachine d [(fb m0, 168)] (fun _ ↦ 0) (Host.addrOf (k + 261)).toBitVec
   obtain ⟨hwf, hm⟩ : env.WFRo ∧ Match env callS d := env_call g hal (Run.stack_kept H.run hrt) H.rsp _
   obtain ⟨hmL, hspL, hsiL, hdxL, hcxL, hkL⟩ := l24_out
-  refine walk_then hp wL24 hwf (by simp [AllOf, Stop.RetOk, env]) H.pc hm ⟨fun st1 h ↦ ?_, trivial⟩
+  refine G.acc.walk hp wL24 hwf (.of ⟨rwIn (hg.frm G.acc g _), trivial⟩) (by simp [AllOf, Stop.RetOk, env]) H.pc hm ⟨fun st1 h ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h
   set m1 := st1.data with hm1def
   have hreg1 : ∀ r v, wL24.S0.reg r = some v → reg m1 r = v.eval env := fun r v hv ↦ hm1.regs r v hv
@@ -251,9 +252,21 @@ theorem fold_task (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : task
       rw [hk1 .rdi (by simp), H.rdi, hrsi1]
       exact FoldLadder.Apart.symm' (FoldLadder.Apart.mono' (Apart.sub_left (o := 32) (areaF hoA)
         hfnw (by omega)) (by omega) le_rfl) }
-  refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc1
+  have hfin : FoldLadder.FoldIn ρ (S - 160) (point.drop L).length m1 := {
+    stk := fun q hq ↦ hg.stk q (g.sub hrsp1 (by omega) q hq)
+    thaw := G.thaw
+    out := by rw [hk1 .rdi (by simp), H.rdi]; exact hg.out
+    hdr := by
+      rw [hrsi1]
+      exact fun d i hi ↦ by rw [FillDbl.addr_ofNat_add]; exact (hg.frm G.acc g d _ (by omega)).1
+    point := by
+      rw [hrdx1, List.length_drop]
+      exact fun d i hi ↦ by rw [FillDbl.addr_ofNat_add]; exact hg.point_in d (by omega)
+    const := fun d i hi ↦ hg.const_in d (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [mleEvalTables])
+      (by rwa [show reduceShuffleBytes.length = 16 by decide]) }
+  refine call_leafR (l := Field.MultilinearFoldLadder.entryLabel) hpc1
     (hfold (S - 160) σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n))
-    hfpre fun st2 hpc2 hrsp2 hpost ↦ ?_
+    ⟨hfpre, hfin⟩ fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨-, hdf2, -, hval2, σ2, Ff, hl2⟩ := hpost
   set m2 := st2.data with hm2def
   rw [hk1 .rdi (by simp), H.rdi] at hval2 Ff

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Mle.FillDbl.BlockExec
 public import ProverX64V3Clmul.Mle.EqEval.Facts
 public import ProverX64V3Clmul.Pool.GPowers.Task
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # `fill_eq_doubling`'s block of four on x86-64
@@ -18,6 +19,8 @@ The run: the walks of `BlockExec.lean`, each lookup's lanes then taken as enviro
 (`Match.lookupVars4`), in the environment of the two blocks of 96 bytes (regions 0 and 1) whose
 variables are the lookups (`spillVar`); each stored qword is the model's (`storeHi_eval`,
 `storeLo_eval`).
+
+The run reads and writes only the two blocks (`step1Acc Rd Wr`), and keeps the direction flag.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillDbl
@@ -26,6 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqD
 open ProverX64V3Clmul.Pool.FillEq (vars4 evenL upperL noWrite limb spillVar shuffle_lane)
 open ProverX64V3Clmul.Mle.EqEval (EAt load_of_wordAt' ofNat_toNat_eq)
 open ProverAsm.FieldE (F192)
+open ProverAsm.Runtime (EnvIn walk_thenIn rwIn)
 open LeanVM.Parameters
 
 @[expose] public section
@@ -175,7 +179,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One block of four.** -/
 theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat → E}
@@ -184,8 +188,9 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
     (htab : TableReg st.data.zmms) (hrk : RkRegs (ProverAsm.Mle.F192.ofE rk) st.data.zmms)
     (hL : ∀ e < 4, EAt st.data.dmem (lo + BitVec.ofNat 64 (24 * e)) (L e))
     (hhi : Mapped st.data.dmem hi 96) (hnlo : NoWrap lo 96) (hnhi : NoWrap hi 96)
-    (hap : Apart lo 96 hi 96) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hap : Apart lo 96 hi 96) (hRlo : ∀ i < 96, Rd (lo + BitVec.ofNat 64 i) ∧ Wr (lo + BitVec.ofNat 64 i))
+    (hRhi : ∀ i < 96, Rd (hi + BitVec.ofNat 64 i) ∧ Wr (hi + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 64) ∧ reg st.data .r13 - 1#64 ≠ 0#64 ∨
         st'.pc = Host.addrOf (k + 160) ∧ reg st.data .r13 - 1#64 = 0#64) ∧
       (∀ q ∈ blockKept, reg st'.data q = reg st.data q) ∧
@@ -193,7 +198,8 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
       TableReg st'.data.zmms ∧ RkRegs (ProverAsm.Mle.F192.ofE rk) st'.data.zmms ∧
       (∀ e < 4, EAt st'.data.dmem (lo + BitVec.ofNat 64 (24 * e)) (L e + rk * L e)) ∧
       (∀ e < 4, EAt st'.data.dmem (hi + BitVec.ofNat 64 (24 * e)) (rk * L e)) ∧
-      (∀ p, ¬ InRange lo 96 p → ¬ InRange hi 96 p → st'.data.dmem.get? p = st.data.dmem.get? p))
+      (∀ p, ¬ InRange lo 96 p → ¬ InRange hi 96 p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧
+      st'.data.df = st.data.df)
       st := by
   let H := ProverAsm.Mle.F192.ofE rk
   let L' : Nat → F192 := fun e ↦ ProverAsm.Mle.F192.ofE (L e)
@@ -203,6 +209,7 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * (i / 24) + i % 24 = i by omega] at this
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hmlo, hnlo⟩, ⟨hhi, hnhi⟩, trivial⟩ (List.pairwise_pair.mpr hap)
+  have hin : EnvIn Rd Wr env := .of ⟨rwIn hRlo, rwIn hRhi, trivial⟩
   have hm0 : Match env (init [96, 96] [] [] [] [(.reg .r9, 0, 64), (hiAddrS, 1, 64)]) st.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial ⟨?_, ?_, trivial⟩
     · show reg st.data .r9 = lo + BitVec.ofInt 64 64
@@ -225,17 +232,17 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
       vars := fun _ _ ↦ rfl }
   obtain ⟨la, lb, lc, ld⟩ := lookups_out
   obtain ⟨y1, y5, y6, y7, y8, y9, y10, hkeep, h9, h13⟩ := block_out
-  refine walk_then hp wG0 hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc hm ⟨fun st1 h ↦ ?_, trivial⟩
+  refine walk_thenIn hp wG0 hwf.toWFRo hin (by simp [AllOf, Stop.RetOk]) hpc hm ⟨fun st1 h ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h
-  refine walk_then hp wG1 hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc1
+  refine walk_thenIn hp wG1 hwf.toWFRo hin (by simp [AllOf, Stop.RetOk]) hpc1
     (Match.lookupVars4 hm1 la (mask0_eval ha) fun j hj ↦ ha.vars (0 + j) (by omega))
     ⟨fun st2 h ↦ ?_, trivial⟩
   obtain ⟨hm2, -, hpc2⟩ := h
-  refine walk_then hp wG2 hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc2
+  refine walk_thenIn hp wG2 hwf.toWFRo hin (by simp [AllOf, Stop.RetOk]) hpc2
     (Match.lookupVars4 hm2 lb (mask1_eval ha) fun j hj ↦ ha.vars (4 + j) (by omega))
     ⟨fun st3 h ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := h
-  refine walk_then hp wG3 hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc3
+  refine walk_thenIn hp wG3 hwf.toWFRo hin (by simp [AllOf, Stop.RetOk]) hpc3
     (Match.lookupVars4 hm3 lc (mask2_eval ha) fun j hj ↦ ha.vars (8 + j) (by omega))
     ⟨fun st4 h ↦ ?_, trivial⟩
   obtain ⟨hm4, -, hpc4⟩ := h
@@ -247,14 +254,14 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
       (∀ e < 4, EAt st5.data.dmem (lo + BitVec.ofNat 64 (24 * e)) (L e + rk * L e)) ∧
       (∀ e < 4, EAt st5.data.dmem (hi + BitVec.ofNat 64 (24 * e)) (rk * L e)) ∧
       (∀ p, ¬ InRange lo 96 p → ¬ InRange hi 96 p →
-        st5.data.dmem.get? p = st.data.dmem.get? p) := by
+        st5.data.dmem.get? p = st.data.dmem.get? p) ∧ st5.data.df = st.data.df := by
     intro st5 hm5
     refine ⟨fun q hq ↦ ProverX64V3Clmul.Pool.GPowers.reg_of_keepsAll
         (fun r v h ↦ hm5.regs r v h) hkeep hq, ?_, ?_, table_of_vecOk (hm5.vregs _ _ y1),
       ⟨packed_of_vecOk (hm5.vregs _ _ y5) p5 rfl, packed_of_vecOk (hm5.vregs _ _ y6) p6 rfl,
         packed_of_vecOk (hm5.vregs _ _ y7) p7 rfl, packed_of_vecOk (hm5.vregs _ _ y8) p8 rfl,
         packed_of_vecOk (hm5.vregs _ _ y9) p9 rfl, packed_of_vecOk (hm5.vregs _ _ y10) p10 rfl⟩,
-      fun e he ↦ ?_, fun e he ↦ ?_, fun p hlo hhi' ↦ ?_⟩
+      fun e he ↦ ?_, fun e he ↦ ?_, fun p hlo hhi' ↦ ?_, hm5.df⟩
     · refine (hm5.regs _ _ h9).trans ?_
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
       exact BitVec.add_comm _ _
@@ -282,7 +289,7 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
         exact fun h ↦ hlo ((inRange_iff hnlo).mpr h)
       · obtain ⟨rfl, rfl⟩ : b = hi ∧ n = 96 := by simpa [env] using hr.symm
         exact fun h ↦ hhi' ((inRange_iff hnhi).mpr h)
-  refine walk_then hp wG4 hwf.toWFRo (by simp [AllOf, Stop.RetOk]) hpc4
+  refine walk_thenIn hp wG4 hwf.toWFRo hin (by simp [AllOf, Stop.RetOk]) hpc4
     (Match.lookupVars4 hm4 ld (mask3_eval ha) fun j hj ↦ ha.vars (12 + j) (by omega))
     ⟨fun st5 h ↦ ?_, fun st5 h ↦ ?_, trivial⟩
   · obtain ⟨hm5, hc, hpc5⟩ := h
