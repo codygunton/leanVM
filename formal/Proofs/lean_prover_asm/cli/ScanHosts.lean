@@ -26,7 +26,7 @@ def machineTypes : List Name := [`Host, `NativeRustcArm.Host, `Kraken.Labels, `P
 /-- What is not reported: the witnesses, and declarations that name an empty machine for a check of the kernel. -/
 def allowed : List Name := [`ProverAsm.Witness, `ProverAsm.Runtime.LibcWitness, `ProverAsm.Runtime.Witness, `ProverX64V3Clmul.Runtime.Witness, `ProverX64V3Clmul.Pool.FinishCall.WitnessTwo,
   `ProverX64V3Clmul.Mle.MleEval.Witness, `ProverX64V3Clmul.DropGlue.VecVec.Witness, `ProverX64V3Clmul.Ntt.Transpose.Witness, `ProverX64V3Clmul.KeccakGkr.SlotSlices.Sat, `ProverX64V3Clmul.KeccakGkr.OpenFolds.Sat,
-  `ProverX64V3Clmul.KeccakGkr.OpenFolds2.Sat, `ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSitesSat, `ProverAsm.Transcript.X64Tier.Grind.DispatchWitness,
+  `ProverX64V3Clmul.KeccakGkr.OpenFolds2.Sat, `ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSitesSat, `ProverAsm.Bus.X64.Table.Jobs.Sat, `ProverAsm.Transcript.X64Tier.Grind.DispatchWitness,
   `ProverEnd.ColdRun, `ProverEnd.ColdRunRefused, `ProverEnd.ProveEntry,
   -- examples that a premise is needed
   `ProverAsm.Runtime.X64.Spawn.MinStackAbsentCounter, `ProverAsm.Runtime.X64.Spawn.StackBudgetCounter,
