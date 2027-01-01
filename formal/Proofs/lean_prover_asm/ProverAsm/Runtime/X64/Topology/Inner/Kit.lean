@@ -542,15 +542,13 @@ theorem Lf.gw (h : Lf rt S F σ0 take R gs m0 σ L ex ws (wenv F m0 (hdr gs ++ X
   rw [List.append_assoc]
   exact hdr_get hg
 
-omit [Host] in
 /-- One more word of the frame. -/
-theorem St.fadd [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {o : Nat} {x : BitVec 64}
+theorem St.fadd (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {o : Nat} {x : BitVec 64}
     (hw : WordAt m.dmem (fr F m0 + BitVec.ofNat 64 o) 8 x.toNat) :
     St rt S F σ0 take R gs m0 d σ L ((o, x) :: ex) ws m := ⟨h.body, h.frm.add hw, h.rbp, h.wds⟩
 
-omit [Host] in
 /-- One more word of a header. -/
-theorem St.gadd [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {g o : Nat} {x : BitVec 64}
+theorem St.gadd (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {g o : Nat} {x : BitVec 64}
     (hg : g < gs.length) (ho : o + 8 ≤ 24) (hw : WordAt m.dmem (gs.getD g 0 + BitVec.ofNat 64 o) 8 x.toNat) :
     St rt S F σ0 take R gs m0 d σ L ex ((g, o, x) :: ws) m :=
   ⟨h.body, h.frm, h.rbp, fun q hq ↦ by
@@ -558,9 +556,8 @@ theorem St.gadd [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {g o : Na
     · exact ⟨hg, ho, hw⟩
     · exact h.wds q hq⟩
 
-omit [Host] in
 /-- Fewer words. -/
-theorem St.sub [Host] (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {ex' : List (Nat × BitVec 64)}
+theorem St.sub (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {ex' : List (Nat × BitVec 64)}
     {ws' : List (Nat × Nat × BitVec 64)} (h1 : ∀ q ∈ ex', q ∈ ex) (h2 : ∀ q ∈ ws', q ∈ ws) :
     St rt S F σ0 take R gs m0 d σ L ex' ws' m := ⟨h.body, h.frm.sub h1, h.rbp, fun q hq ↦ h.wds q (h2 q hq)⟩
 

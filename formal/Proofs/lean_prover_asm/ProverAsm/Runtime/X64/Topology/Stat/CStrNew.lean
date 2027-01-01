@@ -65,7 +65,7 @@ sym_walk w98 := run code jumpTargets [] 98 (cutN body)
 abbrev wsN (m0 : MachineData) : List Blk := [(reg m0 .rdi, 32)]
 
 /-- The GOT slots. -/
-abbrev rsN [Kraken.Labels] : List Blk := [(gotAddr "malloc", 8), (gotAddr "memcpy", 8)]
+abbrev rsN [Host] : List Blk := [(gotAddr "malloc", 8), (gotAddr "memcpy", 8)]
 
 /-- The pushed registers. -/
 def pu : List (Reg64 × Nat) := [(.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)]
@@ -79,7 +79,7 @@ def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) :=
     (.r15, reg m0 .rdx + BitVec.ofNat 64 1)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (L : List Blk) (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 80 σ0 [] (wsN m0) σ0.live m0 pu [] d σ L (kr0 m0 ++ kr) m
 
@@ -229,7 +229,7 @@ theorem from76 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
     (hpc : st.pc = Host.addrOf (k + 76)) (hax : reg st.data .rax = q) (hdx : (reg st.data .rdx).toNat = len m0 + 1)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0)
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil w76 ⟨trivial, trivial⟩ hpc
+  refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) w76 ⟨trivial, trivial⟩ hpc
     (cutN_ok he hS hM.body (body_ok hM)) [(0, 0, 8), (1, 0, 32)] lim_ok (by decide +kernel)
     ⟨fun st' hh hB hs ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc'⟩ := hh

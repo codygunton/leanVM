@@ -36,7 +36,7 @@ def Hole1 (sizes xs : List Nat) (i h y : Nat) (m0 d : MachineData) : Prop :=
     ∀ r, h ≤ r → r < i → KeyLt sizes (xs.getD i 0) ((L1 sizes xs i).getD r 0)
 
 /-- The facts at `z1`: the hole at `0`, `x` (ghost 30) below every word before it. -/
-def PZ1 [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PZ1 [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx1 m0 i g ∧ p ≤ i ∧ i < xs.length / 2 ∧
     g 30 = BitVec.ofNat 64 (xs.getD i 0) ∧ Hole1 sizes xs i 0 ((L1 sizes xs i).getD 0 0) m0 d ∧
@@ -44,7 +44,7 @@ def PZ1 [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e 
 
 /-- The facts at `ic`: the hole at `j - 1` (`8 j`, ghost 33), `x`'s size (34), the scratch's word
 `j - 2` (35). -/
-def PIC [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PIC [Host] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx1 m0 i g ∧ p ≤ i ∧ i < xs.length / 2 ∧ 2 ≤ j ∧ j ≤ i ∧
     g 30 = BitVec.ofNat 64 (xs.getD i 0) ∧ g 33 = BitVec.ofNat 64 (8 * j) ∧
@@ -54,7 +54,7 @@ def PIC [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (
     Piece m0 d (xs.length / 2) (keySort sizes (W xs (xs.length / 2) p))
 
 /-- The facts at `id`: `ic`'s, the word `y` before the hole (ghost 37), its size's address (36). -/
-def PID [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PID [Host] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PIC p i j m0 sizes xs e c sp g d ∧ g 37 = BitVec.ofNat 64 ((L1 sizes xs i).getD (j - 2) 0) ∧
     g 36 = sp + BitVec.ofNat 64 ((L1 sizes xs i).getD (j - 2) 0) * BitVec.ofNat 64 8
@@ -198,7 +198,7 @@ theorem v_word_lim (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {E : Env} 
 
 /-- The outcomes once the first half's word `i` is in place: the next word, the second half, the
 final merge. -/
-abbrev Fin1 [Kraken.Labels] (Stp : MachineState → Prop)
+abbrev Fin1 (Stp : MachineState → Prop)
     (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat) (m0 : MachineData)
     (sizes xs : List Nat) (e c sp : BitVec 64) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨

@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Runtime.FileReadToString (code jumpTargets)
 @[expose] public section
 
 /-- **The entry**: the header at `v`, the descriptor at `fd`. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (p : BitVec 64) (cap : Nat)
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (p : BitVec 64) (cap : Nat)
     (R : List Blk) (v fd : BitVec 64) (m0 : MachineData) : Prop where
   ctx : Ctx rt S 96 σ0 tb (bufBlk p cap) R [v] m0
   fdc : CallerBytes σ0 S m0 fd 4

@@ -86,7 +86,7 @@ theorem gave {x C} (h : GInv x C) (w t : Nat) {d : DataMem} {m1 m' : MachineData
     have := hsv.2 q
     exact this (fun hr ↦ hr.elim ho id) hq
   have hlive : ∀ b ∈ C.gh.rt.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hres with ⟨-, h⟩ | ⟨-, -, -, h⟩ <;> rw [h]
+    rcases hres with ⟨-, h, -⟩ | ⟨-, -, -, h⟩ <;> rw [h]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   -- The new block is none of the old ones: its first byte was the runtime's or was not mapped.
@@ -139,7 +139,7 @@ theorem gave {x C} (h : GInv x C) (w t : Nat) {d : DataMem} {m1 m' : MachineData
         | none => rfl
         | some b => exact (none_some (hk q (by rw [e]; rfl)) ho).elim))
     · exact ho.elim
-  · rcases hres with ⟨-, e⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
+  · rcases hres with ⟨-, e, -⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
     · have hb : b ∈ σ'.live := hb
       exact absurd (e ▸ hb) hnb
     · have hb : b ∈ σ'.live := hb

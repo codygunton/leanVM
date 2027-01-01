@@ -73,7 +73,7 @@ def StagedAt (d : DataMem) (l : BitVec 64) (o : Nat) (w : Fin 16 → Fin 3 → F
 
 /-- After the challenge's setup and `memset` (`fz`): `Ph`, the challenge's words (ghosts 60 to 83),
 input groups `2 g` and `2 g + 1` staged in memory at 5632 and 7168, zeros at 1664. -/
-structure Pfz [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pfz [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   ch : ∀ q < 24, g (60 + q) = word m0.dmem (envW m0 5 + BitVec.ofNat 64 (8 * q))

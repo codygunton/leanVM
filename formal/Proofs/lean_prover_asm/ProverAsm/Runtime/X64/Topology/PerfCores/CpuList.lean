@@ -48,7 +48,7 @@ abbrev listK (ks : List Nat) : List Nat := ks ++ [56, 64, 104, 328, 336, 344, 35
 
 /-- **The state in the CPU list**: the `Vec`'s capacity `cap`, its address `q` and a length that fits; the live blocks
 `Lx` besides its block; the text of `n` bytes at `A`, in one of them. -/
-structure Lst [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Lst [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (ws : List (Nat × BitVec 64)) (Lx : List Blk) (A : BitVec 64) (n : Nat) (cap q : BitVec 64)
     (xs : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ Lx) (xs ++ ((72, cap) :: (80, q) :: ws)) m

@@ -52,7 +52,7 @@ def WaitPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mu : BitVec 64) (m :
   CallPre rt S σ m ∧ reg m .rdi = 202#64 ∧ reg m .rsi = mu ∧ reg m .rdx = 137#64 ∧ reg m .rcx = 2#64 ∧ WordAt m.dmem mu 4 2
 
 /-- The return of a futex wait: the caller's memory as before. -/
-def WaitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def WaitPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ m'.df = false
 
 /-- The frame's base. -/
@@ -62,7 +62,7 @@ abbrev fr (m0 : MachineData) : BitVec 64 := rspOf m0 - 80#64
 def LW (S : Nat) (mu : BitVec 64) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ InRange mu 4 p
 
 /-- The state between two walks at a wait, RSP apart. -/
-structure Bd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (mu : BitVec 64) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
+structure Bd [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (mu : BitVec 64) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
   run : Run rt σ0 σ (LW S mu m0) m0 m
   df : m.df = false
   rbp : reg m .rbp = fr m0 + 72#64

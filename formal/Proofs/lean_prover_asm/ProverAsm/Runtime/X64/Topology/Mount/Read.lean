@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Runtime.FindMountpoint (code jumpTargets)
 @[expose] public section
 
 /-- **The state at `310` after an error** `v`: R13's low byte is set, `T` has been read. -/
-structure Fail [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
+structure Fail [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (w : W) (T : List UInt8) (v : BitVec 64) (m : MachineData) : Prop where
   ok : w.Ok
   an : An rt S σ0 R m0 8 σ w [] [(.r12, BitVec.ofNat 64 T.length), (.r14, v)] 0 T m

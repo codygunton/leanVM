@@ -48,7 +48,7 @@ abbrev pW (C P E D Q N : BitVec 64) (ws : List (Nat × BitVec 64)) : List (Nat �
 
 /-- **The path** (capacity `C`, address `P`, length `E`) **and the text** (`D`, `Q`, `N`), the blocks `B` and the words
 `ws` besides. -/
-structure PV [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure PV [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B : List Blk) (ws : List (Nat × BitVec 64)) (d : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 d σ (pL C P D Q B) (pW C P E D Q N ws) m
   le : E.toNat ≤ C.toNat
@@ -567,7 +567,7 @@ theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcp
 
 omit [Host] in
 /-- The pieces that the setup reads of the image are small. -/
-theorem img_lt [Kraken.Labels] {r : BitVec 64 × Nat} (h : r ∈ topoImageReads) : r.2 < 2 ^ 61 := by
+theorem img_lt [Host] {r : BitVec 64 × Nat} (h : r ∈ topoImageReads) : r.2 < 2 ^ 61 := by
   have h1 : ((topoImageOwn ++ topoImageCallees).all fun r ↦ decide (r.2 < 2 ^ 61)) = true := by decide +kernel
   rw [topoImageReads, List.mem_append, List.mem_append, List.mem_map, List.mem_map, List.mem_singleton] at h
   rcases h with (⟨_, -, rfl⟩ | rfl) | ⟨r, hr, rfl⟩

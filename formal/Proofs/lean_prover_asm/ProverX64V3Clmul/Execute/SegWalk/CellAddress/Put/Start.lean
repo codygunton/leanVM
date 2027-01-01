@@ -148,7 +148,7 @@ theorem start_ens (hp : On ρ k X.d) (H : LPre X fr []) (S : StartAt X) {g : Nat
   have hg : Gh X g := hA.p.1
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
   have hc : X.t < 2 ^ 28 := H.tlt
-  refine hp.walk hA (obs_cut hp hA.p) wS ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  refine hp.walk hA (run_cut hp hA.p) wS ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have e : ∀ i, gOf (σE wS.S0) (start.envAt k g st.data) i =
       (sv [(31, .lit 0), (32, .lit 0), (47, PutKit.usedT (.var 33))] i).eval

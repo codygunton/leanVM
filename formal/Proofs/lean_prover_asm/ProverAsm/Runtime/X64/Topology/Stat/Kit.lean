@@ -37,15 +37,15 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 /-! ## The image -/
 
 /-- `OS_FUNCTIONS`, `STATX_SAVED_STATE`. -/
-abbrev osF [Kraken.Labels] : BitVec 64 := (Kraken.label! hrkOsFunctions).toBitVec
+abbrev osF [Host] : BitVec 64 := (Kraken.label! hrkOsFunctions).toBitVec
 @[inherit_doc osF]
-abbrev stSt [Kraken.Labels] : BitVec 64 := addrOf statxStateLabel
+abbrev stSt [Host] : BitVec 64 := addrOf statxStateLabel
 
 /-- std's table. -/
-abbrev osT [Kraken.Labels] : BitVec 64 := (Kraken.label! hrkOsTable).toBitVec
+abbrev osT [Host] : BitVec 64 := (Kraken.label! hrkOsTable).toBitVec
 
 /-- The statics that the functions write. -/
-abbrev wsI [Kraken.Labels] : List Blk := [(osF, 8), (stSt, 1)]
+abbrev wsI [Host] : List Blk := [(osF, 8), (stSt, 1)]
 
 /-- What they read of the image. -/
 def rsI [Host] : List Blk :=
@@ -55,10 +55,10 @@ def rsI [Host] : List Blk :=
     ((Kraken.label! emptyPath).toBitVec, 1), (gotAddr "memcpy", 8), (gotAddr "free", 8), (gotAddr "syscall", 8)]
 
 /-- The word of `statx`'s slot. -/
-def sxV [Kraken.Labels] (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (gotAddr "statx") 8)
+def sxV [Host] (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (gotAddr "statx") 8)
 
 /-- A walk's variables: `statx`'s slot, then two of its own. -/
-def vr [Kraken.Labels] (m : MachineData) (a b : BitVec 64) : Nat → BitVec 64
+def vr [Host] (m : MachineData) (a b : BitVec 64) : Nat → BitVec 64
   | 0 => sxV m
   | 1 => a
   | _ => b
@@ -74,7 +74,7 @@ def ErrCell (σ0 : RtState) (take : List Blk) (m0 : MachineData) (wins : List Bl
     ¬ InBlks wins (a + BitVec.ofNat 64 i)
 
 /-- What the function writes of its caller's: its result, if it has one, and the statics. -/
-abbrev wsF [Kraken.Labels] (out : Option Blk) : List Blk := out.toList ++ wsI
+abbrev wsF [Host] (out : Option Blk) : List Blk := out.toList ++ wsI
 
 /-! ## A state of the body -/
 
@@ -94,12 +94,12 @@ def puOk (b F : Nat) (pu : List (Reg64 × Nat)) : Bool :=
   pu.all (fun q ↦ decide (b ≤ q.2) && decide (q.2 + 8 ≤ F + 8)) && decide (b ≤ F)
 
 /-- The environment of a walk of the function with the result `out`, a window `win` and `errno` at `e`. -/
-abbrev EI [Kraken.Labels] (F : Nat) (out win : Option Blk) (e : Option (BitVec 64)) (m0 : MachineData)
+abbrev EI [Host] (F : Nat) (out win : Option Blk) (e : Option (BitVec 64)) (m0 : MachineData)
     (a b ret : BitVec 64) (m : MachineData) : Env :=
   env F (wsF out) win.toList (rsI ++ exL e) m0 (vr m0 a b) ret m
 
 /-- Where a walk writes: the environment that `Fn.keep` and the like take. -/
-abbrev EL [Kraken.Labels] (F : Nat) (out win : Option Blk) (m0 : MachineData) (a b ret : BitVec 64)
+abbrev EL [Host] (F : Nat) (out win : Option Blk) (m0 : MachineData) (a b ret : BitVec 64)
     (m : MachineData) : Env :=
   env F (wsF out) win.toList rsI m0 (vr m0 a b) ret m
 

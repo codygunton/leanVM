@@ -152,7 +152,7 @@ private theorem Steps.met_raw (h : Steps a l st) (hq : Eventually (Host.step) Q 
 
 private theorem Steps.met (h : Steps a l st) (hq : Eventually (step1 Host.exe) Q a) : (∃ q ∈ a :: l, Q q) ∨ Eventually (step1 Host.exe) Q st := by
   by_cases hb : a.data.fsBase = Host.tp
-  · exact (h.met_raw (hq.atBase hb)).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1, h2.1⟩) fun h ↦ h.guard
+  · exact (h.met_raw (hq.atBase hb)).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1, h2.1⟩) fun h ↦ h.guard.mono fun _ h ↦ h.1
   · have hr : Runs Host.exe a st := (h.onPath.mem List.mem_cons_self).2
     exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 

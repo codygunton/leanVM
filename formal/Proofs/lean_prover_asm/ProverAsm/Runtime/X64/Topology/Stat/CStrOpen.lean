@@ -66,7 +66,7 @@ sym_walk w29 := run code jumpTargets [] 29 (cutO [1] (body ++ [(.rbx, .ptr 3 0)]
 @[expose] public section
 
 /-- The result, and what `open_c` writes. -/
-abbrev wsO [Kraken.Labels] (m0 : MachineData) : List Blk := [(reg m0 .rdi, 16), (osF, 8)]
+abbrev wsO [Host] (m0 : MachineData) : List Blk := [(reg m0 .rdi, 16), (osF, 8)]
 
 /-- `free`'s slot. -/
 abbrev rsO [Host] : List Blk := [(gotAddr "free", 8)]
@@ -95,7 +95,7 @@ def krc (m0 : MachineData) (q : BitVec 64) : List (Reg64 × BitVec 64) :=
   [(.rbx, q), (.r12, BitVec.ofNat 64 (len m0 + 1))]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (L : List Blk) (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 80 σ0 [] (wsO m0) σ0.live m0 pu cs d σ L (kr0 m0 ++ kr) m
 
@@ -119,7 +119,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
       FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoOut st
 
 /-- The environment of a walk. -/
-abbrev EO [Kraken.Labels] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=
+abbrev EO [Host] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=
   env 80 (wsO m0) wins rsO m0 (vo a b) ret m
 
 end

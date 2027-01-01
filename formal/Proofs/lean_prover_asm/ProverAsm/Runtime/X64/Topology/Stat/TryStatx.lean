@@ -75,7 +75,7 @@ def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) :=
   [(.rbp, frm 304 m0 + BitVec.ofNat 64 296), (.rbx, reg m0 .rdi)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 304 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ [] kr m
 
@@ -87,7 +87,7 @@ structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64)
   path : CStrAt σ0 S m0 (reg m0 .rdx)
 
 /-- The result's words. -/
-def Res [Kraken.Labels] (d : DataMem) (a : BitVec 64) : Prop :=
+def Res [Host] (d : DataMem) (a : BitVec 64) : Prop :=
   WordAt d a 8 (2 ^ 64 - 1) ∨ WordAt d a 8 1 ∨
     (WordAt d a 8 2 ∧ ∃ v, OsErr d v ∧ WordAt d (a + 8#64) 8 v.toNat)
 
@@ -289,7 +289,7 @@ theorem from116 (hp : NativeRustcX64.Placed code k) (hsx : StatxSpec rt S0 c) (h
   have hos : Mapped st.data.dmem osF 8 := fun i hi ↦ hM.body.kept _ (not_zone (io_ws he.io).1.1 (fun _ _ ↦ not_inBlks_nil) i hi) ((io_ws he.io).1.1.1 i hi)
   obtain ⟨b1, b2, b3, -⟩ := body_ok (kr := []) (e := some c) (a := 0) (b := 0)
     (ret := (Host.addrOf (k + 0)).toBitVec) hM
-  refine walkI he.io hf hp hM.body none wins_nil (some c) (fun x hx ↦ by cases hx; exact hc) 0 0 0 w116 hpc
+  refine walkI he.io hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) (some c) (fun x hx ↦ by cases hx; exact hc) 0 0 0 w116 hpc
     rfl ⟨b1, b2, b3, hax.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial
     [(1, 0, 176), (2, 0, 8)] ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
     ⟨fun st' hh hB hs hk ↦ ?_, fun st' hh hB hs hk ↦ ?_, fun st' hh hB _ _ ↦ ?_, fun st' hh hB hs hk ↦ ?_,
@@ -348,7 +348,7 @@ theorem from34 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     (hsy : StatxSyscallSpec rt S0 c) (he : Entry rt S σ0 tb m0) (hS : 304 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 34))
     (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 304 ≤ S by omega)
-  refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 116 w34 hpc rfl
+  refine walkI he.io hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) none (fun _ hx ↦ nomatch hx) 0 0 116 w34 hpc rfl
     (body_ok (kr := []) hM) (al_ok hf) trivial [(0, 0, 8), (1, 0, 176), (3, 0, 1)]
     ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
     ⟨fun st' hh hB hs _ ↦ ?_, fun st' hh hB _ _ ↦ ?_, fun st' hh hB _ _ ↦ ?_, trivial⟩ <;>
@@ -367,7 +367,7 @@ theorem from112 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt
     (hpc : st.pc = Host.addrOf (k + 112)) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 304 ≤ S by omega)
-  refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 116 w112 hpc rfl
+  refine walkI he.io hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) none (fun _ hx ↦ nomatch hx) 0 0 116 w112 hpc rfl
     (body_ok (kr := []) hM) (al_ok hf) trivial [(0, 0, 8), (1, 0, 176), (3, 0, 1)]
     ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, ⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
     ⟨fun st' hh hB _ _ ↦ ?_, fun st' hh hB _ _ ↦ ?_, fun st' hh hB hs _ ↦ ?_, trivial⟩ <;>
@@ -387,7 +387,7 @@ theorem from27 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     (h0 : sxV m0 ≠ 0#64) (hM : M rt S σ0 m0 8 σ (kr0 m0) st.data) (hdx : reg st.data .rdx = reg m0 .rdx)
     (hpa : Path S σ0 m0 st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 304 ≤ S by omega)
-  refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 34 w27 hpc rfl
+  refine walkI he.io hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) none (fun _ hx ↦ nomatch hx) 0 0 34 w27 hpc rfl
     (body_ok (kr := []) hM) trivial trivial [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
     ⟨fun st' hh hB hs _ ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc'⟩ := hh
@@ -415,7 +415,7 @@ theorem from105 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt
     (hdx : reg st.data .rdx = reg m0 .rdx) (hpa : Path S σ0 m0 st.data) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 304 ≤ S by omega)
-  refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 112 w105 hpc rfl
+  refine walkI he.io hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) none (fun _ hx ↦ nomatch hx) 0 0 112 w105 hpc rfl
     (body_ok (kr := []) hM) trivial trivial [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
     ⟨fun st' hh hB hs _ ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc'⟩ := hh

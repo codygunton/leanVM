@@ -154,7 +154,7 @@ theorem At.walk96 (P : r.Pre) (hp : Under ρ k r.ctx) {A : Cut2} {more : List (N
 
 /-- **At `R0`**: the cell `a` in ghost 30, the own range's ends in ghosts 41 and 42, the read's
 lanes in 25, 26, 28; the machine on its segment as the copy's `copyM`; the loop's ghosts. -/
-@[expose] def Q0 [Host] (r : RC) (a : Nat) (v : Nat → BitVec 64) (g : Nat → BitVec 64)
+@[expose] def Q0 (r : RC) (a : Nat) (v : Nat → BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   g 30 = BitVec.ofNat 64 a ∧ g 41 = BitVec.ofNat 64 r.s.seg.own.1.1 ∧
     g 42 = BitVec.ofNat 64 r.s.seg.own.1.2 ∧ LanesAt g (r.s.read a).1 ∧

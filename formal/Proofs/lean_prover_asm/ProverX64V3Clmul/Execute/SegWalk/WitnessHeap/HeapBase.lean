@@ -38,7 +38,7 @@ open WitnessStack (Gh GhR GhP P0 PC ghK blk rsH3 regions_gh3 regions_ghx base_gh
 
 /-- **At the call of `heap_base`**: the entry's ghosts, memory as at the entry, the cell within
 `MAX_CELLS`. -/
-def PA [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
+def PA [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhH c r sp ptr lo len g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false ∧
     c.fp + ptr < maxCells

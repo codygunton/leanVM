@@ -233,7 +233,7 @@ theorem pair_safe : Safe D Post GInv gfp where
     -- An allocation ends the segment.
     have alloc : ∀ (k' t : Nat) (on : Option OnceRun) (m1 : MachineData), k' = k → RtPre (wrt 64) 64 C.gh.rt m1 → reg m1 .rdi = 64#64 → CallRule m1 →
         (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) → on = r.once →
-        (∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
+        (∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al Host.refuses → m'.df = false →
           Seg C x w r k' on ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 t (reg m' .rax))) →
         RtCallIn (D.rt.at C.gh.rt) (D.tbs w) (gfp x C w).rd (gfp x C w).wr D.stop ⟨m1, Kraken.label! "malloc"⟩ fun st' ↦ ∃ γ,
           GhostStep w C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, False → γ.gone q) ∧
@@ -385,7 +385,7 @@ theorem host_malloc {x C} (h : GInv x C) {m1 : MachineData} (h2 : RtPre (wrt 64)
 
 omit [End] [Plc] in
 theorem to1 {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1In Host.exe (fun _ ↦ True) (fun _ ↦ True)) P s) :
-    Eventually (step1 Host.exe) P s := lift (fun _ _ h ↦ allIn_all h) h
+    Eventually (step1 Host.exe) P s := Eventually.of_lift (fun _ _ h ↦ Eventually.one (allIn_all h)) h
 
 /-- A segment that does not touch the `Once` leaves its word. -/
 theorem seg_word {x C} {w k : Nat} {r : Running} {st' : MachineState} {γ' : Ghost} {p' : Nat → BitVec 64} {wd : Nat}
@@ -512,6 +512,7 @@ inductive MRun : Conf → Conf → Prop
 /-- The trampoline's registers for worker `w`, task `w`, at its worker's place. -/
 def ent (w : Bool) : MachineData where
   regs := { rsp := .ofBitVec (stk w.toNat), rdi := 0x9000, rsi := .ofNat w.toNat, rdx := .ofNat (w.toNat + 1) }
+  fsBase := 0
 
 /-- A worker's own view at a claim's start: the shared memory, and the worker's number in both `WORKER_ID` words that it could read it from. -/
 noncomputable def vw (C : Conf) (w : Bool) : DataMem := put (put (merge D.Local mem C.mem) 0x30000080#64 (BitVec.ofNat 64 w.toNat)) 0x10000410#64 (BitVec.ofNat 64 w.toNat)

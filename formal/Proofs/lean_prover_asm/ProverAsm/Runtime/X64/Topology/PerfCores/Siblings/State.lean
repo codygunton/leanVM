@@ -37,7 +37,7 @@ abbrev sw (ctrl : BitVec 64) (t : SetTab) : List (Nat × BitVec 64) :=
 abbrev offs (os : List Nat) : List Nat := os ++ [328, 336, 344, 352] ++ pu.map (·.2) ++ [fsz]
 
 /-- **A state that holds the set.** -/
-structure Hs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Hs [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (d : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab) (Lx : List Blk) (ex : List (Nat × BitVec 64))
     (m : MachineData) : Prop where
   cr : Cr rt S σ0 tb R m0 d σ (strB t t.fullList ++ (setBlk ctrl t ++ Lx)) (ex ++ sw ctrl t) m

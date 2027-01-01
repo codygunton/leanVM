@@ -481,14 +481,14 @@ theorem eprint_returnsOrFails (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed 
 
 /-- **`__eprint` in one given execution**, entered at the place `p`: it returns, or it is at its stop after a `write` that this execution
 made and that failed, or it never returns from `core::fmt::write`. -/
-theorem eprint_at {t : Nat → MachineState} {p : Nat} (ht : Trace t) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+theorem eprint_at {t : Nat → MachineState} {p : Nat} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (htls : TlsGetAddrSpec rt S0 tb) (hplt : PltJmp "__tls_get_addr") (hw : FmtWriteOn t rt S0 e M) (E : EprintPre rt S σ0 tb M m0)
     (h0 : t p = ⟨m0, Kraken.label! entryLabel⟩) :
     (∃ j, p < j ∧ BackFrom m0 (t j) ∧ EprintPost rt S σ0 tb m0 (t j).data) ∨ (∃ j, StderrAt t p e j) ∨ ∃ j, p ≤ j ∧ EprintBlocked t j := by
-  obtain ⟨i, h1, h2, hret, σ1, hL⟩ := (to_write E hS hp htls hplt).along_trace ht h0
+  obtain ⟨i, h1, h2, hret, σ1, hL⟩ := (to_write E hS hp htls hplt).along_trace ht hbase h0
   have hi : t i = ⟨(t i).data, Kraken.label! fmtWriteLabel⟩ := by rw [← h2]
   rcases hw σ1 _ i (E.write_pre hS hL) hi with ⟨j, h3, hb, hq⟩ | hn
-  · obtain ⟨n, h4, h5 | ⟨h5, c, r, ⟨a, b, h6, h7, h8, h9, h10⟩, h11⟩⟩ := (from_write E hS hp hL hret hb hq).along_trace ht rfl
+  · obtain ⟨n, h4, h5 | ⟨h5, c, r, ⟨a, b, h6, h7, h8, h9, h10⟩, h11⟩⟩ := (from_write E hS hp hL hret hb hq).along_trace ht hbase rfl
     · exact .inl ⟨n, by omega, h5⟩
     · exact .inr (.inl ⟨n, by omega, h5, c, r, ⟨a, b, by omega, h7, by omega, h9, h10⟩, h11⟩)
   · exact .inr (.inr ⟨i, h1, k, _, hp, hret, hi, hn⟩)

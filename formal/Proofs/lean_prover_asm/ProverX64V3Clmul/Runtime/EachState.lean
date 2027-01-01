@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 public section
 
 /-- **Each state of a run has `I`, or it comes after a state with `P`**, where each run surely gets to `P` by states with `I`. -/
-theorem each_state {exe : Executable} {I P : MachineState → Prop} {s : MachineState} (h : Eventually (fun s Q ↦ I s ∧ Host.stepOn exe s Q) P s) :
+theorem each_state [Host] {exe : Executable} {I P : MachineState → Prop} {s : MachineState} (h : Eventually (fun s Q ↦ I s ∧ Host.stepOn exe s Q) P s) :
     ∀ {st}, Runs exe s st → I st ∨ ∃ p, P p ∧ Runs exe p st := by
   induction h with
   | done s hp => exact fun hr ↦ .inr ⟨s, hp, hr⟩
@@ -31,7 +31,7 @@ theorem each_state {exe : Executable} {I P : MachineState → Prop} {s : Machine
     | step _ _ h3 h4 => exact ih _ (h3 _ hs.2) h4
 
 /-- **A run from a state whose step leads to itself** is in that state. -/
-theorem runs_fixed {exe : Executable} {p st : MachineState} (hr : Runs exe p st) (h : Host.stepOn exe p (· = p)) : st = p := by
+theorem runs_fixed [Host] {exe : Executable} {p st : MachineState} (hr : Runs exe p st) (h : Host.stepOn exe p (· = p)) : st = p := by
   induction hr with
   | refl => rfl
   | step _ _ h3 _ ih =>

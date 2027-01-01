@@ -97,7 +97,7 @@ theorem LoopG.of_eq {g g' : Nat → BitVec 64} (h : LoopG c out cells s i g) (hi
   g59 := by rw [he 59 (by decide)]; exact h.g59
 
 /-- The rebased ghosts are the cut's from `18` on, but the kit's. -/
-theorem gE_keep [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) {j : Nat} (h18 : 18 ≤ j)
+theorem gE_keep [Host] (r : RC) (g : Nat → BitVec 64) {j : Nat} (h18 : 18 ≤ j)
     (h20 : j ≠ 20) (h27 : j ≠ 27) (h33 : j ≠ 33) : r.gE g j = g j := by
   simp only [RowKit.RC.gE, show ¬ j < 18 by omega, h20, h27, h33, ↓reduceIte]
 

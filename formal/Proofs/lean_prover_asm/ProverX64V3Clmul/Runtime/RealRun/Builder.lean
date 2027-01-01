@@ -124,12 +124,12 @@ def builderAtB (s : Stop) (p : BitVec 64) (lanes : Nat) (v : BView) : Bool :=
 
 /-- **`OnceErrnoOk S m w`** at the stop: the GOT slot of `__errno_location` mapped, not wrapping, off the `S` bytes of
 scratch stack, apart from the `Once` word at `w`. -/
-def onceErrnoOkB [Host] (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
+def onceErrnoOkB [Kraken.Labels] (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
   let g := gotAddr "__errno_location"
   mappedAtB s g 8 && stackB s S && offStackRangeB s S g 8 && apartB w 4 g 8
 
 /-- **`ClaimOnceVtableAt d`** at the stop: the vtable's `call_mut` slot holds the closure. -/
-def claimOnceVtableAtB [Host] (s : Stop) : Bool :=
+def claimOnceVtableAtB [Kraken.Labels] (s : Stop) : Bool :=
   let vt := ProverAsm.Runtime.addrOf ProverAsm.Statement.Commit.X64.claimOnceVtableLabel
   wordAtB s (vt + BitVec.ofNat 64 ProverAsm.Statement.Commit.X64.vtableCallMut) 8
       (Kraken.label! ProverAsm.Statement.Commit.X64.claimOnceClosureLabel).toBitVec.toNat &&

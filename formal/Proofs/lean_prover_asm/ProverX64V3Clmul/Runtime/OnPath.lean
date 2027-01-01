@@ -147,7 +147,7 @@ private theorem along_raw (h : Eventually (Host.step) Q a) (hr : Runs Host.exe a
 theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
     (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (step1 Host.exe) Q c := by
   by_cases hb : a.data.fsBase = Host.tp
-  · exact (along_raw (h.atBase hb) hr).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1.1, h2⟩) fun h ↦ h.guard
+  · exact (along_raw (h.atBase hb) hr).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1.1, h2⟩) fun h ↦ (eventually_weaken _ _ _ c (fun _ h ↦ h.1) h).guard
   · exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 
 theorem OnPath.mem (h : OnPath a l st) {q : MachineState} (hq : q ∈ a :: l) : Runs Host.exe a q ∧ Runs Host.exe q st := by
