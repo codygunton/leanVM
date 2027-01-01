@@ -35,7 +35,7 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold :
     : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop} [PanicOk Stp a]
 
 omit [Host] in
 theorem ofNat_inj {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : x.toNat = n := by
@@ -53,7 +53,7 @@ theorem vec_ghost (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a c
   rw [off, off, add_ofNat_add] at h2
   exact BitVec.eq_of_toNat_eq (h1.2.symm.trans h2.2)
 
-omit [Host] [StopOk Stp a] in
+omit [Host] [PanicOk Stp a] in
 /-- `q_keccak`'s window has `64` slots a row. -/
 theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
     (hsp : splitStack (bufs0 n (stepsOf a)) a.stackLayout.placements = some (b, wins)) :
