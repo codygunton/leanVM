@@ -31,18 +31,6 @@ end
 
 public section
 
-/-- The kernel's lines start and end with ink. -/
-theorem line_ink {l : List UInt8} (h : LineOk l) : (∃ b ∈ l.head?, Ink b) ∧ ∃ b ∈ l.getLast?, Ink b := by
-  obtain ⟨⟨b, hb, h1, h2⟩, x, hx, h3, h4⟩ := h
-  rw [UInt8.le_iff_toNat_le] at h1 h2
-  rw [UInt8.lt_iff_toNat_lt] at h3 h4
-  have e1 : (48 : UInt8).toNat = 48 := rfl
-  have e2 : (57 : UInt8).toNat = 57 := rfl
-  have e3 : (32 : UInt8).toNat = 32 := rfl
-  have e4 : (127 : UInt8).toNat = 127 := rfl
-  unfold Ink
-  exact ⟨⟨b, hb, by omega, by omega, by omega⟩, x, hx, by omega, by omega, by omega⟩
-
 /-- A part of a text in memory. -/
 theorem part_at {d : DataMem} {p : BitVec 64} {T : List UInt8} (h : BytesAt d (p + BitVec.ofNat 64 0) T) {a n : Nat}
     (hn : a + n ≤ T.length) : (part T a (a + n)).length = n ∧ BytesAt d (p + BitVec.ofNat 64 a) (part T a (a + n)) := by
@@ -55,67 +43,21 @@ theorem part_at {d : DataMem} {p : BitVec 64} {T : List UInt8} (h : BytesAt d (p
   rw [addr_add, h1]
   simp only [part, List.getElem_take, List.getElem_drop]
 
-/-- Trimming a line leaves the kernel's line. -/
-theorem trim_good {d : DataMem} {p : BitVec 64} {T l : List UInt8} {i n : Nat} (hd : BytesAt d (p + BitVec.ofNat 64 0)
-    T)
-    (hT : T = l ∨ T = l ++ [10]) (hl : l ≠ [] → LineOk l ∧ Good l) (h0 : T ≠ []) (hi : i + n ≤ T.length)
-    (hlt : T.length < 2 ^ 64) (h : TrimLine d p T.length (p + BitVec.ofNat 64 i) n) : Good (part T i (i + n)) := by
-  have hpl := (part_at hd hi).1
-  by_cases hln : l = []
-  · subst hln
-    refine good_short ?_
-    rcases hT with rfl | rfl
-    · exact absurd rfl h0
-    · have : ([] ++ [10] : List UInt8).length = 1 := rfl
-      omega
-  · obtain ⟨h1, h2⟩ := hl hln
-    obtain ⟨i1, i2⟩ := line_ink h1
-    have hpre : BytesAt d p l := fun j hj ↦ by
-      have hjT : j < T.length := by
-        rcases hT with rfl | rfl
-        · exact hj
-        · rw [List.length_append]; omega
-      have h3 := hd j hjT
-      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
-      rw [h3]
-      rcases hT with rfl | rfl
-      · rfl
-      · rw [List.getElem_append_left hj]
-    obtain ⟨h3, h4⟩ := h l i1 i2 hpre (by
-      rcases hT with rfl | rfl
-      · exact .inl rfl
-      · refine .inr ⟨by rw [List.length_append]; rfl, ?_⟩
-        have h3 := hd l.length (by rw [List.length_append]; exact Nat.lt_succ_self _)
-        rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
-        rw [h3, List.getElem_append_right (Nat.le_refl _)]
-        simp)
-    have h5 : i = 0 := by
-      have h6 : BitVec.ofNat 64 i = 0#64 := BitVec.add_right_eq_self.mp h3
-      exact ofNat_inj' h6 (by omega) (by decide)
-    subst h5 h4
-    have h6 : part T 0 (0 + l.length) = l := by
-      rw [part, List.drop_zero, Nat.zero_add, Nat.sub_zero]
-      rcases hT with rfl | rfl
-      · exact List.take_length
-      · exact List.take_left
-    rw [h6]
-    exact h2
-
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k j : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R : List Blk} {m0 : MachineData} {w : W} {T : List UInt8}
   {ex : List (Nat × BitVec 64)} {rg : List (Reg64 × BitVec 64)} {st : MachineState}
 
 /-- **`from_utf8`** on the line; its result is at `8` in the frame, the tag first. -/
-theorem An.utf8 (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok)
+theorem An.utf8 (h : An rt S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok)
     (hT : T.length ≤ w.cap) (hpc : st.pc = Kraken.label! ProverX64V3Clmul.Isa.ConvertsFromUtf8.entryLabel ∧
       retOf st.data = Host.addrOf (k + j)) (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8)
     (hsi : reg st.data .rsi = w.p) (hdx : reg st.data .rdx = BitVec.ofNat 64 T.length)
     (hks : keptOk (ex ++ core m0 w) = true) (hf : freeOf (ex ++ core m0 w) 8 24 = true)
     (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
-    (cont : ∀ st' f, st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ((8, f) :: ex) rg 0 T st'.data →
+    (cont : ∀ st' f, st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ((8, f) :: ex) rg 0 T st'.data →
       (f = 0#64 → ∃ cs : List Char, T = cs.flatMap String.utf8EncodeChar) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   have hP := h.fm.blk_lt An.memP
   have hok := h.ok c.he c.hS
@@ -166,7 +108,7 @@ theorem An.utf8 (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0
   have hG : ∀ q, fbs m0 8 24 q → (st.data.dmem.get? q).isSome ∧ ¬ σ.own q := fun q hq ↦ by
     obtain ⟨y, hy, rfl⟩ := inRange_off hq
     exact ⟨ho.1.1 y hy, (ho.1.2.2 y hy).1⟩
-  have ef := eff_writes (rt := M.with w.fd w.bs) (G := fbs m0 8 24) hok.1 q1 (fun q hq ↦ q3 q fun hq' ↦ hq (hq'.elim
+  have ef := eff_writes (rt := rt) (G := fbs m0 8 24) hok.1 q1 (fun q hq ↦ q3 q fun hq' ↦ hq (hq'.elim
     (fun h ↦ .inr (by
       have h : InRange (reg st.data .rdi) 24 q := h
       rwa [hdi] at h)) .inl)) q2 hG ho.2
@@ -179,9 +121,9 @@ theorem An.utf8 (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0
   rfl
 
 /-- **From `717`**: the error at RAX is dropped, the result is none. -/
-theorem at717 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap)
-    (h : An M S σ0 R m0 8 σ w ex rg 0 T st.data) (hax : IoErrOk (reg st.data .rax))
-    (hpc : st.pc = Host.addrOf (k + 717)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+theorem at717 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap)
+    (h : An rt S σ0 R m0 8 σ w ex rg 0 T st.data) (hax : IoErrOk (reg st.data .rax))
+    (hpc : st.pc = Host.addrOf (k + 717)) : Eventually (step1 Host.exe) Q st :=
   have hT0 : 0 + T.length ≤ w.cap := by omega
   Fm.step0 (ex' := core m0 w) (j := 0) c.hp w717 c.he c.hS' h.fm hpc rfl [] (by decide +kernel) rfl
     (fun _ h ↦ List.mem_append_right _ h) rfl
@@ -190,12 +132,12 @@ theorem at717 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
       fun _ l ↦ absurd (boxed l.hc.2.1 l.hc.1) hax, trivial⟩
 
 /-- **From `326`**: the trimmed line `T'`, `n` bytes from `i`, is searched. -/
-theorem at326 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {i n : Nat}
-    (hi : i + n ≤ T.length) (hg : Good (part T i (i + n)))
-    (h : An M S σ0 R m0 8 σ w [(576, BitVec.ofNat 64 w.P)] [(.rbx, BitVec.ofNat 64 (w.P + w.C.length))] 0 T st.data)
+theorem at326 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {i n : Nat}
+    (hi : i + n ≤ T.length)
+    (h : An rt S σ0 R m0 8 σ w [(576, BitVec.ofNat 64 w.P)] [(.rbx, BitVec.ofNat 64 (w.P + w.C.length))] 0 T st.data)
     (hax : reg st.data .rax = w.p + BitVec.ofNat 64 i) (hdx : reg st.data .rdx = BitVec.ofNat 64 n)
-    (hpc : st.pc = Host.addrOf (k + 326)) (back : ∀ i T', i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 326)) (back : ∀ i T', i + T'.length ≤ w.cap → BackTo Q rt S k σ0 R m0 σ w i T') :
+    Eventually (step1 Host.exe) Q st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   refine Fm.step0 (j := 0) c.hp w326 c.he c.hS' h.fm hpc rfl [(0, 8, 40), (0, 48, 74)] (by decide +kernel) rfl
     (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -229,21 +171,20 @@ theorem at326 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
     (l.word 16 (.reg .rdx) (by decide) rfl (hdx.trans hn))).add
     (l.word 8 (.lit 0) (x := BitVec.ofNat 64 0) (by decide) rfl rfl)
   refine at343_end c hw (T := part T i (i + n)) (i := i) (y := y) (x := BitVec.ofNat 64 137438953504) (g := g) (h' := x)
-    (by omega) hg ⟨by decide, g3, by omega⟩ (h2.sub (fun q hq ↦ ?_) (by simp)) ((l.hm.regs .r11 _ rfl).trans hax)
+    (by omega) ⟨by decide, g3, by omega⟩ (h2.sub (fun q hq ↦ ?_) (by simp)) ((l.hm.regs .r11 _ rfl).trans hax)
     (l.hm.regs .rax _ rfl) l.pc (back i _ (by omega))
   simp only [exF, spw, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **From `316`**: `f` is `from_utf8`'s tag, `a`'s low byte whether reading failed. -/
-theorem at316 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {a b x f P : BitVec 64}
+theorem at316 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {a b x f P : BitVec 64}
     (hab : a.setWidth 8 ≠ 0#8 → IoErrOk b) (hf : f = 0#64 → ∃ cs : List Char, T = cs.flatMap String.utf8EncodeChar)
-    (h : An M S σ0 R m0 8 σ w [(8, f), (576, P)] (rgU T.length a b x) 0 T st.data)
+    (h : An rt S σ0 R m0 8 σ w [(8, f), (576, P)] (rgU T.length a b x) 0 T st.data)
     (hpc : st.pc = Host.addrOf (k + 316))
     (go : a.setWidth 8 = 0#8 → P = BitVec.ofNat 64 w.P ∧ b = BitVec.ofNat 64 T.length ∧
-      x = BitVec.ofNat 64 (w.P + w.C.length) ∧
-      ∃ l, (T = l ∨ T = l ++ [10]) ∧ (l ≠ [] → LineOk l ∧ Good l))
-    (back : ∀ i T', T ≠ [] → a.setWidth 8 = 0#8 → i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      x = BitVec.ofNat 64 (w.P + w.C.length))
+    (back : ∀ i T', T ≠ [] → a.setWidth 8 = 0#8 → i + T'.length ≤ w.cap → BackTo Q rt S k σ0 R m0 σ w i T') :
+    Eventually (step1 Host.exe) Q st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   have hcap := h.cap_lt
   have e13 : reg st.data .r13 = a := h.rv (r := .r13) (by simp)
@@ -278,7 +219,7 @@ theorem at316 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
   · have ha : a.setWidth 8 = 0#8 := (congrArg (BitVec.setWidth 8) e13).symm.trans
       (of_decide_eq_true (zero8.symm.trans (of_not_f l.hc.2.1)))
     have hf0 : f = 0#64 := (e8 _).symm.trans (of_decide_eq_true (eq64.symm.trans (of_not_f l.hc.2.2.1)))
-    obtain ⟨hP, hb, rfl, ln, hln, hok⟩ := go ha
+    obtain ⟨hP, hb, rfl⟩ := go ha
     obtain ⟨cs, hcs⟩ := hf hf0
     have hne : T ≠ [] := fun h0 ↦ ne64 l.hc.1 (by
       show reg st.data .r14 = 0
@@ -293,28 +234,27 @@ theorem at316 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
     have hwm : ((Kraken.label! whiteMap).toBitVec, 256) ∈ topoImageReads :=
       callee_img (l := whiteMap) (by decide +kernel)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hcb htx
-    refine Eventually.bind (stop_apply (c.hD.trim (M.with w.fd w.bs) σ) l.pc.1 ⟨h1.ok c.he c.hS, by
+    refine Eventually.bind (stop_apply (c.hD.trim σ) l.pc.1 ⟨h1.ok c.he c.hS, by
       rw [a1, a2]; exact hcb, by rw [a1, a2]; exact ⟨cs, hcs ▸ htx, by rw [← hcs]⟩,
       h1.fm.cb c.he c.hS (c.he.img_cb hwm), Nat.mod_one _⟩) fun st2 hq ↦ ?_
-    rcases hq with ⟨p1, p2, ef, -, ⟨i, r1, r2⟩, r3⟩ | hq
+    rcases hq with ⟨p1, p2, ef, -, ⟨i, r1, r2⟩, -⟩ | hq
     rotate_left
-    · exact .done _ (.inr hq)
+    · exact .done _ (c.hQ _ (.inr hq))
     obtain ⟨p3, h2⟩ := h1.call c.he c.hS hw hT0 l.pc.2 p1 p2 ef rfl rfl
-    rw [a1] at r1 r3
-    rw [a2] at r2 r3
-    rw [r1] at r3
-    refine at326 c hw hT r2 (trim_good h1.text hln hok hne r2 (by omega) r3) ?_ r1 (ofNat_self _).symm p3
+    rw [a1] at r1
+    rw [a2] at r2
+    refine at326 c hw hT r2 ?_ r1 (ofNat_self _).symm p3
       fun i T' hi ↦ back i T' hne ha hi
     rw [← hP]
     exact h2
 
 /-- **From `310`**: `from_utf8`. -/
-theorem at310 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {a b x : BitVec 64}
-    (h : An M S σ0 R m0 8 σ w [] (rgU T.length a b x) 0 T st.data) (hpc : st.pc = Host.addrOf (k + 310))
+theorem at310 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap) {a b x : BitVec 64}
+    (h : An rt S σ0 R m0 8 σ w [] (rgU T.length a b x) 0 T st.data) (hpc : st.pc = Host.addrOf (k + 310))
     (cont : ∀ st' f, st'.pc = Host.addrOf (k + 316) →
-      An M S σ0 R m0 8 σ w [(8, f), (576, reg st.data .rcx)] (rgU T.length a b x) 0 T st'.data →
+      An rt S σ0 R m0 8 σ w [(8, f), (576, reg st.data .rcx)] (rgU T.length a b x) 0 T st'.data →
       (f = 0#64 → ∃ cs : List Char, T = cs.flatMap String.utf8EncodeChar) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   refine Fm.step0 (ex' := core m0 w) (j := 316) c.hp w310 c.he c.hS' h.fm hpc rfl [(0, 0, 8), (0, 576, 584)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -324,9 +264,9 @@ theorem at310 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
     ((l.hm.regs .rdx _ rfl).trans (h.rv (r := .r12) (by simp))) rfl rfl rfl cont
 
 /-- **An error of the reading** ends the search. -/
-theorem fail_end (c : Cx Rt M S S0 k σ0 tb e R m0) : FailTo M S k σ0 R m0 := fun st' σ' w' T' v hpc h ↦ by
-  have h' : ∃ x a, a.setWidth 8 ≠ 0#8 ∧ An M S σ0 R m0 8 σ' w' [] (rgU T'.length a v x) 0 T' st'.data :=
-    ⟨reg st'.data .rbx, reg st'.data .r13, h.r13, h.an.fm, h.an.rest, h.an.chunk, h.an.text, fun q hq ↦ by
+theorem fail_end (c : Cx rt Q S S0 k σ0 tb e R m0) : FailTo Q rt S k σ0 R m0 := fun st' σ' w' T' v hpc h ↦ by
+  have h' : ∃ x a, a.setWidth 8 ≠ 0#8 ∧ An rt S σ0 R m0 8 σ' w' [] (rgU T'.length a v x) 0 T' st'.data :=
+    ⟨reg st'.data .rbx, reg st'.data .r13, h.r13, h.an.fm, h.an.chunk, h.an.text, fun q hq ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl
       · exact h.an.rv (r := .r12) (by simp)
@@ -338,16 +278,13 @@ theorem fail_end (c : Cx Rt M S S0 k σ0 tb e R m0) : FailTo M S k σ0 R m0 := f
   exact at316 c h.ok h.len (fun _ ↦ h.err) hf h2 p1 (fun h0 ↦ absurd h0 ha) fun _ _ _ h0 ↦ absurd h0 ha
 
 /-- **From `310` with a line**: none at the end of the file, or the line is searched. -/
-theorem line_end (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Done M S σ0 R m0 σ w T st.data)
+theorem line_end (c : Cx rt Q S S0 k σ0 tb e R m0) (h : Done rt S σ0 R m0 σ w T st.data)
     (hpc : st.pc = Host.addrOf (k + 310))
-    (back : ∀ i T', T ≠ [] → i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (back : ∀ i T', T ≠ [] → i + T'.length ≤ w.cap → BackTo Q rt S k σ0 R m0 σ w i T') :
+    Eventually (step1 Host.exe) Q st := by
   refine at310 c h.ok h.len (a := 0#64) (b := BitVec.ofNat 64 T.length)
     (x := BitVec.ofNat 64 (w.P + w.C.length)) (h.an.sub (fun _ h ↦ nomatch h) (by simp)) hpc fun st1 f p1 h1 hf ↦ ?_
-  refine at316 c h.ok h.len (fun h0 ↦ absurd rfl h0) hf h1 p1 (fun _ ↦ ⟨h.rcx, rfl, rfl, ?_⟩) fun i T' h0 _ h2 ↦ back i
-      T' h0 h2
-  obtain ⟨l, -, h2, h3⟩ := h.line
-  exact ⟨l, h2, h3⟩
+  exact at316 c h.ok h.len (fun h0 ↦ absurd rfl h0) hf h1 p1 (fun _ ↦ ⟨h.rcx, rfl, rfl⟩) fun i T' h0 _ h2 ↦ back i T' h0 h2
 
 end
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.Eprint.Contract
 public import Bridge.ProverX64V3Clmul.Code.Runtime.LockContended
 public import ProverAsm.Runtime.X64.Hrk.Bounds
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverX64V3Clmul.Runtime.CallThen
 import ProverAsm.Runtime.X64.Hrk.Steps

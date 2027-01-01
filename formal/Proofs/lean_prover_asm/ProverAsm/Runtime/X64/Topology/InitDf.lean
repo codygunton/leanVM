@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 /-- **`TOPOLOGY`'s setup with its stops in `Stp`, and the direction flag clear at the return**: `TopologyInitIn`, clause for
 clause, and `m'.df = false`. -/
 def TopologyInitDfIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, SpecOrStopIn Stp (Kraken.label! topologyInitLabel)
+  ∀ σ, SpecOr Stp (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
       NoWrap (addrOf topologyLabel) 24 ∧
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧ ∀ r ∈ hrkReads, ¬ InRange r.1 r.2 p) ∧

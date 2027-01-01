@@ -61,13 +61,13 @@ theorem SetupsEnd.hole (hN : SetupsEnd Et Ep rt tb off) (hdk : ProverX64V3Clmul.
 theorem topoSetupStops_of (hdk : DfKept) (h : TopologyInitIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
   obtain rfl := hI.tls0
   refine (Eventually.dfKept hdk (h σ m ⟨h1, rfl, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics, hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno,
-    hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp (fun ⟨hpc, hsp, σ', T, hpost⟩ ↦ ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩) And.right
+    hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp (fun ⟨hpc, hsp, σ', T, hpost⟩ ↦ ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩) id
 
 /-- **The slow path's contract with its ends in `E`**, from the setup's with these ends and the flag. -/
 theorem topoSetupStops_df (h : TopologyInitDfIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
   obtain rfl := hI.tls0
   refine (h σ m ⟨h1, rfl, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics, hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno,
-    hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ And.right
+    hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ id
   rintro ⟨hpc, hsp, σ', T, a, b, c, d, e, f, g, u, v, hd⟩
   exact ⟨hpc, hsp, ⟨σ', T, a, b, c, d, e, f, g, u, v⟩, hd⟩
 

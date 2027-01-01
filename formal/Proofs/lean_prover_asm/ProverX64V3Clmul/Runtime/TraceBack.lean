@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Trace
+public import Elf.X64.Sym.Cfg.Step1
+import ProverAsm.Heavy
 
 /-!
 # From each execution back to `Eventually` (x86-64)
@@ -50,11 +52,11 @@ variable [Host] {tc : MachineState → (MachineState → Prop) → Prop} {On P :
 /-- **`Eventually` from the executions**: each execution from `s` has a place with `P`, and its states before that place are in `On`. `htc`: from a state in `On`, a step of the machine is a step of `tc`. -/
 theorem eventually_of_traces (htc : ∀ st Q, On st → step1 Host.exe st Q → tc st Q) (h : ∀ t, Trace t → t 0 = s → ∃ j, P (t j) ∧ ∀ n < j, On (t n)) : Eventually tc P s := by
   classical
-  by_contra hs
+  refine Classical.byContradiction fun hs ↦ ?_
   -- each state has a next one; from a state in `On` where `Eventually` fails, one where it fails
   have next : ∀ st, ∃ st', (((∃ Q, step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, step1 Host.exe st Q) ∧ st' = st)) ∧ (¬ Eventually tc P st → On st → ¬ Eventually tc P st') := fun st ↦ by
     by_cases hq : ∃ Q, step1 Host.exe st Q
-    swap
+    rotate_left
     · exact ⟨st, .inr ⟨hq, rfl⟩, fun hb _ ↦ hb⟩
     obtain ⟨Q, hQ⟩ := id hq
     by_cases hx : ∃ st', StepTo Host.exe st st' ∧ ¬ Eventually tc P st'
@@ -62,7 +64,8 @@ theorem eventually_of_traces (htc : ∀ st Q, On st → step1 Host.exe st Q → 
       exact ⟨st', .inl ⟨hq, h1⟩, fun _ _ ↦ h2⟩
     · obtain ⟨st', h1⟩ := all_next hQ
       exact ⟨st', .inl ⟨hq, h1⟩, fun hb hon ↦ absurd (.step st (StepTo Host.exe st) (htc _ _ hon (all_least hQ)) fun st'' h2 ↦ Classical.byContradiction fun h3 ↦ hx ⟨st'', h2, h3⟩) hb⟩
-  choose f hf using next
+  let f := fun st ↦ Classical.choose (next st)
+  have hf := fun st ↦ Classical.choose_spec (next st)
   let t : Nat → MachineState := fun n ↦ Nat.rec s (fun _ st ↦ f st) n
   obtain ⟨j, hj, hon⟩ := h t (fun n ↦ (hf (t n)).1) rfl
   have bad : ∀ n, n ≤ j → ¬ Eventually tc P (t n) := fun n ↦ by
@@ -80,8 +83,7 @@ theorem trace_exists (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
       obtain ⟨st', h⟩ := all_next hQ
       exact ⟨st', .inl ⟨hq, h⟩⟩
     · exact ⟨st, .inr ⟨hq, rfl⟩⟩
-  choose f hf using next
-  exact ⟨fun n ↦ Nat.rec s (fun _ st ↦ f st) n, fun n ↦ hf _, rfl⟩
+  exact ⟨fun n ↦ Nat.rec s (fun _ st ↦ Classical.choose (next st)) n, fun n ↦ Classical.choose_spec (next _), rfl⟩
 
 /-- **`Eventually P` is: each execution comes to `P`.** -/
 theorem eventually_iff_traces : Eventually (step1 Host.exe) P s ↔ ∀ t, Trace t → t 0 = s → ∃ j, P (t j) :=

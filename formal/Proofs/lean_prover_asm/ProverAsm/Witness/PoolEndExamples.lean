@@ -12,6 +12,7 @@ import ProverAsm.Contract.Prove.ColdPool
 import ProverAsm.Contract.Prove.LayoutWarm
 import ProverAsm.Runtime.X64.MaskedCall
 import ProverAsm.Runtime.X64.PoolInit.Kit
+import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Runtime.X64.PoolInit.Named
 import ProverAsm.Runtime.X64.PoolInit.SpecOf
 import ProverAsm.Runtime.X64.PoolInit.TurnCreate
@@ -336,7 +337,7 @@ theorem refused_create_ends : ∃ (σ : RtState) (off : Nat) (m : MachineData) (
   have run := poolInit_or_at (E := fun st ↦ (CreateRefused k ⟨mC Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), Kraken.label! poolInitLabel⟩ st ∨
       LeftOpen k ⟨mC Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), Kraken.label! poolInitLabel⟩ st) ∨
       ¬ Runs Host.exe ⟨mC Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), Kraken.label! poolInitLabel⟩ st)
-    e0 hp.closure (onceCallOr_of_placed e1) (malloc_noPool D.malloc) (memalign_noPool D.memalign) (tls_noPool D.tls) D.plt
+    e0 hp.closure (OnceWalk.onceCallOr_of_placed e1) (malloc_noPool D.malloc) (memalign_noPool D.memalign) (tls_noPool D.tls) D.plt
     { alloc := fun _ h ↦ .inl (.inr (.inl h)), empty := fun h ↦ absurd h StopLib.poolS_ne, cap := fun h ↦ absurd h (by unfold threadCap; decide) } hpre'
     fun h2 _ _ _ h hs _ _ ↦ refused_turn hp hcr (spawnLibc_threads a1 a2 a3 a5 a6 a7) (S0 := 16) (getenv_unset hge _) (by decide) (by decide) (malloc_noPool C.malloc)
       (realloc_noPool C.realloc) C.memcpy (cxa_noPool C.cxa) StopLib.hostFactsS.cxa h hs

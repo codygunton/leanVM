@@ -56,7 +56,7 @@ def FoldStart (st : MachineState) : Prop :=
 /-- What reading the file reaches. At `511` the error is in RDX. -/
 def ReadEnd (st : MachineState) : Prop :=
   FoldStart rt S k σ0 tb R m0 st ∨ (BufOnly rt S k σ0 tb R m0 511 st ∧ IoErrOk (reg st.data .rdx)) ∨
-    BufOnly rt S k σ0 tb R m0 524 st ∨ TopoStop st
+    BufOnly rt S k σ0 tb R m0 524 st ∨ TopoOut st
 
 /-- **A cgroup's path**, `len` bytes at `q`, its block `c` bytes: at the start of v2 (`476`) or v1 (`1422`). -/
 def QuotaIn (st : MachineState) : Prop :=
@@ -65,10 +65,10 @@ def QuotaIn (st : MachineState) : Prop :=
 
 /-- What the file's lines give. -/
 def FoldEnd (st : MachineState) : Prop :=
-  QuotaIn rt S k σ0 tb R m0 st ∨ BufOnly rt S k σ0 tb R m0 524 st ∨ TopoStop st
+  QuotaIn rt S k σ0 tb R m0 st ∨ BufOnly rt S k σ0 tb R m0 524 st ∨ TopoOut st
 
 /-- The quota's end: any word in R13. -/
-def QuotaEnd (st : MachineState) : Prop := BufOnly rt S k σ0 tb R m0 526 st ∨ TopoStop st
+def QuotaEnd (st : MachineState) : Prop := BufOnly rt S k σ0 tb R m0 526 st ∨ TopoOut st
 
 /-- **The status**, at `684`: RBP bytes of text at RSI, the block's start. -/
 def StatusIn (st : MachineState) : Prop :=
@@ -78,7 +78,7 @@ def StatusIn (st : MachineState) : Prop :=
 
 /-- What reading the status reaches: `1402` with the count in R14 if there is none. -/
 def StatusEnd (st : MachineState) : Prop :=
-  StatusIn rt S k σ0 tb R m0 st ∨ (At rt S k σ0 tb R m0 1402 [] [] st ∧ CountOk (reg st.data .r14)) ∨ TopoStop st
+  StatusIn rt S k σ0 tb R m0 st ∨ (At rt S k σ0 tb R m0 1402 [] [] st ∧ CountOk (reg st.data .r14)) ∨ TopoOut st
 
 /-- **The key's line**: the CPU list's start, with an empty `Vec` and the empty set's words in the frame; or `1395`,
 there is no such line. -/
@@ -86,7 +86,7 @@ def KeyEnd (st : MachineState) : Prop :=
   (∃ sp sc cnt c0 k0 k1 A n, CountOk cnt ∧
       AtPart rt S k σ0 tb R m0 (listW sp cnt sc c0 0#64 0#64 0#64 k0 k1) (bufBlk sp sc.toNat) A n 0 st) ∨
     (∃ sp sc cnt, At rt S k σ0 tb R m0 1395 (bufBlk sp sc.toNat) [(56, sp), (64, cnt), (104, sc)] st ∧ CountOk cnt ∧
-      reg st.data .rsi = sp) ∨ TopoStop st
+      reg st.data .rsi = sp) ∨ TopoOut st
 
 /-- **The CPUs' list**, at `2374`: RSI words in the block at `q`, and a set. -/
 def SiblingsStart (st : MachineState) : Prop :=
@@ -99,7 +99,7 @@ def SiblingsStart (st : MachineState) : Prop :=
 def SiblingsEnd (st : MachineState) : Prop :=
   (∃ sp sc cnt cap q, st.pc = Host.addrOf (k + 2605) ∧
     SetHeld rt S σ0 tb R m0 (wordsBlk q cap.toNat ++ bufBlk sp sc.toNat) [(56, sp), (64, cnt), (104, sc)] st.data ∧
-    CountOk cnt ∧ reg st.data .rbx = q ∧ reg st.data .r13 = cap) ∨ TopoStop st
+    CountOk cnt ∧ reg st.data .rbx = q ∧ reg st.data .r13 = cap) ∨ TopoOut st
 
 end
 
