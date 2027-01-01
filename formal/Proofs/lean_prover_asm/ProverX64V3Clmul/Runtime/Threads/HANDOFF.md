@@ -1143,6 +1143,15 @@ named premises until their walks track reads, the start's from the start line).
    stack) and `drain`'s stack inside `L.stack i`; `hKc`, `hKw` layout; `hKl` = `ParkFeet.xown`), `hret`, `h0F`, the
    horizon `Hz`, `Ro`/`R0` (`drain`'s `RdAt`, thread 0's window `Ro 0`); then replicate's items 7–12 (`DRAIN-ENDS.md`
    §1), then POOL's setup in the thread model.
+   Two things the plan needs first, read off `site_keeps`' proof: (a) its keep step `hB'` (`KC` kept, `NoRd`,
+   `RelyRest` at a move, from the footprints in the window below it and the mover's) uses `CtrUp r ctr a m`, which
+   `site_keeps` gets from the footprints below `m` **and `XOn`** (of a thread's `lock xadd`s only the last starts past
+   the tasks), carried in its `Ft` beside `FootAt`; so split `hB'` out as a lemma taking `CtrUp … (m + 1)` as a
+   premise, and (b) let `feet_starts`/`pool_feet` carry an extra fact per thread and move beside `FootAt` (`Ex j m`;
+   at a site `In j m → XOn …`, given by `hA` in a phase and trivially out of it), so `pool_feet`'s `Gm M` can hold
+   `CtrUp r ctr a M` (`hG`, as `site_keeps`' `hG`). Then in the window `Dw j m` is `WrD`/`WrE` and a worker out of
+   `drain` writes `WorkerOwn`, so `site_keeps`' `hCo`/`hCr` become layout: `KC`/`SW` apart from `WorkerOwn` and
+   from `Ro`.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
