@@ -45,6 +45,8 @@ structure SiteTo [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp 
   statics : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q
       = s.dmem.get? q
   woken : Woken T wp σ.thr s.dmem st.data.dmem
+  /-- The workers' numbers are kept. -/
+  ids : WorkerIdsSet T wp sc.tbs s.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem
   arr0 : ∀ q, InRange wp workerBytes q → st.data.dmem.get? q = s.dmem.get? q
   off : ∀ q, ¬ InRange pool poolBytes q → ¬ LateFree σ wp T sc.tbs q → ¬ (F.toNat -
       (Sd + drainFrame + 8) ≤ q.toNat ∧ q.toNat < F.toNat) →
@@ -103,6 +105,8 @@ structure SiteEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   statics : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q
       = s.dmem.get? q
   woken : Woken T wp σ.thr s.dmem st.data.dmem
+  /-- The workers' numbers are kept. -/
+  ids : WorkerIdsSet T wp sc.tbs s.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem
   arr0 : ∀ q, InRange wp workerBytes q → st.data.dmem.get? q = s.dmem.get? q
   off : ∀ q, ¬ InRange pool poolBytes q → ¬ LateFree σ wp T sc.tbs q → ¬ (F.toNat -
       (Sd + drainFrame + 8) ≤ q.toNat ∧ q.toNat < F.toNat) →
@@ -348,6 +352,16 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     ((Woken.of_kept fun q hq ↦ hkeep q (fun hin ↦ hap q hin hq) fun hx ↦ (hpb q (hal hq)).1 (P.stk q (by omega)
         (by omega))).trans hq.woken).trans
       (Woken.of_kept fun q hq ↦ hR q fun hin ↦ hap q hin hq)
+  -- The workers' numbers: the array and the `WORKER_ID` words (late memory) are bytes of the pool's, off the pool and the stack.
+  have hidB : ∀ q, IdMem T sc.tbs q → PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q ∧ ¬ InRange pool poolBytes q :=
+    fun q hx ↦ (lateB q (Or.inl (Or.inr hx))).imp_right And.left
+  have hids : WorkerIdsSet T wp sc.tbs s.dmem → WorkerIdsSet T wp sc.tbs st6.data.dmem := fun h ↦
+    have ho : WorkerIdsSet T wp sc.tbs o.data.dmem := h.of_same (fun _ q hx ↦ hoa q hx) fun q hx ↦
+      O.keep q (hidB q hx).2 fun hy ↦ (hpb q (hidB q hx).1).1 (hfrs (frW_frame hC hy))
+    have hm : WorkerIdsSet T wp sc.tbs m.dmem := ho.of_same
+      (fun _ q hx ↦ hkeep q (fun hin ↦ hap q hin hx) fun hy ↦ (hpb q (hal hx)).1 (P.stk q (by omega) (by omega)))
+      fun q hx ↦ hkeep q (hidB q hx).2 fun hy ↦ (hpb q (hidB q hx).1).1 (P.stk q (by omega) (by omega))
+    (hq.ids hm).of_same (fun _ q hx ↦ hR q fun hin ↦ hap q hin hx) fun q hx ↦ hR q (hidB q hx).2
   have hwords : ∀ i < 8, st6.data.dmem.get? (pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 i) =
       o.data.dmem.get? (pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 i) := fun i hi ↦ by
     have hw : poolWorkers = 576 := rfl
@@ -402,6 +416,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     idle := hidle
     statics := fun q hx ↦ ?_
     woken := (Woken.of_kept fun q hx ↦ ?_).trans hwkn
+    ids := hids
     arr0 := fun q hx ↦ (harr0 q hx).trans (hoa q (by
       have := Nat.mul_le_mul_left workerBytes hT
       unfold InRange workerBytes at hx ⊢
@@ -488,10 +503,11 @@ theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineS
           s.data :=
     { hJ with run := fun {_ m _ _ _ _} hD h1 h2 h3 ↦ (hJ.run hD h1 h2 h3).mono fun st hx ↦ hx.imp_right fun ⟨a, b, c,
         ⟨σ', l', h⟩, w⟩ ↦
-        ⟨a, b, c, ⟨σ', l', h.step, h.hole, h.saved.2, hJ.loc (m' := { m with dmem := st.data.dmem }) h h1, h⟩, w⟩ }
+        ⟨a, b, c, ⟨σ', l', h.step, h.hole, h.saved.2, hJ.loc (m' := { m with dmem := st.data.dmem }) h h1, h⟩, w,
+          h.ids wp hD.there.array.1⟩ }
   refine (site_to hC hp P hpc hrsp hdf hbud hst hJ').mono fun _ hx ↦ hx.imp_right fun ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩
   obtain ⟨m, d, h, h1, h2, h3, -⟩ := E.ends
-  exact ⟨E.pc, E.rsp, E.df, E.regs, E.step, h.new, E.hole, E.kept, E.idle, E.statics, E.woken, E.arr0, E.off, m, _, h,
+  exact ⟨E.pc, E.rsp, E.df, E.regs, E.step, h.new, E.hole, E.kept, E.idle, E.statics, E.woken, E.ids, E.arr0, E.off, m, _, h,
       h1, h2, h3⟩
 
 end

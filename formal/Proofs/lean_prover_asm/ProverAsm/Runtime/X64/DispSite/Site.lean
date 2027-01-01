@@ -80,7 +80,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ' l') ∧
-      Woken T wp σ.thr m.dmem st.data.dmem) o
+      Woken T wp σ.thr m.dmem st.data.dmem ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem)) o
 
 /-- The site at the opening `o`, for the check of the window. -/
 def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
@@ -124,6 +124,7 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   waited : ∃ j, Waited pool j st.data.dmem
   ends : ∃ σ1 l1, JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ1 l1
   woken : Woken T wp σ.thr m.dmem st.data.dmem
+  ids : WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem
 
 end
 
@@ -513,7 +514,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       exact w1 (hrow hr).1
     · exact w1 (hKs q hsl).1
     · exact w3 (.inr (.inl hr))
-  · rcases h3 with hstop | ⟨hpc3, hI3, hw3, hend, hwk⟩
+  · rcases h3 with hstop | ⟨hpc3, hI3, hw3, hend, hwk, hid⟩
     · exact .inl hstop
     obtain ⟨o1, o2, o3, o4⟩ := wait_out hC hp hI3 hpc3
     have e8 : rspOf m + 8#64 = F := by rw [hrspm, BitVec.sub_add_cancel]
@@ -535,7 +536,8 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       df := o3
       waited := by rwa [hrdi] at hw3
       ends := hend
-      woken := hwk }⟩
+      woken := hwk
+      ids := hid }⟩
 
 end
 
