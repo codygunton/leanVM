@@ -71,19 +71,19 @@ def word592 : List Write := if p.has then [fw 592 (.ptr 1 240)] else []
 def keepDup : List (Reg64 × Sym) := p.keep.filter (·.1 ≠ p.dup)
 
 /-- The count's load. -/
-def atCnt : Cut2 := p.tmpl p.cnt p.dupRet [(p.src, .ptr 1 0)] p.keep [] [] []
+abbrev atCnt : Cut2 := p.tmpl p.cnt p.dupRet [(p.src, .ptr 1 0)] p.keep [] [] []
 
 /-- The return of `duplex`. -/
-def atDup : Cut2 := p.tmpl p.dupRet 0 [(p.dup, .ptr 1 0)] p.keepDup [] [] []
+abbrev atDup : Cut2 := p.tmpl p.dupRet 0 [(p.dup, .ptr 1 0)] p.keepDup [] [] []
 
 /-- The lanes' store. -/
-def atLane (c : Nat) : Cut2 := p.tmpl p.lane p.resRet [(.rdi, .lit c)] p.keep p.word592 [] []
+abbrev atLane (c : Nat) : Cut2 := p.tmpl p.lane p.resRet [(.rdi, .lit c)] p.keep p.word592 [] []
 
 /-- The return of `do_reserve_and_handle`. -/
-def atRes : Cut2 := p.tmpl p.resRet 0 [] p.keep [] [] []
+abbrev atRes : Cut2 := p.tmpl p.resRet 0 [] p.keep [] [] []
 
 /-- The 24 bytes' store. Ghosts 30 and 31: the proof's buffer and its length. -/
-def atHead : Cut2 := p.tmpl p.head 0 [(.rsi, .var 31)] p.keep [⟨1, 0, 8, .lit 0⟩, ⟨1, 248, 8, .var 30⟩] [(19, 24)] [(.bin .add .W64 (.var 30) (.var 31), 2, 0)]
+abbrev atHead : Cut2 := p.tmpl p.head 0 [(.rsi, .var 31)] p.keep [⟨1, 0, 8, .lit 0⟩, ⟨1, 248, 8, .var 30⟩] [(19, 24)] [(.bin .add .W64 (.var 30) (.var 31), 2, 0)]
 
 /-- The targets of its jumps. -/
 def cuts : List Nat := [p.lane, p.head, p.next]
