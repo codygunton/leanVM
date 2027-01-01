@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Runtime.ZeroedSiteJoin
 public meta import ProverX64V3Clmul.Runtime.ZeroedSiteJoin
 public meta import Elf.X64.Sym.WalkCmd
@@ -15,9 +16,11 @@ registers are kept (`standard_return`). R13 is set to `1` at directive `4636`, `
 `4654`, and `whir_site_shift_from_standard` needs R13 `1` at `4655`.
 
 - `whir_to_standard`: from `4636`, the machine leaves for `.L…_741` or calls `standard` with R13 `1`;
-- `whir_site_shift_via_standard`: with `StandardSpec`, and `StandardPre` at the call (with the frame not
+- `whir_site_shift_via_standard`: with `standard`'s contract, and `StandardPre` at the call (with the frame not
   the runtime's), the first site's call of `__rust_alloc_zeroed` has its request, or the machine takes
-  one of the exits, or stops at a stop entry.
+  one of the exits, or stops in `standard`.
+
+In both, `standard`'s contract has for a condition `q` the stop `AllocStopIf q`: where `q` holds, a failed allocation.
 -/
 
 namespace ProverX64V3Clmul.Runtime.ZeroedSite
@@ -67,13 +70,13 @@ theorem mapped_of_match {S : SState} {j n : Nat} (hf : Frame m n)
   rfl
 
 /-- **`standard` returns** with the callee-saved registers and the bytes that the runtime did not own,
-or the machine reaches a stop entry. -/
-theorem standard_return {rt : Runtime} {S : Nat} (hspec : StandardSpec rt S) {s : MachineState}
+or the machine stops as `standard`'s contract says. -/
+theorem standard_return {q : Prop} {rt : Runtime} {S : Nat} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) {s : MachineState}
     {σ : RtState} {dim : Nat} (hpc : s.pc = Kraken.label! standardLabel)
     (hpre : StandardPre rt S σ dim s.data) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧
-      SavedOff (fun p ↦ σ.own p ∨ False) s.data st.data) ∨ AtStop st) s := by
+      SavedOff (fun p ↦ σ.own p ∨ False) s.data st.data) ∨ AllocStopIf q st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
   refine (hspec σ dim m hpre).mono fun st h ↦ h.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, ?_⟩) id
@@ -100,11 +103,11 @@ theorem whir_to_standard (hp : Placed code k) (hf : Frame st.data 2880)
         rw [show rspOf st1.data = _ from hm.regs .rsp _ rfl]; exact BitVec.add_zero _,
         hm.regs .r13 (.lit 1) rfl, mapped_of_match hf hm⟩)), trivial⟩
 
-/-- **The first site from directive `4636`**: the exits, a stop entry, the panic of a shift by `63`, or the
+/-- **The first site from directive `4636`**: the exits, a stop in `standard`, the panic of a shift by `63`, or the
 call of `__rust_alloc_zeroed` with alignment `1`, the wrapper's entry with its request. It takes
-`StandardSpec`, and of the call of `standard` its `StandardPre` and that the runtime does not own the
+`standard`'s contract, and of the call of `standard` its `StandardPre` and that the runtime does not own the
 frame. R13 across the call is `standard`'s (`standard_return`), not a premise. -/
-theorem whir_site_shift_via_standard {rt : Runtime} {S : Nat} (hspec : StandardSpec rt S)
+theorem whir_site_shift_via_standard {q : Prop} {rt : Runtime} {S : Nat} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim))
     (hp : Placed code k) (hf : Frame st.data 2880)
     (hal : (rspOf st.data + BitVec.ofNat 64 2864) &&& BitVec.ofNat 64 15 = 0)
     (hpc : st.pc = Host.addrOf (k + 4636))
@@ -115,7 +118,7 @@ theorem whir_site_shift_via_standard {rt : Runtime} {S : Nat} (hspec : StandardS
         ∀ x < 2880 + 8, ¬ σ.own (rspOf st.data - BitVec.ofNat 64 8 + BitVec.ofNat 64 x)) :
     Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
-      st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
+      st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AllocStopIf q st' ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨
       st'.pc = Kraken.label! rustAllocLabel ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨

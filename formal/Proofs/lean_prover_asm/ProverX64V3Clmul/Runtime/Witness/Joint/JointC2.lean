@@ -16,7 +16,8 @@ own proofs. So each conclusion holds on this host.
 - C2.04 `LeafHash.leaf_hash_specIn_placed` and, normal, `LeafHash.leaf_hash_correct`: `LeafHashSpecIn S`, `LeafHashSpec S`.
 - C2.05 `FirstNonce.firstNonce_correct`: `FirstNonceSpec`.
 - C2.06 `Linear.linear_spec`: `LinearSpec`.
-- C2.07:absorb `Absorb.absorb_spec_stack`: `AbsorbSpec (wrt 64) (absorbStack 64) 4`.
+- C2.07:absorb `Absorb.absorb_spec_stack`: `AbsorbSpecTo (wrt 64) (absorbStack 64) 4`, its stop the null `calloc` of the
+  flags' closure.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -87,7 +88,8 @@ example : ∃ k ki kc kl kh kf km, Placed ProverX64V3Clmul.Commit.MerkleBuilderA
     Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km ∧
     OnceCallSpec (wrt 64) (64 + ProverAsm.Commit.X64.Once.closureFrame) ∧ CallocSpec (wrt 64) 64 ∧
     MemsetSpec (wrt 64) 64 ∧ MemcpySpec (wrt 64) 64 ∧
-    ProverAsm.Contract.Commit.Merkle.AbsorbSpec (wrt 64) (ProverAsm.Commit.X64.Absorb.absorbStack 64) 4 := by
+    ProverAsm.Commit.X64.Absorb.AbsorbSpecTo (wrt 64) (ProverAsm.Commit.X64.Absorb.absorbStack 64) 4
+      (ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kc)) := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderAbsorb
   obtain ⟨ki, hi⟩ := placedS_Commit_MerkleProgressClosure0
   obtain ⟨kc, hc⟩ := placedS_Commit_MerkleProgressClosure02

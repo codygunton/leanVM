@@ -27,6 +27,7 @@ The segmented arm uses the private count/row relation before merge, not serial c
 Both parts have the placed code and the callees' contracts as premises: without them they are false of a host that has
 other code there. The second part is `SegWalk.walk_claim`: the walk in the run of one claim, from the states that the worker
 has (`WalkIn`, `WalkModel`).
+The first part's run returns or ends at a failed allocation. Where the model's walk gives an error it may also end at a capacity overflow (`FailStop`).
 The first part takes three facts of the caller:
 - `K.Held = RowsHeld`: the kit reads the rows and the lanes as memory has them (`SeedCallAt.held`; `fixedKit _ rowsHeld`, `tightKit`). Of a kit whose
   `Held` says nothing the end is false;
@@ -38,8 +39,9 @@ def RowEmission [Host] (K : ProverX64V3Clmul.Execute.WalkMem.MemWalkKit) (rt : R
     (∀ H, (∀ p, H p → InHole p) → ProverX64V3Clmul.Execute.WalkMem.WalkMemCallees (rt.holed H) S) →
     K.Held = ProverX64V3Clmul.Execute.WalkMem.RowsHeld →
     ∀ σ plan prog x es stop bl tb, (∀ e ∈ es, e.pc.toNat < plan.prog.size) → ProverX64V3Clmul.Execute.WalkMem.WalkIn stop x →
-    ProverAsm.Runtime.SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+    ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! ExecuteMem.entryLabel)
       (ProverX64V3Clmul.Execute.WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (fun _ ↦ ∃ e, walk plan stop x.2.2 x.1 x.2.1 = .error e)
       (fun m m' ↦ ProverX64V3Clmul.Execute.WalkMem.WalkMemPost K rt S σ plan prog x es stop bl m m' ∧
         ∀ b m1 r1 ks1, walk plan stop x.2.2 x.1 x.2.1 = .ok (b, m1, r1, ks1) →
           let recd := ProverAsm.Model.Trace.record (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1)
@@ -58,7 +60,7 @@ theorem RowEmission_holds [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S : Na
   refine (WalkMem.walk_mem_spec' hp hC σ plan prog x es stop bl tb hin m P).mono fun st h ↦ ?_
   rcases h with ⟨h1, h2, h3⟩ | h
   · exact .inl ⟨h1, h2, h3, fun _ _ _ _ hw ↦ h3.recorded hK hes hin.sizes.steps P hw⟩
-  · exact .inr h.atStop
+  · exact .inr h
 
 #guard_axioms RowEmission_holds
 

@@ -9,7 +9,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
 public import Bridge.ProverAsm.Statement.Runtime
-public import ProverAsm.Transcript.X64Tier.Grind.DispatchSite
+public import ProverAsm.Transcript.X64Tier.CalleesStop
 public import Spec.Prover.Run
 
 /-!
@@ -36,7 +36,7 @@ def grindCall : Directive :=
 /-- **The proof-of-work search of the WHIR prover.** On placed code and under the runtime's contracts:
 
 - directives 3209 and 7697 of `recursive_prover_with_prepared_basis` call `grind`, and its label is the placed function;
-- `grind` meets its contract `GrindSpec`;
+- `grind` meets its contract `GrindSpec`, and for a proof shorter than `2^61` bytes its only stop is a failed allocation (`GrindAllocSpec`);
 - on every sponge, the search of `GrindSpec` has the least nonce below `1024 * 512 * 64` that passes 17 bits, or none
   passes.
 
@@ -51,7 +51,7 @@ def C306GrindSearch [Host] : Prop :=
     RuntimeContracts rt S0 Sw tb cell off → S0 + 80 ≤ S → S ≤ Sw → grindClaimStack ≤ S →
     ProverAsm.Transcript.X64Tier.Grind.StaticsGot → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel) →
     (∀ i ∈ ([3209, 7697] : List Nat), Host.prog[k + i]? = some grindCall) ∧
-    Kraken.label! grindSym = Host.addrOf kg ∧ GrindSpec rt S tb cell off ∧
+    Kraken.label! grindSym = Host.addrOf kg ∧ ProverAsm.Transcript.X64Tier.Callees.GrindAllocSpec rt S tb cell off ∧
     ∀ sp : Sponge,
       let passes := fun n => powOk 17
         (Id.run (absorbNonce (m := Id) keccakF1600 sp (LeanVM.Prover.nonceOf n))).1
