@@ -1517,10 +1517,17 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `BoxLive`, does not work as it stands. The stage lemmas ask for `Lg₁`, and hence `KeepOn (boxRel …)`, at every
     `k ≤ M₁`, `M₁` included, and at `M₁` the box may already be the library's. The way out is `step_upto2`'s guarded
     premises. While the thread stands at a `BoxLive` state, `BoxOn` gives `boxRel` and `BoxNotLib` gives `Lg₁`. Just
-    after a step from a `BoxLive` state other than `free`'s entry, the box is still unowned. `BoxNotLib` should say so
-    (a statement change for Main, not done; the pool discharges it the same way). Then `Start`'s run lemmas
-    (`run_upto_pc`, `spos_*`, `call_upto`, `rmw_upto`, `dtors_upto`, `StageKit`, the stages) take these guarded
-    premises per step instead of `KeepOn`/`hg` over the whole window. The two points below are the analysis that led here:
+    after a step from a `BoxLive` state other than `free`'s entry, the box is still unowned. `BoxNotLib` now says so
+    (Main approved it; its docstring names `thread_start`'s call at 66 as the only `free` of the box). Next, `Start`'s run
+    lemmas (`run_upto_pc`, `spos_*`, `call_upto`, `rmw_upto`, `dtors_upto`, `StageKit`, the stages) take these guarded
+    premises per step instead of `KeepOn`/`hg` over the whole window. Main asks for one wrapper, not copies.
+    - The plan: give each `Start` run lemma's `KeepOn`/`hg` a moment guard `Inv`, "thread `i` stands at a state of
+      `Inv` at `k`" (`Inv := BoxLive sp`). The old forms are the instances with `Inv := True`. Then instantiate the
+      stages at `boxRel box R` and `Lg ∧ box unowned`, the guarded premises coming from `BoxOn`/`BoxNotLib`.
+    - The cost: each stage's steps must then stand at `BoxLive` states. For a frame walk that needs the directive
+      bound (≤ 66 or 85–97), and `FAcc` carries only `CodePc`. So the walks' `Ok` must carry the directive range
+      (`walkOk` already takes any `Ok` from a predicate `C` on the directives).
+    The two points below are the analysis that led here:
     1. Every run lemma takes `hg : ∀ k, Lg (r.s k).lib` unbounded (`Atom.step_upto` uses it at the step's post moment
        `m' + 1`). `Lg ∧ box unowned` does not hold after the free, so the stage lemmas cannot take it as they are. Fix:
        bound it, `∀ k, n₀ ≤ k → k ≤ M → …`, in `Atom.step_upto`/`run_upto` (not this branch's file) and in `Start`'s
@@ -1531,7 +1538,13 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
        library may own the box, so its `StepAt` needs `R`, because `StartHyp.lib` fails for `boxRel` there. `StepA`
        takes one `R` for both. So the free needs a step lemma with `StepAt R` and `AtomAt (boxRel box R)`, the others
        keeping `boxRel` during the wait (`BoxOn`, as `i` is live there). That is a `Lift`/`Atom` change (Main to rule).
-  - **Left, in order:** the switch above (after Main's ruling on 1 and 2); stage 9 on: `cur35_run` (`word_upto`, with
+  - **Stage 9, as planned** (not started in Lean; the stage numbers must grow along the path): `adv_at35` stores
+    `CURRENT` (`cur35_run` by `word_upto`, `factsOff_tls hwa` at `CURRENT`, `StartWordsApart.std` for the other
+    thread-local words), reads the box at 36 (`box36_run`, `ro_upto`; R15 becomes `tp`), the name at 37 (`name37_run`;
+    RSI `np`, from `StartHandle.name` at `tp + 24`) and `name_run` goes to `at40` (stage 10: RSI `np ≠ 0`) or to `at58`
+    (stage 14). Then `at49` (11, `memcpy`), `at53` (12, `pthread_self`) and `at56` (13, `pthread_setname_np`). Every stage
+    from 40 on carries `current : WordAt st.data.dmem (blockOf tb CURRENT) 8 (tp + 16).toNat` for `StartEnd.ready`.
+  - **Left, in order:** the switch above; stage 9 on: `cur35_run` (`word_upto`, with
     `StartWordsApart.std`), `box36`, `nameRo37`, `name_run`, `lenRo40`, `copy_run`, `memcpy` at 49 (`MemCalls`),
     `pthread_self` at 53 and `pthread_setname_np` at 56 (like stage 6), `box58`/`box59`, the `lock decq` at 60
     (`rmw_upto`, `cnt_dec`; `rmw_upto` still has to return the `DTORS` carry), `free` at 66, the call at 68; the 90
