@@ -137,10 +137,10 @@ theorem AtTasks.dispatchRt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) {σ2 : RtSt
     exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
 
 /-- **The tasks, run by the function itself**: from the trampoline's entry to its return. -/
-theorem AtTasks.lone_run (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hS : S1 + 984 ≤ c.S) (h1 : S2 + 1500 ≤ S1)
+theorem AtTasks.lone_run {Stp : MachineState → Prop} (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hS : S1 + 984 ≤ c.S) (h1 : S2 + 1500 ≤ S1)
     (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (E : Entered c ext sv s e) {vt : BitVec 64}
-    (hrun : (c.env ext sv).Claims c.rt S1 1 c.sc.tbs vt c.cell AtStop) (L : LoneLib c.rt (c.sc.tbs 0)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = retOf e ∧ ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) ext s st.data)
+    (hrun : (c.env ext sv).Claims c.rt S1 1 c.sc.tbs vt c.cell Stp) (L : LoneLib c.rt (c.sc.tbs 0)) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = retOf e ∧ ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) ext s st.data)
       ⟨e, (forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w).entry⟩ := by
   have h224 : 224 ≤ c.S := by omega
   obtain ⟨f1, f2, f3⟩ := hc.fr_nat h224
@@ -180,7 +180,7 @@ theorem AtTasks.lone_run (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w
   have eoff : ∀ {q}, (c.env ext sv).J q → e.dmem.get? q = s.dmem.get? q := fun {q} hq ↦ E.same q fun hx ↦ by
     rw [Sym.inRange_iff (by omega)] at hx
     refine (jb hq).1.elim (fun h ↦ h ((Fn.stk_iff hc.2.2.1.1 h224).2.2.1.2 (by omega))) fun h ↦ by omega
-  have hbytes := R.bytes (stop := AtStop) (job := forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w) (J :=
+  have hbytes := R.bytes (stop := Stp) (job := forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w) (J :=
       (c.env ext sv).J)
     (R := fun _ ↦ (c.env ext sv).Rd) (W := blocksW (bufsRanges (c.env ext sv).bufs))
     (fun q hq ↦ by

@@ -7,10 +7,10 @@ public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 # `from_committed`'s trampoline: the slot's read and the block's allocations
 
 - `c120_step`: from the gather's end, the slot's read (its base and stride, `depth`, as ghosts) and
-  the state's `calloc` reach `c141`, or a stop entry (the slot's bounds check);
-- `c141_step`: a failed allocation of the state reaches `handle_error`, else `u`'s `calloc` reaches
+  the state's `calloc` reach `c141` (the slot's bounds check does not fail);
+- `c141_step`: a failed allocation of the state is the claim's stop, else `u`'s `calloc` reaches
   `c147`;
-- `c147_step`: a failed allocation of `u` reaches `handle_error`, else the walk reaches the slice's
+- `c147_step`: a failed allocation of `u` is the claim's stop, else the walk reaches the slice's
   start (`c150`), with the three blocks live and `u` zeros.
 -/
 
@@ -84,13 +84,13 @@ theorem baseG_of {g g' : Nat → BitVec 64} (hb : BaseG x g)
     (he 28 (by simp)).trans f28⟩
 
 /-- **The slot's read and the state's allocation**: from `c120`, the walk reaches the call of
-`calloc` and `c141` after it, or a stop entry. -/
+`calloc` and `c141` after it: the task's slot is one of the `written` slots. -/
 theorem c120_step (hp : Placed code k) (hx : Ok x)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c120 (P120 x) g st (rtRel x.Oth)) :
     Eventually (x.tr [(g 32, 102400)]) (fun st' ↦
       AllocCall x.rt x.S tb x.R x.W x.m0 [(g 32, 102400)] st' (fun bs st2 ↦
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c141 (P141 x bs) g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) ∨ AtStop st') st := by
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c141 (P141 x bs) g' st2 (rtRel x.Oth) ∧ g' 25 = g 25)) st := by
   obtain ⟨⟨hb, ht, hext, hdf, h30, h32, hmap, hnw, hrt, h39⟩, hinp⟩ := hA.p
   have f20 := hb.1.1
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
@@ -99,10 +99,22 @@ theorem c120_step (hp : Placed code k) (hx : Ok x)
   have blk : ∀ p, InRange (g 32) 102400 p → x.Oth p := fun p hp ↦
     hrt.block (List.mem_singleton_self _) hp
   refine At2.walkR allocRun hp hA (cut_in10 hx hA rfl rfl rfl hb htw h39 _) (cuts := cuts) (jt := jumpTable code) w120 ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-    (stopLeaf hp hx hA rfl f20 hm w120_regs.1 (by decide) hpc).monoR fun _ h ↦ .inr h,
-    fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c120.envAt k g st.data
+  -- the task is one of the `written` slots
+  have hlen : env.load 8 16 8 = BitVec.ofNat 64 x.written := by
+    have hw : WordAt env.mem0 (env.base 8 + BitVec.ofNat 64 16) 8 x.written := by
+      rw [show env.base 8 = g 24 from rfl, show g 24 = x.sl from hb.2.2.2.2.1]
+      exact hws (x.sl + 16#64, x.written) (by simp [Ctx.ws, fromCommittedWords, slotsWords])
+    exact LibcWitness.load_of_wordAt hw
+  have hin : (SBool.not (.cmp .ult .W64 (.var 25) (.load 8 16 8))).eval env = false := by
+    have hwl : x.written < 2 ^ 64 := LibcWitness.WordAt.lt64 (hws (x.sl + 16#64, x.written) (by simp [Ctx.ws, fromCommittedWords, slotsWords]))
+    have h1 : (g 25).ult (BitVec.ofNat 64 x.written) = true := by
+      rw [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwl]
+      exact htw
+    show (!(CmpOp.apply .ult .W64 (g 25) (env.load 8 16 8))) = false
+    rw [hlen]
+    simp only [CmpOp.apply, low_W64, h1, Bool.not_true]
+  refine ⟨fun st1 ⟨_, hc, _⟩ ↦ absurd (hin.symm.trans hc.1) Bool.false_ne_true, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 8), (4, 56, 64), (4, 88, 104)])
     w120_within
   have hWs : ∀ a, InLim env [(4, 0, 8), (4, 56, 64), (4, 88, 104)] a → scratchRet x.m0 x.S a :=
@@ -129,10 +141,10 @@ theorem c120_step (hp : Placed code k) (hx : Ok x)
       obtain ⟨q, hq, j, hj, e⟩ := slotByte htw hi
       rw [e]; exact .inr (.inl ⟨q, hq, j, hj, rfl⟩)
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by rw [hrdi, hrsi]; rfl
-  refine .done _ (.inl (.calloc (hx.heapCall hrsp (hA.kept.trans hk1).off (hm.df.trans hdf)) hpc'.1 (by rw [hn]; decide) fun st2 bs' hq ↦
+  refine .done _ (.calloc (hx.heapCall hrsp (hA.kept.trans hk1).off (hm.df.trans hdf)) hpc'.1 (by rw [hn]; decide) fun st2 bs' hq ↦
     ⟨_, calloc_ret (A := c120) (B := c141) (σc := σ141) (j := 33)
       (lim := [(4, 0, 8), (4, 56, 64), (4, 88, 104)]) (S := w120.S1) (H' := Hh x) (P' := P141 x bs')
-      hx hA hfix hb hm hpc' hrsp hq w120_call rfl rfl rfl (by decide) (by decide) (fun a h ↦ ?_) ?_, rfl⟩))
+      hx hA hfix hb hm hpc' hrsp hq w120_call rfl rfl rfl (by decide) (by decide) (fun a h ↦ ?_) ?_, rfl⟩)
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) w120_cov h)
     · refine .inr (.inl ?_)
@@ -228,19 +240,21 @@ theorem ne_of_test {env : Env} {j : Nat} {b : Bool}
   rw [h0] at h
   exact absurd h (by decide)
 
-/-- **`u`'s allocation**: from `c141`, a failed allocation of the state reaches `handle_error`,
+/-- **`u`'s allocation**: from `c141`, a failed allocation of the state is the claim's stop,
 else `u`'s `calloc` reaches `c147`. -/
 theorem c141_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c141 (P141 x bs) g st (rtRel x.Oth)) :
     Eventually (x.tr bs) (fun st' ↦ AllocCall x.rt x.S tb x.R x.W x.m0 bs st' (fun bs' st2 ↦
-      ∃ g', At2 k x.m0 48 x.Out (Hh x) c147 (P147 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) ∨ AtStop st') st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hh x) c147 (P147 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) ∨
+        ClaimNull (fcCalls k) st') st := by
   obtain ⟨hT, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w141 ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-    (stopLeaf hp hx hA rfl f20 hm w141_regs.1 (by decide) hpc).monoR fun _ h ↦ .inr h,
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+    w141 ⟨trivial, rfl, trivial⟩ ?_)
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf hp hx hA rfl f20 hm w141_regs.1 w141_rdi (by decide) hpc).monoR fun _ h ↦
+      .inr ⟨(hA.m.regs .rax (.var 33) rfl).trans (eq_of_test hc.1), h⟩,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c141.envAt k g st.data
   have h33 : g 33 ≠ 0 := ne_of_test (env := env) hc.1 rfl
@@ -285,19 +299,20 @@ theorem c141_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)
     rw [e34, e 33 (by decide), e 32 (by decide)]
     exact alloc_of_back hrt (by simp) hq hn
 
-/-- **To the slice**: from `c147`, a failed allocation of `u` reaches `handle_error`, else the walk
+/-- **To the slice**: from `c147`, a failed allocation of `u` is the claim's stop, else the walk
 reaches `c150`. -/
 theorem c147_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c147 (P147 x bs) g st (rtRel x.Oth)) :
     Eventually (x.tr bs)
       (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c150 (P150 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') ∨
-        AtStop st') st := by
+        ClaimNull (fcCalls k) st') st := by
   obtain ⟨hT, h33, hmap33, hnw33, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w147 ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-    (stopLeaf hp hx hA rfl f20 hm w147_rsp (by decide) hpc).monoR fun _ h ↦ .inr h,
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+    w147 ⟨trivial, trivial, trivial⟩ ?_)
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf hp hx hA rfl f20 hm w147_rsp w147_rdi (by decide) hpc).monoR fun _ h ↦
+      .inr ⟨(hA.m.regs .rax (.var 34) rfl).trans (eq_of_test hc.1), h⟩,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c147.envAt k g st.data
   have h34 : g 34 ≠ 0 := ne_of_test (env := env) hc.1 rfl

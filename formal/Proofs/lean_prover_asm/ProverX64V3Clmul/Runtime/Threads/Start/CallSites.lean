@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Threads.Start.Access
+public import ProverX64V3Clmul.Runtime.Threads.WalkLib
 public import ProverX64V3Clmul.Runtime.Threads.Start.ThreadStart
 public import ProverX64V3Clmul.Runtime.Threads.Start.LazyInit
 public import ProverX64V3Clmul.Runtime.Threads.Start.Walks
@@ -120,7 +121,7 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
     (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
     (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
     (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8) :
-    Eventually (step1Acc (fun q ↦ InRange b n q ∨ InRange (gotAddr l) 8 q) (InRange b n) Host.exe) (fun st ↦
+    Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange (gotAddr l) 8 q) (InRange b n)) (fun st ↦
       st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
@@ -139,7 +140,7 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
       (show WordAt u.data.dmem (gotAddr l + 0#64) 8 _ by rw [BitVec.add_zero]; exact hslot) (by decide)
       (by simp [Sym.eval]))
   have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
-  refine (eventually_keep (walk_thenAcc (R := fun st ↦ (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧
+  refine (eventually_keepOk (walk_thenP (R := fun st ↦ (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧
       Match (envG k i b n l u.data) S' st.data) hp hw hwf ⟨rfl, trivial⟩ (fun r b' n' hb j hj ↦ ?_)
     (fun r b' n' hb hro j hj ↦ ?_) hpc hm ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR
     fun st ⟨⟨⟨hq1, hq2⟩, hs⟩, hso⟩ ↦ ⟨hq1, hq2, ?_⟩
@@ -162,7 +163,7 @@ theorem plt_call {l : Label} {S' : SState} (hp : Placed code k)
     (hw : run code jt [i + 1] i (cPlt n o) = some [⟨[], S', .call l (i + 1)⟩]) (hc : CallLeaf S' o) (ho : 8 ≤ o)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hsp : rspOf u.data = b + BitVec.ofNat 64 o)
     (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n) :
-    Eventually (step1Acc (InRange b n) (InRange b n) Host.exe) (fun st ↦
+    Eventually (step1AccP (InRange b n) (InRange b n)) (fun st ↦
       st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
@@ -173,7 +174,7 @@ theorem plt_call {l : Label} {S' : SState} (hp : Placed code k)
     match_ofMachine ⟨rfl, trivial⟩ ⟨by
       show rspOf u.data = b + BitVec.ofInt 64 (o : Int)
       rw [hsp, BitVec.ofInt_natCast], trivial⟩ trivial trivial trivial
-  refine (eventually_keep (walk_thenAcc (R := fun st ↦ (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧
+  refine (eventually_keepOk (walk_thenP (R := fun st ↦ (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧
       Match (envP k i b n u.data) S' st.data) hp hw (envF_wf hf hnw (Host.addrOf (k + (i + 1))).toBitVec).toWFRo
     ⟨rfl, trivial⟩ (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR fun st ⟨⟨⟨hq1, hq2⟩, hs⟩, hso⟩ ↦ ⟨hq1, hq2, ?_⟩

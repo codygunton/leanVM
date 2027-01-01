@@ -266,22 +266,6 @@ theorem eventually_stepAt
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   Eventually.of_imp (fun _ _ hs ↦ stepAt_of_acc hA hW hwl hF hs.2 hs.1) h
 
-/-- TEMPORARY (until `Start/*` moves to `LibOffProg`, ThreadStart's line): `eventually_stepAt` when the C
-library's places hold no directive. -/
-theorem eventually_stepAt_nocode (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    {Rd Wr F : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
-    (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
-    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepAt lib Call Spawn tb F R Lg) Q s := by
-  induction h with
-  | done s hq => exact .done s hq
-  | step s mid hs _ ih =>
-    by_cases hl : lib s.pc
-    · unfold Sym.step1Acc Executable.step at hs
-      rw [hlib _ hl] at hs
-      exact ih s hs
-    · exact .step s mid (stepAt_of_acc hA hW hwl hF hl hs) ih
-
 /-- **A step proved from every view that `R` reaches is a step within `R`**, its end being its own. -/
 theorem stepAt_any {tb : BitVec 64} {F : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop}
     (hl : ¬ lib s.pc)
@@ -939,22 +923,6 @@ theorem eventually_stepA
     (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ ¬ lib s.pc) Q s) :
     Eventually (StepA lib Call Spawn tb F W Rd R Lg) Q s :=
   Eventually.of_imp (fun _ _ hs ↦ stepA_of_acc hA hW hwl hF hs.2 hs.1) h
-
-/-- TEMPORARY (until `Start/*` moves to `LibOffProg`): `eventually_stepA` when the C library's places hold no
-directive. -/
-theorem eventually_stepA_nocode (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    {Rd Wr F W : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
-    (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
-    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepA lib Call Spawn tb F W Rd R Lg) Q s := by
-  induction h with
-  | done s hq => exact .done s hq
-  | step s mid hs _ ih =>
-    by_cases hl : lib s.pc
-    · unfold Sym.step1Acc Executable.step at hs
-      rw [hlib _ hl] at hs
-      exact ih s hs
-    · exact .step s mid (stepA_of_acc hA hW hwl hF hl hs) ih
 
 /-- **A step proved from every view that `R` reaches, in one piece, reading only `Rd`, is a step within `R` that
 reads atomically** (`stepAt_any`). -/
