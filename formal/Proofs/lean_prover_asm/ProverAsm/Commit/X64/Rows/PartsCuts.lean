@@ -77,6 +77,9 @@ def er (i ret : Nat) : Cut2 where
   aliases := [(.ptr 0 616, 6, 0)]
   ret := ret
 
+/-- The first of them, with the error's first word in RDI (ghost 58). -/
+def erD : Cut2 := { er 1188 1191 with regs := [(.rsp, .ptr 0 8), (.rdi, .var 58)] }
+
 def qd : Cut2 := { pd with ret := 1202 }
 
 def om : Cut2 := mk 1202 0 []
