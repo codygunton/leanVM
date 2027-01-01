@@ -144,8 +144,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
       (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
-    (hjw : ∀ j s, 1 ≤ j → j < L.T → s < b → JoinsAt r L.p j s →
-      a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem L.p).entry)
+    (hwin : OpenWindow r L.p a b)
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) L.T (replJob env cp) cl (ReplInv env cp Bv) (replJ env cp) (regionsEff
           (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) (fun _ ↦ (replR env cp)) stop)
@@ -157,7 +156,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
     (hlive : ∀ k q, DispB D X (replJob env cp) (replJ env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp)) cell
         (replStack Smc) ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
-    (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha : ∀ u, D u → a ≤ n u)
+    (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
@@ -222,9 +221,9 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     eDw eW0 eRt eR0
     eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hgen h0P hsite hPF0 hPS0 hlw mapF refused hb0e hpk hBo x0w
     xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDA hDC hDU hlib hD hmap hl hc0 hm0 hJs
-    hDT hDs hnD hjw (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC
+    hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC
     hok hTh
-    hlive hbuf ha hrunK hQ hAq hBq hCo hCr hB0 hBc hCc hent hmX h0o hFw hXsp hS200 hOwnS hcw hWw
+    hlive hbuf ha0 hrunK hQ hAq hBq hCo hCr hB0 hBc hCc hent hmX h0o hFw hXsp hS200 hOwnS hcw hWw
 
 end
 

@@ -16,7 +16,7 @@ canonically:
 - `drainsSet`, `drains_mem`, `drainsSet_card`: the finite set; its size is at most one more than the workers' joins
   before `b - 1`, since each first arrival maps to the join before it, one to one (`firstArr_tag`: two first
   arrivals after one join are one);
-- `FourJoins`, `fourJoins_of`: a worker joins at most four times in a stretch over which the entry word stays open
+- `JoinsUpTo`, `joinsUpTo_of`: a worker joins at most four times in a stretch over which the entry word stays open
   (`worker_joins_le`), up to a horizon; `joins_window_le`: so at most five times before `B` when its joins there
   fall in one open stretch from `a`;
 - `drains_card`: so at most `1 + 5 (T - 1) ≤ 2^48` drains for fewer than `2^32` threads.
@@ -199,25 +199,36 @@ theorem drains_card (hT32 : T < 2 ^ 32)
   omega
 
 open Classical in
-/-- **Worker `j` joins at most four times in a stretch over which the entry word stays open**, for every worker and
-every stretch up to the horizon `N`. -/
-def FourJoins (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T N : Nat) : Prop :=
-  ∀ j, 1 ≤ j → j < T → ∀ w M, M ≤ N → (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) →
+/-- **The workers' joins up to the horizon `N`**: a worker joins only where the entry word is open (`opn`), and at
+most four times in a stretch over which it stays open (`four`). -/
+structure JoinsUpTo (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T N : Nat) : Prop where
+  four : ∀ j, 1 ≤ j → j < T → ∀ w M, M ≤ N → (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) →
     ((Finset.Ico w M).filter fun s ↦ JoinsAt r p j s).card ≤ 4
+  opn : ∀ j s, 1 ≤ j → j < T → s < N → JoinsAt r p j s → ¬ Closed (wordsAt (r.s s).mem p).entry
 
-/-- `FourJoins` at the horizon `0`: no stretch below it. -/
-theorem fourJoins_zero : FourJoins r p T 0 := fun _ _ _ w M hM _ ↦ by
-  obtain rfl : M = 0 := by omega
-  rw [Finset.Ico_eq_empty (Nat.not_lt_zero w), Finset.filter_empty, Finset.card_empty]
-  exact Nat.zero_le _
+/-- `JoinsUpTo` at the horizon `0`: no stretch and no join below it. -/
+theorem joinsUpTo_zero : JoinsUpTo r p T 0 where
+  four _ _ _ w M hM _ := by
+    obtain rfl : M = 0 := by omega
+    rw [Finset.Ico_eq_empty (Nat.not_lt_zero w), Finset.filter_empty, Finset.card_empty]
+    exact Nat.zero_le _
+  opn _ _ _ _ hs := absurd hs (Nat.not_lt_zero _)
+
+/-- **The window's entry word** (a site's): before `b` it is open only from `a` on, in one stretch. -/
+def OpenWindow (r : Run (arch lib Call Spawn)) (p : BitVec 64) (a b : Nat) : Prop :=
+  ∀ s, s < b → ¬ Closed (wordsAt (r.s s).mem p).entry →
+    a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry
 
 open Classical in
-/-- **A worker joins at most five times before `B ≤ N`**, when its joins there fall in one stretch from `a` over
-which the entry word stays open (`hopen`, the window's): at most four below its last join there (`FourJoins`), and
-that one. -/
-theorem joins_window_le {N B a j : Nat} (hF : FourJoins r p T N) (hBN : B ≤ N) (hj1 : 1 ≤ j) (hjT : j < T)
-    (hopen : ∀ s, s < B → JoinsAt r p j s → a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry) :
+/-- **A worker joins at most five times before `B ≤ N`**, in the window (`OpenWindow … a b`, `B ≤ b`): its joins
+there are where the entry word is open (`JoinsUpTo.opn`), so in one stretch from `a` over which it stays open; at
+most four below its last join there (`JoinsUpTo.four`), and that one. -/
+theorem joins_window_le {N B a b j : Nat} (hF : JoinsUpTo r p T N) (hBN : B ≤ N) (hBb : B ≤ b)
+    (hwin : OpenWindow r p a b) (hj1 : 1 ≤ j) (hjT : j < T) :
     ((Finset.range B).filter fun s ↦ JoinsAt r p j s).card ≤ 5 := by
+  have hopen : ∀ s, s < B → JoinsAt r p j s →
+      a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry := fun s hs hjs ↦
+    hwin s (by omega) (hF.opn j s hj1 hjT (by omega) hjs)
   set A := (Finset.range B).filter (fun s ↦ JoinsAt r p j s) with hA
   rcases A.eq_empty_or_nonempty with h | hne
   · rw [h]; exact Nat.zero_le _
@@ -231,9 +242,19 @@ theorem joins_window_le {N B a j : Nat} (hF : FourJoins r p T N) (hBN : B ≤ N)
     rcases Nat.eq_or_lt_of_le hle with h | h
     · rw [h]; exact Finset.mem_insert_self _ _
     · exact Finset.mem_insert_of_mem (Finset.mem_filter.2 ⟨Finset.mem_Ico.2 ⟨(hopen s hs.1 hs.2).1, h⟩, hs.2⟩)
-  have h4 := hF j hj1 hjT a M (by omega) hoM
+  have h4 := hF.four j hj1 hjT a M (by omega) hoM
   have := (Finset.card_le_card hsub).trans (Finset.card_insert_le _ _)
   omega
+
+/-- **A drain is entered at or after the window's start**: thread 0's at `n0 ≥ a`, a worker's after its join, which
+is where the entry word is open (`JoinsUpTo.opn`, the drain entered by `N`), so from `a` on (`OpenWindow`). -/
+theorem drains_start {a N : Nat} (hF : JoinsUpTo r p T N) (hwin : OpenWindow r p a b) (ha0 : a ≤ n0) {u : Nat}
+    (hu : Drains k r p sp cura q56 T b u) (hN : drN T n0 u ≤ N) : a ≤ drN T n0 u := by
+  rcases hu with rfl | ⟨j, n, rfl, hj, hjT, hn, -, -, -, s, hs, hjs, -⟩
+  · rw [drN, ite_eq_left rfl]; exact ha0
+  · rw [drN_enc hj hjT] at hN ⊢
+    have := (hwin s (by omega) (hF.opn j s hj hjT (by omega) hjs)).1
+    omega
 
 end
 
@@ -245,19 +266,35 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
   {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
   (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+  (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
   (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
   (hx0 : ∀ i, 1 ≤ i → i < T →
     Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0)
 
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW hx0 in
-/-- **`FourJoins` up to the horizon `N`** (`worker_joins_le`), where the pool's invariant holds and no worker stands
-at a stop entry up to `N`. -/
-theorem fourJoins_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+/-- **`JoinsUpTo` up to the horizon `N`**, where the pool's invariant holds and no worker stands at a stop entry up
+to `N`: a worker's step that changes the entry word is a `WStep` (`worker_wstep`), so its join at 201 from an open
+word (`join_step`); and `worker_joins_le`. -/
+theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
     (hgen : GenSite r p) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
-    FourJoins r p T N := fun j hj1 hjT _ M hMN hopen ↦
-  worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen hj1 hjT hopen
-    (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega) j hj1 hjT) (fun m' h ↦ hN m' (by omega)) hMN
+    JoinsUpTo r p T N where
+  four j hj1 hjT _ M hMN hopen :=
+    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen hj1 hjT hopen
+      (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega) j hj1 hjT) (fun m' h ↦ hN m' (by omega)) hMN
+  opn j s hj1 hjT hs hjs := by
+    obtain ⟨⟨hwho, hst⟩, hne⟩ := hjs
+    subst hwho
+    rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 s
+        (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega)) (by omega) hj1 hst with
+      hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
+    · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1))).1).elim
+    · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s) hcx hst
+      · unfold Closed closedBit; omega
+      · exact (hne (by simp only [wordsAt, hmem])).elim
+    · exact (hne (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX s)
+        (exited_lt hj1 hjT hn (hpool s (by omega))) hst).2.2.1).elim
 
 end
 

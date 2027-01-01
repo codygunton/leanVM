@@ -415,7 +415,6 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
     (hbuf : ∀ u m, Kp u m → BufIn r (th u) (n u) (B u))
     (hInKp : ∀ u m, In u m → Kp u m)
-    (hKp : ∀ u m, Kp u m → a ≤ n u ∧ n u ≤ m ∧ m < b)
     (hrun : ∀ u m, Kp u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hCo : ∀ i j m, Kp i m → (∀ u, th u = j → ¬ In u m) → j ≠ th i →
       ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
@@ -428,7 +427,8 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     (hlib : ∀ i m, Kp i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q)
     (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
-    (h0 : BufsOk (r.s 0)) {i m : Nat} (hInU : ∀ u m', m' ≤ m → In u m' → u ∈ U)
+    (h0 : BufsOk (r.s 0)) {i m : Nat} (hKp : ∀ u m', m' ≤ m → Kp u m' → a ≤ n u ∧ n u ≤ m' ∧ m' < b)
+    (hInU : ∀ u m', m' ≤ m → In u m' → u ∈ U)
     (hGm : ∀ j m', a ≤ m' → m' < m →
       FootAt r j m' (WrS r In Kp th n X W S wk B Wo j m') (RdS r In th n X job R W S wk Ro j m') ∧
         (∀ u, th u = j → In u m' → XOn r j (X u) job (n u) (m' + 1)))
@@ -442,7 +442,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     RelyRest (X i) J S ((r.s m).view (arch lib Call Spawn) (th i))
       ((r.s (m + 1)).view (arch lib Call Spawn) (th i)) := by
   obtain ⟨t, ht, htr⟩ := hrun i m hi
-  obtain ⟨hai, hnm, hmb⟩ := hKp i m hi
+  obtain ⟨hai, hnm, hmb⟩ := hKp i m le_rfl hi
   have ham : a ≤ m := Nat.le_trans hai hnm
   -- the counter up to `M ≤ m + 1` from the movers' footprints below `M`
   have hG : ∀ M, M ≤ b → M ≤ m + 1 → (∀ m', a ≤ m' → m' < M →
@@ -451,7 +451,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
       (∀ u, th u = r.who m' → In u m' → XOn r (r.who m') (X u) job (n u) (m' + 1))) →
       CtrUp r ctr a M ∧ ∀ m', a ≤ m' → m' ≤ M → Mapped (r.s m').mem ctr 8 := fun M hMb hMm hF ↦
     ctrUp_feet hl hc0 hm0 hroom (In := In) (n := n)
-      (fun u m' hm' h ↦ ⟨hInU u m' (by omega) h, (hKp u m' (hInKp u m' h)).2.1⟩)
+      (fun u m' hm' h ↦ ⟨hInU u m' (by omega) h, (hKp u m' (by omega) (hInKp u m' h)).2.1⟩)
       (fun m h1 h2 ↦ (hF m h1 h2).1) (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 (by omega) hq hw)
       (fun m u h1 h2 hu hin ↦ by rw [hu]; exact (hF m h1 h2).2 u hu hin) hlc
   have hc := hG m hmb.le (by omega) fun m' h1 h2 ↦ hGm _ m' h1 h2
@@ -466,14 +466,15 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     rcases hw with ⟨u, hu, hj, hb | hwa | ⟨m', h1, h2, hwa, -⟩⟩ | ⟨hj, hw | ⟨u, hu, hkj, hb | ⟨m', h1, h2, hwa, -⟩⟩⟩
     · exact hB0 i u m hi (hInKp u m hj) (by rw [hu]; exact hw') q hK hb
     · rw [← hu] at hwa
-      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m (hInKp u m hj)).1 (Nat.le_refl m) (Nat.le_refl m)
-        hwa hK
+      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m le_rfl (hInKp u m hj)).1 (Nat.le_refl m)
+        (Nat.le_refl m) hwa hK
     · rw [← hu] at hwa
-      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m (hInKp u m hj)).1 (Nat.le_refl m) h2.le hwa hK
+      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m le_rfl (hInKp u m hj)).1 (Nat.le_refl m)
+        h2.le hwa hK
     · exact hCo i _ m hi hj hw' q hK hw
     · exact hB0 i u m hi hkj (by rw [hu]; exact hw') q hK hb
     · rw [← hu] at hwa
-      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m hkj).1 (Nat.le_refl m) h2.le hwa hK
+      exact wrAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') hai (hKp u m le_rfl hkj).1 (Nat.le_refl m) h2.le hwa hK
   have hRo : r.who m ≠ th i → ∀ q, SW r (th i) (n i) (X i) W S (wk i) m q →
       ¬ RdS r In th n X job R W S wk Ro (r.who m) m q := by
     intro hw' q hq hR
@@ -481,7 +482,8 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     · obtain ⟨m₀, v, b₀, w, h1, h2, hx, hwb, hs⟩ := hq
       rw [hl.ctrX i] at hx
       rw [← hu] at hrd
-      exact rdAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') (hKp u m (hInKp u m hj)).1 (Nat.le_refl m) (by omega) h2 hx hwb
+      exact rdAt_apart hl hc.1 (by rw [hu]; exact Ne.symm hw') (hKp u m le_rfl (hInKp u m hj)).1 (Nat.le_refl m)
+        (by omega) h2 hx hwb
         hrd hs
     · exact hCr i _ m hi hj hw' q hq hro
   -- the thread's buffer names no byte of the counter: at the entry by `hBc`, after by its footprint

@@ -100,8 +100,9 @@ claims only the tasks left on the shared counter, and each join is followed by o
 The drains are among the canonical ones (`Drains`, `hDs`, `hnD`): thread 0's and the workers' first arrivals at
 `drain`'s entry after a join. At each move `m` those entered by `m` lie in a set of at most `2^48` (`drains_card`):
 each maps to a join before `m`, and a worker joins at most five times, its joins before `b` falling in one stretch
-from `a` over which the entry word stays open (`hjw`) and counted at the horizon `m` by `pool_feet_at`
-(`FourJoins`). The counter has room for `2^48 + 2` batches (`hroom`).
+from `a` over which the entry word stays open (`OpenWindow`, `hwin`: a join needs it open, `JoinsUpTo.opn`) and
+counted at the horizon `m` by `pool_feet_at` (`JoinsUpTo`). So a drain is entered from `a` on (`drains_start`, with
+thread 0's `ha0`). The counter has room for `2^48 + 2` batches (`hroom`).
 What a thread out of `drain` writes and reads comes from the table; left are:
 - `hent`: a worker's first arrival at `drain`'s entry after a join, in the window (`FirstArr`, by its own step), is a
   drain of the dispatch, with
@@ -231,8 +232,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
       (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
-    (hjw : ∀ j s, 1 ≤ j → j < L.T → s < b → JoinsAt r L.p j s →
-      a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem L.p).entry)
+    (hwin : OpenWindow r L.p a b)
     (sh : ∀ u, D u → Shape L.T job Inv J R eff W)
     (hrun : ∀ u, D u → SeqOffLib.Claims lib rt S L.T job (cell u) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ u, D u → SiteEntry r (th u) (n u) (X u) job Inv J R (cell u) S (wk u) L.T (F u))
@@ -241,7 +241,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ∀ q, Img q → ¬ Call.own g q)
     (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
     (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
-    (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha : ∀ u, D u → a ≤ n u)
+    (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
@@ -412,19 +412,23 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
     hlo (m + 1) q (.inr (.inr (.inl h)))
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
-  have hKp : ∀ u m, KpD D n b u m → a ≤ n u ∧ n u ≤ m ∧ m < b := fun u _ h ↦ ⟨ha u h.1, h.2⟩
+  -- a drain is entered from `a` on: a worker's after its join, where the entry word is open (`drains_start`)
+  have hKp : ∀ m, JoinsUpTo r L.p L.T m → ∀ u m', m' ≤ m → KpD D n b u m' → a ≤ n u ∧ n u ≤ m' ∧ m' < b :=
+    fun m hFJ u m' hm' h ↦ ⟨by
+      rw [hnD u h.1]
+      exact drains_start (n0 := n 0) hFJ hwin ha0 (hDs u h.1) (by rw [← hnD u h.1]; have := h.2.1; omega), h.2⟩
   -- the drains entered by `m` lie in the canonical set up to `m + 1`, of at most `2^48` where the workers' joins
-  -- below `m` are counted (`FourJoins`)
+  -- below `m` are counted (`JoinsUpTo`)
   let Um : Nat → Finset Nat := fun m ↦ drainsSet k r L.p (fun j ↦ sp0 j - 376#64)
     (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (m + 1)
   have hUm : ∀ u m, D u → n u ≤ m → u ∈ Um m := fun u m hD h ↦
     drains_mem (drains_le (n0 := n 0) (hDs u hD) (by rw [← hnD u hD]; exact h))
-  have hroomU : ∀ m, m ≤ b → FourJoins r L.p L.T m → job.tasks + 4096 * ((Um m).card + 2) ≤ 2 ^ 64 :=
+  have hroomU : ∀ m, m ≤ b → JoinsUpTo r L.p L.T m → job.tasks + 4096 * ((Um m).card + 2) ≤ 2 ^ 64 :=
     fun m hmb hFJ ↦ by
       have hc : (Um m).card ≤ 2 ^ 48 := drains_card (k := k) (sp := fun j ↦ sp0 j - 376#64)
         (cura := fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (q56 := fun j ↦ BitVec.ofNat 64 (3 * num j)) (b := m + 1) hT32 fun j hj hjT ↦
-        joins_window_le hFJ (B := m + 1 - 1) (by omega) hj hjT fun s hs hjs ↦ hjw j s hj hjT (by omega) hjs
+        joins_window_le hFJ (B := m + 1 - 1) (by omega) (by omega) hwin hj hjT
       exact Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 4096 (Nat.add_le_add_right hc 2)) _) hroom
   -- the `lock xadd`s of a thread in a drain, from `Ex`
   have hxo : ∀ j m, Ex j m → ∀ u, th u = j → InD r D th n X AtStop b u m → XOn r j (X u) job (n u) (m + 1) :=
@@ -432,7 +436,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- drain `i`'s rely at a move, from the table's footprints below it and the mover's
   have hRl : ∀ i m, (∀ j m', m' < m →
         FootAt r j m' (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m')
-          (PoolRd (· < b) L.T Rt R0 j m') ∧ Ex j m') → FourJoins r L.p L.T m → KpD D n b i m → ¬ IS r (th i) m →
+          (PoolRd (· < b) L.T Rt R0 j m') ∧ Ex j m') → JoinsUpTo r L.p L.T m → KpD D n b i m → ¬ IS r (th i) m →
       (r.who m ≠ th i → FootAt r (r.who m) m
         (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 (r.who m) m)
         (PoolRd (· < b) L.T Rt R0 (r.who m) m) ∧ Ex (r.who m) m) →
@@ -442,14 +446,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       RelyRest (X i) J S ((r.s m).view (arch lib Call Spawn) (th i))
         ((r.s (m + 1)).view (arch lib Call Spawn) (th i)) :=
     fun i m hg hFJ hi hn hf ↦
-    site_rely_at (U := Um m) hl hc0 hm0 (hroomU m hi.2.2.le hFJ) hJs (fun u _ h ↦ hbuf u h.1) hInKp hKp hrunK hCo
-      hCr hB0 hBc hCc hlb hlc h0 (fun u m' hm' h ↦ hUm u m h.1 (by have := h.2.1; omega))
+    site_rely_at (U := Um m) hl hc0 hm0 (hroomU m hi.2.2.le hFJ) hJs (fun u _ h ↦ hbuf u h.1) hInKp hrunK hCo
+      hCr hB0 hBc hCc hlb hlc h0 (hKp m hFJ) (fun u m' hm' h ↦ hUm u m h.1 (by have := h.2.1; omega))
       (fun j m' _ h2 ↦ ⟨hcv j m' (by have := hi.2.2; omega) (hg j m' h2), hxo j m' (hg j m' h2).2⟩)
       hi hn fun hw ↦ ⟨hcv _ m hi.2.2 (hf hw), hxo _ m (hf hw).2⟩
   -- a drain up to `M ≤ b`, its rely from the table's footprints below `M`
   have hsafe : ∀ M, M ≤ b → (∀ j m, m < M →
         FootAt r j m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m)
-          (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) → (∀ m, m < M → FourJoins r L.p L.T m) → ∀ u, D u → n u ≤ M →
+          (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) → (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ u, D u → n u ≤ M →
       SafeRd r (th u) (n u) (F := F u) (X u) job (SiteJ Inv J (cell u) (wk u) (X u) S) AtStop
         (siteW (X u) W S (wk u)) (siteRd (X u) R W S (wk u)) M := fun M hMb hg hFJ u hD hnM ↦
     have hR := fun m (h1 : n u ≤ m) (h2 : m < M) (hIS : ¬ IS r (th u) m) ↦
@@ -579,9 +583,9 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   refine ⟨hF, ?_, fun u M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) (fun m hm ↦ hFJb m (by omega)) u hD h1,
     fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m)⟩
   -- the drains entered before `b`: in the set up to `b`, the joins below `b - 1` counted
-  have hFb : FourJoins r L.p L.T (b - 1) := by
+  have hFb : JoinsUpTo r L.p L.T (b - 1) := by
     rcases Nat.eq_zero_or_pos b with h | h
-    · rw [h]; exact fourJoins_zero
+    · rw [h]; exact joinsUpTo_zero
     · exact hFJb (b - 1) (by omega)
   exact (ctrUp_feet (U := Um (b - 1)) hl hc0 hm0 (hroomU (b - 1) (by omega) hFb) (In := InD r D th n X AtStop b)
     (n := n) (fun u m hm h ↦ ⟨hUm u (b - 1) h.1 (by have := h.2.1; omega), h.2.1⟩) (fun m _ h2 ↦ hcv _ m h2 (hF _ m))

@@ -19,7 +19,7 @@ Each worker `j` of `L`: its loop RSP `sp0 j - 376`, `CURRENT` in its block `(L.t
 `num j`, `CURRENT` holding its `Thread` `L.record j` plus 16 (`XAtL`); a worker in its start keeps `OffFs`, and its
 count is at its `Thread`.
 
-- `pool_feet_at`: the table at `L`, and the workers' joins counted at each horizon (`FourJoins`, `fourJoins_of` at
+- `pool_feet_at`: the table at `L`, and the workers' joins counted at each horizon (`JoinsUpTo`, `joinsUpTo_of` at
   the workers' premises there, by strong induction: `drain`'s clauses at `M` see the joins below `M`).
 -/
 
@@ -42,7 +42,7 @@ nothing asked per move:
   `hDU`);
 - `hPS0`: not in its start at moment 0 and not at a walked place there, it is on the parking path (`ParkStart0`);
 - `hDr`, `hlw`: the site's `drain` clauses (`DrainHyp`) at each horizon `M` within `Hz`, from the footprints below
-  `M` (`drain`'s rely up to `M` comes from them) and the workers' joins counted below `M` (`FourJoins`: the counter's
+  `M` (`drain`'s rely up to `M` comes from them) and the workers' joins counted below `M` (`JoinsUpTo`: the counter's
   room counts the drains), and the pool's two words off the library (`WordsOff`);
 - the workers' reads (`Ro`, thread 0's `R0`): in a start `hRs`, at a walked place `hRw`, on a path not walked `hrd`
   (the start's and the paths not walked' walks do not track reads);
@@ -81,7 +81,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
     (hDr : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
-      (∀ m, m < M → FourJoins r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
+      (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
       DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M)
     (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
@@ -159,12 +159,12 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         In' j m → FootAt r j m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m) (PoolRd Hz L.T Ro R0 j m) ∧
           Ex j m)
     (hB : ∀ i m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
-      (Hz m → FourJoins r L.p L.T m) → In' i m → ¬ IS r i m →
+      (Hz m → JoinsUpTo r L.p L.T m) → In' i m → ¬ IS r i m →
       (r.who m ≠ i → FootAt r (r.who m) m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 (r.who m) m)
         (PoolRd Hz L.T Ro R0 (r.who m) m) ∧ Ex (r.who m) m) →
       Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
     (∀ j m, FootAt r j m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m) (PoolRd Hz L.T Ro R0 j m) ∧
-      Ex j m) ∧ ∀ M, Hz M → FourJoins r L.p L.T M := by
+      Ex j m) ∧ ∀ M, Hz M → JoinsUpTo r L.p L.T M := by
   have hapW := hapW_of hPA hKb hDw
   -- `ParkFeet` at the horizon `M` within `Hz`, from the footprints below `M` and the layout
   have hPF : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
@@ -205,22 +205,22 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         (m + 1) :=
     fun m hg hM j hj hjT ↦ hH (m + 1) hg hM j hj hjT (m + 1) (Nat.le_refl _) (hS1 m hg (hHd m hM) j hj hjT)
   have hW1 : ∀ m (hg : FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1))
-      (hM : Hz (m + 1)), (∀ m', m' < m + 1 → FourJoins r L.p L.T m') → ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
+      (hM : Hz (m + 1)), (∀ m', m' < m + 1 → JoinsUpTo r L.p L.T m') → ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
       WorkerHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j (m + 1) :=
     fun m hg hM hF j hj hjT ↦ workerHyp_of (hH1 m hg hM j hj hjT) (hPF0 j hj hjT).hY.apart (hmapE j · hj hjT)
       (hDr (m + 1) hg hM hF j hj hjT) (hlw j hj hjT)
   -- the joins counted at each horizon, by strong induction (`drain`'s clauses at `M` see those below `M`)
   have hFJ : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
-      FourJoins r L.p L.T M := by
+      JoinsUpTo r L.p L.T M := by
     intro M
     induction M using Nat.strong_induction_on with
     | _ M ih =>
       cases M with
-      | zero => exact fun _ _ ↦ fourJoins_zero
+      | zero => exact fun _ _ ↦ joinsUpTo_zero
       | succ m =>
         intro hg hM
-        have hF : ∀ m', m' < m + 1 → FourJoins r L.p L.T m' := fun m' hm' ↦
+        have hF : ∀ m', m' < m + 1 → JoinsUpTo r L.p L.T m' := fun m' hm' ↦
           ih m' hm' (fun j m'' h ↦ hg j m'' (by omega)) (hz_le hHd hM hm'.le)
         have hW := hW1 m hg hM hF
         have hpool : ∀ m' ≤ m + 1, PoolAt r L.p L.T m' := fun m' hm' ↦
@@ -229,7 +229,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
             (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w) hT32
             (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen h0P hsite m'
             (fun x hx ↦ hHz (m + 1) hM x (by omega)) hm'
-        exact fourJoins_of hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm (fun j ↦ sp0 j - 376#64)
+        exact joinsUpTo_of hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
           (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
           (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w)
           (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen hpool (hHz (m + 1) hM)

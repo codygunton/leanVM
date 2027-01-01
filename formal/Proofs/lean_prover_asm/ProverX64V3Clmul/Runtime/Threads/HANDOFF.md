@@ -1284,9 +1284,15 @@ list (7: `site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`; 8; 9; 10–11; 12)
   at or after `a`, the entry word open from `a` to them) and `hroom` (room for `2^48 + 2` batches, `repl_room hw
   le_rfl`); `hU` and `U` are gone. At move `m` it uses `drainsSet … (m + 1)`.
 
-**Left of `site_feet`'s drain premises at replicate:** `hjw` (the window: thread 0's opening store lands at `a`,
-the entry word stays open until thread 0's close and closed until `b`; a join needs it open, `join_step`) and
-`a ≤ n0`; with `D := Drains`, `th := drTh`, `n := drN L.T n0`, `X := drX r L.T n0 X0` the rest is `drains_*`.
+- **The window, one premise** (the commit after `97e64c90b9`). `JoinsUpTo` is a structure: `four` (as above) and
+  `opn` (a worker joins only where the entry word is open: `worker_wstep`, `join_step`; `joinsUpTo_of` proves both).
+  `OpenWindow r p a b`: before `b` the entry word is open only from `a` on, in one stretch. `site_feet` takes
+  `hwin : OpenWindow r L.p a b` and `ha0 : a ≤ n 0` in place of `hjw` and `ha`; `drains_start` gives `a ≤ n u` at
+  each move from `JoinsUpTo` there (so `site_rely_at` takes `hKp` up to the move).
+
+**Left of `site_feet`'s drain premises at replicate:** `hwin` (thread 0's opening store of `0` lands at `a` or
+later, the entry word is closed before `a` and after thread 0's close until `b`: item 9, `GenSite`'s neighbours) and
+`ha0`; with `D := Drains`, `th := drTh L.T`, `n := drN L.T n0`, `X := drX r L.T n0 X0` the rest is `drains_*`.
 
 **Next:** item 7 (`site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`), 8, 9 (with `hjw`), 10–12, POOL's setup.
 
