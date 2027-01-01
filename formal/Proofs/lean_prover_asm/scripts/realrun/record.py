@@ -66,7 +66,8 @@ class Names:
             elif not off and n in s.fn: k = 0
             o.update(off=hx(off), directive=k, vaddr=hx(s.at[n] + off) if n in s.at else None)
         elif not q.get('after'): die(f'{q["id"]}: a return of no call')
-        return dict(id=q['id'], after=q.get('after'), at=o)
+        if q.get('alone') and not q.get('after'): die(f'{q["id"]}: alone from no stop on')
+        return dict(id=q['id'], after=q.get('after'), at=o, **{'alone': True} if q.get('alone') else {})
 
 def request(text):
     """A request from its place written out."""
@@ -154,7 +155,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
             """The stop `q` is counted from now on; `t`: the thread of the stop before."""
             r = tr.regs(t) if q['at']['ret'] else None; at = q['at']
             a = tr.word(r['rsp']) if r else base + int(at['vaddr'], 16) if at['vaddr'] else fn[at['sym']] + int(at['off'], 16)
-            wait.append(dict(q=q, a=a, n=0, tid=t if at['ret'] or at['same_thread'] else None, rsp=r and r['rsp'] + 8)); rest.remove(q); pts.add(a)
+            wait.append(dict(q=q, a=a, n=0, tid=t if at['ret'] or at['same_thread'] else None, rsp=r and r['rsp'] + 8, alone=t if q.get('alone') else None)); rest.remove(q); pts.add(a)
         for q in [q for q in rest if not q['after']]: arm(q)
         while wait:
             t, c = tr.event()
@@ -175,6 +176,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
                 pts.show()
                 for w in hits:
                     for q in [q for q in rest if q['after'] == w['q']['id']]: arm(q, t)
+                tr.alone = {w['alone'] for w in wait if w['alone']}
                 if not any(w['a'] == a for w in wait) and not (heap and a in heap.at): pts.remove(a)
             if heap and a in heap.at: heap.entry(t, heap.at[a], r)
             pts.go(t, a)

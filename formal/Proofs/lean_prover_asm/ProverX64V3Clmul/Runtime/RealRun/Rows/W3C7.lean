@@ -169,7 +169,7 @@ def w3C702 : Row := Row.gid {
     onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
     buildPremise "Or" "build"] ++
-    W3C7R.buildCallsK "BuildCalls" "build" ++ W3C7R.buildStackK "build" }
+    W3C7R.buildCallsLoneK "BuildCalls" "build" ++ W3C7R.buildStackK "build" ++ W3C7R.stopFactsK "build" }
 
 /-!
 # C7.09

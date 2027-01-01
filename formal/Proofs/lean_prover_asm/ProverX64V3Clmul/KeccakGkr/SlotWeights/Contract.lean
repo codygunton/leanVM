@@ -28,7 +28,7 @@ the runtime's memory, from the GOT and from `D`; the reduction table at `.LCPI22
 `first + count` below `2^40` (the indices' products do not wrap). For `eq_table` (`EqTabPre`): its
 stack within `S` (`Sc` for the dispatch's callees), the dispatch's shared memory (`FillTab.DispAt`
 with the workers' scratches `lines`), the point, `out`, `fill_eq_doubling`'s constants and the
-stack none of the dispatch's shared bytes, and `D` every byte the dispatch may write (`Disp.W`).
+stack none of the dispatch's shared bytes (`spill32` none that it writes), and `D` every byte the dispatch may write (`Disp.W`).
 
 `SwPost rt S σ X lines D sh c first count`: the callee-saved registers and mapped memory kept, the
 direction flag clear; `out` holds `(64·2^slot_log, buf, 64·2^slot_log)`, entry `i` at `buf + 24 i`
@@ -157,7 +157,9 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   oneA : AreaX S σ X lines D m (addrOf oneConst) 16
   s32 : WordAt m.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  s32A : AreaX S σ X lines D m (addrOf spill32) 32
+  /-- Apart from what the dispatch writes (`D`), not from all its shared bytes: the linker merges `spill32` with the
+  trampoline's constant (`fillConst`), which is one of them, and both are only read (as `FillTab.AreaRo`). -/
+  s32A : Area S σ D m (addrOf spill32) 32
   s16 : WordAt m.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
   s16A : AreaX S σ X lines D m (addrOf spill16) 16

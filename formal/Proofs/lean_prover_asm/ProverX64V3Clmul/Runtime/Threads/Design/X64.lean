@@ -349,6 +349,74 @@ def ErrnoCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off :
       (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
+/-- The caller's bytes that a futex call of `syscall` reads: the seventh argument, the 8 bytes above the return
+address (on the caller's stack), which `syscall` loads whether the call has one or not. The futex word is not among
+them: glibc's wrapper does not read it, and the kernel reads it once, in the wait's step (`arch`'s `wait`). -/
+def futexRd (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (rspOf m + 8#64) 8 q
+
+/-- **A futex wake as the pinned code makes it** (`FUTEX_WAKE_PRIVATE`): RDI `202`, RDX `129`, the futex word's
+address (RSI) a multiple of `4`, and the seventh argument's 8 bytes data memory. Nothing of the word's memory. -/
+def FutexWakeArgs (m : MachineData) : Prop :=
+  (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 129 ∧ (reg m .rsi).toNat % 4 = 0 ∧
+    Mapped m.dmem (rspOf m + 8#64) 8
+
+/-- **A futex wait as the pinned code makes it** (`FUTEX_WAIT_BITSET_PRIVATE`, the parker's):
+`syscall(SYS_futex, addr, 137, val, NULL, 0, FUTEX_BITSET_MATCH_ANY)`: RDI `202`, the futex word's address (RSI) a
+multiple of `4`, RDX `137`, R8 `0` (no time limit), and the seventh argument's low 32 bits, in the 8 bytes above the
+return address (data memory), all ones. Nothing of the word's memory. -/
+def FutexWaitPre (m : MachineData) : Prop :=
+  (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 137 ∧ (reg m .rsi).toNat % 4 = 0 ∧ reg m .r8 = 0#64 ∧
+    Mapped m.dmem (rspOf m + 8#64) 8 ∧ ∀ j < 4, m.dmem.get? (rspOf m + 8#64 + BitVec.ofNat 64 j) = some 0xff
+
+/-- **A futex call's failure**: RAX `-1`, and the thread's `errno` word (the 4 bytes at `e`) data memory holding a
+value other than `0`. -/
+def FutexFailed (e : BitVec 64) (m' : MachineData) : Prop :=
+  reg m' .rax = BitVec.allOnes 64 ∧ (∀ j < 4, (m'.dmem.get? (e + BitVec.ofNat 64 j)).isSome) ∧
+    ¬ ∀ j < 4, m'.dmem.get? (e + BitVec.ofNat 64 j) = some 0
+
+/-- The 4 bytes at `e` of `m'` are those of `m`. -/
+def ErrnoKept (e : BitVec 64) (m m' : MachineData) : Prop :=
+  ∀ q, InRange e 4 q → m'.dmem.get? q = m.dmem.get? q
+
+/-- **A futex wake in the thread model, by its sequential contract** (`FutexWakeSpec`'s `NoEffectPost`, with the
+arguments `FutexWakeArgs`), one step of `LibCallAt` by the thread whose block is at `tb`, its `errno` word at
+`tb + off`: it reads `futexRd`, leaves the library's state as it was, and returns with the `errno` word as it was, RAX
+(the count of woken threads) not stated, or fails (`FutexFailed`: `EFAULT` at an unmapped word). -/
+def FutexWakeIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd (fun _ ↦ InRange (tb + off) 4) no FutexWakeArgs
+    (fun g' m m' ↦ g' = g ∧ (ErrnoKept (tb + off) m m' ∨ FutexFailed (tb + off) m')) g st P
+
+/-- **A futex wait's return in the thread model**, one step of `LibCallAt` by the thread whose block is at `tb`, its
+`errno` word at `tb + off`: it reads `futexRd`, leaves the library's state as it was, and returns RAX `0` (woken, or
+for no reason) with the `errno` word as it was, or fails (`FutexFailed`). A return says nothing of the futex word: the
+caller reads it again. -/
+def FutexWaitIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd (fun _ ↦ InRange (tb + off) 4) no FutexWaitPre
+    (fun g' m m' ↦ g' = g ∧ ((reg m' .rax = 0#64 ∧ ErrnoKept (tb + off) m m') ∨ FutexFailed (tb + off) m')) g st P
+
+/-- **The futex in the thread model** (trusted): at `syscall`'s entry, a call by any thread with a wake's arguments
+(`FutexWakeArgs`) is `FutexWakeIn`, with the pinned wait's (`FutexWaitPre`) `FutexWaitIn`; each reads `libRd` with
+`futexRd` and writes `libWr` with the thread's `errno` word (`off` from its block, as `ErrnoCalls`); a call whose
+contract's premises hold returns. Other calls of `syscall` are not constrained. `arch` takes a wait's comparison and
+sleep as one step on memory (`Step.sleep`, when the word holds RCX's low 32 bits); this contract is only the wait's
+return, taken by `Step.execD` when the word does not hold them (the kernel's `EAGAIN`) or by `Step.resume` after the
+thread was woken, so a call never both sleeps and returns, and returns from a sleep only once woken. -/
+def FutexCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∀ tb g st, st.pc = Kraken.label! "syscall" →
+    (FutexWakeArgs st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWakeIn rt C off tb g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')) ∧
+    (FutexWaitPre st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWaitIn rt C off tb g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st'))
+
 /-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
 def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
   (∀ p n, B g p n → B g' p n) ∧ ∀ n, K g n → ¬ D n → K g' n
@@ -650,11 +718,21 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
     ∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
+omit [Host] in
+/-- **The panic stops**: the stop entries (`AtStop`) that are not a named abort (`AbortStop`). A thread at one is not
+counted as an end: most are panics, which the pool catches while the other threads run on; C `abort`, reached only
+after a panic (std's `abort_internal`), does end the process but is left here on purpose, so that no run ending in
+it meets `Ends`. -/
+def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ AbortStop st
+
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
-started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
-running thread with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop
-entry is NO end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches
-`out` for the FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
+started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
+the stop entries split into the named aborts (`AbortStop`) and the panic stops (`PanicStop`): up to the first stop
+entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
+nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's
+own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
+named abort (a panic's stop entry is NO end, so a job whose claims can panic does not meet it), reaching `out`
+with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
 threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
 holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
@@ -665,7 +743,7 @@ def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     (Post : DataMem → Prop) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → ErrnoCalls rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
-    Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
+    Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store

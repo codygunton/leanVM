@@ -10,7 +10,7 @@ public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearMleEval
 `Deployment.C1.Target.delayedSum`: `dot_step` and `row_end`, the two turns of `mle_eval`'s row loop that sum without reducing and then reduce (`MleEval/RowLoop.lean`). From the loop's entry `m1` with `RowPre`, a state `DotAt h c`
 goes to `DotAt h (c + 1)` or `AtFold h`, and a state `AtFold h` to `AtL21 (h + 1)` or `AtL24`. The row checks the premises on the states of the loop.
 
-**The stops** (the checks are in `RowLoop.lean`):
+**The stops** (the checks are in `RowLoop.lean`); from `m1` on to the last of them the other threads stand still (`alone`), as another worker may be in its own call of `mle_eval`, and the contract is of one thread's steps:
 
 - `m1`: the first arrival at directive 85 of `mle_eval` (`L21`, row 0): the loop's entry.
 - `dot`: the second arrival at directive 92 after `m1`, on the same thread: a `DotAt h c` state.
@@ -52,9 +52,9 @@ def rowC1_01_delayedSum : Row :=
     thm := "Deployment.C1.Target.delayedSum"
     work := ["C1.01:delayedSum"]
     stops := [{ id := m1, sym := some mleEvalLabel, directive := some 85 },
-      { id := dot, sym := some mleEvalLabel, directive := some 92, nth := 2, after := some m1, sameThread := true },
-      { id := fold, sym := some mleEvalLabel, directive := some 129, after := some m1, sameThread := true },
-      { id := next, sym := some mleEvalLabel, directive := some 129, nth := 2, after := some m1, sameThread := true }]
+      { id := dot, sym := some mleEvalLabel, directive := some 92, nth := 2, after := some m1, sameThread := true, alone := true },
+      { id := fold, sym := some mleEvalLabel, directive := some 129, after := some m1, sameThread := true, alone := true },
+      { id := next, sym := some mleEvalLabel, directive := some 129, nth := 2, after := some m1, sameThread := true, alone := true }]
     premises := [
       placedAt "c1:Placed" m1 code,
       pre "c1:RowPre",

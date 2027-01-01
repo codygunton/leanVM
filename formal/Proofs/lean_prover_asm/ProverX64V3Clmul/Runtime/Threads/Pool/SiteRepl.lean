@@ -110,8 +110,10 @@ theorem repl_room [Kraken.Labels] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^
   omega
 
 /-- **A worker's `drain` at `replicate`'s site, from its dispatch window**: `WorkerHyp.drain`'s clause for worker `i`
-entering `drain` at `n i` with `Xs i`, a thread of the dispatch `D` (`site_dispatch`, whose premises are the
-window's, with `repl_shape` and `repl_run` for each thread), `drain` ending before the window's end (`hend`). -/
+entering `drain` at `n i` with `Xs i`, joined there, its `F` the pool's two words, a thread of the dispatch `D`
+(`site_dispatch`, whose premises are the window's, with `repl_shape` and `repl_run` for each thread). The window ends
+at `b`, where the site's wait has ended with the pool's invariant (`exited` the entry word's joins), so `drain` has
+ended before (`ended_before`). -/
 theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
     (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
@@ -148,8 +150,9 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
         (replStack Smc) (wks i) m q → ¬ Bf j q)
     (hBc : ∀ j q, Bf j q → ¬ InRange ctr 8 q)
     (hCc : ∀ j m, ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
-    (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i)
-    (hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n') :
+    (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i) {p : BitVec 64} (hFi : F i = WordByte p) (hi : 1 ≤ i)
+    (hlw : WordsOff r p i) (hjn : JoinedH r p i (n i)) (hnb : n i ≤ b) (hpb : PoolAt r p T b)
+    (hwb : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) :
     ∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) n') →
       ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M :=
   have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
@@ -157,6 +160,9 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
     (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hAC hok hTh hlive hbuf ha
     hrunK hC hCo hCr
     hB0 hBc hCc h0
+  have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n' :=
+    ended_before hlw hnb hjn (hFi ▸ hd.2.1 i b hDi hnb (Nat.le_refl _))
+      (not_joined_of_wait hi (hDT i hDi) hpb hwb)
   fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩
 
 end

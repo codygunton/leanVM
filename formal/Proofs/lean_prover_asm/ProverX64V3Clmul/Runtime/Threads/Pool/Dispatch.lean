@@ -220,6 +220,28 @@ theorem drain_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMe
   · exact .inl hr
   · exact .inr ⟨n'', b1, b2, b3, b4, b5⟩
 
+/-- **No worker is joined where a site's wait has ended**: `exited` is the entry word's joins, so by the balance no
+worker is joined. -/
+theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i < T) (hpool : PoolAt r p T b)
+    (hw : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) : ¬ JoinedH r p i b :=
+  fun hj ↦ joined_blocks (J := fun j ↦ JoinedH r p j b) hpool.2 hi hT hj hw
+
+/-- **A worker's `drain` ends before the window does** (`drain_of_window`'s `hend`): entered at `n` joined, safe up
+to the window's end `b` with `F` the pool's two words, and not joined at `b` (`not_joined_of_wait`). While `drain`
+runs its steps are quiet on the words, so the worker would stay joined (`joinedH_stays`) through `b`. -/
+theorem ended_before {p : BitVec 64} {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i) (hnb : n ≤ b) (hjn : JoinedH r p i n)
+    (hsafe : SafeRd r i n (F := WordByte p) x job J' Wc Rdc b) (hout : ¬ JoinedH r p i b) :
+    ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n' := by
+  have hstay : Lift.Quiet r i (WordByte p) n b → JoinedH r p i b := fun hq ↦ by
+    have h := joinedH_stays hlw hjn (b - n) (by rwa [Nat.add_sub_cancel' hnb])
+    rwa [Nat.add_sub_cancel' hnb] at h
+  rcases hsafe with ⟨⟨hq, -⟩, -⟩ | ⟨n', h1, h2, hq, -, -, -, -, t', ht', hr', hend⟩
+  · exact absurd (hstay hq) hout
+  · rcases Nat.lt_or_ge n' b with h | h
+    · exact ⟨n', h1, h, ended_of ht' hr' hend⟩
+    · exact absurd (hstay (by rwa [show n' = b by omega] at hq)) hout
+
 end
 
 end ProverAsm.Threads.Pool
