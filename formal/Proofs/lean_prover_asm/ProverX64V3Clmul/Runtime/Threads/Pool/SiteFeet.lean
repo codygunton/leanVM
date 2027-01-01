@@ -19,7 +19,7 @@ to the move (`DrainHyp`), which needs `drain`'s rely, which needs the others' fo
   0's `Q` (`hAq`, `hBq`, `site0_q`'s);
 - `DrainHyp` at each horizon `M` is `entry_rd` with the rely from the footprints below `M`, a worker's entry of
   `drain` in the window being its entry of the dispatch (`hent`); at its exit a worker is within `exited` and what
-  `drain` left (`ret_foot`, from `Ex` at its last move in `drain`: `hexit`).
+  `drain` left (`ret_foot`, from `Ex` at its last move in `drain`; `WPos.ret` remembers that `drain`: `RetFrom`).
 
 - `WorkerWords`, `words_in`, `words_not_own`: the words a worker's `drain` keeps are its own, off its claims' stack;
 - `site_feet`: the table at a site's window, with the counter's bound and each thread's `drain` safe;
@@ -92,8 +92,8 @@ pieces, within the horizon `m < b`, no worker at a stop entry before `b`: `hNS`)
 library `hAC` …), at `Wo`/`Ro` a worker's own footprint and reads (`WorkerOwn`, `RoW`) and thread 0's (`Wo0`, `Ro0`).
 What a thread out of `drain` writes and reads comes from the table; left are:
 - `hent`: a worker at `drain`'s entry in the window is a thread of the dispatch entering there, with its data;
-- `hexit`: a worker at its exit in the window came back from the dispatch's `drain` and took no step since; `hmX`,
-  `hXR`: `exited` mapped on its view and among its reads;
+- `hmX`, `hXR`: `exited` mapped on a worker's view and among its reads (at its exit it came back from the dispatch's
+  `drain`, `RetFrom`, `hent`);
 - `h0o`: thread 0, out of `drain` and `Q` before `b`, within `Wo0` and what its `drain` left, reading `Ro0`;
 - `hFw`, `hXsp`, `hS200`, `hOwnS`, `hcw`, `hWw`: a worker's `drain` keeps the pool's words (`F`), its loop frame's
   words, `CURRENT` and the count (`FWordByte`, `XB`: its own words, `words_in`, off its claims' stack,
@@ -237,14 +237,10 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
     (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n X AtStop b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
-    -- a worker's entry of `drain` and its exit in the window; thread 0 out of `drain` and `Q`
+    -- a worker's entry of `drain` in the window; `exited` at its exit; thread 0 out of `drain` and `Q`
     (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
       D j ∧ n j = n' ∧ X j = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
-    (hexit : ∀ j m, 1 ≤ j → j < L.T → m < b →
-      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp0 j - 376#64) L.p 205 t.st) →
-      D j ∧ ∃ e, n j < e ∧ e ≤ m ∧ (∀ n', n j ≤ n' → n' < e → ¬ Ended r j (X j) AtStop n') ∧
-        ∀ m', e ≤ m' → m' < m → ¬ IS r j m')
     (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)
     (h0o : ∀ m, m < b → ¬ InD r D n X AtStop b 0 m → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro0 m))
@@ -459,12 +455,20 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       obtain ⟨hD, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat
       rw [← hX] at hne
       exact .inl ⟨hD, hnm, hmb, hne⟩)
-    (hret := fun j m hj hjT (hmb : m < b) hg ⟨t, ht, hr, hw⟩ ↦ by
-      obtain ⟨hD, e, hne, hem, hnE, hstill⟩ := hexit j m hj hjT hmb ⟨t, ht, hr, hw⟩
-      have hin : InD r D n X AtStop b j (e - 1) := ⟨hD, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
-      have hfd := (exE j (e - 1) (hg j (e - 1) (by omega)).2 hin).1
-      exact (ret_foot hsys hsp hl hp hl205 hnw (Wo := fun _ _ q ↦ InRange (exitedAt L.p) 8 q) hD (hBc j) hne hem hmb
-        hfd hstill ht hr hw (hmX j m hj hjT) fun _ h ↦ h).mono
+    (hret := fun j m hj hjT (hmb : m < b) hg ⟨t, ht, hr, hw, n', e, t₀, hne, hem, ht₀, hat, hnE, hstill⟩ ↦ by
+      obtain ⟨hD, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat
+      rw [← hX] at hnE
+      -- its buffer at `e` names only what `drain` left: at its entry `B j`, after a move in `drain` by `wrE_after`
+      have hb : BufIn r j e (WrE r j (n j) (X j) W S (wk j) (B j) e) := by
+        rcases Nat.eq_or_lt_of_le hne with h | h
+        · rw [← h]; exact (hbuf j hD).mono fun _ h ↦ .inl h
+        · have hin : InD r D n X AtStop b j (e - 1) :=
+            ⟨hD, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+          have hb := wrE_after (exE j (e - 1) (hg j (e - 1) (by omega)).2 hin).1
+            (fun q hq ↦ by rw [hl.ctrX j]; exact hBc j q hq) (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
+          rwa [show e - 1 + 1 = e by omega] at hb
+      exact (ret_foot hsys hsp hp hl205 hnw (Wo := fun _ _ q ↦ InRange (exitedAt L.p) 8 q) hD hne hem hmb hb hstill
+        ht hr hw (hmX j m hj hjT) fun _ h ↦ h).mono
         (fun q h ↦ h.elim .inl fun h ↦ .inr (dwE j m q h.1 h.2)) fun q h ↦ by
           subst eRt; exact .inr (hXR j m hj hjT hmb q h))
     (h0F := fun m (hmb : m < b) _ hn ↦

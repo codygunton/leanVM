@@ -772,7 +772,7 @@ theorem jpos_of_wpos {Bo : BitVec 64 → Prop} {m : Nat}
       (Lift.eventually_rel (fun _ _ h ↦ h.1) (hrest s' hm))) hb hj' hx⟩
   | drain n t₀ hnm ht₀ hr₀ hd hjn hbn hq hne hR₀ hW hx =>
     exact ⟨_, .drain false n t₀ hnm ht₀ hr₀ hd (fun h' ↦ absurd h' (by decide)) hjn hbn hq hne hR₀ hW hx⟩
-  | ret t ht hr hw hR hj' hx => exact ⟨_, .ret false t ht hr hw hR hj' (fun h' ↦ absurd h' (by decide)) hx⟩
+  | ret t ht hr hw hR hj' hx _ => exact ⟨_, .ret false t ht hr hw hR hj' (fun h' ↦ absurd h' (by decide)) hx⟩
   | stop n₀ hle hst => exact ⟨_, .stop n₀ hle hst⟩
   | off _ _ _ _ hn => exact absurd hj hn
 

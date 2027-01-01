@@ -141,7 +141,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       In' j m)
     (hret : ∀ j m, 1 ≤ j → j < L.T → Hz m →
       FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
-      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp0 j - 376#64) L.p 205 t.st) →
+      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp0 j - 376#64) L.p 205 t.st ∧
+        RetFrom k r L.p (sp0 j - 376#64) j m) →
       FootAt r j m (fun q ↦ InRange (exitedAt L.p) 8 q ∨ Dw j m q) (Ro j m))
     (h0F : ∀ m, Hz m →
       FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →

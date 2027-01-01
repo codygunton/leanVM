@@ -510,6 +510,14 @@ theorem offBuf_all {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv :
     OffBuf k r p sp cura q56 cv i (fun _ ↦ True) T N :=
   fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ .inr trivial
 
+/-- **Worker `i` came back from a `drain` entered from its loop**: entered at `n` (at `drain`'s entry from the loop,
+`AtDrain`), first ended at `e ≤ m`, and no step of it from `e` to `m`. -/
+def RetFrom (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m : Nat) : Prop :=
+  ∃ n e t₀, n ≤ e ∧ e ≤ m ∧ (r.s n).thr i = some t₀ ∧
+    AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
+    (∀ n', n ≤ n' → n' < e → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∧
+    ∀ m', e ≤ m' → m' < m → ¬ IS r i m'
+
 /-- **Where worker `i` stands at `m`**, ready for its next step. Out of `drain` and the paths not walked, its buffer
 names only its loop frame and `Bo` (what the paths not walked may leave buffered). At the places of its loop it keeps
 the loop's fixed registers and frame words (`WRegs`, the loop's `cura` and `q56`), at the generation's load in the
@@ -558,11 +566,11 @@ inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : Bit
       WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i) →
       FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i) → XAt r i cura cv m →
       WPos k r p sp cura q56 cv Bo i m
-  /-- Back from `drain` at the exit, joined. -/
+  /-- Back from `drain` at the exit, joined, the `drain` it came back from remembered (`RetFrom`). -/
   | ret (t : Thr MachineState) :
       (r.s m).thr i = some t → t.mode = .run → WReg k sp p 205 t.st →
       WRegs sp cura q56 t.st ((r.s m).view (arch lib Call Spawn) i) → JoinedH r p i m → XAt r i cura cv m →
-      WPos k r p sp cura q56 cv Bo i m
+      RetFrom k r p sp i m → WPos k r p sp cura q56 cv Bo i m
   /-- At or after a stop entry. -/
   | stop (n₀ : Nat) : n₀ ≤ m → StopAt r i n₀ → WPos k r p sp cura q56 cv Bo i m
   /-- On a path not walked, since `n₀`, not back yet, not joined. -/
@@ -675,6 +683,7 @@ theorem ready_drain (hlw : WordsOff r p i) {m n : Nat} {t₀ : Thr MachineState}
       rw [Nat.add_sub_cancel' hnm] at hJ
       refine .ret t ht hr ⟨hpc.trans hd.2.1, ?_, (hcs .r14 rfl).trans hd.2.2.2.2.1⟩
         ⟨(hcs .rbx rfl).trans hR₀.1, (hcs .rbp rfl).trans hR₀.2.1, hdf, hW.1, hW.2⟩ hJ hx
+        ⟨n, m, t₀, hnm, Nat.le_refl _, ht₀, hd, hne, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
       rw [hrsp, hd.2.2.1, BitVec.sub_add_cancel]
     · exact .stop m (Nat.le_refl _) ⟨t, ht, hst⟩
   · exact .drain n t₀ hnm ht₀ hr₀ hd hjn hbn hq (fun n' h1 h2 ↦ by
@@ -877,7 +886,7 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
       · exact xo hx hIS
     exact ⟨fun hIS _ ↦ .inl (hq' m hnm (Nat.lt_succ_self m) hIS),
       ready_drain W.lw (by omega) ht₀ hr₀ hd hjn hbn hq' (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW' hx'⟩
-  | ret t ht hr hw hR hj hX =>
+  | ret t ht hr hw hR hj hX hF =>
     by_cases hIS : IS r i m
     · refine ⟨fun _ _ ↦ .inr (.inr ⟨t, ht, hr, hw.1, hw.2.2, hj⟩), ?_⟩
       obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, hx⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m)
@@ -896,7 +905,13 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
         (fun h ↦ absurd h (by decide)) hb (joinedH_exit hIS he hx)
         (hX.keep (keeps_locked (fun q h h' ↦ (W.xF q h).2 (.inr h')) hbe h0 hso))
     · exact ⟨fun h _ ↦ absurd h hIS, .ret t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
-        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) (by rw [joinedH_other hIS]; exact hj) (xo hX hIS)⟩
+        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) (by rw [joinedH_other hIS]; exact hj) (xo hX hIS)
+        (let ⟨n, e, t₀, h1, h2, h3, h4, h5, h6⟩ := hF
+        ⟨n, e, t₀, h1, by omega, h3, h4, h5, fun m' g1 g2 ↦ by
+          rcases Nat.lt_or_ge m' m with h | h
+          · exact h6 m' g1 h
+          · obtain rfl : m' = m := by omega
+            exact hIS⟩)⟩
   | stop n₀ hle hst =>
     exact ⟨fun _ hns ↦ absurd hst (hns n₀ hle), .stop n₀ (by omega) hst⟩
   | off n₀ hle hfrom hnb hn =>

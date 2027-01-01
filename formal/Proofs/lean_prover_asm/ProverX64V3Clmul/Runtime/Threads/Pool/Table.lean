@@ -420,7 +420,7 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
       ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
       In' j m)
     (hret : ∀ j m, 1 ≤ j → j < T → Hz m → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m →
-      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp j) p 205 t.st) →
+      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp j) p 205 t.st ∧ RetFrom k r p (sp j) j m) →
       FootAt r j m (fun q ↦ InRange (exitedAt p) 8 q ∨ Dw j m q) (Ro j m))
     (h0F : ∀ m, Hz m → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m → ¬ In' 0 m → FootAt r 0 m (W0 m) (R0 m))
     (hEo : ∀ j m, ¬ In' j m → Ex j m)
