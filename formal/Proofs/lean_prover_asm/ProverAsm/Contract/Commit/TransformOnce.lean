@@ -24,7 +24,7 @@ hole (`InHole`), where the model's flags are.
 - `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
   the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code,
   `SinkAdmissibleOnce Bad`, and what the call needs of its caller's memory (`CallerMem`).
-- `TransformSpecOnce Bad`: `TransformSpec` with this precondition, and at the return the hole left alone
+- `TransformSpecOnce Bad`: `transform`'s contract with this precondition and `TransformPost`, and at the return the hole left alone
   (`HoleKept`), which `TransformPost` does not say. `transform_once`
   (`ProverX64V3Clmul/Ntt/Transform/Whole.lean`) proves it from the placed code. `codeSteps_of_sink` (`SinkPool.lean`)
   is the step from the sink's code to the pool's machine for it.
@@ -32,9 +32,6 @@ hole (`InHole`), where the model's flags are.
 `TransformPre` reads the sink's stack `Ss` only in the sink's code steps. At `Ss = 2 ^ 64` no call starts, so there only
 the model's fields are left (`sinkStepsRealized_model`). So a caller proves the other clauses of `TransformPre` at that
 `Ss`, by the theorems for each `Ss`.
-
-**`TransformSpecOnce` does not give the trusted `TransformSpec`.** The premise of `TransformSpec` on the sink's code is
-`SinkAdmissible`, and no theorem goes from it to `SinkAdmissibleOnce`.
 -/
 
 namespace ProverAsm.Contract.Commit
@@ -200,7 +197,7 @@ def TransformPreOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad : Bit
 /-- `TransformPreOnceTo` with each stop entry as a stop. -/
 abbrev TransformPreOnce [Kraken.Labels] := TransformPreOnceTo AtStop
 
-/-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`, and
+/-- **`transform`'s contract for a sink with a split initializer**: from `TransformPreOnce Bad` to `TransformPost`, and
 the hole left alone at the return. `Bad` must be inside the hole for it, as the pool keeps the claims' stacks off the
 hole (`Placed.new`) or in the stack of `drain`. -/
 def TransformSpecOnce [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) :
