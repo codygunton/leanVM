@@ -14,7 +14,8 @@ message there is the message at directive 305 (`c305`, `Call.PoolT`), so the cla
 305.
 
 **The premise** `Call.TpShared` is `Call.PubShared`'s and `Call.ScratchTls`'s clauses on the vtable, for this job's
-vtable. No bound on `num_ntts` is needed: the window does not wrap around (`Transpose.Site.chunk_le`).
+vtable. No bound on `num_ntts` is needed: the window does not wrap around (`Transpose.Site.chunk_le`). With at most 4096
+lanes a tile needs at most 512 lines (`Call.tcap_need`), so no claim stops at a capacity overflow.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -178,6 +179,17 @@ theorem Call.TpJob.regions {d : DataMem} (hJ : c.TpJob d) (hp : Pre c)
 
 /-! ## The site -/
 
+omit [Host] in
+/-- **A tile of at most 4096 lanes has at most 4096 words**, 512 lines. -/
+theorem Call.tcap_need {c : Call} (h0 : 0 < c.a.numNtts) (h : c.a.numNtts ≤ 4096) : c.tcap.need ≤ 512 := by
+  have h1 : 4096 / c.a.numNtts ≠ 0 := by have := Nat.div_pos h h0; omega
+  have h2 : c.tcap.chunk ≤ 4096 := calc
+    _ ≤ (4096 / c.a.numNtts) * c.a.numNtts :=
+      Nat.mul_le_mul_right _ (Nat.le_trans (Nat.min_le_left _ _) (Nat.log2_self_le h1))
+    _ ≤ 4096 := Nat.div_mul_le_self _ _
+  show (c.tcap.chunk + 7) / 8 ≤ 512
+  omega
+
 /-- **The transpose's job is a site of its closure** at `drain`'s entry, for a claim's stack of `S` bytes and each legal
 place of the claims' stacks; the message in the machine's memory is the one at 305. -/
 theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S c.sc.lines σ m0.dmem o m)
@@ -187,7 +199,8 @@ theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S c.sc.lines σ m0.d
     (hin : c.InlShared it) (ht : c.ScratchTls it) (htl : ∀ q, TlsByte q → m0.dmem.get? q = c.m0.dmem.get? q)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 304 ≤ S) {slot : BitVec 64 → Prop}
     (hslot : ∀ q, ¬ slot q) {stop : MachineState → Prop}
-    (hstop : ∀ st : MachineState, st.pc = Kraken.label! ProverAsm.Runtime.X64.Reserve.handleErrorSym → stop st)
+    (hstop : 2 ^ 55 ≤ c.tcap.need → ∀ st : MachineState,
+      st.pc = Kraken.label! ProverAsm.Runtime.X64.Reserve.handleErrorSym → stop st)
     {D : Disp} {stk : Nat → BitVec 64} {mem : DataMem} (hD : D = c.tdisp S σ m slot stop stk mem) (EA : EntryAt D)
     (hB : BarFix D) (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) :
     ProverX64V3Clmul.Ntt.Transpose.Site D c.tcap ∧ c.tcap.SameMsg m0.dmem D.mem := by
