@@ -106,7 +106,8 @@ def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (
 
 /-- **What the start's proof asks of the rely `R`**: reflexive and transitive; it keeps the bytes `K`; it keeps
 std's `DTORS` key once it is set (another thread's `lazy_init` sets it only from `0`); it holds after writes of the
-thread to `W` alone, the same on both sides (as `drain`'s `Rely.wr`); and it ignores the bytes that the library owns
+thread to bytes `X` of `W` alone, the same on both sides (as `drain`'s `Rely.wr`, for each step's `X`: a segment's
+frame, a word); and it ignores the bytes that the library owns
 (`Lg`'s states). A premise of `StartSafe`, discharged at the pool's setup where the workers are spawned (`HANDOFF.md`,
 "A thread's start"). -/
 structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Prop) (R : DataMem → DataMem → Prop)
@@ -115,8 +116,8 @@ structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Pr
   trans : ∀ a b c, R a b → R b c → R a c
   keep : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q
   dtors : ∀ d d', R d d' → ¬ WordAt d (addrOf dtorsKeyLabel) 8 0 → ¬ WordAt d' (addrOf dtorsKeyLabel) 8 0
-  wr : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ W → SameOutside d₂ e₂ W → (∀ q, W q → e₂.get? q = e₁.get? q) →
-    R e₁ e₂
+  wr : ∀ X : BitVec 64 → Prop, (∀ q, X q → W q) → ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ X →
+    SameOutside d₂ e₂ X → (∀ q, X q → e₂.get? q = e₁.get? q) → R e₁ e₂
   lib : ∀ g d₁ d₂ d₃, Lg g → R d₁ d₂ → (∀ q, ¬ Call.own g q → d₃.get? q = d₂.get? q) → R d₁ d₃
 
 section

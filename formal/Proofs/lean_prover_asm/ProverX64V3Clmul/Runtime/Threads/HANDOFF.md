@@ -453,7 +453,20 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   NOT ingested (lane B), and `Once::call` has no walk in the threads' model (`lock cmpxchg` of the `Once` word, the
   closure, the swap to COMPLETE `0`, the futex wake when a waiter queued: a `syscall`).
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
-  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
+  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`). **Started** (worker `ThreadStart6`):
+  `Start/Segs.lean` has the loop head's frame segments as runs on its frame alone (`HAt k fsp p j`: pc, RSP `fsp`,
+  R14 the pool, the frame mapped; `sCur_run`, `sInc_run`, `sOnce_run`, `sDec_run`, `sDrop_run`, `sGot_run`, the
+  last ending at 51, `StartEnd.ready`'s place), and `Start/Lift.lean` lifts such runs to `StepAt` under `StartHyp`
+  (`eventually_stepAt_start` for any bytes `X` in `StartKept` and `StartWr`; `hacc_stepAt` for the frame, in the
+  thread's stack). `StartHyp.wr` now takes the step's bytes `X ⊆ W` (as `drain`'s `Rely.wr` takes its frame), so a
+  segment's equal writes need agree only on `X`. **Next, in order:** the same `Segs`/`Lift` pair for `thread_start`
+  (`ThreadStart.lean`'s walks between `tCuts`, frame 88 at RSP − 8 after the prologue), `lazy_init`, the shim and
+  the hooks; the accesses at the cuts as one-step `StepAt`s on their words (`tls*`, `inc*`/`dec*` on the count
+  with `CountOn`, `cur35`, `id85`, the box, `DTORS` with `StartHyp.dtors`); the calls by `Start/LibCall.lean`; then
+  the composition as `drain_safe`'s (`Lift.step_upto`, `RunsAt`, `AtomOn`), carrying the facts of `StartEnd.ready`
+  (the TLS words through `blockOf`, the record's words, the count `c + 2` from `CountOn`). Blocked on walks:
+  `Once::call` and the `call_once_force` closure (not ingested), `drop_glue<[Box<dyn FnOnce()+Send>]>` from length 0
+  (lane B's `ingest-drop`, not merged).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight
