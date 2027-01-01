@@ -367,8 +367,127 @@ theorem levelAt_spec {logN lf : Nat} {B : List E → E} {levels : List Whir.Leve
       · rw [h4]; exact h3.trans h5
       · rw [h4, hd']; exact ⟨v'', h5, h6, h3.trans h7⟩
 
+/-- **The search for a nonce fails in level `j`**: the specification's prover comes to the level's proof of work, and no nonce passes it. -/
+@[expose] def NoNonceAt (π : KeccakState → KeccakState) (levels : List Whir.Level) (start : LevelState) (j : Nat) : Prop :=
+  ∃ s z, commitAt π levels start j = some (s, z) ∧ s.ps.grind π Whir.queryGrindingBits = none
+
+section
+
+variable {π : KeccakState → KeccakState}
+
+theorem levelAt_succ {levels : List Whir.Level} {start : LevelState} {i : Nat} (hi : i + 1 < levels.length) :
+    levelAt π levels start (i + 1) = (commitAt π levels start i).bind fun c ↦ (c.1.queries π levels[i]).bind fun q ↦ c.1.glued i c.2 q.1.1 q.1.2 q.2 := by
+  rw [levelAt, commitAt, roundsAt]
+  cases levelAt π levels start i with
+  | none => rfl
+  | some s =>
+    rw [Option.bind_some, Option.bind_some, List.getElem?_eq_getElem (by omega : i < levels.length), List.getElem?_eq_getElem hi]
+    dsimp only
+    rw [Option.bind_some]
+    cases s.rounds π levels[i].fold <;> rfl
+
+/-- The trees at level `l`: the stack's, and one for each level done. -/
+theorem levelAt_trees {levels : List Whir.Level} {start : LevelState} (hcs : start.cs.length = 1) : ∀ l s, levelAt π levels start l = some s → s.cs.length = l + 1
+  | 0, s, h => by cases h; exact hcs
+  | l + 1, s, h => by
+    rw [levelAt] at h
+    obtain ⟨s0, h0, h⟩ := Option.bind_eq_some_iff.mp h
+    have ih := levelAt_trees hcs l s0 h0
+    split at h
+    · obtain ⟨s1, h1, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨c, h2, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨q, -, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h1
+      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h2
+      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
+      show (s0.cs ++ [_]).length = l + 1 + 1
+      rw [List.length_append, ih]; rfl
+    · cases h
+
+theorem commitAt_trees {levels : List Whir.Level} {start : LevelState} (hcs : start.cs.length = 1) {l : Nat} {c : LevelState × List E} (h : commitAt π levels start l = some c) : c.1.cs.length = l + 2 := by
+  rw [commitAt, roundsAt] at h
+  obtain ⟨s1, h1, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨s0, h0, h1⟩ := Option.bind_eq_some_iff.mp h1
+  obtain ⟨_, -, h1⟩ := Option.bind_eq_some_iff.mp h1
+  obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h1
+  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  show (s0.cs ++ [_]).length = l + 2
+  rw [List.length_append, levelAt_trees hcs l s0 h0]; rfl
+
+theorem play_samples {α β : Type} [Inhabited α] {P : VerifierProgram α} (h : Samples P) (g : α → Script β) (hg : ∀ a ps, (play π (g a) ps).isSome) (ps : ProverState) :
+    (play π ((Script.follow P).bind g) ps).isSome := by
+  induction h generalizing ps with
+  | ret a => exact hg a ps
+  | sample _ ih => exact ih _ _
+
+/-- The queries of a level fail only where its search for a nonce does. -/
+theorem queries_none {s : LevelState} {level : Whir.Level} : s.queries π level = none ↔ s.ps.grind π Whir.queryGrindingBits = none := by
+  show ((s.ps.grind π Whir.queryGrindingBits).bind fun ps ↦ play π ((Script.follow (sampleQueries (s.mu + level.logInvRate) level.queries)).bind fun qs ↦ Script.sampleE.bind fun lam ↦ .ret (qs, lam)) ps) = none ↔ _
+  cases s.ps.grind π Whir.queryGrindingBits with
+  | none => exact ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
+  | some ps =>
+    have := play_samples (π := π) (samples_queries (s.mu + level.logInvRate) level.queries level.queries) (fun qs ↦ Script.sampleE.bind fun lam ↦ .ret (qs, lam)) (fun _ _ ↦ rfl) ps
+    exact ⟨fun h ↦ absurd h (Option.isSome_iff_ne_none.mp this), fun h ↦ by cases h⟩
+
+/-- **`none` means one thing**: in the ladder, the state after `l` levels is `none` exactly when the search for a nonce failed in an earlier level. -/
+theorem levelAt_eq_none {levels : List Whir.Level} {start : LevelState} (hcs : start.cs.length = 1) : ∀ l, l < levels.length →
+    (levelAt π levels start l = none ↔ ∃ j < l, NoNonceAt π levels start j)
+  | 0, _ => ⟨fun h ↦ (by cases h), fun ⟨_, h, _⟩ ↦ absurd h (Nat.not_lt_zero _)⟩
+  | l + 1, hl => by
+    have ih := levelAt_eq_none (levels := levels) hcs l (by omega)
+    rw [levelAt_succ hl]
+    cases hc : commitAt π levels start l with
+    | none =>
+      have h0 : levelAt π levels start l = none := by
+        by_contra hne
+        have := (commitAt_isSome (π := π) hl (Option.isSome_iff_ne_none.mpr hne)).2
+        rw [hc] at this; cases this
+      obtain ⟨j, hj, hn⟩ := ih.mp h0
+      exact ⟨fun _ ↦ ⟨j, by omega, hn⟩, fun _ ↦ rfl⟩
+    | some c =>
+      have h0 : ¬ ∃ j < l, NoNonceAt π levels start j := by
+        rw [← ih]
+        intro h
+        rw [commitAt, roundsAt, h] at hc; cases hc
+      have hq := queries_none (π := π) (s := c.1) (level := levels[l])
+      have hlen := commitAt_trees (π := π) hcs hc
+      rw [Option.bind_some]
+      constructor
+      · intro h
+        refine ⟨l, by omega, c.1, c.2, hc, hq.mp ?_⟩
+        cases h1 : c.1.queries π levels[l] with
+        | none => rfl
+        | some q =>
+          rw [h1, Option.bind_some, LevelState.glued, List.getElem?_eq_getElem (by omega : l < c.1.cs.length)] at h
+          cases h
+      · rintro ⟨j, hj, hn⟩
+        have hjl : j = l := by
+          by_contra hne
+          exact h0 ⟨j, by omega, hn⟩
+        subst hjl
+        obtain ⟨s, z, h1, h2⟩ := hn
+        rw [hc] at h1
+        cases h1
+        rw [hq.mpr h2]; rfl
+
+/-- The same of the place where level `l` calls `grind`. -/
+theorem commitAt_eq_none {levels : List Whir.Level} {start : LevelState} (hcs : start.cs.length = 1) {l : Nat} (hl : l + 1 < levels.length) :
+    commitAt π levels start l = none ↔ ∃ j < l, NoNonceAt π levels start j := by
+  rw [← levelAt_eq_none hcs l (by omega)]
+  constructor
+  · intro h
+    by_contra hne
+    have := (commitAt_isSome (π := π) hl (Option.isSome_iff_ne_none.mpr hne)).2
+    rw [h] at this; cases this
+  · intro h
+    rw [commitAt, roundsAt, h]; rfl
+
+end
+
 #guard_axioms levelAt_spec
-#guard_axioms commitAt_isSome
+#guard_axioms levelAt_eq_none
+#guard_axioms commitAt_eq_none
 
 end
 
