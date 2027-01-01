@@ -1,9 +1,9 @@
 module
 
-public import ProverAsm.Bus.X64.Products.Cuts
+public import ProverAsm.Bus.X64.Products.Children.Walks
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Bus.X64.Products.FoldWord
-public meta import ProverAsm.Bus.X64.Products.Cuts
+public meta import ProverAsm.Bus.X64.Products.Children.Walks
 public meta import ProverAsm.Bus.X64.Products.FoldWord
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -23,12 +23,6 @@ open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
 set_option Elab.async false
 
 @[expose] public section
-
-/-- The word `o(%rsp)` of a template: region `0` starts 8 bytes below RSP. -/
-abbrev fw (o : Nat) (v : Sym) : Write := ⟨0, o + 8, 8, v⟩
-
-/-- The frame's offset `o` is a multiple of `n`. -/
-abbrev al (o n : Nat) : Sym × Nat := alignFactAt 0 (o + 8) n
 
 /-- The challenges' limbs: ghosts 20 to 22 the first's, 23 to 25 the second's. -/
 def lowS (m : Nat) : Sym := .var (20 + m)

@@ -2,9 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Cuts
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Bus.X64.Products.FoldWord
 public meta import ProverAsm.Bus.X64.Products.Cuts
-public meta import ProverAsm.Bus.X64.Products.FoldWord
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
