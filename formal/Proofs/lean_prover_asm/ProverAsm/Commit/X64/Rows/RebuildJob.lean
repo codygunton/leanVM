@@ -35,6 +35,7 @@ structure RebuildOk (N start deep maxG nl n len : Nat) : Prop where
   three : 3 ≤ N - deep
   max : deep - start ≤ maxG
   few : deep - start ≤ 50
+  block : n * 2 ^ (N - deep) ≤ 2 ^ 55
   nl0 : 0 < nl
   nl_le : nl ≤ n
   len : len = nl * 2 ^ (N - start)

@@ -122,7 +122,8 @@ theorem Since.post {N start n : Nat} {lane : Nat → Array K} {ps : List Nat} {o
     (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ InRange out (8 * (n * ps.length)) q)
     (hregs : ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r) (hdf : m.df = false)
     (hsz : 8 * (n * ps.length) < 2 ^ 63) (h0 : out ≠ 0) (h8 : out.toNat % 8 = 0)
-    (hlive : (out, 8 * (n * ps.length)) ∈ σ.live) (hnew : (out, 8 * (n * ps.length)) ∉ σ0.live)
+    (hlive : (out, 8 * (n * ps.length)) ∈ σ.live) (hnew : (out, 8 * (n * ps.length)) ∉ σ0.live ∨
+      ∃ i < T, (out, 8 * (n * ps.length)) = lineBlock (sc.lines i))
     (hbytes : ∀ i < 8 * (n * ps.length), RtMem σ0 T sc.lines m0.dmem (out + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (out + BitVec.ofNat 64 i))
     (hrows : KsAt m.dmem out (rowsOut N start n lane ps)) (w0 : UsizeAt m.dmem (reg m0 .rdi) (n * ps.length))
@@ -134,7 +135,7 @@ theorem Since.post {N start n : Nat} {lane : Nat → Array K} {ps : List Nat} {o
   refine ⟨σ, out, n * ps.length, ⟨ls, h.disp, ⟨hregs, h.kept⟩, hdf, fun q hq => ?_⟩,
     ⟨⟨n * ps.length, w0, w8, ?_, ?_, by omega, h0, h8⟩, hrows⟩, w0,
     ⟨(hla.2.2 _ hlive).1, (hla.2.2 _ hlive).2.1, fun i hi => ⟨.inr (.inr (hbytes i hi).1), hla.1 _ hlive i hi,
-      (hbytes i hi).2⟩⟩, hlive, .inl hnew⟩
+      (hbytes i hi).2⟩⟩, hlive, hnew⟩
   · by_cases hin : InRange out (8 * (n * ps.length)) q
     · exact absurd (.inr (.inr hin)) hq
     refine h.same q fun hx => hq ?_
