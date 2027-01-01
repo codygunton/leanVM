@@ -374,9 +374,30 @@ omit [Host] in
 theorem cnt_eq {a b n : Nat} (h : n = a + b) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 n := by rw [h, BitVec.ofNat_add]
 
 omit [Host] in
-theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) : a = b := by
-  have := congrArg BitVec.toNat h
-  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+/-- **The checks of a slice pass**, `slice_index_fail`'s: of `n` (`a`), the more than `c` elements from `s` (`b`) are there. -/
+theorem rest_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s c : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
+    (h : s + c < n) (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval env = false ∧
+      (SBool.or (.cmp .ult .W64 (.bin .sub .W64 a b) (.lit c)) (.cmp .eq .W64 (.bin .sub .W64 a b) (.lit c))).eval env = false := by
+  have e : (Sym.bin .sub .W64 a b).eval env = BitVec.ofNat 64 (n - s) := by
+    rw [Sym.eval, ha, hb]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
+    omega
+  constructor
+  · show CmpOp.apply .ult .W64 (a.eval env) (b.eval env) = false
+    rw [ha, hb]
+    simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
+    rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · show (CmpOp.apply .ult .W64 ((Sym.bin .sub .W64 a b).eval env) (BitVec.ofNat 64 c) || CmpOp.apply .eq .W64 ((Sym.bin .sub .W64 a b).eval env) (BitVec.ofNat 64 c)) = false
+    rw [e, Bool.or_eq_false_iff]
+    refine ⟨?_, ?_⟩
+    · simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
+      rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt (show n - s < 2 ^ 64 by omega), Nat.mod_eq_of_lt hc]
+      omega
+    · simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne]
+      exact fun e ↦ absurd (ofNat_inj (by omega) hc e) (by omega)
 
 omit [Host] in
 theorem add_off (a : BitVec 64) (i j : Nat) : a + BitVec.ofNat 64 i + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (i + j) := by

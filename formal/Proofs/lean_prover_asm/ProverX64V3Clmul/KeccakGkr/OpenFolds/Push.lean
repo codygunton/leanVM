@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFolds
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure0
 open ProverX64V3Clmul.BitFold (inRange_of_lt)
-open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 add_off apart_of_off ofNat_inj)
+open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 add_off apart_of_off ofNat_inj rest_ok)
 
 @[expose] public section
 
@@ -149,27 +149,7 @@ theorem chunk_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s : Nat} (ha : a.eva
   have e1 : (Sym.bin .shl .W64 b (.lit 6)).eval env = BitVec.ofNat 64 (64 * s) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hb, NativeRustcX64.Sym.shiftCount_lit .W64 6 (by decide)]
     exact shl6 s
-  have e2 : (Sym.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))).eval env = BitVec.ofNat 64 (n - 64 * s) := by
-    rw [Sym.eval, ha, e1]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
-    omega
-  constructor
-  · show CmpOp.apply .ult .W64 (a.eval env) ((Sym.bin .shl .W64 b (.lit 6)).eval env) = false
-    rw [ha, e1]
-    simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
-    rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega)]
-    omega
-  · show (CmpOp.apply .ult .W64 ((Sym.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))).eval env) (BitVec.ofNat 64 63) ||
-      CmpOp.apply .eq .W64 ((Sym.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))).eval env) (BitVec.ofNat 64 63)) = false
-    rw [e2, Bool.or_eq_false_iff]
-    refine ⟨?_, ?_⟩
-    · simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
-      rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt (show n - 64 * s < 2 ^ 64 by omega)]
-      omega
-    · simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne]
-      exact fun e ↦ absurd (ofNat_inj (by omega) (by decide) e) (by omega)
+  exact rest_ok ha e1 (by omega) hn (by decide)
 
 /-- The weights' length is a word. -/
 theorem wt_lt (hx : x.Ok) : x.y.wt.size < 2 ^ 64 := by

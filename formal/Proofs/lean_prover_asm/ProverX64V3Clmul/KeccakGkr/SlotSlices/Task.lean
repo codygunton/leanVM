@@ -44,9 +44,6 @@ sym_walk w62 := run code jt [72] 62 frS
 sym_walk w70 := run code jt [72] 70 frS
 sym_walk w72 := run code jt [560, 566] 72 s72
 sym_walk w93 := run code jt [105] 93 s93
-sym_walk x560 := run code jt [] 560 frS
-sym_walk x566 := run code jt [] 566 frS
-sym_walk x590 := run code jt [] 590 frS
 
 theorem code61 : ProverX64V3Clmul.KeccakGkr.SlotSlicesClosure0Closure1.code[61]? = some (divDir .W64 .rcx) := by decide +kernel
 theorem code69 : ProverX64V3Clmul.KeccakGkr.SlotSlicesClosure0Closure1.code[69]? = some (divDir .W32 .rcx) := by decide +kernel
@@ -69,13 +66,6 @@ theorem Ix.next {v : TaskEnv} {t : Nat} {st st' : MachineState} (h : Ix v t st) 
 theorem Stp.ran (hx : x.Ok) {L : List Reg64} {Z : BitVec 64 → Prop} {st st' : MachineState} (h : Stp L Z st st') (hZ : ∀ q, Z q → BZ x q) :
     x.Ran bs st.data.dmem st'.data.dmem :=
   ⟨h.same.mono fun q hq ↦ .inr (.inl ((hZ q hq).elim (fun ⟨i, hi, e⟩ ↦ e ▸ hx.fr_stk (hx.fr_at (by omega)).2) And.left)), h.kept⟩
-
-/-- A failed check of the body. -/
-theorem Core.panic (hx : x.Ok) (hp : Placed code k) {p : BitVec 64} {a : Nat → UInt8} {tt i j r : Nat} {st st' : MachineState} (h : Core x k p a tt i st)
-    {L : List Reg64} (hs : Stp L (BZ x) st st') (hL : L.contains .rsp = false) (hpc : st'.pc = Host.addrOf (k + j))
-    {cs : List (SBool × Bool)} {S : SState} {l : Label} (hw : run code jt [] j frS = some [⟨cs, S, .call l r⟩]) (hl : l ∈ stopEntries) {Q : MachineState → Prop} :
-    Eventually (x.tr bs) (fun st1 ↦ x.stp st1 ∨ Q st1) st' :=
-  Eventually.monoR (hx.panic hp hw hl hpc ((hs.regs .rsp hL).trans h.rsp) fun i hi ↦ hs.kept _ (h.mem.fr i hi)) fun _ h ↦ .inl h
 
 theorem frW (hx : x.Ok) {d : DataMem} (h : Mem x d) : WinOk x bs d (x.B, 5384) :=
   ⟨h.fr, hx.fr_nw, fun _ hi ↦ .inr (.inr (.inl (hx.fr_stk (hx.fr_at hi).2)))⟩
@@ -111,9 +101,9 @@ theorem TaskEnv.Ok.word {a : BitVec 64} {o w n : Nat} (hp : (a, o, w) ∈ v.ws x
 end
 
 /-- **The task's slot and chunk.** -/
-theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} (ht : t < 2 ^ 64)
+theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) (h0 : 0 < v.cnt) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} (ht : t < 2 ^ 64)
     {a : Nat → UInt8} {st : MachineState} (h : AtLoop x k 48 p t a st) :
-    Seg x bs (fun st1 ↦ Core x k p a t 72 st1 ∧ Ix v t st1 ∧ 0 < v.cnt) st := by
+    Seg x bs (fun st1 ↦ Core x k p a t 72 st1 ∧ Ix v t st1) st := by
   have hcnt : v.cnt < 2 ^ 64 := (hv.words (v.qc, 0, v.cnt) (by simp [TaskEnv.ws])).2
   have hr : Regs x bs st.data.dmem [(x.c2, 8), (x.cenv, 48), (v.qc, 8)] [1, 2, 3] :=
     .of_ro h.mem.fr (by simpa using ⟨hx.objR h.mem.fix (r := (x.c2, 8)) (by simp [Ctx.objs]), hv.reg h.mem hx (r := (x.cenv, 48)) (by simp [TaskEnv.objs]) (Nat.succ_pos _),
@@ -143,12 +133,6 @@ theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
     exact ⟨s1, ⟨⟨hpc, (h1.regs .rsp _ hs).trans rfl, s1.df.trans h.df, h.mem.step hx s1.kept (Z := fun _ ↦ False) (fun q _ ↦ s2 q) fun _ h ↦ h.elim⟩,
       (s1.regs .r14 rfl).trans h.r14, (s1.regs .r15 rfl).trans h.r15, (h1.regs .rbp _ hbp).trans L2, w h.slots, w h.ptr, w h.c2,
       fun q hq j hj ↦ w (h.mask q hq j hj), h.slot.agree (fun q _ ↦ s2 q) fun i _ ↦ s2 _⟩⟩
-  have hcx : ∀ b, (SBool.cmp .eq .W64 (.bin .and .W64 (.load 3 0 8) (.load 3 0 8)) (.lit 0)).eval (x.env st.data [(x.c2, 8), (x.cenv, 48), (v.qc, 8)] [1, 2, 3] 0) = b →
-      b = false → 0 < v.cnt := fun b hb hf ↦ Nat.pos_of_ne_zero fun h0 ↦ by
-    subst hf
-    rw [h0] at L4
-    simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at hb
-    exact hb L4
   -- A division, then the moves to RBX and R12.
   have dv : ∀ {w : Width} {i : Nat} {st1 : MachineState}, (w = .W32 ∨ w = .W64) → ProverX64V3Clmul.KeccakGkr.SlotSlicesClosure0Closure1.code[i]? = some (divDir w .rcx) →
       Core x k p a t i st1 → reg st1.data .rdx = 0 → low w (reg st1.data .rcx) ≠ 0 →
@@ -166,12 +150,13 @@ theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
       have s2 : Stp [.rax, .rdx] (fun _ ↦ False) ⟨m1, Host.addrOf (k + i)⟩ st2 := ⟨fun r hr ↦ m2.regs r (.reg r) (by revert hr; cases r <;> decide), m2.df,
         fun q _ ↦ (m2.sameOutside_within hwf (lim := []) rfl) q fun ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, m2.kept_ro hwf⟩
       exact ⟨c1.next hx hb s2 (by decide) (fun _ h ↦ h.elim) p2, s2.ran hx fun _ h ↦ h.elim, m2.regs .rax (.var 0) rfl, m2.regs .rdx (.var 1) rfl⟩
-  refine hr.walk hx hp w48 (ret := 0) h.pc hm ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
-  · have := (core h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) h3)
-    exact Eventually.monoR (hx.panic hp x590 (by simp [stopEntries]) h3 this.2.rsp this.2.mem.fr) fun _ h ↦ .inl h
+  refine hr.walk hx hp w48 (ret := 0) h.pc hm ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨_, c1, _⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
+  · -- the divisor is not 0
+    have e : BitVec.ofNat 64 v.cnt = BitVec.ofNat 64 0 := L4.symm.trans (test_zero c1.1)
+    have := ofNat_inj hcnt (by decide) e
+    omega
   · -- The 32-bit division.
     obtain ⟨s1, c⟩ := core h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) h3
-    have h0 := hcx _ c1.2.1 rfl
     have hsm : t < 2 ^ 32 ∧ v.cnt < 2 ^ 32 := by
       have e := c1.1
       have e1 : (Sym.reg .r14).eval (x.env st.data [(x.c2, 8), (x.cenv, 48), (v.qc, 8)] [1, 2, 3] 0) = BitVec.ofNat 64 t := h.r14
@@ -195,7 +180,7 @@ theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
     have s3 := (hf.stp hx h3 (L := [.rsp, .rbx, .r12]) (by decide +kernel) (lim := []) (by decide +kernel) rfl).fix_rsp ((h3.regs .rsp (.ptr 0 8) (by decide +kernel)).trans c2.rsp.symm)
     have le1 : t / v.cnt < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hsm.1
     have le2 : t % v.cnt < 2 ^ 32 := Nat.lt_of_le_of_lt (Nat.mod_le _ _) hsm.1
-    refine ⟨((s1.ran hx fun _ h ↦ h).trans r2).trans (s3.ran hx fun _ h ↦ h), c2.next hx hb s3 (by decide) (fun _ h ↦ h) p3, ⟨?_, ?_⟩, h0⟩
+    refine ⟨((s1.ran hx fun _ h ↦ h).trans r2).trans (s3.ran hx fun _ h ↦ h), c2.next hx hb s3 (by decide) (fun _ h ↦ h) p3, ⟨?_, ?_⟩⟩
     · refine (h3.regs .rbx (.un .trunc .W32 (.reg .rax)) (by decide +kernel)).trans ?_
       rw [Sym.eval, show (Sym.reg .rax).eval (x.env st2.data [] [] 0) = _ from a2]
       exact ProverAsm.Commit.X64.Absorb.trunc32_apply le1
@@ -204,7 +189,6 @@ theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
       exact ProverAsm.Commit.X64.Absorb.trunc32_apply le2
   · -- The 64-bit division.
     obtain ⟨s1, c⟩ := core h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) h3
-    have h0 := hcx _ c1.2.1 rfl
     have hax : reg st1.data .rax = BitVec.ofNat 64 t := (h1.regs .rax (.reg .r14) (by decide +kernel)).trans h.r14
     have hcx' : reg st1.data .rcx = BitVec.ofNat 64 v.cnt := (h1.regs .rcx (.load 3 0 8) (by decide +kernel)).trans L4
     refine eventually_trans _ _ _ _ (dv (.inr rfl) code61 c (h1.regs .rdx (.lit 0) (by decide +kernel)) (by
@@ -217,7 +201,7 @@ theorem task_div (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
     refine hf.walk hx hp w62 (ret := 0) c2.pc c2.toBody.frMatch ⟨trivial, trivial⟩ ⟨fun st3 ⟨h3, _, p3⟩ ↦ .done _ (.inr ?_), trivial⟩
     have s3 := (hf.stp hx h3 (L := [.rsp, .rbx, .r12]) (by decide +kernel) (lim := []) (by decide +kernel) rfl).fix_rsp ((h3.regs .rsp (.ptr 0 8) (by decide +kernel)).trans c2.rsp.symm)
     exact ⟨((s1.ran hx fun _ h ↦ h).trans r2).trans (s3.ran hx fun _ h ↦ h), c2.next hx hb s3 (by decide) (fun _ h ↦ h) p3,
-      ⟨(h3.regs .rbx (.reg .rax) (by decide +kernel)).trans a2, (h3.regs .r12 (.reg .rdx) (by decide +kernel)).trans d2⟩, h0⟩
+      ⟨(h3.regs .rbx (.reg .rax) (by decide +kernel)).trans a2, (h3.regs .r12 (.reg .rdx) (by decide +kernel)).trans d2⟩⟩
 
 /-! ## The window, and the masks -/
 
@@ -256,7 +240,7 @@ structure AtCols (x : Ctx) (k : Nat) (v : TaskEnv) (p : BitVec 64) (t : Nat) (a 
 
 /-- **The bounds of the task's window**, its columns cleared, and the masks loaded. -/
 theorem task_slice (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} {a : Nat → UInt8}
-    {st : MachineState} (h : Core x k p a t 72 st) (hi : Ix v t st) : Seg x bs (AtCols x k v p t a) st := by
+    {st : MachineState} (h : Core x k p a t 72 st) (hi : Ix v t st) (le : v.base t + 256 ≤ v.cl) : Seg x bs (AtCols x k v p t a) st := by
   have hcl : v.cl < 2 ^ 64 := (hv.words (x.cenv, 16, v.cl) (by simp [TaskEnv.ws])).2
   have hbs : v.base t < 2 ^ 64 := Nat.mod_lt _ (by decide)
   obtain ⟨g1, g2⟩ := hx.gotR h.mem.fix (bs := bs) (l := "memset") (by decide) (by decide)
@@ -288,38 +272,11 @@ theorem task_slice (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.c
     have k1 : st.data.regs.get64 .rbp = (Sym.ptr 1 0).eval (x.env st.data [(x.cenv, 48), (v.qn, 8), (gotAddr "memset", 8)] [1, 2, 3] (Host.addrOf (k + 93)).toBitVec) := by
       simp only [Sym.eval, b1, ptr0]; exact h.rbp
     exact match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨frame_known h.rsp, k1, trivial⟩ ⟨by rw [← hl]; rfl, trivial⟩ trivial ⟨a1, trivial⟩
-  have pan : ∀ {S : SState} {st1 : MachineState}, Match E S st1.data → keepsR S [.rsp, .rax, .rcx, .rdx, .rbp, .r13] = true → writesWithin S [] = true →
-      S.reg .rsp = some (.ptr 0 8) → Stp [.rax, .rcx, .rdx, .rbp, .r13] (BZ x) st st1 := fun {S st1} h1 hK hW hs ↦ by
-    subst hE
-    exact (hr.stp hx h1 hK (lim := []) hW rfl).fix_rsp ((h1.regs .rsp _ hs).trans h.rsp.symm)
+  obtain ⟨ck1, ck2⟩ := rest_ok (c := 255) L2 Lb (by omega) hcl (by decide)
   refine hr.walk hx hp w72 (ret := (Host.addrOf (k + 93)).toBitVec) h.pc (hE ▸ hm) ⟨trivial, trivial, rfl, trivial⟩ ?_
   rw [hE]
-  refine ⟨fun st1 ⟨h1, _, h3⟩ ↦ h.panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) (by decide +kernel)) rfl h3 x560 (by simp [stopEntries]),
-    fun st1 ⟨h1, _, h3⟩ ↦ h.panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) (by decide +kernel)) rfl h3 x566 (by simp [stopEntries]),
-    fun st1 ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
-  -- The window is inside the block.
-  have le : v.base t + 256 ≤ v.cl := by
-    have e1 := c1.1
-    have e2 := c1.2.1
-    have eS : (Sym.bin .sub .W64 (.load 1 16 8) baseS).eval E = BitVec.ofNat 64 v.cl - BitVec.ofNat 64 (v.base t) := by
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at L2 Lb ⊢
-      rw [L2, Lb]
-    have e2' : BitVec.ult (BitVec.ofNat 64 v.cl) (BitVec.ofNat 64 (v.base t)) = false := by
-      have : (SBool.cmp .ult .W64 (.load 1 16 8) baseS).eval E = false := e2
-      simpa only [SBool.eval, CmpOp.apply, low_W64, L2, Lb] using this
-    have e1' : ((BitVec.ofNat 64 v.cl - BitVec.ofNat 64 (v.base t)).ult (BitVec.ofNat 64 255) || (BitVec.ofNat 64 v.cl - BitVec.ofNat 64 (v.base t)) == BitVec.ofNat 64 255) = false := by
-      have : (SBool.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 16 8) baseS) (.lit 255)) (.cmp .eq .W64 (.bin .sub .W64 (.load 1 16 8) baseS) (.lit 255))).eval E = false := e1
-      have l : (Sym.lit 255).eval E = BitVec.ofNat 64 255 := rfl
-      simpa only [SBool.eval, CmpOp.apply, low_W64, eS, l] using this
-    rw [BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcl, Nat.mod_eq_of_lt hbs] at e2'
-    simp only [Bool.or_eq_false_iff, BitVec.ult_eq_decide, decide_eq_false_iff_not, beq_eq_false_iff_ne, ne_eq] at e1'
-    have es : (BitVec.ofNat 64 v.cl - BitVec.ofNat 64 (v.base t)).toNat = v.cl - v.base t := by
-      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
-    obtain ⟨u1, u2⟩ := e1'
-    rw [es] at u1
-    have : v.cl - v.base t ≠ 255 := fun e ↦ u2 (BitVec.eq_of_toNat_eq (by rw [es, e]; rfl))
-    have : ¬ v.cl - v.base t < 255 := u1
-    omega
+  refine ⟨fun st1 ⟨_, c1, _⟩ ↦ absurd (ck1.symm.trans c1.1) Bool.false_ne_true, fun st1 ⟨_, c1, _⟩ ↦ absurd (ck2.symm.trans c1.1) Bool.false_ne_true,
+    fun st1 ⟨h1, _, h3⟩ ↦ ?_, trivial⟩
   have r13 : reg st1.data .r13 = v.cp + BitVec.ofNat 64 (8 * v.base t) := (h1.regs .r13 (.bin .add .W64 (.load 1 8 8) (.bin .shl .W64 baseS (.lit 3))) (by decide +kernel)).trans (by
     have e1 : ∀ c d : Sym, (Sym.bin .add .W64 c d).eval E = c.eval E + d.eval E := fun _ _ ↦ by simp [Sym.eval, BinOp.apply, low_W64, ext_W64]
     have e2 : ∀ c : Sym, (Sym.bin .shl .W64 c (.lit 3)).eval E = c.eval E <<< 3 := fun _ ↦ by
