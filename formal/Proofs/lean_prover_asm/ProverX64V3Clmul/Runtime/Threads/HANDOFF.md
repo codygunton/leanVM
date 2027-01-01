@@ -2014,9 +2014,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `Spawn.StartRefused`); `Frame.leaf_bytes_kept`. `StartAt.at94` (stage 8 beside `at30`: back from the
     `pthread_setspecific` at 93); `adv_at30` handles both; `spec_run` covers 30 and 94.
   - **Left for the 90 path (`adv_at90`, stage 7 → 8 `at94` or an end), in order:**
-    1. `DTORS + 8`'s loads (5, 14): replace `LazyInit.lDtors` (DTORS's 16 bytes) by the alias state
-       `{ init [8] [] [] [] [(.label dtorsLabel, 0, -8)] with roRegions := [0] }` (checked: the walk from 5 to 6 reads
-       `load 0 0 8` into RSI), then a read of kept bytes (`ro_upto`, `KeptIn.b`, the word in `StartImage`).
+    1. `DTORS + 8`'s loads (5, 14): the walks `dtors5`, `dtors14` now start from `LazyInit.lFn` (the word alone, an
+       alias of `DTORS - 8`; the leaf reads `load 0 0 8` into RSI). Left: their run lemma (as `reg_read`, the region
+       at `addrOf dtorsKeyLabel + 8`) and `ro_upto` (`KeptIn.b`, the word in `StartImage`).
     2. `cas30` in the run: a `cas_stepA` (from every view, one-piece read of `DTORS`, write `DTORS` ⊆ `StartWr`) and a
        `cas_upto` like `rmw_upto` (the lock drains; installed: `DTORS` holds the key on the view after; lost: RAX the
        view's word, not `0`), `DTORS` set after either way (`dtors_keep` needs it for `at94.dtors`).

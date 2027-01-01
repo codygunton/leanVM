@@ -37,8 +37,8 @@ def lFr : SState := init [48] [(.rsp, .ptr 0 0), (.rbp, .ptr 0 32)]
 /-- std's static `DTORS` key: the key, then its destructor. -/
 def dtorsLabel : Label := "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS"
 
-/-- At a load of `DTORS`: its two words alone, read only. -/
-def lDtors : SState := { init [16] [] [(dtorsLabel, 0)] with roRegions := [0] }
+/-- At a load of `DTORS`' destructor: its word at `DTORS + 8` alone, read only (`DTORS` is 8 below it). -/
+def lFn : SState := { init [8] [] [] [] [(.label dtorsLabel, 0, -8)] with roRegions := [0] }
 
 /-- The cuts: the loads of `DTORS`, the calls, the `lock cmpxchgq`, the return. -/
 def lCuts : List Nat := [5, 8, 14, 17, 22, 30, 33, 42, 47, 55, 60]
@@ -72,7 +72,7 @@ sym_walk lRet42 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [] 42 lR
 
 /-! The loads of `DTORS`'s destructor, each one instruction. -/
 
-sym_walk dtors5 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [6] 5 lDtors
-sym_walk dtors14 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [15] 14 lDtors
+sym_walk dtors5 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [6] 5 lFn
+sym_walk dtors14 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [15] 14 lFn
 
 end ProverAsm.Threads.Start.LazyInit
