@@ -18,7 +18,7 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.DispKit (BackFrom)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Shim (Ctx frameSize cpuProveLabel)
+open ProverX64V3Clmul.Shim (cpuProveLabel)
 open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 /-- C11.04, with the short buffer of C11.05 · **Prove writes the proof that `cpu::prove` returned, or only its length, and returns.**
@@ -34,11 +34,11 @@ open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 **The end**: RSP and the return address, the caller's registers, the direction flag; the length in the output, `fault_pc` 0; if the buffer is too small, status 3 and the buffer as at the entry, else status 0 and the bytes; no other memory of the caller is changed; a later call is legal. -/
 def WriteProveResult [Host] : Prop :=
-  ∀ (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (tb : BitVec 64) (off Sw So : Nat) (t : Option GPowHdr) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
+  ∀ (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (R M : BitVec 64 → Prop) (tb : BitVec 64) (off Sw So : Nat) (t : Option GPowHdr) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
     (bytes : List UInt8) (f : MachineState),
     ListPlaced → Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k → BuildRunLink →
     (hlib : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) →
-    (hcall : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) → ExecOnlyAt b.σ₀ tb (frameSize + b.S) 1 R b.buf b.cap b.m0 →
+    (hcall : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) → ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 →
     (hknown : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) → (hbuf : ∀ q, InRange b.buf b.cap q → m.dmem.get? q = b.m0.dmem.get? q) →
     (hback : BackFrom m f ∧ ∃ C : Callees (EntryTypes RunTrace Unit), proveBytes C x.prog x.input program program.decoded.witness x.rho = .ok bytes ∧
       CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (callMem tb M t m.dmem) m f.data) →

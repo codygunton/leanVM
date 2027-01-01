@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
 /-!
 # C11.04: Prove's own code after `cpu::prove` returned a proof
 
-`WriteProveResult` (`Shim/ProveJoin/ProofReturns.lean`): from the return of `cpu::prove` with a proof, Prove writes the length and the bytes, or only the length, and returns.
+`WriteProveResult` (`Shim/C11/WriteProveTarget.lean`): from the return of `cpu::prove` with a proof, Prove writes the length and the bytes, or only the length, and returns.
 
 **Four stops**: `call`, Prove's entry; `cpu::prove`, the entry of its call; `ret<cpu::prove`, the return of this call; `ret<call`, Prove's return. All are on the calling thread.
 
@@ -40,7 +40,7 @@ def proofReturnStops : List StopReq :=
 
 def rowC11_04 : Row where
   id := "C11.04"
-  thm := "ProverX64V3Clmul.Shim.ProveJoin.WriteProveResult"
+  thm := "Deployment.C11.Target.WriteProveResult"
   work := ["C11.04"]
   stops := proofReturnStops
   premises := ((proveCallPremises "hlib").filter fun p ↦ ["ListPlaced", "Placed", "BuildRunLink", "ExecOnlyAt", "LegalCall"].contains p.name || p.name.startsWith "hlib" || p.name.startsWith "+ ").map (fun p ↦
@@ -53,9 +53,9 @@ def rowC11_04 : Row where
     -- `sameOff_of` (`CutStateOf.lean`) with no free region: the two memories agree on the buffer.
     { name := "hbuf", stops := ["call", cpuCall], check := fun c ↦ c.at "call" fun s ↦ c.at cpuCall fun m ↦
       (verdictOf (sameOffB s m [] (outBuf s).1 (outBuf s).2) "a byte of the output's buffer changed before cpu::prove's call", s!"buf = {(outBuf s).1.toNat}, cap = {(outBuf s).2}") },
-    { name := "hback.BackFrom", stops := [cpuCall, cpuRet], proved := false, check := fun c ↦ c.at cpuCall fun m ↦ c.at cpuRet fun f ↦
+    { name := "BackFrom", stops := [cpuCall, cpuRet], proved := false, check := fun c ↦ c.at cpuCall fun m ↦ c.at cpuRet fun f ↦
       (verdictOf (f.pc == wordVal m (m.reg .rsp) 8 && f.reg .rsp == m.reg .rsp + 8#64) s!"pc {f.pc}, rsp {(f.reg .rsp).toNat}; rsp at the call {(m.reg .rsp).toNat}", "") },
-    .notChecked "hback.exists" "open: no check gives the model of the callees, nor what the call leaves of the runtime",
+    .notChecked "exists" "open: no check gives the model of the callees, nor what the call leaves of the runtime",
     { name := "+ the result's slot has a proof", stops := [cpuCall, cpuRet], check := fun c ↦ c.at cpuCall fun m ↦ c.at cpuRet fun f ↦
       let w := resultWord m f; let b := (BitVec.ofNat 64 (w 2), w 1)
       (verdictOf (w 0 == 2 ^ 64 - 1 && decide (w 3 ≤ w 1) && decide (0 < w 1) && (f.liveBV.getD []).contains b && !(m.liveBV.getD []).contains b) s!"words {(List.range 4).map w}", s!"{w 3} bytes, capacity {w 1}") },

@@ -10,6 +10,7 @@ import ProverAsm.Heavy
 namespace Deployment.C11.Target
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
+open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.End (HeapBlock)
 open ProverX64V3Clmul.DispKit (BackFrom)
 open ProverX64V3Clmul.Hints (GPowHdr)
