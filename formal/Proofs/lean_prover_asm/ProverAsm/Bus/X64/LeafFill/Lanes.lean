@@ -231,7 +231,7 @@ theorem edgeF (hx : Ok x) (hA : At k x bf A Q g st) {B : Cut2} {Q' : (Nat → Bi
     (hbd : ∀ q ∈ bd, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Same x st.data st'.data → Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     At k x bf B Q' (gOf σ (A.envAt k g st.data)) st' :=
-  edge hx hA hm hpc hok (fun a h ↦ absurd h not_inLim_nil) (regK hl fun i q h ↦ (hk i q h).1) (regH hl hp fun i q h ↦ (hk i q h).2) hal hbd
+  edge hx hA hm hpc hok (fun _ h ↦ absurd h not_inLim_nil) (regK hl fun i q h ↦ (hk i q h).1) (regH hl hp fun i q h ↦ (hk i q h).2) hal hbd
     (hQ (same_of hA hm (eOk_parts hok).1 (eOk_parts hok).2.1))
 
 end
