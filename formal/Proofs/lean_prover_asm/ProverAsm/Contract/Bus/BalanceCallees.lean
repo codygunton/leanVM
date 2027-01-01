@@ -173,12 +173,12 @@ def TasksNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes
       (it.gp, 24 * groups.length)]
 
 /-- `next`'s return: memory changed only in the result and the iterator; with no task left the result `None` (its
-tag word `0`), else `Some` of the first, the iterator over the rest. -/
+tag word `0`), else `Some` of the first, the iterator over the rest, on the same buffers. -/
 def TasksNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m m' : MachineData) : Prop :=
   let r := reg m .rdi; let a := reg m .rsi
   RtPost rt S σ σ (fun p ↦ InRange r 32 p ∨ InRange a 152 p) m m' ∧ m'.df = false ∧
-    ∃ it', TasksItAt m'.dmem a shapes groups it' ∧
+    ∃ it', (it'.sp = it.sp ∧ it'.gp = it.gp) ∧ TasksItAt m'.dmem a shapes groups it' ∧
       match it.rest shapes groups with
       | [] => UsizeAt m'.dmem r 0 ∧ it'.rest shapes groups = []
       | (g, z, z') :: rest =>
