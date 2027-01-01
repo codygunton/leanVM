@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.DispSite.Cfg
-public import ProverX64V3Clmul.Whir.FoldLsbFn.Contract
+public import ProverX64V3Clmul.Whir.FoldLsbFn.Cuts
 import ProverAsm.Heavy
 
 /-!
@@ -17,8 +17,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Runtime.X64.DispSite
 
 @[expose] public section
-
-def jt : List (Nat × Nat) := jumpTable Whir.WhirFoldLsb.code
 
 /-- **The site**: the pool in R12, the count in R15; the lock's address at `16(%rsp)`, the panic flag at `4(%rsp)`, the environment at `48(%rsp)`. -/
 def site : SiteC where
