@@ -12,6 +12,7 @@ own: from one structure to the next.
 | Cut | Directive | State |
 |---|---|---|
 | a later level starts | 2246, `_339` | `AtLevel` |
+| the rounds of level `0` are done | 2453, `_343` | `AtFirst` |
 | the level's rounds are done, the next commitment starts | 2456, `_370` | `AtCommit` |
 | the call of `grind` | 3209 | `AtGrind` |
 | the return of `powers` | 3244 | `AtQueried` |
@@ -249,6 +250,16 @@ structure AtLevel : Prop where
   reg9 : (reg m .r9).toNat = i
   reg13 : reg m .r13 = fr m0 3136
   index : FrWord m0 48 i m
+
+/-- **Directive 2453, block `_343`: the rounds of level `0` are done**, in the state `s`; the level began in `before`. It is `AtCommit` before the two moves that set R12 and R13. -/
+structure AtFirst : Prop where
+  base : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 0 m) 0 s m
+  opened : RecOpened a m0 own 0 level before (2 ^ (s.mu + level.logInvRate)) m
+  size : (reg m .r15).toNat = 2 ^ s.mu
+  reg9 : (reg m .r9).toNat = 0
+  rdx : WordAt m.dmem (fr m0 2056) 8 (reg m .rdx).toNat
+  rcx : WordAt m.dmem (fr m0 2048) 8 (reg m .rcx).toNat
+  index : FrWord m0 48 0 m
 
 /-- **Directive 2456, block `_370`: the rounds of level `i` are done**, in the state `s`; the level began in `before`. Level 0 comes here through block `_343`, each later level through block `_369`, so the cut
 is where the two ways meet. RDX is the rows of the stack's codeword, RCX the number of levels without the last, and R12 the word at 728. -/

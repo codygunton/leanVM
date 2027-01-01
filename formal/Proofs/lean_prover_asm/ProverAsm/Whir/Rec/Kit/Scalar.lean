@@ -3,6 +3,12 @@ module
 public import ProverAsm.Whir.Rec.Kit.GrindBack
 public import ProverAsm.Whir.Rec.Kit.Slot
 public import ProverAsm.Whir.Rec.Kit.Stage
+public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+import ProverAsm.Transcript.X64Tier.AddScalar
+import ProverAsm.Runtime.X64.ReserveFs
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 import ProverAsm.Heavy
 
 /-!
@@ -34,6 +40,13 @@ def AddScalarAbortSpec [Host] (rt : Runtime) (Sr : Nat) : Prop :=
 end
 
 public section
+
+/-- **`add_scalar` meets `AddScalarAbortSpec`**, from `duplex` and from the placed code of `do_reserve_and_handle` and `finish_grow` with the allocator. -/
+theorem add_scalar_abort [Host] {ks kr kf : Nat} (hs : NativeRustcX64.Placed ProverX64V3Clmul.Transcript.ProverStateAddScalar.code ks) (hr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hg : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) {rt : Runtime} {S Sr : Nat} (hdup : ProverAsm.Statement.TranscriptTier.DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S) : AddScalarAbortSpec rt S := fun σ sp proof openings h x hl m hm ↦
+  (ProverAsm.Transcript.X64Tier.AddScalar.add_scalar_allocIf hs hdup (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hr hg hmal hre hS True) σ sp proof openings h x (fun _ ↦ hl) m hm).mono
+    fun _ h ↦ h.imp_right fun h ↦ .of_stop (h.2 trivial)
 
 theorem callee_scalar : addScalarSym ∈ recCallees := callee_of_site 2323 (by decide +kernel) (by decide +kernel)
 
