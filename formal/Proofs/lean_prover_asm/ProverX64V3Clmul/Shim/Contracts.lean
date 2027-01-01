@@ -120,7 +120,7 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
-  RtPre rt S σ m ∧ CallRule m ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧

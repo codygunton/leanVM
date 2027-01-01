@@ -626,7 +626,7 @@ theorem enter (hp : Placed code k) (V : Pre F rt S σ (vObj N m0) bl m0) (G : Gr
       Inv F rt S σ bl m0 st.data ([] : List (BitVec 64)).length st →
       (∀ x ∈ xs, st.data.regs.get64 x.1 = x.2.eval (eEnv F N m0)) →
       st.pc = (if c.eval (eEnv F N m0) then Kraken.label! l else Host.addrOf (k + w)) →
-      Eventually ρ.tr R st) :
+      Eventually ρ.tr R st) (hal : F.P % 16 = 8 := by decide) :
     Eventually ρ.tr R ⟨m0, Kraken.label! entry⟩ := by
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hk1, hxs⟩ := hT
   have hL : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
@@ -651,7 +651,7 @@ theorem enter (hp : Placed code k) (V : Pre F rt S σ (vObj N m0) bl m0) (G : Gr
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   simp only [PcOk] at hpc1
   rw [sl_len hlen', Nat.add_zero] at hpc1
-  exact cont st1 ⟨hp, G, hSf, hN, V, P, hA⟩
+  exact cont st1 ⟨hp, G, hSf, hN, V, P, hA, hal⟩
     ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
     (fun x hx ↦ hm1.regs _ _ (hxs x hx)) hpc1

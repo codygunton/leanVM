@@ -1804,7 +1804,7 @@ theorem okRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed
       Unm m0 (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ owned_fr hO hb hi
   have hPre : ProveExecutionPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
       (reg m0 .r9).toNat st1.data := by
-    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, hm.df.trans hdf, ?_, ?_, ?_,
+    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, by call_rule hm.df.trans hdf, ?_, ?_, ?_,
       fun b hb ↦ ?_, fun b hb i hi h ↦ ?_, fun j hj ↦ ?_, by rw [hr9], hr1, hr4, ?_⟩
     · rw [hrsi]
       exact ProgramRepr.programAt_copy hprog

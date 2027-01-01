@@ -34,7 +34,7 @@ theorem randomState_failed_in (hr : RandomPlaced) (hL : HrkLibc Q Sh e V) (htls 
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ RandomPost rt S SM tb σ m st.data ∧ KeysSet tb m.dmem st.data.dmem) ∨
       EntropyStopIn s0 V e st ∨ ¬ Runs Host.exe s0 st) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact randomState_specTo (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm ↦ entropy_leaf (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL σ m ⟨hm.1, hm.2 trivial⟩) hSt (by omega) σ m
+  exact randomState_specTo (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm ↦ entropy_leaf (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL σ m ⟨⟨hm.1.1, hm.1.2.1.df, hm.1.2.2⟩, hm.2 trivial⟩) hSt (by omega) σ m
     ⟨hpre, fun _ ↦ hmask⟩
 
 /-- **One call of `RandomState::new`**: it returns with the keys drawn, or it is at a stop to which a run from this call can come through a failed request. -/

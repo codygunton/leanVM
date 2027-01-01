@@ -192,7 +192,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
     refine ⟨by have := hbm _ hq; rwa [eq] at this, by have := hrt.2.2.1.1 _ hbl _ hq; rwa [eq] at this, fun hx => ?_⟩
     exact live_not_both hrt.2.2.1 hbl hpl (hne _ (by simp)) hq hx
-  refine (ih (i + 1) σ1 s3 hnil (hpc3.trans (hp.label pages_code)) hrt3 hdf3 g12 gbx g14 g15 (by omega) (fun j hj => ?_) hnd' fun x hx => ?_).mono
+  refine (ih (i + 1) σ1 s3 hnil (hpc3.trans (hp.label pages_code)) hrt3 hdf3 (by rw [hr3]; exact h16) g12 gbx g14 g15 (by omega) (fun j hj => ?_) hnd' fun x hx => ?_).mono
     fun s ⟨a1, a2, a3, a4, a5, akr, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr3, a3, a4, a5, akr.trans gkr, σ', a6, ?_, fun q h1 h2 h3 h4 => ?_⟩
   · have hj' : j + 1 < (p :: ps).length := by rw [hlen]; omega
     have hwj := hw (j + 1) hj'

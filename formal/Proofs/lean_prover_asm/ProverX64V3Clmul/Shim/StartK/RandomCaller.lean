@@ -76,13 +76,13 @@ theorem randomState_of_cause {k Sh : Nat} (hp : NativeRustcX64.Placed ProverX64V
     (hleaf : ∀ σ, SpecOrStopIn (AtEntropyCause V e) (Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel) (fun m ↦ LeafPre rt Sh σ m ∧ PathMaskAt m.dmem) (LeafPost rt Sh σ))
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSh : Sh + 16 ≤ S) (hSt : St + 16 ≤ S) (hpre : RandomPre rt S SM tb σ m) (hmask : PathMaskAt m.dmem) :
     Eventually (step1 Host.exe) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
-  randomState_specIn (Pm := True) hp htls hplt (fun σ m hm ↦ hleaf σ m ⟨hm.1, hm.2 trivial⟩) hSt hSh σ m ⟨hpre, fun _ ↦ hmask⟩
+  randomState_specIn (Pm := True) hp htls hplt (fun σ m hm ↦ hleaf σ m ⟨⟨hm.1.1, hm.1.2.1.df, hm.1.2.2⟩, hm.2 trivial⟩) hSt hSh σ m ⟨hpre, fun _ ↦ hmask⟩
 
 /-- **The same from the leaf's contract with its two sites only**, and with no premise on the image's bytes. -/
 theorem randomState_of_site {k Sh : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RandomRandomState.code k) (hleaf : EntropyReturnsOrFails rt Sh)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSh : Sh + 16 ≤ S) (hSt : St + 16 ≤ S) (hpre : RandomPre rt S SM tb σ m) :
     Eventually (step1 Host.exe) (RandomEnd AtEntropyFailure rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
-  randomState_specIn (Pm := False) hp htls hplt (fun σ m hm ↦ hleaf σ m hm.1) hSt hSh σ m ⟨hpre, False.elim⟩
+  randomState_specIn (Pm := False) hp htls hplt (fun σ m hm ↦ hleaf σ m ⟨hm.1.1, hm.1.2.1.df, hm.1.2.2⟩) hSt hSh σ m ⟨hpre, False.elim⟩
 
 /-- **One call of `RandomState::new`, from the library's contracts.** `S0` is what a function of the library may use of the stack; the leaf has 832 bytes of its own. -/
 theorem randomState_call (hp : RandomPlaced) (hL : HrkLibc R S0 e V) (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (h0 : S0 + 848 ≤ S) (hSt : St + 16 ≤ S)

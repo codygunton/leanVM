@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.Calls
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -320,7 +321,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
       rw [hrsp1, inRange_iff (by rw [hs]; omega), hs] at h
       omega
   have hpre : ProgramDropPre PR c.rt c.S σ r.program r.bl s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ht1.1, hblive, ?_,
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, by call_rule hdf1, ?_, ht1.1, hblive, ?_,
       hintsJtAt_congr he.hintsJt fun i hi ↦ hjt_kept he rfl rfl rfl hA hsame hi, ?_, ?_,
       he.hintsJtGot, ?_⟩
     · rw [hrdi1]

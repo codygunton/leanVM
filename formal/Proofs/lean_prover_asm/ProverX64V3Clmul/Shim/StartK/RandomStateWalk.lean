@@ -588,7 +588,7 @@ theorem entry_step {k St : Nat} (hp : Placed code k) (htls : TlsGetAddrSpec rt S
     exact (hso1 _ fun h ↦ KP.2.2.1 (8 + i) (by omega) (hW1 _ h).2.2.1).symm
   refine Eventually.mono (At2.call hA hm hpc (tlsPlt htls hplt σ0)
     ⟨hrt1, by rw [hrdi]; exact fun i hi ↦ hk0 _ (KP.1.1 i hi), by rw [hrdi]; exact KP.2.1,
-      hm.df.trans hA.p⟩ rfl (B := c1) (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 1)
+      by call_rule hm.df.trans hA.p⟩ rfl (B := c1) (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 1)
     (lim := [(0, 0, 16)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data St a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone)
