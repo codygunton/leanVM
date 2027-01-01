@@ -119,11 +119,16 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
     rintro st _ _ ⟨⟨hP, hs'⟩, -⟩
     exact ⟨⟨⟨hP, hs'⟩, rfl, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h⟩,
       changed_of _ fun q _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hs' q hc).symm)⟩
-  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat trivial hst).2 S' hs
+  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat trivial hst).2 S' hs trivial
+  have hv := hview hl
   obtain ⟨ld, lpc⟩ := l
-  have e : ld = m₁ := heq.trans (by rw [hR])
+  have e : ld = m₁ := by
+    have h1 : ({ ld with dmem := S'.view (arch lib Call Spawn) i } : MachineData) = ld := by rw [hv]
+    have hR' : S'.view (arch lib Call Spawn) i = m₁.dmem := hR
+    have h2 : ({ m₁ with dmem := S'.view (arch lib Call Spawn) i } : MachineData) = m₁ := by rw [hR']
+    exact h1.symm.trans (heq.trans h2)
   subst e
-  exact ⟨_, hl', hm.trans hview, hj, hP.1⟩
+  exact ⟨_, hl', hm.trans hv, hj, hP.1⟩
 
 /-! ## The join and the exit -/
 

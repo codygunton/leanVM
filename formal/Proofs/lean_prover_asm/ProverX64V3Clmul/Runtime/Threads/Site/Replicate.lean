@@ -72,7 +72,7 @@ theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClos
       (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
       (siteRd x (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
       (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop
-      (siteLg Call x (replJ env c) (replStack Smc)) :=
+      (siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) :=
   site_hyp (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM hsp hp
     hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr
 
@@ -93,7 +93,7 @@ theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (hfair : r.Fair) (i n : Nat)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) (r.s k).lib) (hfair : r.Fair) (i n : Nat)
     (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
       relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) ((r.s m).view (arch lib Call Spawn) i)
         ((r.s (m + 1)).view (arch lib Call Spawn) i))
@@ -129,7 +129,7 @@ theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →

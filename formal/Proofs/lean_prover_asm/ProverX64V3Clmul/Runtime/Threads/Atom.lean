@@ -208,8 +208,11 @@ theorem step_upto {s : MachineState} {mid : MachineState → Prop} (hs : StepA l
         ∃ m', m ≤ m' ∧ m' < m + e ∧ IS r i m' ∧ (∀ j, m ≤ j → j < m' → ¬ IS r i j) ∧
           Quiet r i F n₀ (m' + 1) ∧ AtomOn r i n m (m' + 1) ∧ ReadOn r i Rd m (m' + 1) ∧
           (r.s m').thr i = some t ∧ At R t ((r.s m').view (arch lib Call Spawn) i) s ∧ ∃ l m₁,
-          (r.s (m' + 1)).thr i = some { t with st := l } ∧ (r.s (m' + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧
-          mid ⟨m₁, l.pc⟩ ∧ R m₁.dmem l.data.dmem ∧ l.data = { m₁ with dmem := l.data.dmem } := by
+          (r.s (m' + 1)).thr i = some { t with st := l } ∧
+          (¬ lib s.pc → (r.s (m' + 1)).view (arch lib Call Spawn) i = l.data.dmem) ∧
+          mid ⟨m₁, l.pc⟩ ∧ R m₁.dmem ((r.s (m' + 1)).view (arch lib Call Spawn) i) ∧
+          { l.data with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } =
+            { m₁ with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } := by
   intro e
   induction e with
   | zero =>
@@ -221,10 +224,10 @@ theorem step_upto {s : MachineState} {mid : MachineState → Prop} (hs : StepA l
       with ⟨hte, hate, hqe, hae, hre, hno⟩ | ⟨m', h1, h2, rest⟩
     · by_cases hIS : IS r i (m + e)
       · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
-          (can_step_buf hsys hsp hte htb hr hate (hg _ (by omega)) hs.1).2 _ hIS.2
+          (can_step_buf hsys hsp hte htb hr hate (hg _ (by omega)) hs.1).2 _ hIS.2 (hg _ (by omega))
         have hat' := atom_step htr hfr (by omega) hte htb hate hs.1 hs.2 (hg _ (by omega)) (hk.mono (Nat.le_refl _) (by omega)) hqe
           (hnr.mono (Nat.le_refl _) (by omega))
-        exact .inr ⟨m + e, by omega, by omega, hIS, hno, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩,
+        exact .inr ⟨m + e, by omega, by omega, hIS, hno, hqe.next fun _ ↦ ⟨hkp, hbuf⟩,
           hae.next fun _ ↦ hat', hre.next fun _ t' ht' ↦ by
             obtain rfl := Option.some.inj (hte.symm.trans ht')
             exact read_step htb hate hs.2 (hg _ (by omega)),
@@ -261,16 +264,12 @@ theorem run_upto {Q : MachineState → Prop} {s : MachineState}
     have hk' : KeepOn r i F R n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hk
     have hnr' : NoReadOn r i F W n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
     rcases step_upto hsys hsp r i htr n₀ n hg hs (M - m) m t hn hfr hq ht htb hr hat hk' hnr' with
-      ⟨hte, hate, hqe, hae, hre, -⟩ | ⟨m', h1, h2, hIS, -, hqm, ham, hrm, -, -, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+      ⟨hte, hate, hqe, hae, hre, -⟩ | ⟨m', h1, h2, hIS, -, hqm, ham, hrm, -, -, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
     · rw [show m + (M - m) = M by omega] at hte hate hqe hae hre
       exact ⟨M, hmM, Nat.le_refl _, hqe, hae, hre, t, s, hte, htb, hr, hate, .inr ⟨rfl, mid, hs⟩⟩
-    · have hat' : At R { t with st := l } ((r.s (m' + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ := by
-        rw [hview]
-        refine ⟨?_, hag₁⟩
-        show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
-        rw [← heq₁]
-      obtain ⟨k, hk1, hk2, hqk, hak, hrk, rest⟩ := ih _ hm₁ M (m' + 1) _ (by omega) (by omega)
-        (Fresh.step (by have := hfr.1; omega) hIS) hqm hl htb hr hat' (hk.mono (by omega) (Nat.le_refl _))
+    · obtain ⟨k, hk1, hk2, hqk, hak, hrk, rest⟩ := ih _ hm₁ M (m' + 1) _ (by omega) (by omega)
+        (Fresh.step (by have := hfr.1; omega) hIS) hqm hl htb hr (at_end hag₁ heq₁)
+        (hk.mono (by omega) (Nat.le_refl _))
         (hnr.mono (by omega) (Nat.le_refl _))
       exact ⟨k, by omega, hk2, hqk, ham.trans hak, hrm.trans hrk, rest⟩
 

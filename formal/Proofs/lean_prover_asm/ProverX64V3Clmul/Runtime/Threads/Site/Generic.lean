@@ -85,10 +85,12 @@ threads must not read these while thread `i` runs the claim (`Atomic`'s premise 
 def siteW (x : MachineData) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat) (q : BitVec 64) : Prop :=
   W (clOf v w wk) q ∨ Own x S q
 
-/-- **The library states a claim may start its calls from**: the library owns no byte of the job or of the thread's
-stack and frame. -/
-def siteLg {G : Type} (Call : LibCalls G) (x : MachineData) (J : BitVec 64 → Prop) (S : Nat) (g : G) : Prop :=
-  ∀ q, J q ∨ Own x S q → ¬ Call.own g q
+/-- **The library states a claim may start its calls from**: the library owns no byte of the job, of what `drain`'s
+rely keeps (`KR`: `drain`'s bytes, what the claims read, the thread's stack and frame, its cell, the GOT slots) or of
+the counter; so the site's relies do not look at the library's bytes. -/
+def siteLg {G : Type} [Kraken.Labels] (Call : LibCalls G) (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
+    (cell : BitVec 64) (S : Nat) (g : G) : Prop :=
+  ∀ q, J q ∨ KR x job R cell S q ∨ InRange (ctrAt x) 8 q → ¬ Call.own g q
 
 /-- **What a claim reads**: `R`, the claim's bytes and the thread's own stack and frame. -/
 def siteRd (x : MachineData) (R : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat)
@@ -249,7 +251,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
-      (siteRd x R W S wk v w) (relyC x job J R W cell S wk v w) (siteLg Call x J S))
+      (siteRd x R W S wk v w) (relyC x job J R W cell S wk v w) (siteLg Call x job J R cell S))
       (fun st' ↦ (Back x job st st' ∧ SiteJ Inv J cell wk x S st'.data.dmem) ∨ stop st') st := by
   obtain ⟨hco, hpre, hgs⟩ := claimPre g hs hC hI hJ
   have hrsp : rspOf st.data = frame x := hC.rsp
@@ -263,10 +265,22 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
   refine eventually_weaken _ _ _ _ ?post (Lift.eventually_rel
     (fun _ _ h ↦ ⟨h.1, h.2.mono (fun q hq ↦ hq.imp id (own_ret hrsp))
       fun q hq ↦ hq.imp id fun h ↦ h.imp id (own_ret hrsp)⟩)
-    (eventually_runStepIn hC0 hA hlibM hlib hsp ?hAg ?hM ?hW ?hF hrun))
+    (eventually_runStepIn hC0 hA hlibM hlib hsp ?hAg ?hM ?hRo ?hW ?hF hrun))
   case hM =>
     intro g hg q hq
-    exact hg q (hq.elim (fun h' ↦ .inl (hWJ q h')) fun h' ↦ .inr (own_ret hrsp h'))
+    exact hg q (hq.elim (fun h' ↦ .inl (hWJ q h')) fun h' ↦ .inr (.inl (.inr (.inr (.inl (own_ret hrsp h'))))))
+  case hRo =>
+    -- the claim's rely looks only at bytes the library does not own
+    intro g' d₁ d₂ d₃ hg' h ho
+    have hk : ∀ q, J q ∨ KR x job R cell S q ∨ InRange (ctrAt x) 8 q → d₃.get? q = d₂.get? q :=
+      fun q hq ↦ ho q (hg' q hq)
+    have hc : ∀ i < 8, d₃.get? (ctrAt x + BitVec.ofNat 64 i) = d₂.get? (ctrAt x + BitVec.ofNat 64 i) :=
+      fun i hi ↦ hk _ (.inr (.inr (in_add hi (by decide))))
+    refine ⟨⟨fun q hq ↦ (h.1.1 q hq).trans (hk q (.inr (.inl (hq.elim id id)))).symm, fun i hi ↦ ?_, ?_,
+      fun q hq hs ↦ ?_⟩, fun q hq ↦ (h.2 q hq).trans (hk q (.inl (hWJ q (hq.elim id id)))).symm⟩
+    · rw [hc i hi]; exact h.1.2.1 i hi
+    · rw [wordOf_tr hc]; exact h.1.2.2.1
+    · rw [hk q (hq.elim .inl fun h' ↦ .inr (.inl (.inr (.inr (.inl h')))))]; exact h.1.2.2.2 q hq hs
   case hAg =>
     intro d₁ d₂ h q hq
     rcases hq with (hq | hq | hq) | (hq | hq)
@@ -317,7 +331,7 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) :
     Hyp lib Call Spawn tb F k x job T (relyR x job J R cell S) (relyC x job J R W cell S wk)
       (siteW x W S wk) (siteRd x R W S wk)
-      (SiteJ Inv J cell wk x S) stop (siteLg Call x J S) where
+      (SiteJ Inv J cell wk x S) stop (siteLg Call x job J R cell S) where
   hp := hp
   hlib := hlib
   g := g
@@ -391,7 +405,7 @@ theorem site_drain_ends (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x J S (r.s k).lib) (hfair : r.Fair) (i n : Nat)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (hfair : r.Fair) (i n : Nat)
     (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
       relyR x job J R cell S ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → ¬ Lift.IS r i m →
@@ -426,7 +440,7 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x J S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC x job J R W cell S wk v w
@@ -457,7 +471,7 @@ theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x J S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC x job J R W cell S wk v w
@@ -491,7 +505,7 @@ theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x J S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i (keepF x J S) (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i (keepF x J S) n m → relyC x job J R W cell S wk v w

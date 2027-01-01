@@ -437,13 +437,11 @@ theorem stepAt_run {R : DataMem → DataMem → Prop} {m : Nat} {t : Thr Machine
     (hIS : IS r i m) :
     Lift.QuietAt r i (WordByte p) m ∧ ∃ l m₁, (r.s (m + 1)).thr i = some { t with st := l } ∧
       mid ⟨m₁, l.pc⟩ ∧ At R { t with st := l } ((r.s (m + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ ∧
-      (r.s (m + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧ l.data = { m₁ with dmem := l.data.dmem } := by
-  obtain ⟨l, hl, hview, ⟨m₁, hm₁, hR₁, heq₁⟩, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht rfl hr hat trivial hs).2 _ hIS.2
-  refine ⟨⟨hview ▸ hk, hbuf⟩, l, m₁, hl, hm₁, ?_, hview, heq₁⟩
-  rw [hview]
-  refine ⟨?_, hR₁⟩
-  show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
-  rw [← heq₁]
+      l.data.regs = m₁.regs := by
+  obtain ⟨l, hl, -, ⟨m₁, hm₁, hR₁, heq₁⟩, hk, hbuf⟩ :=
+    (Lift.can_step_buf hsys hsp ht rfl hr hat trivial hs).2 _ hIS.2 trivial
+  have hrg := congrArg MachineData.regs heq₁
+  exact ⟨⟨hk, hbuf⟩, l, m₁, hl, hm₁, Lift.at_end hR₁ heq₁, hrg⟩
 
 include hsys hsp hp hlib hnw W in
 /-- **A worker's step from where it stands**: it is a `WStep`, and the worker stands somewhere after it. -/
@@ -455,7 +453,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   cases h with
   | free t s mid ht hr hat hs hrest hn =>
     by_cases hIS : IS r i m
-    · obtain ⟨hq, l, m₁, hl, hm₁, hat', -, -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
+    · obtain ⟨hq, l, m₁, hl, hm₁, hat', -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       exact ⟨fun _ ↦ .inl hq, ready_seg hl hr hat' (hrest _ hm₁)
         (by rw [joinedH_quiet W.lw hIS hq]; exact hn)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
@@ -468,9 +466,8 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         hw (W.mapG m) (W.mapE m)
       have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
           (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
-      obtain ⟨hq, l, m₁, hl, ⟨hw', -⟩, -, -, heq⟩ := stepAt_run hsys hsp ht hr hat hs hIS
+      obtain ⟨hq, l, m₁, hl, ⟨hw', -⟩, -, hrg⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       have hn' : ¬ JoinedH r p i (m + 1) := by rw [joinedH_quiet W.lw hIS hq]; exact hn
-      have hrg : l.data.regs = m₁.regs := by rw [heq]
       have hwl : WReg k sp p (j + 1) l := ⟨hw'.1, by
         show l.data.regs.get64 .rsp = sp; rw [hrg]; exact hw'.2.1, by
         show l.data.regs.get64 .r14 = p; rw [hrg]; exact hw'.2.2⟩
@@ -498,7 +495,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         (by rw [joinedH_other hIS]; exact hn)⟩
   | into t s mid ht hr hat hs hrest hj =>
     by_cases hIS : IS r i m
-    · obtain ⟨hq, l, m₁, hl, hm₁, hat', -, -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
+    · obtain ⟨hq, l, m₁, hl, hm₁, hat', -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       exact ⟨fun _ ↦ .inl hq, ready_into W hl hr hat' (hrest _ hm₁)
         (by rw [joinedH_quiet W.lw hIS hq]; exact hj)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr

@@ -62,7 +62,7 @@ theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {j n : Nat} {x : MachineData} {cell : BitVec 64} {wk : Nat} {F : BitVec 64 → Prop}
     (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (E : SiteEntry r j n x job Inv J R cell S wk T F) (hg : ∀ k, siteLg Call x J S (r.s k).lib) {M : Nat}
+    (E : SiteEntry r j n x job Inv J R cell S wk T F) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) {M : Nat}
     (hnM : n ≤ M)
     (hk : ∀ m, n ≤ m → m < M → ¬ IS r j m →
       Lift.Keeps (KC r j n x job R W cell S wk m)
@@ -158,8 +158,9 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
         (¬ InD r D n X b j m ∧ Ro j m q)) := by
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
-  have hg : ∀ j, D j → ∀ k, siteLg Call (X j) J S (r.s k).lib := fun j hD k q hq ↦
-    hlo k q (hq.elim .inl fun h ↦ .inr (.inr (.inr ⟨j, hD, .inr (.inr (.inl h))⟩)))
+  have hg : ∀ j, D j → ∀ k, siteLg Call (X j) job J R (cell j) S (r.s k).lib := fun j hD k q hq ↦
+    hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨j, hD, h⟩)))
+      fun h ↦ .inr (.inr (.inl (hl.ctrX j ▸ h))))
   have hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
     hlo (m + 1) q (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))

@@ -446,8 +446,8 @@ theorem quietAt_of_stepAt (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g
     (htb : t.tb = tb) (hr : t.mode = .run) (hat : Lift.At R t ((r.s m).view (arch lib Call Spawn) i) s)
     (hst : Lift.StepAt lib Call Spawn tb (WordByte p) R (fun _ ↦ True) s mid) (hIS : Lift.IS r i m) :
     Lift.QuietAt r i (WordByte p) m := by
-  obtain ⟨l, -, hview, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat trivial hst).2 _ hIS.2
-  exact ⟨hview ▸ hk, hbuf⟩
+  obtain ⟨l, -, -, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat trivial hst).2 _ hIS.2 trivial
+  exact ⟨hk, hbuf⟩
 
 /-- **`drain`'s rely for a joined worker, up to `M`** (`drain_safe`'s `hkeep`; `drain_ends`' with `M` every moment):
 from its join on, worker `i` stays joined while its steps are quiet on the words (`joinedH_stays`), so by the
