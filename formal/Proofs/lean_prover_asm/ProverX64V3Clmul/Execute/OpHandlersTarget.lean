@@ -6,7 +6,8 @@ import ProverAsm.Heavy
 
 `ArithSetOpcodes` (XOR, MUL, SET), `DerefJumpOpcodes` and `KeccakOpcode`: each handler makes the model's step in both walks, with its row.
 
-JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`). **Open**: the order inside KECCAK's handler (`C6.16:KeccakBodyOrder`).
+JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`), the order inside KECCAK's handler is `KeccakBodyOrder` (`KeccakOrderTarget.lean`).
+**Open**: a serial KECCAK whose write ends in a conflict (`C6.16:LateConflict`).
 
 `Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
 -/
@@ -36,7 +37,7 @@ def DerefJumpOpcodes [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) 
 theorem DerefJumpOpcodes_holds [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : DerefJumpOpcodes K rt S T := ⟨bothWalks .., opHandlers ..⟩
 
 /-- C6.16 (`runOp`/`runOpS`). KECCAK in both walks, with its row, its lanes and the model's fault, and `keccak_input` from its placed code. The order inside the handler is a row of its own
-(`KeccakBodyOrder`, open).
+(`KeccakBodyOrder`).
 **Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that. -/
 def KeccakOpcode [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : Prop :=
   BothWalks K rt S T ∧ OpHandlers K rt S T [5] ∧ ∀ k, Placed KeccakKeccakInput.code k → 424 ≤ S → SegWalk.KeccakInputSpec rt S
