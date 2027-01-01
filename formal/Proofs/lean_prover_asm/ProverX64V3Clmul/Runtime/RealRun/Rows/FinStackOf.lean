@@ -23,6 +23,20 @@ open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk wb liveL sortB getB lowR 
 /-- The stop's machine state with RSP at `m0`'s: the entry's `R + 2440`. -/
 noncomputable def m0Of (s : Stop) : MachineData := { s.data with regs := s.data.regs.set64 .rsp (R s + 2440#64) }
 
+/-- `A`: the `RowSet` and the outputs' chunks as `RowSet::append` reads them (`FinState.lean`'s `hc0`, `cp0`, `vec`, ...); `Bs` the live blocks that hold them. -/
+def asrcOf [Kraken.Labels] (s : Stop) : ASrc where
+  start := st s
+  hc0 := hc0 s
+  c0 := c0 s
+  cp0 := cp0 s
+  op := seg s
+  ol := ol s
+  cp tb j := wb s (cpA s tb j)
+  nc := nc s
+  cl tb j c := wordVal s (vec s tb j c + 16#64) 8
+  src tb j c := wb s (vec s tb j c + 8#64)
+  Bs := Bs s (chunks s)
+
 noncomputable def finOf [Kraken.Labels] (Rc : Rec) (s : Stop) : FinG where
   m0 := m0Of s
   S0 := S0
@@ -40,16 +54,16 @@ noncomputable def finOf [Kraken.Labels] (Rc : Rec) (s : Stop) : FinG where
   sv := sv s
   h0 := h0 s
   len0 := len0 s
-  B0 := []
+  B0 := bytesRead s (h0 s).ptr (200 * len0 s)
   base := base s
   L := L s
   ln := fun j ↦ (ln s j).1
   nl := fun j ↦ wordVal s (out s j + 576#64) 8
   rows := rows s
-  A := ⟨fun _ ↦ 0, fun _ ↦ ⟨0, 0⟩, fun _ ↦ 0, fun _ _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0, fun _ _ ↦ 0, fun _ _ ↦ 0, fun _ _ _ ↦ 0, fun _ _ _ ↦ 0, []⟩
+  A := asrcOf s
   fx := fun _ ↦ []
-  tot := 0
-  seg := fun _ ↦ 0
+  tot := tot s
+  seg := seg s
   P := P s
   Sr := sLib
   Sm := sLib

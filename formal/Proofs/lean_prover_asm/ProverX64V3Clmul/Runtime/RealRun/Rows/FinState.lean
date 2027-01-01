@@ -225,12 +225,15 @@ def stepsParts (Rc : Rec) (s : Stop) : Parts :=
     ("outLn, outNl", fun _ ↦ mappedAtB s (base s) (584 * L s)), ("lnNw", fun _ ↦ lns.all fun r ↦ noWrapB r.1 r.2), ("lanes: Firm", fun _ ↦ firmB Rc s lns), ("lanes: no pass writes them", fun _ ↦ sepB lns cov),
     ("svOff", fun _ ↦ stillB Rc s [(sv s, 24)] && sepB [(sv s, 24)] (cov ++ blk)), ("stepsOff", fun _ ↦ stillB Rc s blk && sepB blk cov)]
 
+/-- The rows of table `tb` in the outputs' chunks: `(A.Q …).rowsBefore L 0`, as the text has it. -/
+def rowsSum (s : Stop) (tb : Tbl) : Nat := ((List.range (L s)).map fun j ↦ ((List.range (nc s tb j)).map fun c ↦ wordVal s (vec s tb j c + 16#64) 8).sum).sum
+
 def rowsParts (s : Stop) : Parts :=
   let cs := chunks s; let all := Tbl.all.all
   [("sfNw, vec, clen, len", fun _ ↦ noWrapB (rows s) 192 && mappedAtB s (rows s) 192), ("c0cap, cap63, c0le", fun _ ↦ all fun tb ↦ decide (c0 s tb ≤ (hc0 s tb).cap.toNat ∧ 24 * (hc0 s tb).cap.toNat < 2 ^ 63 ∧ c0 s tb ≤ chunksOf (st s tb))),
     ("ptrs", fun _ ↦ all fun tb ↦ (List.range (c0 s tb)).all fun c ↦ mappedAtB s (centry (hc0 s tb).ptr c + 8#64) 8), ("op, ol, cp, nc", fun _ ↦ mappedAtB s (base s) (584 * L s)),
     ("cl, srcW", fun _ ↦ cs.all fun c ↦ mappedAtB s c.ent 16), ("tasks", fun _ ↦ all fun tb ↦ decide (32 * ((List.range (L s)).map (nc s tb)).sum < 2 ^ 62)),
-    ("rowsLt", fun _ ↦ all fun tb ↦ decide (st s tb + ((cs.filter fun c ↦ c.tb = tb).map (·.cl)).sum < 2 ^ 62))]
+    ("rowsLt", fun _ ↦ all fun tb ↦ decide (st s tb + rowsSum s tb < 2 ^ 62))]
 
 def blksParts (s : Stop) : Parts :=
   let cs := chunks s; let bs := Bs s cs; let sf := sfBlks s; let live := setOf (liveL s); let a := s.liveArr; let all := Tbl.all.all
@@ -358,7 +361,7 @@ def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, t
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
 /-- The keys whose check has a lemma (). -/
-def provedKeys : List String := ["FinPre.stack"]
+def provedKeys : List String := ["FinPre.stack", "FinPre.rows", "FinPre.blks"]
 
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
   names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
