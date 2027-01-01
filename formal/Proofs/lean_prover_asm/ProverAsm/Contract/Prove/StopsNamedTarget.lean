@@ -18,7 +18,9 @@ import ProverAsm.Heavy
 - After 2656: the stages of the proof are the rows of C5, C8, C9 and C10.
 - First arrival: a run may come to an end's directive before, in another state.
 Part 1's premises on the state at 118 are checked on real runs, in part, by the row `C7.08:stopsAfter1856`. Part 2's are checked by no run: each
-recorded run comes to 118 with its pool ready. No example of a state at 118 is proved here.
+recorded run comes to 118 with its pool ready.
+Part 1's premises hold together: `Runtime.Witness.Joint.WarmStops` (`stops_premises`) has the code, the library and a state at 118, with a pool of two
+threads and a run of no step. It does not show that a run of the prover comes to that state. Part 2 has no example of a state.
 -/
 
 namespace Deployment.C7.Target

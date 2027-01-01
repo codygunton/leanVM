@@ -115,6 +115,38 @@ theorem mem_capBl {b cap : BitVec 64} {size n : Nat} (hn : n ≤ cap.toNat) {q :
     exact Nat.lt_of_lt_of_le hq this
 
 omit [Kraken.Labels] in
+/-- **A group's slots lie in its table's block.** -/
+theorem slot_inBlk {g : Nat → BitVec 64} (h0 : (slotsM c 0).length ≤ (g 104).toNat) (h1 : (slotsM c 1).length ≤ (g 106).toNat)
+    (hnw : ∀ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, NoWrap b.1 b.2) {x : Nat × List Nat} {sp : BitVec 64} {o : Nat}
+    (e1 : sp = slotsBuf g x.1 + BitVec.ofNat 64 (8 * o)) (e2 : o + x.2.length ≤ (slotsM c x.1).length) {q : BitVec 64}
+    (hq : InRange sp (8 * x.2.length) q) : ∃ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, InRange b.1 b.2 q := by
+  have hlen : ∀ {cap : BitVec 64} {m : Nat}, o + x.2.length ≤ m → m ≤ cap.toNat → ∀ b : BitVec 64,
+      (∀ r ∈ capBl b cap 8, NoWrap r.1 r.2) → sp = b + BitVec.ofNat 64 (8 * o) → ∃ r ∈ capBl b cap 8, InRange r.1 r.2 q := fun {cap m} h1 h2 b hb e ↦ by
+    have hpos' : 0 < x.2.length := by unfold InRange at hq; omega
+    have hc0 : cap ≠ 0 := by rintro rfl; simp at h2; omega
+    have hnw' : NoWrap b (8 * cap.toNat) := by
+      refine hb (b, 8 * cap.toNat) ?_
+      unfold capBl
+      rw [ite_eq_right_of_eq_false _ _ (eq_false hc0)]
+      exact List.mem_singleton_self _
+    refine mem_capBl (size := 8) (n := cap.toNat) (Nat.le_refl _) ?_
+    rw [e] at hq
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    rw [add_add_ofNat]
+    exact inRange_of_lt _ (by omega)
+  by_cases hk0 : x.1 = 0
+  · rw [hk0] at e1 e2
+    obtain ⟨b, hb, hin⟩ := hlen e2 h0 (g 103) (fun r hr ↦ hnw r (List.mem_append_left _ hr)) e1
+    exact ⟨b, List.mem_append_left _ hb, hin⟩
+  · by_cases hk1 : x.1 = 1
+    · rw [hk1] at e1 e2
+      obtain ⟨b, hb, hin⟩ := hlen e2 h1 (g 105) (fun r hr ↦ hnw r (List.mem_append_right _ hr)) e1
+      exact ⟨b, List.mem_append_right _ hb, hin⟩
+    · simp only [slotsM_ge2 (c := c) (k := x.1) (by omega), List.length_nil] at e2
+      unfold InRange at hq
+      omega
+
+omit [Kraken.Labels] in
 /-- **The groups with their slots' pointers.** -/
 theorem slotPtrs {d : DataMem} {a : BitVec 64} {gs : List (Nat × List Nat)} {sb : Nat → BitVec 64} {len : Nat → Nat} (h : GroupsAt d a gs sb len) :
     ∃ sps : List (BitVec 64), sps.length = gs.length ∧ ∀ i < gs.length, ∃ o, sps.getD i 0 = sb (gs.getD i (0, [])).1 + BitVec.ofNat 64 (8 * o) ∧
@@ -171,39 +203,15 @@ theorem sumsHead_of (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     rw [hF.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (g 100).isLt; omega)]
   have h702 : ∀ b ∈ blk702 c g, b ∈ blkF c g tns := fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)
   -- A group's slots are in its table's block.
+  have hnwS : ∀ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, NoWrap b.1 b.2 := fun b hb ↦ hnw b (h702 b (by
+    unfold blk702
+    rcases List.mem_append.mp hb with hb | hb
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb)))
+    · exact List.mem_append_left _ (List.mem_append_right _ hb)))
   have hslot : ∀ i < (groupsM c).length, ∀ q, InRange (sps.getD i 0) (8 * ((groupsM c).getD i (0, [])).2.length) q →
       ∃ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, InRange b.1 b.2 q := fun i hi q hq ↦ by
     obtain ⟨o, e1, e2, -⟩ := hgr i hi
-    have hlen : ∀ {cap : BitVec 64} {m : Nat}, o + ((groupsM c).getD i (0, [])).2.length ≤ m → m ≤ cap.toNat → ∀ b : BitVec 64,
-        (∀ r ∈ capBl b cap 8, NoWrap r.1 r.2) → sps.getD i 0 = b + BitVec.ofNat 64 (8 * o) → ∃ r ∈ capBl b cap 8, InRange r.1 r.2 q := fun {cap m} h1 h2 b hb e ↦ by
-      have hpos' : 0 < ((groupsM c).getD i (0, [])).2.length := by unfold InRange at hq; omega
-      have hc0 : cap ≠ 0 := by rintro rfl; simp at h2; omega
-      have hnw' : NoWrap b (8 * cap.toNat) := by
-        refine hb (b, 8 * cap.toNat) ?_
-        unfold capBl
-        rw [ite_eq_right_of_eq_false _ _ (eq_false hc0)]
-        exact List.mem_singleton_self _
-      refine mem_capBl (size := 8) (n := cap.toNat) (Nat.le_refl _) ?_
-      rw [e] at hq
-      obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      rw [add_add_ofNat]
-      exact inRange_of_lt _ (by omega)
-    have hnwS : ∀ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, NoWrap b.1 b.2 := fun b hb ↦ hnw b (h702 b (by
-      unfold blk702
-      rcases List.mem_append.mp hb with hb | hb
-      · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb)))
-      · exact List.mem_append_left _ (List.mem_append_right _ hb)))
-    by_cases hk0 : ((groupsM c).getD i (0, [])).1 = 0
-    · rw [hk0] at e1 e2
-      obtain ⟨b, hb, hin⟩ := hlen e2 hP.slots0.2 (g 103) (fun r hr ↦ hnwS r (List.mem_append_left _ hr)) e1
-      exact ⟨b, List.mem_append_left _ hb, hin⟩
-    · by_cases hk1 : ((groupsM c).getD i (0, [])).1 = 1
-      · rw [hk1] at e1 e2
-        obtain ⟨b, hb, hin⟩ := hlen e2 hP.slots1.2 (g 105) (fun r hr ↦ hnwS r (List.mem_append_right _ hr)) e1
-        exact ⟨b, List.mem_append_right _ hb, hin⟩
-      · simp only [slotsM_ge2 (c := c) (k := ((groupsM c).getD i (0, [])).1) (by omega), List.length_nil] at e2
-        unfold InRange at hq
-        omega
+    exact slot_inBlk hP.slots0.2 hP.slots1.2 hnwS e1 e2 hq
   have hslB : ∀ b ∈ capBl (g 103) (g 104) 8 ++ capBl (g 105) (g 106) 8, b ∈ blk702 c g := fun b hb ↦ by
     unfold blk702
     rcases List.mem_append.mp hb with hb | hb

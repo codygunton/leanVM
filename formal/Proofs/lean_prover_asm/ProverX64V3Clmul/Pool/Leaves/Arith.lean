@@ -50,12 +50,42 @@ theorem mul_ofNat {a b : Nat} :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
   rw [mul_apply, BitVec.ofNat_mul]
 
+/-- `a` not below `b` and not `b`, as a bounds check tests it, is false when `a ≤ b`. -/
+theorem gt_false {a b : Nat} (h : a ≤ b) (hb : b < 2 ^ 64) :
+    (!CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) && !CmpOp.apply .eq .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b)) = false := by
+  rw [ult_ofNat' (by omega) hb, eq_ofNat' (by omega) hb]
+  rcases Nat.lt_or_eq_of_le h with h | h <;> simp [h]
+
 theorem shr_ofNat {a k : Nat} (ha : a < 2 ^ 64) (hk : k < 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 k) = BitVec.ofNat 64 (a / 2 ^ k) := by
   rw [shr_apply _ hk]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ushiftRight, toNat_ofNat_lt ha, Nat.shiftRight_eq_div_pow,
     toNat_ofNat_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha)]
+
+theorem shiftCount32_lit {k : Nat} (hk : k < 32) : shiftCount .W32 (BitVec.ofNat 64 k) = k := by
+  unfold shiftCount shiftMask
+  rw [toNat_low]
+  show (BitVec.ofNat 64 k).toNat % 2 ^ 8 &&& 0x1f = k
+  rw [BitVec.toNat_ofNat, show (0x1f : Nat) = 2 ^ 5 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+theorem shr32_ofNat {a k : Nat} (ha : a < 2 ^ 32) (hk : k < 32) :
+    BinOp.apply .shr .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 k) = BitVec.ofNat 64 (a / 2 ^ k) := by
+  apply BitVec.eq_of_toNat_eq
+  have hd : a / 2 ^ k ≤ a := Nat.div_le_self _ _
+  have hl : (low .W32 (BitVec.ofNat 64 a)).toNat = a := by
+    rw [toNat_low, BitVec.toNat_ofNat, show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt (a := a) (by omega),
+      Nat.mod_eq_of_lt ha]
+  simp only [BinOp.apply, toNat_ext, shiftCount32_lit hk, BitVec.toNat_ofNat]
+  rw [show ((low .W32 (BitVec.ofNat 64 a)).ushiftRight k).toNat = (low .W32 (BitVec.ofNat 64 a)).toNat >>> k
+    from BitVec.toNat_ushiftRight _ _, hl, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (a := a / 2 ^ k) (by omega)]
+
+theorem trunc32_ofNat {a : Nat} (ha : a < 2 ^ 32) :
+    UnOp.apply .trunc .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_ofNat]
+  rw [show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt (a := a) (by omega), Nat.mod_eq_of_lt ha]
 
 theorem and_mod_ofNat {a k : Nat} (ha : a < 2 ^ 64) (hk : k ≤ 32) :
     BinOp.apply .and .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 (2 ^ k - 1)) = BitVec.ofNat 64 (a % 2 ^ k) := by

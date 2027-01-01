@@ -147,7 +147,7 @@ theorem direct_bufs (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
     · subst hj; simp [Sys.set, hb]
     · simp [Sys.set, hj]
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
@@ -161,7 +161,7 @@ theorem direct_empty (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib
   | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
   | execD ht' _ _ _ hb _ _ _ => rw [ht] at ht'; cases ht'; simp [Sys.set]
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
@@ -239,7 +239,7 @@ theorem step_bufs {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (a
   | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun q hq ↦ landed_off hq⟩
   | execD _ _ _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
   | sleep => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
-  | wake _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
+  | wake _ _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
   | spurious => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
   | resume _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
   | spawn j _ _ hb =>
@@ -286,6 +286,19 @@ theorem ownOff_of {Bl : G → BitVec 64 → Nat → Prop} {Img : BitVec 64 → P
     rw [e]
     exact (hAC g hok).1 a n hB _ hq
   · exact (hAC g hok).2 q hq
+
+/-- **Bytes of live blocks, of the image or of the threads' own are never the library's** (`ownOff_of`,
+`OwnApart`): `site0_rely`'s `hLo` and `hLw`, and the like, from the layout. -/
+theorem notOwn_of {r : Run (arch lib Call Spawn)} {Bl : G → BitVec 64 → Nat → Prop} {Img Th Z : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hZ : ∀ k q, Z q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q) :
+    ∀ k q, Z q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
+  rcases hZ k q hq with h | h | h
+  · exact ownOff_of hAC (hok k) (.inl h)
+  · exact ownOff_of hAC (hok k) (.inr h)
+  · exact hTh _ q h
 
 /-- **`WordsOff` from the pool being a live block or image bytes** in every state of the run, each in order. -/
 theorem wordsOff_of_live {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i : Nat} {Bl : G → BitVec 64 → Nat → Prop}

@@ -124,13 +124,18 @@ def Pb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
+/-- **`products_into`'s contract with no stop** (`ProductsInto.products_into_ret`). -/
+abbrev ProductsRet [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ cur, Spec (Kraken.label! ProverAsm.Statement.Bus.X64.productsIntoLabel) (ProverAsm.Statement.Bus.X64.ProductsIntoPre rt S cur)
+    (ProverAsm.Statement.Bus.X64.ProductsIntoPost S cur)
+
 /-- **The claim's end**: the `ret`, data memory kept but for the runtime's own, the frame's (below the return address)
 and the outer memory's bytes the only ones changed,
-the runtime as at the entry, the output its tasks'; or a stop entry. -/
+the runtime as at the entry, the output its tasks'; or a refused allocation. -/
 def ClaimEnd [Host] (x : Ctx) (st : MachineState) : Prop :=
   (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ SavedOff x.σ0.own x.m0 st.data ∧
     SameOutside x.m0.dmem st.data.dmem (fun q ↦ scratch x.m0 x.S q ∨ x.Out q ∨ Unm x.m0 q) ∧
-    Rt x st.data ∧ MemT x x.stop st.data ∧ st.data.df = false) ∨ AtStop st
+    Rt x st.data ∧ MemT x x.stop st.data ∧ st.data.df = false) ∨ AllocStop st
 
 end
 
