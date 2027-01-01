@@ -146,14 +146,12 @@ public section
 variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
-/-- **A block that calls a stop entry** (none with few threads), reached from the frame (RSP `F`), memory mapped as at a
-state of the run. -/
-theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
-    (hp : Placed code k) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st) {i j : Nat} {l : Label} {S' : SState}
-    (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩]) (hl : l ∈ stopEntries)
+/-- **The division by zero** (directive 452), reached from the frame (RSP `F`) with memory as at a state of the run: `32 * T` is `0` modulo `2 ^ 64`, so there are too many threads (`ManyStop.division`). -/
+theorem stop_division {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
+    (hp : Placed code k) (hfew : ∀ st, ManyStop X.T st → Stp st)
     (hmid : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
-    (hk : Kept m.dmem st.data.dmem) (hdead : FewThreads X.T → False) :
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 452)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
+    (hk : Kept m.dmem st.data.dmem) (ht : TopologyAt X.T st.data.dmem) (hz : 32 * X.T % 2 ^ 64 = 0) :
     Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
   unfold levelBytes at hS
@@ -162,8 +160,12 @@ theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machine
   have hmap : Mapped st.data.dmem (fb m0) 8 :=
     EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid.fb_mapped hpre i hi)) le_rfl (by omega)
       (by rw [hfb]; omega)
-  rw [← hr] at hmap
-  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr (hfew hdead st h)
+  refine stop_of_walk_kept hp wStop452 stop452Mem hpc (by rw [hr]; exact hmap) (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st' h1 _ h2 ↦
+    .inr (hfew _ (.division h1 (ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun i hi ↦ ?_) hz))
+  rw [hr] at h2
+  refine h2 _ fun hin ↦ (hmid.stack hpre (hpre.fb_scratch (?_ : InRange (fb m0) 248 _))).2.2.1 (.inr (.inl (.inl (.inl (Runtime.inRange_add (by decide) hi)))))
+  unfold InRange at hin ⊢
+  omega
 
 end
 
@@ -192,7 +194,7 @@ variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : N
 
 /-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, a stop or
 `AtTask`. -/
-theorem rows_spec (hp : Placed code k) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st)
+theorem rows_spec (hp : Placed code k) (hfew : ∀ st, ManyStop X.T st → Stp st)
     (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : PltJmp "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
@@ -496,13 +498,14 @@ theorem rows_spec (hp : Placed code k) (hfew : ¬ FewThreads X.T → ∀ st, AtS
       (BitVec.ofNat 64 0)) = true at hc1
     rw [hL16] at hc1
     exact absurd hc1 (by decide)
-  · -- With few threads `32 * T` is not zero: there is a thread, and the product does not overflow.
-    refine stop_at hp hfew wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf) fun hfew ↦ ?_
+  · -- `32 * T` wraps around to zero.
+    refine stop_division hp hfew hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf) (ProverX64V3Clmul.Runtime.TopologyAt.of_agree hmid.disp.pub.topo fun i hi ↦ hm1.get?_mem0_ro hwf (not_written_below (N := 248) rfl
+      (fun w h ↦ by simpa using List.all_eq_true.1 rowsMem w h) (by decide) hFnw fun hin ↦
+        (hmid.stack hpre (hpre.fb_scratch hin)).2.2.1 (.inr (.inl (.inl (.inl (Runtime.inRange_add (by decide) hi))))))) ?_
     obtain ⟨hc1, -⟩ := hc
     change CmpOp.apply .eq .W64 (topoTS.eval env) (BitVec.ofNat 64 0) = true at hc1
     rw [htS, eq0_apply hTp64] at hc1
     have h0 := of_decide_eq_true hc1
-    unfold FewThreads at hfew
     omega
   · -- `H` and `32T` below `2^32`: a 32-bit `div`.
     obtain ⟨hc1, hc2, -⟩ := hc

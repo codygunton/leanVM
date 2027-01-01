@@ -414,6 +414,12 @@ sym_walk wStop445 := run code (jumpTable code) [] 445 stopS
 sym_walk wStop449 := run code (jumpTable code) [] 449 stopS
 sym_walk wStop452 := run code (jumpTable code) [] 452 stopS
 
+public theorem stop452Mem : wStop452.S0.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+
+/-- The walk to the division by zero writes the frame only. -/
+public theorem rowsMem : wRows.S1.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 248)) = true := by decide +kernel
+
+
 /-- The two failed allocations have the layout's alignment `8` in RDI. -/
 public theorem stopRdi : wStop445.S0.reg .rdi = some (.lit 8) ∧ wStop449.S0.reg .rdi = some (.lit 8) := by
   decide +kernel

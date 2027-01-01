@@ -89,15 +89,15 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {S Sc : Nat} {σ : RtState} {X : Di
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {table : List K} {pt : List E}
 
 /-- **The slots**: from `high`'s fill to `IN_TASK`'s `tls_index` (`AtTls`), `posix_memalign` taking the runtime from
-`rt` to `rt'`. The run stops at a layout's overflow, for `2^56` threads or more, or when the allocation fails, whose
-stop is one of `Stp` (`FailNames`). -/
+`rt` to `rt'`. The run stops at a layout's overflow, for `2^56` threads or more (`ManyStop`), or when the allocation fails, whose
+stop is one of `Stp` (`FailNames`). It goes on only with few threads. -/
 theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {Stp : MachineState → Prop} (hw : Weaker rt rt')
     (hpm : PosixMemalignVia rt rt' (G "posix_memalign") Stp Sc 128 (128 * X.T)) (he : Ent rt S Sc σ X lines m0 table pt)
     (he' : Ent rt' S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p hi : BitVec 64} {st : MachineState} (h : AtSlots k rt S σ X lines m0 σc linesc pt p hi st)
-    {R : MachineState → Prop} (hT : ¬ FewThreads X.T → ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hT : ∀ st, ManyStop X.T st → R st)
     (hNam : FailNames G Stp (parCalls k)) (hR : ∀ st, Stp st → R st)
-    (cont : ∀ st σc linesc sl, AtTls k rt' S σ X lines m0 σc linesc pt table.length p hi sl st →
+    (cont : FewThreads X.T → ∀ st σc linesc sl, AtTls k rt' S σ X lines m0 σc linesc pt table.length p hi sl st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   have hb0 := he.base
@@ -215,24 +215,40 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     obtain ⟨hm, hc, hpc⟩ := h1
     have hb := hbase (hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl)
       fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi)
-    refine stop_of_walk hp wStop124 (by simp [stopEntries]) hpc hb.1 hb.2 (hT fun hfew ↦ ?_)
-    unfold FewThreads at hfew
-    simp only [CondsOk, AllOf, and_true] at hc
-    have hsz' := hsz (by omega)
-    have hb2 := ovf_ge hc.1
-    change ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
-        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = true ∨
-      ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
-        !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) = true at hb2
-    rw [hsz', htS, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide),
-      Trace.ult_apply hT64 (by decide), Trace.eq_apply hT64 (by decide)] at hb2
-    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hb2
-    omega
+    have hmany : 2 ^ 63 ≤ 128 * X.T := by
+      by_contra hfew
+      simp only [CondsOk, AllOf, and_true] at hc
+      have hsz' := hsz (by omega)
+      have hb2 := ovf_ge hc.1
+      change ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+          !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = true ∨
+        ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
+          !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) = true at hb2
+      rw [hsz', htS, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide),
+        Trace.ult_apply hT64 (by decide), Trace.eq_apply hT64 (by decide)] at hb2
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hb2
+      omega
+    have hw := List.all_eq_true.1 overflowFacts.2
+    have hrbase := hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl
+    -- `TOPOLOGY` is off the frame, so the two walks leave it.
+    have htopo : ∀ i < topoBytes, ∀ n ≤ 312, ¬ InRange (fb m0) n (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi n hn hin ↦
+      (hmid.stack hb0 (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))).2.2.1 (.inr (.inl (.inl (.inl (FillTab.inRange_add_of_lt hi)))))
+    refine stop_of_walk_kept hp wStop124 stop124Mem hpc hb.1 hb.2 fun st' h1 h2 h3 ↦ hT _ (.capacity h1 ((h2 stopRdi3).trans (hm.regs _ _ overflowFacts.1)) (ProverX64V3Clmul.Runtime.TopologyAt.of_agree hpub.topo fun i hi ↦ ?_) hmany)
+    rw [hrbase] at h3
+    exact (h3 _ (htopo i hi 8 (by decide))).trans (hm.get?_mem0_ro hwf (not_written_below (N := 256) rfl (fun w h ↦ by simpa using hw w h) (by decide) hfbW (htopo i hi 256 (by decide))))
   -- `posix_memalign(F + 120, 128, 128 T)`.
   obtain ⟨hm, hc, hpc, hret1⟩ := h1
   simp only [CondsOk, AllOf, and_true] at hc
   obtain ⟨-, c2, -⟩ := hc
   have hT57 := hovf c2
+  have hfew : FewThreads X.T := by
+    have hb2 := ovf_lt_size c2
+    change ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+      !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = false at hb2
+    rw [hsz hT57, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide)] at hb2
+    simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq] at hb2
+    unfold FewThreads
+    omega
   obtain ⟨hrdi1, hrsi1, hrdx1, hrsp1, hrbp1, hrbx1, hr14_1, hr15_1, hkeep1, hmem1, -, -⟩ := slotsFacts
   have hrsp1' : rspOf st1.data = fb m0 := by
     show st1.data.regs.get64 .rsp = _
@@ -557,7 +573,7 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     have hkF : ∀ {a : BitVec 64} {n : Nat}, Blk σ X lines m0 σc linesc a n → ∀ x, InRange a n x →
         st'.data.dmem.get? x = st.data.dmem.get? x := fun hb x hx ↦
       (hz'.same x (hapart hb x hx)).trans (hkeepB hb x hx)
-    exact cont st' σ2 linesc q {
+    exact cont hfew st' σ2 linesc q {
       pc := hz.pc, rsp := hz.rsp, df := hz.df
       r12 := hz.r12, r13 := hz.r13, rbp := hz.rbp, T57 := hT57, mid := hmidF
       words := fun w hw ↦ (hwords3 w hw).of_agree fun i hi ↦ hz'.same _ fun hq ↦ by

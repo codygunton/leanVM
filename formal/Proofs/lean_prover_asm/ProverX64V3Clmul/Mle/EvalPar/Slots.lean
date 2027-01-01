@@ -95,6 +95,15 @@ theorem ovf_lt {b1 b2 : Bool}
   revert h
   cases b1 <;> cases b2 <;> decide +kernel
 
+/-- And the size does not. -/
+theorem ovf_lt_size {b1 b2 : Bool}
+    (h : CmpOp.apply .eq .W8 (BinOp.apply .or .W8
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 9223372036854775680) (if b1 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 144115188075855871) (if b2 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
+      (BitVec.ofNat 64 0) = true) : b1 = false := by
+  revert h
+  cases b1 <;> cases b2 <;> decide +kernel
+
 /-- The other way: a bit is set only by one of the two compares. -/
 theorem ovf_ge {b1 b2 : Bool}
     (h : CmpOp.apply .eq .W8 (BinOp.apply .or .W8

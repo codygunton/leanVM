@@ -516,6 +516,9 @@ sym_walk wStop533 := run code (jumpTable code) [] 533 stopS
 public theorem stopRdi1 : wStop58.S0.reg .rdi = some (.reg .rdi) := by decide +kernel
 public theorem stopRdi2 : wHigh.S0.reg .rdi = some (.lit 8) := by decide +kernel
 public theorem stopRdi3 : wStop124.S0.reg .rdi = some (.reg .rdi) := by decide +kernel
+/-- At the overflow: `0` in RDI, and only the frame is written. -/
+public theorem overflowFacts : wSlots.S3.reg .rdi = some (.lit 0) ∧ wSlots.S3.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 256)) = true := by decide +kernel
+public theorem stop124Mem : wStop124.S0.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 public theorem stopRdi4 : wSlots.S2.reg .r13 = some (.lit 128) := by decide +kernel
 public theorem stopRdi5 : wSlotsB.S0.reg .rdi = some (.reg .r13) := by decide +kernel
 public theorem stopRdi6 : wSlotsB.S1.reg .rdi = some (.reg .r13) := by decide +kernel

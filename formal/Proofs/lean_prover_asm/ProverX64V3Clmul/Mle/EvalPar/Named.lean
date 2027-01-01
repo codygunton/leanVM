@@ -42,7 +42,7 @@ theorem fillTab_named_libc {kf kd kj : Nat}
   StopIf.of_run (fillTab_in_libc hpf hpd hpj hfit
     (fun _ hn σ m' h ↦ (ProverAsm.Contract.Commit.Room.mallocVia_from ⟨m, _⟩ (hmal.up (closed_budget S0).2.2.2.1) hn σ m' h).mono
       fun _ ↦ Or.imp (fun ⟨h1, h2, ⟨h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨h3, fun h0 ↦ (h4 h0).failed (by decide)⟩, h5⟩) .inr)
-    hfree htls hplt hdr htb hcell hoff .stopIf (fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r S σ lines m hm)
+    hfree htls hplt hdr htb hcell hoff .stopIf (ManyStop.any fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r S σ lines m hm)
 
 /-- **`eq_table` with its stops named.** -/
 theorem eqTable_named_libc {ke kf kd kj : Nat}
@@ -64,7 +64,7 @@ theorem eqTable_named_libc {ke kf kd kj : Nat}
       fun _ ↦ Or.imp (fun ⟨h1, h2, ⟨h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨h3, fun h0 ↦ (h4 h0).failed (by decide)⟩, h5⟩) .inr
   exact StopIf.of_run (EqTab.eq_table_in hpe (hm1 _ h0c) (FailNames.stopIf.sub fun _ h ↦ List.mem_append_left _ h)
     (fun r ↦ fillTab_in_libc hpf hpd hpj hfit (hm1 _ h0c) hfree htls hplt hdr htb hcell hoff (FailNames.stopIf.sub fun _ h ↦ List.mem_append_right _ h)
-      (fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r) S σ lines D r m hm)
+      (ManyStop.any fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r) S σ lines D r m hm)
 
 /-- **`packed_eq` with its stops named.** -/
 theorem packedEq_named_libc {kp kf kd kj : Nat}
@@ -81,7 +81,7 @@ theorem packedEq_named_libc {kp kf kd kj : Nat}
       (PackedEqPre rt S (calleeStack S0) σ X lines D r) (PackedEqPost rt S σ X lines D r) := fun m hm ↦ by
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   exact StopIf.of_run (packedEq_in_libc hpp hpf hpd hpj hfit ((allocsVia_from ⟨m, _⟩ (hmal.up h0c) (hpma.up h0c)).mono fun _ ↦ .inr)
-    hfree htls hplt hdr htb hcell hoff .stopIf (fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r S σ lines D m hm)
+    hfree htls hplt hdr htb hcell hoff .stopIf (ManyStop.any fun h _ hs ↦ .inl (.inr ⟨h, hs⟩)) r S σ lines D m hm)
 
 /-- **`mle_eval` with its stops named.** -/
 theorem mleEval_named_libc {ke kp kl kf kd kj : Nat}
@@ -98,7 +98,7 @@ theorem mleEval_named_libc {ke kp kl kf kd kj : Nat}
   fun σ T pool wp sc table point htb hoff m hm ↦ by
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   exact StopIf.of_run (mleEval_in_libc hpe hpp hpl hpf hpd hpj hfit ((allocsVia_from ⟨m, _⟩ (hmal.up h0c) (hpma.up h0c)).mono fun _ ↦ .inr)
-    hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
+    hfree htls hplt hdr hS .stopIf (ManyStop.any fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
     σ pool wp sc table point htb hoff rfl rfl m hm)
 
 /-- **`mle_eval_par` with its stops named.** -/
@@ -120,7 +120,7 @@ theorem mleEvalPar_named_libc {km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   exact StopIf.of_run (mleEvalPar_in_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit
     ((allocsVia_from ⟨m, _⟩ (hmal.up h0c) (hpma.up h0c)).mono fun _ ↦ .inr)
-    hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
+    hfree htls hplt hdr hS .stopIf (ManyStop.any fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
     σ pool wp sc table point htb hoff rfl rfl m hm)
 
 end

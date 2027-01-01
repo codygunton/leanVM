@@ -26,12 +26,12 @@ variable [Host] {Stp : MachineState → Prop} {k kf kt : Nat} {rt : Runtime} {Sc
 /-- **`fill_eq_table`'s contract**, under the callees' contracts: `malloc`, `free`,
 `__tls_get_addr` and its procedure linkage table entry (`PltJmp`), the pool's
 one contract (`drain` with `Sd` bytes of stack) and the dispatch's trampoline. The run stops as `Stp` says: after a failed `malloc` of its
-own (`fillCalls`) or of a nested call, or at any stop entry for `2^56` threads or more. -/
+own (`fillCalls`) or of a nested call, or where the count of threads is too large (`ManyStop`). -/
 theorem fill_specIn (hp : Placed code k)
     (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
     {G : Label → MachineState → Prop} (hmal : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp Sc n)
-    (hNam : FailNames G Stp (fillCalls k)) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st)
+    (hNam : FailNames G Stp (fillCalls k)) (hfew : ∀ st, ManyStop X.T st → Stp st)
     (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : PltJmp "__tls_get_addr")
     {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off) (hSd : Sd + drainFrame ≤ Sc)

@@ -272,7 +272,7 @@ zero, a whole table below `PAR_THRESHOLD` (`SmallTable`) meets the contract thro
 theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : Placed code k)
     (hEval : SmallTable table.length point.length → MleEvalSpecIn StpE rt S cell tb off T table.length point.length) (hS : 304 ≤ S)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
-    {R : MachineState → Prop} (hR : ∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    {R : MachineState → Prop} (hR : table = [] ∨ SmallTable table.length point.length → ∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       MleEvalParPost rt S σ T pool wp cell sc table point m st.data → R st)
     (hbad : ¬ ParFits table.length point.length → ∀ st, AtStop st → R st)
     (hsmall : SmallTable table.length point.length →
@@ -388,7 +388,7 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at c1
     have hnil : table = [] := List.eq_nil_of_length_eq_zero (by rw [← hlen, c1]; rfl)
     have hsv : Saved m st.data := hm0.saved hm hwf rfl hkeep
-    refine .done _ (hR _ ⟨?_, ?_, post_empty hpre0 hnil hsv (hm.df.trans hdf0) ?_ ?_⟩)
+    refine .done _ (hR (.inl hnil) _ ⟨?_, ?_, post_empty hpre0 hnil hsv (hm.df.trans hdf0) ?_ ?_⟩)
     · rw [hpc]
       exact load_ret (rest := [(reg m .rdi, 24)]) hst304 fun _ _ ↦ rfl
     · show st.data.regs.get64 .rsp = _
@@ -574,7 +574,7 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     simp only at hpc
     subst hpc
     refine (hEval hsm σ pool wp sc table point htb hoff rfl rfl d hpre').mono fun st' h' ↦
-      h'.elim (fun ⟨h1, h2, h3⟩ ↦ hR _ ⟨?_, ?_, MleEvalParPost.of_jump hpre0 hrsp hrdi hsv hk hd h3⟩) (hsmall hsm st')
+      h'.elim (fun ⟨h1, h2, h3⟩ ↦ hR (.inr hsm) _ ⟨?_, ?_, MleEvalParPost.of_jump hpre0 hrsp hrdi hsv hk hd h3⟩) (hsmall hsm st')
     · rw [h1]; exact retOf_congr hrsp hret
     · rw [h2, hrsp]
 
