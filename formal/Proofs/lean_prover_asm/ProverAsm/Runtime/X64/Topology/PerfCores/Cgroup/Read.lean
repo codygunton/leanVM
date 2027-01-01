@@ -153,7 +153,7 @@ theorem e137_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he
       List.mem_append_left [(128, len)] h)⟩, ?_⟩))
     rw [show reg st1.data .rdx = reg st.data .rdx from h.hm.regs .rdx _ rfl]
     exact (hr.resolve_left fun h0 ↦ absurd (h0.symm.trans h1) (by decide)).2
-  · refine Eventually.bind (Spec.apply (hcl σ) h.pc.1 ((h.cr 0 rfl).callPre he hS)) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
+  · refine CallSpec.go (hcl σ) h.pc.1 ((h.cr 0 rfl).callPre he hS) (fun _ h ↦ .inr (.inr (.inr h))) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
     obtain ⟨σ', ef⟩ := g3.eff
     exact e141_run hp he hS1 ((h.cr 0 rfl).call he hS ef g2 (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) buf_ok
       fun _ _ _ _ h ↦ h) hle (g1.trans h.pc.2)
@@ -189,7 +189,7 @@ theorem e131_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (ht
     unfold Apart
     rw [fr_off he.stk hS1 (by decide), fr_off he.stk hS1 (by decide)]
     omega
-  refine Eventually.bind (stop_apply (hte σ p cap.toNat 0) h.pc.1 ⟨hio.1, hargs, hv⟩) fun st2 h2 ↦ ?_
+  refine Eventually.bind (TopoOrOut.call (hte σ p cap.toNat 0) h.pc.1 ⟨hio.1, hargs, hv⟩) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, σ', p', cap', len', e, ⟨w0, w8, w16, hle⟩, -, hr⟩ | h2
   swap
   · exact .done _ (.inr (.inr (.inr h2)))
@@ -299,7 +299,7 @@ theorem e82_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
     (miss_of [112, 120, 128] rfl (by decide +kernel))
     ⟨fun st1 h ↦ ?_, fun st1 h ↦ out h.pc (h.cr 8 rfl), fun st1 h ↦ out h.pc (h.cr 8 rfl), fun st1 h ↦ ?_, trivial⟩
   · have hC1 := h.cr 0 rfl
-    refine Eventually.bind (stop_apply (hbc σ) h.pc.1 (hC1.io he hS (.refl _))) fun st2 h2 ↦ ?_
+    refine Eventually.bind (TopoOrOut.call (hbc σ) h.pc.1 (hC1.io he hS (.refl _))) fun st2 h2 ↦ ?_
     rcases h2 with ⟨g1, g2, σ', e, -⟩ | h2
     · refine e104_run hp hcl hte hre he hS (hC1.ioCall he hS (o := 8) (n := 0) (by decide) e g2 (.refl _)
         (fun _ h ↦ .inr h) (fun _ h ↦ h) buf_ok (miss_of [112, 120, 128] rfl (by decide +kernel))) ?_ ?_
@@ -408,7 +408,7 @@ theorem e10_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
       fun i hi ↦ byte_written h.hm (r := 0) (sz := fsz + 8) rfl (by decide) (wrote_iff h32) hi
     have hO := hC1.outN he hS (o := 24) (n := 16) (by decide) (by decide)
     have hP := hC1.outN he hS (o := 328) (n := 18) (by decide) (by decide)
-    refine Eventually.bind (stop_apply (hop σ) hq.1 ⟨hC1.io he hS (.refl _), by
+    refine Eventually.bind (TopoOrOut.call (hop σ) hq.1 ⟨hC1.io he hS (.refl _), by
         rw [edi]; exact hC1.outN he hS (by decide) (by decide), ?_, 17, ?_, ?_, ?_⟩) fun st2 h2 ↦ ?_
     · rw [edi, edx]
       refine ⟨hO.1.1, hO.2, ?_, h.word (by decide) (wrote_iff h24) rfl, ?_, fun i hi1 hi2 ↦ ?_⟩

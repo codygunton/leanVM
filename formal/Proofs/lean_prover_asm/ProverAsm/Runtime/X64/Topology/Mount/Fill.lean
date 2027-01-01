@@ -8,8 +8,7 @@ import all ProverAsm.Runtime.X64.Topology.Mount.ScanWalks
 /-!
 # `find_mountpoint`: a chunk is added to the line
 
-`Ln` is the state at the head of the loop that reads a line, `143`: the line so far `T`, the chunk's rest `w.C` and the
-file's rest `w.bs`. With a chunk (`at182`) the code looks for a line feed, appends what comes before it, itself
+`Ln` is the state at the head of the loop that reads a line, `143`: the line so far `T` and the chunk's rest `w.C`. With a chunk (`at182`) the code looks for a line feed, appends what comes before it, itself
 included, to the line (`at265`: `do_reserve_and_handle` if there is no room, then `memcpy`), and goes back for more or
 on to the search (`at278`; `Done`).
 -/
@@ -32,85 +31,31 @@ abbrev rgL (w : W) (n : Nat) : List (Reg64 × BitVec 64) :=
 abbrev W.eat (w : W) (n : Nat) : W := { w with P := w.P + n, C := w.C.drop n }
 
 /-- **The state at `143`**, the line so far `T`. -/
-structure Ln [Kraken.Labels] {rt : Runtime} (M : MountInfo rt) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 :
+structure Ln [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 :
     MachineData)
     (σ : RtState) (w : W) (T : List UInt8) (m : MachineData) : Prop where
   ok : w.Ok
-  an : An M S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] (rgL w T.length) 0 T m
+  an : An rt S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] (rgL w T.length) 0 T m
   rcx : reg m .rcx = BitVec.ofNat 64 w.P
   len : T.length ≤ w.cap
-  no : 10 ∉ T
-  info : MountInfoOk (T ++ (w.C ++ w.bs))
 
 /-- **The state at `310` with a line** `T`, its line feed included; empty at the end of the file. -/
-structure Done [Kraken.Labels] {rt : Runtime} (M : MountInfo rt) (S : Nat) (σ0 : RtState) (R : List Blk)
+structure Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (w : W) (T : List UInt8) (m : MachineData) : Prop where
   ok : w.Ok
-  an : An M S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] ((.r13, 0#64) :: rgL w T.length) 0 T m
+  an : An rt S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] ((.r13, 0#64) :: rgL w T.length) 0 T m
   rcx : reg m .rcx = BitVec.ofNat 64 w.P
   len : T.length ≤ w.cap
-  line : ∃ l, 10 ∉ l ∧ (T = l ∨ T = l ++ [10]) ∧ (l ≠ [] → LineOk l ∧ Good l)
-  info : MountInfoOk (w.C ++ w.bs)
 
-/-- **What a chunk leads to**: `N` bytes are in the line, the chunk and the file. The way back to `143`, with less left
-to read than `n`; and `310`. -/
-structure Next [Host] {rt : Runtime} (M : MountInfo rt) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
-    (N n : Nat) : Prop where
-  more : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 143) → Ln M S σ0 R m0 σ' w' T' st'.data →
-    w'.C.length + w'.bs.length < n → T'.length + (w'.C.length + w'.bs.length) = N →
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
-  done : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 310) → Done M S σ0 R m0 σ' w' T' st'.data →
-    T'.length + (w'.C.length + w'.bs.length) = N → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
-
-/-- What the search for the line feed found: `n` bytes are taken, and the flag `v`. -/
-def Took (w : W) (n : Nat) (v : BitVec 64) : Prop :=
-  (v.setWidth 8 ≠ 0#8 ∧ ∃ m, n = m + 1 ∧ m < w.C.length ∧ w.C[m]? = some 10 ∧ Free w.C 10 0 m) ∨
-    (v.setWidth 8 = 0#8 ∧ n = w.C.length ∧ Free w.C 10 0 w.C.length ∧ (w.C = [] → w.bs = []))
+/-- **What a chunk leads to**: `N` bytes are in the line and the chunk. The way back to `143`, with less left of the chunk than `n`; and `310`. -/
+structure Next [Host] (Q : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (N n : Nat) : Prop where
+  more : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 143) → Ln rt S σ0 R m0 σ' w' T' st'.data → w'.C.length < n → T'.length + w'.C.length = N →
+    Eventually (step1 Host.exe) Q st'
+  done : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 310) → Done rt S σ0 R m0 σ' w' T' st'.data → T'.length + w'.C.length = N → Eventually (step1 Host.exe) Q st'
 
 end
 
 public section
-
-/-! ## The line's bytes -/
-
-theorem not_mem_take {l : List UInt8} {x : UInt8} {n : Nat} (h : Free l x 0 n) : x ∉ l.take n := fun hx ↦ by
-  obtain ⟨j, hj, he⟩ := List.getElem_of_mem hx
-  have h1 : j < n ∧ j < l.length := by rw [List.length_take] at hj; omega
-  rw [List.getElem_take] at he
-  exact h j (Nat.zero_le j) h1.1 (by rw [List.getElem?_eq_getElem h1.2, he])
-
-theorem take_snoc {l : List UInt8} {x : UInt8} {m : Nat} (h : l[m]? = some x) :
-    l.take (m + 1) = l.take m ++ [x] := by
-  rw [List.take_add_one, h]
-  rfl
-
-theorem info_nil : MountInfoOk [] := fun l hl h0 ↦ absurd (by simpa [splitByte] using hl) h0
-
-/-- The line and the rest after `n` bytes are taken. -/
-theorem Took.next {w : W} {n : Nat} {v : BitVec 64} {T : List UInt8} (h : Took w n v) (hno : 10 ∉ T)
-    (hi : MountInfoOk (T ++ (w.C ++ w.bs))) :
-    n ≤ w.C.length ∧
-    ((v.setWidth 8 ≠ 0#8 ∨ n = 0) → (∃ l, 10 ∉ l ∧ (T ++ w.C.take n = l ∨ T ++ w.C.take n = l ++ [10]) ∧
-      (l ≠ [] → LineOk l ∧ Good l)) ∧ MountInfoOk (w.C.drop n ++ w.bs)) ∧
-    (v.setWidth 8 = 0#8 → 10 ∉ T ++ w.C.take n ∧ MountInfoOk ((T ++ w.C.take n) ++ (w.C.drop n ++ w.bs))) := by
-  rcases h with ⟨h1, m, rfl, h2, h3, h4⟩ | ⟨h1, rfl, h2, h3⟩
-  · have hl : 10 ∉ T ++ w.C.take m := fun hx ↦ (List.mem_append.mp hx).elim hno (not_mem_take h4)
-    have he : T ++ (w.C ++ w.bs) = (T ++ w.C.take m) ++ 10 :: (w.C.drop (m + 1) ++ w.bs) := by
-      conv_lhs => rw [← List.take_append_drop (m + 1) w.C, take_snoc h3]
-      simp only [List.append_assoc, List.cons_append, List.nil_append]
-    rw [he] at hi
-    refine ⟨h2, fun _ ↦ ⟨⟨T ++ w.C.take m, hl, .inr ?_, info_line hi hl⟩, info_tail hi hl⟩, fun h0 ↦ absurd h0 h1⟩
-    rw [take_snoc h3, List.append_assoc]
-  · rw [List.take_length, List.drop_length]
-    have hl : 10 ∉ T ++ w.C := fun hx ↦ (List.mem_append.mp hx).elim hno (by
-      have := not_mem_take h2
-      rwa [List.take_length] at this)
-    refine ⟨Nat.le_refl _, fun h0 ↦ ?_, fun _ ↦ ⟨hl, by rw [List.nil_append, List.append_assoc]; exact hi⟩⟩
-    have hC : w.C = [] := List.eq_nil_of_length_eq_zero (h0.resolve_left fun h ↦ h h1)
-    have hb := h3 hC
-    rw [hC, hb, List.append_nil, List.append_nil] at hi
-    rw [hC, hb, List.append_nil]
-    exact ⟨⟨T, hno, .inl rfl, info_last hi hno⟩, info_nil⟩
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' : List Blk}
@@ -138,12 +83,12 @@ theorem eff_blk (h : CallOk rt S' σ L m) (hsv : Saved m m1)
     zone_off_stack h1 h4 (scr_ret h1.1 hp)⟩, fun l hl i hi hp ↦ h1.2.2.2.2.2 l hl i hi (scr_ret h1.1 hp)⟩
   exact ((Body.start h1 hR).write hW hsv.2 hs fun _ h ↦ h).eff hR (.refl _) (fun _ h ↦ .inl h) hsv.1 hd
 
-variable {M : MountInfo rt} {w : W} {rg : List (Reg64 × BitVec 64)} {i : Nat} {T : List UInt8}
+variable {w : W} {rg : List (Reg64 × BitVec 64)} {i : Nat} {T : List UInt8}
 
 /-- A part of the chunk is used. -/
-theorem An.eat (h : An M S σ0 R m0 d σ w ex rg i T m) {n : Nat} (hn : n ≤ w.C.length) :
-    An M S σ0 R m0 d σ (w.eat n) ex rg i T m :=
-  ⟨h.fm, h.rest, fun j hj ↦ by
+theorem An.eat (h : An rt S σ0 R m0 d σ w ex rg i T m) {n : Nat} (hn : n ≤ w.C.length) :
+    An rt S σ0 R m0 d σ (w.eat n) ex rg i T m :=
+  ⟨h.fm, fun j hj ↦ by
     have hj' : n + j < w.C.length := by rw [show (w.eat n).C = w.C.drop n from rfl, List.length_drop] at hj; omega
     have := h.chunk (n + j) hj'
     rw [addr_add] at this
@@ -152,7 +97,7 @@ theorem An.eat (h : An M S σ0 R m0 d σ w ex rg i T m) {n : Nat} (hn : n ≤ w.
 
 omit [Kraken.Labels] in
 theorem W.Ok.eat (h : w.Ok) {n : Nat} (hn : n ≤ w.C.length) : (w.eat n).Ok :=
-  ⟨h.cap, h.fd, by
+  ⟨h.cap, by
     have := h.chunk
     show w.P + n + (w.C.drop n).length ≤ 8192
     rw [List.length_drop]
@@ -170,20 +115,19 @@ theorem min_eval {env : Env} {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.o
 end
 
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k j : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R : List Blk} {m0 : MachineData} {w : W} {T : List UInt8}
   {ex : List (Nat × BitVec 64)} {rg : List (Reg64 × BitVec 64)} {st : MachineState}
 
 /-- **From `278`**: `n` bytes are appended. -/
-theorem at278 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitVec 64} (ht : Took w n v)
-    (hno : 10 ∉ T) (hi : MountInfoOk (T ++ (w.C ++ w.bs))) (hT : T.length + n ≤ w.cap)
-    (h : An M S σ0 R m0 8 σ w [] ((.r15, BitVec.ofNat 64 n) :: rgL w T.length) 0 (T ++ w.C.take n) st.data)
-    (hcx : reg st.data .rcx = BitVec.ofNat 64 w.P) (hax : reg st.data .rax = v) (hpc : st.pc = Host.addrOf (k + 278))
-    (nx : Next M S k σ0 R m0 (T.length + (w.C.length + w.bs.length)) (w.C.length + w.bs.length)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+theorem at278 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} (hn : n ≤ w.C.length)
+    (hT : T.length + n ≤ w.cap)
+    (h : An rt S σ0 R m0 8 σ w [] ((.r15, BitVec.ofNat 64 n) :: rgL w T.length) 0 (T ++ w.C.take n) st.data)
+    (hcx : reg st.data .rcx = BitVec.ofNat 64 w.P) (hpc : st.pc = Host.addrOf (k + 278))
+    (nx : Next Q rt S k σ0 R m0 (T.length + w.C.length) w.C.length) :
+    Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   have hch := hw.chunk
-  obtain ⟨hn, d1, d2⟩ := ht.next hno hi
   have hl : (T ++ w.C.take n).length = T.length + n := by
     rw [List.length_append, List.length_take, Nat.min_eq_left hn]
   have hT' : 0 + (T ++ w.C.take n).length ≤ w.cap := by omega
@@ -201,15 +145,12 @@ theorem at278 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
   have vbx : BitVec.ofNat 64 (w.P + w.C.length) = BitVec.ofNat 64 ((w.eat n).P + (w.eat n).C.length) := by
     show _ = BitVec.ofNat 64 (w.P + n + (w.C.drop n).length)
     rw [List.length_drop, show w.P + n + (w.C.length - n) = w.P + w.C.length by omega]
-  have hrest : (w.eat n).C.length + (w.eat n).bs.length = w.C.length - n + w.bs.length := by
-    show (w.C.drop n).length + w.bs.length = _
-    rw [List.length_drop]
-  have hD : v.setWidth 8 ≠ 0#8 ∨ n = 0 → ∀ st' : MachineState, st'.pc = Host.addrOf (k + 310) →
-      An M S σ0 R m0 8 σ (w.eat n) [(520, BitVec.ofNat 64 (T ++ w.C.take n).length)]
+  have hrest : (w.eat n).C.length = w.C.length - n := List.length_drop
+  have hD : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 310) →
+      An rt S σ0 R m0 8 σ (w.eat n) [(520, BitVec.ofNat 64 (T ++ w.C.take n).length)]
         ((.r13, 0#64) :: rgL (w.eat n) (T ++ w.C.take n).length) 0 (T ++ w.C.take n) st'.data →
-      reg st'.data .rcx = BitVec.ofNat 64 (w.P + n) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' :=
-    fun h0 st' p' h' hc' ↦ nx.done st' σ (w.eat n) _ p' ⟨hw.eat hn, h', hc', by rw [hl]; exact hT, (d1 h0).1, (d1 h0).2⟩
-      (by omega)
+      reg st'.data .rcx = BitVec.ofNat 64 (w.P + n) → Eventually (step1 Host.exe) Q st' :=
+    fun st' p' h' hc' ↦ nx.done st' σ (w.eat n) _ p' ⟨hw.eat hn, h', hc', by rw [hl]; exact hT⟩ (by omega)
   refine Fm.step0 (j := 0) c.hp w278 c.he c.hS' h.fm hpc rfl [(0, 448, 456), (0, 520, 528)] (by decide +kernel) rfl
     (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩ <;> (
       have h1 := (((((h.leaf hw hT' l (d := 8) (rg' := []) rfl rfl rfl (fun _ h ↦ nomatch h)).add
@@ -218,27 +159,19 @@ theorem at278 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
               _))).addReg
         (r := .r12) ((l.hm.regs .r12 _ rfl).trans (v12 _))).eat hn
       have hc1 := (l.hm.regs .rcx _ rfl).trans (vcx _))
-  · refine hD (.inl fun h0 ↦ ?_) st1 l.pc (h1.addReg (r := .r13) (l.hm.regs .r13 _ rfl)) hc1
-    have h2 := of_decide_eq_false (zero8.symm.trans (of_not_t l.hc.1))
-    exact h2 ((congrArg (BitVec.setWidth 8) hax).trans h0)
-  · have h0 : v.setWidth 8 = 0#8 := (congrArg (BitVec.setWidth 8) hax).symm.trans
-      (of_decide_eq_true (zero8.symm.trans (of_not_f l.hc.2.1)))
-    have hn0 : 0 < n := Nat.pos_of_ne_zero fun h2 ↦ ne64 (of_not_t l.hc.1) (by rw [h2] at e15; exact e15)
-    exact nx.more st1 σ (w.eat n) _ l.pc ⟨hw.eat hn, h1, hc1, by rw [hl]; exact hT, (d2 h0).1, (d2 h0).2⟩ (by omega)
-      (by omega)
-  · refine hD (.inr ?_) st1 l.pc (h1.addReg (r := .r13) (l.hm.regs .r13 _ rfl)) hc1
-    have h2 := of_decide_eq_true (eq64.symm.trans (of_not_f l.hc.1))
-    rw [and64] at h2
-    exact ofNat_inj' (e15.symm.trans h2) (by omega) (by decide)
+  · exact hD st1 l.pc (h1.addReg (r := .r13) (l.hm.regs .r13 _ rfl)) hc1
+  · have hn0 : 0 < n := Nat.pos_of_ne_zero fun h2 ↦ ne64 (of_not_t l.hc.1) (by rw [h2] at e15; exact e15)
+    exact nx.more st1 σ (w.eat n) _ l.pc ⟨hw.eat hn, h1, hc1, by rw [hl]; exact hT⟩ (by omega) (by omega)
+  · exact hD st1 l.pc (h1.addReg (r := .r13) (l.hm.regs .r13 _ rfl)) hc1
 
 /-- **`memcpy`** of `n` bytes of the chunk to the end of the line. -/
-theorem An.cpy (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok)
+theorem An.cpy (h : An rt S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok)
     (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) {n : Nat} (hn0 : 0 < n)
     (hn : n ≤ w.C.length) (hT : T.length + n ≤ w.cap) (hdi : reg st.data .rdi = w.p + BitVec.ofNat 64 T.length)
     (hsi : reg st.data .rsi = w.B + BitVec.ofNat 64 w.P) (hdx : reg st.data .rdx = BitVec.ofNat 64 n)
     (hks : keptOk (ex ++ core m0 w) = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
-    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg 0 (T ++ w.C.take n) st'.data →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ex rg 0 (T ++ w.C.take n) st'.data →
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hch := hw.chunk
   have hcap := h.cap_lt
   have hP := h.fm.blk_lt An.memP
@@ -289,12 +222,9 @@ theorem An.cpy (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0 
   have ef := eff_blk hok hsv (fun q hq' ↦ hsm q fun h' ↦ hq' (h'.imp id fun h' ↦
     ⟨_, List.mem_singleton_self _, hdl q h'⟩)) h4
   have b := h.fm.ret0 c.he c.hS hpc.2 p1 p2 ef hsw hks
-  refine cont st2 b.pc ⟨b.fm.perm (List.Perm.swap _ _ _), M.frame _ _ _ _ _ h.rest fun q hq' ↦ hsm q fun h' ↦ ?_,
+  refine cont st2 b.pc ⟨b.fm.perm (List.Perm.swap _ _ _),
     bytes_keep (h.fm.blkRd An.memB).2 (by omega) h.chunk fun q hq' ↦ b.blk _ (List.mem_singleton_self _) q hq' id,
     fun y hy ↦ ?_, fun q hq' ↦ (b.sv q.1 (List.all_eq_true.mp hg q hq')).trans (h.regs q hq')⟩
-  · rcases h' with h' | h'
-    · exact zone_off_stack hok.1.1 hok.2.2 (scr_ret hst h') (.inl hq')
-    · exact (h.fm.body.blk_byte ⟨_, An.memP, hdl q h'⟩).2 hq'
   · rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     by_cases hyT : y < T.length
     · rw [List.getElem_append_left hyT]
@@ -317,14 +247,13 @@ theorem An.cpy (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0 
       exact h7
 
 /-- **From `270`**: there is room for `n` bytes more. -/
-theorem at270 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitVec 64} (ht : Took w n v)
-    (hn0 : 0 < n) (hno : 10 ∉ T) (hi : MountInfoOk (T ++ (w.C ++ w.bs))) (hT : T.length + n ≤ w.cap)
-    (h : An M S σ0 R m0 8 σ w [(600, v), (576, BitVec.ofNat 64 w.P)] ((.r13, w.B + BitVec.ofNat 64 w.P) ::
+theorem at270 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitVec 64} (hn : n ≤ w.C.length)
+    (hn0 : 0 < n) (hT : T.length + n ≤ w.cap)
+    (h : An rt S σ0 R m0 8 σ w [(600, v), (576, BitVec.ofNat 64 w.P)] ((.r13, w.B + BitVec.ofNat 64 w.P) ::
       (.r15, BitVec.ofNat 64 n) :: rgL w T.length) 0 T st.data) (hpc : st.pc = Host.addrOf (k + 270))
-    (nx : Next M S k σ0 R m0 (T.length + (w.C.length + w.bs.length)) (w.C.length + w.bs.length)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (nx : Next Q rt S k σ0 R m0 (T.length + w.C.length) w.C.length) :
+    Eventually (step1 Host.exe) Q st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
-  have hn := (ht.next hno hi).1
   refine Fm.stepS (j := 276) c.hp w270 c.he c.hS' h.fm (h.fm.rt_slot c.he (by simp [runtimeSyms])) hpc rfl [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
   refine (h.leaf hw hT0 l (d := 0) rfl rfl rfl fun _ h ↦ h).cpy c hw l.pc hn0 hn hT
@@ -336,9 +265,8 @@ theorem at270 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
     omega
   refine Fm.step0 (ex' := core m0 w) (j := 0) c.hp w276 c.he c.hS' h2.fm p2 rfl [] (by decide +kernel) rfl
     (fun _ h ↦ List.mem_append_right _ h) rfl ⟨fun st3 l3 ↦ ?_, trivial⟩
-  exact at278 c hw ht hno hi hT (h2.leaf (ex' := []) hw hT2 l3 (d := 8) rfl rfl rfl fun q hq ↦
-    List.mem_cons_of_mem _ hq) ((l3.hm.regs .rcx _ rfl).trans (h2.load (by simp)))
-    ((l3.hm.regs .rax _ rfl).trans (h2.load (by simp))) l3.pc nx
+  exact at278 c hw hn hT (h2.leaf (ex' := []) hw hT2 l3 (d := 8) rfl rfl rfl fun q hq ↦
+    List.mem_cons_of_mem _ hq) ((l3.hm.regs .rcx _ rfl).trans (h2.load (by simp))) l3.pc nx
 
 end
 

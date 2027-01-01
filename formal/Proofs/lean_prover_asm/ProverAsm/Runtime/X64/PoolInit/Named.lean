@@ -61,18 +61,6 @@ variable [Host] {rt : Runtime} {Sc S0 k k0 k1 : Nat} {tb : BitVec 64} {off : Nat
 theorem allocAbort_of_stop {st : MachineState} (h : AllocStop st) : AllocAbort st :=
   h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
 
-/-- **The pinned `Once::call` for any set of ends.** -/
-theorem onceCallOr_of_placed {S : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) : OnceCallOr rt S E := by
-  intro σ f P Q hcl m hPm
-  have key := OnceWalk.onceCallState_spec (rt := rt) (S := S) hp E σ f P (fun m m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)
-    (fun m hP m1 hcb ↦ (hcl m hP m1 hcb.1).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hret, hQ⟩ ↦
-      ⟨h1, h2, ⟨0, hret.1, hret.2.1, fun p hp ↦ hret.2.2.1 p (hp.imp_left (·.1)), OnceWalk.state_kept hcb hret, hret.2.2.2⟩,
-        hret, hQ⟩) m hPm
-  refine key.mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hsv, hdf, hw3, hw0, hhk⟩ ↦ ⟨h1, h2, hsv, hdf, fun h3 ↦ ?_, hw0, hhk⟩
-  obtain ⟨m1, m2, w, hcb, hsr, ⟨hret, hQ⟩, hk, hw, hs⟩ := hw3 h3
-  obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (OnceWalk.state_kept hcb hret).2
-  exact ⟨m1, m2, hcb.1, hret, hQ, hk, hw, hs⟩
-
 /-- **The pinned `Once::call` with what follows its closure and itself.** -/
 theorem onceCallThen_of_placed {S : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) : OnceCallThen rt S E := by
   intro σ f Q m hpre hcl hX
@@ -98,7 +86,7 @@ theorem poolInit_named_or (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Par
       (fun m m' ↦ (∃ σ' p wp, Runtime.PoolInitPost rt (initStack Sc) off σ T m m' σ' p wp) ∧ m'.df = false) := by
   intro m h
   obtain rfl : σ.tls 0 = tb := h.2.1
-  refine poolInit_or hp0 hp.closure (onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
+  refine poolInit_or hp0 hp.closure (OnceWalk.onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
     { alloc := fun st h ↦ hE st (.inl (allocAbort_of_stop h)), empty := fun h ↦ absurd h hP
       cap := fun hT st h1 h2 ↦ hcap hT st ⟨h1, T, hT, h2⟩ } (fun hT2 ↦ ?_) σ m h
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, h15, -⟩ := h

@@ -145,15 +145,15 @@ end
 theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : NativeRustcX64.Placed code k)
     (hfr : FreeSpec rt S') (hcl : CloseSpec rt S') (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (hre : ReserveUsizeSpec rt S') (hS : fsz + S' ≤ S) (hs : Segments rt S k tb) :
-    PerfCoresIn TopoStop rt S tb := by
-  refine fun σ0 ↦ TopoOrStop.stopIn ?_
-  rintro m0 ⟨h1, h2⟩
+    PerfCoresIn TopoOut rt S tb := by
+  rintro σ0 m0 ⟨h1, h2⟩
   have he : Ent rt S σ0 tb m0 := ⟨h1, h2⟩
   have hR : σ0.live.Perm ([] ++ σ0.live) := .refl _
   have hS1 : fsz ≤ S := by omega
   have quota : ∀ {st : MachineState}, BufOnly rt S k σ0 tb σ0.live m0 526 st →
       Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := fun ⟨_, _, hpc, _, hC⟩ ↦
-    Eventually.bind (count_run hp hes hsy haf hfr he hS hC hpc) fun _ h ↦ count_end' hp hfr hre hs he hS hR h
+    Eventually.bind (count_run hp hes hsy haf hfr he hS hC hpc) fun _ h ↦
+      Or.elim h (count_end' hp hfr hre hs he hS hR) fun h ↦ .done _ (.inr h)
   have none : ∀ {st : MachineState}, BufOnly rt S k σ0 tb σ0.live m0 524 st →
       Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := fun h ↦
     Eventually.bind (e524_run hp he hS1 h) fun _ h ↦ quota h
@@ -169,7 +169,7 @@ theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitV
       · exact .done _ (.inr h3)
     · exact none h2
     · exact .done _ (.inr h2)
-  · exact Eventually.bind (e511_run hp hcl he hS h1 hd) fun _ h ↦ quota h
+  · exact Eventually.bind (e511_run hp hcl he hS h1 hd) fun _ h ↦ Or.elim h quota fun h ↦ .done _ (.inr h)
   · exact none h1
   · exact .done _ (.inr h1)
 

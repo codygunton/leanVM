@@ -144,7 +144,7 @@ theorem finishSpecHIn_of {rt' : Runtime} {Full : Prop} {n : Nat}
     (h : ∀ H, FinishSpecAt (rt.hold H) (rt'.hold H) Full S lanes n E) :
     FinishSpecHIn (fun s ↦ AtStop s ∧ Full ∧ AllocStop s) rt rt' S lanes n E :=
   fun σ st np up ups fp hn m ⟨hp, hf⟩ ↦ finish_hold (fun H hpH ↦ (h H (σ.hold H) st np up ups fp m hn hpH).mono fun _ ↦
-    Or.imp_right fun h ↦ ⟨h.1, h.2.resolve_right fun h' ↦ h' hf⟩) hp
+    Or.imp_right fun h ↦ ⟨h.1, (h.2.resolve_right fun h' ↦ h' hf).imp id FailStop.alloc⟩) hp
 
 end
 

@@ -236,6 +236,37 @@ theorem drain_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMe
   · exact .inl hr
   · exact .inr ⟨n'', b1, b2, b3, b4, b5⟩
 
+/-- **A byte off `drain`'s frame, the counter and every claim's bytes is none `drain` writes** (`WrAt`). -/
+theorem not_wrAt_of {i n : Nat} {x : MachineData} {Wc : Nat → Nat → BitVec 64 → Prop} {q : BitVec 64}
+    (hf : ¬ InRange (frame x) 88 q) (hc : ¬ InRange (ctrAt x) 8 q) (hw : ∀ v w, ¬ Wc v w q) (j : Nat) :
+    ¬ WrAt r i n x Wc j q := by
+  rintro (h | ⟨h, -⟩ | ⟨-, v, -, w, -, -, -, -, h⟩)
+  · exact hf h
+  · exact hc h
+  · exact hw v w h
+
+/-- **A thread's `drain` from a dispatch window keeps the bytes `K` on its view at each of its steps before it has
+ended**, `K` no byte `drain` writes (`WrAt`: its frame, the counter, its claims' bytes) nor one the library owns:
+`SafeRd` up to the step's next moment, inside the window since `drain` ends before `b` (`hend`), gives `FootOn`
+there. `WorkerHyp.drainW`'s clause, with `K` the loop frame's two words (`FWordByte`). -/
+theorem drainW_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} {F : BitVec 64 → Prop}
+    (hsafe : ∀ M, n ≤ M → M ≤ b → SafeRd r i n (F := F) x job J' Wc Rdc M)
+    (hend : ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n') {K : BitVec 64 → Prop}
+    (hKW : ∀ j q, K q → ¬ WrAt r i n x Wc j q) (hKl : ∀ k q, K q → ¬ Call.own (r.s k).lib q) :
+    ∀ m, n ≤ m → (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i x n') → IS r i m → ∀ q, K q →
+      ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q := by
+  intro m h1 h2 hIS q hq
+  obtain ⟨n', a1, a2, a3⟩ := hend
+  have hmb : m < b := Nat.lt_of_not_le fun h ↦ h2 n' a1 (by omega) a3
+  have hfoot : FootOn r i n x Wc n (m + 1) := by
+    rcases hsafe (m + 1) (by omega) hmb with ⟨-, hf, -⟩ | ⟨n'', b1, -, -, -, hf, -, -, t', ht', hr', he⟩
+    · exact hf
+    · rcases Nat.lt_or_ge n'' (m + 1) with h | h
+      · exact absurd (ended_of ht' hr' he) (h2 n'' b1 (by omega))
+      · exact fun j g1 g2 ↦ hf j g1 (by omega)
+  exact (hfoot m h1 (Nat.lt_succ_self m) hIS).1 q ⟨hKW m q hq, hKl (m + 1) q hq⟩
+
 /-- **No worker is joined where a site's wait has ended**: `exited` is the entry word's joins, so by the balance no
 worker is joined. -/
 theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i < T) (hpool : PoolAt r p T b)

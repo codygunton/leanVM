@@ -28,7 +28,7 @@ variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {col
     {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop} [PanicOk Stp a]
 
 /-- **D3's start** with its facts, or a stop. -/
 @[expose] def At1856 (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)

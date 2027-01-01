@@ -32,7 +32,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sd Sr Sm : 
 /-- **2126 to 2624, and from there to 2656**: the memory's columns, the bytecode counters and the build's own frees,
 for a memory
 of `2^κ` cells and every thread count. At 2624 the execution is not moved yet. -/
-theorem back_2624 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+theorem back_2624 {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPreAt .none rt₀ S σ0 T pool wp
     cell tb sc
@@ -55,7 +55,7 @@ theorem back_2624 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code
     .inr ⟨h3.pc, at_2624 h (by omega) h3, run_2624 hp h hSr hfree hcpy hκ h3⟩
 
 /-- **2126 to 2656**: `back_2624`, then the execution's move and the last frees. -/
-theorem back_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+theorem back_run {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPreAt .none rt₀ S σ0 T pool wp
     cell tb sc

@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Threads.Pool.Dispatch
+import ProverX64V3Clmul.Runtime.Threads.Pool.SiteC
 import ProverX64V3Clmul.Runtime.Threads.Site.Replicate
 
 /-!
@@ -19,7 +19,8 @@ over time over all the dispatch's threads at once, as `PoolAt`'s.
 
 `repl_worker_drain_disp`: that induction, `site_dispatch` at this site (`repl_shape`, `repl_run` for each thread's
 `WORKER_ID` cell): `WorkerHyp.drain`'s clause for a worker of a dispatch window, by `drain_of_window`, the
-others' relies discharged. `repl_room`: the layout premise `tasks + 4096 (T + 2) ≤ 2^64` holds at this site, the
+others' relies discharged, `hC` assembled by `site_hC` (thread 0 out of its phase `h0C`, each worker `hW`, which
+`workers_hC` gives from where the worker stands). `repl_room`: the layout premise `tasks + 4096 (T + 2) ≤ 2^64` holds at this site, the
 tasks (`chunks · replicas`) at most the window's words, below `2^61`, for `T ≤ 2^48` threads.
 -/
 
@@ -156,10 +157,13 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
         (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
           wks Ro (r.who m) m)) →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (hC : ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m → FootAt r j' m'
+    (h0C : ∀ m, a ≤ m → m < b → ¬ InD r D n Xs b 0 m → ¬ Q 0 m →
+      FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧
+        WrE r 0 (n 0) (Xs 0) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks 0) (Bf 0) m q)) (Ro 0 m))
+    (hW : ∀ j m, 1 ≤ j → a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m → FootAt r j' m'
         (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
         (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
-          wks Ro j' m')) → ¬ InD r D n Xs b j m → ¬ Q j m →
+          wks Ro j' m')) → ¬ InD r D n Xs b j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
         WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
@@ -174,17 +178,25 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
     (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i) {p : BitVec 64} (hFi : F i = WordByte p) (hi : 1 ≤ i)
     (hlw : WordsOff r p i) (hjn : JoinedH r p i (n i)) (hnb : n i ≤ b) (hpb : PoolAt r p T b)
-    (hwb : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) :
-    ∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) n') →
-      ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M :=
+    (hwb : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) {K : BitVec 64 → Prop}
+    (hKf : ∀ q, K q → ¬ Own (Xs i) (replStack Smc) q ∧ ¬ InRange (frame (Xs i)) 88 q)
+    (hKc : ∀ q, K q → ¬ InRange ctr 8 q) (hKw : ∀ cl q, K q → ¬ regionsW (taskReg c) (ntask c) cl q)
+    (hKl : ∀ k q, K q → ¬ Call.own (r.s k).lib q) :
+    (∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) n') →
+      ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M) ∧
+    ∀ m, n i ≤ m → (∀ n', n i ≤ n' → n' ≤ m → ¬ Ended r i (Xs i) n') → Lift.IS r i m → ∀ q, K q →
+      ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q :=
   have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
     (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
     (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hAC hok hTh hlive hbuf ha
-    hrunK hQ hAq hBq hC hCo hCr hB0 hBc hCc h0
+    hrunK hQ hAq hBq (site_hC h0C hW) hCo hCr hB0 hBc hCc h0
   have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n' :=
     ended_before hlw hnb hjn (hFi ▸ hd.2.1 i b hDi hnb (Nat.le_refl _))
       (not_joined_of_wait hi (hDT i hDi) hpb hwb)
-  fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩
+  ⟨fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩,
+    drainW_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend
+      (fun j q hq ↦ not_wrAt_of (hKf q hq).2 (by rw [hl.ctrX i]; exact hKc q hq)
+        (fun _ _ h ↦ h.elim (hKw _ q hq) (hKf q hq).1) j) hKl⟩
 
 end
 

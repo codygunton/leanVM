@@ -168,11 +168,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData} {σ : RtState}
   {B : BitVec 64}
 
-/-- **From `b18` to the rows' `malloc`'s return.** -/
-theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
-    {Sc : Nat} (hmal : MallocTo rt rt' F Sc (8 * nOf dim))
+/-- **From `b18` to the rows' `malloc`'s return**, where a null answer has its reason `G`, or to the call's stops `Stp`. -/
+theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState → Prop} (hp : Placed code k)
+    (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmal : MallocVia rt rt' G Stp Sc (8 * nOf dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB18 k rt S σ0 dim m0 σ B st) :
-    Eventually (step1 Host.exe) (fun s => ∃ σ', AM2 k rt' F S σ0 dim m0 σ B σ' s) st := by
+    Eventually (step1 Host.exe) (fun s => (∃ σ', AM2 k rt' (G s) S σ0 dim m0 σ B σ' s) ∨ Stp s) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -243,15 +243,15 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+  refine malloc_then hpc2 hmal (σ := σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
+    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ (fun _ h => .done _ (.inr h)) fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace c := c.weak hw
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
     rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
-  refine .done _ ⟨σ', {
+  refine .done _ (.inl ⟨σ', {
     rsp := by rw [hrsp3, hrsp2, fbase_eq]
     traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
     hdim := by
@@ -289,7 +289,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
         rcases (hh.2.2 i hi).1 with h' | h' | h'
         · exact ht2.own _ h'
         · exact own_or_unmapped ht2.kept h'
-        · exact h'.elim }⟩
+        · exact h'.elim }⟩)
 
 end
 
@@ -344,7 +344,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc : MemcpySpec rt Sc)
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AM2 k rt F S σ0 dim m0 σ1 B σ st) :
     Eventually (step1 Host.exe) (fun s => (∃ P, AtB26 k rt S σ0 dim m0 σ B P s) ∨
-      (AtStop s ∧ F ∧ AllocStop s)) st := by
+      (F ∧ FailStop s)) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS

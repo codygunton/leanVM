@@ -3,15 +3,19 @@ module
 public import ProverAsm.Runtime.X64.Drain.Steps
 public import Elf.X64.Sym.WalkAcc
 public import ProverAsm.Runtime.X64.Hrk.Kit
+public import ProverX64V3Clmul.Runtime.Threads.Start.Places
+public import ProverX64V3Clmul.Runtime.Threads.Start.WalkPc
 
 /-!
 # A walk on one frame (threads, a thread's start)
 
 The start's functions are walked between their cuts with one region, their frame: the `n` bytes at `b`. Such a walk
-is a run whose every step reads and writes only the frame (`FAcc b n`), so each of its steps is a step of the thread
-model whatever the other threads write elsewhere (`Start/Lift.lean`'s `frame_stepAt`). `fwalk` runs a walk of any
-function from a state the thread matches; at each leaf the frame is still mapped (`leaf_mapped`) and a register the
-leaf gives as a place of the frame is that address (`leaf_ptr`).
+is a run whose every step reads and writes only the frame, from a directive of one of the start's functions (`FAcc b
+n`, the place `CodePc`), so each of its steps is a step of the thread model whatever the other threads write
+elsewhere (`Start/Lift.lean`'s `frame_stepAt`), at a place of the start. `fwalk` runs a walk of any of the start's
+functions from a state the thread matches (`fwalkAcc`, without the places, any function: the loop head's); at each
+leaf the frame is still mapped (`leaf_mapped`) and a register the leaf gives as a place of the frame is that address
+(`leaf_ptr`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -22,8 +26,13 @@ open ProverAsm.Runtime.LibcWitness (inRange_ofNat)
 @[expose] public section
 
 /-- A step that reads and writes only the frame, the `n` bytes at `b`. -/
-abbrev FAcc [Host] (b : BitVec 64) (n : Nat) : MachineState → (MachineState → Prop) → Prop :=
+abbrev FAccR [Host] (b : BitVec 64) (n : Nat) : MachineState → (MachineState → Prop) → Prop :=
   step1Acc (InRange b n) (InRange b n) Host.exe
+
+/-- A step that reads and writes only the frame, the `n` bytes at `b`, from a directive of one of the start's
+functions (`CodePc`). -/
+abbrev FAcc [Host] (b : BitVec 64) (n : Nat) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  step1Acc (InRange b n) (InRange b n) Host.exe s P ∧ CodePc s.pc
 
 /-- A frame walk's environment: the frame alone. -/
 abbrev envF (b : BitVec 64) (n : Nat) (u : MachineData) (ret : BitVec 64) : Env :=
@@ -56,16 +65,74 @@ theorem envF_in {u : MachineData} {ret : BitVec 64} (hn : n ≤ 2 ^ 64) :
   | _ + 1, hb => simp at hb
 
 /-- **A walk on one frame**, of the function `code` placed at `k`, from its place `i` and a start state `S0` that the
-thread matches. -/
+thread matches (no places: `FAccR`). -/
+theorem fwalkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
+    {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
+    (hm : Match (envF b n u.data ret) S0 u.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv)
+    {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAccR b n) Q st) lv) :
+    Eventually (FAccR b n) Q u :=
+  have hn : n ≤ 2 ^ 64 := by omega
+  walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
+
+/-- **A walk whose steps stand at places `Ok`**, in any environment whose regions are read within `Rd` and written
+within `Wr`, of `code` placed at `k`, from its place `i` (of `C`, which holds every directive that is not a cut)
+and a start state `S0` that the thread matches: each step from a directive `j` of `code` of `C` (by `walk_okPc`),
+which `hok` makes a place of `Ok`. -/
+theorem walkOk {Ok : Int64 → Prop} {C : Nat → Prop} {env : Env} {Rd Wr : BitVec 64 → Prop} {code : List Directive}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState} {lv : List Leaf} (hp : Placed code k)
+    (hw : run code jt cuts i S0 = some lv) (hwf : env.WFRo)
+    (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i))
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i))
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hm : Match env S0 u.data)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk env k) lv) {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds env k st →
+      Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) Q st) lv)
+    (hC : ∀ j, j ∉ cuts → C j) (hok : ∀ j, C j → j < code.length → Ok (Host.addrOf (k + j))) (hi : C i) :
+    Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) Q u := by
+  obtain ⟨d, pc⟩ := u
+  simp only at hpc
+  subst hpc
+  have h := walk_okPc (jt := jt) hp hC hwf _ [] i _ S0 lv hw (dropN_eq i code).symm hi
+    (fun _ h => mem_of_allOf hret h) trivial d hm
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ ⟨h1, _, h2, _, j, h4, h5, h6⟩ =>
+      ⟨Kraken.Effects.AllAcc.mono (Env.rd_sub hRd) (Env.wr_sub hWr) h1,
+        (congrArg Ok (h2.trans (congrArg Host.addrOf h4))).mpr (hok j h5 h6)⟩) h)
+    fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+
+/-- **A walk on one frame whose steps stand at places `Ok`** (`walkOk` with the frame alone). -/
+theorem fwalkOk {Ok : Int64 → Prop} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat}
+    {S0 : SState} {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv)
+    (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n)
+    {ret : BitVec 64} (hm : Match (envF b n u.data ret) S0 u.data)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv) {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st →
+      Eventually (fun s P ↦ FAccR b n s P ∧ Ok s.pc) Q st) lv)
+    (hok : ∀ j, j ∉ cuts → j < code.length → Ok (Host.addrOf (k + j))) (hi : i ∉ cuts) :
+    Eventually (fun s P ↦ FAccR b n s P ∧ Ok s.pc) Q u :=
+  have hn : n ≤ 2 ^ 64 := by omega
+  walkOk (C := (· ∉ cuts)) hp hw (envF_wf hf hnw ret).toWFRo (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc
+    hm hret cont (fun _ h ↦ h) hok hi
+
+/-- **A place of one of the start's functions**, from `walkOk`'s directive. -/
+theorem codePc_of {code : List Directive} {k : Nat} (hp : Placed code k) (hc : code ∈ startCodes)
+    {j : Nat} (hj : j < code.length) : CodePc (Host.addrOf (k + j)) :=
+  ⟨code, hc, k, j, hp, hj, rfl⟩
+
+/-- **A walk on one frame of one of the start's functions**, `code` placed at `k`, from its place `i` (not a cut)
+and a start state `S0` that the thread matches: each step from a directive of `code` (`CodePc`, by `fwalkOk`). -/
 theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
     {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
     (hm : Match (envF b n u.data ret) S0 u.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv)
     {Q : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv) :
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv)
+    (hc : code ∈ startCodes := by simp [startCodes]) (hi : i ∉ cuts := by decide) :
     Eventually (FAcc b n) Q u :=
-  have hn : n ≤ 2 ^ 64 := by omega
-  walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
+  fwalkOk hp hw hnw hpc hf hm hret cont (fun j _ hj ↦ ⟨code, hc, k, j, hp, hj, rfl⟩) hi
 
 /-- At a leaf the frame is still mapped. -/
 theorem leaf_mapped (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineData} (hf : Mapped u.dmem b n) {ret : BitVec 64}

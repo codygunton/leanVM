@@ -324,8 +324,8 @@ theorem topology_init_hole (h : TopologyInitSpec rt S tb) : TopologyInitSpec (ho
         not_own_of_withHole ((g r hr).2 j hj).2⟩⟩, i⟩,
     ⟨fun r hr ↦ let ⟨x, y, z⟩ := ti.1 r hr
       ⟨x, y, fun p hp ↦ let ⟨x, y, z⟩ := z p hp; ⟨x, not_own_of_withHole y, z⟩⟩, ti.2⟩, hrest⟩).mono fun st hst ↦ ?_
-  exact hst.imp_left fun ⟨hpc, hrsp, σ1, T, hrt, hng, hkl, ht, hT, hk, hnew, hr⟩ ↦
-    ⟨hpc, hrsp, withHole σ1 d0, T, rtPost_hole hrt hn hk, noGift_hole hng, hkl, ht, hT, hk, newFromRt_hole hnew, hr⟩
+  exact hst.imp (fun ⟨hpc, hrsp, σ1, T, hrt, hng, hkl, ht, hT, hk, hnew, hr⟩ ↦
+    ⟨hpc, hrsp, withHole σ1 d0, T, rtPost_hole hrt hn hk, noGift_hole hng, hkl, ht, hT, hk, newFromRt_hole hnew, hr⟩) id
 
 /-- **The precondition of `POOL`'s setup without the hole.** -/
 theorem poolInitPre_unhole {m : MachineData} {σ : RtState} {T off : Nat} {tb : BitVec 64} (h : PoolInitPre (holeRt rt d0) S σ T tb off m) :

@@ -25,9 +25,6 @@ open ProverAsm.Runtime.Topo.PathBack (PathOrd CompsAt Off MemEff bts)
 
 /-! ## For the other directories -/
 
-/-- `Path::_starts_with`. -/
-def startsWithLabel : Label := "_RNvMs16_NtCs8ZKwes1zzDd_3std4pathNtB6_4Path12__starts_with"
-
 /-- `Path::_strip_prefix`. -/
 def stripPrefixLabel : Label := "_RNvMs16_NtCs8ZKwes1zzDd_3std4pathNtB6_4Path13__strip_prefix"
 

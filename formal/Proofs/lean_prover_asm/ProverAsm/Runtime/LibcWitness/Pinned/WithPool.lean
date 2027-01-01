@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.LibcWitness.Pinned.Drain
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.Mono
 
 /-!
 # The runtime's contracts in a process that has its pool
@@ -105,7 +106,7 @@ theorem CxaThreadAtexitSpec.withPool (h : CxaThreadAtexitSpec rt S) : CxaThreadA
 theorem TopologyInitSpec.withPool (h : TopologyInitSpec rt S tb) : TopologyInitSpec (pooled rt) S tb :=
   fun σ m ⟨hp, h1⟩ ↦
   have ⟨hp, ht⟩ := hp.of_withPool
-  (h σ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp_left fun ⟨e1, e2, σ', T, ha, hk⟩ ↦ ⟨e1, e2, σ', T, ha.withPool ht, hk⟩
+  (h σ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp (fun ⟨e1, e2, σ', T, ha, hk⟩ ↦ ⟨e1, e2, σ', T, ha.withPool ht, hk⟩) id
 
 /-- **The contract of `POOL`'s setup is empty in a process that has its pool**: it asks that no worker exists yet. This
 says nothing of the setup's code. -/

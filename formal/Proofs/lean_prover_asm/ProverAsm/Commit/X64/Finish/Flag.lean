@@ -31,7 +31,7 @@ def FlagsSet (d : DataMem) (fp : Option (BitVec 64 × Nat)) : Prop :=
 
 /-- **Why `finish` stops**: a failed allocation, or a flag that is not set (its assertion). -/
 def FinStop [Kraken.Labels] (Full : Prop) (d : DataMem) (fp : Option (BitVec 64 × Nat)) (st : MachineState) : Prop :=
-  (Full ∧ AllocStop st) ∨ ¬ FlagsSet d fp
+  (Full ∧ FailStop st) ∨ ¬ FlagsSet d fp
 
 /-- **`finish`'s contract from the runtime `rt` to `rt'`**, for a builder whose nodes from the cut up are `n` bytes,
   with

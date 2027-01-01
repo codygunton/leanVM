@@ -20,7 +20,7 @@ The C entry and its `start` do not run, and there is no return with an error bef
 
 **The stops.** A failed allocation, or, only if the pool is not set up at the entry, an end inside a call of the setup of `TOPOLOGY` (in `Et`) or of `POOL` (in `Ep`), before this call returns. **`executor_at_program_warm`**: if the pool is set up, a failed allocation is the only stop. A failed allocation may be later than the states that a part names.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **What is asked of the caller**: `ProgramCall`; and that the blocks `Lw` that the witness's vectors own are live and off what the call writes (`owned Lw`). That a real caller has it is not proved.
 

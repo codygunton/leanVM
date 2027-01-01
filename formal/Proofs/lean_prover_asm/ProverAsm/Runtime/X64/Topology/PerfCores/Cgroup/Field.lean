@@ -207,7 +207,7 @@ theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, -, hr⟩ := hF
   have hlt := (reg st.data .r13).isLt
-  have stop : ∀ {st1 : MachineState}, TopoStop st1 → Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st1 :=
+  have stop : ∀ {st1 : MachineState}, TopoOut st1 → Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st1 :=
     fun h ↦ .done _ (.inl (.inr (.inr h)))
   refine Cr.step0 (j := 424) (ex' := base cap p q len) hp w414 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
     trivial [(0, 0, 8), (0, 64, 68)] (by decide +kernel) rfl (fun _ h ↦ List.mem_append_right _ h)

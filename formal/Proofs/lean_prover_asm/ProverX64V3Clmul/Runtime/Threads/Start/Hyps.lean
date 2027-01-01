@@ -6,14 +6,13 @@ import ProverX64V3Clmul.Runtime.Threads.Start.SiteLib
 `StartSafe` (`Start/Statement.lean`) is the statement. The theorem `start_safe` proves it from the premises
 below, as `drain_safe` takes `Hyp` (Main's decision, with the plan owner).
 
-- `StartLibs`: the library's contracts. They are the trusted contract assumptions that the end theorem takes once
-  for all threads (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls … glibcAlloc … HostImage`, `LibApart`,
-  `StartApart glibcAlloc`). With them: the library in order in every state of `Lg`, the entries the start calls at
-  places of the library, and `pthread_create` (`Spawn`) at none of them.
+- `StartLibs`: the library's contracts (`LibContracts`, the trusted contract assumptions that the end theorem takes
+  once for all threads, at one `errno` offset: `StartSafe`'s `LibModel`). With them: the library in order in every
+  state of `Lg`, the entries the start calls at places of the library, and `pthread_create` (`Spawn`) at none of them.
 - `DtorsLive`: once std's `DTORS` holds a nonzero key, that key stays live. An internal premise, discharged at the
   pool's setup.
-- `StartNoRead`: no other thread reads the thread's stack, or the box, while the thread starts. An internal premise,
-  discharged at the pool's setup.
+- `StartNoRead`: no other thread reads the thread's stack, the box or its `errno` word while the thread starts. An
+  internal premise, discharged at the pool's setup.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -21,18 +20,15 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
-contract assumptions (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls` of `glibcAlloc` with `HostImage`, `LibApart`,
-`StartApart glibcAlloc`), the library in order in every state of `Lg` (`ok`), the entries the start calls at places of
-the library, `syscall` too, and `pthread_create` at none of the start's entries. -/
+contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block), the library in order in every
+state of `Lg` (`ok`), the entries the start calls at places of the library, `syscall` too, and `pthread_create` at none
+of the start's entries. The `Spawn` premises are in the drain's forms (`Site/MemCall.lean`'s `hsp`,
+`Site/Generic.lean`'s `hspL`): `spawnLib` is `hspL`, `spawnMem` is `hsp`; `spawnOff` adds the start's own entries.
+`start_safe` takes it at `L.errnoOff`, from `StartSafe`'s `LibModel` (condition C1), never at a free `off`. -/
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
-    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop where
-  start : StartCalls rt Call B K
-  tls : TlsCalls rt Call
-  mem : MemCalls rt Call
-  alloc : AllocCalls rt glibcAlloc Call B K HostImage
-  libApart : LibApart
-  startApart : StartApart glibcAlloc
+    (off : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop
+    extends LibContracts rt Call off B K where
   ok : ∀ g, Lg g → Call.ok g
   sys : lib (Kraken.label! "syscall")
   startLib : ∀ pc, StartPc pc → lib pc
@@ -40,27 +36,27 @@ structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
   tlsLib : lib (Kraken.label! "__tls_get_addr@PLT")
   freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
+  spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-    ¬ StartPc st.pc ∧ ¬ MemPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧
-      st.pc ≠ Kraken.label! glibcAlloc.free
+    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-  {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+  {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
 
-theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := fun e ↦ by
   have hd := h.libApart.1
   simp [e] at hd
 
-theorem StartLibs.start_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) {l : Label} (hl : l ∈ startLabels) :
+theorem StartLibs.start_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) {l : Label} (hl : l ∈ startLabels) :
     Kraken.label! l ≠ Kraken.label! "syscall" := fun e ↦
   h.startApart.2 (Kraken.label! l) (by
     simp only [startLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [startHeapAddrs]) (by rw [e]; simp)
 
-theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! glibcAlloc.free ≠ Kraken.label! "syscall" := fun e ↦
   h.startApart.2 (Kraken.label! glibcAlloc.free) (by simp [startHeapAddrs]) (by rw [e]; simp)
 
@@ -78,18 +74,20 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
 
-/-- **No other thread reads the thread's stack or the box while it starts** (from `n` up to `M`, while thread `i`'s
-steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the call's stack (in
-`L.stack i`) and, for `free`, the box's block. An internal premise of `start_safe`, discharged at the pool's setup: no
-other thread holds a pointer into this worker's stack during its start, and the box is this thread's alone after the
-spawn. glibc's thread descriptor (`struct pthread`, at the top of the thread's stack mapping), which other threads'
-library code reads (`pthread_join`, the thread list), is the library's own (`LibCalls.own`), so `OwnApart (ThreadsOwn
-L)` keeps it out of `L.stack i`, and no other thread's read of it is a read of `L.stack i`. -/
+/-- **No other thread reads the thread's stack, the box or its `errno` word while it starts** (from `n` up to `M`,
+while thread `i`'s steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the
+call's stack (in `L.stack i`), for `free` the box's block, and for the TLS call, `pthread_setspecific` and
+`__cxa_thread_atexit_impl` the thread's `errno` word (`L.errnoOff` from its block). An internal premise of
+`start_safe`, discharged at the pool's setup: no other thread holds a pointer into this worker's stack during its
+start, the box is this thread's alone after the spawn, and a thread's `errno` word is its own. glibc's thread
+descriptor (`struct pthread`, at the top of the thread's stack mapping), which other threads' library code reads
+(`pthread_join`, the thread list), is the library's own (`LibCalls.own`), so `OwnApart (ThreadsOwn L)` keeps it out of
+`L.stack i`, and no other thread's read of it is a read of `L.stack i`. -/
 def StartNoRead [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (L : PoolLayout) (box : BitVec 64)
     (n M : Nat) : Prop :=
-  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q) n n M
+  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q) n n M
 
 /-- **No state of `Lg` owns a byte the rely keeps**: `R` ignores the library's bytes (`StartHyp.lib`) and keeps `K`
 (`StartHyp.keep`), so a byte of both could be changed and kept at once. So the kept bytes of the view after a library

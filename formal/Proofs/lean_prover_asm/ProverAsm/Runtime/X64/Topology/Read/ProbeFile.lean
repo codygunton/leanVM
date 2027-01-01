@@ -23,7 +23,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 The copy of `Read/ProbeRef.lean`'s function that takes the descriptor itself, not its address.
 
 It reads at most 32 bytes into its frame and appends them. `loop` is the read: std repeats it only after `EINTR`, and
-`Retries` bounds these results, so the induction is on that bound. Nothing is assumed of the file. `from52` copies the
+How often is not bounded: a read that fails so for ever is an end of the setup (`ask_loop`). Nothing is assumed of the file. `from52` copies the
 bytes, `from58` sets the length and returns.
 -/
 
@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Runtime.SmallProbeFile (code jumpTargets)
 
 /-- **`small_probe_read::<File>(fd, v)`** (EDI, any word, and RSI), by the ranges it uses. -/
 def ProbeFileRangeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap len, TopoOrStop (Kraken.label! probeFileLabel)
+  ∀ σ p cap len, TopoOrOut (Kraken.label! probeFileLabel)
     (fun m ↦ CallOk rt S σ (bufBlk p cap) m ∧ IoArgs σ S (bufBlk p cap) (reg m .rsi) [] m ∧
       VecAt m.dmem (reg m .rsi) p cap len)
     (fun m m' ↦ ProbePost rt S σ (reg m .rsi) p cap len m m')
@@ -73,7 +73,7 @@ structure Md [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : Bit
 /-- What the function's run reaches: the contract's return, or a stop. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProbePost rt S σ0 v p cap len m0 st.data) ∨ TopoStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProbePost rt S σ0 v p cap len m0 st.data) ∨ TopoOut st
 
 end
 
@@ -352,15 +352,16 @@ theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX
     (he : Ent rt S σ0 (bufBlk p cap) v [] R m0) (hS : 96 ≤ S) {e : BitVec 64}
     (hL : Lp rt S σ0 v p cap len R m0 8 σ st.data) (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e)
     (hpc : st.pc = Host.addrOf (k + 26))
+    {Q : MachineState → Prop} (hQ : ∀ s, Goal rt S σ0 v p cap len m0 s → Q s)
     (again : ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 v p cap len R m0 8 σ st'.data →
       OwnSame σ st.data st'.data → Interrupted st.data.dmem e →
-      Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   -- What follows once `OS_FUNCTIONS` is std's table.
   have from30 : ∀ st', st'.pc = Host.addrOf (k + 30) → Lp rt S σ0 v p cap len R m0 8 σ st'.data →
       OwnSame σ st.data st'.data → WordAt st'.data.dmem osf 8 (la hrkOsTable).toNat →
       reg st'.data .rbx = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 →
-      Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st' := fun st1 hpc1 hL1 ho1 hosf hbx ↦ by
+      Eventually (step1 Host.exe) Q st' := fun st1 hpc1 hL1 ho1 hosf hbx ↦ by
     refine walk hp he hS hL1.st 34 [] rfl (fun _ h ↦ nomatch h) w30 hpc1 rfl hL1.regs (fun w hw ↦ ?_) [(0, 0, 8)]
       (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st2 f ↦ ?_, trivial⟩
     · rw [List.mem_singleton] at hw
@@ -388,8 +389,8 @@ theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX
         (by decide +kernel) (by decide +kernel)) (ho3.trans (f4.own he hL3.st.body hS rfl))
         (hin hne)
     · obtain ⟨r1, r2, r3⟩ := f4.ret he hL3.st.fr rfl (by decide +kernel) (by decide +kernel) saved_all (.refl _)
-      refine .done _ (.inl ⟨r1, r2, σ, p, cap, len, r3, he.vkeep hS f4.same rfl rfl hL3.vec,
-        .inr ⟨regV f4.hm .rax (.lit 1), ?_, rfl⟩⟩)
+      refine .done _ (hQ _ (.inl ⟨r1, r2, σ, p, cap, len, r3, he.vkeep hS f4.same rfl rfl hL3.vec,
+        .inr ⟨regV f4.hm .rax (.lit 1), ?_, rfl⟩⟩))
       unfold IoErrOk
       rw [regV f4.hm .rdx (.bin .or .W64 (.bin .shl .W64 (.reg .rbx) (.lit 32)) (.lit 2)), PerfCores.tag_code]
       decide
@@ -438,31 +439,35 @@ theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p c
   exact cont st ⟨⟨s1.body, s1.fr.add w40⟩, he.vkeep hS f.same rfl rfl hv, regV f.hm .rbp (.ptr 0 88),
     regV f.hm .r12 (.label hrkOsTable), regV f.hm .r13 (.label "read"), regV f.hm .r14 (.label "__errno_location")⟩ f.pc
 
-/-- **The read loop**, by the results that std may still repeat. -/
+/-- **The read loop.** A read that fails with `EINTR` is made again (`ask_loop`). -/
 theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    {Rt : Retries rt} {e : BitVec 64} (hread : ReadAnySpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
+    {e : BitVec 64} (hread : ReadAnySpec rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
     (hcpy : MemcpySpec rt Sl) (hres : ReserveStdSpec rt Sr) (he : Ent rt S σ0 (bufBlk p cap) v [] R m0)
-    (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
+    (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ∀ σ (st : MachineState),
       Lp rt S σ0 v p cap len R m0 8 σ st.data → st.pc = Host.addrOf (k + 17) →
       Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-  intro σ st hn hL hpc
+  intro σ st hL hpc
+  refine ask_loop (e := e) (l := "read") (by decide) (a := Host.addrOf (k + 23)) (sp := fr 96 m0 + 8#64)
+    (Inv := fun s ↦ ∃ σ, Lp rt S σ0 v p cap len R m0 8 σ s.data ∧ s.pc = Host.addrOf (k + 17)) (fun _ h ↦ .inr h) ?_ ⟨σ, hL, hpc⟩
+  clear hL hpc
+  intro st ⟨σ, hL, hpc⟩
   refine walk hp he hS' hL.st 23 [] rfl (fun _ h ↦ nomatch h) w17 hpc rfl hL.regs (fun _ h ↦ nomatch h) [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 f ↦ ?_, trivial⟩
   have hL1 := hL.leaf he hS' f rfl rfl 0 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
-  have hn1 := Rt.frame _ _ _ _ hn (f.own he hL.st.body hS' rfl)
   have hdx : (reg st1.data .rdx).toNat = 32 := congrArg BitVec.toNat (regV f.hm .rdx (.lit 32))
   have hsi : reg st1.data .rsi = fr 96 m0 + BitVec.ofNat 64 8 := regV f.hm .rsi (.ptr 0 8)
-  refine Eventually.bind (Spec.apply (hread σ) f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; decide, by
-    rw [hdx, hsi]; exact (hL1.st.outOk he hS (by decide) (by decide) (by decide)).1⟩) fun st2 ⟨g1, g2, g3, g4⟩ ↦ ?_
+  refine .done _ (.inr ⟨f.pc.1, f.pc.2, by rw [hL1.st.fr.rsp0], errnoFrom herr (hL1.st.callPre he hS rfl), Eventually.bind ((hread σ).out f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; decide, by
+    rw [hdx, hsi]; exact (hL1.st.outOk he hS (by decide) (by decide) (by decide)).1⟩) fun st2 h2 ↦ ?_⟩)
+  rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
+  swap
+  · exact .done _ (.inl (.inr h2))
+  refine .done _ (.inr ⟨g1.trans f.pc.2, g2.trans (by rw [hL1.st.fr.rsp0]), ?_⟩)
   rw [hdx, hsi] at g3
   unfold CountOk at g4
   rw [hdx] at g4
-  obtain ⟨σ1, e1, hag⟩ := eff_of_io g3
+  obtain ⟨σ1, e1⟩ := eff_of_io g3
   have hL2 : Lp rt S σ0 v p cap len R m0 8 σ1 st2.data := hL1.back e1.post.1.1
     (hL1.st.call he hS e1 g2 (.refl _) (fun q hq ↦ .inl (.inl (he.frame_wr hS' (by decide) hq))) (fun _ h ↦ h) rfl
       fun o ho i hi ↦ he.frame_miss hS' (by decide) (by have := kept_ge ho; omega)
@@ -519,19 +524,19 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
       (by decide +kernel) (cnt hc.2.2.1)
     have h1 := of_decide_eq_true (above64.symm.trans hc.1)
     rw [efree, eax] at h1
-    exact from83 hp hcpy hres he hS hSr hM (by rw [hbx]; omega) (by rw [hbx]; exact cnt hc.2.2.1) f3.pc
+    exact Eventually.mono (from83 hp hcpy hres he hS hSr hM (by rw [hbx]; omega) (by rw [hbx]; exact cnt hc.2.2.1) f3.pc) fun _ ↦ .inl
   · obtain ⟨hM, hbx⟩ := md f3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (cnt hc.2.2.2.1)
     have h1 := of_decide_eq_false (above64.symm.trans hc.2.1)
     rw [efree, eax] at h1
-    exact from58 hp he hS' hM (by rw [hbx]; omega) f3.pc
+    exact Eventually.mono (from58 hp he hS' hM (by rw [hbx]; omega) f3.pc) fun _ ↦ .inl
   · obtain ⟨hM, hbx⟩ := md f3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (cnt hc.2.2.2.1)
     have h1 := of_decide_eq_false (above64.symm.trans hc.2.1)
     have h2 := HashSet.ne64 hc.1
     rw [efree, eax] at h1
     rw [eax] at h2
-    exact from52 hp hcpy he hS hM (by rw [hbx]; exact fun h ↦ h2 (BitVec.eq_of_toNat_eq h)) (by rw [hbx]; omega) f3.pc
+    exact Eventually.mono (from52 hp hcpy he hS hM (by rw [hbx]; exact fun h ↦ h2 (BitVec.eq_of_toNat_eq h)) (by rw [hbx]; omega) f3.pc) fun _ ↦ .inl
   · -- `-1`.
     have hax : reg st2.data .rax = -1#64 := eax.symm.trans ((of_eq (of_not_f hc.1)).trans hneg)
     have hL3 := hL2.leaf he hS' f3 rfl rfl 8 (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -543,19 +548,18 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
       (by decide +kernel) (by decide +kernel)
     have ho4 := ho3.trans (f4.own he hL3.st.body hS' rfl)
     refine hL4.st.errno herr he hS rfl f4.pc rfl hL4.vec fun st5 g1' s5 hax5 hown ho5 hsv5 hv5 ↦ ?_
-    refine failed hp hi he hS' (hL4.back hsv5.1 s5 hv5) hax5 hown g1' fun st6 g6 hL6 ho6 hin ↦ ?_
+    refine failed hp hi he hS' (hL4.back hsv5.1 s5 hv5) hax5 hown g1' (fun _ ↦ .inl) fun st6 g6 hL6 ho6 hin ↦ ?_
     have hin2 : Interrupted st2.data.dmem e := by
       unfold Interrupted at hin ⊢
       exact (wordOf_congr fun i hi ↦ (ho4.trans ho5) _ (hown.2.2 i hi)).symm.trans hin
-    obtain ⟨n', hn', hl⟩ := hag ⟨hax, hin2⟩ n hn1
-    exact ih n' hn' σ1 st6 (Rt.frame _ _ _ _ hl (fun q hq ↦ ((ho4.trans ho5).trans ho6) q hq)) hL6 g6
+    exact .done _ (.inr ⟨.inr (.inl ⟨rfl, hax, hin2⟩), σ1, hL6, g6⟩)
 
 end
 
 /-- **`small_probe_read::<File>` meets its contract**, with 96 bytes of stack besides its calls'. -/
 theorem probe_spec [Host] {k ki : Nat} (hp : NativeRustcX64.Placed code k)
-    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sr : Nat} {Rt : Retries rt}
-    {e : BitVec 64} (hread : ReadAnySpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hcpy : MemcpySpec rt Sl)
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sr : Nat}
+    {e : BitVec 64} (hread : ReadAnySpec rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hcpy : MemcpySpec rt Sl)
     (hres : ReserveStdSpec rt Sr) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ProbeFileRangeSpec rt S := by
   intro σ0 p cap len m0 ⟨h1, h2, h3⟩
   obtain ⟨R, hR⟩ := h1.2.1
@@ -563,8 +567,7 @@ theorem probe_spec [Host] {k ki : Nat} (hp : NativeRustcX64.Placed code k)
   rw [show Kraken.label! probeFileLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [] R m0 := ⟨h1, hR, h2⟩
   refine entry hp he hS' h3 fun st hL hpc ↦ ?_
-  obtain ⟨n, hn⟩ := Rt.total σ0 st.data.dmem hL.st.body.at_.1
-  exact loop hp hi hread herr hcpy hres he hS hSr n σ0 st hn hL hpc
+  exact loop hp hi hread herr hcpy hres he hS hSr σ0 st hL hpc
 
 /-- **The contract its callers take.** -/
 theorem probeFile_spec [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : ProbeFileRangeSpec rt S) :

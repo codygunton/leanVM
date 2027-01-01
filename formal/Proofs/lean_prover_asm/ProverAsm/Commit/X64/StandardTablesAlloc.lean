@@ -92,12 +92,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData} {σ : RtState}
   {B P : BitVec 64}
 
-/-- **The tables' `malloc`**, from the rows scaled to `b49`, or `handle_error` when the block is null. -/
-theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
-    {Sc : Nat} (hmal : MallocTo rt rt' F Sc (6144 * dim))
+/-- **The tables' `malloc`**, from the rows scaled to `b49`, or `handle_error` when the block is null, which has its reason `G` at the
+call's return, or the call's stops `Stp`. -/
+theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState → Prop} (hp : Placed code k)
+    (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmal : MallocVia rt rt' G Stp Sc (6144 * dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB47 k rt S σ0 dim m0 σ B P st) :
     Eventually (step1 Host.exe) (fun s => (∃ σ' T, AtB49 k rt' S σ0 dim m0 σ' B P T s) ∨
-      (AtStop s ∧ F ∧ AllocStop s)) st := by
+      (∃ r, r.pc = Host.addrOf (k + b48Offset) ∧ G r ∧ Reaches r s ∧ FailStop s) ∨ Stp s) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -138,8 +139,10 @@ theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
     show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (reg st.data .rdx) (BitVec.ofNat 64 11))
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (reg st.data .rdx) (BitVec.ofNat 64 11)) (BitVec.ofNat 64 2))).toNat = _
     rw [hdx, tS_eval dim (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+  refine malloc_then hpc2 hmal (σ := σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
+    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ (fun _ h => .done _ (.inr (.inr h))) fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+  suffices hs : Eventually (step1 Host.exe) (fun s => (∃ σ' T, AtB49 k rt' S σ0 dim m0 σ' B P T s) ∨ (G s3 ∧ FailStop s)) s3 from
+    (eventually_reaches hs).mono fun s ⟨hs, hr⟩ => hs.imp_right fun ⟨hg, hf⟩ => .inl ⟨s3, by rw [hpc3, Nat.add_assoc, b47_next], hg, hr, hf⟩
   replace ht2 := ht2.weak hw
   replace c := c.weak hw
   have hpost := hal.1

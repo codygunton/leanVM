@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Eprint.FmtTo
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverX64V3Clmul.Runtime.CallThen
 import ProverX64V3Clmul.Runtime.SetupStopIn

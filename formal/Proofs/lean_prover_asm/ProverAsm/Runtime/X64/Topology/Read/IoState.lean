@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.X64.Hrk.Contract
+public import ProverAsm.Runtime.X64.Hrk.Bounds
 public import ProverAsm.Runtime.X64.Topology.KeptOff
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
@@ -18,7 +18,6 @@ and on a failure ask `__errno_location` and, through the table in `OS_FUNCTIONS`
 - `St`: a state of the body, that is `Body` of `Topology/Body.lean` and the frame `Fr` of `HashSet/Kit.lean`, whose
   known words are `ex`. The frame is `F` bytes, `pu` the pushed registers;
 - `St.step`: a walk, by its leaves (`Lf`); `St.call`: a call's return; `Ent.args`: the callee's `IoArgs`;
-- `Rest`: how many more results std answers by the same call again (`Retries`), kept while the runtime's bytes are;
 - `St.errno`, `St.intr`: the two calls after a failure.
 -/
 
@@ -603,13 +602,11 @@ omit [Kraken.Labels] in
 theorem OwnSame.trans (h1 : OwnSame σ m m1) (h2 : OwnSame σ m1 m2) : OwnSame σ m m2 :=
   fun p hp ↦ (h2 p hp).trans (h1 p hp)
 
-/-- **`read`'s return**, or another call's that std may repeat: its effect, and that a result std repeats uses one up.
--/
-theorem eff_of_io {Rt : Retries rt} {again : MachineData → Prop} (h : IoPost Rt S' σ G again m m1) :
-    ∃ σ', Eff rt S' σ σ' G [] [] m m1 ∧ (again m1 → ∀ n, Rt.Left σ m.dmem n → ∃ n' < n, Rt.Left σ' m1.dmem n') := by
-  obtain ⟨⟨σ', h1, h2, h3, h4, h6⟩, h5⟩ := h
+/-- **`read`'s return**, or another call's that std may repeat: its effect. -/
+theorem eff_of_io {U : AskRel} {again : MachineData → Prop} (h : IoPostWith rt U S' σ G again m m1) : ∃ σ', Eff rt S' σ σ' G [] [] m m1 := by
+  obtain ⟨⟨σ', h1, h2, h3, h4, -⟩, h5⟩ := h
   exact ⟨σ', ⟨rtPost_mono h1 (fun _ h ↦ .inl h) fun _ h ↦ h.elim, fun p hp ↦ (h2 p hp).imp id .inl,
-    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩, h6⟩
+    fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩⟩
 
 end
 

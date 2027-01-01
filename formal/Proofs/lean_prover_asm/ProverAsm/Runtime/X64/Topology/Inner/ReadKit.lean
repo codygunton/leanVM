@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.X64.Topology.Read.IoState
 
 - `eff_hold`: a call that writes a block of its caller's, as one that takes the blocks and gives them back.
 - `Ctx.osf_rd`, `Ctx.tab_rd`, `St.errno_rd`: `OS_FUNCTIONS`, std's table and `errno` as a walk's ranges.
-- `Lf.own`: a walk leaves the runtime's bytes, on which the bound on `EINTR` depends (`Retries`).
+- `Lf.own`: a walk leaves the runtime's bytes.
 - `St.errnoC`, `St.intrC`: the calls after a failure.
 - `al_zero`: a flag in AL that is clear.
 -/

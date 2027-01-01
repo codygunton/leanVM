@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Pool.TopologyPerfCores (code jumpTargets)
 def ParseEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (C P E D Q N : BitVec 64) (e : Nat) (st : MachineState) : Prop :=
   ((st.pc = Host.addrOf (k + 1866) ∨ st.pc = Host.addrOf (k + 2351)) ∧
-    FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) ∨ TopoStop st
+    FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) ∨ TopoOut st
 
 /-- **The first space is found**: it is at `i` of the first `n` bytes of the text at R12, and RBX and RBP add up to it.
 -/

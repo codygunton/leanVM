@@ -18,22 +18,45 @@ open ProverAsm.Statement.Commit (off)
 /-!
 # C7.01
 
-`DeploymentDraft.C7_01.LayoutBody`. `layout_of`, placed anywhere, meets `LayoutOfSpec rt budget`: the row checks its precondition `LayoutOfPre` at the first arrival at the function's entry.
+`DeploymentDraft.C7_01.LayoutBody`. If the call of `layout_of` has what it needs (`LayoutCall`: its code and its 81 callees placed, the library's
+contracts with `Sr` bytes, the three linked sections, the stacks), `layout_of` meets `LayoutOfAllocSpec rt budget`: the row checks `LayoutCall` and
+the contract's precondition `LayoutOfFormatPre` at the first arrival at the function's entry.
 
 The variables, and how each is read from the record:
 
-- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `budget : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
-- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
-- `logBc : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
-- `logMem : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
-- `rows : Vector ℕ 6`: a ghost: read from the record where a premise names its words, else chosen.
+- `rt`: the model's runtime, `rt.Inv` free; `Sr`: the library's stack, `W3C7R.budget` = 2048 (as `rt.budget` of the other rows).
+- `budget`: all of the thread's stack below RSP at `entry` (`buildStack`).
+- `l`, `secs`, `p`, `q`, `v`: `callSizes`, `callSecs`, `prefixSec`, `headSec`, `writeSec` (`CallImage.lean`): three sections at the three labels.
+- `σ`: the chosen `σ` at `entry`; `logBc := rsi`, `logMem := rdx`, `rows :=` the six words at `rcx`; `m`: the state at `entry`.
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- the contract alone
+- the contract alone: the return with `LayoutOfPost`, or a failed allocation's entry (`AllocAbort`)
 -/
+
+section C701
+
+open ProverAsm.Contract.Prove.EntryImage (layoutImage)
+
+/-- The areas of `layout_of`'s `ImageRead`s: the result at RDI and the rows at RCX. -/
+def layoutOfAreas (s : Stop) : List (BitVec 64 × Nat) := [(s.reg .rdi, 208), (s.reg .rcx, 48)]
+
+/-- `LayoutOfPre rt S σ logBc logMem rows m` at `layout_of`'s entry by its parts, but `rt.Inv`: `S := buildStack`, `logBc := rsi`, `logMem := rdx`,
+`rows :=` the six words at RCX. -/
+def layoutOfPreParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+  let S := buildStack s
+  [("RtPre", rtPreB R s S), ("Mapped rdi 208", mappedAtB s (s.reg .rdi) 208), ("Words6At rcx", mappedAtB s (s.reg .rcx) 48),
+   ("Regions", regionsB R s S (layoutOfAreas s)), ("logBc ≤ 31", decide (regNat s "rsi" ≤ 31)), ("logMem ≤ 32", decide (regNat s "rdx" ≤ 32)),
+   ("rows ≤ 2 ^ 30", (List.range 6).all fun i ↦ decide (wordVal s (s.reg .rcx + BitVec.ofNat 64 (8 * i)) 8 ≤ 2 ^ 30)), ("df", dfB s),
+   ("rsp % 16 = 8", decide ((s.reg .rsp).toNat % 16 = 8))]
+
+/-- **`LayoutOfImagePre`**: `LayoutOfPre` by its parts and `ImageRead layoutImage σ S (layoutOfAreas)`, but `rt.Inv`. -/
+def layoutOfImagePreP : Premise :=
+  { name := "LayoutOfFormatPre.LayoutOfImagePre", stops := ["entry"], check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦ letI : Host := h
+      let ps := layoutOfPreParts c.rcd s ++ (W3C7R.imageReadParts c.rcd s layoutImage (buildStack s) (layoutOfAreas s)).map fun p ↦
+        (s!"ImageRead layoutImage {p.1}: {p.2.1}", p.2.2)
+      (verdictOf (ps.all (·.2)) ("; ".intercalate ((ps.filter (!·.2)).map (·.1))),
+        s!"partly: rt.Inv σ m.dmem (free) not checked; budget := buildStack = {buildStack s}; logBc := rsi = {regNat s "rsi"}, logMem := rdx = {regNat s "rdx"}, rows := the 6 words at rcx") }
 
 def w3C701 : Row := Row.gid {
   id := "C7.01"
@@ -41,19 +64,23 @@ def w3C701 : Row := Row.gid {
   work := ["C7.01"]
   stops := [entryStop layoutOfCode]
   premises := [
-    placedPremise "Placed" layoutOfCode,
     codeAt (symOf layoutOfCode) "entry",
-    rtPrePremise "pre.LayoutOfPre.RtPre" "entry" 2048,
-    keyed (mappedAt "entry" "" "rdi" 208) "pre.LayoutOfPre.Mapped",
-    .notChecked "pre.LayoutOfPre.toNat" "the ghost logBc is read from register rsi: it has no value to compare with",
-    .notChecked "pre.LayoutOfPre.toNat#2" "the ghost logMem is read from register rdx: it has no value to compare with",
-    .notChecked "pre.LayoutOfPre.Words6At" "needs layoutAtB: Words6At m.dmem (reg m rcx) rows",
-    .notChecked "pre.LayoutOfPre.Regions" "needs regionsB: Regions σ m budget [(reg m rdi, 208), (reg m rcx, 48)]",
-    atStop "entry" "pre.LayoutOfPre.le" (fun s ↦ decide (regNat s "rsi" ≤ 31)) (fun s ↦ s!"rsi = {regNat s "rsi"}") "logBc := rsi",
-    atStop "entry" "pre.LayoutOfPre.le#2" (fun s ↦ decide (regNat s "rdx" ≤ 32)) (fun s ↦ s!"rdx = {regNat s "rdx"}") "logMem := rdx",
-    atStop "entry" "pre.LayoutOfPre.forall" (fun s ↦ mappedAtB s (reg64 s "rcx") 48 && (List.range 6).all fun i ↦ decide (wordVal s (reg64 s "rcx" + BitVec.ofNat 64 (8 * i)) 8 ≤ 2 ^ 30)) (fun s ↦ s!"rcx = {regNat s "rcx"}") "rows := the 6 words at rcx",
-    keyed (dfAt "entry" "") "pre.LayoutOfPre.df",
-    keyed (rspModAt "entry" "" 16 8) "pre.LayoutOfPre.eq_hMod"] }
+    atHost "entry" "LayoutCall.code" (fun h _ ↦ letI : Host := h;
+        ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
+      (fun h _ ↦ letI : Host := h;
+        s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
+      "ListPlaced and MorePlaced, which give LayoutCode (layoutCode, MorePlaced.layout)",
+    .notChecked "LayoutCall.lib" "a contract over all states (LayoutLib: malloc, calloc, realloc, free, memset, memcpy, memmove with Sr bytes)",
+    atHost "entry" "LayoutCall.linked" (fun h _ ↦ letI : Host := h; layoutSecsB) (fun _ _ ↦ "layoutSecsB")
+      "l, secs, p, q, v := callSizes, callSecs, prefixSec, headSec, writeSec: three sections at the three labels (CallImage.lean)",
+    atStop "entry" "LayoutCall.libStack" (fun _ ↦ decide (176 ≤ W3C7R.budget)) (fun _ ↦ s!"Sr = {W3C7R.budget}") s!"Sr := {W3C7R.budget}",
+    W3C7R.stackK "LayoutCall.tablesStack" "entry" (2 * W3C7R.budget + 5616) "2 * Sr + 5616",
+    W3C7R.stackK "LayoutCall.sortStack" "entry" (W3C7R.budget + 23040) "Sr + 23040",
+    W3C7R.stackK "LayoutCall.fixedStack" "entry" 24320 "24320",
+    layoutOfImagePreP,
+    W3C7R.imageReadAll "LayoutOfFormatPre.ImageRead" "entry" formatObjs buildStack layoutOfAreas "formatImage = formatObjs; areas := (rdi, 208), (rcx, 48)"] }
+
+end C701
 
 /-!
 # C7.01:accepted
@@ -152,7 +179,7 @@ What the theorem claims besides (not premises; the states are not checked):
 
 - Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
 
-Open in the proof (drafts/targets/FAULTFIX.md, C7.02 on the cold route): the proved form is `FirstPowersHeap` on the cold route (main's `first_powers_cold`, the draft's `firstPowersHeap_cold`), with `a.HeapAt` in the place of `a.At` at 339. The frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, is open: true by the pinned assembly (no store to 2432..2639 of the frame before 339), but main's cuts from 118 to 339 mark the whole frame dirty (`dirtyB`), and narrowing it for every cut on both routes is a separate walk job. The ready route and the start with `TOPOLOGY` not set are not proved either.
+Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). Open: the start with `TOPOLOGY` not set (lane B's `TopologyInitEnd`).
 -/
 
 def w3C702 : Row := Row.gid {
@@ -208,19 +235,10 @@ def w3C709 : Row := Row.gid {
     codeAt (symOf proveCode) "site"] ++ (W3C7R.buildCallsK "BuildCalls" "site").filter (!·.name.startsWith "BuildCalls.lone.") ++ [
     .notChecked "BuildCalls.lone" "a contract over all states (LoneLib: the C library on a lone claim's thread)",
     W3C7R.stackK "ViewStack.tables" "site" (2 * max W3C7R.budget 176 + 4704 + 8) "2 * max rt.budget 176 + 4712",
-    W3C7R.stackK "ViewStack.callees" "site" (W3C7R.budget + 240 + 8) "rt.budget + 248",
-    onPool "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "site" false
-      (fun h R s ↦ letI : Host := h; rtPreB R s (buildStack s)) fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {buildStack s}", false)],
-    .notChecked "RtPre.Inv" "a free predicate",
-    keyed (dfAt "site" "") "df",
-    .notChecked "ImageRead.link" "needs an ImageRead check (none yet): LinkOk layoutImage",
-    .notChecked "ImageRead.file" "needs an ImageRead check (none yet): layoutImage's bytes in memory (FileAt)",
-    .notChecked "ImageRead.map" "needs an ImageRead check (none yet): layoutImage's regions mapped",
-    .notChecked "ImageRead.off" "needs an ImageRead check (none yet): layoutImage's regions off σ's own, the scratches and the frame (rspOf m, 2888)",
-    .notChecked "ImageRead#2.link" "needs an ImageRead check (none yet): LinkOk formatImage",
-    .notChecked "ImageRead#2.file" "needs an ImageRead check (none yet): formatImage's bytes in memory (FileAt)",
-    .notChecked "ImageRead#2.map" "needs an ImageRead check (none yet): formatImage's regions mapped",
-    .notChecked "ImageRead#2.off" "needs an ImageRead check (none yet): formatImage's regions off σ's own, the scratches and the frame (rspOf m, 2888)",
+    W3C7R.stackK "ViewStack.callees" "site" (W3C7R.budget + 240 + 8) "rt.budget + 248"] ++ W3C7R.rtPreK "site" ++ [
+    keyed (dfAt "site" "") "df"] ++
+    W3C7R.imageReadK "ImageRead" "site" ProverAsm.Contract.Prove.EntryImage.layoutImage buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "areas := the frame (rspOf m, 2888)" ++
+    W3C7R.imageReadK "ImageRead#2" "site" formatObjs buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "formatImage = formatObjs; areas := the frame (rspOf m, 2888)" ++ [
     .notChecked "layout" "needs the ghosts' values (read by their At-checks): a.layout = layoutOf logBytecode logMemory a.layout.rows",
     .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory a.layout.rows.toList = some L",
     .notChecked "stack" "needs a check of this clause: stack m = q",

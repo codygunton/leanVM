@@ -197,7 +197,7 @@ theorem e2391_run (hp : NativeRustcX64.Placed code k) (hfm : CpuFormatSpec rt S'
     (hpc : st.pc = Host.addrOf (k + 2391)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2402) ∧ ∃ c p l : BitVec 64, c.toNat ≠ 0 ∧
       l.toNat ≤ c.toNat ∧ Cp rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st'.data) ∨
-        TopoStop st') st := by
+        TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   obtain ⟨⟨σ, ctrl, t, hH⟩, hk⟩ := h
@@ -278,7 +278,7 @@ theorem e2402_run (hp : NativeRustcX64.Placed code k) (hrs : ReadStrSpec rt S' t
     (h : Cp rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st.data)
     (hpc : st.pc = Host.addrOf (k + 2402)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2407) ∧ reg st'.data .r15 = p ∧
-      Rr rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st'.data) ∨ TopoStop st') st := by
+      Rr rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st'.data) ∨ TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   obtain ⟨⟨σ, ctrl, t, hH⟩, hk⟩ := h
@@ -292,7 +292,7 @@ theorem e2402_run (hp : NativeRustcX64.Placed code k) (hrs : ReadStrSpec rt S' t
   have adx : reg st1.data .rdx = l :=
     (h1.hm.regs .rdx (.load 0 40 8) rfl).trans (hH.load (.tail _ (.tail _ (.head _))))
   have a15 : reg st1.data .r15 = p := (h1.hm.regs .r15 (.load 0 32 8) rfl).trans (hH.load (.tail _ (.head _)))
-  refine Eventually.bind (stop_apply (hrs σ) h1.pc.1 ⟨⟨hH1.cr.callOk he hS (.refl _), hH1.cr.keysAt he hS,
+  refine Eventually.bind (TopoOrOut.call (hrs σ) h1.pc.1 ⟨⟨hH1.cr.callOk he hS (.refl _), hH1.cr.keysAt he hS,
     fun _ h ↦ absurd h not_inBlks_nil⟩, by
       rw [adi]
       exact ⟨hH1.cr.outOk he hS (by decide) (by decide), fun j hj ↦ by
@@ -411,7 +411,7 @@ theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParall
       (st'.pc = Host.addrOf (k + 2387) ∧ Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨
       (st'.pc = Host.addrOf (k + 2420) ∧ ∃ c' p' : BitVec 64, Cp rt S σ0 tb R m0 P i (bufBlk p' c'.toNat)
         [(16, c'), (248, p')] st'.data ∧ ∃ j, reg st'.data .rax = p' + BitVec.ofNat 64 j ∧
-          j + (reg st'.data .rdx).toNat ≤ c'.toNat) ∨ TopoStop st') st := by
+          j + (reg st'.data .rdx).toNat ≤ c'.toNat) ∨ TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   have em : ∀ {x : BitVec 64} {env : Env}, (Sym.load 0 72 8).eval env = x →
       ((SBool.cmp .eq .W64 (.load 0 72 8) (.lit 18446744073709551615)).eval env = true → x = 18446744073709551615#64) ∧
@@ -471,7 +471,7 @@ theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParall
 /-- **The allocation's failure**, from `2596`. -/
 theorem e2596_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {σ : RtState} {ctrl : BitVec 64}
     {t : SetTab} {Lx : List Blk} (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx [] st.data) (h12 : reg st.data .r12 = 1#64)
-    (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (step1 Host.exe) TopoStop st :=
+    (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (step1 Host.exe) TopoOut st :=
   h.step (j := 2601) (ex' := []) hp w2596 he hS [] hpc (by decide +kernel) rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h)
     trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (os := []) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ .done _ (.of_call .siblings hp h1.pc (one_ne ((h1.hm.regs .rdi (.reg .r12) rfl).trans h12))), trivial⟩
@@ -483,7 +483,7 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
     (hax : reg st.data .rax = p' + BitVec.ofNat 64 j) (hj : j + (reg st.data .rdx).toNat ≤ c'.toNat)
     (hpc : st.pc = Host.addrOf (k + 2420)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2454) ∧ ∃ ks l,
-      Kk rt S σ0 tb R m0 P ⟨i, c', p', ks, l⟩ st'.data) ∨ TopoStop st') st := by
+      Kk rt S σ0 tb R m0 P ⟨i, c', p', ks, l⟩ st'.data) ∨ TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   have hlm : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]

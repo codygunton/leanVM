@@ -43,11 +43,11 @@ abbrev exO (w : W) (q : BitVec 64) (s2 s3 O N : Nat) : List (Nat × BitVec 64) :
   (568, BitVec.ofNat 64 N) :: (560, q + BitVec.ofNat 64 O) :: exS w s2 s3
 
 /-- **The way back** to the next line. -/
-abbrev BackTo [Host] {rt : Runtime} (M : MountInfo rt) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
+abbrev BackTo [Host] (Q : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
     (σ : RtState) (w : W) (i : Nat) (T : List UInt8) : Prop :=
   ∀ st', st'.pc = Host.addrOf (k + 139) → reg st'.data .rcx = BitVec.ofNat 64 w.P →
-    An M S σ0 R m0 8 σ w [] [(.rbx, BitVec.ofNat 64 (w.P + w.C.length))] i T st'.data →
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
+    An rt S σ0 R m0 8 σ w [] [(.rbx, BitVec.ofNat 64 (w.P + w.C.length))] i T st'.data →
+    Eventually (step1 Host.exe) Q st'
 
 end
 
@@ -79,7 +79,7 @@ theorem bytesOf_part {d : DataMem} {b : BitVec 64} {T : List UInt8} (h : BytesAt
   simp only [part, List.getElem_take, List.getElem_drop]
 
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k j : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R : List Blk} {m0 : MachineData} {w : W} {i : Nat} {T : List UInt8}
   {ex : List (Nat × BitVec 64)} {rg : List (Reg64 × BitVec 64)} {st : MachineState}
 
@@ -91,23 +91,23 @@ theorem noSep_free {d : DataMem} {b : BitVec 64} (ht : BytesAt d b T) {x : UInt8
   rw [ht y hl, ← hy, List.getElem?_eq_getElem hl])
 
 /-- **`next_back` on a split that is not finished.** -/
-theorem An.split (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {a z : Nat}
-    {x g h' : BitVec 64} (h : An M S σ0 R m0 0 σ w (spw (w.p + BitVec.ofNat 64 i) T.length a z (BitVec.ofNat 64 a) x g
+theorem An.split (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {a z : Nat}
+    {x g h' : BitVec 64} (h : An rt S σ0 R m0 0 σ w (spw (w.p + BitVec.ofNat 64 i) T.length a z (BitVec.ofNat 64 a) x g
         h'
       ++ ex) rg i T st.data) (hsm : Small x g h') (haz : a ≤ z) (hz : z ≤ T.length)
     (hpc : st.pc = Kraken.label! splitBackLabel ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8) (hks : keptOk (ex ++ core m0 w) = true)
     (hf : freeOf (ex ++ core m0 w) 8 72 = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
     (cont : ∀ st' s x' g' h'', st'.pc = Host.addrOf (k + j) →
-      An M S σ0 R m0 8 σ w (spw (w.p + BitVec.ofNat 64 i) T.length a s (BitVec.ofNat 64 a) x' g' h'' ++ ex) rg i T
+      An rt S σ0 R m0 8 σ w (spw (w.p + BitVec.ofNat 64 i) T.length a s (BitVec.ofNat 64 a) x' g' h'' ++ ex) rg i T
         st'.data → Small x' g' h'' → a ≤ s → s < z → T[s]? = some 32 → Free T 32 (s + 1) z →
       reg st'.data .rax = w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 (s + 1) →
-      reg st'.data .rdx = BitVec.ofNat 64 (z - (s + 1)) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st')
-    (last : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg i T st'.data →
+      reg st'.data .rdx = BitVec.ofNat 64 (z - (s + 1)) → Eventually (step1 Host.exe) Q st')
+    (last : ∀ st', st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ex rg i T st'.data →
       st'.data.dmem.get? (fb m0 + BitVec.ofNat 64 73) = some 1 → Free T 32 a z →
       reg st'.data .rax = w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 a →
-      reg st'.data .rdx = BitVec.ofNat 64 (z - a) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      reg st'.data .rdx = BitVec.ofNat 64 (z - a) → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   have ht := h.txt hT
   have hsv : ∀ q ∈ spw (w.p + BitVec.ofNat 64 i) T.length a z (BitVec.ofNat 64 a) x g h',
@@ -148,7 +148,7 @@ theorem An.split (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.leng
     show scratchRet m0 S ((Kraken.label! splitPool).toBitVec + BitVec.ofNat 64 r)
     rw [← hq, addr_add]
     exact frame_scr c.he.stk c.hS' (by omega)
-  refine Eventually.bind (stop_apply (c.hD.back (M.with w.fd w.bs) σ (w.p + BitVec.ofNat 64 i) T.length a z 32) hpc.1
+  refine Eventually.bind (stop_apply (c.hD.back σ (w.p + BitVec.ofNat 64 i) T.length a z 32) hpc.1
     ⟨h.ok c.he c.hS, by rw [hdi]; exact (h.fm.outOk c.he c.hS (by decide) (by decide) (by decide)).1,
       h.fm.blkCb c.he c.hS An.memP hT, haz, hz, fun y hy hq ↦ by
         rw [hdi] at hq
@@ -159,7 +159,7 @@ theorem An.split (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.leng
       by rw [hdi]; exact hap⟩) fun st2 hq ↦ ?_
   rcases hq with ⟨p1, p2, ef, hr⟩ | hq
   rotate_left
-  · exact .done _ (.inr hq)
+  · exact .done _ (c.hQ _ (.inr hq))
   rw [hdi] at ef hr
   obtain ⟨h1, h2⟩ := h.callF c.he c.hS hw hT hpc.2 p1 p2 (a := 8) (n := 72) ef (ex' := ex)
     (fun q hq ↦ List.mem_append_right _ hq) hks (by decide) (by decide) hf hg
@@ -194,33 +194,33 @@ theorem An.split (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.leng
     rwa [addr_add] at r4
 
 /-- **`next_back` on a finished split**: RAX is `0`. -/
-theorem An.splitDone (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (h : An M S σ0 R m0 0 σ w ex rg i T st.data)
+theorem An.splitDone (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (h : An rt S σ0 R m0 0 σ w ex rg i T st.data)
     (hpc : st.pc = Kraken.label! splitBackLabel ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8)
     (h73 : st.data.dmem.get? (fb m0 + BitVec.ofNat 64 73) = some 1) (hks : keptOk (ex ++ core m0 w) = true)
     (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
-    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg i T st'.data → reg st'.data .rax = 0#64 →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  refine Eventually.bind (stop_apply (c.hD.done (M.with w.fd w.bs) σ) hpc.1 ⟨h.ok c.he c.hS, by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ex rg i T st'.data → reg st'.data .rax = 0#64 →
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+  refine Eventually.bind (stop_apply (c.hD.done σ) hpc.1 ⟨h.ok c.he c.hS, by
     rw [hdi]; exact (h.fm.outOk c.he c.hS (by decide) (by decide) (by decide)).1, by rw [hdi, addr_add]; exact h73⟩)
     fun st2 hq ↦ ?_
   rcases hq with ⟨p1, p2, ef, hr⟩ | hq
   · obtain ⟨h1, h2⟩ := h.call c.he c.hS hw hT hpc.2 p1 p2 ef hks hg
     exact cont st2 h1 h2 hr
-  · exact .done _ (.inr hq)
+  · exact .done _ (c.hQ _ (.inr hq))
 
 /-- **`bcmp`** of a part of the text with a string of the image. -/
-theorem An.bcmp (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (h : An M S σ0 R m0 0 σ w ex rg i T st.data)
+theorem An.bcmp (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (h : An rt S σ0 R m0 0 σ w ex rg i T st.data)
     (hpc : st.pc = Kraken.label! "bcmp" ∧ retOf st.data = Host.addrOf (k + j)) {l : Label} {cs : List UInt8}
     (hl : ((Kraken.label! l).toBitVec, cs.length) ∈ topoImageReads) (hs : (l, cs) ∈ topoStrings) {a : Nat}
     (ha : a + cs.length ≤ T.length) (hdi : reg st.data .rdi = w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 a)
     (hsi : reg st.data .rsi = (Kraken.label! l).toBitVec) (hdx : reg st.data .rdx = BitVec.ofNat 64 cs.length)
     (hks : keptOk (ex ++ core m0 w) = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
-    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg i T st'.data →
+    (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ex rg i T st'.data →
       ((reg st'.data .rax).setWidth 32 = 0 ↔ part T a (a + cs.length) = cs) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   have hn : (reg st.data .rdx).toNat = cs.length := by rw [hdx, nlit (by omega)]
   have hp := h.fm.callPre c.he c.hS
@@ -232,8 +232,7 @@ theorem An.bcmp (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.lengt
     by rw [hdi, hn]; exact c1.2.1, by rw [hsi, hn]; exact c2.2.1⟩ (by call_rule h.fm.fr.df)) fun st2 ⟨⟨p1, p2, r1, r2⟩, hd⟩ ↦ ?_
   have ef := eff_scratch hp r2 (hd.trans h.fm.fr.df)
   have b := h.fm.ret0 c.he c.hS hpc.2 p1 p2 ef (List.Perm.refl _) hks
-  obtain ⟨h1, h2⟩ := h.back hw hT b (M.frame _ _ _ _ _ h.rest fun q hq ↦ r2.1 q fun hq' ↦ zone_off_stack hp.1
-    (fun _ h ↦ absurd h not_inBlks_nil) (scr_ret hp.1.1 hq') (.inl hq)) (fun _ _ _ _ h ↦ h) hg
+  obtain ⟨h1, h2⟩ := h.back hw hT b (fun _ _ _ _ h ↦ h) hg
   rw [hdi, hsi, hn, bytesOf_part h.text ha, bytesOf_at hb] at r1
   exact cont st2 h1 h2 r1
 
@@ -270,24 +269,24 @@ theorem rax0 {env : Env} (h : env.regs .rax = 0#64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env ≠ false := fun h1 ↦ ne64 h1 h
 
 /-- The second call, on a finished split: the line is dropped. -/
-theorem finish (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (h : An M S σ0 R m0 0 σ w [] [] i T st.data)
+theorem finish (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (h : An rt S σ0 R m0 0 σ w [] [] i T st.data)
     (hpc : st.pc = Kraken.label! splitBackLabel ∧ retOf st.data = Host.addrOf (k + 600))
     (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8)
     (h73 : st.data.dmem.get? (fb m0 + BitVec.ofNat 64 73) = some 1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+    Eventually (step1 Host.exe) Q st :=
   An.splitDone c hw hT (j := 600) h hpc hdi h73 rfl rfl fun st1 p1 h1 r1 ↦
     Fm.step0 (j := 604) c.hp w600 c.he c.hS' h1.fm p1 rfl [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) rfl
       ⟨fun _ l ↦ (h1.leaf hw hT l (d := 8) (rg' := []) rfl rfl rfl (fun _ h ↦ nomatch h)).none c hw l.pc,
         fun _ l ↦ absurd l.hc.1 (rax0 r1), trivial⟩
 
 /-- **The first call of `next_back` on a finished split**, at the end of a line of four spaces. -/
-theorem at594' (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (h : An M S σ0 R m0 0 σ w [] [] i T st.data)
+theorem at594' (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (h : An rt S σ0 R m0 0 σ w [] [] i T st.data)
     (hpc : st.pc = Kraken.label! splitBackLabel ∧ retOf st.data = Host.addrOf (k + 594))
     (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8)
     (h73 : st.data.dmem.get? (fb m0 + BitVec.ofNat 64 73) = some 1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+    Eventually (step1 Host.exe) Q st :=
   An.splitDone c hw hT (j := 594) h hpc hdi h73 rfl rfl fun st1 p1 h1 r1 ↦
     Fm.step0 (j := 600) c.hp w594 c.he c.hS' h1.fm p1 rfl [(0, 0, 8), (0, 560, 576)] (by decide +kernel) rfl
       (fun _ h ↦ h) rfl
@@ -295,17 +294,17 @@ theorem at594' (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length
         fun _ l ↦ (of_ne l.hc.1 r1).elim, trivial⟩
 
 /-- **From `594`**: the options at RAX and RDX, the split of the rest on the frame. -/
-theorem at594 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {s2 s3 s4 : Nat}
-    {x g h' : BitVec 64} (h : An M S σ0 R m0 0 σ w (spw (w.p + BitVec.ofNat 64 i) T.length (s4 + 1) T.length
+theorem at594 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {s2 s3 s4 : Nat}
+    {x g h' : BitVec 64} (h : An rt S σ0 R m0 0 σ w (spw (w.p + BitVec.ofNat 64 i) T.length (s4 + 1) T.length
       (BitVec.ofNat 64 (s4 + 1)) x g h' ++ exS w s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st.data)
     (hsm : Small x g h') (h4 : s4 < T.length)
     (hpc : st.pc = Kraken.label! splitBackLabel ∧ retOf st.data = Host.addrOf (k + 594))
-    (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8) (back : BackTo M S k σ0 R m0 σ w i T)
+    (hdi : reg st.data .rdi = fb m0 + BitVec.ofNat 64 8) (back : BackTo Q rt S k σ0 R m0 σ w i T)
     (cont : ∀ st' e1 e2 t, st'.pc = Host.addrOf (k + 612) → Rear T s4 e1 e2 t →
-      An M S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 (e1 + 1) (T.length - (e1 + 1)))
+      An rt S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 (e1 + 1) (T.length - (e1 + 1)))
         (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st'.data →
       ((reg st'.data .rax).setWidth 32 = 0 → part T t e2 = [99, 103, 114, 111, 117, 112]) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   refine An.split c hw hT (ex := exS w s2 s3) (j := 594) h hsm (by omega) (Nat.le_refl _) hpc hdi rfl rfl rfl
     (fun st1 e1 x1 g1 k1 p1 h1 sm1 l1 m1 t1 f1 r1 r2 ↦ ?_) fun st1 p1 h1 b1 f1 r1 r2 ↦ ?_
@@ -330,11 +329,11 @@ theorem at594 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
       have h4' := h3.leaf hw hT l4 (d := 0) rfl rfl rfl fun _ h ↦ h
       -- The type is from `t` to `e2`.
       have fin : ∀ st5 t, st5.pc = Host.addrOf (k + 604) →
-          An M S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 (e1 + 1) (T.length - (e1 + 1)))
+          An rt S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 (e1 + 1) (T.length - (e1 + 1)))
             (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st5.data →
           reg st5.data .rax = w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 t →
           reg st5.data .rdx = BitVec.ofNat 64 (e2 - t) → t ≤ e2 → Rear T s4 e1 e2 t →
-          Eventually (step1 Host.exe) (Goal rt S σ0 m0) st5 := fun st5 t p5 h5 r5 r6 lt hr ↦ by
+          Eventually (step1 Host.exe) Q st5 := fun st5 t p5 h5 r5 r6 lt hr ↦ by
         refine Fm.stepS (j := 612) c.hp w604 c.he c.hS' h5.fm (h5.fm.rt_slot c.he (by simp [runtimeSyms])) p5 rfl
           [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st6 l6 ↦ (h5.leaf hw hT l6 (d := 8) (rg' := [])
               rfl rfl rfl (fun _ h ↦ nomatch h)).none c hw l6.pc,
