@@ -1008,6 +1008,16 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     on it. The loop head's walks (`Closure12`) need `HeadPath j` too, which `j ∉ cuts` does not give: add the loop's
     directives `51 ≤ j < 240` and `j > 282` to the head's cuts (no walk reaches them, so no leaf changes) or carry `ok`
     through `walk_okPc` generically.
+  - **Done of that** (6c11d40edd): `Start/WalkPc.lean` is the copy, with `j < code.length` in `NotCut` and
+    `step1AccPc` (in `Start`'s namespace, beside `Pool/WalkPc.lean`, now on main: merge the two when `Off.lean`'s
+    patterns can take the extra conjunct). `Start/Run.lean`: `not_lib_pc`, `eventually_stepP_start` (a walk's run of
+    kept bytes to `StepP` from the code's places). Next for the places: `fwalkPc` (as `Start/Frame.lean`'s `fwalk`, by
+    `walk_thenPc`) and the segment lemmas on it; the loop head's `HeadPath` as said above.
+  - `Pool/Off.lean` adapted to the new `StartSafeAt` (its two `rcases hso.2` take `⟨⟨hq, -⟩, -⟩`).
+  - **Condition C1 (reviewer's 19th read, through Main):** `StartLibs` extends `LibContracts` (LibFix's change, not on
+    this branch yet) but keeps its own `off`, `B`, `K`. `start_safe` must UNPACK the `LibModel` premise at
+    `L.errnoOff` (`StartSafe`'s) to get its contracts, never take a second `StartLibs` at a free `off`, or the errno
+    gap reopens. Plan the assembly so.
   - **Left, in order:** the places of the walks (above); the composition `start_safe` from `spos_upto`, `call_upto`
     (each `StartCalls` call and `free`), `count_keep` and the single steps, as `drain_safe_rd`; `Start.once_mem`,
     `Start.once_buf` from it (promised to `ThreadPool13`/`ThreadPool14`, who hold them as a premise, `hwk` of
