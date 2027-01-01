@@ -21,7 +21,7 @@ abbrev balanceCode : List Directive := ProverX64V3Clmul.Bus.LeafProveBalance.cod
 /-! ## The entry -/
 
 /-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
-def busStack (S0 : Nat) : Nat := S0 + 65536
+def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the
 scratches'. (`TablePre` has these clauses.) -/
