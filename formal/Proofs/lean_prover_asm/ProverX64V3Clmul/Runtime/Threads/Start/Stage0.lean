@@ -252,14 +252,16 @@ at `M`. -/
 theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
-    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hkeep : Lift.KeepOn r i F R n n M)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {Inv : MachineState → Prop}
+    (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 0 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 0 := by
   intro s m hmM hp hs
   cases hs with
   | entry common pc rsp rdi df boxW tls record count =>
@@ -285,10 +287,10 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   have hu : ThreadStart.TEntry k (sp - 80#64) s :=
     ⟨hpc0, by rw [rsp]; exact (BitVec.sub_add_cancel sp 80#64).symm, hmf⟩
   have hw := eventually_keepOk (ThreadStart.head_run hpl hnwf hu)
-  rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := sp - 80#64) (len := 88)
+  rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) hw hp hmM with
+      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h.code) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)

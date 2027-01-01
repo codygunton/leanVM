@@ -25,14 +25,16 @@ ended, refused), a success to `CURRENT`'s store (35, stage `9`), or the start ru
 theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 8 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 8 := by
   intro s m hmM hp hs
   cases hs with
   | @at30 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count dtors =>
@@ -43,15 +45,16 @@ theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   -- 30: to 97 on a failure, to 35 on success
   have hu : ThreadStart.TAt k (sp - 80#64) 30 s := ⟨pc, rsp, rbp, hmf⟩
-  rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
       (eventually_keepOk (ThreadStart.spec_run hpl hnwf hu)) hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
   rcases hend1 with ⟨hT97, -, -⟩ | ⟨hT35, -, hrbx1, -, -, hr141, hr151, hrax1, hdf1⟩
   · -- 97: the call of `key::unix::fail`, and the start ended
-    rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr (b := sp - 80#64) (len := 88)
-        (plt_callOk (Ok := CodePc) hpl tsFail97 callLeaf_fail97 (Nat.le_refl _) hT97.pc hT97.rsp hT97.mapped hnwf
-          (codeOk hpl)) hp1 hm1M hc1 with
+    rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (b := sp - 80#64) (len := 88)
+        (fun _ h ↦ h.code) hI.code
+        (plt_callOk (Ok := TsBox) hpl tsFail97 callLeaf_fail97 (Nat.le_refl _) hT97.pc hT97.rsp hT97.mapped hnwf
+          (ThreadStart.tsOk hpl)) hp1 hm1M hc1 with
       hrun | ⟨m2, s2, hm2, hm2M, hQ2, hp2, -, -⟩
     · exact .inl hrun
     exact .inr (.inl (endBy_of hp2 (by omega) hm2M fun _ ↦ .refused (.inl hQ2.1)))

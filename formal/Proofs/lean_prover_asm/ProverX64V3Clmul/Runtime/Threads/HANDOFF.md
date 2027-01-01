@@ -1551,6 +1551,34 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     path (`lazy_init`, its walk to be added as `tsLazy90`, a direct call); then the shim, the hooks, the loop head,
     `initialize`, `Once::call`, `start_safe`, `#print axioms`, `once_mem`, `once_buf`. `StartEnd.ready` also needs the
     `CURRENT` word on the view, carried from 35 on (a new field for the stages after 35).
+- **Worker `ThreadStart19`** (all `Start/*`, `Pool/*`, `Drain/*`, `Site/*`, `Atom`, `Between*`, the row and `realrun`
+  built before each commit; `run.py complete --rows C12_09Start` ok, 36 keys; `all` not run):
+  - **The guard** (`Start/Run.lean`): the rely and the library's states are asked for only while thread `i` stands at
+    a state of `Inv` (`StandsAt`), and just after a step from one: `Guard r i F R Lg Inv n₀ a b` (`keep`, `now`,
+    `next`; `onView`: `Inv` reads no memory). `Guard.of_all` is `KeepOn` with `Lg` everywhere (`Inv` true),
+    `Guard.and` adds a library fact (the live key, stage 6), `Guard.mono`, `Guard.restart`. `StepP` carries the state's
+    `Inv` (`StepP … Ok Inv`); `step_upto_g` is `Lift.step_upto2` with one rely under the guard, and `run_upto_pc`,
+    `spos_upto`, `call_upto`, `spos_keep`, `frame_keep`, `kept_span`, `dtors_keep`, `rmw_upto`, `Stage5.dtors_upto`
+    and `StageKit` take the guard in place of `KeepOn`/`hg`. `spos_keep`, `frame_keep`, `call_upto`, `rmw_upto`
+    return `StandsAt` over their span (for `dtors_keep`). `frame_upto` and `eventually_stepP_start` had no caller and
+    are gone. `InvOk lib sp Inv`: what the stages before the free ask of `Inv` (`thread_start`'s directives before the
+    free, `TsBox`; a library entry other than `free`'s at RSP in `[sp - 160, sp)`); the stages take `hG`, `hI`.
+  - **The walks carry the directive range**: `ThreadStart.tOff` (67–82, 98–135) and `tCutsB = tCuts ++ tOff`. The
+    walks and single accesses before the free cut there too (`TAccB`, `AccB`, `TsBox`, `tsOk`, `tsOkB`, `tsBox_of`);
+    the call-site walks of `thread_start` as well (`got_callOk`/`plt_callOk`/`got_call`/`plt_call`,
+    `SiteCalls`' and `SiteLib`'s `got_then`/`plt_then`/`got_lib`/`plt_tls` take any cuts). Only the unreachable stops
+    changed leaves: `inc_run`'s `ud2` now ends at its label 98, `cur_run`'s and `id_run`'s abort at its label 100.
+  - **`BoxLive` 83–97** (was 85–97; Main's ruling, internal): the id's store goes 20 → label 83 → 84 (`leaq
+    ID@DTPOFF(%rax), %rax`) → 85, so 84 is on the path before the free.
+  - **`Atom.lean`**: `step_upto2`'s library premises start at `m`, not `n₀` (only the wait's moments are used).
+  - **The switch** (`Start/Switch.lean`): `BoxInv sp` (`BoxLive` and not at `free`'s entry), `boxInv_ok`
+    (`InvOk`), `LgBox`, `box_guard` (the stages' `Guard` for `boxRel box R`, `LgBox`, `BoxInv` from `KeepOn`, `hg`,
+    `BoxOn`, `BoxNotLib`), and `free_upto`: `free`'s step by `Lift.step_upto2`, waiting within `boxRel` at `free`'s
+    entry (`BoxLive`), the step within `R` from `Lg`, to a position within `R`, the kept bytes carried as `call_upto`.
+  - **`Advance` per stage rely** (`Start/Safe.lean`): `Advance … Rs …` with `Rs : Nat → DataMem → DataMem → Prop`; the
+    stage lemmas are stated for `fun _ ↦ R` and placed by `Advance.rel` (`SPos.mono`); `startSafeAt_of` takes
+    `hR : ∀ j d, Rs j d d`. The composition: `Rs j = boxRel box R` up to the free's stage, `R` after it; the stages
+    before the free at `hy.box` (`StartHyp.box`), `box_guard` and `boxInv_ok`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

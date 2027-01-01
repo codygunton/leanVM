@@ -30,15 +30,17 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
-    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 3 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 3 := by
   intro s m hmM hp hs
   cases hs with
   | @at15 _ _ k hpl common pc rsp rbp rbx r15 rax df boxW tls record count =>
@@ -53,8 +55,9 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hb15 := ThreadStart.tls15_run hpl pc (a := blockOf tb (addrOf currentDtpoffLabel))
     (congrArg (· + addrOf currentDtpoffLabel) rax)
     (common.tlsMap _ hc0).1 (common.tlsMap _ hc0).2
-  rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hc0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) hb15 hp hmM count with
+  rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (fun q h ↦ (hmemT _ hc0 q h).1)
+      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) (fun _ h ↦ h.code) hI.code hb15 hp hmM
+      count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hzf1, hregs1, hdf1, hmem1⟩, hp1, hc1, -⟩
   · exact .inl hrun
   have hz1 : s1.data.status.zf = true := by rw [hzf1, tls.1.2]; rfl
@@ -62,7 +65,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hu16 : ThreadStart.TAt k (sp - 80#64) 16 s1 :=
     ⟨hpc1.trans (congrArg Host.addrOf (by omega)), by show reg s1.data .rsp = _; rw [hregs1]; exact rsp,
       by rw [hregs1]; exact rbp, fun j hj ↦ by rw [hmem1]; exact hmf j hj⟩
-  rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
       (eventually_keepOk (ThreadStart.cur_run hpl hnwf hu16)) hp1 hm1M hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨hend2, hso2⟩, hp2, hc2, -⟩
   · exact .inl hrun
@@ -78,8 +81,9 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     rw [hout2 _ (hoffF _ (hmemT _ hi0 _ hq))]; exact (common.tlsMap _ hi0).1 j hj
   have hb18 := ThreadStart.tls18_run hpl (hT2.pc) (a := blockOf tb (addrOf startIdDtpoffLabel))
     (congrArg (· + addrOf ThreadStart.idDtpoffLabel) hrax2') hmapI (common.tlsMap _ hi0).2
-  rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hi0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) hb18 hp2 hm2M hc2 with
+  rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (fun q h ↦ (hmemT _ hi0 q h).1)
+      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code) hI.code hb18 hp2
+      hm2M hc2 with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hpc3, hrdx3, hregs3, hdf3, hmem3⟩, hp3, hc3, -⟩
   · exact .inl hrun
   have hrdx3' : reg s3.data .rdx = 0#64 := by
@@ -93,7 +97,8 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     rw [hmem3, hout2 _ (hoffF _ (ko_words hq))]; exact common.handle.words j hj
   have hb19 := ThreadStart.id19_run hpl (hpc3.trans (congrArg Host.addrOf (by omega)))
     (by rw [hregs3 .r15 (by decide), hr152, hregs1, r15]) hwords3 hnwW
-  rcases ro_upto hsys hsp hlib hg hy hkeep hcnt hown (fun q h ↦ (ko_words h).1) hb19 hp3 hm3M hc3 with
+  rcases ro_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ (ko_words h).1) (fun _ h ↦ h.code) hI.code
+      hb19 hp3 hm3M hc3 with
     hrun | ⟨m4, s4, hm4, hm4M, ⟨hpc4, -, hregs4, hdf4, hmem4⟩, hp4, hc4, -⟩
   · exact .inl hrun
   -- 20: to 85, `ID` being `0`
@@ -104,7 +109,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
       by rw [hreg4 .rbp (by decide) (by decide)]; exact hT2.rbp,
       fun j hj ↦ by rw [hmem4, hmem3]; exact hT2.mapped j hj⟩
   have hrdx4 : reg s4.data .rdx = 0#64 := (hregs4 .rdx (by decide)).trans hrdx3'
-  rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
       (eventually_keepOk (ThreadStart.id_run hpl hnwf hu20)) hp4 hm4M hc4 with
     hrun | ⟨m5, s5, hm5, hm5M, ⟨hend5, hso5⟩, hp5, hc5, -⟩
   · exact .inl hrun

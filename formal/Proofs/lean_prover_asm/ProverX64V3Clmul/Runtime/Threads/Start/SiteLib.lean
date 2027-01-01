@@ -305,7 +305,7 @@ theorem tls_at {off : BitVec 64} (hT : TlsCalls rt Call off)
 /-- Every address, listed. -/
 abbrev allAddrs : List (BitVec 64) := (List.range (2 ^ 64)).map (BitVec.ofNat 64)
 
-variable {code : List Directive} {jt : List (Nat × Nat)}
+variable {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A call through the GOT by its `LibCallAt` contract, from the site to its return** (`got_then` with `lib_at`):
 the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, RSP 8 above its base), the GOT slot
@@ -314,7 +314,8 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
     (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
+    (hp : Placed code k) (hw : run code jt cuts j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
+    (hi : j ∉ cuts)
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
     (hf : Mapped u.data.dmem b n) (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
     (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
@@ -339,7 +340,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') u :=
-    got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame
+    got_then (hi := hi) hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame
       (fun q h ↦ hDs q (hs.frame q h)) hK
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     lib_at hy hl hsys hcall hspw hok hown hRel hkeep (fun q hq h ↦ hF q hq (hs.stk q h)) hs h (hRWo st h)
@@ -352,7 +353,8 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
     (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k)
-    (hw : run code jt [j + 1] j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
+    (hw : run code jt cuts j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
+    (hi : j ∉ cuts)
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
     (hf : Mapped u.data.dmem b n) (hl : lib (Kraken.label! "__tls_get_addr@PLT"))
     (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
@@ -368,7 +370,8 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
       fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
         (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8)) u :=
-  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h)) (wl := allAddrs)
+  plt_then (hi := hi) hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h))
+    (wl := allAddrs)
     (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     DrainWalk.stepAt_mono (fun st' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h7,
       hrax.trans (by

@@ -59,7 +59,7 @@ through `pthread_setspecific` back to 30 (stage `8`), or the start runs at `M`. 
 theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
@@ -67,12 +67,14 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
-    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
     (hlive : ∀ M', DtorsLive r i K n M') :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 6 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 6 := by
   subst htbL
   intro s m hmM hp hs
   cases hs with
@@ -86,7 +88,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   -- 87: to 29 with a key, to 90 without
   have hu : ThreadStart.TAt k (sp - 80#64) 87 s := ⟨pc, rsp, rbp, hmf⟩
-  rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
       (eventually_keepOk (ThreadStart.key2_run hpl hnwf hu)) hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
@@ -131,22 +133,23 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     ko_img (.inl ⟨_, hls, hq⟩)
   have hapG : Apart (sp - 80#64) 88 (gotAddr "pthread_setspecific") 8 :=
     apart_of_not (by decide) (by decide) fun j hj ↦ hoffF _ (hgK _ (inRange_ofNat hj (by decide)))
-  have hwc := got_callOk (Ok := CodePc) hpl tsSpec29 callLeaf_sites.2.1 (Nat.le_refl _) hT29.pc hT29.rsp
-    hT29.mapped hnwf hslot hslot.1 hgn hapG (codeOk hpl)
+  have hwc := got_callOk (Ok := TsBox) hpl tsSpec29 callLeaf_sites.2.1 (Nat.le_refl _) hT29.pc hT29.rsp
+    hT29.mapped hnwf hslot hslot.1 hgn hapG (ThreadStart.tsOk hpl)
   have hKf : ∀ q, InRange (sp - 80#64) 88 q → StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦
     .inl (hstk q (hfr q hq))
-  rcases spos_keep hsys hsp r i n hg hy.trans hkeep (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (h.elim (hKf q) fun h ↦ (hgK q h).1)) (fun _ h ↦ h))
         (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
-          (fun _ h ↦ CodePc.prog h) hy (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
+          (fun _ h ↦ CodePc.prog h.code) hy
+          (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
           (fun q hq ↦ .inl (hstk q (hfr q hq)))
           (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
           (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
-          (fun _ h ↦ .inr (.inl h)) hwc))
+          (fun _ h ↦ .inr (.inl h.code)) hI.code hwc))
       hp1 hm1M Lift.noReadOn_none with
-    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hq2, -⟩
+    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hq2, -, hst2⟩
   · exact .inl hrun
   have hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2) := by
     have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
@@ -155,10 +158,10 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     rw [show m1 + (m2 - m1) = m2 by omega] at h
     exact h hp2.1.1.2.1 hq2
   have hd2 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
-    have h := dtors_keep r i n hg hy hkeep (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+    have h := dtors_keep r i n hy hG (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
       (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1.1.1.1 hd1' (m2 - m1) (by omega)
     rw [show m1 + (m2 - m1) = m2 by omega] at h
-    exact h hp2.1.1.2.1 hq2
+    exact h hp2.1.1.2.1 hq2 hst2
   -- the site
   have hsite : SiteOk L i rt (sp - 80#64) 88 8 s1 :=
     { o8 := Nat.le_refl _
@@ -184,8 +187,11 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   let F₂ : BitVec 64 → Prop := fun q ↦
     F q ∨ (¬ callStk s1.data rt.budget q ∧ ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q)
   let W : BitVec 64 → Prop := fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
+  -- at `pthread_setspecific`'s entry, RSP `sp - 80`: a state of the guard
+  have hinv2 : Inv s2 := hI.call s2 hl2 (by rw [hce.1]; exact hL.spec_ne_free) (by
+    rw [hce.2.2.1, hT29.rsp]; unfold InRange; bv_omega)
   have hstep : StepP lib Call Spawn (L.tls i).1 F₂ W (StartRd L i box tp dp p wp np nl num) R Lg'
-      (StartPlace lib) s2 _ :=
+      (StartPlace lib) Inv s2 _ :=
     ⟨⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4)
         (Rel := fun _ ↦ noBytes) (Pre := fun g m ↦ K g (keyOf m)) (Post := fun g ↦ startKeep Call B K g)
         (Wn := InRange ((L.tls i).1 + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
@@ -201,11 +207,12 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
         (fun g d hg _ ↦ by show K g (keyOf (view s2 d).data); rw [callEnd_key hce d]; exact hg.2),
       start_atom (Lg := Lg') hL.start hlm hyL hsite hce hl2 (fun _ _ _ h ↦ absurd h.1 hL.spec_ne.2)
         (fun _ _ _ h ↦ h.elim (fun h ↦ absurd h.1 hL.spec_ne.1) (fun h ↦ .inr (.inr h.2))) fun _ h ↦ .inl h⟩,
-      place_lib hl2⟩
+      place_lib hl2, hinv2⟩
   have hF₂ : ∀ q, F q → F₂ q := fun _ h ↦ .inl h
-  rcases call_upto (Lg := Lg') hsys hsp r i n hy.trans hkeep hF₂ hy.keep (fun g hg q hq ↦ hy.not_own hg.1 hq) hstep
-      hp2 hm2M (fun k' hk ↦ ⟨hg _, hlv k' (by omega)⟩) (hnr.mono hp2.1.1.1 (Nat.le_refl _)) with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3⟩
+  rcases call_upto (Lg := Lg') hsys hsp r i n hy.trans hF₂ hy.keep (fun g hg q hq ↦ hy.not_own hg.1 hq) hstep
+      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hlv k' (by omega))
+      (hnr.mono hp2.1.1.1 (Nat.le_refl _)) with
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3⟩
   · exact .inl hrun
   -- back at 30: the facts on the view the call returned to
   refine .inr (.inr ⟨8, view s3 ((r.s (m3 + 1)).view (arch lib Call Spawn) i), m3 + 1, by decide, by omega, by omega,
@@ -239,11 +246,11 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
     exact h hq3n hq3
   have hd3 : ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
-    have h := dtors_keep r i n hg hy hkeep (F₂ := F₂)
+    have h := dtors_keep r i n hy hG (F₂ := F₂)
       (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (callStk_reg common.stack hT29.rsp hc),
         (dtors_apart hwa).2.1 _ hq⟩) hnm2 hd2 (m3 + 1 - m2) (by omega)
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
-    exact h hq3n hq3
+    exact h hq3n hq3 fun j h1 h2 ↦ hst3 j h1 (by omega)
   have hD3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
     have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
     refine hmp3 _ (fun d d' hd h ↦ hy.mapped d d' hd _ (.inl hq) h)

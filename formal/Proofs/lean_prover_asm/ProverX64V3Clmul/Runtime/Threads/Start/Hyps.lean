@@ -130,6 +130,15 @@ theorem StartLibs.spec_ne [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCa
   have hnd := h.startApart.1
   refine ⟨fun e ↦ ?_, fun e ↦ ?_⟩ <;> simp [startHeapAddrs, e] at hnd
 
+/-- `pthread_setspecific`'s entry is not `free`'s (`StartApart`). -/
+theorem StartLibs.spec_ne_free [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {rt : Runtime}
+    {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+    (h : StartLibs lib Call Spawn rt off B K Lg) :
+    Kraken.label! "pthread_setspecific" ≠ Kraken.label! glibcAlloc.free := fun e ↦ by
+  have hnd := h.startApart.1
+  simp [startHeapAddrs, e] at hnd
+
 /-- The thread's stack is none of the library's, from `OwnApart (ThreadsOwn L)` and `i < L.T` (`ThreadsAt`). -/
 theorem stk_not_own {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat}
     (hO : OwnApart Call (ThreadsOwn L)) (hi : i < L.T) : ∀ g q, StkOf L i q → ¬ Call.own g q :=
