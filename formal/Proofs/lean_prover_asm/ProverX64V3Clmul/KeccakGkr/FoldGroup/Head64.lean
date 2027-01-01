@@ -187,7 +187,7 @@ theorem stepA64
   obtain ⟨hpush, hwr, hrsp1, hrbx1, hr141, hr101, hr111, hkeep1⟩ := wA64_head
   refine ⟨hpc1, hpre, hS8, rsp_ptr8 hm1 hrsp1, hm1.regs .r14 _ hr141, ?_, hm1.regs .r10 _ hr101, ?_,
     fun r hr ↦ Match.reg_kept hm1 hkeep1 hr, ?_, fun j hj ↦ absurd hj (by omega), ?_,
-    hm1.kept_ro hwf, by rw [hdf1]; exact hdf⟩
+    hm1.kept_ro hwf, by rw [hdf1]; exact hdf.df⟩
   · rw [reg_ptr0 hm1 hrbx1]
     rfl
   · refine (hm1.regs .r11 _ hr111).trans (load_of_wordAt ?_)

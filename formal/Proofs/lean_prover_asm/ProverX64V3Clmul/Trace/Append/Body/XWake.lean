@@ -224,7 +224,7 @@ theorem append_xwake {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
     exact ⟨⟨hT, .inr (.inr ⟨i, hi, ho0, inRange_ofLt hj⟩)⟩, ((PP.parker i hi ho0).2 j hj).1⟩
   have hwk : WakeOk C.p C.wp C.T st.data.dmem := PP.wakeOk.of_agree hArr
   have hctx : ProverX64V3Clmul.Runtime.WakeLoop.WCtx Sw C.F C.p C.wp C.T st.data.dmem :=
-    ⟨by have := hF.lo; have := hP.sw; omega, hwk,
+    ⟨by have := hF.lo; have := hP.sw; omega, hF.al, hwk,
       fun i hi ↦ by rw [hArr _ (inRange_ofLt hi)]; exact (PoolAt.array hpa).1 i hi,
       fun q hq ↦ x.kept _ (r.rs.lowOk q (wakeSt_low hF hP.sw hq)).1,
       fun q hq hst ↦ poolLow q ⟨hT, .inr (.inl hq)⟩ (wakeSt_low hF hP.sw hst),

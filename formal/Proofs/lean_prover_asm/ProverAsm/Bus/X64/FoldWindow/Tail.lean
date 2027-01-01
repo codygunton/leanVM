@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.FoldWindow.Stream
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s window: the slot's stream copy, its rest
@@ -41,7 +42,8 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
 
 /-- **The rest's `memcpy`**: the slot's last bytes, to `c65`, the slot's rows at the output. -/
 theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
+      {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c65 (fun g d => Bs S n m0 g d ∧ Q65 n identity values r base m0 g d) g' st' ∧
@@ -115,7 +117,7 @@ theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     · exact .inr (.inl (by rw [ed h0]; unfold outN; omega))
   have hsl : (g 17 + BitVec.ofNat 64 96 + BitVec.ofNat 64 D).toNat = (g 17).toNat + 96 + D := by
     rw [addr_add, toNat_add_ofNat _ _ (by omega)]; omega
-  refine (mstep (Q' := Q65 n identity values r base m0) hI hS hcpy hSm hA rfl rfl rfl rfl rfl rfl
+  refine (mstep (Q' := Q65 n identity values r base m0) hI hS hcpy hdr hSm hA rfl rfl rfl rfl rfl rfl
     hq.qc.b1.2.1 hq.qc.b1.2.2 hm hpc rfl (.inl rfl) cC55 (by decide) hrsp (len := (g 104).toNat % 64) hdi hsi hdx
     hdl' (fun a ha => .inr ?_) ⟨by rw [hsl]; omega, by rw [hsl]; omega⟩
     (by

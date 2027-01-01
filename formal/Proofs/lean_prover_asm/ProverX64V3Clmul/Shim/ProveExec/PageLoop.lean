@@ -87,7 +87,7 @@ variable [Host] {k S N : Nat} {rt : Runtime} {b : BitVec 64} {cap : Nat}
 /-- **The pages' loop** (2639 to 2645), with the pages `ps` left: RBX the buffer of `cap` bytes, R15 the index `i` of the first of them, R14 the count. Each page
 is a live block of `N` bytes. A byte that is data memory, not the runtime's, off the stack and in no page is as it was, and not the runtime's after the loop. -/
 theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S) : ∀ (ps : List (BitVec 64)) (i : Nat) (σ : RtState) (st : MachineState),
-    ps ≠ [] → st.pc = Host.addrOf (k + 2639) → RtPre rt (S + 8) σ st.data → st.data.df = false → reg st.data .r12 = addrOf "free" →
+    ps ≠ [] → st.pc = Host.addrOf (k + 2639) → RtPre rt (S + 8) σ st.data → st.data.df = false → (rspOf st.data).toNat % 16 = 0 → reg st.data .r12 = addrOf "free" →
     reg st.data .rbx = b → reg st.data .r14 = BitVec.ofNat 64 (i + ps.length) → reg st.data .r15 = BitVec.ofNat 64 i → 8 * (i + ps.length) ≤ cap →
     (∀ j (hj : j < ps.length), ProverAsm.Runtime.WordAt st.data.dmem (b + BitVec.ofNat 64 (8 * (i + j))) 8 ps[j].toNat) →
     ((b, cap) :: ps.map fun p => (p, N)).Nodup →
@@ -101,7 +101,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
   induction ps with
   | nil => exact fun _ _ _ h => (h rfl).elim
   | cons p ps ih =>
-  intro i σ st _ hpc hrt hdf h12 hbx h14 h15 hcap hw hnd hin
+  intro i σ st _ hpc hrt hdf h16 h12 hbx h14 h15 hcap hw hnd hin
   obtain ⟨hbl, hbs⟩ := hin (b, cap) (by simp)
   obtain ⟨hpl, hps⟩ := hin (p, N) (by simp)
   obtain ⟨hbm, _, _, hb63, _, hb64⟩ := hrt.2.2.1.2.2 _ hbl
@@ -123,7 +123,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
   have hrt1 : RtPre rt (S + 8) σ s1.data := RtPre.of_same (W := fun _ => False) hrt hr1 (by rw [hd1]; exact fun _ h => h)
     (fun q _ => by rw [hd1]) (fun _ h => h.elim) fun _ _ _ _ h => h
   -- its release
-  refine .step _ _ (page_free (S := S) (n := N) hp hpc1 hrt1 (hdf1.trans hdf) (h121.trans h12) (by rw [hdi]; exact hpl) (by rw [hdi, hd1]; exact hpm)
+  refine .step _ _ (page_free (S := S) (n := N) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr1]; exact h16) (h121.trans h12) (by rw [hdi]; exact hpl) (by rw [hdi, hd1]; exact hpm)
     (by rw [hdi]; exact hpn) (by rw [hdi]; exact fun q hq hx => hps q hq (stk1.1 hx)) hspec) fun c ⟨e, ed, _, h⟩ => ?_
   refine Eventually.bind h fun s2 ⟨hpc2, hr2, hdf2, σ1, hpost, _⟩ => ?_
   have edi : reg c.data .rdi = p := ed.trans hdi
@@ -192,7 +192,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
     refine ⟨by have := hbm _ hq; rwa [eq] at this, by have := hrt.2.2.1.1 _ hbl _ hq; rwa [eq] at this, fun hx => ?_⟩
     exact live_not_both hrt.2.2.1 hbl hpl (hne _ (by simp)) hq hx
-  refine (ih (i + 1) σ1 s3 hnil (hpc3.trans (hp.label pages_code)) hrt3 hdf3 g12 gbx g14 g15 (by omega) (fun j hj => ?_) hnd' fun x hx => ?_).mono
+  refine (ih (i + 1) σ1 s3 hnil (hpc3.trans (hp.label pages_code)) hrt3 hdf3 (by rw [hr3]; exact h16) g12 gbx g14 g15 (by omega) (fun j hj => ?_) hnd' fun x hx => ?_).mono
     fun s ⟨a1, a2, a3, a4, a5, akr, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr3, a3, a4, a5, akr.trans gkr, σ', a6, ?_, fun q h1 h2 h3 h4 => ?_⟩
   · have hj' : j + 1 < (p :: ps).length := by rw [hlen]; omega
     have hwj := hw (j + 1) hj'

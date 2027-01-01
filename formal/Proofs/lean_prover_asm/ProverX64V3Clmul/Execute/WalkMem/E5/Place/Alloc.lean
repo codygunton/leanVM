@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Fails
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Collect
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.TailWalks
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): the prior words' block
@@ -210,7 +212,7 @@ theorem alloc_run (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S) 
   have hrbp3' : reg st3.data .rbp = cb := (hm3'.regs .rbp _ hrbp3).trans hrbp''
   have hr123' : reg st3.data .r12 = BitVec.ofNat 64 4 := (hm3'.regs .r12 _ hr123).trans hr12''
   have hr133' : reg st3.data .r13 = BitVec.ofNat 64 n := (hm3'.regs .r13 _ hr133).trans hr13''
-  refine call_leaf hpc3 (hmal s.σ) ⟨P3.rt, by rw [hrdi3']; omega, hce3.2⟩ fun st4 hpc4 hrsp4 ⟨⟨σ1, hal⟩, hdf4⟩ ↦ ?_
+  refine call_leaf hpc3 (hmal s.σ) ⟨P3.rt, by rw [hrdi3']; omega, (by call_rule hce3.2)⟩ fun st4 hpc4 hrsp4 ⟨⟨σ1, hal⟩, hdf4⟩ ↦ ?_
   rw [hrdi3'] at hal
   have hrsp4' : rspOf st4.data = c.R := by rw [hrsp4, hce3.1]; exact BitVec.sub_add_cancel _ _
   obtain ⟨hon4, kl4, hhand4⟩ := hon2.of_alloc hsl3 hce3.1 hal hdf4 hrsp4'

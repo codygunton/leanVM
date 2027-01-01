@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.PhaseB
 public import ProverX64V3Clmul.Shim.StartK.KitB
 public import ProverX64V3Clmul.Shim.StartK.Calls
@@ -130,7 +131,7 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
   obtain ⟨hmo, hnwo, hapo, hno, hgo⟩ :=
     objFrame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
   have hpre : FgPre c.rt c.S 16 σ s1.data := by
-    refine ⟨hdf1, rtpre_of h hn hk1 hrsp, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_,
+    refine ⟨by call_rule hdf1, rtpre_of h hn hk1 hrsp, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_,
       fun r hr ↦ ?_, ?_⟩
     · rw [hr8]
       exact ⟨by decide, by decide⟩

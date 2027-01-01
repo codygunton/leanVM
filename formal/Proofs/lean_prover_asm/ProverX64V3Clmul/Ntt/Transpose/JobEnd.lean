@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.JobAsk
 public import ProverX64V3Clmul.Ntt.Transpose.JobEntry
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -169,7 +170,7 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     · rw [old] at ha
       exact jConf_wr (ha.elim (fun ha => hjw a (wq a ha)) fun ha => .inr (.inl (hlow _ _ (by omega) ha)))
   refine (ReservePcsSeg.regrow (C := jConf D t c m0 γ) hkf (memcpyR_claim (Nat.le_refl _)) hpc hrsp hM hcap htmp hax q3
-    hcopy hR (acc_of h h0)).monoR fun s F => ?_
+    hcopy hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR fun s F => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       InRange (gb m0 - BitVec.ofNat 64 D.rt.budget) (D.rt.budget + 8) a ∨ InRange q (64 * line.2) a := by
     have e := F.same
@@ -200,7 +201,8 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
         rw [hr]
         exact h'
       · exact woff _ (wq _ h') (gb_stk h0 (by omega) ho)
-  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _) F.pc (N := 64 * line.2)
+  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _)
+    (.of_sub S.pre.2.2.2.2.1 hr (by decide) F.mid.df) F.pc (N := 64 * line.2)
     (by rw [hdi]; exact hbl) fun σ' s' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   obtain ⟨k1, k2⟩ := call_same h w.claim S.stk h0 w.solid hroom hc hp hr fun a ha => .inr (w.hands a (wl a ha))
@@ -260,9 +262,9 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
   rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0)).monoR
+  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
       fun s hs => .inl (h.stop s hs)
-  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0)).monoR
+  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
       fun s hs => .inl (h.stop s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines
@@ -300,8 +302,8 @@ theorem back_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have run : Eventually (jConf D t c m0 γ).tr
       (ReservePcsSeg.Done (resOf k m0 (cellAt D c) line sv) nc q st.data.dmem) st := by
     rcases G.place with ⟨hpc, hM⟩ | ⟨hpc, hM, htmp, hax⟩
-    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0)
-    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0)
+    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0 S.pre.2.2.2.2.1)
+    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0 S.pre.2.2.2.2.1)
   refine run.monoR fun s R => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       ReservePcsSeg.Span (gb m0) 88 112 a ∨ ReservePcsSeg.Span (cellAt D c + 8#64) 0 16 a := R.same
@@ -489,7 +491,7 @@ theorem end_seg (hp : NativeRustcX64.Placed code k)
     have hc : ¬ InRange (cellAt D c) scratchCellBytes p := b5 _ w.claim.2.2
     exact (unflag_off fun h' => hc (flag_cell h')).trans (R.same p fun h' => h'.elim (fun h' =>
       b1 (LocalJob.scratch_local S.stk w.claim h')) hc)
-  have run := run_writes (rt := D.rt) (reserved_out hp h r S.lo S.hi rfl hA)
+  have run := run_writes (rt := D.rt.loose) (reserved_out hp h r S.lo S.hi rfl hA)
   refine Eventually.monoR run fun s' ⟨ho, hs⟩ => ?_
   have hs0 : SameOutside (unflag s.data.dmem (cellAt D c)) s'.data.dmem (jWr D True t.ClaimW c m0 γ) := fun p hp =>
     (hs p hp).trans (unflag_off fun h' => hp (hjw p (.inr (flag_cell h')))).symm

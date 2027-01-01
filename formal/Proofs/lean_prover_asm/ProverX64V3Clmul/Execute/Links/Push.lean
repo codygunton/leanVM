@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.Links.Insert
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `link` (x86-64): an element pushed onto a key's `Vec`
@@ -156,7 +158,7 @@ theorem growPre {m : MachineData} (H : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo)
   have es : stackRegion m c.S = (c.stk.1, c.S + 8) := by unfold stackRegion; rw [hrsp]; rfl
   unfold GrowOnePreFor
   simp only [hrdi]
-  refine ⟨hdf, H.rtPre G hrsp, ⟨(H.tab.hdr i hi hf).1, (H.tab.hdr i hi hf).2.1⟩, ?_,
+  refine ⟨.of (by rw [hrsp]; exact G.al) hdf, H.rtPre G hrsp, ⟨(H.tab.hdr i hi hf).1, (H.tab.hdr i hi hf).2.1⟩, ?_,
     fun b hb ↦ ⟨H.live b (hbl' b hb), (H.blk (hbl' b hb)).1, (H.blk (hbl' b hb)).2.1⟩, ?_, ?_, ?_⟩
   · by_cases hc : (lvh i).cap = 0
     · rw [hc]; decide

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowCal
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert`'s growth: the old tags' `free` and the empty table (x86-64)
@@ -252,7 +254,7 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
     have hnwT := gc1.blk_nw (r := tblk g t) (List.mem_cons_self ..)
     have hnwO := gc1.blk_nw hmT
     refine Eventually.monoR (At2.callR hA hm hpc (hC.free S hSb σc t.slots.size)
-      ⟨⟨hpre1, by rw [hrdi]; exact hlive.1, by rw [hrdi]; exact gc_free_off gc1 hr1 hmT, hm.df.trans ci.gc.df,
+      ⟨⟨hpre1, by rw [hrdi]; exact hlive.1, by rw [hrdi]; exact gc_free_off gc1 hr1 hmT, (by call_rule hm.df.trans ci.gc.df),
           fun q _ ↦ hC.thaw _ q⟩,
         hac.stk.below hr1 (Nat.le_refl _) hpre.1.1.1 hpre.1.1.2.1⟩ rfl (σ := [])
       (res := []) (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := [])

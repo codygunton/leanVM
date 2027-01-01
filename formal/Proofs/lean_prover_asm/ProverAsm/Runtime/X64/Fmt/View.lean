@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Fmt.Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The bytes that `format!`'s functions use of their run
@@ -45,14 +46,14 @@ class TakesV [Host] [View] (tr : Steps) : Prop where
 allocator's calls, and `memcpy` into the buffer. -/
 structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (BitVec 64 × Nat)) : Prop where
   malloc : ∀ σ, SpecR tr (Kraken.label! "malloc")
-    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false) ∧ σ.live = L ∧
+    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ σ.live = L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ ∀ q, σ.own q → View.fr q)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
   realloc : ∀ σ n0, SpecR tr (Kraken.label! "realloc")
     (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rsi).toNat ∧ m.df = false) ∧ σ.live = (reg m .rdi, n0) :: L ∧
+      0 < (reg m .rsi).toNat ∧ CallRule m) ∧ σ.live = (reg m .rdi, n0) :: L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ (∀ q, σ.own q → View.fr q) ∧ ∀ q, InRange (reg m .rdi) n0 q → View.fr q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
@@ -60,7 +61,7 @@ structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (Bi
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
   memcpy : SpecR tr (Kraken.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧ (∀ q, scratchRet m S q → View.stk q) ∧
+    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m) ∧ (∀ q, scratchRet m S q → View.stk q) ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → View.rd q) ∧
       ∃ σ p n, rt.Inv σ m.dmem ∧ LiveApart σ m.dmem ∧ σ.live = (p, n) :: L ∧ (∀ q, σ.own q → View.fr q) ∧
         (∀ q, InRange p n q → View.fr q) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → InRange p n q)

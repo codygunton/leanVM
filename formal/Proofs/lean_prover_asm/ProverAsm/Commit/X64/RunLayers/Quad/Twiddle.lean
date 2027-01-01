@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.Entry
 
 From `c11`, `c24` and `c30` the closure calls `twiddle(self, layer, gb)`,
 `twiddle(self, layer + 1, 2 gb)` and `twiddle(self, layer + 1, 2 gb + 1)`, `gb = sub · num_blocks + b`,
-with the frame below RSP; `twiddle`'s contract (`TwiddleSpecT`, 24 bytes of stack) returns the
+with the frame below RSP; `twiddle`'s contract (`TwR`, 24 bytes of stack) returns the
 twiddle in RAX (ghosts `29`, `30`, `31` at `c24`, `c30`, `c36`); `tw_call` is the call from any of
 them: `RunLayers.tw_call` (`RunLayers/Layout.lean`) with `R13`'s regions, `G11`'s ghosts and the
 aliases `twAl`.

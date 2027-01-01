@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.BitFold.Contract
 public import ProverX64V3Clmul.BitFold.Cuts
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `BitFold::new`, x86v3clmul: the call and its entry facts
@@ -149,6 +150,11 @@ theorem rsp_toNat : c.n ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 
   have hn : frameSize ≤ c.n := by simp only [Call.n, newStack, newFrame, frameSize_eq]; omega
   have := (rspOf c.m0).isLt
   refine ⟨h1, h2, ?_, ?_⟩ <;> simp only [Call.base, BitVec.toNat_sub, BitVec.toNat_ofNat] <;> omega
+
+/-- The calling rule at a call of the function. -/
+theorem rule {d : MachineData} (hb : rspOf d = c.base) (hdf : d.df = false) : CallRule d :=
+  .of (by have := he.rsp_toNat; have := he.align; have := frameSize_eq; have : frameSize ≤ c.n := by simp only [Call.n, newStack, newFrame, frameSize_eq]; omega
+          rw [hb]; omega) hdf
 
 /-- The frame is clean: the stack below RSP and the return address, none of the runtime's, above
 the callees' stack. -/

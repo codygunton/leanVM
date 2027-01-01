@@ -4,6 +4,8 @@ public import ProverAsm.Runtime.X64.OnceCall
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import ProverAsm.Runtime.OnceOwner
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The pool's moves of `Once::call`, run by its pinned code
@@ -193,7 +195,7 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
     rw [ProverX64V3Clmul.KeccakGkr.scratch_iff hR']
     omega
   have hstq : StackOk q.data Sw := ⟨by omega, by omega, fun i hi ↦ hkq _ (hstk _ (hscr _ (inRange_add hi)))⟩
-  refine callAt_leaf hqpc (Int64.ofBitVec_toBitVec _) hwake ⟨⟨hstq, ?_, ?_, ?_, ?_, fun i hi ↦ ?_⟩, hqdf⟩
+  refine callAt_leaf hqpc (Int64.ofBitVec_toBitVec _) hwake ⟨⟨hstq, ?_, ?_, ?_, ?_, fun i hi ↦ ?_⟩, (by call_rule hqdf)⟩
     fun s hspc hsrsp ⟨hns, hsdf⟩ ↦ ?_
   · show (q.data.regs.get64 .rdi).toNat = 202
     rw [hmq.regs .rdi _ rdi]

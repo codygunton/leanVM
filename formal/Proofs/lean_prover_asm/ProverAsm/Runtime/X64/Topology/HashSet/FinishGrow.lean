@@ -4,8 +4,10 @@ public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
 public import ProverAsm.Runtime.X64.Topology.HashSet.GrowWalks
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.HashSet.GrowWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` meets its contract
@@ -244,7 +246,7 @@ theorem at30 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he :
   have e14 : reg st1.data .r14 = reg st.data .r14 := hm.regs .r14 _ rfl
   have hdi : (reg st1.data .rdi).toNat = 8 * (reg m0 .rcx).toNat :=
     (congrArg BitVec.toNat (hm.regs .rdi _ rfl)).trans hM.r14
-  refine Eventually.bind (Spec.apply (hmal σ) hpc1.1 ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by omega, hf1.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ) hpc1.1 ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by omega, (by call_rule hf1.df)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hdi] at ha
   have hM2 := mid_call he hS hB1 hf1 ((hm.regs .rbx _ rfl).trans (BitVec.add_zero _)) (by rw [e14]; exact hM.r14)
@@ -295,7 +297,7 @@ theorem at17 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea
     have hbk := hB1.blk he.pre he.ok.2.2 hf1.rsp0 hS hL
     refine Eventually.bind (Spec.apply (hrea σ (8 * (reg m0 .rsi).toNat)) hpc1.1
       ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by rw [hdi]; exact hB1.mem_live hL, by rw [hdi]; exact hbk.1,
-        by rw [hdi]; exact hbk.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2, by omega, hf1.df⟩)
+        by rw [hdi]; exact hbk.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2, by omega, (by call_rule hf1.df)⟩)
       fun st2 ⟨h1, h2, ⟨σ1, ha, hh⟩, h4⟩ ↦ ?_
     rw [hdi, hsz] at ha
     have hM2 := mid_call he hS hB1 hf1 ((hm.regs .rbx _ rfl).trans (BitVec.add_zero _)) (by rw [e14]; exact hM.r14)

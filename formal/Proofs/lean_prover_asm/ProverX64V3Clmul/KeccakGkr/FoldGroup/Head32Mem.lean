@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head32Cols
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<32>`'s head: the `BitFold`'s checks, `memset`, the mask (x86-64)
@@ -154,7 +156,7 @@ theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       omega
   refine memset_leaf (env := env) hset hpc1 hrspB (by rw [reg_ptr0 hm1 hrdi2, hb0]; rfl)
     (by rw [reg_lit hm1 hrdx2]; rfl) (by rw [reg_lit hm1 hrsi2]; rfl) (by decide) (by omega)
-    (by omega) hS'M (hdf1.trans hI.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
+    (by omega) hS'M (by call_rule hdf1.trans hI.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
   have h21 : ∀ a, ¬ ((base m0).toNat - S' ≤ a.toNat ∧ a.toNat < (base m0).toNat + 8) →
       ¬ ((base m0).toNat + 32 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 40) →
       ¬ ((base m0).toNat + 176 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 1712) →

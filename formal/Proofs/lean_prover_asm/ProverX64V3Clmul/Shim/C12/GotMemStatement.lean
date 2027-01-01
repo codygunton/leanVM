@@ -25,7 +25,7 @@ def memcpyGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memcpy" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (MemcpyPre a ∧ StackOk a S ∧ a.df = false) → Eventually (step1 Host.exe)
+      (MemcpyPre a ∧ StackOk a S ∧ DataRule rt (CopyMem S a) a) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemcpyPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
@@ -37,7 +37,7 @@ def memsetGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memset" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (MemsetPre a ∧ StackOk a S ∧ a.df = false) → Eventually (step1 Host.exe)
+      (MemsetPre a ∧ StackOk a S ∧ DataRule rt (CopyMem S a) a) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemsetPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
@@ -49,7 +49,7 @@ def memmoveGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop 
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memmove" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (MemmovePre S a ∧ a.df = false) → Eventually (step1 Host.exe)
+      (MemmovePre S a ∧ DataRule rt (CopyMem S a) a) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemmovePost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
@@ -61,7 +61,7 @@ def bcmpGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "bcmp" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (BcmpPre S a) → Eventually (step1 Host.exe)
+      (BcmpPre S a ∧ CallRule a) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (BcmpPost S a st.data))
         ⟨m, Host.addrOf k⟩)
 

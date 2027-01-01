@@ -136,6 +136,12 @@ theorem fr_top (m0 : MachineData) : fr m0 512 = rspOf m0 := by
 
 theorem fr_zero (m0 : MachineData) : fr m0 0 = rspOf m0 - BitVec.ofNat 64 512 := BitVec.add_zero _
 
+/-- The frame's base is aligned as the entry's RSP. -/
+theorem fr_al {m0 : MachineData} (h : (rspOf m0).toNat % 16 = 8) : (fr m0 0).toNat % 16 = 8 := by
+  have := (rspOf m0).isLt
+  rw [fr_zero, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
 /-- The frame is on the claim's stack. -/
 theorem fr_stk {N : Nat} (h0 : StackOk m0 N) (hN : 512 ≤ N) {o : Nat} (ho : o < 520) : scratchRet m0 N (fr m0 o) := by
   have e := fr_toNat h0 hN ho

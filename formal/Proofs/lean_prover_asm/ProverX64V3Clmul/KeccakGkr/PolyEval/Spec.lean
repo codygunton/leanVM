@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Loop
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Field.Powers
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `PolyEval::new` on x86-64
@@ -239,7 +241,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
       RtPre.of_frame P.rt hf2 hrsp2 (by unfold frameBytes powersFrame; omega) fun _ h ↦ h.elim
     have hlivep := I1.plive hn
     have hlive : (buf, 6144 * nOf m0) ∈ σc.live := by rw [hb.1]; exact List.mem_cons_self
-    refine free_call_off (n := 192 * nOf m0) hfree hpc2 hpre hdf2 (by rw [hrdi2]; exact hlivep)
+    refine free_call_off (n := 192 * nOf m0) hfree hpc2 hpre (by call_rule hdf2) (by rw [hrdi2]; exact hlivep)
       (fun i hi h ↦ not_fresh_stack P (p := pbuf + BitVec.ofNat 64 i) (by
         rw [hrdi2, scratchRet_iff (by rw [hrsp2]; have := P.T; unfold Tb frameBytes powersFrame at this; omega)
           (by rw [hrsp2]; exact P.top), hrsp2] at h

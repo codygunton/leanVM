@@ -49,8 +49,9 @@ abbrev capZ : SBool := .cmp .eq .W64 (.load 1 0 8) (.lit 0)
 
 /-- **What the loop's blocks do**, in a drop of frame `F`, elements `k` bytes apart: `A` tests the
 capacity, on to `D` or `B`; `B` calls `free` on the buffer; `C` jumps to `D`; `D` moves the cursor on
-by `k`, counts down, on to `A` or the end; each keeps the registers it does not set. -/
+by `k`, counts down, on to `A` or the end; each keeps the registers it does not set. `al`: RSP is aligned at the calls. -/
 structure Loop.OkK [Host] (F : Fr) (L : Loop) (k : Nat) : Prop where
+  al : F.P % 16 = 8
   hA : L.bA.IsInfixAt Host.prog L.kA
   hB : L.bB.IsInfixAt Host.prog (L.kA + L.bA.length)
   hC : L.bC.IsInfixAt Host.prog (L.kA + L.bA.length + L.bB.length)
@@ -270,7 +271,7 @@ theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0
     rw [← hbl, List.append_assoc, ← ups_succ]
     exact hpi
   refine T1.call V P hSf hfree hL.hB hxB hwf2 rfl hm2 rfl rfl hmB hrspB hkeepB hrdiB ?_ hpc1 hp
-    fun st3 T3 hpc3 hsv hloc ↦ ?_
+    (fun st3 T3 hpc3 hsv hloc ↦ ?_) hL.al
   · show (FE F m0 st1.data [(Loop.wk k w0 i, 16)] _).load 1 8 8 = _
     rw [load_rest (r := 0) rfl, hw8 st1 _ T1 hBd']
   rw [List.append_assoc, ← hbl, ← ups_succ] at T3

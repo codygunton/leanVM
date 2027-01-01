@@ -250,7 +250,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
   refine (CpuProve.cpu_prove_freed_from hp (σ0 := segSt Z σ0 m0 σ0) (program := program) (bl := bl) (ρ := ρ)
     ⟨rtPre_seg h1 hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (h4 b hb), h5, h6,
       ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mpr (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, callerObjs_seg h11 hu hO, h12⟩
-          hKr hex hpe hmc (freeSpec_seg hfree) hS).mono fun _ ht ↦
+          hKr hex hpe (memcpySpec_seg hmc) (freeSpec_seg hfree) hS).mono fun _ ht ↦
       ht.imp_left fun ⟨a, b, σ', hp, e1, e2, bl', e3, e4⟩ ↦ ?_
   obtain ⟨r, rfl, hp, hs⟩ := rtPostW_unseg h1 hu hZ hp
   exact ⟨a, b, r, ⟨hp, e1, fun b hb h0 ↦ mem_seg.mp (e2 b (mem_seg.mpr hb) h0), bl', e3, owned_unseg hu e4 hs⟩, hs⟩

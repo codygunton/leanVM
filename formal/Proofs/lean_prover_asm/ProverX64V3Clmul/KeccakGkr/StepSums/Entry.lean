@@ -38,7 +38,7 @@ theorem gE_fixed (L : Lay) (x : Ctx) : Fixed x.m0 (fsz L) (gE L x) := by
   exact BitVec.sub_add_cancel _ _
 
 theorem gE_base (h : Ok L x) : Base x (gE L x) x.m0 where
-  df := h.df
+  df := h.df.df
   g18 := rfl
   g19 := rfl
   g20 := rfl

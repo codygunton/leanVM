@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Over.Held
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Segment::over` (x86-64): the call of the overlay's `reserve_rehash`
@@ -136,7 +138,7 @@ theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
 
 /-- **`reserve_rehash`'s precondition.** -/
 theorem tablePre (h : OH c σ m.dmem ctrl g mp) (G : c.Geo) (hrsp : rspOf m = c.F)
-    (hdf : m.df = false) (hrdi : reg m .rdi = c.hdr) :
+    (hdf : CallRule m) (hrdi : reg m .rdi = c.hdr) :
     TablePre 48 (bytesE encOver) foldHash overRehashPools (fun _ ↦ True) c.rt c.S σ ctrl
       (withVal g (bytesO m.dmem ctrl)) (valMap g (bytesO m.dmem ctrl)) m := by
   obtain ⟨hb1, hb2⟩ := h.tab.bytes

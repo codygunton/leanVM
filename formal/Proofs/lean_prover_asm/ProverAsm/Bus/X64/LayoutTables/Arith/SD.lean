@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Pre
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.SD
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `flushes_arith`: `state_derived`
@@ -71,7 +73,7 @@ theorem stateDerivedPreA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [
   obtain ⟨⟨hvP, -, -⟩, ⟨hvL, -, -⟩⟩ := hfl
   unfold StateDerivedPre
   rw [hrdi, hrcx, hr8]
-  refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt, hdf, hvP, hvL, hcap.1, hcap.2, hfP, hfF, hA3, hA1, hA2, hA4,
+  refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt, (by call_rule hdf), hvP, hvL, hcap.1, hcap.2, hfP, hfF, hA3, hA1, hA2, hA4,
     fun c hc' => ?_, hT, fun b hb => hTa b (by simpa [frameAreas, List.append_assoc] using hb), hTo⟩
   obtain ⟨h1, h2, h3, h4⟩ := hc c (by simp only [List.mem_singleton] at hc'; simp [hc'])
   exact ⟨h1, h2, fun r hr => h3 r (by simpa [frameAreas, List.append_assoc] using hr), h4⟩

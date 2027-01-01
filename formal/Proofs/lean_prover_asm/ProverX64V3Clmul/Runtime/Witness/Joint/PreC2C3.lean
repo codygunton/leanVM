@@ -264,9 +264,15 @@ def mHashMany : MachineData where
 
 theorem atHashMany : AtP mHashMany := ⟨rfl, rfl⟩
 
+/-- **The rule on the library's data** at such a call, for the runtime `wrt 64`: the runtime owns no byte of the stack and none of the `n` bytes from `A`. -/
+theorem AtP.dataRule {m : MachineData} (h : AtP m) (hdf : m.df = false) {S A n : Nat} (hS : S ≤ 0x1000000) (h0 : 0x200002C0 ≤ A)
+    (h1 : A + n ≤ 0x28000000) : DataRule (wrt 64) (fun p ↦ scratchRet m S p ∨ InRange (BitVec.ofNat 64 A) n p) m :=
+  .of_inv ⟨by rw [h.rsp]; decide, hdf⟩ (h.rtPre (B := 64) hS).2.1 fun p hp ↦ hp.elim ((h.rtPre (B := 64) hS).2.2.2.1 p) fun hp ↦
+    not_own (by have := rgN hp (by omega); omega)
+
 /-- **`mHashMany` meets `hash_many_from_state_uninit`'s precondition** with 64 bytes for `memcpy`. -/
-theorem hashMany_pre {rt : Runtime} : Keccak.HashManyPre rt 64 mHashMany :=
-  ⟨rfl, atHashMany.stack (by decide), atHashMany.tables (by decide) hashManyTables_sub hashManyTables_pos,
+theorem hashMany_pre : Keccak.HashManyPre (wrt 64) 64 mHashMany :=
+  ⟨atHashMany.dataRule rfl (A := 0x2000B000) (n := 32) (by decide) (by decide) (by decide), atHashMany.stack (by decide), atHashMany.tables (by decide) hashManyTables_sub hashManyTables_pos,
     by decide, by decide, by decide, atHashMany.buf (by decide) (by decide) (by decide),
     atHashMany.buf (by decide) (by decide) (by decide), atHashMany.buf (by decide) (by decide) (by decide),
     Or.inr (by decide), Or.inr (by decide),
@@ -287,10 +293,10 @@ theorem hasherAt : Keccak.LeafHasherAt dP (BitVec.ofNat 64 0x20009000) false 0 0
     fun h ↦ absurd h (by decide)⟩
 
 /-- **`mLeafHash` meets `LeafHasher::hash`'s precondition** with 64 bytes for `memset` and `memcpy`. -/
-theorem leafHash_pre {rt : Runtime} : Keccak.LeafHashPre rt 64 mLeafHash := by
+theorem leafHash_pre : Keccak.LeafHashPre (wrt 64) 64 mLeafHash := by
   have hg := gotAtOne atLeafHash (S := Keccak.leafHashStack 64) (A := 0x2000D000) (n := 32) (by decide) (by decide)
     (by decide) (by decide) (syms := ["memcpy", "memset"]) (by decide)
-  refine ⟨rfl, atLeafHash.stack (by decide), atLeafHash.tables (by decide) hashManyTables_sub hashManyTables_pos,
+  refine ⟨atLeafHash.dataRule rfl (A := 0x2000D000) (n := 32) (by decide) (by decide) (by decide), atLeafHash.stack (by decide), atLeafHash.tables (by decide) hashManyTables_sub hashManyTables_pos,
     ⟨false, 0, 0, hasherAt, fun h ↦ absurd h (by decide), by decide⟩, by decide, by decide,
     atLeafHash.buf (by decide) (by decide) (by decide), atLeafHash.buf (by decide) (by decide) (by decide),
     atLeafHash.buf (by decide) (by decide) (by decide), Or.inr (by decide), Or.inr (by decide),

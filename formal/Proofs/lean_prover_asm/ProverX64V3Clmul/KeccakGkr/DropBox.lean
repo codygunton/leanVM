@@ -234,7 +234,7 @@ theorem phase1 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
 theorem drop_box_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (BoxPre rt S σ v1 v2 v3 nBox) (BoxPost rt S σ v1 v2 v3 nBox) := by
   intro m0 ⟨⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩, hbox, hbo, hb1, hb2, hb3⟩
-  have C : Ctx rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
+  have C : Ctx rt S σ m0 := ⟨hpre, hdf, hm, hnw, hap, hown, hgot⟩
   have hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a := fun a h ↦
     h.elim (vec_off C hv1) fun h ↦ h.elim (vec_off C hv2) (vec_off C hv3)
   have hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ.live := fun hc ↦
@@ -254,7 +254,7 @@ theorem drop_box_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   rw [p0_exit] at hpc1
   obtain ⟨hrsp0, hrbx0, hkr0⟩ := p0_regs
-  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2 v3) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf)
+  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2 v3) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf.df)
   have hcap : (capZero 0).eval (midEnv m0 m0 0) = (v1.cap == 0) := by
     simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64,
       KeccakF.load_of_wordAt (env := midEnv m0 m0 0) (r := 1) (off := 0) hv1.1]

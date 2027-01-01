@@ -44,7 +44,7 @@ variable [Host] {k S N : Nat} {rt : Runtime} {σ : RtState} {st : MachineState} 
 /-- **The copy and the pages' release** (2624 to 2645): `ps` the pages that the `Vec` at the source names, each a live block of `N` bytes, the buffer a live block of
 `cap` bytes. A byte that is data memory, not the runtime's, off the stack, the frame and the pages is as it was, and not the runtime's at 2645. -/
 theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q)
     (hcpy : MemcpySpec rt S) (hfree : FreeSpec rt S) (ps : List (BitVec 64))
@@ -63,7 +63,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
       ∃ σ', RtPre rt (S + 8) σ' s.data ∧ FrameOff σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → ¬ InRange (rspOf st.data) 2208 q →
           (∀ p ∈ ps, ¬ InRange p N q) → s.data.dmem.get? q = st.data.dmem.get? q ∧ ¬ σ'.own q) st := by
-  refine Eventually.bind (copy_run hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy) fun s1 ⟨hpc1, hr1, hdf1, hby, hk, hso', hkr1, h448⟩ => ?_
+  refine Eventually.bind (copy_run hp hpc hF hO hrt hdf h16 hs hm hn ha hoff hcpy) fun s1 ⟨hpc1, hr1, hdf1, hby, hk, hso', hkr1, h448⟩ => ?_
   have hso : SameOutside st.data.dmem s1.data.dmem fun q => InRange (rspOf st.data) 2208 q ∨ scratchRet st.data (S + 8) q := hso'.mono fun q hq => by
     rcases hq with hq | hq | hq
     · exact .inl (frame_part (o := 448) (by decide) (by decide) hq)
@@ -121,7 +121,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
     have hq : InRange (rspOf s2.data) 2208 (rspOf s2.data + BitVec.ofNat 64 o) := Runtime.inRange_add (by decide) h2
     refine hk _ (hF2.1 o h2) (hO2.own _ hq) (frame_off_stack hrt2.1 hF2.2 h1 h2) fun p hp hx => ?_
     exact ((hin hne (p, N) (List.mem_cons_of_mem _ (List.mem_map.2 ⟨p, hp, rfl⟩))).2 _ hx).2 (by rw [← hr2']; exact hq)
-  refine (pages_loop hp hfree ps 0 σ s2 hne hpc2 hrt2 (hdf2.trans hdf1) h12 hbx (by rw [Nat.zero_add]; exact h14) h15 (by omega) (fun j hj => ?_) (hnd hne)
+  refine (pages_loop hp hfree ps 0 σ s2 hne hpc2 hrt2 (hdf2.trans hdf1) (by rw [hr2']; exact h16) h12 hbx (by rw [Nat.zero_add]; exact h14) h15 (by omega) (fun j hj => ?_) (hnd hne)
     fun x hx => ⟨(hin hne x hx).1, fun q hq h => ((hin hne x hx).2 q hq).1 (stk hr2' h)⟩).mono
     fun s ⟨a1, a2, a3, a4, _, akr, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr2', a3, a4, fun i hi => ?_, (frame_after hF2 hO2 a2 a6 (fr a2 a6 a8)).1,
       fun o h1 h2 h3 => by rw [← fw o h1 h2 h3, ← hr2']; exact (fr a2 a6 a8 o h1 h2).1,

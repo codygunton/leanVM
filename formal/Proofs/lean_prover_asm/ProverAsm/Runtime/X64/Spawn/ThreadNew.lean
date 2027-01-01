@@ -7,7 +7,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Spawn.Kit
 public import ProverAsm.Runtime.X64.Spawn.ThreadNewScan
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Thread::new` meets its contract
@@ -254,7 +256,7 @@ theorem back85 {tr : Steps} [Takes rt tr]
   have hd := hm.df.trans hM.df
   have hok := hfr.callOk hB hrsp hS (by decide) hd (tk := []) (L' := [(q, n + 1)]) (List.Perm.refl _)
   have hsv := saved_step hfr hM.body wins_nil hlim hs rfl hM.saved
-  refine Eventually.bindR (lib_apply rt (hmal σ) hpc'.1 ⟨hok.1.1, by rw [hrdi]; decide, hd⟩)
+  refine Eventually.bindR (lib_apply rt (hmal σ) hpc'.1 ⟨hok.1.1, by rw [hrdi]; decide, (by call_rule hd)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hrdi] at ha
   have hal : reg st2.data .rax ≠ 0 → (reg st2.data .rax).toNat % 8 = 0 := fun h0 ↦

@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueAlloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCopy
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `AtInstance::value`'s dispatch: the accumulators' buffer (x86-64)
@@ -295,7 +297,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
   refine (At2.call hA hm hpc (hpm σc) ⟨⟨hpre, ⟨7, by decide, by rw [hrsi]; decide⟩,
       by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,
       by rw [hrdi]; exact fun i hi ↦ ⟨houtO i hi, houtNS i hi⟩, by rw [hrdi]; exact hgot,
-      by rw [hrdx]; omega⟩, hP1.p.k.df⟩ rfl
+      by rw [hrdx]; omega⟩, (by call_rule hP1.p.k.df)⟩ rfl
     (σ := σPm) (res := [(.rax, 130)]) (resM := [(0, 1048, 131)]) (p := 10) (lim := lim0)
     (clim := pmClim) (cp := []) (Rc := RcOf c env) e1309 fun st2 hq ↦ ?_).mono
     fun _ h ↦ ⟨_, h⟩

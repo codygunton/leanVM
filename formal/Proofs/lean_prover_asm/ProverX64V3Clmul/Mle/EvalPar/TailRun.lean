@@ -155,7 +155,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       WordAt st2.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v := fun {o v} ho1 ho2 hw ↦ hw.of_agree fun i hi ↦ by
     rw [FillDbl.addr_ofNat_add, hs12 _ fun hin ↦ by
       rw [Runtime.inRange_iff (by omega), hfbo (by omega)] at hin; omega, hd1]
-  refine free_step hfree hb0 hmid2 h.slots hpc2 hrsp2 hrdi2 (hm2.df.trans he1.df)
+  refine free_step hfree hb0 hrsp16 hmid2 h.slots hpc2 hrsp2 hrdi2 (hm2.df.trans he1.df)
     fun st3 σ1 hpc3 hrsp3 hdf3 hsv3 hlive1 hmid3 hframe3 hkeep3 ↦ ?_
   -- XMM3 reloaded (453).
   have hf23 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 312 → WordAt st2.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →
@@ -277,7 +277,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
   have hhigh1 : Blk σ X lines m0 σ1 linesc hi (24 * hOf pt) :=
     ⟨h.high.pos, by rw [hlive1]; exact (List.mem_erase_of_ne hneHS).mpr h.high.live, h.high.gf,
       h.high.offLines⟩
-  refine free_step hfree hb0 hmid5 hhigh1 hpc5 hrsp5 hrdi5 (hm5'.df.trans (hm4.df.trans hdf3))
+  refine free_step hfree hb0 hrsp16 hmid5 hhigh1 hpc5 hrsp5 hrdi5 (hm5'.df.trans (hm4.df.trans hdf3))
     fun st6 σ2 hpc6 hrsp6 hdf6 hsv6 hlive2 hmid6 hframe6 hkeep6 ↦ ?_
   -- Back from `free(high)` (462) to `free(low)` (463).
   obtain ⟨hsp7, hmem7⟩ := free2bFacts
@@ -352,7 +352,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       rw [hlive2, hlive1]
       exact (List.mem_erase_of_ne hneLH).mpr ((List.mem_erase_of_ne hneLS).mpr h.low.live),
       h.low.gf, h.low.offLines⟩
-  refine free_step hfree hb0 hmid8 hlow2 hpc8 hrsp8 hrdi8 (hm8.df.trans (hm7.df.trans hdf6))
+  refine free_step hfree hb0 hrsp16 hmid8 hlow2 hpc8 hrsp8 hrdi8 (hm8.df.trans (hm7.df.trans hdf6))
     fun st9 σ3 hpc9 hrsp9 hdf9 hsv9 hlive3 hmid9 hframe9 hkeep9 ↦ ?_
   -- The pops and `ret` (467).
   obtain ⟨hbx10, h1210, h1310, h1410, h1510, hbp10, hsp10, hmem10⟩ := exitFacts

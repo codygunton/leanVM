@@ -114,7 +114,7 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 2200#64) 8 (rspOf st.data + 1344#64).toNat)
     (h14 : reg st.data .r14 = rspOf st.data + 2192#64) (h15 : (reg st.data .r15).toNat = t) (hbp : reg st.data .rbp = addrOf "memset")
     (ht : 65536 * t < n) (hmap : Mapped st.data.dmem base (8 * n)) (hnw : NoWrap base (8 * n))
-    (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q) (hspec : MemsetSpec rt S) :
+    (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemsetSpec rt S) :
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
@@ -129,6 +129,7 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
   refine Eventually.bind (pad_div hp (by omega) ht I1 hpc1) fun s2 ⟨I2, hpc2⟩ => ?_
   refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx, hsv⟩ => ?_
   have hst3 : StackOk s3.data (S + 8) := StackOk.of_same hst hr3 (by rw [hd]; exact fun _ h => h)
+  have hrt3 : RtPre rt (S + 8) σ s3.data := RtPre.of_same (W := fun _ => False) hrt hr3 (by rw [hd]; exact fun _ h => h) (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
   refine .step _ _ (reg_edge hp memset_ok hst3 hbp3 hpc3) fun c e => ?_
   have hsz : size < 2 ^ 64 := by omega
   have h0 : 0 < size := by omega
@@ -147,7 +148,7 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
   have hso : ∀ i < size, ¬ scratchRet s3.data (S + 8) (dst + BitVec.ofNat 64 i) := fun i hi hx =>
-    hoff _ (hin i hi) (by unfold scratchRet at hx ⊢; rwa [hr3] at hx)
+    (hoff _ (hin i hi)).1 (by unfold scratchRet at hx ⊢; rwa [hr3] at hx)
   have hmapd : Mapped s3.data.dmem dst size := fun i hi => by
     rw [hd, hsub i hi]; exact hmap _ (by omega)
   have hnwd : NoWrap dst size := by
@@ -160,7 +161,10 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     rw [ed, en, e.rsp]
     exact ⟨StackOk.mono (e.stack hst3) (Nat.zero_le _), fun i hi => e.kept _ (hmapd i hi), hnwd,
       slot_apart hst3 h0 hnwd hso⟩
-  refine (e.ret_of hspec ⟨hpre, e.stack hst3, e.df.trans hdf3⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
+  refine (e.ret_of hspec ⟨hpre, e.stack hst3, .of_rt (.of_push h16 (by rw [e.rsp, hr3]) (e.df.trans hdf3)) (e.rtPre hrt3) fun q hq => (hoff q (by
+      rw [ed, en] at hq
+      have h := hin _ hq
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h)).2⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2.trans hr3, h4, ?_⟩
   obtain ⟨⟨d, ⟨-, h, h6, h7⟩, hsc⟩, hkept⟩ := h3
   simp only [ed, es, en] at h h6

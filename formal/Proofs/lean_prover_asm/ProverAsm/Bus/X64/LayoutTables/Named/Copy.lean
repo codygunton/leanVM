@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Named.Edge
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Named.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.TablesClosure1
@@ -244,8 +245,12 @@ theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 80 �
     fun t ht => mine_leaf hC hA (std0_dirty mk_nstd) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel)
       (hsb t ht)
   have hnew1 := hnb.kept hk1
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk0, (df_leaf hm).trans hdf⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk0, .of_rt (.sub hpre.2.1 hrsp (by decide) ((df_leaf hm).trans hdf))
+      (callee_rtPre_rt hC hSr hrsp hk0 hrt1) fun q hq ho => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      exact (hnew1.2.2 i hi).2 ho⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk_rt hC (by omega) hrsp hk0, hnew1.1, fun t ht => by rw [hsrc1 t ht]; exact (hsb t ht).1,
       hnew1.2.1, hsnw, apart_of_new hL0 (fun t ht => (hnew1.2.2 t ht).1) hL0

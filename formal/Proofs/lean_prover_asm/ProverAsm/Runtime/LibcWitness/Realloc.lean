@@ -237,7 +237,7 @@ theorem realloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
 /-- **`realloc` meets its contract**, for the witness's runtime, with `memcpy`'s contract. -/
 theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec (wrt B) S := fun σ n0 m hm =>
-  (realloc_fits hp hdf hmemcpy σ n0 m hm).mono fun _ ⟨h1, h2, ⟨σ', h, _⟩, hd⟩ => ⟨h1, h2, ⟨σ', h⟩, hd⟩
+  (realloc_fits hp hdf hmemcpy σ n0 m ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨σ', h, _⟩, hd⟩ => ⟨h1, h2, ⟨σ', h⟩, hd⟩
 
 end
 

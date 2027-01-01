@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Run.Walks
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 
 /-!
@@ -31,7 +32,7 @@ abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLa
 
 /-- **A step of the claim's code inside a segment** while the claim holds the blocks `bs`. -/
 abbrev Ctx.tr [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop :=
-  RunStepIn Host.exe x.rt (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs)
+  RunStepIn Host.exe x.rt.loose (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs)
 
 /-- **What such steps leave**: only the claim's stack, its blocks of the column and the blocks `bs` changed. -/
 abbrev Ctx.Ran (x : Ctx) (bs : List (BitVec 64 × Nat)) (st st' : MachineState) : Prop :=

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.OpenQuiet
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The sequential view of `drain`'s call, from the opening
@@ -283,7 +284,7 @@ variable [Host] {K : Ctx} {f : List Directive} {k : Nat} {fin : Vals} {hd : St} 
 /-- **`QuietOpen` for the view of the call, from the check**: what a site gives is its state at the opening. -/
 public theorem quietOpen_view (hf : Quiet.Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s : St} {σ : RtState} {slot priv : BitVec 64 → Prop} {o : MachineState}
     (hc : check K.C fin f hd M i s = true) (hfix : fin.fixed K.C = true) (hpc : o.pc = Host.addrOf (k + i)) (hs : Sat K 0 1#64 s o.data)
-    (hthr : K.thr = σ.thr) (hN : K.N = S + drainFrame) (hbud : rt.budget ≤ S + drainFrame) (hal : K.p.toNat % 128 = 0)
+    (hthr : K.thr = σ.thr) (hN : K.N = S + drainFrame) (hbud : rt.budget ≤ S + drainFrame) (hal : K.p.toNat % 128 = 0) (hF : K.F.toNat % 16 = 0)
     (hslot : ∀ q, (∃ o ∈ K.C.rd, InRange (K.F + BitVec.ofNat 64 o) 8 q) → slot q) (hpriv : ∀ q, priv q ↔ ∃ o ∈ K.C.wr, InRange (K.F + BitVec.ofNat 64 o) 8 q)
     (shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (K.p + BitVec.ofNat 64 poolEntry) 8 v) :
     QuietOpen Host.exe rt S K.T K.wp σ slot priv o (K.view fin (Host.addrOf (k + K.C.call + 1)) o.data)
@@ -303,7 +304,8 @@ public theorem quietOpen_view (hf : Quiet.Frag f k) (hK : K.Ok) {rt : Runtime} {
     · rw [eval_seen (pureS_nil hs.mem.gen.1)]; exact hs.mem.gen.2
   have hp : reg (K.view fin (Host.addrOf (k + K.C.call + 1)) o.data) .rdi = K.p := hr.1
   have hsp : rspOf (K.view fin (Host.addrOf (k + K.C.call + 1)) o.data) = K.F - 8#64 := hr.2.1
-  refine quietOpen_of (K := K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data) hf hK' hc hpc hs' rfl hp hsp hthr hN hbud (view_ok hK hfix) (by rw [hp]; exact hal) hslot hpriv
+  refine quietOpen_of (K := K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data) hf hK' hc hpc hs' rfl hp hsp hthr hN hbud (view_ok hK hfix)
+    (.of (by have := K.F.isLt; rw [hsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (by rw [view_df]; exact hs.df)) (by rw [hp]; exact hal) hslot hpriv
     (by rw [hp]; exact shut) (fun q h1 h2 h3 h4 _ ↦ ?_) (fun q h ↦ ?_) (hthr ▸ view_woken hK)
   · rw [hp] at h3 h4
     refine view_same hK (fun h ↦ h1 ((hpriv q).2 h)) (fun h ↦ h2 ?_) h3 h4

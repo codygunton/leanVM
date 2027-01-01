@@ -86,7 +86,7 @@ theorem copyTo (h : MemcpySpec rt S) {n : Nat} (hn : 0 < n) : CTo Stp rt S "memc
     rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at this
     show (m.dmem.get? (rspOf m - 0#64 + BitVec.ofNat 64 i)).isSome = true
     rwa [BitVec.sub_zero]⟩
-  refine (h m ⟨⟨hst0, ?_⟩, hst, hc.df⟩).mono fun st ⟨e1, e2, ⟨⟨d, ⟨_, hb, ho, hsv⟩, hd⟩, hk⟩, hdf⟩ ↦
+  refine (h m ⟨⟨hst0, ?_⟩, hst, .of_rt (.of hc.al hc.df) hc.pre fun q hq ↦ (hr q (by rwa [hrn] at hq)).2.1⟩).mono fun st ⟨e1, e2, ⟨⟨d, ⟨_, hb, ho, hsv⟩, hd⟩, hk⟩, hdf⟩ ↦
     .inl ⟨e1, e2, σ, [], eff_own hc hk (fun p hp ↦ ?_) hsv.1 hdf, rfl, fun i hi ↦ ?_⟩
   · simp only [hrn]
     exact ⟨fun i hi ↦ (hr _ (inRange_base hi)).1, hs, hdw, hnw, hap, hsa⟩
@@ -116,7 +116,7 @@ theorem moveTo (h : MemmoveSpec rt S) : CTo Stp rt S "memmove" (fun _ ↦ []) (f
     unfold InRange at hap
     unfold Apart
     bv_omega
-  refine (h m ⟨⟨hst, ?_⟩, hc.df⟩).mono fun st ⟨e1, e2, ⟨⟨d, ⟨_, _, ho, hsv⟩, hd⟩, hk⟩, hdf⟩ ↦
+  refine (h m ⟨⟨hst, ?_⟩, .of_rt (.of hc.al hc.df) hc.pre fun q hq ↦ absurd (by rwa [hrn] at hq : InRange (reg m .rdi) 0 q) (Nat.not_lt_zero _)⟩).mono fun st ⟨e1, e2, ⟨⟨d, ⟨_, _, ho, hsv⟩, hd⟩, hk⟩, hdf⟩ ↦
     .inl ⟨e1, e2, σ, [], eff_own hc hk (fun p hp ↦ ?_) hsv.1 hdf, rfl⟩
   · simp only [hrn]
     exact ⟨fun i hi ↦ absurd hi (Nat.not_lt_zero i), fun i hi ↦ absurd hi (Nat.not_lt_zero i),

@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkPush
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::spread` (x86-64): a stored cell pushed when it was linked
@@ -138,7 +140,7 @@ theorem linked_step (hP : c.Pre) (hp : Placed code k)
         src_not_stack (hsub.1 _ (SegWalk.inRange_of_lt _ hj)) (I1.src hP (hthB b hb) hin))
   have hpre : GrowOnePreFor 4 c.rt c.S s.σ th st1.data := by
     rw [GrowOnePreFor, hrdi]
-    refine ⟨I1.df, hrpre, hraw1, hcap63, fun b hb ↦ I1.bheld.live b (hthB b hb), ⟨fun r hr ↦ ?_,
+    refine ⟨(by call_rule I1.df), hrpre, hraw1, hcap63, fun b hb ↦ I1.bheld.live b (hthB b hb), ⟨fun r hr ↦ ?_,
       List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨hstk_th, ?_⟩⟩⟩,
       fun q ⟨r, hr, hq⟩ ↦ ?_, fun l hl j hj hin ↦ ?_⟩
     · simp only [List.mem_cons] at hr

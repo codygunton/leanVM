@@ -83,7 +83,7 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
   have C : Cx k kh rt S Sf σ a m0 st1.data := ⟨V, P, hp, hph, hfree, hS, hrdi, hok, hjt⟩
   have T : Tail pF rt S σ (programBlocks m0.dmem a) m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩
+    ⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩
   have h13 : st1.data.regs.get64 .r13 = a := by
     rw [hm1.regs _ _ q0_regs.2]
     show a + BitVec.ofInt 64 0 = a

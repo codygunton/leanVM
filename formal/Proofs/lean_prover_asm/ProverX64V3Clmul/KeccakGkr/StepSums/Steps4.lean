@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.StepSums.Steps3
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' sums trampoline: `fold_group` on a block
@@ -146,7 +148,7 @@ theorem foldPre (h : Ok L x) {t G b N : Nat} {g : Nat → BitVec 64} {d1 : Machi
     omega
   have hcs : ∀ q, (g 17).toNat - x.Sf ≤ q.toNat → q.toNat < (g 17).toNat + fsz L + 8 → ¬ RdG x.y q := fun q q1 q2 ↦
     (h.off q ((h.scrR q).2 (by omega))).1
-  refine ⟨⟨(x.y.tns.getD G (0, 0)).2, hst, hB.df, ?_, hbf, ?_, ?_, ?_, ha, ?_, ?_, ?_, h.gotN, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨(x.y.tns.getD G (0, 0)).2, hst, h.rule hf hsp hB.df, ?_, hbf, ?_, ?_, ?_, ha, ?_, ?_, ?_, h.gotN, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [Array.length_toList]; exact hrow
   · -- `committed`
     have hk := ksAt_of_slice hE.committed

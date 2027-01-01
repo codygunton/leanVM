@@ -394,6 +394,7 @@ theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Pro
 
 /-- **`malloc(sz)` from a cut `A` to `B`**, the callee entered `d` bytes up the frame (`held_mallocX`). -/
 theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d ≤ F) (hSr : Sr + (F - d) ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ (F - d) % 16 = 0)
     {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
@@ -428,7 +429,8 @@ theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d
     exact hstd.ptr d
   have hb0 := hstd.frame' (k := k) (d := st.data)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨callee_rtPre_rt (ctx_sub hC hd) hSr (hrsp1.trans (frB_add hC hd)) hk0 hrt, by rw [hrdi]; omega, hdf⟩ rfl
+    ⟨callee_rtPre_rt (ctx_sub hC hd) hSr (hrsp1.trans (frB_add hC hd)) hk0 hrt, by rw [hrdi]; omega,
+      .of_sub h16.1 (hrsp1.trans (frB_add hC hd)) h16.2 hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := [(0, 0, d)])
     (cp := []) (Rc := fun a => σ.own a ∨ (scratch st1.data Sr a ∧ ¬InRange (frB F m0) d a) ∨
       (st1.data.dmem.get? a).isNone ∨ False)

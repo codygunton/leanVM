@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.MemState
 public import ProverX64V3Clmul.Execute.GrowHoleAbort
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks6
 import ProverX64V3Clmul.Execute.ExecOnce.LoopMove
 import ProverX64V3Clmul.Execute.ExecOnce.LoopNew
@@ -9,6 +10,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.Steps4
 import ProverX64V3Clmul.Runtime.Join
 import ProverAsm.Runtime.Word
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): `Mem::grow(n0 - 1)` (1070 to 1074)
@@ -99,7 +101,7 @@ theorem memGrow_pre (he : Entry c) (hS : Sm + Grow.growFrame = c.S)
   have hfn : c.fr.base.toNat + (frameSize + 8) ≤ 2 ^ 64 := he.ok.frame_clean.1
   exact
     { rt := hS ▸ he.ok.rtPre_call hrt hd hk
-      df := hdf
+      df := (by call_rule hdf)
       mem := hdi ▸ w2
       memNoWrap := hdi ▸ w1
       memStack := by

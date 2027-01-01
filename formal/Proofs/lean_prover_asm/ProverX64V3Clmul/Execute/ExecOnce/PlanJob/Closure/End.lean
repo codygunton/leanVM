@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Head
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Plan::new::{closure#0}` (x86-64): a task's end
@@ -260,7 +262,7 @@ theorem go_free (he : c.Entry) (hbud : rt.budget ≤ c.S) (hA : c.x.At k cur A P
   have hmem : b ∈ cur := hC.perm.mem_iff.mpr (by simp)
   have hp : cur.Perm ([b] ++ cur.erase b) := List.perm_cons_erase hmem
   have hheld := hC.held.perm hp
-  refine go_call (.free (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp hC.df) hpc hmem harg fun st2 hb ↦
+  refine go_call (.free (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp (by call_rule hC.df)) hpc hmem harg fun st2 hb ↦
     ih' _ (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ?_)
   have hLent : c.x.Lent (fun _ ↦ False) := fun _ h ↦ h.elim
   obtain ⟨-, hsr⟩ := (CC.ok he).stack hsp (show 0 < frameSize by decide) fun q hq hmq ↦ hk1 _ (hA.mapped hq hmq)

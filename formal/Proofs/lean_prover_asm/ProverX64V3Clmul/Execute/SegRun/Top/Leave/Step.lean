@@ -200,7 +200,7 @@ theorem opt_free' (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c 
       rw [his.2.1] at this
       exact this
     obtain ⟨hpcf, hret⟩ := callAt_ok hst' (tgot D (l := "free") (by decide) (r := 1) rfl)
-    refine t_free S.free S.sofar D A hpcf ((his.reg hm1 (v := x) (by simp [freeSp])).trans hx)
+    refine t_free S.layout S.free S.sofar D A hpcf ((his.reg hm1 (v := x) (by simp [freeSp])).trans hx)
       (S.sub b hbF) hbd fun st2 σ2 hpc2 D2 hsv hk ↦ cont st2 σ2 (fun h ↦ by cases h)
         (fun _ ↦ hpc2.trans hret) D2 ?_ fun p hK ↦ ?_
     · exact (hsv r hr).trans (his.reg hm1 (v := y) (by simp [freeSp]))

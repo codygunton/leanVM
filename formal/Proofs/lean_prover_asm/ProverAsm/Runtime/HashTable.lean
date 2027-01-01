@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import ProverAsm.Model.Segments.RawTable
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -244,7 +245,7 @@ def poolRegions [Kraken.Labels] (ps : List (Label × List UInt8)) : List Region 
   ps.map fun p ↦ ((Kraken.label! p.1).toBitVec, p.2.length)
 
 /-- **A table a call may grow**, at RDI, holding `mp` under `hash`, with the runtime at `σ` and `S`
-bytes of stack: the direction flag clear; the runtime's precondition; the table's bytes and its
+bytes of stack: the calling rule; the runtime's precondition; the table's bytes and its
 map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
 stack, what the table reads and the pools pairwise apart; the header and the pools not the
 runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/
@@ -253,7 +254,7 @@ def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V
     (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
     Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
+  CallRule m ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
     BlocksLive σ m.dmem (block size ctrl t.mask) ∧ PoolsAt m.dmem ps ∧
     Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask ++ poolRegions ps) ∧
     NotOwned σ ((a, 32) :: poolRegions ps) ∧ GotApart a 32 ∧ extra m

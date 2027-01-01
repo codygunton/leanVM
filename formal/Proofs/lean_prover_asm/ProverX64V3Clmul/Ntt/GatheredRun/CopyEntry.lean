@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.CopyRun
 public import ProverX64V3Clmul.Ntt.GatheredRun.StreamEntry
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.GatheredRun.StreamEntry
 public meta import ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunClosure0
@@ -498,7 +499,7 @@ theorem scratch_memcpy (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed Prover
     (P : CopyPre st.data.dmem b pass s w base 104 72 R v) (hpc : st.pc = Host.addrOf (k + 1180))
     (hsp : rspOf st.data = b + 8#64) (h15 : reg st.data .r15 = pass) (hdf : st.data.df = false)
     (h13 : reg st.data .r13 = w) (hbp : reg st.data .rbp = BitVec.ofNat 64 I) :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (BlockOut k st.data.dmem (lineDst base I J) s pass (b + 8#64) R (CopyMem b S)) st := by
   have hpos := P.pos
   have hsm := P.small
@@ -513,7 +514,7 @@ theorem stage_memcpy (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX6
     (hsp : rspOf st.data = b + 8#64) (h15 : reg st.data .r15 = pass) (hdf : st.data.df = false)
     (hw : WordAt st.data.dmem (b + BitVec.ofNat 64 176) 8 w.toNat)
     (hI : WordAt st.data.dmem (b + BitVec.ofNat 64 24) 8 I) :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (BlockOut k st.data.dmem (lineDst base I J) s pass (b + 8#64) R (CopyMem b S)) st := by
   have hpos := P.pos
   have hsm := P.small

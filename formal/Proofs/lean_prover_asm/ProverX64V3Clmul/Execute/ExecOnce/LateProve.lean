@@ -473,7 +473,7 @@ theorem return_from_ret_fact {st f : MachineState} {σ σ' : RtState} {m1 m' : M
     (fun q hq ↦ .inr (Z.hole q hq)) fun q hq ↦ hq.elim (fun h ↦ .inl (hown q h)) fun h ↦ .inr (h.elim id fun h ↦ .inl h.1)
   have hH : Hyp shimRepr ((b.restart d (σ'.without L)).lent (lentRt b.rt V'.Sh (outKept σ st.data (sharedMem tb (withTables M st.data.dmem) t)) (SrcByte σ st.data)
       (fun c ↦ c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → LateByte b tb M t q) (callerList b tb M t) st.data.dmem) (HeldMem σ (sharedMem tb (withTables M st.data.dmem) t)) (callerList b tb M t)) x R r :=
-    ⟨lent_base Z.base O hLl, runOk_lent hr, hp, free_lent hfree, hdrop _ (free_lent hfree'), hmc⟩
+    ⟨lent_base Z.base O hLl, runOk_lent hr, hp, free_lent hfree, hdrop _ (free_lent hfree'), memcpy_lent hmc⟩
   obtain ⟨a1, a2, σ2, H2, a3, a4, a5, a6, a7, a9⟩ := hcpu
   refine (ProverX64V3Clmul.Shim.prove_back_from_at (C := C) hH (at_lent Z.base O hA) hgw hrate hbuf houtp hm hpc hn' ⟨ht.1, fun l hl ↦ ?_⟩ (fun _ _ _ _ ↦ afterProve_ended hH hne)
     ⟨a1, a2, post_lent_at a9 hv hu (a7.holeUnmapped hu) (fun q hq ↦ ?_) (fun c hc ↦ mem_view.2 (hL c hc)) (fun c hc ↦ mem_view.2 (a5 c (hL c hc).1 (hL c hc).2)) fun c hc ↦ ?_⟩).mono fun st' h ↦

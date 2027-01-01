@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Lone.Head
 public import Common.KBits
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.RunLayers.Lone.Cuts
@@ -453,8 +454,8 @@ theorem c22_step (C : LConf tr Rd Wr S a m0)
       rw [eval_lit, shl64 _ _ (by decide), V7, shl_word (by omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (by omega)]
       rfl
-    have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-      refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), hb1.1⟩
+    have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ CallRule st1.data := by
+      refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), .of (by rw [hrsp1]; omega) hb1.1⟩
       have hst := stackOk_call h hS hrsp1 hk1 (n := 0) (by omega)
       simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
       refine ⟨hst, fun i hi => hk1 _ (hbm i hi), fun i hi => hk1 _ (hsm i hi), hnwb, hso.1, ?_, ?_⟩ <;>
@@ -464,9 +465,9 @@ theorem c22_step (C : LConf tr Rd Wr S a m0)
       rw [hrsi1, hrdx1] at hq
       exact C.src _ ⟨(p, len), hsrc, hq⟩) fun hq => (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).1
     have hin2 : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
-        scratch st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
+        scratchRet st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
       rw [hrdi1, hrdx1] at hq
-      exact (C.block _ hq).2) fun hq => (C.stack q (scratchRet_of (scratch_call h hS hrsp1 (by omega) hq))).2
+      exact (C.block _ hq).2) fun hq => (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).2
     refine Eventually.monoR (hA.callR (B := c45) hm hpc hmc ⟨hPc, hin1, hin2⟩ rfl (σ := σ45) (res := []) (resM := [])
       (p := 13) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun x => scratch st1.data Sm x ∨ InRange a.blk (8 * a.be) x) e22_45

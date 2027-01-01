@@ -32,7 +32,7 @@ set_option Elab.async false
 
 /-- **What a sort of `v` with a scratch has at its entry**: the runtime; `xs` at RDI, its length in
 RSI; the scratch's `k` (RCX) words at RDX, data memory; the ranges `rm` it only reads, data memory;
-`v`, the scratch and `rm` apart, off the stack, none the runtime's; the direction flag clear; `v`'s
+`v`, the scratch and `rm` apart, off the stack, none the runtime's; the calling rule; `v`'s
 end below `2^64`. -/
 def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
     (rm : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop :=

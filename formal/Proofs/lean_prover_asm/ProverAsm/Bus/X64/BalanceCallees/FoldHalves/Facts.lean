@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Heap
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `from_iter<F192>`: memory and the entry state
@@ -121,7 +122,7 @@ theorem it_mapped (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) : Mapped m0.dmem
 /-- **The frame library's precondition** on the result and the iterator. -/
 theorem fpre (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) : FPre rt S σ0 objs m0 := by
   obtain ⟨hrt, hdf, -, hmR, -, -, -, -, -, -, -, ⟨hall, hpw⟩⟩ := pre_parts hpre
-  refine ⟨hdf, hrt, fun o ho => ?_, ?_⟩
+  refine ⟨(by call_rule hdf), hrt, fun o ho => ?_, ?_⟩
   · simp only [objAddrs, objs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
       or_false] at ho
     rcases ho with rfl | rfl

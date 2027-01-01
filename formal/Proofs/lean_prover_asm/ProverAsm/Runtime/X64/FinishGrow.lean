@@ -18,6 +18,7 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.Relabel
 
 /-!
@@ -260,13 +261,13 @@ structure FgArgs (size : Nat) (m : MachineData) : Prop where
   fit : (reg m .r8).toNat ≤ nbOf size m
 
 /-- `finish_grow`'s precondition, for elements of `size` bytes, the runtime at `σ` and `S` bytes of
-stack: DF clear; an alignment (R8) positive and at most `8`, the size (R9), a new block of at least
+stack: the calling rule; an alignment (R8) positive and at most `8`, the size (R9), a new block of at least
 `8` bytes; the old block live; `out`'s 24 bytes data memory, not wrapping, apart from the stack,
 not the runtime's and apart from its GOT slots; the old block apart from the stack and `out`. The
 GOT slots of `malloc` and `realloc` are `RtPre`'s (`GotSlots`, `GotOffStack`). -/
 def FgPre [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8) ∧
+  CallRule m ∧ RtPre rt S σ m ∧ (0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8) ∧
     (reg m .r9).toNat = size ∧
     8 ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
@@ -306,7 +307,7 @@ not `posix_memalign`, and no dangling block). -/
 def FgPreAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) :
     Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8) ∧
+  CallRule m ∧ RtPre rt S σ m ∧ (0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8) ∧
     (reg m .r9).toNat = size ∧
     (reg m .r8).toNat ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧
     NoWrap out 24 ∧ Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
@@ -325,7 +326,7 @@ at least the old one (RSI), so that the old block fits in the new one. -/
 def FgPreQ [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
     (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (0 < al ∧ (reg m .r8).toNat = al) ∧ (reg m .r9).toNat = size ∧
+  CallRule m ∧ RtPre rt S σ m ∧ (0 < al ∧ (reg m .r8).toNat = al) ∧ (reg m .r9).toNat = size ∧
     (8 ≤ nbOf size m ∧ (hdr m).cap.toNat ≤ (reg m .rcx).toNat) ∧ BlocksLive σ m.dmem (old size m) ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧ Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
@@ -357,7 +358,7 @@ theorem FgPreAl.args [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState
 
 /-- `malloc`'s precondition and postcondition, as `MallocSpec` states them. -/
 @[expose] def MallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false
+  RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m
 
 @[expose] def MallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false
@@ -365,7 +366,7 @@ theorem FgPreAl.args [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState
 /-- `realloc`'s precondition and postcondition for the old size `n0`, as `ReallocSpec` states them. -/
 @[expose] def ReallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧ NoWrap (reg m .rdi) n0 ∧
-    (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg m .rsi).toNat ∧ m.df = false
+    (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg m .rsi).toNat ∧ CallRule m
 
 @[expose] def ReallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
   let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
@@ -673,7 +674,7 @@ theorem entry_at (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) (ret : Nat) :
     (lw := gotWords 1 ["malloc", "realloc"]) (ret := ret) (ro := gotRo 1 2) (entry_wf hpre hS ret)
     (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := ret) (k := k)
       (fun _ hl _ hi => (got hpre).1.1.byte hl hi))
-    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions F ret m0) hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions F ret m0) hr).2 i hi |>.2) hpre.1.df
 
 /-! ## Facts across the cuts -/
 
@@ -1163,7 +1164,7 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
     (hcall : callOk2 [] [(.rax, 20)] [] (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])
       4 S' [(0, 0, F)] [] [] = true)
     (hcov : ((fgEntry F ret).dirty ++ [(0, 0, F)] ++ []).all (covered [] (exOf [(.rax, 20)] [])
-      (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])) = true) :
+      (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])) = true) (hF : F % 16 = 0 := by decide) :
     Eventually tr (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
       (fgMid F regs words ret 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2 (rtRel (Rls σ0 size m0))) st1 := by
   have hSF : F ≤ S := by omega
@@ -1211,7 +1212,7 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
       by rw [hrdi1]; exact hl.2.2,
       by rw [hrdi1]; exact old_not_scratch hpre hS hrsp1 (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
       by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
-      hm.df.trans hA.p⟩ hrsp1 hrdi1 hsoF) rfl (σ := [])
+      hpre.1.sub hrsp1 hF (hm.df.trans hA.p)⟩ hrsp1 hrdi1 hsoF) rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
@@ -1261,7 +1262,7 @@ theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
       (fgMid F regs words r 0 [(.rax, .var 20)]) 4 S' [(0, 0, F)] [] [] = true)
     (hcov : ((fgMid F regs words i r []).dirty ++ [(0, 0, F)] ++ []).all
       (covered [] (exOf [(.rax, 20)] []) (fgMid F regs words i r [])
-        (fgMid F regs words r 0 [(.rax, .var 20)])) = true) :
+        (fgMid F regs words r 0 [(.rax, .var 20)])) = true) (hF : F % 16 = 0 := by decide) :
     Eventually tr (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
       (fgMid F regs words r 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2 (rtRel (Rls σ0 size m0))) st1 := by
   have hSF : F ≤ S := by omega
@@ -1286,7 +1287,7 @@ theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     rw [hm.regs .rdi nbytes hrdi]
     exact nbytes_toNat rfl hpre.args hA.fixed hb
   refine Eventually.monoR (At2.callR hA.toRel hm hpc hmal (hPa _ ⟨hPc, by
-      rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ hrsp1) rfl (σ := [])
+      rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hpre.1.sub hrsp1 hF (hm.df.trans hdf)⟩ hrsp1) rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     hcall ?_) fun st2 h => ⟨_, h⟩

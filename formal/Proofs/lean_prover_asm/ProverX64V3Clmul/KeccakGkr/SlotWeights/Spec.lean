@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Seg
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.EqTab
 public import ProverAsm.Model.KeccakGkr.Open.SlotWeights
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_weights` meets its contract
@@ -183,7 +185,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         have hm0 := this _ hsr
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm0
         exact not_isNone_of_isSome hm0 h
-  refine free_call_off (n := 24 * nOf sh c) hfree hpc hpre1 hdf1 hlive (fun i hi hs ↦ ?_)
+  refine free_call_off (n := 24 * nOf sh c) hfree hpc hpre1 (by call_rule hdf1) hlive (fun i hi hs ↦ ?_)
     fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 _ ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
   · -- `eq`'s block is off the entry's stack.
     unfold scratchRet at hs

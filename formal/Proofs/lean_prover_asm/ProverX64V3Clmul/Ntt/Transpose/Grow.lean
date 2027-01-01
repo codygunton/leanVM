@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Regrow
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -38,9 +39,10 @@ def PG [Kraken.Labels] (x : Ctx) (j : Nat) (l : BitVec 64 × Nat) (g : Nat → B
   TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g j).toNat) ∧
     RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2
 
-/-- **The step relation `C` has the closure's bytes and the lines `l`.** -/
+/-- **The step relation `C` has the closure's bytes and the lines `l`**, and RSP is `8` modulo `16` at the entry, as the calls need. -/
 structure LineIn [Host] (C : X64.Conf) (x : Ctx) (l : BitVec 64 × Nat) : Prop extends BodyIn C x where
   ln : ∀ q, InRange (lineBlock l).1 (lineBlock l).2 q → C.Rd q ∧ C.Wr q
+  al : (rspOf x.m0).toNat % 16 = 8
 
 end
 
@@ -129,13 +131,29 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
-/-- The machine's steps have every byte. -/
-theorem LineIn.all {l : BitVec 64 × Nat} : LineIn X64.Conf.all x l :=
-  { BodyIn.all with ln := fun _ _ ↦ ⟨trivial, trivial⟩ }
+/-- **The closure writes no fixed byte of the C library** in its stack, its cell and its lines: none of them is the runtime's. -/
+theorem LineIn.fix (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) {d : MachineData} {l : BitVec 64 × Nat} {len f : Nat}
+    (hIn : RtIn x d l len f) : LineIn (X64.Conf.fix x.rt) x l := by
+  obtain ⟨σ, hrt, -, -, hR⟩ := hIn
+  have h0 := hx.tlsT
+  refine { rd := fun _ _ ↦ trivial, wr := fun q h b hb ↦ ?_, ln := fun q h ↦ ⟨trivial, fun b hb ↦ ?_⟩, al := h16 }
+  · rcases h with h | h
+    · exact hx.stackNotOwn h (hb _ _ hx.rtPre.2.1).1
+    · exact ((hR.1 0 h0).2.2 q h).1 (hb _ _ hrt.1).1
+  · have hl := (hR.1 0 h0).1
+    rw [lines0_zero] at hl
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange h
+    exact hrt.2.1.1 _ (hl (by unfold lineBlock at hi; exact Nat.pos_of_ne_zero fun h ↦ by simp [h] at hi)) i hi (hb _ _ hrt.1).1
+
+/-- **A run that keeps the C library's fixed bytes is one of the machine**, from a memory with the runtime's invariant. -/
+theorem RtIn.run {P : MachineState → Prop} {st : MachineState} {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x st.data l len f)
+    (h : Eventually (X64.Conf.fix x.rt).tr P st) : Eventually (step1 Host.exe) P st := by
+  obtain ⟨σ, hrt, -⟩ := hIn
+  exact (X64.Conf.fix_run h (.of_inv hrt.1 fun _ h ↦ h.elim)).monoR fun _ h ↦ h.1
 
 /-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
 grown, or to a stop. -/
-theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
+theorem c98_c379 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hres : ReserveLinesSpec x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel))
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
@@ -195,7 +213,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
         (by omega) hp)
   have hcellb : ∀ p, InRange (x.cell + 8#64) 16 p → InRange x.cell scratchCellBytes p := fun p h ↦ cell8_sub hcnw h
   have hpre : ReservePreFor lineBytes lineBytes true x.rt x.S σ1 (hdrOf l) st1.data := by
-    refine ⟨hm.df.trans hdf, RtPre.mono (hx.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (by omega), ⟨?_, ?_⟩,
+    refine ⟨.of_sub h16 hrsp1 (by decide) (hm.df.trans hdf), RtPre.mono (hx.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (by omega), ⟨?_, ?_⟩,
       ?_, ?_, fun _ ↦ ⟨?_, ?_⟩, ?_, fun p hp ↦ ?_, fun s hs' i hi hin ↦ ?_⟩
     · rw [hrdi, show (hdrOf l).cap.toNat = l.2 from by
         show (BitVec.ofNat 64 l.2).toNat = l.2; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl64]]
