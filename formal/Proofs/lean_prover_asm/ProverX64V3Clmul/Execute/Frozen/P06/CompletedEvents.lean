@@ -46,7 +46,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top
 
 @[expose] public section
 
-/-- **The frozen text** (`eb503720c4`), word for word. -/
+/-- **The frozen text** (`eb503720c4`), word for word.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
     (rt : Runtime) (libcStack workerStack : Nat)
     (tls cell : BitVec 64) (off : Nat) : Prop :=
@@ -384,7 +385,7 @@ theorem frozen_completedEvents_of
   refine ⟨fun K S k hK hS hk σ plan prog x es stop bl tb b m r ks hw entry hpre ↦ ?_, fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ↦ ?_,
     fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ↦ ?_⟩
   · by_cases hin : WalkMem.WalkIn stop x
-    · exact walkClause hRC hal' hal hpin hdk K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre
+    · exact walkClause hRC hal' hal hpin K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre
     · exact h_walkIn K S k hK hS hk σ plan prog x es stop bl tb b m r ks hw entry hpre hin
   · have key {X : SegRun.Top.Ctx → WalkState GPow → MachineState → Prop} (h : LaunchGap rt libcStack tls X) (hX : X c s entry) :=
       h c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 hX

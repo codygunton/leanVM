@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.PoolEntry.PlacementStatement
 public import ProverAsm.Layout.TableFill.Job
+public import ProverAsm.Bus.X64.Sort.Stop
 import ProverX64V3Clmul.Shim.PoolEntry.Placement
 
 /-!
@@ -37,13 +38,14 @@ theorem fill_use_mapped [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} 
 
 /-- **A fill keeps the pool's placement.** -/
 theorem fillS_placed [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat} {v : Kraken.Label} {kind : ProverAsm.Model.Witness.Tables.TableKind}
-    (h : FillClauseAt rt S cell tb off v kind AtStop) (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (a : ProverAsm.Contract.Layout.FillArgs) (ho : sc.off = off) :
-    SpecOrStop (Kraken.label! v)
+    {Stp : MachineState → Prop} (h : FillClauseAt rt S cell tb off v kind Stp) (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (a : ProverAsm.Contract.Layout.FillArgs) (ho : sc.off = off)
+    (hst : ProverAsm.Contract.Layout.FillStop a.trace a.prog Stp) (hok : StopsOk Stp) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! v)
       (fun m ↦ ProverAsm.Layout.TableFill.Entry ⟨rt, S, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩ ∧ PoolPlacement σ T p wp cell sc m.dmem)
       (fun m m' ↦ FillPost ⟨rt, S, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩ m' ∧
         ∀ σ' lines, DispatchRt rt σ σ' p wp cell T sc [] lines m m' → PoolPlacement σ' T p wp cell { sc with lines := lines } m'.dmem) := by
   rintro m ⟨hE, hP⟩
-  refine (h σ T p wp sc a ho inferInstance stopsOk_atStop m hE).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hF⟩ ↦ ⟨h1, h2, ?_⟩
+  refine (h σ T p wp sc a ho hst hok m hE).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hF⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hb, -⟩ := id hF
   refine ⟨hF, fun σ' lines hd ↦ p05_preservePlacement rt cell σ σ' T p wp sc [] lines m st.data hP hd (fun q hq ↦ ?_) hb⟩
   have hn : ¬ InRegions ([] : List (BitVec 64 × Nat)) q := fun ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil
@@ -59,9 +61,10 @@ section
 variable [Host] {rt : Runtime} {Sf : Nat} {cell tb : BitVec 64} {off : Nat}
 
 /-- **The return of `P05TableFillReturn`, from `Entry` and the fill's contract.** -/
-theorem fillReturn_of_clause {v : Kraken.Label} {kind : ProverAsm.Model.Witness.Tables.TableKind} (hf : FillClauseAt rt Sf cell tb off v kind AtStop)
-    (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (a : ProverAsm.Contract.Layout.FillArgs) (hoff : sc.off = off) :
-    SpecOrStop (Kraken.label! v)
+theorem fillReturn_of_clause {v : Kraken.Label} {kind : ProverAsm.Model.Witness.Tables.TableKind} {Stp : MachineState → Prop} (hf : FillClauseAt rt Sf cell tb off v kind Stp)
+    (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (a : ProverAsm.Contract.Layout.FillArgs) (hoff : sc.off = off)
+    (hst : ProverAsm.Contract.Layout.FillStop a.trace a.prog Stp) (hok : StopsOk Stp) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! v)
       (fun m ↦ ProverAsm.Layout.TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩ ∧ PoolPlacement σ T p wp cell sc m.dmem)
       (fun m m' =>
         let ctx := reg m .rsi
@@ -76,7 +79,7 @@ theorem fillReturn_of_clause {v : Kraken.Label} {kind : ProverAsm.Model.Witness.
           ∀ i (h : i < a.windows.length), a.windows[i].2 = a.height →
             ProverAsm.Statement.Commit.KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList) := by
   rintro m ⟨hE, hP⟩
-  refine (fillS_placed hf σ T p wp sc a hoff m ⟨hE, hP⟩).mono
+  refine (fillS_placed hf σ T p wp sc a hoff hst hok m ⟨hE, hP⟩).mono
     fun st hst ↦ hst.imp_left fun ⟨k1, k2, hF, hP'⟩ ↦ ⟨k1, k2, ?_⟩
   obtain ⟨σ1, l1, hd1, -, -, -, hit, hu, hw, hg, -, -, -⟩ := hF
   exact ⟨σ1, l1, ⟨hd1.1, hd1.2.1, hd1.2.2.1, fun q hq ↦ hd1.2.2.2 q fun hx ↦ hq (hx.imp_right fun hx ↦ hx.elim .inl fun hx ↦ .inr (.inl hx))⟩, hP' σ1 l1 hd1.1, hit, hg, hu, hw⟩

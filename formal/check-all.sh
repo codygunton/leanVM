@@ -530,6 +530,8 @@ lean_prover_asm() {
   step "lean_prover_asm: the claims' stack and the worker's chain from the pinned assembly (claim-stack-gen.py)"
   python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py ||
     fail "lean_prover_asm: ProverAsm/Runtime/X64/Spawn/ClaimStackData.lean is not written (claim-stack-gen.py)"
+  step "lean_prover_asm: the list of the real-run rows (rows-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/rows-gen.py || fail "lean_prover_asm: RealRun/Rows.lean is not written (rows-gen.py)"
   rescan Proofs/lean_prover_asm
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
@@ -563,6 +565,8 @@ lean_prover_asm() {
   step "lean_prover_asm: the claims' stack and the worker's chain that were built are the script's (claim-stack-gen.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py --check ||
     fail "lean_prover_asm: a module that was built is not the script's (claim-stack-gen.py --check)"
+  step "lean_prover_asm: the list of the real-run rows has each row (rows-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/rows-gen.py --check || fail "lean_prover_asm: a real-run row is not in the list (rows-gen.py --check)"
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"

@@ -18,7 +18,7 @@ import ProverAsm.Runtime.Mono
 - `whir_prologue`: the first 9 instructions set RSP `7816` lower and write only the frame;
 - **`whir_frame_from_entry`**: at each place that the function's own run (`OwnRun`) comes to, RSP is `7816` below the entry's, the direction flag is clear, and the stack is mapped and not the runtime's. So `Frame` and the alignment at `4636` hold;
 - `whir_to_standard_call`: the registers and the memory at the call of `standard` at `4654`;
-- **`whir_site_shift_from_entry`**: the site. Its premises are the entry's (`WhirEntry`), `StandardSpec`, and that R10 is at least 2 at `4636` (the table's dimension is R10's logarithm, and `StandardPre` asks for at least 1).
+- **`whir_site_shift_from_entry`**: the site. Its premises are the entry's (`WhirEntry`), `standard`'s contract, and that R10 is at least 2 at `4636` (the table's dimension is R10's logarithm, and `StandardPre` asks for at least 1).
 - `whir_to_retained_call`, **`whir_retained_standard_cut`**: the other call of `standard`, at `2499`, `ligero_commit_ext`'s table that `LigeroWitness` keeps (the retained constructor). From `2496` with the dimension RAX + R14 between `1` and `63`, `standard` returns at `2500` with `StandardPost`, or the machine stops; `StandardPre` again from the entry.
 
 **What the run itself says** (`WhirRun`): no own step writes the runtime's memory, its GOT slots or `standard`'s tables, and each callee returns with `CallOk`. These are facts of the execution. The function's proof has to give them, and nothing here does.
@@ -428,15 +428,15 @@ theorem whir_to_retained_call (hp : Placed code k) (hf : Frame st.data 2880) (hp
           omega }, trivial⟩
 
 /-- **The first site, from the function's entry.** In each execution `t` that is at the function's entry at the place `i`, there is a place `p`, the end of the prologue, such that from each place `n` at directive `4636` to which the
-function's own run comes from `p` (`WhirRun`), the machine comes to one of the exits, a stop entry, the panic of a shift by `63`, or the call of `__rust_alloc_zeroed` with alignment `1` and its request. The premises on the frame, on
+function's own run comes from `p` (`WhirRun`), the machine comes to one of the exits, a stop in `standard`, the panic of a shift by `63`, or the call of `__rust_alloc_zeroed` with alignment `1` and its request. The premises on the frame, on
 RSP and of `StandardPre` are the entry's (`WhirEntry`). `hr10`: at `4636`, R10 is at least 2. -/
-theorem whir_site_shift_from_entry (hspec : StandardSpec rt S) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel)
+theorem whir_site_shift_from_entry {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel)
     (he : WhirEntry rt S σ₀ (t i).data) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ → (t n).pc = Host.addrOf (k + 4636) →
       2 ≤ (reg (t n).data .r10).toNat →
       Eventually (step1 Host.exe) (fun st' ↦
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
-        st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
+        st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AllocStopIf q st' ∨
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨
         st'.pc = Kraken.label! rustAllocLabel ∨
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
@@ -497,19 +497,19 @@ theorem whir_site_shift_from_entry (hspec : StandardSpec rt S) (hp : Placed code
 /-- **The retained constructor's cut**: `ligero_commit_ext`'s `AdditiveNttF64::standard(log_msg_cols + log_inv_rate)`,
 inlined at directive `2499`, whose table `LigeroWitness` keeps for the opening. In each execution `t` at the function's
 entry at the place `i`, there is a place `p`, the end of the prologue, such that from each place `n` at directive `2496`
-to which the function's own run comes from `p` (`WhirRun`), the machine stops at a stop entry, or comes back to `2500`
+to which the function's own run comes from `p` (`WhirRun`), the machine stops in `standard`, or comes back to `2500`
 with RSP as at `2496` and `standard`'s return (`StandardPost`) from the call's state `m1`: the table of
 `standard(RAX + R14)` at the frame's slot `1504(%rsp)`, its buffers fresh heap blocks.
 
 `StandardPre` at the call is derived from the entry (`WhirEntry`), as `whir_site_shift_from_entry` does at `4654`.
 Open: the dimension RAX + R14 at `2496` between `1` and `63` (`hd1`, `hd63`), and the run (`WhirRun`) up to `2496`, which
 the function's proof has to give. -/
-theorem whir_retained_standard_cut (hspec : StandardSpec rt S) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t)
+theorem whir_retained_standard_cut {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t)
     {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (he : WhirEntry rt S σ₀ (t i).data) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ →
       (t n).pc = Host.addrOf (k + 2496) →
       1 ≤ (reg (t n).data .rax + reg (t n).data .r14).toNat → (reg (t n).data .rax + reg (t n).data .r14).toNat ≤ 63 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ m1 : MachineData,
+      Eventually (step1 Host.exe) (fun st' ↦ AllocStopIf q st' ∨ ∃ m1 : MachineData,
         st'.pc = Host.addrOf (k + 2500) ∧ rspOf st'.data = rspOf (t n).data ∧
         reg m1 .rdi = rspOf (t n).data + BitVec.ofNat 64 1504 ∧
         StandardPost rt S σ (reg (t n).data .rax + reg (t n).data .r14).toNat m1 st'.data) (t n) := by

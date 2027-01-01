@@ -612,6 +612,12 @@ theorem commit_end_two {rt : Runtime} (hrt : RtAt rt σP (dP3 G C)) (hF : HostFa
     rw [e]
     exact h
 
+/-- The rate at the start is at most `4`: it is `1`. -/
+theorem commitRate_two : proveCommitLoc.rate (mC G C) ≤ 4 := by
+  have h : frameWord (mC G C) 136 = 1 := word_commit (hold_commit 1 (by decide))
+  show frameWord (mC G C) 136 ≤ 4
+  omega
+
 /-- **The sizes at the start**: 1024 words, `log_n` 16, one lane block. -/
 theorem commitSizes_two : ProverAsm.Contract.Prove.CommitSizes (zs 1024) (mC G C) := by
   have h1 : frameWord (mC G C) 1840 = 1024 := word_commit (k := 1840) (v := 1024) (hold_commit 4 (by decide))

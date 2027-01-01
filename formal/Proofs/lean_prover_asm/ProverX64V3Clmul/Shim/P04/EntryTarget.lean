@@ -2,11 +2,10 @@ import ProverX64V3Clmul.Shim.P04.Entry
 import ProverAsm.Heavy
 
 /-!
-# P.04 (entry): the fixed text against the landed one
+# P.04 (entry): the statement and the theorem that proves it
 
-`p04_entry` is the fixed text of the row, word for word; `Entry` and `ShimCall` in it are the landed definitions, which
-have the fixed text's words. It is `Wave0.Runtime.P04Entry` by definition (`p04_entry_eq`), so the landed theorem proves
-it (`p04_entry_holds`).
+`p04_entry` is the statement `Wave0.Runtime.P04Entry`, written out but for `Entry` and `ShimCall`. It is that statement by
+definition (`p04_entry_eq`), so its theorem proves it (`p04_entry_holds`).
 -/
 
 namespace Deployment.P04.Target

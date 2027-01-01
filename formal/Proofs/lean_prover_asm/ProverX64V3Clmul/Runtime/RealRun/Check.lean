@@ -79,6 +79,8 @@ structure Row where
   premises : List Premise
   /-- The catalog's work IDs that the row is for; empty: `id`. -/
   work : List String := []
+  /-- The traces that the row is judged on; empty: the standard ones. For a theorem on a state that no standard trace has (a second call in one process). -/
+  traces : List String := []
 
 /-- A premise that a run cannot decide (a contract over all states, a fact of no state). -/
 def Premise.notChecked (name reason : String) : Premise := { name, check := fun _ ↦ (.notChecked reason, "") }
@@ -158,9 +160,9 @@ def Premise.openReason (p : Premise) : Option String :=
   | .notChecked why => if why == noHost then none else some why
   | _ => none
 
-/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, and the reason if no run decides it. -/
+/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, the reason if no run decides it, and the row's own traces. -/
 def Row.keys (r : Row) : List String :=
-  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD ""].map tsvField)
+  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD "", ",".intercalate r.traces].map tsvField)
 
 /-- A stop request as the recorder reads it: one JSON object. -/
 def StopReq.json (q : StopReq) : String :=

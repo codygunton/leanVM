@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFolds
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure0
 open ProverX64V3Clmul.BitFold (inRange_of_lt)
-open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 add_off apart_of_off ofNat_inj)
+open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 add_off apart_of_off ofNat_inj rest_ok)
 
 @[expose] public section
 
@@ -103,8 +103,6 @@ end
 
 sym_walk w84 := run code jt [90, 106, 171] 84 frS
 sym_walk w90 := run code jt [106, 195, 199] 90 s90
-sym_walk x195 := run code jt [] 195 frS
-sym_walk x199 := run code jt [] 199 frS
 
 public section
 
@@ -140,6 +138,23 @@ omit [Kraken.Labels] in
 theorem shl6 (n : Nat) : BitVec.ofNat 64 n <<< 6 = BitVec.ofNat 64 (64 * n) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  omega
+
+omit [Kraken.Labels] in
+/-- **The checks of a slot's chunk pass** for a slot whose 64 weights are among the `n`: `a` the weights' length, `b` the slot. -/
+theorem chunk_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
+    (h : 64 * s + 64 ≤ n) (hn : n < 2 ^ 64) : (SBool.cmp .ult .W64 a (.bin .shl .W64 b (.lit 6))).eval env = false ∧
+      (SBool.or (.cmp .ult .W64 (.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))) (.lit 63))
+        (.cmp .eq .W64 (.bin .sub .W64 a (.bin .shl .W64 b (.lit 6))) (.lit 63))).eval env = false := by
+  have e1 : (Sym.bin .shl .W64 b (.lit 6)).eval env = BitVec.ofNat 64 (64 * s) := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hb, NativeRustcX64.Sym.shiftCount_lit .W64 6 (by decide)]
+    exact shl6 s
+  exact rest_ok ha e1 (by omega) hn (by decide)
+
+/-- The weights' length is a word. -/
+theorem wt_lt (hx : x.Ok) : x.y.wt.size < 2 ^ 64 := by
+  have := hx.lay.wt.1
+  unfold NoWrap at this
   omega
 
 /-- Element `i` of the row is a region that the claim only reads. -/
@@ -217,7 +232,7 @@ theorem winsFr (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h : Fm x
 
 /-- **The next slot's chunk.** -/
 theorem slot_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : MachineState} (h : Lp x k 90 bs0 d0 t V j i (i / 64) st) (hz : i % 64 = 0)
-    (hlt : i < 64 * x.y.m t) (hr8 : reg st.data .r8 = x.y.nxt t (i / 64)) : Eventually (x.w.tr bs) (fun s ↦ x.stp s ∨ AtEl x k bs0 d0 t V j i s) st := by
+    (hlt : i < 64 * x.y.m t) (hr8 : reg st.data .r8 = x.y.nxt t (i / 64)) : Eventually (x.w.tr bs) (AtEl x k bs0 d0 t V j i) st := by
   have hc : i / 64 < x.y.m t := by omega
   obtain ⟨s1, s2⟩ := hx.lay.slots t ht
   obtain ⟨s3, s4⟩ := s2 (i / 64) hc
@@ -235,20 +250,18 @@ theorem slot_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st 
   have l1 : (Sym.load 1 0 8).eval E = BitVec.ofNat 64 (x.y.slot t (i / 64)) := by
     subst hE; exact ld rfl (at0 (s3.of_agree fun u hu ↦ h.mem.fix _ (.inl (s4 u hu))))
   have l2 : (Sym.load 2 0 8).eval E = x.y.wp := by subst hE; exact ldW rfl (hx.word h.mem (a := x.y.wa) (v := x.y.wp.toNat) (n := 16) (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
+  have l4 : (Sym.load 2 8 8).eval E = BitVec.ofNat 64 x.y.wt.size := by
+    subst hE; exact ld rfl (hx.word h.mem (a := x.y.wa) (v := x.y.wt.size) (n := 16) (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
+  obtain ⟨ck1, ck2⟩ := chunk_ok l4 l1 hfit (wt_lt hx)
   have l3 : (Sym.load 0 88 8).eval E = x.y.wa := by subst hE; exact h.mem.load (by simp [taskL])
   have hm : Match E s90 st.data := by
     have a1 : (Sym.load 0 88 8).eval E = E.base 2 + BitVec.ofInt 64 0 := l3.trans (by subst hE; exact (ptr0 _).symm)
     subst hE
     exact match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨frame_known h.rsp, hr8.trans (ptr0 _).symm, trivial⟩ trivial trivial ⟨a1, trivial⟩
-  have pan : ∀ {S : SState} {s : MachineState} {p : Nat}, Match E S s.data → writesWithin S [] = true → S.reg .rsp = some (.ptr 0 8) → s.pc = Host.addrOf (k + p) →
-      At x k p [] s := fun h1 hl hs h3 ↦ by
-    subst hE
-    exact ⟨h3, h1.regs .rsp _ hs, h1.df.trans h.df, h.mem.walk hx W h1 hl (fun _ h ↦ absurd h List.not_mem_nil) rfl fun _ h ↦ absurd h List.not_mem_nil⟩
   refine W.walk hp w90 (ret := 0) h.pc (hE ▸ hm) ⟨trivial, trivial, trivial, trivial⟩ ?_
   rw [hE]
-  refine ⟨fun s ⟨h1, _, h3⟩ ↦ Eventually.monoR (panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) h3) x195 (by simp [stopEntries])) fun _ ↦ .inl,
-    fun s ⟨h1, _, h3⟩ ↦ Eventually.monoR (panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) h3) x199 (by simp [stopEntries])) fun _ ↦ .inl,
-    fun s ⟨h1, _, h3⟩ ↦ .done _ (.inr ?_), trivial⟩
+  refine ⟨fun s ⟨_, c1, _⟩ ↦ absurd (ck1.symm.trans c1.1) Bool.false_ne_true, fun s ⟨_, c1, _⟩ ↦ absurd (ck2.symm.trans c1.1) Bool.false_ne_true,
+    fun s ⟨h1, _, h3⟩ ↦ .done _ ?_, trivial⟩
   have ech : ∀ z, x.y.wp + (BitVec.ofNat 64 (x.y.slot t (i / 64)) <<< 6 + BitVec.ofNat 64 (x.y.slot t (i / 64)) <<< 6 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 +
       BitVec.ofNat 64 (24 * z) = x.y.chA t (i / 64) z := fun z ↦ by
     rw [shl6, tri8, add_off]; unfold Lay.chA; congr 2; omega
@@ -289,7 +302,7 @@ theorem slot_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st 
 
 /-- **The head of the loop**: the row is complete, or the next element is in the current chunk or in the next slot's. -/
 theorem push_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : MachineState} (h : AtPush x k bs0 d0 t V j i st) :
-    Eventually (x.w.tr bs) (fun s ↦ x.stp s ∨ (i = 64 * x.y.m t ∧ AtFull x k bs0 d0 t V j s) ∨ (i < 64 * x.y.m t ∧ AtEl x k bs0 d0 t V j i s)) st := by
+    Eventually (x.w.tr bs) (fun s ↦ (i = 64 * x.y.m t ∧ AtFull x k bs0 d0 t V j s) ∨ (i < 64 * x.y.m t ∧ AtEl x k bs0 d0 t V j i s)) st := by
   have L := h.lp
   have i1 := L.i1
   have ile := L.ile
@@ -305,7 +318,7 @@ theorem push_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st 
       have := c1.1
       simp only [SBool.eval, e14, edx, e, CmpOp.apply] at this
       simp at this
-    refine .done _ (.inr (.inr ⟨by omega, ?_, ?_⟩))
+    refine .done _ (.inr ⟨by omega, ?_, ?_⟩)
     · rw [show i / 64 = (i - 1) / 64 by omega]
       exact L.walk hx W h1 h3 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     · refine ((h1.regs .r14 (.reg .r14) (by decide +kernel)).trans h.r14).trans ?_
@@ -321,7 +334,7 @@ theorem push_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st 
       simp only [SBool.eval, e24, e9, CmpOp.apply, low_W64, beq_iff_eq] at this
       exact nxt_inj hx ht (Nat.succ_pos _) (by omega) hc (Nat.le_refl _) this
     have ei : i = 64 * x.y.m t := by omega
-    refine .done _ (.inr (.inl ⟨ei, ?_⟩))
+    refine .done _ (.inl ⟨ei, ?_⟩)
     have L' := L.walk hx W h1 h3 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     exact {
       pc := L'.pc, rsp := L'.rsp, df := L'.df, mem := L'.mem.sub fun _ h ↦ List.mem_cons_of_mem _ h, vk := ei ▸ L'.vk, rbx := ei ▸ L'.rbx, r13 := L'.r13,
@@ -341,7 +354,7 @@ theorem push_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st 
     have hlt : i < 64 * x.y.m t := by omega
     clear h1 c1 h3 e14 edx e24 e9 W
     rw [← ei] at L'
-    exact Eventually.monoR (slot_step hx hp ht L' (by omega) hlt r8) fun _ h ↦ h.imp_right fun h ↦ .inr ⟨hlt, h⟩
+    exact Eventually.monoR (slot_step hx hp ht L' (by omega) hlt r8) fun _ h ↦ .inr ⟨hlt, h⟩
 
 end
 

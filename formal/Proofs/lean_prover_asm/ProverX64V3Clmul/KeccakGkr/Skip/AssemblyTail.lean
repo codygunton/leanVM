@@ -35,7 +35,8 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F : BitVec 64} {start stopN : Nat}
     {mst : SkipBlock × (ℕ → ℕ → BitVec 64)} {m : MachineData}
-    (hlay : LayerSpec S' A.wit WitInv WitFp Wt.written blocks) (hwfr : WitFrame WitInv WitFp)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' A.wit WitInv WitFp Has blocks)
+    (hhas : ∀ s < (Wt.rounds step).length, ∀ g < Wt.written, Has ((Wt.rounds step).getD s 0) g) (hwfr : WitFrame WitInv WitFp)
     (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop}
     (h0 : RtPre rt S σ0 m0) {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b43Offset)) (hrsp : rspOf st.data = F)
@@ -56,7 +57,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hbM : Mapped st.data.dmem A.box 30112) (hbufM : Mapped st.data.dmem A.buf 3640)
     (hstart : start < stopN) (hstopN : stopN ≤ (Wt.rounds step).length * Wt.written)
     (hstop64 : stopN < 2 ^ 64)
-    (hrows : ∀ t < stopN, 2 * taskRow Wt.written Wt.shape.nBlocks t + 1 < 2 ^ 64)
+    (hrows : ∀ t < stopN, 2 * taskRow Wt.written Wt.shape.nBlocks t + 1 < nG)
     (hmw : mst.1.weights = ws) (htot : ∀ i < 65, TotAt st.data.dmem A.buf i (mst.2 i))
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 start) (hr12 : reg st.data .r12 = A.slot)
     (hr13 : reg st.data .r13 = A.fc) (hdf : st.data.df = false)
@@ -67,7 +68,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hpush : ∀ p, InRange (rspOf m - 48#64) 56 p → ¬ σ.own p ∧ ¬ scratchRet m0 S p ∧
       ¬ InRange A.box 30016 p ∧ ¬ InRange A.buf 3640 p)
     (hpushM : Mapped st.data.dmem (rspOf m - 48#64) 56) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)
@@ -129,7 +130,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     · rw [hFwin (c := 3680) (by decide) (by decide)] at h; omega
   have hr12' := hreg0 .r12 (by decide) (by decide)
   have hr13' := hreg0 .r13 (by decide) (by decide)
-  refine (claim_loop hp hms hlay hwfr hstg h0 hf0 hj hS hfr hfrN hal hE0 hw hFp hbx hbW hcB
+  refine (claim_loop hp hms hlay hhas hwfr hstg h0 hf0 hj hS hfr hfrN hal hE0 hw hFp hbx hbW hcB
     hbb hbAl hbG hbufG (fun i hi ↦ hk0 _ (hbM i hi)) (fun i hi ↦ hk0 _ (hbufM i hi)) hstopN hstop64
     hrows (stopN - start - 1) start s0 mst (by omega) hmw hpc0 hrsp0
     (by rw [hreg0 .rdi (by decide) (by decide), hrdi]) (by rw [hr12', hr12])
@@ -138,8 +139,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (fun i hi t ht ↦ (htot i hi t ht).of_agree fun y hy ↦ hso0' _ (hbx' (.inr
       (inRange_off (by omega) (by decide)))))
     (by rw [← hr13]; exact hfc0) hF248 (by rw [← hr12]; exact hs0) hmask0).bind fun s1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hrbp1, hdf1, hF1, htot1⟩
-  · exact .done _ (.inl h1)
+  obtain ⟨hpc1, hrsp1, hrbp1, hdf1, hF1, htot1⟩ := h1
   rw [show stopN - start - 1 + 1 = stopN - start by omega] at htot1
   -- The return: the pushes and the return address kept.
   have hF01 := hF0.trans hF1
@@ -169,7 +169,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
   have hM1 : Mapped s1.data.dmem (rspOf m - 48#64) 56 := fun i hi ↦
     hF01.kept_at (hpushM i hi) (hpush _ (inRange_add (by decide) hi)).1 (by simp)
   refine (epilogue_run hp hst hpc1 hrbp1 hsv1 hM1 hret1).mono
-    fun s2 ⟨hpc2, hrsp2, hd2, hcs2, hdf2⟩ ↦ .inr ⟨hpc2, hrsp2, hcs2, hdf2.trans hdf1, ?_,
+    fun s2 ⟨hpc2, hrsp2, hd2, hcs2, hdf2⟩ ↦ ⟨hpc2, hrsp2, hcs2, hdf2.trans hdf1, ?_,
       fun i hi t ht ↦ (htot1 i hi t ht).of_agree fun _ _ ↦ by rw [hd2]⟩
   · refine (hF01.congr hd2).mono (fun p h ↦ ?_) fun _ h ↦ h.elim id id
     rcases h with h | h

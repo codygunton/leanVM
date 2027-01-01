@@ -9,9 +9,9 @@ public meta import ProverX64V3Clmul.KeccakGkr.Skip.InitExec
 After the three weight vectors (`b7` to `b34`), Closure1 builds the `SkipBlock` in its frame and
 moves it to the heap (`b35` to `b42`): the third vector's header at `536` past RSP, the three
 headers at `33760`, the rest of the block (`30016` bytes from `3744`) zeroed by `memset` (`b35`);
-`posix_memalign(536(%rsp), 32, 30112)` (`b36`), whose failure or null block panics (`b37`, `b38`,
+`posix_memalign(536(%rsp), 32, 30112)` (`b36`), whose failure or null block stops (`b37`, `b38`,
 to `handle_alloc_error`, `b160`); `memcpy` of the block into it (`b39`); `calloc(3640, 1)` for the
-totals (`b40`), whose null result panics (`b41`, to `handle_error`, `b170`); the slot's four words
+totals (`b40`), whose null result stops (`b41`, to `handle_error`, `b170`); the slot's four words
 and the claim's test (`b42`).
 
 Region 0 is the frame, `8` below RSP (as in `EntryExec`). `b35`'s aligned store at `33760` past RSP
@@ -99,6 +99,8 @@ theorem p160_out : p160.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_a
     p160.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 theorem p170_out : p170.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" ∧
     p170.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+/-- `handle_error` with the layout's alignment in RDI. -/
+theorem p170_rdi : p170.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 end
 

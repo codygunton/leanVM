@@ -4,10 +4,10 @@ import ProverX64V3Clmul.Shim.C12.ReadyDispatch
 import ProverAsm.Heavy
 
 /-!
-# C12.10: the fixed text against the landed one
+# C12.10: the statement and the theorem that proves it
 
-`Deployment.C12.Target.<name>` is the fixed text of `drafts/targets/C12.10.lean`, word for word, under its file's imports and
-opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
+`Deployment.C12.Target.<name>` is the statement `ProverFVDraft.Runtime.<name>`, written out. It is that statement by definition
+(`<name>_eq`), so its theorem proves it (`<name>_holds`).
 -/
 
 namespace Deployment.C12.Target

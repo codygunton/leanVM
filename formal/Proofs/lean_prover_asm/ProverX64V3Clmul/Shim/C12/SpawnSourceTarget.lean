@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why a thread was not made
 
-`spawnBranchSource` is the corrected text; `spawnTurn_ends` proves it.
+`spawnBranchSource` is the statement that `spawnTurn_ends` proves.
 -/
 
 namespace Deployment.C12.Target
@@ -20,14 +20,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.
 (directive `700`) it has the second call of `pthread_attr_setstacksize`, with the size rounded up to a page, that returned an error (`ThreadRefused`). The other ends are a failed allocation, a failed assertion on the thread's attributes with its refused call, used
 up thread ids, and an end of the new thread's start in `W` (`KnownEnd`). Or no run from `s0` comes to the end.
 
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
+**The cause is a call on a possible run from `s0` to the stop.** A trace of the program's own steps can not show it: the C library is outside the program, so such a trace stays at the entry of the call and never has its return (`not_observedGotReturn`).
 
-**Reason.** The first text concludes that the trace of steps has a call of the C library with its return. The library is outside the program, so such a trace stays at the entry of the call (`not_observedGotReturn`). The text would say that no run comes to these two stops.
+**Premises.** The contracts of the C library. The answer of `sysconf`, a power of two, is one of them (`SpawnLibc`, in `SpawnExternal`).
 
-**Weaker**: the contracts of the C library are premises; the answer of `sysconf`, a power of two, is one of them (`SpawnLibc`, in `SpawnExternal`). The cause is a call on a possible run from `s0` to the stop. It is not said that the first refusal was `EINVAL`, nor that
-the two calls have the same attributes, nor what the error is.
-
-**Stronger**: each end of the turn has a name, and a stop at an assertion on the attributes has its cause too. -/
+**Not said:** that the first refusal was `EINVAL`, that the two calls have the same attributes, or what the error is. -/
 def spawnBranchSource : Prop :=
   ∀ [Host] {k : Nat} {s0 : MachineState} {W : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Sc S0 : Nat} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat},
     LoopPlaced k → SpawnExternal rt Sc S0 off A K Sw lib W → S0 + 400 ≤ Sc → 416 ≤ Sc →

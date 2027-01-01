@@ -113,27 +113,17 @@ omit [Host] in
 theorem ofInt_lit (n : Nat) : BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
   BitVec.ofInt_natCast 64 n
 
-/-- **A call of `keccak_f`** from `cA` or `cK` on the state at frame offset `136` reaches `cK`. -/
-theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
-    (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {c : Cut2} (hc0 : c.rs = rs0) (hcd : c.dirty = [(0, 0, 608)]) (hcl : c.labels = labs0)
+/-- **At a call of `keccak_f`** from `cA` or `cK` on the state at frame offset `136`: its precondition and its argument. -/
+theorem keccak_at (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
+    {c : Cut2} (hc0 : c.rs = rs0) (hcd : c.dirty = [(0, 0, 608)])
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own)) {S1 : SState} {st1 : MachineState}
     (hm : Match (c.envAt k g st.data) S1 st1.data)
-    (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call ProverAsm.Statement.Keccak.keccakFSym 83))
     (hrsp : S1.reg .rsp = some (.ptr 0 0)) (hrdi : S1.reg .rdi = some (.ptr 0 136))
-    (hlim : writesWithin S1 [(0, 0, 608)] = true) {σ : List (Nat × Sym)}
-    (hok : callOk2 σ [] [] c cK 6 S1 [(0, 0, 608)] [(0, 136, 336)] [] = true)
-    (hcov : (c.dirty ++ [(0, 0, 608)] ++ [(0, 136, 336)]).all (covered σ (exOf [] []) c cK) = true)
-    {σr : RtState} (hf : RtF rt σ0 m0 σr st.data.dmem) (hdf : st.data.df = false)
-    {s : LeanVM.Semantics.KeccakState} (hst : BytesAt st1.data.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes s))
-    {P' : (Nat → BitVec 64) → MachineData → Prop}
-    (hP' : ∀ d2 : MachineData, RtF rt σ0 m0 σr d2.dmem → d2.df = false →
-      BytesAt d2.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes (LeanVM.Semantics.keccakF1600 s)) →
-      P' (gC σ [] [] (c.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
-      (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK P' (gC σ [] [] (c.envAt k g st.data) st2.data) st2
-        (rtRel σ0.own))
-      st1 := by
+    (hlim : writesWithin S1 [(0, 0, 608)] = true) (hdf : st.data.df = false) :
+    ProverAsm.Statement.Keccak.KeccakFPre st1.data ∧ rspOf st1.data = g 17 ∧
+      NativeRustcX64.reg st1.data .rdi = g 17 + BitVec.ofNat 64 136 ∧ KeptOff σ0.own m0.dmem st1.data.dmem ∧
+      ∀ i < 616, (st1.data.dmem.get? (g 17 + BitVec.ofNat 64 i)).isSome := by
   have hpre' := hpre
   obtain ⟨hby, -, hnw, hap, -, -⟩ := tab_facts hpre
   obtain ⟨⟨⟨hS1, hS2, -⟩, -⟩, -⟩ := hpre'
@@ -146,8 +136,6 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     show (c.regions g)[0]? = _
     rw [Cut.regions_get, hc0]
     rfl
-  have hgot := gotG_of hA hcl (by rw [hc0]; rfl)
-  have hreg := regs_rs0 hpre hS hA.fixed hgot hc0 σr
   have hrsp1 : rspOf st1.data = g 17 := by
     rw [rspOf, hm.regs .rsp _ hrsp]
     show (c.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -161,15 +149,6 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   have hrsp0 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 608 := hrsp1.trans hb
   have hfr : ∀ i < 616, (st1.data.dmem.get? (g 17 + BitVec.ofNat 64 i)).isSome := fun i hi =>
     hb ▸ hk _ (frame_ent (Srt := Srt) hpre hS hi).2.1 (frame_ent (Srt := Srt) hpre hS hi).1
-  have hf1 : RtF rt σ0 m0 σr st1.data.dmem :=
-    rtf_walk hf hA.wf hm hlim (fun q hq b sz hbq => by
-      simp only [List.mem_singleton] at hq
-      subst hq
-      rw [h0] at hbq
-      simp only [Option.some.injEq, Prod.mk.injEq] at hbq
-      rw [← hbq.2]
-      decide) hreg (notGot_frame hpre (by omega) hA.fixed (.inl hc0))
-  have hlen := length_lanesBytes s
   have hx : (rspOf st1.data - BitVec.ofNat 64 ProverAsm.Statement.Keccak.keccakFStack).toNat =
       (g 17).toNat - 280 := by
     rw [toNat_sub_of_le _ _ (by rw [toNat_ofNat_lt (by omega), hrsp1]; omega), toNat_ofNat_lt (by omega),
@@ -226,6 +205,53 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
       rw [toNat_sub_of_le _ _ (by rw [toNat_ofNat_lt (by omega)]; omega), toNat_ofNat_lt (by omega)] at hap
       rw [hrdi1, toNat_add_ofNat _ _ (by omega), hg]
       omega
+  exact ⟨hPc, hrsp1, hrdi1, hk, hfr⟩
+
+/-- **A call of `keccak_f`** from `cA` or `cK` on the state at frame offset `136` reaches `cK`. -/
+theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
+    (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {c : Cut2} (hc0 : c.rs = rs0) (hcd : c.dirty = [(0, 0, 608)]) (hcl : c.labels = labs0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own)) {S1 : SState} {st1 : MachineState}
+    (hm : Match (c.envAt k g st.data) S1 st1.data)
+    (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call ProverAsm.Statement.Keccak.keccakFSym 83))
+    (hrsp : S1.reg .rsp = some (.ptr 0 0)) (hrdi : S1.reg .rdi = some (.ptr 0 136))
+    (hlim : writesWithin S1 [(0, 0, 608)] = true) {σ : List (Nat × Sym)}
+    (hok : callOk2 σ [] [] c cK 6 S1 [(0, 0, 608)] [(0, 136, 336)] [] = true)
+    (hcov : (c.dirty ++ [(0, 0, 608)] ++ [(0, 136, 336)]).all (covered σ (exOf [] []) c cK) = true)
+    {σr : RtState} (hf : RtF rt σ0 m0 σr st.data.dmem) (hdf : st.data.df = false)
+    {s : LeanVM.Semantics.KeccakState} (hst : BytesAt st1.data.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes s))
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP' : ∀ d2 : MachineData, RtF rt σ0 m0 σr d2.dmem → d2.df = false →
+      BytesAt d2.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes (LeanVM.Semantics.keccakF1600 s)) →
+      P' (gC σ [] [] (c.envAt k g st.data) d2) d2) :
+    Eventually (step1 Host.exe)
+      (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK P' (gC σ [] [] (c.envAt k g st.data) st2.data) st2
+        (rtRel σ0.own))
+      st1 := by
+  have hpre' := hpre
+  obtain ⟨⟨⟨hS1, hS2, -⟩, -⟩, -⟩ := hpre'
+  have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
+  have hbn := toNat_base (m := m0) (by omega)
+  have hg := hbn ▸ congrArg BitVec.toNat hb
+  have hSc : ProverAsm.Statement.Keccak.keccakFStack ≤ Sc Srt := Nat.le_max_right _ _
+  have hkS : ProverAsm.Statement.Keccak.keccakFStack = 280 := rfl
+  have h0 : (c.envAt k g st.data).regions[0]? = some (g 17, 616) := by
+    show (c.regions g)[0]? = _
+    rw [Cut.regions_get, hc0]
+    rfl
+  have hgot := gotG_of hA hcl (by rw [hc0]; rfl)
+  have hreg := regs_rs0 hpre hS hA.fixed hgot hc0 σr
+  obtain ⟨hPc, hrsp1, hrdi1, hk, hfr⟩ := keccak_at hpre hS hc0 hcd hA hm hrsp hrdi hlim hdf
+  have hrsp0 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 608 := hrsp1.trans hb
+  have hf1 : RtF rt σ0 m0 σr st1.data.dmem :=
+    rtf_walk hf hA.wf hm hlim (fun q hq b sz hbq => by
+      simp only [List.mem_singleton] at hq
+      subst hq
+      rw [h0] at hbq
+      simp only [Option.some.injEq, Prod.mk.injEq] at hbq
+      rw [← hbq.2]
+      decide) hreg (notGot_frame hpre (by omega) hA.fixed (.inl hc0))
+  have hlen := length_lanesBytes s
   refine At2.call hA hm hpc hkf hPc rfl
     (Rc := InRange (ProverAsm.Statement.stackOf st1.data ProverAsm.Statement.Keccak.keccakFStack)
       ProverAsm.Statement.Keccak.keccakFStack) hok fun st2 ⟨hby2, ⟨hso, hsv⟩, hdf2⟩ => ?_

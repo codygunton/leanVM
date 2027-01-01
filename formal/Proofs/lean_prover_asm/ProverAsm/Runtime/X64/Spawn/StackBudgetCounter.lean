@@ -15,7 +15,7 @@ namespace Deployment.Runtime.Target
 
 open NativeRustcX64 ProverAsm.Runtime
 
-/-- The text as fixed (draft C12.05). -/
+/-- A budget for a worker's job whose sizes and place are free parameters. -/
 def ClaimedStackBudgetAt [Host] (S Sw nominal guard tls desc align startFrame workerFrame
     trampFrame : Nat) (base : BitVec 64) (usable : Nat) (D : Disp) (w : Nat)
     (jobEntry : MachineState) : Prop :=
@@ -61,7 +61,7 @@ def d0 : Disp where
   priv := fun _ ↦ False
   stop := fun _ ↦ False
 
-/-- No theorem proves the fixed text for every parameter. -/
+/-- No theorem proves `ClaimedStackBudgetAt` for every parameter. -/
 theorem claimedStackBudgetAt_not_provable : ¬ ∀ (h : Host) (S Sw nominal guard tls desc align startFrame workerFrame trampFrame : Nat)
     (base : BitVec 64) (usable : Nat) (D : Disp) (w : Nat) (jobEntry : MachineState),
     @ClaimedStackBudgetAt h S Sw nominal guard tls desc align startFrame workerFrame trampFrame base usable D w jobEntry := by

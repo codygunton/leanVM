@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Contract.Layout.Build
+public import ProverAsm.Layout.X64.Build.Callees
 public import Bridge.ProverAsm.Statement.RawVec
 import ProverAsm.Heavy
 
@@ -9,7 +10,7 @@ import ProverAsm.Heavy
 # Three callees' contracts of the build at a larger stack budget (x86-64)
 
 `contracts_up` has the C library's contracts. Here are the contracts of three functions of the prover that the build
-calls: `__rust_alloc`, the growth of a `Vec` and `block_lanes_into`. The build's walk takes one budget for all of them,
+calls: `__rust_alloc`, the growth of the `Vec` of pairs and `block_lanes_into`. The build's walk takes one budget for all of them,
 and a caller can have each at its own.
 -/
 
@@ -18,6 +19,7 @@ namespace ProverAsm.Contract.Prove.Progress
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (VecHdr stackRegion Moved Region)
 open ProverAsm.Statement.RawVec ProverAsm.Contract.Layout
+open ProverAsm.Layout.X64.Build (ReserveS BlockLanesS)
 
 public section
 
@@ -147,31 +149,30 @@ theorem rustAllocSpec_up (h : RustAllocSpec rt S) (hle : S ≤ S') : RustAllocSp
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ ↦ ⟨RtPre.down hle a, r⟩)
     fun _ _ hm ⟨⟨σ', al⟩, d⟩ ↦ ⟨⟨σ', Allocated.up hm.1 hle al⟩, d⟩
 
-/-- **The contract of a `Vec`'s growth at a larger budget.** -/
-theorem reserveSpecFor_up {sym : Label} {size align : Nat} {la : Bool} (hz : 0 < size)
-    (h : ReserveSpecFor sym size align la rt S) (hle : S ≤ S') : ReserveSpecFor sym size align la rt S' := fun σ v ↦
-  SpecOrStop.weaken (h σ v)
-    (fun _ ⟨df, a, rv, le, bl, ar, dj, r⟩ ↦ ⟨df, RtPre.down hle a, rv, le, bl, ar, disjoint_down a.1 hle dj, r⟩)
-    fun m m' ⟨_, a, _, _, bl0, _, dj0, _⟩ ⟨σ', v', p, rv, hP, lt, al, bl, hb, lv, mv, no, dj, hk, df⟩ ↦ by
-      have hmv : ProverAsm.Statement.TranscriptTier.Moved S' σ σ' m m' (v.block size) (v'.block size) :=
-        mv.imp id fun hh b hb ↦ Handed.up a (fun q ⟨c, hc, hq⟩ ↦
-          not_scratchRet_of_apart a.1 ((List.pairwise_cons.1 (List.pairwise_cons.1 dj0.2).2).1 c hc) (bl0 c hc).2.2 hq)
-          (hh b hb)
-      exact ⟨σ', v', RtPostRel.up a.1 hle p, rv, hP, lt, al, bl, hb, lv, hmv, no,
-        disjoint_up a.1 dj0 dj hmv (block_pos hz), hk, df⟩
+/-- **The contract of the pairs' growth at a larger budget.** -/
+theorem _root_.ProverAsm.Layout.X64.Build.ReserveS.up {Stp : MachineState → Prop} (h : ReserveS Stp rt S) (hle : S ≤ S') : ReserveS Stp rt S' := by
+  rintro σ v m ⟨⟨df, a, rv, le, bl0, ar, dj0, r⟩, hfit⟩
+  refine (h σ v m ⟨⟨df, RtPre.down hle a, rv, le, bl0, ar, disjoint_down a.1 hle dj0, r⟩, hfit⟩).mono fun st hst ↦ hst.imp_left fun ⟨h1, h2, hq⟩ ↦ ⟨h1, h2, ?_⟩
+  obtain ⟨σ', v', p, rv, hP, lt, al, bl, hb, lv, mv, no, dj, hk, df⟩ := hq
+  have hmv : ProverAsm.Statement.TranscriptTier.Moved S' σ σ' m st.data (v.block 24) (v'.block 24) :=
+    mv.imp id fun hh b hb ↦ Handed.up a (fun q ⟨c, hc, hq⟩ ↦
+      not_scratchRet_of_apart a.1 ((List.pairwise_cons.1 (List.pairwise_cons.1 dj0.2).2).1 c hc) (bl0 c hc).2.2 hq)
+      (hh b hb)
+  exact ⟨σ', v', RtPostRel.up a.1 hle p, rv, hP, lt, al, bl, hb, lv, hmv, no,
+    disjoint_up a.1 dj0 dj hmv (block_pos (by decide)), hk, df⟩
 
 /-- **`block_lanes_into`'s contract at a larger budget.** -/
-theorem blockLanesIntoSpec_up (h : BlockLanesIntoSpec rt S) (hle : S ≤ S') : BlockLanesIntoSpec rt S' := fun σ depth ↦
-  SpecOrStop.weaken (h σ depth)
-    (fun _ ⟨a, b, c, d, e, f, g, i, j, k, l, r⟩ ↦
-      ⟨RtPre.down hle a, b, c, d, e, f, g, i, j, regions_down a.1 hle k, tablesAt_down a.1 hle l, r⟩)
-    fun _ _ hm ⟨σ', ptr, cap, p, ng, hk, lv, df, v, u, fr, w⟩ ↦
-      ⟨σ', ptr, cap, RtPost.up hm.1.1 hle p, ng, hk, lv, df, v, u, ⟨Handed.up hm.1 (fun _ h ↦ h.elim) fr.1, fr.2⟩, w⟩
+theorem _root_.ProverAsm.Layout.X64.Build.BlockLanesS.up {Stp : MachineState → Prop} (h : BlockLanesS Stp rt S) (hle : S ≤ S') : BlockLanesS Stp rt S' :=
+  fun σ depth m hm ↦ by
+    obtain ⟨a, b, c, d, e, f, g, i, j, k, l, r⟩ := id hm
+    refine (h σ depth m ⟨RtPre.down hle a, b, c, d, e, f, g, i, j, regions_down a.1 hle k, tablesAt_down a.1 hle l, r⟩).mono fun _ hst ↦ hst.imp_left
+      fun ⟨h1, h2, σ', ptr, cap, p, ng, hk, lv, df, v, u, fr, w⟩ ↦
+        ⟨h1, h2, σ', ptr, cap, RtPost.up hm.1.1 hle p, ng, hk, lv, df, v, u, ⟨Handed.up hm.1 (fun _ h ↦ h.elim) fr.1, fr.2⟩, w⟩
 
 end
 
 #guard_axioms rustAllocSpec_up
-#guard_axioms reserveSpecFor_up
-#guard_axioms blockLanesIntoSpec_up
+#guard_axioms ProverAsm.Layout.X64.Build.ReserveS.up
+#guard_axioms ProverAsm.Layout.X64.Build.BlockLanesS.up
 
 end ProverAsm.Contract.Prove.Progress
