@@ -1598,6 +1598,102 @@ theorem spos_run {n₁ : Nat} (h0 : SPos k r i sp p n₁) : ∀ d, (∀ m', n₁
 
 end StartTail
 
+/-! ## `WorkerHyp.off` from the worker's start -/
+
+/-- Thread `i` stands at `n` at an end of its start (`StartEnd`), running. -/
+def StartEndAt (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n : Nat) : Prop :=
+  ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd sp0 tb p wp t x0 num (view t'.st (Vw r i n))
+
+/-- **Before its start's first end the worker is at no place of the way back** (OPEN: the start-side fact that
+ThreadStart's `StartSafe` is to give, its running case in the start's code). -/
+def StartPcOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n_s : Nat) :
+    Prop :=
+  ∀ M, (∀ n', n_s ≤ n' → n' ≤ M → ¬ StartEndAt r i sp0 tb p wp t x0 num n') → ¬ Back k r i M
+
+/-- **After a refused start** (`Spawn.StartRefused`: a thread-local key could not be made or set) the worker's steps
+keep the pool's two words and it is never at the way back (OPEN, named: std's `key::unix::fail` path, not walked). -/
+def RefusedOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (p : BitVec 64) : Prop :=
+  ∀ n' t', (r.s n').thr i = some t' → ProverAsm.Runtime.Spawn.StartRefused (view t'.st (Vw r i n')) → ∀ m, n' ≤ m →
+    (Lift.IS r i m → Lift.QuietAt r i (WordByte p) m) ∧ ¬ Back k r i m
+
+/-- **`WorkerHyp.off` from the worker's start** (`OffFrom`'s first case, `n₀ = 0`): by `StartOff`, its loop RSP
+`sp0 − 376` = `sp`; the start's end at the generation load (51) goes back to 55 or 195 (`SPos`), an allocation's
+failure is a stop entry, a refused start is `RefusedOff`. The loop is placed once (`hk`), and no label is at a stop
+entry (`LabelsAlone`). -/
+theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) (hap : Apart (wframe sp) 80 p poolBytes)
+    (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (hk : ∀ k', Placed Closure0Closure1Closure12.code k' → k' = k)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
+    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r p i sp0 tb wp t x0 num n_s)
+    (hsp0 : sp0 - 376#64 = sp) (hpc : StartPcOff k r i sp0 tb p wp t x0 num n_s) (href : RefusedOff k r i p) :
+    ∀ m, (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
+      (Lift.IS r i m → Lift.QuietAt r i (WordByte p) m) ∧
+      (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
+        reg t.st.data .r14 = p) := by
+  classical
+  intro m hbk hst
+  -- before `n_s` the worker takes no step
+  have hpre : ∀ m', m' < n_s → ¬ Lift.IS r i m' := hso.1
+  by_cases hE : ∃ n', n_s ≤ n' ∧ n' ≤ m + 1 ∧ StartEndAt r i sp0 tb p wp t x0 num n'
+  · -- the first end `n₁`, the start quiet up to it
+    let n₁ := Nat.find hE
+    obtain ⟨hn1, hn2, t', ht', hr', hend⟩ := Nat.find_spec hE
+    have hmin : ∀ n', n_s ≤ n' → n' < n₁ → ¬ StartEndAt r i sp0 tb p wp t x0 num n' := fun n' h1 h2 h ↦
+      Nat.find_min hE h2 ⟨h1, by omega, h⟩
+    have hq1 : Lift.Quiet r i (WordByte p) n_s n₁ := by
+      rcases hso.2 n₁ hn1 with ⟨hq, -⟩ | ⟨n'', h1, h2, hq, -, t'', ht'', hr'', he''⟩
+      · exact hq
+      · rcases Nat.eq_or_lt_of_le h2 with e | e
+        · rw [← e]; exact hq
+        · exact absurd ⟨t'', ht'', hr'', he''⟩ (hmin n'' h1 e)
+    have hqb : ∀ m', m' < n₁ → Lift.IS r i m' → Lift.QuietAt r i (WordByte p) m' := fun m' h hIS ↦
+      hq1 m' (Nat.le_of_not_lt fun h' ↦ hpre m' h' hIS) h hIS
+    cases hend with
+    | refused hrf =>
+      have hR := href n₁ t' ht' hrf
+      refine ⟨fun hIS ↦ ?_, fun hB ↦ ?_⟩
+      · rcases Nat.lt_or_ge m n₁ with h | h
+        · exact hqb m h hIS
+        · exact (hR m h).1 hIS
+      · exact absurd hB (hR (m + 1) hn2).2
+    | alloc hal =>
+      have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩
+      rcases Nat.lt_or_ge m n₁ with h | h
+      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+        obtain ⟨t'', ht'', hbp⟩ := hB
+        rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
+        exact absurd hbp (not_back_stop hp hst0 hstop)
+      · exact absurd ⟨t', ht', hstop⟩ (hst n₁ h)
+    | ready code at_ rsp pool =>
+      rw [hk _ code] at at_
+      have h0 : SPos k r i sp p n₁ := .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩
+      have hb1 : ¬ Back k r i n₁ := fun ⟨t'', ht'', hbp⟩ ↦ by
+        rw [ht'] at ht''; cases ht''
+        have hbp : BackPc k (Host.addrOf (k + 51)) := at_ ▸ hbp
+        exact not_back_of_size hp (size_of_instr hp (by decide +kernel)) (by decide) hbp
+      rcases Nat.lt_or_ge m n₁ with h | h
+      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+        rw [show m + 1 = n₁ by omega] at hB
+        exact absurd hB hb1
+      · obtain ⟨hpos, hq⟩ := spos_run hp hlib hsys hsp hnw hnf hap hframe hmapF hmapG h0 (m + 1 - n₁)
+          fun m' h1 h2 ↦ by
+            rcases Nat.eq_or_lt_of_le h1 with e | e
+            · rw [← e]; exact hb1
+            · exact hbk m' (by omega) (by omega)
+        rw [show n₁ + (m + 1 - n₁) = m + 1 by omega] at hpos
+        exact ⟨hq m h (by omega), spos_back hp hpos⟩
+  · -- not ended by `m + 1`: still in the start
+    have hnb : ¬ Back k r i (m + 1) := hpc (m + 1) fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩
+    refine ⟨fun hIS ↦ ?_, fun hB ↦ absurd hB hnb⟩
+    have hm : n_s ≤ m := Nat.le_of_not_lt fun h ↦ hpre m h hIS
+    rcases hso.2 (m + 1) (by omega) with ⟨hq, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
+    · exact hq m hm (by omega) hIS
+    · exact absurd ⟨n'', h1, h2, t'', ht'', hr'', he''⟩ hE
+
 end
 
 end ProverAsm.Threads.Pool
