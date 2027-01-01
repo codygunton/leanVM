@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 import ProverAsm.Heavy
 

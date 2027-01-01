@@ -13,7 +13,7 @@ The C entry's layout is no instance in this file, so a statement that names no l
 
 **Open**: all that is open in `prove_from_program_of_execute`. The first is the caller's state (`ProgramCall`): that the caller's memory has this layout. The bounds in it (functions, lines and the names' bytes, each at most `2 ^ 32`) are premises.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **Two premises that a real process does not meet today.** `DfKept` is false in a process that holds glibc 2.44, and `ListPlaced` is false for the release build: the theorems say nothing of them.
 -/

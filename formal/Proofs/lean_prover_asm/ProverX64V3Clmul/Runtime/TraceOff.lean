@@ -1,6 +1,8 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.CallThen
+import ProverX64V3Clmul.Runtime.TraceBack
 public import ProverAsm.Runtime.X64.MaskedCall
 import ProverAsm.Heavy
 
@@ -11,6 +13,7 @@ import ProverAsm.Heavy
 
 - **`Trace.shut`**: an execution that is at no address of `Bad` is an execution of the masked host;
 - **`Trace.frozen`**: an execution that stays for ever at its first place in `Bad` is one of the masked host. So a theorem on each execution of each host speaks of the first part of every execution of the first host;
+- **`Trace.unshut`**, **`Trace.thaw`**: the way back. An execution of the masked host that is at no address of `Bad` is one of the first host; up to its first place in `Bad` it starts one;
 - `CallOff Bad t st P`: what `CallThen` says of the call `st` on `t`, and while the call runs `t` is at no address of `Bad`. `Eventually.callOff`: a contract at the masked host gives it.
 -/
 
@@ -65,6 +68,32 @@ theorem Trace.frozen (ht : Trace t) {n : Nat} (hs : ∀ Q, ¬ step1 (@Host.exe (
   · rw [Nat.min_eq_right hj, Nat.min_eq_right (Nat.le_succ_of_le hj)]
     exact .inr ⟨fun ⟨Q, h⟩ ↦ hs Q h, rfl⟩
 
+/-- **An execution of the masked host that is at no address of `Bad`** is one of the first host. -/
+theorem Trace.unshut (ht : @Trace (H.mask (AtBad Bad)) t) (h : ∀ n, ¬ Bad (t n).pc) : Trace t := fun n ↦
+  (ht n).imp (fun ⟨⟨Q, h1⟩, h2⟩ ↦ ⟨⟨Q, (step_shut (h n)).1 h1⟩, fun Q hQ ↦ h2 Q ((step_shut (h n)).2 hQ)⟩) fun ⟨h1, h2⟩ ↦ ⟨fun ⟨Q, h3⟩ ↦ h1 ⟨Q, (step_shut (h n)).2 h3⟩, h2⟩
+
+/-- **An execution of the masked host, up to its first place in `Bad`**, starts one of the first host. -/
+theorem Trace.thaw (ht : @Trace (H.mask (AtBad Bad)) t) {n : Nat} (h : ∀ j < n, ¬ Bad (t j).pc) : ∃ u, Trace u ∧ ∀ j ≤ n, u j = t j := by
+  obtain ⟨v, hv, h0⟩ := trace_exists (t n)
+  refine ⟨fun j ↦ if j ≤ n then t j else v (j - n), fun j ↦ ?_, fun j hj ↦ ite_eq_left hj⟩
+  dsimp only
+  rcases Nat.lt_or_ge j n with hj | hj
+  · rw [ite_eq_left (Nat.le_of_lt hj), ite_eq_left (show j + 1 ≤ n from hj)]
+    exact (ht j).imp (fun ⟨⟨Q, h1⟩, h2⟩ ↦ ⟨⟨Q, (step_shut (h j hj)).1 h1⟩, fun Q hQ ↦ h2 Q ((step_shut (h j hj)).2 hQ)⟩) fun ⟨h1, h2⟩ ↦ ⟨fun ⟨Q, h3⟩ ↦ h1 ⟨Q, (step_shut (h j hj)).2 h3⟩, h2⟩
+  · have e : ∀ i, n ≤ i → (if i ≤ n then t i else v (i - n)) = v (i - n) := fun i hi ↦ by
+      by_cases hl : i ≤ n
+      · obtain rfl : i = n := Nat.le_antisymm hl hi
+        rw [ite_eq_left hl, Nat.sub_self, h0]
+      · rw [ite_eq_right hl]
+    rw [e j hj, e (j + 1) (Nat.le_succ_of_le hj), show j + 1 - n = j - n + 1 by omega]
+    exact hv _
+
+/-- An execution stays where no step starts. -/
+theorem Trace.stays (ht : Trace t) {n : Nat} (hs : ∀ Q, ¬ step1 Host.exe (t n) Q) : ∀ j, n ≤ j → t j = t n := fun j hj ↦ by
+  induction j, hj using Nat.le_induction with
+  | base => rfl
+  | succ j _ ih => exact ((ht j).resolve_left fun h ↦ h.1.elim fun Q h ↦ hs Q (ih ▸ h)).2.trans ih
+
 /-- **A contract by which the call returns, at the masked host**, gives `CallOff` on each execution of the first host. -/
 theorem _root_.NativeRustcX64.Eventually.callOff (h : Eventually (step1 (@Host.exe (H.mask (AtBad Bad)))) P st) (ht : Trace t) (hP : ∀ r, P r → BackFrom st.data r) : CallOff Bad t st P := fun i hi ↦ by
   have key : ∀ {s : MachineState}, Eventually (stepOff (AtBad Bad)) P s → ∀ {i : Nat}, t i = s → ∃ j, i ≤ j ∧ P (t j) ∧ ∀ l, i ≤ l → l < j → ¬ Bad (t l).pc := fun h ↦ by
@@ -104,5 +133,7 @@ end ProverX64V3Clmul.DispKit
 
 #guard_axioms ProverX64V3Clmul.DispKit.Trace.shut
 #guard_axioms ProverX64V3Clmul.DispKit.Trace.frozen
+#guard_axioms ProverX64V3Clmul.DispKit.Trace.unshut
+#guard_axioms ProverX64V3Clmul.DispKit.Trace.thaw
 #guard_axioms ProverX64V3Clmul.DispKit.CallOff.frozen
 #guard_axioms NativeRustcX64.Eventually.callOff

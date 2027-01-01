@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 
 **`ProvePath`**: `called`: `cpu::prove`'s call with a rate that is taken, and its `CallPath`. The other cases are for an execution with no such call (`none`): Prove's return before it, the first failed allocation before it, and a rate that is not taken.
 
-**`prove_execution_path`** has no premise on the ends of the setups; **`prove_execution_path_ends`** is for any ends that the setups' contracts allow: with `AtStop` for `TOPOLOGY`'s and `PoolStopFrom` for `POOL`'s each stop is a stop entry or a named end of `POOL`'s setup. The calls for random bytes on `r` are a premise (`HrkCallsOn`). Where no call with a rate that is taken is on `r`, the random bytes were refused, asked for again for ever, or a request did not return.
+**`prove_execution_path`** has no premise on the ends of the setups; **`prove_execution_path_ends`** is for any ends that the setups' contracts allow: with `TopologyInitEnd AtStop` for `TOPOLOGY`'s and `PoolStopFrom` for `POOL`'s each stop is a stop entry or a named end of a setup. The calls for random bytes on `r` are a premise (`HrkCallsOn`). Where no call with a rate that is taken is on `r`, the random bytes were refused, asked for again for ever, or a request did not return.
 
 The kit's shared reads take the witness in its elements' own blocks where Prove owns them (`ProveOwns`).
 

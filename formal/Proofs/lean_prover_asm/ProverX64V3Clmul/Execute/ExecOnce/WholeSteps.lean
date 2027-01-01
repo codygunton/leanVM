@@ -154,13 +154,13 @@ theorem fillsTo_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat} {H : BitVec 64 → Prop} {W Et Ep At : MachineState → Prop} {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
 
 /-- Where the setups' ends are those of the trusted contracts, each of these stops is one of the ends of `StopFrom`. -/
-theorem RunStop.stopFrom {st : MachineState} (h : RunStop .any AtStop (PoolStops b tb off) LayoutCause At b tb off cd st) : StopFrom b tb off st := by
+theorem RunStop.stopFrom {st : MachineState} (h : RunStop .any (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause At b tb off cd st) : StopFrom b tb off st := by
   cases h with
-  | alloc h => exact .inl <| h.elim (fun h ↦ atStop_of_atAllocFailure h.1) (Or.elim · allocationStop_atStop FailStop.atStop)
+  | alloc h => exact .inl <| .stop <| h.elim (fun h ↦ atStop_of_atAllocFailure h.1) (Or.elim · allocationStop_atStop FailStop.atStop)
   | setup h => exact SetupStopOf.ends h
   | pool _ h => exact coldEndStop_stopFrom (.inr h)
-  | segment h => exact .inl (joinStop_ok.1 st h)
-  | layout _ h => exact .inl (layoutStopIn_atStop h)
+  | segment h => exact .inl (.stop (joinStop_ok.1 st h))
+  | layout _ h => exact .inl (.stop (layoutStopIn_atStop h))
 
 /-- What is said of a stop in `segments::run` is left out. -/
 theorem RunStop.wide {st : MachineState} (h : RunStop md Et Ep Lc At b tb off cd st) : RunStop .any Et Ep Lc At b tb off cd st := by
@@ -373,7 +373,7 @@ theorem ProveSteps.whole_on [CallShape] {Block : Type} {Sp : MachineState → Pr
         ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
         ReturnedWhole (PoolStops b tb off) True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L
           (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) := by
-  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole_on h (fun q hq h ↦ hn q hq (.inl (hSp q h))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
+  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole_on h (fun q hq h ↦ hn q hq (.inl (.stop (hSp q h)))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5⟩
   exact ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5 True fun _ ↦ trivial⟩
@@ -400,7 +400,7 @@ theorem ProvePasses.whole_on [CallShape] {Block : Type} {Sp : MachineState → P
         HeadsOn (fun _ ↦ False) off (ReturnedWhole (PoolStops b tb off) True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c
           (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) ∧
         ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) := by
-  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole_on (fun q hq h ↦ hn q hq (.inl (hSp q h))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
+  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole_on (fun q hq h ↦ hn q hq (.inl (.stop (hSp q h)))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
   refine ⟨r, q, hq, h1, h.imp And.left ?_⟩
   rintro ⟨program, y, es, bl0, σ0, m0, m, c, -, -, a1, a2, a3, a4, a5, a6⟩
   exact ⟨program, y, es, bl0, σ0, m0, m, c, a1, a2, a3, a4, a5 True fun _ ↦ trivial, a6⟩

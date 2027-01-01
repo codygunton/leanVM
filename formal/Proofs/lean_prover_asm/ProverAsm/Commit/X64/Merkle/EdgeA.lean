@@ -40,7 +40,7 @@ theorem lanesBytes_zero : lanesBytes (Vector.replicate 25 0) = List.replicate 20
 theorem stateBytes_zero : stateBytes (zeroPrefix LeanVM.Semantics.keccakF1600 0) = List.replicate 200 0 :=
   lanesBytes_zero
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- The word counts at a cut. -/
@@ -64,15 +64,15 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k R F G S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
   obtain ⟨σr, hcm, hn0⟩ := hA.p
   have hW := words_of hpre hA
   obtain ⟨hd8, hr8, hl8⟩ := hW.shl
   have h0 : (cA.envAt k g st.data).regions[0]? = some (g 17, 616) := region0 rfl
   have hmu : ∀ j' g' d', μ j' g' d' < μ 1 g st.data → ∀ st' : MachineState,
-      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact (R (left nl j' g')) F σ0 m0 nl rw dw lw j')
+      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact (R (left nl j' g')) (NullAt G k j' st'.data) σ0 m0 nl rw dw lw j')
         g' st' (rtRel σ0.own) →
-      st'.data = d' → Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data st' :=
+      st'.data = d' → Next k R F G S Srt lanes σ0 m0 nl rw dw lw 1 g st.data st' :=
     fun j' g' d' hlt st' h hd => .inr ⟨j', g', h, hd ▸ hlt⟩
   refine At2.walk hp hA wA ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
@@ -84,8 +84,8 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
     have hF : F := (hn0.resolve_right fun h => h.ne h25).2
-    exact (alloc_leaf_of hp wS299 wS_rdi.1 hA h0 (by decide) hm (by decide +kernel) (c := 1)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inr ⟨h.1, .inl ⟨hF, h.2⟩⟩)
+    exact (fail_leaf_of hp wS299 wS_rdi.1 hA h0 (by decide) hm (by decide +kernel) (c := 1)
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inr ⟨h.atStop, .inl ⟨hF, h⟩⟩)
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
       .inl (.inr ⟨h, .inr fun ha => ?_⟩)
