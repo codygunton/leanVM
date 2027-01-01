@@ -887,6 +887,32 @@ box, and K3's lines in the pinned assembly).
    `step_upto2`) and `acba620368` (`BoxNotLib` covers the moment after a step from a live box); every module that
    imports `Atom` or `Start/Statement` was built.
 
+## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
+
+- **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
+  `drafts/live/DRAINENDS-OUT.diff`). It takes the site's invariant `I` (`QuietWait`'s). At `out`, thread 0's state,
+  with its view as memory, is in `I` (registers, DF, place). The wait is over (`Waited L.p j`, `j < entryClosed`;
+  `L.p` is `DrainSpecMachine`'s `reg m .rdi`). `Post` holds of the view. A later form may take the site's
+  `QuietWait … J out I` as a premise, once the statement gains `J`, `slot`, `m`.
+- **Plan owner's ruling: no claim panics.** This is each job's obligation, proved before the lift. A panic is no end
+  of `DrainEnds`, so LIB-STEP's `DrainDone` stop branch names only `EndStop` (Main added this to `LIB-STEP.md`).
+  The jobs and sites whose no-panic proof is still missing. This is agent 611611's list of 1 Jan; `CLAIMS-ENDS.md`
+  part 2 is older. The exact table over all 71 sites will be `drafts/live/JOBS-NO-PANIC.md` (FrozenP08).
+  - done, only named refused allocations left as ends: transpose, gathered, lanes, deep, hand-over, both `rows`
+    jobs, `from_committed`, `RowsSums`, `StepSums`, `RecDrain` (on main); `OpenFolds`, `SlotSlices` with
+    `BitFold::new`, `Skip`, `Witness::layer` (land40); earlier: grind, `fill_eq`, `g_powers`, `replicate`, D2, the
+    back jobs, the append jobs, the count and fix passes, D3, the fills within `OpsFit`, C2.06;
+  - no proof at all: `OpenStepSumsClosure02`, `OpenAtInstanceClosure1`, `ProverPartClosure1`, `ProverSumsClosure1`,
+    `ProverSumsClosure12`;
+  - under way (`ClaimsEnds`): `mle_eval_par`'s and `absorb`'s jobs;
+  - not yet listed: WHIR, Bus, `table_sumcheck`, `build_leaves`/fill, the executor's claims (within `eventsFit`;
+    outside it `LimitStop`'s panic is not refuted);
+  - the sites with no `DispatchAt` (35) or with `PoolThere` as a premise with no producer (4), `SITES-71.md`, have
+    no sequential site proof yet, so no no-panic proof either: WitnessProve 788/1057/1447; OpenOpen
+    165/599/1008/1451/2142; ProverProveLayer 647/2597/5233/7140; LeafProveBalance 2499; TableSumcheckProve
+    2258/4253/5176; GkrProveProductsWith 771/3563/3879/5758/6815/8044; DeepPassWithMessage 98; StackOpen
+    307/649/2383; WhirRecursiveProver (10 sites); WhirRoundMsgLsb 293; WhirFoldLsb 85; WhirFoldAndMsgLsb 350.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):

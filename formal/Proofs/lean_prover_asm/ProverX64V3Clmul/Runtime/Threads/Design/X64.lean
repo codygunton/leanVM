@@ -927,10 +927,13 @@ nothing is said of any thread (an abort ends the process, a panic does not, and 
 own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
 named abort or at a thread-local key refused. A panic is no end: a job whose claims can panic does not meet this.
 Thread 0 reaches `out`
-in a state of the site's invariant `I` (its registers, its direction flag and its place, with its view as memory:
-the invariant of the site's wait, `QuietWait`'s, in which `DrainSpecMachine` ends too), the wait over (`Waited`:
-`Pool::entry` closed after some `j` joins and `Pool::exited` at `j`, on its view), and `Post` of ITS VIEW (its own
-stores may still be buffered), `Post` being the job's own;
+in a state of the site's invariant `I` (its registers, its direction flag and its place, with its view as memory),
+the wait over (`Waited`: `Pool::entry` closed after some `j` joins and `Pool::exited` at `j`, on its view), and
+`Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own. `I` is the site's `QuietWait`
+invariant, the `I` of `QuietWait Host.exe (reg m .rdi) slot m J out I` in the site's sequential proof, in which
+`DrainSpecMachine` ends too. A later form may take that `QuietWait` as a premise, once the statement gains `J`,
+`slot` and `m`. `L.p` is the pool's address, `DrainSpecMachine`'s `reg m .rdi` at the site's call of `drain` (the
+site passes `POOL` in RDI), so `Waited L.p j` is `DrainSpecMachine`'s `Waited (reg m .rdi) j`;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`) and up to the
 first state in which a thread stands at a stop entry or an end of the process (the safety clause's set, that state
 included: after it nothing is said of any thread), the other
