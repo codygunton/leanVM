@@ -85,7 +85,7 @@ theorem WarmStart.to2009 (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
   have := StopOk.failStop hf
   have h3 := C.fillD
   have hmem : 0 < a.mem.len := by obtain ⟨κ, hκ⟩ := hf.memLen; exact lt_of_lt_of_eq (Nat.two_pow_pos κ) hκ.symm
-  refine (site_2009 (Stp := FailStop) K.main K.run K.lanes K.linear hpre hL (by rw [F.offEq]; exact drainSpec_hole C.drain) C.budget C.claim (by omega) C.linear (loneLib_hole (F.tbs.symm ▸ C.lone)) hA).mono fun e he ↦ ?_
+  refine (site_2009 (rt := holeRt rt m.dmem) (Stp := FailStop) K.main K.run K.lanes K.linear hpre hL (by rw [F.offEq]; exact drainSpec_hole C.drain) C.budget C.claim (by omega) C.linear (loneLib_hole (F.tbs.symm ▸ C.lone)) hA).mono fun e he ↦ ?_
   have h9 := lanes_at (Stp := FailStop) hpre hL F.eight hmem (cut_window hA) (he.imp id fun he ↦ ⟨g, s, cut_stack hA, he⟩)
   rcases he with he | he
   · exact .inl he

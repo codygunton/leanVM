@@ -127,6 +127,14 @@ theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} 
       · exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove scratch_obj), hx⟩
       · exact hq.gone ⟨_, List.mem_singleton_self _, hx⟩⟩ }
 
+/-- **The window at 1856**, with no pool or with one that the build set up. -/
+theorem Cx.window_at (F : WarmStartAt (some c.n) c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a 1 c.pool c.wp0 c.sc0 c.m0) (hl : ImageLink proveImage c.tb) (hi : ImageOffFrame c.S c.tb c.m0)
+    (hc : ColdAt proveImage c.rt c.σ0 c.tb c.off c.line c.m0) (hL : c.a.LanesHeld) {s : MachineState} (hs : c.Cold1856 s ∨ c.Warm1856 s) : c.Window s.data := by
+  rcases hs with ⟨g, hA⟩ | ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, St, hL', ht, hP, hpl, hA⟩
+  · exact .inl (cold_window hl hi hc F.buildPre hL F.eight hA)
+  · obtain ⟨σw, W⟩ := state_window St.pre hL' F.eight hP hpl hA
+    exact .inr ⟨rt₀, σ1, T, p, wp, sc, a1, m1, σw, St, hL', W⟩
+
 section
 variable (E : c.EnvBut 2656 Sr Sd S2 Sm kt kj kR kL kLin kc km)
 include E
@@ -167,9 +175,9 @@ theorem Cx.EnvOf.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.t
       (by omega) E.drainS (by omega)
     E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
 
-/-- **118 to 1856 with no pool at 118 and two threads or more**: with no pool there, or with the one that D1 or D2 set up, or a stop. -/
-theorem Cx.EnvOf.to1856 (hn : 2 ≤ c.n) : Eventually (step1 Host.exe) (fun s ↦ (c.Cold1856 s ∨ c.Warm1856 s) ∨ c.Stp s) ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
-  E.front hn (E.first H)
+/-- **118 to 1856 with no pool at 118**: with no pool there, or with the one that D1 or D2 set up, or a stop. -/
+theorem Cx.EnvOf.to1856 : Eventually (step1 Host.exe) (fun s ↦ (c.Cold1856 s ∨ c.Warm1856 s) ∨ c.Stp s) ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  E.front (E.first H)
 
 end
 
@@ -211,16 +219,6 @@ omit H in
 theorem Cx.Env.coldWin {s : MachineState} (hs : c.Cold1856 s) : c.coldWin s.data := by
   obtain ⟨g, hA⟩ := hs
   exact cold_window E.link E.offFrame E.cold E.start.buildPre E.held E.start.eight hA
-
-omit H in
-/-- **The window at 1856**, with no pool or with one. -/
-theorem Cx.Env.window {s : MachineState} (hs : c.Cold1856 s ∨ c.Warm1856 s) : c.Window s.data := by
-  rcases hs with hs | ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, St, hL, ht, hP, hpl, hA⟩
-  · exact .inl (E.coldWin hs)
-  · have h8 := E.si8
-    have hsi := E.si
-    obtain ⟨σw, W⟩ := state_window St.pre hL (by omega) hP hpl hA
-    exact .inr ⟨rt₀, σ1, T, p, wp, sc, a1, m1, σw, St, hL, W⟩
 
 /-- **118 to 2656 with no pool at 118.** -/
 theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (step1 Host.exe) c.Nest

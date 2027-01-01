@@ -281,7 +281,7 @@ theorem coldCx_env_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clm
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)
       Sd S2 Sm kt kj kR kL kn kc km where
   toEnvOf := coldCxS_env (fun _ h ↦ .inl (.inl h)) (poolUp_ends hE m.dmem _) F hL hspan hl hreads hi hc hn C hcode hcs
-  fills := fun T p wp' sc ho ↦ C.fills hcode.main hfc _ _ T p wp' sc ho
+  fills := fun T p wp' sc ho ↦ C.fills hcode.main.but hfc _ _ T p wp' sc ho
 
 /-- **The premises of the arms, for the prover's build.** `F`: the start's facts with no pool; `hl`, `hreads`, `hi`,
 `hc`: the image, the

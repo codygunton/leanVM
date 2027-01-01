@@ -122,6 +122,11 @@ theorem Cx.EnvOf.coldArm_call {s : MachineState} (hs : c.Cold1038 s) : SetupName
     · cases h1
   · exact .done _ (.inr (.inr (h1.resolve_left fun h ↦ nomatch h.1)))
 
+/-- **From 1038 with no pool** to 1856, or to 1069 where D2 has set the pool up, or to a stop. -/
+theorem Cx.EnvOf.coldArm : c.ColdArm := fun _ hs ↦
+  (E.coldArm_call hs).eventually (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ ↦ .inl)
+    fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr h.cold2)
+
 /-- **From 1069 with the pool that D2 set up.** -/
 theorem Cx.EnvOf.run1069 {e : MachineState} (he : D2.Cold2 c.rt c.Si c.S c.σ0 c.n c.pool c.wp0 c.cell c.tb c.off c.line c.a0 c.cd c.m0 e) : Eventually (step1 Host.exe) (fun s ↦ c.Warm1856 s ∨ c.Stp s) e := by
   obtain ⟨hpc, hn, g, d, σ, m, σ', p, wp', h0, hT, En⟩ := he
@@ -137,16 +142,14 @@ theorem Cx.EnvOf.run1069 {e : MachineState} (he : D2.Cold2 c.rt c.Si c.S c.σ0 c
         ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
           fun _ ↦ W.line_live rfl, W, K⟩⟩ E.held W.tbs W.placed W.places h1
 
-/-- **118 to 1856 with no pool at 118 and two threads or more**, from the run to 1038 (`cold_1038`): with no pool there, or with the one that D1 or D2 set up, or a stop. -/
-theorem Cx.EnvOf.front (hn : 2 ≤ c.n) (h0 : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
+/-- **118 to 1856 with no pool at 118**, from the run to 1038 (`cold_1038`): with no pool there, or with the one that D1 or D2 set up, or a stop. -/
+theorem Cx.EnvOf.front (h0 : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
     Eventually (step1 Host.exe) (fun s ↦ (c.Cold1856 s ∨ c.Warm1856 s) ∨ c.Stp s) ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   have warm : ∀ {s}, Eventually (step1 Host.exe) (fun s ↦ c.Warm1856 s ∨ c.Stp s) s → Eventually (step1 Host.exe) (fun s ↦ (c.Cold1856 s ∨ c.Warm1856 s) ∨ c.Stp s) s :=
     fun h ↦ h.mono fun _ h ↦ h.imp_left .inr
   refine h0.bind fun s hs ↦ ?_
   rcases hs with (hs | ⟨-, hs⟩) | hs
-  · refine ((E.coldArm_call hs).eventually (q := fun e ↦ c.Stp e ∨ c.Cold1856 e ∨ D2.Cold2 c.rt c.Si c.S c.σ0 c.n c.pool c.wp0 c.cell c.tb c.off c.line c.a0 c.cd c.m0 e)
-      (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ ↦ .inl)
-      fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr h.cold2)).bind fun e he ↦ ?_
+  · refine (E.coldArm s hs).bind fun e he ↦ ?_
     rcases he with he | he | he
     · exact .done _ (.inr he)
     · exact .done _ (.inl (.inl he))
@@ -269,9 +272,7 @@ theorem Cx.Env.coldArm_call {s : MachineState} (hs : c.Cold1038 s) : SetupNamed 
   (E.but 1856).coldArm_call hs
 
 /-- **From 1038 with no pool** to 1856, or to 1069 where D2 has set the pool up, or to a stop. -/
-theorem Cx.Env.coldArm : c.ColdArm := fun _ hs ↦
-  (E.coldArm_call hs).eventually (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ ↦ .inl)
-    fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr h.cold2)
+theorem Cx.Env.coldArm : c.ColdArm := (E.but 1856).coldArm
 
 /-- **From 1069 with the pool that D2 set up.** -/
 theorem Cx.Env.arm1069 : c.Arm1069 := fun _ he ↦
