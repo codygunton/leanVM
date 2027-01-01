@@ -169,12 +169,13 @@ theorem words_at (hc : c.Legal) (P : ∀ q, Obj c q → (m.dmem.get? q).isSome) 
 variable {k kt kd kh kw : Nat} {σs σ' : RtState} {M H' : BitVec 64 → Prop} {t : Option GPowHdr} {p : ProverAsm.Model.Shim.Program} {bl ebl : List HeapBlock} {m2 : MachineData} {e : RunOf} {PR : ProverAsm.Model.End.ProgramRepr} {pb ub : BitVec 64} {P pcap ucap : Nat}
   {pg : Nat → BitVec 64} {len nr cyc : Nat} {cv : Nat → Nat → Nat} {rd : Nat → Nat} {sn : MachineState} {R : MachineState → Prop}
 
-/-- **From the epilogue to the return** (243), all blocks given back. -/
-theorem to_return (B : After c k σs M t p bl m2 σ' H' m0) (hO : Handed c σs M t m2 σ' H' ebl) (hp : Placed ec k) (S : Start c σ1 m1 L X) (hX : ∀ o < 976, ¬ X (c.base + BitVec.ofNat 64 o)) (D : Data c σ1 m1 [] L PR p bl pb ub P pcap ucap pg len nr cyc cv rd)
-    (N : Now c σ1 m1 L X d σ sn.data) (F : Since c σ' m0 (witBl c m2 ++ (ebl ++ bl)) σ sn.data) (hpc : sn.pc = Host.addrOf (k + 243))
+/-- **From the epilogue to the return** (243), with the blocks `ds` given back. -/
+theorem to_return (B : After c k σs M t p bl m2 σ' H' m0) (hO : Handed c σs M t m2 σ' H' ebl) (hp : Placed ec k) (S : Start c σ1 m1 L X) (hX : ∀ o < 976, ¬ X (c.base + BitVec.ofNat 64 o))
+    (hret : wordOf m1.dmem (c.base + BitVec.ofNat 64 968) 8 = wordOf c.m.dmem (rspOf c.m) 8) (hpops : ∀ s ∈ popped, wordOf m1.dmem (c.base + BitVec.ofNat 64 s.2) 8 = (reg c.m s.1).toNat)
+    (N : Now c σ1 m1 L X d σ sn.data) {ds : List Blk} (F : Since c σ' m0 ds σ sn.data) (hds : ∀ b ∈ ds, b ∈ witBl c m2 ++ (ebl ++ bl)) (hpc : sn.pc = Host.addrOf (k + 243))
     (cont : ∀ out, BackFrom c.m out → Returned c out.data → out.data.dmem = sn.data.dmem → out.data.regs.get64 .rax = UnOp.apply .trunc .W32 (sn.data.regs.get64 .rbx) → R out) : Eventually (step1 Host.exe) R sn := by
   refine N.ret S hp hX hpc fun out h1 h2 h3 h4 h5 h6 ↦ .done _ (cont out ⟨?_, ?_⟩ ?_ h4 h6)
-  · rw [h1, D.ret]
+  · rw [h1, hret]
     have hc := S.legal
     refine (LibcWitness.retOf_word ⟨fun i hi ↦ ?_, ?_⟩).symm
     · have h := mapped_of_scratchRet hc.run.1 (frm_obj hc (o := 968 + i) (by omega))
@@ -183,8 +184,8 @@ theorem to_return (B : After c k σs M t p bl m2 σ' H' m0) (hO : Handed c σs M
   · rw [h2]
     show rspOf c.m - 968#64 + 976#64 = rspOf c.m + 8#64
     bv_omega
-  · refine returned B (F.eff.congr h4) F.live (fun q hq hn ↦ by rw [h4]; exact F.hole q hq hn) (B.gone hO) h3 fun r hr ↦ ?_
-    have h := fun s hs ↦ (h5 s hs).trans (by rw [D.pops s hs, BitVec.ofNat_toNat, BitVec.setWidth_eq] : _ = reg c.m s.1)
+  · refine returned B (F.eff.congr h4) F.live (fun q hq hn ↦ by rw [h4]; exact F.hole q hq hn) (fun b hb ↦ B.gone hO b (hds b hb)) h3 fun r hr ↦ ?_
+    have h := fun s hs ↦ (h5 s hs).trans (by rw [hpops s hs, BitVec.ofNat_toNat, BitVec.setWidth_eq] : _ = reg c.m s.1)
     cases r <;> first | exact h (.rbx, 920) (by simp) | exact h (.r12, 928) (by simp) | exact h (.r13, 936) (by simp) | exact h (.r14, 944) (by simp) | exact h (.r15, 952) (by simp) | exact h (.rbp, 960) (by simp) | cases hr
 
 /-- The functions that the entry's own code calls are in the program. -/
@@ -211,7 +212,7 @@ theorem small_end (B : After c k σs M t p bl m2 σ' H' m0) (hO : Handed c σs M
   rw [hL] at S'
   refine Now.small S' K Z (fun _ _ h ↦ h) D.objs S'.now hpc fun s1 σ2 pc1 N1 hb ↦ ?_
   rw [← hL] at N1
-  refine to_return B hO K.entry S (fun _ _ h ↦ h) D N1 (F.step S N1 fun _ h ↦ h.elim) pc1 fun out h1 h2 h3 h4 ↦ cont out h1 h2 (fun q hq ↦ ?_) (fun q hq ↦ ?_) ?_
+  refine to_return B hO K.entry S (fun _ _ h ↦ h) D.ret D.pops N1 (F.step S N1 fun _ h ↦ h.elim) (fun _ h ↦ h) pc1 fun out h1 h2 h3 h4 ↦ cont out h1 h2 (fun q hq ↦ ?_) (fun q hq ↦ ?_) ?_
   · rw [h3]
     exact N1.out S hq fun h ↦ h
   · rw [h3]
@@ -231,7 +232,7 @@ theorem fits_end (B : After c k σs M t p bl m2 σ' H' m0) (hO : Handed c σs M 
   rw [hL] at S'
   refine Now.fits S' K Z (fun _ _ h ↦ h) D.objs S'.now hpc h14 fun s1 σ2 pc1 N1 hb ↦ ?_
   rw [← hL] at N1
-  refine to_return B hO K.entry S (fun _ _ h ↦ h) D N1 (F.step S N1 fun _ h ↦ h.elim) pc1 fun out h1 h2 h3 h4 ↦ cont out h1 h2 (fun q hq ↦ ?_) (fun q hq ↦ ?_) ?_
+  refine to_return B hO K.entry S (fun _ _ h ↦ h) D.ret D.pops N1 (F.step S N1 fun _ h ↦ h.elim) (fun _ h ↦ h) pc1 fun out h1 h2 h3 h4 ↦ cont out h1 h2 (fun q hq ↦ ?_) (fun q hq ↦ ?_) ?_
   · rw [h3]
     exact N1.out S hq fun h ↦ h
   · rw [h3]

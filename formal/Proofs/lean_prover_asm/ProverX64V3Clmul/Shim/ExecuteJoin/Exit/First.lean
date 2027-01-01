@@ -233,18 +233,14 @@ theorem After.head (B : After c k σ M t p bl m2 σ' H' d) {i : Nat} (hi : i < 1
 
 variable {σ'' : RtState} {m : MachineData}
 
-/-- **The witness after the copy** is as at the call. -/
-theorem After.wit (B : After c k σ M t p bl m2 σ' H' d) {L : List Blk} (S : Start c σ' d (witBl c m2 ++ L) (Xc c)) (N : Now c σ' d (witBl c m2 ++ L) (Xc c) [] σ'' m) :
-    Wit c m.dmem (reg m2 .rdx) (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) ∧ wBlocks m.dmem (reg m2 .rdx).toNat (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) = witBl c m2 := by
-  have hc := B.legal
+/-- **The witness in a later memory**, where its words are in the frame and its blocks are as at the call. -/
+theorem After.witOf (B : After c k σ M t p bl m2 σ' H' d) {L : Loop} {D : DataMem} (hl : wordOf D (c.base + BitVec.ofNat 64 L.oLen) 8 = (reg m2 .rcx).toNat) (hp : wordOf D (c.base + BitVec.ofNat 64 L.oPtr) 8 = (reg m2 .rdx).toNat)
+    (hs : wordOf D (c.base + BitVec.ofNat 64 32) 8 = wordOf m2.dmem (c.base + BitVec.ofNat 64 32) 8) (blk : ∀ b ∈ witBl c m2, ∀ q, InRange b.1 b.2 q → D.get? q = m2.dmem.get? q) :
+    Wit L c D (reg m2 .rdx) (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) ∧ wBlocks D (reg m2 .rdx).toNat (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) = witBl c m2 := by
   obtain ⟨-, -, w3, -, w5⟩ := B.at_.witness
-  have fw : ∀ o, o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 64 → wordOf m.dmem (c.base + BitVec.ofNat 64 o) 8 = wordOf m2.dmem (c.base + BitVec.ofNat 64 o) 8 := fun o ho ↦ wordOf_eq_of fun i hi ↦ by
-    rw [add_ofNat_add]
-    exact (N.frm S (by omega) fun h ↦ by rw [xc_iff hc (by omega)] at h; omega).trans (B.frm (.inl (by omega)) (by omega))
-  obtain ⟨h1, h2⟩ := wBlocks_congr (d' := m.dmem) w3 w5 fun b hb i hi ↦
-    (N.blk S (List.mem_append_left _ hb) List.not_mem_nil (ProverAsm.Runtime.inRange_add hi)).trans ((B.old (List.mem_append_right _ hb)).2.2.2.2.2 _ (ProverAsm.Runtime.inRange_add hi))
-  refine ⟨⟨(fw 8 (by omega)).trans B.at_.copies.1.2, (fw 24 (by omega)).trans B.at_.copies.2.2, ?_, w3, fun i hi ↦ ?_⟩, h1⟩
-  · refine (fw 32 (by omega)).trans ?_
+  obtain ⟨h1, h2⟩ := wBlocks_congr (d' := D) w3 w5 fun b hb i hi ↦ blk b hb _ (ProverAsm.Runtime.inRange_add hi)
+  refine ⟨⟨hl, hp, ?_, w3, fun i hi ↦ ?_⟩, h1⟩
+  · refine hs.trans ?_
     show _ = wordOf m2.dmem (c.base + 32#64 + BitVec.ofNat 64 (8 * 0)) 8
     rw [show c.base + 32#64 + BitVec.ofNat 64 (8 * 0) = c.base + BitVec.ofNat 64 32 from BitVec.add_zero _]
   · have h3 := h2 i hi
@@ -252,6 +248,25 @@ theorem After.wit (B : After c k σ M t p bl m2 σ' H' d) {L : List Blk} (S : St
     rw [show BitVec.ofNat 64 (reg m2 .rdx).toNat = reg m2 .rdx by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]] at h3 h4
     rw [h3 5 (by omega), h3 3 (by omega)]
     exact h4
+
+/-- **The program in a later memory**, where the frame's top and the program's blocks are as at the call. -/
+theorem After.programOf (B : After c k σ M t p bl m2 σ' H' d) {D : DataMem} (frm : ∀ o, 656 ≤ o → o < 976 → D.get? (c.base + BitVec.ofNat 64 o) = m2.dmem.get? (c.base + BitVec.ofNat 64 o))
+    (blk : ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → D.get? q = m2.dmem.get? q) : callRepr.programAt D (c.base + BitVec.ofNat 64 704) p bl := by
+  have h := B.at_.args.2.2.1
+  rw [B.at_.program] at h
+  refine ProgramRepr.programAt_copy h (fun i hi ↦ ?_) fun b hb i hi ↦ blk b hb _ (ProverAsm.Runtime.inRange_add hi)
+  rw [add_ofNat_add]
+  exact frm (704 + i) (by omega) (by omega)
+
+/-- **The witness after the copy** is as at the call. -/
+theorem After.wit (B : After c k σ M t p bl m2 σ' H' d) {L : List Blk} (S : Start c σ' d (witBl c m2 ++ L) (Xc c)) (N : Now c σ' d (witBl c m2 ++ L) (Xc c) [] σ'' m) :
+    Wit .run c m.dmem (reg m2 .rdx) (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) ∧ wBlocks m.dmem (reg m2 .rdx).toNat (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0) = witBl c m2 := by
+  have hc := B.legal
+  have fw : ∀ o, o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 64 → wordOf m.dmem (c.base + BitVec.ofNat 64 o) 8 = wordOf m2.dmem (c.base + BitVec.ofNat 64 o) 8 := fun o ho ↦ wordOf_eq_of fun i hi ↦ by
+    rw [add_ofNat_add]
+    exact (N.frm S (by omega) fun h ↦ by rw [xc_iff hc (by omega)] at h; omega).trans (B.frm (.inl (by omega)) (by omega))
+  exact B.witOf (L := .run) ((fw 8 (by omega)).trans B.at_.copies.1.2) ((fw 24 (by omega)).trans B.at_.copies.2.2) (fw 32 (by omega)) fun b hb q hq ↦
+    (N.blk S (List.mem_append_left _ hb) List.not_mem_nil hq).trans ((B.old (List.mem_append_right _ hb)).2.2.2.2.2 _ hq)
 
 omit [Host] in
 /-- The offset of a word of the run's copy. -/
@@ -355,14 +370,8 @@ theorem run_data {P : Nat} {g : RunPtrs} {d L : List Blk} (R : RunAt m.dmem (c.b
 
 /-- **The program in the frame after the copy.** -/
 theorem After.program (B : After c k σ M t p bl m2 σ' H' d) {L : List Blk} (S : Start c σ' d (witBl c m2 ++ (L ++ bl)) (Xc c)) (N : Now c σ' d (witBl c m2 ++ (L ++ bl)) (Xc c) [] σ'' m)
-    (frm : ∀ o, 656 ≤ o → o < 976 → m.dmem.get? (c.base + BitVec.ofNat 64 o) = m2.dmem.get? (c.base + BitVec.ofNat 64 o)) : callRepr.programAt m.dmem (c.base + BitVec.ofNat 64 704) p bl := by
-  have h := B.at_.args.2.2.1
-  rw [B.at_.program] at h
-  refine ProgramRepr.programAt_copy h (fun i hi ↦ ?_) fun b hb i hi ↦ ?_
-  · rw [add_ofNat_add]
-    exact frm (704 + i) (by omega) (by omega)
-  · have hq := ProverAsm.Runtime.inRange_add (a := b.1) hi
-    exact (N.blk S (List.mem_append_right _ (List.mem_append_right _ hb)) List.not_mem_nil hq).trans ((B.old (List.mem_append_left _ hb)).2.2.2.2.2 _ hq)
+    (frm : ∀ o, 656 ≤ o → o < 976 → m.dmem.get? (c.base + BitVec.ofNat 64 o) = m2.dmem.get? (c.base + BitVec.ofNat 64 o)) : callRepr.programAt m.dmem (c.base + BitVec.ofNat 64 704) p bl :=
+  B.programOf frm fun _ hb _ hq ↦ (N.blk S (List.mem_append_right _ (List.mem_append_right _ hb)) List.not_mem_nil hq).trans ((B.old (List.mem_append_left _ hb)).2.2.2.2.2 _ hq)
 
 /-- **The output's buffer and capacity after the copy.** -/
 theorem After.outs (B : After c k σ M t p bl m2 σ' H' d) {L : List Blk} (S : Start c σ' d L (Xc c)) (N : Now c σ' d L (Xc c) [] σ'' m) :
