@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Keep
 public import ProverAsm.Contract.Bus.Rows.Products
+public import ProverAsm.Contract.Bus.LeafLayout
 import ProverAsm.Whir.Rec.Kit.Cuts
 import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Runtime.X64.Reach
@@ -56,6 +57,9 @@ theorem products_callee : proveProductsLabel ∈ balanceCallees := by decide +ke
 
 omit [Host] in
 theorem send_callee : ProverAsm.Contract.Bus.BalanceCallees.sendLabel ∈ balanceCallees := by decide +kernel
+
+omit [Host] in
+theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ balanceCallees := by decide +kernel
 
 /-- **A refused allocation inside a function that the code `F` calls** is a named end of its stage. -/
 theorem stageOf_refused {F : List Directive} {lo hi : Nat} {d : List ClaimSite} {l : Label} (hl : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup)

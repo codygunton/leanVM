@@ -6,9 +6,9 @@ public import ProverAsm.Bus.X64.Balance.ShapeVec
 # `leaf::prove_balance`: `check_bus_shape`'s edges into its loops
 
 From `cL 2` the layouts' shapes pass (`ShapeQ`, else the panics at 1288 and 1305), then `c93` with the push blocks
-(`E93`: `40 n` in R9, ghost 78), `c107` with none and the pull blocks (`E107`), or `c432` with no blocks. `c93`
+(`E93`: `40 n` in R9, ghost 78), the push side has the framework's blocks. `c93`
 folds the push side's block 0 and enters its loops at block 1 (`into_V`, `into_F`, `into_S`), or, one block, goes
-to the pull side (`c271`) or the check (`c429`); `c107` folds the pull side's block 0 and goes to `c271` or `c429`;
+to the pull side (`c271`) or the check (`c429`);
 `c271` enters the pull side's loops at its block `j0`. `check_bus_shape` runs from `cL 2` to `c432`.
 -/
 
@@ -81,11 +81,6 @@ theorem c93_facts : c93.rs = rsL ++ [(4, 40)] ∧ c93.aliases = aliL ++ [(.var 4
     jOf c93.i = [] ∧ flOf c93.i = false ∧ tabOf c93.i = true :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
-theorem c107_facts : c107.rs = rsL ++ [(2, 40)] ∧ c107.aliases = aliL ++ [(.var 2, 9, 0)] ∧ c107.labels = labsF ∧
-    c107.dirty = dirtyE ∧ c107.bounds = [alignFact 8 16] ∧ c107.ro = roF ++ [7, 8, 9] ∧ c107.born = [] ∧
-    jOf c107.i = [] ∧ flOf c107.i = false ∧ tabOf c107.i = true :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-
 theorem c271_facts : c271.rs = rsL ++ [] ∧ c271.aliases = aliL ++ [] ∧ c271.labels = labsF ∧
     c271.dirty = dirtyE ∧ c271.bounds = [alignFact 8 16] ∧ c271.ro = roF ++ [7, 8, 9] ∧ c271.born = [] ∧
     jOf c271.i = [138] ∧ flOf c271.i = false ∧ tabOf c271.i = true :=
@@ -97,12 +92,9 @@ theorem c271_facts : c271.rs = rsL ++ [] ∧ c271.aliases = aliL ++ [] ∧ c271.
 def E93 (a : BalanceArgs) (g : Nat → BitVec 64) : Prop :=
   0 < (sideBs a 0).length ∧ g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)
 
-/-- **No push blocks, the pull blocks** (`c107`): at least one. -/
-def E107 (a : BalanceArgs) (_ : Nat → BitVec 64) : Prop := (sideBs a 0).length = 0 ∧ 0 < (sideBs a 1).length
-
 /-- Nothing so far is wide. -/
-theorem wide_nil {a : BalanceArgs} {g : Nat → BitVec 64} : Wide a [] 0 0 g :=
-  ⟨fun _ _ h => by omega, fun _ h => absurd h List.not_mem_nil⟩
+theorem wide_nil {a : BalanceArgs} {g : Nat → BitVec 64} (h : g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)) :
+    Wide a [] 0 0 g := ⟨fun _ _ h => by omega, fun _ h => absurd h List.not_mem_nil, h⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {n : Nat}

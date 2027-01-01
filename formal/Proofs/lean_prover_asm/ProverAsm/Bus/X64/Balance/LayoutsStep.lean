@@ -263,7 +263,8 @@ theorem layout_call {Stp : MachineState → Prop} (hlay : LeafLayoutOr Stp rt Sr
         -- layout `l`, from `layout`'s return
         refine ⟨by rw [show 42 + 4 * l = 42 + 4 * l + 0 from rfl, g0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
           by rw [show 44 + 4 * l = 42 + 4 * l + 2 by omega, g2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
-          by rw [show 45 + 4 * l = 42 + 4 * l + 3 by omega, g3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hmu.1],
+          ⟨by rw [show 45 + 4 * l = 42 + 4 * l + 3 by omega, g3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hmu.1],
+            by rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]; exact ⟨hq0, hq8⟩⟩,
           by rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]; exact hoffs, ?_⟩
         rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]
         rcases hcase2 with ⟨hn0, -⟩ | ⟨-, hH, hl2⟩
@@ -289,7 +290,8 @@ theorem layout_call {Stp : MachineState → Prop} (hlay : LeafLayoutOr Stp rt Sr
         have hk : ∀ i < 4, g' (42 + 4 * j + i) = g (42 + 4 * j + i) := fun i hi => hkeep _ (by omega)
         refine ⟨by rw [show 42 + 4 * j = 42 + 4 * j + 0 from rfl, hk 0 (by decide)]; exact l0,
           by have := hk 2 (by decide); rw [show 42 + 4 * j + 2 = 44 + 4 * j by omega] at this; rw [this]; exact l2,
-          by have := hk 3 (by decide); rw [show 42 + 4 * j + 3 = 45 + 4 * j by omega] at this; rw [this]; exact l3,
+          ⟨by have := hk 3 (by decide); rw [show 42 + 4 * j + 3 = 45 + 4 * j by omega] at this; rw [this]; exact l3.1,
+            by rw [hkeep (43 + 4 * j) (by omega)]; exact l3.2⟩,
           ?_, ?_⟩
         · rw [show 43 + 4 * j = 42 + 4 * j + 1 by omega, hk 1 (by decide), show 42 + 4 * j + 1 = 43 + 4 * j by omega]
           refine usizesAt_of_eq lu fun i hi => ?_

@@ -252,12 +252,13 @@ def leafLe (A : Cut2) (os : List Nat) : Sym → Bool
 
 /-- The widest crosses an edge from `A` to `B` under `σ`: each of `A`'s maxima, and the count at `o` of region 9 for
 each `o` of `os`, is a leaf of one of `B`'s (through blends when `A`'s a vector loop's), and `B`'s have no other leaves
-but numbers of at most 16; at a vector loop's cut, each sign flip is `A`'s (a vector loop's) or `.LCPI332_0`'s word. -/
+but numbers of at most 16, and ghost 78 (R9) is kept; at a vector loop's cut, each sign flip is `A`'s (a vector loop's) or `.LCPI332_0`'s word. -/
 def maxOk (A B : Cut2) (σ : List (Nat × Sym)) (os : List Nat) : Bool :=
   ((jOf B.i).isEmpty ||
     (jOf A.i).all (fun j => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.var j)) &&
       (os.all fun o => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.load 9 o 8)) &&
-      (jOf B.i).all fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).all (leafLe A os)) &&
+      ((jOf B.i).all fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).all (leafLe A os)) &&
+      sv σ 78 == .var 78) &&
     (!flOf B.i || flips.all fun c => sv σ c == .var c && flOf A.i || sv σ c == .load 7 0 8)
 
 /-- The cuts that carry the constants `.LCPI332_0` and `.LCPI332_1` (regions 7 and 8). -/
@@ -337,7 +338,7 @@ theorem wSc1_ok : (run code jumpTargets cutsSh (cS1 1).i (cS1 1).S).all (walkSh 
     [some (cS1 1, 9, gsSS, [0]), some (c429, 7, [], [0])]) = true := by
   rw [wSc1]; decide +kernel
 
-theorem w429_ok : (run code jumpTargets cutsSh c429.i c429.S).all (walkSh c429 [none, some (c432n, 7, [], [])]) =
+theorem w429_ok : (run code jumpTargets cutsSh c429.i c429.S).all (walkSh c429 [none, some (c432n, 7, [(78, .var 78)], [])]) =
     true := by
   rw [w429]; decide +kernel
 

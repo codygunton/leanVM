@@ -119,7 +119,7 @@ challenge's slot at `o` (`272(%rsp)` or `1216(%rsp)`), to `B` after `j + 1` draw
 `80 + 3 j` on. -/
 theorem sample_call (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
     (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n j o : Nat} (ho : o = 280 ∨ o = 1224)
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n j o : Nat} (ho : o = 280 ∨ o = 1224)
     {A B : Cut2} {rest : List (Nat × Nat)} {p : Nat} (hrsA : A.rs = rsS ++ rest)
     (hrest : (rest = [(79, 384)] ∧ p = 9) ∨ (rest = [] ∧ p = 8)) (hlabA : A.labels = labsF) (hrsB : B.rs = rsW)
     (hbnB : B.born = [7, 8])

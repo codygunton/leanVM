@@ -32,9 +32,10 @@ set_option Elab.async false
 def cntOf (a : BalanceArgs) (l i : Nat) : Nat := ((sideBs a l)[i]?.map (·.coords.length)).getD 0
 
 /-- **The widest so far**: each push block below `p0` and each pull block below `p1` no wider than one of the
-ghosts `J`, and none of these above 16. -/
+ghosts `J`, none of these above 16, and R9 (ghost 78) `40 n` of the push side. -/
 def Wide (a : BalanceArgs) (J : List Nat) (p0 p1 : Nat) (g : Nat → BitVec 64) : Prop :=
-  (∀ l i, (l = 0 ∧ i < p0 ∨ l = 1 ∧ i < p1) → ∃ j ∈ J, cntOf a l i ≤ (g j).toNat) ∧ ∀ j ∈ J, (g j).toNat ≤ 16
+  (∀ l i, (l = 0 ∧ i < p0 ∨ l = 1 ∧ i < p1) → ∃ j ∈ J, cntOf a l i ≤ (g j).toNat) ∧ (∀ j ∈ J, (g j).toNat ≤ 16) ∧
+    g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)
 
 /-- **Each block of a side has at most 16 coordinates.** -/
 theorem coords_le {a : BalanceArgs} (h : LayoutBounded a.L) {l : Nat} (hl : l < 2) : ∀ b ∈ sideBs a l, b.coords.length ≤ 16 := by
@@ -55,23 +56,23 @@ theorem coords_le {a : BalanceArgs} (h : LayoutBounded a.L) {l : Nat} (hl : l < 
     · exact h16 b (by simp [hb])
 
 /-- **The shapes `check_bus_shape` asserts**: the layouts' (`ShapeQ`), and every push and pull block has at most 16
-coordinates. -/
+coordinates; and R9 (ghost 78), which the code stores after this, is `40 n` of the push side. -/
 def ShQ (a : BalanceArgs) (g : Nat → BitVec 64) : Prop :=
-  ShapeQ g ∧ ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16
+  ShapeQ g ∧ (∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) ∧ g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)
 
-theorem ShQ.congr {a : BalanceArgs} {g g' : Nat → BitVec 64} (he : ∀ i < 78, g' i = g i) (h : ShQ a g) :
+theorem ShQ.congr {a : BalanceArgs} {g g' : Nat → BitVec 64} (he : ∀ i < 79, g' i = g i) (h : ShQ a g) :
     ShQ a g' :=
-  ⟨h.1.congr he, h.2⟩
+  ⟨h.1.congr fun i hi => he i (by omega), h.2.1, (he 78 (by decide)).trans h.2.2⟩
 
 /-- What `maxOk` checks. -/
 theorem maxOk_spec {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} (h : maxOk A B σ os = true)
     (hB : (jOf B.i).isEmpty = false) :
     (∀ j ∈ jOf A.i, ∃ j' ∈ jOf B.i, Sym.var j ∈ maxLeaves (flOf A.i) 16 (sv σ j')) ∧
       (∀ o ∈ os, ∃ j' ∈ jOf B.i, Sym.load 9 o 8 ∈ maxLeaves (flOf A.i) 16 (sv σ j')) ∧
-      ∀ j' ∈ jOf B.i, ∀ l ∈ maxLeaves (flOf A.i) 16 (sv σ j'), leafLe A os l = true := by
+      (∀ j' ∈ jOf B.i, (∀ l ∈ maxLeaves (flOf A.i) 16 (sv σ j'), leafLe A os l = true)) ∧ sv σ 78 = .var 78 := by
   unfold maxOk at h
-  simp only [hB, Bool.false_or, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, List.contains_iff_mem] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2⟩
+  simp only [hB, Bool.false_or, Bool.and_eq_true, List.all_eq_true, List.any_eq_true, List.contains_iff_mem, beq_iff_eq] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2⟩
 
 section
 variable [Kraken.Labels] {a : BalanceArgs}
@@ -101,8 +102,8 @@ theorem wide_step {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} {env : E
       (l = 0 ∧ i < p0 ∨ l = 1 ∧ i < p1) ∨ ∃ o ∈ os, cntOf a l i ≤ ((Sym.load 9 o 8).eval env).toNat)
     (h16 : ∀ o ∈ os, ((Sym.load 9 o 8).eval env).toNat ≤ 16) :
     Wide a (jOf B.i) q0 q1 (gOf σ env) := by
-  obtain ⟨hc, hn, ht⟩ := maxOk_spec h hB
-  refine ⟨fun l i hi => ?_, fun j' hj' => ?_⟩
+  obtain ⟨hc, hn, ht, h78⟩ := maxOk_spec h hB
+  refine ⟨fun l i hi => ?_, fun j' hj' => ?_, (congrArg (Sym.eval env) h78).trans hW.2.2⟩
   swap
   · obtain ⟨t, hm, he⟩ := maxLeaves_one (bl := flOf A.i) (env := env) 16 (sv σ j')
     have hl := ht j' hj' t hm
@@ -110,7 +111,7 @@ theorem wide_step {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} {env : E
     rw [he]
     unfold leafLe at hl
     split at hl
-    · exact hW.2 _ (List.contains_iff_mem.mp hl)
+    · exact hW.2.1 _ (List.contains_iff_mem.mp hl)
     · exact h16 _ (List.contains_iff_mem.mp hl)
     · rename_i n
       have hn := Nat.le_of_ble_eq_true hl
@@ -271,8 +272,9 @@ theorem to432 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
     {EA : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n EA) g st (rtRel σ0.own))
     {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) {lf : Leaf} {os : List Nat}
-    (h1 : edgeSh A c432n 7 [] os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
-    (hall : ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) :
+    (h1 : edgeSh A c432n 7 [(78, .var 78)] os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st')
+    (hall : ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16)
+    (h9 : g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)) :
     ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own) := by
   obtain ⟨hP, -, -⟩ := hA.p
   -- the leaf writes nothing: the `ProverState` as at the cut
@@ -291,7 +293,7 @@ theorem to432 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
       omega
     all_goals simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some]; rw [h78 _ (by decide)]
   have hb7 : (c432n.regions g')[7]? = some (psOf m0, 240) := by rw [Cut.regions_get, ← h30]; rfl
-  have hB := shape_edge (EB := fun _ => ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) hA h1 hl
+  have hB := shape_edge (EB := fun g => (∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16) ∧ g 78 = BitVec.ofNat 64 (40 * (sideBs a 0).length)) hA h1 hl
     (fresh_ps h hS hregs hb7 fun i hi =>
       have hp := ps_facts h.toBalanceEntry (ps240_in (a := a) (ProverAsm.Transcript.X64Tier.inRange_add _ hi))
       hk.getRt hp.1 hp.2.2)
@@ -301,7 +303,7 @@ theorem to432 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
       show g' 30 = _
       rw [Env.base_eq (show (c432n.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get]; rfl)]
       simp)
-    (fun q hq => by cases hq) hall
+    (fun q hq => by cases hq) ⟨hall, (edgeSh_g h1 (List.mem_singleton_self _) _).trans h9⟩
   refine ⟨g', At2.c432_of ?_ fun i hi => ?_⟩
   · exact { hB with p := ⟨hB.p.1, hB.p.2.1, hB.p.2.2⟩ }
   · obtain ⟨σ, -, hpk⟩ := hB.p.1
@@ -325,12 +327,12 @@ theorem step429 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
   · have hc := hc.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low, Width.bits, BitVec.setWidth_eq, Bool.not_eq_true'] at hc
     have h17 : ¬ ((c429.envAt k g st.data).vars 138).toNat < 17 := by simpa [BitVec.ult] using hc
-    have := hA.p.2.2.2 138 List.mem_cons_self
+    have := hA.p.2.2.2.1 138 List.mem_cons_self
     exact absurd (Nat.lt_succ_of_le this) h17
   · have hc := hl.2.1.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low, Width.bits, BitVec.setWidth_eq, Bool.not_eq_false'] at hc
     have h17 : ((c429.envAt k g st.data).vars 138).toNat < 17 := by simpa [BitVec.ult] using hc
-    exact .done _ (to432 h hS hA (rest := []) (by simp [c429]) rfl h1 hl (wide_all hA.p.2.2 h17))
+    exact .done _ (to432 h hS hA (rest := []) (by simp [c429]) rfl h1 hl (wide_all hA.p.2.2 h17) hA.p.2.2.2.2)
 
 end
 

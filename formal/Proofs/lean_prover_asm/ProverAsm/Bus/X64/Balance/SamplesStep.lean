@@ -55,12 +55,12 @@ theorem LayApart.congr {a : BalanceArgs} {g g' : Nat → BitVec 64} {l : Nat} (h
   exact h.2 j hj hne
 
 /-- **Layout `l` in the frame** (ghosts `42 + 4 l` to `45 + 4 l`): its offsets' capacity and length side `l`'s
-block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, in a live block handed out since the entry unless
+block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, an aligned address that is not zero, in a live block handed out since the entry unless
 the side has no blocks, apart from the blocks before it. -/
 def LayAt (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d : MachineData)
     (g : Nat → BitVec 64) (l : Nat) : Prop :=
   (g (42 + 4 * l)).toNat = (sideBs a l).length ∧ (g (44 + 4 * l)).toNat = (sideBs a l).length ∧
-    (g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧
+    ((g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧ g (43 + 4 * l) ≠ 0 ∧ (g (43 + 4 * l)).toNat % 8 = 0) ∧
     UsizesAt d.dmem (g (43 + 4 * l)) (layout (sideBs a l)).offsets ∧
     (sideBs a l = [] ∨ ((g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧ LayApart a g l) ∧
       NewBlk σ0 m0 σ d (g (43 + 4 * l)) (8 * (sideBs a l).length))
@@ -257,13 +257,13 @@ theorem WApart.congr {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i) (h
     rw [he (43 + 4 * l) (by omega), e79]; exact h.2 l hl hne⟩
 
 /-- **`PSb` with other ghosts from 80 on**, `Q` blind to those from 78. -/
-theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g')
+theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g')
     {n : Nat} {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i)
     (h : PSb rt σ0 m0 a Q n σ g d) : PSb rt σ0 m0 a Q n σ g' d := by
   have e : ∀ i < 78, g' i = g i := fun i hi => he i (by omega)
   obtain ⟨hL, hk, hw, hnbw, hap, hq, hrc⟩ := h
   have e79 := he 79 (by omega)
-  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' e hq, hrc⟩
+  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' (fun i hi => he i (by omega)) hq, hrc⟩
 
 omit [Kraken.Labels] in
 theorem resD_eq (o j : Nat) :

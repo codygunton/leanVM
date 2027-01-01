@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.Balance.ShapeEntry
 /-!
 # `leaf::prove_balance`: `check_bus_shape` (84 to 432)
 
-The steps between the loops: from `cL 2` (`stepL2`), `c93` (`step93`), `c107` (`step107`) and `c271` (`step271`),
+The steps between the loops: from `cL 2` (`stepL2`), `c93` (`step93`) and `c271` (`step271`),
 and the whole run (`shape_run`): from `cL 2` with the three layouts, a panic or `c432` with every block of at most 16
 coordinates (`ShQ`), which `samples_from432` takes.
 -/
@@ -34,9 +34,9 @@ theorem shapes_ok [Kraken.Labels] {A : Cut2} {d : MachineData} {g : Nat → BitV
     (SBool.not (.cmp .eq .W64 (.var 45) (.var 49))).eval (A.envAt k g d) = false ∧
       (SBool.and (.not (.cmp .ult .W64 (.var 53) (.var 45))) (.not (.cmp .eq .W64 (.var 53) (.var 45)))).eval (A.envAt k g d) = false := by
   obtain ⟨σ, ⟨-, -, -, -, -, -, -, -, -, -, hl⟩, -⟩ := h
-  have e0 : (g 45).toNat = _ := (hl 0 (by decide)).2.2.1
-  have e1 : (g 49).toNat = _ := (hl 1 (by decide)).2.2.1
-  have e2 : (g 53).toNat = _ := (hl 2 (by decide)).2.2.1
+  have e0 : (g 45).toNat = _ := (hl 0 (by decide)).2.2.1.1
+  have e1 : (g 49).toNat = _ := (hl 1 (by decide)).2.2.1.1
+  have e2 : (g 53).toNat = _ := (hl 2 (by decide)).2.2.1.1
   obtain ⟨-, -, -, -, -, -, h1, h2, -⟩ := hb
   have h45 : g 45 = g 49 := BitVec.eq_of_toNat_eq (e0.trans (h1.symm.trans e1.symm))
   have h53 : (g 53).toNat ≤ (g 45).toNat := by rw [e2, e0]; exact h2
@@ -46,58 +46,32 @@ theorem shapes_ok [Kraken.Labels] {A : Cut2} {d : MachineData} {g : Nat → BitV
   rcases Nat.lt_or_eq_of_le h53 with h | h
   · simp [BitVec.ult, h]
   · simp [BitVec.eq_of_toNat_eq h]
-/-- **From the layouts** (`cL 2`): `c432` with no blocks, `c107` or `c93`. The shapes' panics are not reached. -/
+/-- **From the layouts** (`cL 2`): `c93`. The shapes' panics are not reached, and the push side has the
+framework's blocks. -/
 theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)) ∨
-      (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c107 (PSh rt σ0 m0 a n (E107 a)) g' st' (rtRel σ0.own)) ∨
-      ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c93 (PSh rt σ0 m0 a n (E93 a)) g' st' (rtRel σ0.own)) st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c93 (PSh rt σ0 m0 a n (E93 a)) g' st' (rtRel σ0.own)) st := by
   have hw := wL2_ok
   rw [wL2] at hw
   simp only [Option.all] at hw
   obtain ⟨s0, hw⟩ := walkSh_none hw
   obtain ⟨s1, hw⟩ := walkSh_none hw
-  obtain ⟨e2, hw⟩ := walkSh_some hw
-  obtain ⟨e3, hw⟩ := walkSh_some hw
+  obtain ⟨-, hw⟩ := walkSh_some hw
+  obtain ⟨-, hw⟩ := walkSh_some hw
   obtain ⟨e4, -⟩ := walkSh_some hw
   obtain ⟨g4, g3⟩ := push_ghosts h hA
-  obtain ⟨g2, -, hend⟩ := pull_end h hA
   have hN0 := fits h (l := 0) (by decide)
-  have hN1 := fits h (l := 1) (by decide)
+  have hz3 : g 3 ≠ 0#64 := fun z3 => by
+    have n0 : (sideBs a 0).length = 0 := ofNat_inj (hN0 _ (le_refl _)) (by decide) (g3.symm.trans z3)
+    simp [sideBs, sidesOf, ProverAsm.Model.Bus.Balance.frameworkPush] at n0
   refine At2.walk hp hA (cuts := cutsSh) (jt := jumpTargets) wL2 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' hl => ?_, fun st' hl => ?_, fun st' hl => ?_,
       trivial⟩
   · exact absurd ((shapes_ok (k := k) (A := cL 2) hA.p h.bounded).1.symm.trans hc.1) (by decide)
   · exact absurd ((shapes_ok (k := k) (A := cL 2) hA.p h.bounded).2.symm.trans hc.1) (by decide)
-  · have hA' : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PSh rt σ0 m0 a n fun _ => True) g st (rtRel σ0.own) :=
-      { hA with p := ⟨hA.p, shapeQ_of hl.2.1.2.2.2.1 hl.2.1.2.2.1, trivial⟩ }
-    have z8 : g 8 = 0#64 := by simpa using zero_cond hl.2.1.1
-    have z3 : g 3 = 0#64 := by simpa using zero_cond hl.2.1.2.1
-    have n0 : (sideBs a 0).length = 0 := ofNat_inj (hN0 _ (le_refl _)) (by decide) (g3.symm.trans z3)
-    have n1 : (sideBs a 1).length = 0 := hend.mp (by rw [z8]; simp)
-    refine .done _ (.inl (to432 h hS hA' (rest := []) (by simp [cL]) rfl e2 hl fun l hl b hb => ?_))
-    rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl
-    · rw [List.length_eq_zero_iff.mp n0] at hb; cases hb
-    · rw [List.length_eq_zero_iff.mp n1] at hb; cases hb
-  · have hA' : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PSh rt σ0 m0 a n fun _ => True) g st (rtRel σ0.own) :=
-      { hA with p := ⟨hA.p, shapeQ_of hl.2.1.2.2.2.1 hl.2.1.2.2.1, trivial⟩ }
-    have z8 : g 8 ≠ 0#64 := by simpa using zero_cond hl.2.1.1
-    have z3 : g 3 = 0#64 := by simpa using zero_cond hl.2.1.2.1
-    have n0 : (sideBs a 0).length = 0 := ofNat_inj (hN0 _ (le_refl _)) (by decide) (g3.symm.trans z3)
-    have n1 : 0 < (sideBs a 1).length := Nat.pos_of_ne_zero fun h0 => z8 (by
-      have := (pull_end h hA).1
-      obtain ⟨-, -, -, h8, -⟩ := h.inputsAt
-      apply BitVec.eq_of_toNat_eq
-      rw [show (8 : Nat) = Reg64.r8.idx from rfl, hA.fixed.regs .r8]
-      exact h8.trans h0)
-    obtain ⟨hrsB, halB, -, -, hbB, hroB, hbornB, -, -, htB⟩ := c107_facts
-    have g2' : gOf (sigmaOf (cL 2) c107 _) ((cL 2).envAt k g st.data) 2 = sideP m0 1 + BitVec.ofNat 64 0 :=
-      (gOf_78 (edgeSh_78 e3) _ (by decide)).trans (by show g 2 = _; rw [g2]; exact (BitVec.add_zero _).symm)
-    exact .done _ (.inr (.inl ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e3 hl (by decide) htB hrsB
-      halB hbB hroB hbornB (.inr ⟨2, 40, 1, 0, rfl, by decide, by decide, g2', by omega,
-        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, n1⟩⟩))
+  · exact absurd (by simpa using zero_cond hl.2.1.2.1) hz3
+  · exact absurd (by simpa using zero_cond hl.2.1.2.1) hz3
   · have hA' : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PSh rt σ0 m0 a n fun _ => True) g st (rtRel σ0.own) :=
       { hA with p := ⟨hA.p, shapeQ_of hl.2.1.2.2.1 hl.2.1.2.1, trivial⟩ }
     have z3 : g 3 ≠ 0#64 := by simpa using zero_cond hl.2.1.1
@@ -113,9 +87,9 @@ theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
         ← BitVec.ofNat_add]
       congr 1
       omega
-    exact .done _ (.inr (.inr ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e4 hl (by decide) htB hrsB
+    exact .done _ (⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e4 hl (by decide) htB hrsB
       halB hbB hroB hbornB (.inr ⟨4, 40, 0, 0, rfl, by decide, by decide, g4', by omega,
-        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, g78⟩⟩))
+        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, g78⟩⟩)
 
 omit [Host] in
 /-- `R9 - 40`, the push side's blocks after its first: `40 (n - 1)`. -/
@@ -162,7 +136,7 @@ theorem step93 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     wide_take h hS (l := 0) (by decide) hA (rest := [(131, 8), (132, 16), (4, 40)]) (by rw [hrs]; rfl) hlab hd
       (b9 := 0) (w := 40) h9 (i0 := 0) (c := 1) (by omega) (fun m hm => ⟨16, List.mem_singleton_self _, by omega⟩)
       (fun o ho => by obtain rfl := List.mem_singleton.mp ho; exact ⟨0, by omega, by omega⟩)
-      hok hB (fun h => by rw [hflA] at h; cases h) (by simp only [doneP, ite_true]; exact wide_nil)
+      hok hB (fun h => by rw [hflA] at h; cases h) (by simp only [doneP, ite_true]; exact wide_nil h78)
   have h40 := len40 h (l := 0) (by decide)
   have hks : (kS 0).eval env = BitVec.ofNat 64 (N - 1) := div40S_eval (r9m40_eval h78 hpos) (by omega)
   have hx := r9m40_eval (env := env) h78 hpos
@@ -211,62 +185,6 @@ theorem step93 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     simp only [eq_iff_iff, iff_false, Bool.false_eq_true] at c200
     exact .done _ (.inr (.inr (.inr (.inr ⟨_, into_S h hS (l := 0) (by decide) hA hrs hal e4 (fun _ h => h) hl
       (s := 1) (.inl ⟨rfl, rfl⟩) (by omega) hks (W1 (edgeSh_max e4) (by decide))⟩))))
-
-/-- **From no push blocks** (`c107`): the pull side's block 0 folded, to the rest of it or the check. -/
-theorem step107 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c107 (PSh rt σ0 m0 a n (E107 a)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) ∨
-      ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g' st' (rtRel σ0.own)) st :=
-          by
-  have hw := w107_ok
-  rw [w107] at hw
-  simp only [Option.all] at hw
-  obtain ⟨e0, hw⟩ := walkSh_some hw
-  obtain ⟨e1, -⟩ := walkSh_some hw
-  obtain ⟨-, -, n0, n1⟩ := hA.p
-  obtain ⟨g2, gend, -⟩ := pull_end h hA
-  obtain ⟨hrs, hal, hlab, hd, -, -, -, -, hflA, -⟩ := c107_facts
-  set env := c107.envAt k g st.data
-  have h9 : (c107.regions g)[9]? = some (sideP m0 1 + BitVec.ofNat 64 0, 40) := by
-    rw [Cut.regions_get, hrs]
-    simp [rsL, rsF_eq, g2]
-  have W1 : ∀ {B : Cut2} {σ : List (Nat × Sym)}, maxOk c107 B σ [16] = true → (jOf B.i).isEmpty = false →
-      Wide a (jOf B.i) 0 1 (gOf σ env) := fun hok hB => by
-    have := wide_take h hS (l := 1) (by decide) hA (rest := [(131, 8), (132, 16), (2, 40)]) (by rw [hrs]; rfl) hlab
-      hd (b9 := 0) (w := 40) h9 (i0 := 0) (c := 1) (by omega) (fun m hm => ⟨16, List.mem_singleton_self _, by omega⟩)
-      (fun o ho => by obtain rfl := List.mem_singleton.mp ho; exact ⟨0, by omega, by omega⟩)
-      hok hB (fun h => by rw [hflA] at h; cases h)
-          (by simp only [doneP, Nat.one_ne_zero, ite_false, n0]; exact wide_nil)
-    simpa only [doneP, Nat.one_ne_zero, ite_false, n0] using this
-  refine At2.walk hp hA (cuts := cutsSh) (jt := jumpTargets) w107 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' hl => ?_, fun st' hl => ?_, trivial⟩
-  · have hne := end40_cond hl.2.1.1
-    simp only [Bool.true_eq_false, eq_iff_iff, iff_false] at hne
-    have n2 : (sideBs a 1).length ≠ 1 := fun h1 => hne (by show g 2 + _ = g 2 + (g 8 + g 8 * _) * _; rw [gend, g2, h1])
-    set g' := gOf (sigmaOf c107 c271 _) env
-    have g139 : g' 139 = sideP m0 1 + BitVec.ofNat 64 (40 * 1) := by
-      rw [show g' 139 = _ from edgeSh_g (v := addS (.var 2) (.lit 40)) e0 (by simp [gsP]) _]
-      simp only [addS, Sym.eval, add_apply]
-      rw [show env.vars 2 = g 2 from rfl, g2]
-    have g135 : g' 135 = sideP m0 1 + BitVec.ofNat 64 (40 * (sideBs a 1).length) := by
-      rw [show g' 135 = _ from edgeSh_g (v := endS) e0 (by simp [gsP]) _, endS_eval]
-      exact gend
-    obtain ⟨hrsB, halB, -, -, hbB, hroB, hbornB, -, -, htB⟩ := c271_facts
-    refine .done _ (.inr ⟨_, sh_edge h hS hA (fun _ => lab_ghosts hA.m hrs hal rfl) e0 hl (le_refl _)
-      htB hrsB halB hbB hroB hbornB (.inl ⟨rfl, rfl⟩) ⟨1, by omega, g139, g135, ?_⟩⟩)
-    show Wide a [138] _ _ _
-    rw [n0]
-    exact W1 (edgeSh_max e0) (by decide)
-  · have he := end40_cond hl.2.1.1
-    simp only [eq_iff_iff, iff_true] at he
-    have n2 : (sideBs a 1).length = 1 := pull_len h hA (j := 1) (by decide) he
-    refine .done _ (.inl ⟨_, shape_edge hA e1 hl (fresh2_none (by decide)) (fun q hq => by cases hq)
-      (fun q hq => by cases hq) ?_⟩)
-    show Wide a [138] _ _ _
-    rw [n0, n2]
-    exact W1 (edgeSh_max e1) (by decide)
 
 /-- **Into the pull side's loops** (`c271`), at its block `j0`. -/
 theorem step271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
@@ -355,12 +273,7 @@ theorem shape_run (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
       | .inl ⟨_, h2⟩ => h429 _ _ h2
       | .inr ⟨_, h2⟩ => from271 hp h hS h2
   refine Eventually.bind (stepL2 hp h hS hA) fun st1 h1 => ?_
-  rcases h1 with h1 | ⟨g1, h1⟩ | ⟨g1, h1⟩
-  · exact .done _ h1
-  · refine Eventually.bind (step107 hp h hS h1) fun st2 h2 => ?_
-    rcases h2 with ⟨_, h2⟩ | ⟨_, h2⟩
-    · exact h429 _ _ h2
-    · exact from271 hp h hS h2
+  obtain ⟨g1, h1⟩ := h1
   · refine Eventually.bind (step93 hp h hS h1) fun st2 h2 => ?_
     rcases h2 with ⟨_, h2⟩ | ⟨_, h2⟩ | ⟨_, h2⟩ | ⟨_, h2⟩ | ⟨_, h2⟩
     · exact h429 _ _ h2

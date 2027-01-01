@@ -55,7 +55,7 @@ def P437 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : 
 `duplex`, `w`'s region born. -/
 theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0)
     (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨ ∃ g',
@@ -73,7 +73,7 @@ theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
 /-- **Sample `kk`'s step** (`1 ≤ kk ≤ 16`): from `cS kk`, the walk to the next call of `duplex`, then `B`. -/
 theorem stepS (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0)
     (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n kk o : Nat} (hk : 1 ≤ kk ∧ kk ≤ 16)
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n kk o : Nat} (hk : 1 ≤ kk ∧ kk ≤ 16)
     (ho : o = 280 ∨ o = 1224) {B : Cut2} (hrsB : B.rs = rsW) (hbnB : B.born = [7, 8])
     (halB : B.aliases = [(.var 30, 7, 0), (.var 79, 8, 0)]) (hbdB : B.bounds = alignS) (hret : (cS kk).ret = B.i)
     {cs : List (SBool × Bool)} {Sy : SState}
@@ -101,7 +101,7 @@ theorem stepS (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 
 /-- **Sample `kk`'s step** (`1 ≤ kk ≤ 15`): from `cS kk` to `cS (kk + 1)`. -/
 theorem stepMid (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0)
     (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n kk : Nat} (hk : 1 ≤ kk ∧ kk ≤ 15)
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n kk : Nat} (hk : 1 ≤ kk ∧ kk ≤ 15)
     {cs : List (SBool × Bool)} {Sy : SState}
     (hw : run code jumpTargets cuts (cS kk).i (cS kk).S =
       some [⟨cs, Sy, .call ProverAsm.Statement.TranscriptTier.duplexSym (cS (kk + 1)).i⟩])
@@ -121,7 +121,7 @@ theorem stepMid (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
 refused allocation of `w`'s block. -/
 theorem samples_step (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0)
     (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨ ∃ g',
