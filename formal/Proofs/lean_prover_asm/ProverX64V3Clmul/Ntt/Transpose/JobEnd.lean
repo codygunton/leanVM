@@ -169,7 +169,7 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     · rw [old] at ha
       exact jConf_wr (ha.elim (fun ha => hjw a (wq a ha)) fun ha => .inr (.inl (hlow _ _ (by omega) ha)))
   refine (ReservePcsSeg.regrow (C := jConf D t c m0 γ) hkf (memcpyR_claim (Nat.le_refl _)) hpc hrsp hM hcap htmp hax q3
-    hcopy hR (acc_of h h0)).monoR fun s F => ?_
+    hcopy hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR fun s F => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       InRange (gb m0 - BitVec.ofNat 64 D.rt.budget) (D.rt.budget + 8) a ∨ InRange q (64 * line.2) a := by
     have e := F.same
@@ -260,9 +260,9 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
   rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0)).monoR
+  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
       fun s hs => .inl (h.stop s hs)
-  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0)).monoR
+  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
       fun s hs => .inl (h.stop s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines
@@ -300,8 +300,8 @@ theorem back_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have run : Eventually (jConf D t c m0 γ).tr
       (ReservePcsSeg.Done (resOf k m0 (cellAt D c) line sv) nc q st.data.dmem) st := by
     rcases G.place with ⟨hpc, hM⟩ | ⟨hpc, hM, htmp, hax⟩
-    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0)
-    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0)
+    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0 S.pre.2.2.2.2.1)
+    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0 S.pre.2.2.2.2.1)
   refine run.monoR fun s R => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       ReservePcsSeg.Span (gb m0) 88 112 a ∨ ReservePcsSeg.Span (cellAt D c + 8#64) 0 16 a := R.same

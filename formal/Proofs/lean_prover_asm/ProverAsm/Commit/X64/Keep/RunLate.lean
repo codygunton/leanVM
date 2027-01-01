@@ -269,13 +269,13 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (hoff : CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem)
     (hhole : ∀ q, scratchRet m Ss q → ¬InHole q) (hlo : c.start ≤ i) (hhi : i < c.stop) {rt' : Runtime}
     {Rd Wr : BitVec 64 → Prop} (hWr : ∀ q, Wr q → arriveWr Ss m0 pin m q) {n : Prop}
-    (hrun : Eventually (RunStepIn Host.exe rt.loose' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+    (hrun : Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
           (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s)))) ∨
       callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s))) st) (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt.loose' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+    Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i b s))) ∨
@@ -322,7 +322,7 @@ theorem run_seg5 (hP : RunPast rt Ss σ0 T sc 4 m0 msg pin cx a ka ki w c i m γ
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hSs : Absorb.fsz + 8 ≤ Ss) {rt' : Runtime} (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt.loose' (claimRd Ss m0 m) (scratchRet m Ss)) (fun st₁ ↦ AtStop st₁ ∨
+    Eventually (RunStepIn Host.exe rt' (claimRd Ss m0 m) (scratchRet m Ss)) (fun st₁ ↦ AtStop st₁ ∨
       (True ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (1 + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i 1 s))) ∨
@@ -343,7 +343,7 @@ theorem run_seg5 (hP : RunPast rt Ss σ0 T sc 4 m0 msg pin cx a ka ki w c i m γ
   refine late_run (b := 1) hs hJ.rep hP.once hP.idle hJ.sees (CallOff.of_call hJ.call) hhole hJ.lo hJ.hi
     (fun q hq ↦ .inl hq) ?_ wk
   rw [hstep]
-  have hrun' : Eventually (RunStepIn Host.exe rt.loose' (claimRd Ss m0 m) (scratchRet m Ss)) _ _ :=
+  have hrun' : Eventually (RunStepIn Host.exe rt' (claimRd Ss m0 m) (scratchRet m Ss)) _ _ :=
     (eventually_accFrame hrun).of_imp fun _ _ h' ↦ Or.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono
       (fun q hq ↦ (h0.sets hs.pre hs.stack hs.image hps hs.place q).1.mp hq) (fun _ hq ↦ hq) h'))
   refine hrun'.monoR fun sx ⟨hx, hk⟩ ↦ hx.imp_right fun ⟨hx, hrep, _⟩ ↦ .inl ⟨trivial, ?_,
