@@ -658,6 +658,37 @@ Then the row's check: `WorkerAt` at all openings of the records (no record stops
 visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{keccak,recursion}/record.json`,
 `stops[].threads[]` (`rip`, `gpr`); the script used is `/tmp/tp16_stops.py` (nm-symbolized, libc offsets +0x28000).
 
+## Step 2, eighteenth part (worker `ThreadPool17`, branch `a-threads3`; all of `Runtime/Threads` built, not `all`)
+
+**Done** (merged fork main `a46eecd385`; the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **`DispatchAt.late`** (`090d6a469c`, `Pool/DispLate.lean`): DispatchAt at the sequential `o`/`m` and a `Late σ σ'` of
+  `o`'s memory to thread 0's real view `d₀` that keeps `OpenKeep`, `Pool::entry` and the word above the return
+  address (`hK`) ⇒ `σ'.live = σ.live`, the call view `lateView` (`m` on the site's bytes `SiteB`, `d₀` elsewhere) a
+  `Late` change of `m`, and DispatchAt at `⟨{o.data with dmem := d₀}, o.pc⟩`, `σ'`, `lateView`. `m` does NOT stay
+  sequential: `QuietOpen.same` ties the call view to the opening, and the thread proof uses QuietOpen (`opens`,
+  `others`, `quiet` with `OpenKeep`'s slots and stack) and QuietWait/`hslot` of it. Pieces: `of_late` (the
+  certificate at any `Late` change of the call's memory, given QuietOpen there: `there'`, `pre'`, `poolBar'`, `id'`),
+  `late_view`, `quietOpen_late` (first step by `step1Acc_agree` + `step1Acc_frame`, then `others`).
+- **The pool-side lemma** (next commit, same file): `late_of_idle` (Late from the idle pool's change: the converse
+  of `Late.idle`) and `DispatchAt.late_idle`. Its premises are NOT from the pool's invariant: the runtime's view at
+  `d₀` (`RtAt rt σ' d₀`, live blocks and threads the same, `own`/`kept`/`hole`: LibraryView), `d₀` = `o` outside
+  `IdleBytes ∨ statics ∨ own ∨ unmapped` (thread 0's `KeepMine`), the layout's `hidle` (each idle byte or static
+  `LateFree`, the runtime's, or the generation/entry word), `Woken`/`WorkerIdsSet` at `d₀` (`Start.once_mem`).
+- **`hlib` → `LibOffProg`** (`4bf9e4b3b7`): the library's places are off the program's placed code
+  (`Threads/WalkLib.lean`: `ProgPc`, `LibOffProg`, `walk_thenP`); walks carry their place (`WAcc`, `Acc` are
+  `step1AccP`; the parking's `PAcc` is `Start.step1AccPc`; `Pool/WalkPc.lean` removed). Internal premise `SeqOffLib`
+  (`drafts/live/SEQ-OFF-LIB.diff.md`): `SeqOffLib.Claims` (`RunStepOff`) in place of `ClaimRunIn` at the sites,
+  `SeqOffLib.Open` in `open_wake`/`site0_q`. `lib` stays a parameter (plan owner: until `Host.lib`).
+
+**Left:**
+1. Start/* still uses `Lift.eventually_stepAt_nocode`/`eventually_stepA_nocode` (old `hlib`); the start line moves
+   to `LibOffProg` (CodePc/HeadPc → `ProgPc` → `not_lib`) and drops the pair.
+2. The re-basing at moment 0 (HANDOFF 17th part, gap 2): `OffHyp.start` / `OffFrom`'s `n = 0` case as "at a
+   `WorkerAt` place" (`Pool/Off.lean`, `Pool/OffPool.lean`, `Pool/Position.lean`: `wpos_upto`), with `Start.StartMid`
+   (on main, `Start/Statement.lean:295`).
+3. `repl_next_opening` (end → `between_jobs` → next `ReplOpen`, with `DispatchAt.late_idle`); its open premises are
+   `late_idle`'s above.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
