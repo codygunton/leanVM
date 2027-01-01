@@ -545,11 +545,12 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 
 /-- The address that the memory operand `e` of an instruction with address size `as` names, with the
 registers `regs`, the instruction spanning `p` (Kraken's `AddrExpr.interp`, zero-extended as Kraken's
-read-modify-writes take it). -/
+read-modify-writes take it). The operand is taken by pattern: if `AddrExpr` gets a field, Lean refuses this definition until it says what the field does to the address. -/
 def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
     BitVec 64 :=
   letI : AddressSize := ⟨as⟩
-  (e.interp regs p).zeroExtend 64
+  match e with
+  | ⟨b, i, d⟩ => ((AddrExpr.mk b i d).interp regs p).zeroExtend 64
 
 /-- **The atomic instruction forms**: the instruction `i`, spanning `p`, with the registers `regs`,
 accesses the word of `w` bytes at `a` as a whole, in one of the forms that x86-64 performs atomically:
