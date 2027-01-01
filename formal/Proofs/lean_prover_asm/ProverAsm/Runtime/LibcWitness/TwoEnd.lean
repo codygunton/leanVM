@@ -235,7 +235,7 @@ theorem pair_safe : Safe D Post GInv gfp where
         (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) → on = r.once →
         (∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
           Seg C x w r k' on ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 t (reg m' .rax))) →
-        RtCallIn (D.rt.at C.gh.rt) (D.tbs w) (gfp x C w).rd (gfp x C w).wr ⟨m1, Kraken.label! "malloc"⟩ fun st' ↦ ∃ γ,
+        RtCallIn (D.rt.at C.gh.rt) (D.tbs w) (gfp x C w).rd (gfp x C w).wr D.stop ⟨m1, Kraken.label! "malloc"⟩ fun st' ↦ ∃ γ,
           GhostStep w C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, False → γ.gone q) ∧
           ∀ C', C.Moved D w (some { r with left := k, st := st', once := r.once }) st'.data.dmem γ C.next C' →
             ∃ x', GInv x' C' ∧ ∀ v, v ≠ w → (∀ q, (gfp x C v).rd q → (gfp x' C' v).rd q) ∧ ∀ q, (gfp x C v).wr q → (gfp x' C' v).wr q := by

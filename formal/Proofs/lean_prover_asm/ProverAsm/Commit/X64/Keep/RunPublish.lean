@@ -224,7 +224,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       (on ≠ none → (reg st.data .rax, cx.G0) ∈ merkleHeap (frameAt m0 1344) s'.data.dmem) →
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr)
-      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh Stp st₁ G) st := by
   rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP
       claimMove_refl fun h ↦ absurd hP.shut h)))

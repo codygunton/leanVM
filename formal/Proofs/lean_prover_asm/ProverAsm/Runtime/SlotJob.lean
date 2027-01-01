@@ -119,7 +119,7 @@ structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → Bi
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) D.stop st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st fun _ ↦ False)) st
   done : ∀ c m0 tk st, ClaimOf D.T D.job.tasks c → B c m0 (n c) tk st →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧

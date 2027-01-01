@@ -99,9 +99,13 @@ theorem TlsGetAddrSpec.withPool (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (p
   (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
 
 theorem CxaThreadAtexitSpec.withPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (pooled rt) S :=
-  fun σ m ⟨hp, h1⟩ ↦
+  fun σ m hp h1 h2 ↦
   have ⟨hp, ht⟩ := hp.of_withPool
-  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
+  (h σ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
+
+theorem CxaReturnsSpec.withPool (h : CxaReturnsSpec rt S) : CxaReturnsSpec (pooled rt) S := fun σ m ⟨hp, h1⟩ ↦
+  have ⟨hp, ht⟩ := hp.of_withPool
+  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨⟨σ', ha, hk⟩, hx⟩, e3⟩ ↦ ⟨e1, e2, ⟨⟨σ', ha.withPool ht, hk⟩, hx⟩, e3⟩
 
 theorem TopologyInitSpec.withPool (h : TopologyInitSpec rt S tb) : TopologyInitSpec (pooled rt) S tb :=
   fun σ m ⟨hp, h1⟩ ↦
@@ -124,7 +128,7 @@ theorem CContracts.withPool {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CCont
     CContracts (pooled rt) S tb :=
   ⟨h.memcpy.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memmove.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memset.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.bcmp, h.malloc.withPool, h.calloc.withPool, h.realloc.withPool, h.memalign.withPool,
     h.free.withPool, h.futexWake, h.tls.withPool, h.plt, h.log10.of_inv fun σ _ hi ↦ ⟨σ, hi.1, fun _ hq ↦ hq⟩,
-    h.cxa.withPool⟩
+    h.cxa.withPool, h.cxaReturns.withPool⟩
 
 /-- **The pinned `drain`**, for the runtime of a process that has its pool, on a host of one thread. -/
 theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)

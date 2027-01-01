@@ -42,13 +42,17 @@ def AttrRefusedAt (k : Nat) (t : Nat → MachineState) (p n : Nat) : Prop :=
     ((t n).pc = Host.addrOf (k + 657) ∧ CallAt t p n "pthread_attr_setstacksize" (Host.addrOf (k + 469)) (fun m ↦ RaxErr m ∧ (reg m .rax).setWidth 32 ≠ 22#32)) ∨
     ((t n).pc = Host.addrOf (k + 694) ∧ CallAt t p n "pthread_attr_destroy" (Host.addrOf (k + 496)) RaxErr)
 
+/-- **At the place `n` of `t` the C library had no memory to record a destructor**, at a call that `t` makes at a place from `p` on. It is not said that this place is before `n`: a possible run goes from it to `n`. -/
+def DtorEndAt (t : Nat → MachineState) (p n : Nat) : Prop :=
+  ∃ i, p ≤ i ∧ (t i).pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ reg (t i).data .rdx = addrOf dsoHandleWordLabel ∧ DtorNoMemory (t i).data (t n)
+
 /-- **The setup's ends at the place `n` of `t`**, for a setup that is entered at `p`; an end of a new thread's start is in `W`. -/
 def KnownEndAt (k : Nat) (W : MachineState → Prop) (t : Nat → MachineState) (p n : Nat) : Prop :=
-  AllocAbort (t n) ∨ ThreadRefusedAt k t p n ∨ AttrRefusedAt k t p n ∨ IdsUsedUp k (t n) ∨ W (t n)
+  AllocAbort (t n) ∨ ThreadRefusedAt k t p n ∨ AttrRefusedAt k t p n ∨ IdsUsedUp k (t n) ∨ W (t n) ∨ DtorEndAt t p n
 
 /-- **`KnownEndAt` without the used up ids.** -/
 def RoomEndAt (k : Nat) (W : MachineState → Prop) (t : Nat → MachineState) (p n : Nat) : Prop :=
-  AllocAbort (t n) ∨ ThreadRefusedAt k t p n ∨ AttrRefusedAt k t p n ∨ W (t n)
+  AllocAbort (t n) ∨ ThreadRefusedAt k t p n ∨ AttrRefusedAt k t p n ∨ W (t n) ∨ DtorEndAt t p n
 
 /-- **At the place `n` of `t`, `POOL`'s setup that is entered at `p` has returned**, as its contract says. -/
 def PoolInitDone (rt : Runtime) (S off : Nat) (σ : RtState) (T : Nat) (t : Nat → MachineState) (p n : Nat) : Prop :=
@@ -117,7 +121,12 @@ theorem poolInit_along (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLa
   refine poolInit_then hp0 hp.closure (onceCallThen_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
     { alloc := fun st h ↦ hA st (allocAbort_of_stop h), empty := fun h ↦ absurd h hP, cap := fun h ↦ absurd h (Nat.not_le.mpr hT) } (fun hT2 ↦ ?_) σ _ hm
     fun st ⟨h1, h2, h3, h4⟩ ↦ .done _ fun i _ e ↦ ⟨i, Nat.le_refl _, .inl (by subst e; exact ⟨h1, h2, PoolInitPost.up hb hpre h3, h4⟩)⟩
-  exact spawnTurn_then hp H (fun st h ↦ hA st (allocAbort_of_stop h)) (fun st h i _ e ↦ ⟨i, Nat.le_refl _, .inr (.inr (.inr (.inr (.inr (e ▸ h)))))⟩)
+  exact spawnTurn_then hp H (fun st h ↦ hA st (allocAbort_of_stop h)) (fun st h i _ e ↦ ⟨i, Nat.le_refl _, .inr (.inr (.inr (.inr (.inr (.inl (e ▸ h))))))⟩)
+    (fun c h1 h2 ↦ by
+      by_cases hc : ∃ i, p ≤ i ∧ t i = c
+      · obtain ⟨i, hi, rfl⟩ := hc
+        exact .inl fun st hd j _ e ↦ ⟨j, Nat.le_refl _, .inr (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h1, h2, e ▸ hd⟩)))))⟩
+      · exact .inr fun i hi e ↦ absurd ⟨i, hi, e⟩ hc)
     (fun st h _ _ _ ↦ .done _ fun i _ e ↦ ⟨i, Nat.le_refl _, .inr (.inr (.inr (.inr (.inl (e ▸ h)))))⟩)
     (fun _ _ _ _ _ _ _ _ _ ↦
       { init := gate_of_trace ht (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inl ⟨h.1, h'⟩))))

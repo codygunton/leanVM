@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.Realize
 import ProverAsm.Heavy
 
 /-!
@@ -142,7 +143,7 @@ structure SinkCodeStepsOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Ba
         (b + 1 < (segs c i).length ∧ ∃ x ∈ L st.data.dmem, AtomicAt exe [x] st₁ ∧
           _root_.step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
             SameOutside st.data.dmem st'.data.dmem fun q ↦ Wr c i m0 b s q ∨ InRange x.1 x.2 q) ∨
-        SegEnd exe (rt.at γ.rt) tb on (Rd c i m0 b s) (Wr c i m0 b s) oR oW held Sh st₁ fun fr on' st' ↦
+        SegEnd exe (rt.at γ.rt) tb on (Rd c i m0 b s) (Wr c i m0 b s) oR oW held Sh StpS st₁ fun fr on' st' ↦
           (∀ q, ¬ fr q) ∧ ∃ γ', At c i m0 (b + 1) γ' on' st' s' ∧
             SinkMove c.worker W (Wr c i m0 b s) γ γ' st.data.dmem st'.data.dmem ∧
             (Op (s.2 c) ∨ ∀ b, HeldBlock T γ' b → HeldBlock T γ b)) st
@@ -238,7 +239,7 @@ theorem SinkCodeStepsOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, St
       Priv segs At :=
   { h with
     seg := fun c i m b γ on st s tb held Sh oR oW h1 h2 h3 h4 h5 h6 h7 h8 ↦
-      eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left (hs _)) (h.seg c i m b γ on st s tb held Sh oR oW h1 h2 h3 h4 h5 h6 h7 h8) }
+      eventually_weaken _ _ _ _ (fun _ h ↦ h.imp (hs _) (.imp_right (SegEnd.mono_stop hs))) (h.seg c i m b γ on st s tb held Sh oR oW h1 h2 h3 h4 h5 h6 h7 h8) }
 
 theorem SinkStepsRealizedOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, Stp st → Stp' st) {Ro : BitVec 64 → Prop}
     (h : SinkStepsRealizedOnceTo Stp Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same) :

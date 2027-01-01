@@ -148,7 +148,10 @@ theorem grind_return_no_end {k : Nat} (hp : Placed grindCode k) {s0 st : Machine
   have hc : apart grindCode closureCode = true := by decide +kernel
   have at_ : ∀ {b j : Nat}, Placed closureCode b → labelAt closureCode j = true → st.pc ≠ Host.addrOf (b + j) := fun hG hj e ↦
     off_label hp hG hc hi hj (hpc.symm.trans e)
-  rintro (h | ⟨code, h⟩ | ⟨code, h⟩ | ⟨code, h⟩ | ⟨-, -, h⟩ | ⟨h, -, -⟩)
+  have noAbort : ¬ LibAbort st := fun h ↦ by
+    obtain ⟨_, hG⟩ := StopLib.abort_in
+    exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
+  rintro (h | ⟨code, h⟩ | ⟨code, h⟩ | ⟨code, h⟩ | ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨h, -, -⟩)
   · rcases h with h | ⟨h, -⟩
     · obtain ⟨_, hG⟩ := StopLib.placedS (f := Place.Isa1.fAllocHandleAllocError) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
       exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
@@ -158,10 +161,12 @@ theorem grind_return_no_end {k : Nat} (hp : Placed grindCode k) {s0 st : Machine
   · rcases h with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> exact at_ code (by decide +kernel) h
   · obtain ⟨_, hG⟩ := StopLib.ids_in
     exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
-  · rcases h with h | ⟨-, h⟩
+  · rcases h with h | ⟨-, h⟩ | h
     · obtain ⟨_, hG⟩ := StopLib.report_in
       exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
     · exact h.elim hm.1 hm.2
+    · exact noAbort h
+  · exact noAbort h.1
   · obtain ⟨_, hG⟩ := StopLib.placedS (f := Place.Isa1.fRawVecCapacityOverflow) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
     exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
 
@@ -299,9 +304,9 @@ theorem tls_noPool (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (noPool rt) S t
   have ⟨hp, ht⟩ := pre_of hp
   (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
 
-theorem cxa_noPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (noPool rt) S := fun σ m ⟨hp, h1⟩ ↦
+theorem cxa_noPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (noPool rt) S := fun σ m hp h1 h2 ↦
   have ⟨hp, ht⟩ := pre_of hp
-  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
+  (h σ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
 
 end NoPool
 

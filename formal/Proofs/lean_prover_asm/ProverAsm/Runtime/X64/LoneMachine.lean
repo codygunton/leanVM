@@ -69,12 +69,12 @@ theorem libKept_of {S : Nat} {σ' : RtState} {X Rel : BitVec 64 → Prop} {m m' 
     · exact hw (hX q h1)⟩
 
 /-- **A library call that ends a segment**, with what it keeps. -/
-theorem libIn_kept {G : (BitVec 64 → Prop) → MachineState → Prop}
+theorem libIn_kept {stop : MachineState → Prop} {G : (BitVec 64 → Prop) → MachineState → Prop}
     (h : FreeIn (rt.at σ₀) Rd Wr st G ∨ ReallocIn (rt.at σ₀) Rd Wr st G ∨
-      RtCallIn (rt.at σ₀) tb Rd Wr st (G fun _ ↦ False)) :
+      RtCallIn (rt.at σ₀) tb Rd Wr stop st (G fun _ ↦ False)) :
     FreeIn (rt.at σ₀) Rd Wr st (fun fr st' ↦ G fr st' ∧ LibKept rt Wr σ₀ st.data.dmem st'.data.dmem) ∨
       ReallocIn (rt.at σ₀) Rd Wr st (fun fr st' ↦ G fr st' ∧ LibKept rt Wr σ₀ st.data.dmem st'.data.dmem) ∨
-      RtCallIn (rt.at σ₀) tb Rd Wr st
+      RtCallIn (rt.at σ₀) tb Rd Wr stop st
         (fun st' ↦ G (fun _ ↦ False) st' ∧ LibKept rt Wr σ₀ st.data.dmem st'.data.dmem) := by
   rcases h with ⟨S, σ, n, hb, h1, h2, h3, h4, h5⟩ | ⟨S, σ, n, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ |
@@ -95,7 +95,7 @@ theorem libIn_kept {G : (BitVec 64 → Prop) → MachineState → Prop}
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact libKept_of (rt := rt) hr (fun q hq ↦ h8 q (ret_of_scratch hq)) fun _ h ↦ False.elim h
   · obtain rfl : σ = σ₀ := h1.2
-    refine .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)))
+    refine .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h.1 st' h', ?_⟩, h.2⟩)))
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact libKept_of (rt := rt) hr (fun q hq ↦ (h5 q (ret_of_scratch hq)).2) fun _ h ↦ False.elim h
   · obtain rfl : σ = σ₀ := h1.2
@@ -114,18 +114,18 @@ theorem libIn_kept {G : (BitVec 64 → Prop) → MachineState → Prop}
 
 /-- **The end of a segment is a run of the program**, for a claim that has no other one to wait for (`hno`). It keeps
 the bytes `K`. A call of `Once::call` that is open after it has the word `1`, which the runtime does not own. -/
-theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Placed OnceCall.code k)
+theorem LoneLib.segEnd_run {stop : MachineState → Prop} (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Placed OnceCall.code k)
     {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (hi : rt.Inv σ₀ st.data.dmem)
     (hRd : ∀ q, Rd q → (st.data.dmem.get? q).isSome) (hW : ∀ q, Wr q ∨ Sh q → ¬ σ₀.own q)
     (hK : ∀ q, K q → (st.data.dmem.get? q).isSome ∧ ¬ Wr q ∧ ¬ Sh q ∧ ¬ σ₀.own q) (hno : ∀ a, ¬ held a)
     (ho : ∀ o, on = some o → OpenAt k rt o st.data.dmem ∧
       ∀ q, InRange (reg o.m .rdi) 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
-    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧
+    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st G) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ fr on', G fr on' st' ∧
       (∀ q, K q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ o, on' = some o → OpenAt k rt o st'.data.dmem ∧
-        ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) st := by
+        ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) ∨ stop st') st := by
   -- The program's own writes, in bytes `Z`, with the open call as before.
   have stay : ∀ (d' : DataMem) (Z : BitVec 64 → Prop), SameOutside st.data.dmem d' Z → (∀ q, Z q → Wr q ∨ Sh q) →
       (∀ o, on = some o → ∀ q, InRange (reg o.m .rdi) 4 q → ¬ Z q) →
@@ -138,13 +138,13 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
     stay d' Wr hs (fun _ h ↦ .inl h) fun o e q hq ↦ ((ho o e).2 q hq).1
   have lib : ∀ {G' : (BitVec 64 → Prop) → MachineState → Prop},
       (FreeIn (rt.at σ₀) Rd Wr st G' ∨ ReallocIn (rt.at σ₀) Rd Wr st G' ∨
-        RtCallIn (rt.at σ₀) tb Rd Wr st (G' fun _ ↦ False)) → (∀ fr st', G' fr st' → G fr on st') →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧
+        RtCallIn (rt.at σ₀) tb Rd Wr stop st (G' fun _ ↦ False)) → (∀ fr st', G' fr st' → G fr on st') →
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ fr on', G fr on' st' ∧
         (∀ q, K q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
         ∀ o, on' = some o → OpenAt k rt o st'.data.dmem ∧
-          ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) st := by
+          ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) ∨ stop st') st := by
     intro G' hG himp
-    refine (L.segEnd (libIn_kept hG)).mono fun st' ⟨fr, h1, h2, σ', h3, h4⟩ ↦ ⟨fr, on, himp fr st' h1,
+    refine (L.segEnd (libIn_kept hG)).mono fun st' ↦ .imp_left fun ⟨fr, h1, h2, σ', h3, h4⟩ ↦ ⟨fr, on, himp fr st' h1,
       fun q hq ↦ h2 q (hK q hq).1 (hK q hq).2.1 (hK q hq).2.2.2, fun o e ↦ ?_⟩
     obtain ⟨ha, hb⟩ := ho o e
     have hm : ∀ q, InRange (reg o.m .rdi) 4 q → (st.data.dmem.get? q).isSome := fun q hq ↦
@@ -153,11 +153,19 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
       fun q hq ↦ h4 q (hm q hq) (hb q hq).1 (hb q hq).2⟩
   rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, -, h⟩ | ⟨-, h⟩ |
     ⟨-, h, -⟩
+<<<<<<< ours
   · exact .done _ ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩
   · exact .step _ _ (fun _ ↦ atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2
       (fun q hq ↦ .inr (haS q hq).1) fun o e q hq hq' ↦ (hcl q hq').2.2 o e hq⟩
   · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
       .done _ ⟨_, _, h1, wr _ h2⟩
+=======
+  · exact .done _ (.inl ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩)
+  · exact .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ (.inl ⟨_, _, h1, stay _ _ h2
+      (fun q hq ↦ .inr (haS q hq).1) fun o e q hq hq' ↦ (hcl q hq').2.2 o e hq⟩)
+  · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
+      .done _ (.inl ⟨_, _, h1, wr _ h2⟩)
+>>>>>>> theirs
   · exact lib (G' := fun fr ↦ G fr on) (.inl h) fun _ _ h ↦ h
   · exact lib (G' := fun fr ↦ G fr on) (.inr (.inl h)) fun _ _ h ↦ h
   · exact lib (G' := fun fr ↦ G fr on) (.inr (.inr h)) fun _ _ h ↦ h
@@ -169,7 +177,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
     rintro st' ⟨o, o1, o2, o3, o4, o5, o6⟩
     have o7 := o6
     obtain ⟨-, -, -, -, -, hs, hr⟩ := o6
-    refine ⟨_, _, o5, fun q hq ↦ hs q ?_, fun o' e ↦ ?_⟩
+    refine .inl ⟨_, _, o5, fun q hq ↦ hs q ?_, fun o' e ↦ ?_⟩
     · rintro (hf | hf)
       · exact (hK q hq).2.1 (h8 q (scratch_mono' h5.2.1.1 (Nat.le_add_left _ _) hf))
       · exact (hK q hq).2.2.1 (hwd q hf).1
@@ -183,14 +191,14 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
         InRange (reg o.m .rdi) 4 p ∨ scratch o.m (o.S + onceFrame) p)
       ⟨k1, k2, k3, k4, k5, k6, k7, k8, fun st' a b c d e f g i ↦ ⟨h st' a b c d e f g i, i⟩⟩
       (fun q hq ↦ hRd q (k7 q hq)) (ho o e).1.word).mono fun st' ⟨h1, h2⟩ ↦
-        ⟨_, _, h1, fun q hq ↦ h2 q ?_, fun _ e ↦ nomatch e⟩
+        .inl ⟨_, _, h1, fun q hq ↦ h2 q ?_, fun _ e ↦ nomatch e⟩
     rintro (hf | hf)
     · exact (hK q hq).2.2.1 (hwd q hf).1
     · exact (hK q hq).2.1 (k8 q hf)
   · obtain ⟨S, σ, f, h4, h5, h6, h7, h8, h⟩ := h
     refine (OnceWalk.done_run (rt := rt.at σ₀) hp (post := fun st' ↦ G (fun _ ↦ False) on st' ∧
       SameOutside st.data.dmem st'.data.dmem Wr) ⟨S, σ, f, h4, h5, h6, h7, h8, fun st' h' ↦ ⟨h st' h', ?_⟩⟩).mono
-        fun st' ⟨h1, h2⟩ ↦ ⟨_, _, h1, wr _ h2⟩
+        fun st' ⟨h1, h2⟩ ↦ .inl ⟨_, _, h1, wr _ h2⟩
     obtain ⟨-, -, -, -, -, hs, -⟩ := h'
     exact fun q hq ↦ hs q fun h ↦ hq (h8 q h)
   · exact (hno _ h).elim
@@ -295,6 +303,9 @@ theorem claim_run (L : LoneLib D.rt (D.tbs 0)) (hown : OwnFixed D.rt)
         (hopen c hc 0 r o.thr q hq).2
       exact ⟨⟨(o.opn c hc).1.code, (o.opn c hc).1.word.kept fun q hq ↦ hso q (hw q hq)⟩,
         fun q hq ↦ ⟨hw q hq, (o.opn c hc).2 q hq⟩⟩
+    rcases h2 with h2 | h2
+    swap
+    · exact .done _ (.inr h2)
     obtain ⟨fr, on, ⟨γ, hg, -, hC⟩, hk, hop⟩ := h2
     obtain ⟨g1, -, -, g4, g5, g6, -, -⟩ := hg
     rw [o.mem] at g1 g4 g5

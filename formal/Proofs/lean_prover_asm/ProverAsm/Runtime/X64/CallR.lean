@@ -51,6 +51,18 @@ structure Conf [Host] where
   back : ∀ {σ σ' : RtState} {d d' : DataMem} {B : BitVec 64 → Prop}, KeptOff (fun q ↦ σ.own q ∨ B q) d d' →
     (∀ a, σ'.own a → σ.own a ∨ (d.get? a).isNone ∨ B a) → ∀ q, X σ' d' q → X σ d q ∨ B q
 
+/-- **The ends of `__cxa_thread_atexit_impl`'s calls are in `E`**: at each of its calls with the image's handle, the ends for want of memory are in `E`, or the call's entry itself is. -/
+def _root_.ProverAsm.Runtime.DtorsIn [Host] (E : MachineState → Prop) : Prop :=
+  ∀ c : MachineState, c.pc = Kraken.label! "__cxa_thread_atexit_impl" → reg c.data .rdx = addrOf dsoHandleWordLabel → (∀ st, DtorNoMemory c.data st → E st) ∨ E c
+
+/-- **The C library had no memory to record a destructor**, at some call of `__cxa_thread_atexit_impl` with the image's handle. -/
+def _root_.ProverAsm.Runtime.DtorStop [Host] (st : MachineState) : Prop :=
+  ∃ c : MachineState, c.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ reg c.data .rdx = addrOf dsoHandleWordLabel ∧ DtorNoMemory c.data st
+
+/-- **The same at a call that a possible run from `s0` makes.** -/
+def _root_.ProverAsm.Runtime.DtorEnd [Host] (s0 st : MachineState) : Prop :=
+  ∃ c, Reaches s0 c ∧ c.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ reg c.data .rdx = addrOf dsoHandleWordLabel ∧ DtorNoMemory c.data st
+
 /-- The runtime's own bytes: its memory and the unmapped memory. -/
 def rtBytes (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := σ.own q ∨ (d.get? q).isNone
 
@@ -90,10 +102,9 @@ def FreeR (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `CxaThreadAtexitSpec` under `C.tr`, with no block. -/
 def CxaThreadAtexitR (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecR C.tr (Kraken.label! "__cxa_thread_atexit_impl")
-    (fun m ↦ (RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      HoleKept m m') ∧ m'.df = false)
+  ∀ σ m, (RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m →
+    Eventually C.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧
+      HoleKept m st.data) ∧ st.data.df = false) ∨ DtorNoMemory m st) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩
 
 /-- `TlsGetAddrSpec` under `C.tr`, with no block: it reads its argument's 16 bytes. -/
 def TlsGetAddrR (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
@@ -270,8 +281,18 @@ theorem _root_.ProverAsm.Runtime.PosixMemalignSpec.toR (h : PosixMemalignSpec rt
 theorem _root_.ProverAsm.Runtime.FreeSpec.toR (h : FreeSpec rt S) :
     FreeR Conf.all rt S := fun σ n m hm ↦ h σ n m hm.1
 
+theorem _root_.ProverAsm.Runtime.LibAbort.atStop {st : MachineState} (h : LibAbort st) : AtStop st := ⟨"abort", List.mem_cons_self, h⟩
+
+theorem _root_.ProverAsm.Runtime.DtorStop.lib {st : MachineState} (h : DtorStop st) : LibAbort st := let ⟨_, _, _, h⟩ := h; h.1
+
+theorem _root_.ProverAsm.Runtime.DtorEnd.stop {s0 st : MachineState} (h : DtorEnd s0 st) : DtorStop st := let ⟨c, _, h⟩ := h; ⟨c, h⟩
+
+theorem _root_.ProverAsm.Runtime.DtorsIn.atStop : DtorsIn AtStop := fun _ _ _ ↦ .inl fun _ h ↦ h.1.atStop
+
+theorem _root_.ProverAsm.Runtime.DtorsIn.mono {E E' : MachineState → Prop} (h : DtorsIn E) (hE : ∀ st, E st → E' st) : DtorsIn E' := fun c h1 h2 ↦ (h c h1 h2).imp (fun h st h' ↦ hE st (h st h')) (hE c)
+
 theorem _root_.ProverAsm.Runtime.CxaThreadAtexitSpec.toR (h : CxaThreadAtexitSpec rt S) :
-    CxaThreadAtexitR Conf.all rt S := fun σ m hm ↦ h σ m hm.1
+    CxaThreadAtexitR Conf.all rt S := fun σ m hm ↦ (h σ m hm.1.1 hm.1.2.1 hm.1.2.2).mono fun _ ↦ .imp_left fun ⟨h1, h2, h3, _, h4⟩ ↦ ⟨h1, h2, h3, h4⟩
 
 theorem _root_.ProverAsm.Runtime.TlsGetAddrSpec.toR {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) :
     TlsGetAddrR Conf.all rt S tb := fun σ m hm ↦ h σ m hm.1

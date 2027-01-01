@@ -21,8 +21,7 @@ theorem destructorTailReturn_holds [Host] (rt : Runtime) (S k : Nat) (σ : RtSta
   Eventually.step _ (fun st ↦ st = ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩)
     (fun _ ↦ (got_jmp hd hsl _).2 rfl) fun st hst => by
     subst hst
-    exact ((h σ).apply (s := ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩) rfl ⟨hP, hdf, hdso⟩).mono
-      fun _ ⟨h1, h2, ⟨h3, h4⟩, h5⟩ => ⟨h1, h2, h5, h3, h4⟩
+    exact (h σ m hP hdf hdso).mono fun _ ↦ .imp_left fun ⟨h1, h2, ⟨σ', h3⟩, h4, h5⟩ ↦ ⟨h1, h2, h5, h4, σ', h3⟩
 
 end
 

@@ -40,7 +40,7 @@ theorem lib_pinned {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : 
     calloc := fun S ↦ (C S).calloc
     tls := fun S ↦ (C S).tls
     plt := (C 0).plt
-    cxa := fun S ↦ (C S).cxa
+    cxa := fun S ↦ (C S).cxaReturns
     memalign := fun S ↦ (C S).memalign
     malloc := fun S ↦ (C S).malloc
     free := fun S ↦ (C S).free

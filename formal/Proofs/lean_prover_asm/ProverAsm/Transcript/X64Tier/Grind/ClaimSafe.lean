@@ -373,7 +373,7 @@ theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : 
     {v n : Nat} {r : Running} (hr : C.thr v = some r) (hl : r.left = n + 1) :
     Eventually (RunStepIn Host.exe D.rt.loose (gfp e data C v).rd (gfp e data C v).wr)
       (fun st ↦ D.stop st ∨ SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs v) r.once (gfp e data C v).rd (gfp e data C v).wr
-        (C.othRd (gfp e data C) v) (C.othWr (gfp e data C) v) (C.held v) (C.Shared D) st fun fr on st' ↦ ∃ γ,
+        (C.othRd (gfp e data C) v) (C.othWr (gfp e data C) v) (C.held v) (C.Shared D) D.stop st fun fr on st' ↦ ∃ γ,
           GhostStep v C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
           ∀ C', C.Moved D v (some { r with left := n, st := st', once := on }) st'.data.dmem γ C.next C' →
             ∃ x', GInv D k data e (windowPred tmpl pos bits w) x' C' ∧ ∀ u, u ≠ v →

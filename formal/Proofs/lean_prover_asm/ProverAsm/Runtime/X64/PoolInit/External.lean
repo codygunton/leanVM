@@ -211,13 +211,13 @@ them:
   offset word of the `tls_index`. Source: the loader and the C library, which give each thread its own thread-local
   storage and set its thread pointer before the start routine runs. The dispatcher's `TlsGetAddrSpec` says it of the
   dispatcher's block only.
-- `ATEXIT-OWN`: `__cxa_thread_atexit_impl`, called on the new thread, changes only the runtime's memory, memory that
+- `ATEXIT-OWN`: `__cxa_thread_atexit_impl`, called on the new thread, returns or ends the process (`LibAbort`, for want of memory). If it returns, it changes only the runtime's memory, memory that
   was unmapped, and the call's bytes of the new thread's stack; it keeps the callee-saved registers, every live block
   and the hole, and takes nothing of the thread's. It does not call the destructor it is given: that happens when the
   thread ends, which a pool worker does not. Source: the C library. -/
 def ThreadStep [Kraken.Labels] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
     (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
-  step0In exe rt Rd Wr st post ∨ OnceFirstIn exe rt Rd Wr st post ∨ RtCallIn rt tb Rd Wr st post ∨
+  step0In exe rt Rd Wr st post ∨ OnceFirstIn exe rt Rd Wr st post ∨ RtCallIn rt tb Rd Wr post st post ∨
     PthreadCallIn rt K Rd Wr st post ∨ WaitStepIn exe rt K tb Rd Wr st post
 
 /-- **The end of a segment** of a new thread at `st`, with the footprint `Rd`, `Wr`: `oR` and `oW` are the bytes that

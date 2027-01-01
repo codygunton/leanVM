@@ -325,7 +325,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
         (∀ q, γ'.gone q → γ.gone q) →
         (∀ x, FlagsHeld T γ' x → FlagsHeld T γ x ∨ x = (reg s'.data .rax, cx.G0)) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr)
-      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh Stp st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .done _ (.inr (.inl (hG γ st (.inl hP) claimMove_refl rfl
       (fun _ h ↦ h) fun _ h ↦ .inl h)))
@@ -370,7 +370,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     · exact .inl (kS q hq)
     · exact .inl (kb q hq).1
     · exact .inr hq
-  have hrun := Once.closure_toCalloc (rt := rt.at γ.rt) hpk hcl hb rfl tb (Rd := Rd) (Wr := Wr) (fun q hq ↦ by
+  have hrun := Once.closure_toCalloc (rt := rt.at γ.rt) hpk hcl hb rfl tb (stop := Stp) (Rd := Rd) (Wr := Wr) (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · exact hRd q ((hW1 q hq).imp_right .inl)
       · exact hRd q (.inl (kd q hq))

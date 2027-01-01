@@ -190,9 +190,13 @@ theorem TlsGetAddrSpec.moved (h : TlsGetAddrSpec rt S tb) (cur : BitVec 64) : Tl
   (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
 
 theorem CxaThreadAtexitSpec.moved (h : CxaThreadAtexitSpec rt S) (cur : BitVec 64) : CxaThreadAtexitSpec (currentAt rt cur) S :=
-  fun _ m ⟨hp, h1⟩ ↦
+  fun _ m hp h1 h2 ↦
   have ⟨hp, g⟩ := hp.of_moved
-  (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
+  (h _ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
+
+theorem CxaReturnsSpec.moved (h : CxaReturnsSpec rt S) (cur : BitVec 64) : CxaReturnsSpec (currentAt rt cur) S := fun _ m ⟨hp, h1⟩ ↦
+  have ⟨hp, g⟩ := hp.of_moved
+  (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨⟨_, ha, hk⟩, hx⟩, e3⟩ ↦ ⟨e1, e2, ⟨⟨_, ha.moved g, hk⟩, hx⟩, e3⟩
 
 /-- `TOPOLOGY`'s setup reads the dispatcher's block only, which does not move. -/
 theorem TopologyInitSpec.moved (h : TopologyInitSpec rt S tb) (cur : BitVec 64) : TopologyInitSpec (currentAt rt cur) S tb :=
@@ -210,7 +214,7 @@ variable [Host] {k kc ks ko kd B : Nat} {N : Names} {cur : BitVec 64}
 theorem CContracts.moved {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CContracts rt S tb) (cur : BitVec 64) : CContracts (currentAt rt cur) S tb :=
   ⟨h.memcpy.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memmove.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memset.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.bcmp, h.malloc.moved cur, h.calloc.moved cur, h.realloc.moved cur, h.memalign.moved cur,
     h.free.moved cur, h.futexWake, h.tls.moved cur, h.plt, h.log10.of_inv fun _ _ hi ↦ ⟨_, hi.1, fun _ hq ↦ hq⟩,
-    h.cxa.moved cur⟩
+    h.cxa.moved cur, h.cxaReturns.moved cur⟩
 
 /-- **The pinned `drain`**, on a host of one thread. -/
 theorem drain_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)

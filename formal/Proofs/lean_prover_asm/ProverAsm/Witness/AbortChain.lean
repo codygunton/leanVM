@@ -269,8 +269,8 @@ theorem In.step (hp : ChainPlaced k0 k1 k2 k3 k4) (h : In k0 k1 k2 k3 k4 r d a) 
     rw [e]
     exact .back hl
 
-/-- **The states of a run from a failed allocation**: at the entry `p` of one of the four functions, or in the chain. For `raw_vec::handle_error`, RDI is not `0`. `ha`: std's `process::abort` is at another address. -/
-theorem abort_runs (hp : ChainPlaced k0 k1 k2 k3 k4) (ha : Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel) {p st : MachineState}
+/-- **The states of a run from a failed allocation**: at the entry `p` of one of the four functions, or in the chain. For `raw_vec::handle_error`, RDI is not `0`. `ha`, `ha'`: std's `process::abort` and the C library's `abort` are at other addresses. -/
+theorem abort_runs (hp : ChainPlaced k0 k1 k2 k3 k4) (ha : Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel) (ha' : Kraken.label! "abort" ≠ Kraken.label! rawVecHandleErrorLabel) {p st : MachineState}
     (h : ProverX64V3Clmul.Runtime.AllocAbort p) (hr : Runs Host.exe p st) : st = p ∨ In k0 k1 k2 k3 k4 (rspOf p.data) p.data.dmem st := by
   have hl : ∀ o, Low (rspOf p.data) p.data.dmem o p.data := fun o ↦ ⟨⟨0, Nat.zero_le _, by simp⟩, fun _ _ ↦ rfl⟩
   have go : ∀ {a b : MachineState}, Runs Host.exe a b → In k0 k1 k2 k3 k4 (rspOf p.data) p.data.dmem a → In k0 k1 k2 k3 k4 (rspOf p.data) p.data.dmem b := fun hr ↦ by
@@ -301,11 +301,12 @@ theorem abort_runs (hp : ChainPlaced k0 k1 k2 k3 k4) (ha : Kraken.label! "_RNvNt
   · exact .inr (h3 e)
   rcases h.2 with ⟨l, hm, e'⟩ | ⟨-, h0⟩
   · simp only [abortEntries, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl
+    rcases hm with rfl | rfl | rfl | rfl | rfl
     · exact .inr (h1 e')
     · exact .inr (h2 e')
     · exact .inr (h3 e')
     · exact absurd (e'.symm.trans e) ha
+    · exact absurd (e'.symm.trans e) ha'
   · simp only at e
     subst e
     cases hr with

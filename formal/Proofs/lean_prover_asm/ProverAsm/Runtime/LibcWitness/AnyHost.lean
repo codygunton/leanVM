@@ -51,6 +51,7 @@ structure CContracts [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop whe
   plt : PltJmp "__tls_get_addr"
   log10 : Log10Spec rt S
   cxa : CxaThreadAtexitSpec rt S
+  cxaReturns : CxaReturnsSpec rt S
 
 /-- A contract on the stripped host is one on the host. -/
 theorem spec_of_strip [h : Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
@@ -86,7 +87,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     @posixMemalign_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have free : @FreeSpec (stripZmmsDfHost h) (wrt B) S :=
     @free_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
-  have cxa : @CxaThreadAtexitSpec (stripZmmsDfHost h) (wrt B) S :=
+  have cxa : @CxaReturnsSpec (stripZmmsDfHost h) (wrt B) S :=
     @cxaThreadAtexit_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have memcpy : @MemcpySpec (stripZmmsDfHost h) (wrt B) S :=
     @memcpy_contract (stripZmmsDfHost h) _ hdf _ hmc
@@ -103,7 +104,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   unfold ReallocSpec at realloc
   unfold PosixMemalignSpec at memalign
   unfold FreeSpec at free
-  unfold CxaThreadAtexitSpec at cxa
+  unfold CxaReturnsSpec at cxa
   unfold MemcpySpec at memcpy
   unfold MemsetSpec at memset
   rw [hL] at memmove bcmp futexWake log10 tls malloc calloc realloc memalign free cxa memcpy memset
@@ -118,7 +119,8 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     realloc := fun σ n => spec_of_strip (realloc σ n)
     memalign := fun σ => spec_of_strip (memalign σ)
     free := fun σ n => spec_of_strip (free σ n)
-    cxa := fun σ => spec_of_strip (cxa σ)
+    cxa := CxaReturnsSpec.spec fun σ => spec_of_strip (cxa σ)
+    cxaReturns := fun σ => spec_of_strip (cxa σ)
     memcpy := spec_of_strip memcpy
     memset := spec_of_strip memset
     plt := fun m hw => by
