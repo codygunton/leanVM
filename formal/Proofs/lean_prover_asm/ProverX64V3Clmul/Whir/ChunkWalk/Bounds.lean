@@ -99,6 +99,44 @@ theorem conds_mem [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)},
       exact h.1
     · exact conds_mem h.2 hc
 
+/-! ## Mapped bytes -/
+
+theorem mapped_word {d : DataMem} {a q : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (hq : InRange a 8 q) : (d.get? q).isSome := by
+  have := h.1 _ hq
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+theorem mapped_bytes {d : DataMem} {a q : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) (hq : InRange a bs.length q) : (d.get? q).isSome := by
+  have := h _ hq
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  rw [this]; rfl
+
+/-- `n` words from `a + o`. -/
+@[expose] def WordsAt (d : DataMem) (a : BitVec 64) (o : Nat) : Nat → Prop
+  | 0 => True
+  | n + 1 => (∃ v, WordAt d (a + BitVec.ofNat 64 o) 8 v) ∧ WordsAt d a (o + 8) n
+
+theorem WordsAt.mapped {d : DataMem} {a q : BitVec 64} : ∀ {n o : Nat}, WordsAt d a o n → o ≤ (q - a).toNat → (q - a).toNat < o + 8 * n → (d.get? q).isSome
+  | 0, _, _, h1, h2 => by omega
+  | n + 1, o, ⟨⟨_, h⟩, hs⟩, h1, h2 => by
+    by_cases h8 : (q - a).toNat < o + 8
+    · refine mapped_word h ?_
+      have := (q - a).isLt
+      rw [InRange, show (q - (a + BitVec.ofNat 64 o)).toNat = (q - a).toNat - o by bv_omega]
+      omega
+    · exact hs.mapped (by omega) (by omega)
+
+/-- **A range of words is mapped**, the first at `a` itself. -/
+theorem mapped_words {d : DataMem} {a q : BitVec 64} {n v : Nat} (h : WordAt d a 8 v) (hs : WordsAt d a 8 n) (hq : InRange a (8 * (n + 1)) q) :
+    (d.get? q).isSome :=
+  WordsAt.mapped (n := n + 1) (o := 0) ⟨⟨v, by rw [BitVec.add_zero]; exact h⟩, hs⟩ (Nat.zero_le _) (by rw [InRange] at hq; omega)
+
+/-- The chain's bytes are mapped. -/
+theorem chain_mapped {J : ChunkJob} {d : DataMem} {q : BitVec 64} (h : J.ChunkInv d) (hq : J.Chain q) : (d.get? q).isSome := by
+  rcases hq with hq | hq | hq
+  · exact mapped_word h.data hq
+  · exact mapped_words (n := 1) h.cl ⟨⟨_, h.view⟩, trivial⟩ hq
+  · exact mapped_words (n := 2) h.base ⟨⟨_, h.widthAt⟩, ⟨_, h.len⟩, trivial⟩ hq
+
 /-! ## The count of chunks -/
 
 theorem ceil_eq {n w : Nat} (hw : 0 < w) : (n + w - 1) / w = n / w + (if n % w = 0 then 0 else 1) := by
