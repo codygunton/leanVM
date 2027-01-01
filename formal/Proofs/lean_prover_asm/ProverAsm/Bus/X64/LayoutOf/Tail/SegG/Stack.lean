@@ -26,12 +26,14 @@ public section
 
 variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr Sm k ki : Nat}
 
-/-- **`stack_offsets` meets `StackTo`**, from its code and from the contract of `driftsort_main` for every runtime. -/
+/-- **`stack_offsets` meets `StackTo`**, from its code and from the contract of `driftsort_main` for every runtime that has the fixed bytes
+of `rt` (`memcpy`'s contract holds for it too). -/
 theorem stackTo_of (hst : ∀ st, AllocStop st → Stp st)
     (hp : Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k)
     (hpi : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code ki) (hmal : MallocSpec rt Sm)
     (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hSm : Sm ≤ Sr)
-    (hdrift : ∀ rt', MallocSpec rt' Sm → FreeSpec rt' Sm → DriftsortS Stp rt' Sr) (hSr48 : 48 ≤ Sr)
+    (hdrift : ∀ rt', MallocSpec rt' Sm → FreeSpec rt' Sm → (∀ {S'}, MemcpySpec rt S' → MemcpySpec rt' S') →
+      DriftsortS Stp rt' Sr) (hSr48 : 48 ≤ Sr)
     (hSr : Sr + 80 ≤ S) : StackTo Stp rt S := by
   intro σ sizes m ⟨hpre, hpos⟩
   let H : BitVec 64 → Prop := fun p ↦ InHole p ∧ (m.dmem.get? p).isNone
@@ -49,7 +51,7 @@ theorem stackTo_of (hst : ∀ st, AllocStop st → Stp st)
       exact ⟨q1, q2, q3, q4, fun i hi ↦ RtState.not_guard hn (usizes_mapped q1 i hi) (q5 i hi)⟩, h9.2⟩, h10⟩
   refine (stackOffsets_to hst hp ((hmal.fence hH).up hSm) ((hcal.fence hH).up hSm)
     ((hfree.fence hH).up hSm) (Ins.insertion_to hpi hSr48)
-    (hdrift _ (hmal.fence hH) (hfree.fence hH)) hSr _ sizes m hpre').mono fun st h ↦ h.imp_left fun ⟨e1, e2, h⟩ ↦
+    (hdrift _ (hmal.fence hH) (hfree.fence hH) fun h ↦ h.fence) hSr _ sizes m hpre').mono fun st h ↦ h.imp_left fun ⟨e1, e2, h⟩ ↦
       ⟨e1, e2, ?_⟩
   obtain ⟨τ, p, r1, r2, r3, r4, r5, r6, r7⟩ := h
   obtain ⟨σ', rfl, r1, hn'⟩ := r1.of_fence hn
@@ -82,7 +84,7 @@ theorem stackTo_code {kv kq kd k3 k4 km Sc : Nat} (hst : ∀ st, AllocStop st �
     (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hcpy : MemcpySpec rt Sc) (hSc : 1280 ≤ Sc)
     (hSm : Sm + 4240 ≤ S) (hS : Sc + 22128 ≤ S) : StackTo Stp rt S :=
   stackTo_of (Sr := S - 80) hst hp hpi hmal hcal hfree (by omega)
-    (fun _ hmal' hfree' ↦ DriftMain.driftsort_code_to hst hpv hq hd h3 h4 hm hcpy hSc hmal' hfree' (by omega)
+    (fun _ hmal' hfree' hcpy' ↦ DriftMain.driftsort_code_to hst hpv hq hd h3 h4 hm (hcpy' hcpy) hSc hmal' hfree' (by omega)
       (by omega)) (by omega) (by omega)
 
 end

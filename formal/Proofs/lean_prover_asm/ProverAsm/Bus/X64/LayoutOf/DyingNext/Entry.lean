@@ -281,9 +281,9 @@ theorem free_pre (hpre : DyingNextPre rt S σ0 fr m0) (hSr : Sr + 64 ≤ S) {σ 
     {F : List (BitVec 64 × Nat)} {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
     (hk : KeptRel (Rl σ0 fr) m0.dmem d.dmem) (hF : ∀ f ∈ F, f ∈ fr.blocks) (hrt : RtI rt σ0 m0 F σ d)
     {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks) (hxF : x ∉ F)
-    (hrdi : reg d .rdi = x.1) (hdf : d.df = false) : FreePre rt Sr σ x.2 d ∧ d.df = false := by
+    (hrdi : reg d .rdi = x.1) (hdf : d.df = false) : FreePre rt Sr σ x.2 d ∧ CallRule d := by
   obtain ⟨⟨-, hap⟩, -, -, -, hnw, -⟩ := blk_facts hpre hx
-  refine ⟨freePre_live (callee_rtPre hpre hSr hd hk hF hrt) ?_ fun i hi h => ?_, hdf⟩
+  refine ⟨freePre_live (callee_rtPre hpre hSr hd hk hF hrt) ?_ fun i hi h => ?_, .sub (n := 64) hpre.2.2.2.2.2.2.2 hd (by decide) hdf⟩
   · show (reg d .rdi, x.2) ∈ σ.live
     rw [hrdi, hrt.2.2.1]
     exact mem_foldl_erase ((pre_parts hpre).2.2.2.2.1 x hx) hxF

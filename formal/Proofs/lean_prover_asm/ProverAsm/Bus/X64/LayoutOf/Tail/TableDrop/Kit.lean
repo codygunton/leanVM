@@ -35,12 +35,12 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- The check of a tail call: RSP at the return address, the callee-saved registers the caller's, no open range, and the
-return address still there. -/
+return address still there; the frame is a multiple of 16 bytes. -/
 def tailCk (F nb : Nat) (wr : List Nat) (A : Cut2) (Sy : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
   decide (Sy.reg .rsp = some (.ptr 0 (F : Int))) &&
     [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q ↦ decide (Sy.reg q = some (.var q.idx))) &&
     writesWithin Sy lim && rsOk F nb A && (A.dirty ++ lim).all (limOk F nb wr A) && decide (A.rs.length = nb) &&
-    wordOk [] [] A.toCut A.toCut Sy ⟨0, F, 8, .var 16⟩
+    wordOk [] [] A.toCut A.toCut Sy ⟨0, F, 8, .var 16⟩ && decide (F % 16 = 0)
 
 end
 
@@ -164,7 +164,7 @@ theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.
     Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = retOf z.m0 ∧ rspOf st2.data = rspOf z.m0 + 8#64 ∧ ∃ σ2,
       Eff z.rt z.S z.σ0 σ2 (InRegions z.wl) z.gv rest z.m0 st2.data) st1 := by
   simp only [tailCk, Bool.and_eq_true, decide_eq_true_eq] at hck
-  obtain ⟨⟨⟨⟨⟨⟨hsp, hcs⟩, hw⟩, hr⟩, hl⟩, hnb⟩, hwd⟩ := hck
+  obtain ⟨⟨⟨⟨⟨⟨⟨hsp, hcs⟩, hw⟩, hr⟩, hl⟩, hnb⟩, hwd⟩, hF16⟩ := hck
   obtain ⟨-, hll⟩ := ProverAsm.Bus.X64.LayoutOf.Body.all_append_iff.mp hl
   obtain ⟨-, σ, H0⟩ := hA.p
   have H := hA.leaf C hr hll hw hm H0
@@ -194,7 +194,14 @@ theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.
     exact hA.fixed.regs r
   -- the same call with an empty frame
   let y : Pm := { z with F := 0 }
-  have Cy : y.Ok := ⟨C.pre, Nat.zero_le _, C.df, C.live, C.wl, C.gv⟩
+  have Cy : y.Ok := ⟨C.pre, Nat.zero_le _, C.df, by
+    have h : (rspOf z.m0 - BitVec.ofNat 64 z.F).toNat % 16 = 8 := C.al
+    rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (Nat.le_trans C.hF C.pre.1.1)] at h
+    show (rspOf z.m0 - 0#64).toNat % 16 = 8
+    have h1 := C.hF
+    have h2 := C.pre.1.1
+    rw [BitVec.sub_zero]
+    omega, C.live, C.wl, C.gv⟩
   have Hy : HeldO y (bl g) [] (P g) σ st1.data := ⟨H.df, H.hole, H.frame, H.live, H.new, H.opn, H.box⟩
   have hby : rspOf st1.data = y.base := hrsp.trans (BitVec.sub_zero _).symm
   have hco : CallOk z.rt Sr σ [] [b] st1.data := Hy.callOk (gv := [b]) Cy hby hSr hbl (fun _ h ↦ nomatch h) .nil
