@@ -48,6 +48,22 @@ theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} 
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   eventually_stepAt_start hlib hy (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) hwl hF h
 
+/-- **A frame segment that also reads kept bytes is a run within `R`**: its steps read the `n` bytes at `b` and the `m`
+bytes at `a`, and write only the frame, which is in the thread's stack, none of `F`, listed in `wl`; `R` keeps the `m`
+bytes (`StartKept`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
+theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
+    {n m : Nat} {wl : List (BitVec 64)} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
+    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
+    {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (Sym.step1Acc (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n) Host.exe) Q s) :
+    Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
+  eventually_stepAt_start hlib hy
+    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ .inl (hst q h)) (hK q)) fun h ↦ .inl (hst q h))
+    (fun q hq ↦ .inl (hst q hq)) hwl hF h
+
 /-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,
 and writes none (the box's reads, the vtable's). -/
 theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
