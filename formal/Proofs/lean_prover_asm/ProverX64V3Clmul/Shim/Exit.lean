@@ -24,6 +24,7 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 section Geo
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 theorem EntryBase.rsp (he : EntryBase c x R) :
     frameSize + c.S ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -104,6 +105,7 @@ theorem natAt_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 64)
 section
 variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
   {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- A dirty byte of a cut past `start`: the frame or the output's `length` and `fault_pc`. -/
 theorem dirty0_final (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
@@ -139,7 +141,7 @@ def EntryReturn (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st
 /-- **The output's words at a `ret` leaf** of a cut `A` past `start`: `L` and `F` (ghosts `66` and `67`), and the memory the cut's. -/
 theorem exit_wrote {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState}
     (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hwl : writesWithin S [] = true) {L F : Nat}
@@ -174,7 +176,7 @@ given the direction flag clear at the cut, and `EntryPost` from the output's wor
 (ghosts `66` and `67`) and the memory the cut's. -/
 theorem exit_with (he : EntryBase c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
@@ -197,7 +199,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
     · exact .inl h
     · exact .inr (.inl h)
   · exact hq.elim
-  · rcases hq with hq | hq | hq
+  · rcases Ctx.OutOk.le (c := c) hq with hq | hq | hq
     · exact .inr (.inr (.inl hq))
     · exact .inr (.inl (below_stack he hq))
     · exact .inl (.inr (by simpa using hq))
@@ -207,7 +209,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
 and the buffer's bytes. -/
 theorem exit_final (he : EntryBase c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)

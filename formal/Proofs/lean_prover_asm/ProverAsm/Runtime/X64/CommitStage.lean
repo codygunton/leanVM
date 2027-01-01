@@ -20,7 +20,8 @@ import ProverAsm.Heavy
 
 - Its one `malloc` is the window's buffer (3496), before a `raw_vec::handle_error` (3487, `VecExit`).
 - `new`, `standard` and `finish` stop only where one of their own allocations fails (`newStage`, `standardStage`, `finishStage`).
-- The transcript's reserve has no named end yet (`SubSite.none`).
+- The transcript's reserve has the ends `False` here (`SubSite.none`). The start of the transcript (2950 to 3267) calls it, and its allocation can fail: `transcriptStage` (`Commit/X64/Ood/StageNamed.lean`)
+  names these stops.
 - `transform` has no allocation of its own. Its stops are those of a refused allocation of `calls` in its claims, on the caller's thread or on
   a worker (`ClaimNull calls`).
 - `commitPlaces` is the same stage with any stop entry inside `transform` (`SubSite.place`). It names the callee, not the cause.
@@ -44,7 +45,9 @@ def commitMallocs : List Nat := [3496]
 
 /-- **The stage of calls of the C library's allocations** at the placement `k`, each with its function and its directive, before a
 `raw_vec::handle_error`. Each call returns to the next directive. -/
-def allocStage [Host] (k : Nat) (calls : List (Label × Nat)) : Stage := ⟨calls.map fun c ↦ LibSite.c c.1 (Host.addrOf (k + (c.2 + 1))) VecExit, []⟩
+def allocStage [Host] (k : Nat) (calls : List (Label × Nat)) : Stage where
+  libs := calls.map fun c ↦ LibSite.c c.1 (Host.addrOf (k + (c.2 + 1))) VecExit
+  subs := []
 
 /-- `MerkleBuilder::new`'s allocations: the nodes, the counters' outer box, a level's counters, the top level's counters. -/
 def newAllocs : List (Label × Nat) := [("malloc", 39), ("malloc", 127), ("calloc", 189), ("calloc", 153)]
@@ -147,6 +150,7 @@ theorem StageStop.places {calls : List LibSite} (hc : AllocExits calls) {s0 st :
     · exact .sub commitWith_standard call entry ends
     · exact .sub commitWith_transform call entry ⟨ends.1, (ends.2.alloc hc).atStop⟩
     · exact .sub commitWith_finish call entry ends
+  | claim mem => exact absurd mem List.not_mem_nil
 
 end
 

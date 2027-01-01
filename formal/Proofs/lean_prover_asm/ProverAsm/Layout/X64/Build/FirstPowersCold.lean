@@ -22,6 +22,7 @@ The build starts with no pool (`ColdBuildPre`: the start's facts as `Entry.coldS
 - or a stop: a failed allocation, or a named end inside `POOL`'s setup that this run calls (`ColdEndStop`).
 
 `first_powers_cold`: the same with the arguments but the layout (`BuildArgs.HeapAt`).
+`first_powers_cold_named`: the same as `first_powers_cold_at`, each stop a named one of `coldPowersStage` with its cause.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -121,11 +122,13 @@ theorem rsp_at339 {T : Nat} {sc : Scratches} {a : BuildArgs} {it : BitVec 64} {�
   rw [Fragment.fragBase_add m0 (Nat.le_refl 8)]
   exact BitVec.add_zero _
 
-/-- **`g_powers` from the build's start (118) with no pool to `split_stack`'s start (339)**, in C7.02's terms: the
+/-- **`g_powers` from the build's start (118) with no pool to `split_stack`'s start (339)**, in C7.02's terms, with
+the stops `Stp` of a stage that lists `g_powers`' `malloc` (`StopOkC`, as `cold_339C`) and `POOL`'s setup's (`hup`): the
 table at R13, RSP and the arguments (the layout's 208 bytes in the frame among them) as at the start, the process still
-with no pool or the pool that this run set up, the buffer live; or a failed allocation, or a named end inside `POOL`'s
-setup that this run calls. `StopFacts` refutes the panics. -/
-theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
+with no pool or the pool that this run set up, the buffer live. -/
+theorem first_powers_cold_atC {G : Stage} {Stp : MachineState → Prop} [StopOkC G Stp (onFoot a m0)]
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs)
+    (hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp)
     (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (C : ColdBuildPre rt S σ0 tb off line prog img steps a n m0)
     (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
@@ -139,28 +142,16 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
               PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
               ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
           (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
-      ColdEndStop rt Si tb off ⟨m0, Host.addrOf (k + 118)⟩ st) ⟨m0, Host.addrOf (k + 118)⟩ := by
+      Stp st) ⟨m0, Host.addrOf (k + 118)⟩ := by
   have F := C.toWarmStartAt
-  set s0 : MachineState := ⟨m0, Host.addrOf (k + 118)⟩ with hs0
-  let Stp : MachineState → Prop := fun e ↦ ColdEndStop rt Si tb off s0 e ∨ ¬ Runs Host.exe s0 e
-  have hf' : StopFacts (onFoot a m0) :=
-    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
-  have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
-  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp (onFoot a m0) :=
-    StopOkC.of_stopOk (fun s hs _ he ↦ by
-      obtain rfl := List.mem_singleton.1 hs
-      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
-  have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
-    Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
-  have H := cold_339C (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) (Stp := Stp)
-    List.mem_cons_self (fun _ h ↦ h) hp hpT F C.reads C.link' C.cold hup C.threads h8 hSi hd h40 hSd hbud hSr hmal
-    htls hplt
+  have H := cold_339C (Stp := Stp) hG (fun _ h ↦ h) hp hpT F C.reads C.link' C.cold hup C.threads h8 hSi hd h40 hSd
+    hbud hSr hmal htls hplt
   have hS8 := F.eight
   have hB0 := F.buildPre
   have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, (List.mem_append.mp hr).elim
     (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h)),
     hq⟩ hx
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨hx, hr⟩ ↦ ?_
+  refine H.mono fun st hx ↦ ?_
   rcases hx with (⟨g, hA⟩ | ⟨h2, rt₀, σ1, p, wp, sc, m1, esc, ereg, eword, K, W, g, hA⟩) | hx
   · -- the same start: no pool set up
     obtain ⟨hB, -, -, h87, hD, σ, P, hbuf⟩ := hA.p
@@ -257,7 +248,66 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
     refine .inl ⟨hA.pc, (rsp_at339 hA).trans e1, hks, hat, σ,
       .inr ⟨p, wp, { sc with lines := sc.lines }, P.rt.1, P.rt.2.2.1, fun b hb hne ↦ P.live b (K.live b hb
         fun hg ↦ hne (List.mem_singleton.1 hg))⟩, hlive⟩
-  · exact .inr (hx.resolve_right fun hn ↦ hn hr)
+  · exact .inr hx
+
+/-- **`g_powers` from the build's start (118) with no pool to `split_stack`'s start (339)**, in C7.02's terms: the
+table at R13, RSP and the arguments (the layout's 208 bytes in the frame among them) as at the start, the process still
+with no pool or the pool that this run set up, the buffer live; or a failed allocation, or a named end inside `POOL`'s
+setup that this run calls. `StopFacts` refutes the panics. -/
+theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
+    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (C : ColdBuildPre rt S σ0 tb off line prog img steps a n m0)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
+    (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
+        KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
+        ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
+            ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
+              PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
+              ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
+          (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
+      ColdEndStop rt Si tb off ⟨m0, Host.addrOf (k + 118)⟩ st) ⟨m0, Host.addrOf (k + 118)⟩ := by
+  set s0 : MachineState := ⟨m0, Host.addrOf (k + 118)⟩ with hs0
+  let Stp : MachineState → Prop := fun e ↦ ColdEndStop rt Si tb off s0 e ∨ ¬ Runs Host.exe s0 e
+  have hf' : StopFacts (onFoot a m0) :=
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
+  have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
+  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩ Stp (onFoot a m0) :=
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
+  have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
+    Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
+  have H := first_powers_cold_atC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩) (Stp := Stp)
+    List.mem_cons_self hup hp hpT C h8 hSi hd h40 hSd hbud hSr hmal htls hplt
+  exact (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun _ ⟨hx, hr⟩ ↦
+    hx.imp_right fun hs ↦ hs.resolve_right fun hn ↦ hn hr
+
+/-- **`first_powers_cold_at` with its stops named**: each is a named stop of `coldPowersStage k` with its cause, the
+failed `malloc` of the powers' buffer or a named end of `POOL`'s setup entered on this run. -/
+theorem first_powers_cold_named (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
+    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (C : ColdBuildPre rt S σ0 tb off line prog img steps a n m0)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
+    (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
+        KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
+        ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
+            ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
+              PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
+              ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
+          (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
+      StageStop (coldPowersStage k) ⟨m0, Host.addrOf (k + 118)⟩ st) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  have hf' : StopFacts (onFoot a m0) :=
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
+  haveI := named_stopOkC (G := coldPowersStage k) ⟨m0, Host.addrOf (k + 118)⟩ hf'
+  untie (first_powers_cold_atC (coldPowersStage_malloc k)
+    (Disp.poolUpAt_placed (poolInitIn_named (coldPowersStage_pool k) hE _)) hp hpT C h8 hSi hd h40 hSd hbud hSr hmal
+    htls hplt)
 
 /-- **`first_powers_cold_at` with the arguments but the layout** (`BuildArgs.HeapAt`). -/
 theorem first_powers_cold (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
@@ -280,7 +330,9 @@ theorem first_powers_cold (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
 
 end
 
+#guard_axioms first_powers_cold_atC
 #guard_axioms first_powers_cold_at
+#guard_axioms first_powers_cold_named
 #guard_axioms first_powers_cold
 
 end ProverAsm.Layout.X64.Build

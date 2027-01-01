@@ -24,18 +24,19 @@ open ProverX64V3Clmul.Transcript.ProverStateIntoProof
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {q : Prop} {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
 
 /-- **Each cut's step**: to the end or another cut at a smaller measure. -/
-theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.step (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) (hq : q → (proof ++ O.reverse.flatten).length < 2 ^ 61)
+    (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st
       (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done q rt S σ0 proof O h m0 st' ∨ ∃ j' g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j') (fact rt σ0 proof O h m0 j') g' st'
         (rtRel (RtR σ0 h)) ∧
         μ O h j' g' st'.data < μ O h j g st.data) st := by
@@ -50,7 +51,7 @@ theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Pl
     exact (hc.from3b hp hA).mono fun _ ⟨g', h1⟩ =>
       h1.elim (fun h2 => .inr ⟨1, g', h2⟩) fun h2 => .inr ⟨3, g', h2⟩
   | 3, hA =>
-    exact (hc.from6 hR hp hA).mono fun _ h1 =>
+    exact (hc.from6 hR hq hp hA).mono fun _ h1 =>
       h1.elim (fun h2 => .inl (.inr h2)) fun ⟨g', h2⟩ =>
         h2.elim (fun h3 => .inr ⟨4, g', h3⟩) fun h3 => .inr ⟨5, g', h3⟩
   | 4, hA =>
@@ -71,21 +72,30 @@ theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Pl
       h1.elim .inl fun ⟨g', h2⟩ => .inr ⟨7, g', h2⟩
 
 /-- **The function from its entry.** -/
-theorem Ctx.run (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
-    Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
+theorem Ctx.run (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) (hq : q → (proof ++ O.reverse.flatten).length < 2 ^ 61)
+    (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
+    Eventually (step1 Host.exe) (Done q rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
   (hc.fromEntry hp).bind fun _ ⟨_, hA⟩ =>
     Cfg.spec2 node (fun _ => Hp S σ0 h m0) (fact rt σ0 proof O h m0) (μ O h)
-      (hc.step hR hF hp) (j := 0) hA
+      (hc.step hR hq hF hp) (j := 0) hA
 
 end
 
-/-- **`into_proof` meets its contract** given `do_reserve_and_handle`'s and `free`'s. -/
-theorem intoProof_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hR : ReserveSpec rt S) (hF : FreeSpec rt S) : IntoProofSpec rt S := by
-  intro σ sponge proof openings h m0 hpre
+/-- **`into_proof`, with its stops**: from `do_reserve_and_handle`'s contract for a condition `q`, and `free`'s. When `q` holds the stop is a
+failed allocation, for a result shorter than `2^61` bytes. -/
+theorem intoProof_allocIf [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat} {q : Prop}
+    (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) (hF : FreeSpec rt S) : ∀ σ sponge proof openings h,
+    (q → (proof ++ openings.reverse.flatten).length < 2 ^ 61) → SpecOrAllocIf q (Kraken.label! intoProofSym)
+      (IntoProofPre rt S σ sponge proof openings h) (IntoProofPost rt S σ proof openings h) := by
+  intro σ sponge proof openings h hq m0 hpre
   have hl : Kraken.label! intoProofSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact Ctx.run hpre hR hF hp
+  exact Ctx.run hpre hR hq hF hp
+
+/-- **`into_proof` meets its contract** given `do_reserve_and_handle`'s and `free`'s. -/
+theorem intoProof_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
+    (hR : ReserveSpec rt S) (hF : FreeSpec rt S) : IntoProofSpec rt S := fun σ sponge proof openings h =>
+  (intoProof_allocIf (q := False) hp (.of_spec hR) hF σ sponge proof openings h False.elim).orStop
 
 /-- **`IntoProofCorrect`** on the placed code. -/
 theorem intoProof_correct (k : Nat) : IntoProofCorrect (fun [Host] => Placed code k) :=

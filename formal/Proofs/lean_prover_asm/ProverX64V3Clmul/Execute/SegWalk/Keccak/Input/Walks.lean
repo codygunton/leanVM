@@ -29,6 +29,9 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 set_option Elab.async false
 
 sym_walk wIn := run code jt [] 5683 cIn.S
+-- The walk cut at its call.
+sym_walk wInC := run code jt [5696] 5683 cIn.S
+sym_walk wInK := run code jt [] 5696 wInC.S0
 sym_walk wRes := run code jt [10478, 5746, 5749] 5697 cRes.S
 sym_walk wE := run code jt [] 10478 cE.S
 sym_walk wG := run code jt [] 5746 cG.S
@@ -45,6 +48,12 @@ theorem in_eq : run code jt [] 5683 cIn.S =
 theorem in_leaf : writesWithin wIn.S0 [(0, 0, 8)] = true ∧ wIn.S0.reg .rsp = some (.ptr 0 0) ∧
     wIn.S0.reg .rdi = some (.ptr 0 536) ∧ wIn.S0.reg .rdx = some (.ptr 0 200) ∧
     wIn.S0.reg .rsi = some inFlagsS ∧ wIn.S0.reg .r15 = some (.reg .r15) := by
+  decide +kernel
+
+/-- **The walk cut at the call** (5696): nothing written, RSI the flags. -/
+theorem in_cut : run code jt [5696] 5683 cIn.S = some [⟨[], wInC.S0, .at 5696⟩] ∧ run code jt [] 5696 wInC.S0 = some [⟨[], wIn.S0, .call SegWalk.keccakInputLabel 5697⟩] ∧
+    writesWithin wInC.S0 [] = true ∧ wInC.S0.reg .rsi = some inFlagsS := by
+  refine ⟨wInC, ?_, by decide +kernel, by decide +kernel⟩
   decide +kernel
 
 /-- **The result's walk**: `Err` to 10478; `Ok` to 5749 (room) or 5746 (full). -/

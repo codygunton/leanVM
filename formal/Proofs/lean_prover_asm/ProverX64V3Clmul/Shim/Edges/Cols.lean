@@ -30,6 +30,7 @@ variable {Trace Block : Type}
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- The columns' buffer's capacity word, its test against `0`. -/
 theorem ccap_test (hr : RunOk PR c x r) {A : Cut2} (hA6 : A.rs[6]? = some (41, 48)) {i : Nat}
@@ -45,10 +46,10 @@ theorem ccap_test (hr : RunOk PR c x r) {A : Cut2} (hA6 : A.rs[6]? = some (41, 4
 /-- **No block for the columns' buffer**: the facts past its `free`. -/
 theorem cols_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lColsHead L st) (PCols C c x r st i) g s (rtRel c.σ₀.own))
     (hc : (SBool.cmp .eq .W64 (.load 6 24 8) (.lit 0)).eval ((lColsHead L st).envAt c.k g s.data) =
       true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own) := by
+    At2 c.k c.m0 frameSize O NoH (lColsHead L st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own) := by
   obtain ⟨hp, -⟩ := hA.p
   have h := ccap_test hr (A := lColsHead L st) rfl hp.lf.rt
     (fun b hb ↦ by simp [Run.rest, hb]) hp.lt hp.elem
@@ -64,7 +65,7 @@ theorem cols_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat} {g :
 /-- **The columns' buffer's `free`.** -/
 theorem cols_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lColsHead L st) (PCols C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lColsHead L st).envAt c.k g s.data) S s1.data)
     (hpc : Stop.Ok ((lColsHead L st).envAt c.k g s.data) c.k s1 (.call "free" (lColsFreed L st).i))
     (hc : (SBool.cmp .eq .W64 (.load 6 24 8) (.lit 0)).eval ((lColsHead L st).envAt c.k g s.data) =
@@ -75,7 +76,7 @@ theorem cols_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec
     (hcv : ((lColsHead L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lColsHead L st) (lColsFreed L st)) = true) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lColsFreed L st) (PColsFreed C c x r st i) g s2 (rtRel c.σ₀.own))
+      (fun s2 ↦ At2 c.k c.m0 frameSize O NoH (lColsFreed L st) (PColsFreed C c x r st i) g s2 (rtRel c.σ₀.own))
       s1 := by
   obtain ⟨hp, h43⟩ := hA.p
   have hi := hp.lt
@@ -126,7 +127,7 @@ theorem next_test {i : Nat} {g : Nat → BitVec 64} (hr : RunOk PR c x r)
 /-- **To the next element.** -/
 theorem cols_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lCols a ret st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 40) (.lit 1)) (.var 24)).eval
@@ -134,7 +135,7 @@ theorem cols_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     (hw : writesWithin S [] = true)
     (hok : edgeOk2 sigH (lCols a ret st) (lHead L st) 6 S [] = true)
     (hcv : ((lCols a ret st).dirty ++ []).all (covered sigH [] (lCols a ret st) (lHead L st)) = true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st (i + 1))
+    At2 c.k c.m0 frameSize O NoH (lHead L st) (PHead C c x r st (i + 1))
       (gOf sigH ((lCols a ret st).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hp := hA.p
   have hi := hp.lt
@@ -171,14 +172,14 @@ theorem cols_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
 /-- **Past the elements**, from the columns' cuts. -/
 theorem cols_done (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lCols a ret st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lDone L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 40) (.lit 1)) (.var 24)).eval
       ((lCols a ret st).envAt c.k g s.data) = true)
     (hok : edgeOk2 [] (lCols a ret st) (lDone L st) 6 S [] = true)
     (hcv : ((lCols a ret st).dirty ++ []).all (covered [] [] (lCols a ret st) (lDone L st)) = true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lDone L st) (PDone C c x r st) g s1 (rtRel c.σ₀.own) := by
+    At2 c.k c.m0 frameSize O NoH (lDone L st) (PDone C c x r st) g s1 (rtRel c.σ₀.own) := by
   have hp := hA.p
   rw [next_test hr hp.idx hp.lf.wlen hp.lt] at hc
   have hi1 : i + 1 = r.wlen := by simpa using hc

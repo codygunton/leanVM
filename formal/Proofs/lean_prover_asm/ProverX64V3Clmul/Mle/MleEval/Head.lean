@@ -114,7 +114,7 @@ theorem alloc_stop_at (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 
     (hl : l = rawVecHandleErrorLabel) {st : MachineState} (hdi : S'.reg .rdi = some (.lit 8))
     (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
-    (hR : ∀ st, AllocStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, FailStop st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
   refine alloc_of_walk hp hw hl 8 (.inl hdi) (by decide) hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
   · exact fun t ht ↦ hk t (by omega)

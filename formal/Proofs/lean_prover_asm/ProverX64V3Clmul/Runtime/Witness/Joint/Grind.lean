@@ -32,6 +32,6 @@ example : ∃ k kg, Placed ProverX64V3Clmul.Whir.WhirRecursiveProverWithPrepared
     joint (Nat.le_refl 64) (144 + grindClaimStack)
   obtain ⟨hcall, hl, hs, -⟩ := Deployment.C3.Target.grindSearch k kg _ _ _ _ _ (wrt 64) 64 (144 + grindClaimStack)
     (144 + grindClaimStack) _ _ _ hk hg hd hn hc hr hf hC (by omega) (Nat.le_refl _) (by omega) hA hB
-  exact ⟨k, kg, hk, hg, hcall, hl, hs⟩
+  exact ⟨k, kg, hk, hg, hcall, hl, hs.spec⟩
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

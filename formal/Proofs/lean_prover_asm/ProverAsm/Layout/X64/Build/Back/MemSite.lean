@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Disp.SitesOn
 public import ProverAsm.Layout.X64.Build.Back.MemPart
 public import ProverAsm.Layout.X64.Build.Back.BcSite
 public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Run
@@ -279,7 +280,7 @@ theorem col_win
   exact ⟨c, hc, by rw [C.lens c hc]; exact hq⟩
 
 /-- **The inline fill**: the closure on all blocks (2331 to 2336). -/
-theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
+theorem inline4 (hp : PlacedBut 2656 code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
     (hcpy : MemcpySpec rt Sm)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
@@ -293,7 +294,7 @@ theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clo
   obtain ⟨hcb, hpz⟩ := bound4 (ba := ba) (wins := wins) (g0 := g0) h
   have hB := hA.p.base C
   have hlt := (len_ghost h hB).2
-  refine AtT.walk hp hA m6_ok hA.pc hA.m fun lf hc hlf st1 hl ↦ ?_
+  refine AtT.walkB hp hA m6_ok hA.pc hA.m fun lf hc hlf st1 hl ↦ ?_
   simp only [chkM6, Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨⟨⟨⟨⟨⟨hs', rsp⟩, rdi⟩, rsi⟩, rdx⟩, hw⟩, hrs⟩, ho⟩ := hc
   have hs' := beq_iff_eq.1 hs'
@@ -531,7 +532,7 @@ theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h
         (MemoryImage.memoryImage_end (hinvm hag) (block_dvd C.κ hle) hend).2 q h1 fun hc ↦ h2 (col_win C hc) }
 
 /-- **The publication, the dispatch and the release** (2191 to 2336). -/
-theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
+theorem pub4_step (hp : PlacedBut 2656 code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hT : 2 ≤ T) (C : C4 Q rt S σ0 T pool wp cell
@@ -549,7 +550,7 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
   have hinv := inv4 h hS8 C hA rfl rfl (by decide +kernel) G
   have hrsp := D2.rsp_cut hA rfl rfl
   have f1 : ∀ b ∈ freed1 a, b ∈ a.taken := C.past.sub
-  refine (site_run site4_ok hp h hT (tr := memoryImageTrampoline) (by decide +kernel) I.past hA.pc hrsp I.df hSd hbud
+  refine (site_runB site4_ok site4_on hp h hT (tr := memoryImageTrampoline) (by decide +kernel) I.past hA.pc hrsp I.df hSd hbud
     ProverX64V3Clmul.Trace.Append.Body.stopsOk_false rfl hJ).mono fun e he ↦ ?_
   rcases he with hx | ⟨σ1, l1, E⟩
   · exact hx.elim
@@ -613,7 +614,7 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
 /-- **From the tables' fills' end (2126) to the bytecode counters' start (2382)**, for a memory of `2^κ` cells and every
 thread count, or to a stop in `Stp`.
 -/
-theorem d4_run {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd)
+theorem d4_run {Stp : MachineState → Prop} [PanicOk Stp a] (hp : PlacedBut 2656 code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
