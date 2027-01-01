@@ -22,15 +22,16 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
 contract assumptions (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls` of `glibcAlloc` with `HostImage`, `LibApart`,
-`StartApart glibcAlloc`), the library in order in every state of `Lg` (`ok`), the entries the start calls at places of
-the library, `syscall` too, and `pthread_create` at none of the start's entries. -/
+`StartApart glibcAlloc`; a thread's `errno` word `off` from its block, as `ErrnoCalls`), the library in order in every
+state of `Lg` (`ok`), the entries the start calls at places of the library, `syscall` too, and `pthread_create` at none
+of the start's entries. -/
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
-    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop where
-  start : StartCalls rt Call B K
-  tls : TlsCalls rt Call
+    (off : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop where
+  start : StartCalls rt Call off B K
+  tls : TlsCalls rt Call off
   mem : MemCalls rt Call
-  alloc : AllocCalls rt glibcAlloc Call B K HostImage
+  alloc : AllocCalls rt glibcAlloc Call off B K HostImage
   libApart : LibApart
   startApart : StartApart glibcAlloc
   ok : ∀ g, Lg g → Call.ok g
@@ -47,20 +48,20 @@ structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-  {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+  {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
 
-theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := fun e ↦ by
   have hd := h.libApart.1
   simp [e] at hd
 
-theorem StartLibs.start_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) {l : Label} (hl : l ∈ startLabels) :
+theorem StartLibs.start_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) {l : Label} (hl : l ∈ startLabels) :
     Kraken.label! l ≠ Kraken.label! "syscall" := fun e ↦
   h.startApart.2 (Kraken.label! l) (by
     simp only [startLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [startHeapAddrs]) (by rw [e]; simp)
 
-theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! glibcAlloc.free ≠ Kraken.label! "syscall" := fun e ↦
   h.startApart.2 (Kraken.label! glibcAlloc.free) (by simp [startHeapAddrs]) (by rw [e]; simp)
 
