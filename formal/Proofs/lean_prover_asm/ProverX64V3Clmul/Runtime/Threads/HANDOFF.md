@@ -1588,12 +1588,22 @@ Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.Wind
      inside it (`Start.StartSafeAt` at `n_s = 0` on the re-based run from a `StartMid` at `b`: the start line's
      `StartSafe` goes on from any `StartMid`; a re-basing lemma for it is the Start line's to give), and `hthr`,
      `hfK`, `hlib`, `hD`, `hmap` by shifting.
-  5. `WPos`, `PoolAt` and the array word at `b` itself: item 2 below (one move past `site_feet`'s horizon
-     `· < b`; `pool_feet_at`'s part 3 is to take its horizon as `∀ m < M, Hz m` with `hDr`, `hgen` and no stop at
-     `M` given separately, so that `site_feet`, which proves `drain` safe up to each `M ≤ b`, can feed `M = b`).
+  5. `WPos`, `PoolAt` and the array word at `b` itself (one move past `site_feet`'s horizon `· < b`).
+- **`pool_feet_at`'s third part takes the horizon apart** (second commit, `Pool/FeetL.lean`): at any `M` whose
+  moments below lie in `Hz`, given no stop before `M`, `GenSite` at `M` and `drain`'s clauses (`DrainHyp`) at `M`,
+  `PoolAt` up to `M` and each worker's `WPos` at `M`. So `M = b` needs no `Hz b`. Its internal `hPF`, `hH`, `hH1`,
+  `hW1`, `hpoolOf` take the same. `site_feet` still drops the third part. To feed `M = b` it needs:
+  - `GenSite` at `b`: `hmvM`/`hgen` stated with `M ≤ b` (only `hW0g`'s `m < b` uses the bound), and `entry0`'s
+    `hent0` case at `s = b - 1` (there thread 0 is in `Q` or `drain` by `h0Q` once past the opening);
+  - `DrainHyp` at `b`: its keeping clauses need only moves below `b`; its `drain` clause at `M' = b` asks a `SafeAt`
+    for a worker whose first arrival at `drain`'s entry is `b` itself, which `hent` (arrivals before `b`) does not
+    cover. Either `hent` up to `b` (the canonical drains `Drains … (b + 1)`), or `SafeAt … b b` from `RunsAt` at the
+    entry (the entry's `Pos`, `drain`'s own walk), or rule the arrival out at `b` (it is joined, against `CW` at
+    `b`; but `cw_of_wait` uses `PoolAt` at `b`).
+  Then `PoolAt`, `WPos` and the array word (`ParkFeet.arr` at horizon `b`, from `hPF`) at `b`.
 
-**Next**, in order: item 2 (the horizon, above); then items 1 to 4 of the open list; then the phase premises from
-the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+**Next**, in order: `site_feet`'s export at `b` (above); then items 1 to 4 of the open list; then the phase premises
+from the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
 
 ## Step 2, thirty-eighth part (worker `ThreadPool37`, branch `a-threads3`; the adapter, condition 3, the start at `out`)
 
