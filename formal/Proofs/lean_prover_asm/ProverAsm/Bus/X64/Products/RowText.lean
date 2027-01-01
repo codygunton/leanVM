@@ -102,7 +102,7 @@ def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : Bit
 def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
 /-- **The entry of `prove_products_with`**: the contract's precondition; the push and the pull tree have one root, which the code asserts; what the jobs read besides, the `tls_index` of `WORKER_ID` (four of
-the six trampolines read it) and their vtables. -/
+the six trampolines read it) and their vtables. Conditions not shown together: no example state meets them yet. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
