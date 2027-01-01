@@ -57,7 +57,7 @@ example (S : Nat) (σ : RtState) : ∀ s,
     ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre (wrt S) S σ s) (PolyEval.PolyEvalPost (wrt S) S σ s) := by
   obtain ⟨k, hk⟩ := placed_polyEval
   obtain ⟨kp, hp⟩ := placed_powers
-  obtain ⟨⟨-, -, -, hmv, hms, -, hmal, -, -, hfr, -⟩, -⟩ := stand_contracts (Nat.le_refl S) 0
+  obtain ⟨⟨-, -, -, hmv, hms, -, hmal, -, -, -, hfr, -⟩, -⟩ := stand_contracts (Nat.le_refl S) 0
   exact fun s ↦ Deployment.C9.Target.PolyEvalSetup_holds k kp σ s hk hp hmal hms hmv hfr
 
 /-- **C9.08 on the joint host**: the skip stage's closure is placed and meets its contract. -/
