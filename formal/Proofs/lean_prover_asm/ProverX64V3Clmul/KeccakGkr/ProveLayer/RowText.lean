@@ -150,8 +150,9 @@ def layerStack (S0 : Nat) : Nat := layerFrame + 8 + 34816 + S0
 - `column`: the column is the one that the witness's build writes for the steps' inputs. With it the code's layer is the specification's (`stageLayer_spec`), the written blocks are among the shape's, and each
   block that a job asks for exists;
 - `point`, `weights`: the claim's shape, by which the bounds checks hold. A layer's next claim has it again (`layerProve_shape`);
-- `scratch`: the scratch's blocks have the sizes that `Scratch::new` gives them, by which the bounds checks on them hold;
+- `scratch`: the scratch's blocks have the sizes that `Scratch::new` gives them, by which the bounds checks on them hold, and the table's address is a multiple of 8;
 - `proof`: the proof is short, so that no growth of its buffer overflows a capacity, which would be an end without a refused allocation;
+- `ground`: no grind's challenge waits, else the first send would panic;
 - `ready`, `inTask`: the pool is set up, with one thread too, and `IN_TASK` is the thread's;
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. -/
 structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
@@ -161,8 +162,9 @@ structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   column : ∃ inputs : Array LeanVM.Semantics.KeccakState, inputs.size = a.steps ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog a.steps) inputs a.col
   point : a.claim.point.length = packLog a.steps + 1
   weights : a.claim.weights.length = 1600
-  scratch : a.table.2 = 7200 * 2 ^ (packLog a.steps - 3) ∧ a.pads.2 = 9600
+  scratch : a.table.2 = 7200 * 2 ^ (packLog a.steps - 3) ∧ a.pads.2 = 9600 ∧ a.table.1.toNat % 8 = 0
   proof : a.proof.length < 2 ^ 32
+  ground : a.sponge.ground = none
   ready : PoolReady a.σ a.X.T a.X.p a.X.wp a.X.cell a.sc m.dmem
   inTask : a.X.it = tb + addrOf inTaskDtpoffLabel
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
