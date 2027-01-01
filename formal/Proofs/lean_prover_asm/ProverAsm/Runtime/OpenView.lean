@@ -210,6 +210,18 @@ theorem view_ret {d : MachineData} : retOf (K.view fin ret d) = ret := by
   have hsp : rspOf (K.view fin ret d) = K.F - 8#64 := (viewRegs_get d.regs).2.1
   exact ret_eq (st := ⟨K.view fin ret d, 0⟩) hsp fun i hi ↦ put_bytes i hi
 
+/-- The generation in the view is the next one. -/
+theorem view_gen (hK : K.Ok) {d : DataMem} : Bytes (K.viewMem fin ret d) K.p 8 (K.g0 + 1#64) := by
+  intro i hi
+  have hp : K.In .pool (K.p + BitVec.ofNat 64 i) := by
+    have := hK.pool
+    show InRange K.p poolBytes _
+    unfold InRange poolBytes
+    bv_omega
+  show ((put _ (K.F - 8#64) ret.toBitVec 8).get? _) = _
+  rw [put_off fun hq ↦ nomatch hK.excl .pool .stk _ hp (slot_stk hK hq)]
+  exact put_bytes i hi
+
 /-- `Pool::entry` is 0 in the view. -/
 theorem view_entry (hK : K.Ok) {d : DataMem} : Bytes (K.viewMem fin ret d) (K.p + BitVec.ofNat 64 256) 8 0#64 := by
   have hpool := hK.pool
