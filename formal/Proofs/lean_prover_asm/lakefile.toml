@@ -372,6 +372,13 @@ name = "ProverAsmBusLeafFill"
 roots = []
 globs = ["ProverAsm.Bus.X64.LeafFill.+"]
 
+# `leaf::push_terms`, `add_term`, `layout` and `accumulate_form`' machine code against their contracts
+# (`ProverAsm/Bus/X64/LeafFns*`), on the cut kit of `LayoutOf/Fn`.
+[[lean_lib]]
+name = "ProverAsmBusLeafFns"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeafFns.+"]
+
 # `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
 # symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
 [[lean_lib]]
