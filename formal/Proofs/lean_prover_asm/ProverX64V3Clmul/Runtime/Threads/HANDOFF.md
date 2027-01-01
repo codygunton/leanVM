@@ -1579,6 +1579,32 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     stage lemmas are stated for `fun _ ↦ R` and placed by `Advance.rel` (`SPos.mono`); `startSafeAt_of` takes
     `hR : ∀ j d, Rs j d d`. The composition: `Rs j = boxRel box R` up to the free's stage, `R` after it; the stages
     before the free at `hy.box` (`StartHyp.box`), `box_guard` and `boxInv_ok`.
+  - **Stages 9 and 10** (`Start/Stage8.lean`): `adv_at35` (`CURRENT`'s store by `word_upto`, `cur_apart`; the box's
+    load at 36 and the name's at 37 by `ro_upto`; `name_run`) to `at40` (stage 10, RSI the name `np ≠ 0`) or `at58`
+    (stage 14); `adv_at40` (`len40_run`, `copy_run`) to `at49` (stage 11: RDI the frame's buffer `sp - 56`, RSI `np`,
+    RDX `nameCopy nl`, `copyLen_eq`) or `at53` (stage 12). Every stage from 40 on has `current` (`CURRENT` holds
+    `tp + 16`, on the state's memory: kept). `name_run` and `copy_run` now also give DF and RSI. `startStages` is 15.
+  - **Left, in order:**
+    1. stage 11, `memcpy` at 49: `got_callOk` (`tsMem49`, `Ok := TsBox`, `ThreadStart.tsOk`) then the memory call
+       (`Site.stepAt_mem` on `MemCallIn` at the `CallEnd` state, `Site.atomAt_mem`) under the guard: the call's
+       state is a library entry at RSP `sp - 80`, so `hI.call` gives `Inv` (`memcpy`'s label ≠ `free`'s, from
+       `StartApart`); `MemCalls` leaves the library's state, so it can stay inside `spos_keep`; the copy writes the
+       frame's buffer only. To `self_run` (50 → 53), `at53`;
+    2. stage 12, `pthread_self` at 53, and stage 13, `pthread_setname_np` at 56: as stage 6 (`got_callOk`, `lib_at` with
+       `start_cut` and `startIn_self`/`startIn_setname`, `start_atom`, `call_upto` with `Guard.and` if a library fact is
+       needed; `hI.call` with a `StartLibs` label inequality like `spec_ne_free`); `setn_run`, `named_run` to `at58`;
+    3. stage 14, `at58`: `box58`/`box59` (`ro_upto`), the `lock decq` at 60 (`rmw_upto` with `cnt_dec`; its
+       `StandsAt` output gives `dtors_keep` across it), `drop_run` (62 is `drop_slow`, not reached: the count stays
+       ≥ 1), `tsFree66`'s call instruction to `free`'s entry: a new stage `atFree` at `free`'s entry (RSP `sp - 80`,
+       `BoxLive` but not `BoxInv`);
+    4. `atFree`: `free_upto` (`Start/Switch.lean`) with `free_cut`/`stepAt_free`, `free_atom` (within `boxRel`, the box's
+       block in `B`), to 67 within `R`; after it the stages use `StartHyp … StartKept` (not `StartKeptB`: the box is
+       the allocator's), `Guard.of_all`, and `Advance.rel` with `Rs j = R`. `StageKit`'s lemmas are stated for
+       `StartKeptB`; the stages after the free need them for `StartKept` (generalize `K`);
+    5. `clos_run` (67 → 68), `call68`, then the 90 path (`lazy_init`: `LSegs` walks need `Ok` of `lazy_init`'s
+       directives, all in `BoxLive`; their library calls at RSP `sp - 128`), `lazy_run`, the call at 93,
+       `spec2_run`; the shim, the hooks, the loop head, `initialize`, `Once::call`, `start_safe`, `once_mem`,
+       `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

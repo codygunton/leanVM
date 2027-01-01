@@ -19,6 +19,17 @@ open ProverAsm.Runtime.LibcWitness (inRange_ofNat eq_add_of_inRange)
 section
 variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
 
+omit [Host] in
+/-- **The bytes `thread_start` copies of the name**, as `copy_run` computes them from its length `nl` (with the `NUL`,
+at least `1`): `nameCopy nl`. -/
+theorem copyLen_eq {nl : Nat} (h1 : 1 ≤ nl) (h2 : nl < 2 ^ 64) :
+    (if (BitVec.ofNat 64 nl - 1#64).ult 15#64 then BitVec.ofNat 64 nl - 1#64 else 15#64) =
+      BitVec.ofNat 64 (nameCopy nl) := by
+  unfold nameCopy
+  split <;> rename_i h
+  · simp only [BitVec.ult, decide_eq_true_eq] at h; bv_omega
+  · simp only [BitVec.ult, decide_eq_true_eq] at h; bv_omega
+
 /-- **`CURRENT`'s word is off every other thread-local word** (`StartWordsApart.std`). -/
 theorem cur_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) {w : Label × Nat}
     (hw0 : w ∈ startTlsWords) (hne : (currentDtpoffLabel, 8) ≠ w) :
@@ -169,6 +180,90 @@ theorem adv_at35 (hsys : lib (Kraken.label! "syscall"))
       (hsv4.2.2.2.2.trans ((hregs3 .r15 (by decide)).trans h15)) (hrsi4.trans hrsi)
       (fun h ↦ hnz (by rw [hrsi, h]; rfl)) (hdf4.trans (hdf3.trans (hdf2.trans (hdf1.trans df))))
       (box_tr hoff4 boxW1) hooks4 hcur4 (record_tr hoff4 record1) hc4 hd4'⟩)
+
+/-- **Stage `10` advances**: the name's length (40) and `copy_run` to `memcpy`'s call (49, stage `11`), or with an
+empty name to `pthread_self`'s (53, stage `12`), or the start runs at `M`. -/
+theorem adv_at40 (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : LibOffProg lib)
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
+    {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M)
+    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 10 := by
+  intro s m hmM hp hs
+  cases hs with
+  | @at40 _ _ k hpl common pc rsp rbp rbx r14 r15 rsi _ df boxW hooks current record count dtors =>
+  obtain ⟨hfr, hmf, hnwf⟩ := tFrame common.stack
+  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
+    hap q hq.2 (hfr q hf)
+  have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hal : (sp - 80#64).toNat % 16 = 8 := by
+    have := common.stack.align
+    have hnw := common.stack.noWrap
+    unfold NoWrap startDepth startFrames at hnw
+    bv_omega
+  -- 40: the name's length into RAX
+  have hnwW : NoWrap (tp + 16#64) 24 := by
+    have := common.handle.arcNoWrap; unfold NoWrap at *; bv_omega
+  have hb40 := ThreadStart.len40_run hpl pc r15 common.handle.words hnwW
+  rcases ro_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ (ko_words h).1) (fun _ h ↦ h.code) hI.code hb40
+      hp hmM count with
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hrax1, hregs1, hdf1, hmem1⟩, hp1, hc1, hd1⟩
+  · exact .inl hrun
+  have hnl : nl < 2 ^ 64 := by
+    have := wordOf_lt8 s.data.dmem (tp + 32#64); rwa [common.handle.len.2] at this
+  have hrax : reg s1.data .rax = BitVec.ofNat 64 nl := by
+    rw [hrax1, show tp + 16#64 + BitVec.ofNat 64 16 = tp + 32#64 by bv_omega, common.handle.len.2]
+  -- 41: to `memcpy` (49), or with an empty name to `pthread_self` (53)
+  have hu41 : ThreadStart.TAt k (sp - 80#64) 41 s1 :=
+    ⟨hpc1, by show reg s1.data .rsp = _; rw [hregs1 .rsp (by decide)]; exact rsp,
+      by rw [hregs1 .rbp (by decide)]; exact rbp, fun j hj ↦ by rw [hmem1]; exact hmf j hj⟩
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
+      (eventually_keepOk (ThreadStart.copy_run hpl hnwf hal hu41)) hp1 hm1M hc1 with
+    hrun | ⟨m2, s2, hm2, hm2M, ⟨hend2, hso2⟩, hp2, hc2, hd2⟩
+  · exact .inl hrun
+  -- the facts at `s2`: the load changed no byte, the walk none off the frame
+  have hoff2 : ∀ q, KO L i box tp dp p wp np nl num q → s2.data.dmem.get? q = s.data.dmem.get? q :=
+    fun q hq ↦ (hso2 q (hoffF q hq)).trans (hmem1 q)
+  obtain ⟨j2, hT2⟩ : ∃ j, ThreadStart.TAt k (sp - 80#64) j s2 := hend2.elim (fun h ↦ ⟨_, h.1⟩) (fun h ↦ ⟨_, h.1⟩)
+  have hmap2 : Mapped s2.data.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
+    by_cases hf : InRange (sp - 80#64) 88 (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
+    · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
+      rw [he]; exact hT2.mapped _ hlt
+    · rw [hso2 _ hf, hmem1]; exact common.stack.mapped j hj
+  have hcnt2 : Mapped s2.data.dmem tp 8 := mp_tr common.handle.cnt (by decide) fun q hq ↦
+    (hso2 q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)).trans (hmem1 q)
+  have hD2 : Mapped s2.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    (hso2 q fun hf ↦ hap q (off_dtors hq) (hfr q hf)).trans (hmem1 q)
+  have common2 := common_tr hoff2 common htls hmap2 hcnt2 hD2
+  have hooks2 : HooksTls s2.data.dmem tb :=
+    ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff2 q (ko_tls (htls _ hh0 q (in_wide hq (by decide)))),
+      wa_tr hooks.2 (by decide) fun q hq ↦
+        hoff2 q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))⟩
+  have hcur2 : WordAt s2.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat :=
+    wa_tr current (by decide) fun q hq ↦ hoff2 q (ko_tls (htls _ List.mem_cons_self q hq))
+  have hreg1 : ∀ g, g ≠ .rax → reg s1.data g = reg s.data g := hregs1
+  rcases hend2 with ⟨hT53, -, hsv2, hdf2⟩ | ⟨hT49, -, hsv2, hrdi2, hrdx2, hrsi2, hdf2⟩
+  · exact .inr (.inr ⟨12, s2, m2, by decide, by omega, hm2M, hp2, StartAt.at53 hpl common2 hT53.pc hT53.rsp
+      hT53.rbp (hsv2.1.trans ((hreg1 .rbx (by decide)).trans rbx))
+      (hsv2.2.2.2.1.trans ((hreg1 .r14 (by decide)).trans r14))
+      (hsv2.2.2.2.2.trans ((hreg1 .r15 (by decide)).trans r15)) (hdf2.trans (hdf1.trans df))
+      (box_tr hoff2 boxW) hooks2 hcur2 (record_tr hoff2 record) hc2 (hd2 (hd1 dtors))⟩)
+  · exact .inr (.inr ⟨11, s2, m2, by decide, by omega, hm2M, hp2, StartAt.at49 hpl common2 hT49.pc hT49.rsp
+      hT49.rbp (hsv2.1.trans ((hreg1 .rbx (by decide)).trans rbx))
+      (hsv2.2.2.2.1.trans ((hreg1 .r14 (by decide)).trans r14))
+      (hsv2.2.2.2.2.trans ((hreg1 .r15 (by decide)).trans r15)) hrdi2
+      (hrsi2.trans ((hreg1 .rsi (by decide)).trans rsi))
+      (by rw [hrdx2, hrax]; exact copyLen_eq common.handle.pos hnl)
+      (hdf2.trans (hdf1.trans df)) (box_tr hoff2 boxW) hooks2 hcur2 (record_tr hoff2 record) hc2
+      (hd2 (hd1 dtors))⟩)
 
 end
 
