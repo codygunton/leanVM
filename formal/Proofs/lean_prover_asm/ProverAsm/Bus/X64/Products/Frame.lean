@@ -19,6 +19,8 @@ The function has seven places where its proof is cut. A part of the proof goes f
 
 Each state has all that the code after it reads and all heap blocks that the frame owns, each block once (`OwnOk` has them apart). A word of the frame that a place does not name is not read after it, or it is read only
 on the way to a panic that the proof excludes. `Fixed` and `Ends` have the words that no step changes. The addresses are those of `gf`, and all words of the frame are below 3072.
+
+**Conditions not shown together**: no example state meets a head yet, with one thread or with more.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Frame
