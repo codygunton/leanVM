@@ -5,6 +5,8 @@ public import Elf.X64.Sym
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadStart
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadStart
+public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Shim
+public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Shim
 public import Bridge.ProverAsm.Statement.Runtime
 public meta import Bridge.ProverAsm.Statement.Runtime
 
@@ -68,6 +70,12 @@ def tDtors : SState := { init [8] [] [(dtorsLabel, 0)] with roRegions := [0] }
 /-- At the closure's vtable's size word (`8(%r12)`): the vtable's first 32 bytes, read only. -/
 def tVt : SState := { init [32] [(.r12, .ptr 0 0)] with roRegions := [0] }
 
+/-- At the call through the vtable (`callq *24(%r12)`): the vtable's first 32 bytes, read only, its `call_once` slot
+holding the worker closure's shim; region 1 the frame, where the call pushes its return address. -/
+def tVtCall : SState :=
+  ({ init [32, 88] [(.r12, .ptr 0 0), (.rsp, .ptr 1 8)] with roRegions := [0] }).withKnownBytes 0 24 8
+    (.label ProverX64V3Clmul.Pool.Closure0Closure1Shim.entryLabel)
+
 /-- The cuts: the accesses off the frame, the calls, the return and the stops. -/
 def tCuts : List Nat :=
   [8, 9, 14, 15, 18, 19, 24, 29, 35, 36, 37, 40, 49, 53, 56, 58, 59, 60, 62, 63, 66, 68, 69, 72, 74, 82, 85, 86, 90,
@@ -117,6 +125,7 @@ sym_walk box59 := run ThreadStart.code ThreadStart.jumpTargets [60] 59 (tBox .rb
 sym_walk dec60 := run ThreadStart.code ThreadStart.jumpTargets [61] 60 tArc
 sym_walk box62 := run ThreadStart.code ThreadStart.jumpTargets [63] 62 (tBox .rbx)
 sym_walk vt69 := run ThreadStart.code ThreadStart.jumpTargets [70] 69 tVt
+sym_walk call68 := run ThreadStart.code ThreadStart.jumpTargets [69] 68 tVtCall
 sym_walk id85 := run ThreadStart.code ThreadStart.jumpTargets [86] 85 tAt
 sym_walk dtors86 := run ThreadStart.code ThreadStart.jumpTargets [87] 86 tDtors
 

@@ -253,8 +253,8 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   `free`'s GOT slot, a hook's box and vtable words stepped alone.
 
 **Next:**
-- `thread_start`'s call through the vtable (68, `callq *24(%r12)`: its slot read), and the hooks' indirect calls (59,
-  63), as one step each into the shim and the hooks (the prover sets no spawn hook: the vector is empty).
+- The hooks' indirect calls (59, 63; the prover sets no spawn hook: the vector is empty). `thread_start`'s call through
+  the vtable is `call68`, its slot taken to hold the shim (`withKnownBytes`): a proof takes it from the image.
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
