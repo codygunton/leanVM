@@ -484,7 +484,7 @@ theorem to_mf (hb : Base rt S σ xs [] m0) (hS : F ≤ S) (hcpy : MemcpySpec rt 
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hregA.bornVS q.1 hr b sz hbq i hi
   refine Eventually.mono (Kit.memcpy_at (Stp := fun _ => False)
-    (Q' := fun g' d => PMf m0 xs eager g' d ∧ KeepM g g') hb hS hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc
+    (Q' := fun g' d => PMf m0 xs eager g' d ∧ KeepM g g') hb hS (by decide) hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc
     rfl hok hcl hclv hsrc (.inl hWin) hst' hrdi hrsi hrdx h.scr
     (rs0_regsOk hb (B := mf) (g := gOf [] (C.envAt k g st.data)) rfl rfl rfl e17 e18).1
     (rs0_regsOk hb (B := mf) (g := gOf [] (C.envAt k g st.data)) rfl rfl rfl e17 e18).2

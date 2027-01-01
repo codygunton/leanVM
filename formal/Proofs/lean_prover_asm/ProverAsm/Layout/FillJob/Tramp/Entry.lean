@@ -31,6 +31,8 @@ structure OffsOk (O : Offs) : Prop where
   al : ∀ o ∈ O.entryAl, (O.fsz + 8) % 16 = o % 16
   alIn : ∀ o ∈ O.entryAl, o < O.fsz
   fsz48 : 56 ≤ O.fsz
+  /-- The frame keeps RSP's alignment: `memcpy` is called from its base. -/
+  fsz16 : O.fsz % 16 = 0
 
 /-- The entry's ghosts. -/
 abbrev g0 [Kraken.Labels] (O : Offs) (x : Ctx) : Nat → BitVec 64 := entryG x.m0 O.fsz (gotLabs ["memcpy"])

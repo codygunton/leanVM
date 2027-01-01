@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Args.Entry
 import Elf.X64.Sym.Cfg.RtPost
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Contract
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Prediction::args` (x86-64): the entry's step
@@ -71,7 +73,7 @@ theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c
     obtain ⟨i, hi, rfl⟩ := addr_of_range h.1 h.2
     exact hdr i hi
   unfold Apart at fg fp
-  refine ⟨hdf, Fr.Ok.rtPre_call (f := c.fr) he.rt hrt.toRtNow hd hk, ⟨?_, ?_, ?_, ?_, g3, fun j hj => ?_, fun i _ hf => ?_⟩, emptyTbl_rep,
+  refine ⟨(by call_rule hdf), Fr.Ok.rtPre_call (f := c.fr) he.rt hrt.toRtNow hd hk, ⟨?_, ?_, ?_, ?_, g3, fun j hj => ?_, fun i _ hf => ?_⟩, emptyTbl_rep,
     (fun _ h => nomatch h), fun q hq => ?_, ⟨fun r hr => ?_, ?_⟩, fun p hp => ?_, fun l hl i hi h => ?_, hsi⟩
   · rw [hdi]; exact hw 0 (by decide)
   · rw [hdi, BitVec.add_assoc]; exact hw 1 (by decide)

@@ -11,6 +11,7 @@ public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `drop_glue` of `build_leaves`' `levels`
@@ -70,7 +71,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 theorem fpre_of {σ : RtState} {m0 : MachineData} (h : LevelsDropPre rt S σ m0) : FPre rt S σ objs m0 := by
   obtain ⟨hrt, hdf, hmap, -, ⟨hr, -⟩⟩ := h
   obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hr _ List.mem_cons_self
-  refine ⟨(ProverAsm.Runtime.CallRule.df hdf), hrt, fun o ho => ?_, List.pairwise_singleton _ _⟩
+  refine ⟨(by call_rule ProverAsm.Runtime.CallRule.df hdf), hrt, fun o ho => ?_, List.pairwise_singleton _ _⟩
   simp only [objAddrs, objs, List.map_cons, List.map_nil, List.mem_singleton] at ho
   subst ho
   exact ⟨hmap, hnw, hap, hown, hgot⟩

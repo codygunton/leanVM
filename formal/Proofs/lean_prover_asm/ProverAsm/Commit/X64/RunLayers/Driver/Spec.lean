@@ -7,11 +7,11 @@ public import ProverAsm.Commit.X64.TrustedFields
 
 `run_layers_spec_memSpecs`: `RunLayersSpec S` from the placed code of `run_layers`, of its three closures and of
 `twiddle`, and the contracts of the C library's memory functions (`MemSpecs`) with `Sm` bytes of stack,
-`Sm + 1824 ≤ S`. It is `run_layers_live` at the entry that `RunLayersPre` fixes (`livePre_of`, `layersMore_of`), run as
-the machine's steps (`quiet_run`).
+`Sm + 1824 ≤ S`. It is `run_layers_liveW` at the entry that `RunLayersPre` fixes (`livePre_of`, `layersMore_of`), run as
+the machine's steps (`quiet_runW`).
 
-The run of `run_layers_live` is one of `RunStepIn`, whose calls of the C library may be calls of `memmove`, `memset`
-or `bcmp` too, so `quiet_run` takes all of `MemSpecs`; the closures' leaves are run from their placed code within the
+The run of `run_layers_liveW` is one of `RunStepW`, whose calls of the C library may be calls of `memmove`, `memset`
+or `bcmp` too, so `quiet_runW` takes all of `MemSpecs`; the closures' leaves are run from their placed code within the
 caller's bytes (`oct_in`, `quad_in`, `lone_in`), so `twiddle` is placed rather than given by its contract.
 -/
 
@@ -20,9 +20,9 @@ namespace ProverAsm.Commit.X64.RunLayers.Driver
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Commit.X64 (livePre_of layersMore_of layersWide_eq rowsOut_lt quiet_run)
+open ProverAsm.Commit.X64 (livePre_of layersMore_of layersWide_eq rowsOut_lt )
 open ProverX64V3Clmul.Ntt.GatheredRun (oct_in quad_in lone_in)
-open ProverAsm.Commit.X64.RunLayers.Wide (RunLayersLive run_layers_live)
+open ProverAsm.Commit.X64.RunLayers.Wide (run_layers_liveW)
 
 set_option Elab.async false
 
@@ -39,14 +39,13 @@ theorem run_layers_spec_memSpecs [Host] {rt : Runtime} {k kO kQ kL kT S : Nat}
     (hpT : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT) {Sm : Nat} (hM : MemSpecs rt Sm)
     (hS : Sm + 1824 ≤ S) : RunLayersSpec rt S := by
   obtain ⟨N0, rfl⟩ := Nat.exists_eq_add_of_le hS
-  have hL : RunLayersLive (1824 + N0) := run_layers_live (NL := 1600) hp (oct_in hpO hpT (Nat.le_refl _))
-    (quad_in hpQ hpT (by omega)) (lone_in hpL hpT (by omega)) (by omega)
   rw [Nat.add_assoc]
   intro a m h
   obtain ⟨ev, tb, hpre⟩ := livePre_of h (layersMore_of h)
-  refine (quiet_run (rt := { rt with budget := Sm })
-    (MemSpecs.of_inv (rt := rt) (S := Sm) (fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) hM) (hL a.N ev tb a { rt with budget := Sm } (fun _ => True) (fun _ => True) m hpre
-    (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
+  refine (quiet_runW (rt := { rt with budget := Sm })
+    (MemSpecs.of_inv (rt := rt) (S := Sm) (fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) hM) (run_layers_liveW (NL := 1600) (N0 := 1824 + N0) hp (oct_in hpO hpT (Nat.le_refl _))
+    (quad_in hpQ hpT (by omega)) (lone_in hpL hpT (by omega)) (by omega) (rt := { rt with budget := Sm }) (Rd := fun _ => True) hpre (fun _ _ => trivial)
+    fun _ hq => hq) fun p b hp => ⟨(h.1.2 p b hp).1, fun hq => (h.1.2 p b hp).2 (hq.symm.imp_left ret_of_scratch)⟩).mono fun st h => ?_
   obtain ⟨hpc, hsp, hpost⟩ := h
   obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers
   refine .inl ⟨hpc, hsp, fun r hr l hl => ?_, hpost.same, hpost.saved⟩

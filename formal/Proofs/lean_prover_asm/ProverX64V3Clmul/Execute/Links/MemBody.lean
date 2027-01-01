@@ -310,7 +310,7 @@ theorem MCtx.Pre.geo (P : c.Pre) {L : Lay} (hsz : L.sz = 768) (ho : L.o + 32 ≤
   have htop := P.top
   have hF := P.F_toNat
   have hstk := c.stk_eq L
-  refine ⟨by show c.S ≤ c.F.toNat; omega, by show c.F.toNat + frameBytes ≤ _; unfold frameBytes; omega,
+  refine ⟨by show c.S ≤ c.F.toNat; omega, by show c.F.toNat % 16 = 8; have : c.R.toNat % 16 = 8 := P.1.align; omega, by show c.F.toNat + frameBytes ≤ _; unfold frameBytes; omega,
     by show NoWrap c.ma L.sz; rw [hsz]; exact P.on.noWrap, ho, ?_, fun q hq ↦ ?_,
     by show GotApart c.ma L.sz; rw [hsz]; exact P.on.got _ List.mem_cons_self, fun l hl i hi hp ↦ ?_⟩
   · rw [hstk]; show Apart _ _ c.ma L.sz

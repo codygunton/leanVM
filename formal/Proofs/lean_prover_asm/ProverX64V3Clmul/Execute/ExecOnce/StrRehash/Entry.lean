@@ -2,9 +2,11 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Scan
 public import ProverX64V3Clmul.Execute.CapFn.Spec
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The names' `reserve_rehash`: from the entry to the loop
@@ -258,7 +260,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed P
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm, -, hpc1⟩ := hh
-  have hf0 : Frm S 128 0 [] pu m0 st1.data := ⟨Fr.start (Ws := []) he.stack hS' (fun _ h ↦ nomatch h) he.df hm hs
+  have hf0 : Frm S 128 0 [] pu m0 st1.data := ⟨Fr.start (Ws := []) he.stack hS' (fun _ h ↦ nomatch h) he.df.df hm hs
     (by decide +kernel) rfl (by decide +kernel) rfl, fun p hp ↦ hk p (hstk p hp)⟩
   have v24 := word_written hm (r := 0) (o := 24) (n := 8) (b := fr 128 m0) (sz := 136) rfl (by decide) (v := .load 1 8 8) (by decide +kernel)
     (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide))
@@ -283,7 +285,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed P
   have hsk := stackOk_down he.stack hf1.stk hf1.rsp0 hS
   -- The call.
   refine AllocFn.call (k₂ := j) (k := 1) (S' := rt.budget + 64) (R' := fun _ ↦ False) (W' := InRange (fr 128 m0 + BitVec.ofNat 64 48) 32)
-    (cs := []) (rest := oldBlk ctrl t) (capFn hpc' (Nat.le_refl _) hstop) hpc1.1 ⟨hsk, hf1.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
+    (cs := []) (rest := oldBlk ctrl t) (capFn hpc' (Nat.le_refl _) hstop) hpc1.1 ⟨hsk, (by call_rule hf1.fm.df), fun l hl hne ↦ ?_, hdi ▸ hnw,
       fun q hq ↦ hdi ▸ hq, fun q hq ↦ ?_, by omega, by omega, by omega, rfl⟩
     ⟨fun _ h ↦ h.elim, fun q hq ↦ ?_, fun q hq ↦ hf1.down he.stack hS hq⟩ (fun q ⟨_, h, _⟩ ↦ nomatch h) fun cs' st2 hpc2 hrsp hreg hQ hfr ↦ ?_
   · obtain ⟨h1, h2, h3⟩ := he.got l hl hne

@@ -201,7 +201,12 @@ theorem An.cpy (h : An rt S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx rt Q S S0
   refine Eventually.bind (Spec.apply c.hD.memcpy hpc.1 ⟨⟨StackOk.down hst (Nat.zero_le _),
       by rw [hdi, hdx']; exact hd.1,
     by rw [hsi, hdx']; exact hs.1, by rw [hdi, hdx']; exact hd.2.1, by rw [hsi, hdx']; exact hs.2.1,
-    by rw [hdi, hsi, hdx']; exact hap, by rw [hdi, hdx']; exact hap'⟩, hst, h.fm.fr.df⟩) fun st2 ⟨p1, p2, h3, h4⟩ ↦ ?_
+    by rw [hdi, hsi, hdx']; exact hap, by rw [hdi, hdx']; exact hap'⟩, hst, .of_rt (.of hok.1.2.2 h.fm.fr.df) hok.1.1 fun q hq ↦ by
+      rw [hdi, hdx'] at hq
+      obtain ⟨y, hy, rfl⟩ := inRange_off hq
+      obtain ⟨i, hi, e⟩ := inRange_off (hin y hy)
+      rw [e]
+      exact hok.1.1.2.2.1.1 _ (h.fm.body.mem_live An.memP) i hi⟩) fun st2 ⟨p1, p2, h3, h4⟩ ↦ ?_
   obtain ⟨hsv, hsm⟩ := memcpy_same h3
   obtain ⟨⟨d', hq, hd'⟩, -⟩ := h3
   have hby := hq.2.1

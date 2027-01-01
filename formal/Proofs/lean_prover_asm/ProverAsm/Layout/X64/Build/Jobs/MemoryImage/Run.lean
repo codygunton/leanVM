@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Cols
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -207,15 +208,16 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
         cells)
       (wordsEff y.cols 1024 cells (memVal mem gpow)) (wordsW y.cols 1024 cells)
       (fun _ q ↦ InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) stop := by
-  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ ⟨hg, hgs⟩
+  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, hal, hJ, _, hinv, _, hdf⟩ ⟨hg, hgs⟩
   let x : Ctx := ⟨m, S, rt.budget, y, mem, gpow, cells, c⟩
   have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hg "memcpy" (by decide), fun p hp ↦ hp.elim (hgc p) (hgs p),
-    by show 480 ≤ S; omega, hpz, hb⟩
+    by show 480 ≤ S; omega, hpz, hb, hal⟩
   have hcs : x.cl.stop * 1024 ≤ x.cells := (Nat.le_div_iff_mul_le (by decide)).mp (show c.stop ≤ cells / 1024 from hcn)
-  have hW : Runs x (RunStepIn Host.exe rt (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
+  have hW : Runs x (RunStepIn Host.exe rt.loose (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
       wordsW y.cols 1024 cells c q ∨
       scratchRet m S q) (fun q ↦ wordsW y.cols 1024 cells c q ∨ scratchRet m S q)) _ _ :=
-    ⟨fun _ _ h ↦ .inl (step1Acc_iff.mp h), memcpy_in le_rfl, fun q hq ↦ ⟨.inr (.inr hq), .inr hq⟩, fun q hq ↦
+    ⟨fun _ _ h ↦ .inl (step1Acc_iff.mp h), fun m1 ⟨h1, h2, ⟨h3, _, _⟩, h4, h5⟩ ↦ memcpy_in le_rfl m1 ⟨h1, h2, h3, h4, h5⟩,
+      fun q hq ↦ ⟨.inr (.inr hq), .inr hq⟩, fun q hq ↦
         .inl (.inl hq),
       fun i hi ↦ .inl (.inr ⟨"memcpy", by simp, inRange_ofNat hi (by decide)⟩), fun q hq ↦ ⟨.inr (.inl hq), .inl hq⟩⟩
   exact (claim_run hp hx hW (by show rt.budget + 480 ≤ S; omega) hcs hc).monoR fun st ⟨h1, h2, h3, h4, h5⟩ ↦
@@ -233,7 +235,7 @@ theorem memoryImage_call {rt : Runtime} (hp : Placed code k) {S S' : Nat} (hS : 
     (hpz : ∀ p < mem.pages.size, y.pages p ≠ 0) {m : MachineData} (hrdi : reg m .rdi = y.data)
     (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop) (hst : StackOk m S)
     (hJ : ∀ p, scratchRet m S p → ¬ MemoryImageJ y mem gpow cells p) (hinv : MemoryImageInv y mem gpow cells m.dmem)
-    (hdf : m.df = false)
+    (hdr : DataRule rt (fun q ↦ InColumns y.cols cells q ∨ scratchRet m S q) m)
     (hg : WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat ∧ NoWrap (gotAddr "memcpy") 8)
     (hgo : ∀ q, InColumns y.cols cells q ∨ scratchRet m S q → GotApart q 1) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
@@ -241,10 +243,13 @@ theorem memoryImage_call {rt : Runtime} (hp : Placed code k) {S S' : Nat} (hS : 
           st.data.df = false)
       ⟨m, Kraken.label! memoryImageTrampoline⟩ := by
   let x : Ctx := ⟨m, S, S', y, mem, gpow, cells, c⟩
-  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hg, hgo, by show 480 ≤ S; omega, hpz, hb⟩
+  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdr.1.2, hg, hgo, by show 480 ≤ S; omega, hpz, hb, hdr.1.1⟩
   have hcs : x.cl.stop * 1024 ≤ x.cells := (Nat.le_div_iff_mul_le (by decide)).mp hcn
   have hW : Runs x (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) :=
-    ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h, fun m ⟨h1, h2, h3, _⟩ ↦ hmc m ⟨h1, h2, h3⟩, fun _ _ ↦ ⟨trivial, trivial⟩,
+    ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h, fun m1 ⟨h1, h2, ⟨h3, h4, h5⟩, _⟩ ↦ hmc m1 ⟨h1, h2,
+        hdr.sub h3 (h4.mono fun q hq ↦ Or.elim hq (fun h ↦ .inr (by unfold scratch InRange at h; unfold scratchRet InRange; exact Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))) .inl)
+          h5⟩,
+      fun _ _ ↦ ⟨trivial, trivial⟩,
         fun _ _ ↦ trivial, fun _ _ ↦ trivial,
       fun _ _ ↦ ⟨trivial, trivial⟩⟩
   exact (claim_run hp hx hW (by show S' + 480 ≤ S; omega) hcs hc).mono fun st ⟨h1, h2, h3, h4, h5⟩ ↦

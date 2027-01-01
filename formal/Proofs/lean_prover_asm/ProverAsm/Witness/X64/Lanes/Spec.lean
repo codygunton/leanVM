@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Back
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `run`'s `lanes` closure meets its contract
@@ -46,10 +47,10 @@ variable [Host] {c : Call} {k : Nat} {rt : Runtime}
 or the return. -/
 theorem back_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} (hm : c.Mid l w d)
     (ihw : w + 1 < 8 → ∀ d', c.WordInv l (w + 1) d' →
-      Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + gatherAt)⟩)
+      Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + gatherAt)⟩)
     (ihl : l + 1 < 25 → ∀ d', c.LaneInv (l + 1) d' →
-      Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
-    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + call2Ret)⟩ := by
+      Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
+    Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + call2Ret)⟩ := by
   have c96 : (bEnv c w d).load 0 96 8 = BitVec.ofNat 64 (w + 1) := by
     have := h.bEnv_load (w := w) (o := 88) hm.f88
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
@@ -100,9 +101,9 @@ theorem back_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
 /-- **The word loop**, by induction on the words left. -/
 theorem word_loop (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h : c.Ok) {l : Nat}
     (ihl : l + 1 < 25 → ∀ d', c.LaneInv (l + 1) d' →
-      Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
+      Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
     ∀ n w d, n + w = 7 → c.WordInv l w d →
-      Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + gatherAt)⟩ := by
+      Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + gatherAt)⟩ := by
   intro n
   induction n with
   | zero =>
@@ -121,7 +122,7 @@ theorem word_loop (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h : c.Ok) {l
 /-- **The lane loop**, by induction on the lanes left. -/
 theorem lane_loop (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h : c.Ok) :
     ∀ n l d, n + l = 24 → c.LaneInv l d →
-      Eventually (RunStepIn Host.exe rt c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + laneAt)⟩ := by
+      Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) c.Post ⟨d, Host.addrOf (k + laneAt)⟩ := by
   intro n
   induction n with
   | zero =>

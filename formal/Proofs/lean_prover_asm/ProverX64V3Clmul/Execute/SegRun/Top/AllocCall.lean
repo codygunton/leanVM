@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Call
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Free
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `segments::run`'s cuts (x86-64): a call into the allocator from a template
@@ -61,6 +62,11 @@ theorem Sofar.rtPre_callee {m : MachineData} (h : Sofar c σ lv tb m.dmem)
     rw [show c.S + WalkMem.walkFrame + 2448 = c.S + segRunFrame by rw [segRunFrame_eq]; omega]
     exact h.rtPre
   exact RtPre.of_push hpre0 (by rw [hrsp, c.R_sub8]; rfl) (fun _ h ↦ h) fun _ _ ↦ rfl
+
+/-- **The calling rule at a call leaf**, RSP `R - 8`. -/
+theorem Sofar.callRule {d : DataMem} {m : MachineData} (h : Sofar c σ lv tb d) (hL : Layout c) (hrsp : rspOf m = c.R - 8#64)
+    (hdf : m.df = false) : CallRule m :=
+  .of_push (by have := hL.align; have := h.toNats; omega) hrsp hdf
 
 /-! ## The templates' outer memory -/
 

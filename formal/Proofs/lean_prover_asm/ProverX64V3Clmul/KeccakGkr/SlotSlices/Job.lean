@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Go
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' dispatch: the claims of the job, and what they share
@@ -137,7 +139,7 @@ theorem JobIn.ok (hj : JobIn k x tbs ids job J e) {c : Claim} (hc : ClaimOf x.T 
     (hJ : ∀ q, J q → (m.dmem.get? q).isSome) (he : ∀ q, (x.R q ∨ slotW x c q) ∧ ¬ InRange (slotOf x.arr c.worker) 24 q → m.dmem.get? q = e.get? q)
     (hh : HeldOk x.S (RdNum ids (tbs c.worker) x.R) (slotW x c) m ((slotK x.arr x.slots δ).H c.worker m.dmem)) :
     (x.at tbs ids δ c m).Ok := by
-  obtain ⟨p1, p2, p3, p4, -, p6, -, -, -, p10⟩ := hp
+  obtain ⟨p1, p2, p3, p4, p5, p6, -, -, -, p10⟩ := hp
   have hR : ∀ q, x.R q → m.dmem.get? q = e.get? q := fun q hq ↦ he q ⟨.inl hq, (hj.read q hq).2 _ hc.2.2⟩
   have hw : ∀ {a : BitVec 64} {v : Nat}, WordAt e a 8 v → (∀ i < 8, x.R (a + BitVec.ofNat 64 i)) → WordAt m.dmem a 8 v :=
     fun h h' ↦ h.of_agree fun i hi ↦ hR _ (h' i hi)
@@ -163,7 +165,7 @@ theorem JobIn.ok (hj : JobIn k x tbs ids job J e) {c : Claim} (hc : ClaimOf x.T 
     stack := p4
     room := hj.room
     budget := hj.budget
-    df := p10
+    df := .of p5 p10
     rdi := p1.trans hj.data
     rsi := p2
     rdx := p3

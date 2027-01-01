@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldLoop
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `merge`'s check of the next segment's first frame in `segments::run` (x86-64): its end
@@ -271,12 +272,12 @@ private theorem end_call [ObPin] (hL : Layout c)
     rw [ProverX64V3Clmul.Trace.add_apply, sub_apply64, g67]
     exact mapOff_ptr ctrl ho h3 hsz
   have hPc : FreePre c.rt (c.S + WalkMem.walkFrame) σ (cellTableBlock ctrl T.mask).2 st1.data ∧
-      st1.data.df = false :=
+      CallRule st1.data :=
     ⟨freePre_live (hso1.rtPre_callee hrsp1) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi1]; exact hbσ) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi1]
       exact fun i hi hs ↦ (hso1.live_safe hbσ (ProverX64V3Clmul.Hints.inRange_off0 hi)).2
-        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hdf1⟩
+        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hso1.callRule hL hrsp1 hdf1⟩
   have h176a : WordAt st1.data.dmem (c.R + 176#64) 8 (g 45).toNat :=
     h176.of_agree fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]

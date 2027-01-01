@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.LaneHead
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Data.BitVec
 import Mathlib.Tactic.Ring
 
@@ -348,7 +349,7 @@ theorem commitOk {l w : Nat} {d d2 : MachineData} (hi : c.WordInv l w d) (hrsp :
     by rw [hrcx, word_of_wordAt hi.base.f48, BitVec.ofNat_toNat, BitVec.setWidth_eq], cpW, cpN, gpG,
     f56, f72, f8, f16, f24, D_eq l w, A_eq l w, by ring, rfl, rfl, h.D_mapped hi.hl hi.hw hk2, hDnw,
     cpM, hcp, gpM, hgp, a1, a2, a3, a4, a5, h.commitOk_got hi.hl hi.hw hs2 hrsp,
-    hdf.trans hi.base.df⟩
+    hdf.trans hi.base.df, by have := hF.1; omega⟩
 
 /-- Where the transpose and the commit write: the run, or the stack below the frame, or the frame
 from `80`. -/
@@ -525,7 +526,7 @@ variable [Host] {c : Call} {rt : Runtime}
 reaches the second `memcpy`'s return with the run of `l` and `w` written. -/
 theorem word_spec {k : Nat} (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h : c.Ok) {l w : Nat}
     {d : MachineData} (hi : c.WordInv l w d) :
-    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧ c.Mid l w st.data)
+    Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧ c.Mid l w st.data)
       ⟨d, Host.addrOf (k + gatherAt)⟩ := by
   have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have ht := h.rsp0_top
   have hl := hi.hl; have hw := hi.hw

@@ -412,7 +412,7 @@ theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec
     copy := C.copy
     move := C.moveBytes
     fill := C.set
-    cmp := C.cmp }
+    cmp := Spec.weaken C.cmp (fun _ ⟨a, b⟩ => ⟨a, b.df⟩) fun _ _ _ h => h }
   have lone : ProverAsm.Runtime.LoneLib rt tb := {
     mem := mem
     plt := C.tlsPlt

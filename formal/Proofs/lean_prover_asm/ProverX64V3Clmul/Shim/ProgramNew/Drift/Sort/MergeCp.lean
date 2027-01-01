@@ -124,7 +124,7 @@ theorem cp_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
       simp only at this
       omega
     refine Eventually.mono (Kit.memcpy_at (Stp := fun _ => False)
-      (Q' := fun g' d => PMc m0 xs eager g' d ∧ KeepM g g') hb hS hcpy hA frameCut_cp frameCut_mc (by decide) rfl
+      (Q' := fun g' d => PMc m0 xs eager g' d ∧ KeepM g g') hb hS (by decide) hcpy hA frameCut_cp frameCut_mc (by decide) rfl
       hm hrsp hpc rfl okCpMc (fun r _ _ _ hr => by cases hr) (fun a ⟨q, hq, _⟩ => by cases hq)
       (.inr (.inl hsW)) (.inr htW) hst'
       (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact hA.fixed.regs .rdx) hrsi'

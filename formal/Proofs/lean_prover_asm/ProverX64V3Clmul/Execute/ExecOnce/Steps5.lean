@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps4
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks3
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): from `p231` to `Plan::new`'s dispatch's head (231 to 244)
@@ -110,7 +112,7 @@ theorem tls_step (hp : Placed code k) (he : Entry c) {tb : BitVec 64}
   have hdf1 : st1.data.df = false := hm.df.trans hP.df
   refine (At2.call (B := tlsC) (P' := PTls c nc hs ctrl N tb) (H' := heap c) hA hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ')
-    ⟨hpre, by rw [hrdi1]; exact (hcl.mapped hkm), by rw [hrdi1]; exact hcl.1, hdf1⟩ rfl
+    ⟨hpre, by rw [hrdi1]; exact (hcl.mapped hkm), by rw [hrdi1]; exact hcl.1, (by call_rule hdf1)⟩ rfl
     (σ := []) (res := [(.rax, 51)]) (resM := []) (p := 10) (lim := lim0) (clim := []) (cp := [])
     (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) ok_p231 fun st2 hq => ?_).mono
     fun _ h => ⟨_, h⟩

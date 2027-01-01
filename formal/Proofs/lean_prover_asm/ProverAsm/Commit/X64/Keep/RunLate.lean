@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Keep.RunTail
 public import ProverAsm.Commit.X64.Keep.RunSegs
 public import ProverAsm.Commit.X64.Keep.PubOpen
 public import ProverAsm.Runtime.RunKept
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -59,14 +60,14 @@ noncomputable abbrev lateTo (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches
 
 /-- **The runs of the published boundaries from `2` on, under the machine's steps** (`RunStepIn`), for the
 sets `laterRd` and `laterWr`. -/
-def LateRun (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+def LateRun (Stp : MachineState → Prop) (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) : Prop :=
   ∀ (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (st : MachineState) (s : DataMem × (Claim → MLoc))
     (σ₀ : RtState), 2 ≤ b → b < 67 → callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s →
     CallSees rt Ss σ0 T sc m0 msg pin cx a w i σ₀ m st.data.dmem →
-    Eventually (RunStepIn Host.exe rt (laterRd Ss m0 msg pin cx w c i σ0 m b s)
+    Eventually (RunStepIn Host.exe rt.loose (laterRd Ss m0 msg pin cx w c i σ0 m b s)
         (laterWr Ss m0 msg pin cx w c i σ0 m b s))
-      (fun st₁ ↦ AtStop st₁ ∨ (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
+      (fun st₁ ↦ Stp st₁ ∨ (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
             (segTo cx σ0 T sc 4 m0 pin a w c i b s))) ∨
@@ -102,7 +103,7 @@ def LateStable (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc 
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
@@ -268,13 +269,13 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (hoff : CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem)
     (hhole : ∀ q, scratchRet m Ss q → ¬InHole q) (hlo : c.start ≤ i) (hhi : i < c.stop) {rt' : Runtime}
     {Rd Wr : BitVec 64 → Prop} (hWr : ∀ q, Wr q → arriveWr Ss m0 pin m q) {n : Prop}
-    (hrun : Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+    (hrun : Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ Stp st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
           (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s)))) ∨
       callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s))) st) (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+    Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ Stp st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i b s))) ∨
@@ -298,9 +299,9 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
 /-- **The segment from a boundary after the claim** (`2 ≤ b < 67`). -/
 theorem RunLate.seg (h : RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b γ on st s)
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (hR : LateRun rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w) (hb : 2 ≤ b) (hb' : b < 67) (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt (laterRd Ss m0 msg pin cx w c i σ0 m b (dropRun s))
-        (laterWr Ss m0 msg pin cx w c i σ0 m b (dropRun s))) (fun st₁ ↦ AtStop st₁ ∨
+    (hR : LateRun Stp rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w) (hb : 2 ≤ b) (hb' : b < 67) (wk : Nat) :
+    Eventually (RunStepIn Host.exe rt.loose (laterRd Ss m0 msg pin cx w c i σ0 m b (dropRun s))
+        (laterWr Ss m0 msg pin cx w c i σ0 m b (dropRun s))) (fun st₁ ↦ Stp st₁ ∨
       (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
@@ -321,7 +322,7 @@ theorem run_seg5 (hP : RunPast rt Ss σ0 T sc 4 m0 msg pin cx a ka ki w c i m γ
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hSs : Absorb.fsz + 8 ≤ Ss) {rt' : Runtime} (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt' (claimRd Ss m0 m) (scratchRet m Ss)) (fun st₁ ↦ AtStop st₁ ∨
+    Eventually (RunStepIn Host.exe rt' (claimRd Ss m0 m) (scratchRet m Ss)) (fun st₁ ↦ Stp st₁ ∨
       (True ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (1 + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i 1 s))) ∨
@@ -332,7 +333,7 @@ theorem run_seg5 (hP : RunPast rt Ss σ0 T sc 4 m0 msg pin cx a ka ki w c i m γ
   obtain ⟨hC, -⟩ := hJ.rep.closed_of_once hP.once
   obtain ⟨σp, dp, hps⟩ := hs.pins
   have h0 := hJ.sinkAt0 hC
-  obtain ⟨d0, x, hR, hst, -, hA, hrun⟩ := runPast_claim hP hs hpa hpi hSs
+  obtain ⟨d0, x, hR, hst, -, hA, hrun⟩ := runPast_claim (Stp := Stp) hP hs hpa hpi hSs
   -- the model's step
   have hstep : segTo cx σ0 T sc 4 m0 pin a w c i 1 (dropRun s) =
       claimStep cx σ0 T sc 4 m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (dropRun s) :=

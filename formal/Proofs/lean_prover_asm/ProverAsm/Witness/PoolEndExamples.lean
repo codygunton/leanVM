@@ -340,7 +340,8 @@ theorem refused_create_ends : ∃ (σ : RtState) (off : Nat) (m : MachineData) (
     e0 hp.closure (OnceWalk.onceCallOr_of_placed e1) (malloc_noPool D.malloc) (memalign_noPool D.memalign) (tls_noPool D.tls) D.plt
     { alloc := fun _ h ↦ .inl (.inr (.inl h)), empty := fun h ↦ absurd h StopLib.poolS_ne, cap := fun h ↦ absurd h (by unfold threadCap; decide) } hpre'
     fun h2 _ _ _ h hs _ _ ↦ refused_turn hp hcr (spawnLibc_threads a1 a2 a3 a5 a6 a7) (S0 := 16) (getenv_unset hge _) (by decide) (by decide) (malloc_noPool C.malloc)
-      (realloc_noPool C.realloc) C.memcpy (cxa_noPool C.cxa) StopLib.hostFactsS.cxa h hs
+      (realloc_noPool C.realloc)
+      (MemcpySpec.of_inv (fun σ d h ↦ ⟨σ, d, h.1, fun _ hq ↦ ⟨hq, rfl⟩⟩) C.memcpy) (cxa_noPool C.cxa) StopLib.hostFactsS.cxa h hs
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) run).mono fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨-, -, ⟨σ', _, _, hpost, -, -, -, -, -, -, -, -, -, -, ⟨-, hw⟩, -⟩, -⟩ | h
   · exact absurd hpost.2.1.2 (hw 1 (by decide) (by decide))

@@ -34,6 +34,7 @@ theorem prol_ok : prol.Ok where
   regV := by simp only [prol, List.forall_mem_cons]; exact ⟨fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ h ↦ by cases h⟩
   wordV := fwOf_ok (by decide)
   pos := by decide
+  al := by decide
 
 variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {t : Nat}
 
@@ -111,9 +112,9 @@ theorem of_back (h : Hyp x A I) {st : MachineState} (hb : BackAt prol k x st) : 
   exact h1
 
 /-- **`RowsRun` for `open`'s row closure**: the claim closure at `addrOf k`, `464` bytes of frame, and the runtime's budget below it. -/
-theorem rows_run {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} (hp : Placed code k)
-    (hS : rt.budget + fsz ≤ S) (hloc : (openSrc A n I).Local) (hrow : 0 < E.rowsP.toNat) :
-    RowsRun rt S T tbs (Host.addrOf k) tabL E (openSrc A n I) n vt cell :=
+theorem rows_run {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} {Stp : MachineState → Prop}
+    (hp : Placed code k) (hS : rt.budget + fsz ≤ S) (hloc : (openSrc A n I).Local) (hrow : 0 < E.rowsP.toNat) :
+    RowsRun rt S T tbs (Host.addrOf k) tabL E (openSrc A n I) n vt cell Stp :=
   rows_run_of prol_ok hS hloc hrow (fun h hl ↦ to_call hp (.of h) hl) fun h hl hb ↦ rest hp (.of h) hl (of_back (.of h) hb)
 
 #guard_axioms rows_run

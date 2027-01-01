@@ -765,7 +765,7 @@ theorem write_spec {tr : Steps} [TakesV tr]
     base_of (r := 1) hrs (x := (reg m0 .rsi, 32)) rfl
   have hA : AtW k m0 σ0 S a b0 cE (fun _ d ↦ d.df = false) (entryG m0 112 []) ⟨m0, Host.addrOf k⟩ := by
     refine entryV (rest := [(3, 1), (4, 32)]) (labs := []) (lw := [⟨2, 24, 8, .label writeStrLabel⟩]) (ret := 0)
-      (ro := [1, 2]) (rs0 := [(reg m0 .rdx, 1), (reg m0 .rsi, 32)]) hW.rt hF hW.off hW.stk hrs ?_ ?_ ?_ ?_ hW.df
+      (ro := [1, 2]) (rs0 := [(reg m0 .rdx, 1), (reg m0 .rsi, 32)]) hW.rt hF hW.off hW.stk hrs ?_ ?_ ?_ ?_ hW.df.df
     · intro x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl

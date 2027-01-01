@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Shim.ProveExec.Link
 public import ProverX64V3Clmul.DropGlue.Layout.Spec
 public import ProverAsm.Layout.X64.Frag.Spec
 public import ProverAsm.Contract.Bus.LayoutHeight
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -240,7 +241,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
   have VC : Pre cF rt (S - 64) σ1 [(proveLayoutOfLoc.layout d, 88)] bs st2.data := {
     ok := ⟨by decide, by decide⟩
     pre := by rw [eS]; exact hpre2
-    df := hdf2.trans hL.df
+    df := .of (by have := hP.2.1; omega) (hdf2.trans hL.df)
     obj := fun o ho ↦ by
       obtain rfl := List.mem_singleton.mp ho
       have hin : ∀ i < 88, InRange (proveLayoutOfLoc.layout d) 208 (proveLayoutOfLoc.layout d + BitVec.ofNat 64 i) :=

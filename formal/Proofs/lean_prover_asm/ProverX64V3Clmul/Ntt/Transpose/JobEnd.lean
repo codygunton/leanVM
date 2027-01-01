@@ -2,13 +2,14 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.JobAsk
 public import ProverX64V3Clmul.Ntt.Transpose.JobEntry
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
 # `transpose_lane_major`'s job: the segments that end a growth, and the tile
 
-- `grow_ok`, `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`. With a
-block it copies the old lines and ends at `free`, or ends at once for the old capacity 0.
+- `grow_ok`, `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`, and the
+stop names this call (`ClaimNull (growCalls kf)`). With a block it copies the old lines and ends at `free`, or ends at once for the old capacity 0.
 - `end_seg`: from there to the return of `do_reserve_and_handle`, then to the tile's end. The scratch is borrowed at
   that return, so the closure's call starts in the memory with the borrow flag 0 (`unflag`).
 -/
@@ -169,7 +170,7 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     · rw [old] at ha
       exact jConf_wr (ha.elim (fun ha => hjw a (wq a ha)) fun ha => .inr (.inl (hlow _ _ (by omega) ha)))
   refine (ReservePcsSeg.regrow (C := jConf D t c m0 γ) hkf (memcpyR_claim (Nat.le_refl _)) hpc hrsp hM hcap htmp hax q3
-    hcopy hR (acc_of h h0)).monoR fun s F => ?_
+    hcopy hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR fun s F => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       InRange (gb m0 - BitVec.ofNat 64 D.rt.budget) (D.rt.budget + 8) a ∨ InRange q (64 * line.2) a := by
     have e := F.same
@@ -200,7 +201,8 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
         rw [hr]
         exact h'
       · exact woff _ (wq _ h') (gb_stk h0 (by omega) ho)
-  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _) F.pc (N := 64 * line.2)
+  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _)
+    (.of_sub S.pre.2.2.2.2.1 hr (by decide) F.mid.df) F.pc (N := 64 * line.2)
     (by rw [hdi]; exact hbl) fun σ' s' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   obtain ⟨k1, k2⟩ := call_same h w.claim S.stk h0 w.solid hroom hc hp hr fun a ha => .inr (w.hands a (wl a ha))
@@ -243,6 +245,7 @@ theorem grow_ok (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFin
 /-- **The segment from the return of `posix_memalign`.** -/
 theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (hnull : ∀ st, ClaimNull (ReservePcsSeg.growCalls kf) st → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Bd2 k ka kf D t c m0 u (γ.tok c.worker) st) {A : Prop} (hA0 : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {i : Nat}
     {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
@@ -260,10 +263,10 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
   rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0)).monoR
-      fun s hs => .inl (h.stop s hs)
-  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0)).monoR
-      fun s hs => .inl (h.stop s hs)
+  · exact (ReservePcsSeg.null_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+      fun s hs => .inl (hnull s hs)
+  · exact (ReservePcsSeg.null_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+      fun s hs => .inl (hnull s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines
 `(q, nc)`, and the code wrote the claim's stack and its worker's cell. -/
@@ -300,8 +303,8 @@ theorem back_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have run : Eventually (jConf D t c m0 γ).tr
       (ReservePcsSeg.Done (resOf k m0 (cellAt D c) line sv) nc q st.data.dmem) st := by
     rcases G.place with ⟨hpc, hM⟩ | ⟨hpc, hM, htmp, hax⟩
-    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0)
-    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0)
+    · exact ReservePcsSeg.finish_old hka hkf hpc G.rsp hM hR (acc_of h h0 S.pre.2.2.2.2.1)
+    · exact ReservePcsSeg.finish_new hka hkf hpc G.rsp hM htmp hax b3 hR (acc_of h h0 S.pre.2.2.2.2.1)
   refine run.monoR fun s R => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       ReservePcsSeg.Span (gb m0) 88 112 a ∨ ReservePcsSeg.Span (cellAt D c + 8#64) 0 16 a := R.same
@@ -489,7 +492,7 @@ theorem end_seg (hp : NativeRustcX64.Placed code k)
     have hc : ¬ InRange (cellAt D c) scratchCellBytes p := b5 _ w.claim.2.2
     exact (unflag_off fun h' => hc (flag_cell h')).trans (R.same p fun h' => h'.elim (fun h' =>
       b1 (LocalJob.scratch_local S.stk w.claim h')) hc)
-  have run := run_writes (rt := D.rt) (reserved_out hp h r S.lo S.hi rfl hA)
+  have run := run_writes (rt := D.rt.loose) (reserved_out hp h r S.lo S.hi rfl hA)
   refine Eventually.monoR run fun s' ⟨ho, hs⟩ => ?_
   have hs0 : SameOutside (unflag s.data.dmem (cellAt D c)) s'.data.dmem (jWr D True t.ClaimW c m0 γ) := fun p hp =>
     (hs p hp).trans (unflag_off fun h' => hp (hjw p (.inr (flag_cell h')))).symm

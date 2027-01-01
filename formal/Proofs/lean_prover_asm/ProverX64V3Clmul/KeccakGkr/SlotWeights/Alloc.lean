@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Div
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_weights`' allocation
@@ -173,8 +175,8 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hk01 : KeptOff (SwRel σ X lines) m0.dmem st1.data.dmem := hR.frame.1
   have hvars : (A.envAt k g st.data).vars = g := rfl
   have hstk := hpre.rt.1
-  have hPc : RtPre rt S σc st1.data ∧ 0 < (NativeRustcX64.reg st1.data Reg64.rdi).toNat ∧ st1.data.df = false := by
-    refine ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1, ?_, hdf1⟩
+  have hPc : RtPre rt S σc st1.data ∧ 0 < (NativeRustcX64.reg st1.data Reg64.rdi).toNat ∧ CallRule st1.data := by
+    refine ⟨RtPre.at_frame (j := frameBytes) hpre.rt hf hpre.dNotStack hrsp1, ?_, (by call_rule hdf1)⟩
     have hge := Nat.one_le_two_pow (n := sh.slotLog)
     have hle : 2 ^ sh.slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) hL
     show 0 < (st1.data.regs.get64 .rdi).toNat

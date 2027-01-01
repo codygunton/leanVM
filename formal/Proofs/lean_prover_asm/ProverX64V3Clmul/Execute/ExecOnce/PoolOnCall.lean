@@ -112,7 +112,8 @@ private theorem place_of_call {So : Nat} {G : Nat → Prop} (hl : ListPlaced) (h
   entry_on_start hp L I ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) hR hA fun _ hr _ ↦ (call_of_started_built hl hp hlk hxo B I hMx hr).bind fun st hst ↦
     later_at ht h0 fun hs ↦ (h st hst hs).mono fun _ h i _ hi ↦ ⟨i, Nat.le_refl _, h i hi⟩
 
-/-- **P.05 on one given execution of a legal call of Prove**, the first of a process or a later one, for each valid input with a rate of 1 to 4. The premises are for the second part only. -/
+/-- **P.05 on one given execution of a legal call of Prove**, the first of a process or a later one, for each valid input with a rate of 1 to 4. The premises are for the second part only.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem p05_call
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -121,6 +122,7 @@ theorem p05_call
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `M`, `t`: what earlier calls left.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry.

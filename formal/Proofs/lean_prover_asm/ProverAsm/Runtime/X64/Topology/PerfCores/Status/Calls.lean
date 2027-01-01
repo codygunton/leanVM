@@ -5,6 +5,8 @@ public import ProverAsm.Runtime.X64.Topology.RandomKeys
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.PerfCores.State
 public import ProverAsm.Runtime.X64.Topology.Str.Contract
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: the calls of the status and of the hash keys
@@ -195,7 +197,7 @@ theorem Cr.bcmp (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hb : BcmpSpecDf S')
   refine ((hb.call_keeps hpc.1 (by
     unfold BcmpPre
     simp only [hdi, hsi, hdx]
-    exact ⟨hpre.1.1, ha.1, hb'.1, ha.2, hb'.2⟩) h.fr.df)).mono fun st' ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ ↦ ?_
+    exact ⟨hpre.1.1, ha.1, hb'.1, ha.2, hb'.2⟩) (by call_rule h.fr.df))).mono fun st' ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ ↦ ?_
   simp only [hdi, hsi, hdx] at h3
   have e := eff_scratch hpre ⟨h4, h5⟩ (h6.trans h.fr.df)
   exact ⟨⟨h1.trans hpc.2, σ, h.call he hS e h2 (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩,
@@ -238,7 +240,7 @@ theorem Cr.tls (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (ht : TlsGetAddrSpec 
   have hw : WordAt st.data.dmem ((Kraken.label! keysTlsIndexLabel).toBitVec + 8#64) 8 0 :=
     he.img_word h.body hr (o := 8) (n := 8) (show 8 + 8 ≤ 16 by decide) he.img.2.2.2.1
   refine (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt ht hplt σ) hpc.1
-    ⟨(h.callPre he hS).1, by rw [hdi]; exact hi.1, by rw [hdi]; exact hi.2.1, h.fr.df⟩).mono
+    ⟨(h.callPre he hS).1, by rw [hdi]; exact hi.1, by rw [hdi]; exact hi.2.1, (by call_rule h.fr.df)⟩).mono
     fun st' ⟨h1, h2, ⟨σ', h3, h4, h5, h6⟩, h7⟩ ↦ ?_
   have e : Eff rt S' σ σ' NoG [] [] st.data st'.data := ⟨rtPost_mono h3 (fun _ h ↦ h.elim) fun _ h ↦ h.elim,
     fun p hp ↦ (h3.2.2.2.2.1 p hp).imp id fun h ↦ h.imp id fun h ↦ h.elim, fun R hR ↦ ⟨[], by rw [h4]; exact hR⟩,

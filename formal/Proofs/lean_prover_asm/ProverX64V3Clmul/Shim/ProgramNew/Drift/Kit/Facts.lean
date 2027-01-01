@@ -8,6 +8,7 @@ public import ProverAsm.Bus.X64.Coarsen.Exit
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A sort of the slice with a scratch: the memory it reads and writes
@@ -49,7 +50,7 @@ def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent)
   RtPre rt S σ m0 ∧ ElemsAt EntAt 32 m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
     Mapped m0.dmem (reg m0 .rdx) (32 * (reg m0 .rcx).toNat) ∧ (∀ x ∈ rm, Mapped m0.dmem x.1 x.2) ∧
     Regions σ m0 S ((reg m0 .rdi, 32 * xs.length) :: (reg m0 .rdx, 32 * (reg m0 .rcx).toNat) :: rm) ∧
-    m0.df = false ∧ (reg m0 .rdi).toNat + 32 * xs.length < 2 ^ 64
+    CallRule m0 ∧ (reg m0 .rdi).toNat + 32 * xs.length < 2 ^ 64
 
 /-- The slice's and the scratch's bytes, as the entry has them. -/
 def VS (m0 : MachineData) (a : BitVec 64) : Prop :=

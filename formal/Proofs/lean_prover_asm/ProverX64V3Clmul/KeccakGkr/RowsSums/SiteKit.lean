@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Dispatch
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
+public import ProverAsm.Runtime.X64.NoStop
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenOpen
 
@@ -163,11 +164,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {p wp F : BitVec 64} {J : Job} {o : MachineState}
 
-/-- **The site is a dispatch** for the pool's contract, from its opening to the end of its wait. -/
-theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J o) (hP : P.Ok) (hp : Placed code k) :
+/-- **The site is a dispatch** for the pool's contract, from its opening to the end of its wait, for any set of stops `Stp` that a
+dispatch may have. -/
+theorem AtOpen.dispatchAtTo {Stp : MachineState → Prop} (hStp : StopsOk Stp) (h : AtOpen P k rt S T tbs off cell σ lines p wp F J o) (hP : P.Ok)
+    (hp : Placed code k) :
     DispatchAt rt S T tbs off J cell σ lines wp o (view P k S T p wp F σ.thr o.data) (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot
       (fun _ ↦ False) (Host.addrOf (k + P.out)) (JO P k S T p wp F σ.thr o.data)
-      (Quiet.Inv (waitCtx p (view P k S T p wp F σ.thr o.data)) (k + P.ret) P.table) AtStop := by
+      (Quiet.Inv (waitCtx p (view P k S T p wp F σ.thr o.data)) (k + P.ret) P.table) Stp := by
   let KO := openCtx P S T p wp F σ.thr o.data
   have hvr := Open.viewRegs_get (K := KO) (fin := P.fin) o.data.regs
   have hdi : reg (view P k S T p wp F σ.thr o.data) .rdi = p := hvr.1
@@ -203,8 +206,15 @@ theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J 
     have := Quiet.Frag.of_placed hp 0 code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
   have hKS : ∀ q, ¬ (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
+  have hF16 : KO.F.toNat % 16 = 0 := by
+    have h1 := h.pre.2.1
+    have h2 := h.room
+    rw [hsp, BitVec.toNat_sub] at h1
+    show F.toNat % 16 = 0
+    simp only [BitVec.toNat_ofNat] at h1
+    omega
   have hopen := Open.quietOpen_view (K := KO) (σ := σ) (slot := (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot) (priv := fun _ ↦ False) hfrag hK
-    hP.check hP.fixed h.pc hSat rfl rfl h.budget hal (fun q ⟨_, ho, _⟩ ↦ by
+    hP.check hP.fixed h.pc hSat rfl rfl h.budget hal hF16 (fun q ⟨_, ho, _⟩ ↦ by
       rw [show KO.C.rd = [] from hP.rd] at ho
       cases ho)
     (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ by
@@ -252,9 +262,16 @@ theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J 
       exact quiet_wait hP hp (Open.saved_of (K := KO.seen P.fin (Host.addrOf (k + P.ret)) o.data) (by
         show (reg (view P k S T p wp F σ.thr o.data) .rdi).toNat % 128 = 0
         rw [hdi]; exact hal) hvr.1 hvr.2.1) hKok hret
-    stops := ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩⟩
+    stops := hStp
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
-    pool := fun stk mem ↦ h.bar _ hKS stk mem }
+    pool := fun stk mem ↦ (h.bar _ hKS stk mem).setStop }
+
+/-- `AtOpen.dispatchAtTo` with each stop entry as a stop. -/
+theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J o) (hP : P.Ok) (hp : Placed code k) :
+    DispatchAt rt S T tbs off J cell σ lines wp o (view P k S T p wp F σ.thr o.data) (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot
+      (fun _ ↦ False) (Host.addrOf (k + P.out)) (JO P k S T p wp F σ.thr o.data)
+      (Quiet.Inv (waitCtx p (view P k S T p wp F σ.thr o.data)) (k + P.ret) P.table) AtStop :=
+  h.dispatchAtTo stopsOk_all hP hp
 
 /-- At the end of the wait RSP and the pool's register are as at the opening. -/
 theorem site_end (hP : P.Ok) (hp : Placed code k) {st : MachineState}

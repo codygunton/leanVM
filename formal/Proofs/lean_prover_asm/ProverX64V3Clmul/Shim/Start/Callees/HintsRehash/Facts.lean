@@ -270,7 +270,7 @@ theorem entry_at (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) :
   refine At2.toRel (At2.entry2 (P := fun _ d ↦ d.df = false) (rest := [(5, 32)]) (labs := gotLabs syms)
     (lw := gotWords 1 syms ++ [⟨1, 8, 8, .lit 0⟩, ⟨1, 24, 8, .lit 0⟩]) (ret := 0) (ro := gotRo 1 2)
     hwf (fun w hw i hi ↦ ?_) (fun _ _ _ hr i hi ↦ (regions_ent h hS (entry_regions m0) hr).2 i hi |>.2)
-    h.1)
+    h.1.df)
   rcases List.mem_append.mp hw with hw | hw
   · exact entryGot_words (fsz := 112) (rest := [(5, 32)]) (syms := syms) (ret := 0) (k := k)
       (fun _ hl _ hi ↦ (pre_got h).1.byte hl hi) w hw i hi

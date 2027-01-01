@@ -201,6 +201,59 @@ theorem libCallAt_agree {g : WLib Th} {st : MachineState} {P : WLib Th → Machi
       exact hhole q hh (by show (d.get? q).isNone; rw [← hag q hFq]; exact hn)
     · rw [hout q hH]; exact hn
 
+/-! ### A fatal end (`FatalEnd`) -/
+
+theorem fatal_mono {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P Q : WLib Th → MachineState → Prop}
+    (hPQ : ∀ g' s, P g' s → Q g' s) (h : FatalEnd rt C0 lib W g st P) : FatalEnd rt C0 lib W g st Q :=
+  fun g' st' h1 h2 h3 h4 ↦ hPQ _ _ (h g' st' h1 h2 h3 h4)
+
+/-- **A fatal end changes only `libWr` and the library's bytes**, of any `W'` that holds its `W`. -/
+theorem fatal_frame {lib : Int64 → Prop} {g : WLib Th} {W' : MachineData → BitVec 64 → Prop} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} (hW : ∀ q, W st.data q → W' st.data q) (h : FatalEnd rt C0 lib W g st P) :
+    FatalEnd rt C0 lib W g st fun g' st' ↦ P g' st' ∧
+      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt W' st.data q ∨ g.O q ∨ g'.O q) :=
+  fun g' st' h1 h2 h3 h4 ↦ ⟨h g' st' h1 h2 h3 h4, fun q hq ↦
+    h3 q fun hw ↦ hq (hw.imp_left (Or.imp_right (hW q)))⟩
+
+/-- **A fatal end from a memory that agrees on `F`** (`libCallAt_agree`'s): `F` holding the call's stack, every fatal
+end from the view is one from the old memory with the same registers and place, that agrees with it on `F`. -/
+theorem fatal_agree {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop}
+    {d : DataMem} {F : BitVec 64 → Prop} (hW : ∀ q, W { st.data with dmem := d } q ↔ W st.data q)
+    (hS : ∀ q, scratchRet st.data rt.budget q → F q) (hag : ∀ q, F q → st.data.dmem.get? q = d.get? q)
+    (h : FatalEnd rt C0 lib W g st P) :
+    FatalEnd rt C0 lib W g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
+      st'.data = { s₁.data with dmem := st'.data.dmem } ∧ ∀ q, F q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
+  intro g' st' hfs hrs hso hhole
+  let H : BitVec 64 → Prop := fun q ↦ F q ∨ g.O q ∨ g'.O q
+  let s₁ : MachineState := ⟨{ st'.data with dmem := mergeIf st.data.dmem st'.data.dmem H }, st'.pc⟩
+  have hin : ∀ q, H q → s₁.data.dmem.get? q = st'.data.dmem.get? q := fun q hq ↦ mergeIf_in hq
+  have hout : ∀ q, ¬ H q → s₁.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ mergeIf_out hq
+  have hFo : ∀ q, H q → ¬ g.O q → ¬ g'.O q → F q := fun q hq h1 h2 ↦
+    hq.elim id fun h ↦ h.elim (absurd · h1) (absurd · h2)
+  have hret : retOf s₁.data = retOf st'.data :=
+    ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ hin _ (.inl (hS _ (hrs j hj)))
+  refine ⟨s₁, h g' s₁ ⟨hfs.1, hret ▸ hfs.2⟩ hrs (fun q hq ↦ ?_) (fun q hh hn ↦ ?_), rfl, rfl,
+    fun q hq ↦ hin q (.inl hq)⟩
+  · -- outside `libWr` and the library's bytes the end is the old memory
+    have h1 : ¬ g.O q := fun h ↦ hq (.inr (.inl h))
+    have h2 : ¬ g'.O q := fun h ↦ hq (.inr (.inr h))
+    by_cases hH : H q
+    · have hFq := hFo q hH h1 h2
+      rw [hin q hH]
+      have hnw : ¬ (libWr rt W { st.data with dmem := d } q ∨ g.O q ∨ g'.O q) := by
+        rintro (h | h | h)
+        · exact hq (.inl (h.imp_right (hW q).1))
+        · exact h1 h
+        · exact h2 h
+      exact (hso q hnw).trans (hag q hFq).symm
+    · exact hout q hH
+  · -- the hole stays unmapped: the library owns none of it
+    by_cases hH : H q
+    · have hFq := hFo q hH (fun h ↦ (g.ohole q h).1 hh) (fun h ↦ (g'.ohole q h).1 hh)
+      rw [hin q hH]
+      exact hhole q hh (by show (d.get? q).isNone; rw [← hag q hFq]; exact hn)
+    · rw [hout q hH]; exact hn
+
 /-- **A call returns** to `retWith`'s state, its memory as it was, when that state meets the contract's post. -/
 theorem libCallAt_ret {g g' : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop} {rax : BitVec 64}
     (h : LibCallAt rt C0 l R W Rel Pre Post g st P) (hP : Post g' st.data (retWith st.data rax st.data.dmem).data) :
@@ -287,13 +340,13 @@ abbrev heapF (A : AllocEntries) (rt : Runtime) (g : WLib Th) (e : BitVec 64) (st
     Prop :=
   libRd rt (heapR A WLib.B g st.pc) st.data q ∨ libWr rt (heapW A WLib.B g e st.pc) st.data q
 
-theorem start_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+theorem start_mono {rt : Runtime} {lib : Int64 → Prop} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P Q : WLib Th → MachineState → Prop} (hPQ : ∀ g' s, P g' s → Q g' s)
-    (h : StartCallIn rt C0 off tb WLib.B WLib.K g st P) :
-    StartCallIn rt C0 off tb WLib.B WLib.K g st Q := by
+    (h : StartCallIn rt C0 lib off tb WLib.B WLib.K g st P) :
+    StartCallIn rt C0 lib off tb WLib.B WLib.K g st Q := by
   dsimp only [StartCallIn] at h ⊢
   rcases h with h | h | h | h | h | h
-  · exact .inl (libCallAt_mono hPQ h)
+  · exact .inl ⟨libCallAt_mono hPQ h.1, fatal_mono hPQ h.2⟩
   · exact .inr (.inl (libCallAt_mono hPQ h))
   · exact .inr (.inr (.inl (libCallAt_mono hPQ h)))
   · exact .inr (.inr (.inr (.inl (libCallAt_mono hPQ h))))
@@ -312,14 +365,15 @@ theorem alloc_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machi
   · exact .inr (.inr (.inr (.inl (libCallAt_mono hPQ h))))
   · exact .inr (.inr (.inr (.inr (libCallAt_mono hPQ h))))
 
-theorem start_frame {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
-    {P : WLib Th → MachineState → Prop} (h : StartCallIn rt C0 off tb WLib.B WLib.K g st P) :
-    StartCallIn rt C0 off tb WLib.B WLib.K g st fun g' st' ↦ P g' st' ∧
+theorem start_frame {rt : Runtime} {lib : Int64 → Prop} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} (h : StartCallIn rt C0 lib off tb WLib.B WLib.K g st P) :
+    StartCallIn rt C0 lib off tb WLib.B WLib.K g st fun g' st' ↦ P g' st' ∧
       SameOutside st.data.dmem st'.data.dmem
         (fun q ↦ libWr rt (startW (tb + off) st.pc) st.data q ∨ g.O q ∨ g'.O q) := by
   dsimp only [StartCallIn] at h ⊢
   rcases h with h | h | h | h | h | h
-  · exact .inl (libCallAt_frame (fun hpc q hq ↦ .inr ⟨.inl hpc, hq⟩) h)
+  · exact .inl ⟨libCallAt_frame (fun hpc q hq ↦ .inr ⟨.inl hpc, hq⟩) h.1,
+      fatal_frame (fun q hq ↦ .inr ⟨.inl h.1.1, hq⟩) h.2⟩
   · exact .inr (.inl (libCallAt_frame (fun _ _ h ↦ h.elim) h))
   · exact .inr (.inr (.inl (libCallAt_frame (fun _ _ h ↦ h.elim) h)))
   · exact .inr (.inr (.inr (.inl (libCallAt_frame (fun hpc q hq ↦ .inr ⟨.inr hpc, hq⟩) h))))
@@ -341,10 +395,10 @@ theorem alloc_frame {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Mach
   · exact .inr (.inr (.inr (.inr (libCallAt_frame (fun hpc q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨hpc, h⟩))
       fun h ↦ .inr (.inr ⟨.inr (.inr (.inr hpc)), h⟩)) h))))
 
-theorem start_agree {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
-    {P : WLib Th → MachineState → Prop} {d : DataMem} (h : StartCallIn rt C0 off tb WLib.B WLib.K g st P)
+theorem start_agree {rt : Runtime} {lib : Int64 → Prop} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} {d : DataMem} (h : StartCallIn rt C0 lib off tb WLib.B WLib.K g st P)
     (hag : ∀ q, startF rt (tb + off) st q → st.data.dmem.get? q = d.get? q) :
-    StartCallIn rt C0 off tb WLib.B WLib.K g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
+    StartCallIn rt C0 lib off tb WLib.B WLib.K g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
       ∀ q, startF rt (tb + off) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   have hG : ∀ (R W : MachineData → BitVec 64 → Prop), (∀ q, R st.data q → startR st.pc st.data q) →
@@ -356,9 +410,10 @@ theorem start_agree {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Mach
     fun hF hm ↦ mapped_tr hm fun i hi ↦ hag _ (hF i hi)
   dsimp only [StartCallIn] at h ⊢
   rcases h with h | h | h | h | h | h
-  · exact .inl (libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl)
+  · exact .inl ⟨libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl)
       (fun hpc ↦ hG _ _ (fun _ h ↦ h.elim) fun q hq ↦ .inr ⟨.inl hpc, hq⟩) hag (fun _ hp ↦ hp)
-      (fun _ _ _ _ hp ↦ hp) h)
+      (fun _ _ _ _ hp ↦ hp) h.1,
+      fatal_agree (fun _ ↦ Iff.rfl) (fun q hq ↦ .inl (.inl hq)) hag h.2⟩
   · exact .inr (.inl (libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl)
       (fun _ ↦ hG _ _ (fun _ h ↦ h.elim) fun _ h ↦ h.elim) hag (fun _ hp ↦ hp) (fun _ _ _ _ hp ↦ hp) h))
   · refine .inr (.inr (.inl (libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl)
@@ -555,9 +610,9 @@ noncomputable def retG (A : AllocEntries) (g : WLib Th) (st : MachineState) : WL
   if st.pc = Kraken.label! A.free then g.free (reg st.data .rdi)
   else if st.pc = Kraken.label! A.malloc then g.alloc st.data.dmem (reg st.data .rdi).toNat else g
 
-theorem start_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
-    {P : WLib Th → MachineState → Prop}
-    (h : StartCallIn rt C0 off tb WLib.B WLib.K g st P) : P (retG A g st) (retSt A st) := by
+theorem start_ret (hS : StartApart A) {rt : Runtime} {lib : Int64 → Prop} {off tb : BitVec 64} {g : WLib Th}
+    {st : MachineState} {P : WLib Th → MachineState → Prop}
+    (h : StartCallIn rt C0 lib off tb WLib.B WLib.K g st P) : P (retG A g st) (retSt A st) := by
   have hd := hS.1
   have hkeep : st.pc ≠ Kraken.label! A.free → st.pc ≠ Kraken.label! A.malloc → retG A g st = g := fun h1 h2 ↦ by
     simp only [retG, h1, h2, ite_false]
@@ -566,8 +621,10 @@ theorem start_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
   have hlive : LiveKept WLib.B WLib.K (fun _ ↦ False) g g ∧ ∀ q, (C0 (Th := Th)).own g q → (C0 (Th := Th)).own g q :=
     ⟨⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩, fun _ h ↦ h⟩
   dsimp only [StartCallIn] at h
-  rcases h with h | h | h | h | h | h <;> have hpc := h.1
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  rcases h with ⟨h, -⟩ | h | h | h | h | h <;> have hpc := h.1
+  · refine libCallAt_ret h ⟨?_, ?_⟩
+    · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive
+    · rw [hrax (by rw [hpc]; apart) (by rw [hpc]; apart)]; decide
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
@@ -866,9 +923,9 @@ theorem f_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineSta
 open Classical in
 /-- The library's calls: `StartCallIn` at a worker's start's entries, `AllocCallIn` at the allocator's,
 `ErrnoCallIn` at `__errno_location`, the futex's at `syscall` with a wake's or a wait's operation, else as `wCall`. -/
-noncomputable def sCall (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
-    (P : WLib Th → MachineState → Prop) : Prop :=
-  if StartPc st.pc ∧ ¬ MemPc st.pc then StartCallIn rt C0 off tb WLib.B WLib.K g st P
+noncomputable def sCall (A : AllocEntries) (rt : Runtime) (lib : Int64 → Prop) (off tb : BitVec 64) (g : WLib Th)
+    (st : MachineState) (P : WLib Th → MachineState → Prop) : Prop :=
+  if StartPc st.pc ∧ ¬ MemPc st.pc then StartCallIn rt C0 lib off tb WLib.B WLib.K g st P
   else if HeapPc A st.pc ∧ ¬ MemPc st.pc then AllocCallIn rt A C0 off tb WLib.B WLib.K g st P
   else if st.pc = Kraken.label! "__errno_location" ∧ ¬ MemPc st.pc then ErrnoCallIn rt C0 off tb g st P
   else if WakeAt st ∨ WaitAt st then fCall rt off tb g st P
@@ -893,9 +950,9 @@ noncomputable def sWr (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g 
   else if WakeAt st ∨ WaitAt st then libWr rt (errW off tb) st.data q
   else wWr rt off tb st q
 
-theorem s_mono (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
-    {P Q : WLib Th → MachineState → Prop} (hPQ : ∀ g' s, P g' s → Q g' s) (h : sCall A rt off tb g st P) :
-    sCall A rt off tb g st Q := by
+theorem s_mono (A : AllocEntries) (rt : Runtime) (lib : Int64 → Prop) (off tb : BitVec 64) (g : WLib Th)
+    (st : MachineState) {P Q : WLib Th → MachineState → Prop} (hPQ : ∀ g' s, P g' s → Q g' s)
+    (h : sCall A rt lib off tb g st P) : sCall A rt lib off tb g st Q := by
   by_cases hs : StartPc st.pc ∧ ¬ MemPc st.pc
   · simp only [sCall, hs, and_self, not_false_eq_true, ite_true] at h ⊢
     exact start_mono hPQ h
@@ -913,9 +970,9 @@ theorem s_mono (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib 
   · simp only [sCall, hs, hh, he, hf, ite_false] at h ⊢
     exact w_mono rt off g.O tb st (hPQ g) h
 
-theorem s_frame (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
-    (P : WLib Th → MachineState → Prop) (h : sCall A rt off tb g st P) :
-    sCall A rt off tb g st fun g' st' ↦ P g' st' ∧
+theorem s_frame (A : AllocEntries) (rt : Runtime) (lib : Int64 → Prop) (off tb : BitVec 64) (g : WLib Th)
+    (st : MachineState) (P : WLib Th → MachineState → Prop) (h : sCall A rt lib off tb g st P) :
+    sCall A rt lib off tb g st fun g' st' ↦ P g' st' ∧
       SameOutside st.data.dmem st'.data.dmem (fun q ↦ sWr A rt off tb g st q ∨ g.O q ∨ g'.O q) := by
   by_cases hs : StartPc st.pc ∧ ¬ MemPc st.pc
   · have hw : sWr A rt off tb g st = libWr rt (startW (tb + off) st.pc) st.data :=
@@ -954,10 +1011,10 @@ theorem s_frame (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib
     exact w_mono rt off g.O tb st (fun _ hs ↦ ⟨hs.1, fun q hq ↦ hs.2 q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inl h))⟩)
       (w_frame rt off g.O tb st _ h)
 
-theorem s_agree (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
-    (P : WLib Th → MachineState → Prop) (d : DataMem) (h : sCall A rt off tb g st P)
+theorem s_agree (A : AllocEntries) (rt : Runtime) (lib : Int64 → Prop) (off tb : BitVec 64) (g : WLib Th)
+    (st : MachineState) (P : WLib Th → MachineState → Prop) (d : DataMem) (h : sCall A rt lib off tb g st P)
     (hag : ∀ q, sRd A rt g st q ∨ sWr A rt off tb g st q → st.data.dmem.get? q = d.get? q) :
-    sCall A rt off tb g ⟨{ st.data with dmem := d }, st.pc⟩ fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
+    sCall A rt lib off tb g ⟨{ st.data with dmem := d }, st.pc⟩ fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
       ∀ q, sRd A rt g st q ∨ sWr A rt off tb g st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   have hv : (WakeAt (⟨{ st.data with dmem := d }, st.pc⟩ : MachineState) ∨
@@ -992,10 +1049,10 @@ at `__tls_get_addr` (`TlsCalls`), `ErrnoCallIn` at `__errno_location` (`ErrnoCal
 of a worker's start (`StartCalls`) and `AllocCallIn` at the allocator `A`'s (`AllocCalls`, owning no byte of a live
 block or of the image `Img`), each call whose contract's premises hold returning, leaves no streaming store unfenced
 (`OthersFenced`) and owns none of `Th` (`OwnApart`). -/
-theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (off : BitVec 64)
+theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (lib : Int64 → Prop) (off : BitVec 64)
     (Th Img : BitVec 64 → Prop) :
-    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt C ∧ TlsCalls rt C off ∧ ErrnoCalls rt C off ∧
-      FutexCalls rt C off ∧ StartCalls rt C off WLib.B WLib.K ∧ AllocCalls rt A C off WLib.B WLib.K Img ∧
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt.loose C ∧ TlsCalls rt C off ∧ ErrnoCalls rt C off ∧
+      FutexCalls rt C off ∧ StartCalls rt C lib off WLib.B WLib.K ∧ AllocCalls rt A C off WLib.B WLib.K Img ∧
       (∀ lib, OthersFenced lib C) ∧ OwnApart C Th := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
@@ -1004,9 +1061,10 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
     simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
       and_true] at h1
     exact h1.2.2.2.1
-  refine ⟨⟨sCall A rt off, fun _ ↦ sRd A rt, fun tb ↦ sWr A rt off tb, WLib.O, fun _ ↦ True,
-    fun tb g st _ h ↦ s_mono A rt off tb g st (fun _ _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
-    fun tb g st _ _ hPQ h ↦ s_mono A rt off tb g st hPQ h, s_frame A rt off, s_agree A rt off, fun _ _ _ ↦ true⟩,
+  refine ⟨⟨sCall A rt lib off, fun _ ↦ sRd A rt, fun tb ↦ sWr A rt off tb, WLib.O, fun _ ↦ True,
+    fun tb g st _ h ↦ s_mono A rt lib off tb g st (fun _ _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
+    fun tb g st _ _ hPQ h ↦ s_mono A rt lib off tb g st hPQ h, s_frame A rt lib off, s_agree A rt lib off,
+    fun _ _ _ ↦ true⟩,
     fun tb g st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb g st h ↦ ?_, fun tb g st he ↦ ?_, fun tb g st hy ↦ ?_,
     fun tb g st hs ↦ ?_,
     ⟨fun g p n n' ↦ g.uniq p n n', fun g _ ↦ ⟨fun p n hB i hi ↦ g.bo p n hB i hi,
@@ -1033,7 +1091,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
     have hn2 : ¬ (HeapPc A st.pc ∧ ¬ MemPc st.pc) := fun h ↦ errno_not_heap hS (by rw [← he]; exact h.1)
     have he' : st.pc = Kraken.label! "__errno_location" ∧ ¬ MemPc st.pc :=
       ⟨he, not_mem_of hS (by rw [he]; exact errno_mem)⟩
-    have hc : ∀ P, sCall A rt off tb g st P = ErrnoCallIn rt C0 off tb g st P := fun P ↦ by
+    have hc : ∀ P, sCall A rt lib off tb g st P = ErrnoCallIn rt C0 off tb g st P := fun P ↦ by
       simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_left_of_eq_true _ _ (eq_true he')]
     refine ⟨?_, ?_, fun P ↦ Iff.of_eq (hc P), fun _ ↦ ⟨g, retWith st.data (tb + off) st.data.dmem,
@@ -1051,7 +1109,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
     have hn3 : ¬ (st.pc = Kraken.label! "__errno_location" ∧ ¬ MemPc st.pc) := fun h' ↦
       hS.2 _ errno_mem (by rw [← h'.1, hy]; simp)
     -- at a futex call the library's call, reads and writes are the futex's
-    have hsc : ∀ P, (WakeAt st ∨ WaitAt st) → sCall A rt off tb g st P = fCall rt off tb g st P := fun P hf ↦ by
+    have hsc : ∀ P, (WakeAt st ∨ WaitAt st) → sCall A rt lib off tb g st P = fCall rt off tb g st P := fun P hf ↦ by
       simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_right_of_eq_false _ _ (eq_false hn3), ite_eq_left_of_eq_true _ _ (eq_true hf)]
     have hsr : (WakeAt st ∨ WaitAt st) → sRd A rt g st = libRd rt futexRd st.data := fun hf ↦ funext fun q ↦ by
@@ -1061,7 +1119,8 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
       funext fun q ↦ by
         simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
           ite_eq_right_of_eq_false _ _ (eq_false hn3), ite_eq_left_of_eq_true _ _ (eq_true hf)]
-    have hret : ∀ P, (WakeAt st ∨ WaitAt st) → sCall A rt off tb g st P → P g (retWith st.data 0#64 st.data.dmem) :=
+    have hret : ∀ P, (WakeAt st ∨ WaitAt st) → sCall A rt lib off tb g st P →
+        P g (retWith st.data 0#64 st.data.dmem) :=
       fun P hf hP ↦ f_ret (cast (hsc P hf) hP)
     refine ⟨fun hw ↦ ?_, fun hw ↦ ?_⟩
     · have hk : WakeAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
@@ -1094,13 +1153,16 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
 
 end
 
-/-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image:
-`libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and `StartApart glibcAlloc`. -/
-theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (rt : Runtime) (off : BitVec 64)
-    (Th : BitVec 64 → Prop) :
-    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C off ∧ (∀ lib, OthersFenced lib C) ∧
+/-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image,
+for any places `lib` of the library: `libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and
+`StartApart glibcAlloc`. Its `__cxa_thread_atexit_impl` has both ends: it returns (`start_ret`), and every fatal end
+that `FatalEnd` allows is one of its ends (its call is `StartCallIn` itself). -/
+theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (rt : Runtime) (lib : Int64 → Prop)
+    (off : BitVec 64) (Th : BitVec 64 → Prop) :
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C lib off ∧ (∀ lib, OthersFenced lib C) ∧
       OwnApart C Th := by
-  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho⟩ := libCalls_all_exist (A := glibcAlloc) hA hS rt off Th HostImage
+  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho⟩ :=
+    libCalls_all_exist (A := glibcAlloc) hA hS rt lib off Th HostImage
   exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS⟩⟩, hfe, ho⟩
 
 end ProverAsm.Threads.Start

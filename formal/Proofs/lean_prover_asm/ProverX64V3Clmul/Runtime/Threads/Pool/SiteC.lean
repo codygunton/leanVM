@@ -37,25 +37,25 @@ stands (`WPos`). At a walked place its loop frame, `Bo`, the entry word and the 
 this dispatch's `drain` at `e` and took no step since (`hret`), `exited` in `Wo`/`Ro` and mapped (`ret_foot`); no
 worker is past a stop entry (`hst`); on a path not walked its footprint is PoolOff's (`hoff`). -/
 theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat}
     (Wh : WorkerHyp k r p sp cura q56 T i) {Bo : BitVec 64 → Prop}
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b m : Nat} (hpos : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) (hmb : m < b)
-    (hnin : ¬ InD r D n X b i m)
+    (hnin : ¬ InD r D n X AtStop b i m)
     (hF : ∀ j' m', a ≤ m' → m' < m →
-      FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-        (RdS r (InD r D n X b) n X job R W S wk Ro j' m'))
+      FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+        (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m'))
     (hWw : ∀ q, InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q → Wo i m q)
     (hRw : ∀ q, InRange (wframe sp) 80 q ∨ InRange (p + BitVec.ofNat 64 0) 8 q ∨
       InRange (p + BitVec.ofNat 64 256) 8 q → Ro i m q)
     (hdr : (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧
       AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
-      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') →
-      InD r D n X b i m)
+      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
+      InD r D n X AtStop b i m)
     (hret : (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st) →
       D i ∧ a ≤ n i ∧ (∀ q, B i q → ¬ InRange ctr 8 q) ∧ ∃ e, n i < e ∧ e ≤ m ∧
-        (∀ n', n i ≤ n' → n' < e → ¬ Ended r i (X i) n') ∧ ∀ m', e ≤ m' → m' < m → ¬ IS r i m')
+        (∀ n', n i ≤ n' → n' < e → ¬ Ended r i (X i) AtStop n') ∧ ∀ m', e ≤ m' → m' < m → ¬ IS r i m')
     (hmX : Mapped ((r.s m).view (arch lib Call Spawn) i) (exitedAt p) 8)
     (hXW : ∀ q, InRange (exitedAt p) 8 q → Wo i m q) (hXR : ∀ q, InRange (exitedAt p) 8 q → Ro i m q)
     (hst : ¬ ∃ n₀, n₀ ≤ m ∧ StopAt r i n₀)
@@ -75,15 +75,16 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
 include hsys hsp in
 /-- **Every worker out of the dispatch's `drain` is within its footprint at each move of the window** (`site_hC`'s
 `hW`): a worker `j < T` stands somewhere by `wpos_upto` (its premises `hWh`, what its paths not walked leave buffered
-`hob`, the pool's invariant up to `b`), and then `worker_hC` with that worker's window premises; a thread from `T` on
-takes no step and holds no buffer (`hnone`). -/
+`hob`, its buffer at moment 0 `hb0`, the pool's invariant up to `b`), and then `worker_hC` with that worker's window
+premises; a thread from `T` on takes no step and holds no buffer (`hnone`). -/
 theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
     {sp cura q56 : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
     (hWh : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j)
     (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j))
+    (hb0 : ∀ j, 1 ≤ j → j < T → BufIn r j 0 (fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q))
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b : Nat} (hpool : ∀ m' ≤ b, PoolAt r p T m')
     (hnone : ∀ j m, T ≤ j → a ≤ m → m < b → ¬ IS r j m ∧ (r.s m).buf j = [])
@@ -93,12 +94,12 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
       InRange (p + BitVec.ofNat 64 0) 8 q ∨ InRange (p + BitVec.ofNat 64 256) 8 q → Ro j m q)
     (hdr : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
       AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
-      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data n') →
-      InD r D n X b j m)
+      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
+      InD r D n X AtStop b j m)
     (hret : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b →
       (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp j) p 205 t.st) →
       D j ∧ a ≤ n j ∧ (∀ q, B j q → ¬ InRange ctr 8 q) ∧ ∃ e, n j < e ∧ e ≤ m ∧
-        (∀ n', n j ≤ n' → n' < e → ¬ Ended r j (X j) n') ∧ ∀ m', e ≤ m' → m' < m → ¬ IS r j m')
+        (∀ n', n j ≤ n' → n' < e → ¬ Ended r j (X j) AtStop n') ∧ ∀ m', e ≤ m' → m' < m → ¬ IS r j m')
     (hmX : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b → Mapped ((r.s m).view (arch lib Call Spawn) j) (exitedAt p) 8)
     (hXW : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b → ∀ q, InRange (exitedAt p) 8 q → Wo j m q)
     (hXR : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b → ∀ q, InRange (exitedAt p) 8 q → Ro j m q)
@@ -107,14 +108,14 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
       (∃ n₀, n₀ ≤ m ∧ OffFrom k r p (sp j) (cura j) (q56 j) (Bo j) j n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
       FootAt r j m (Wo j m) (Ro j m)) :
     ∀ j m, 1 ≤ j → a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → ¬ InD r D n X b j m →
+        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → ¬ InD r D n X AtStop b j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m) := by
   intro j m hj ha hb hF hn
   by_cases hjT : j < T
   · exact worker_hC hsys hsp hl hp hlib hl201 hl205 hnw (hWh j hj hjT)
-      (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) hl201 hl205 hmapE hmapX hj hjT hpool m
-        (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
+      (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) (hb0 j hj hjT) hl201 hl205 hmapE hmapX hj hjT
+        hpool m (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
       (hret j m hj hjT ha hb) (hmX j m hj hjT ha hb) (hXW j m hj hjT ha hb) (hXR j m hj hjT ha hb)
       (hst j m hj hjT ha hb) (hoff j m hj hjT ha hb)
   · obtain ⟨hnis, hbe⟩ := hnone j m (by omega) ha hb
@@ -125,15 +126,15 @@ before the opening's store to the entry word), and each worker `j ≥ 1` is by `
 (`hW`: `WPos`, the pool's invariant, with that worker's premises). -/
 theorem site_hC {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {Q : Nat → Nat → Prop} {a b : Nat}
-    (h0C : ∀ m, a ≤ m → m < b → ¬ InD r D n X b 0 m → ¬ Q 0 m →
+    (h0C : ∀ m, a ≤ m → m < b → ¬ InD r D n X AtStop b 0 m → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro 0 m))
     (hW : ∀ j m, 1 ≤ j → a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → ¬ InD r D n X b j m →
+        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → ¬ InD r D n X AtStop b j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m)) :
     ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → ¬ InD r D n X b j m → ¬ Q j m →
+        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → ¬ InD r D n X AtStop b j m → ¬ Q j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m) := by
   intro j m ha hb hF hn hq
   rcases Nat.eq_zero_or_pos j with rfl | hj

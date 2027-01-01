@@ -25,7 +25,7 @@ theorem reallocTo_room [Host] {k B S : Nat} {N : Names} (hp : NativeRustcX64.Pla
     ReallocTo (wrtR B (blockRoom n + a)) (wrtR B a) False S n := fun σ n0 m ⟨h1, h2, h3, h4, h5, h6, h7⟩ => by
   obtain ⟨h, hi, hr⟩ := h1.2.1
   refine (realloc_fits (B := B) (S := S) hp hdf hmc σ n0 m
-    ⟨RtPre.weak (wrtR_wrt _ _) h1, h2, h3, h4, h5, by omega, h7⟩).mono fun _ ⟨p1, p2, ⟨σ', ⟨hc, hh⟩, hR⟩, p3⟩ => ?_
+    ⟨RtPre.weak (wrtR_wrt _ _) h1, h2, h3, h4, h5, by omega, h7.df⟩).mono fun _ ⟨p1, p2, ⟨σ', ⟨hc, hh⟩, hR⟩, p3⟩ => ?_
   rw [h6] at hc hR
   obtain ⟨hne, hI⟩ := hR h hi (by unfold blockRoom at hr; omega)
   obtain ⟨-, hP, hc⟩ := hc.resolve_left fun hx => hne hx.1

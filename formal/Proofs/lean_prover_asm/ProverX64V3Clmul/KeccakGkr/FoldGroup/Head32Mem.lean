@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head32Cols
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<32>`'s head: the `BitFold`'s checks, `memset`, the mask (x86-64)
@@ -43,7 +45,7 @@ buffer. -/
 theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {st : MachineState}
     (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : AtPast k S ws cs n slots start out m0 st) :
     Eventually tr
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ FoldStop cs n slots start st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨hI, hpc⟩ := h
   have hpre' := hI.pre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -126,13 +128,10 @@ theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
     · exact (rfl : (Host.addrOf (k + 158)).toBitVec = _)) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP16 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP17 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.2).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+  obtain ⟨hN, h24⟩ := foldAsserts (env := env) (r := 1) rfl (fun i hi ↦ hdat _ (hd1 i hi)) hbf
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact absurd (hN.symm.trans hc.1) Bool.noConfusion
+  · exact absurd (h24.symm.trans hc.1) Bool.noConfusion
   obtain ⟨hrsp2, hrdi2, hrdx2, hrsi2, hr142, hr152, hwr, hkeep2⟩ := wT_memset
   have hrspB : rspOf st1.data = base m0 := by
     show reg st1.data .rsp = _
@@ -154,7 +153,7 @@ theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       omega
   refine memset_leaf (env := env) hset hpc1 hrspB (by rw [reg_ptr0 hm1 hrdi2, hb0]; rfl)
     (by rw [reg_lit hm1 hrdx2]; rfl) (by rw [reg_lit hm1 hrsi2]; rfl) (by decide) (by omega)
-    (by omega) hS'M (hdf1.trans hI.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
+    (by omega) hS'M (by call_rule hdf1.trans hI.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
   have h21 : ∀ a, ¬ ((base m0).toNat - S' ≤ a.toNat ∧ a.toNat < (base m0).toNat + 8) →
       ¬ ((base m0).toNat + 32 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 40) →
       ¬ ((base m0).toNat + 176 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 1712) →
@@ -319,7 +318,7 @@ theorem loopFrom {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start
     (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) :
     ∀ (d i : Nat) {st : MachineState}, i + d = 3 → AtHead k S ws cs n slots start out m0 i st →
       Eventually tr
-        (fun st' ↦ AtStop st' ∨ AtPast k S ws cs n slots start out m0 st') st := by
+        (fun st' ↦ FoldStop cs n slots start st' ∨ AtPast k S ws cs n slots start out m0 st') st := by
   intro d
   induction d with
   | zero =>

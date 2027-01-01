@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Commit.SinkOnce
 public import ProverAsm.Contract.Commit.SinkPos
 public import ProverAsm.Runtime.SlotJob
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -244,7 +245,7 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
   walk : ∀ c m0 i e γ st s (held Sh oR oW : BitVec 64 → Prop), ClaimOf D.T D.job.tasks c →
     rspOf m0 = D.stk c.worker → PosIn X.np X.ne (fun c i ↦ (P.segs c i).length) c (.own i e) →
     poolRep D P X Q st.data.dmem γ s → Later P c i s.1 → X.Own c m0 i e γ st s →
-    Eventually (RunStepIn Host.exe D.rt (X.RdO c m0 i e (γ.tok c.worker)) (X.WrO c m0 i e (γ.tok c.worker)))
+    Eventually (RunStepIn Host.exe D.rt.loose (X.RdO c m0 i e (γ.tok c.worker)) (X.WrO c m0 i e (γ.tok c.worker)))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) none (X.RdO c m0 i e (γ.tok c.worker))
         (X.WrO c m0 i e (γ.tok c.worker)) oR oW held Sh st₁ (OwnNext D P X Bad c m0 i e γ st s)) st
   back : ∀ c m0 i m1 γ st s, ClaimOf D.T D.job.tasks c → rspOf m0 = D.stk c.worker → c.start ≤ i → i < c.stop →
@@ -648,7 +649,7 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
       (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ poolRd P X c' m0' i' γ s q)
     (hoW : ∀ q, oW q → ∃ c' m0' i' on' st', Concurrent c c' ∧ poolAt D P X Q c' m0' i' γ on' st' s ∧
       (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ poolWr P X c' m0' i' γ s q) :
-    Eventually (RunStepIn Host.exe D.rt (poolRd P X c m0 e γ s) (poolWr P X c m0 e γ s))
+    Eventually (RunStepIn Host.exe D.rt.loose (poolRd P X c m0 e γ s) (poolWr P X c m0 e γ s))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (poolRd P X c m0 e γ s)
         (poolWr P X c m0 e γ s) oR oW held Sh st₁ (MoveTo D P X Q c m0 e γ st s s')) st := by
   obtain ⟨m1, hA, hE, hF, hL⟩ := hat.pos hp
@@ -724,7 +725,7 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
       obtain ⟨i', b', m1', hA', -, h1⟩ := hrdJ (.inl hq) ha' hv (.inr hr)
       exact ⟨c', i', m1', b', on', st', hcc, hA', h1 hr⟩)
   rw [poolRd_eq hp, poolWr_eq hp]
-  show Eventually (RunStepIn Host.exe D.rt (P.Rd c i (X.Ent c m0 i (γ.tok c.worker)) b s)
+  show Eventually (RunStepIn Host.exe D.rt.loose (P.Rd c i (X.Ent c m0 i (γ.tok c.worker)) b s)
     (P.Wr c i (X.Ent c m0 i (γ.tok c.worker)) b s)) (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt)
       (D.tbs c.worker) on (P.Rd c i (X.Ent c m0 i (γ.tok c.worker)) b s) (P.Wr c i (X.Ent c m0 i (γ.tok c.worker)) b s)
       oR oW held Sh st₁ (MoveTo D P X Q c m0 e γ st s s')) st

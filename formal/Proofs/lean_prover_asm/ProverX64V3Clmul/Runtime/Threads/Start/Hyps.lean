@@ -28,7 +28,7 @@ of the start's entries. The `Spawn` premises are in the drain's forms (`Site/Mem
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
     (off : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop
-    extends LibContracts rt Call off B K where
+    extends LibContracts rt Call lib off B K where
   ok : ∀ g, Lg g → Call.ok g
   sys : lib (Kraken.label! "syscall")
   startLib : ∀ pc, StartPc pc → lib pc

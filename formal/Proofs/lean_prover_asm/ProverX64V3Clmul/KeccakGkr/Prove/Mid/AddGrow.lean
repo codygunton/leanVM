@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddGrowRun
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `add_scalar`'s slot without room: `do_reserve_and_handle` (x86-64)
@@ -215,7 +217,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     fun p hp ↦ scratchRet_of he (by rw [hstkN]; omega) (by rw [hstkN]; omega) hp
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false c.rt c.S σc c.h.proof st1.data := by
-    refine ⟨hpa'.k.df, hr.rtPre he hr1, (by rw [hrdi]; exact ⟨hr.ps.2.1.1.1, hr.ps.2.1.1.2.1⟩),
+    refine ⟨(by call_rule hpa'.k.df), hr.rtPre he hr1, (by rw [hrdi]; exact ⟨hr.ps.2.1.1.1, hr.ps.2.1.1.2.1⟩),
       (by rw [hrsi]; exact hr.ps.2.1.1.2.2.2), hr.ps.2.1.2.1, (fun h ↦ nomatch h), ⟨fun x hx ↦ ?_, ?_⟩,
       fun p ⟨x, hx, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ he.gotApart.2 l hl i hi (hrdiIn _ hin)⟩
     · simp only [List.mem_cons] at hx

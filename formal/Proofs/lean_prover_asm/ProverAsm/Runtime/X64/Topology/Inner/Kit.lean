@@ -5,6 +5,8 @@ public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.IoEnv
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The two callers of the file functions: their state between two walks
@@ -820,7 +822,7 @@ theorem St.free (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
   have hl := h.body.at_.2.1.2.2 _ (h.body.mem_live hm)
   refine (Spec.apply (hf σ n) hpc.1 ⟨⟨(h.call0 c hS).1.1, .inr ⟨by rw [hdi]; exact h.body.mem_live hm,
     by rw [hdi]; exact hl.1,
-    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk c.pre c.ok.2.2 h.rsp0 hS hm).2.2 i hi).2⟩⟩⟩, h.frm.df⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
+    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk c.pre c.ok.2.2 h.rsp0 hS hm).2.2 i hi).2⟩⟩⟩, (by call_rule h.frm.df)⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   obtain ⟨σ', e⟩ := Eff.of_free h3 (by rw [hdi]; exact hl.2.2.1) h4
   rw [hdi] at e
   exact ⟨⟨h1.trans hpc.2, σ', h.call c hS e h2 hL [] [] (fun _ h ↦ h.elim) ex ws hks rfl

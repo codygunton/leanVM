@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Kit
 public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Elems
 public import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Cuts
 public import ProverAsm.Bus.X64.LayoutOf.Tail.NoGhost
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -216,7 +217,7 @@ theorem callOkR {op gv ob : List Blk} {P : DataMem → Prop} {σ : RtState} {d :
   have hrs : ∀ {a}, InRegions rest a → InRegions bl a := fun h ↦
     (inRegions_perm hbl).mpr (inRegions_append.mpr (.inr h))
   have hst : ∀ {a}, scratchRet d Sr a → ¬ z.Src a := fun h ↦ (hz.stack_byte (hz.callee_stack hsp hSc h)).2.1
-  refine ⟨H.rtPre hz hsp hSc, H.df, ⟨rest ++ z.r0, ?_⟩, fun b hb ↦ ?_, hap, fun a ha ↦
+  refine ⟨H.rtPre hz hsp hSc, H.df, by rw [hsp]; exact hz.al, ⟨rest ++ z.r0, ?_⟩, fun b hb ↦ ?_, hap, fun a ha ↦
     ⟨fun h ↦ hst h (H.block_byte (hgv ha)).2.2.2, ?_⟩⟩
   · rw [← List.append_assoc]
     exact H.live.trans (hbl.append_right _)

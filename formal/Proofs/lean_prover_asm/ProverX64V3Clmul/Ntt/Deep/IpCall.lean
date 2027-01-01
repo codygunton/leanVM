@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Deep.IpLayers
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg3
 public import ProverX64V3Clmul.Ntt.Deep.IpPlace
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -165,7 +166,7 @@ theorem ip_call (J : JobPlace D P) (r : HoSinkRep D P) (C : Cx D x k ka kf kr N0
 theorem seg4 (J : JobPlace D P) (r : HoSinkRep D P) (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem)
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s) (hlo : c.start ≤ i) (hi : i < c.stop)
     (h : At4 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s1 =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s1 =>
       OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i 4 γ st s (fun _ => False) none s1) st := by
   refine (ready_run C h).bindR fun s1 ⟨a1, a2, line, len, ht, R⟩ => ?_
   have C1 := C.move a1 a2

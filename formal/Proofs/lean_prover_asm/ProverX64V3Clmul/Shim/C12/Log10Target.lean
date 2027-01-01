@@ -15,7 +15,10 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 /-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value.
 
 The text was corrected on 31 December 2026, with `Log10Spec`: the state at the callee's entry also has an argument that is not zero and has a clear sign bit, and the C
-library's fixed bytes in place. The pinned code calls `log10` with an absolute value that it has compared with zero. -/
+library's fixed bytes in place. The pinned code calls `log10` with an absolute value that it has compared with zero.
+
+It was corrected again on 1 January 2027, with the library's contracts: that state also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
+the direction flag is clear). -/
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
@@ -24,7 +27,7 @@ def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
+      StackOk a S ∧ CallRule a ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (NoEffectPost S a st.data))
         ⟨m, Host.addrOf k⟩)
 

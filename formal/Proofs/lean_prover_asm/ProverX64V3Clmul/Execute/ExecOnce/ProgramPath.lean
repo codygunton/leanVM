@@ -113,7 +113,8 @@ theorem program_execution_path_ends {rt : Runtime} {T : Nat} {H : BitVec 64 → 
     CallPath r Block Et Et Ep kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolSetupStartAt Ep r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   program_execution_path_ends_on hf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
 
-/-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`), on one path: `program_execution_path_on` for the C entry's layout (`shimShape`). -/
+/-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`), on one path: `program_execution_path_on` for the C entry's layout (`shimShape`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem program_execution_path {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -123,6 +124,7 @@ theorem program_execution_path {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.

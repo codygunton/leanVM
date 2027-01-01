@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Prologue
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Prologue
 public import ProverX64V3Clmul.KeccakGkr.Blocks
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `PolyEval::new` from `powers`' return to the chunks
@@ -207,7 +209,7 @@ theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
     show (c.data.regs.get64 .rdi).toNat > 0
     rw [show c.data.regs.get64 .rdi = reg st.data .rsi from hm.regs .rdi _ hr_di, hrsi, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt h6144]
-    omega, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_
+    omega, (by call_rule hdf1)⟩ fun st2 hpc2 hrsp2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_
   have hrdi : (reg c.data .rdi).toNat = 6144 * nOf m0 := by
     rw [show reg c.data .rdi = reg st.data .rsi from hm.regs .rdi _ hr_di, hrsi, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt h6144

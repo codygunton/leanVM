@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg2
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -131,7 +132,7 @@ theorem ready_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2
     {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (r : Rest4 k ka kf D y c m0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => Since D c m0 st.data.dmem s ∧ Still D y c m0 s.data.dmem ∧
         ∃ line len, γ.tok c.worker = lineTok line ∧ Ready k y m0 (cellOf D c) line len s) st := by
   obtain ⟨S, h'⟩ := r
@@ -151,7 +152,7 @@ theorem ready_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2
     obtain ⟨b1, b2, -, -, b5, -⟩ := hg.1.2.1.2.2 _ (hg.2.1 _ hco.2.2 _ hb)
     have hrun := ReservePcsSeg.finish_old
       (C := X64.Conf.claim D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ)) hka hkf F.pc F.rsp F.mid
-      hR (acc_of (γ := γ) h0 (by omega))
+      hR (acc_of (γ := γ) h0 (by omega) S.pre.2.2.2.2.1)
     refine Eventually.monoR hrun fun s R => ?_
     obtain ⟨p1, p2, p3⟩ := done_ready h hG hco S F.bare F.nums b1 b2 F.align R
     exact ⟨p1, p2, (q, nc.toNat), len, ht.trans (lineTok_pos (by
@@ -173,7 +174,7 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     (hcap : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))
     (ht : γ.tok c.worker = (q, 64 * nc.toNat) :: lineTok line) (hax : (reg st.data .rax).setWidth 32 = 0#32)
     (htmp : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q) (hal : q.toNat % 64 = 0) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
         (SegPost D True A y.W Q n B c m0 3 γ st)) st := by
   have hO := h.ok
@@ -251,7 +252,7 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     · rw [old] at ha
       exact ha.elim (fun ha => hjw a (wq a ha)) fun ha => .inr (.inl (hlow _ _ (by omega) ha))
   have hrun := ReservePcsSeg.regrow hkf (X64.memcpyR_claim (Nat.le_refl _)) hpc hrsp hM hcap htmp hax q3 hcopy hR
-    (acc_of (γ := γ) h0 (by omega))
+    (acc_of (γ := γ) h0 (by omega) S.pre.2.2.2.2.1)
   refine Eventually.monoR hrun fun s F => ?_
   have hsame : SameOutside st.data.dmem s.data.dmem fun a =>
       InRange (gbase m0 - BitVec.ofNat 64 D.rt.budget) (D.rt.budget + 8) a ∨ InRange q (64 * line.2) a := by
@@ -285,7 +286,8 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
   have hcellk : ∀ a, InRange (cellOf D c) scratchCellBytes a → s.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
     hkeep a (fun h' => hO.cell_loc hco.2.2 ha (LocalJob.scratch_local S.stk hco h')) fun h' =>
       hO.cell_src hco.2.2 ha (src_iff.2 h')
-  refine hc.free hO hFo hco S.stk trivial hA hn (Nat.le_refl _) F.pc (N := 64 * line.2) (by rw [hdi]; exact hbl)
+  refine hc.free hO hFo hco S.stk trivial hA hn (Nat.le_refl _)
+    (.of_sub S.pre.2.2.2.2.1 (hr.trans (gbase_sub m0)) (by decide) F.mid.df) F.pc (N := 64 * line.2) (by rw [hdi]; exact hbl)
     fun σ' st' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   have hG2 : ∀ a, InRange line.1 (64 * line.2) a → InRange (gbase m0 + 16#64) 8 a ∨
@@ -309,7 +311,7 @@ theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code
     (hco : ClaimOf D.T D.job.tasks c) (r : Rest3 k ka kf D y c m0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 3 γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
           (SegPost D True A y.W Q n B c m0 3 γ st)) st := by
@@ -338,7 +340,7 @@ theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code
     have hR := room_of (k := k) (line := line) (sv := sv) hg.1.2.2 h0 (by omega)
       (fun q hq => ⟨(hff q (.inr (.inl hq))).2.1, (hff q (.inr (.inl hq))).2.2.2⟩) hbare.2.2.2.1 hbare.2.2.2.2
       fun q hq hq' => hO.cell_loc hco.2.2 hq (LocalJob.scratch_local S.stk hco hq')
-    have hAc := acc_of (k := k) (line := line) (sv := sv) (γ := γ) (c := c) (y := y) h0 (by omega)
+    have hAc := acc_of (k := k) (line := line) (sv := sv) (γ := γ) (c := c) (y := y) h0 (by omega) S.pre.2.2.2.2.1
     have stop : ∀ s : MachineState, X64.Reserve.AtHandleError s → D.stop s := fun s hs =>
       hstop s ⟨_, by simp [stopEntries, X64.Reserve.handleErrorSym], hs⟩
     rcases h' with ⟨-, hax⟩ | ⟨q, ht, hax, htmp, hal⟩

@@ -178,7 +178,7 @@ theorem repl_run (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosu
     ClaimRunIn rt (replStack Smc) T (replJob env c) cell (ReplInv env c B) (replJ env c)
         (regionsEff (task c B) (ntask c))
       (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop := by
-  intro cl ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ ⟨hgs, hgo⟩
+  intro cl ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, h16, hJ, _, hinv, _, hdf⟩ ⟨hgs, hgo⟩
   change (reg m .rdi) = env at hrdi
   obtain ⟨hL, hR⟩ := tasks_pos hc hcn
   have hwb : 0 < c.winBytes := by unfold Capture.winBytes; have := Nat.mul_pos hR hL; omega
@@ -187,7 +187,7 @@ theorem repl_run (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosu
   have hrsi' : (reg m .rsi).toNat = cl.start := hrsi
   have hrdx' : (reg m .rdx).toNat = cl.stop := hrdx
   have hpre : ReplPre Smc c m := by
-    refine ⟨hst, hdf, by rw [hrdi]; exact hinv.cap, hR, fun _ ↦ by rw [hrdx]; exact hcn, hinv.win, hinv.winNw,
+    refine ⟨hst, .of h16 hdf, by rw [hrdi]; exact hinv.cap, hR, fun _ ↦ by rw [hrdx]; exact hcn, hinv.win, hinv.winNw,
       ?_, ?_, apart_stack hwb hJ hwinJ, fun r hr ↦ ⟨hinv.readsWin r (by rw [hrdi] at hr; exact hr), ?_⟩⟩
     · rcases hinv.msg with h | ⟨h1, h2, h3⟩
       · exact .inl h

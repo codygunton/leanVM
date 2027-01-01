@@ -251,7 +251,7 @@ theorem P104.pv (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} (h : P1
 
 /-- **From `c104`**: the instance's part copied, at `c124` after `memcpy`, or at `c125` with
 nothing to copy (`n_log = 4`). -/
-theorem c104_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem c104_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -389,7 +389,7 @@ theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp
 
 
 /-- **From `c125`**: the point written, at `c143` after `memcpy`, or at `c144` with no segment. -/
-theorem c125_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem c125_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦

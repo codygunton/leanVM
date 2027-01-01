@@ -208,10 +208,10 @@ theorem fc_end (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (h224 : 224 ≤ c.S) (h
   exact ⟨fun hx ↦ ite_eq_left (hcov.mpr (hiff.mpr hx)), fun hx ↦ ite_eq_right fun h' ↦ hx (hiff.mp (hcov.mp h'))⟩
 
 /-- **The tasks are a job of the site.** -/
-theorem jobAt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hT : 2 ≤ c.T) (hS : Sd + 360 ≤ c.S) (h1 : S2 + 1500 ≤ Sd)
-    (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hcl : FcClaims c.rt Sd S2) :
+theorem jobAt {Stp : MachineState → Prop} (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hT : 2 ≤ c.T) (hS : Sd + 360 ≤ c.S) (h1 : S2 + 1500 ≤ Sd)
+    (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hcl : FcClaims Stp c.rt Sd S2) :
     JobAt site c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.m (c.fr + 8#64) Sd c.sc.lines σ1 (job c ext sv) (c.env ext sv).J
-      (fun _ ↦ (c.env ext sv).Rd) (blocksW (bufsRanges (c.env ext sv).bufs)) (c.env ext sv).eff (Ext c ext) AtStop s := by
+      (fun _ ↦ (c.env ext sv).Rd) (blocksW (bufsRanges (c.env ext sv).bufs)) (c.env ext sv).eff (Ext c ext) Stp s := by
   have h224 : 224 ≤ c.S := by omega
   obtain ⟨f1, f2, f3⟩ := hc.fr_nat h224
   have e8 : (c.fr + 8#64).toNat = c.fr.toNat + 8 := f3 (o := 8) (by decide)
@@ -265,7 +265,7 @@ theorem jobAt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hT : 2 �
     · exact hc.rt_pool hr (static_byte (.inr hy))
   · have hinv := invm hm
     have hB := blocks_ok h hc h224 hw he hinv
-    refine (hcl (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell AtStop he (fun p hp ↦ (jb hp).2.2.1.2.1) fun _ h ↦ h).dispatch
+    refine (hcl (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell he fun p hp ↦ (jb hp).2.2.1.2.1).dispatch
       hd hA (blocks_confined hB) (fun cl cl' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
       (fun cl d _ hag hmj ↦ FcEnv.inv_of_agree hinv (fun q hq ↦ hag q (.inl hq)) hmj) (fun q hq ↦ ?_) (fun h ↦ h.elim)
     · simp only [List.mem_range'_1] at hg hg'
@@ -332,17 +332,14 @@ theorem ran {k : Nat} (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (
     refine d1 p (.inr (.inr ⟨(NativeRustcX64.reg c.m .r8, 200 * 2 ^ c.sh.nLog), List.mem_append_left _ (List.mem_singleton_self _), ?_⟩))
     rwa [show 200 * 2 ^ c.sh.nLog = 8 * (25 * 2 ^ c.sh.nLog) by omega]
 
-/-- The stops of the tasks are those of the pool's contract. -/
-theorem stopsOk : StopsOk AtStop := ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide, h⟩⟩
-
-/-- **`from_committed`'s pool dispatch**, from `drain`'s contract and the trampoline's claims. -/
-theorem dispatchSite {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.WitnessFromCommitted.code k) {rt : Runtime}
-    {cell : BitVec 64} {off : Nat} (hd : DrainSpecMachine rt Sd cell off) (hcl : FcClaims rt Sd S2) (h1 : S2 + 1500 ≤ Sd)
-    (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hbud : rt.budget ≤ Sd + drainFrame) : DispatchSite k rt cell off (Sd + 136) := by
+/-- **`from_committed`'s pool dispatch**, from `drain`'s contract and the trampoline's claims, for any set of stops `Stp` that a dispatch may have. -/
+theorem dispatchSite {Stp : MachineState → Prop} (hStp : StopsOk Stp) {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.WitnessFromCommitted.code k) {rt : Runtime}
+    {cell : BitVec 64} {off : Nat} (hd : DrainSpecMachine rt Sd cell off) (hcl : FcClaims Stp rt Sd S2) (h1 : S2 + 1500 ≤ Sd)
+    (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hbud : rt.budget ≤ Sd + drainFrame) : DispatchSite Stp k rt cell off (Sd + 136) := by
   rintro c σ1 ext sv st rfl rfl rfl hc hS hw hT hpc h
   have hw : 0 < c.w := by omega
   have hS : Sd + 360 ≤ c.S := by omega
-  refine (site_run site_ok hp (pt h hc hT hS) hpc h.rsp h.df hbud stopsOk (jobAt h hc hw hT hS h1 h2 h3 hd hcl)).mono fun st' hr ↦
+  refine (site_run site_ok hp (pt h hc hT hS) hpc h.rsp h.df hbud hStp (jobAt h hc hw hT hS h1 h2 h3 hd hcl)).mono fun st' hr ↦
     hr.imp_right fun ⟨σ2, l2, E⟩ ↦ ⟨E.pc, σ2, l2, ran h hc hw hT hS (h.env_ok hc (by omega) hw h1 h2 h3) E⟩
 
 #guard_axioms dispatchSite

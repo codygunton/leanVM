@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.Depth
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `drift::sort`'s ends
@@ -187,7 +189,7 @@ theorem tail_post (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {L : Nat} (hqs : Q
   have hsl : Kit.InVS m0 xs (reg m0 .rdi, 32 * xs.length) := .inl ⟨le_rfl, le_rfl⟩
   have hPre : QsPre rt S σ L W s.data := by
     refine ⟨Kit.callee_rtPre (F := 0) hb (by omega) hd0 hk01 hkeep hinv1,
-      (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf, by rw [hrdi]; exact hv, by rw [hrsi, hn, hlen],
+      (by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf), by rw [hrdi]; exact hv, by rw [hrsi, hn, hlen],
       by rw [hlen]; exact h14, by rw [hrdx, hrcx]; exact fun i hi => hk01 _ (hb.2.2.2.1 i hi),
       by rw [hrcx, hlen]; exact hk, hr8, .inl ⟨hr9, ?_⟩, by rw [hrdi, hlen]; exact hb.v_end⟩
     rw [hrdi, hrdx, hrcx, hlen]

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Absorb.AH
 public import ProverAsm.Commit.X64.Absorb.LeadIn
 public import ProverAsm.Commit.X64.Absorb.Loop
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Commit.X64.Absorb.Loop
 
 /-!
@@ -202,7 +203,8 @@ theorem hashManyPre_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     {x y : BitVec 64} (hb : Bufs m0 x y) {m : Nat} (hm2 : m % 2 = 0) (hm0 : 2 ≤ m) (hm : m ≤ 256)
     (hrdi : reg d1 .rdi = x) (hrsi : (reg d1 .rsi).toNat = 32 * m) (hrdx : (reg d1 .rdx).toNat = 64)
     (hrcx : reg d1 .rcx = (Kraken.label! zeroStateTable.1).toBitVec) (hr8 : reg d1 .r8 = y)
-    (hr9 : (reg d1 .r9).toNat = 32 * (m / 2)) :
+    (hr9 : (reg d1 .r9).toNat = 32 * (m / 2)) {σ' : RtState} (hinv : rt.Inv σ' d1.dmem)
+    (hown : ∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) :
     HashManyPre rt Sh d1 := by
   have hrt := apre_rt h
   have hS : fsz ≤ S := by omega
@@ -211,10 +213,24 @@ theorem hashManyPre_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
   have hZ : zeroStateTable ∈ absorbTables := List.mem_cons_self
   obtain ⟨hbx, -, -, -⟩ := bufs_facts hrt hSh hk hrsp hb (n := 32 * m) (n' := 32 * (m / 2)) (by omega) (by omega)
     (by omega) (by omega)
-  obtain ⟨hby, hyx, hyoff, -⟩ := bufs_facts hrt hSh hk hrsp hb.swap (n := 32 * (m / 2)) (n' := 32 * m) (by omega)
+  obtain ⟨hby, hyx, hyoff, hyF⟩ := bufs_facts hrt hSh hk hrsp hb.swap (n := 32 * (m / 2)) (n' := 32 * m) (by omega)
     (by omega) (by omega) (by omega)
   have hZt := tableAt_callee h hSh hk hrsp hmine hZ
-  refine ⟨hdf, stackOk_callee hrt hSh hk hrsp, fun t ht => tableAt_callee h hSh hk hrsp hmine (hBT t ht),
+  have hstk : ∀ a, scratchRet m0 S a → ¬ σ'.own a := fun a ha ho => by
+    have hs := stack_ok hrt ha
+    rcases hown a ho with hq | hq
+    · exact hs.2 hq
+    · unfold Unm at hq; rw [Option.isNone_iff_eq_none.mp hq] at hs; cases hs.1
+  have hdr : DataRule rt (fun p => scratchRet d1 (hashManyStack Sh) p ∨ InRange (reg d1 .r8) (reg d1 .r9).toNat p) d1 :=
+    DataRule.of_inv (CallRule.of_sub (apre_align h) hrsp (by decide) hdf) hinv fun a ha => Or.elim ha
+      (fun ha => hstk a (callee_stack hrt hSh hrsp ha).1) fun ha => hstk a (by
+        rw [hr8, hr9] at ha
+        have hF := hyF a ha
+        have := stack_facts hrt
+        have e : fsz = 16528 := rfl
+        rw [e] at hF hS
+        exact frame_scratch_of hrt hS (by rw [e]; omega) (by omega))
+  refine ⟨hdr, stackOk_callee hrt hSh hk hrsp, fun t ht => tableAt_callee h hSh hk hrsp hmine (hBT t ht),
     by rw [hr9]; omega, by rw [hr9]; omega, by rw [hrsi, hr9, hrdx]; omega, by rw [hrdi, hrsi]; exact hbx,
     by rw [hrcx]; exact hZt.2, by rw [hr8, hr9]; exact hby, by rw [hr8, hr9, hrdi, hrsi]; exact hyx,
     by rw [hr8, hr9, hrcx]; exact hyoff (apre_tables h _ hZ).2.2,
@@ -407,10 +423,10 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [show reg s1.data .r9 = _ from hm.regs .r9 _ wI_call_regs.2.2.2.2.2.1]
     show (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 5)).toNat = _
     rw [shl5_toNat _ (by rw [hhalf]; omega), hhalf]
-  have hPc : HashManyPre rt Sh s1.data :=
+  have hPc : ∀ {σ' : RtState}, rt.Inv σ' s1.data.dmem → (∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) → HashManyPre rt Sh s1.data := fun hinv hown =>
     hashManyPre_at h hSh ((df_leaf hm).trans hdf) hk0 hrsp hmine (x := g 38) (y := g 39) hbufs hme hm2 hm256 hrdi hrsi
         hrdx
-      hrcx hr8 hr9
+      hrcx hr8 hr9 hinv hown
   have hargs : ManyArgs m0 s1.data :=
     ⟨hrsp, g 38, g 39, m, hbufs, hme, hm2, hm256, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩
   -- the runtime at the call
@@ -423,6 +439,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eK_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
+  replace hPc : HashManyPre rt Sh s1.data := hPc hσ1.1 fun a ho => (hσ.2.2.2 a ho).imp_right fun h => h.elim id False.elim
   obtain ⟨-, -, -, hY⟩ := bufs_facts hrt hSh hk0 hrsp hbufs.swap (n := 32 * (m / 2)) (n' := 32 * m) (by omega)
     (by omega) (by omega) (by omega)
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)

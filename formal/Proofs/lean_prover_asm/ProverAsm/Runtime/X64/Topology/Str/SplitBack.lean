@@ -8,9 +8,11 @@ public import Elf.X64.Frame
 public import Elf.X64.Sym.ReplaceLow
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.Str.SplitScan
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.Str.SplitWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `SplitInternal::<char>::next_back` meets its contracts
@@ -494,7 +496,7 @@ theorem from119 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he :
     unfold BcmpPre
     simp only [adi, asi, adx]
     exact ⟨stackOk_down he.pre.1 (stackAt_of_kept he.pre.1 hk1) hsp1 hS, (one g1).1, (one g2).1, (one g1).2, (one g2).2⟩
-  refine Eventually.bind (hcmp.call_keeps hpc1.1 hpre hF.df) fun st2 ⟨⟨r1, r2, r3, r4, r5⟩, r6⟩ ↦ ?_
+  refine Eventually.bind (hcmp.call_keeps hpc1.1 hpre (by call_rule hF.df)) fun st2 ⟨⟨r1, r2, r3, r4, r5⟩, r6⟩ ↦ ?_
   simp only [adi, asi, adx] at r3
   have hoff : ∀ q, ¬ scratchRet m0 S q → ¬ scratch st1.data S0 q := fun q hq h ↦ hq (by
     have h1 := he.pre.1.1

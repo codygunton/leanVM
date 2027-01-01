@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.OnceOwner
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.X64.BcmpDf
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -29,7 +30,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} 
 
 /-- The contract of `bcmp` with a larger stack. -/
 theorem MemSpecs.cmp_up {B S : Nat} (hM : MemSpecs rt B) (hle : B ≤ S) :
-    Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ m.df = false) fun m m' ↦ BcmpPost S m m' ∧ m'.df = false :=
+    Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ CallRule m) fun m m' ↦ BcmpPost S m m' ∧ m'.df = false :=
   Spec.weaken hM.cmp (fun _ ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨⟨StackOk.down h1 hle, h2⟩, h3⟩)
     fun _ _ hm ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨⟨h1, SameOutside.mono h2 fun _ ↦ scratch_mono' hm.1.1 hle, h3⟩, h4⟩
 

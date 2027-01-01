@@ -10,9 +10,11 @@ public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `cpu::prove` from its callees' contracts
@@ -664,7 +666,7 @@ theorem entry_at (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : fr
       (fun l hl i hi ↦ (hpre.1.gotAt (by decide : ["free", "memcpy"].Sublist runtimeSyms)
         (areas := []) (fun _ h ↦ by cases h)).1.byte
         (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hl ⊢; exact hl.symm) hi))
-    (fun _ _ _ hr i hi ↦ (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.2.1
+    (fun _ _ _ hr i hi ↦ (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.2.1.df
 
 /-- The frame's region in an environment whose regions are `frameRs`. -/
 theorem region0 {env : Env} (he : env.regions = frameRs m0) :
@@ -1403,13 +1405,18 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
       RunP.imp h.p fun _ _ _ ↦ trivial⟩)
 
 /-- `memcpy`'s contract by steps of `tc`; for the machine's steps it is `MemcpySpec`. -/
-def MemcpyBy (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
-  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
+def MemcpyBy (rt : Runtime) (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
+  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
+
+/-- The contract for a runtime that has the fixed bytes of `rt`. -/
+theorem MemcpyBy.of_inv {rt rt' : Runtime} {tc : MachineState → (MachineState → Prop) → Prop} {S : Nat}
+    (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q) (h : MemcpyBy rt tc S) :
+    MemcpyBy rt' tc S := fun m ⟨a, b, c⟩ ↦ h m ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩
 
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
 `rt0` with weaker invariants than the run's. -/
 theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsBy tc tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
-    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy tc Sc) (hS : Sc + frameSize ≤ S)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy rt tc Sc) (hS : Sc + frameSize ≤ S)
     (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
@@ -1468,9 +1475,15 @@ theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → 
     simp only at h2
     rw [toNat_add_ofNat _ _ (by omega)] at h2
     omega
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ DataRule rt (CopyMem Sc st1.data) st1.data := by
     refine ⟨⟨⟨by omega, by rw [hrsp]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-      (rtpre_callee hpre.1 hS hrsp hk01 hrt1).1, hm.df.trans hdf⟩
+      (rtpre_callee hpre.1 hS hrsp hk01 hrt1).1, .of_rt (by call_rule hm.df.trans hdf) (rtpre_callee hpre.1 hS hrsp hk01 hrt1) fun q hq ho ↦ ?_⟩
+    rotate_right
+    · rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ : ∃ i < 296, q = base m0 + BitVec.ofNat 64 680 + BitVec.ofNat 64 i :=
+        ⟨_, hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+      rw [addr_add] at ho
+      exact not_ent (hrt1.2.2.2 _ ho) (hent _ (by omega))
     · rw [hrsp]
       have := (hframe (o := 0) (n := 8) (by omega) (by omega)).1 i (by omega)
       simpa using this
@@ -1796,7 +1809,7 @@ theorem okRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed
       Unm m0 (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ owned_fr hO hb hi
   have hPre : ProveExecutionPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
       (reg m0 .r9).toNat st1.data := by
-    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, hm.df.trans hdf, ?_, ?_, ?_,
+    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, by call_rule hm.df.trans hdf, ?_, ?_, ?_,
       fun b hb ↦ ?_, fun b hb i hi h ↦ ?_, fun j hj ↦ ?_, by rw [hr9], hr1, hr4, ?_⟩
     · rw [hrsi]
       exact ProgramRepr.programAt_copy hprog
@@ -2022,14 +2035,14 @@ theorem errRun_step_at {rt0 : Runtime} {B : List HeapBlock → List HeapBlock �
       (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h) hk1
     have hfr1' : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a := hrt1.2.2.2
     have hlm := hrt1.2.1.2.2 _ hkin
-    have hPc : FreePre rt Sc σ1 (200 * (g 20).toNat) st1.data ∧ st1.data.df = false :=
+    have hPc : FreePre rt Sc σ1 (200 * (g 20).toNat) st1.data ∧ CallRule st1.data :=
       ⟨⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, .inr ⟨by rw [hrdi]; exact hkin,
         by rw [hrdi]; exact hlm.1, by rw [hrdi]; exact hlm.2.1,
         fun i hi h ↦ by
           rw [hrdi] at h
           exact stack_not_fr hpre.1 (scratchRet_callee hpre.1 hS hrsp h)
             (owned_fr hO (b := (g 21, 200 * (g 20).toNat))
-              (List.mem_append_right _ (by rw [hkb]; exact List.mem_singleton_self _)) hi)⟩⟩, hm.df.trans hdf⟩
+              (List.mem_append_right _ (by rw [hkb]; exact List.mem_singleton_self _)) hi)⟩⟩, (by call_rule hm.df.trans hdf)⟩
     have hres1 := hresult hm (by heavy_decide) (by heavy_decide)
     -- The buffer's bytes were the runtime's or not data memory at the entry.
     have hbuf : ∀ a, InRange (g 21) (200 * (g 20).toNat) a → σ0.own a ∨ Unm m0 a := fun a h ↦ by

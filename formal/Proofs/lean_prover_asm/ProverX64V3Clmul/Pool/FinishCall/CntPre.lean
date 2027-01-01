@@ -153,6 +153,7 @@ theorem CntIn.site (hc : F.CntIn rs) (h : F.PassCtx rt) :
     · exact (hc.cnt q hq).1
   exact
   { frame := hF
+    al := h.stack.align
     sa := hc.sa
     lowOk := fun q hq ↦ ⟨(h.stk_off hq).1, (h.stk_off hq).2.1⟩
     got := fun l hl i hi hq ↦ (h.stk_off hq).2.2.1 l hl i hi (BarFix.self _)

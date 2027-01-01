@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Shim.C12.GotMemStatement
 public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 public import Bridge.ProverX64V3Clmul.Code.Isa.IsaRHintClosure0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # C12.01: the calls of `memcpy` and `memset` through their GOT slots
@@ -29,13 +30,15 @@ def memcpyRow : Row :=
   gotRow "C12.01:memcpy" "Deployment.C12.Target.memcpyGotReturn_holds" "memcpy" programNew ProverX64V3Clmul.Isa.ProgramNew.code 824 "MemcpySpec" fun e ↦ [
     atStop e "c2:MemcpyPre" memcpyPreB argsText,
     atStop e "c2:StackOk" (stackB · 2048) argsText "S = 2048",
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:DataRule.CallRule" callRuleB argsText,
+    .notChecked "c2:DataRule.DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def memsetRow : Row :=
   gotRow "C12.01:memset" "Deployment.C12.Target.memsetGotReturn_holds" "memset" tableGrow ProverX64V3Clmul.Isa.IsaRHintClosure0.code 116 "MemsetSpec" fun e ↦ [
     atStop e "c2:MemsetPre" memsetPreB argsText,
     atStop e "c2:StackOk" (stackB · 2048) argsText "S = 2048",
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:DataRule.CallRule" callRuleB argsText,
+    .notChecked "c2:DataRule.DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 end
 

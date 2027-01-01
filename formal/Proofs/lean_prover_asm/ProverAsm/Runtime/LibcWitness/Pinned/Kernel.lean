@@ -4,8 +4,10 @@ public import ProverAsm.Runtime.LibcWitness.AnyHost
 public import ProverAsm.Runtime.LibcWitness.Pinned.Entropy
 public import ProverAsm.Runtime.LibcWitness.Threads.Code
 public import ProverAsm.Runtime.X64.Topology.All
+public import ProverAsm.Runtime.X64.CallRule
 import ProverX64V3Clmul.Trace.Append.Seg
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The smallest kernel for `TOPOLOGY`'s setup (x86-64)

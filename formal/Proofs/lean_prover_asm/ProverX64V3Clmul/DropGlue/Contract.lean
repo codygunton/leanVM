@@ -52,14 +52,14 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverX64V3Clmul.Kecca
 
 /-- **A drop glue's precondition**, the value's caller objects `objs` (the bytes it reads, the
 value itself first), the blocks `bl` it frees, in order, at the addresses `addrs`, and the bytes it
-reads in them `reads`: the runtime's precondition with `S` bytes of stack, the direction flag clear;
+reads in them `reads`: the runtime's precondition with `S` bytes of stack, the calling rule;
 the objects data memory, apart from the runtime's memory, the stack and the GOT slots; the blocks
 live, distinct, at `addrs`, none of their bytes in an object or on the stack; each read inside a
 block. -/
 def GluePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List HeapBlock)
     (addrs : List (BitVec 64)) (reads : List HeapBlock) (bl : List HeapBlock) (m : MachineData) :
     Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ Shim.CallerObjs σ m S objs ∧ (∀ o ∈ objs, GotApart o.1 o.2) ∧
+  RtPre rt S σ m ∧ CallRule m ∧ Shim.CallerObjs σ m S objs ∧ (∀ o ∈ objs, GotApart o.1 o.2) ∧
     bl.map (·.1) = addrs ∧ bl.Nodup ∧ (∀ b ∈ bl, b ∈ σ.live ∧ 0 < b.2) ∧
     (∀ b ∈ bl, ∀ i < b.2, (∀ o ∈ objs, ¬ InRange o.1 o.2 (b.1 + BitVec.ofNat 64 i)) ∧
       ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧

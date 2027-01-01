@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Qs.CopyRun
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `quicksort`: the recursion on the right part, and the next turn
@@ -122,7 +124,7 @@ theorem rec_pre (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (h14 : xs.length ≤
   have h56 := frame_anc hb hS
   have hwin : InVS m0 xs (Vo m0 (32 * P.length), 32 * M.length) := v_win hb (by omega)
   have hscr : InVS m0 xs (reg m0 .rdx, 32 * Kn m0) := .inr ⟨le_rfl, le_rfl⟩
-  refine ⟨hrt, hdf, by rw [hrdi]; exact hv.2.1, hrsi, by omega,
+  refine ⟨hrt, (by call_rule hdf), by rw [hrdi]; exact hv.2.1, hrsi, by omega,
     by rw [hrdx, hrcx]; exact fun i hi => hk _ (hb.2.2.2.1 i hi),
     by rw [hrcx]; exact (show M.length ≤ xs.length by omega).trans hK, (Nat.mod_le _ _).trans hr8, .inr ⟨?_, ?_, ?_⟩,
     by rw [hrdi, v_toNat hb (by omega)]; omega⟩

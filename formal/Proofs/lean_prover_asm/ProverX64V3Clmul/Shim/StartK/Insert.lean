@@ -27,7 +27,7 @@ def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtStat
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m : MachineData) : Prop :=
   let a := reg m .rsi; let key := (reg m .rdx).toNat % 2 ^ 32
-  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem a 48 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem a 48 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Mapped m.dmem (reg m .rcx) 24 ∧ RawTableAtBy 32 hintE m.dmem a ctrl t ∧ t.Rep (H k0 k1) mp ∧
     fieldOf m.dmem a 4 = k0.toNat ∧ fieldOf m.dmem a 5 = k1.toNat ∧
     mp (UInt32.ofNat key) = none ∧ 1 ≤ t.growth ∧

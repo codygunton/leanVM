@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Own.Entry
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Prediction::own` (x86-64): the entry's step
@@ -159,8 +161,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On �
       rw [Nat.mod_eq_of_lt (by omega : c.nn < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64),
         Nat.mod_eq_of_lt (by omega)]
       omega
-    have hPc : (RtPre c.rt c.S c.σ st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false) ∧ ρ.OnStk c.S st1.data :=
-      ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, hm.df.trans hdf⟩, hρ.onStk he hb⟩
+    have hPc : (RtPre c.rt c.S c.σ st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ CallRule st1.data) ∧ ρ.OnStk c.S st1.data :=
+      ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, (by call_rule hm.df.trans hdf)⟩, hρ.onStk he hb⟩
     refine (At2.callR hA hm hpc (hρ.malloc c.σ) hPc rfl (σ := σEnt) (res := [(.rax, 21)]) (resM := [])
       (p := 6) (lim := lim0) (clim := []) (cp := [])
       (Rc := rtFoot c c.σ st1.data (fun _ ↦ False)) hok

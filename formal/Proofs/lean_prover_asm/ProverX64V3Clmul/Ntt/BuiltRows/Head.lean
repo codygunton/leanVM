@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.BuiltRows.Kit
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg1
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -533,7 +534,7 @@ theorem head_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
 theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     {line : BitVec 64 × Nat} (hline : ScratchAt st.data.dmem (cellOf D c) line) (htok : γ.tok c.worker = lineTok line)
     {s : MachineState} (T : Tasked k D x c m0 i st.data.dmem s) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) s := by
@@ -551,7 +552,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     have hq1 : QuietCall D m0 γ st.data.dmem (D.rt.budget + 56) s.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid T.kept hsame T.df (j := 160) hrsp0 (by omega)
     have hpre : ProverX64V3Clmul.Runtime.Register.RegisterPre D.rt D.rt.budget γ.rt s.data :=
-      ⟨hq1.pre, hq1.df, (RtPre.gotAt hq1.pre
+      ⟨hq1.pre, .of_sub C.pre.align hrsp0 (by decide) hq1.df, (RtPre.gotAt hq1.pre
         (List.singleton_sublist.mpr (show "__cxa_thread_atexit_impl" ∈ runtimeSyms by decide)) (areas := [])
         fun _ h => absurd h List.not_mem_nil).1, C.at_.cxa⟩
     have hrun := ProverX64V3Clmul.Runtime.Register.register_call C.at_.register hpre
@@ -573,7 +574,8 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 160)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
+    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+      (.of_sub C.pre.align (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 168 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
       (hq2.stack hO C.solid hp (C.fr_stk ho) (fr_above h0 (hsp2.trans (fr_zero m0)) (Nat.le_refl _) (by omega)
@@ -599,7 +601,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
 /-- **The head**: from boundary `1 + 4 t` to `2 + 4 t`. -/
 theorem head_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At1 k D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) st := by

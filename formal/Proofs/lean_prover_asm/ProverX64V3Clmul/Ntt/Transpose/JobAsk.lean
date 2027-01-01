@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.JobGrow
 public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -226,10 +227,12 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     simp only [show ¬ (64 : Nat) = 1 by decide, ite_false]
     omega
   refine (ReservePcsSeg.to_memalign (C := jConf D t c m0 γ) hka hkf hpc0 hS (by rw [e1, e2]; omega) hcap hR
-    (acc_of h h0)).monoR fun s2 hs2 => hs2.imp (fun ⟨hs, hb⟩ => ⟨h.stop s2 hs, ?_⟩)
+    (acc_of h h0 b.pre.2.2.2.2.1)).monoR fun s2 hs2 => hs2.imp (fun ⟨hs, hb⟩ =>
+      have hf : 2 ^ 55 ≤ t.need := by
+        have : 2 ^ 57 ≤ 2 * t.need + 4 := Nat.le_trans hb htop
+        omega
+      ⟨h.stop hf s2 hs, hf⟩)
       fun ⟨nc, n1, _, n3, n4, nt, n5⟩ => ⟨reg s1.data, nc, ?_⟩
-  · have : 2 ^ 57 ≤ 2 * t.need + 4 := Nat.le_trans hb htop
-    omega
   have nt : nc.toNat ≤ 2 * t.need + 4 := Nat.le_trans nt htop
   rw [e1, e2] at n1
   -- the growth's code wrote below the frame
@@ -323,7 +326,8 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
       rw [ProverAsm.Runtime.add_ofNat_add (gb m0) 24 i]
       exact k1 _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posixIn trivial hA0 hn (Nat.le_refl _) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
+  refine hc.posixIn trivial hA0 hn (Nat.le_refl _)
+    (.of_sub a.still.pre.2.2.2.2.1 hr (by decide) hM.mid.df) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
     (fun q hq => ?_) (fun σ' q s' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' s' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
@@ -383,7 +387,7 @@ theorem start_seg (hp : NativeRustcX64.Placed code k)
     to98.bindR fun s ⟨⟨g, h98⟩, hs⟩ => start_out hp h r b.lo hu rfl h98 (fun _ ho => .inl ho)
       fun l len {_} hIn h1 h2 hm hpc => (ask_run hka hkf h w b r hu hw rfl h98 hs hIn h1 h2 hm hpc).monoR
         fun _ hr => .inr (hr.imp_right fun ⟨sv, nc, a⟩ => ⟨len, sv, nc, a⟩)
-  refine Eventually.monoR (run_writes (rt := D.rt) run) fun s ⟨ho, hs⟩ => ?_
+  refine Eventually.monoR (run_writes (rt := D.rt.loose) run) fun s ⟨ho, hs⟩ => ?_
   rcases ho with ho | ho | ⟨len, sv, nc, a⟩
   · obtain ⟨hx1, hk⟩ := tile_next b h r hu hw ho hs
     exact .inr (.inl (seg_end h w b.stk hA0 hk hs (hN _ _ hx1) fun he => absurd he hn))

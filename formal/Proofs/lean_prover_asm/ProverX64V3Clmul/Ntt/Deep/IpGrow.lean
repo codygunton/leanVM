@@ -244,6 +244,12 @@ theorem Cx.rroom (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) :
 /-- **A claim's steps have the growth's own bytes.** -/
 theorem Cx.racc (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) :
     ReservePcsSeg.Acc (X64.Conf.claim D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (resOf k m0 (cellOf D c) line sv) where
+  al := by
+    have := C.pre.align
+    have := (rspOf m0).isLt
+    show (gbase m0).toNat % 16 = 8
+    rw [gbase_sub, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
   frame j hj := by
     have h : Wr0 D c m0 γ (gbase m0 + BitVec.ofNat 64 j) := jWr_stk (gbase_stk C.pre.stack C.room (by omega))
     exact ⟨rd_wr h, h⟩

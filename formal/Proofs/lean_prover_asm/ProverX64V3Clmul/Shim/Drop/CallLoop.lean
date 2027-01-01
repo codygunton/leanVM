@@ -40,8 +40,9 @@ structure CLoop where
 abbrev cntNz (cnt : Reg64) : SBool := .not (.cmp .eq .W64 (.bin .sub .W64 (.reg cnt) (.lit 1)) (.lit 0))
 
 /-- **What the loop's blocks do**, in a drop of frame `F`: `C` calls `l` with RDI the cursor; `D`
-moves the cursor on, counts down, back to `C` or on; each keeps the registers it does not set. -/
+moves the cursor on, counts down, back to `C` or on; each keeps the registers it does not set. `al`: RSP is aligned at the calls. -/
 structure CLoop.Ok [Host] (F : Fr) (L : CLoop) : Prop where
+  al : F.P % 16 = 8
   hC : L.bC.IsInfixAt Host.prog L.kC
   hD : L.bD.IsInfixAt Host.prog (L.kC + L.bC.length)
   lC : Kraken.label! L.lC = Host.addrOf L.kC
@@ -122,7 +123,7 @@ theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp k
       show m.regs.get64 .rdi = _
       rw [hm'.regs .rdi _ hrdiC]
       exact I.cur) hso)
-    fun st3 T3 hpc3 hsv _ ↦ ?_
+    (fun st3 T3 hpc3 hsv _ ↦ ?_) hL.al
   rw [← hDs i hi] at T3
   have hsv' : ∀ r ∈ L.cur :: L.cnt :: L.ks, st3.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ hsv r (hL.saved r hr)

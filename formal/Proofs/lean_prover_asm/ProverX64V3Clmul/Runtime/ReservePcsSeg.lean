@@ -10,8 +10,11 @@ public import ProverAsm.Runtime.ThereOf
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
+public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.ClaimEnds
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, in the pieces between its calls of the allocator
@@ -30,6 +33,7 @@ new lines do not fit, the run is at `handle_error`.
 - `finish_old`: from the return of `free` to the return of `do_reserve_and_handle`.
 - `finish_new`: from the return of `posix_memalign`, with a block, to that return, for the old capacity 0.
 - `fail_old`, `fail_new`: from the return of `posix_memalign` without a block to `handle_error`.
+- `null_old`, `null_new`: the same, and the stop is that of a failed allocation with this call as its cause (`ClaimNull (growCalls kf)`).
 
 All addresses in the stack are offsets from `Res.base`, the RSP at the entry of the allocator's functions, 128 bytes
 below the RSP at the entry of `do_reserve_and_handle`. A piece that starts at a return takes the state there as facts on
@@ -212,9 +216,17 @@ structure Room (x : Res) (d : DataMem) : Prop where
 
 /-- **The run's own bytes are the relation's.** -/
 structure Acc (C : X64.Conf) (x : Res) : Prop where
+  /-- RSP is aligned at the calls of `memcpy` and `free`. -/
+  al : x.base.toNat % 16 = 8
   frame : ∀ i < 136, C.Rd (x.base + BitVec.ofNat 64 i) ∧ C.Wr (x.base + BitVec.ofNat 64 i)
   cell : ∀ i < 16, C.Rd (x.cell + BitVec.ofNat 64 i) ∧ C.Wr (x.cell + BitVec.ofNat 64 i)
   got : ∀ l ∈ got3, ∀ i < 8, C.Rd (gotAddr l + BitVec.ofNat 64 i)
+
+/-- **The calls by which the growth can fail**, in `finish_grow` at `kf`: `posix_memalign` for the old capacity 0, and for
+another one. Each answers a code that is not 0, and the growth is then at `handle_error` with the alignment in RDI. -/
+def growCalls [Host] (kf : Nat) : List LibSite :=
+  [⟨"posix_memalign", Host.addrOf (kf + 98), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩,
+    ⟨"posix_memalign", Host.addrOf (kf + 66), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩]
 
 /-- **At the entry of `do_reserve_and_handle`**, for lines: the length `len`, the lines to add `add`. -/
 structure Start (x : Res) (len add : BitVec 64) (m : MachineData) : Prop where
@@ -257,7 +269,7 @@ structure Copy (C : X64.Conf) (x : Res) (S : Nat) (q : BitVec 64) (d : DataMem) 
   oldOff : Apart x.ptr x.old x.base 136
   got : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) S a → GotApart a 1
   rd : ∀ a, InRange x.ptr x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) (S + 8) a → C.Rd a
-  wr : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) S a → C.Wr a
+  wr : ∀ a, InRange q x.old a ∨ InRange (x.base - BitVec.ofNat 64 S) (S + 8) a → C.Wr a
 
 /-- **At the entry of `free`** of the old lines; `d` is the memory at `posix_memalign`'s return. The new block `q` holds
 the old lines. -/
@@ -900,7 +912,8 @@ theorem ret_same {env : Env} {s : SState} {st : MachineState} (hm : Match env s 
 /-- **After `finish_grow`**: the return with the new capacity and block, or `handle_error`. -/
 theorem post_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k) {st : MachineState}
     {t p : BitVec 64} (hR : Room x st.data.dmem) (hA : Acc C x) (hB : Back x k nc t p st) :
-    Eventually C.tr (fun s => (t ≠ 1#64 ∧ Done x nc p st.data.dmem s) ∨ (t ≠ 0#64 ∧ AtHandleError s)) st := by
+    Eventually C.tr (fun s => (t ≠ 1#64 ∧ Done x nc p st.data.dmem s) ∨
+      (t ≠ 0#64 ∧ AtHandleError s ∧ reg s.data .rdi = p)) st := by
   have hreg : (envR k postR x 0 0 nc t p st.data).regions = rRegions x := isPostR.regions
   have hwf : (envR k postR x 0 0 nc t p st.data).WFRo := wf_r hreg hR
   have b0 : (envR k postR x 0 0 nc t p st.data).regions[0]? = some (x.base + 80#64, 56) := by rw [hreg]; rfl
@@ -914,8 +927,8 @@ theorem post_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
       ⟨rfl, rfl, hB.w96⟩, trivial⟩
   refine r_run hk isPostR wPostR hR hA hB.pc hm ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · -- the error
-    rintro s ⟨-, hc, hpc⟩
-    refine .done _ (.inr ⟨fun h0 => ?_, hpc.1⟩)
+    rintro s ⟨hm', hc, hpc⟩
+    refine .done _ (.inr ⟨fun h0 => ?_, hpc.1, hm'.regs .rdi (.var 22) rfl⟩)
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
         (envR k postR x 0 0 nc t p st.data) = true := hc.1
     have hv : (envR k postR x 0 0 nc t p st.data).vars 21 = 0#64 := h0
@@ -966,12 +979,13 @@ theorem end_ok (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.cod
       fun a ha => (h.same a ha).trans (hso a fun h' => ha (.inl h'))⟩
   · exact absurd rfl h
 
-/-- **From a return leaf of `finish_grow`** with its error, to `handle_error`. -/
+/-- **From a return leaf of `finish_grow`** with its error, to `handle_error` with the error's first word in RDI. -/
 theorem end_fail (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k) {env : Env} {s : SState}
     {st : MachineState} (hm : Match env s st.data) (hreg : env.regions = fgRegions x)
     (hro : env.roRegions = [2, 3, 4]) (hv : env.vars = gF x k nc a q) (hdf : env.df = false) {sv : Sym}
     (hs : retOk s 1 sv = true) (hpc : st.pc = Int64.ofBitVec ((Sym.var 16).eval env)) (hh : Held x k nc env.mem0)
-    (hR : Room x env.mem0) (hA : Acc C x) : Eventually C.tr AtHandleError st := by
+    (hR : Room x env.mem0) (hA : Acc C x) :
+    Eventually C.tr (fun s => AtHandleError s ∧ reg s.data .rdi = sv.eval env) st := by
   have hwf := wf_fg hreg hro hR
   obtain ⟨-, -, -, -, -, -, -, w112, w120, w128, -⟩ := hh
   obtain ⟨hs1, hso⟩ := ret_same hm hwf hreg hs
@@ -1046,12 +1060,14 @@ theorem finish_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2
     rintro s ⟨-, hc, -⟩
     exact absurd h0 (of_decide_eq_false (cEax_spec hc.1).symm)
 
-/-- **From the return of `posix_memalign` without a block, for the old capacity 0**, to `handle_error`. -/
-theorem fail_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+/-- From the return of `posix_memalign` without a block, for the old capacity 0, to `handle_error` with the alignment in
+RDI. -/
+private theorem err_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
     (hpc : st.pc = Host.addrOf (kf + 98)) (hsp : rspOf st.data = x.base + 8#64)
     (hM : Mid x k nc 64#64 (x.sv .r12) st.data) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
-    (hR : Room x st.data.dmem) (hA : Acc C x) : Eventually C.tr AtHandleError st := by
+    (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr (fun s => AtHandleError s ∧ reg s.data .rdi = 64#64) st := by
   obtain ⟨q, htmp⟩ := word_at_tmp hR
   have hreg : (envF kf newRet x k nc (reg st.data .rax) q st.data).regions = fgRegions x := isNewRet.regions
   refine fg_run hkf isNewRet wNewRet hR hA hpc (newRet_match hsp hM htmp hR) ⟨trivial, trivial, trivial, trivial⟩
@@ -1063,14 +1079,14 @@ theorem fail_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
   · rintro s ⟨hm', -, hpc'⟩
     exact end_fail hk hm' hreg rfl rfl hM.df (sv := .var 8) (by decide +kernel) hpc' hM.held hR hA
 
-/-- **From the return of `posix_memalign` without a block, for an old capacity that is not 0**, to `handle_error`. The
-old lines are neither copied nor freed. -/
-theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+/-- From the return of `posix_memalign` without a block, for an old capacity that is not 0, to `handle_error` with the
+alignment in RDI. -/
+private theorem err_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
     (hpc : st.pc = Host.addrOf (kf + 66)) (hsp : rspOf st.data = x.base + 8#64)
     (hM : Mid x k nc 64#64 64#64 st.data) (hcap : W8 st.data.dmem (x.base + 24#64) x.cap)
     (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (hR : Room x st.data.dmem) (hA : Acc C x) :
-    Eventually C.tr AtHandleError st := by
+    Eventually C.tr (fun s => AtHandleError s ∧ reg s.data .rdi = 64#64) st := by
   obtain ⟨q, htmp⟩ := word_at_tmp hR
   have hreg : (envF kf oldRet x k nc (reg st.data .rax) q st.data).regions = fgRegions x := isOldRet.regions
   refine fg_run hkf isOldRet wOldRet hR hA hpc (oldRet_match hsp hM htmp hcap hR) ⟨trivial, rfl, trivial⟩
@@ -1084,6 +1100,59 @@ theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
       simp only [SBool.eval, Bool.not_eq_false'] at this
       exact this
     exact h0 (of_decide_eq_true (cPosOk_spec hp).symm).1
+
+/-- **From the return of `posix_memalign` without a block, for the old capacity 0**, to `handle_error`. -/
+theorem fail_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (kf + 98)) (hsp : rspOf st.data = x.base + 8#64)
+    (hM : Mid x k nc 64#64 (x.sv .r12) st.data) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
+    (hR : Room x st.data.dmem) (hA : Acc C x) : Eventually C.tr AtHandleError st :=
+  (err_new hk hkf hpc hsp hM h0 hR hA).monoR fun _ h => h.1
+
+/-- **From the return of `posix_memalign` without a block, for an old capacity that is not 0**, to `handle_error`. The
+old lines are neither copied nor freed. -/
+theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (kf + 66)) (hsp : rspOf st.data = x.base + 8#64)
+    (hM : Mid x k nc 64#64 64#64 st.data) (hcap : W8 st.data.dmem (x.base + 24#64) x.cap)
+    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr AtHandleError st :=
+  (err_old hk hkf hpc hsp hM hcap h0 hR hA).monoR fun _ h => h.1
+
+/-- **Each of the growth's calls ends the process when it fails.** -/
+theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h => by
+  simp only [growCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl <;> exact .inr h
+
+/-- The relation `C` with the machine's own confined steps only. -/
+private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => h }
+
+/-- A run of `C`'s own steps to `handle_error` with the alignment in RDI, from a refused request at directive `i`. -/
+private theorem null_of {i : Nat} (hi : i = 98 ∨ i = 66) {st : MachineState} (hpc : st.pc = Host.addrOf (kf + i))
+    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
+    (h : Eventually (steps C).tr (fun s => AtHandleError s ∧ reg s.data .rdi = 64#64) st) :
+    Eventually C.tr (ClaimNull (growCalls kf)) st :=
+  Eventually.of_imp C.lift ((eventually_reachesAcc h).monoR fun _ ⟨⟨h1, h2⟩, hr⟩ =>
+    ⟨⟨"posix_memalign", Host.addrOf (kf + i), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩, by
+      rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, h1, by rw [h2]; decide⟩)
+
+/-- **From the return of `posix_memalign` without a block, for the old capacity 0**, to the stop that names this call. -/
+theorem null_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (kf + 98)) (hsp : rspOf st.data = x.base + 8#64)
+    (hM : Mid x k nc 64#64 (x.sv .r12) st.data) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
+    (hR : Room x st.data.dmem) (hA : Acc C x) : Eventually C.tr (ClaimNull (growCalls kf)) st :=
+  null_of (.inl rfl) hpc h0 (err_new (C := steps C) hk hkf hpc hsp hM h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
+
+/-- **From the return of `posix_memalign` without a block, for an old capacity that is not 0**, to the stop that names
+this call. -/
+theorem null_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (kf + 66)) (hsp : rspOf st.data = x.base + 8#64)
+    (hM : Mid x k nc 64#64 64#64 st.data) (hcap : W8 st.data.dmem (x.base + 24#64) x.cap)
+    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr (ClaimNull (growCalls kf)) st :=
+  null_of (.inr rfl) hpc h0 (err_old (C := steps C) hk hkf hpc hsp hM hcap h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
 
 omit [Host] in
 /-- An address `o` bytes above `base` is not in the `S` bytes below it. -/
@@ -1182,13 +1251,13 @@ theorem regrow (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFini
       rw [eS] at hap
       omega
   -- `memcpy`
-  refine call_leafR hpc1 hcpy ⟨hpre, hst1, hM1.df, fun a ha => ?_, fun a ha => ?_⟩ ?_
+  refine call_leafR hpc1 hcpy ⟨hpre, hst1, (.of (by rw [hsp1]; exact hA.al) hM1.df), fun a ha => ?_, fun a ha => ?_⟩ ?_
   · rw [hsi1, hdx1] at ha
     unfold scratchRet at ha
     rw [hsp1] at ha
     exact hO.rd a ha
   · rw [hdi1, hdx1] at ha
-    unfold scratch at ha
+    unfold scratchRet at ha
     rw [hsp1] at ha
     exact hO.wr a ha
   rintro s2 hpc2 hsp2 ⟨⟨⟨d, ⟨-, hby, hsoq, hsv⟩, hsos0⟩, hk2⟩, hdf2⟩
@@ -1446,7 +1515,7 @@ theorem fg_over (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.co
     have hB := ret_leaf (t := 1) (sv := ((findWrite 1 8 wEntryF.S5.mem).map (·.1)).getD (.lit 0)) hm1 hreg rfl hdf
       (by decide +kernel) hso hpc1 w112 w120 w128
     refine (post_run hk (hR.span (hm1.kept_ro hwf) (by omega) hso) hA hB).monoR fun s2 h => ?_
-    rcases h with ⟨h, -⟩ | ⟨-, h⟩
+    rcases h with ⟨h, -⟩ | ⟨-, h, -⟩
     · exact absurd rfl h
     · exact h
 

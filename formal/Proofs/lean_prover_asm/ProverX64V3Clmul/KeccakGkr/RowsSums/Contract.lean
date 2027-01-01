@@ -31,8 +31,8 @@ products unreduced (`FieldE.mulUnreduced`, `F192Unreduced.xor`).
 The contract is the confined walk `RowsRun` (`ClaimRunTls`), generic over the row closure (`RowSrc`: the bytes it reads, the memory that
 holds its inputs, its rows): `RsEnv` names the addresses of the claim closure's pointer chain, `RsInv` says memory holds them, the rows' and the
 slots' bytes are mapped and apart from every byte the closure reads and from each other; `rsEff` is a claim's effect: it writes its worker's slot
-(`slotV`) and its chunks' rows (`rowsOf`). No claim allocates. A claim stops (a stop entry) on a failed bounds check, which `RsInv`'s bounds rule
-out, or on a zero chunk size, which `RsInv` rules out too; the contract allows a stop all the same.
+(`slotV`) and its chunks' rows (`rowsOf`). No claim allocates and none stops: `RsInv` rules out a failed bounds check and a zero chunk size. So the
+contract's set of stops `Stp` is free, for a pool that allows some.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.RowsSums
@@ -309,11 +309,11 @@ def rsJob (E : RsEnv) (n : Nat) (vt : BitVec 64) (entry : Int64) : Job :=
   ⟨E.env, vt, tasks n, entry⟩
 
 /-- **A claim closure's contract**: the confined walk of every claim from the pool's `ClaimPre`, with one call of `__tls_get_addr`: from the job's
-invariant, the effect `rsEff`, or a stop entry. -/
+invariant, the effect `rsEff`, or a stop in `Stp`. -/
 def RowsRun [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (entry : Int64) (lc : Label) (E : RsEnv) (src : RowSrc) (n : Nat)
-    (vt cell : BitVec 64) : Prop :=
+    (vt cell : BitVec 64) (Stp : MachineState → Prop) : Prop :=
   ClaimRunTls rt S T tbs (rsJob E n vt entry) cell (RsInv E src lc T n) (RsJ E src lc T n) (rsEff E T src.row n) (ownW (slotV E T) (rowsOf E n))
-    (fun _ ↦ RsRd E src lc) (fun _ ↦ 1) AtStop
+    (fun _ ↦ RsRd E src lc) (fun _ ↦ 1) Stp
 
 end
 

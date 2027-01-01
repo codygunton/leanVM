@@ -9,6 +9,7 @@ public import ProverAsm.Contract.Commit.Equiv
 public import ProverAsm.Runtime.SegQuiet
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 import ProverAsm.Runtime.Bytes
 import ProverAsm.Runtime.Fragment
@@ -44,7 +45,7 @@ open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
 open ProverX64V3Clmul.Field.Inv (invStack)
 open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
 open ProverX64V3Clmul.Ntt.GatheredRun (layersWide lanesOf oct_in quad_in lone_in)
-open ProverAsm.Commit.X64.RunLayers.Wide (RunLayersLive RunLayersLivePre run_layers_live)
+open ProverAsm.Commit.X64.RunLayers.Wide (RunLayersLivePre run_layers_liveW)
 
 set_option Elab.async false
 
@@ -110,23 +111,13 @@ theorem ood_field (hP : CodePlaced commitCode) {k : Nat}
   exact Ood.ood_spec_placed hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hC hSw (Nat.le_max_left _ _)
     (Nat.le_max_right _ _) hS
 
-/-- **A run of a segment's steps is a run of the program**, from the contracts of the memory functions. -/
-theorem quiet_run {rt : Runtime} (hM : MemSpecs rt rt.budget) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
-    {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
-  induction h with
-  | done s h => exact .done _ h
-  | step s mid h _ ih =>
-    rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
-    · exact (memCall_step1 hM h).bindR fun s1 hm => ih s1 hm.1
-
 /-- `RunLayersPre` with `LayersMore` is the entry of the proved contract, the table's dimension the last layer. -/
 theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre rt S a m) (hM : LayersMore S a m) :
     ∃ ev tb, RunLayersLivePre S a.N ev tb a m := by
   obtain ⟨hdf, hal, hst, htab, htoff, -, ⟨ev, tb, hN, hNo, hNb⟩, hsi, hdx, hbuf, hbo, hlen, hpos, hsrc, hr9, h1, h2,
     h3, h4, hlive, hmap, -, -, ho, hf, hN63, hs⟩ := h
   exact ⟨ev, tb, {
-    df := hdf, align := hal, stack := hst, tables := htab, tablesOff := htoff, got := hM.got, gotOff := hM.gotOff,
+    df := hdf.call.df, align := hal, stack := hst, tables := htab, tablesOff := htoff, got := hM.got, gotOff := hM.gotOff,
     ntt := hN, nttOff := fun r hr => ⟨hNo r hr, hNb r hr⟩, rsi := hsi, rdx := hdx, buf := hbuf, bufOff := hbo,
     len := hlen, pos := hpos, src := hsrc, r9 := hr9, args := ⟨h1, h2, h3, h4⟩, live := hlive, argsMap := hmap,
     argsOff := hM.args, layers := ⟨ho, hf, Nat.le_refl _, hN63, hs⟩ }⟩
@@ -180,15 +171,14 @@ theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb ce
   obtain ⟨_, hp2⟩ := C.lone
   obtain ⟨_, hpt⟩ := C.twiddle
   obtain ⟨N0, rfl⟩ := Nat.exists_eq_add_of_le hS
-  have hL : RunLayersLive (1824 + N0) := run_layers_live (NL := 1600) hpl (oct_in hp0 hpt (Nat.le_refl _))
-    (quad_in hp1 hpt (by omega)) (lone_in hp2 hpt (by omega)) (by omega)
   rw [Nat.add_assoc]
   intro m ⟨h, hX⟩
   obtain ⟨ev, tb, hpre⟩ := livePre_of h hX
   -- the steps read the runtime's budget only: here the memory functions' stack
-  refine (quiet_run (rt := { rt with budget := S0 })
-    (MemSpecs.of_inv (rt := rt) (S := S0) (fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) (.of_contracts hC hcmp)) (hL a.N ev tb a { rt with budget := S0 }
-    (fun _ => True) (fun _ => True) m hpre (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
+  refine (quiet_runW (rt := { rt with budget := S0 })
+    (MemSpecs.of_inv (rt := rt) (S := S0) (fun σ d h => ⟨σ, d, h, fun _ hq => ⟨hq, rfl⟩⟩) (.of_contracts hC hcmp)) (run_layers_liveW (NL := 1600) (N0 := 1824 + N0) hpl (oct_in hp0 hpt (Nat.le_refl _))
+    (quad_in hp1 hpt (by omega)) (lone_in hp2 hpt (by omega)) (by omega) (rt := { rt with budget := S0 }) (Rd := fun _ => True) hpre (fun _ _ => trivial)
+    fun _ hq => hq) fun p b hp => ⟨(h.1.2 p b hp).1, fun hq => (h.1.2 p b hp).2 (hq.symm.imp_left ret_of_scratch)⟩).mono fun st h => ?_
   obtain ⟨hpc, hsp, hpost⟩ := h
   · obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers
     refine .inl ⟨hpc, hsp, fun r hr l hl => ?_, hpost.same, hpost.saved⟩

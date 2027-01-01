@@ -30,7 +30,7 @@ variable [Host]
 
 /-- `RandomStateSpec`'s precondition. -/
 def KeysCallPre (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m : MachineData) : Prop :=
-  m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S
+  CallRule m ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S
 
 /-- `RandomStateSpec`'s postcondition. -/
 def KeysCallPost (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m m' : MachineData) : Prop :=
