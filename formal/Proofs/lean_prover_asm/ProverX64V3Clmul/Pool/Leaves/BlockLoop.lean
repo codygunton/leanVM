@@ -5,11 +5,11 @@ public import ProverX64V3Clmul.Pool.Leaves.BlockSteps
 /-!
 # `build_leaves`' trampoline: a block, then the group's next
 
-- `block_body`: from a block's head, its steps to `m6` (the block done, `Pdone`), or a stop entry;
+- `block_body`: from a block's head, its steps to `m6` (the block done, `Pdone`), or a refused allocation;
 - `m6_step`: the task's end (the task's last chunk), the next chunk, or the next block;
 - `blocks_run`, `chunks_run`, `tasks_run`: the loops, by the blocks left, the chunks left and the
   tasks left;
-- `trampoline_run`: from the entry, the claim's end (`ClaimEnd`) or a stop entry.
+- `trampoline_run`: from the entry, the claim's end (`ClaimEnd`) or a refused allocation.
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -17,7 +17,6 @@ namespace ProverX64V3Clmul.Pool.Leaves
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.Sym.Lin ProverAsm.Runtime
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement.Bus.X64 (ProductsIntoSpec)
 open ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0
 
 public section
@@ -45,11 +44,11 @@ variable [Host] {k : Nat} {x : Ctx}
 theorem stepK {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState}
     (h : Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH A PA g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st)
+      (∃ g', At2 k x.m0 fsz x.Out NoH A PA g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st)
     (step : ∀ g' st', At2 k x.m0 fsz x.Out NoH A PA g' st' (rtRel x.σ0.own) → Eventually (step1 Host.exe) (fun st'' ↦
-      (∃ g'', At2 k x.m0 fsz x.Out NoH B PB g'' st'' (rtRel x.σ0.own) ∧ KeepCtx g' g'') ∨ AtStop st'') st') :
+      (∃ g'', At2 k x.m0 fsz x.Out NoH B PB g'' st'' (rtRel x.σ0.own) ∧ KeepCtx g' g'') ∨ AllocStop st'') st') :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st :=
+      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st :=
   h.bind fun st1 h1 ↦ match h1 with
     | .inl ⟨g1, hA1, hk1⟩ => (step g1 st1 hA1).mono fun _ h2 ↦ h2.imp (fun ⟨g2, hB, hk2⟩ ↦ ⟨g2, hB, hk1.trans hk2⟩) id
     | .inr hs => .done _ (.inr hs)
@@ -59,16 +58,16 @@ theorem stopless {B : Cut2} {PB : (Nat → BitVec 64) → MachineData → Prop} 
     {st : MachineState} (h : Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st :=
+      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st :=
   h.mono fun _ h ↦ .inl h
 
 /-- **A block's steps**: from its head, `fill`, the products, the paddings and the three copies,
-to `m6` with the block's chunk state, or a stop entry. -/
+to `m6` with the block's chunk state, or a refused allocation. -/
 theorem block_body (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64} {st : MachineState}
+    (hps : ProductsRet x.rt x.S') (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
   refine stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK
     (stepK (block_step hp hx hfs hA)
     fun _ _ h ↦ filled_step hp hx hps h)
@@ -234,16 +233,16 @@ theorem m6_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 /-! ## The loops -/
 
 /-- **A group's blocks**, from a block's head: the task's end, or the next chunk, the chunks left
-dropping, or a stop entry. -/
+dropping, or a refused allocation. -/
 theorem blocks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
+    (hps : ProductsRet x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, blocksLeft g < n →
       At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (fun st' ↦
         (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
         (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
           (g 28).toNat) ∨
-        AtStop st') st
+        AllocStop st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
     refine (block_body hp hx hfs hps hms hA).bind fun st1 h1 ↦ ?_
@@ -263,13 +262,13 @@ theorem blocks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
         · exact .inr (.inr hs)
     · exact .done _ (.inr (.inr hs))
 
-/-- **A task's chunks**, from a chunk's head: the task's end, or a stop entry. -/
+/-- **A task's chunks**, from a chunk's head: the task's end, or a refused allocation. -/
 theorem chunks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
+    (hps : ProductsRet x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat < n →
       At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (fun st' ↦
-        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨ AtStop st') st
+        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨ AllocStop st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
     refine (chunk_step hp hx hA).bind fun st1 h1 ↦ ?_
@@ -287,9 +286,9 @@ theorem chunks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
         · exact .done _ (.inr hs)
     · exact .done _ (.inr hs)
 
-/-- **The claim's tasks**, from the task loop's head: the claim's end, or a stop entry. -/
+/-- **The claim's tasks**, from the task loop's head: the claim's end, or a refused allocation. -/
 theorem tasks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
+    (hps : ProductsRet x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, x.stop - (g 22).toNat ≤ n →
       At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (ClaimEnd x) st
@@ -314,9 +313,9 @@ theorem tasks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
       · exact .done _ (.inr hs)
     · exact .done _ (.inr hs)
 
-/-- **The trampoline on a claim**: from its entry, the claim's end (`ClaimEnd`), or a stop entry. -/
+/-- **The trampoline on a claim**: from its entry, the claim's end (`ClaimEnd`), or a refused allocation. -/
 theorem trampoline_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
+    (hps : ProductsRet x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     Eventually (step1 Host.exe) (ClaimEnd x) ⟨x.m0, Host.addrOf (k + entry.i)⟩ :=
   (to_head hp hx).bind fun _ ⟨_, hA, _⟩ ↦ tasks_run hp hx hfs hps hms _ le_rfl hA
 

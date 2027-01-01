@@ -3,6 +3,7 @@ import ProverX64V3Clmul.Shim.P08.ExitHost
 import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 import ProverX64V3Clmul.Execute.ExecOnce.FaultNoBuild
 import ProverAsm.Runtime.X64.BuildStage
+import ProverAsm.Contract.Prove.LayoutStage
 import ProverAsm.Witness.X64.Tramp.Run.Stops
 import ProverAsm.Heavy
 
@@ -15,7 +16,7 @@ A text on each execution of Prove speaks of one execution `r` and of its places,
 - `Next`: from a place of `r` the next cut, or an end, inside the call. `Next.trans` joins two of them; `next_of_eventually` gives one from a run at the host with data at the return address;
 - `FrontEnd`: the named ends up to the end of the build (2656).
 
-`front_refused`: an execution that asks for no memory in vain, does not start the build and enters none of four functions has no such end. So a text with these ends says something of it.
+`front_refused`: an execution that asks for no memory in vain, does not start the build and enters none of five functions has no such end. So a text with these ends says something of it.
 -/
 
 namespace ProverAsm.Statement.EachRun
@@ -53,15 +54,17 @@ def Next (r : Nat → MachineState) (E : Nat → Prop) (i : Nat) (Cut : Nat → 
 
 /-- **The ends of `r` before the end of the build**, at its place `j`:
 
-- `memory`: inside `start`, `execute_with` or `layout_of`, `r` asked for memory, got none, and is at a handler for it;
+- `memory`: inside `start` or `execute_with`, `r` asked for memory, got none, and is at a handler for it;
 - `task`: inside a dispatch of `execute_with`, `r` is at such a handler. The request can be another thread's, and `r` is the states of one thread; that each such handler has a failed request as its cause is the open piece `CauseOfExecute`;
+- `layout`: a named stop of `layout_of` (at `kl`), for the run from the state of `r` at its call. The failed request is one of a possible run to the same state, as for the build. One of `layout_of`'s own 18 requests is named; for one inside a callee only the callee is;
 - `build`: a named stop of the build, for the run from the state of `r` at its start (118);
 - `processors`, `threads`: inside a setup of the thread pool, which never returns. Only in a call that found no pool;
 - `refused`, `silent`, `again`: a request for random bytes failed, has no answer, or is asked again for ever;
 - `status`: Prove returned with status 4, after a request for memory of `r` got none. -/
-inductive FrontEnd (b : ProverX64V3Clmul.Shim.Ctx) (cd ka kR : Nat) (e : BitVec 64) (r : Nat → MachineState) (j : Nat) : Prop
-  | memory {f : Label} {i : Nat} (call : f ∈ [ProverX64V3Clmul.Shim.startLabel, executeWithLabel, ProverAsm.Contract.Bus.Callees.layoutOfLabel]) (inside : Inside r f i j) (none : NoMemory r i j) (at_ : AtHandler (r j))
+inductive FrontEnd (b : ProverX64V3Clmul.Shim.Ctx) (cd ka kR kl : Nat) (e : BitVec 64) (r : Nat → MachineState) (j : Nat) : Prop
+  | memory {f : Label} {i : Nat} (call : f ∈ [ProverX64V3Clmul.Shim.startLabel, executeWithLabel]) (inside : Inside r f i j) (none : NoMemory r i j) (at_ : AtHandler (r j))
   | task {i d : Nat} (inside : Inside r executeWithLabel i j) (order : i ≤ d) (dispatch : Inside r drainLabel d j) (at_ : AtHandler (r j))
+  | layout {i : Nat} (order : i ≤ j) (call : (r i).pc = Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (stop : StageStop (layoutStage kl) (r i) (r j))
   | build {i : Nat} (order : i ≤ j) (start : (r i).pc = Host.addrOf (cd + 118)) (stop : StageStop (buildStage (ProverAsm.Witness.X64.Tramp.Run.runCalls kR) cd ka) (r i) (r j))
   | processors {i : Nat} (first : PoolUninit b.m0.dmem) (inside : Inside r topologyInitLabel i j) (never : Stays r i) (at_ : CountEnd e r i j)
   | threads {i : Nat} (first : PoolUninit b.m0.dmem) (inside : Inside r poolInitLabel i j) (never : Stays r i) (at_ : PoolInitEnd (r i) (r j)) (asked : AtAllocFailure (r j) → AtHandler (r j) ∧ NoMemory r i j)
@@ -70,7 +73,7 @@ inductive FrontEnd (b : ProverX64V3Clmul.Shim.Ctx) (cd ka kR : Nat) (e : BitVec 
   | again {i : Nat} {l : Label} (request : RandomRequest r i j l) (no : AskedAgain e r j l) (never : ∀ b, NotLeft r b)
   | status (back : BackFrom b.m0 (r j)) (four : ProverAsm.Statement.status (r j).data = 4) (none : NoMemory r 0 j)
 
-variable {b : ProverX64V3Clmul.Shim.Ctx} {cd ka kR : Nat} {e : BitVec 64} {r : Nat → MachineState} {E E' C C' : Nat → Prop} {i j : Nat}
+variable {b : ProverX64V3Clmul.Shim.Ctx} {cd ka kR kl : Nat} {e : BitVec 64} {r : Nat → MachineState} {E E' C C' : Nat → Prop} {i j : Nat}
 
 omit [Host] in
 /-- **From a cut on**: the next cut from each place of the first one. -/
@@ -101,11 +104,12 @@ theorem noMemory_from {i j : Nat} (h : NoMemory r i j) : NoMemory r 0 j := let �
 
 /-- **No end of the front**: the execution asks for no memory in vain, does not start the build, and enters none of the functions inside which an end can stand. -/
 theorem front_refused (start : ∀ i, (r i).pc ≠ Host.addrOf (cd + 118)) (mem : ∀ j, ¬ NoMemory r 0 j)
-    (off : ∀ i, ∀ f ∈ [drainLabel, topologyInitLabel, poolInitLabel, ProverAsm.Runtime.Hrk.hashmapRandomKeysLabel], (r i).pc ≠ Kraken.label! f) : ¬ FrontEnd b cd ka kR e r j := fun hE ↦ by
+    (off : ∀ i, ∀ f ∈ [ProverAsm.Contract.Bus.Callees.layoutOfLabel, drainLabel, topologyInitLabel, poolInitLabel, ProverAsm.Runtime.Hrk.hashmapRandomKeysLabel], (r i).pc ≠ Kraken.label! f) : ¬ FrontEnd b cd ka kR kl e r j := fun hE ↦ by
   have D : ∀ i, (r i).pc ≠ Kraken.label! ProverAsm.Runtime.Hrk.hashmapRandomKeysLabel := fun i ↦ off i _ (by simp)
   cases hE with
   | memory _ _ none _ => exact mem j (noMemory_from none)
   | task _ _ h _ => exact off _ _ (by simp) h.2.1
+  | layout _ h _ => exact off _ _ (by simp) h
   | build _ h _ => exact start _ h
   | processors _ h _ _ => exact off _ _ (by simp) h.2.1
   | threads _ h _ _ _ => exact off _ _ (by simp) h.2.1
