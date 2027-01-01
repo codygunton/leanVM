@@ -205,16 +205,23 @@ handle `t` with `Once` word `0`, the count `c + 2` (`c ≤ x0`), `DTORS ≠ 0`. 
 - `Start/Witness.lean`: `libCalls_all_exist` — ONE `LibCalls WLib` with `MemCalls ∧ TlsCalls ∧ StartCalls ∧
   AllocCalls ∧ OthersFenced`. `WLib`: blocks (one size, none in the hole), keys, owned bytes (none in the hole);
   `free` frees; the pthread calls and allocations return an error or nothing (`retSt`, `retG`).
-- BUILD: `Design/*`, `Lift`, `Site/MemCall`, `Site/Witness`, `Start/Witness`. NOT repaired (pool line,
-  `ThreadPool7`, told the new shape): `Atom`, `Drain/*`, `Pool/*`, `Site/Generic`, `Site/Replicate`, `Site/StepSums`.
+- BUILD: `Design/*`, `Lift`, `Site/MemCall`, `Site/Witness`, `Start/Witness`, `Start/Walks`.
+- ThreadsBreaker's Fourteenth read (and follow-up): clean after F1 (`Handed` allows `realloc` in place: `∀ n',
+  B g p n' → Old p`) and F2 (`OwnApart Th`; `DrainEnds` asks it of `ThreadsOwn L`, each thread's stack, TLS block
+  and `errno` word; `PoolLayout.errnoOff`, tied by `ThreadsAt` and `ErrnoCalls`, premises of `DrainEnds`). Plan owner approved (b54eea535c); lands on Cody's word. Lane B's
+  certificate covers `StartApart` (`ProverAsm/P03Rec/Library.lean`). `start_safe` must fix its own bytes the same way.
+- OWNERSHIP: `a-threads2` (`ThreadPool7`) owns `Lift`, `Atom`, `Drain/*`, `Pool/*`, `Site/*` (ported there; `AtomAt`
+  and `StepA` take a read set `Rd`); `a-thstart` keeps `Start/*` and the StartCalls/AllocCalls part of `Design`.
+  Merge `a-threads2` in before using its files.
 
-**Next:** one clean read by `ThreadsBreaker`, then Main; then the start's walks: the loop head
-`Closure0Closure1Closure12` 0..51. Directives: 11 `__tls_get_addr`; 12, 13 WORKER_ID and IN_TASK stores; 14, 21 the
-array's words `584`/`576(%r14)`; 16 `jae` to 252 (bounds panic); 24 CURRENT load; 26 `jbe` to 240 (`init_current`,
-243-246 rejoin); 27 `lock incq -16(%rax)`; 28 `jle` to 282 (`ud2`); 31 Once word `8(%r13)`; 33 `jne` to 247
-(`OnceLock::initialize`, `jmp` 34); 39 `lock decq (%rdi)`; 40 `jne`; 41 `drop_slow`; 48, 49 GOT loads; 51 the end.
-`sym_walk` (as `Pool/Walks.lean`) with cuts `[11, 27, 39, 41, 51, 240, 247, 252, 282]`, a 128-byte frame with RSP at
-120. `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
+**Done of the walks:** `Start/Walks.lean`, the loop head 0..51 (directive 0 the label, 1-7 the pushes and `subq`; so
+directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIER`): `sHead` 0→11, `sArr` 14→24/252
+(the pool's words read only), `sCur` 25→27/240, `sInc` 28→31/282, `sOnce` 32→247/39/48, `sDec` 40→41/48, `sDrop`
+42→48, `sGot` 50→51; cuts `[11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]`, the frame 128 bytes.
+
+**Next:** the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
+(`Once`), 48, 49 (GOT, as `Drain/Walks.lean`'s labels) and the `__tls_get_addr` call (11, `TlsCalls`); the cold
+paths; then `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
 (`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`) are on main (8d7d7e23a5), merged here; the call_once shim (240702) and
 the hooks closure (`Closure0Closure1Closure0`). Then `start_safe` (a `StepAt` variant whose library steps depend on
 `g`: keys live, through `Lg`), then the real-run check (recursion: 8 threads).

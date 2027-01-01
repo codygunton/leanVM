@@ -286,6 +286,19 @@ def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineSta
       st.data st' →
       P st'
 
+/-- `__errno_location` as one step of a thread whose block is at `tb`: it returns `tb + off`, memory as it was.
+glibc's `errno` is a thread-local of the C library, at a fixed offset (`@TPOFF`) from the thread pointer, and the
+program's block of thread-local storage is at a fixed offset from it too (both static TLS, variant II), so the word
+is at a fixed distance `off` from `tb`. -/
+def ErrnoCall [Kraken.Labels] (off tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) : Prop :=
+  st.pc = Kraken.label! "__errno_location" ∧
+    ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + off ∧ m'.dmem = m.dmem) st.data st' → P st'
+
+/-- `Call` is `ErrnoCall off` at `__errno_location`'s entry, the library's state unchanged (trusted): `off` is the
+real distance from a thread's block to its `errno` word. -/
+def ErrnoCalls [Kraken.Labels] {G : Type} (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∀ tb g st P, st.pc = Kraken.label! "__errno_location" → (C.call tb g st P ↔ ErrnoCall off tb st (P g))
+
 /-- `Call` is `TlsCall` at `__tls_get_addr`'s entry, the library's state unchanged. -/
 def TlsCalls [Kraken.Labels] {G : Type} (C : LibCalls G) : Prop :=
   ∀ tb g st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb g st P ↔ TlsCall tb st (P g))
@@ -534,8 +547,9 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
-  /-- Each thread's `errno` word (4 bytes, in the C library's block of thread-local storage). -/
-  errno : Nat → BitVec 64
+  /-- The distance from a thread's block of thread-local storage to its `errno` word (4 bytes, a thread-local of the
+  C library): what `__errno_location` adds to the thread's block (`ErrnoCalls`). -/
+  errnoOff : BitVec 64
   /-- The statics and GOT slots that the pool's threads read or write while idle or starting: `syscall`'s and
   `__errno_location`'s GOT slots (233800, 233801), `pthread_setspecific`'s (233890), `ThreadId::new::COUNTER`
   (233875), std's `DTORS` (233886): `TCB-runtime.md`'s `threadSyms` and `startStatics`. -/
@@ -585,9 +599,19 @@ def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g
 
 omit [Host] in
 /-- **The threads' own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
-storage and its `errno` word. `DrainEnds` asks `OwnApart` of exactly these. -/
+storage and its `errno` word, `L.errnoOff` from that block. `DrainEnds` asks `OwnApart` of exactly these, and ties
+each to the real threads (`ThreadsAt`, `ErrnoCalls`). -/
 def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
-  ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.errno i) 4 q
+  ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+    InRange ((L.tls i).1 + L.errnoOff) 4 q
+
+/-- **The layout is the threads'**: in every state reachable from `S0`, thread `i` is one of `L`'s `T` threads and
+its block of thread-local storage is at `L`'s (`Thr.tb`, which its `__tls_get_addr` returns); and each thread of
+`S0` stands in its stack (RSP and the return address inside `L.stack i`). -/
+def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
+  (∀ S, Reach (arch lib Call Spawn) S0 S → ∀ i t, S.thr i = some t → i < L.T ∧ t.tb = (L.tls i).1) ∧
+    ∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
+      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
@@ -596,11 +620,13 @@ entry is NO end, for any thread, so a job whose claims can panic does not meet i
 `out` for the FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
 threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
-holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`): the shape fixes
-them, so no use of it can choose fewer. -/
+holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
+them, so no use of it can choose fewer; and `L` is tied to the real threads: each thread's block is `L`'s
+(`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
+word is where its `__errno_location` says (`ErrnoCalls Call L.errnoOff`). -/
 def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64) (Post : DataMem → Prop)
     (A : List Int64) : Prop :=
-  OwnApart Call (ThreadsOwn L) →
+  ThreadsAt lib Call Spawn L S0 → ErrnoCalls Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
