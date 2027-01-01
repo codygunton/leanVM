@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.LibcWitness.DrainStep
 public import ProverAsm.Runtime.X64.MaskedHost
 public import ProverAsm.Runtime.LibcWitness.TwoSite
 public import ProverAsm.Runtime.LibcWitness.MallocStep
+public import ProverAsm.Runtime.LibcWitness.Pinned.Lib
 
 /-!
 # An experiment: the abstract `drain` has an answer
@@ -11,12 +12,13 @@ public import ProverAsm.Runtime.LibcWitness.MallocStep
 `DrainOutAt` (`DrainStep.lean`) is an assumption on the answers of an abstract step. Here:
 
 - `two_outs`: an answer cannot be at two ends `out` of the wait. So `out` must be a function `Out` of the call's return address.
-- `answer_exists`: with that, and with the site's premises shown on a host `Hm out` whose run cannot go on from `out` or from a stop entry, there is a library beside the program that
-  meets the contract for ALL numbers of workers, jobs and ghost states at once, and each of its calls has an answer. The answer is the end of the run of the model's `drain` on one thread.
+- `answer_exists`: with that, and if the run of the program with the library's `drain` ends at `out` and at the labels `ls`, there is a library beside the program that meets the contract for ALL numbers of
+  workers, jobs and ghost states at once, and each of its calls has an answer. The answer is the end of the run of the model's `drain` on one thread.
 -/
 
 namespace ProverAsm.Runtime.DrainStep
 
+open ProverX64V3Clmul.Isa
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.LibStep ProverAsm.Runtime ProverAsm.Runtime.LocalJob ProverAsm.Runtime.LibcWitness
 
 public section
@@ -31,7 +33,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {lt lo lp : Option String}
+variable [Host] {eo : Executable} {k : Nat} {lt lo lp : Option String}
 
 /-- `drain_spec` from the call that the site has reached. -/
 theorem drain_from_opens (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
@@ -40,7 +42,7 @@ theorem drain_from_opens (hp : NativeRustcX64.Placed (libcOf { topology := lt, o
     ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
     (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-      DrainPrem (wrt B) S cell dtpoff T job c σ tbs lines Post slot out priv J I stop μ wp o m → ∀ st0, Opens S T wp priv o m J st0 → Eventually (step1 Host.exe) (DrainDone Post out I stop m) st0 := by
+      DrainPrem eo Host.exe ‹Host› (wrt B) S cell dtpoff T job c σ tbs lines Post slot out priv J I stop μ wp o m → ∀ st0, Opens S T wp priv o m J st0 → Eventually (step1 Host.exe) (DrainDone Post out I stop m) st0 := by
   rintro T job c σ tbs lines Post slot out priv J I stop μ wp o m ⟨hpre, hce, hrt, htls, -, hoff, P, -, hen, hex, hqo, hq, -, hsafe⟩ st0 hop
   obtain rfl : BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8) = wp := by
     rw [P.array.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -179,86 +181,118 @@ theorem drain_from_opens (hp : NativeRustcX64.Placed (libcOf { topology := lt, o
 
 end
 
-/-- **Each call has an answer that meets the contract for all dispatches it can belong to**, if the host `Hm out` runs each dispatch from its call to its end. -/
-theorem answer_exists {Hm : Int64 → Host} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hrun : ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
-    (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-      @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → ∀ st, @Opens (Hm out) S T wp priv o m J st →
-        Eventually (step1 (@Host.exe (Hm out))) (DrainDone Post out I stop m) st) (st : MachineState) : ∃ t, DrainAns Hm Out rt S cell off st t := by
-  have hd : ∀ {H : Host} {out : Int64} {Post : Ghost → DataMem → Prop} {I stop : MachineState → Prop} {m : MachineData}, Ends H out stop →
-      ∀ u, DrainDone Post out I stop m u → Dead H u := fun h u hu ↦ h u (hu.imp id And.left)
+/-- **Each call has an answer that meets the contract for all dispatches it can belong to**: `Hm out` is the program with the library's `drain`, its run ends at `out` and at `ls`, and it runs each dispatch from its call
+to its end. -/
+theorem answer_exists [K : Host] {Hm : Int64 → Host} {ls : List Label} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hu : ∀ out, Under (Hm out) (K.haltAt ls out))
+    (hv : ∀ out, Serves K (Hm out) (EndsAt ls out)) (hz : ∀ a u, EndsAt ls (Out a) u.pc → Dead (Hm (Out a)) u)
+    (hrun : ∀ (a : Int64) (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
+    (Post : Ghost → DataMem → Prop) (slot priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
+      @DrainPrem (@instLabelsOfHost (Hm (Out a))) (@Host.exe K) (@Host.exe (Hm (Out a))) (Hm (Out a)) rt S cell off T job c σ tbs lines Post slot (Out a) priv J I stop μ wp o m →
+      ∀ st, @Opens (Hm (Out a)) S T wp priv o m J st → Eventually (step1 (@Host.exe (Hm (Out a)))) (DrainDone Post (Out a) I stop m) st) (st : MachineState) : ∃ t, DrainAns ls Out rt S cell off st t := by
+  have hd : ∀ {Post : Ghost → DataMem → Prop} {I stop : MachineState → Prop} {m : MachineData}, SiteEnds ls (Out (retOf st.data)) I stop m →
+      ∀ u, DrainDone Post (Out (retOf st.data)) I stop m u → Dead (Hm (Out (retOf st.data))) u := fun h u hu ↦ hz _ u (hu.elim (fun hs ↦ .inr (h.1 u hs)) fun h ↦ .inl h.1)
+  have key : ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
+      (Post : Ghost → DataMem → Prop) (slot priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
+      DrainPrem Host.exe Host.exe (K.haltAt ls (Out (retOf st.data))) rt S cell off T job c σ tbs lines Post slot (Out (retOf st.data)) priv J I stop μ wp o m → SiteEnds ls (Out (retOf st.data)) I stop m →
+      Opens S T wp priv o m J st → Eventually (step1 (@Host.exe (Hm (Out (retOf st.data))))) (DrainDone Post (Out (retOf st.data)) I stop m) st := by
+    intro T job c σ tbs lines Post slot priv J I stop μ wp o m hp he hop
+    have V := hv (Out (retOf st.data))
+    have hp' : DrainPrem (@Host.exe K) (@Host.exe (Hm (Out (retOf st.data)))) (Hm (Out (retOf st.data))) rt S cell off T job c σ tbs lines Post slot (Out (retOf st.data)) priv J I stop μ wp o m := by
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, hq, hs, hsafe⟩ := hp
+      exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, hq.of_steps he.2 V.step V.one V.atomic, hs, fun stk mem P ↦ ⟨(hsafe stk mem P).1, by
+        obtain ⟨-, X, Inv, fp, h⟩ := hsafe stk mem P
+        exact ⟨X, Inv, fp, @Safe.under _ (Hm (Out (retOf st.data))) (hu _) _ _ _ _ _ h⟩⟩⟩
+    have h := hrun (retOf st.data) T job c σ tbs lines Post slot priv J I stop μ wp o m
+    rw [V.labels] at h
+    exact h hp' st (@Opens.mk (Hm (Out (retOf st.data))) S T wp priv o m J st hop.j (by rw [V.labels]; exact hop.pc) hop.rsp hop.rdi hop.kept hop.entry hop.same)
   by_cases hex : ∃ Z : MachineState → Prop, (∀ u, Z u → Dead (Hm (Out (retOf st.data))) u) ∧ Eventually (step1 (@Host.exe (Hm (Out (retOf st.data))))) Z st
   · obtain ⟨Z, hZ, h⟩ := hex
     obtain ⟨t, ht⟩ := one_end hZ h
     refine ⟨t, fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop ↦ ?_⟩
-    have hr := hrun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp st hop
     subst ho
-    exact ht _ (hd he) hr
+    exact ht _ (hd he) (key _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp he hop)
   · refine ⟨st, fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop ↦ ?_⟩
-    have hr := hrun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp st hop
     subst ho
-    exact absurd ⟨_, hd he, hr⟩ hex
+    exact absurd ⟨_, hd he, key _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp he hop⟩ hex
 
 /-- **The contract of the abstract `drain` can be met** beside each program `K` with no code at `drain`'s entry. -/
-theorem lib_exists [K : Host] {Hm : Int64 → Host} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64}
+theorem lib_exists [K : Host] {ls : List Label} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hoff : ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → Host.addrOf k = Kraken.label! drainLabel → IsData d)
-    (hl : ∀ out, @Kraken.label! (@instLabelsOfHost (Hm out)) drainLabel = Kraken.label! drainLabel)
-    (h : ∀ st, ∃ t, DrainAns Hm Out rt S cell off st t) : ∃ L : Lib, DrainOutAt L Hm Out rt S cell off :=
-  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns Hm Out rt S cell off, live := fun s _ _ ↦ h s, off := hoff },
-    fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he _ ho hop ↦ ⟨(@Opens.pc (Hm out) _ _ _ _ _ _ _ _ hop).trans (hl out), fun _ ht ↦ ht T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop⟩⟩
+    (h : ∀ st, ∃ t, DrainAns ls Out rt S cell off st t) : ∃ L : Lib, DrainOutAt L ls Out rt S cell off :=
+  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns ls Out rt S cell off, live := fun s _ _ ↦ h s, off := hoff },
+    fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he _ ho hop ↦ ⟨hop.pc, fun _ ht ↦ ht T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop⟩⟩
 
-/-! ## Two workers -/
+end
+
+public section
 
 section
-attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+variable [M : Host] {kl kc ks ko B : Nat} {lt lo lp : Option String}
 
-open ProverAsm.Runtime.LibcWitness.Two
+/-- A function's label in the library is at the address of the code after it. -/
+theorem lib_label {N : Names} {j : Nat} {l : Label} {i : Instr} (hp : NativeRustcX64.Placed (libcOf N) kl) (h : (libcOf N)[j]? = some (.label l)) (h' : (libcOf N)[j + 1]? = some (.instr i)) :
+    kl + (j + 1) < kl + (libcOf N).length ∧ 0 < Host.layout.size (kl + (j + 1)) ∧ Host.addrOf (kl + (j + 1)) = Kraken.label! l := by
+  have hl := (List.getElem?_eq_some_iff.1 h').1
+  have g : ∀ {j d}, (libcOf N)[j]? = some d → Host.prog[kl + j]? = some d := fun {j d} h ↦
+    (List.isInfixAt_iff_getElem?.1 hp.1 j (List.getElem?_eq_some_iff.1 h).1).trans ((List.getElem?_eq_getElem _).symm.trans h)
+  refine ⟨by omega, instr_size_pos (g h'), ?_⟩
+  rw [hp.label h, ← Nat.add_assoc, Host.addrOf_succ (g h)]
+  have : Host.layout.size (kl + j) = 0 := by
+    unfold Kraken.Layout.size
+    rw [g h]
+  rw [this]
+  exact Int64.add_zero _
 
-/-- Nothing runs after the site's wait. -/
-theorem two_dead (u : MachineState) (h : u.pc = sa 15) : Dead host u := by
-  intro Q hQ
-  have hd : Host.prog[siteAt + 15]? = some (.instr (.regular .W64 .W64 .ud2)) := site_at (by decide) rfl
-  have hz : 0 < Host.layout.size (siteAt + 15) := host_size _ _ hd
-  obtain ⟨d, pc⟩ := u
-  dsimp only at h
-  subst h
-  rw [step_at hd hz] at hQ
-  exact hQ.elim
-
-/-- **The contract has an answer that is not empty, `T = 2`**: from the setup of the pool the witness's site reaches its call of `drain`, worker `1` not yet started. There the step has an
-answer that meets the contract for each dispatch which that call can be, and this one is among them: the job's words are in place in it. -/
-theorem two_answer : ∃ (_ : End) (st : MachineState) (t : MachineState), Opens 512 2 wE (fun _ ↦ False) ⟨o, sa 7⟩ m (SiteJ pE m) st ∧
-    DrainAns (fun _ ↦ host) (fun _ ↦ sa 15) (wrt 64) 512 widCell 0 st t ∧ DrainDone (fun γ d ↦ Done γ.rt d) (sa 15) (SiteI pE m) (fun _ ↦ False) m t := by
-  obtain ⟨_, E, -⟩ := run_live setup_site
-  obtain ⟨k, hp⟩ := host_libc
-  obtain ⟨_, hL⟩ := host_lib 64
-  have hpr : DrainPrem (wrt 64) 512 widCell 0 2 job 0 σ2 tbE lines (fun γ d ↦ Done γ.rt d) (fun _ ↦ False) (sa 15) (fun _ ↦ False) (SiteJ pE m) (SiteI pE m)
-      (fun _ ↦ False) siteμ wE ⟨o, sa 7⟩ m := by
-    refine ⟨drainPre2, rfl, rtM, tls2, cellsGot2, fun p hp ↦ ?_, there2, ⟨by decide, by decide⟩, w_entry, w_exited, open2, wait2,
-      ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩, fun stk mem hP ↦ ?_⟩
-    · have := scrRet hp
-      exact offRt (fun h ↦ by have := own2 h; omega) (by omega) (by omega)
-    · let _ : Plc := ⟨stk, mem, hP⟩
-      refine ⟨fun q hq ↦ (hq.elim id id).elim, _, GInv, gfp, Safe.post_mono (D := D) pair_safe fun γ M h j _ d hd σ' d' hl ↦ ⟨hl.rt, fun σ'' d'' hl' ↦ ?_⟩⟩
-      exact post_after h hd (hl.trans hl')
-  obtain ⟨st, hst⟩ := run_live (open_run hL.futexWake drainPre2.1 rtM there2 (fun _ h ↦ h.elim) open2)
-  obtain ⟨t, ht⟩ := answer_exists (Hm := fun _ ↦ host) (Out := fun _ ↦ sa 15) (rt := wrt 64) (S := 512) (off := 0) (cell := widCell) (drain_from_opens hp libc_flags hL) st
-  exact ⟨E, st, t, hst, ht, ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpr (fun u hu ↦ two_dead u (hu.resolve_left id)) rfl hst⟩
-
-/-- **The library itself**: beside the witness's program with data in the place of the model library there is an abstract library that meets `drain`'s contract for that site, for each number
-of workers, each job and each state of the runtime. -/
-theorem two_library : ∃ k, ∃ L : @Lib (host.mask (MallocStep.Body k libc.length)),
-    @DrainOutAt (host.mask (MallocStep.Body k libc.length)) L (fun _ ↦ host) (fun _ ↦ sa 15) (wrt 64) 512 widCell 0 := by
-  obtain ⟨k, hp⟩ := host_libc
-  obtain ⟨_, hL⟩ := host_lib 64
-  have e : @Kraken.label! (@instLabelsOfHost (host.mask (MallocStep.Body k libc.length))) drainLabel = Kraken.label! drainLabel := by
-    rw [show @instLabelsOfHost (host.mask (MallocStep.Body k libc.length)) = @instLabelsOfHost host from mask_labels]
-  refine ⟨k, @lib_exists (host.mask (MallocStep.Body k libc.length)) (fun _ ↦ host) (fun _ ↦ sa 15) (wrt 64) 512 0 widCell (fun i d hd hz ha ↦ ?_) (fun _ ↦ e.symm)
-    (answer_exists (drain_from_opens hp libc_flags hL))⟩
-  refine MallocStep.off_body (M := host) i d hd hz ?_
-  rw [ha, e]
-  exact MallocStep.label_entry hp (in_libc (N := pinned) (i := 51) (b := .label drainLabel :: _) rfl).cons.1 (in_libc (N := pinned) (i := 51) (b := .label drainLabel :: _) rfl).cons.2.cons.1
+/-- **One library beside the program, with `drain`'s contract for the site that ends at `out` and the futex wake's.** `M` is the program with the model library's code, also where `out` holds data. The library stands beside
+`M` with data in that code's place. Each call of `drain` has an answer, and each other call that does not return into the library. -/
+theorem site_library (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) kl) (hdf : DfKept) (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {out : Int64}
+    (hpo : @NativeRustcX64.Placed (M.haltAt [] out) (libcOf { topology := lt, once := lo, pool := lp }) kl)
+    (hc : @NativeRustcX64.Placed (M.haltAt [] out) Common.Memcpy.code kc) (hs : @NativeRustcX64.Placed (M.haltAt [] out) Common.Memset.code ks) (ho : @NativeRustcX64.Placed (M.haltAt [] out) OnceCall.code ko)
+    {S off : Nat} {cell : BitVec 64} : ∃ L : @Lib (M.mask (MallocStep.Body kl (libcOf { topology := lt, once := lo, pool := lp }).length)),
+      @DrainOutAt (M.mask (MallocStep.Body kl (libcOf { topology := lt, once := lo, pool := lp }).length)) L [] (fun _ ↦ out) (wrt B) S cell off ∧
+      (∀ S', @WakeL (M.mask (MallocStep.Body kl (libcOf { topology := lt, once := lo, pool := lp }).length)) L S') ∧
+      ∀ s, L.entry s.pc → s.pc = Kraken.label! drainLabel ∨ ¬ L.entry (retOf s.data) → ∃ t, L.ans s t := by
+  set N : Names := { topology := lt, once := lo, pool := lp } with hN
+  set n := (libcOf N).length with hn
+  have e : @instLabelsOfHost (M.mask (MallocStep.Body kl n)) = @instLabelsOfHost M := mask_inst
+  have hd := lib_label hp (in_libc (N := N) (i := 51) rfl).cons.1 (in_libc (N := N) (i := 51) rfl).cons.2.cons.1
+  have hw := lib_label hp (in_libc (N := N) (i := 16) rfl).cons.1 (in_libc (N := N) (i := 16) rfl).cons.2.cons.1
+  have hdE : MallocStep.Entry M kl n (Kraken.label! drainLabel) := ⟨_, ⟨Nat.le_add_right _ _, hd.1⟩, hd.2⟩
+  have hwE : MallocStep.Entry M kl n (Kraken.label! "syscall") := ⟨_, ⟨Nat.le_add_right _ _, hw.1⟩, hw.2⟩
+  have hne : Kraken.label! "syscall" ≠ Kraken.label! drainLabel := fun h ↦ by
+    have := addr_unique hw.2.1 hd.2.1 (hw.2.2.trans (h.trans hd.2.2.symm))
+    exact absurd (Nat.add_left_cancel this) (by decide +kernel)
+  have hA := @answer_exists (M.mask (MallocStep.Body kl n)) (fun out ↦ M.haltAt [] out) [] (fun _ ↦ out) (wrt B) S off cell (fun _ ↦ halt_under) (fun _ ↦ serves_halt mask_under)
+    (fun _ u h ↦ halt_dead (.inl (h.resolve_right fun ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil)))
+    fun _ T job c σ tbs lines Post slot priv ↦ @drain_from_opens (M.haltAt [] out) _ kl lt lo lp hpo hno B S cell off _ (@lib_pinned (M.haltAt [] out) kl kc ks ko B N hpo hno hc hs ho) T job c σ tbs lines Post slot _ priv
+  let ans (s t : MachineState) : Prop := if s.pc = Kraken.label! drainLabel then @DrainAns (M.mask (MallocStep.Body kl n)) [] (fun _ ↦ out) (wrt B) S cell off s t
+    else ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe (MallocStep.back M kl n s))) (fun u ↦ Back s u ∧ Q u) s → Q t
+  have hans : ∀ s, MallocStep.Entry M kl n s.pc → s.pc = Kraken.label! drainLabel ∨ ¬ MallocStep.Entry M kl n (retOf s.data) → ∃ t, ans s t := fun s _ h ↦ by
+    by_cases hs : s.pc = Kraken.label! drainLabel
+    · exact (hA s).imp fun t ht ↦ by unfold ans; rw [ite_eq_left hs]; exact ht
+    · exact (one_answer (MallocStep.back_dead s (h.resolve_left hs))).imp fun t ht ↦ by unfold ans; rw [ite_eq_right hs]; exact ht
+  refine ⟨@HostLib.mk _ _ (MallocStep.Entry M kl n) ans (fun s h h' ↦ hans s h (.inr h')) MallocStep.off_body, ?_, fun S' ↦ ?_, hans⟩
+  · intro T job c σ tbs lines Post slot out' priv J I stop μ wp o m hpr he st ho hop
+    have hpc : st.pc = Kraken.label! drainLabel := by
+      have := @Opens.pc (M.mask (MallocStep.Body kl n)) _ _ _ _ _ _ _ _ hop
+      rw [e] at this
+      exact this
+    refine ⟨by show MallocStep.Entry M kl n st.pc; rw [hpc]; exact hdE, fun t ht ↦ ?_⟩
+    have ht : ans st t := ht
+    unfold ans at ht
+    rw [ite_eq_left hpc] at ht
+    exact ht T job c σ tbs lines Post slot out' priv J I stop μ wp o m hpr he ho hop
+  · unfold WakeL
+    rw [e]
+    intro m hm
+    refine .step _ _ (.inl ⟨hwE, fun t ht ↦ ?_⟩) fun _ h ↦ .done _ h
+    have ht : ans ⟨m, Kraken.label! "syscall"⟩ t := ht
+    unfold ans at ht
+    rw [ite_eq_right hne] at ht
+    have h : @FutexWakeSpec (MallocStep.back M kl n ⟨m, Kraken.label! "syscall"⟩) S' := @futexWake_spec (MallocStep.back M kl n ⟨m, Kraken.label! "syscall"⟩) _ _ _ (MallocStep.back_placed hp _) hdf.mask
+    unfold FutexWakeSpec at h
+    rw [show @instLabelsOfHost (MallocStep.back M kl n ⟨m, Kraken.label! "syscall"⟩) = @instLabelsOfHost M from mask_labels] at h
+    exact ht _ (eventually_weaken _ _ _ _ (fun _ h ↦ ⟨⟨h.1, h.2.1⟩, h⟩) (h m hm))
 
 end
 
@@ -266,6 +300,6 @@ end
 
 end ProverAsm.Runtime.DrainStep
 
-#guard_axioms ProverAsm.Runtime.DrainStep.two_answer
+#guard_axioms ProverAsm.Runtime.DrainStep.site_library
+#guard_axioms ProverAsm.Runtime.DrainStep.drain_from_opens
 #guard_axioms ProverAsm.Runtime.DrainStep.lib_exists
-#guard_axioms ProverAsm.Runtime.DrainStep.two_library

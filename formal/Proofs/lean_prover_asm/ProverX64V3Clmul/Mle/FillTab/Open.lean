@@ -2,8 +2,6 @@ module
 
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Heavy
-public import ProverAsm.Runtime.X64.MaskedHost
-import ProverAsm.Witness.ImageSplit
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
 
 /-!
@@ -33,13 +31,6 @@ end
 public section
 
 theorem open_check : check openCert openFin code openHead 60 189 (openSt .r14 [] openCert) = true := by decide +kernel
-
-/-- The instruction at the end of the wait, after its label (220). -/
-theorem out_instr : (match code[220]?, code[221]? with | some (.label _), some (.instr _) => true | _, _ => false) = true := by decide +kernel
-
-/-- The window does not come to the end of the wait (221): the check passes with data there. -/
-theorem open_check_halt (n : Nat) : check openCert openFin (code.set 221 (dataOf n)) openHead 60 189 (openSt .r14 [] openCert) = true :=
-  congrFun (show (fun n ↦ check openCert openFin (code.set 221 (dataOf n)) openHead 60 189 (openSt .r14 [] openCert)) = fun _ ↦ true from by kernel_rfl) n
 
 theorem open_fixed : openFin.fixed openCert = true := by decide +kernel
 

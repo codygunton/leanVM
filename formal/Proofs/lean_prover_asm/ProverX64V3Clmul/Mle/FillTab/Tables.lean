@@ -106,6 +106,11 @@ theorem ne_zero_of_cond {a : BitVec 64}
   subst ha
   simp [CmpOp.apply] at h
 
+theorem zero_of_cond {a : BitVec 64}
+    (h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 a a) (BitVec.ofNat 64 0) = true) : a = 0 := by
+  rw [and64_self_apply] at h
+  simpa [CmpOp.apply] using h
+
 /-- `n - 10`, for `10 ≤ n`. -/
 theorem nHi_apply {n : Nat} (h : 10 ≤ n) (hn : n < 2 ^ 64) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551606) (BitVec.ofNat 64 n) =
@@ -277,13 +282,27 @@ public section
 variable [Host] {k kf : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
-/-- **`low` filled**: from `malloc` for `low`, `handle_error` (a stop) or `AtFilled`. -/
-theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hmal : MallocSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0)
+/-- `malloc` of `n` bytes from `rt` to `rt'`, with a null answer only if `F` holds. -/
+@[expose] def MallocR (rt rt' : Runtime) (F : Prop) (Sc n : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m ∧ (reg m .rdi).toNat = n)
+    fun m m' ↦ (∃ σ', Allocated rt' Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false ∧ (reg m' .rax = 0 → F)
+
+theorem mallocR (h : MallocSpec rt Sc) (n : Nat) : MallocR rt rt True Sc n := fun σ m hm ↦ (h σ m ⟨hm.1, hm.2.1, hm.2.2.1⟩).mono fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, fun _ ↦ trivial⟩
+
+/-- The run's state for a runtime that asks less. -/
+theorem Mid.weak {rt' : Runtime} (hW : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) {linesc : Nat → BitVec 64 × Nat} {σc : RtState} {m : MachineData} (h : Mid rt S σ X lines r m0 σc linesc m) :
+    Mid rt' S σ X lines r m0 σc linesc m := { h with frame := ⟨h.frame.1, hW _ _ h.frame.2.1, h.frame.2.2⟩ }
+
+theorem FillTabPre.weak {rt' : Runtime} (hW : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) (h : FillTabPre rt S Sc σ X lines r m0) : FillTabPre rt' S Sc σ X lines r m0 :=
+  { h with rt := ⟨h.rt.1, hW _ _ h.rt.2.1, h.rt.2.2⟩ }
+
+/-- **`low` filled**, for any goal `G`: from `malloc` for `low`, `handle_error` (a stop) or `AtFilled`. -/
+theorem low_specR {G : MachineState → Prop} {rt' : Runtime} {F : Prop} (hW : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) (hG : F → ∀ st, AllocStopIf (FewThreads X.T) st → G st) (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hmal : MallocR rt rt' F Sc 24576) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (h : AtLow k r m0 st)
-    (cont : ∀ st σc lo, AtFilled k rt S σ X lines r m0 σc lo st →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    (cont : ∀ st σc lo, AtFilled k rt' S σ X lines r m0 σc lo st →
+      Eventually (step1 Host.exe) G st) :
+    Eventually (step1 Host.exe) G st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -292,12 +311,14 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
   have hn16 := h.n16
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   have hmid0 := Mid.start hpre h.kept h.same h.saves
-  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, by rw [h.rdi]; decide, (by call_rule h.df)⟩)
-    fun st1 ⟨hpc1, hrsp1, ⟨σ1, hal⟩, hdf1⟩ ↦ ?_
+  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, by rw [h.rdi]; decide, (by call_rule h.df), by rw [h.rdi]; decide⟩)
+    fun st1 ⟨hpc1, hrsp1, ⟨σ1, hal⟩, hdf1, hnull⟩ ↦ ?_
+  have hmid0 := hmid0.weak hW
+  replace hpre := hpre.weak hW
   have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1.live := fun i hi hpos ↦ by
     have := (hpre.disp.tls i hi).2.1 hpos
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
-  have hmid1 : Mid rt S σ X lines r m0 σ1 lines st1.data :=
+  have hmid1 : Mid rt' S σ X lines r m0 σ1 lines st1.data :=
     hmid0.call hpre h.rsp hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
       rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
   have hrsp1' : rspOf st1.data = fb m0 + 8#64 := by rw [hrsp1, h.rsp]
@@ -306,7 +327,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
   refine fr_then hp wLow (by rw [hpc1, h.ret]) hrsp1' (hmid1.fb_mapped hpre) hFnw (fun _ ↦ 0)
     (Host.addrOf (k + 44)).toBitVec (by simp [AllOf, Stop.RetOk]) ⟨fun st2 h2 hk12 hu12 ↦ ?_, fun st2 h2 hk12 hu12 ↦ ?_, trivial⟩
   · -- `malloc` failed: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h2
+    obtain ⟨hm, hz, hpc⟩ := h2
     have hr : reg st2.data .rsp - 8#64 = fb m0 := by
       show st2.data.regs.get64 .rsp - 8#64 = fb m0
       rw [hm.regs _ _ lowFacts.2.2.2.2.2.2.2.2.2.2]
@@ -320,7 +341,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         (by rw [hfb]; omega)
     rw [← hr] at hmap
     exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) hpc hmap
-      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h.to_if
+      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ hG (hnull (zero_of_cond hz.1)) st h.to_if
   · -- `low` handed out: `fill_eq_doubling(r, 10, low, 1024)`.
     obtain ⟨hm, hc, hpc, hret2⟩ := h2
     set env := Env.ofMachine st1.data [(fb m0, 248)] (fun _ ↦ 0) (Host.addrOf (k + 44)).toBitVec
@@ -416,7 +437,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       fun st3 ⟨hpc3, hrsp3, ⟨hval, hs23, hsv23⟩, hdf3⟩ ↦ ?_
     have hk23 := hsv23.2
     -- The fill writes `low` and the stack below the frame.
-    have hmid3 : Mid rt S σ X lines r m0 σ1 lines st3.data := by
+    have hmid3 : Mid rt' S σ X lines r m0 σ1 lines st3.data := by
       refine hmid2.writes hk23 hs23 (fun q hq ↦ hq.elim (fun h' ↦ hfill.out.isSome_of_inRange h')
         fun h' ↦ by
           rw [hsb2] at h'
@@ -487,17 +508,25 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         · exact .inr (by simp [hlen])
         · exact .inl hb }
 
-/-- **`high` filled**: from `AtFilled`, `low`'s `Vec` written, `malloc` for `high` (else
-`handle_error`), and the recursive call under `ih`, to `AtRows` (or a stop). -/
-theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
-    (hpre : FillTabPre rt S Sc σ X lines r m0)
-    (ih : ∀ S' σ' lines' (r' : List E), r'.length < r.length →
-      SpecOrAllocIf (FewThreads X.T) (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
-        (FillTabPost rt S' σ' X lines' r'))
-    {σc : RtState} {lo : BitVec 64} {st : MachineState} (h : AtFilled k rt S σ X lines r m0 σc lo st)
-    (cont : ∀ st σc linesc hi, AtRows k rt S σ X lines r m0 σc linesc lo hi st →
+/-- **`low` filled**: from `malloc` for `low`, `handle_error` (a stop) or `AtFilled`. -/
+theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hmal : MallocSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    {st : MachineState} (h : AtLow k r m0 st)
+    (cont : ∀ st σc lo, AtFilled k rt S σ X lines r m0 σc lo st →
       Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st :=
+  low_specR (fun _ _ h ↦ h) (fun _ _ h ↦ .inr h) hp hpF (mallocR hmal _) hpre h cont
+
+/-- For any goal `G`: **`high` filled**: from `AtFilled`, `low`'s `Vec` written, `malloc` for `high` (else
+`handle_error`), and the recursive call under `ih`, to `AtRows` (or a stop). -/
+theorem high_specR {G : MachineState → Prop} {rt' : Runtime} {F : Prop} (hW : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) (hG : F → ∀ st, AllocStopIf (FewThreads X.T) st → G st) (hp : Placed code k) (hmal : MallocR rt rt' F Sc (24 * 2 ^ (r.length - 10)))
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (ih : ∀ S' σ' lines' (r' : List E), r'.length + 10 = r.length → ∀ m, FillTabPre rt' S' Sc σ' X lines' r' m →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FillTabPost rt' S' σ' X lines' r' m st.data) ∨ G st) ⟨m, Kraken.label! entryLabel⟩)
+    {σc : RtState} {lo : BitVec 64} {st : MachineState} (h : AtFilled k rt S σ X lines r m0 σc lo st)
+    (cont : ∀ st σc linesc hi, AtRows k rt' S σ X lines r m0 σc linesc lo hi st →
+      Eventually (step1 Host.exe) G st) :
+    Eventually (step1 Host.exe) G st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -547,12 +576,15 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have := hword (o := 56) (v := .reg .r14) (by decide) (by rw [hmem4]; decide)
       rwa [show (Sym.reg .r14).eval env = lo from h.r14] at this
     have hdf4 : st4.data.df = false := hm.df.trans h.df
-    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, size_pos hrdi (by omega), (by call_rule hdf4)⟩)
-      fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5⟩ ↦ ?_
+    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, size_pos hrdi (by omega), (by call_rule hdf4), by rw [hrdi, BitVec.toNat_ofNat]; have : 2 ^ (r.length - 10) ≤ 2 ^ 49 := Nat.pow_le_pow_right (by decide) (by omega); omega⟩)
+      fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5, hnull⟩ ↦ ?_
+    have hmid := hmid.weak hW
+    have hmid4 := hmid4.weak hW
+    replace hpre := hpre.weak hW
     have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ2.live := fun i hi hpos ↦ by
       have := (hmid4.disp.tls i hi).2.1 hpos
       rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
-    have hmid5 : Mid rt S σ X lines r m0 σ2 lines st5.data :=
+    have hmid5 : Mid rt' S σ X lines r m0 σ2 lines st5.data :=
       hmid4.call hpre hrsp4' hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
         have := hmid4.live b hb hpos hne
         rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
@@ -566,7 +598,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       (Host.addrOf (k + 73)).toBitVec (by simp [AllOf, Stop.RetOk])
       ⟨fun st6 h6 hk56 hu56 ↦ ?_, fun st6 h6 hk56 hu56 ↦ ?_, trivial⟩
     · -- `malloc` failed: `handle_error`.
-      obtain ⟨hm6, -, hpc6⟩ := h6
+      obtain ⟨hm6, hz, hpc6⟩ := h6
       have hr : reg st6.data .rsp - 8#64 = fb m0 := by
         show st6.data.regs.get64 .rsp - 8#64 = fb m0
         rw [hm6.regs _ _ highFacts.2.2.2.2.2.2.2.2.2.2.2.2]
@@ -577,7 +609,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           (by rw [hfb]; omega)
       rw [← hr] at hmap
       exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) hpc6 hmap
-        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h.to_if
+        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ hG (hnull (zero_of_cond hz.1)) st h.to_if
     · -- `high` handed out: the recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`.
       obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
       obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr12_6, hr13_6, hr14_6, hrbx6, hrbp6, hr15_6,
@@ -640,7 +672,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           AreaRo (S - levelBytes) σ2 X lines st6.data a n := fun ha hn ↦ by
         have := hmid6.areaRo_inner hpre hrsp6' ha (o := 0) (n' := _) (by omega) hn
         rwa [BitVec.add_zero] at this
-      have hinner : FillTabPre rt (S - levelBytes) Sc σ2 X lines (r.drop 10) st6.data := {
+      have hinner : FillTabPre rt' (S - levelBytes) Sc σ2 X lines (r.drop 10) st6.data := {
         rt := hmid6.rtPre hpre hrsp6' (by unfold levelBytes; omega)
         df := hm6.df.trans hdf5
         rsp16 := by have := hpre.rsp16; rw [hrsp6', hfb]; omega
@@ -725,7 +757,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         fun st7 h7 ↦ ?_
       rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop
       swap
-      · exact .done _ (.inr hstop)
+      · exact .done _ hstop
       obtain ⟨hsv7, hdf7, hhk7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, hsi7, hnew7⟩ := hpost
       have hdisp6 := hmid6.disp
       have hrdx6'' : reg d6 .rdx = hi := hrdx6'
@@ -803,7 +835,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
           · exact hσ2live.1 _ hl j hj h1
           · exact KeccakGkr.not_isNone_of_isSome ((hσ2live.2.2 _ hl).1 j hj) h1
           · exact hpre.born_not_line (hb j hj) h1
-      have hmid7 : Mid rt S σ X lines r m0 σ3 lines3 st7.data := {
+      have hmid7 : Mid rt' S σ X lines r m0 σ3 lines3 st7.data := {
         frame := (hmid6.frame.trans hfr7).mono (fun q hq ↦ by
             rcases hq with hq | hq | hq | hq
             · exact hq
@@ -883,6 +915,19 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     rw [hsh, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide)] at hc
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at hc
     omega
+
+/-- **`high` filled**: from `AtFilled`, `low`'s `Vec` written, `malloc` for `high` (else
+`handle_error`), and the recursive call under `ih`, to `AtRows` (or a stop). -/
+theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (ih : ∀ S' σ' lines' (r' : List E), r'.length < r.length →
+      SpecOrAllocIf (FewThreads X.T) (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
+        (FillTabPost rt S' σ' X lines' r'))
+    {σc : RtState} {lo : BitVec 64} {st : MachineState} (h : AtFilled k rt S σ X lines r m0 σc lo st)
+    (cont : ∀ st σc linesc hi, AtRows k rt S σ X lines r m0 σc linesc lo hi st →
+      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st :=
+  high_specR (fun _ _ h ↦ h) (fun _ _ h ↦ .inr h) hp (mallocR hmal _) hpre (fun S' σ' lines' r' hl m hm ↦ (ih S' σ' lines' r' (by omega) m hm).mono fun _ h ↦ h.imp_right .inr) h cont
 
 end
 

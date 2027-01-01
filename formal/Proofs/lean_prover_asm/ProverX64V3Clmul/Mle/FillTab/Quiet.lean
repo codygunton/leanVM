@@ -49,12 +49,12 @@ section
 variable [Host] {k : Nat} {p : BitVec 64} {m : MachineData}
 
 /-- **The site meets `QuietWait`**: its call entered at `m` with the pool in R14 and the closing bit in R12; `J` its states before the call. -/
-theorem fill_quiet (hf : Frag waitCode (k + 202)) {J : MachineState → Prop}
+theorem fill_quiet (hp : Placed code k) {J : MachineState → Prop}
     (hJ : ∀ st₀, J st₀ → st₀.pc = Kraken.label! drainLabel → rspOf st₀.data = rspOf m → reg st₀.data .rdi = p →
       ∀ g, calleeSaved g = true → st₀.data.regs.get64 g = m.regs.get64 g) (hK : (waitCtx p m).Ok) (h12 : m.regs.get64 .r12 = BitVec.ofNat 64 (2 ^ 63))
     (hret : retOf m = Host.addrOf (k + 202)) :
     QuietWait Host.exe p (waitCtx p m).Slot m J (Host.addrOf (k + 220)) (Quiet.Inv (waitCtx p m) (k + 202) waitTable) := by
-  refine quietWait_of (K := waitCtx p m) (o := 18) (kn := waitKn) hf hK hJ (fun r n h ↦ ?_) hret wait_check
+  refine quietWait_of (K := waitCtx p m) (o := 18) (kn := waitKn) (Frag.of_placed hp 202 19) hK hJ (fun r n h ↦ ?_) hret wait_check
   have e : waitKn.lookup r = if r = .r12 then some (2 ^ 63) else none := by cases r <;> rfl
   rw [e] at h
   split at h

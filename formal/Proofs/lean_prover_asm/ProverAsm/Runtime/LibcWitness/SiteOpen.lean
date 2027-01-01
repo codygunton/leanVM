@@ -160,7 +160,7 @@ theorem open_run (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFram
   open_from (fun S' _ => hfx S') hstk hrt P hpv hq
 
 /-- **The memory at the call is `m`'s**, but on `drain`'s stack and the started workers' parker words. -/
-theorem Opens.eq {st : MachineState} (h : Opens S T wp priv o m J st) (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ)
+theorem Opens.eq {st : MachineState} {e : Executable} (h : Opens S T wp priv o m J st) (hq : QuietOpen e rt S T wp σ slot priv o m J μ)
     (hen : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0) (hstk : StackOk m (S + drainFrame)) {q : BitVec 64}
     (h1 : ¬ scratch m (S + drainFrame) q) (h2 : ¬ Prk T wp o.data.dmem q) : st.data.dmem.get? q = m.dmem.get? q := by
   have hl := (hq.last st h.j h.pc h.rsp h.rdi).2

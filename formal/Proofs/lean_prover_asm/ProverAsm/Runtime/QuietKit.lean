@@ -1684,6 +1684,33 @@ theorem Inv.out (hf : Frag f k) {o : Nat} {tb : List (Nat × AS)} {st : MachineS
     omega
   · cases hi
 
+/-- **At `out` the wait is over**, for each site that the check accepts, if `out` is a label. -/
+theorem Inv.waited (hf : Frag f k) {o : Nat} {a : AS} {l : Label} (hl : f[o]? = some (.label l)) (hc : check K.pR K.offs f o a = true) (hi : isInstr f[o - 1]? = true) {st : MachineState} (h : Inv K k (table K.pR K.offs f o a) st)
+    (hpc : st.pc = Host.addrOf (k + o)) : ∃ j, Waited K.p j st.data.dmem := by
+  unfold check at hc
+  have htb := List.all_eq_true.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hc).1).2
+  obtain ⟨x, hx, hxo, t, hs⟩ := h.out hf hpc (fun x hx ↦ (of_decide_eq_true (Bool.and_eq_true_iff.mp (htb x hx)).1).1) hi
+  refine ⟨t, ?_⟩
+  have hcl := (Bool.and_eq_true_iff.mp (htb x hx)).2
+  have hp : x.2.ph = .waited := by
+    refine Classical.byContradiction fun hn ↦ ?_
+    rcases Bool.or_eq_true_iff.mp hcl with h | h
+    · exact hn (of_decide_eq_true h).2
+    have h := (Bool.and_eq_true_iff.mp h).2
+    unfold succ at h
+    rw [hxo, hl] at h
+    split at h
+    · next l e =>
+      split at e
+      · cases e
+        have h1 := of_decide_eq_true (List.all_eq_true.mp h _ List.mem_cons_self)
+        exact absurd (of_decide_eq_true (Bool.and_eq_true_iff.mp (htb _ h1)).1).1 (Nat.not_succ_le_self _)
+      · cases e
+    · cases h
+  have := hs.ph
+  rw [hp] at this
+  exact this
+
 end
 
 end
