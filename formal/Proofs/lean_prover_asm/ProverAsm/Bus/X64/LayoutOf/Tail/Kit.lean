@@ -40,7 +40,7 @@ theorem freeTo (h : FreeSpec rt S) (p : BitVec 64) (n : Nat) :
   obtain ⟨r0, hl⟩ := hc.live
   have hm : (p, n) ∈ σ.live := hl.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))
   obtain ⟨h1, h2, h3, -⟩ := hc.pre.2.2.1.2.2 _ hm
-  refine (h σ n m ⟨⟨hc.pre, .inr ?_⟩, hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, hp2, hh⟩, hdf⟩ ↦ .inl ⟨e1, e2, σ2, [], ?_, rfl⟩
+  refine (h σ n m ⟨⟨hc.pre, .inr ?_⟩, .of hc.al hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, hp2, hh⟩, hdf⟩ ↦ .inl ⟨e1, e2, σ2, [], ?_, rfl⟩
   · simp only [hp]
     exact ⟨hm, h1, h2, fun i hi hs ↦ (hc.off _ (inRegions_one.mpr (inRange_base hi))).1 hs⟩
   · simp only [hp] at hp2

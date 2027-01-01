@@ -189,7 +189,8 @@ theorem asked_call (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : 
     · rw [← gbase_fr]
       exact hfr _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posixIn trivial (fun h => h) (Nat.succ_ne_zero 2) (Nat.le_refl _) hM.pc (by decide) ?_ hrdx (by omega) ?_
+  refine hc.posixIn trivial (fun h => h) (Nat.succ_ne_zero 2) (Nat.le_refl _)
+    (.of_sub C.pre.align (hM.rsp.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc (by decide) ?_ hrdx (by omega) ?_
     (fun q hq => ?_) (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_)
     fun σ' st' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]

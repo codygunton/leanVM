@@ -14,8 +14,8 @@ public import ProverAsm.Commit.X64.RunLayers.Oct.TailStores
 /-!
 # The radix-8 closure's contract
 
-`oct_spec`: the closure `s0` of `run_layers` (`ProverX64V3Clmul.Ntt.RunLayersClosure2.code`) meets `OctSpec`, given
-`twiddle`'s and `memcpy`'s contracts. `oct_run` is the same for any step relation that has the steps within the
+`oct_run`: the closure `s0` of `run_layers` (`ProverX64V3Clmul.Ntt.RunLayersClosure2.code`) goes from its entry to its postcondition `OctPost`,
+given `twiddle`'s and `memcpy`'s contracts, under any step relation that has the steps within the
 closure's bytes. From the entry, `entry_step` to `c182_step` reach the loop's head `c302` or the return's block `c2940`
 (`setup_run`); from `c302` the loop's cuts form a table (`Cfg.spec2R`) whose steps go down in the measure `μO` or end
 the closure.
@@ -307,16 +307,7 @@ theorem oct_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} 
       · simpa only [ofNum_num] using hlt
   · exact (c2940_step C h hS hp h2940).monoR fun _ hf => hf
 
-/-- **The radix-8 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s contracts and 1600
-bytes of stack more than `memcpy` needs. -/
-theorem oct_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k)
-    {oct : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct)) (htw : TwiddleSpecT)
-    (hmc : MemcpySpecDf Sm) (hSm : Sm + 1600 ≤ S) : OctSpec oct S :=
-  fun _ _ h => oct_run hp hl .all (fun _ _ => trivial) (twR_all htw) (mcR_all hmc) hSm h
-
 #guard_axioms oct_run
-#guard_axioms oct_spec
 
 end
 

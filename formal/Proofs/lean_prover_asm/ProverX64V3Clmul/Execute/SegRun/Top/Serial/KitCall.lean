@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `segments::run`'s serial part (x86-64): its calls
@@ -183,7 +184,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     (hok : callOk2 σs [(.rax, j)] [] A B 13 S lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (covered σs (exOf [(.rax, j)] []) A B) = true) (hF : FrLim lim) {n : Nat}
     {al : BitVec 64 → Prop} {Z : MachineData → Prop}
-    (hrun : ∀ σ, RtPre X.c.rt (X.c.S + walkFrame) σ st1.data → st1.data.df = false →
+    (hrun : ∀ σ, RtPre X.c.rt (X.c.S + walkFrame) σ st1.data → CallRule st1.data →
       Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧
         (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al) ∧ Z s.data ∧
           s.data.df = false) ⟨st1.data, Kraken.label! l⟩)
@@ -199,7 +200,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     (Stp := fun _ ↦ False) (Q' := Q')
     (Qc := fun σ m2 ↦ (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data m2 (reg m2 .rax) n al) ∧ Z m2 ∧
       m2.df = false)
-    (fun σ hS h1 h2 ↦ (hrun σ (hS.sofar.rtPre_callee h1) h2).mono fun s h ↦ .inl h)
+    (fun σ hS h1 h2 ↦ (hrun σ (hS.sofar.rtPre_callee h1) (hS.sofar.callRule hX.layout h1 h2)).mono fun s h ↦ .inl h)
     fun σ m2 hS ⟨⟨σ', hrt, hc, hh⟩, hZ, hdf⟩ ↦ ?_).mono fun st2 h ↦ h.elim id False.elim
   have ej : gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) m2 j = reg m2 .rax := by
     have hf : [(Reg64.rax, j)].find? (fun q ↦ q.2 == j) = some (Reg64.rax, j) := by simp
@@ -238,13 +239,13 @@ theorem Px.free (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hA : 
   have hbm := hso1.apart.2.2 b hbl
   have h0 : (A.envAt X.c.k g st.data).regions[0]? = some (X.c.R - 8#64, 2456) := (base_get hg hA0' (by decide)).trans rfl
   have hbn : b ∉ X.bl ++ X.own := fun h ↦ hS.new b hb (hX.sofar.live_of_lv h)
-  have hPc : FreePre X.c.rt (X.c.S + walkFrame) σ b.2 st1.data ∧ st1.data.df = false := by
-    refine ⟨⟨hso1.rtPre_callee hrsp1, .inr ?_⟩, hdf1⟩
+  have hPc : FreePre X.c.rt (X.c.S + walkFrame) σ b.2 st1.data ∧ CallRule st1.data := by
+    refine ⟨⟨hso1.rtPre_callee hrsp1, .inr ?_⟩, hso1.callRule hL hrsp1 hdf1⟩
     rw [hrdi]
     exact ⟨hbl, hbm.1, hbm.2.1, fun i hi hs ↦ (hso1.live_safe hbl (inRange_off0 hi)).2
       (scratchRet_of_scratch (X.c.call_scratch (X.c.callStk_of_scratchRet hrsp1 hs)))⟩
   refine (At2.callS (Stp := fun _ ↦ False) (B := B) (H' := NoH) (P' := X.In xb' Q') hA hm hpc
-    (Pc := fun m ↦ FreePre X.c.rt (X.c.S + walkFrame) σ b.2 m ∧ m.df = false)
+    (Pc := fun m ↦ FreePre X.c.rt (X.c.S + walkFrame) σ b.2 m ∧ CallRule m)
     (Qc := fun m m' ↦ FreePost X.c.rt (X.c.S + walkFrame) σ b.2 m m' ∧ m'.df = false) (fun m hm' ↦ (hfree σ b.2 m hm').mono fun s h ↦ .inl h) hPc rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (X.c.S + walkFrame) a ∨ InRange b.1 b.2 a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨⟨σ', hc, hh⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ h.elim id False.elim

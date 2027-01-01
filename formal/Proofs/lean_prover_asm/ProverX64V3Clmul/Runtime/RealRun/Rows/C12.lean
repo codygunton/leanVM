@@ -19,6 +19,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # C12 on a record: the library's call-through-GOT rows, and the entry rows (C12.01, .02, .03, .12, .16, .17:destructor, .17:entropy)
@@ -78,7 +79,8 @@ def c1201memmove : Row :=
     atStop e "c2:MemmovePre.NoWrap" (fun a ↦ noWrapB (a.reg .rdi) (a.reg .rdx).toNat) argsText,
     atStop e "c2:MemmovePre.NoWrap#2" (fun a ↦ noWrapB (a.reg .rsi) (a.reg .rdx).toNat) argsText,
     atStop e "c2:MemmovePre.Apart" (fun a ↦ apartB (a.reg .rdi) (a.reg .rdx).toNat (a.reg .rsp) 8) argsText,
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:DataRule.CallRule" callRuleB argsText,
+    .notChecked "c2:DataRule.DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def c1201bcmp : Row :=
   callRow "C12.01:bcmp" "Deployment.C12.Target.bcmpGotReturn_holds" "bcmp" "BcmpSpec" ProverX64V3Clmul.Pool.TopologyPerfCores.code (some 828) fun e ↦ [
@@ -86,13 +88,14 @@ def c1201bcmp : Row :=
     atStop e "c2:BcmpPre.Mapped" (fun a ↦ mappedAtB a (a.reg .rdi) (a.reg .rdx).toNat) argsText,
     atStop e "c2:BcmpPre.Mapped#2" (fun a ↦ mappedAtB a (a.reg .rsi) (a.reg .rdx).toNat) argsText,
     atStop e "c2:BcmpPre.NoWrap" (fun a ↦ noWrapB (a.reg .rdi) (a.reg .rdx).toNat) argsText,
-    atStop e "c2:BcmpPre.NoWrap#2" (fun a ↦ noWrapB (a.reg .rsi) (a.reg .rdx).toNat) argsText]
+    atStop e "c2:BcmpPre.NoWrap#2" (fun a ↦ noWrapB (a.reg .rsi) (a.reg .rdx).toNat) argsText,
+    atStop e "c2:CallRule" callRuleB argsText]
 
 def c1202calloc : Row :=
   callRow "C12.02:calloc" "Deployment.C12.Target.callocGotReturn_holds" "calloc" "CallocSpec" ProverX64V3Clmul.Isa.ProgramNew.code none fun e ↦
     rtPreJ e "c2:RtPre" ++ [
     atStop e "c2:lt" (fun a ↦ decide (0 < (a.reg .rdi).toNat * (a.reg .rsi).toNat)) argsText,
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:CallRule" callRuleB argsText]
 
 def c1202posixMemalign : Row :=
   callRow "C12.02:posix_memalign" "Deployment.C12.Target.posix_memalignGotReturn_holds" "posix_memalign" "PosixMemalignSpec"
@@ -104,7 +107,7 @@ def c1202posixMemalign : Row :=
     rdiOff e "c2:PosixMemalignPre.forall" fun _ ↦ 8,
     gotApartK e "c2:PosixMemalignPre.GotApart" (·.reg .rdi) 8,
     atStop e "c2:PosixMemalignPre.lt" (fun a ↦ decide (0 < (a.reg .rdx).toNat)) argsText,
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:CallRule" callRuleB argsText]
 
 def c1203free : Row :=
   callRow "C12.03:free" "Deployment.C12.Target.freeGotReturn_holds" "free" "FreeSpec" ProverX64V3Clmul.Isa.ProgramNew.code (some 830) fun e ↦
@@ -113,7 +116,7 @@ def c1203free : Row :=
         p == 0 || match liveSize a p with
           | some n => mappedAtB a p n && noWrapB p n && offStackRangeB a libStackW2 p n
           | none => false) argsText "n: the size of the live block at RDI",
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:CallRule" callRuleB argsText]
 
 def c1203realloc : Row :=
   callRow "C12.03:realloc" "Deployment.C12.Target.reallocGotReturn_holds" "realloc" "ReallocSpec" ProverX64V3Clmul.Runtime.FinishGrowIsa.code none fun e ↦
@@ -123,7 +126,7 @@ def c1203realloc : Row :=
     atStop e "c2:NoWrap" (fun a ↦ (liveSize a (a.reg .rdi)).any (noWrapB (a.reg .rdi) ·)) argsText "n: the size of the live block at RDI",
     atStop e "c2:forall" (fun a ↦ (liveSize a (a.reg .rdi)).any (offStackRangeB a libStackW2 (a.reg .rdi) ·)) argsText "n: the size of the live block at RDI; S = 2048",
     atStop e "c2:lt" (fun a ↦ decide (0 < (a.reg .rsi).toNat)) argsText,
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:CallRule" callRuleB argsText]
 
 /-- `log10`'s argument: the low 64 bits of XMM0. -/
 def logArg (s : Stop) : Nat := s.thread.zmm.getD 0 0 % 2 ^ 64
@@ -132,6 +135,7 @@ def logArg (s : Stop) : Nat := s.thread.zmm.getD 0 0 % 2 ^ 64
 def c1217log10 : Row :=
   callRow "C12.17:log10" "Deployment.C12.Target.log10GotReturn_holds" "log10" "Log10Spec" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none fun e ↦ [
     atStop e "c2:StackOk" (stackB · libStackW2) argsText "S = 2048",
+    atStop e "c2:CallRule" callRuleB argsText,
     atStop e "c2:lt" (fun a ↦ decide (0 < logArg a)) (fun a ↦ s!"XMM0's low 64 bits = {logArg a}"),
     atStop e "c2:lt#2" (fun a ↦ decide (logArg a < 2 ^ 63)) (fun a ↦ s!"XMM0's low 64 bits = {logArg a}"),
     .notChecked "c2:DataOk" "free: rt.DataOk, the fixed bytes of libm that the runtime's invariant names (rt is free)"]

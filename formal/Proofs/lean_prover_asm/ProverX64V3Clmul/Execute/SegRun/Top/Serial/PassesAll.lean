@@ -29,7 +29,7 @@ theorem gpowDropH_of [Host] {rt : Runtime} {S0 S off : Nat} {tbk cell : BitVec 6
   exact DropGlue.GPow.gpowDropH_spec hp.choose_spec hfree hS
 
 /-- **What the passes take of a call**, from what its serial part takes (`JoinLib`). -/
-theorem PassLib.of_join [Host] {rt : Runtime} {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec rt (c.S + walkFrame))
+theorem PassLib.of_join [Host] {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec c.rt (c.S + walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) : PassLib c :=
   ⟨J.lib.placed, J.lib.pre, J.lib.layout, J.lib.free, hcpy, hdrop, dispatchCounts_of_entry J.lib.pre⟩
 

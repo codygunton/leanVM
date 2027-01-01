@@ -102,7 +102,7 @@ structure Ok [Host] (X : WCx) (N : Nat) : Prop where
 
 /-- A run within the caller's bytes. -/
 abbrev Run [Host] (X : WCx) (P : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (RunStepIn Host.exe X.rt.loose X.Rd X.Wr) P st
+  Eventually (RunStepW Host.exe X.rt.loose X.Rd X.Wr) P st
 
 /-- **At a point of the code**: the direction flag, the frame's words `ws`, the bytes changed so far. -/
 structure InW (X : WCx) (ws : List (Nat × BitVec 64)) (m : MachineData) : Prop where

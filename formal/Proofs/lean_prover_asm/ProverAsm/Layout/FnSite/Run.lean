@@ -393,7 +393,7 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
   have hopen : QuietOpen Host.exe rt Sd T wp σ K.Slot (fun _ ↦ False) o m JO
       (Open.bound (KO.seen C.fins (Host.addrOf (k + C.ret)) o.data) C.fins C.code k C.hd 60) := by
     have := Open.quietOpen_view (K := KO) (slot := K.Slot)
-        (priv := fun _ ↦ False) hfrag hKOk hC.opn hC.fixed O.pub.pc hSat rfl rfl hbud hal
+        (priv := fun _ ↦ False) hfrag hKOk hC.opn hC.fixed O.pub.pc hSat rfl rfl hbud hal h.align
       (fun q ⟨_, ho, _⟩ ↦ (nord ho).elim) (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ (nowr ho).elim⟩) O.shut
     rw [ecall] at this
     rw [hm]

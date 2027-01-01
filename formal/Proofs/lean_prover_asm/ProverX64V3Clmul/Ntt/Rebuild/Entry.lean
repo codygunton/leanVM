@@ -185,7 +185,8 @@ theorem entry_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hpc : st.p
   have htls : ∀ j < 16, s.data.dmem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) =
       D.mem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) := fun j hj =>
     (E.same _ ((C.region hin).2 _ (ProverAsm.Runtime.inRange_ofLt hj))).trans (C.region_eq hin j hj)
-  refine hq.tls trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) E.pc ?_ ?_ (fun q hq' => ?_)
+  refine hq.tls trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+      (.of_sub (n := 320) C.pre.align (E.rsp.trans (fr_zero m0)) (by decide) E.df) E.pc ?_ ?_ (fun q hq' => ?_)
     fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [E.rdi]
     exact fun j hj => by rw [htls j hj]; exact C.at_.tls.1 j hj
@@ -319,7 +320,7 @@ theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.dat
     have hq1 : QuietCall D m0 γ st.data.dmem (D.rt.budget + 56) s.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid T.kept hsame T.df (j := 320) hrsp0 (by omega)
     have hpre : ProverX64V3Clmul.Runtime.Register.RegisterPre D.rt D.rt.budget γ.rt s.data :=
-      ⟨hq1.pre, hq1.df, (RtPre.gotAt hq1.pre
+      ⟨hq1.pre, .of_sub C.pre.align hrsp0 (by decide) hq1.df, (RtPre.gotAt hq1.pre
         (List.singleton_sublist.mpr (show "__cxa_thread_atexit_impl" ∈ runtimeSyms by decide)) (areas := [])
         fun _ h => absurd h List.not_mem_nil).1, C.at_.cxa⟩
     have hrun := ProverX64V3Clmul.Runtime.Register.register_call C.at_.register hpre
@@ -341,7 +342,8 @@ theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.dat
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 320)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
+    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+      (.of_sub C.pre.align (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 328 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
       (hq2.stack hO C.solid hp (C.fr_stk ho) (fr_above h0 (hsp2.trans (fr_zero m0)) (Nat.le_refl _) (by omega)

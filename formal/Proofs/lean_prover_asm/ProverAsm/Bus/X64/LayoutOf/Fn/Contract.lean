@@ -54,14 +54,6 @@ public section
 variable [Host] {rt : Runtime} {S F Sc k nb : Nat} {σ : RtState} {gv : List Blk} {m : MachineData}
   {objs : List (Reg64 × Nat)} {wl : List Blk}
 
-omit [Host] in
-/-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
-theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
-    (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by
-  have := h.1
-  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]
-  omega
-
 /-- The callee's side. -/
 theorem CallOk.pm (h : CallOk rt S σ (objAt m objs) gv m) (hF : F ≤ S) (hwl : ∀ b ∈ wl, b ∈ objAt m objs)
     (hF16 : F % 16 = 0 := by decide) : ∃ r0, (Pm.mk rt S F σ m wl gv r0).Ok := by

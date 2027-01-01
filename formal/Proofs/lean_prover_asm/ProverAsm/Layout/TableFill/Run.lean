@@ -94,9 +94,12 @@ end
 
 public section
 
-/-- **A claim that calls the C library's memory functions only is a run of the program**, from these functions' contracts. -/
+/-- **A claim that calls the C library's memory functions only is a run of the program**, from these functions' contracts, where the
+C library's fixed bytes are in place at its start and off the claim's bytes. -/
 theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSpecs rt rt.budget) {P : MachineState → Prop} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
+    (h : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st) (hd : rt.DataOk (fun q ↦ Rd q ∨ Wr q) st.data.dmem) : Eventually (step1 Host.exe) P st := by
+  replace h := run_data h hd
+  clear hd
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>
@@ -472,7 +475,28 @@ theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.pro
     rw [hpc1, hN.tramp]; rfl
   have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell hst ⟨0, n, 0⟩ hclaim m1 hpre hgot
   rw [hent] at hrun
-  refine (quiet_run hmem hrun).mono fun st2 hq ↦ ?_
+  -- the library's fixed bytes are the runtime's, and no byte of the claim is
+  have offU : ∀ {q}, c.Usable q → ¬ σc.own q := fun u ho ↦ (N1.own _ ho).elim u.off.1 fun h ↦
+    h.elim (not_none u.mapped) fun ⟨i, hi, h⟩ ↦ u.off.2.2 i hi (.inr h)
+  have offS : ∀ {q}, scratchRet m1 Sd q → ¬ σc.own q := fun hq ↦ (N1.stack he (ret (hstk1' hq))).2.1
+  have offW : ∀ {q}, fillW c.kind c.a ⟨0, n, 0⟩ q → ¬ σc.own q := fun hq ↦ offU (he.wsUse _ (win_ws (col_win he (fillW_windows hq)))).1
+  have offR : ∀ {q}, FillReads c.kind y c.a q ∨ InRegions (gPowBlocks c.m0.dmem) q → ¬ σc.own q := fun hq ↦ (rd_cases he E1 hq).elim
+    (fun h ↦ (N1.stack he (H.frame_stk h.2.1)).2.1) fun h ↦ offU (he.src _ h).1
+  have offG : ∀ {q}, CallGot q → ¬ σc.own q := fun {q} ⟨l, hl, hq⟩ ↦ by
+    have hl' : l ∈ runtimeSyms := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+      rcases hl with rfl | rfl | rfl | rfl <;> decide
+    obtain ⟨j, hj, rfl⟩ := inRange_split hq
+    exact (N1.rt.2.2.1 l hl').2.2 j hj
+  refine (quiet_run hmem hrun (.of_inv N1.rt.1 fun q hq ↦ ?_)).mono fun st2 hq ↦ ?_
+  · rcases hq with ((hq | hq | hq) | hq | hq) | hq | hq
+    · exact offR (.inl hq)
+    · exact offR (.inr hq)
+    · exact offG hq
+    · exact offW hq
+    · exact offS hq
+    · exact offW hq
+    · exact offS hq
   rcases hq with hq | hq
   swap
   · exact .inl hq

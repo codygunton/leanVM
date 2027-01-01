@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Grow
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -420,11 +421,11 @@ theorem c117_c132 (hx : Ok x) {C : X64.Conf} (hset : X64.MemsetR C x.S) {l : Bit
       InRange (lineBlock l).1 (lineBlock l).2 a := fun a h ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange h
     exact hd i hi
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false ∧
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data x.S ∧ CallRule st1.data ∧
       (∀ q, scratchRet st1.data x.S q → C.Rd q) ∧
-      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data x.S q → C.Wr q := by
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data x.S q → C.Wr q := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hpre.1 (Nat.zero_le _), ?_, ?_, ?_⟩, hpre.1,
-      hm.df.trans hdf, fun q h ↦ hin.rd q (.inl (hx.calleeSR hrsp1 h)), fun q h ↦ ?_⟩
+      .of_sub hin.al hrsp1 (by decide) (hm.df.trans hdf), fun q h ↦ hin.rd q (.inl (hx.calleeSR hrsp1 h)), fun q h ↦ ?_⟩
     · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hrdi, hrdx]
       intro i hi
@@ -443,7 +444,7 @@ theorem c117_c132 (hx : Ok x) {C : X64.Conf} (hset : X64.MemsetR C x.S) {l : Bit
     · rcases h with h | h
       · rw [hrdi, hrdx] at h
         exact (hin.ln q (hdR q h)).2
-      · exact hin.wr q (.inl (hx.calleeS hrsp1 h).2)
+      · exact hin.wr q (.inl (hx.calleeSR hrsp1 h))
   have e18 : g 18 = gotAddr "memcpy" :=
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
@@ -665,15 +666,15 @@ theorem c117_lane (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hset : X64.Me
 
 /-- **From a tile's start to the lane loop**: `.L…_13` takes the borrow and grows the lines to the
 tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
-theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8)
-    (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec rt x.S)
+theorem c98_lane (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8)
+    (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st := by
   have from117 : ∀ {l g' st'}, At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g' st' (rtRel x.Rel) →
       Eventually (step1 Host.exe)
         (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st' :=
-    fun h ↦ (c117_lane (C := X64.Conf.all) hp hx hset.toCallR .all h).monoR fun _ ⟨g', h, _⟩ ↦ .inl ⟨g', h⟩
+    fun h ↦ (h.p.1.2.2.2.1.run (c117_lane hp hx hset.toCallR (.fix hx h16 h.p.1.2.2.2.1) h)).monoR fun _ ⟨g', h, _⟩ ↦ .inl ⟨g', h⟩
   refine c98_step (C := X64.Conf.all) hp hx .all hA (fun _ _ _ _ _ h _ ↦ .done _ (.inl ⟨_, h⟩))
     (fun l len {_} hIn hs _ hm hpc ↦ ?_)
     (fun l len {_} hIn hs hr hm hpc ↦ from117 (c98_c117 hx hA hIn hs hr hm hpc).choose_spec)

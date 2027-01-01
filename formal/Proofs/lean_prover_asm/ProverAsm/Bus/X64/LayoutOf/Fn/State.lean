@@ -98,6 +98,14 @@ variable [Kraken.Labels] {z : Pm} {Sc : Nat} {σ σ2 : RtState} {d d' d2 : Machi
 
 /-! ## The entry's memory -/
 
+omit [Kraken.Labels] in
+/-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
+theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
+    (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by
+  have := h.1
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
 theorem Pm.Ok.stack (C : z.Ok) : z.S ≤ (rspOf z.m0).toNat ∧ (rspOf z.m0).toNat + 8 ≤ 2 ^ 64 ∧ z.F ≤ z.S ∧
     z.base.toNat = (rspOf z.m0).toNat - z.F :=
   ⟨C.pre.1.1, C.pre.1.2.1, C.hF, toNat_sub_of_le (C.hF.trans C.pre.1.1)⟩
