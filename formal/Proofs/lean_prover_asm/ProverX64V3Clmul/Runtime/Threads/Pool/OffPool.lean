@@ -111,9 +111,10 @@ theorem accOk_of {f : PF} {Bo : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64
 variable (Call) in
 /-- **The parking path's premises on the library and the run**: the library's contracts and places, the frame its own
 and mapped, the pool's length, array and generation mapped, `CURRENT` and the count, each access mapped (`m*`), the
-stack budget below the frame mapped. What is left of `ParkPool` is the layout (`ParkLay`). -/
+stack budget below the frame mapped. What is left of `ParkPool` is the layout (`ParkLay`). `CURRENT` and the count
+from the parking's moment `n₀` on, as `ParkHyp`: before its own start a worker has neither. -/
 structure ParkRun (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
-    (cur wp tb off : BitVec 64) : Prop where
+    (cur wp tb off : BitVec 64) (n₀ : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
   hlib : LibOffProg lib
   hsys : lib (Kraken.label! "syscall")
@@ -131,8 +132,8 @@ structure ParkRun (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   len : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
   gen : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
   arr : ∀ m, WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
-  cura : ∀ m, WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
-  count : ∀ m, ∃ c, WordAt (Vw r i m) cur 8 c ∧ 2 ≤ c
+  cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
+  count : ∀ m, n₀ ≤ m → ∃ c, WordAt (Vw r i m) cur 8 c ∧ 2 ≤ c
   mFlag : ∀ m, Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
   mCura : ∀ m, Mapped (Vw r i m) f.cura 8
   mCount : ∀ m, Mapped (Vw r i m) cur 8
@@ -146,7 +147,7 @@ of `fF` and the accesses' `AccOk` each access's layout (`l*`) and the stack apar
 generation (`stkLay`), with the pool and the frame not wrapping, the parker aligned, the count above 2 and the
 frame's alignment and room. -/
 structure ParkPool (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
-    (cur wp tb off : BitVec 64) : Prop extends ParkRun Call k r i f rt cur wp tb off where
+    (cur wp tb off : BitVec 64) (n₀ : Nat) : Prop extends ParkRun Call k r i f rt cur wp tb off n₀ where
   nwP : NoWrap f.p poolBytes
   nwF : (wframe f.sp).toNat + 80 ≤ 2 ^ 64
   cur2 : 2 < (cur + 16#64).toNat
@@ -219,8 +220,8 @@ theorem stackR_off_pool {f : PF} {rt : Runtime} {s : BitVec 64 × Nat} (hnw : No
 
 /-- **`ParkPool` from the run's premises and the layout** (`ParkLay` at the stack's region `s`). -/
 theorem ParkRun.pool {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {s : BitVec 64 × Nat} (P : ParkRun Call k r i f rt cur wp tb off)
-    (Y : ParkLay f rt cur wp tb off s) : ParkPool Call k r i f rt cur wp tb off where
+    {cur wp tb off : BitVec 64} {s : BitVec 64 × Nat} {n₀ : Nat} (P : ParkRun Call k r i f rt cur wp tb off n₀)
+    (Y : ParkLay f rt cur wp tb off s) : ParkPool Call k r i f rt cur wp tb off n₀ where
   toParkRun := P
   nwP := Y.nwP
   nwF := by have := Y.stack.2; have := Y.nwS; unfold NoWrap at *; omega
@@ -237,9 +238,9 @@ theorem ParkRun.pool {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF
 
 /-- **`ParkHyp` at `OffFp`** from the pool's premises, `Bo` holding the parking path's accesses (`ParkBo`). -/
 theorem parkHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {Bo : BitVec 64 → Prop} (P : ParkPool Call k r i f rt cur wp tb off)
+    {cur wp tb off : BitVec 64} {Bo : BitVec 64 → Prop} {n₀ : Nat} (P : ParkPool Call k r i f rt cur wp tb off n₀)
     (hBo : ∀ q, ParkBo f rt cur wp tb off q → Bo q) :
-    ParkHyp Call k r i f rt cur wp tb off (OffFp f.p f.sp Bo) where
+    ParkHyp Call k r i f rt cur wp tb off (OffFp f.p f.sp Bo) n₀ where
   hp := P.hp
   hlib := P.hlib
   hsys := P.hsys
@@ -299,11 +300,11 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
         sp0 - 376#64 = sp ∧ cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num) ∨
       ((∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧ ∃ w64 rt cur wp tb off,
         PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off (OffFp p sp Bo) 0 0 ∧
-        ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off ∧
+        ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off 0 ∧
         ∀ q, ParkBo ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off q → Bo q))
     (refused : RefusedOff k r i (OffFs p sp Bo)) (hb0 : (r.s 0).buf i = [])
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
-      ∃ rt cur wp off, ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off ∧
+      ∃ rt cur wp off, ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off n₀ ∧
         ∀ q, ParkBo ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off q → Bo q) :
     OffHyp (Call := Call) k r p sp cura q56 i Bo (OffFs p sp Bo) where
   hp := hp
@@ -352,13 +353,13 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
       ((∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧
         ∃ w64, PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff
           (OffFp p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) 0 0 ∧
-        ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff))
+        ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff 0))
     (refused : RefusedOff k r i
       (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)))
     (hb0 : (r.s 0).buf i = [])
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
       t₀.tb = (L.tls i).1 ∧
-      ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur L.wp (L.tls i).1 L.errnoOff) :
+      ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur L.wp (L.tls i).1 L.errnoOff n₀) :
     OffHyp (Call := Call) k r p sp cura q56 i
       (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)
       (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) :=

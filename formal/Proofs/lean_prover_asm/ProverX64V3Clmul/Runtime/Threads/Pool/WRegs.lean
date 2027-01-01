@@ -79,7 +79,7 @@ shape, so one premise serves `WorkerHyp.off` and this (`parkBack_of_off`). -/
 theorem parkBack_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i : Nat}
     (hH : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
       ParkAt k sp p cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → t₀.mode = .run ∧
-      ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp ∧
+      ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ ∧
         ∀ q, InRange p 8 q → Fp q) :
     ParkBack k r p sp cura q56 T i := by
   intro n₀ t₀ ht hw hR h64 m hm _ hst hbk

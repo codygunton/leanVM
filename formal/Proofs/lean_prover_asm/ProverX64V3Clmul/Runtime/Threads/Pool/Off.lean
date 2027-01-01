@@ -1054,9 +1054,13 @@ the loop frame not wrapping, mapped and kept by the others (`frame`); the pool's
 `CURRENT` the `Thread` plus 16 (above 2), the `Thread`'s count at least 2; each access of the path (the flag, `CURRENT`,
 the count, the parker, `errno`) mapped, not wrapping, apart from the frame and from `F` (`AccOk`); the parker
 4-aligned; the stack budget below the frame mapped; the library's states in `ParkLg`; `F` none of the stack; no
-label at a stop entry (`LabelsAlone`). -/
+label at a stop entry (`LabelsAlone`).
+
+`CURRENT` and the count are asked only from the parking's moment `n₀` on: before its own start a worker has no
+`CURRENT` (its thread-locals are fresh, `CURRENT` is `0`) and no handle in the workers' array (its count is `1`), and
+a worker may start inside the run. The rest holds at every moment. -/
 structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
-    (cur wp tb off : BitVec 64) (F : BitVec 64 → Prop) : Prop where
+    (cur wp tb off : BitVec 64) (F : BitVec 64 → Prop) (n₀ : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
   hlib : LibOffProg lib
   hsys : lib (Kraken.label! "syscall")
@@ -1077,9 +1081,9 @@ structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   len : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
   gen : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
   arr : ∀ m, WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
-  cura : ∀ m, WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
+  cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
   cur2 : 2 < (cur + 16#64).toNat
-  count : ∀ m, ∃ c, WordAt (Vw r i m) cur 8 c ∧ 2 ≤ c
+  count : ∀ m, n₀ ≤ m → ∃ c, WordAt (Vw r i m) cur 8 c ∧ 2 ≤ c
   aFlag : ∀ m, AccOk f F (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
   aCura : ∀ m, AccOk f F (Vw r i m) f.cura 8
   aCount : ∀ m, AccOk f F (Vw r i m) cur 8
@@ -1111,7 +1115,7 @@ inductive PPos (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt 
 
 section Steps
 variable {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64}
-  {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F)
+  {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
 include H
 
 omit H in
@@ -1183,13 +1187,13 @@ theorem cut_step {m : Nat} (hm : n₀ ≤ m) {t : Thr MachineState} (ht : (r.s m
       fun u ⟨hu, h13⟩ ↦ .done _ (.cut 76 hu ⟨by decide, h13⟩)
   · exact after_eq H ht hr htb hIS (step76 hp H.hlib H.nwP h1 (H.gen m))
       fun u ⟨hu, h13⟩ ↦ chain77 hp hnf hu (h13.trans h2.2)
-  · exact after_eq H ht hr htb hIS (step80 hp H.hlib hnf h1 h2 (H.aCura m) (H.cura m))
+  · exact after_eq H ht hr htb hIS (step80 hp H.hlib hnf h1 h2 (H.aCura m) (H.cura m hm))
       fun u ⟨hu, h13, h12⟩ ↦ chain81 hp hnf hu h13 h12 H.cur2
   · exact after_eq H ht hr htb hIS (step83 hp H.hlib hnf h1 h2 (H.aCount m))
       fun u ⟨hu, h13, h12⟩ ↦ chain84 hp hnf hu h13 h12
   · exact after_eq H ht hr htb hIS (step86 hp H.hlib hnf h1 h2 (H.aPark m))
       fun u ⟨hu, h12⟩ ↦ chain87 hp hnf hu h12
-  · obtain ⟨c, hw, hc⟩ := H.count m
+  · obtain ⟨c, hw, hc⟩ := H.count m hm
     exact after_eq H ht hr htb hIS (step89 hp H.hlib hnf h1 h2 (H.aCount m) hw hc)
       fun u ⟨hu, hz⟩ ↦ chain90 hp hnf hu hz
   · exact after_eq H ht hr htb hIS (stepLen hp H.hlib H.nwP (.inr rfl) h1 (H.len m))
@@ -1402,7 +1406,7 @@ theorem ppos_back {m : Nat} (h : PPos k r i f rt cur wp tb off F n₀ m) (hB : B
 /-- **Not at the way back at the run's start, on the parking path** (`PPos … 0 0`) unless at 66: 195 as a place of the
 path needs a generation read before moment 0, and a segment or another place of the path is at no place of the way
 back (`ppos_back`). A worker at 66 at moment 0 is at a place of its loop, not of the parking path. -/
-theorem ppos_not_back0 (h : PPos k r i f rt cur wp tb off F 0 0)
+theorem ppos_not_back0 (h : PPos k r i f rt cur wp tb off F n₀ 0)
     (h66 : ∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) : ¬ Back k r i 0 := fun hB ↦ by
   obtain ⟨t, ht, -, h6 | h19, -, h195⟩ := ppos_back H h hB
   · exact h66 t ht h6.pc
@@ -1434,7 +1438,7 @@ end Steps
 `ParkHyp`: up to every `m` with no stop entry and no way back, the worker's steps keep `F`, and it stands somewhere
 at `m + 1`. -/
 theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F) {n₀ : Nat}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
@@ -1462,8 +1466,8 @@ theorem quietAt_anti {r : Run (arch lib Call Spawn)} {i j : Nat} {F F' : BitVec 
 /-- **The parking path gives back** (`ParkBackAt`), from the parking at `n₀`, under `ParkHyp` with `F` holding the
 generation. -/
 theorem park_back {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F)
-    (hGF : ∀ q, InRange f.p 8 q → F q) {n₀ : Nat}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
+    (hGF : ∀ q, InRange f.p 8 q → F q)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
@@ -1483,7 +1487,7 @@ theorem park_back {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {
 /-- **The parking path gives back** (`ParkBackAt`), under `ParkHyp` with `F` the generation: PoolJoins' `ParkBack`
 for one parking. -/
 theorem park_back_r13 {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} (H : ParkHyp Call k r i f rt cur wp tb off (InRange f.p 8)) {n₀ : Nat}
+    {cur wp tb off : BitVec 64} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off (InRange f.p 8) n₀)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
@@ -1495,8 +1499,8 @@ words and the generation, the parking at `n₀` of the loop with RSP `f.sp` and 
 back and no stop entry, the worker's steps keep the two words, and back at `m + 1` it runs with the loop's RSP, the
 pool in R14 and `WRegs`, at 66 with the word at `sp + 64` R13 (`W64`). -/
 theorem worker_off_park {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F)
-    (hWF : ∀ q, WordByte f.p q → F q) (hGF : ∀ q, InRange f.p 8 q → F q) {n₀ : Nat}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
+    (hWF : ∀ q, WordByte f.p q → F q) (hGF : ∀ q, InRange f.p 8 q → F q)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
@@ -1534,7 +1538,7 @@ from `PPos` at `n₀` with no history (`PPos … n₀ n₀`), not at the way bac
 no stop entry, the worker's steps keep `F`, and back at `m + 1` it runs with the loop's RSP, the pool in R14 and
 `WRegs`, at 66 with the word at `sp + 64` R13 (`W64`). -/
 theorem worker_off_ppos {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F) {n₀ : Nat}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
     (h0 : PPos k r i f rt cur wp tb off F n₀ n₀) (hb0 : ¬ Back k r i n₀) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧
@@ -1562,8 +1566,8 @@ theorem worker_off_ppos {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f :
 /-- **What the parking path leaves buffered from a place of it** (`OffBuf`'s first case, a worker on it at the run's
 start): as `park_buf`, from `PPos` at `n₀` with no history, not at the way back there. -/
 theorem ppos_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F B : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F)
-    (hFB : ∀ q, ¬ F q → B q) {n₀ : Nat} (h0 : PPos k r i f rt cur wp tb off F n₀ n₀) (hb0 : ¬ Back k r i n₀)
+    {cur wp tb off : BitVec 64} {F B : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
+    (hFB : ∀ q, ¬ F q → B q) (h0 : PPos k r i f rt cur wp tb off F n₀ n₀) (hb0 : ¬ Back k r i n₀)
     (hbuf : BufIn r i n₀ B) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' < m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' < m → ¬ StopAt r i m') →
       BufIn r i m B := fun m hm hbk hst ↦
@@ -1574,8 +1578,8 @@ theorem ppos_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
 with `F` outside `B` (so the path's writes are all of `B`), its buffer naming only `B` at the parking's entry `n₀`,
 the worker's buffer names only `B` at every `m` before which it met no stop entry and no way back. -/
 theorem park_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} {F B : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F)
-    (hFB : ∀ q, ¬ F q → B q) {n₀ : Nat} {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀)
+    {cur wp tb off : BitVec 64} {F B : BitVec 64 → Prop} {n₀ : Nat} (H : ParkHyp Call k r i f rt cur wp tb off F n₀)
+    (hFB : ∀ q, ¬ F q → B q) {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀)
     (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb) (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀))
     (hw : f.w64 = reg t₀.st.data .r13) (hb0 : BufIn r i n₀ B) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' < m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' < m → ¬ StopAt r i m') →
@@ -2065,12 +2069,12 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitV
     (∃ sp0 tb wp t x0 num n_s, StartOff r F p i sp0 tb wp t x0 num n_s ∧ sp0 - 376#64 = sp ∧
       cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num) ∨
     (¬ Back k r i 0 ∧ ∃ w64 rt cur wp tb off Fp, PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp 0 0 ∧
-      ParkHyp Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp ∧ (∀ q, WordByte p q → Fp q) ∧
+      ParkHyp Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp 0 ∧ (∀ q, WordByte p q → Fp q) ∧
       ∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
   refused : RefusedOff k r i F
   buf0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q)
   park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
-    ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp ∧
+    ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
 
 /-- Where a path not walked starts at a parking, `ParkAt` holds. -/
