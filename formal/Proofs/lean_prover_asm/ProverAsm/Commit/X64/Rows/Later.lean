@@ -189,6 +189,56 @@ theorem symOk_eval [Kraken.Labels] {ex : List Nat} {e e' : Env} {y : Sym} (h : s
     rfl
   · cases h
 
+omit [Host] in
+/-- The first seven regions of two cuts of the walk are the same. -/
+theorem regions7 {c B : Cut2} {g g' : Nat → BitVec 64} (hc : c.rs.take 7 = rs1) (hB : B.rs.take 7 = rs1)
+    (hg : ∀ j ≤ 20, g' j = g j) {r : Nat} (hr : r < 7) : (B.regions g')[r]? = (c.regions g)[r]? := by
+  have e1 : B.rs[r]? = rs1[r]? := by rw [← hB, List.getElem?_take_of_lt hr]
+  have e2 : c.rs[r]? = rs1[r]? := by rw [← hc, List.getElem?_take_of_lt hr]
+  show (B.rs.map _)[r]? = (c.rs.map _)[r]?
+  rw [List.getElem?_map, List.getElem?_map, e1, e2]
+  match r, hr with
+  | 0, _ => exact congrArg (fun x => some (x, 616)) (hg 17 (by decide))
+  | 1, _ => exact congrArg (fun x => some (x, 24)) (hg 5 (by decide))
+  | 2, _ => exact congrArg (fun x => some (x, 48)) (hg 4 (by decide))
+  | 3, _ => exact congrArg (fun x => some (x, 72)) (hg 3 (by decide))
+  | 4, _ => exact congrArg (fun x => some (x, 8)) (hg 18 (by decide))
+  | 5, _ => exact congrArg (fun x => some (x, 8)) (hg 19 (by decide))
+  | 6, _ => exact congrArg (fun x => some (x, 8)) (hg 20 (by decide))
+
+theorem base7 {c B : Cut2} {g g' : Nat → BitVec 64} {d d' : MachineData} (hc : c.rs.take 7 = rs1)
+    (hB : B.rs.take 7 = rs1) (hg : ∀ j ≤ 20, g' j = g j) {r : Nat} (hr : r < 7) :
+    (B.envAt k g' d').base r = (c.envAt k g d).base r := by
+  have he := regions7 hc hB hg hr
+  obtain ⟨⟨b, z⟩, hb⟩ : ∃ x, (c.regions g)[r]? = some x := by
+    have e2 : c.rs[r]? = rs1[r]? := by rw [← hc, List.getElem?_take_of_lt hr]
+    have h7 : r < rs1.length := by simpa [rs1, rs0] using hr
+    refine ⟨(g rs1[r].1, rs1[r].2), ?_⟩
+    show (c.rs.map fun p => (g p.1, p.2))[r]? = _
+    rw [List.getElem?_map, e2, List.getElem?_eq_getElem h7]
+    rfl
+  exact (Env.base_eq (show (B.envAt k g' d').regions[r]? = some (b, z) from he.trans hb)).trans
+    (Env.base_eq (show (c.envAt k g d).regions[r]? = some (b, z) from hb)).symm
+
+/-- **The words of the new cut**: those of the cut before whose bytes are kept, and the words `nw`. -/
+theorem words_again {c B : Cut2} {g g' : Nat → BitVec 64} {st0 st : MachineState} (ex : List Nat) (nw : List Write)
+    (hm : Match (c.envAt k g st0.data) c.S st0.data) (hwf : st0.data.dmem = (c.envAt k g st0.data).mem0)
+    (hc : c.rs.take 7 = rs1) (hB : B.rs.take 7 = rs1) (hg : ∀ j ≤ 20, g' j = g j) (hv : ∀ j, j ∉ ex → g' j = g j)
+    (hw : ∀ w ∈ B.words, (w ∈ c.words ∧ w.r < 7 ∧ symOk ex w.v = true) ∨ w ∈ nw)
+    (hkeep : ∀ w ∈ B.words, w ∈ c.words → ∀ i < w.n,
+      st.data.dmem.get? ((c.envAt k g st0.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        st0.data.dmem.get? ((c.envAt k g st0.data).base w.r + BitVec.ofNat 64 (w.off + i)))
+    (hnw : ∀ w ∈ nw, ∀ i < w.n, st.data.dmem.get? ((B.envAt k g' st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (NativeRustcX64.Sym.byteOf (w.v.eval (B.envAt k g' st.data)) i)) :
+    ∀ w ∈ B.words, ∀ i < w.n, st.data.dmem.get? ((B.envAt k g' st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (NativeRustcX64.Sym.byteOf (w.v.eval (B.envAt k g' st.data)) i) := fun w hw' i hi => by
+  rcases hw w hw' with ⟨h1, h2, h3⟩ | h
+  · rw [base7 (k := k) (d := st0.data) (d' := st.data) hc hB hg h2,
+      symOk_eval (e := c.envAt k g st0.data) (e' := B.envAt k g' st.data) h3 hv
+        (fun r hr => base7 (k := k) (d := st0.data) (d' := st.data) hc hB hg hr), hkeep w hw' h1 i hi, hwf]
+    exact hm.known w h1 i hi
+  · exact hnw w h i hi
+
 /-- **The walk starts again at the cut `B`**, from the machine with the memory `d`. The state has the registers and the
 words of `B`; the regions are those of the cut before, `c`, and `B`'s own. -/
 theorem again {c B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
@@ -204,19 +254,7 @@ theorem again {c B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop} 
       ∀ r' b' z', r' ∉ B.ro → (B.regions g')[r']? = some (b', z') → Apart b' z' b z)
     (hm : Match (B.envAt k g' st.data) B.S st.data) (hq : Q g' st.data) :
     At2 k { m0 with dmem := d } 608 O' H' B Q g' st rel := by
-  have hreg : ∀ r < 7, (B.regions g')[r]? = (c.regions g)[r]? := fun r hr => by
-    have e1 : B.rs[r]? = rs1[r]? := by rw [← hB, List.getElem?_take_of_lt hr]
-    have e2 : c.rs[r]? = rs1[r]? := by rw [← hc, List.getElem?_take_of_lt hr]
-    show (B.rs.map _)[r]? = (c.rs.map _)[r]?
-    rw [List.getElem?_map, List.getElem?_map, e1, e2]
-    match r, hr with
-    | 0, _ => exact congrArg (fun x => some (x, 616)) (hg 17 (by decide))
-    | 1, _ => exact congrArg (fun x => some (x, 24)) (hg 5 (by decide))
-    | 2, _ => exact congrArg (fun x => some (x, 48)) (hg 4 (by decide))
-    | 3, _ => exact congrArg (fun x => some (x, 72)) (hg 3 (by decide))
-    | 4, _ => exact congrArg (fun x => some (x, 8)) (hg 18 (by decide))
-    | 5, _ => exact congrArg (fun x => some (x, 8)) (hg 19 (by decide))
-    | 6, _ => exact congrArg (fun x => some (x, 8)) (hg 20 (by decide))
+  have hreg : ∀ r < 7, (B.regions g')[r]? = (c.regions g)[r]? := fun r hr => regions7 hc hB hg hr
   refine ⟨hpc, ⟨fun r => ?_, ?_, ?_⟩, ⟨fun r b z hb => ?_, fun r b z hb i hi => ?_, fun r r' b b' z z' hr hne hb hb' => ?_⟩,
     hm, Kept.toRel (by rw [hd]; exact Kept.refl _), by rw [hd]; exact SameOutside.refl _ _, (fun r b z hb _ i hi => ?_),
     (fun r hr => by rw [hbn] at hr; cases hr), hq⟩

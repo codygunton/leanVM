@@ -32,7 +32,8 @@ variable [Host] {rt : Runtime} {S N start n : Nat} {σ0 σ : RtState} {T : Nat} 
 theorem AtSite.ended (h : AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L σ ls bs W d)
     (hnt : nt ≤ 2 ^ 62) (hX : (X.vtl, X.tramp) ∈ rowsVtables) (hO : ∀ q, O q → ∃ b ∈ L, InRange b.1 b.2 q)
     (hret : ∀ i, 608 ≤ i → i < 616 → X.Off i) {st : MachineData} (hE : Ended X (h.call nt) O G 0 st.dmem) :
-    ∃ σ2 ls2, AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L σ2 ls2 bs (fun q => W q ∨ O q) st.dmem := by
+    ∃ σ2 ls2, AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L σ2 ls2 bs (fun q => W q ∨ O q) st.dmem ∧
+      ∀ q, InRegions L q → ¬O q → st.dmem.get? q = d.get? q := by
   have hp := h.site (X := X) hnt hX
   have hs := h.since
   have hpre := h.pre
@@ -109,13 +110,33 @@ theorem AtSite.ended (h : AtSite rt S σ0 T pool wp cell sc N start n lane msg p
         · exact .inl h
         · exact (hn b hb (.inr h)).elim (fun h => by cases h) .inr
       · exact (hn b hb (.inl hb1)).elim (fun h => by cases h) .inr)
-  refine ⟨σ2, ls2, hpre, h.more, h.stack, h.ctx, hs1, fun q hq => hq.elim (h.wr q) fun ho => ?_, fun b hb => ?_, h.new,
-    hline⟩
+  refine ⟨σ2, ls2, ⟨hpre, h.more, h.stack, h.ctx, hs1, fun q hq => hq.elim (h.wr q) fun ho => ?_, fun b hb => ?_, h.new,
+    hline⟩, fun q ⟨b, hb, hq⟩ hno => hsame q ?_⟩
   · obtain ⟨b, hb, hx⟩ := hO q ho
     exact .inr (h.block hb hx).1
   · exact hD.2.1 b (h.live b hb) (fun hbl => by
       obtain ⟨i, hi, he⟩ := List.mem_map.mp hbl
       exact h.noline b hb i (List.mem_range.mp hi) he.symm) (fun h => by cases h)
+  · obtain ⟨-, h2, h3, -, h5, h6, h7, -⟩ := h.block hb hq
+    have hstk : ∀ q, scratch m0 S q → scratchRet m0 S q := fun q h => by
+      unfold scratch at h
+      unfold scratchRet
+      unfold InRange at *
+      omega
+    rintro ((h | h | h | (h | ⟨hT, h⟩) | (h | h | h)) | h)
+    · exact h5 (hstk q h)
+    · exact h3 h
+    · exact not_none_of_some h2 h
+    · exact h7 (.inl (.inl h))
+    · refine h7 (.inr ?_)
+      rcases h with h | ⟨j, -, hj, h⟩
+      · exact .inr ⟨hT, h⟩
+      · exact .inl ⟨j, hj, .inr h⟩
+    · obtain ⟨j, hj, h⟩ := h
+      exact h6 (Ood.inScratch_regions hj h)
+    · exact h3 h
+    · exact not_none_of_some h2 h
+    · exact hno h
 
 end
 

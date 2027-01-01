@@ -69,6 +69,18 @@ def fe (i ret : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
 def fE : Cut2 := fe 752 756 [(.rbx, .var 41)]
 def fZ : Cut2 := { fe 756 0 [] with aliases := [] }
 
+/-- After the frees, with the walk's seven regions, before the `malloc` of the places (785). -/
+def zA : Cut2 where
+  i := 756
+  rs := rs1
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r14, .ptr 2 0)]
+  words := pushW ++ leftW ++ builtW
+  dirty := [(0, 0, 608)]
+  labels := labs
+  ro := [2, 3, 4, 5, 6]
+  aliases := [(.ptr 0 616, 6, 0)]
+  ret := 786
+
 end
 
 end ProverAsm.Commit.X64.Rows
