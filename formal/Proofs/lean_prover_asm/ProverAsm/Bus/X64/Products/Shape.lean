@@ -46,6 +46,39 @@ theorem splitEq_shape {vars : List LeanVM.Parameters.E} (h3 : 3 ≤ vars.length)
   generalize 2 ^ (L - 3) * 2 ^ (vars.length - L) = X at hG hX ⊢
   omega
 
+/-- **`SplitEq::new` has a factor of each table for every pair** (`EqCovers`) below `2^|vars|`. -/
+theorem splitEq_covers {vars : List LeanVM.Parameters.E} {n : Nat} (hn : n ≤ 2 ^ vars.length) :
+    EqCovers (SplitEq.new vars) n := by
+  have hle := SplitEq.loBits_le vars
+  have hlo : (SplitEq.new vars).lo.size = 2 ^ (SplitEq.new vars).loBits := by
+    simp only [SplitEq.new, size_eqTable, List.length_take]
+    congr 1
+    exact Nat.min_eq_left hle
+  have hhi : (SplitEq.new vars).hi.size = 2 ^ (vars.length - (SplitEq.new vars).loBits) := by
+    simp only [SplitEq.new, size_eqTable, List.length_drop]
+  intro p hp
+  rw [hlo, hhi]
+  refine ⟨Nat.mod_lt _ (Nat.two_pow_pos _), ?_⟩
+  rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add, Nat.sub_add_cancel hle]
+  exact lt_of_lt_of_le hp hn
+
+/-- **`SplitEq::new`'s `lo8` covers the groups' low indices** (`LoFits`), over at least three variables. -/
+theorem splitEq_loFits {vars : List LeanVM.Parameters.E} (h3 : 3 ≤ vars.length) (G : Nat) :
+    LoFits (SplitEq.new vars) G := by
+  have hle := SplitEq.loBits_le vars
+  have h3' := SplitEq.three_le_loBits h3
+  have hlo : (SplitEq.new vars).lo.size = 2 ^ (SplitEq.new vars).loBits := by
+    simp only [SplitEq.new, size_eqTable, List.length_take]
+    congr 1
+    exact Nat.min_eq_left hle
+  unfold LoFits
+  rw [hlo]
+  generalize (SplitEq.new vars).loBits = L at h3' ⊢
+  have e : 2 ^ L = 2 ^ (L - 3) * 8 := by
+    rw [show 8 = 2 ^ 3 from rfl, ← Nat.pow_add]; congr 1; omega
+  rw [e, Nat.mul_div_cancel _ (by decide)]
+  exact Nat.min_le_right _ _
+
 end
 
 end ProverAsm.Bus.X64.Products

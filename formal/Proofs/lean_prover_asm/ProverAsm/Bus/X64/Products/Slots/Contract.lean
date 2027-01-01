@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Slots.Effect
+public import ProverAsm.Contract.Commit.Room
 
 /-!
 # A slot job's closure, in the trampoline's terms
@@ -10,7 +11,8 @@ closure per task: RDI a buffer of `24·k` bytes in the trampoline's frame, RSI t
 environment `y.env`, RDX the task. `SlotTaskSpec` is that closure's contract in the shape the
 trampoline's proof uses: from `TaskPre` with the buffer and the task's other outputs `outs i`, the
 task's values `val i` at the buffer and `Q i` of the memory after (`TaskPost`). Each job's closure
-contract (`RmsSpec`, `FamsSpec`, `VMessageSpec`, `VFoldSpec`) gives it.
+contract (`RmsSpec`, `FamsSpec`, `VMessageSpec`, `VFoldSpec`) gives it. `Stp` is the set of the closure's stops, and the
+job has the same.
 
 `OutsOk` ties the closure's other outputs to the job's effect: the bytes `Q i` states are `out i`'s,
 `out i` writes only them (`OutLocal`, `loc`), and they lie in the job's `W`, not wrapping, pairwise apart and
@@ -21,19 +23,28 @@ namespace ProverAsm.Bus.X64.Products
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open LeanVM.Parameters ProverAsm.Statement.Bus
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 @[expose] public section
 
 /-- **The closure's contract on the slot job's tasks**: with `S` bytes of stack, on task `i` (RDX)
-below `tasks`, RSI the environment, RDI the buffer of the task's `24·k`-byte value. -/
-def SlotTaskSpec [Host] (S : Nat) (cl : Label) (y : SlotView) (tasks : Nat) (P : DataMem → Prop)
+below `tasks`, RSI the environment, RDI the buffer of the task's `24·k`-byte value. `memcpy` and `memset` may
+be called (`TaskData`). -/
+def SlotTaskSpec [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cl : Label) (y : SlotView) (tasks : Nat) (P : DataMem → Prop)
     (inputs : BitVec 64 → Prop) (val : Nat → List E) (outs : Nat → List (BitVec 64 × Nat))
     (Q : Nat → DataMem → Prop) : Prop :=
-  ∀ i < tasks, SpecOrStop (Kraken.label! cl)
+  ∀ i < tasks, SpecVia Stp (Kraken.label! cl)
     (fun m ↦ TaskPre S inputs P ((reg m .rdi, 24 * y.k) :: outs i) m ∧ reg m .rsi = y.env ∧
-      (reg m .rdx).toNat = i)
+      (reg m .rdx).toNat = i ∧
+      TaskData rt S ((reg m .rdi, 24 * y.k) :: outs i) m)
     (fun m m' ↦ TaskPost S ((reg m .rdi, 24 * y.k) :: outs i)
       (fun d ↦ EsAt d (reg m .rdi) (val i) ∧ Q i d) m m')
+
+/-- A contract without a stop has any stops. -/
+theorem SpecVia.of_spec [Host] {Stp : MachineState → Prop} {e : Int64} {P P' : MachineData → Prop}
+    {Q Q' : MachineData → MachineData → Prop} (h : Spec e P Q) (hP : ∀ m, P' m → P m)
+    (hQ : ∀ m m', P' m → Q m m' → Q' m m') : SpecVia Stp e P' Q' := fun m hm ↦
+  (h m (hP m hm)).mono fun _ ⟨a, b, c⟩ ↦ .inl ⟨a, b, hQ m _ hm c⟩
 
 /-- The tasks' outputs: `out i` writes only the regions `outs i`, the bytes there that `Q i` states;
 the regions are in `W`, nonempty, not wrapping and pairwise apart; each value is `k` scalars. -/
