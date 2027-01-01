@@ -48,8 +48,8 @@ end
 
 section
 variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → UInt8} {cell : BitVec 64}
-  {wk T : Nat} {F : BitVec 64 → Prop} {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k kr : Nat}
+  {wk T : Nat} {F : BitVec 64 → Prop} {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k kr : Nat}
   {rt : Runtime} {Smc : Nat} {stop : MachineState → Prop}
 
 /-- The cell is apart from the window, by the layout. -/
@@ -60,17 +60,19 @@ theorem repl_cell (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) ce
 /-- **`drain`'s `Hyp` at `replicate`'s site.** -/
 theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
     (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
     (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) :
-    Hyp lib Call Spawn tb F k x (replJob env c) T (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc))
-      (relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk)
+    Hyp lib Call Spawn tb F k x (replJob env c) T (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc))
+      (relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk)
       (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
-      (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop :=
+      (siteRd x (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
+      (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop
+      (siteLg Call x (replJ env c) (replStack Smc)) :=
   site_hyp (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM hsp hp
     hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr
 
@@ -78,7 +80,7 @@ theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClos
 certificate. -/
 theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
     (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
@@ -90,23 +92,23 @@ theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i n : Nat)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (hfair : r.Fair) (i n : Nat)
     (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
-      relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) ((r.s m).view (arch lib Call Spawn) i)
+      relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) ((r.s m).view (arch lib Call Spawn) i)
         ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → ¬ Lift.IS r i m →
       Lift.Quiet r i F n m →
-      relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
+      relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hat : Lift.At (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
+    (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     ∃ n', n ≤ n' ∧ Lift.Quiet r i F n n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
       EndsAt x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) t'
         ((r.s n').view (arch lib Call Spawn) i) :=
   site_drain_ends (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hfair i n
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg hfair i n
     hkeep hkeepC t ht htb hr hat
 
 /-- **`drain` at `replicate`'s site up to a moment, with `Atomic`** (`site_drain_safe`): the premises on the others
@@ -114,7 +116,7 @@ are `hkeep`, `hkeepC` and `hnr` (no other thread reads a claim's tasks' regions 
 claims' `memcpy` writes). `LibApart` is an OPEN premise, for P.02's certificate. -/
 theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
     (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
@@ -126,21 +128,21 @@ theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
-    (hkeep : Lift.KeepOn r i F (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (hkeep : Lift.KeepOn r i F (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →
-      relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
+      relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
       Lift.NoReadOn r i F (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk v w) n (m₀ + 1) M)
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hat : Lift.At (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
+    (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) M :=
   site_drain_safe (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     hkeep hkeepC hnr t ht htb hr hat
 
 end

@@ -40,7 +40,7 @@ def rowC2_04_normal : Row :=
       dfK s_f "pre.LeafHashPre.df",
       atStop s_f "pre.LeafHashPre.StackOk" (fun s ↦ stackB s ((leafHashStack libStackW2))) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.LeafHashPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((leafHashStack libStackW2)) hashManyTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.LeafHashPre.exists" "open: ∃ staged rowBytes image, LeafHasherAt m.dmem (reg m rdi) staged rowByt",
+      leafHasherK s_f "pre.LeafHashPre.exists",
       atStop s_f "pre.LeafHashPre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < 2 ^ 63)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.LeafHashPre.lt#2" (fun s ↦ decide (32 * (s.reg .r8).toNat < 2 ^ 63)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.LeafHashPre.BufAt" (fun s ↦ bufAtB s ((leafHashStack libStackW2)) ((s.reg .rdi)) (224)) fun s ↦ s!"rsp {s.reg .rsp}",

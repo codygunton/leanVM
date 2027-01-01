@@ -47,7 +47,7 @@ noncomputable def wordEnts (p : BitVec 64) (b : List (List Ent)) : List Ent :=
 
 open Classical in
 /-- **The buffer clause** of the pool at `p` with the threads below `T`. -/
-structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent) :
+structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) {G : Type} (S : Sys MachineState DataMem Ent G) :
     Prop where
   workers : ∀ j, j ≠ 0 → ∀ g ∈ S.buf j, ∀ e ∈ g, ¬ OnWords p e
   one : ∀ g ∈ S.buf 0, (g.filter fun e ↦ decide (OnWords p e)).length ≤ 1
@@ -113,13 +113,13 @@ theorem apply_off {a : BitVec 64} {e : Ent} (h : ∀ x ∈ e.bytes, ¬ InRange a
 /-! ## A flush, as lists -/
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A flush lands one entry `e` of thread `j`'s buffer, or none**: the buffer's entries `A ++ e :: B` before and
 `A ++ B` after, each entry of `A` one that lets `e` pass or one before `e` in its group; every group after is part of
 a group before, and the other buffers and the threads are as they were. -/
-theorem flush_split {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (arch lib Call Spawn) j S S') :
+theorem flush_split {S S' : Sys MachineState DataMem Ent G} {j : Nat} (h : Flush (arch lib Call Spawn) j S S') :
     S'.thr = S.thr ∧ (∀ j', j' ≠ j → S'.buf j' = S.buf j') ∧ (∀ g' ∈ S'.buf j, ∃ g ∈ S.buf j, g'.Sublist g) ∧
     ((S'.mem = S.mem ∧ (S'.buf j).flatten = (S.buf j).flatten) ∨
       ∃ A e B, (S.buf j).flatten = A ++ e :: B ∧ (S'.buf j).flatten = A ++ B ∧ S'.mem = Ent.apply S.mem e ∧
@@ -130,19 +130,19 @@ theorem flush_split {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (
     · have hp : S.pop (arch lib Call Spawn) j = S := by simp only [Sys.pop, hb]
       rw [hp, hb]
       exact ⟨rfl, fun _ _ ↦ rfl, fun g' h ↦ ⟨g', h, .refl _⟩, .inl ⟨rfl, rfl⟩⟩
-    · have hp : S.pop (arch lib Call Spawn) j = ⟨S.mem, S.thr, fun j' ↦ if j' = j then rest else S.buf j'⟩ := by
+    · have hp : S.pop (arch lib Call Spawn) j = ⟨S.mem, S.thr, fun j' ↦ if j' = j then rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ⟨g', List.mem_cons_of_mem _ (by simpa using h), .refl _⟩,
         .inl ⟨rfl, by simp⟩⟩
     · have hp : S.pop (arch lib Call Spawn) j =
-          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then rest else S.buf j'⟩ := by
+          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]; rfl
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ⟨g', List.mem_cons_of_mem _ (by simpa using h), .refl _⟩,
         .inr ⟨[], e, rest.flatten, by simp, by simp, rfl, fun a h ↦ absurd h List.not_mem_nil⟩⟩
     · have hp : S.pop (arch lib Call Spawn) j =
-          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then (e' :: g) :: rest else S.buf j'⟩ := by
+          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then (e' :: g) :: rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]; rfl
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ?_,
@@ -202,7 +202,7 @@ theorem isZ_on {p : BitVec 64} {e : Ent} (h : IsZ (exitedAt p) e ∨ IsZ (entryA
 
 open Classical in
 /-- The words' entries of a thread 0 buffer in the clause are plain stores of `0`. -/
-theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S : Sys MachineState DataMem Ent}
+theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {G : Type} {S : Sys MachineState DataMem Ent G}
     (hc : BufC J T p S) {e : Ent} (he : e ∈ wordEnts p (S.buf 0)) : IsZ (exitedAt p) e ∨ IsZ (entryAt p) e := by
   rcases hc.shape with h | ⟨e', h, hz, -⟩ | ⟨e₁, e₂, h, h₁, h₂⟩ | ⟨e', h, hz⟩ <;> rw [h] at he
   · cases he
@@ -218,12 +218,12 @@ theorem mem_wordEnts {p : BitVec 64} {b : List (List Ent)} {e : Ent} {g : List E
   List.mem_filter.2 ⟨List.mem_flatten.2 ⟨g, hg, he⟩, decide_eq_true hw⟩
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 open Classical in
 /-- **Every flush keeps the buffer clause and the settled pool.** -/
-theorem bufC_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
+theorem bufC_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent G}
     {j : Nat} (hc : BufC J T p S) (hs : Settled J T p S) (h : Flush (arch lib Call Spawn) j S S') :
     BufC J T p S' ∧ Settled J T p S' := by
   obtain ⟨-, hoth, hsub, hcase⟩ := flush_split h

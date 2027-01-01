@@ -322,17 +322,18 @@ the others. -/
 theorem atomAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib : ∀ pc, MemPc pc → lib pc)
     {Rd Wr : BitVec 64 → Prop}
     (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) {s : MachineState} {P : MachineState → Prop}
-    (h : MemCallIn rt Rd Wr s P) : AtomAt lib Call tb Wr R Lg s := by
+    (h : MemCallIn rt Rd Wr s P) : AtomAt lib Call tb Wr Rd R Lg s := by
   obtain ⟨hpc, hrd, hwr, -⟩ := memIn hA h
   intro g d _ _
   obtain ⟨hcr, hcw, -⟩ := hC tb g (view s d) hpc
-  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hAg _ _ hR q (.inl ?_), fun _ q hq _ ↦ hwr q ?_⟩
-  · rcases hq with ⟨-, hq⟩ | ⟨hl, -⟩
+  have hr : ∀ q, Reads lib Call tb g s d q → Rd q := fun q hq ↦ by
+    rcases hq with ⟨-, hq⟩ | ⟨hl, -⟩
     · rw [hcr] at hq
       exact hrd q hq
     · exact absurd (hlib _ hpc) hl
-  · rw [hcw] at hq
-    exact hq
+  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hAg _ _ hR q (.inl (hr q hq)), fun _ q hq _ ↦ hwr q ?_, hr⟩
+  rw [hcw] at hq
+  exact hq
 
 omit [Host] in
 /-- Every address, listed. -/
@@ -351,7 +352,7 @@ theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApa
     (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr R Lg) Q s := by
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
   induction h with
   | done s hq => exact .done s hq
   | step s mid hs _ ih =>

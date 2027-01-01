@@ -77,12 +77,12 @@ theorem flushAt_lock {j : Nat} {w : Width} {o : LockOp w} {e : AddrExpr}
 
 /-! ## A locked step -/
 
-variable {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A step of a thread at a draining instruction** is taken on an empty buffer and writes memory at once, the other
 threads as they were. -/
-theorem direct_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent}
+theorem direct_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent G}
     {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
     (hns : t.st.pc ≠ Kraken.label! "syscall") (hd : FlushAt Host.exe t.st) (h : Step (arch lib Call Spawn) i S S') :
     S.buf i = [] ∧ S'.mem = S'.view (arch lib Call Spawn) i ∧ ∀ j, j ≠ i → S'.thr j = S.thr j := by
@@ -95,12 +95,12 @@ theorem direct_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S 
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
 /-- **A locked step from any memory**: a thread at a draining instruction that `step1Acc` takes from its memory to
 ends of `P`, changing at most the `8` bytes at `a`, steps to such an end, which memory is after the step. -/
-theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    {S S' : Sys MachineState DataMem Ent} {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t)
+theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hl : ¬ lib t.st.pc) (hd : FlushAt Host.exe t.st) {a : BitVec 64} {P : MachineState → Prop}
     (h : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe (view t.st S.mem) P)
     (hso : ∀ st, P st → SameOutside S.mem st.data.dmem (InRange a 8))
@@ -111,7 +111,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
   have hv : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb]
   have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t (S.view (arch lib Call Spawn) i) (view t.st S.mem) :=
     ⟨by rw [hv]; rfl, by rw [hv]; rfl⟩
-  have hst : StepAt lib Call Spawn t.tb (fun _ ↦ False) (fun d₁ d₂ ↦ d₂ = d₁) (view t.st S.mem)
+  have hst : StepAt lib Call Spawn t.tb (fun _ ↦ False) (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) (view t.st S.mem)
       (fun st ↦ P st ∧ SameOutside S.mem st.data.dmem (InRange a 8)) := stepAt_any hl fun d hd ↦ by
     subst hd
     refine stepS.mono ?_ (stepS_of_step1Acc (Kraken.Effects.AllAcc.post
@@ -119,7 +119,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
     rintro st _ _ ⟨⟨hP, hs'⟩, -⟩
     exact ⟨⟨⟨hP, hs'⟩, rfl, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h⟩,
       changed_of _ fun q _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hs' q hc).symm)⟩
-  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat hst).2 S' hs
+  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat trivial hst).2 S' hs
   obtain ⟨ld, lpc⟩ := l
   have e : ld = m₁ := heq.trans (by rw [hR])
   subst e
@@ -137,9 +137,9 @@ theorem entry_not_exited {p : BitVec 64} {i : Nat} (hi : i < 8) :
 /-- **A worker's join in the relation**: worker `i` at the join of the loop at `k`, R14 the pool `p`, RCX one more
 than RAX, steps to 202, the other threads as they were; either ZF is set, the entry word held RAX and is one more,
 and `exited` is as it was, or ZF is clear and memory is as it was. -/
-theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hp : Placed Closure0Closure1Closure12.code k) {i : Nat}
-    {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
+    {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 201)) (hl : ¬ lib (Host.addrOf (k + 201)))
     (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (entryAt p) 8)
     (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
@@ -174,9 +174,9 @@ theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
 
 /-- **A worker's exit in the relation**: worker `i` at the exit of the loop at `k`, R14 the pool `p`, `exited` below
 `2^64 - 1`, steps to 206, the other threads as they were: `exited` one more, the entry word as it was. -/
-theorem exit_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem exit_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hp : Placed Closure0Closure1Closure12.code k) {i : Nat}
-    {S S' : Sys MachineState DataMem Ent} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
+    {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState} {p : BitVec 64} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 205)) (hl : ¬ lib (Host.addrOf (k + 205)))
     (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (exitedAt p) 8)
     (hxe : (wordsAt S.mem p).exited + 1 < 2 ^ 64) (hs : Step (arch lib Call Spawn) i S S') :
