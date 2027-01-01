@@ -32,6 +32,9 @@ def fcRegions (s : Stop) : List (BitVec 64 × Nat) :=
   [(s.reg .rdi, 88), (s.reg .r8, 8 * (s.reg .r9).toNat)] ++ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
+/-- The regions that the call may write, with the column. -/
+def fcRw (s : Stop) : List (BitVec 64 × Nat) := [(s.reg .rdi, 88), (s.reg .r8, 8 * (s.reg .r9).toNat), (s.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+
 /-- The read-only data that `RodataSafe` names. -/
 def fcSafe : List (BitVec 64 × Nat) :=
   tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
@@ -44,7 +47,7 @@ def fcParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("le#2", fun _ ↦ decide (nLog < 64) && decide (25 * 2 ^ nLog ≤ size)), ("lt", fun _ ↦ decide (2560000 * writtenOf n < 2 ^ 63)), ("Mapped", fun _ ↦ mappedAtB s (s.reg .rdi) 88),
     ("TablesAt", fun _ ↦ tablesAtB s S fromCommittedTables), ("forall", fun _ ↦ fcAligns.all fun a ↦ decide ((addrOf a.1).toNat % a.2 = 0)), ("VtablesAt", fun _ ↦ vtablesAtB s fromCommittedVtables),
     ("RcAt", fun _ ↦ rcAtB s), ("Mapped#2", fun _ ↦ mappedAtB s (addrOf inTaskTlsIndexLabel) 16), ("WordAt", fun _ ↦ wordAtB s (addrOf inTaskTlsIndexLabel + 8#64) 8 0),
-    ("WordAt#2", fun _ ↦ wordAtB s (s.tbs 0 + addrOf inTaskDtpoffLabel) 1 0), ("Regions", fun _ ↦ regionsPB R s S (fcRegions s)), ("ScratchPre", fun _ ↦ scratchPreB s (fcRegions s)),
+    ("WordAt#2", fun _ ↦ wordAtB s (s.tbs 0 + addrOf inTaskDtpoffLabel) 1 0), ("RegionsRo", fun _ ↦ regionsRoB R s S (fcRw s) fcRo), ("ScratchPre", fun _ ↦ scratchPreB s (fcRegions s)),
     ("PanicFree", fun _ ↦ panicFreeB s S (fcRegions s ++ scr)), ("RodataSafe", fun _ ↦ rodataSafeB R s fcSafe), ("SharedApart", fun _ ↦ fits s.dataRegions && sharedApartB R s S (fcRegions s) fcRo),
     ("forall#2", fun _ ↦ offStackB s S scr), ("HoleUnmapped", fun _ ↦ fits s.dataRegions && holeB s)]
 
@@ -54,17 +57,13 @@ def fcNeedsRecords : List String := ["PoolReady", "SharedApart"]
 def fcText (R : Rec) (s : Stop) : String :=
   s!"S = {buildStack s}, sh = ({(s.reg .rsi).toNat}, {(s.reg .rdx).toNat}), instances = {(s.reg .rcx).toNat}, col: the {(s.reg .r9).toNat} words at {(s.reg .r8).toNat}; {s.poolText R}"
 
-/-- What fails in `Regions`: the pairs that share a byte, and the regions that are wrong alone. -/
-def fcWhy (R : Rec) (s : Stop) (S : Nat) (p : String) : String :=
-  if p == "Regions" then ", ".intercalate (((eachArea (fun r ↦ regionsPB R s S [r]) (fcRegions s) ++ overlaps (fcRegions s)).filter (!·.2)).map (·.1)) else fcText R s
-
 end
 
 /-- **The clause `p` of `FromCommittedPre`** at the stop `id`, `S` the thread's mapped stack. -/
 def fcPremise (key id p : String) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
       if fcNeedsRecords.contains p && decide (2 ≤ s.threadCount) && !s.startedB then (.notChecked "a worker has not started: its record is not known", fcText c.rcd s)
-      else (verdictOf (((fcParts c.rcd s (buildStack s)).lookup p).any (· ())) (fcWhy c.rcd s (buildStack s) p), fcText c.rcd s) }
+      else (verdictOf (((fcParts c.rcd s (buildStack s)).lookup p).any (· ())) (fcText c.rcd s), fcText c.rcd s) }
 
 /-! ## The call -/
 

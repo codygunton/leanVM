@@ -25,8 +25,7 @@ The variables, and how each is read from the record:
 - `l : Layout`: the layout that the build had in memory at 118, of which the text reads the window of `q_keccak` alone. `steps` (`instances`): RCX. `sh`: RSI and RDX.
 - `stackAddr`: R8 less the window's offset. `stack`: the words there, as many as the layout says. `col`: the R9 words at R8.
 
-**`FromCommittedPre.Regions` FAILS on each trace.** It asks that all read-only tables are pairwise apart, and the linker merges equal constants: the transpose's mask and the swap masks of the trampoline, of
-`block_lanes_into` and of their closures are at one address each. The line with `RegionsRo` is the clause that `BuildPre` has for the same data.
+The linker merges equal constants, so read-only tables share bytes: `FromCommittedPre` asks `RegionsRo`, which allows it. With `Regions` for the tables too, its text before, the clause failed on each trace.
 
 What the theorem claims: the run from the entry to the return. The lemmas: `FromCommittedAtOf.lean`.
 -/
@@ -57,7 +56,7 @@ def stops : List StopReq := [
   { id := entry, sym := some (sym fcCode), after := some call, sameThread := true }]
 
 /-- The clauses of `FromCommittedPre` that are checked. -/
-def clauses : List String := ["df", "eq_hMod", "PoolReady", "Valid", "le", "KsAt", "le#2", "lt", "Mapped", "TablesAt", "forall", "VtablesAt", "RcAt", "Mapped#2", "WordAt", "WordAt#2", "Regions", "ScratchPre",
+def clauses : List String := ["df", "eq_hMod", "PoolReady", "Valid", "le", "KsAt", "le#2", "lt", "Mapped", "TablesAt", "forall", "VtablesAt", "RcAt", "Mapped#2", "WordAt", "WordAt#2", "RegionsRo", "ScratchPre",
   "PanicFree", "RodataSafe", "SharedApart", "forall#2", "HoleUnmapped"]
 
 /-- The clauses that hold by the choice of `sh`, `instances` and `col`. -/
@@ -101,8 +100,6 @@ def rowC9_11 : Row where
     keccakCallPremise "+ reg st .r8 = stackAddr + 8 * off" start call entry "r8",
     keccakCallPremise "+ sh is the shape of steps" start call entry "sh",
     keccakCallPremise "+ col is the window of the stack" start call entry "col",
-    regionsRoPremise "+ RegionsRo in the place of FromCommittedPre.Regions: the read-only data may share bytes" entry 42484 (fun h s ↦ letI : Host := h
-      [(s.reg .rdi, 88), (s.reg .r8, 8 * (s.reg .r9).toNat), (s.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) fun h _ ↦ letI : Host := h; fcRo,
     .notChecked "+ FromCommittedPre: rt.Inv" "a free predicate"] ++
     pre fun p ↦ s!"+ FromCommittedPre.{p}"
 

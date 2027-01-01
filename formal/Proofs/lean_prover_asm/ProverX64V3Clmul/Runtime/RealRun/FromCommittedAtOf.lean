@@ -40,7 +40,7 @@ theorem fromCommittedPre_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rt :
   rw [hr]
   simp only [Stop.reg_data]
   refine ⟨df_of a1, by rw [Stop.rsp_data]; exact a2, rtPreP_of a3 hinv, poolReady_of a4, trivial, trivial, ⟨a5, a6, a7⟩, trivial, a8, (fcCol_size s).symm, ?_, by rw [fcCol_size]; exact b1, b2, mappedAt_of b3, tablesAt_of b4, fun a ha ↦ ?_,
-    vtablesAt_of b6, rcAt_of b7, mappedAt_of b8, wordAt_of b9, wordAt_of c1, regionsP_of c2, scratchPre_of c3, panicFree_of c4, rodataSafe_of c5, sharedApart_of hf c6, offStack_of c7, hole_of hf c8⟩
+    vtablesAt_of b6, rcAt_of b7, mappedAt_of b8, wordAt_of b9, wordAt_of c1, regionsRo_of c2, scratchPre_of c3, panicFree_of c4, rodataSafe_of c5, sharedApart_of hf c6, offStack_of c7, hole_of hf c8⟩
   · show ProverAsm.Statement.Commit.KsAt s.data.dmem (s.reg .r8) (ksOf s (s.reg .r8) (s.reg .r9).toNat)
     exact ksMem_of a9
   · exact of_decide_eq_true (List.all_eq_true.mp b5 a ha)
