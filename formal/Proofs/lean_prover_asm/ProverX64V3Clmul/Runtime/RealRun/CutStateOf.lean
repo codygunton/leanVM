@@ -320,7 +320,9 @@ theorem pastLAt_of {a : BuildArgs} (hf : fits s0.dataRegions = true) (hinv : rt.
       lines := fun i hi q hq ↦ loose q (lines i hi q hq)
       threads := hthr
       workers := ?_
-      started := fun i hi ho ↦ .inl (hstart h2 i hi ho) }
+      started := fun i hi ho ↦ .inl (hstart h2 i hi ho)
+      -- the pool ready at the cut has the workers' numbers
+      ids := fun _ ↦ hready.2.2.2.2.congr_tbs fun i hi ↦ by rw [← (hready.1.2.2.2.1 i hi).2.2.2.2.1, hthr.1] }
     same := cutSame_of hf (fun h2 i hi hs ↦ ((thr i hi).2 hs).2 h2) m1 m2 m3
     sub := hfr
     tab := fun _ h ↦ h }

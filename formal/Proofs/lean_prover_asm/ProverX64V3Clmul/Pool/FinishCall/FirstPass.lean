@@ -65,10 +65,23 @@ theorem fixOut_local (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (hW : F
     by_cases hp : InRange F.p poolBytes q
     · exact hpool hT q hp
     · exact N.same q fun hn ↦ hn.elim hc.2.2.1 fun hn ↦ hn.elim hc.2.2.2 fun hn ↦ hp hn.2
+  -- A worker's `WORKER_ID` is of the pool's threads' bytes: off the stack, `IN_TASK` and the fixups' writes.
+  have hI : ∀ q, IdMem F.T F.σ.tls q → d'.get? q = F.d.get? q := fun q ⟨i, h0, hi, hq⟩ ↦ by
+    have hT : 2 ≤ F.T := by omega
+    have E := h.pool.entry .xor
+    rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+    have hb : PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q := .inr (.inl ⟨i, hi, .inr hq⟩)
+    obtain ⟨h1, h2, -, h4⟩ := E.shared.2.2.2.1 q hb
+    obtain ⟨-, -, c3, c4⟩ := h.clean (E.poolBytes_mapped hT hb) h1 h2 (fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩)
+      fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hin⟩
+    refine ((hs q fun hs' ↦ c3 hs'.1).trans (fixRun_off d fun hw ↦ hx.pool hT q (.inr hw) hb)).trans ?_
+    by_cases hp : InRange F.p poolBytes q
+    · exact hpool hT q hp
+    · exact N.same q fun hn ↦ hn.elim c3 fun hn ↦ hn.elim c4 fun hn ↦ hp hn.2
   refine ⟨?_, ?_, ?_, hfr, ?_⟩
   · exact ⟨fun q _ hm ↦ hkd q hm, fun q hq ↦ .inl hq, fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun b hb hn ↦ absurd hb hn, fun b hb _ ↦ hb, ⟨rfl, rfl⟩,
-      fun hT ↦ ⟨.write hkd (PoolAt.array (h.ctx.poolPre hT).pool).2 fun q hq ↦ hP hT q (hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩)
-        fun hq ↦ ⟨hT, .inr (.inl hq)⟩), (PoolIdle.of_pre (h.ctx.poolPre hT)).of_agree fun i hi ↦ hP hT _ ⟨hT, .inl (inRange_add (by decide) hi)⟩⟩⟩
+      fun hT ↦ ⟨.write hkd (PoolAt.array (h.ctx.poolPre hT).pool).2 (fun q hq ↦ hP hT q (hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩)
+        fun hq ↦ ⟨hT, .inr (.inl hq)⟩)) hI, (PoolIdle.of_pre (h.ctx.poolPre hT)).of_agree fun i hi ↦ hP hT _ ⟨hT, .inl (inRange_add (by decide) hi)⟩⟩⟩
   · exact RtAt.of_same h.ctx.rtAt hkd hsame (fun _ hq ↦ (hx.off h hq).2.1) fun l hl i hi hq ↦ (hx.off h hq).2.2.1 l hl i hi (BarFix.self _)
   · intro i hi
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h.tls i hi

@@ -88,7 +88,7 @@ theorem inTask_regOk (hO : ReadyOff σ tb cell tlsOff M m) (hI : ImageLink prove
       · obtain ⟨b, hb, hx⟩ := poolMem_live (cold := none) hP h
         exact (him q hq).2 b hb hx
       · rw [BarFix.one hq] at h
-        exact (hP.2.2.2 hT).1 h
+        exact (hP.2.2.2.1 hT).1 h
     · rw [hP.1.2.2.2.2.1]
       exact hI.cellsApart _ proveImageAll_statics.inTask _ proveImageAll_statics.worker (by decide +kernel) q hq
     · rintro ⟨l, hl, hx⟩

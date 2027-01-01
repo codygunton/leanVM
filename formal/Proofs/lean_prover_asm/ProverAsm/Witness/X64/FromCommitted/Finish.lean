@@ -63,7 +63,7 @@ theorem Past.poolByte (P : Past c σ1 l s X) (hc : c.Pre) {q : BitVec 64}
     · exact h2 hy
     · exact some_none hm hy
     · exact h4 (line hi hy)
-  rcases hq with hq | hq | ⟨i, hi, hq⟩
+  rcases hq with hq | hq | ⟨i, hi, hq⟩ | ⟨i, -, hi, hq⟩
   · rcases P.rt.2.2.2.1 q hq with h' | ⟨i, h0, hi, hx⟩
     · exact rd (.inl (.inl h')) (PoolReady.reads_mapped hc.poolReady (.inl (.inl h')))
     · have hst : StartMem c.σ c.T c.sc.tbs q := .inl ⟨i, h0, hi, .inl hx⟩
@@ -85,7 +85,7 @@ theorem Past.poolByte (P : Past c σ1 l s X) (hc : c.Pre) {q : BitVec 64}
         unfold InRange at *
         omega
     exact (rd (.inl hr) h3).2.1
-  · have hp : PoolByte c.T c.pool c.wp c.cell c.sc c.m.dmem q := .inr (.inr ⟨i, hi, hq⟩)
+  · have hp : PoolByte c.T c.pool c.wp c.cell c.sc c.m.dmem q := .inr (.inr (.inl ⟨i, hi, hq⟩))
     obtain ⟨h1, h2, h3, h4⟩ := hc.poolByte hp
     refine ⟨h1, ?_, h4⟩
     rintro (hy | hy | ⟨j, hj, hy⟩)
@@ -95,6 +95,7 @@ theorem Past.poolByte (P : Past c σ1 l s X) (hc : c.Pre) {q : BitVec 64}
       by_cases hij : i = j
       · subst hij; exact (k4 q hq).2 hy
       · exact k3 j hj hij q (.inl hq) (.inr hy)
+  · exact rd (.inr (.inl ⟨i, hi, .inr hq⟩)) (PoolReady.tlsByte hc.poolReady hi (.inr (.inl hq))).1
 
 /-- A mapped byte of an argument's region, but `IN_TASK`, is as at the entry. -/
 theorem AtTail.arg (h : AtTail c σ2 l2 ext sv s) (hc : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) (h1 : 1 < r.2) {q : BitVec 64}

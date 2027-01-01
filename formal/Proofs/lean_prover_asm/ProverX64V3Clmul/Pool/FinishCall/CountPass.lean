@@ -222,7 +222,11 @@ theorem CntIn.mid (hc : F.CntIn rs) (h : F.PassCtx rt) {st0 st : MachineState}
     fun x hx hn q hq ↦ rtm (hnew x hx hn q hq), fun x hx _ ↦ ha.live x hx, ha.threads, fun hT ↦ ⟨?_, ?_⟩⟩, hrt2, htls, hsame, hnb,
     fun hL ↦ ⟨?_, fun q hq ↦ rtm (hbo q hq).2⟩, hfrm, hwIt, hO.cap, ?_⟩
   · refine .of_agree (fun q hn hm ↦ hkept q (fun ho ↦ hn (.inl (.inl ho))) hm) (fun q hq ↦ .inl (rtm (ha.own q hq)))
-      (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ha.threads (PoolAt.array (h.poolPre hT).pool).2 fun q hq ↦ hPm hT q ?_
+      (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ha.threads (PoolAt.array (h.poolPre hT).pool).2 (fun q hq ↦ hPm hT q ?_)
+      fun q ⟨i, h0, hi, hx⟩ ↦ by
+        rw [(h.tls i hi).2.2.2.2.1] at hx
+        obtain ⟨c1, c2, c3⟩ := h.id_clean ⟨i, h0, hi, hx⟩
+        exact hsame q (mapped_of_not_rtMem c1) (fun ho ↦ c1 (.inl ho)) c2 c3
     exact hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩) fun hq ↦ ⟨hT, .inr (.inl hq)⟩
   · exact (PoolIdle.of_pre (h.poolPre hT)).of_agree fun i hi ↦ hPm hT _ ⟨hT, .inl (inRange_add (by decide) hi)⟩
   · exact (ha.blk.resolve_left hL).1
@@ -384,8 +388,9 @@ theorem Mid.out_local (hc : F.CntIn rs) (h : F.PassCtx rt) : F.CntOut rt F.σ F.
   refine M.out hc h (dm := da) ⟨fun q _ hm ↦ hk q hm, fun q hq ↦ .inl hq, fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun x hx hn ↦ absurd hx hn,
     fun x hx _ ↦ hx, ⟨rfl, rfl⟩, fun hT ↦ ⟨?_, ?_⟩⟩ ?_ (fun i hi ↦ ?_) ⟨fun _ hq ↦ hq, fun _ _ ↦ rfl⟩ (fun _ _ ↦ rfl)
     fun o ho _ ↦ hs _ fun hw ↦ (mv hw).stk (h.frame_byte ho).2
-  · exact .write hk (PoolAt.array (hG.poolPre hT).pool).2 fun q hq ↦ hs q fun hw ↦ ((mv hw).pool hT).1
-      (hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩) fun hq ↦ ⟨hT, .inr (.inl hq)⟩)
+  · exact .write hk (PoolAt.array (hG.poolPre hT).pool).2 (fun q hq ↦ hs q fun hw ↦ ((mv hw).pool hT).1
+      (hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩) fun hq ↦ ⟨hT, .inr (.inl hq)⟩))
+      fun q ⟨i, h0, hi, hx⟩ ↦ hs q fun hw ↦ ((mv hw).pool hT).2 (.inr ⟨i, h0, hi, by rwa [(M.tls i hi).2.2.2.2.1] at hx⟩)
   · exact (M.reach.pool hT).2.of_agree fun i hi ↦ hs _ fun hw ↦ ((mv hw).pool hT).1 ⟨hT, .inl (inRange_add (by decide) hi)⟩
   · exact RtAt.of_same M.rt hk hs (fun _ hq ↦ (mv hq).off.1) fun l hl i hi hq ↦ (mv hq).off.2.1 l hl i hi (BarFix.self _)
   · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := M.tls i hi

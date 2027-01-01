@@ -148,7 +148,7 @@ theorem vocab (K : ReadyCtx cell off σs ms e c H M) (hW : ∀ q, e.E.writes e.m
       refine (heldNow_site hq).elim (fun h ↦ K.env_mem hW (hh.wr q h)) fun h ↦ K.mem q (.inl (K.worker_mem ?_))
       rw [h0] at h
       exact h
-    · have h := (hP.ready.2.2.2 hT).2.1 1 Nat.one_pos hT
+    · have h := (hP.ready.2.2.2.1 hT).2.1 1 Nat.one_pos hT
       rw [so.threads.1] at h
       exact absurd (hc.threads 1 Nat.one_pos) h
   · rcases K.mode with ⟨-, -, h3, -⟩ | ⟨hc, -⟩
@@ -276,7 +276,7 @@ theorem setup (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0
     exact (S.bytes q hw).elim (good (stillM hs)) fun h ↦ still (.inl h) hs
   · rw [hm] at hs
     exact still (.inr (by rw [← R.st.cellEq]; exact hq)) hs
-  · exact (S.pool.ready.2.2.2 hT).2.1 1 Nat.one_pos hT
+  · exact (S.pool.ready.2.2.2.1 hT).2.1 1 Nat.one_pos hT
   · obtain ⟨o, ho, hin⟩ := setupStatic_obj hs
     rw [hm] at hin
     obtain ⟨hmap, hoff⟩ := C.cold.image _ (Obj.region (tb := c.σ0.tls 0) (setupObj_in C.sub ho))

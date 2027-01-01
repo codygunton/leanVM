@@ -860,7 +860,8 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
         exact (hshx buf (.inl (.inr (.inr ⟨i, hi, hl⟩)))).2.2 (by unfold InRange; simp; omega)
     · intro hT
       have FE := (Fx.trans Fw).trans Ff
-      refine ((hsix hT).step_to (FE.1.mono fun q hq ↦ ?_) (PoolAt.array (hdispx.pool hT).pool).2 fun q hq ↦ ?_).at_end (fun q hq ↦ ?_)
+      refine ((hsix hT).step_to (FE.1.mono fun q hq ↦ ?_) (PoolAt.array (hdispx.pool hT).pool).2 (fun q hq ↦ ?_)
+        fun q hq ↦ ?_).at_end (fun q hq ↦ ?_)
         (hsix hT).lines FE.2.2.2.2.2.2
       · rcases hq with h' | ((h' | h') | h') | h'
         · exact .inl (.inl h')
@@ -870,6 +871,10 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
         · exact .inl ((hbuf_born q h').imp_right .inl)
       · obtain ⟨hst, ho, hb⟩ := hshx q (Disp.shared_of_workers hT hq)
         exact keepLast q ho (hdispx.own q (Disp.shared_of_workers hT hq)).1 hst hb (hdispx.mapped q (Disp.shared_of_workers hT hq))
+      · -- a worker's `WORKER_ID` is shared, so kept
+        have hs : X.Shared lc st.data.dmem q := hdispx.shared_of_id ((hsix hT).threads.1 ▸ hq)
+        obtain ⟨hst, ho, hb⟩ := hshx q hs
+        exact keepLast q ho (hdispx.own q hs).1 hst hb (hdispx.mapped q hs)
       · rcases FE.2.2.2.2.1 q hq with h' | h' | ((h' | h') | h') | h'
         · exact .inl (.inl h')
         · exact .inl (.inr (.inl h'))

@@ -74,7 +74,7 @@ theorem WarmStartAt.one {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64}
   exact { F with
     ready := ⟨⟨R.topo, fun h ↦ absurd h n2, R.worker, R.tls, by rw [F.tbs], hn, fun h ↦ absurd h n2, R.mapped,
         R.noPanic⟩, R.cellsGot,
-      fun h ↦ absurd h n2, fun h ↦ absurd h n2⟩ }
+      fun h ↦ absurd h n2, fun h ↦ absurd h n2, fun _ h0 hi _ ↦ absurd hi (by omega)⟩ }
 
 /-- **The start with one thread keeps itself.** -/
 theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {prog : LeanIsaProgram}

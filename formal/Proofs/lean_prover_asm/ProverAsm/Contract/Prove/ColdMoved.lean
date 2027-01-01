@@ -384,7 +384,8 @@ theorem Moved.ready : PoolReady (movedRt σ0 σ σ' gone (lineBlock line)) n p w
         .inr (.inr (.inl ⟨i, hi', h⟩))
   refine PoolReady.of_agree_lines su.ready ⟨rfl, rfl⟩ (M.apart su) (fun i hi' q hq ↦ ?_) (fun q hq hs ↦ ?_)
       (fun i hi' h0 hb ↦ ?_) (fun b hb hp ↦ ?_)
-    (fun q hq ho ↦ .inl (fresh (hq.elim .inl fun ⟨i, hi', h⟩ ↦ tls i hi' q h) ho)) fun b hb ↦ .inl (mem_movedRt.mp hb).1
+    (fun q hq ho ↦ .inl (fresh (hq.elim .inl fun ⟨i, hi', h⟩ ↦ tls i hi' q h) ho)) (fun b hb ↦ .inl (mem_movedRt.mp hb).1)
+    fun q ⟨i, _, hi', hx⟩ ↦ M.src B su hl hsi hst (tls i hi' q (.inr (.inl hx)))
   · exact M.some_of_after ((su.ready.1.2.2.2.1 i hi').2.2.2.2.2.1 q hq).1
   · rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi', hq⟩
     · exact M.src B su hl hsi hst (.inl hq)

@@ -39,6 +39,7 @@ theorem Late.refl (h : RtAt rt σ d) : Late rt T wp tbs σ d σ d where
   same := fun _ _ ↦ rfl
   hole := fun _ _ h ↦ h
   woken := fun _ _ _ ↦ ⟨fun h ↦ ⟨h, rfl⟩, fun h h' ↦ absurd h' h⟩
+  ids := id
 
 /-- Two such changes are one: two late starts, or one that goes on through several dispatches. -/
 theorem Late.trans (h : Late rt T wp tbs σ d σ' d') (h' : Late rt T wp tbs σ' d' σ'' d'') : Late rt T wp tbs σ d σ'' d'' := by
@@ -47,7 +48,8 @@ theorem Late.trans (h : Late rt T wp tbs σ d σ' d') (h' : Late rt T wp tbs σ'
     · exact .inl ho
     · exact .inr (isNone_of fun hm ↦ not_isSome hq (h.mapped hm ho))
   refine ⟨h'.rt, h'.live.trans h.live, ⟨h'.threads.1.trans h.threads.1, h'.threads.2.trans h.threads.2⟩,
-    fun q hq ↦ (h'.own q hq).elim (h.own q) (un q), ?_, fun q hq ↦ ?_, fun q hq hn ↦ h'.hole q hq (h.hole q hq hn), fun i h0 hi ↦ ?_⟩
+    fun q hq ↦ (h'.own q hq).elim (h.own q) (un q), ?_, fun q hq ↦ ?_, fun q hq hn ↦ h'.hole q hq (h.hole q hq hn), fun i h0 hi ↦ ?_,
+    fun hi ↦ h'.ids (h.ids hi)⟩
   · exact fun q ho hm ↦ h'.mapped (h.mapped hm ho) fun h1 ↦ (h.own q h1).elim ho fun h2 ↦ not_isSome h2 hm
   · refine (h'.same q ?_).trans (h.same q hq)
     rintro (h1 | h1 | h1)
@@ -167,7 +169,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
     (hT : 2 ≤ T) (hr : RtAt rt σ d) (h : PoolReady σ T p wp cell sc d) (off : ∀ q, DispatchReads p wp T cell d q → ¬ σ.own q)
     (cells : ∀ q, LateFree σ wp T sc.tbs q → ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
     (hl : Late rt T wp sc.tbs σ d σ' d') : PoolReady σ' T p wp cell sc d' := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, h10, h11, h12⟩ := h
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, h10, h11, h12, h13⟩ := h
   have P := h2 hT
   have L := h7 hT
   have O := h11 hT
@@ -211,7 +213,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13⟩ := P.pool
   have panic : NoPanic d' := word p13 fun i hi ↦ .inr (.inl (inRange_add0 hi (by decide)))
   refine ⟨⟨?_, fun _ ↦ ⟨P.align, ?_, ⟨?_, ?_, ?_, p4, ?_, ?_, ?_, ?_, ?_, ?_, p11, ?_, panic⟩, P.workers, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, h5, h6,
-    fun _ ↦ ⟨hl.live ▸ L.1, hl.live ▸ L.2.1, fun i hi hw ↦ hl.live ▸ rcd i hi hw, fun i h0 hi ↦ ?_⟩, ?_, panic⟩, h10, fun _ q hq ↦ ?_, fun _ ↦ ⟨fun hq ↦ ?_, fun i h0 hi ↦ by rw [congrFun hl.threads.1 i]; exact (h12 hT).2.1 i h0 hi, fun q hr ↦ ⟨fun hq ↦ ?_, fun hq ↦ ?_⟩⟩⟩
+    fun _ ↦ ⟨hl.live ▸ L.1, hl.live ▸ L.2.1, fun i hi hw ↦ hl.live ▸ rcd i hi hw, fun i h0 hi ↦ ?_⟩, ?_, panic⟩, h10, fun _ q hq ↦ ?_, fun _ ↦ ⟨fun hq ↦ ?_, fun i h0 hi ↦ by rw [congrFun hl.threads.1 i]; exact (h12 hT).2.1 i h0 hi, fun q hr ↦ ⟨fun hq ↦ ?_, fun hq ↦ ?_⟩⟩, hl.ids h13⟩
   · obtain ⟨a, b, t1, t2, t3, t4⟩ := h1
     refine ⟨a, b, word t1 fun i hi ↦ .inl (.inl ?_), word t2 fun i hi ↦ .inl (.inl ?_), word t3 fun i hi ↦ .inl (.inl ?_), t4⟩
     · simpa using inT (k := 0) (n := 8) (by decide) i hi

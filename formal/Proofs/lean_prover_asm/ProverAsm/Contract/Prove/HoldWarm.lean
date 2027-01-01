@@ -188,7 +188,8 @@ theorem poolReady_held (hla : LiveApart σ d) (hP : PoolAtStart cold σ T pool w
       · exact h'.not_live hb hL (htls i hi q hq) hin
   | none =>
   refine PoolReady.of_agree_lines hP h'.threads hla' (fun i hi q hq ↦ ?_) (fun q hq _ ↦ hsame q (hrd q hq))
-    (fun i hi _ hb ↦ hblk _ hb (.inr (.inl ⟨i, hi, rfl⟩))) (fun b hb hp ↦ ?_) (fun q hq ho ↦ ?_) fun b hb ↦ ?_
+    (fun i hi _ hb ↦ hblk _ hb (.inr (.inl ⟨i, hi, rfl⟩))) (fun b hb hp ↦ ?_) (fun q hq ho ↦ ?_) (fun b hb ↦ ?_)
+    fun q ⟨i, _, hi, hx⟩ ↦ hsame q (htls i hi q (.inr (.inl hx)))
   · rw [hsame q (htls i hi q (.inr hq))]
     exact (hP.tlsByte hi (.inr hq)).1
   · rcases hp with ⟨q, hq, hp⟩ | ⟨i, h0, hi, rfl⟩

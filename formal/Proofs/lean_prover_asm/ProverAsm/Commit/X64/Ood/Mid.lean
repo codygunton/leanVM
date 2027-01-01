@@ -270,7 +270,8 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · exact h0
   refine ⟨σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
     hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (poolReads_back hD hr).elim (hoff q hq).2.2.2.1
-      (midW_noLate h (hW q hq))⟩) hgot,
+      (midW_noLate h (hW q hq))⟩) hgot
+      fun q ⟨i, h0, hi, hin⟩ hw => midW_noLate h (hW q hw) ⟨by omega, .inr ⟨i, h0, hi, hin⟩⟩,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs hps hfs hk hs
       (fun q hq => ⟨(hoff q hq).2.2.2.2.2.1, fun ⟨b, hb, hin⟩ => by
         rw [mem_heap0_blocks buf hc63 p hb] at hin

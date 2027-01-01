@@ -408,9 +408,11 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (fun q hw => ⟨Prot.not_own hrt1 (hprot q hw), not_poolReads_of h hS8 hrt1.2.2.2.1
       (hw.elim (fun h1 => .inr (.inr (slotW_frame (o := 480) (n := 328) (by decide) h1)))
         fun h1 => .inr (.inl (hbel q h1)))⟩)
-    fun l hl i hi hw => hw.elim
+    (fun l hl i hi hw => hw.elim
       (fun h1 => hF.gotApart l hl i hi (hF.inFrag_slot (show 480 + 328 ≤ 2888 by decide) h1))
-      fun h1 => (got_off h hl (inRange_add _ hi)).2.2 (hbel _ h1)
+      fun h1 => (got_off h hl (inRange_add _ hi)).2.2 (hbel _ h1))
+    fun q ⟨i, _, hi, hin⟩ hw => not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩))
+      (hw.elim (fun h1 => .inr (.inr (slotW_frame (o := 480) (n := 328) (by decide) h1))) fun h1 => .inr (.inl (hbel q h1)))
   have hcopy : CopyAt m0 st2.data.dmem := fun i hi => by
     have hd : InRange (frameAt m0 480) 328 (frameAt m0 480 + BitVec.ofNat 64 i) := inRange_add _ hi
     have hs : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := inRange_add _ hi
@@ -693,8 +695,11 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (fun i h0 hi hf => hfb.2.1 (List.mem_singleton.mp hf ▸ thr_live0 h hrt1 h0 hi))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))
       (fun b hb hn => absurd (hl2 b hb) hn)
-      fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>
-        ⟨_, List.mem_singleton_self _, hG1 q hg⟩
+      (fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>
+        ⟨_, List.mem_singleton_self _, hG1 q hg⟩)
+      -- a worker's `WORKER_ID` is none of the bytes the fragment and its callees use (`not_used`)
+      fun q ⟨i, _, hi, hin⟩ hx => not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩)) (hx.elim
+        (fun hs => .inr (.inl (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1)) fun hg => .inl (hfb1.byte (hG1 q hg)))
   have hD : DispatchRt rt σ0 σ' pool wp cell T sc [] lines m0 st2.data :=
     dispatchRt_drop (DispatchRt.trans_live hrt1 hD2 (hk1.mono fun _ => .inl) fun b hb hbs hbf =>
       hl1 b (hrt1.2.1 b hb hbs List.not_mem_nil) fun e => hbf (by rw [e]; simp)) fun c hc => by

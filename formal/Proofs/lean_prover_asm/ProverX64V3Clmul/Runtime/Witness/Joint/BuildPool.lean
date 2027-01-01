@@ -235,7 +235,8 @@ theorem readyK (hF : HostFacts G C) : PoolReady σC 1 0 0 (tbP + addrOf workerId
   obtain ⟨⟨a0, -, a1, a2, a3, a4, -, a5, a6⟩, a7, -, -⟩ := readyO (B := 0) (S := 0) hF
   refine ⟨⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree a0 fun i hi ↦ static_same hF two_statics.1 (ProverAsm.Runtime.inRange_add (Nat.lt_of_lt_of_le hi (by decide))), fun h ↦ absurd h h1,
     a1.of_agree fun i hi ↦ sameK (.inr (by have := workerO hF (ProverAsm.Runtime.inRange_add hi); omega)), tlsScratch_congr a2 keptK fun _ _ q hq ↦ sameK (.inr ?_), a3, a4, fun h ↦ absurd h h1,
-    fun i hi ↦ keptK _ (a5 i hi), ProverX64V3Clmul.Runtime.NoPanic.of_agree a6 fun i hi ↦ static_same hF dispatch_statics.2 (ProverAsm.Runtime.inRange_add hi)⟩, a7, fun h ↦ absurd h h1, fun h ↦ absurd h h1⟩
+    fun i hi ↦ keptK _ (a5 i hi), ProverX64V3Clmul.Runtime.NoPanic.of_agree a6 fun i hi ↦ static_same hF dispatch_statics.2 (ProverAsm.Runtime.inRange_add hi)⟩, a7, fun h ↦ absurd h h1, fun h ↦ absurd h h1,
+    fun _ h0 hi _ ↦ absurd hi (by omega)⟩
   have := scratchC hF (.inl hq)
   omega
 
