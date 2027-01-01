@@ -286,7 +286,8 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
   have hcellk : ∀ a, InRange (cellOf D c) scratchCellBytes a → s.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
     hkeep a (fun h' => hO.cell_loc hco.2.2 ha (LocalJob.scratch_local S.stk hco h')) fun h' =>
       hO.cell_src hco.2.2 ha (src_iff.2 h')
-  refine hc.free hO hFo hco S.stk trivial hA hn (Nat.le_refl _) F.pc (N := 64 * line.2) (by rw [hdi]; exact hbl)
+  refine hc.free hO hFo hco S.stk trivial hA hn (Nat.le_refl _)
+    (.of_sub S.pre.2.2.2.2.1 (hr.trans (gbase_sub m0)) (by decide) F.mid.df) F.pc (N := 64 * line.2) (by rw [hdi]; exact hbl)
     fun σ' st' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   have hG2 : ∀ a, InRange line.1 (64 * line.2) a → InRange (gbase m0 + 16#64) 8 a ∨

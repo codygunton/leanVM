@@ -173,7 +173,8 @@ theorem seg0_enter (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : 
   have htls : ∀ j < 16, s.data.dmem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) =
       D.mem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) := fun j hj =>
     (E.same _ ((C.region hin).2 _ (ProverAsm.Runtime.inRange_ofLt hj))).trans (C.glob.region hin j hj)
-  refine hq.tlsIn trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _) E.pc ?_ ?_ (fun q hq' => ?_)
+  refine hq.tlsIn trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _)
+    (.of_sub C.pre.align (E.rsp.trans (fr_zero m0)) (by decide) E.df) E.pc ?_ ?_ (fun q hq' => ?_)
     fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [E.rdi]
     exact fun j hj => by rw [htls j hj]; exact C.at_.tls.1 j hj
