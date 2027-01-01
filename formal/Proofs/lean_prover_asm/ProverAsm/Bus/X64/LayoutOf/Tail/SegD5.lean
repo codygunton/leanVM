@@ -398,7 +398,7 @@ theorem step544 (e : TailEnv Stp rt S Sc σ0 m0 k) (htau : Taus rows g0) (ht : t
 
 /-- **All columns of table `t`.** -/
 theorem cols_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (reg m0 .rcx) rows)
-    (hmal : MallocSpec rt Sc) (hoff : OffTo Stp rt Sc 0) (htau : Taus rows g0) (ht : t < 6) :
+    (hoff : OffTo Stp rt Sc 0) (htau : Taus rows g0) (ht : t < 6) :
     ∀ (x i : Nat) (h : List Blk) (g : Nat → BitVec 64) (st : MachineState), i + x + 1 = nT t →
       AtO (lz rt S σ0 m0) k 9 [1] (s522 t) (fun _ ↦ colB q hP hQ h c b hR ++ bl)
         (ColP rows lb lm q t g0 hP hQ h c b hR i) g st →
@@ -412,7 +412,7 @@ theorem cols_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (r
         (fun _ ↦ colB q hP hQ h' c b hR ++ bl) (ColP rows lb lm q t g0 hP hQ h' c b hR (i + 1)) g' st1) ∨
         (i + 1 = nT t ∧ ∃ hC g', AtO (lz rt S σ0 m0) k 9 [1] (endC t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
           (TblP rows lb lm q (t + 1) (t + 1) g0 hP hQ hC hR) g' st1)) ∨ Stp st1) st := fun hi hA ↦ by
-    refine Eventually.bind (step522 e hmal ht hi hA) fun st1 h1 ↦ ?_
+    refine Eventually.bind (step522 e ht hi hA) fun st1 h1 ↦ ?_
     rcases h1 with ⟨p, g1, hB⟩ | h1
     swap
     · exact .done _ (.inr h1)
