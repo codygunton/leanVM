@@ -18,8 +18,11 @@ address), live keys and owned bytes, none of the hole or of `Th`; it is always i
   contract's post. The pthread calls and the allocations return an error, or nothing; `free` frees;
   `__errno_location` returns `tb + off`;
 - `libCallAt_retM`: the same with a memory that differs from the old one only on the call's footprint `W` and maps
-  the same bytes. `malloc` fails so, with `ENOMEM` in the thread's `errno` word (`setErrno`, `malloc_enomem`): a
-  library that writes `errno` is one of the contract's cases.
+  the same bytes.
+
+The witness's `malloc` exercises both of its contract's outcomes: when the library owns the `n` bytes at `mallocAt`,
+mapped and in no live block (`MallocOk`), it hands them out as a live block (`WLib.alloc`, `malloc_handed`); else it
+fails with `ENOMEM` in the thread's `errno` word (`setErrno`, `malloc_enomem`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -53,6 +56,50 @@ def WLib.free (g : WLib Th) (p : BitVec 64) : WLib Th where
   ohole q h := h.elim (g.ohole q) fun ⟨n, hB, i, hi, e⟩ ↦ e ▸ g.bhole p n hB i hi
   disj a n b m ha hb hab := g.disj a n b m ha.1 hb.1 hab
   bo a n h i hi ho := ho.elim (g.bo a n h.1 i hi) fun ⟨n', hB, j, hj, e⟩ ↦ g.disj a n p n' h.1 hB h.2 i hi j hj e
+
+/-- The address at which the witness's `malloc` hands out a block: a multiple of 16. -/
+def mallocAt : BitVec 64 := 0x10000#64
+
+theorem mallocAt_aligned (n : Nat) : MallocAligned n mallocAt := fun k hk _ ↦ by
+  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4) with rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- **The witness's `malloc` of `n` bytes can succeed** on the library's state `g` and the memory `d`: `n > 0`, no block
+at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's. -/
+def MallocOk (g : WLib Th) (d : DataMem) (n : Nat) : Prop :=
+  0 < n ∧ (∀ n', ¬ g.B mallocAt n') ∧ NoWrap mallocAt n ∧ Mapped d mallocAt n ∧
+    ∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)
+
+/-- `malloc(n)` on it, from the memory `d`: when it can succeed (`MallocOk`), the `n` bytes at `mallocAt` are a live
+block and the library's no more; else nothing changes but as the propositions say. -/
+def WLib.alloc (g : WLib Th) (d : DataMem) (n : Nat) : WLib Th where
+  B a m := g.B a m ∨ (MallocOk g d n ∧ a = mallocAt ∧ m = n)
+  K := g.K
+  O q := g.O q ∧ ¬ (MallocOk g d n ∧ ∃ i < n, q = mallocAt + BitVec.ofNat 64 i)
+  uniq a m m' h h' := by
+    rcases h with h | ⟨hc, rfl, rfl⟩
+    · rcases h' with h' | ⟨hc', he, -⟩
+      · exact g.uniq _ _ _ h h'
+      · exact (hc'.2.1 m (he ▸ h)).elim
+    · rcases h' with h' | ⟨-, -, rfl⟩
+      · exact (hc.2.1 m' h').elim
+      · rfl
+  bhole a m h i hi := by
+    rcases h with h | ⟨hc, rfl, rfl⟩
+    · exact g.bhole a m h i hi
+    · exact g.ohole _ (hc.2.2.2.2 i hi)
+  ohole q h := g.ohole q h.1
+  disj a m b m' ha hb hab i hi j hj e := by
+    rcases ha with ha | ⟨hc, rfl, rfl⟩
+    · rcases hb with hb | ⟨hc', rfl, rfl⟩
+      · exact g.disj a m b m' ha hb hab i hi j hj e
+      · exact g.bo a m ha i hi (e ▸ hc'.2.2.2.2 j hj)
+    · rcases hb with hb | ⟨-, rfl, -⟩
+      · exact g.bo b m' hb j hj (e ▸ hc.2.2.2.2 i hi)
+      · exact hab rfl
+  bo a m h i hi ho := by
+    rcases h with h | ⟨hc, rfl, rfl⟩
+    · exact g.bo a m h i hi ho.1
+    · exact ho.2 ⟨hc, i, hi, rfl⟩
 
 /-- The library that the contracts read `ok` and `own` of: its bytes `O`, always in order. Its calls are not used. -/
 def C0 : LibCalls (WLib Th) where
@@ -494,49 +541,55 @@ theorem setErrno_enomem {e : BitVec 64} {d : DataMem} (h : (d.get? e).isSome) : 
     get?_putIf_self h]
 
 open Classical in
-/-- The witness's allocator's return: as `retSt`, but `malloc` fails with `ENOMEM` in the calling thread's `errno`
-word (at `e`). -/
-noncomputable def retA (A : AllocEntries) (e : BitVec 64) (st : MachineState) : MachineState :=
-  if st.pc = Kraken.label! A.malloc then retWith st.data 0#64 (setErrno e st.data.dmem) else retSt A st
+/-- The witness's allocator's return, the library's state `g`: as `retSt`, but `malloc` returns the block at
+`mallocAt` when it can (`MallocOk`), and else fails with `ENOMEM` in the calling thread's `errno` word (at `e`). -/
+noncomputable def retA (A : AllocEntries) (e : BitVec 64) (g : WLib Th) (st : MachineState) : MachineState :=
+  if st.pc = Kraken.label! A.malloc then
+    if MallocOk g st.data.dmem (reg st.data .rdi).toNat then retWith st.data mallocAt st.data.dmem
+    else retWith st.data 0#64 (setErrno e st.data.dmem)
+  else retSt A st
 
 open Classical in
-/-- The library's state after the witness's return: `free` frees its block. -/
+/-- The library's state after the witness's return: `free` frees its block, `malloc` allocates (`WLib.alloc`). -/
 noncomputable def retG (A : AllocEntries) (g : WLib Th) (st : MachineState) : WLib Th :=
-  if st.pc = Kraken.label! A.free then g.free (reg st.data .rdi) else g
+  if st.pc = Kraken.label! A.free then g.free (reg st.data .rdi)
+  else if st.pc = Kraken.label! A.malloc then g.alloc st.data.dmem (reg st.data .rdi).toNat else g
 
 theorem start_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop}
     (h : StartCallIn rt C0 off tb WLib.B WLib.K g st P) : P (retG A g st) (retSt A st) := by
   have hd := hS.1
-  have hkeep : st.pc ≠ Kraken.label! A.free → retG A g st = g := fun hne ↦ by simp only [retG, hne, ite_false]
+  have hkeep : st.pc ≠ Kraken.label! A.free → st.pc ≠ Kraken.label! A.malloc → retG A g st = g := fun h1 h2 ↦ by
+    simp only [retG, h1, h2, ite_false]
   have hrax : st.pc ≠ Kraken.label! "pthread_key_create" → st.pc ≠ Kraken.label! A.posixMemalign →
       reg (retSt A st).data .rax = 0#64 := fun h1 h2 ↦ by simp only [retSt, retWith_rax, h1, h2, or_self, ite_false]
   have hlive : LiveKept WLib.B WLib.K (fun _ ↦ False) g g ∧ ∀ q, (C0 (Th := Th)).own g q → (C0 (Th := Th)).own g q :=
     ⟨⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩, fun _ h ↦ h⟩
   dsimp only [StartCallIn] at h
   rcases h with h | h | h | h | h | h <;> have hpc := h.1
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
   · refine libCallAt_ret h ⟨?_, ?_, ?_⟩
-    · rw [hkeep (by rw [hpc]; apart)]; exact ⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩
-    · rw [hkeep (by rw [hpc]; apart)]; exact fun _ h ↦ h
+    · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact ⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩
+    · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact fun _ h ↦ h
     · rw [hrax (by rw [hpc]; apart) (by rw [hpc]; apart)]; decide
   · refine libCallAt_ret h ⟨?_, fun h0 ↦ ?_⟩
-    · rw [hkeep (by rw [hpc]; apart)]; exact hlive
+    · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive
     · have hr : reg (retSt A st).data .rax = 1#64 := by simp only [retSt, retWith_rax, hpc, true_or, ite_true]
       rw [hr] at h0
       exact absurd h0 (by decide)
 
 theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop}
-    (h : AllocCallIn rt A C0 off tb WLib.B WLib.K g st P) : P (retG A g st) (retA A (tb + off) st) := by
+    (h : AllocCallIn rt A C0 off tb WLib.B WLib.K g st P) : P (retG A g st) (retA A (tb + off) g st) := by
   have hd := hS.1
-  have hkeep : st.pc ≠ Kraken.label! A.free → retG A g st = g := fun hne ↦ by simp only [retG, hne, ite_false]
+  have hkeep : st.pc ≠ Kraken.label! A.free → st.pc ≠ Kraken.label! A.malloc → retG A g st = g := fun h1 h2 ↦ by
+    simp only [retG, h1, h2, ite_false]
   have hrax : st.pc ≠ Kraken.label! "pthread_key_create" → st.pc ≠ Kraken.label! A.posixMemalign →
       reg (retSt A st).data .rax = 0#64 := fun h1 h2 ↦ by simp only [retSt, retWith_rax, h1, h2, or_self, ite_false]
-  have hnm : st.pc ≠ Kraken.label! A.malloc → retA A (tb + off) st = retSt A st := fun hne ↦ by
+  have hnm : st.pc ≠ Kraken.label! A.malloc → retA A (tb + off) g st = retSt A st := fun hne ↦ by
     simp only [retA, hne, ite_false]
   dsimp only [AllocCallIn] at h
   rcases h with h | h | h | h | h <;> have hpc := h.1
@@ -546,34 +599,64 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
     rw [hg]
     exact ⟨⟨fun p n hB hp ↦ ⟨hB, hp⟩, fun _ hk ↦ hk⟩, fun _ h ↦ .inl h, fun _ n hB ↦ ⟨fun _ h ↦ h.2 rfl,
       fun i hi ↦ .inr ⟨n, hB, i, hi, rfl⟩⟩⟩
-  · -- `malloc` fails, writing `ENOMEM` to the thread's `errno` word
-    have hr : retA A (tb + off) st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
-      simp only [retA, hpc, ite_true]
-    rw [hr, hkeep (by rw [hpc]; apart)]
-    exact libCallAt_retM h (fun _ hq ↦ setErrno_out hq) (fun q ↦ setErrno_isSome _ q _)
-      ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h0 ↦ absurd (retWith_rax _ _ _) h0⟩
+  · -- `malloc`: the block at `mallocAt` when it can, else `ENOMEM` in the thread's `errno` word
+    have hmf : Kraken.label! A.malloc ≠ Kraken.label! A.free := by apart
+    have hg : retG A g st = g.alloc st.data.dmem (reg st.data .rdi).toNat := by
+      simp only [retG, hpc, hmf, ite_true, ite_false]
+    rw [hg]
+    have hkp : ((∀ p n, g.B p n → ¬ False → (g.alloc st.data.dmem (reg st.data .rdi).toNat).B p n) ∧
+        ∀ n, g.K n → (g.alloc st.data.dmem (reg st.data .rdi).toNat).K n) := ⟨fun _ _ h _ ↦ .inl h, fun _ h ↦ h⟩
+    by_cases hok : MallocOk g st.data.dmem (reg st.data .rdi).toNat
+    · have hr : retA A (tb + off) g st = retWith st.data mallocAt st.data.dmem := by
+        simp only [retA, hpc, hok, ite_true]
+      rw [hr]
+      have ⟨_, hnl, hnw, hmap, hown⟩ := hok
+      refine libCallAt_ret h ⟨hkp, fun _ ↦ ?_⟩
+      rw [retWith_rax]
+      exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
+        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw⟩, mallocAt_aligned _⟩
+    · have hr : retA A (tb + off) g st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
+        simp only [retA, hpc, hok, ite_true, ite_false]
+      rw [hr]
+      exact libCallAt_retM h (fun _ hq ↦ setErrno_out hq) (fun q ↦ setErrno_isSome _ q _)
+        ⟨hkp, fun h0 ↦ absurd (retWith_rax _ _ _) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
     refine libCallAt_ret h ?_
-    rw [hkeep (by rw [hpc]; apart)]
+    rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     exact ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h0 ↦ absurd (hrax (by rw [hpc]; apart) (by rw [hpc]; apart)) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
     refine libCallAt_ret h ?_
-    rw [hkeep (by rw [hpc]; apart)]
+    rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     exact fun _ _ ↦ ⟨fun _ ↦ ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun _ _ ↦ rfl⟩,
       fun h0 ↦ absurd (hrax (by rw [hpc]; apart) (by rw [hpc]; apart)) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
     refine libCallAt_ret h ?_
-    rw [hkeep (by rw [hpc]; apart)]
+    rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     have hr : reg (retSt A st).data .rax = 1#64 := by simp only [retSt, retWith_rax, hpc, or_true, ite_true]
     exact ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h0 ↦ absurd h0 (by rw [hr]; decide)⟩
 
-/-- **The witness's `malloc` fails with `ENOMEM`**: at `malloc`, its return holds `12` in the first byte of the
-calling thread's `errno` word (at `e`) when that byte is data memory. So the allocator's contract, which lets an
-allocation write that word, is met by a library that does. -/
-theorem malloc_enomem {e : BitVec 64} {st : MachineState} (hpc : st.pc = Kraken.label! A.malloc)
-    (h : (st.data.dmem.get? e).isSome) : (retA A e st).data.dmem.get? e = some 12 := by
-  simp only [retA, hpc, ite_true]
+/-- **The witness's `malloc` fails with `ENOMEM`** when it cannot hand out its block: its return holds `12` in the
+first byte of the calling thread's `errno` word (at `e`) when that byte is data memory. So the allocator's contract,
+which lets an allocation write that word, is met by a library that does. -/
+theorem malloc_enomem {e : BitVec 64} {g : WLib Th} {st : MachineState} (hpc : st.pc = Kraken.label! A.malloc)
+    (hok : ¬ MallocOk g st.data.dmem (reg st.data .rdi).toNat) (h : (st.data.dmem.get? e).isSome) :
+    (retA A e g st).data.dmem.get? e = some 12 := by
+  simp only [retA, hpc, hok, ite_true, ite_false]
   exact setErrno_enomem h
+
+/-- **The witness's `malloc` succeeds** when it can (`MallocOk`): it returns `mallocAt`, not null, and the block is
+live in the library's new state. So the contract's success, a block handed out (`Handed`, `MallocAligned`), is met by
+a library that hands one out (`alloc_ret`). -/
+theorem malloc_handed (hS : StartApart A) {e : BitVec 64} {g : WLib Th} {st : MachineState}
+    (hpc : st.pc = Kraken.label! A.malloc) (hok : MallocOk g st.data.dmem (reg st.data .rdi).toNat) :
+    reg (retA A e g st).data .rax = mallocAt ∧ mallocAt ≠ 0 ∧
+      (retG A g st).B mallocAt (reg st.data .rdi).toNat := by
+  have hd := hS.1
+  have hmf : Kraken.label! A.malloc ≠ Kraken.label! A.free := by apart
+  refine ⟨?_, by decide, ?_⟩
+  · simp only [retA, hpc, hok, ite_true, retWith_rax]
+  · simp only [retG, hpc, hmf, ite_true, ite_false]
+    exact .inr ⟨hok, rfl, rfl⟩
 
 /-! ## `__errno_location` -/
 
@@ -1001,7 +1084,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
   · -- the allocator
     have hn : ¬ (StartPc st.pc ∧ ¬ MemPc st.pc) := fun h ↦ heap_not_start hS hs h.1
     have hs' : HeapPc A st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (heap_mem hs)⟩
-    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG A g st, retA A (tb + off) st, fun P hP ↦ ?_⟩⟩
+    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG A g st, retA A (tb + off) g st, fun P hP ↦ ?_⟩⟩
     · funext q; simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · funext q; simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')] <;>
