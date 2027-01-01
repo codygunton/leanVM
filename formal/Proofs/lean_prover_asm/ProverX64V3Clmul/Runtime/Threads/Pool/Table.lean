@@ -261,6 +261,34 @@ theorem hapCur_of {r : Run (arch lib Call Spawn)} {L : PoolLayout} {p : BitVec 6
   · exact h0U m q hm hq hw
   · exact (workerFoot_cases hw).elim (A.cur i j hji h1 h2 q hq) (hDU j m q hm hji hq)
 
+/-- **Where the workers stand at the horizon `M`** (`pool_feet`'s `hpos`): each worker's premises at the horizon `M`
+(`WorkerHyp … M`, with `workerHyp_of` from its `OffHyp … M M`), what its paths not walked leave buffered (`off_foot`)
+and its buffer at the run's start (`OffHyp.buf0`) give where it stands at every moment up to `M` (`wpos_upto`), the
+pool's invariant holding up to `M` (`poolInv_run_gen` at the horizon `M`, the parking path's `ParkBack` from
+`OffHyp`), before the first stop entry of a worker. -/
+theorem wpos_at (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
+    (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
+    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T M : Nat}
+    (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
+    {sp cura q56 : Nat → BitVec 64} {Bo F : Nat → BitVec 64 → Prop}
+    (H : ∀ j, 1 ≤ j → j < T → OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) (F j) T M M)
+    (hW : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j M)
+    (hT32 : T < 2 ^ 32) (hgen : GenSite r p) (h0 : PoolAt r p T 0)
+    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
+    (hN : NoStopBefore r T M) :
+    ∀ j, 1 ≤ j → j < T →
+      WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp j) (cura j) (q56 j) (Bo j) j M := by
+  intro j hj hjT
+  have hpool : ∀ m' ≤ M, PoolAt r p T m' := fun m' hm' ↦
+    poolInv_run_gen hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 hW hT32
+      (fun i h1 h2 ↦ parkBack_of_off (H i h1 h2)) hgen h0 hsite m' (fun x hx ↦ hN x (by omega)) hm'
+  exact wpos_upto hsys hsp hp hlib hnw (hW j hj hjT) (off_foot (H j hj hjT)) (H j hj hjT).buf0 hl201 hl205 hmapE
+    hmapX hj hjT hpool hN (Nat.le_refl _) M (Nat.le_refl _)
+
 /-- **The footprint table as one theorem over the run** (POOL-INV): every thread is within `PoolWf` at every move.
 Before the first stop entry of a worker (`NoStopBefore`):
 
