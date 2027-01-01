@@ -517,6 +517,13 @@ structure Loop (x : Ctx) (L : Lay) (k : Nat) (tr : MachineState → (MachineStat
     Eventually tr (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = x.m0.regs.get64 r) ∧ st'.data.df = false ∧ st'.data.dmem = st.data.dmem) st
 
+/-- What a claim finds at the entry of its trampoline, from the calling rule and the entry's other facts. -/
+theorem ok_of_rule {F : Nat} {x : Ctx} (hr : CallRule x.m0) (st : x.c.start < x.c.stop) (le : x.c.stop ≤ (x.J.n + x.J.w - 1) / x.J.w)
+    (rdi : x.m0.regs.get64 .rdi = x.J.data) (rsi : (x.m0.regs.get64 .rsi).toNat = x.c.start) (rdx : (x.m0.regs.get64 .rdx).toNat = x.c.stop)
+    (stk : StackOk x.m0 x.S) (room : F ≤ x.S) (off : ChunkJob.Off x.J x.m0 x.S) (inv : x.J.ChunkInv x.m0.dmem) (ok : x.J.Ok)
+    (mapped : ∀ d, x.J.ChunkInv d → ∀ q, x.J.Reads q → (d.get? q).isSome) : Ok F x :=
+  ⟨st, le, rdi, rsi, rdx, stk, room, hr, off, inv, ok, mapped⟩
+
 /-- **The contract of a job from its loop**, whose words `G` may hang on the claim's entry. -/
 theorem chunksRun_at {rt : Runtime} {J : ChunkJob} {S T : Nat} {vt cell : BitVec 64} {Stp : MachineState → Prop} (ok : J.Ok) (hF : L.F ≤ S)
     (mapped : ∀ d, J.ChunkInv d → ∀ q, J.Reads q → (d.get? q).isSome) {A X : Cut2} {Q : Nat → (Nat → BitVec 64) → Prop} {QX : (Nat → BitVec 64) → Prop}
@@ -526,7 +533,7 @@ theorem chunksRun_at {rt : Runtime} {J : ChunkJob} {S T : Nat} {vt cell : BitVec
     J.ChunksRun rt S T vt cell (Host.addrOf k) Stp := by
   refine ChunkJob.ChunksRun.of_turns ok fun c m hc hpre _ ↦ ?_
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, -, h10⟩ := hpre
-  have h : Ok L.F ⟨J, c, m, S⟩ := ⟨hc.1, hc.2.1, h1, h2, h3, h4, hF, ⟨h5, h10⟩, h6, h8, ok, mapped⟩
+  have h : Ok L.F ⟨J, c, m, S⟩ := ok_of_rule ⟨h5, h10⟩ hc.1 hc.2.1 h1 h2 h3 h4 hF h6 h8 ok mapped
   have l := run c m h (RunStepIn Host.exe rt.loose (Ctx.Rd ⟨J, c, m, S⟩) (Ctx.Wr ⟨J, c, m, S⟩)) (fun s P hs ↦ .inl (step1Acc_iff.mp hs)) fun s P hs ↦ .inr hs
   refine ⟨⟨fun t st ↦ ∃ g dT a b, (t < c.stop ∧ b = J.lo t ∧ At2 k m L.F (Ctx.Out L.F ⟨J, c, m, S⟩) noH A (PB ⟨J, c, m, S⟩ L.N (G m) dT a b (Q t)) g st) ∨
     (t = c.stop ∧ At2 k m L.F (Ctx.Out L.F ⟨J, c, m, S⟩) noH X (PB ⟨J, c, m, S⟩ L.N (G m) dT a b QX) g st), ?_, fun t st hst ht hA _ ↦ ?_, fun st hA ↦ ?_⟩⟩
