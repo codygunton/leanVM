@@ -727,6 +727,15 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
+  /-- Worker `i`'s thread record: the `Arc` block of its `std::thread::Thread` (`threadBytes`, `RtState.thr`), which
+  the spawn allocates before the worker runs. Its strong count (offset 0) changes at each `thread::current()` of the
+  worker (its start, each `park`), and its parker word (offset `threadParker`) at each sleep and wake. It is never
+  freed: the pool is leaked and no worker ends, so the count stays positive (`PoolLive`). -/
+  record : Nat → BitVec 64
+  /-- Each thread's thread pointer (`%fs`'s base: its TCB, glibc's `struct pthread`), which is not its block of
+  thread-local storage `tls`: the program reaches its thread-locals only through `__tls_get_addr`. It places the
+  thread's `rseq` area (`Rseq`). -/
+  tp : Nat → BitVec 64
   /-- The distance from a thread's block of thread-local storage to its `errno` word (4 bytes, a thread-local of the
   C library): what `__errno_location` adds to the thread's block (`ErrnoCalls`). -/
   errnoOff : BitVec 64
@@ -736,33 +745,97 @@ structure PoolLayout where
   statics : BitVec 64 → Prop
 
 /-- **The bytes an idle pool still touches** after a dispatch's end: the generation and `Pool::entry` (a late worker
-reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' records (parked, handle, `Once`),
-their parker words, and each worker's own thread-locals and stack. Not the counter, `exited`, the job's words or the
-panic slots: only a worker that joined touches those. -/
-def PoolIdle (L : PoolLayout) (d : DataMem) (q : BitVec 64) : Prop :=
+reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' entries of the array (handle,
+`Once`, parked), and of each WORKER (`0 < i`; thread 0, the caller, is none): its thread record (`L.record`: its
+`Arc`'s counts and its parker word, of a worker started or not), its own thread-locals, its `errno` word (a futex wait
+that fails writes it; it lies `L.errnoOff` from the thread's block, outside it) and its stack. Not the counter,
+`exited`, the job's words or the panic slots: only a worker that joined touches those.
+
+The set is right only for the right `L`, fixed from the setup's real layout: `(L.tls i).2` reaches every
+thread-local the idle code writes (the size of the program's `PT_TLS` segment suffices), and `L.statics` holds the
+statics a late start writes (`startStatics`: `ThreadId`'s `COUNTER`, `key::enable::DTORS`, the guard pages'
+`SPIN_LOCK` and `LOCK`). -/
+def IdleBytes (L : PoolLayout) (q : BitVec 64) : Prop :=
   InRange L.p 8 q ∨ InRange (L.p + BitVec.ofNat 64 poolEntry) 8 q ∨ InRange L.wp (workerBytes * L.T) q ∨
-    (∃ i < L.T, InRange (parkerOf d L.wp i) 4 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-      InRange (L.stack i).1 (L.stack i).2 q)
+    (∃ i, 0 < i ∧ i < L.T ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+      InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q))
 
 /-- **The next opening**: `Pool::entry` holds an open count again in memory (`movq $0`, 41518 at site 205, once it
 has left thread 0's buffer). -/
 def Opens (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
   ∃ v < entryClosed, WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 v
 
-/-- **The step of a thread at `l`, seeing `m`, the library's state `g`, writes no byte of `F`**: its library call's
-footprint, or its instruction's write spans. -/
-def WritesOff (tb : BitVec 64) (g : G) (l : MachineState) (m : DataMem) (F : BitVec 64 → Prop) : Prop :=
-  (lib l.pc → ∀ q, Call.wr tb g (view l m) q → ¬ F q) ∧
-    (¬ lib l.pc → stepS Host.exe (view l m) fun _ _ ws ↦ ∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ F a)
+omit [Host] in
+/-- **A thread's `rseq` area**, for the thread pointer `tp`: the 32 bytes of glibc's `struct rseq` at `tp - 352`
+(glibc's `__rseq_offset` at the pin; measured on real runs: the kernel wrote 28 of them, at `fs_base - 352`). The
+kernel writes them by itself at each reschedule of the thread, which the machine does not model
+(`TCB-runtime.md`, the rseq paragraph); no instruction of the program reads them (`scripts/rseq-scan.sh`). So they
+are no thread's own bytes here, even where thread 0's stack or thread-local range reaches them. -/
+def Rseq (tp q : BitVec 64) : Prop := InRange (tp - 352#64) 32 q
 
-/-- **After the end, the other threads keep off the job**: no other thread's next step writes, and no other
-thread's buffer holds, a byte that an idle pool does not touch (`PoolIdle`, `L.statics`) and that the library does
-not own: the job's memory, this dispatch's counter words, the caller's frame. Reads are not excluded: a late worker
-may read what an idle pool reads, and reading changes nothing for thread 0. -/
-def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
-  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.own S.lib q
-  ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb S.lib t.st (S.view (arch lib Call Spawn) j) F ∧
-    ∀ e ∈ (S.buf j).flatten, ∀ x ∈ e.bytes, ¬ F x.1
+/-- **Thread 0's bytes**, holding the heap blocks `H`: its stack, its block of thread-local storage and its `errno`
+word, the program's image (`HostImage`: its code and data, `.bss` included), and the blocks of `H`; less its `rseq`
+area (`Rseq`, at its thread pointer `L.tp 0`), the idle pool's bytes (`IdleBytes`: the workers' entries,
+records, stacks and thread-locals, the generation and `Pool::entry`) and the statics the pool's threads write
+(`L.statics`). The other threads' bytes and the library's are not in it. -/
+def Mine (L : PoolLayout) (H : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
+  (InRange (L.stack 0).1 (L.stack 0).2 q ∨ InRange (L.tls 0).1 (L.tls 0).2 q ∨
+      InRange ((L.tls 0).1 + L.errnoOff) 4 q ∨ HostImage q ∨ ∃ b ∈ H, InRange b.1 b.2 q) ∧
+    ¬ Rseq (L.tp 0) q ∧ ¬ IdleBytes L q ∧ ¬ L.statics q
+
+omit [Host] in
+/-- **The held blocks after one call of the allocator `A`** at `pc`, from the caller's data `m` to the call's end `m'`
+(its memory the call's own end, as its contract speaks of it), read off the call's own arguments and result:
+`malloc`, `calloc`, a `realloc` that
+returns a block and a `posix_memalign` that returns `0` add the block they return, of the size asked; `free`, and a
+`realloc` that moves or frees, drop the block at RDI. Any other call keeps `H`; so does `pthread_create`, whose
+start block the caller hands over: a list from before a spawn must leave it out already. -/
+def heldStep [Kraken.Labels] (A : AllocEntries) (pc : Int64) (m m' : MachineData) (H : List (BitVec 64 × Nat)) :
+    List (BitVec 64 × Nat) :=
+  let drop := H.filter fun b ↦ b.1 ≠ reg m .rdi
+  if pc = Kraken.label! A.free then drop
+  else if pc = Kraken.label! A.malloc then
+    if reg m' .rax = 0 then H else (reg m' .rax, (reg m .rdi).toNat) :: H
+  else if pc = Kraken.label! A.calloc then
+    if reg m' .rax = 0 then H else (reg m' .rax, (reg m .rdi).toNat * (reg m .rsi).toNat) :: H
+  else if pc = Kraken.label! A.realloc then
+    if reg m' .rax = 0 then (if reg m .rsi = 0 then drop else H) else (reg m' .rax, (reg m .rsi).toNat) :: drop
+  else if pc = Kraken.label! A.posixMemalign then
+    if (reg m' .rax).setWidth 32 = 0 then
+      (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8), (reg m .rdx).toNat) :: H else H
+  else H
+
+open Classical in
+/-- **Thread 0's held blocks along a run**, `e` moves after the moment `n`: `H` at `n`, then `heldStep` of glibc's
+allocator at each of thread 0's own library calls. The holder is thread 0 only, read off its own calls: no other
+thread's call adds or drops one. -/
+noncomputable def Held (r : Run (arch lib Call Spawn)) (H : List (BitVec 64 × Nat)) (n : Nat) :
+    Nat → List (BitVec 64 × Nat)
+  | 0 => H
+  | e + 1 =>
+    match (r.s (n + e)).thr 0, (r.s (n + e + 1)).thr 0 with
+    | some t, some t' =>
+      if r.who (n + e) = 0 ∧ Step (arch lib Call Spawn) 0 (r.s (n + e)) (r.s (n + e + 1)) ∧ lib t.st.pc then
+        heldStep glibcAlloc t.st.pc t.st.data t'.st.data (Held r H n e)
+      else Held r H n e
+    | _, _ => Held r H n e
+
+/-- **After the end, the other threads keep off thread 0's bytes**: at the moment `k` of the run `r`, whose dispatch
+ended at `n` with thread 0 holding the blocks `H`, no other thread's buffer holds a byte of
+`Mine L (Held r H n (k - n))`: thread 0's stack, thread-locals, image and the blocks it holds by then; and if
+another thread steps at `k`, its step leaves every such byte that the library does not own after it as it was on
+its own view, and adds no entry naming one to its buffer (a store of an equal value is one). It says what they may
+NOT write: a byte left out is unprotected, not wrongly promised. It speaks of what the step DOES, not of its write
+spans: the model also buffers the bytes a step changed outside them (`Changed`). Reads are not excluded: reading
+changes nothing for thread 0. -/
+def KeepMine (L : PoolLayout) (H : List (BitVec 64 × Nat)) (r : Run (arch lib Call Spawn)) (n k : Nat) : Prop :=
+  let M := Mine L (Held lib Call Spawn r H n (k - n))
+  (∀ j, j ≠ 0 → ∀ e ∈ ((r.s k).buf j).flatten, ∀ x ∈ e.bytes, ¬ M x.1) ∧
+    (r.who k ≠ 0 → Step (arch lib Call Spawn) (r.who k) (r.s k) (r.s (k + 1)) →
+      (∀ q, M q → ¬ Call.own (r.s (k + 1)).lib q →
+        ((r.s (k + 1)).view (arch lib Call Spawn) (r.who k)).get? q =
+          ((r.s k).view (arch lib Call Spawn) (r.who k)).get? q) ∧
+      ∀ e ∈ ((r.s (k + 1)).buf (r.who k)).flatten, e ∈ ((r.s k).buf (r.who k)).flatten ∨ ∀ y ∈ e.bytes, ¬ M y.1)
 
 /-- **The proof obligation `LibOff`** on a run: no instruction of the program reads or writes a byte that the library
 owns when it steps. -/
@@ -809,18 +882,20 @@ own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or 
 named abort (a panic's stop entry is NO end, so a job whose claims can panic does not meet it), reaching `out`
 with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
-threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
+threads keep off thread 0's bytes (`KeepMine`), thread 0 holding at the end the blocks `H`, the caller's list that
+the job's `Post` gives (the runtime's live blocks of the sequential view: `TCB-runtime.md`, LibraryView, "a block is
+live in the view exactly if the caller holds it"). That last clause is what "Outside a dispatch" trusted. It
 holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
 them, so no use of it can choose fewer; and `L` is tied to the real threads: each thread's block is `L`'s
 (`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
 word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
 (`LibModel rt Call L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
-    (Post : DataMem → Prop) (A : List Int64) : Prop :=
+    (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
-      (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
+      (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
 (M1)... -/
@@ -853,7 +928,8 @@ theorem plain_keeps (b b' : List (BitVec 64 × Option UInt8)) :
   fun h ↦ by rcases h.2.2.1 with h | h <;> cases h
 
 omit [Host] in
-/-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/
+/-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `KeepMine` must hold
+there. -/
 theorem not_opens {L : PoolLayout} {S : Sys MachineState DataMem Ent G}
     (h : WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 entryClosed) : ¬ Opens L S := by
   rintro ⟨v, hv, hw⟩

@@ -29,7 +29,7 @@ In `called` Prove's return is after `cpu::prove`'s (`ProveBack`), with the memor
 **The number of pages** is a parameter (`N`). The theorem has `PagesOf`: the serial run's number, or one more if its cells fill their last page. Which form is wanted is undecided. All else is exact.
 
 **The ends inside a setup** are in the sets `Et` and `Ep` of the premise `hN`. `publication_ends_known` has the ends of `POOL`'s setup by name (`SetupEndOn`), with premises that no theorem gives for a process: few threads, and the contract of a new thread's start. `publication_ends_run` has none of these premises, and says of an end only its call.
-`TOPOLOGY`'s setup can end at each stop entry in both.
+`TOPOLOGY`'s setup can end at any end of its contract (`TopologyInitEnd`) in both.
 
 **Not said.** What `CallEnds.lean` does not say: the first arrivals, 23 for a run that fails, and what follows 118; so a return with status 0, 3 or 19 is not in this text. An input outside `eventsFit`, and one that is not valid. That only one case holds: a place after Prove's return is a place of the caller's code.
 -/
@@ -235,7 +235,7 @@ theorem publication_ends {Refused : Nat → Prop}
     · obtain ⟨g1, rfl⟩ := hex hU
       exact .fault hρ hx g1 hs.1 hs.2
 
-/-- **`publication_ends` with no premise on the setups**: an end inside a setup is a stop entry (`TOPOLOGY`'s) or one of the six ends of `PoolInitEnd` (`POOL`'s), with its call in `r` (`TopoOwn`, `PoolOwn`). The random bytes may be refused, asked for again for ever, or a request may not return. -/
+/-- **`publication_ends` with no premise on the setups**: an end inside a setup is one of `TopologyInitEnd` (`TOPOLOGY`'s) or of `PoolInitEnd` (`POOL`'s), with its call in `r` (`TopoOwn`, `PoolOwn`). The random bytes may be refused, asked for again for ever, or a request may not return. -/
 theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -256,7 +256,7 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
 
-/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any stop entry. -/
+/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
 theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.

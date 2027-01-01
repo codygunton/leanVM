@@ -150,6 +150,14 @@ theorem ends_alias_refused : ∃ (spec : X64ElfSpec) (lay : X64ElfLayout) (X Y :
     (lay.structuralOkExt spec X = true ∧ endsApart spec lay X = true) ∧ (lay.structuralOkExt spec Y = true ∧ endsApart spec lay Y = false) :=
   ⟨⟨[], [], [], [], fun _ ↦ false⟩, ⟨[], [], [], []⟩, endApartSecs, endAliasSecs, by decide +kernel, by decide +kernel⟩
 
+/-- Each of the topology setup's two functions at an address of its own, and `pause` at the first's. -/
+private def topoAliasSecs : List (FlatSec Instr ConstExpr) := (topoStd.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * e.2)) ++ [bareSec "pause" 4096]
+
+/-- **`apartOf topoStd` refuses a second label at the address of one of the two functions of std at which `TOPOLOGY`'s setup can end.** `Y` has `pause` at the address of the first, passes `structuralOkExt`, and `apartOf` refuses it; without `pause` both hold. -/
+theorem topo_alias_refused : ∃ (spec : X64ElfSpec) (lay : X64ElfLayout) (X Y : List (FlatSec Instr ConstExpr)),
+    (lay.structuralOkExt spec X = true ∧ apartOf topoStd [] spec lay X = true) ∧ (lay.structuralOkExt spec Y = true ∧ apartOf topoStd [] spec lay Y = false) :=
+  ⟨⟨[], [], [], [], fun _ ↦ false⟩, ⟨[], [], [], []⟩, topoAliasSecs.dropLast, topoAliasSecs, by decide +kernel, by decide +kernel⟩
+
 /-- **`stopsApart` refuses two stop entries at one address, and `structuralOkExt` does not.** `X` has each stop entry at an address of its own, and passes both. `Y` has all of them too, each at `X`'s address but one entry `s`, which is at the address of
 another entry `l`: it passes `structuralOkExt`, and `stopsApart` refuses it. This says nothing of `proverFileOk`. -/
 theorem alias_refused : ∃ (spec : X64ElfSpec) (lay : X64ElfLayout) (X Y : List (FlatSec Instr ConstExpr)), ∃ s ∈ stopEntries, ∃ l ∈ stopEntries, s ≠ l ∧
@@ -169,3 +177,4 @@ end ProverAsm.Runtime.X64
 #guard_axioms ProverAsm.Runtime.X64.real_ne
 #guard_axioms ProverAsm.Runtime.X64.alias_refused
 #guard_axioms ProverAsm.Runtime.X64.ends_alias_refused
+#guard_axioms ProverAsm.Runtime.X64.topo_alias_refused

@@ -419,14 +419,18 @@ theorem frozen_p08_of
   exact hal _ _ ebl (runTo_trans hto2 hto118) (.inr (.inr ⟨hpc, rfl⟩)) B.exec
 
 /-- **Without `h_returnOutside` the text fails**: a call that meets the text's premises and returns to `cpu::prove`'s entry is at an exit before its first step. -/
-theorem not_p08_of_return (hs : LabelsAlone stopLabels) (hs' : LabelsAlone ProverX64V3Clmul.Execute.ExecOnce.poolEndLabels) {c : Call} (H : c.Premises) (hr : retOf c.m = Host.addrOf c.kp) : ¬ P08ExecutionPublication := fun h ↦ by
+theorem not_p08_of_return (hs : LabelsAlone stopLabels) (hs' : LabelsAlone ProverX64V3Clmul.Execute.ExecOnce.poolEndLabels) {c : Call} (hs'' : ProverX64V3Clmul.Execute.ExecOnce.TopoEndsOff c.kp c.ke) (H : c.Premises) (hr : retOf c.m = Host.addrOf c.kp) : ¬ P08ExecutionPublication := fun h ↦ by
   have h0 := h c.kp c.kx c.ko c.ke c.S c.Sr c.Sd c.Si c.Sl c.rt c.σ c.tb c.tlsOff c.x c.program c.bl c.y c.es c.m H.prove H.executeWith H.executeOnce H.execution H.callees H.entry H.calls H.stack H.rate H.valid H.made H.pre H.completed
   obtain ⟨e1, e2⟩ := entry_clear hs H.prove
+  have off := ProverX64V3Clmul.Execute.ExecOnce.entry_off_topoEnds H.prove hs''
   cases h0 with
   | done _ h =>
-    rcases h with (⟨l, hl, e⟩ | ⟨⟨l, hl, e⟩, -⟩ | ⟨_, -, h⟩) | ⟨e, -⟩
+    rcases h with (⟨l, hl, e⟩ | ⟨⟨l, hl, e⟩ | ⟨l, hl, e, -⟩ | ⟨e, -, -, -⟩ | ⟨e, -⟩, -⟩ | ⟨_, -, h⟩) | ⟨e, -⟩
     · exact e1 l (List.mem_append_right _ hl) e
     · exact e1 l (List.mem_append_left _ hl) e
+    · exact off ⟨_, List.mem_append_right _ hl, e⟩
+    · exact off ⟨_, by simp [ProverX64V3Clmul.Execute.ExecOnce.topoEndLabels], e⟩
+    · exact off ⟨_, by simp [ProverX64V3Clmul.Execute.ExecOnce.topoEndLabels], e⟩
     · exact ProverX64V3Clmul.Execute.ExecOnce.poolInitEnd_off_entry H.prove hs hs' rfl h
     · exact e2 e
   | step _ _ h _ => exact h.1 (by rw [← hr]; exact List.mem_cons_self)

@@ -47,7 +47,7 @@ theorem zeroPrefix_succ (n : Nat) :
       LeanVM.Semantics.keccakF1600 (zeroPrefix LeanVM.Semantics.keccakF1600 n) :=
   permuteTimes_succ' _ n _
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- **From `cK`**: a stop entry, `cK` or `cM`. -/
@@ -55,7 +55,7 @@ theorem stepK (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact (R (left nl 2 g)) F σ0 m0 nl rw dw lw 2)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k R F G S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
   obtain ⟨σr, hcm, hn, hkf2⟩ := hA.p
   have h0 : (cK.envAt k g st.data).regions[0]? = some (g 17, 616) := by
     show (cK.regions g)[0]? = _
@@ -83,9 +83,9 @@ theorem stepK (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
   have hival : (hasher rw dw lw).image = 8 * lw - 136 * zbOf dw lw := by
     simp [hasher, LeafHasher.new, zbOf, LeanVM.Protocol.KeccakHash.rate, Nat.mul_comm]
   have hmu : ∀ j' g' st', μ j' g' st'.data < μ 2 g st.data →
-      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact (R (left nl j' g')) F σ0 m0 nl rw dw lw j')
+      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact (R (left nl j' g')) (NullAt G k j' st'.data) σ0 m0 nl rw dw lw j')
         g' st' (rtRel σ0.own) →
-      Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data st' :=
+      Next k R F G S Srt lanes σ0 m0 nl rw dw lw 2 g st.data st' :=
     fun j' g' st' hlt h => .inr ⟨j', g', h, hlt⟩
   have hμM : ∀ g' d', μ 3 g' d' < μ 2 g st.data := fun g' d' => by
     have := W_big

@@ -33,16 +33,16 @@ end
 
 public section
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- **From `cL`**: `cC2`. -/
 theorem stepL (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 5 g)) S σ0 nl rw dw lw m0)
     (hS : 608 + Sc Srt ≤ S)
-    (hR : Rooms R F Srt) {st : MachineState}
+    (hR : RoomsVia R G Stp Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cL (fact (R (left nl 5 g)) F σ0 m0 nl rw dw lw 5)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 5 g st.data) st := by
+    Eventually (step1 Host.exe) (fun s => Next k R F G S Srt lanes σ0 m0 nl rw dw lw 5 g st.data s ∨ Stp s) st := by
   obtain ⟨σr, hbase, hbox, h41, h40, h42, hsl, hmf⟩ := hA.p
   have h0 : (cL.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
@@ -85,13 +85,14 @@ theorem stepL (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     have hsl1 := Slots.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl.1
     have hal1 := SlotsAl.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl.2
     have e5 : left nl 5 g = blockRoom (8 * unitsOf nl (g 40).toNat) + left nl 6 g := rest_step (by omega)
-    refine (calloc_callTo hpre hS (hR.weak (by omega)) (rt := R (left nl 6 g)) (n := 8 * unitsOf nl (g 40).toNat)
+    refine (calloc_callVia hpre hS (hR.weak (by omega)) (rt := R (left nl 6 g)) (n := 8 * unitsOf nl (g 40).toNat)
       (by rw [e5]; exact hR.calloc _ _ (by omega)) (B := cC2)
         hA h0 hreg hbox hbase.cm.pow hbase.nodes.blk hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
       (by omega) hsl1 (Nat.le_refl _) hal1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
-      (P' := fact (R (left nl 6 g)) F σ0 m0 nl rw dw lw 6) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
-        fun st2 h => .inr ⟨6, gC σLC [(.rax, 43)] [] (cL.envAt k g st.data) st2.data, h, ?_⟩
+      (G := G "calloc") (Stp := Stp)
+      (P' := fun g' d => fact (R (left nl 6 g)) (NullAt G k 6 d) σ0 m0 nl rw dw lw 6 g' d) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hal2 hcal2 => ?_).mono
+        fun st2 h => h.elim (fun h => .inl (.inr ⟨6, gC σLC [(.rax, 43)] [] (cL.envAt k g st.data) st2.data, at2_same h fun h => h, ?_⟩)) .inr
     · refine ⟨fresh2_none (by decide), fun q hq => ?_, fun q hq => (by cases hq), ?_⟩
       · simp only [cC2, List.mem_singleton] at hq
         subst hq

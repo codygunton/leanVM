@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SegPasses
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunAtOnce
 public import ProverX64V3Clmul.Execute.SegRun.Top.RunFits
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.MergePlaced
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 import ProverX64V3Clmul.Execute.SegRun.Top.NarrowStops
 import ProverX64V3Clmul.Execute.SegRun.Top.JoinEvents
