@@ -114,7 +114,8 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
     (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
     (hsa : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
+    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hba : Start.StartBoxApart box dp p np nl)
+    (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
     (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
     {k : Nat} {cura q56 : BitVec 64} (hcura : cura = Start.blockOf t0.tb (addrOf currentDtpoffLabel))
     (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
@@ -123,7 +124,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
   ⟨sp, t0.tb, wp, tp, x0, num, rfl, hcura, hq56, href, fun m hR ↦
     ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
       hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
-        (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hsa hca hwa hmid
+        (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hsa hca hba hwa hmid
         (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
         (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))
         (fun k' _ hk _ hn hlive q hq ↦ (hR k' (by omega) hn).2 q (.inr ⟨hlive, hq⟩)) (hboxL M)⟩⟩
