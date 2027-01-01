@@ -180,8 +180,8 @@ abbrev rspP : BitVec 64 := 0x1300008
 /-- The thread's block of thread-local storage, `IN_TASK` at its offset `0`; the `tls_index`. -/
 abbrev tbW : BitVec 64 := 0x6400
 abbrev tlsW : BitVec 64 := 0x6300
-/-- The stack the entries are given: `openStack 0`. -/
-abbrev S0 : Nat := openStack 0
+/-- The opening's stack where the library needs none (`openNeed`). -/
+abbrev S0 : Nat := openStack 46040
 
 /-- The recursive prover's stack, which its jobs and `transform` need (`recStack`) where the library needs none. -/
 abbrev SR : Nat := 46040
@@ -796,7 +796,7 @@ def mO : MachineData :=
     dmem := dm }
 
 theorem stackOkO : StackOk mO S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 theorem taken_eq : oa.taken dm = owned0 := by
   have h1 : wordOf dm oa.stackVec 8 = 1024 := (wordOf_hold 3 (by decide) 0 (by decide) (by decide)).trans (by decide)
@@ -1294,12 +1294,14 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   pre := rec_pre
   jobs := ⟨regionsRo_of mR SR _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), rodataSafe_of _ (by decide +kernel) fun r hr ↦ openRo_mapped r (recRo_sub r hr),
     scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
+    ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+      by unfold scratchRet InRange; decide⟩,
     by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   weight := ⟨Array.size_replicate, basis0_represents⟩
   basis := ⟨layout0, [], [], ⟨[], [rw0], rfl, rfl, by simp, by simp [rw0]⟩, by decide, by decide⟩
   queries := by decide
 
-/-- The state's stack is enough for the rows. -/
+/-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide
 
 /-! ## Level 0's rounds -/
@@ -1327,7 +1329,7 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
 def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
 
 theorem stackOkF : StackOk mF S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 set_option maxHeartbeats 1000000 in
 /-- **Level 0's rounds' entry hypotheses hold together.** -/
@@ -1439,7 +1441,7 @@ holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `28
 def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
 
 theorem stackOkG : StackOk mG S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 /-- The frame's words at `mG`, from their entries. -/
 theorem frameWord_G (k i v : Nat) (hi : i < groups[11].length) (ha : groups[11][i].1 = off rspF k)
@@ -1458,7 +1460,7 @@ theorem ring_G : openRingLoc.ring mG = aRing := by
 theorem frameMapped : Mapped dm rspF 18072 := by
   have h0 : Mapped dm rspF 8 := by
     have h4 : Mapped dm (rspF - BitVec.ofNat 64 S0) (S0 + 8) := mapped_of (hold 11 (by decide) 4 (by decide)) _
-      (by decide)
+      (List.length_replicate (a := (0 : UInt8))).ge
     have := h4.shift (o := S0) (n' := 8) (by omega)
     rwa [show rspF - BitVec.ofNat 64 S0 + BitVec.ofNat 64 S0 = rspF from BitVec.sub_add_cancel _ _] at this
   have e := fun i (hi : i < groups[11].length) ↦ mapped_ent 11 (by decide) i hi
