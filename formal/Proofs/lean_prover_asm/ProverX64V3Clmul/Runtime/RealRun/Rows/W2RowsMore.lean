@@ -96,7 +96,7 @@ def rowsMoreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) 
     ("dtpoff", decide (BitVec.ofNat 64 s.scratches.off = addrOf scratchDtpoffLabel)),
     ("cxa", decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)),
     ("size", decide (8 * (g.nPos * n) < 2 ^ 63)), ("few", decide (g.nPos < 2 ^ 51)), ("dim", decide (0 < N)),
-    ("fits", decide (n * 2 ^ N ≤ 2 ^ 61)),
+    ("fits", decide (n * 2 ^ N < 2 ^ 60)),
     ("subBlocks", !(wordVal s g.rdx 8 == 1) ||
       (let deep := wordVal s (g.rdx + 32#64) 8; let len := wordVal s (g.rdx + 64#64) 8
        (List.range 65).any fun e ↦ decide (N - deep ≤ e) && decide (len = n * 2 ^ e))) ]

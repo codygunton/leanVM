@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsLayout
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsKit
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeState
-public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.OpenJoin
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.JobBytes
 public import ProverAsm.Heavy
 
 /-!
@@ -64,33 +64,11 @@ theorem rs1018_ok : (c1018.rs.all fun p ↦ decide (p.1 ≠ 81 ∧ p.1 ≠ 83)) 
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- **What a dispatch from the sums' site does not write**: a byte that is neither shared nor the runtime's, off the frame's lowest bytes, the lock's
-slot and the callees' stack. -/
-theorem off_disp {lines : Nat → BitVec 64 × Nat} {bl : List Region} {σc : RtState} {d : MachineData} (hr : RunAt c lines bl (sp1 c) σc d)
-    {q : BitVec 64} (hS : ¬ c.X.Shared lines d.dmem q) (ho : ¬ σc.own q) (hm : (d.dmem.get? q).isSome) (h16 : ¬ InRange c.base 16 q)
-    (hsl : ¬ InRange (c.base + BitVec.ofNat 64 312) 8 q) (hlo : ¬ InRange c.lo (c.S - 8) q) :
-    ¬ (DispW kitK2 c d q ∨ (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines d.dmem q) := by
-  have hdisp := hr.disp
-  rintro ((h | h | ⟨s, hs, h⟩ | ⟨hT, h⟩ | h) | ⟨hT, h⟩ | h | h | h)
-  · exact hS (.inr (.inl (.inr (.inl (by rw [h]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))))
-  · exact h16 h
-  · obtain rfl := List.mem_singleton.mp hs
-    exact hsl h
-  · exact hS (.inl (.inl ⟨hT, .inl h⟩))
-  · exact hlo h
-  · rcases h with h | ⟨i, -, hi, h⟩
-    · exact hS (.inl (.inl ⟨hT, .inr ((Disp.late_iff hdisp.thr).mpr h)⟩))
-    · refine hS (.inl (.inl ⟨hT, .inl ⟨hT, .inr (.inl ?_)⟩⟩))
-      have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.array (hdisp.pool hT).pool).2
-      have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-      unfold NoWrap workerBytes at hpnw
-      unfold InRange workerBytes at h ⊢
-      unfold workerBytes at h1
-      bv_omega
-  · exact ho h
-  · exact not_isNone_of_isSome hm h
-  · obtain ⟨i, hi, h⟩ := h
-    exact hS (.inl (.inr (.inr ⟨i, hi, h⟩)))
+omit [Host] in
+/-- The site's slot is in the frame. -/
+theorem slotsIn2 : SlotsIn kitK2 := fun s hs ↦ by
+  obtain rfl := List.mem_singleton.mp hs
+  decide
 
 /-- **The cut after the sums' dispatch**: `IN_TASK` cleared (`c1153`), with `P1153`. -/
 theorem SumsEnd.cut (he : Entry c) {g : Nat → BitVec 64} {st0 : MachineState}
@@ -109,9 +87,9 @@ theorem SumsEnd.cut (he : Entry c) {g : Nat → BitVec 64} {st0 : MachineState}
       have hv : (c.base + BitVec.ofNat 64 i).toNat = c.base.toNat + i := toNat_add_ofNat _ _ (by omega)
       have hv' : (c.base + BitVec.ofNat 64 312).toNat = c.base.toNat + 312 := toNat_add_ofNat _ _ (by omega)
       refine E.same _ fun hx ↦ ?_
-      have hno := off_disp hr (hr.stackX _ (.inl hst)) (KeccakGkr.Frame.not_own he.rt hr.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst)
+      have hno := off_disp (K := kitK2) hr (hr.stackX _ (.inl hst)) (KeccakGkr.Frame.not_own he.rt hr.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst)
         (hr.stackMapped he hst) (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv]; omega)
-        (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv, hv']; omega) (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv]; omega)
+        (fun s hs ↦ by obtain rfl := List.mem_singleton.mp hs; change ¬ InRange (c.base + BitVec.ofNat 64 312) 8 _; rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv, hv']; omega) (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv]; omega)
       rcases hx with hx | hx | hx
       · exact hno (.inl hx)
       · exact he.block_not_stack hr List.mem_cons_self hx hst
@@ -120,14 +98,8 @@ theorem SumsEnd.cut (he : Entry c) {g : Nat → BitVec 64} {st0 : MachineState}
   have hbl : AgreeBl (blkF c g tns) st0.data.dmem st.data.dmem := fun b hb i hi ↦ by
     have hb' : b ∈ sumsBl c g :: blkF c g tns := List.mem_cons_of_mem _ hb
     have hin := inRange_of_lt b.1 hi
-    obtain ⟨ho, hm⟩ := hr.block_off hb' hin
-    have hns := he.block_not_stack hr hb' hin
     refine E.same _ fun hx ↦ ?_
-    have hno := off_disp hr (hr.blOff b hb' _ hin).1 ho hm (fun h ↦ hns (frame_scratch he (by unfold InRange at h ⊢; omega)))
-      (fun h ↦ hns (frame_scratch he (by
-        obtain ⟨j, hj, e⟩ := eq_add_of_inRange h
-        rw [e, add_add_ofNat]
-        exact inRange_of_lt _ (by omega)))) fun h ↦ hns (he.out_stack h).1
+    have hno := (jobByte_block (K := kitK2) he slotsIn2 hr hb' hin).disp
     rcases hx with hx | hx | hx
     · exact hno (.inl hx)
     · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart ((List.pairwise_cons.mp hap).1 b hb) (hr.blockNw List.mem_cons_self) (hr.blockNw hb') hin hx
