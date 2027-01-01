@@ -17,8 +17,8 @@ import ProverAsm.Heavy
   failed allocation as its end and no call named. Part 2 stops at 339.
 - After 2656: the stages of the proof are the rows of C5, C8, C9 and C10.
 - First arrival: a run may come to an end's directive before, in another state.
-The premises on the state at 118 are checked on real runs: part 1's by the row `C7.08:stopsAfter1856`, part 2's by the row `C7.02`, whose
-cold route has the same premises. No example of a state at 118 is proved here.
+Part 1's premises on the state at 118 are checked on real runs, in part, by the row `C7.08:stopsAfter1856`. Part 2's are checked by no run: each
+recorded run comes to 118 with its pool ready. No example of a state at 118 is proved here.
 -/
 
 namespace Deployment.C7.Target
@@ -74,8 +74,8 @@ theorem buildStops_holds : buildStops := by
     (Sl := max Sr ProverAsm.Statement.Keccak.linearStack) F hL hspan C hcode hpA hfc hcs hs hrate hh hlt (by omega) (by omega)
     (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
 
-/-- **C7.08:stopsAfter1856, part 2.** From the build's start (118) with no pool and `TOPOLOGY` set to `n` threads (`ColdBuildPre`, as
-each first run has it there), the run comes to 339 as C7.02's `FirstPowers` says: the powers' table at R13 and live, RSP and the
+/-- **C7.08:stopsAfter1856, part 2.** From the build's start (118) with no pool and `TOPOLOGY` set to `n` threads (`ColdBuildPre`;
+`TOPOLOGY` is set there on each path, `Handoff.Entry.dispatch`), the run comes to 339 as C7.02's `FirstPowers` says: the powers' table at R13 and live, RSP and the
 arguments as at 118, and the process still with no pool, or the pool that this run set up. Or it comes to a named stop of
 `coldPowersStage`: the `malloc` of the powers' buffer (186) answered `0`, or a named end of `POOL`'s setup that this run calls, at
 `Si` bytes of stack.

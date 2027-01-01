@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 # C7.08:stopsAfter1856 on a record: the build with a pool that is ready
 
 `Deployment.C7.Target.buildStops` (`Contract/Prove/StopsNamedTarget.lean`): the premises on the state at directive 118 of `prove_execution`. The second part,
-`coldPowersStops`, has the premises of C7.02's cold route (row `C7.02`).
+`coldPowersStops`, starts with no pool; no recorded run has that state at 118, so its premises are not checked.
 
 **Ghosts**: `S`: the thread's stack below RSP (`buildStack`); `σ`: `Stop.σP`; `tb`: the thread's `tbs 0`; the pool's as `Pool.lean` says; `w`: the word at `472(%rsp)`;
 `iv`, `pi`: the bytes at `184(%r12)` and at `w`; `hold`: none, so `Keeps` says nothing; `rt.budget` and the library's stack: `W3C7R.budget`.
