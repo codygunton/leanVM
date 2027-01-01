@@ -1477,7 +1477,7 @@ removed, 5 added), no trusted change:
 | `hlive` (pool clause), `hDP`, `hctr`, `hz0`, `hmem0`, `hwin`, `ha0` | setup/site layout and the site's choice of `a`, routes above and in part 34 |
 | `hone` | site: `repl_lockGen` and the walk's shape |
 | `hb0g` | proved by `site0_gen` (asks `hWg`: site layout) |
-| `hsite` | open, item 2 (below); it now receives each worker's earlier step as a `WStep` |
+| `hsite` | open, item 2 (below); it now receives each worker's earlier step as a `WStep` (discharged in part 36) |
 | `hW0g`, `hsiteQ`, `hAq`, `hBq`, `h0o`, `hCo` `hCr` `hCc` (thread 0's) | `Site0Run` (`site0_keep`, `site0_q`, `site0_rely`, `site_apart`); item 7's `hwk` waits on ThreadStart27 (`Woken`/`once_buf`) |
 | `hJs` | waits on LibModel2 (`SomeOn`, with `hSo`/`hSw`) |
 | `hp` `hlibP` `hl201` `hl205` `hsys` `hsp` `hst0` `hC0` `hLA` `hlibM` `hspM` `hpD` `hst` `htn` | code placement and the library model: the record (P.02), `LibApart`, LibModel2 |
@@ -1501,6 +1501,56 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 **Next:** `hsite` as above (the shape premise from `BetweenJobs`/`opening_prog`, `CW` into `PoolSetup`);
 `OpenWindow` (`hwin`); `DispLay`; item 7's `hwk` after ThreadStart27; `hJs` after LibModel2; 8; 10–12; POOL's setup
 (`PoolSetup`, `hlive`, `hDP`, `hctr`, `hz0`).
+
+## Step 2, thirty-sixth part (worker `ThreadPool35`, branch `a-threads3`; every Threads module built, not `all`)
+
+`a19bb74117`. No change to trusted text.
+
+- **`hsite` discharged by the carry** (`Pool/Carry.lean`). `tail_carry` carries `CW` from the window's start through
+  `cw_quietAt`, `cw_counter` and `cw_next`. It then carries `Win` from the store to `exited` (`win_of_exited`,
+  `win_next`). `tail_keep` gives `PoolAt` at each step of thread 0 up to `s`: `keep0_quiet`, `opening_off`,
+  `win_of_exited`, then `opening_entry_of_win` at `s - 1`. From `s` on, thread 0 is in `Q` or `drain`, the new site
+  premise `h0Q` (route: `Site0Run`'s `Q`, `OpenPos` from `s` to `n 0` and `WaitPos` from `drain`'s end to `b`).
+  `site_feet` and `repl_site_feet` no longer take `hsite`.
+- **The shape premise is `PoolSetup.tail : OpenTail r L.p 0 s`.** `between_jobs` does not give it directly: its
+  `Quiet r 0 (IdleW L)` covers the entry word and the generation, but not `exited` (not in `IdleBytes`). It takes
+  one of two forms:
+  - up to the store to `exited` at `x`, a step keeps the words (`QuietAt … WordByte`) or stores `0` to the
+    counter;
+  - then the store to `exited`, no step of thread 0, and the store to the entry word at `s - 1`.
+
+  The stores are `opening_prog`'s. **Open:** that thread 0's code between the sites leaves `exited`. Nothing proves
+  it yet.
+- **The window is re-based at moment 0** (Main's decision (i)). Before this, `hent`, `OpenWindow` and the
+  moment-0 premises counted from the run's start, so `site_feet` could hold only at the first dispatch.
+  - The window is now stated on `Run.after r w`, with `w` the previous wait's `out` (the setup's end at the first
+    site).
+  - `PoolSetup r L Bo s` holds `gs`, `P0`, `bog`, `cw : CW r L.p L.T 0` and `tail`. `pre` and `ca` are gone
+    (derived at `0`).
+  - The workers at `0` use ThreadPool18's re-basing (`Walked0`, `ParkStart0`, `StartIn`).
+  - `hb0e` is now `BufIn r j 0 (¬ OffFs …)`: a worker may be on its way from `drain`'s exit to its parking, with
+    frame or `Bo` stores buffered off the words. The same relaxation is in `pool_feet_at`, `offHyp_at`,
+    `offHyp_of` and `offHyp_poolBo`. The first site's empty buffers are the instance `bufIn_nil`.
+  - **Later window:** `cw` is `cw_of_wait` from the previous `DrainEnds`' `Waited`/`I` at `out`. `P0`, `hb0e`
+    and the workers' places are the previous window's `pool_feet_at` (`hpool`, `WPos`): its proof, not yet
+    exported.
+- **`OpenWindow` fixed** (`Pool/Arrivals.lean`): the entry word is now open in one stretch from some `o ≥ a`. The old
+  form had it open at `a`, which cannot hold: the counter's store lands at `a - 1` and the entry word's later
+  (FIFO). `joins_window_le`, `drains_start` and `hent0` are adapted.
+- **The premise table** (one line each, with giver, proved and record; sums at the foot):
+  `docs/ai/prover-fv/drafts/live/POOL-PREMISES.md` on Lucy.
+  - Per site and not by `decide`: 14 window-start premises from one generic theorem, and 43 of the site's own, of
+    which 11 are instances of proved generic lemmas.
+  - Nobody gives about 28 yet.
+  - **The stop rule is met**, so items 8 and 10–12 are not started. The proposed cut is a generic window theorem
+    that derives the site-layout and phase premises from `DispatchAt.late`, `QuietOpen`/`QuietWait` and `SiteLay`.
+
+**Next:** Main's decision on the cut. Then:
+- export `PoolAt`/`WPos` at the horizon from `pool_feet_at` (the window-start route);
+- `OpenTail`'s `exited` clause;
+- `hwin` from the tail and the wait's close;
+- `DispLay`;
+- item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
