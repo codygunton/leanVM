@@ -517,13 +517,6 @@ structure Loop (x : Ctx) (L : Lay) (k : Nat) (tr : MachineState → (MachineStat
     Eventually tr (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = x.m0.regs.get64 r) ∧ st'.data.df = false ∧ st'.data.dmem = st.data.dmem) st
 
-/-- What a claim finds at the entry of its trampoline, from the calling rule and the entry's other facts. -/
-theorem ok_of_rule {F : Nat} {x : Ctx} (hr : CallRule x.m0) (st : x.c.start < x.c.stop) (le : x.c.stop ≤ (x.J.n + x.J.w - 1) / x.J.w)
-    (rdi : x.m0.regs.get64 .rdi = x.J.data) (rsi : (x.m0.regs.get64 .rsi).toNat = x.c.start) (rdx : (x.m0.regs.get64 .rdx).toNat = x.c.stop)
-    (stk : StackOk x.m0 x.S) (room : F ≤ x.S) (off : ChunkJob.Off x.J x.m0 x.S) (inv : x.J.ChunkInv x.m0.dmem) (ok : x.J.Ok)
-    (mapped : ∀ d, x.J.ChunkInv d → ∀ q, x.J.Reads q → (d.get? q).isSome) : Ok F x :=
-  ⟨st, le, rdi, rsi, rdx, stk, room, hr, off, inv, ok, mapped⟩
-
 /-- **The contract of a job from its loop**, whose words `G` may hang on the claim's entry. -/
 theorem chunksRun_at {rt : Runtime} {J : ChunkJob} {S T : Nat} {vt cell : BitVec 64} {Stp : MachineState → Prop} (ok : J.Ok) (hF : L.F ≤ S)
     (mapped : ∀ d, J.ChunkInv d → ∀ q, J.Reads q → (d.get? q).isSome) {A X : Cut2} {Q : Nat → (Nat → BitVec 64) → Prop} {QX : (Nat → BitVec 64) → Prop}
