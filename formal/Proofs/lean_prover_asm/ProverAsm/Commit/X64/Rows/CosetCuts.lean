@@ -117,7 +117,7 @@ def envW : List Write :=
 def bf (i ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 where
   i := i
   rs := rs1
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r12, .ptr 2 0), (.r13, .var 52), (.r14, .var 55)] ++ regs
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r12, .ptr 2 0), (.r13, .var 52), (.r14, .var 55), (.r15, .lit 9223372036854775800)] ++ regs
   words := pushW ++ bufW ++ words
   dirty := [(0, 0, 608)]
   labels := labs
