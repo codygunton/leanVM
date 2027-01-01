@@ -27,28 +27,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile 
 
 set_option linter.unusedSectionVars false
 
-@[expose] public section
-
-/-- **`add_scalar`**, its one end besides the return a refused allocation, for a proof shorter than `2 ^ 61` bytes. -/
-def AddScalarAbortSpec [Host] (rt : Runtime) (Sr : Nat) : Prop :=
-  ∀ σ sp proof openings h x, proof.length < 2 ^ 61 → SpecOrAbort (Kraken.label! addScalarSym) (AddScalarPre rt Sr σ sp proof openings h x) (AddScalarPost rt Sr σ sp proof openings h x)
-
-end
-
 public section
 
 theorem oneL : OneRegion atL recFrame 8 := ⟨rfl, rfl, rfl, ⟨[3136], rfl, by decide⟩, rfl, rfl, by decide⟩
 theorem oneT : OneRegion atT recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, by decide⟩
-
-theorem callee_scalar : addScalarSym ∈ recCallees := by decide +kernel
-
-/-- Nothing waits after an `observe` where nothing waited. -/
-theorem scalar_ground (ps : ProverState) (x : E) : (ps.addScalar keccakF1600 x).fs.ground = ps.fs.ground := by
-  rw [ProverAsm.Model.Transcript.addScalar_fs]
-  simp only [ProverAsm.Model.Transcript.FsState.observe, ProverAsm.Model.Transcript.FsState.absorb]
-  split
-  · simp only [ProverAsm.Model.Transcript.FsState.duplex]
-  · rfl
 
 /-- The held blocks where one block of `old` is replaced by those of `new`. -/
 theorem regrown {α : Type} {X old new rest own' : List α} (h : (X ++ (old ++ rest)).Nodup) (hm : ∀ b, b ∈ own' ↔ (b ∈ X ++ (old ++ rest) ∧ b ∉ old) ∨ b ∈ new) (hn : new.Nodup)

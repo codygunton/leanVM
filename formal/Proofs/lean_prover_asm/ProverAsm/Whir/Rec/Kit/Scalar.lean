@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.Rec.Kit.GrindBack
 public import ProverAsm.Whir.Rec.Kit.Slot
+public import ProverAsm.Whir.Rec.Kit.Stage
 import ProverAsm.Heavy
 
 /-!
@@ -17,12 +18,32 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Statement.Whir (PsBufs proverStateBytes)
-open ProverAsm.Statement.TranscriptTier (ProofGrown VecHdr PsHeap AddScalarPre addScalarStack rcSize)
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
+open ProverAsm.Model.Transcript (ProverState)
+open ProverAsm.Statement.TranscriptTier (AddScalarPost addScalarSym ProofGrown VecHdr PsHeap AddScalarPre addScalarStack rcSize)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 set_option linter.unusedSectionVars false
 
+@[expose] public section
+
+/-- **`add_scalar`**, its one end besides the return a refused allocation, for a proof shorter than `2 ^ 61` bytes. -/
+def AddScalarAbortSpec [Host] (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ σ sp proof openings h x, proof.length < 2 ^ 61 → SpecOrAbort (Kraken.label! addScalarSym) (AddScalarPre rt Sr σ sp proof openings h x) (AddScalarPost rt Sr σ sp proof openings h x)
+
+end
+
 public section
+
+theorem callee_scalar : addScalarSym ∈ recCallees := by decide +kernel
+
+/-- Nothing waits after an `observe` where nothing waited. -/
+theorem scalar_ground (ps : ProverState) (x : E) : (ps.addScalar keccakF1600 x).fs.ground = ps.fs.ground := by
+  rw [ProverAsm.Model.Transcript.addScalar_fs]
+  simp only [ProverAsm.Model.Transcript.FsState.observe, ProverAsm.Model.Transcript.FsState.absorb]
+  split
+  · simp only [ProverAsm.Model.Transcript.FsState.duplex]
+  · rfl
 
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F : Nat} {sp sp' : Sponge} {proof proof' : List UInt8} {openings : List (List UInt8)} {pb : PsBufs}

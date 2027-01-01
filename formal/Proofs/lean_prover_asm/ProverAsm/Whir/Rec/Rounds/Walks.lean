@@ -28,7 +28,7 @@ set_option Elab.async false
 def jt : List (Nat × Nat) := [(2253, 7527), (2255, 2266), (2262, 7529), (2265, 2269), (2281, 2431), (2286, 2303), (2302, 2431), (2329, 2373), (2336, 2379), (2365, 2368), (2372, 2413), (2378, 2337), (2405, 2409),
   (2416, 2420), (2426, 2287), (2430, 2287), (2437, 2441), (2452, 2456)]
 
-def cuts : List Nat := [2303, 2368, 2409, 2420, 2431, 2441, 2456]
+def cuts : List Nat := [7529, 2303, 2368, 2409, 2420, 2431, 2441, 2456]
 
 /-- A level starts (directive 2246): R15 the folded polynomial's size, R9 the level; the folds' words in region 1, this level's `4`. -/
 def atS : Cut2 where
@@ -40,12 +40,20 @@ def atS : Cut2 where
   ret := 2261
 
 /-- `__rust_alloc` returned (directive 2261). -/
-def atA (x : Bool) : Cut2 where
+def atA : Cut2 where
   i := 2261
   rs := [(17, 7840)]
-  regs := [(.rsp, .ptr 0 8), (.rax, if x then .lit 0 else .var 18), (.rbx, .lit 96), (.r12, .lit 8), (.r14, .var 19), (.r15, .lit 4)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 18), (.rbx, .lit 96), (.r12, .lit 8), (.r14, .var 19), (.r15, .lit 4)]
   words := [fw 504 (.var 20), fw 512 (.var 21), fw 464 (.var 22)]
   ret := 2279
+
+/-- The allocation was refused (directive 7529). -/
+def atR : Cut2 where
+  i := 7529
+  rs := [(17, 7840)]
+  regs := [(.rsp, .ptr 0 8), (.r12, .lit 8)]
+  words := []
+  ret := 7535
 
 /-- `round_msg_lsb` returned (directive 2279). -/
 def atM : Cut2 where
@@ -170,8 +178,8 @@ def atG : Cut2 where
   bounds := [alignFactAt 0 3144 16, alignFactAt 0 696 16]
 
 sym_walk wS := run code jt cuts atS.i atS.S
-sym_walk wA0 := run code jt cuts (atA true).i (atA true).S
-sym_walk wA1 := run code jt cuts (atA false).i (atA false).S
+sym_walk wA := run code jt cuts atA.i atA.S
+sym_walk wR := run code jt cuts atR.i atR.S
 sym_walk wM := run code jt cuts atM.i atM.S
 sym_walk wL := run code jt cuts atL.i atL.S
 sym_walk wT := run code jt cuts atT.i atT.S
@@ -206,13 +214,13 @@ abbrev fp (o : Nat) : Sym := .ptr 0 ((o + 8 : Nat) : Int)
 theorem wS_ok : writesWithin wS.S0 [(0, 0, 8)] = true ∧ [rg wS.S0 .rsp (.ptr 0 (0 : Nat)), rg wS.S0 .rdi (.lit 96), rg wS.S0 .rsi (.lit 8), rg wS.S0 .rbx (.lit 96), rg wS.S0 .r12 (.lit 8),
     rg wS.S0 .r14 (.var 19), rg wS.S0 .r15 (.lit 4), rg wS.S0 .r13 (fp 3136)].all id = true := by decide +kernel
 
-theorem wA0_ok : rg wA0.S0 .rdi (.lit 8) = true := by decide +kernel
+theorem wR_ok : rg wR.S0 .rdi (.lit 8) = true := by decide +kernel
 
 def limA : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 144, 168)]
 
-theorem wA1_ok : writesWithin wA1.S1 limA = true ∧ [rg wA1.S1 .rsp (.ptr 0 (0 : Nat)), rg wA1.S1 .rdi (fp 1168), rg wA1.S1 .rsi (.var 20), rg wA1.S1 .rdx (.var 21), rg wA1.S1 .rcx (.var 22),
-    rg wA1.S1 .r8 (.var 19), rg wA1.S1 .r15 (.lit 4), rg wA1.S1 .r14 (.var 19), rg wA1.S1 .r13 (.reg .r13), fwd (atA false) wA1.S1 136 (.lit 4), fwd (atA false) wA1.S1 144 (.var 18),
-    fwd (atA false) wA1.S1 152 (.lit 0)].all id = true := by decide +kernel
+theorem wA_ok : ([(wA.S0, 8)].all fun x ↦ writesWithin x.1 [(0, 0, 8)] && rg x.1 .rsp (.ptr 0 (x.2 : Nat)) && rg x.1 .r12 (.reg .r12)) = true ∧ writesWithin wA.S1 limA = true ∧ [rg wA.S1 .rsp (.ptr 0 (0 : Nat)), rg wA.S1 .rdi (fp 1168), rg wA.S1 .rsi (.var 20), rg wA.S1 .rdx (.var 21), rg wA.S1 .rcx (.var 22),
+    rg wA.S1 .r8 (.var 19), rg wA.S1 .r15 (.lit 4), rg wA.S1 .r14 (.var 19), rg wA.S1 .r13 (.reg .r13), fwd atA wA.S1 136 (.lit 4), fwd atA wA.S1 144 (.var 18),
+    fwd atA wA.S1 152 (.lit 0)].all id = true := by decide +kernel
 
 theorem wM_ok : writesWithin wM.S0 [(0, 24, 32)] = true ∧ [rg wM.S0 .rsp (.ptr 0 (8 : Nat)), rg wM.S0 .rbp (fp 3184), rg wM.S0 .r12 (.lit 1), rg wM.S0 .r15 (.lit 4), rg wM.S0 .r13 (.reg .r13),
     rg wM.S0 .r14 (.reg .r14), fwd atM wM.S0 16 (.lit (2 ^ 64 - 4))].all id = true := by decide +kernel
