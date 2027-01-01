@@ -5,13 +5,15 @@ public import ProverAsm.Witness.X64.FromCommitted.Head.Facts
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.PoolCarry
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Commit.X64.RegionsRo
 import ProverAsm.Heavy
 
 /-!
 # `from_committed`: its call
 
 `Fn` is a call of `from_committed`; `Fn.Pre` its contract's precondition. `Fn.Pre.reg` is what the precondition says of a byte
-of the arguments' regions (`Fn.rs`); `Fn.Pre.headOk`: the head's cuts start from such a call.
+of the arguments' regions (`Fn.rs`: the writable `Fn.rw` and the read-only `Fn.ro`, which may share bytes);
+`Fn.Pre.headOk`: the head's cuts start from such a call.
 -/
 
 namespace ProverAsm.Witness.X64.FromCommitted
@@ -54,6 +56,14 @@ def Fn.rs (c : Fn) : List (BitVec 64 × Nat) :=
   fromCommittedRegions c.m c.col ++ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
     [(c.it, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
+/-- The writable regions of the precondition: the arguments' and `IN_TASK`'s byte. -/
+def Fn.rw (c : Fn) : List (BitVec 64 × Nat) := fromCommittedRegions c.m c.col ++ [(c.it, 1)]
+
+/-- The read-only regions of the precondition: the tables, the vtable, the `tls_index`; two may share bytes. -/
+def Fn.ro : List (BitVec 64 × Nat) :=
+  tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
 /-- The head's context. -/
 def Fn.head (c : Fn) : Head.Ctx where
   x := { m0 := c.m, rt := c.rt, S := c.S, S' := c.S', σ0 := c.σ, nLog := c.sh.nLog, depth := c.sh.depth, written := 0,
@@ -72,6 +82,21 @@ public section
 
 variable [Kraken.Labels] {c : Fn}
 
+/-- The precondition's `RegionsRo`. -/
+theorem Fn.Pre.regionsRo (h : c.Pre) : RegionsRo c.σ c.m c.S c.rw Fn.ro := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := h
+  exact hR
+
+/-- A region of the precondition is writable or read-only. -/
+theorem Fn.rs_mem {r : BitVec 64 × Nat} (hr : r ∈ c.rs) : r ∈ c.rw ++ Fn.ro := by
+  simp only [Fn.rs, Fn.rw, Fn.ro, List.mem_append] at hr ⊢
+  tauto
+
+theorem Fn.rw_res : (reg c.m .rdi, 88) ∈ c.rw := by simp [Fn.rw, fromCommittedRegions]
+theorem Fn.rw_it : (c.it, 1) ∈ c.rw := by simp [Fn.rw]
+theorem Fn.ro_tab {t : Label × List UInt8} (h : t ∈ fromCommittedTables) : (addrOf t.1, t.2.length) ∈ Fn.ro :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, h, rfl⟩))
+
 theorem Fn.Pre.res_mem : (reg c.m .rdi, 88) ∈ c.rs := by simp [Fn.rs, fromCommittedRegions]
 theorem Fn.Pre.col_mem : (reg c.m .r8, 8 * c.col.size) ∈ c.rs := by simp [Fn.rs, fromCommittedRegions]
 theorem Fn.Pre.it_mem : (c.it, 1) ∈ c.rs := by simp [Fn.rs]
@@ -85,8 +110,8 @@ what the pool reads or its threads write. -/
 theorem Fn.Pre.reg (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ scratchRet c.m c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
       ¬ (DispatchReads c.pool c.wp c.T c.cell c.m.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m.dmem q) := by
-  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, hS, -, -, hSA, -⟩ := h
-  obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := hR.1 r hr
+  obtain ⟨⟨hnw, hap⟩, ho, hg⟩ := h.regionsRo.entry (Fn.rs_mem hr)
+  obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hS, -, -, hSA, -⟩ := h
   have hin : InRegions c.rs q := ⟨r, hr, hq⟩
   obtain ⟨i, hi, rfl⟩ := Tramp.eq_add_of_inRange hq
   refine ⟨fun hs ↦ ?_, ho i hi, fun l hl j hj hx ↦ hg l hl j hj ?_, fun hx ↦ hS _ hx hin, fun hx ↦ ?_⟩
@@ -106,9 +131,8 @@ theorem Fn.Pre.reg (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) {q : Bit
     obtain ⟨r', hr', hx'⟩ := hin
     exact h4 ⟨r', List.mem_append_right _ hr', hx'⟩
 
-theorem Fn.Pre.noWrap (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) : NoWrap r.1 r.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := h
-  exact (hR.1 r hr).1.1
+theorem Fn.Pre.noWrap (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) : NoWrap r.1 r.2 :=
+  (h.regionsRo.entry (Fn.rs_mem hr)).1.1
 
 /-- An argument's region that is mapped is an `Area` of the head's. -/
 theorem Fn.Pre.area (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) (hm : Mapped c.m.dmem r.1 r.2) :
@@ -200,10 +224,11 @@ theorem tabs_sub {t : Label × List UInt8} (h : t ∈ BlockLanes.Into.tabs) : t 
 
 /-- Two of the arguments' regions are apart: `IN_TASK`, and another. -/
 theorem Fn.Pre.itApart (h : c.Pre) {r : BitVec 64 × Nat} (hr : r ∈ c.rs) (hne : 1 < r.2) : Apart c.it 1 r.1 r.2 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := h
-  refine pairwise_of_mem (fun a b h ↦ ?_) hR.2 Fn.Pre.it_mem hr fun e ↦ ?_
-  · unfold Apart at *; omega
-  · rw [← e] at hne; exact absurd hne (Nat.lt_irrefl 1)
+  rcases List.mem_append.mp (Fn.rs_mem hr) with hr | hr
+  · refine pairwise_of_mem (fun a b h ↦ ?_) h.regionsRo.pw Fn.rw_it hr fun e ↦ ?_
+    · unfold Apart at *; omega
+    · rw [← e] at hne; exact absurd hne (Nat.lt_irrefl 1)
+  · exact h.regionsRo.cross' Fn.rw_it hr
 
 /-- **The head's cuts start from a call.** -/
 theorem Fn.Pre.headOk (h : c.Pre) (hS : c.S' + 224 ≤ c.S) : Head.Ok c.head := by
@@ -211,7 +236,7 @@ theorem Fn.Pre.headOk (h : c.Pre) (hS : c.S' + 224 ≤ c.S) : Head.Ok c.head := 
   have hnl := h.nLog_lt
   have hTlt := h.T_lt
   have h' := h
-  obtain ⟨hdf, hal, hrt, hP, h4, h5, hv, h7, h8, h9, hcol, h25, hsz, hmr, htab, hali, hvt, hrc, htm, hto, hitz, hR, hScr, -, hrod, hSA, -⟩ := h'
+  obtain ⟨hdf, hal, hrt, hP, h4, h5, hv, h7, h8, h9, hcol, h25, hsz, hmr, htab, hali, hvt, hrc, htm, hto, hitz, -, hScr, -, hrod, hSA, -⟩ := h'
   have num : ∀ {r : Reg64} {n : Nat}, (NativeRustcX64.reg c.m r).toNat = n → c.m.regs.get64 r = BitVec.ofNat 64 n := fun {r n} e ↦ by
     rw [← e, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have tab : ∀ {t}, t ∈ fromCommittedTables → Tail.Area c.head.x (addrOf t.1) t.2.length := fun ht ↦
@@ -256,17 +281,9 @@ theorem Fn.Pre.headOk (h : c.Pre) (hS : c.S' + 224 ≤ c.S) : Head.Ok c.head := 
       itZero := hitz, tlsArea := h.area Fn.Pre.tls_mem htm, tlsOff := hto }
   · have hm := Fn.Pre.tab_mem (c := c) (tabs_sub ht)
     have hx : InRange (addrOf t.1) t.2.length ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := Tramp.Run.inRange_add hi
-    have hne : (addrOf t.1, t.2.length) ≠ (NativeRustcX64.reg c.m .rdi, 88) := fun e ↦ by
-      have h1 := congrArg Prod.snd e
-      have : ∀ t ∈ BlockLanes.Into.tabs, t.2.length ≠ 88 := by decide +kernel
-      exact this t ht h1
-    have hne' : (addrOf t.1, t.2.length) ≠ (c.it, 1) := fun e ↦ by
-      have h1 := congrArg Prod.snd e
-      have : ∀ t ∈ BlockLanes.Into.tabs, t.2.length ≠ 1 := by decide +kernel
-      exact this t ht h1
-    have ap := fun {r : BitVec 64 × Nat} (hr : r ∈ c.rs) (hn : (addrOf t.1, t.2.length) ≠ r) (hx' : InRange r.1 r.2 _) ↦
-      not_both_of_apart (pairwise_of_mem (fun a b h ↦ by unfold Apart at *; omega) hR.2 hm hr hn) (h.noWrap hm) (h.noWrap hr) hx hx'
-    exact ⟨fun ho ↦ ho.elim (h.reg hm hx).2.1 fun hx ↦ absurd hx (Nat.not_lt_zero _), ap Fn.Pre.res_mem hne, ap Fn.Pre.it_mem hne'⟩
+    have ap := fun {r : BitVec 64 × Nat} (hr : r ∈ c.rw) (hx' : InRange r.1 r.2 _) ↦
+      h.regionsRo.not_shared hr (Fn.ro_tab (tabs_sub ht)) hx' hx
+    exact ⟨fun ho ↦ ho.elim (h.reg hm hx).2.1 fun hx ↦ absurd hx (Nat.not_lt_zero _), ap Fn.rw_res, ap Fn.rw_it⟩
   · rcases labR_tables q hq with rfl | rfl | ⟨bs, hb, hl⟩
     · refine Tramp.Run.apart_of_ne (by decide) (by decide) fun i hi j hj e ↦ ?_
       exact (hst _ (.inl (Tramp.Run.inRange_add hj))).2.2.2.2 (e ▸ ⟨_, Fn.Pre.it_mem, Tramp.Run.inRange_add hi⟩)
