@@ -17,7 +17,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 @[expose] public section
 
 /-- **What a cut inside a function keeps of the call entered at `m0`**, at a state `m` with the runtime at `σ'`, the scratches' `lines` and the heap blocks `own`. `freed`: the blocks that the call may take;
-`W`: what it may write besides what code that dispatches may write; `sp`: RSP there; `slots`: where the frame has the registers to restore. -/
+`W`: what it may write besides what code that dispatches may write; `sp`: RSP there; `slots`: where the frame has the registers to restore. What was data memory still is, but for the runtime's and the freed
+blocks (`kept`: `free` may unmap its pages). A held block is not one that the caller keeps (`old`), and no worker's scratch line (`offLines`). -/
 structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
     (slots : List (Reg64 × BitVec 64)) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rsp : rspOf m = sp
@@ -28,6 +29,9 @@ structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   inTask : WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   hole : HoleKept m0 m
   mem : SameOutside m0.dmem m.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions W p
+  kept : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions freed q) m0.dmem m.dmem
+  old : ∀ b ∈ own, b ∈ σ.live → b ∈ freed ∨ b ∈ sc.blocks T
+  offLines : ∀ b ∈ own, b ∉ ({ sc with lines := lines } : Scratches).blocks T
   own : OwnOk S m0 σ' own
 
 /-- The registers that `prove_products_with` and `table_sumcheck::prove` push, below the return address at `RSP`, and RBP their frame pointer. -/
