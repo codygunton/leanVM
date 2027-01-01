@@ -71,8 +71,28 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (S
     ((fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr
       (keccak_claim tK pC pP hSk hSp hSl)).on Stp)
 
+/-- **The tables' fills from the placed code, the padding functions' stops in `Stp`** (`PaddingS`, in the place of
+their placed code, whose failed allocation is `FailStop`): `FillsRunP`. The fills' claims have no stop. -/
+theorem fills_run_ofP [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (Stp : MachineState → Prop)
+    {rt : Runtime} {S Sr Sp Sd Sf T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+    (hSr : Sr + 72464 ≤ Sf) (hSp : Sp + 8 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ Sf) (hSf : Sf + 8 ≤ S)
+    (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)
+    (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
+    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSk : rt.budget + 8 + 51600 ≤ Sd)
+    (hSq : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) (hSl : 56 + 51600 ≤ Sd)
+    (hfree : FreeSpec rt Sr) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off)
+    (hpad : PaddingS Stp rt Sp) :
+    FillsRunP Stp rt S cd T pool wp cell tb sc := by
+  obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, tK⟩, ⟨_, pP⟩,
+    ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩, -, ⟨_, n1⟩, ⟨_, n2⟩, ⟨_, n3⟩, ⟨_, n4⟩, ⟨_, n5⟩⟩ := hc
+  exact fills_runP hp (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) hSp hpad
+    ((fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr
+      (keccak_claim tK pC pP hSk hSq hSl)).on Stp)
+
 end
 
 #guard_axioms fills_run_of
+#guard_axioms fills_run_ofP
 
 end ProverAsm.Layout.X64.Build.S4
