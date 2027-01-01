@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 
 - **`firstAt_iff`**: `FirstAt Bad G s` is the plain text at that host, in both directions. So nothing less than the premises of the theorem at that host is enough, and nothing more is needed;
 - **`firstAt_of_hosts`**: so a theorem for each host gives `FirstAt`, from its premises at that host;
-- **`Trace.haltAt`**: an execution that stays at its first place in `Bad` is one of that host. So a theorem on each execution of each host speaks of each execution of the first host up to this place. `haltAt_places`, `haltAt_eq`: what this says of the execution itself;
+- **`Trace.haltAt`**: an execution that stays at its first place in `Bad` is one of that host. So a theorem on each execution of each host speaks of each execution of the first host up to this place. `haltAt_places`, `Halted`, `haltAt_eq`: what this says of the execution itself. A claim on the whole future comes back only up to this place (`Halted.after`);
 - **`first_return`**: for the return address of a call: before the place with the right return or the stop, the execution is not at the return address. `right_return`: so the first place at the return address is a right return, or the run has stopped before.
 
 Only the outermost theorem is taken so. The theorems inside it may speak of any arrival: a wrong one inside the call does no harm, as the whole run still has to come to the end that the outermost theorem names, before it leaves.
@@ -36,6 +36,12 @@ abbrev FirstAt [Host] (Bad : Int64 → Prop) (G : MachineState → Prop) (s : Ma
 open Classical in
 /-- **The execution `t` up to its first place at an address of `Bad`**, where it stays. -/
 noncomputable def haltAt (Bad : Int64 → Prop) (t : Nat → MachineState) (j : Nat) : MachineState := if h : ∃ n, Bad (t n).pc then t (min j (Nat.find h)) else t j
+
+/-- **Place `p` of `u` is place `φ p` of the execution `t`**, which stands still in `u` from its first place in `Bad` on: `p` itself, or this first place if that is earlier. -/
+structure Halted (Bad : Int64 → Prop) (t u : Nat → MachineState) (φ : Nat → Nat) : Prop where
+  at_ : ∀ p, u p = t (φ p)
+  off : ∀ p, ∀ l < φ p, ¬ Bad (t l).pc
+  place : (∃ n, Bad (t n).pc ∧ ∀ p, φ p = min p n) ∨ ∀ p, φ p = p
 
 end
 
@@ -72,15 +78,76 @@ theorem haltAt_eq (h : ∀ i < j, ¬ Bad (t i).pc) : haltAt Bad t j = t j := by
 
 theorem haltAt_zero : haltAt Bad t 0 = t 0 := haltAt_eq fun _ h ↦ absurd h (Nat.not_lt_zero _)
 
-/-- **Each place `p` of it is a place `φ p` of the execution**, with no place in `Bad` before: `p` itself, or the first place in `Bad` if that is earlier. -/
-theorem haltAt_places (Bad : Int64 → Prop) (t : Nat → MachineState) :
-    ∃ φ : Nat → Nat, (∀ p, haltAt Bad t p = t (φ p)) ∧ (∀ p, ∀ l < φ p, ¬ Bad (t l).pc) ∧ ((∃ n, Bad (t n).pc ∧ ∀ p, φ p = min p n) ∨ ∀ p, φ p = p) := by
+/-- **The places of `haltAt`.** -/
+theorem haltAt_places (Bad : Int64 → Prop) (t : Nat → MachineState) : ∃ φ : Nat → Nat, Halted Bad t (haltAt Bad t) φ := by
   by_cases he : ∃ n, Bad (t n).pc
   · obtain ⟨n, hn, hf⟩ := first_place he
     rw [haltAt_first hn hf]
     exact ⟨fun p ↦ min p n, fun _ ↦ rfl, fun _ l hl ↦ hf l (Nat.lt_of_lt_of_le hl (Nat.min_le_right _ _)), .inl ⟨n, hn, fun _ ↦ rfl⟩⟩
   · rw [haltAt_none fun n hn ↦ he ⟨n, hn⟩]
     exact ⟨id, fun _ ↦ rfl, fun _ l _ hl ↦ he ⟨l, hl⟩, .inr fun _ ↦ rfl⟩
+
+section
+variable {u : Nat → MachineState} {φ : Nat → Nat}
+
+theorem Halted.congr {Bad' : Int64 → Prop} (h : Halted Bad t u φ) (hb : ∀ a, Bad a ↔ Bad' a) : Halted Bad' t u φ :=
+  ⟨h.at_, fun p l hl hx ↦ h.off p l hl ((hb _).2 hx), h.place.imp_left fun ⟨n, h1, h2⟩ ↦ ⟨n, (hb _).1 h1, h2⟩⟩
+
+theorem Halted.mono (h : Halted Bad t u φ) (hij : i ≤ j) : φ i ≤ φ j := by
+  rcases h.place with ⟨n, -, e⟩ | e <;> rw [e, e] <;> omega
+
+theorem Halted.le (h : Halted Bad t u φ) (p : Nat) : φ p ≤ p := h.place.elim (fun ⟨_, _, e⟩ ↦ e p ▸ Nat.min_le_left _ _) fun e ↦ (e p).le
+
+theorem Halted.zero (h : Halted Bad t u φ) : φ 0 = 0 := Nat.le_zero.1 (h.le 0)
+
+/-- Up to one of its places the two are one. -/
+theorem Halted.own (h : Halted Bad t u φ) (hj : j ≤ φ i) : φ j = j := by
+  rcases h.place with ⟨n, -, e⟩ | e
+  · rw [e] at hj ⊢
+    omega
+  · exact e j
+
+/-- So are they up to a place with none in `Bad` before. -/
+theorem Halted.own_off (h : Halted Bad t u φ) (hj : ∀ l < j, ¬ Bad (t l).pc) : φ j = j := by
+  rcases h.place with ⟨n, hn, e⟩ | e
+  · rw [e]
+    exact Nat.min_eq_left (Nat.le_of_not_lt fun hlt ↦ hj n hlt hn)
+  · exact e j
+
+theorem Halted.before (h : Halted Bad t u φ) (hij : φ i < j) (hj : φ j = j) : i < j := Nat.lt_of_not_le fun hle ↦ by
+  have := h.mono hle
+  omega
+
+/-- **A call and its return** are at two places. -/
+theorem Halted.lt (h : Halted Bad t u φ) (hij : i < j) (hb : BackFrom (u i).data (u j)) : φ i < φ j := by
+  refine Nat.lt_of_le_of_ne (h.mono (Nat.le_of_lt hij)) fun he ↦ ?_
+  have h2 := hb.2
+  rw [h.at_ i, h.at_ j, he] at h2
+  bv_omega
+
+/-- **What holds of each place between `i` and `j`.** -/
+theorem Halted.between (h : Halted Bad t u φ) {Q : MachineState → Prop} (hQ : ∀ b, i < b → b ≤ j → Q (u b)) : ∀ b, φ i < b → b ≤ φ j → Q (t b) := fun b h1 h2 ↦ by
+  have e := h.own h2
+  have := hQ b (h.before h1 e) (Nat.le_trans h2 (h.le j))
+  rwa [h.at_, e] at this
+
+/-- **What holds of each place after `i`, up to the first one in `Bad`.** More is not to be had: "for ever" on the execution that stands still says nothing of `t` after this place. -/
+theorem Halted.after (h : Halted Bad t u φ) {Q : MachineState → Prop} (hQ : ∀ b, i < b → (∀ l < b, ¬ Bad (u l).pc) → Q (u b)) : ∀ b, φ i < b → (∀ l < b, ¬ Bad (t l).pc) → Q (t b) := fun b h1 h2 ↦ by
+  have e := h.own_off h2
+  have := hQ b (h.before h1 e) fun l hl ↦ by
+    rw [h.at_, h.own_off fun l' hl' ↦ h2 l' (Nat.lt_trans hl' hl)]
+    exact h2 l hl
+  rwa [h.at_, e] at this
+
+/-- **If it is never in `Bad`, it is the execution itself.** -/
+theorem Halted.whole (h : Halted Bad t u φ) (hn : ∀ n, ¬ Bad (u n).pc) : u = t := by
+  rcases h.place with ⟨n, hn', e⟩ | e
+  · refine absurd hn' ?_
+    have := hn n
+    rwa [h.at_, e, Nat.min_self] at this
+  · exact funext fun p ↦ by rw [h.at_, e]
+
+end
 
 /-- **A call on the execution that passes no address of `Bad` before it returns** (`CallOff`) comes back on the execution that stops there, or does not return there. -/
 theorem CallOff.haltAt {st : MachineState} {P : MachineState → Prop} (h : CallOff Bad t st P) : CallThen (haltAt Bad t) st P := by
@@ -200,6 +267,8 @@ end ProverX64V3Clmul.DispKit
 #guard_axioms ProverX64V3Clmul.DispKit.firstAt_iff
 #guard_axioms ProverX64V3Clmul.DispKit.firstAt_of_hosts
 #guard_axioms ProverX64V3Clmul.DispKit.Trace.haltAt
+#guard_axioms ProverX64V3Clmul.DispKit.haltAt_places
+#guard_axioms ProverX64V3Clmul.DispKit.Halted.after
 #guard_axioms ProverX64V3Clmul.DispKit.CallOff.haltAt
 #guard_axioms ProverX64V3Clmul.DispKit.first_return
 #guard_axioms ProverX64V3Clmul.DispKit.right_return

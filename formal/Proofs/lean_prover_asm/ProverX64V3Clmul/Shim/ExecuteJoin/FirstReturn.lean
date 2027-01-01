@@ -191,36 +191,22 @@ private theorem right_unmask {r : Nat → MachineState} {j : Nat} (h : @RightRet
 
 end
 
-/-- The places of an execution that stands still, as places of the first one. -/
-private structure Places (a : Int64) (r u : Nat → MachineState) (φ : Nat → Nat) : Prop where
-  at_ : ∀ p, u p = r (φ p)
-  mono : ∀ p q, p ≤ q → φ p ≤ φ q
-  le : ∀ p, φ p ≤ p
-  own : ∀ p q, q ≤ φ p → φ q = q
-  off : ∀ p, ∀ l < φ p, (r l).pc ≠ a
-
 section
-variable [Host] {a : Int64} {r u : Nat → MachineState} {φ : Nat → Nat} {c : Call} {i j : Nat} {e : BitVec 64}
+variable [Host] {a : Int64} {r u : Nat → MachineState} {φ : Nat → Nat} {c : Call} {i j : Nat}
 
-omit [Host] in
-private theorem Places.lt (h : Places a r u φ) (hij : i < j) (hb : BackFrom (u i).data (u j)) : φ i < φ j := by
-  refine Nat.lt_of_le_of_ne (h.mono _ _ (Nat.le_of_lt hij)) fun he ↦ ?_
-  have h2 := hb.2
-  rw [h.at_ i, h.at_ j, he] at h2
-  bv_omega
-
-private theorem Places.noMemory (h : Places a r u φ) (hn : NoMemory u i j) : NoMemory r (φ i) (φ j) := by
+private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory (h : Halted (· = a) r u φ) (hn : NoMemory u i j) : NoMemory r (φ i) (φ j) := by
   obtain ⟨p, q, h1, h2, h3, h4, h5, h6⟩ := hn
   have hlt := h.lt h2 h5
   rw [h.at_] at h4 h6
   rw [h.at_ p, h.at_ q] at h5
-  exact ⟨φ p, φ q, h.mono _ _ h1, hlt, h.mono _ _ h3, h4, h5, h6⟩
+  exact ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, h5, h6⟩
 
-private theorem Places.noMemory0 (h : Places a r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
+private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory0 (h : Halted (· = a) r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
+  have z := h.zero
   have h := h.noMemory hn
-  rwa [Nat.le_zero.1 (‹Places a r u φ›.le 0)] at h
+  rwa [z] at h
 
-private theorem Places.right (h : Places a r u φ) (hr : RightReturn c u j) : RightReturn c r (φ j) := by
+private theorem _root_.ProverX64V3Clmul.DispKit.Halted.right (h : Halted (· = a) r u φ) (hr : RightReturn c u j) : RightReturn c r (φ j) := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := hr
   rw [h.at_] at h1 h2 h3 h5
   refine ⟨h1, h2, fun h4 ↦ h.noMemory0 (h3 h4), ?_, h5⟩
@@ -228,28 +214,15 @@ private theorem Places.right (h : Places a r u φ) (hr : RightReturn c u j) : Ri
   | refused order call back slot cause status words =>
     rw [h.at_] at call status words
     rw [h.at_, h.at_] at back slot
-    exact .refused ⟨h.mono _ _ order.1, h.mono _ _ order.2⟩ call back slot (h.noMemory cause) status words
+    exact .refused ⟨h.mono order.1, h.mono order.2⟩ call back slot (h.noMemory cause) status words
   | ran order call back made run result words =>
     rw [h.at_] at call words
     rw [h.at_, h.at_] at back result
-    exact .ran ⟨h.mono _ _ order.1, h.mono _ _ order.2⟩ call back made run result words
+    exact .ran ⟨h.mono order.1, h.mono order.2⟩ call back made run result words
   | faulted order call back made run result status words =>
     rw [h.at_] at call status words
     rw [h.at_, h.at_] at back result
-    exact .faulted ⟨h.mono _ _ order.1, h.mono _ _ order.2⟩ call back made run result status words
-
-omit [Host] in
-/-- No return on the execution that stands still: none on the first one, up to the first place at `a`. -/
-private theorem Places.none (h : Places a r u φ) (hu : (∃ n, (r n).pc = a ∧ ∀ p, φ p = min p n) ∨ ∀ p, φ p = p) (hn : ∀ b, i < b → ¬ BackFrom (u i).data (u b)) : NoneUpTo a r (φ i) := fun b hb hl hx ↦ by
-  have e : φ b = b := by
-    rcases hu with ⟨n, hn, e⟩ | e
-    · rw [e]
-      exact Nat.min_eq_left (Nat.le_of_not_lt fun hlt ↦ hl n hlt hn)
-    · exact e b
-  have hib : i < b := Nat.lt_of_not_le fun hle ↦ by
-    have := h.mono _ _ hle
-    omega
-  exact hn b hib (by rw [h.at_ i, h.at_ b, e]; exact hx)
+    exact .faulted ⟨h.mono order.1, h.mono order.2⟩ call back made run result status words
 
 end
 
@@ -260,9 +233,10 @@ omit H in
 private theorem random_noData : noData ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code = true := by decide +kernel
 
 /-- **An end at that host is an end of the first one**, with "never" up to the first place at the return address. -/
-private theorem end_unmask (h : Places (retOf c.m) r u φ) (hu : (∃ n, (r n).pc = retOf c.m ∧ ∀ p, φ p = min p n) ∨ ∀ p, φ p = p) (hE : @End (exitOf c) e u j) : EndIn (retOf c.m) e r (φ j) := by
-  have z : φ 0 = 0 := Nat.le_zero.1 (h.le 0)
+private theorem end_unmask (h : Halted (· = retOf c.m) r u φ) (hE : @End (exitOf c) e u j) : EndIn (retOf c.m) e r (φ j) := by
+  have z := h.zero
   have addr : ∀ n, @Host.addrOf (exitOf c) n = Host.addrOf n := fun n ↦ mask_addrOf n
+  have none_ : ∀ {i : Nat}, (∀ b, i < b → ¬ BackFrom (u i).data (u b)) → NoneUpTo (retOf c.m) r (φ i) := fun {i} hn ↦ h.after (Q := fun s ↦ ¬ BackFrom (r (φ i)).data s) fun b h1 _ ↦ h.at_ i ▸ hn b h1
   have handler : ∀ {st : MachineState}, @AtHandler (exitOf c) st → AtHandler st := fun {st} hs ↦ by
     unfold AtHandler at hs ⊢
     rwa [mask_inst] at hs
@@ -274,39 +248,37 @@ private theorem end_unmask (h : Places (retOf c.m) r u φ) (hu : (∃ n, (r n).p
   | @taskMemory i call inside at_ =>
     rw [mask_inst, h.at_] at call
     rw [h.at_] at at_
-    refine .taskMemory ⟨h.mono _ _ call.1, call.2⟩ (fun b h1 h2 hx ↦ ?_) (handler at_)
-    have e := h.own j b h2
-    have hib : i < b := Nat.lt_of_not_le fun hle ↦ by
-      have := h.mono _ _ hle
-      omega
-    exact inside b hib (Nat.le_trans h2 (h.le j)) (by rw [h.at_ i, h.at_ b, e]; exact hx)
+    exact .taskMemory ⟨h.mono call.1, call.2⟩ (h.between (Q := fun s ↦ ¬ BackFrom (r (φ i)).data s) fun b h1 h2 ↦ h.at_ i ▸ inside b h1 h2) (handler at_)
   | @processors i first call never at_ =>
     rw [mask_inst, h.at_, z] at first
     rw [mask_inst, h.at_] at call
     rw [h.at_] at at_
-    exact .processors first ⟨h.mono _ _ call.1, call.2⟩ (h.none hu never) (topologyEnd_unmask (fun st hs ↦ ⟨handler hs.1, h.noMemory (by have h := hs.2; rwa [noMemory_mask] at h)⟩) at_)
+    exact .processors first ⟨h.mono call.1, call.2⟩ (none_ never) (topologyEnd_unmask (fun st hs ↦ ⟨handler hs.1, h.noMemory (by have h := hs.2; rwa [noMemory_mask] at h)⟩) at_)
   | @threads i first call never at_ =>
     rw [mask_inst, h.at_, z] at first
     rw [mask_inst, h.at_] at call
     rw [h.at_ i, h.at_ j] at at_
-    exact .threads first ⟨h.mono _ _ call.1, call.2⟩ (h.none hu never) (poolInitEnd_unmask at_)
+    exact .threads first ⟨h.mono call.1, call.2⟩ (none_ never) (poolInitEnd_unmask at_)
   | refused code at_ =>
     rw [mask_inst, h.at_, addr, addr] at at_
     exact .refused (placed_unmask random_noData code) at_
   | silent call never =>
     rw [mask_inst, h.at_] at call
-    exact .silent call (h.none hu never)
+    exact .silent call (none_ never)
   | again often never =>
-    rcases hu with ⟨n, -, e⟩ | e
-    · -- an execution that stands still makes no more requests
+    -- an execution that stands still makes no more requests
+    have hr : u = r := h.whole fun n hn ↦ by
+      have e : ∀ p, n ≤ p → φ p = φ n := fun p hp ↦ by
+        refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt ↦ h.off p (φ n) hlt ?_) (h.mono hp)
+        rw [← h.at_]
+        exact hn
       obtain ⟨i, hi, k, hk, _, _, _, hb, _⟩ := often n
       have := h.lt hk hb
-      rw [e, e] at this
+      rw [e i hi, e k (by omega)] at this
       omega
-    · have hr : u = r := funext fun p ↦ by rw [h.at_, e]
-      rw [hr, mask_inst] at often
-      rw [hr] at never
-      exact .again often never
+    rw [hr, mask_inst] at often
+    rw [hr] at never
+    exact .again often never
 
 end
 
@@ -332,20 +304,14 @@ theorem first_return_of_comes (h : ∀ [Host] (c : Call), AllPlaced → c.Legal 
   have hH : @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V := by
     obtain ⟨R0, R1, R2, R3, R4⟩ := A.random
     exact @HrkCallsWith.mk (exitOf c) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
-  obtain ⟨φ, p1, p2, p3⟩ := haltAt_places (· ∈ [retOf c.m]) r
-  have hu : (∃ n, (r n).pc = retOf c.m ∧ ∀ p, φ p = min p n) ∨ ∀ p, φ p = p := p3.imp_left fun ⟨n, h1, h2⟩ ↦ ⟨n, List.mem_singleton.1 h1, h2⟩
-  have P : Places (retOf c.m) r u φ := ⟨p1, fun p q h ↦ by rcases hu with ⟨n, -, e⟩ | e <;> rw [e, e] <;> omega, fun p ↦ hu.elim (fun ⟨n, _, e⟩ ↦ e p ▸ Nat.min_le_left _ _) fun e ↦ (e p).le,
-    fun p q h ↦ by
-      rcases hu with ⟨n, -, e⟩ | e
-      · rw [e] at h ⊢
-        omega
-      · exact e q, fun p l hlt e ↦ p2 p l hlt (List.mem_singleton.2 e)⟩
+  obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.m]) r
+  replace P := P.congr fun _ ↦ List.mem_singleton
   obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u e ht.haltAt hH (by
     show haltAt _ r 0 = _
     rw [haltAt_zero, h0]
     unfold Call.start
     rw [mask_inst])
-  exact ⟨φ j, fun i hi ↦ P.off j i hi, hj.imp (end_unmask P hu) fun hr ↦ P.right (right_unmask hr)⟩
+  exact ⟨φ j, P.off j, hj.imp (end_unmask P) fun hr ↦ P.right (right_unmask hr)⟩
 
 /-- **The same from `EntryReturn`**, the text of the join. -/
 theorem first_return (h : ∀ [Host], EntryReturn) (hl : AllPlaced) (hc : c.Legal) (A : AtExit c r V e) (ht : Trace r) (h0 : r 0 = c.start) :
