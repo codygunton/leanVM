@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 # `step_sums::<2>`'s folds: the premises on the job hold together
 
 `folds_premises_sat`: for every runtime and all 64 weights of one slot there are a host that has the code of the claim and of `BitFold::new`, and a
-memory, in which `JobIn` holds with one group of one slot, of the second window. Both windows' slices are these weights. The host and the memory are made up. They show that the premises do not contradict each
-other, and give no premise of `folds_dispatch` to any caller.
+memory, in which `JobIn` holds with one group of one slot, of the second window. Both windows' slices are these weights. The host and the memory are
+made up. They show that the premises do not contradict each other, and give no premise of `folds_dispatch` to any caller.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.OpenFolds2.Sat
