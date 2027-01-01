@@ -20,6 +20,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Statement (TablesAt tableRegions stackOf RodataSafe tlsIndexRegions vtableRegions dispatchVtables)
 open ProverAsm.Witness.Commit (holdsAt_storeAll mapped_of usizeAt_of noWrap_of regionsApart_of w z)
+open ProverAsm.Commit.X64.Keep (dataBlocks codewordBlock)
 open Deployment.C4.Target
 
 attribute [local instance] labelsW
@@ -46,8 +47,8 @@ theorem dataAtL : ProverDataAt dm aPk ⟨aEv, aTb, aNodes⟩ 16 1 stackW := by
       1, 14, uL 11 (by decide) rfl rfl (by decide), uL 12 (by decide) rfl rfl (by decide), le_refl _, by decide,
       Or.inl ⟨uL 7 (by decide) rfl rfl (by decide), aCw,
         vecAt_of (uL 13 (by decide) rfl rfl (by decide)) (uL 14 (by decide) rfl rfl (by decide))
-          (uL 15 (by decide) rfl (by rw [List.length_ofFn]) (by rw [List.length_ofFn]; decide))
-          (by rw [List.length_ofFn]; decide) (by decide) (by decide) (by decide),
+          (uL 15 (by decide) rfl (by rw [List.length_ofFn]; rfl) (by rw [List.length_ofFn]; decide))
+          (by rw [List.length_ofFn]) (by decide) (by decide) (by decide),
         noWrap_of (by rw [List.length_ofFn]; decide), hold 22 (by decide) 28 (by decide)⟩⟩
   have hntt : NttAt dm (off aPk 72) aEv aTb 11 :=
     ⟨⟨vecAt_of (uL 16 (by decide) rfl rfl (by decide)) (uL 17 (by decide) rfl rfl (by decide))
@@ -111,6 +112,15 @@ theorem mappedPk : Mapped dm aPk codewordBytes := by
   have := mapped_two this (h 14 (by decide) (by decide))
   exact mapped_two this (h 15 (by decide) (by decide))
 
+/-- `sharedApart_w` at the frame, with read-only tables: one thread. -/
+theorem sharedL (rs ro : List (BitVec 64 × Nat))
+    (hst : ∀ r ∈ [Statement.TranscriptTier.stackRegion mL (Srow + 8)],
+      r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
+    (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
+    SharedApart σ0 (Srow + 8) 0x4000 0x5000 1 0x6000 scW rs mL ro := by
+  obtain ⟨h1, h2, h3, h4, -, h6⟩ := sharedApart_w (Srow + 8) mL rfl rs hst hrs
+  exact ⟨h1, h2, h3, h4, fun h => absurd h (by decide), h6⟩
+
 theorem itL : scW.tbs 0 + addrOf inTaskDtpoffLabel = tbW := by decide
 
 /-- The read-only data of the dispatches and `IN_TASK`'s byte. -/
@@ -125,7 +135,7 @@ theorem byteL {q : BitVec 64} (hq : q = tbW ∨ InRegions (tlsIndexRegions [addr
       ¬InRange (off rspL 256) 24 q ∧ ¬(DispatchReads 0x4000 0x5000 1 0x6000 dm q ∨ WorkerMem σ0 0x5000 1 scW.tbs dm q) := by
   have hR : InRegions roR q := by
     rcases hq with rfl | ⟨r, hr, hq⟩
-    · exact ⟨_, List.mem_cons_self, by decide⟩
+    · exact ⟨_, List.mem_cons_self, by unfold InRange; decide⟩
     · exact ⟨r, List.mem_cons_of_mem _ hr, hq⟩
   obtain ⟨r, hr, hin⟩ := id hR
   have hnum : ∀ r ∈ roR, r.1.toNat + r.2 < 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x6500 ∨ 0x6568 ≤ r.1.toNat) := by decide +kernel
@@ -183,7 +193,7 @@ theorem l0_handoff : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 �
     fun h => absurd h (by decide), tlsIndexW _ (by decide), tlsIndexW _ (by decide), by unfold ScratchDtpoff; decide,
     mappedPk, by decide, by decide, by unfold StackOffLive Apart; decide⟩
   · obtain rfl : i = 0 := by simpa using hi
-    exact uL 29 (by decide) rfl rfl (by decide)
+    exact uL 29 (by decide) rfl rfl (show 0 < 2 ^ 64 by decide)
   · unfold dataBlocks codewordBlock
     rw [wordL 7 (by decide) (a := aPk) rfl rfl (by decide), wordL 16 (by decide) (a := off aPk 72) rfl rfl (by decide),
       wordL 19 (by decide) (a := off aPk 96) (by decide) rfl (by decide),
@@ -193,8 +203,7 @@ theorem l0_handoff : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 �
   · obtain rfl := List.mem_singleton.mp hr
     exact ProverAsm.Witness.Commit.mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide)
   · exact ⟨by unfold OffStack NoWrap Apart; decide, regionsApart_of _ _ (by decide +kernel)⟩
-  · obtain ⟨h1, h2, h3, h4, -, h6⟩ := sharedApart_w (Srow + 8) mL rfl _ (by decide +kernel) (by decide +kernel)
-    exact ⟨h1, h2, h3, h4, fun h => absurd h (by decide), h6⟩
+  · exact sharedL _ _ (by decide +kernel) (by decide +kernel)
   · intro r hr
     rcases List.mem_append.1 hr with hr | hr
     · exact roL r (List.mem_append_right _ hr)
@@ -212,7 +221,7 @@ theorem l0_handoff : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 �
       (ProverAsm.Witness.Commit.wordOf_at hi 0 1 (by decide)).trans (by decide)⟩
   · exact byteL (by rwa [itL] at hq)
   · rw [itL]
-    exact fun h => regionsApart_of _ [(tbW, 1)] (by decide +kernel) _ h ⟨_, List.mem_singleton_self _, by decide⟩
+    exact fun h => regionsApart_of _ [(tbW, 1)] (by decide +kernel) _ h ⟨_, List.mem_singleton_self _, by unfold InRange; decide⟩
 
 end
 
