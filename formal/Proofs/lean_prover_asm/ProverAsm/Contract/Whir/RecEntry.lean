@@ -52,7 +52,8 @@ def RecArgs.taken (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
     (if wordOf d a.data 8 = 2 then [] else [(BitVec.ofNat 64 (wordOf d (off a.data 56) 8), 8 * wordOf d (off a.data 48) 8)])).filter fun b ↦ 0 < b.2
 
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
-bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. -/
+bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
+writes is on the word of its stack argument, which is in the caller's frame. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -61,6 +62,9 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     point.length = (layout.placement qkeccak).variableCount ∧ point.length ≤ a.μ
   queries : ∀ level ∈ a.levels, 0 < level.queries
   taken : ∀ b ∈ a.taken m.dmem, b ∈ a.owned
+  arg : NoWrap (off (rspOf m) 8) 8 ∧ GotApart (off (rspOf m) 8) 8 ∧ ∀ q, InRange (off (rspOf m) 8) 8 q → ¬ σ.own q ∧
+    ¬ InRegions (sc.regions T ++ a.regions ++ a.owned ++ a.psBufs.blocks) q ∧ ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q) ∧
+    q ≠ tb + addrOf inTaskDtpoffLabel
 
 end ProverAsm.Contract.Whir
 
