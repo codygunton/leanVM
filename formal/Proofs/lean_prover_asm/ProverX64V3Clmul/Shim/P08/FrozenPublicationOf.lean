@@ -11,7 +11,7 @@ A premise speaks of a `Call`: one choice of all that the text quantifies over. I
 The premises are of five kinds:
 
 - **facts of the linked file**: `h_stopLabels`, `h_calleesPlaced`, `h_dlogTable`;
-- **facts of the call that the text leaves out**: `h_returnOutside`, `h_resultApart`, `h_publicApart`, `h_publicGot`, `h_programOffHeap`, `h_setupWordsOff`, `h_sharedOffFixed`, `h_executorObjects`;
+- **facts of the call that the text leaves out**: `h_stackAligned`, `h_returnOutside`, `h_resultApart`, `h_publicApart`, `h_publicGot`, `h_programOffHeap`, `h_setupWordsOff`, `h_sharedOffFixed`, `h_executorObjects`;
 - **the library and the stacks**: `h_runtimeFits`, `h_posixMemalign`, `h_log10`, `h_threadAtexit`, `h_dbgProf`, `h_drainStacks`, `h_setupRoom`;
 - **the run**: `h_eventsFit`, `h_pages`, `h_countsAligned`;
 - **first arrivals**: `h_executorFirst`, `h_memcpyFirst`, `h_layoutFirst`. The landed contracts of these callees say where a run comes to, and not that it passes no exit before.
@@ -99,6 +99,9 @@ def Clean [Host] (c : Call) : MachineState → (MachineState → Prop) → Prop 
 
 section
 variable [Kraken.Labels]
+
+/-- **RSP is 8 off a multiple of 16 at the entry**, as the ABI says. The text asks for a clear direction flag only, and the contracts of the library ask for both (`CallRule`). -/
+def StackAligned (c : Call) : Prop := (rspOf c.m).toNat % 16 = 8
 
 /-- **The result's 296 bytes and the program's 216 are apart.** -/
 def ResultApart (c : Call) : Prop := ∀ q, InRange (reg c.m .rsi) 216 q → ¬ InRange (reg c.m .rdi) 296 q
@@ -219,7 +222,7 @@ private theorem exits_second {p q r s : Int64} : ∀ a ∈ [r, p, s], a ∈ [p, 
 variable {c : Call}
 
 /-- **The entry of `cpu::prove` as the landed proofs take it.** -/
-theorem start_of (H : c.Premises) (h1 : c.ResultApart) (h2 : c.PublicApart) (h3 : c.PublicGot) (h4 : c.ProgramOffHeap) (h5 : c.SetupWords) (h6 : c.SharedOffFixed) (h7 : c.ExecutorObjects)
+theorem start_of (H : c.Premises) (h0 : c.StackAligned) (h1 : c.ResultApart) (h2 : c.PublicApart) (h3 : c.PublicGot) (h4 : c.ProgramOffHeap) (h5 : c.SetupWords) (h6 : c.SharedOffFixed) (h7 : c.ExecutorObjects)
     (hx : ExtraPlaced) (ht : (addrOf Hints.tableLabel).toNat % 8 = 0 ∧ 0 < (addrOf Hints.tableLabel).toNat) :
     ∃ Hm, PublishStart (c.rt.withBudget c.lib) c.tb c.tlsOff c.S c.x c.program c.bl c.x.rho c.σ Hm c.m ∧
       ExecLoaded (fun q ↦ callMine c.S c.m q ∨ HeldMem c.σ Hm q) c.σ c.m c.tb c.tlsOff := by
@@ -254,7 +257,7 @@ theorem start_of (H : c.Premises) (h1 : c.ResultApart) (h2 : c.PublicApart) (h3 
       exact ((B.held.held r (List.mem_append_left _ hr)).2 q hx).2.1 b hb hq
   refine ⟨Hm, ?_, .of_callImage B (fun q hf hz ↦ ?_) I.hole ⟨I.link.path, ht.1, ht.2⟩ hx⟩
   · exact {
-      pre := ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, ⟨p12, hgot⟩, p13⟩
+      pre := ⟨p1, ⟨h0, p2⟩, p3, p4, p5, p6, p7, p8, p9, p10, p11, ⟨p12, hgot⟩, p13⟩
       rate := H.rate
       shared := ⟨readyVocab_today hsh.1 h5, hsh.2⟩
       inputs := ⟨g1, wbl, g2, fun b hb ↦ ⟨(g3 b hb).1, (g3 b hb).2.1, fun i hi ↦ ⟨((g3 b hb).2.2 i hi).1, id⟩⟩⟩
@@ -305,6 +308,7 @@ theorem frozen_p08_of
     (h_calleesPlaced : ProverAsm.Commit.X64.Absorb.CodePlaced missingBodies)
     (h_dlogTable : (addrOf Hints.tableLabel).toNat % 8 = 0 ∧ 0 < (addrOf Hints.tableLabel).toNat)
     -- The call.
+    (h_stackAligned : ∀ c : Call, c.Premises → c.StackAligned)
     (h_returnOutside : ∀ c : Call, c.Premises → c.ReturnOutside)
     (h_resultApart : ∀ c : Call, c.Premises → c.ResultApart)
     (h_publicApart : ∀ c : Call, c.Premises → c.PublicApart)
@@ -335,7 +339,7 @@ theorem frozen_p08_of
   have H : c.Premises := ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩
   -- the entry, the library and the executor
   obtain ⟨c1, c2, c3⟩ := placed_bodies a5 h_calleesPlaced
-  obtain ⟨Hm, hs, hld⟩ := start_of H (h_resultApart c H) (h_publicApart c H) (h_publicGot c H) (h_programOffHeap c H) (h_setupWordsOff c H) (h_sharedOffFixed c H) (h_executorObjects c H) c3 h_dlogTable
+  obtain ⟨Hm, hs, hld⟩ := start_of H (h_stackAligned c H) (h_resultApart c H) (h_publicApart c H) (h_publicGot c H) (h_programOffHeap c H) (h_setupWordsOff c H) (h_sharedOffFixed c H) (h_executorObjects c H) c3 h_dlogTable
   have hRC := contracts_of H (h_runtimeFits c H) (h_posixMemalign c H) (h_log10 c H) (h_threadAtexit c H) (h_drainStacks c H)
   have hcomp : Wave0.Completed x program y es := a13
   obtain ⟨m1, hser⟩ := hcomp.serial
