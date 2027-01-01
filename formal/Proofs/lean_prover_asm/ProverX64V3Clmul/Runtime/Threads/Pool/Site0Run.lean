@@ -1,0 +1,214 @@
+import ProverX64V3Clmul.Runtime.Threads.Pool.Pos0
+
+/-!
+# Thread 0 through a dispatch window (threads, step 2)
+
+`site_dispatch`'s phase `Q` for thread 0, the dispatcher: from the moment `s` after its store to the entry word
+(`QuietOpen.opens`, `open_start`) up to its entry of `drain` at `n 0`, and from the moment `e₀` at which `drain` has
+ended up to the window's end `b`. Its rely there is what the others do to its view (`OthersOpen`, `OthersWait`).
+
+- `open_start`: after the opening's store thread 0 is in `OpenPos`;
+- `open_upto`, `wait_upto`: it stays in `OpenPos` up to `drain`'s entry, in `WaitPos` up to its `out`, under its rely
+  (`open_next`, `wait_next`), the futex wake a premise (`hwake`);
+- `wrE_after`: after a step of `drain`, the buffer names only what `drain` left (`WrE`), off the counter;
+- `site0_q`: `site_dispatch`'s `hAq` for thread 0;
+- `site0_apart`: `site_dispatch`'s `hCo`, `hCr`, `hCc` for thread 0 from the layout: the bytes it may write (`Z`)
+  apart from every other thread's `KR`, from the claims' bytes and from the counter, those it may read (`Zr`) apart
+  from the claims' bytes and the other threads' stacks.
+-/
+
+namespace ProverAsm.Threads.Pool
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
+open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Site
+open ProverAsm.Threads.Lift (At IS)
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {r : Run (arch lib Call Spawn)}
+
+/-- The bytes that no other thread writes while thread 0 opens a dispatch (`QuietOpen.others`). -/
+def OpenKeep [Kraken.Labels] (S : Nat) (slot priv : BitVec 64 → Prop) (mc : MachineData) (q : BitVec 64) : Prop :=
+  slot q ∨ priv q ∨ scratchRet mc (S + drainFrame) q ∨ InRange (reg mc .rdi) 8 q ∨
+    InRange (reg mc .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1
+
+/-- **Thread 0's rely at the move `m` while it opens a dispatch**: what the others do to its view is `OthersOpen`. -/
+def ORely [Kraken.Labels] (r : Run (arch lib Call Spawn)) (S T : Nat) (wp : BitVec 64) (σ : RtState)
+    (slot priv : BitVec 64 → Prop) (mc : MachineData) (m : Nat) : Prop :=
+  OthersOpen T (reg mc .rdi) wp σ.thr (rspOf mc) (OpenKeep S slot priv mc)
+    ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)
+
+variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+
+include hsys hsp in
+/-- **After the opening's store to the entry word, thread 0 is in `OpenPos`**: at `m₀` it stands, on its view, at the
+opening state `o` and takes its step, its buffer naming only the opening's store to `exited`. -/
+theorem open_start {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
+    {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
+    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {a m₀ : Nat} {t : Thr MachineState}
+    (ht : (r.s m₀).thr 0 = some t) (hr : t.mode = .run) (ho : view t.st ((r.s m₀).view (arch lib Call Spawn) 0) = o)
+    (hl : ¬ lib t.st.pc) (hIS : IS r 0 m₀)
+    (hb : BufIn r 0 m₀ (InRange (reg mc .rdi + BitVec.ofNat 64 poolExited) 8)) :
+    OpenPos r T wp priv mc J a (m₀ + 1) := by
+  have hs := hQ.opens
+  rw [← ho] at hs
+  obtain ⟨hq, l, hl', hP⟩ := own_step hsys hsp ht hr hl hs hIS
+  refine ⟨_, hl', hr, hP.2, bufIn_next (hb.mono fun _ h ↦ .inl h) fun _ e he ↦ (hq.2 e he).imp id fun h y hy ↦ ?_⟩
+  exact .inr (.inl (Classical.byContradiction (h y hy)))
+
+include hsys hsp in
+/-- **Thread 0 stays in `OpenPos`** from `s` up to `N`: not at `drain`'s entry before `N`, its rely at each move
+not its step, and past the futex wake (`hwake`, a step of the library). -/
+theorem open_upto {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
+    {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
+    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {a s N : Nat} (has : a ≤ s)
+    (hs : OpenPos r T wp priv mc J a s)
+    (hnd : ∀ m, s ≤ m → m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel)
+    (hwake : ∀ m, s ≤ m → m < N → OpenPos r T wp priv mc J a m → (∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc) →
+      (¬ IS r 0 m → ORely r S T wp σ slot priv mc m) → OpenPos r T wp priv mc J a (m + 1))
+    (hR : ∀ m, s ≤ m → m < N → ¬ IS r 0 m → ORely r S T wp σ slot priv mc m) :
+    ∀ m, s ≤ m → m ≤ N → OpenPos r T wp priv mc J a m := by
+  intro m hsm
+  induction m, hsm using Nat.le_induction with
+  | base => exact fun _ ↦ hs
+  | succ m hsm ih =>
+    intro hmN
+    have h := ih (by omega)
+    by_cases hlib : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc
+    · exact hwake m hsm (by omega) h hlib (hR m hsm (by omega))
+    · exact open_next hsys hsp hQ (by omega) h
+        (fun t ht ↦ ⟨hnd m hsm (by omega) t ht, fun hl ↦ hlib ⟨t, ht, hl⟩⟩) (hR m hsm (by omega))
+
+include hsys hsp in
+/-- **Thread 0 stays in `WaitPos`** from `e₀` up to `N`: not at its `out` nor at a place of the library before `N`,
+its rely at each move not its step. -/
+theorem wait_upto {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData} {J : MachineState → Prop}
+    {out : Int64} {I : MachineState → Prop} (hQ : QuietWait Host.exe p slot mc J out I) {E : BitVec 64 → Prop}
+    {e₀ N : Nat} (he : WaitPos r p I E e₀)
+    (hout : ∀ m, e₀ ≤ m → m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc)
+    (hR : ∀ m, e₀ ≤ m → m < N → ¬ IS r 0 m →
+      OthersWait p slot ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) :
+    ∀ m, e₀ ≤ m → m ≤ N → WaitPos r p I E m := by
+  intro m hem
+  induction m, hem using Nat.le_induction with
+  | base => exact fun _ ↦ he
+  | succ m hem ih =>
+    intro hmN
+    exact wait_next hsys hsp hQ (ih (by omega)) (hout m hem (by omega)) (hR m hem (by omega))
+
+/-- **After a step of `drain`, the buffer names only what `drain` left**: a thread within `WrD` at `m` (in `drain`
+since `n`) names at `m + 1` only `WrE`, no byte of the counter, which `drain` writes only by its `lock xadd`s. -/
+theorem wrE_after {j n m : Nat} {x : MachineData} {W : Claim → BitVec 64 → Prop} {S wk : Nat}
+    {B Rd : BitVec 64 → Prop} (hf : FootAt r j m (WrD r j n x W S wk B m) Rd)
+    (hB : ∀ q, B q → ¬ InRange (ctrAt x) 8 q)
+    (hc : ∀ q, WrAt r j n x (siteW x W S wk) m q → InRange (ctrAt x) 8 q → ∃ v b, XaddAt r j m (ctrAt x) v b)
+    (hnm : n ≤ m) : BufIn r j (m + 1) (WrE r j n x W S wk B (m + 1)) := by
+  have h1 := (ctr_off hf fun q hq hw ↦ by
+    rcases hw with hb | hw | ⟨-, -, -, -, hnc⟩
+    · exact absurd hq (hB q hb)
+    · exact hc q hw hq
+    · exact absurd hq hnc).2
+  have h2 : BufIn r j (m + 1) (WrD r j n x W S wk B m) := bufIn_next hf.buf fun hIS e he ↦
+    ((hf.wr hIS).2 e he).imp id fun h y hy ↦ Classical.byContradiction (h y hy)
+  intro e he y hy
+  rcases h2 e he y hy with hb | hw | ⟨m', h1', h2', h3', h4'⟩
+  · exact .inl hb
+  · exact .inr ⟨m, hnm, Nat.lt_succ_self m, hw, h1 e he y hy⟩
+  · exact .inr ⟨m', h1', by omega, h3', h4'⟩
+
+theorem WrE.mono {j n m m' : Nat} {x : MachineData} {W : Claim → BitVec 64 → Prop} {S wk : Nat}
+    {B : BitVec 64 → Prop} (hm : m ≤ m') {q : BitVec 64} (h : WrE r j n x W S wk B m q) :
+    WrE r j n x W S wk B m' q :=
+  h.imp id fun ⟨k, h1, h2, h3, h4⟩ ↦ ⟨k, h1, by omega, h3, h4⟩
+
+variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
+  {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
+
+/-- **`site_dispatch`'s `hCo`, `hCr` and `hCc` for thread 0, from the layout**: what it writes at any move lies in
+`Z`, apart from the `KR` of every other thread of the dispatch, from every claim's bytes and from the counter; what it
+reads lies in `Zr`, apart from every claim's bytes and from the other threads' stacks (`Own`). -/
+theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    {Z Zr : BitVec 64 → Prop} (hWZ : ∀ m q, Wo 0 m q → Z q) (hRZ : ∀ m q, Ro 0 m q → Zr q)
+    (hZK : ∀ i q, D i → i ≠ 0 → Z q → ¬ KR (X i) job R (cell i) S q) (hZW : ∀ c q, Z q → ¬ W c q)
+    (hZc : ∀ q, Z q → ¬ InRange ctr 8 q) (hRW : ∀ c q, Zr q → ¬ W c q)
+    (hRO : ∀ i q, D i → i ≠ 0 → Zr q → ¬ Own (X i) S q) :
+    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo 0 m q) ∧
+    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro 0 m q) ∧
+    (∀ m q, InRange ctr 8 q → ¬ Wo 0 m q) := by
+  refine ⟨fun i m hi h0i q hK hw ↦ ?_, ?_, fun m q hq hw ↦ hZc q (hWZ m q hw) hq⟩
+  · exact kc_apart (P := Z) (fun q hq ↦ hZK i q hi.1 (Ne.symm h0i) hq) (fun c q hq ↦ hZW c q hq) q hK (hWZ m q hw)
+  · rintro i m hi h0i q ⟨_, _, _, _, -, -, -, -, hs⟩ hro
+    rcases hs with h | h
+    · exact hRW _ q (hRZ m q hro) h
+    · exact hRO i q hi.1 (Ne.symm h0i) (hRZ m q hro) h
+
+include hsys hsp in
+/-- **`site_dispatch`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to
+its entry of `drain` at `n 0` (`hnd`: not there before), and from `e₀`, where `drain` has first ended (`hnE`; thread
+0 stands there in `QuietWait`'s `I`: `hI`), up to the window's end `b`, before which it is not at its `out` (`hout`).
+Its rely `Rq 0` there is `OthersOpen` and `OthersWait` of its views (`hRq`). It writes within `Wo 0` (`OpenW` in the
+opening, the entry word in the wait: `hWo`, `hWw`) and reads within `Ro 0` (`OpenRd`, the futex's `Rw`, its slots and
+the pool's counts: `hRo`, `hRw`); at the futex wake its footprint and its position after are a premise (`hwake`). In
+the wait its buffer names what its `drain` left (`WrE`, from its footprint at the last move of `drain`). -/
+theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {Ss T : Nat} {wp : BitVec 64} {σ : RtState}
+    {slot priv : BitVec 64 → Prop} {o : MachineState} {mc : MachineData} {Jo I : MachineState → Prop}
+    {μ : MachineState → Nat} {out : Int64} (hQo : QuietOpen Host.exe rt Ss T wp σ slot priv o mc Jo μ)
+    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I)
+    {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
+    (hD0 : D 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
+    (hs : OpenPos r T wp priv mc Jo a s)
+    (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
+    (hRq : ∀ m d d', Rq 0 m d d' → (s ≤ m → m < n 0 → OthersOpen T (reg mc .rdi) wp σ.thr (rspOf mc)
+      (OpenKeep Ss slot priv mc) d d') ∧ (e₀ ≤ m → m < b → OthersWait (reg mc .rdi) slot d d'))
+    (hnd : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel)
+    {Rw : Nat → BitVec 64 → Prop}
+    (hwake : ∀ m, s ≤ m → m < n 0 → OpenPos r T wp priv mc Jo a m →
+      (∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc) → (¬ IS r 0 m → ORely r Ss T wp σ slot priv mc m) →
+      FootAt r 0 m (OpenW r T wp priv mc a m) (Rw m) ∧ OpenPos r T wp priv mc Jo a (m + 1))
+    (hnE : ∀ n', n 0 ≤ n' → n' < e₀ → ¬ Ended r 0 (X 0) n')
+    (hI : ∃ t, (r.s e₀).thr 0 = some t ∧ t.mode = .run ∧ I (view t.st ((r.s e₀).view (arch lib Call Spawn) 0)))
+    (hout : ∀ m, e₀ ≤ m → m < b → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc)
+    (hWo : ∀ m, s ≤ m → m < n 0 → ∀ q, OpenW r T wp priv mc a m q → Wo 0 m q)
+    (hWw : ∀ m, e₀ ≤ m → m < b → ∀ q, InRange (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 q → Wo 0 m q)
+    (hRo : ∀ m, s ≤ m → m < n 0 → ∀ q, OpenRd T wp slot priv mc ((r.s m).view (arch lib Call Spawn) 0) q ∨
+      Rw m q → Ro 0 m q)
+    (hRw : ∀ m, e₀ ≤ m → m < b → ∀ q, slot q ∨ Counts (reg mc .rdi) q → Ro 0 m q) :
+    ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
+        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → Q 0 m →
+        FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro 0 m) := by
+  intro M hR m hmM hF hq
+  rcases (hQ0 m).1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · -- the opening: thread 0 in `OpenPos` at `m`
+    have hR' : ∀ m', s ≤ m' → m' < m → ¬ IS r 0 m' → ORely r Ss T wp σ slot priv mc m' := fun m' g1 g2 hn ↦
+      (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inl ⟨g1, by omega⟩)) hn)).1 g1 (by omega)
+    have hpos := open_upto hsys hsp hQo has hs (fun m' g1 g2 ↦ hnd m' g1 (by omega))
+      (fun m' g1 g2 hp hlib hr ↦ (hwake m' g1 (by omega) hp hlib hr).2) hR' m h1 (Nat.le_refl m)
+    by_cases hlib : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc
+    · refine (hwake m h1 h2 hpos hlib fun hn ↦ (hRq m _ _ (hR m hmM hq hn)).1 h1 h2).1.mono
+        (fun q h ↦ .inl (hWo m h1 h2 q h)) fun q h ↦ hRo m h1 h2 q (.inr h)
+    · exact (openPos_foot hsys hsp hQo (by omega) hpos fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlib ⟨t, ht, hl⟩⟩).mono
+        (fun q h ↦ .inl (hWo m h1 h2 q h)) fun q h ↦ hRo m h1 h2 q (.inl h)
+  · -- the wait: thread 0's buffer at `e₀` from its last move in `drain`
+    have hin : InD r D n X b 0 (e₀ - 1) := ⟨hD0, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+    have hfd : FootAt r 0 (e₀ - 1) (WrD r 0 (n 0) (X 0) W S (wk 0) (B 0) (e₀ - 1)) (fun _ ↦ True) :=
+      (hF 0 (e₀ - 1) (by omega) (by omega)).mono
+        (fun q h ↦ h.elim (fun h ↦ h.2) fun h ↦ absurd hin h.1) fun _ _ ↦ trivial
+    have hb := wrE_after hfd (fun q hq ↦ by rw [hl.ctrX 0]; exact hBc q hq)
+      (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
+    rw [show e₀ - 1 + 1 = e₀ by omega] at hb
+    obtain ⟨t, ht, hr, hIt⟩ := hI
+    have hpos := wait_upto hsys hsp hQw (E := WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀) ⟨t, ht, hr, hIt, hb.mono
+      fun _ h ↦ .inl h⟩ (fun m' g1 g2 ↦ hout m' g1 (by omega)) (fun m' g1 g2 hn ↦
+        (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inr ⟨g1, by omega⟩)) hn)).2 g1 (by omega)) m h1 (Nat.le_refl m)
+    exact (waitPos_foot hsys hsp hQw hpos (hout m h1 h2)).mono
+      (fun q h ↦ h.elim (fun h ↦ .inr ⟨⟨hD0, by omega, h2⟩, h.mono h1⟩) fun h ↦ .inl (hWw m h1 h2 q h))
+      fun q h ↦ hRw m h1 h2 q h
+
+end
+
+end ProverAsm.Threads.Pool

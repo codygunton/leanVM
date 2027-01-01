@@ -441,6 +441,47 @@ blocks and `ok` (its contract does not say).
 5. The row's obligations (Main): the pool block is never freed (`block_run`'s `hnf`); library calls keep live blocks
    (`hnh`; true by C's contract, may become a clause like own-monotone); `Spawn` keeps live blocks and `ok`.
 
+## Step 2, thirteenth part (worker `ThreadPool12`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **The joint rely in the window** (`6e33a0fa9d`, then `155c9f1b02`, `cf1314b64f`): `site_keeps`/`site_dispatch`/
+  `repl_worker_drain_disp` ask `hC`, `hCo`-side `hCc` only at the moves of `[a, b)` (before `a` thread 0 stores the
+  counter); a thread out of `drain` may name `WrE` (what its `drain` left in its buffer) beside `Wo` once it entered
+  `drain` in the window (`WrS`, `RdS` the footprints; `hB0` over `KpD`, both threads); a phase `Q` (the dispatcher
+  at its site's code) joins the induction with a rely `Rq` of its own (`hAq`, `hBq`); `feet_upto` passes the
+  footprints before a move to `hA` and `hC`, so `hAq`/`hC` get every thread's footprint before `m`.
+- **Thread 0 through the window** (`a043e129d9` `Pool/Pos0.lean`, `155c9f1b02` `Pool/Site0Run.lean`): `own_step`;
+  `OpenPos`/`open_next`/`open_start`/`open_upto` (in `QuietOpen`'s `J` on its view, its buffer the opening's stores
+  to `exited`/entry word and `OpenW`, under `OthersOpen`); `WaitPos`/`wait_next`/`wait_upto` (in `QuietWait`'s `I`,
+  under `OthersWait`); `wrE_after`; `site0_q` = `site_dispatch`'s `hAq` for thread 0: `Q 0` is `[s, n 0) ∪ [e₀, b)`,
+  `Rq 0` gives `OthersOpen`/`OthersWait` of its views, its buffer in the wait what its `drain` left (`WrE`). Premises
+  left in `site0_q`: `hwake` (the futex wake's footprint and `OpenPos` after it: `foot_wake` gives the footprint;
+  after the call `QuietOpen.quiet`'s fourth case gives `J` from `RetOf`, to be lifted as `own_step` with
+  `FutexCalls`' post), `hI` (at `e₀` thread 0 in `I`: `QuietWait.enter` from `EndedT` and `drain`'s end facts),
+  `hnd`/`hout` (no early `drain` entry / `out`: from `J`/`I` and the window's ends).
+  `site0_apart` (`31dd2bac8c`): `hCo`/`hCr`/`hCc` for thread 0 from where its writes (`Z`) and reads (`Zr`) lie.
+- **Workers** (`cf1314b64f`, `31dd2bac8c`, `Pool/WFoot.lean`): `ret_foot` (`WPos.ret`: at the exit, back from `drain`
+  and no step since, reads/writes only `exited`, buffer `WrE`), `bufIn_still`, `wpos_foot` (the walked places,
+  else `WLater`: `drain`, exit, stop, off).
+
+**Left, in order:**
+1. `hBq` for thread 0: `OthersOpen`/`OthersWait` of its view from the others' footprints (`WrS`): their writes off
+   `OpenKeep`/its slots, the pool's bytes staying mapped, `Woken` (Start line: the workers' start code writes the
+   array entries), entry word only by joins while open, `Waited` kept (`exited` only by exits).
+2. The `hC` assembly at a site: workers by `wpos_foot`/`ret_foot`/`foot_exit`, a worker in `drain` out of the
+   dispatch window (`WLater.drain` before `n i` is another dispatch's `drain`: needs the window covering it), the
+   paths not walked (`OffBuf` and footprints from PoolOff's `off_foot`, Off.lean not on main).
+3. `ParkAt` at 69 (PoolOff2's `Off.lean` a-pooloff `02618c7861`, final): `rspOf = sp`, R14 `p`, RBX `syscall`, RBP
+   `__errno_location`, DF clear, words at `sp+16` (cura), `sp+56` (q56), `sp+64` = R13. From the loop's asm
+   (233734-): between 55 and 210 the loop writes no RBX, RBP, no frame word at 16/56; `movq %r13, 64(%rsp)` at the
+   spin's head (55) is the only write of 64; R13 changes only at `movq %r12, %r13` (after 191/207), before 55. So a
+   `WRegs` (RBX, RBP, DF, words 16/56 on the view; at 56-69 `word(sp+64) = R13`) carried by `WPos`'s places: the
+   walks' leaves (`Match.regs` with `.reg .rbx` etc., `Match.mem` for the words, `Match.df`), `drain` (`EndedT`,
+   callee-saved; DF from `EndsAt`'s fourth clause, dropped by `Ended`: keep it; the frame words: `drain` writes below
+   `sp - 8`, needs its footprint in `WPos.drain`), the others by `W.frame`. PoolOff2's back clause gives all of them
+   at 66/195 (never 55). From the start: `StartOff`.
+4. The rest of the twelfth part's items 4 and 5 stand.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
@@ -761,6 +802,35 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - Then the calls (3), the composition (4), `Runtime.DropBoxFnOnceSlice` from length 0, and the walks of futex
     `Once::call` and its closure `Runtime.ThreadCellInitClosure` (lane B landed it, a1176c4778: every function on
     the start's path is ingested now), which also fix `startFrames`.
+- **Worker `ThreadStart9`** (each module built alone; `run.py complete` not re-run):
+  - `Start/Count.lean` (`61d8e37d95`, `a0f1c65589`): `one_cnt`/`one_dtors` (one aligned 8-byte span, so
+    `OnePiece`), `cnt_stepA`/`dtors_stepA` (the count's and `DTORS`' steps as `StepA` for `AtomOn`, reading only
+    their word); `cnt_inc`/`cnt_dec` (the count `x` to `x + 1` with SF = OF, ZF clear below `2 ^ 63 - 1`; to `x - 1`
+    with ZF clear from `2`: the branches of `inc_run`, `drop_run`, `sInc_run`, `sDec_run`); `RmwStep`, `rmw_step`,
+    `rmw_mem` (a `lock` read-modify-write of one word in the run: it drains, the view is memory before and after, the
+    word goes `x ± 1`, nothing else changes; the run-level form to combine with `CountOn` at `step_upto`'s `m'`, as
+    `Drain/Run.lean`'s `xadd_mem`/`xlift_of`), instances `incStep9`, `decStep60`, `incStep27`, `decStep39`;
+    `flush_lock_at`, `not_lib_at` (any placed code).
+  - Alignment (`c562764cd6`, Main's word): `StartHandle.align` (`tp` 8-aligned) and a `StartSafe` premise `DTORS`
+    8-aligned (the Host does not fix the label; it is `LinkOk.align` of `(dtorsKeyLabel, 8) ∈ setupImage.aligns`,
+    `ColdPool.lean:113`, at the pool's setup). The row checks both (`StartHandle`, `eq_hMod`).
+  - `Start/HeadAccess.lean` (`a0f1c65589`): `tls12_run`, `tls13_run`, `tls24_run`, `once31_run`, `got_run` (48, 49;
+    the slot word a hypothesis). Lifts: `word_stepAt` (thread-locals, the `Once` word), `ro_stepAt` (GOT slots).
+  - **`syscall`'s GOT slot** (`4ed23bd0a9`): the loop head's 48 reads it but `threadSyms` lacks it. Main's ruling: a
+    `StartSafe` premise `WordAt view (gotAddr "syscall") 8 …` and `StartImage` keeps the slot (the row checks it,
+    key `WordAt`; the count's and `wp`'s are now `WordAt#2`, `WordAt#3`) UNTIL lane B's Bridge rebuild with the fs
+    base adds `"syscall"` to `threadSyms`; then replace the premise by `ThreadImage`'s slot.
+  - `Start/OnceWalks.lean` (`4ed23bd0a9`): futex `Once::call` walked (`oHead`, `oJmp`, `oReload`, `oLoop`,
+    `oWait`, `oAfter`, `oWake`; frame 112, the `Once` word; cuts at the GOT loads 14/15, the wait 62, `errno` 65,
+    the closure's call 76, the wake 86, the return 95, the loop heads 18/20/48), the `call_once_force` closure
+    (`cWalk`, to its return; the `unwrap_failed` calls cut), `drop_glue` of the hooks' slice from length `0`
+    (`dHead`, to its return 42). No run lemmas on them yet (as `TSegs.lean`'s over `fwalk`).
+  - **`startFrames`**: the frames reach `sp - 552` (the closure under `Once::call` under `initialize` under the loop
+    head); the deepest library call is `Once::call`'s futex `syscall` at RSP `sp - 536`. `2048` stays (a bound).
+  - **Left, in order:** the run lemmas of `OnceWalks` (leaf facts: the `lock cmpxchgl` from `3` to RUNNING, the
+    closure's store of the handle, the `xchgl` of COMPLETE `0`, no waiter queued so no wake); the hooks' and the
+    shim's accesses; the calls (part 3 instances); the composition `start_safe` (`Atom.step_upto`/`run_upto` with
+    `StepA` runs, `rmw_mem` at the count's steps with `CountOn`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight
