@@ -76,7 +76,7 @@ def blockLanesSub [Host] : SubSite :=
     fun c st ↦ ∃ e, StageStop (blStage e) c st⟩
 
 /-- **`witness::run`'s dispatch** (from 1856), on the pool or on the build's own thread, `calls` the allocations of its claims. -/
-def runDisp [Host] (calls : List LibSite) (cd : Nat) : DispSite := ⟨Host.addrOf (cd + 1856), calls⟩
+def runDisp [Host] (calls : List LibSite) (cd : Nat) : ClaimSite := ⟨Host.addrOf (cd + 1856), calls⟩
 
 /-- **`build`'s serial closure** (2335). No row gives its ends yet. -/
 def serialBuildSub : SubSite :=
