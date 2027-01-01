@@ -30,9 +30,13 @@ set_option Elab.async false
 def objN : List Nat := [8, 8, 24, 24, 24, 24, 48]
 
 /-- The kinds of the regions `baseRs`: the frame, the result, the environment, the label regions,
-the local area and the return slot (two bands of the stack), the environment's objects. -/
-def ksB : List Kd :=
-  [.frm, .out 0, .rd, .rd, .rd, .rd, .rd, .stk 48 3832, .stk 3832 3840, .rd, .rd, .rd, .rd, .rd, .rd, .rd, .rd]
+the local area's first `loc` bytes and the return slot (two bands of the stack), the environment's objects. -/
+def ksL (loc : Nat) : List Kd :=
+  [.frm, .out 0, .rd, .rd, .rd, .rd, .rd, .stk (3832 - loc) 3832, .stk 3832 3840, .rd, .rd, .rd, .rd, .rd, .rd,
+    .rd, .rd]
+
+/-- The base regions' kinds, the local area whole. -/
+abbrev ksB : List Kd := ksL 3784
 
 /-- A leaf's write ranges: in the frame, the local area, the return slot or the result. -/
 def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -42,13 +46,13 @@ def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
 end
 
 public section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-! ## The entry's facts -/
 
 /-- The environment's objects and `loBits`, at the words the entry's environment holds. -/
-theorem objs_pre (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem objs_pre (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     (∀ j < 7, EnvObj inp m0.dmem (reg m0 .rsi) j (objA m0 j) (objN.getD j 0)) ∧
       Mapped m0.dmem (off (objA m0 6) 72) 8 ∧ NoWrap (off (objA m0 6) 72) 8 ∧
       Within inp (off (objA m0 6) 72) 8 := by
@@ -66,7 +70,7 @@ theorem objs_pre (hpre : FamsPre S pairs rows identity values r identityPairs eq
 
 /-- The label regions: data memory, not wrapping, apart from the stack and from what the task
 writes. -/
-theorem labs_ok (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem labs_ok (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     LabsOk S (outs pairs rows identity values r identityPairs eq dst index m0) m0 labRs := by
   intro x hx
   simp only [labRs, List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -88,7 +92,7 @@ theorem labs_ok (hpre : FamsPre S pairs rows identity values r identityPairs eq 
   · exact hc (onesL, wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]) (by simp [consts])
   · exact hc (oneL, wordsLE [1, 0, 0]) (by simp [consts])
 
-theorem scratch_iff (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem scratch_iff (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {a : BitVec 64} : scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
   have := TaskPre.stack hpre.1
   unfold scratch
@@ -96,7 +100,7 @@ theorem scratch_iff (hpre : FamsPre S pairs rows identity values r identityPairs
   omega
 
 /-- An input byte is in no range the task may change. -/
-theorem inp_not_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem inp_not_wr (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {a : BitVec 64} (h : inp a) : ¬Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a := by
   obtain ⟨h1, -, h3⟩ := TaskPre.inp_off hpre.1 hS h
   rintro (h' | h')
@@ -108,7 +112,7 @@ theorem inp_not_wr (hpre : FamsPre S pairs rows identity values r identityPairs 
 /-! ## The ghosts -/
 
 /-- The local area's and the return slot's bases. -/
-theorem g22_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem g22_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784) :
     (g 22).toNat = (rspOf m0).toNat - 3832 := by
   have hst := TaskPre.stack hpre.1
@@ -118,12 +122,12 @@ theorem g22_toNat (hpre : FamsPre S pairs rows identity values r identityPairs e
   rw [h22, h17, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h48]; omega), h48]
   omega
 
-theorem g17_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem g17_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) : (g 17).toNat = (rspOf m0).toNat - 48 := by
   rw [show g 17 = rspOf m0 - BitVec.ofNat 64 48 by rw [← hf.base, BitVec.add_sub_cancel]]
   exact TaskPre.rsp_sub_toNat hpre.1 hS
 
-theorem g23_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem g23_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784)
     (h23 : g 23 = g 22 - BitVec.ofNat 64 8) : (g 23).toNat = (rspOf m0).toNat - 3840 := by
   have hst := TaskPre.stack hpre.1
@@ -155,12 +159,12 @@ theorem base_of {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) {g : Nat
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [baseRs]; omega), Option.getD_some]
   exact Env.base_eq (env := c.envAt k g d) h
 
-/-- **The base regions are of their kinds** (`ksB`). -/
-theorem base_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+/-- **The base regions are of their kinds** (`ksL`). -/
+theorem base_inK (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d)
     (hf : Fixed m0 48 g) {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) (hloc : 0 < loc ∧ loc ≤ 3784) :
     ∀ j < 17, ∀ b len, (c.regions g)[j]? = some (b, len) →
-      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ksB.getD j .frm) b len ∧
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 ((ksL loc).getD j .frm) b len ∧
         0 < len := by
   intro j hj b len h
   have hst := TaskPre.stack hpre.1
@@ -202,7 +206,8 @@ theorem base_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq
   | 6, _, e => obtain ⟨rfl, rfl⟩ : b = g (18 + 3) ∧ len = 24 := e; exact ⟨lab 3 (by decide), by decide⟩
   | 7, _, e =>
     obtain ⟨rfl, rfl⟩ : b = g 22 ∧ len = loc := e
-    exact ⟨inK_stk hpre.1 (by omega) le_rfl (by rw [t22]; omega) (by rw [t22]) (by rw [t22]; omega), hloc.1⟩
+    exact ⟨inK_stk hpre.1 (by omega) (by omega) (by rw [t22]; omega) (by rw [t22]) (by rw [t22]; omega),
+      hloc.1⟩
   | 8, _, e =>
     obtain ⟨rfl, rfl⟩ : b = g 23 ∧ len = 8 := e
     exact ⟨inK_stk hpre.1 (by omega) (by omega) (by rw [t23]; omega) (by rw [t23]) (by rw [t23]; omega), by decide⟩
@@ -246,7 +251,7 @@ theorem bytesAt_keep {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
     BytesAt d' a bs := fun i hi => by rw [hk i hi]; exact h i hi
 
 /-- **A word of an input, loaded at a cut**: the entry's, while `Bs` holds. -/
-theorem load_inp (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem load_inp (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
     {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n : Nat}
     (hu : UsizeAt m0.dmem a n) : env.load rr o 8 = BitVec.ofNat 64 n := by
@@ -261,7 +266,7 @@ theorem load_inp (hpre : FamsPre S pairs rows identity values r identityPairs eq
   rfl
 
 /-- A leaf's writes, in the ranges `lim` (`limOk`), are in `Wr`. -/
-theorem lim_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem lim_wr (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {lim : List (Nat × Nat × Nat)} (hlim : limOk lim = true)
@@ -295,7 +300,7 @@ theorem lim_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq d
     exact .inr ⟨_, List.mem_cons_self .., (inRange_iff hnw).mpr ⟨by omega, by omega⟩⟩
 
 /-- **The environment's word `j`**, loaded at a cut from `f` on: its object's address. -/
-theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem env_word (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {j : Nat} (hj : j < 7) : (Sym.load 2 (8 * j) 8).eval (A.envAt k g d) = objA m0 j := by
@@ -312,35 +317,22 @@ theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq
 
 /-! ## The step -/
 
-/-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
-the new regions (from 17 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
-(`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
-theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
-    {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {locA locB : Nat}
-    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+/-- **`Bs` across an edge**: the ghosts 18 to 31 kept, the leaf's writes in `Wr`. -/
+theorem bs_next (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {O : BitVec 64 → Prop} {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA : Nat}
+    (hA : At2 k m0 48 O (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
     (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
-    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
-    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
-    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    (hAr : A.rs.take 17 = baseRs locA)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 17 Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
     (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
-      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
-        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a)
     (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
-    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
-    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksB)
-    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
-      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
-    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
-        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
-      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) B
-      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
+    (hlim : limOk limB = true) :
+    Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+      st'.data ∧ Fixed m0 48 (gOf σ (A.envAt k g st.data)) := by
   have hB := hP hA.p
   have hf := hA.fixed
   have h18 := edgeOk2_low hok
@@ -365,83 +357,182 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
     · rw [hsp] at h
       rcases inLim_append.mp h with h | h
       · exact lim_wr hpre hS hAr hB hf hlim h
-      · exact (hX a h).1
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hksB : ∀ j < 17, ks.getD j .frm = ksB.getD j .frm := fun j hj => by
-    rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
-  refine hA.next (B := B) hm hpc (σ := σ) (p := 17) (lim := lim) hok
-    (fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks hnew fun j b len hj h => by
-      rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr hlocB j hj b len h) ?_ ?_
+      · exact hX a h
+  exact ⟨hB', hf'⟩
+
+/-- **A cut's aliases from `f` on**: the return slot's, the environment's objects', `loBits`', and `al`. -/
+theorem base_aliases (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+    {B : Cut2} {locB : Nat} (hBr : B.rs.take 17 = baseRs locB) {al : List (Sym × Nat × Int)}
+    (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al) {g' : Nat → BitVec 64} {d : MachineData}
+    (hB' : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g' d) (hf' : Fixed m0 48 g')
+    (hal : ∀ q ∈ al, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2) :
+    ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' d) = (B.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  rw [hBal]
+  have hbase : ∀ j < 17, (B.envAt k (g') d).base j =
+      g' ((baseRs locB).getD j (0, 0)).1 := fun j hj => base_of hBr hj
+  have hword : ∀ j < 7, (Sym.load 2 (8 * j) 8).eval (B.envAt k (g') d) =
+      objA m0 j := fun j hj => env_word hpre (by omega) hBr hB' hf' hj
+  intro q hq
+  rcases List.mem_cons.mp hq with rfl | hq
+  · show (B.envAt k _ d).base 7 + BitVec.ofInt 64 (-8) = (B.envAt k _ d).base 8 + BitVec.ofInt 64 0
+    rw [hbase 7 (by decide), hbase 8 (by decide)]
+    show g' 22 + _ = g' 23 + _
+    rw [hB'.g23, show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, BitVec.sub_eq_add_neg,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  rcases List.mem_append.mp hq with hq | hq
+  swap
+  · exact hal q hq
+  rw [envAl, List.mem_append, List.mem_singleton] at hq
+  rcases hq with hq | rfl
+  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
+    rw [List.mem_range] at hj
+    show (Sym.load 2 (8 * j) 8).eval _ = (B.envAt k _ d).base (9 + j) + BitVec.ofInt 64 0
+    rw [hword j hj, hbase (9 + j) (by omega), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    have e : ((baseRs locB).getD (9 + j) (0, 0)).1 = 24 + j := by
+      interval_cases j <;> rfl
+    rw [e, hB'.obj j hj]
+  · show (Sym.load 2 (8 * 6) 8).eval _ + BitVec.ofNat 64 72 = (B.envAt k _ d).base 16 + BitVec.ofInt 64 0
+    rw [hword 6 (by decide), hbase 16 (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    show _ = g' 31
+    rw [hB'.lb]
+
+/-- **A cut's bounds from `f` on**: the local area's and the table's alignment, and `bs`. -/
+theorem base_bounds (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {B : Cut2} {locB : Nat} (hBr : B.rs.take 17 = baseRs locB) {bs : List (Sym × Nat)}
+    (hBbd : B.bounds = alignB ++ bs) {g' : Nat → BitVec 64} {d : MachineData}
+    (hB' : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g' d) (hf' : Fixed m0 48 g')
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k g' d)).toNat < q.2) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
+  rw [hBbd]
+  intro q hq
+  rcases List.mem_append.mp hq with hq | hq
+  swap
+  · exact hbd q hq
+  have hst := TaskPre.stack hpre.1
+  have t22 := g22_toNat hpre hS hf' hB'.g22
+  have htal := (const_facts hpre (t := (".LCPI402_0", reduceNibbles ++ reduceNibbles))
+    (by simp [consts])).2.2.2.2.2
+  have htal' : (Kraken.label! ".LCPI402_0").toBitVec.toNat % 32 = 0 := by
+    simpa [tableAlign] using htal
+  have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      (B.envAt k (g') d).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
+      ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval
+        (B.envAt k (g') d)).toNat < 1 :=
+    fun r b n hb hbn hn => by
+      show (BinOp.apply .and .W64 ((B.envAt k _ d).base r + BitVec.ofInt 64 0)
+        (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
+      rw [hb]
+      simp only [BinOp.apply, NativeRustcX64.Sym.low, ext, BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.setWidth_eq]
+      rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
+        have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
+        Nat.and_two_pow_sub_one_eq_mod]
+      omega
+  have hb7 : (B.envAt k (g') d).base 7 = g' 22 :=
+    base_of hBr (by decide)
+  have hb4 : (B.envAt k (g') d).base 4 = (Kraken.label! ".LCPI402_0").toBitVec := by
+    rw [base_of hBr (by decide)]
+    exact hB'.lab 1 (by decide)
+  have h16 : (rspOf m0).toNat % 16 = 8 := hpre.1.2.2.1
+  simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · exact hal' 7 _ 4 hb7 (by rw [t22]; omega) (by omega)
+  · exact hal' 4 _ 5 hb4 htal' (by omega)
+  · exact hal' 4 _ 4 hb4 (by omega) (by omega)
+
+/-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
+the new regions (from `p` on) fresh (`hfr`). The writes' ranges `lim` are the base regions' (`limB`,
+checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
+theorem fstepF (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {O : BitVec 64 → Prop} {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 O (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
+    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
+        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
+    (hfr : Fresh2 m0 st'.data O B (gOf σ (A.envAt k g st.data)) p)
+    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 O (Hw pairs rows identity values r identityPairs eq dst index m0) B
+      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' := by
+  obtain ⟨hB', hf'⟩ := bs_next hpre hS hA hP hAr hm hok hsp (fun a h => (hX a h).1) hkeep hlim
+  refine hA.next (B := B) hm hpc (σ := σ) (p := p) (lim := lim) hok hfr
+    (base_aliases hpre (by omega) hBr hBal hB' hf' (hal hB')) (base_bounds hpre hS hBr hBbd hB' hf' hbd)
     (fun a h => h.imp_left fun h => by
       rw [hsp, ← List.append_assoc] at h
       rcases inLim_append.mp h with h | h
       · exact covered_all (ex := []) (fun _ _ => rfl) hcov h
       · exact (hX a h).2) ⟨hB', hQ⟩
-  · -- the aliases: the return slot's, the environment's objects', `B`'s own
-    rw [hBal]
-    have hbase : ∀ j < 17, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base j =
-        gOf σ (A.envAt k g st.data) ((baseRs locB).getD j (0, 0)).1 := fun j hj => base_of hBr hj
-    have hword : ∀ j < 7, (Sym.load 2 (8 * j) 8).eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
-        objA m0 j := fun j hj => env_word hpre (by omega) hBr hB' hf' hj
-    intro q hq
-    rcases List.mem_cons.mp hq with rfl | hq
-    · show (B.envAt k _ st'.data).base 7 + BitVec.ofInt 64 (-8) = (B.envAt k _ st'.data).base 8 + BitVec.ofInt 64 0
-      rw [hbase 7 (by decide), hbase 8 (by decide)]
-      show gOf σ (A.envAt k g st.data) 22 + _ = gOf σ (A.envAt k g st.data) 23 + _
-      rw [hB'.g23, show BitVec.ofInt 64 (-8) = -BitVec.ofNat 64 8 by decide, BitVec.sub_eq_add_neg,
-        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    rcases List.mem_append.mp hq with hq | hq
-    swap
-    · exact hal hB' q hq
-    rw [envAl, List.mem_append, List.mem_singleton] at hq
-    rcases hq with hq | rfl
-    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
-      rw [List.mem_range] at hj
-      show (Sym.load 2 (8 * j) 8).eval _ = (B.envAt k _ st'.data).base (9 + j) + BitVec.ofInt 64 0
-      rw [hword j hj, hbase (9 + j) (by omega), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      have e : ((baseRs locB).getD (9 + j) (0, 0)).1 = 24 + j := by
-        interval_cases j <;> rfl
-      rw [e, hB'.obj j hj]
-    · show (Sym.load 2 (8 * 6) 8).eval _ + BitVec.ofNat 64 72 = (B.envAt k _ st'.data).base 16 + BitVec.ofInt 64 0
-      rw [hword 6 (by decide), hbase 16 (by decide), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      show _ = gOf σ (A.envAt k g st.data) 31
-      rw [hB'.lb]
-  · -- the bounds: the local area's and the table's alignment, `B`'s own
-    rw [hBbd]
-    intro q hq
-    rcases List.mem_append.mp hq with hq | hq
-    swap
-    · exact hbd q hq
-    have hst := TaskPre.stack hpre.1
-    have t22 := g22_toNat hpre hS hf' hB'.g22
-    have htal := (const_facts hpre (t := (".LCPI402_0", reduceNibbles ++ reduceNibbles))
-      (by simp [consts])).2.2.2.2.2
-    have htal' : (Kraken.label! ".LCPI402_0").toBitVec.toNat % 32 = 0 := by
-      simpa [tableAlign] using htal
-    have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-        (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
-        ((Sym.bin .and .W64 (.ptr r 0) (.lit (2 ^ n - 1))).eval
-          (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < 1 :=
-      fun r b n hb hbn hn => by
-        show (BinOp.apply .and .W64 ((B.envAt k _ st'.data).base r + BitVec.ofInt 64 0)
-          (BitVec.ofNat 64 (2 ^ n - 1))).toNat < 1
-        rw [hb]
-        simp only [BinOp.apply, NativeRustcX64.Sym.low, ext, BitVec.ofInt_ofNat, BitVec.add_zero, BitVec.setWidth_eq]
-        rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
-          have : 2 ^ n ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega); omega),
-          Nat.and_two_pow_sub_one_eq_mod]
-        omega
-    have hb7 : (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 7 = gOf σ (A.envAt k g st.data) 22 :=
-      base_of hBr (by decide)
-    have hb4 : (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base 4 = (Kraken.label! ".LCPI402_0").toBitVec := by
-      rw [base_of hBr (by decide)]
-      exact hB'.lab 1 (by decide)
-    have h16 : (rspOf m0).toNat % 16 = 8 := hpre.1.2.2.1
-    simp only [alignB, alignFact, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact hal' 7 _ 4 hb7 (by rw [t22]; omega) (by omega)
-    · exact hal' 4 _ 5 hb4 htal' (by omega)
-    · exact hal' 4 _ 4 hb4 (by omega) (by omega)
+
+/-- **The new regions fresh** (from 17 on), of the kinds `ks`. -/
+theorem fresh_ks (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {O : BitVec 64 → Prop} {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 O (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : edgeOk2 σ A B p Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true)
+    (ks : List Kd) (hks : kindsOk B ks p = true) (hks0 : ks.take 17 = ksL locB)
+    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len) :
+    Fresh2 m0 st'.data (Out S m0) B (gOf σ (A.envAt k g st.data)) p := by
+  obtain ⟨hB', hf'⟩ := bs_next hpre hS hA hP hAr hm hok hsp hX hkeep hlim
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hksB : ∀ j < 17, ks.getD j .frm = (ksL locB).getD j .frm := fun j hj => by
+    rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
+  have hold : ∀ j b len, (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len :=
+    fun j b len h => (Nat.lt_or_ge j 17).elim
+      (fun hj => by rw [hksB j hj]; exact base_inK hpre hS hB' hf' hBr hlocB j hj b len h) (fun hj => hnew j b len hj h)
+  exact fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks (fun j b len _ h => hold j b len h)
+    (fun j b len _ h => hold j b len h)
+
+/-- **A leaf at the next cut** (`fstepF`), the new regions (from 17 on) of the kinds `ks`. -/
+theorem fstep (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {locA locB : Nat}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)
+    (hP : P g st.data → Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g st.data)
+    (hAr : A.rs.take 17 = baseRs locA) (hBr : B.rs.take 17 = baseRs locB) (hlocB : 0 < locB ∧ locB ≤ 3784)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 7 (-8), 8, 0) :: envAl ++ al)
+    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B 17 Sy lim = true) {limB limX : List (Nat × Nat × Nat)} (hsp : lim = limB ++ limX)
+    (hX : ∀ a, InLim (A.envAt k g st.data) limX a →
+      Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a ∧
+        InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
+    (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
+    (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
+    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksL locB)
+    (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
+    (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
+        st'.data → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) B
+      (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st' :=
+  fstepF hpre hS hA hP hAr hBr hBal hBbd hm hpc hok hsp hX hkeep hlim hcov
+    (fresh_ks hpre hS hA hP hAr hBr hlocB hm hok hsp (fun a h => (hX a h).1) hkeep hlim ks hks hks0 hnew) hal hbd hQ
 
 end
 
