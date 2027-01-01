@@ -1777,6 +1777,26 @@ def RefusedOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 6
   ∀ n' t', (r.s n').thr i = some t' → ProverAsm.Runtime.Spawn.StartRefused (view t'.st (Vw r i n')) → ∀ m, n' ≤ m →
     (Lift.IS r i m → Lift.QuietAt r i F m) ∧ ¬ Back k r i m
 
+/-- A refused start reads the place and RSI only. -/
+theorem noMem_startRefused : DrainWalk.NoMem ProverAsm.Runtime.Spawn.StartRefused := fun _ _ h ↦ h
+
+/-- **A worker's start that does not reach its loop is an end of the dispatch** (CLAIMS-ENDS part 4, item 4): on the
+thread's own state, whose memory field means nothing, the start ended at the loop's 51, or at a named abort
+(`handle_alloc_error`, `AbortStop`), or refused (`Spawn.StartRefused`: std about to report a thread-local key that
+could not be made or set and abort). Both sets read the place and registers only (`DrainWalk.NoMem`), so they are the
+thread's, not its view's. After a refused start the worker keeps off the pool (`RefusedOff`). -/
+theorem startEnd_ends {r : Run (arch lib Call Spawn)} {i : Nat} {sp0 tb p wp t : BitVec 64} {x0 num n : Nat}
+    (h : StartEndAt r i sp0 tb p wp t x0 num n) :
+    ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧
+      ((∃ k, Placed Closure0Closure1Closure12.code k ∧ t'.st.pc = Host.addrOf (k + 51)) ∨ AbortStop t'.st ∨
+        ProverAsm.Runtime.Spawn.StartRefused t'.st) := by
+  obtain ⟨t', ht', hr, hend⟩ := h
+  refine ⟨t', ht', hr, ?_⟩
+  cases hend with
+  | refused hrf => exact .inr (.inr hrf)
+  | alloc hal => exact .inr (.inl (.inl ⟨handleAllocErrorLabel, by simp [abortEntries, handleAllocErrorLabel], hal⟩))
+  | ready code at_ => exact .inl ⟨_, code, at_⟩
+
 omit [Host] in
 /-- **The start's functions other than the loop are apart from it** (neither text has the other's entry label). -/
 theorem startCodes_apart : ∀ c ∈ Start.startCodes, NativeRustcX64.apart Closure0Closure1Closure12.code c = true := by
