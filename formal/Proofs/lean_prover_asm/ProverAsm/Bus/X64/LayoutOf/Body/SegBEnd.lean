@@ -265,17 +265,17 @@ theorem step294 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0)
     (W (r := 18) rfl (hmem 5 _ rfl) (by decide +kernel))
 
 /-- **The framework's blocks.** -/
-theorem frame_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀ st, AllocStop st → Stp st)
-    (hmal : MallocSpec rt Sr) (hgr : GrowTo Stp rt Sr) (hbc : BcTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
+theorem frame_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocAt Stp k rt Sr)
+    (hgr : GrowTo Stp rt Sr) (hbc : BcTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 d305 bxF
       (fun g d ↦ Fw rows lb lm (hbP g) (hbQ g) g d) g st) ∨ Stp st) st := by
   refine Eventually.bind (step090 hp C hgr hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (step103 hp C hst hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (step103 hp C hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (step115 hp C hA) fun st ⟨g, hA⟩ ↦ ?_
   refine Eventually.bind (step169 hp C hgr hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (step183 hp C hst hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (step219 hp C hst hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (step183 hp C hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (step219 hp C hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (step258 hp C hbc hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (step281 hp C hbc hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   exact (step294 hp C hA).mono fun _ h ↦ .inl h
