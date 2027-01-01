@@ -216,6 +216,10 @@ def l0GroupPremises (e pre : String) : List Premise :=
   [ atStop e (pre ++ "Ne") (fun s ↦ !(l0Ps s).isEmpty) text qs,
     atStop e (pre ++ "forall") (fun s ↦ (l0Ps s).all fun q ↦ decide (q < 2 ^ N s)) text qs,
     atStop e (pre ++ "lt#3") (fun s ↦ decide ((l0Ps s).length < 2 ^ 51)) text qs,
+    atStop e ("+ " ++ pre ++ "StackOffLive σ (rspOf m - 8) 16 (the draft's new clause)")
+      (fun s ↦ s.liveBV.isSome && (l0Live s).all fun b ↦ apartB b.1 b.2 (s.reg .rsp - 8#64) 16)
+      (fun s ↦ s!"rsp {(s.reg .rsp).toNat}; live blocks meeting rsp - 8 .. rsp + 8: {(l0Live s).filter fun b ↦ !apartB b.1 b.2 (s.reg .rsp - 8#64) 16}")
+      "σ.live: the traced blocks (Stop.σP)",
     atStop e (pre ++ "VecUsizesAt")
       (fun s ↦ let ps := l0Ps s
         vecAtB s (frameW s 336) (l0GroupPtr s) ps.length && mappedAtB s (l0GroupPtr s) (8 * ps.length) && decide (groupsOf (N s) ps = ps))
