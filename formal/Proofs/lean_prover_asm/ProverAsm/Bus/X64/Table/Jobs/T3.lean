@@ -43,22 +43,26 @@ def pl (v : Bool) (l : Leaf) : String :=
   s!"\n## {reprStr l.stop} IF {l.conds.map fun c ↦ (if c.2 then "" else "NOT ") ++ pb c.1}\n  {rs}\n  mem {if v then toString (l.S.mem.map fun w ↦ s!"{w.r}:{w.off}:{w.n}={ps w.v}") else toString l.S.mem.length}"
 def go (S : SState) (i : Nat) (cuts : List Nat) (v : Bool := true) : String := match run code (jumpTable code) cuts i S with | none => "FAIL" | some l => String.join (l.map (pl v))
 
-def P (regs : List (Reg64 × Sym)) (al : List (Sym × Nat × Int)) (sz : List Nat) : Ph where
+def Q (regs : List (Reg64 × Sym)) (al : List (Sym × Nat × Int)) (sz : List Nat) (bd : List (Sym × Nat) := []) (lb : List (Label × Nat) := []) (wd : List Write := []) : Ph where
   sizes := 1920 :: sz
   ro := []
+  labels := lb
+  words := wd
+  bounds := bd
   regs := (.rsp, .ptr 0 32) :: regs
   aliases := al
   lim := []
-#eval IO.println ("== 329 " ++ go ((P [] [(.load 0 776 8, 1, 0)] [8]).S []) 329 [355, 1373])
-#eval IO.println ("== 356 " ++ go ((P [] [] []).S []) 356 [362])
-#eval IO.println ("== 641 " ++ go ((P [] [] []).S []) 641 [649, 1367])
-#eval IO.println ("== 1234 " ++ go ((P [] [] []).S []) 1234 [329, 1241])
-#eval IO.println ("== 1241 " ++ go ((P [] [] []).S []) 1241 [49, 1357])
-#eval IO.println ("== 245 " ++ go ((P [] [(.load 0 448 8, 1, 0), (.load 1 48 8, 2, 0), (.load 1 16 8, 3, 0)] [80, 8, 8]).S []) 245 [257, 1385, 1391])
-#eval IO.println ("== 262 " ++ go ((P [] [] []).S []) 263 [272])
-#eval IO.println ("== 269 " ++ go ((P [] [] []).S []) 269 [272])
-#eval IO.println ("== 278 " ++ go ((P [] [] []).S []) 278 [292])
-#eval IO.println ("== 283 " ++ go ((P [] [] []).S []) 283 [292])
-#eval IO.println ("== 299 " ++ go ((P [(.rcx, .ptr 1 0)] [] [80]).S []) 299 [329, 1241])
-#eval IO.println ("== 305 " ++ go ((P [(.rcx, .ptr 1 0)] [] [80]).S []) 305 [329, 1241])
-end ProverAsm.Bus.X64.Table.Exp
+def numS : Sym := .bin .mul .W64 (.load 4 0 8) (.load 2 8 8)
+def sl5 : Sym := .bin .shl .W64 (.bin .add .W64 numS (.bin .mul .W64 numS (.lit 4))) (.lit 8)
+#eval IO.println ("== 0 " ++ go (({ Q [] [] [16] with sizes := [56, 16], regs := [(.rsp, .ptr 0 48), (.rdi, .ptr 1 0)] } : Ph).S []) 0 [15])
+#eval IO.println ("== 15 " ++ go (init [8] [(.rsp, .ptr 0 8)]) 15 [])
+#eval IO.println ("== 16 " ++ go ((Q [(.rbx, .ptr 1 0), (.r14, .ptr 2 0)] [(.load 1 8 8, 3, -16), (.bin .add .W64 (.reg .rax) (.label workerIdDtpoffLabel), 4, 0), (.bin .add .W64 (.load 2 0 8) sl5, 5, 0)] [16, 24, 8, 8, 1184]).S []) 16 [36, 1250, 1357])
+#eval IO.println ("== 36 " ++ go ((Q [] [(.load 0 72 8, 1, 0)] [1184]).S []) 36 [49])
+#eval IO.println ("== 1250 " ++ go ((Q [(.rcx, .ptr 1 0)] [(.load 1 0 8, 2, 0), (.load 2 0 8, 3, 0), (.load 2 8 8, 4, 0)] [8, 16, 64, 8, 8] [alignFact 0 32, alignFact 3 32] [(gotLabel "posix_memalign", 5)] [⟨5, 0, 8, .label "posix_memalign"⟩]).S []) 1250 [1281, 1292])
+#eval IO.println ("== 1281 " ++ go ((Q [] [] []).S []) 1281 [1302, 1379])
+#eval IO.println ("== 1302 " ++ go ((Q [] [] []).S []) 1302 [1308, 1345])
+#eval IO.println ("== 1308 " ++ go ((Q [(.rdx, .ptr 1 0)] [] [256] [alignFact 0 32, alignFact 1 32]).S []) 1308 [1308, 1328])
+#eval IO.println ("== 1328 " ++ go ((Q [(.rdx, .ptr 1 0)] [(.load 0 72 8, 2, 0)] [256, 1184, 8] [alignFact 0 32, alignFact 1 32] [(gotLabel "memset", 3)] [⟨3, 0, 8, .label "memset"⟩]).S []) 1328 [1355])
+#eval IO.println ("== 1355 " ++ go ((Q [] [] []).S []) 1355 [36, 1357])
+#eval IO.println ("== 1357 " ++ go (({ Q [] [] [] with sizes := [56], regs := [(.rbp, .ptr 0 40)] } : Ph).S []) 1357 [])
+#eval IO.println ("== 1379 " ++ go ((Q [] [] []).S []) 1409 [])
