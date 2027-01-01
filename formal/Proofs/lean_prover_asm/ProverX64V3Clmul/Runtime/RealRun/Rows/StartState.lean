@@ -64,7 +64,7 @@ def traceParts (s : Stop) : List (String × Bool) :=
 def lendParts (h : Host) (R : Rec) (s : Stop) : List (String × Bool) :=
   let bs := traceR s; let live := setOf (s.σP R).live
   [("live", bs.all fun b ↦ live.contains (keyOf b)), ("scratch", sepB bs (s.scratches.regions s.threadCount)), ("shared", sepB bs (poolBytesR R s)), ("thread", decide (s.threadCount < 2) || sepB bs threadRoRanges),
-    ("reads", sepB bs (commitMsg s :: inTaskByte h s :: slotR :: (panicCountAddr, 8) :: (commitRo ++ oodRoAreas h s)))]
+    ("reads", sepB bs (commitMsg s :: inTaskByte h s :: slotR :: (panicCountAddr, 8) :: (commitRo ++ oodRoAreas h s))), ("errno", sepB bs [errnoR])]
 
 /-- What the code from 2656 to 3267 reads off its frame (`lateReads`). -/
 def lateRegions (s : Stop) : List Blk :=

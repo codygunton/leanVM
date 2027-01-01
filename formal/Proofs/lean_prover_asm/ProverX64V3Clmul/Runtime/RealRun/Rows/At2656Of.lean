@@ -100,12 +100,13 @@ variable [h : Host] {R : Rec} {s : Stop}
 theorem at2656Lend_of {msg : List K} (hf : fits s.dataRegions = true) (hp : (lendParts h R s).all (·.2) = true) (hm : msg.length = s.frameWord 1840) :
     LendOff (s.σP R) oodStack s.threadCount s.pool s.workers s.workerIdCell s.scratches msg (traceBlocks s.data.dmem (frameAt s.data 536)) s.data := by
   simp only [lendParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hp
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hp
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hp
   rw [trace_eq hf]
   have e1 : (ProverAsm.Statement.Commit.X64.proveCommitLoc.msg s.data, 8 * msg.length) = commitMsg s := by
     rw [hm]
     simp only [proveCommitLoc, commitMsg, frameWord_eq hf]
-  refine ⟨fun b hb ↦ setOf_iff.mp (List.all_eq_true.mp h1 b hb), fun q hq hx ↦ sepB_of h2 hq hx, fun q hq hx ↦ ?_, fun hT q hq hx ↦ ?_, fun q hq hx ↦ ?_⟩
+  refine ⟨fun b hb ↦ setOf_iff.mp (List.all_eq_true.mp h1 b hb), fun q hq hx ↦ sepB_of h2 hq hx, fun q hq hx ↦ ?_, fun hT q hq hx ↦ ?_, fun q hq hx ↦ ?_,
+    fun q hq hx ↦ sepB_of h6 hq ⟨errnoR, List.mem_singleton_self _, hx⟩⟩
   · have hx' : InRegions (poolBytesR R s) q := poolBytes_in (R := R) hf hx
     exact sepB_of h3 hq hx'
   · rw [Bool.or_eq_true, decide_eq_true_eq] at h4
