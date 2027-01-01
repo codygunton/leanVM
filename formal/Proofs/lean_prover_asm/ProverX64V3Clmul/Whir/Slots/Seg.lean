@@ -92,6 +92,10 @@ def Ph.ok (p : Ph) (S : SState) (vl : List RegMm) : Bool :=
 /-- The check of what every leaf keeps. -/
 def Ph.keeps (p : Ph) (S : SState) : Bool := writesWithin S p.lim && p.keep.all fun r ↦ decide (S.reg r = some (.reg r))
 
+/-- The check that a leaf changes no register but `ch`. -/
+def sameRegs (S0 S : SState) (ch : List Reg64) : Bool := allRegs.all fun r ↦ ch.any (· == r) ||
+  (match S0.reg r, S.reg r with | some v, some v' => decide (v = v') | _, _ => false)
+
 /-- **One segment**, from the directive `i` to `j`: the table at its end, when every check holds. -/
 def Ph.segT (p : Ph) (code : List Directive) (i j : Nat) (vl vl' : List RegMm) (live : List Loc) (tab : Tab) : Option Tab :=
   match run code (jumpTable code) [j] i (p.S vl) with
@@ -405,14 +409,27 @@ theorem PSt.hi {st0 : MachineData} (h : PSt p bs k i st0 vl b tab st) {r : RegMm
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [own4] using h4)]
   rfl
 
+theorem PSt.regs_same (h : PSt p bs k i m0 vl b tab st) {S : SState} {d : MachineData} (hm : Match (p.env bs st.data) S d) {ch : List Reg64}
+    (hc : sameRegs (p.S vl) S ch = true) {r : Reg64} (hn : r ∉ ch) : d.regs.get64 r = st.data.regs.get64 r := by
+  have h1 := List.all_eq_true.mp hc r (by cases r <;> simp [allRegs])
+  rcases Bool.or_eq_true _ _ ▸ h1 with h1 | h1
+  · obtain ⟨q, hq, he⟩ := List.any_eq_true.1 h1
+    exact absurd (Reg64.eq_of_beq he ▸ hq) hn
+  · split at h1
+    · rename_i v v' h2 h3
+      rw [hm.regs r _ h3, h.m.regs r _ h2, of_decide_eq_true h1]
+    · cases h1
+
 /-- **A segment with branches**, of which the machine takes only the one to `j`. -/
 theorem PSt.segIf (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs) (h : PSt p bs k i m0 vl b tab st)
-    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts i (p.S vl) = some lv) {cs : List (SBool × Bool)} {S : SState} {j : Nat}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts i (p.S vl) = some lv) {S : SState} {j : Nat}
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (p.env bs st.data) k) lv)
-    (hsel : AllOf (fun lf ↦ CondsOk (p.env bs st.data) lf.conds → lf = ⟨cs, S, .at j⟩) lv) {R : MachineState → Prop}
+    (hsel : AllOf (fun lf ↦ CondsOk (p.env bs st.data) lf.conds → lf.S = S ∧ lf.stop = .at j) lv) {R : MachineState → Prop}
     (cont : ∀ st', Match (p.env bs st.data) S st'.data → st'.pc = Host.addrOf (k + j) → Eventually tr R st') : Eventually tr R st :=
   h.walk hlift hp hin hw hret (allOf_of_forall fun lf hlf st' ⟨hm, hcs, hpc⟩ ↦ by
-    cases mem_of_allOf hsel hlf hcs
+    obtain ⟨h1, h2⟩ := mem_of_allOf hsel hlf hcs
+    rw [h1] at hm
+    rw [h2] at hpc
     exact cont st' hm hpc)
 
 end
