@@ -1113,9 +1113,10 @@ first stop; nothing is said after it. So are the mappings and the accesses' cond
 `stk`, at moments before the first stop: K2, `Pool/Mapped.lean`). `CURRENT` holds the `Thread` plus 16 at the parking
 (`cura0`), the others keep it from there before the first stop (`kcur`), and the path's own steps keep it: it is in
 `F` (`curF`), the library owns none of it (`curown`), and the path only loads it (`step80`, `aCura` asks no `F` off
-it). The rest holds at every moment. What comes from the other threads' footprints (`frame`, `arr`, `kc`, `kcur`) is
-asked only below the horizon `N` too: the pool's joint induction over time knows the footprints only below the move
-it is at, and the path up to `m` uses them only below `m + 1` (`park_run` for `m < N`). -/
+it). The rest holds at every moment. What comes from the other threads' footprints is asked only up to the horizon
+`N` too: the moves of the others at `m` (`frame`, `kc`, `kcur`) for `m < N`, the array word at `m`, which the moves
+before `m` keep, for `m ≤ N`. The pool's joint induction over time knows the footprints only below the move `N` it is
+at; the path's step at `N` itself needs only the latter (`park_quiet` for `m ≤ N`, `park_run` for `m < N`). -/
 structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
     (cur wp tb off : BitVec 64) (F : BitVec 64 → Prop) (n₀ T N : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
@@ -1137,7 +1138,7 @@ structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   fF : ∀ q, F q → ¬ StackR f rt q
   len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
   gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
-  arr : ∀ m, NoStopBefore r T (m + 1) → m < N → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
+  arr : ∀ m, NoStopBefore r T (m + 1) → m ≤ N → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
   cura0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat
   kcur : ∀ m, n₀ ≤ m → NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m →
     Lift.Keeps (InRange f.cura 8) (Vw r i m) (Vw r i (m + 1))
@@ -1319,7 +1320,7 @@ theorem after_keep {h : Bool} {m : Nat} (hc : Cnt r i cur x h m)
 
 /-- **The step at a cut**, with the count: its `lock incq` (83) takes the clone and adds 1, its `lock decq` (89)
 drops it and takes 1 (from `x + 1 ≥ 3`, so no `drop_slow`); every other step keeps the count (`FC`). -/
-theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (m + 1)) (hmN : m < N) (hx : 2 ≤ x)
+theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (m + 1)) (hmN : m ≤ N) (hx : 2 ≤ x)
     (hx63 : x + 2 < 2 ^ 63) (hcur : WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat) {t : Thr MachineState}
     (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
     (htb : t.tb = tb) (hIS : Lift.IS r i m) {j : Nat} (h1 : PAt k f j (view t.st (Vw r i m)))
@@ -1531,7 +1532,7 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
     by_cases hIS : Lift.IS r i m
     · cases hpt with
       | cut j h1 h2 hj =>
-        have h := cut_step H hm hN hmN hx hx63 hcur ht hr htb hIS h1 h2 hj hc
+        have h := cut_step H hm hN hmN.le hx hx63 hcur ht hr htb hIS h1 h2 hj hc
         exact ⟨fun _ ↦ h.1, h.2⟩
       | ecall h1 h2 h3 h4 h5 hb =>
         subst hb
@@ -1566,6 +1567,34 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
       rcases hk with hk | ⟨-, hk⟩
       · exact .wait t hk hmode htb (hbk' hb) hfa' hc'
       · exact .wait _ hk (.inl rfl) htb (hbk' hb) hfa' hc'
+
+/-- **A step of the worker from where it stands is quiet on `F`**, no stop entry and no way back at `m`, before the
+first stop entry of any worker, up to the horizon (`m ≤ N`: a step of the worker's own needs no move of the others at
+`m`). -/
+theorem ppos_quiet {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ Back k r i m)
+    (hN : NoStopBefore r T (m + 1)) (hmN : m ≤ N) (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63)
+    (hcur : WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat)
+    (h : PPos k r i f rt cur wp tb off F x n₀ m) (hIS : Lift.IS r i m) : Lift.QuietAt r i F m := by
+  cases h with
+  | seg b t s mid ht hr htb hat hs hrest hc =>
+    subst htb
+    exact quiet_fc (stepAt_runL H.hsys H.hsp ht hr hat hs.1 hIS (H.lg _) (H.lg _)).1
+  | here b t ht hr htb hpt hc =>
+    cases hpt with
+    | cut j h1 h2 hj => exact (cut_step H hm hN hmN hx hx63 hcur ht hr htb hIS h1 h2 hj hc).1
+    | ecall h1 h2 h3 h4 h5 hb =>
+      subst hb
+      exact (ecall_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht hr htb hIS h1 h2 h3 h4 h5 hc).1
+    | fut h1 h2 h3 h4 h5 h6 hb =>
+      subst hb
+      exact (fut_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht (fun ⟨_, ha⟩ ↦ by rw [hr] at ha; cases ha)
+        htb hIS ⟨h1, h2, h3, h4, h5, h6⟩ hc).1
+    | stop h => exact absurd ⟨t, ht, h⟩ hst
+    | ud2 h => exact (no_step_at283 H.hp H.hlib H.hsys H.hsp ht hr h hIS.2).elim
+    | back66 h1 _ _ => exact absurd ⟨t, ht, .inr (.inl h1.pc)⟩ hbk
+    | back195 h1 _ _ _ _ => exact absurd ⟨t, ht, .inr (.inr h1.pc)⟩ hbk
+  | wait t ht hmode htb hb hfa hc =>
+    exact (fut_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht (fun _ ↦ hb) htb hIS hfa hc).1
 
 /-- **Back at the way back** (55, 66 or 195): only at 66 or 195 as a place of the parking path, R13 the remembered
 generation, at 195 R12 another generation read on the view since `n₀`. -/
@@ -1634,7 +1663,54 @@ theorem ppos_run (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) (h0 : PPos k r i f rt cu
     · exact hq m' h1 h
     · rw [show m' = n₀ + d by omega]; exact hq'
 
+/-- **Along the parking path, quiet up to the horizon**: from `PPos` at `n₀` with no history, not at the way back
+there, each step of the worker's up to every `m ≤ N` with no stop entry and no way back is quiet on `F`. -/
+theorem ppos_quiet_run (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) (h0 : PPos k r i f rt cur wp tb off F x n₀ n₀)
+    (hb0 : ¬ Back k r i n₀) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
+      NoStopBefore r T (m + 1) → m ≤ N → Lift.IS r i m → Lift.QuietAt r i F m := by
+  intro m hm hbk hst hN hmN hIS
+  have hbk' : ∀ m', n₀ ≤ m' → m' ≤ m → ¬ Back k r i m' := fun m' h1 h2 hb ↦ by
+    rcases Nat.eq_or_lt_of_le h1 with e | e
+    · subst e; exact hb0 hb
+    · exact hbk m' e h2 hb
+  obtain ⟨hpos, -, hc⟩ := ppos_run H hx hx63 h0 (m - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega),
+    hbk' m' h1 (by omega)⟩) (fun m' h ↦ hN m' (by omega)) (by omega)
+  rw [show n₀ + (m - n₀) = m by omega] at hpos hc
+  exact ppos_quiet H hm (hst m hm (Nat.le_refl _)) (hbk' m hm (Nat.le_refl _)) hN hmN hx hx63 hc hpos hIS
+
 end Steps
+
+/-- **Where the parking path starts**: at the parking at `n₀`, a place of it (69) with the count's base `x`, not at
+the way back. -/
+theorem park_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
+    (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13)
+    (hN : NoStopBefore r T n₀) :
+    ∃ x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i f rt cur wp tb off F x n₀ n₀ ∧ ¬ Back k r i n₀ := by
+  obtain ⟨hpc, hrsp, h14, hbx, hbp, h64, h16, h56, hdf⟩ := hpark
+  obtain ⟨x, hx0, hx, hx63⟩ := H.cnt0
+  refine ⟨x, hx, hx63, .here false t₀ ht₀ hr₀ htb
+    (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀ hN, h16, h56, hw ▸ h64⟩⟩ ⟨by decide, hw.symm⟩ rfl) hx0,
+    fun ⟨t', ht', hb⟩ ↦ ?_⟩
+  rw [ht₀] at ht'; cases ht'
+  rw [hpc] at hb
+  exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hb
+
+/-- **The parking path is quiet up to the horizon**: from the parking at `n₀`, each step of the worker's up to every
+`m ≤ N` with no stop entry and no way back, before the first stop entry of any worker, keeps `F`. -/
+theorem park_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
+    (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+      NoStopBefore r T (m + 1) → m ≤ N → Lift.IS r i m → Lift.QuietAt r i F m := by
+  intro m hm hst hbk hN hmN
+  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  exact ppos_quiet_run H hx hx63 h0 hb0 m hm hbk hst hN hmN
 
 /-- **The parking path from the parking at `n₀`** (`ParkAt`, the remembered generation `f.w64` R13 there), under
 `ParkHyp`: up to every `m` with no stop entry and no way back, before the first stop entry of any worker, below the
@@ -1649,16 +1725,7 @@ theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
       NoStopBefore r T (m + 1) → m < N →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧ ∃ x, PPos k r i f rt cur wp tb off F x n₀ (m + 1) := by
   intro m hm hst hbk hN hmN
-  obtain ⟨hpc, hrsp, h14, hbx, hbp, h64, h16, h56, hdf⟩ := hpark
-  obtain ⟨x, hx0, hx, hx63⟩ := H.cnt0
-  have h0 : PPos k r i f rt cur wp tb off F x n₀ n₀ :=
-    .here false t₀ ht₀ hr₀ htb
-      (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀ (fun x hx ↦ hN x (by omega)), h16, h56, hw ▸ h64⟩⟩
-        ⟨by decide, hw.symm⟩ rfl) hx0
-  have hb0 : ¬ Back k r i n₀ := fun ⟨t', ht', hb⟩ ↦ by
-    rw [ht₀] at ht'; cases ht'
-    rw [hpc] at hb
-    exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hb
+  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
   obtain ⟨hpos, hq, -⟩ := ppos_run H hx hx63 h0 (m + 1 - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega), fun hb ↦ by
     rcases Nat.eq_or_lt_of_le h1 with e | e
     · subst e; exact hb0 hb

@@ -141,7 +141,7 @@ structure ParkRun (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   lg : ∀ m, ParkLg Call f rt tb off (r.s m).lib
   len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
   gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
-  arr : ∀ m, NoStopBefore r T (m + 1) → m < N → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
+  arr : ∀ m, NoStopBefore r T (m + 1) → m ≤ N → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
   cura0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat
   kcur : ∀ m, n₀ ≤ m → NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m →
     Lift.Keeps (InRange f.cura 8) (Vw r i m) (Vw r i (m + 1))
@@ -443,7 +443,7 @@ theorem off_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 i Bo F T N) :
     ∀ n₀, OffFrom k r p sp cura q56 Bo i n₀ → ∀ m, n₀ ≤ m →
       (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
-      NoStopBefore r T (m + 1) → m < N →
+      NoStopBefore r T (m + 1) → m ≤ N →
       Lift.IS r i m → Lift.QuietAt r i (fun q ↦ ¬ (InRange (wframe sp) 80 q ∨ Bo q)) m := by
   intro n₀ hfrom m hm hbk hst hN hmN hIS
   rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, -⟩
@@ -453,12 +453,11 @@ theorem off_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
         hsp0 H.refused hcura hq56 m hbk fun m' h ↦ hst m' (Nat.zero_le _) h
       exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (H.fBo q h')) (h.1 hIS)
     · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
-        ((worker_off_ppos HP hx hx63 h0 hb0 m hm hbk hst hN hmN).1 hIS)
+        (ppos_quiet_run HP hx hx63 h0 hb0 m hm hbk hst hN hmN hIS)
   · have hpark := offFrom_park (r := r) hw hR h64
     obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark
     exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
-      ((park_run (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN hmN).1
-        hIS)
+      (park_quiet (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN hmN hIS)
 
 /-- **`hoff` for one worker and move**: on a path not walked from `n₀ ≤ m`, no stop entry up to `m` (of this worker,
 `hst`, and of any worker, `hN`), the worker's writes and buffer are within its frame and `Bo`, so within `Wo` (`hWo`);
@@ -466,7 +465,7 @@ its reads within `Ro` are `hrd` (the walks do not track reads). -/
 theorem off_footAt {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i T N : Nat}
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 i Bo F T N) {Wo Ro : BitVec 64 → Prop}
     (hWo : ∀ q, InRange (wframe sp) 80 q ∨ Bo q → Wo q) {m : Nat}
-    (hst : ¬ ∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) (hN : NoStopBefore r T (m + 1)) (hmN : m < N)
+    (hst : ¬ ∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) (hN : NoStopBefore r T (m + 1)) (hmN : m ≤ N)
     (hrd : IS r i m → ∀ t, (r.s m).thr i = some t →
       ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) i) q → Ro q)
     (h : ∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') :
@@ -476,7 +475,7 @@ theorem off_footAt {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bi
   refine ⟨fun hIS ↦ quietAt_anti (fun q hq h ↦ hq (hWo q h)) (off_quiet H n₀ hfrom m hm hbk hst' hN hmN hIS), hrd,
     ?_⟩
   exact (off_foot H n₀ hfrom m hm (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst' m' h1 (by omega))
-    (fun m' h ↦ hN m' (by omega)) (by omega)).mono hWo
+    (fun m' h ↦ hN m' (by omega)) hmN).mono hWo
 
 /-- **`workers_hC`'s `hoff`**: each worker `1 ≤ j < T` by `off_footAt`, from its `OffHyp` (its `Bo j`), `hWw`'s frame
 and `Bo` in `Wo`, `hst`, and its reads on such a path (`hrd`, open). -/

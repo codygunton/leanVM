@@ -221,7 +221,7 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ N : Nat} {f
       fun h ↦ hOA _ q ⟨i, hiT, .inr (.inr h)⟩⟩
     len := I.len
     gen := I.gen
-    arr := fun m hN hmN ↦ harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet h0
+    arr := fun m hN (hmN : m ≤ N) ↦ harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet h0
       (thr_some_run r hthr0 m') (hf _ m' (by omega)) (hapA _ m' fun x hx ↦ hN x (by omega)) (hlibA m')) m
       (Nat.le_refl _) _ (LibcWitness.inRange_ofNat hj (by decide))
     cura0 := hc0
