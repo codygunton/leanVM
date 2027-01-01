@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.JobAsk
 public import ProverX64V3Clmul.Ntt.Transpose.JobEntry
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -200,7 +201,8 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
         rw [hr]
         exact h'
       · exact woff _ (wq _ h') (gb_stk h0 (by omega) ho)
-  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _) F.pc (N := 64 * line.2)
+  refine hc.free h.ok (h.foot w.claim w.hands) w.claim S.stk trivial hA0 hn (Nat.le_refl _)
+    (.of_sub S.pre.2.2.2.2.1 hr (by decide) F.mid.df) F.pc (N := 64 * line.2)
     (by rw [hdi]; exact hbl) fun σ' s' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   obtain ⟨k1, k2⟩ := call_same h w.claim S.stk h0 w.solid hroom hc hp hr fun a ha => .inr (w.hands a (wl a ha))

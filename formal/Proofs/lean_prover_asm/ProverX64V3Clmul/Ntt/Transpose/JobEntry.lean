@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.JobReg
 public import ProverX64V3Clmul.Ntt.Transpose.Spec
 public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.Transpose.Walks
 import ProverAsm.Heavy
 
@@ -163,7 +164,8 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
         D.mem.get? (tlsIndex + BitVec.ofNat 64 j) := fun j hj => by
       have hin := hR _ (inRange_self hj)
       exact (hs _ fun h' => (h.bytes _ (.inl hin)).1 (loc h')).trans (b.mem _ hin)
-    refine hq.tlsIn trivial hA0 hn (Nat.le_refl _) hpc.1 ?_ ?_ (fun q hq => ?_)
+    refine hq.tlsIn trivial hA0 hn (Nat.le_refl _)
+      (.of_sub b.pre.2.2.2.2.1 hsp (by decide) hdf) hpc.1 ?_ ?_ (fun q hq => ?_)
       fun σ' s3 hpost hlive e1 e2 e3 hrax => ?_
     · rw [hdi]
       exact fun j hj => by rw [htl j hj]; exact h.tls.1 j hj

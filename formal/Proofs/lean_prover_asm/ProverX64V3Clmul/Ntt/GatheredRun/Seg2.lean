@@ -167,7 +167,8 @@ theorem asked_call (h : Site D y) (hG : GrowOk D y) {A : Prop} (hA : ¬ A)
       rw [ProverAsm.Runtime.add_ofNat_add]
       exact base_call h hco hS.stk h0 hroom hc hp hr hG2 (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posix trivial hA hn (Nat.le_refl _) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
+  refine hc.posix trivial hA hn (Nat.le_refl _)
+    (.of_sub hS.pre.2.2.2.2.1 (hr.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
     (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' st' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
