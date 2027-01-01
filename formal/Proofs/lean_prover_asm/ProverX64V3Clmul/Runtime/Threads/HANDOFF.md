@@ -1552,6 +1552,32 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, thirty-seventh part (worker `ThreadPool36`, branch `a-threads3`; the cut's statement, step 1 only)
+
+The plan owner's cut: one window theorem; a site gives its `DispatchAt` and its claims. `Pool/WindowThm.lean` (copy:
+`drafts/live/WINDOW-INSTANCES.lean` on Lucy) states it, proves nothing of it, and instantiates it at two sites. No
+change to trusted text, no `sorry`.
+
+- `WindowThm`, a `def … : Prop`. Premises by giver: `WinCode`, `WinLib`, `WinSetup` (once); `WinStart` at the
+  window's start `w` (the previous `WinEnd`, or POOL's setup); per site `SiteRow` with `SiteRow.Ok` (one `decide`),
+  `DispatchAt`, `SeqOffLib.Open` of the opening's states, `SiteClaims`; the arrival `Arrive` (`between_jobs` and
+  `IdleView`, or a stop). Conclusion `WinEnd`: `AtomicAt`/`LibOffAt` up to thread 0's first `out`, then (unless a stop)
+  `DrainEnds`' end clause, `WinStart` at `out`, `KeepMine` to the next opening.
+- `SiteRow` is the plan owner's "SiteLay"; that name is taken (`Site.SiteLay`, the thread's layout at `drain`'s entry).
+  Its rows: the opening's tail (`OpeningShape`), the only lock on the generation in `[o - 2, hi)`, the wait's states
+  near an instruction. `replRow_ok` and `sumsRow_ok` by `decide +kernel`.
+- `repl_window` (replicate, opening 95) and `sums_window` (`step_sums::<1>` in `open`, opening 601, five dispatches
+  in the function, its own frame). Each names as premises what the site's landed theorems do not give; their
+  docstrings list them.
+
+**Found by the second site:** its `DispatchAt` needs `SiteOpen.AtOpen`, which nothing produces, and 14 of its 26
+fields are the pool's and the runtime's state at the opening, not the function's. So the site's input should be its
+dispatch theorem as a function of that state, with the window theorem giving the state (`DispatchAt.late` already
+re-derives `PoolThere` at a `Late` change). Also `hroom` (no bound on `y.tasks`), `SeqOffLib.Open`, and the
+generation's row as a range (the certificate names a label at 3388, outside `[599, 1008)`).
+
+**Next:** the plan owner's answer on the cut, then the proof.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
