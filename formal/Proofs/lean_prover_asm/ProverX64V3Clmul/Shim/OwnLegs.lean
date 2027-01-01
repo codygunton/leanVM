@@ -100,10 +100,14 @@ theorem cL_body (hp : Placed Prove.CpuProveExecution.code ke) : Walks (stepOn (O
 theorem head_body {rt : Runtime} {S : Nat} {σ : RtState} {a' : RunMem} {B : BitVec 64 → Nat} {m : MachineData} (hp : Placed pe ke) (h : HeadPre rt S σ a' B m) (hu : a'.urLen = 0) :
     Eventually (stepOn (OnTo69 kp ke)) (fun st ↦ st.pc = Host.addrOf (ke + 69) ∧ At69 m st.data) ⟨m, Host.addrOf ke⟩ := by
   have hl := pe_len
-  have hp' : @Placed (H.mask (OffBody ke 69)) (pe.take 69) ke := (hp.take 69).mask fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
-  have h1 := @head_ok_of (H.mask (OffBody ke 69)) rt S σ a' B m ke ?_ ?_ (by rw [mask_inst]; exact h) hu
+  have hp1 : @Placed (H.bodyAt m.fsBase) pe ke := hp
+  have hp' : @Placed ((H.bodyAt m.fsBase).mask (OffBody ke 69)) (pe.take 69) ke := Placed.mask (H := H.bodyAt m.fsBase) (@Placed.take (H.bodyAt m.fsBase) _ _ hp1 69) fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
+  have h1 := @head_ok_of ((H.bodyAt m.fsBase).mask (OffBody ke 69)) rt S σ a' B m ke ?_ ?_ (by
+    have h3 : @HeadPre (@instLabelsOfHost (H.bodyAt m.fsBase)) rt S σ a' B m := h
+    rw [← mask_inst (H := H.bodyAt m.fsBase) (M := OffBody ke 69)] at h3
+    exact h3) hu
   · have h2 := unmask_body h1
-    have e : @Host.addrOf (H.mask (OffBody ke 69)) ke = Host.addrOf ke := mask_addrOf ke
+    have e : @Host.addrOf ((H.bodyAt m.fsBase).mask (OffBody ke 69)) ke = Host.addrOf ke := mask_addrOf (H := H.bodyAt m.fsBase) (M := OffBody ke 69) ke
     rw [e] at h2
     refine Eventually.of_imp (fun _ _ h ↦ ⟨.inr h.1, h.2⟩) (Eventually.monoR h2 fun _ h ↦ ⟨h.1.trans (mask_addrOf _), ?_⟩ : Eventually (stepOn (InBody ke 69)) _ _)
     have h3 := h.2

@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the store that opens the dispatch**, from the memory `d0` at the site's first directive: the registers, what
 the site keeps of memory, and `Pool::entry` closed. -/

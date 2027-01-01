@@ -508,9 +508,8 @@ theorem apart_slot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   exact Fragment.apart_of_disjoint hn hrn (noWrap_slot h hn (by omega)) (h.regionEntry hr).1.1 fun p h1' h2' =>
     hap p (slot_loc h hm h1 h2 h3 hn h1') ⟨r, hr, h2'⟩
 
-omit [Host] in
 /-- The message and `transform`'s tables are among `CommitPre`'s regions, in order. -/
-theorem start_sub (m0 : MachineData) (msg : List K) [Kraken.Labels] :
+theorem start_sub (m0 : MachineData) (msg : List K) :
     ((proveCommitLoc.msg m0, 8 * msg.length) :: ProverAsm.Statement.tableRegions transformTables).Sublist
       (rsK m0 msg) := by
   simp only [rsK, ProverAsm.Statement.tableRegions, commitTables, List.map_append, List.append_assoc,

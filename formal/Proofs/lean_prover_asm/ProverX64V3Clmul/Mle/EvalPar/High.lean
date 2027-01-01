@@ -241,9 +241,9 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} {St
   have hla4 : LiveApart σc st4.data.dmem := hmid4.frame.2.2.1
   have hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σ2.live := fun i hi hpos ↦ by
     have := (hmid4.disp.tls i hi).2.1 hpos
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+    rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
+    rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
   have hmid5 : Mid rt' S σ X lines m0 σ2 linesc st5.data :=
     hmid4.call hb0 hrsp4' hTc hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
       (hmid4.live b hb hpos hne)) hll (FillTab.allocated_fresh hal)

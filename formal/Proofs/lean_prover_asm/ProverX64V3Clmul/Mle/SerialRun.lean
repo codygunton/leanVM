@@ -37,7 +37,7 @@ def TW [Host] (S : Nat) (σ : RtState) (m0 : MachineData) (q : BitVec 64) : Prop
   scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨ Born σ m0 q
 
 /-- **The run from the entry `m0` to `m`**, the runtime from `σ` to `σc`. -/
-abbrev Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
+abbrev Run [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
     (m : MachineData) : Prop :=
   Frame rt σ σc (TW S σ m0) (fun _ ↦ False) m0 m
 

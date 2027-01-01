@@ -50,7 +50,7 @@ theorem gOf_ren {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (r
   gOf_svIs h (List.mem_map.mpr ⟨(x, y), hq, rfl⟩)
 
 /-- **A renamed ghost** at a cut's environment. -/
-theorem gOf_ren_at [Host] {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2}
+theorem gOf_ren_at {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2}
     {kk : Nat}
     {g : Nat → BitVec 64} {d : MachineData} {x y : Nat} (hq : (x, y) ∈ R) : gOf σ (c.envAt kk g d) x = g y :=
   gOf_ren h hq
@@ -143,7 +143,7 @@ theorem eval_subst {σ : List (Nat × Sym)} {envA envB : Env} (hB : ∀ x, envB.
   | .tern _ _ _ _ _, h | .ite _ _ _, h => by simp [varsOnly] at h
 
 /-- **A new region's alias** at `B`, from `alNew`. -/
-theorem alias_newOf [Host] {σ : List (Nat × Sym)} {B : Cut2} (h : alNew σ B = true) {kk : Nat} {envA : Env}
+theorem alias_newOf {σ : List (Nat × Sym)} {B : Cut2} (h : alNew σ B = true) {kk : Nat} {envA : Env}
     {d : MachineData} {q : Sym × Nat × Int} (hq : q ∈ B.aliases) (h13 : 13 ≤ q.2.1) :
     q.1.eval (B.envAt kk (gOf σ envA) d) = (B.envAt kk (gOf σ envA) d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have hq' := List.all_eq_true.mp h q hq

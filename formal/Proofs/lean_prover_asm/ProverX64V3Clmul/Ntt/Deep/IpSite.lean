@@ -91,7 +91,7 @@ def rs [Host] : List (BitVec 64 × Nat) :=
     (nttRegions x.ntt x.ev x.tb x.p.logD ++ tableRegions transformTables)
 
 /-- **The bytes that every claim reads and none writes**, with the GOT slots that the closure calls through. -/
-def R [Kraken.Labels] (q : BitVec 64) : Prop :=
+def R [Host] (q : BitVec 64) : Prop :=
   InRegions x.rs q ∨ ∃ l ∈ ProverX64V3Clmul.Ntt.GatheredRun.GJob.gotSyms, InRange (gotAddr l) 8 q
 
 /-- **The job's words in memory**, for a deferred task: the environment, the captures and what they point to, the sink's

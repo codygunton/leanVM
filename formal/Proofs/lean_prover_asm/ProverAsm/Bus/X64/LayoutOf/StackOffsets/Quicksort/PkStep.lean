@@ -106,7 +106,6 @@ def fourC : SBool := .not (.cmp .ult .W64 (.var 22) (add64 (.var 22) (.bin .mul 
 section
 variable {E : Env} {n pp : Nat}
 
-omit [Host] in
 /-- The scratch's bounds check (`n > k`) fails. -/
 theorem PE.short (h : PE E n pp) (c : (SBool.cmp .ult .W64 (.var 2) (.var 23)).eval E = true) :
     False := by
@@ -115,7 +114,6 @@ theorem PE.short (h : PE E n pp) (c : (SBool.cmp .ult .W64 (.var 2) (.var 23)).e
     Nat.mod_eq_of_lt (by omega)] at c
   exact absurd (of_decide_eq_true c) (by show ¬(E.vars 2).toNat < n; omega)
 
-omit [Host] in
 /-- `pp = n` fails. -/
 theorem PE.ppn (h : PE E n pp) (c : (SBool.cmp .eq .W64 ppS (.var 23)).eval E = true) : False := by
   obtain ⟨h22, hpp, hppS, h23, -⟩ := h
@@ -125,7 +123,6 @@ theorem PE.ppn (h : PE E n pp) (c : (SBool.cmp .eq .W64 ppS (.var 23)).eval E = 
     Nat.mod_eq_of_lt (by omega)] at this
   omega
 
-omit [Host] in
 /-- Whether a word precedes the pivot. -/
 theorem PE.pos (h : PE E n pp) : posC.eval E = decide (pp = 0) := by
   obtain ⟨h22, hpp, hppS, -, -⟩ := h
@@ -134,7 +131,6 @@ theorem PE.pos (h : PE E n pp) : posC.eval E = decide (pp = 0) := by
     ult_add_ofNat (by omega)]
   by_cases h0 : pp = 0 <;> simp [h0]; omega
 
-omit [Host] in
 /-- Whether four words precede the pivot. -/
 theorem PE.four (h : PE E n pp) : fourC.eval E = decide (pp < 4) := by
   obtain ⟨h22, hpp, hppS, -, -⟩ := h

@@ -301,10 +301,10 @@ theorem rows_c (hp : Placed code k) {Stp : MachineState → Prop} {G : Label →
       (FillTab.scratchRet_of_scratch (hscc hs)), id⟩)
     (fun b hb hpos hl ↦ by
       have := C1.live b hb hpos hl
-      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
+      rcases hal3.2 with ⟨-, hl3, -⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
     (fun i hi hpos ↦ by
       have := (C1.disp.tls i hi).2.1 hpos
-      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
+      rcases hal3.2 with ⟨-, hl3, -⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
     (fun _ _ _ _ h ↦ h) (FillTab.allocated_fresh hal3)
   have hr14 : reg m3 .r14 = BitVec.ofNat 64 (2 ^ L) := by
     rw [hreg3 .r14 (by simp), hreg2 _ _ h14C2]

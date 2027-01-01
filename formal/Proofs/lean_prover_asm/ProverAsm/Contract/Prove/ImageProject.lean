@@ -24,9 +24,9 @@ open ProverAsm.Commit.X64.Keep (ImageAt LinkOff dispatchStatics threadStatics ru
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem absorb_mem {t : Label × List UInt8} (ht : t ∈ absorbTables) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
   show t ∈ proveOnlyAll.tables
@@ -34,14 +34,14 @@ theorem absorb_mem {t : Label × List UInt8} (ht : t ∈ absorbTables) : t ∈ p
   simp only [List.mem_append]
   simp only [ht, true_or]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem claim_mem : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by
   refine List.mem_append_right _ ?_
   show _ ∈ proveOnlyAll.slots
   unfold proveOnlyAll
   simp only [List.mem_append, List.mem_singleton, eq_self, true_or]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem sinkVt_mem :
     ∃ f, (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall, f) ∈ proveImageAll.slots := by
   have h : ∃ f, (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall, f) ∈
@@ -53,7 +53,7 @@ theorem sinkVt_mem :
   simp only [List.mem_append]
   simp only [h, true_or, or_true]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem transform_mem {t : Label × List UInt8} (ht : t ∈ transformTables) :
     t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
@@ -62,13 +62,13 @@ theorem transform_mem {t : Label × List UInt8} (ht : t ∈ transformTables) :
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem errno_mem : "__errno_location" ∈ proveImageAll.got := by decide +kernel
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem scratch_mem : scratchTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem runClosure_jump : (".LJTI627_0", runClosureJt) ∈ proveImageAll.jumps := by decide +kernel
 
 /-- **The statics that a dispatch reads or a worker's start writes are among Prove's writable statics**, each inside
@@ -102,14 +102,14 @@ abbrev sinkGroup : List (Label × List UInt8) × List (Label × Nat) :=
   (absorbTables ++ transformTables, [(claimOnceVtableLabel, vtableCallMut),
     (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)])
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem sinkGroup_mem : sinkGroup ∈ proveImageAll.groups := List.mem_append_right _ List.mem_cons_self
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- No two of the sink's tables have the same bytes, so `GroupApart` asks that they are apart. -/
 theorem absorb_bytes : absorbTables.Pairwise fun t t' ↦ t.2 ≠ t'.2 := by decide +kernel
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- No table of the sink has the bytes of one of `transform`'s. Three of `transform`'s have the same bytes. -/
 theorem absorb_transform_bytes : ∀ t ∈ absorbTables, ∀ t' ∈ transformTables, t.2 ≠ t'.2 := by decide +kernel
 

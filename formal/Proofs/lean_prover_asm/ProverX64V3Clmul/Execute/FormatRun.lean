@@ -155,7 +155,7 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
         obtain ⟨⟨σ', hpost, hc, -⟩, -⟩ := hq
         refine hg.call hA h.1.1.1 h.2.2.1 h.2.2.2 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hpost fun b hb ↦ ?_
         rw [← h.2.1] at hb
-        rcases hc with ⟨-, hc⟩ | ⟨-, -, -, hc⟩ <;> rw [hc]
+        rcases hc with ⟨-, hc, -⟩ | ⟨-, -, -, hc⟩ <;> rw [hc]
         · exact hb
         · exact List.mem_cons_of_mem _ hb
     realloc := fun σ n0 ↦ lib_spec (hA.ok.realloc _ (Nat.le_refl _) σ n0)
@@ -163,7 +163,7 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
         ⟨⟨h1, h2, h5, h6, h7, fun q hq ↦ hg.thaw hA (h11 q hq)⟩, fun q hq ↦ hA.acc.stk q (h9 q hq)⟩)
       fun m m' ⟨h1, h8, h9, h10, h11⟩ hq hg ↦ by
         obtain ⟨⟨σ', hq, -⟩, -⟩ := hq
-        rcases hq with ⟨-, hpost, hl⟩ | ⟨-, hpost, -, -, -, hl⟩
+        rcases hq with ⟨-, hpost, hl, -⟩ | ⟨-, hpost, -, -, -, hl⟩
         · exact hg.call hA h1.1.1 h9 h10 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hpost fun b hb ↦ by
             rw [hl, h8]
             exact List.mem_cons_of_mem _ hb

@@ -139,7 +139,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **The result's terms** at a cut: `resLoV` and `resHiV` of its ghosts. -/
-theorem eval_res [Host] {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem eval_res {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     (hfx : Fixed c.m0 frameSize g) :
     resLo.eval (B.envAt k g d) = resLoV c g ∧ resHi.eval (B.envAt k g d) = resHiV c g := by
   have hx : (B.envAt k g d).vars Reg64.rdx.idx = reg c.m0 .rdx := hfx.regs .rdx

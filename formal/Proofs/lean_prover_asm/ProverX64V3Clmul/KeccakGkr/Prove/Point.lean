@@ -482,7 +482,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The point's buffer** (`c104`): the buffer (ghost `38`) a block of `24 L` bytes of the run,
 its capacity (ghost `39`) and length `L` (ghost `40`), the instance's buffer (ghost `41`). -/

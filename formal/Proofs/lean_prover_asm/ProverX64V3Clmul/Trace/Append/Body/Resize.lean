@@ -250,7 +250,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
   have hlive : ∀ q, InLive σ' q → InLive σ q ∨ σ.own q ∨ (m.dmem.get? q).isNone := by
     rintro q ⟨b, hb, hin⟩
     rcases hcase with ⟨-, e⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
-    · rw [e] at hb
+    · rw [e.1] at hb
       exact .inl ⟨b, hb, hin⟩
     · rw [e] at hb
       rcases List.mem_cons.mp hb with rfl | hb
@@ -267,9 +267,9 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
       · exact h2 h
       · exact isSome_not_isNone h1 h
   have hsub : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
-    · exact hb
-    · exact List.mem_cons_of_mem _ hb
+    rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    · rw [e.1]; exact hb
+    · rw [e]; exact List.mem_cons_of_mem _ hb
   refine ⟨⟨⟨hinv', hla', hgs'.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩,
     hkeep, fun q hq ↦ ?_, fun q hq ↦ ?_, hsub, fun hp ↦ ?_⟩
   · obtain ⟨h1, h2, h3⟩ := hr.lowOk q hq
@@ -453,7 +453,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
       · exact h.elim)
     (fun b hb hbs q hq ↦ by
       rcases ha.2.1 with ⟨-, e⟩ | ⟨-, hh, -, e⟩
-      · rw [e] at hb; exact absurd hb hbs
+      · rw [e.1] at hb; exact absurd hb hbs
       · rw [e, List.mem_cons] at hb
         rcases hb with rfl | hb
         · rw [addr_of_sub p q]
@@ -857,7 +857,7 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : L
     (hL : L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4) (hD : ∃ v, L.S.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0)
     (hl : T.fail[0]? = some (.label T.lFail)) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
-    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
+    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) (href : Host.refuses) :
     Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -871,7 +871,7 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : L
   rw [hL] at hst
   obtain ⟨hpc', -⟩ := hst
   obtain ⟨v, hv, h0⟩ := hD
-  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0)))
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0) href))
 
 end
 

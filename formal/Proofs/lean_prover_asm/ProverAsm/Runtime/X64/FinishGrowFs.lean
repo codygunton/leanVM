@@ -97,7 +97,7 @@ def FgPostFs [Host] (rt : Runtime) (Full : Prop) (S size : Nat) (σ : RtState) (
   m'.df = false ∧ ∃ σ', RtPostRel rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a)
       (InRegions (old size m)) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ (2 ^ 63 ≤ n ∨ (Full ∧ q ≠ 0))) ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ (2 ^ 63 ≤ n ∨ (Full ∧ q ≠ 0 ∧ Host.refuses))) ∨
       (word m'.dmem out = 0#64 ∧ n < 2 ^ 63 ∧ q ≠ 0 ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
@@ -846,7 +846,9 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hF, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl.1, hh', .inr ⟨hF, by rw [hw8]; decide⟩⟩
+    · refine .inl ⟨hw, hl.1, hh', .inr ⟨hF, ?_, hl.2⟩⟩
+      rw [hw8]
+      decide
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hby, hl⟩
   · exact absurd h0 hq

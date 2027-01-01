@@ -95,7 +95,6 @@ include he
 
 theorem args_noWrap : c.ha.ptr.toNat + argBytes * c.nArgs ≤ 2 ^ 64 := he.argsArea.2.1
 
-omit [Host] in
 /-- **Argument `i`'s 48 bytes**: clean, apart from the frame and the result. -/
 theorem argWin {i : Nat} (hi : i < c.nArgs) :
     Clean c (argAddr c i) 48 ∧ Apart (argAddr c i) 48 c.base (frameSize + 8) ∧

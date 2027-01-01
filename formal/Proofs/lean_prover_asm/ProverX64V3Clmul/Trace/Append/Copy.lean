@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Resize
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `Rows::append`'s chunk pointers, in `RowSet::append` (x86-64)
@@ -972,7 +973,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 /-- `raw_vec::handle_error`'s block (`.LBB507_698`) reaches the stop, RSP the frame's. -/
 theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : T.CopyOk) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail2) (hrsp : reg st.data .rsp = F)
-    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
+    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) (href : Host.refuses) :
     Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -983,7 +984,7 @@ theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : T.CopyOk)
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hC.lFail2)
   refine walk_then hp hC.fail2 hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨hm1, -, hpc', -⟩
-  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 8#64) (hm1.regs .rdi (.lit 8) rfl) (by decide))))
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 8#64) (hm1.regs .rdi (.lit 8) rfl) (by decide)) href))
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/
@@ -1123,8 +1124,10 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- `malloc` failed.
     rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
+    rw [hA] at hc1
+    have h0 : p = 0 := by simpa using hc1
     exact Eventually.mono (fail_stop2 (Stp := Stp) hC hp3 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
-      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
+      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap (ProverAsm.Runtime.cause_of_null ha.2.1 h0)) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
   · rintro ⟨d, pc⟩ ⟨hm3, ⟨-, hc0, -⟩, hpc3⟩
     simp only [Stop.Ok] at hpc3
     subst hpc3

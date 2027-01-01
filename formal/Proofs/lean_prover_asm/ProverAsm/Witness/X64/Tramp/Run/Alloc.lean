@@ -218,7 +218,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_)
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 32) rfl).trans (zero_of_test hc.1), h⟩, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -270,7 +270,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_)
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 38) rfl).trans (zero_of_test hc.1), h⟩, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩

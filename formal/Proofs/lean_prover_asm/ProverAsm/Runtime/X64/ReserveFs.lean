@@ -210,7 +210,7 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {Full : Prop} {S Sf size : Nat} {σ
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧ 8 ≤ (g 20).toNat ∧
     size * (g 20).toNat ≤ size * Reserve.newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 1 ∧
-    ((g 21 = 1#64 ∧ (2 ^ 63 ≤ size * (g 20).toNat ∨ (Full ∧ g 22 ≠ 0))) ∨ (g 21 = 0#64 ∧
+    ((g 21 = 1#64 ∧ (2 ^ 63 ≤ size * (g 20).toNat ∨ (Full ∧ g 22 ≠ 0 ∧ Host.refuses))) ∨ (g 21 = 0#64 ∧
       ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
@@ -486,7 +486,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size
   · -- `finish_grow`'s error: `handle_error` with its first word (ghost 22) in RDI
     intro st' ⟨hm, hc, hpc⟩
     obtain ⟨-, -, -, hle, htag⟩ := hA.p
-    have h21 : 2 ^ 63 ≤ size * (g 20).toNat ∨ (Full ∧ g 22 ≠ 0) := by
+    have h21 : 2 ^ 63 ≤ size * (g 20).toNat ∨ (Full ∧ g 22 ≠ 0 ∧ Host.refuses) := by
       rcases htag with h | ⟨h0, -⟩
       · exact h.2
       · exfalso
@@ -496,7 +496,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size
         simp only [SBool.eval, Sym.eval, hv] at hc1
         revert hc1
         decide
-    refine .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, h21.symm.imp (fun ⟨hF, h22⟩ => ⟨hF, hpc.1, ?_⟩)
+    refine .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, h21.symm.imp (fun ⟨hF, h22, hr⟩ => ⟨hF, hpc.1, ?_, hr⟩)
       fun h => by omega⟩)
     rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) rfl]
     exact h22
@@ -687,7 +687,7 @@ theorem reserve_grow_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k
   ((reserve_fs_in (σ0 := σ) (h := h) (Full := True) hp hpf (fun _ _ h => h)
     (fun _ h0 _ => ProverAsm.Contract.Commit.Room.mallocTo_of hmal h0)
     (fun _ h0 _ => ProverAsm.Contract.Commit.Room.reallocTo_of hre h0) hS).run m hpre rfl rfl).mono
-    fun _ hs => hs.imp_right fun hs => ⟨hs.1, fun h => hs.2.elim (fun hf => .inr hf.2) fun h2 => by
+    fun _ hs => hs.imp_right fun hs => ⟨hs.1, fun h => hs.2.elim (fun hf => ⟨.inr ⟨hf.2.1, hf.2.2.1⟩, hf.2.2.2⟩) fun h2 => by
       obtain ⟨hcap, hlen⟩ := hc h
       unfold Reserve.newCap at h2
       split at h2 <;> omega⟩

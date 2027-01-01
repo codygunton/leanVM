@@ -176,7 +176,7 @@ theorem unroll_match (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : Mach
     rfl (hT 2 (by decide)) (hkw 2 (by decide))) rfl (hT 3 (by decide)) (hkw 3 (by decide))
 
 /-- **`b8 + q`'s stores**: `FillSt` kept, the words `16 q` to `16 q + 15` written. -/
-theorem unroll_mem [Host] (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
+theorem unroll_mem (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
     {S' : SState} (hF : FillSt rt S σ0 dim m0 σ B d) (hfill : Filled d.dmem B (16 * q))
     (hwf : (unrollEnv m0 d B q).WFRo) (hm : Match (unrollEnv m0 d B q) S' d')
     (hmem : S'.mem.all (fun w => w.r == 1 && w.n == 8 && w.off % 8 == 0 && w.off < 128) = true)

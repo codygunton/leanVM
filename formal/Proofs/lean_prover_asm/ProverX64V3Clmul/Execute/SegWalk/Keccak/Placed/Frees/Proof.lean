@@ -49,7 +49,7 @@ structure FW (c : OpCtx) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr) (d : DataMe
   w512 : WordAt d (c.R + 512#64) 8 hv.cap.toNat
 
 /-- **The frees' state** at `d`, the temporary blocks `T`, the row's words `v`. -/
-def FS [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+def FS [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (s : SegMem GPow) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr)
     (v : RowV) (T : List Region) (d : MachineData) : Prop :=
   ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 s tb1 hk' T d ∧ FW c cp pp n hv d.dmem ∧

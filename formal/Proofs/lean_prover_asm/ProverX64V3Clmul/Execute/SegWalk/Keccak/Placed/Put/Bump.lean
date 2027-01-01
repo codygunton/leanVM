@@ -144,7 +144,7 @@ theorem keepL_refl (g : Nat → BitVec 64) : KeepL g g := fun _ _ ↦ rfl
 theorem KeepL.trans {g g' g'' : Nat → BitVec 64} (h : KeepL g g') (h' : KeepL g' g'') :
     KeepL g g'' := fun j hj ↦ (h' j hj).trans (h j hj)
 
-theorem keepL_gOf [Host] [Host] (σ : List (Nat × Sym))
+theorem keepL_gOf [Host] (σ : List (Nat × Sym))
     (hσ : loopKeys.all (fun j ↦ σ.lookup j == none) = true) {A : Cut2} {k : Nat}
     {g : Nat → BitVec 64} {d : MachineData} : KeepL g (gOf σ (A.envAt k g d)) := fun j hj ↦ by
   have h := List.all_eq_true.1 hσ j hj
@@ -152,7 +152,7 @@ theorem keepL_gOf [Host] [Host] (σ : List (Nat × Sym))
   simp only [gOf, sv, h, Option.getD_none]
   rfl
 
-theorem keepL_gC [Host] [Host] (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
+theorem keepL_gC [Host] (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
     (hσ : loopKeys.all (fun j ↦ σ.lookup j == none && res.find? (fun q ↦ q.2 == j) == none) =
       true) {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d d' : MachineData} :
     KeepL g (gC σ res [] (A.envAt k g d) d') := fun j hj ↦ by

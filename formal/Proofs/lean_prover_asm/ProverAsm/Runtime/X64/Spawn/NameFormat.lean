@@ -44,7 +44,7 @@ abbrev NameFormatPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (i : Nat) (a
       CallerBytes σ S m r.1 r.2 ∧ Apart (reg m .rdi) 24 r.1 r.2
 
 /-- What `NameFormatSpec` says of the return. -/
-abbrev NameFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+abbrev NameFormatPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' p c n, Eff rt S σ σ' (InRange (reg m .rdi) 24) [] [(p, c)] m m' ∧ 0 < c ∧ c < 2 ^ 63 ∧
     VecAt m'.dmem (reg m .rdi) p c n ∧ n + 1 < 2 ^ 63 ∧ ∀ j < n, m'.dmem.get? (p + BitVec.ofNat 64 j) ≠ some 0
 

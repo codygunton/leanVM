@@ -26,7 +26,7 @@ open ProverAsm.Model.Witness.Tables (Op Krow runRows keccakOp)
 @[expose] public section
 
 /-- A byte the claims read, data memory at the start. -/
-abbrev RdB [Kraken.Labels] (J : Job) (p : BitVec 64) : Prop := Fr J p ∧ (J.m0.dmem.get? p).isSome
+abbrev RdB [Host] (J : Job) (p : BitVec 64) : Prop := Fr J p ∧ (J.m0.dmem.get? p).isSome
 
 /-- **Row `j`'s addresses.** -/
 structure RowA [Host] (J : Job) (j : Nat) (ra ch rw : BitVec 64) : Prop where

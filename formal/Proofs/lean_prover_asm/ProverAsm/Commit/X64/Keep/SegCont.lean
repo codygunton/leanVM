@@ -94,7 +94,7 @@ theorem claim_to_once {kc ka Sr : Nat}
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
   have hS : Absorb.fsz ≤ S := Nat.le_trans (Nat.le_add_left _ _) hSr
   refine (eventually_accFrame (claim_prefixR (tr := step1Acc (prefixRd S m) (scratchRet m S) Host.exe)
-    (fun _ _ h ↦ h) hpc hkc hpa hst hdm hdnw hpre hS (fun _ h ↦ h) fun _ h ↦ h)).bindR fun s8 ⟨hs, hsame8⟩ ↦ ?_
+    (fun _ _ h ↦ .single h) hpc hkc hpa hst hdm hdnw hpre hS (fun _ h ↦ h) fun _ h ↦ h)).bindR fun s8 ⟨hs, hsame8⟩ ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
   have h := hpre m1 ht

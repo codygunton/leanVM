@@ -51,7 +51,7 @@ structure In (c : SCtx) (x : St) (th mh : VecHdr) (todo ps : List Nat) (i p : Na
 def OwnFlag (b : BitVec 64) (o : Bool) : Prop := low .W8 b = if o then 0#8 else 1#8
 
 /-- **The machine at a cell's place** (`175`): `slot`'s machine and cell. -/
-def AtCell [Host] (c : SCtx) (k : Nat) (s : SegMem GPow) (todo rest : List Nat) (p : Nat)
+def AtCell (c : SCtx) (k : Nat) (s : SegMem GPow) (todo rest : List Nat) (p : Nat)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 175) ∧ ∃ x th mh ps i, x.s = (s.slot p).2 ∧ rest = ps.drop (i + 1) ∧
     In c x th mh todo ps i p st.data ∧ OwnFlag (reg st.data .rbx) (s.own p) ∧

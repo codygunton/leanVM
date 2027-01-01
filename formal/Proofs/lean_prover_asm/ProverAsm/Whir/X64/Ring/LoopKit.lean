@@ -90,7 +90,6 @@ theorem alignT_ok {B : Cut2} (h6 : B.rs[6]? = some (110, 16)) (h7 : B.rs[7]? = s
       show (B.regions g)[7]? = _; rw [Cut.regions_get, h7]; rfl)]
     simp [ha111]
 
-omit [Host] in
 /-- **R9's bound**: `24 j` for `j < 8`. -/
 theorem r9_ok {env : Env} {j : Nat} (hj : j < 8) (h : env.vars 115 = BitVec.ofNat 64 (24 * j)) :
     ((Sym.var 115).eval env).toNat < 169 := by

@@ -143,7 +143,7 @@ theorem pass_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRu
     have hst : StackOk st1.data 208 := by
       refine ⟨by rw [hrsp1, hF.fb]; omega, by rw [hrsp1, hF.fb]; omega, fun i hi ↦ N1.kept _ (h.stk_off (hbelow ?_).1).1⟩
       exact inRange_add (by decide) hi
-    have hrun := Eventually.step1 (tp := Host.tp) (Fixups.trampoline_run (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hpT (S := 208) (by decide) (F := F.fixF sb) (fx := F.fx)
+    have hrun := Eventually.step1 (Fixups.trampoline_run (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hpT (S := 208) (by decide) (F := F.fixF sb) (fx := F.fx)
       (c := ⟨0, F.nT, 0⟩) hn (Nat.le_refl _) (m := st1.data) hrdi (by rw [hrsi]; rfl) (by rw [hrdx]; exact Nat.mod_eq_of_lt (by omega)) hst
       (fun q hq hj ↦ by
         obtain ⟨hs, hb⟩ := hbelow hq

@@ -114,7 +114,6 @@ variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {R : BitVec 64}
 
-omit [Host] in
 /-- **The page table's slot** of page `i`: mapped, not wrapping, apart from the frame and the
 segment. -/
 theorem slot_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)
@@ -132,7 +131,6 @@ theorem slot_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   exact sub_region (H.mapped _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
     (H.disj.1 _ hR) (by omega) (by decide) (hF.seg _ hR) hS
 
-omit [Host] in
 /-- **An own cell's 29 bytes** in its page: mapped, not wrapping, apart from the frame and the
 segment. -/
 theorem cell_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)

@@ -304,10 +304,10 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     .inr (hNam.stop (e := Host.addrOf (k + 36)) (by simp [fillCalls]) (hpc1.trans h.ret) h.ret (hG h0) hr hs)
   have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1.live := fun i hi hpos ↦ by
     have := (hpre.disp.tls i hi).2.1 hpos
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+    rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hmid1 : Mid rt S σ X lines r m0 σ1 lines st1.data :=
     hmid0.call hpre h.rsp hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
-      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
+      rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
   have hrsp1' : rspOf st1.data = fb m0 + 8#64 := by rw [hrsp1, h.rsp]
   have hsv1 := hal.1.1
   -- The walk to `fill_eq_doubling`.
@@ -565,11 +565,11 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} (hm
       .inr (hNam.stop (e := Host.addrOf (k + 62)) (by simp [fillCalls]) (hpc5.trans hret4) hret4 (hG h0) hr hs)
     have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ2.live := fun i hi hpos ↦ by
       have := (hmid4.disp.tls i hi).2.1 hpos
-      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+      rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
     have hmid5 : Mid rt S σ X lines r m0 σ2 lines st5.data :=
       hmid4.call hpre hrsp4' hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
         have := hmid4.live b hb hpos hne
-        rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
+        rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
     have hrsp5' : rspOf st5.data = fb m0 + 8#64 := by rw [hrsp5, hrsp4']
     have hsv5 := hal.1.1
     -- The frame's words above the return slot, kept by `malloc`.
