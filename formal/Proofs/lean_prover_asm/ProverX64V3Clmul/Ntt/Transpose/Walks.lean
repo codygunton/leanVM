@@ -1,6 +1,5 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import ProverX64V3Clmul.Ntt.Transpose.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
@@ -160,7 +159,7 @@ theorem wEntry_1_cov :
   decide +kernel
 /-- At `__tls_get_addr`'s call: RSP the frame's base, RDI `SCRATCH`'s `tls_index`. -/
 theorem wEntry_1_regs : wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
-    wEntry.S1.reg .rdi = some (.label ProverAsm.Runtime.scratchTlsIndexLabel) := by
+    wEntry.S1.reg .rdi = some (.label (scratchLbl ++ "@TLSLD")) := by
   decide +kernel
 theorem wEntry_0 : exitOk 176 entry.toCut wEntry.S0 (.var 16) [(0, 0, 176)] = true := by
   decide +kernel

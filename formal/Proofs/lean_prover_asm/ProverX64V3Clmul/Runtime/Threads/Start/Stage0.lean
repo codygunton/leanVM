@@ -54,6 +54,9 @@ theorem off_img {q : BitVec 64} (h : StartImage q) : StartOff L i box tp dp p wp
 theorem off_tp {q : BitVec 64} (h : InRange tp 40 q) : StartOff L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
 
+theorem off_dtors {q : BitVec 64} (h : InRange (addrOf dtorsKeyLabel) 8 q) : StartOff L i box tp dp p wp np nl num q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))))
+
 theorem ko_img {q : BitVec 64} (h : StartImage q) : KO L i box tp dp p wp np nl num q :=
   ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))), off_img h⟩
 
@@ -265,6 +268,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   have hw := eventually_keepOk (ThreadStart.head_run hpl hnwf hu)
   rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
+      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
       (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) hw hp hmM with
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun
