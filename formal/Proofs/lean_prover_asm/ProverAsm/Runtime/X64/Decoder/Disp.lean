@@ -123,8 +123,8 @@ def oneMem : Instr → Bool
     | _ => false
 
 /-- The number in the displacement. -/
-def dispA (a : AddrExpr) : Option Int64 := match a.disp with
-  | .int64 v => some v
+def dispA : AddrExpr → Option Int64
+  | ⟨_, _, .int64 v⟩ => some v
   | _ => none
 
 def dispRm {w : Width} : RegOrMem w → Option Int64

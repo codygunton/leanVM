@@ -417,7 +417,7 @@ theorem busy_got (hF : HostFacts G C) {q : BitVec 64} (h : Busy q) : GotApart q 
 
 /-- **`SharedApart`**: what a dispatch reads, and what the threads use, is off all that the call writes. -/
 theorem FreeRegs.shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm : m.dmem = dT G C es)
-    (h : FreeRegs rs) (hs : StackAt m S lo R) : SharedApart sT S pE wE 2 cellW (scW C) rs m := by
+    (h : FreeRegs rs) (hs : StackAt m S lo R) : SharedApart sT S pE wE 2 cellW (scW C) rs m [] := by
   have hw : ∀ l q, Win l q → q.toNat < 0x5000000 := fun _ _ h => (win_low hF h).2
   have hlow : ∀ l ∈ dispatchStatics, NoWrap (addrOf l.1) l.2 := fun l hl => by
     obtain ⟨e, h1, h2, h3⟩ := static_at hF (dispatch_statics l hl)

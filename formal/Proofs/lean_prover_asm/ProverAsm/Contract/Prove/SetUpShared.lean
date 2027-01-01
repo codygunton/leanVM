@@ -266,7 +266,7 @@ theorem SetUp.shared {m0 : MachineData} {S0 : Nat} (su : SetUp I rt S σ σ' tb 
       ¬ InRegions ((setUpScratches σ' off line).regions T) q)
     (hst : ∀ q, scratchRet m0 S0 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InRegions (imageRegions I tb) q ∧
       ¬ InRange (lineBlock line).1 (lineBlock line).2 q) (hd : m0.dmem = m'.dmem) :
-    SharedApart σ' S0 p wp T (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) [] m0 := by
+    SharedApart σ' S0 p wp T (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) [] m0 [] := by
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := objs_in
   obtain ⟨t1, t2, -, -, t5, t6⟩ := thread_words
   have R := su.ready

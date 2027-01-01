@@ -1672,7 +1672,7 @@ def sF : MachineData := { regs := { rsp := 0x81000 }, dmem := dm }
 runtime's GOT slots (at `8 j` for the `j`-th of `runtimeSyms`) apart from it. -/
 theorem fragmentFrame_prove :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 proveCommitLoc.frameBytes
-      (proveCommitLoc.results sF ++ proveCommitLoc.frame sF) sF :=
+      (proveCommitLoc.results sF ++ proveCommitLoc.frame sF) sF [] :=
   fragmentFrame_of 2888 _ sF 100 (by decide) rfl rfl (show 2888 ≤ frobW.length by rw [length_frobW]; decide)
     (by decide) (by decide) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
     (regionsApart_of _ _ (by decide)) (by decide)

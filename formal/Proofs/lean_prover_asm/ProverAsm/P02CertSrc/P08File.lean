@@ -42,7 +42,7 @@ section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 theorem find_placed (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {code}
-    (hc : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = code)) = true) :
+    (hc : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = code)) = true) :
     letI : _root_.Host := mkX64HostExt spec lay X hX
     ∃ k, NativeRustcX64.Placed code k := by
   obtain ⟨hl, hm, -⟩ := proverLayout_facts hX h
@@ -82,9 +82,9 @@ theorem label_ne_zero (hX : lay.structuralOkExt spec X = true) {l : Label}
 theorem pos_of_any {o : Option Nat} (h : o.any (0 < ·) = true) : ∃ a, o = some a ∧ 0 < a := by
   cases o <;> simp_all
 
-theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true := by decide +kernel
-theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true := by decide +kernel
-theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true := by decide +kernel
+theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true := by decide +kernel
+theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true := by decide +kernel
+theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true := by decide +kernel
 theorem stops_in_entries : ∀ l ∈ stopLabels, l ∈ stopEntries := by decide +kernel
 
 theorem mk_file [_root_.Host] {kp ke kl : Nat} (hkp : Placed Prove.CpuProve.code kp) (hke : Placed Prove.CpuProveExecution.code ke)

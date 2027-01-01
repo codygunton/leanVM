@@ -52,12 +52,12 @@ theorem site_of {f : Fn} (hf : f ∈ functions) (hn : f.sym ∉ standLabels) {d 
 
 theorem site_malloc : ∃ k : Nat, Host.prog[k]? = some (gotCall "malloc") :=
   site_of (f := Place.Runtime1.fFinishGrowFiatShamir) (Place.Lists.in_Runtime1 (List.mem_of_getElem?
-    (show Place.Runtime1.fns[15]? = some Place.Runtime1.fFinishGrowFiatShamir from rfl))) (by decide +kernel)
+    (show Place.Runtime1.fns[17]? = some Place.Runtime1.fFinishGrowFiatShamir from rfl))) (by decide +kernel)
     (by decide +kernel)
 
 theorem site_realloc : ∃ k : Nat, Host.prog[k]? = some (gotCall "realloc") :=
   site_of (f := Place.Runtime1.fFinishGrowFiatShamir) (Place.Lists.in_Runtime1 (List.mem_of_getElem?
-    (show Place.Runtime1.fns[15]? = some Place.Runtime1.fFinishGrowFiatShamir from rfl))) (by decide +kernel)
+    (show Place.Runtime1.fns[17]? = some Place.Runtime1.fFinishGrowFiatShamir from rfl))) (by decide +kernel)
     (by decide +kernel)
 
 theorem site_calloc : ∃ k : Nat, Host.prog[k]? = some (gotCall "calloc") :=
