@@ -717,6 +717,66 @@ theorem step177 {st : MachineState} (hu : PAt k f 177 st) (hr : CutRegs f cur wp
 
 end Cuts
 
+/-! ## Each load cut's step -/
+
+section LoadCuts
+variable {k : Nat} {f : PF} (hp : Placed Closure0Closure1Closure12.code k)
+  (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hnw : NoWrap f.p poolBytes)
+  {tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop}
+include hp hlib hnw
+
+/-- The length's load (69 or 95), into RSI: to the next place, R13 kept. -/
+theorem stepLen {j : Nat} (hj : j = 69 ∨ j = 95) {st : MachineState} (hu : PAt k f j st)
+    (hmap : Mapped st.data.dmem (f.p + BitVec.ofNat 64 584) 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f (j + 1) st' ∧ reg st'.data .r13 = reg st.data .r13) := by
+  rcases hj with rfl | rfl
+  · exact stepAt_post (fun _ ⟨h1, _, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide)⟩)
+      (load_cut (g := .rsi) hp hlib hnw (by decide) (by decide) ok69 ok69R rfl rfl
+        (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hmap)
+  · exact stepAt_post (fun _ ⟨h1, _, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide)⟩)
+      (load_cut (g := .rsi) hp hlib hnw (by decide) (by decide) ok95 ok95R rfl rfl
+        (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hmap)
+
+/-- The array's load at 72, into RAX. -/
+theorem step72 {st : MachineState} (hu : PAt k f 72 st) {wp : BitVec 64}
+    (hw : WordAt st.data.dmem (f.p + BitVec.ofNat 64 576) 8 wp.toNat) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 73 st' ∧ reg st'.data .r13 = reg st.data .r13 ∧ reg st'.data .rax = wp) :=
+  stepAt_post (fun _ ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide), by
+      rw [h2, hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩)
+    (load_cut (g := .rax) hp hlib hnw (by decide) (by decide) ok72 ok72R rfl rfl
+      (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hw.1)
+
+/-- The array's load at 98, into RCX. -/
+theorem step98 {st : MachineState} (hu : PAt k f 98 st) {wp : BitVec 64}
+    (hw : WordAt st.data.dmem (f.p + BitVec.ofNat 64 576) 8 wp.toNat) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 99 st' ∧ reg st'.data .r13 = reg st.data .r13 ∧ reg st'.data .rcx = wp) :=
+  stepAt_post (fun _ ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide), by
+      rw [h2, hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩)
+    (load_cut (g := .rcx) hp hlib hnw (by decide) (by decide) ok98 ok98R rfl rfl
+      (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hw.1)
+
+/-- The generation's load at 76, into RAX. -/
+theorem step76 {st : MachineState} (hu : PAt k f 76 st) (hmap : Mapped st.data.dmem (f.p + BitVec.ofNat 64 0) 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 77 st' ∧ reg st'.data .r13 = reg st.data .r13) :=
+  stepAt_post (fun _ ⟨h1, _, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide)⟩)
+    (load_cut (g := .rax) hp hlib hnw (by decide) (by decide) ok76 ok76R rfl rfl
+      (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hmap)
+
+/-- The generation's load at 103, into R12: R12 the generation on the view. -/
+theorem step103 {st : MachineState} (hu : PAt k f 103 st) (hmap : Mapped st.data.dmem (f.p + BitVec.ofNat 64 0) 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 104 st' ∧ reg st'.data .r13 = reg st.data .r13 ∧
+        reg st'.data .r12 = BitVec.ofNat 64 (wordOf st.data.dmem f.p 8)) :=
+  stepAt_post (fun _ ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h3 .r13 (by decide), by rw [h2, BitVec.add_zero]⟩)
+    (load_cut (g := .r12) hp hlib hnw (by decide) (by decide) ok103 ok103R rfl rfl
+      (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) (by decide) hu hmap)
+
+end LoadCuts
+
 end
 
 end ProverAsm.Threads.Pool
