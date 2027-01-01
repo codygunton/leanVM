@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # `leanvm_prover_execute` from its entry to its return: the pieces (x86-64)
 
 `leanvm_prover_execute` calls `start`, then `cpu::execute::execute`, which calls `execute_with`. Here are the states between the pieces, and one proposition for each piece.
-`Return.lean` proves the return from them. `ExecuteWithEnds` is proved in `ExecuteWith.lean`. The other eight have no proof yet.
+`Return.lean` proves the return (`EntryReturn`) from them. `ExecuteWithEnds` is proved in `ExecuteWith.lean`. The others have no proof yet.
 
 The states, in the order of the run:
 
@@ -25,11 +25,12 @@ The states, in the order of the run:
 | `ExecuteBack` | the return of `cpu::execute::execute` |
 | `Returned` | the return of the entry |
 
-The pieces: `EntryToStart`, `StartEndsFrom`, `StartedOk`, `StartedRefused`, `ToExecuteWith`, `ExecuteWithEnds`, `FromExecuteWith`, `SuccessReturns`, `FaultReturns`.
+The pieces on the code: `EntryToStart`, `StartEndsFrom`, `StartedOk`, `StartedRefused`, `ToExecuteWith`, `FromExecuteWith`, `SuccessReturns`, `FaultReturns`. Two more speak of the one execution: `ExecuteWithOn` (`execute_with` with the cause of each stop) and `AgainOn` (requests for random bytes that are asked
+again for ever).
 
 **Each execution by itself.** `start` can ask the system for random bytes for ever. This is no state of the machine, so the text speaks of one execution `r` (`Trace`), as `P06SeedFixed` does.
 
-**Not said**: that a state is the first one at its place.
+**No piece says that a state is the first one at its place.** `FirstReturn` says it of the return. It is for the host with data at the return address (`exitOf`), where the library has to have its contracts too (`AtExit`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ExecuteJoin
@@ -55,7 +56,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim.StartK (StartPostK StartPreK startWrites)
 open Frozen.P06 (RandomBytesEnd)
 open ProverAsm.Runtime.Hrk (EntropyAt EntropyBlocked EntropyEndless)
-open ProverAsm.Statement.Closed (End NoMemory)
+open ProverAsm.Statement.Closed (AskedAgain End NoMemory NotLeft RandomRequest)
 
 /-! ## The call -/
 
@@ -387,57 +388,50 @@ def FaultReturns : Prop := ∀ (c : Call) (k : Nat) σ M t p bl (m2 : MachineDat
   AtExecute c k σ M t p bl m2 → Ran c.x p (.error e) → BackFrom m2 st → ExecuteBack c σ M t m2 (.error e) st.data →
   Eventually (step1 Host.exe) (fun out ↦ BackFrom c.m out ∧ status out.data = ProverAsm.Model.Shim.faultStatusOf e.fault ∧ OutputWritten out.data.dmem (reg c.m .rsi) 0 e.pc ∧ Returned c out.data) st
 
-/-! ## On one execution, before the call returns -/
+/-! ## On one execution -/
 
-/-- **From the place `i` up to `j`, without `j`, the execution `r` is at no return of the call `c`.** -/
-def Stays (c : Call) (r : Nat → MachineState) (i j : Nat) : Prop := ∀ b, i ≤ b → b < j → ¬ BackFrom c.m (r b)
-
-/-- **`execute_with` at that call, in the execution `r` from the place `i`**: before the call of Execute returns, it returns the executor's result `run`, or `r` is at one of the ends that the end statement names.
-`executeWith_ends` proves less: that each run comes to such a return, or to a state of a failed allocation or of a setup's contract. It does not say that `r` itself asked for the memory, that `r` is inside the setup, or that `r` has not returned before. -/
+/-- **`execute_with` at that call, in the execution `r` from the place `i`**: it returns the executor's result `run`, or `r` is at one of the ends that the end statement names.
+`executeWith_ends` proves less: that each run comes to such a return, or to a state of a failed allocation or of a setup's contract. It does not say that `r` itself asked for the memory, nor that `r` is inside the setup. -/
 def ExecuteWithOn : Prop := ∀ (c : Call) (k ke : Nat) σ M t p bl (m2 m : MachineData) (run : Run), AllPlaced → c.Legal → AtExecute c k σ M t p bl m2 →
   AtExecuteWith c ke σ M t p bl m2 ⟨m, Kraken.label! executeWithLabel⟩ → Ran c.x p run → ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → r 0 = c.start → ∀ i, r i = ⟨m, Kraken.label! executeWithLabel⟩ →
-  ∃ j, i ≤ j ∧ Stays c r i j ∧ ((BackFrom m (r j) ∧ WithBack c σ M t p m2 m run (r j).data) ∨ End e r j)
+  ∃ j, i ≤ j ∧ ((BackFrom m (r j) ∧ WithBack c σ M t p m2 m run (r j).data) ∨ End e r j)
 
-/-- **The end of `start`**, from its call at the place `i`, at `j`: as in `StartEndsFrom`, but for requests that are asked again for ever. -/
-def StartDone (c : Call) (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (i j : Nat) : Prop :=
-  (BackFrom (r i).data (r j) ∧ StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x (r i).data (r j).data ∧
-    (fieldOf (r j).data.dmem (reg (r i).data .rdi) 0 = 2 ^ 64 - 1 → NoMemory r i j)) ∨ (AllocAbort (r j) ∧ NoMemory r i j) ∨
-  ∃ h m, i ≤ h ∧ h ≤ j ∧ (EntropyAt r h V e m j ∨ EntropyBlocked r h m j)
-
-/-- **A part of the way of the execution `r` from the place `i`**, with what holds at its end `j`: each is the text of a piece. -/
-inductive Part (c : Call) (k ke : Nat) (r : Nat → MachineState) : Nat → (Nat → Prop) → Prop
-  | toStart : Part c k ke r 0 fun j ↦ AtStart c k (r j)
-  | start {V : Seen} {e : BitVec 64} {i : Nat} (at_ : AtStart c k (r i)) : Part c k ke r i (StartDone c r V e i)
-  | started {m1 : MachineData} {i : Nat} (at_ : AtStart c k ⟨m1, Kraken.label! startLabel⟩) (back : BackFrom m1 (r i)) (ok : fieldOf (r i).data.dmem (reg m1 .rdi) 0 ≠ 2 ^ 64 - 1) :
-      Part c k ke r i fun j ↦ (r j).pc = Kraken.label! executeCoreLabel ∧ ∃ σ M t p bl, AtExecute c k σ M t p bl (r j).data
-  | refused {m1 : MachineData} {i : Nat} (at_ : AtStart c k ⟨m1, Kraken.label! startLabel⟩) (back : BackFrom m1 (r i)) (status4 : fieldOf (r i).data.dmem (reg m1 .rdi) 0 = 2 ^ 64 - 1) :
-      Part c k ke r i fun j ↦ BackFrom c.m (r j) ∧ status (r j).data = 4 ∧ OutputWritten (r j).data.dmem (reg c.m .rsi) 0 0 ∧ Returned c (r j).data
-  | toWith {σ M t p bl} {i : Nat} (pc : (r i).pc = Kraken.label! executeCoreLabel) (at_ : AtExecute c k σ M t p bl (r i).data) : Part c k ke r i fun j ↦ AtExecuteWith c ke σ M t p bl (r i).data (r j)
-  | fromWith {σ M t p bl} {m2 m : MachineData} {run : Run} {i : Nat} (at_ : AtExecute c k σ M t p bl m2) (with_ : AtExecuteWith c ke σ M t p bl m2 ⟨m, Kraken.label! executeWithLabel⟩) (back : BackFrom m (r i)) (result : WithBack c σ M t p m2 m run (r i).data) :
-      Part c k ke r i fun j ↦ BackFrom m2 (r j) ∧ ExecuteBack c σ M t m2 run (r j).data
-  | success {σ M t p bl} {m2 : MachineData} {e} {i : Nat} (at_ : AtExecute c k σ M t p bl m2) (back : BackFrom m2 (r i)) (result : ExecuteBack c σ M t m2 (.ok e) (r i).data) :
-      Part c k ke r i fun j ↦ BackFrom c.m (r j) ∧ RunWritten c e (r j).data ∧ Returned c (r j).data
-  | fault {σ M t p bl} {m2 : MachineData} {e : ExecError} {i : Nat} (at_ : AtExecute c k σ M t p bl m2) (back : BackFrom m2 (r i)) (result : ExecuteBack c σ M t m2 (.error e) (r i).data) :
-      Part c k ke r i fun j ↦ BackFrom c.m (r j) ∧ status (r j).data = ProverAsm.Model.Shim.faultStatusOf e.fault ∧ OutputWritten (r j).data.dmem (reg c.m .rsi) 0 e.pc ∧ Returned c (r j).data
-
-/-- **First arrival**: no library function passes the return address of Execute on its way, at the height of Execute's stack. Two sentences:
-
-- `part`: a part of the way that comes to its end comes to it before the call returns;
-- `again`: where the same request for random bytes is asked for ever, `start` still comes to another end before the call returns, or the call never returns.
-
-The contracts of the library say how a call ends, and not through which addresses it runs, so they do not give this. With a library call as one step, and with the return address outside the prover's code (`Call.Legal.outside`), they should. -/
-structure FirstArrival : Prop where
-  part : ∀ (c : Call) (k ke : Nat), AllPlaced → Placed Prove.LeanvmProverExecute.code k → Placed Execute.ExecuteExecute.code ke → c.Legal → ∀ r : Nat → MachineState, Trace r → r 0 = c.start →
-    ∀ i X, Part c k ke r i X → (∃ j, i ≤ j ∧ X j) → ∃ j, i ≤ j ∧ Stays c r i j ∧ X j
-  again : ∀ (c : Call) (k : Nat), AllPlaced → Placed Prove.LeanvmProverExecute.code k → c.Legal → ∀ r : Nat → MachineState, Trace r → r 0 = c.start →
-    ∀ (V : Seen) (e : BitVec 64) (i h : Nat) (m : MachineData), AtStart c k (r i) → i ≤ h → EntropyEndless r h e m → (∃ j, i ≤ j ∧ Stays c r i j ∧ StartDone c r V e i j) ∨ ∀ b, ¬ BackFrom c.m (r b)
+/-- **Requests for random bytes that are asked again for ever**, in the call of `hashmap_random_keys` at the place `h`, inside `start`: `start` still comes to its return or to another end; or the execution never leaves the call, and from some request on each answer to it asks for the same again.
+So std has no answer with bytes and goes on asking. `EntropyEndless` says less: that there is always one more answer that asks again. -/
+def AgainOn : Prop := ∀ (c : Call) (k : Nat), AllPlaced → Placed Prove.LeanvmProverExecute.code k → c.Legal → ∀ r : Nat → MachineState, Trace r → r 0 = c.start →
+  ∀ (V : Seen) (e : BitVec 64) (i h : Nat) (m : MachineData), AtStart c k (r i) → i ≤ h → EntropyEndless r h e m →
+    (∃ j, i ≤ j ∧ ((BackFrom (r i).data (r j) ∧ StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x (r i).data (r j).data ∧
+      (fieldOf (r j).data.dmem (reg (r i).data .rdi) 0 = 2 ^ 64 - 1 → NoMemory r i j)) ∨ (AllocAbort (r j) ∧ NoMemory r i j) ∨ ∃ h m, h ≤ j ∧ (EntropyAt r h V e m j ∨ EntropyBlocked r h m j))) ∨
+    (∃ j l, RandomRequest r h j l ∧ AskedAgain e r j l) ∧ ∀ b, NotLeft r b
 
 /-! ## The return of the entry -/
 
-/-- **Each execution from a legal entry of `leanvm_prover_execute` comes to one of the ends that the end statement names, or returns; before this place it is at no return of the call.** At the return all of this holds: the outcome of the end statement, with a request for memory
-that got none if the status is 4; the way that the execution came there (`Way`: the cause of the status, the words written); and `Returned` (the registers, the flag, the memory that is not changed, and the state that a later call needs). -/
+/-- **A right return of the call** at the place `j`: the outcome of the end statement, with a request for memory that got none if the status is 4; the way that the execution came there (`Way`: the cause of the status, the words written); and `Returned` (the registers, the flag, the memory that is not
+changed, and the state that a later call needs). -/
+structure RightReturn (c : Call) (r : Nat → MachineState) (j : Nat) : Prop where
+  back : BackFrom c.m (r j)
+  outcome : ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data)
+  refused : status (r j).data = 4 → NoMemory r 0 j
+  way : Way c r j
+  returned : Returned c (r j).data
+
+/-- **Each execution from a legal entry of `leanvm_prover_execute` comes to one of the ends that the end statement names, or to a right return.** Nothing is said of the places before. -/
 def EntryReturn : Prop := ∀ c : Call, AllPlaced → c.Legal → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V →
-  r 0 = c.start → ∃ j, (∀ i < j, ¬ BackFrom c.m (r i)) ∧ (End e r j ∨ (BackFrom c.m (r j) ∧ ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data) ∧ (status (r j).data = 4 → NoMemory r 0 j) ∧ Way c r j ∧ Returned c (r j).data))
+  r 0 = c.start → ∃ j, End e r j ∨ RightReturn c r j
+
+/-- The host with data at the return address of the call. -/
+@[reducible] noncomputable def exitOf (c : Call) : Host := Frozen.P08.exitHost [retOf c.m]
+
+/-- **The library at the host with data at the return address**, for the execution `r`. -/
+structure AtExit (c : Call) (r : Nat → MachineState) (V : Seen) (e : BitVec 64) : Prop where
+  contracts : @RuntimeContracts (exitOf c) c.rt c.rt.budget c.Sw c.tb c.cell c.off
+  library : @LibDf (exitOf c) c.rt c.rt.budget c.tb c.off
+  profile : @GetenvDbgProfSpec (exitOf c) c.rt c.rt.budget
+  random : @ProverAsm.Runtime.Hrk.HrkCallsWith (exitOf c) c.rt (ProverX64V3Clmul.DispKit.CallOff (· ∈ [retOf c.m]) r) (fun _ _ _ _ ↦ True) c.rt.budget e V
+
+/-- **The first return**: `EntryReturn`, and before the place that it names the execution was not at the return address of the call. -/
+def FirstReturn : Prop := ∀ c : Call, AllPlaced → c.Legal → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → AtExit c r V e →
+  r 0 = c.start → ∃ j, NotLeft r j ∧ (End e r j ∨ RightReturn c r j)
 
 /-- The conditions on the system for the setups that the call makes, if it finds no pool. -/
 def SetupsSmall (c : Call) : Prop := PoolUninit c.m.dmem → ∃ kl, SetupConditions c.rt c.tb c.off kl StartRefused c.start
