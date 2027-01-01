@@ -12,7 +12,7 @@ of the join are not empty.
 
 **`proper_again`**: if a proper call returns, the same call is proper again in the memory that it left, and `between_refl` the caller may do nothing between the two. So what the text says of a later call is not empty either.
 
-**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, an empty output buffer, and no pool. The execution is some one that exists (`exists_trace`). That it returns, or which end it has,
+**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, an empty output buffer, and no pool. The execution is some one that exists (`trace_exists`). That it returns, or which end it has,
 is not said.
 -/
 
@@ -25,7 +25,7 @@ open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost
 open ProverAsm.Witness.EntryLoaded (argR wInput)
 open ProverAsm.Witness.FirstCall (mX stackX startX)
-open ProverX64V3Clmul.DispKit (BackFrom CallOff LibDf Trace exists_trace)
+open ProverX64V3Clmul.DispKit (BackFrom CallOff LibDf Trace trace_exists)
 
 private theorem apartOf {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k) (hn : 0 < n) (hk : 0 < k) (h : ∀ q, InRange a n q → ¬ InRange b k q) : Apart a n b k :=
   ProverAsm.Runtime.Fragment.apart_of_disjoint hn hk ha hb h
@@ -437,7 +437,7 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
 theorem proper_call : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
     Trace r ∧ r 0 = ⟨m, Kraken.label! executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ PoolUninit m.dmem ∧ ∃ ex, a.x.execution = .ok ex := by
   obtain ⟨p, σ, m0, m, a, h1, h2, h3, h4, h5, h6, hR, h7, h8, hx, -⟩ := written_call 0 0 0 0 0
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨m, Kraken.label! executeLabel⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Kraken.label! executeLabel⟩
   obtain ⟨e, he⟩ := h7 T hT
   exact ⟨p, σ, m0, m, a, T, e, h1, h2, h3, h4, h5, h6, hT, hT0, hR ▸ he, h8, hx ▸ CallInput.executes⟩
 

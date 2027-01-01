@@ -82,7 +82,8 @@ theorem allocA_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
     exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hA ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).1 w.hA))), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).1 w.hA)
+        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.1).mpr rfl)).2.2))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   set E := (allocA c.cc.val).envAt k g st.data with hV
   have ha0 : g 30 ≠ 0 := fun h0 => absurd ((cond_nz hc.1).mp h0) (by decide)
@@ -415,7 +416,7 @@ theorem bytes_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (
       by rw [g34, f3]⟩, by rw [g30]; exact hspl2, ⟨σ'', ?_⟩⟩⟩
   rw [g30, g31]
   rcases hal.2.1 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive.1 hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive.1 hal.2.2, hlive.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## After the second `malloc` -/
@@ -438,7 +439,8 @@ theorem allocB_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
     exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_singleton_self _⟩) (by simp [allocB, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩) (by simp [allocB, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hB ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).2 w.hB))), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).2 w.hB)
+        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.1).mpr rfl)).2.2))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   set E := (allocB c.cc.val).envAt k g st.data with hV
   have hb0 : g 31 ≠ 0 := fun h0 => absurd ((cond_nz hc.1).mp h0) (by decide)

@@ -63,7 +63,7 @@ theorem placeValue_of_align (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hp : P
   intro σ prior lanes cc m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
   exact (run hp (c := ⟨seqCfg rt, S, σ, prior, lanes, cc, m0⟩) hC hb ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hal,
-    fun _ _ => trivial, fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ => trivial, fun _ _ _ _ h => h⟩).mono fun _ h => h.imp_right fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_raw h.2.1 h.2.2
+    fun _ _ => trivial, fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ => trivial, fun _ _ _ _ h => h⟩).mono fun _ h => h.imp_right fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_raw h.2.1 h.2.2.1 h.2.2.2
 
 omit [Host] in
 /-- **The linked image aligns `.LCPI195_0` to 32 bytes**: it is one of the alignments of what `leanvm_prover_execute` reads. -/

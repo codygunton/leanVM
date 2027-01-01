@@ -170,7 +170,8 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     have href : Host.refuses := by
       refine hr.elim (·.2.2) fun e ↦ absurd ?_ e.1.1
       have h0 := hcn.1
-      simpa [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply] using h0
+      simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply] at h0
+      exact h0
     have hf1 := hb.frm.next (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) hm hk hs (b := 8) rfl (by decide +kernel) (d' := 8) rfl
     refine goWalk hp w109 (F := 64) (Ws := []) (Rs := []) h.stack hS' hf1.stk (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) .nil
       (fun _ h ↦ nomatch h) hpc1 (j := 113) (by decide +kernel) rfl ⟨rfl, trivial⟩ ⟨hf1.fm.rsp, trivial⟩ trivial

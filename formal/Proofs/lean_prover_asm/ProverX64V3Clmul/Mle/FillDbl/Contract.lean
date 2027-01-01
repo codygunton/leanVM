@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 def spill32Word : Nat := (ProverAsm.FieldLanes64.gSpillTable .W256).toNat
 
 /-- `fill_eq_doubling`'s precondition. -/
-structure FillDblPre [Host] (r : List E) (m : MachineData) : Prop where
+structure FillDblPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   rAt : EsAt m.dmem (reg m .rdi) r
   rsi : reg m .rsi = BitVec.ofNat 64 r.length
   nwR : NoWrap (reg m .rdi) (24 * r.length)

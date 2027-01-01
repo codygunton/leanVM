@@ -99,7 +99,7 @@ def KeyAt [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n
 /-- After the key's `malloc`: its result (`K.b`) null with no spare block, or the key's new buffer. -/
 def Pk [Host] (K : Copy) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ ∃ key, (g K.b = 0 ∧ KeyAt K rt σ0 m0 n i g d key []) ∨
+  fun g d => d.df = false ∧ ∃ key, (g K.b = 0 ∧ KeyAt K rt σ0 m0 n i g d key [] ∧ Host.refuses) ∨
     (g K.b ≠ 0 ∧ (g K.b).toNat % 8 = 0 ∧ KeyAt K rt σ0 m0 n i g d key [(g K.b, 8 * key.2.1.length)])
 
 /-- Before the key's `memcpy`: the key's new buffer. -/
@@ -329,8 +329,8 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
   have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
-  rcases hAl.2 with ⟨h0, hl, -⟩ | ⟨h0, hH, hal8, hl⟩
-  · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
+  rcases hAl.2 with ⟨h0, hl, hr⟩ | ⟨h0, hH, hal8, hl⟩
+  · refine .inl ⟨by rw [gb]; exact h0, ⟨hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩, hr⟩
     have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
@@ -371,7 +371,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
   obtain ⟨hdf, key, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hQ _ (hpc.call_leaf hm hS0 (hcase.elim (fun h => h.2) fun h => absurd ((zero_test (.var K.b) hc.1).mp rfl) h.1))))
+  · exact .done _ (.inl (hQ _ (hpc.call_leaf hm hS0 (hcase.elim (fun h => h.2.2) fun h => absurd ((zero_test (.var K.b) hc.1).mp rfl) h.1))))
   · have h0 : g K.b ≠ 0 := fun h => by
       have := (zero_test (.var K.b) hc.1).mpr h
       cases this

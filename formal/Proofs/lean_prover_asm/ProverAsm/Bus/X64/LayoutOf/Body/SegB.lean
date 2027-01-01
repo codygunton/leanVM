@@ -124,12 +124,13 @@ theorem step103 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
   · simp only [ghJ, List.mem_append, List.mem_cons, List.map_cons, List.map_nil, List.not_mem_nil, or_false] at hj
     rcases hj with ((rfl | rfl | rfl | rfl | rfl | rfl) | rfl | rfl) | rfl <;> rfl
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v113 ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (hst _ (allocStop_of hm hpc (.inl rfl)))),
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hst _ (allocStop_of hm hpc (.inl rfl)
+        (let ⟨_, H⟩ := hA.p; let ⟨h1, _⟩ := H.box _ fun _ _ ↦ rfl; h1.1 ((null_test (.var 45) hc.1).mpr rfl))))),
       fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨_, AtB.edge (B := b115) (σs := []) C hA hm hpc ok113 ck113 fun σ H ↦ ?_⟩),
           trivial⟩
   have hne : g 45 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 45) hc.1).mp h)
   obtain ⟨h1, h2⟩ := H.box _ fun _ _ ↦ rfl
-  refine H.move ?_ fun _ _ ↦ h2.al (h1 hne)
+  refine H.move ?_ fun _ _ ↦ h2.al (h1.2 hne)
   show ([(g 42, 48)] ++ [(g 41, 96), (g 44, 160), (g 45, 96)]).Perm
       (mal (g 45) 96 ++ [(g 42, 48)] ++ [(g 41, 96), (g 44, 160)])
   rw [mal_ne hne]
@@ -277,13 +278,14 @@ theorem step183 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
     (fun g _ ↦ Gh rows [48, 47, 45, 44, 41] [(46, 4), (43, 4)] g ∧ Pw lb g) g st) ?_ fun st h ↦
       h.elim (fun h ↦ .done _ (.inr h)) fun ⟨g, hA⟩ ↦ ?_
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v193 ⟨rfl, trivial, trivial⟩
-      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)))),
+      ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)
+          (let ⟨_, H⟩ := hA.p; let ⟨h1, _⟩ := H.box _ fun _ _ ↦ rfl; h1.1 ((null_test (.var 48) hc.1).mpr rfl))))),
         fun st1 ⟨hm, hc, hpc⟩ ↦ .done _
             (.inr ⟨_, AtB.edge (B := b195) (σs := []) C hA hm hpc ok193 ck193 fun σ H ↦ ?_⟩),
         trivial⟩
     have hne : g 48 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 48) hc.1).mp h)
     obtain ⟨h1, h2, h3⟩ := H.box _ fun _ _ ↦ rfl
-    refine H.move ?_ fun _ _ ↦ ⟨h2.al (h1 hne), h3⟩
+    refine H.move ?_ fun _ _ ↦ ⟨h2.al (h1.2 hne), h3⟩
     show ([(g 42, 48)] ++ [(g 41, 96), (g 44, 160), (g 45, 96), (g 47, 160), (g 48, 192)]).Perm
       (mal (g 48) 192 ++ [(g 42, 48)] ++ [(g 41, 96), (g 44, 160), (g 45, 96), (g 47, 160)])
     rw [mal_ne hne]
@@ -322,13 +324,14 @@ theorem step219 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
     (fun g _ ↦ Gh rows [76, 48, 47, 45, 44, 41] [(49, 2 ^ lm), (46, 4), (43, 4)] g ∧ Pw lb g) g st) ?_ fun st h ↦
       h.elim (fun h ↦ .done _ (.inr h)) fun ⟨g, hA⟩ ↦ ?_
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v234 ⟨rfl, trivial, trivial⟩
-      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)))),
+      ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)
+          (let ⟨_, H⟩ := hA.p; let ⟨h1, _⟩ := H.box _ fun _ _ ↦ rfl; h1.1 ((null_test (.var 76) hc.1).mpr rfl))))),
         fun st1 ⟨hm, hc, hpc⟩ ↦ .done _
             (.inr ⟨_, AtB.edge (B := b236) (σs := []) C hA hm hpc ok234 ck234 fun σ H ↦ ?_⟩),
         trivial⟩
     have hne : g 76 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 76) hc.1).mp h)
     obtain ⟨h1, h2, h3⟩ := H.box _ fun _ _ ↦ rfl
-    refine H.move ?_ fun _ _ ↦ ⟨h2.al (h1 hne), h3⟩
+    refine H.move ?_ fun _ _ ↦ ⟨h2.al (h1.2 hne), h3⟩
     show ([(g 42, 48)] ++ [(g 41, 96), (g 44, 160), (g 45, 96), (g 47, 160), (g 48, 192), (g 76, 192)]).Perm
       (mal (g 76) 192 ++ [(g 42, 48)] ++ [(g 41, 96), (g 44, 160), (g 45, 96), (g 47, 160), (g 48, 192)])
     rw [mal_ne hne]

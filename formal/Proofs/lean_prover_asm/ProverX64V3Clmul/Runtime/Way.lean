@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverAsm.Runtime.X64.StopSite
+import ProverAsm.Runtime.X64.HostStep
 import ProverAsm.Runtime.AtomicLoad
 import ProverAsm.Heavy
 

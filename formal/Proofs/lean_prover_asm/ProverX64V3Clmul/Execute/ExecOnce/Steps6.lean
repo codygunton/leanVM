@@ -61,6 +61,7 @@ structure PHsRet [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (
   df : d.df = false
   ghosts : ∀ j < 53, g j = g0 j
   nz : K ≠ 0
+  null : g 53 = 0 → Host.refuses
   rt : g 53 ≠ 0 → ∃ σ', c.fr.RtNow σ' ((g 53, 4 * K) :: bl) d
   new : g 53 ≠ 0 → (g 53, 4 * K) ∉ bl
   mem : M d.dmem
@@ -233,6 +234,7 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
         { df := hdf2
           ghosts := fun j hj ↦ (hgk j hj).trans (hP.ghosts j hj)
           nz := by omega
+          null := fun h0 ↦ (hcase.resolve_right fun h ↦ h.1 h0).2.2
           rt := fun hne ↦ ?_
           new := fun hne hmem ↦ ?_
           mem := hM _ _ (fun _ ha ↦ held_call he hrt1 hrsp1 hkm hpost ha) hmem1 }
@@ -262,7 +264,8 @@ theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofN
   have hP : PHsRet c g0 bl M K g st.data := hA.p
   have hrs : hsRet.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wk414 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide)
+        (hP.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h53 : g 53 ≠ 0 := fun h0 ↦ by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)

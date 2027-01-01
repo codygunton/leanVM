@@ -91,7 +91,7 @@ abbrev JPins.os (pin : JPins) (m0 : MachineData) : List (BitVec 64 × Nat) :=
     (pin.tb, tableBytes * codeLogOf m0)]
 
 /-- **The facts at `cM`**: `PQ`'s, the by-halves flag (38), the window's words (43), and the block `malloc`
-returned (42): null, or handed out along the fragment with the window's bytes, apart from the table's buffers and
+returned (42): null, with the host's cause, or handed out along the fragment with the window's bytes, apart from the table's buffers and
 none of the builder's (`malloc` handed it out after both). -/
 def PM (rt : Runtime) (F : Prop) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat)
     (m0 : MachineData)
@@ -100,7 +100,7 @@ def PM (rt : Runtime) (F : Prop) (σ0 : RtState) (T : Nat) (pool wp cell : BitVe
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
     ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ ∃ np up ups ev tb, BuilderKe σ0 lanes m0 np up ups σ d ∧
       NttKe σ0 m0 ev tb σ d ∧ (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ tableBlocks m0 ev tb) ∧
-      (g 42 = 0#64 → F) ∧ (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ (g 42).toNat % 8 = 0 ∧
+      (g 42 = 0#64 → F ∧ Host.refuses) ∧ (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ (g 42).toNat % 8 = 0 ∧
         (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (g 42) (8 * winWords m0 (g 38).toNat) r.1 r.2) ∧
         ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ≠ (g 42, 8 * winWords m0 (g 38).toNat))
 
@@ -123,8 +123,8 @@ theorem PM.of_low {rt : Runtime} {F : Prop} {σ0 : RtState} {T : Nat} {pool wp c
 theorem PM.full {rt : Runtime} {F F' : Prop} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {lanes : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} (h : PM rt F σ0 T pool wp cell sc lanes m0 g d)
     (hF : g 42 = 0#64 → F') : PM rt F' σ0 T pool wp cell sc lanes m0 g d :=
-  let ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, _, h10⟩ := h
-  ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, hF, h10⟩
+  let ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, hr, h10⟩ := h
+  ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, fun h0 => ⟨hF h0, (hr h0).2⟩, h10⟩
 
 /-- **The facts at `cL`**, the windows' loop head, `J` what the Merkle builder is after `w` windows: `PM`'s
 facts but the builder's, the buffer handed out (ghost 42), a window's rows `2^(N - b)` (47), the windows left
@@ -501,7 +501,10 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     · exact .inr ⟨(look 38 (by omega)).trans e, hr⟩
   · -- the block: null, or handed out with the window's bytes
     rw [e38]
-    refine ⟨fun _ => trivial, ?_⟩
+    refine ⟨fun h0 => ⟨trivial, by
+      rcases hal with ⟨-, -, hr⟩ | ⟨hn, -⟩
+      · exact hr
+      · exact absurd h0 hn⟩, ?_⟩
     show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data ∧
       (reg st2.data .rax).toNat % 8 = 0 ∧
       (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (reg st2.data .rax) (8 * winWords m0 b) r.1 r.2) ∧
@@ -549,7 +552,7 @@ theorem cM_stepIn {F : Prop} {Stp : MachineState → Prop} (hp : Placed code k) 
         (relK σ0 T sc m0)) ∨
       Stp s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
-  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, -, hbuf⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, hnull, hbuf⟩ := hA.p
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -701,7 +704,7 @@ theorem cM_stepIn {F : Prop} {Stp : MachineState → Prop} (hp : Placed code k) 
       simp only [CmpOp.apply, low_W64, beq_iff_eq] at h42
       exact he h42
     exact (Merkle.fail_leaf_of hp wStop3487 wStop3487_rdi hA1 h0 (by decide) hs.1 r0 (c := 8)
-      wM_rdi (by decide) hs.2.2).mono fun _ h => .inr (hS0 h42 _ h)
+      wM_rdi (by decide) (hnull h42).2 hs.2.2).mono fun _ h => .inr (hS0 h42 _ h)
   · -- the 32-bit `div`
     have h42 := hne hc.2.2.2.1
     obtain ⟨d, pc⟩ := s
@@ -760,7 +763,7 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       KeepStop F m0 s) st :=
   cM_stepIn hp h hS hJ hA fun h0 _ hs =>
     let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hnull, _⟩ := hA.p
-    ⟨hs.alloc.atStop, .inl ⟨hnull h0, hs.alloc⟩⟩
+    ⟨hs.alloc.atStop, .inl ⟨(hnull h0).1, hs.alloc⟩⟩
 
 end
 

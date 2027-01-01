@@ -7,7 +7,7 @@ import all ProverX64V3Clmul.Execute.ExecOnce.FaultNoBuild
 import ProverAsm.Runtime.LibcWitness.Pinned.Getenv
 import ProverAsm.Runtime.LibcWitness.Pinned.OpenStops
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverAsm.Heavy
 
 /-!
@@ -31,7 +31,7 @@ open ProverAsm.Runtime.Hrk (HrkCalls)
 open ProverAsm.Runtime.X64.PoolInit (LoopPlaced SetupPlaced budgets_fit)
 open ProverAsm.Runtime.Spawn (SpawnPlaced)
 open ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.FaultInput
-open ProverX64V3Clmul.DispKit (exists_trace)
+open ProverX64V3Clmul.DispKit (trace_exists)
 open ProverX64V3Clmul.Execute.ExecOnce
 
 public section
@@ -120,7 +120,7 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesFault (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   have hr := randomNoBuild_of_calls hT (hrkCalls_shut hb B B)
   exact ⟨bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, k1, k2, k3, k4, k5, {
     fits := by decide +kernel

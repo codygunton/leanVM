@@ -14,7 +14,7 @@ import ProverAsm.Contract.Prove.RunCode
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverX64V3Clmul.Trace.Append.Seg
 import ProverAsm.Heavy
 
@@ -27,7 +27,7 @@ import ProverAsm.Heavy
 - **`cold_entry`**: they hold together, with no premise, on `ColdLib.host2` at the first call of a process, for an input on which the executor halts;
 - `hrkCalls_of_lib`: on each host with the model library, its five functions for the random bytes return as `HrkCalls` asks.
 
-**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, no thread is made. The execution is some one that exists (`exists_trace`). That it returns, or which end it has, is not said.
+**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, no thread is made. The execution is some one that exists (`trace_exists`). That it returns, or which end it has, is not said.
 -/
 
 namespace ProverAsm.Witness.ColdCall
@@ -39,7 +39,7 @@ open ProverAsm.Runtime.Hrk (HrkCalls HrkCallsOn PathMaskAt pathMask)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace exists_trace)
+open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace trace_exists)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 
 public section
@@ -135,7 +135,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesF (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   exact ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, {
     fits := by decide +kernel
     list := list2

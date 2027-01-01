@@ -353,8 +353,7 @@ theorem pad_runN (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Na
     refine exec_atReach hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 hm4 hpc3 hr4 ↦ .done _
       (.inr ⟨⟨hpc3.1, ?_⟩, _, st, st', ⟨hr1, hpc.1, hpc.2⟩, hr2, hpc', hrsp', hz, trivial, hr3.trans hr4⟩)
     rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ hrdi3]
-    show BitVec.ofNat 64 8 ≠ 0
-    decide
+    exact ⟨(by decide : BitVec.ofNat 64 8 ≠ 0), let ⟨_, hal, _⟩ := hcp; hal.cause hz⟩
   · -- `calloc` succeeded: fill `out` and return.
     replace hpc2 : st2.pc = Host.addrOf (k + b0.length + b1.length) := by
       simp only [ht, beq_iff_eq, hz, ↓reduceIte] at hpc2

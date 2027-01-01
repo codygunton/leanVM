@@ -233,7 +233,7 @@ theorem entry_step (hp : Placed code k) (C : NCtx c)
       (fun _ _ ↦ rfl) hpc3 (frEnv_match ((er3 .rsp).trans ersp2) _)
       fun st4 _ hpc4 _ ↦ .done _ (.inl ?_)
     rw [q32_exit] at hpc4
-    exact .of_alloc hpc4.1
+    exact .of_alloc hpc4.1 h0.2.2
   -- `malloc` succeeded: the stride's block `p`.
   set p := reg st2.data .rax with hpdef
   replace hpc3 : st3.pc = Host.addrOf (k + b2Offset) := by

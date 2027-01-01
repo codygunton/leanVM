@@ -17,7 +17,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 import ProverX64V3Clmul.Execute.ExecOnce.SerialRunOf
 import ProverX64V3Clmul.Execute.ExecOnce.WholeImageOf
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverAsm.Heavy
 
 /-!
@@ -29,7 +29,7 @@ import ProverAsm.Heavy
 - **`warm_program`**: they hold together, with no premise, on `ColdLib.host2` at the state of `Witness/CallerCall.lean`, with the program in the C entry's layout.
 
 **It is a consistency example on a model library**, with the limits of that file: no real process, a program of one instruction, no hint. The pool is set up at the call, so the ends of a cold setup are not reached. A program with no hint has no marked place, so `GrowsAfterMarks`
-asks nothing of it. The execution is some one that exists (`exists_trace`). That Prove comes to this state from its entry is not said.
+asks nothing of it. The execution is some one that exists (`trace_exists`). That Prove comes to this state from its entry is not said.
 -/
 
 namespace ProverAsm.Witness.ProgramEnds
@@ -44,7 +44,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (GrowsAfterMarks run0)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Witness.CallerCall ProverAsm.Witness.CallerProgram ProverAsm.Witness.CallHost ProverAsm.Witness.ColdLib
-open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace exists_trace)
+open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace trace_exists)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Wave0 (Completed)
 
@@ -121,7 +121,7 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
   obtain ⟨_, hex⟩ := P.halts
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute P.valid P.made hex
   obtain ⟨Sc, hL, l1, l2, l3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨_, Host.addrOf kp⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨_, Host.addrOf kp⟩
   exact ⟨_, _, Sw, _, Sc, ke, kp, k, ks, kw, _, _, _, _, _, _, r, y, es, {
     fits := P.reads
     list := P.list

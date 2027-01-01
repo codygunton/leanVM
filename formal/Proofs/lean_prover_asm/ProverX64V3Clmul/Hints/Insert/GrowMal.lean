@@ -29,7 +29,7 @@ abbrev LS (σ : RtState) (rem add : List Region) : RtState → Prop := fun σc �
 /-- At `28`, after `malloc(32 n)`. -/
 def PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧
+  BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧ (g 29 = 0 → Host.refuses) ∧
     (g 29 ≠ 0 → GC rt S σ hc t m0 (LS σ [] [(g 29, 32 * t.slots.size)])
       ((g 29, 32 * t.slots.size) :: hc.blocks t.slots.size) d ∧ IndexAt d.dmem (aOf m0) hc t)
 
@@ -203,7 +203,7 @@ theorem mal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) (hp
         BitVec.ofNat 64 t.slots.size := l16
     have hg29 : NativeRustcX64.Sym.Cfg.gC σM [(.rax, 29)] [] (entryC.envAt k (g0 m0) m0) st2.data 29 =
         reg st2.data .rax := rfl
-    refine ⟨hpre, hg21, h58, hdf2, fun hne ↦ ?_⟩
+    refine ⟨hpre, hg21, h58, hdf2, fun h0 ↦ (hcase.resolve_right fun h ↦ h.1 h0).2.2, fun hne ↦ ?_⟩
     rw [hg29] at hne ⊢
     rcases hcase with ⟨h0, -⟩ | ⟨-, hhd, -, hlive⟩
     · exact absurd h0 hne

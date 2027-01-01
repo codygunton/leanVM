@@ -249,7 +249,7 @@ theorem Caller.move {d d' : DataMem} (h : Caller k D t c m0 u len sv d)
 theorem Bd2.ok {tk : List (BitVec 64 × Nat)} {st : MachineState} (h : Bd2 k ka kf D t c m0 u tk st)
     (h0 : (reg st.data .rax).setWidth 32 = 0) : Bd2Ok k ka kf D t c m0 u tk st :=
   h.imp_right fun ⟨S, line, len, sv, nc, hc, A, h⟩ =>
-    ⟨S, line, len, sv, nc, hc, A, h.resolve_left fun h => h.2 h0⟩
+    ⟨S, line, len, sv, nc, hc, A, h.resolve_left fun h => h.2.1 h0⟩
 
 /-- A boundary inside the growth stays when other workers write. -/
 theorem Bd2.stay {tk : List (BitVec 64 × Nat)} {st : MachineState} (h : Bd2 k ka kf D t c m0 u tk st) (hs : Site D t)

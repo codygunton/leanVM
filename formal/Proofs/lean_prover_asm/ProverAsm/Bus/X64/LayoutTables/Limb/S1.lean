@@ -50,7 +50,7 @@ theorem gk_hmal {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitV
     {g : Nat → BitVec 64} {d : MachineData}
     (h : HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ Q g) r pad j n g d) :
     GK m0 cp val inOdd fill g ∧ Q g := by
-  rcases h with ⟨-, hF⟩ | ⟨-, hF⟩ <;> exact hF.2.1
+  rcases h with ⟨-, hF, -⟩ | ⟨-, hF⟩ <;> exact hF.2.1
 
 omit [Host] in
 theorem lit_toNat [Host] {env : Env} {x : Nat} (hx : x < 2 ^ 64) : ((Sym.lit x).eval env).toNat = x := by

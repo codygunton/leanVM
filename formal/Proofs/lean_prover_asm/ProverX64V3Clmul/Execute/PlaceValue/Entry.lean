@@ -287,7 +287,7 @@ theorem entry_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (hp : Placed cod
     ⟨hdf2, σ', ?_⟩⟩
   rw [hg30]
   rcases hal.2.1 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive.1 hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive.1 hal.2.2, hlive.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 end

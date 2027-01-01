@@ -411,7 +411,7 @@ stops at the error handler `l`; a block is among the blocks the code is filling.
 theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label}
-    (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
+    (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some [⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var 48) (.var 48)) (.lit 0), true) :: c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var 48) (.var 48)) (.lit 0), false) :: c2, Sy, .at iB⟩])
     (hl : StopLeaf Stp l S1)
     (hok : edgeOk2 [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs) (10 + labs.length) Sy
@@ -426,7 +426,7 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
       (TabB rt σ0 m0 c r len) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl (hA.p.1.resolve_right fun h => h.1 ((zero_test (.var 48) hc.1).mp rfl)).2.2)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0

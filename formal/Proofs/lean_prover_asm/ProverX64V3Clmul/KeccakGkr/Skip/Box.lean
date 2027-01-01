@@ -426,7 +426,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   swap
   · -- A failure: `handle_alloc_error`.
     exact (skipStop_of (s := ⟨"posix_memalign", Host.addrOf (k + b37Offset), fun v ↦ v.setWidth 32 ≠ 0, BoxExit, fun _ _ ↦ True⟩)
-      (by simp [skipCalls]) hpc4 he (box_fail hp hpc4 hrsp4 he (hfM hk04) hfrN)).mono fun _ h ↦ .inl h
+      (by simp [skipCalls]) hpc4 he hl1.2 (box_fail hp hpc4 hrsp4 he (hfM hk04) hfrN)).mono fun _ h ↦ .inl h
   -- `b37`: the result's test.
   obtain ⟨hx37, hm37, hk37⟩ := i37_out
   refine exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf s4.data)
@@ -824,7 +824,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     at hres
   rcases hres with ⟨he, hl2⟩ | ⟨hne, hh, hzero, hl2⟩
   · -- A null block: `handle_error`.
-    exact (skipStop_of (s := .c "calloc" (Host.addrOf (k + b41Offset)) VecExit) (by simp [skipCalls]) hpc2 he
+    exact (skipStop_of (s := .c "calloc" (Host.addrOf (k + b41Offset)) VecExit) (by simp [skipCalls]) hpc2 he hl2.2
       (totals_fail hp hpc2 hrsp2 he (hfM ((hF01.trans hF2).stk h0)) hfrN)).mono fun _ h ↦ .inl h
   -- `b41`: the totals' null test.
   obtain ⟨hx41, hm41, hk41⟩ := i41_out

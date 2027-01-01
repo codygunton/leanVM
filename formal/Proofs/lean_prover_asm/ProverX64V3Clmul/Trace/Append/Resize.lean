@@ -881,8 +881,9 @@ theorem mal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
     ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- `malloc` failed.
     rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
+    have href : Host.refuses := ha.cause (by simpa using hA.symm.trans hc1)
     refine Eventually.mono (fail_stop (Stp := Stp) hT hp1 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
-      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
+      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap href) fun _ h ↦ .inr h
   · -- The next chunk.
     rintro ⟨d3, pc3⟩ ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     simp only [Stop.Ok] at hpc3

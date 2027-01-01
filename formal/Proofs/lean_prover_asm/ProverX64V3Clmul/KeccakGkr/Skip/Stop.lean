@@ -40,19 +40,19 @@ public section
 
 variable [Host] {k : Nat} {st : MachineState}
 
-theorem skip_allocExits : AllocExits (skipCalls k) := fun s hs st h ↦ by
+theorem skip_allocExits : AllocExits (skipCalls k) := fun s hs st h hr ↦ by
   simp only [skipCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl
-  exacts [.inr h, .inr h, .inr h, .inl h, .inr h]
+  exacts [⟨.inr h, hr⟩, ⟨.inr h, hr⟩, ⟨.inr h, hr⟩, ⟨.inl h, hr⟩, ⟨.inr h, hr⟩]
 
 theorem skipStop_ok : StopsOk (SkipStop k) := claimNull_ok skip_allocExits
 
 theorem SkipStop.atStop (h : SkipStop k st) : AtStop st := (h.alloc skip_allocExits).atStop
 
 /-- The stop after the failed call `s`, from a run that starts at the call's return. -/
-theorem skipStop_of {s : LibSite} (hs : s ∈ skipCalls k) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))
+theorem skipStop_of {s : LibSite} (hs : s ∈ skipCalls k) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax)) (href : Host.refuses)
     (h : Eventually (step1 Host.exe) s.exit st) : Eventually (step1 Host.exe) (SkipStop k) st :=
-  (eventually_reaches h).mono fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h⟩
+  (eventually_reaches h).mono fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h, href⟩
 
 end
 

@@ -258,7 +258,7 @@ theorem OnEach.of_trace (h : ∀ t, Trace t → t 0 = st → ∃ n, Trail (t 0) 
       ((∃ Q, Host.step x.1.2 Q) ∧ StepTo Host.exe x.1.2 y.1.2 ∧ y.1.1 = x.1.1 ++ [y.1.2]) ∨ ((¬ ∃ Q, Host.step x.1.2 Q) ∧ y = x) := fun ⟨x, hx⟩ ↦ by
     by_cases hs : ∃ Q, Host.step x.2 Q
     · obtain ⟨Q, hQ⟩ := hs
-      refine Classical.byContradiction fun hc ↦ hx (.step (fun q ↦ Q q ∧ StepTo Host.exe x.2 q) (all_meet hQ) fun q hq ↦ Classical.byContradiction fun h ↦ hc ⟨⟨(x.1 ++ [q], q), h⟩, .inl ⟨⟨Q, hQ⟩, hq.2, rfl⟩⟩)
+      refine Classical.byContradiction fun hc ↦ hx (.step (fun q ↦ Q q ∧ StepTo Host.exe x.2 q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hQ)) fun q hq ↦ Classical.byContradiction fun h ↦ hc ⟨⟨(x.1 ++ [q], q), h⟩, .inl ⟨⟨Q, hQ⟩, hq.2, rfl⟩⟩)
     · exact ⟨⟨x, hx⟩, .inr ⟨hs, rfl⟩⟩
   choose f hf using next
   let x : Nat → { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 } := fun n ↦ Nat.rec ⟨(T, st), hn⟩ (fun _ ↦ f) n
@@ -332,7 +332,7 @@ private theorem OnEach.grow (h : OnEach R T st) (hT : Trail b T st) : OnEach (fu
   induction h with
   | done h => exact fun h1 h2 ↦ .done ⟨⟨h2, h1⟩, h⟩
   | step mid hs _ ih =>
-    exact fun ⟨r, h1⟩ h2 ↦ .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (all_meet hs) fun q hq ↦ ih q hq.1 ⟨r ++ [q], by rw [h1, List.append_assoc]⟩ (h2.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
+    exact fun ⟨r, h1⟩ h2 ↦ .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hs)) fun q hq ↦ ih q hq.1 ⟨r ++ [q], by rw [h1, List.append_assoc]⟩ (h2.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
 
 /-- **A callee in a chain for each trace.** `h`: each execution from the call `a` comes to a return, or it has met the states of a list `S` with `Way`, in their order. `hr`: from each return the chain goes on. `hs`: the list `S` is an end. -/
 theorem CanEach.call {Ret : MachineState → Prop} {Way : List MachineState → Prop} (h : ∀ t, Trace t → t 0 = a → ∃ k, Ret (t k) ∨ ∃ S, Visits t 0 S k ∧ Way S)

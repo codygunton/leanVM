@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.OnEach
-public import ProverX64V3Clmul.Runtime.TraceExists
+public import ProverX64V3Clmul.Runtime.TraceBack
 public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 import ProverAsm.Heavy
 

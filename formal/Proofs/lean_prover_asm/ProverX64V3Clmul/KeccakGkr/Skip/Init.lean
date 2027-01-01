@@ -69,9 +69,9 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
   have hrbx1 : reg st1.data .rbx = W := (hsv1.1 .rbx rfl).trans hrbx
   have hWM1 : Mapped st1.data.dmem W 38400 := fun i hi ↦
     hsv1.2 _ (hW _ (inRange_add (by decide) hi)).1 (hWM i hi)
-  rcases ha with ⟨h0, -⟩ | ⟨hne, hh, hl⟩
+  rcases ha with ⟨h0, -, href⟩ | ⟨hne, hh, hl⟩
   · -- A null block: `handle_error`.
-    exact (skipStop_of hs hpc1' h0 ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h0 h)).mono
+    exact (skipStop_of hs hpc1' h0 href ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h0 h)).mono
       fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2)).mono fun _ h ↦ .inl h
   set buf := reg st1.data .rax with hbufDef
   have h12800 : (reg st.data .rdi).toNat = 12800 := by rw [hrdi]; rfl

@@ -27,7 +27,7 @@ open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdCall ProverAsm.Witness.ColdLib ProverAsm.Witness.LibHost ProverAsm.Witness.CallInput
 open ProverAsm.Runtime (WordAt)
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (BackFrom Trace exists_trace)
+open ProverX64V3Clmul.DispKit (BackFrom Trace trace_exists)
 
 /-! ## No end, on each host -/
 
@@ -231,7 +231,7 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm⟩ := written_call 1 0 0 0 0
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 8)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 8)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
   have h1 : r 1 = after m := trace_step hr h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
@@ -312,7 +312,7 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
     · exact ⟨0, h⟩
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm⟩ := written_call 3 v 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 7)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 7)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
@@ -420,7 +420,7 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   have t2 := placed_get hs (j := 2) rfl
   have hl : Kraken.label! "syscall" = Host.addrOf s := hs.label (j := 0) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 319)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 319)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
   have map : ∀ {A : Nat}, A + 8 ≤ 0x40001000 → Mapped m.dmem (BitVec.ofNat 64 A) 8 := fun h i hi ↦ by
@@ -457,7 +457,7 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
     rw [FirstCall.dX_get, ite_eq_right (by decide)] at h
     rw [hm]
     exact Option.isNone_iff_eq_none.2 (Option.not_isSome_iff_eq_none.1 fun hx ↦ absurd (hx.symm.trans h) (by decide))
-  have tail : ∀ b, 6 ≤ b → r b = ⟨m6, Host.addrOf (s + 2)⟩ := fun b hb ↦ (hr.stays stuck b hb).trans h6
+  have tail : ∀ b, 6 ≤ b → r b = ⟨m6, Host.addrOf (s + 2)⟩ := fun b hb ↦ (hr.stays_from stuck b hb).trans h6
   have all : ∀ {P : Nat → Prop}, P 0 → P 1 → P 2 → P 3 → P 4 → P 5 → (∀ b, 6 ≤ b → P b) → ∀ b, P b := fun h0 h1 h2 h3 h4 h5 h6 b ↦ by
     obtain rfl | rfl | rfl | rfl | rfl | rfl | h : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 ∨ b = 5 ∨ 6 ≤ b := by omega
     exacts [h0, h1, h2, h3, h4, h5, h6 b h]
@@ -491,7 +491,7 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
   have d5 := placed_get hk (j := 15) rfl
   obtain ⟨ex, hex, n0, hn⟩ := short_result
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm⟩ := written_call 3 0 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 14)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 14)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl

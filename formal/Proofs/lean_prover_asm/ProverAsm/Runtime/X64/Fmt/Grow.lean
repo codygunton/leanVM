@@ -123,11 +123,11 @@ def MalP [Host] (rt : Runtime) (σ0 : RtState) (b : SBuf) (m0 : MachineData) (_ 
     (d : MachineData) : Prop :=
   d.df = false ∧ b.cap = 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ RtIn rt σ0 m0 b.In σ0 d.dmem ∧ HoleKept m0 d
 
-/-- After the allocator: RAX (ghost 20) null, or the new block. -/
+/-- After the allocator: RAX (ghost 20) null, with the cause, or the new block. -/
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ HoleKept m0 d ∧
-    (g 20 = 0 ∨ g 20 ≠ 0 ∧ ∃ σ1, Grown rt σ0 L b m0 (g 20) (reg m0 .rcx).toNat σ1 d.dmem)
+    (g 20 = 0 ∧ Host.refuses ∨ g 20 ≠ 0 ∧ ∃ σ1, Grown rt σ0 L b m0 (g 20) (reg m0 .rcx).toNat σ1 d.dmem)
 
 /-- The function's return, its contract's. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
@@ -283,7 +283,7 @@ theorem post_done (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {i : Nat} {g 
     (hm : Match ((mid i 0 [(.rax, .var 20)]).envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((mid i 0 [(.rax, .var 20)]).envAt k g st.data)))
     (hok : exitOk 48 (mid i 0 [(.rax, .var 20)]).toCut Sy (.var 16) [(1, 0, 24)] = true)
-    (hw : ((∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.lit 1, t)) ∧
+    (hw : (g 20 = 0 ∧ (∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.lit 1, t)) ∧
       ∀ t < 8, findWrite 1 (8 + t) Sy.mem = some (.lit 1, t)) ∨ (g 20 ≠ 0 ∧
       (∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.lit 0, t)) ∧
         ∀ t < 8, findWrite 1 (8 + t) Sy.mem = some (.var 20, t))) : Done rt S σ0 L b m0 st' := by
@@ -294,14 +294,14 @@ theorem post_done (hF : 48 ≤ S) (hpre : GrowPre rt S σ0 L b m0) {i : Nat} {g 
   obtain ⟨h1, h2, h3, h4⟩ := exitR hpre.rt hF hA.toAt2 rfl rfl hm hpc hok (n := 24)
     (show ([(0, 0, 48)] ++ [(1, 0, 24)] : List (Nat × Nat × Nat)).all _ = true by decide +kernel)
   refine ⟨h1, h2, hm.df.trans hdf, h3, h4, ?_⟩
-  rcases hw with hw | ⟨h20, hw0, hw8⟩
+  rcases hw with ⟨h20, hw⟩ | ⟨h20, hw0, hw8⟩
   · have h := wordAt_at hm (reg1 hA.toAt2 rfl) (off := 0) (v := .lit 1) (by decide) hw.1
     rw [BitVec.add_zero] at h
-    exact .inl ⟨h, fun _ ↦ wordAt_at hm (reg1 hA.toAt2 rfl) (off := 8) (v := .lit 1) (by decide) hw.2⟩
+    exact .inl ⟨h, fun _ ↦ ⟨wordAt_at hm (reg1 hA.toAt2 rfl) (off := 8) (v := .lit 1) (by decide) hw.2, (hc.resolve_right fun h ↦ h.1 h20).2⟩⟩
   · have w0 := wordAt_at hm (reg1 hA.toAt2 rfl) (off := 0) (v := .lit 0) (by decide) hw0
     have w8 := wordAt_at hm (reg1 hA.toAt2 rfl) (off := 8) (v := .var 20) (by decide) hw8
     rw [BitVec.add_zero] at w0
-    obtain ⟨σ1, hG⟩ := (hc.resolve_left h20).2
+    obtain ⟨σ1, hG⟩ := (hc.resolve_left fun h ↦ h20 h.1).2
     have hgot : ∀ r ∈ [1], ∀ q n, ((mid i 0 [(.rax, .var 20)]).regions g)[r]? = some (q, n) → GotApart q n := by
       intro r hr q n hq
       rw [List.mem_singleton] at hr
@@ -410,9 +410,9 @@ theorem entry_step {tr : Steps} [TakesV tr]
     · -- its result
       obtain ⟨⟨σ1, hcase, hhk⟩, hdf2⟩ := hq
       refine ⟨hdf2, hn, (HoleKept.of_sameOutside hso fun p h ↦ mapped_of_not_out (hlim p h).1).trans hhk, ?_⟩
-      show reg d2 .rax = 0 ∨ reg d2 .rax ≠ 0 ∧ _
-      rcases hcase with ⟨h0, -⟩ | ⟨h0, hpost, hH, -, hby, hlv⟩
-      · exact .inl h0
+      show reg d2 .rax = 0 ∧ _ ∨ reg d2 .rax ≠ 0 ∧ _
+      rcases hcase with ⟨h0, -, -, hr⟩ | ⟨h0, hpost, hH, -, hby, hlv⟩
+      · exact .inl ⟨h0, hr⟩
       rw [hrsi] at hH hby hlv
       rw [hrdi] at hH hby hlv hpost
       have hown : ∀ p, σ1.own p → σ0.own p ∨ Unm m0 p ∨ b.In p := fun p hp ↦
@@ -476,9 +476,9 @@ theorem mal_step {tr : Steps} [TakesV tr]
     · obtain ⟨⟨σ1, hpost, hcase, hhk⟩, hdf2⟩ := hq
       refine ⟨hdf2, hn, (hh0.trans (HoleKept.of_sameOutside hso fun p h ↦
         kept_out (fun _ h ↦ h) hA.kept (hlim p h).1)).trans hhk, ?_⟩
-      show reg d2 .rax = 0 ∨ reg d2 .rax ≠ 0 ∧ _
-      rcases hcase with ⟨h0, -⟩ | ⟨h0, hH, -, hlv⟩
-      · exact .inl h0
+      show reg d2 .rax = 0 ∧ _ ∨ reg d2 .rax ≠ 0 ∧ _
+      rcases hcase with ⟨h0, -, hr⟩ | ⟨h0, hH, -, hlv⟩
+      · exact .inl ⟨h0, hr⟩
       rw [hrdi] at hH hlv
       refine .inr ⟨h0, σ1, ⟨⟨hpost.rtAt, hpost.threads⟩, fun p hp ↦ ?_⟩, ?_, ?_, fun p hp ↦ ?_⟩
       · rcases hpost.2.2.2.2.1 p hp with h | h | h
@@ -506,17 +506,22 @@ theorem post_step {tr : Steps} [TakesV tr]
     simp only [SBool.eval, Bool.not_eq_true'] at h
     rw [← hv]
     exact of_decide_eq_false (cZero_spec h).symm
+  have he : ∀ {env : Env}, env.vars 20 = g 20 →
+      (SBool.not (cZero (.var 20))).eval env = false → g 20 = 0 := fun hv h ↦ by
+    simp only [SBool.eval, Bool.not_eq_false'] at h
+    rw [← hv]
+    exact of_decide_eq_true (cZero_spec h).symm
   rcases hA with hA | hA
   · refine walkV hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel)
         (.inr ⟨hne rfl hc.1, by decide +kernel, by decide +kernel⟩))
-    · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl ⟨by decide +kernel, by decide +kernel⟩))
+    · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl ⟨he rfl hc.1, by decide +kernel, by decide +kernel⟩))
   · refine walkV hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel)
         (.inr ⟨hne rfl hc.1, by decide +kernel, by decide +kernel⟩))
-    · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl ⟨by decide +kernel, by decide +kernel⟩))
+    · exact .done _ (post_done hF hpre hA hm hpc (by decide +kernel) (.inl ⟨he rfl hc.1, by decide +kernel, by decide +kernel⟩))
 
 /-- **`finish_growB7_` meets its contract**, given the allocator's with 48 bytes less of stack. -/
 theorem grow_spec {tr : Steps} [TakesV tr]

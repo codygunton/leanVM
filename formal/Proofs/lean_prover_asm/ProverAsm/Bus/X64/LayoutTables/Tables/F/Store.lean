@@ -122,7 +122,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {c iA retA : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
-    (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
+    (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), true) :: c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
     (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA buf labs) = true)
@@ -139,7 +139,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl (hA.p.1.resolve_right fun h => h.1 ((zero_test (.var j) hc.1).mp rfl)).2.2)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0

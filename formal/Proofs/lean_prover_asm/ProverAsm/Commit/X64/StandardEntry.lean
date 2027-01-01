@@ -222,10 +222,10 @@ theorem e2_mem_frame : e2.out.mem.all (fun w => w.r == 0 && w.off + w.n ≤ 6640
 /-- The stop at `raw_vec::handle_error` with the alignment `8`. -/
 theorem stop_alloc {F : Prop} (hF : F) {st : MachineState} {env : Env}
     (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error")
-    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) : F ∧ FailStop st :=
+    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) (href : Host.refuses) : F ∧ FailStop st :=
   ⟨hF, hpc, by
     rw [show reg st.data .rdi = BitVec.ofNat 64 8 from hdi]
-    decide⟩
+    decide, href⟩
 
 /-- **A call of `malloc`**: the run goes on from the return, where a null answer has its reason `G`, or from the call's stops `Stp`. -/
 theorem malloc_then {rt rt' : Runtime} {G Stp R : MachineState → Prop} {Sm n : Nat} {σ : RtState} {env : Env} {next : Int64}

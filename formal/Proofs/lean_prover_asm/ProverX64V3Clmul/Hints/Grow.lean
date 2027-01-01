@@ -214,7 +214,7 @@ theorem grow_one_run (hC : C.OkW) {k kf : Nat} (hp : NativeRustcX64.Placed Prove
 theorem grow_one_spec {rt : Runtime} (hC : (seqCfg rt).OkW) {k kf : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k) (hpf : NativeRustcX64.Placed code kf) {S Sr : Nat}
     (hSb : rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn (seqCfg rt) ProverX64V3Clmul.Runtime.AllocAbort S :=
-  grow_one_run hC hp hpf (fun _ ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_raw) hSb hS
+  grow_one_run hC hp hpf (fun _ h hr ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_raw h hr.1 hr.2) hSb hS
 
 end
 

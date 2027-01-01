@@ -335,7 +335,7 @@ theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   rw [hrdi, show (BitVec.ofNat 64 544).toNat = 544 from rfl] at hal
   obtain ⟨hs2, hcase⟩ := world_malloc hpre hSr hk01 hW1 hSp1 hrsp hal hdf2
   rcases hcase with h0 | ⟨hp0, hal16, hW2, hSp2⟩
-  · exact .inl ⟨by rw [g65]; exact h0.1, rfl, h0.2⟩
+  · exact .inl ⟨by rw [g65]; exact h0, rfl, hal.cause h0⟩
   refine .inr ⟨by rw [g65]; exact hp0, by rw [g65]; exact hal16 4 (by decide) (by decide), t, h, kk, kb, m, c,
     T, cx, a, ks, σ', xs, got_congr hG fun j h1 h2 => hg j (by omega), by rw [g65]; exact hW2, ?_,
     by rw [g65]; exact hSp2, hAr, hPS, by rw [hg 30 (by decide)]; exact h30,

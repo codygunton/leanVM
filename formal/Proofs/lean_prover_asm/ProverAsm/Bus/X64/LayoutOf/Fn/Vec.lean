@@ -51,7 +51,7 @@ theorem resTo_alloc {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ru
   fun σ h m ⟨h1, h2, h3⟩ ↦ (reserve_alloc_relabel id (by rwa [map_relabel_id])
     (ProverAsm.Runtime.X64.FinishGrow.fgSpecQ_of_fgSpec (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre
       (S := Sr + 80) (Nat.le_refl _)) (Nat.dvd_refl 8)) rfl (by omega) hn (by decide) σ h m h1 h2 h3).mono
-    fun _ hs ↦ hs.imp_right fun ⟨h4, h5⟩ ↦ .inr ⟨h4, h5⟩
+    fun _ hs ↦ hs.imp_right fun ⟨h4, h5, hr⟩ ↦ ⟨.inr ⟨h4, h5⟩, hr⟩
 
 variable {z : Pm} {k nb Sc : Nat} {wr : List Nat} {σ : RtState} {A B : Cut2}
   {bl bl' : (Nat → BitVec 64) → List Blk} {P P' : (Nat → BitVec 64) → DataMem → Prop} {g : Nat → BitVec 64}

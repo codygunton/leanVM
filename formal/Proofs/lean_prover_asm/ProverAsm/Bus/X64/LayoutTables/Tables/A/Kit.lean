@@ -472,7 +472,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   unfold AMal AFacts Stage
   simp only [hj st2.data, hpad st2.data]
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · exact .inl ⟨h0, hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
+  · exact .inl ⟨h0, ⟨hdf2, hP', σ', s, hrt2, by rw [hl2.1]; exact hperm, hnb2, hat2⟩, hl2.2⟩
   · refine .inr ⟨h0, fun h8 => hal8 3 (by decide) h8, hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
     · rw [hl2]
       simp only [List.append_assoc, List.cons_append] at hperm ⊢

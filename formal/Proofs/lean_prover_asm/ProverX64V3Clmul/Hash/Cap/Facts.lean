@@ -87,7 +87,7 @@ def Ppm [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ BkOk (reg m0 .rdx).toNat (g 20).toNat ∧
     SzOk (reg m0 .rsi).toNat (g 20).toNat ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
-    ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
+    ((g 21 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 21 ≠ 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (nbN (reg m0 .rsi).toNat (g 20).toNat) ∧
         MallocAligned (nbN (reg m0 .rsi).toNat (g 20).toNat) (g 21) ∧
         σ1.live = (g 21, nbN (reg m0 .rsi).toNat (g 20).toNat) :: σ0.live))

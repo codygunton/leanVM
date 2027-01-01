@@ -52,7 +52,7 @@ def PFrv [Host] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np 
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 24).toNat = lenOf st ∧ g 26 = np ∧ (g 27).toNat = st.cut ∧
     (g 28).toNat = st.numLeaves ∧ st.finish.isSome ∧ (∃ f nf, fp = some (f, nf)) ∧
-    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ Full ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 23 ≠ 0 ∧ σ1.live = (g 23, 32 * lenOf st) :: σ0.live.erase (np, 32 * lenOf st) ∧
         BytesAt d.dmem (g 23) (bytesOf m0.dmem np (32 * lenOf st)) ∧ NoWrap (g 23) (32 * lenOf st) ∧
         (g 23).toNat % 16 = 0 ∧

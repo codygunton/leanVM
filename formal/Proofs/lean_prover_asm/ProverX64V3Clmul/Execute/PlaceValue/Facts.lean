@@ -75,7 +75,7 @@ def Post [Host] (c : Call) (m' : MachineData) : Prop :=
     HoleKept c.m0 m'
 
 /-- **The process ends at `raw_vec::handle_error`**, with a layout's alignment in RDI. -/
-def Aborts [Host] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0
+def Aborts [Host] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0 ∧ Host.refuses
 
 /-- The return `PlaceValueSpec` asks for, or an allocation failure. -/
 def Q [Host] (c : Call) (st : MachineState) : Prop :=
@@ -89,7 +89,7 @@ variable [Host]
 /-- After the first `malloc`. -/
 structure Pa (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
-  rt : ∃ σ', (g 30 = 0 ∧ RtNow c σ' [] d) ∨ (g 30 ≠ 0 ∧ RtNow c σ' [(g 30, c.blk)] d)
+  rt : ∃ σ', (g 30 = 0 ∧ RtNow c σ' [] d ∧ Host.refuses) ∨ (g 30 ≠ 0 ∧ RtNow c σ' [(g 30, c.blk)] d)
 
 /-- At `memcpy`'s call. -/
 structure Pc (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -110,7 +110,7 @@ structure Pb (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   a0 : g 30 ≠ 0
   fills : Fills c g
   spl : Spl c (g 30) d
-  rt : ∃ σ', (g 31 = 0 ∧ RtNow c σ' [(g 30, c.blk)] d) ∨
+  rt : ∃ σ', (g 31 = 0 ∧ RtNow c σ' [(g 30, c.blk)] d ∧ Host.refuses) ∨
     (g 31 ≠ 0 ∧ RtNow c σ' [(g 31, c.blk), (g 30, c.blk)] d)
 
 /-- Past the null test. -/
@@ -327,8 +327,8 @@ variable [Host]
 
 /-- **A call of `handle_error`**: an allocation failure. -/
 theorem handle_alloc {c : Call} (hE : c.E.Ok) {E : Env} {k : Nat} {st' : MachineState} {i : Nat}
-    (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) (hr : reg st'.data .rdi ≠ 0) : c.E.Stp st' ∧ Aborts st' :=
-  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩ (.inr ⟨hpc.1, hr⟩), hpc.1, hr⟩
+    (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) (hr : reg st'.data .rdi ≠ 0) (href : Host.refuses) : c.E.Stp st' ∧ Aborts st' :=
+  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩ (.inr ⟨hpc.1, hr⟩), hpc.1, hr, href⟩
 
 end
 

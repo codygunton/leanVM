@@ -74,7 +74,7 @@ def Win (c : Call A) (g : Nat → BitVec 64) (w : Nat) (blk o : BitVec 64) : Pro
 structure Pa (c : Call A) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base c g d
   pos : 0 < c.nn
-  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, c.blk)] d)
+  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d ∧ Host.refuses) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, c.blk)] d)
 
 /-- `A`'s vector loop at byte offset `x` (ghost 27). -/
 structure Pv (c : Call A) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -99,7 +99,7 @@ structure Pb (c : Call A) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base c g d
   pos : 0 < c.nn
   a0 : g 21 ≠ 0
-  rt : ∃ σ', (g 35 = 0 ∧ RtNow c σ' [(g 21, c.blk)] d) ∨
+  rt : ∃ σ', (g 35 = 0 ∧ RtNow c σ' [(g 21, c.blk)] d ∧ Host.refuses) ∨
     (g 35 ≠ 0 ∧ RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] d)
 
 /-- `B`'s vector loop at entry `i` (ghost 36). -/
