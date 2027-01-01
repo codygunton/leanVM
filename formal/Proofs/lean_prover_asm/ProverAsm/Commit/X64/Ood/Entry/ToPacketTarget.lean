@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `build_to_packet` is the run of `cpu::prove_execution` from 2656 to 3748 in the nested form of C5.08: the commitment's start (3267), the first call of `transform`
 (3567) and its return (3568), the commitment's end (3673), the state with the root in the transcript (3677), the calls of `sample_vec` and of `mle_eval_par` with their
-returns, and 3748. Each stop on the way is a named stop of one of four stages for the run from a state `s0` that the run comes from:
+returns, and 3748. Each stop on the way is a named stop of the stage of its part, for the run from the start of that part:
 
 - the growth of the proof in the transcript's start (`transcriptStage`);
 - the commitment (`commitStage`);
@@ -36,7 +36,7 @@ open ProverAsm.Statement.TranscriptTier (rootObserved)
 section
 variable [Host]
 
-/-- **The run from 3267 to 3748 with its cuts.** `commit` is the state at 3267, `n` the log-size of the committed stack, `N` the stops. -/
+/-- **The run from 3267 to 3748 with its cuts.** `commit` is the state at 3267, `n` the log-size of the committed stack, `Gc` the stage of the commitment, and `Eo root` the ends after 3673, where the state is `root`. At 3748 the words of `keptWords` are as at 3267, and RBP is the one at 1696. -/
 def PacketRun (Gc : Stage) (Eo : MachineState → MachineState → Prop) (k kc : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (msg : List K) (sponge : Sponge) (proof : List UInt8) (pv : ProverAsm.Statement.TranscriptTier.VecHdr) (n : Nat) (commit : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun transform => StageStop Gc commit transform ∨
@@ -207,7 +207,7 @@ theorem commit_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks 
   · exact .inl (hEo _ _ (Tied.named hs h4))
   exact .inr ⟨d1, d2, rooted_to_packet (N := Eo ⟨m1, Host.addrOf (k + 3673)⟩) (hEo _) hp hkv hpx hpr hkh hmal hrea (by omega) (by omega) (by omega) hlen (fun n hn => hn ▸ hmle) h e d1 d2 d3 d4 h4⟩
 
-/-- **From the build's end to the packet**, the stops named. The run may come from an earlier state `s0`. -/
+/-- **From the build's end to the packet**, the stops named. -/
 theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} (hEo : ∀ root s, StageStop (oodCallStage kh kv M) root s → Eo root s)
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced commitCode) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)

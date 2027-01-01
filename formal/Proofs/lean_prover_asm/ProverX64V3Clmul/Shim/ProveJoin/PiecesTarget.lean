@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 - `b`: the entry's state, the runtime, the stack; `tb`, `off`: the thread's block of thread-local storage and the place of `SCRATCH` in it; `M`, `t`: what an earlier call keeps;
 - `Sw`, `S`, `Sc`: the stacks of a worker, of `execute_once`'s callees and of the walk;
-- `cd`, `ka`, `kR`, `ko`, `kr`, `ke`: the places of `prove_execution`, `__rust_alloc`, the claim of `witness::run`'s dispatch, `execute_once`, `segments::run` and the memory walk; `kn` to `kh`: those of `CommitPlaces`. -/
+- `cd`, `ka`, `kR`, `ko`, `kr`, `ke`: the places of `prove_execution`, `__rust_alloc`, the claim of `witness::run`'s dispatch, `execute_once`, `segments::run` and the memory walk; `kn` to `kh`: those of `CommitPlaces`; `kl`: that of `layout_of`. -/
 structure PacketCall where
   b : ProverX64V3Clmul.Shim.Ctx
   x : ProverAsm.Statement.Input
@@ -57,6 +57,7 @@ structure PacketCall where
   kc : Nat
   kv : Nat
   kh : Nat
+  kl : Nat
 
 section
 variable [Host]
@@ -74,6 +75,7 @@ structure PacketCall.Legal (c : PacketCall) : Prop where
   run : Placed SegmentsRun.code c.kr
   walk : Placed ExecuteMem.code c.ke
   commit : CommitPlaces c.kn c.ks c.kf c.kg c.kc c.kv c.kh
+  layout : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code c.kl
   link : ProveLink
   secs : ∃ (szs : Sizes) (secs : List (FlatSec Instr ConstExpr)) (sp sq sv : FlatSec Instr ConstExpr), LayoutSecs szs secs sp sq sv
   execLink : ExecLink

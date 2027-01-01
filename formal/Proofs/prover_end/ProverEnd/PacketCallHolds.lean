@@ -43,6 +43,7 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
   obtain ⟨Rp, hRp⟩ := replay_of_execute _ ex he
   have hc := PlacedCode.runCode h.list h.more h.execution
   obtain ⟨ka, hka⟩ := hc.alloc
+  obtain ⟨kl, hkl⟩ := hc.layout.code
   obtain ⟨_, _, kR, _, _, _, _, _, _, _, _, hb, -⟩ := hc.build
   have hC := CommitCode.of_placed hc.commit
   obtain ⟨kn, hkn⟩ := hC.builderNew
@@ -54,7 +55,7 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
   obtain ⟨kc, hkc⟩ := (ProverAsm.Commit.X64.Absorb.AbsorbCode.of_placed (hc.commit.mono (List.subset_append_left _ _))).onceClosure
   obtain ⟨r, hT, hT0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
   obtain ⟨e, hrnd⟩ := hrandom r hT
-  refine ⟨{ b, x := wInput, ex, Rp, W, R := _, tb := _, off := _, M, t, Sw, S, Sc, cd := ke, ka, kR, ko := k, kr := ks, ke := kw, kn, ks := kt, kf, kg, kc, kv, kh }, {
+  refine ⟨{ b, x := wInput, ex, Rp, W, R := _, tb := _, off := _, M, t, Sw, S, Sc, cd := ke, ka, kR, ko := k, kr := ks, ke := kw, kn, ks := kt, kf, kg, kc, kv, kh, kl }, {
     listed := h.list
     more := h.more
     shim := hk
@@ -65,6 +66,7 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
     run := h.segments
     walk := h.walk
     commit := ⟨hkn, hkt, hkf, hkg, hkc, hkv, hkh⟩
+    layout := hkl
     link := { h.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
     secs := h.secs
     execLink := h.exec
