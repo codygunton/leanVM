@@ -6,6 +6,8 @@ import ProverAsm.Heavy
 
 The two statements are C1.05's and C1.06's (`EvalTarget.lean`) for the sizes that the code's assertions take and few threads: the run's stop is
 named (`StageStop`), and no other stop entry is an end.
+
+**Who gives the two premises on the sizes** at the real call of `mle_eval_par`, in `ood_sample`: see `entry_ood` (`OodTarget.lean`).
 -/
 
 namespace Deployment.C1.Target

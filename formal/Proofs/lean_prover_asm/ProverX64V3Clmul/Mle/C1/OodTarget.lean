@@ -95,7 +95,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood
 open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec AddRootPost AddRootPre addRootStack rootObserved duplexStack DuplexSpec)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
-open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack evalParCalls)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
@@ -104,8 +104,15 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 The row says: "Joins the root and sampling code to the MLE call from the assumed commitment boundary. The same committed table and the sampled point
 reach the evaluator. This does not establish the boundary in a real run."
 
-The statement covers this. The run can also end at a stop entry (`AtStop`). The contract C1.07 asks more, which is not here: the state after the
-commitment in a real run, and a return that is not a stop. -/
+The statement covers this. The run can also stop, as `StopIf` says: for a short proof, few threads and sizes that `mle_eval_par`'s assertions take
+(`ParFits`), at a named stop of `rootStage`. That is after an allocation of `evalParCalls` failed in `mle_eval_par`, or at a failed allocation inside
+`add_root`, `sample_vec` or the transcript's reserve; for these three the call that failed is not named. The premise on `add_root` is C3.05's
+(`add_root_stop_placed`). The contract C1.07 asks more, which is not here: the state after the commitment in a real run.
+
+**Who gives the condition** at the real call: `ParFits` follows from `parFits_of` with `CommitSizes.logGe` (the layout's stack has at least `2 ^ 16`
+words; `commitSizes_of_build` gives `CommitSizes` from the build). `FewThreads` is a fact about the machine: the system reports fewer than
+`2 ^ 56` processors (`ProcessorsFew`, a premise), and `POOL`'s setup takes `T` from `TOPOLOGY`. The length of the proof is a premise here: no
+theorem gives it. -/
 def entry_ood : Prop :=
   ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
     {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat} {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat},
@@ -118,7 +125,10 @@ def entry_ood : Prop :=
     Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd → Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj → ∀ {S0 Sr : Nat}
     {tb : BitVec 64} {off : Nat}, rt.budget ≤ S0 → MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt S0 → FreeSpec rt S0 →
     TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" → DrainSpec rt (claimStack S0) cell off → closedStack S0 ≤ Sr → duplexStack + frameSize ≤ Sr →
-    Sr + 8 ≤ S → sc.tbs 0 = tb → sc.off = off → AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S →
+    Sr + 8 ≤ S → sc.tbs 0 = tb → sc.off = off →
+    (∀ σ, SpecOrAllocIf (proof.length < 2 ^ 61) (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym)
+      (AddRootPre rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))
+      (AddRootPost rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))) → addRootStack Sx + 8 ≤ S →
     CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 → OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 →
     CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
@@ -126,7 +136,9 @@ def entry_ood : Prop :=
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
       OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
-      AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
+      StopIf (rootStage (failStage (evalParCalls km ke kp kf)))
+        (proof.length + 32 < 2 ^ 61 ∧ FewThreads T ∧ ProverAsm.Contract.Commit.MleEvalPar.ParFits msg.length (proveCommitLoc.logN m0))
+        ⟨m1, Host.addrOf (k + 3673)⟩ s) ⟨m1, Host.addrOf (k + 3673)⟩
 
 theorem entry_ood_eq : Deployment.C1.Target.entry_ood = type_of% @ProverAsm.Commit.X64.Ood.Entry.entry_ood := rfl
 

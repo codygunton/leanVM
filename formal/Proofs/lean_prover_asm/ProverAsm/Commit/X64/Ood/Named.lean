@@ -11,6 +11,7 @@ import ProverAsm.Heavy
 `oodStage G`: the stage of `ood_sample` in `cpu::prove_execution` (3677 to 3748). Its own code makes no allocation. Its callees are `sample_vec`,
 `mle_eval_par` with the stage `G` of its own calls that fail, and the transcript's `do_reserve_and_handle`. For `sample_vec` and the reserve
 the stage names the callee that the run stops in, at a failed allocation (`AllocStop`), not the call that failed (`SubSite.place`).
+`rootStage G` has `add_root` before them: the stage from 3673, of `entry_ood`.
 
 `ood_runNamed`: the run from 3677 to 3748, or a stop of this stage (`StopIf`). `duplex` has no stop.
 -/
@@ -18,7 +19,7 @@ the stage names the callee that the run stops in, at a failed allocation (`Alloc
 namespace ProverAsm.Commit.X64.Ood
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.TranscriptTier (duplexStack DuplexSpec reserveSym sampleVecSym)
+open ProverAsm.Statement.TranscriptTier (duplexStack DuplexSpec reserveSym sampleVecSym addRootSym)
 open ProverAsm.Runtime.X64.ReserveFs (ReserveGrowSpec)
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
@@ -30,6 +31,12 @@ open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack closed_budget evalParC
 @[expose] public def oodStage [Host] (G : Stage) : Stage where
   libs := []
   subs := [SubSite.place sampleVecSym AllocStop, SubSite.stage mleEvalParLabel G, SubSite.place reserveSym AllocStop]
+
+/-- **The stage from the commitment's end (3673) to `ood_sample`'s (3748)**: `add_root`, whose stop is a failed allocation inside it, and then
+`ood_sample`'s callees. -/
+@[expose] public def rootStage [Host] (G : Stage) : Stage where
+  libs := []
+  subs := SubSite.place addRootSym AllocStop :: (oodStage G).subs
 
 public section
 

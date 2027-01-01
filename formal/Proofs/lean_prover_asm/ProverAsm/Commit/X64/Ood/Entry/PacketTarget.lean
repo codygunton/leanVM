@@ -22,6 +22,11 @@ to the transcript (`AtOodHeld`). The run reaches 3748, or stops as `StopIf` says
 (`ParFits`), at a failed allocation, a stop of `oodStage G`. `G` is the stage of `mle_eval_par`'s contract: for the placed code it is the list of
 its allocations that may fail (`evalParCalls`). Inside `sample_vec` and the transcript's reserve the stage names the callee, not the call.
 
+**Who gives the condition** at the real call: `ParFits` follows from `parFits_of` with `CommitSizes.logGe` (the layout's stack has at least `2 ^ 16`
+words; `commitSizes_of_build` gives `CommitSizes` from the build). `FewThreads` is a fact about the machine: the system reports fewer than
+`2 ^ 56` processors (`ProcessorsFew`, a premise), and `POOL`'s setup takes `T` from `TOPOLOGY`. The length of the proof is a premise here: no
+theorem gives it.
+
 At 3748 `OodStop` holds: the claim at offset zero with its point in a new block, the proof with one more scalar, and the `ProverData` with its live
 blocks. The committed message has its words at its address, and the 168 bytes of the `ProverData` at 2720 are copied to 2192. The premises are the placed
 code, the contracts of the callees, and the facts at 3267 and at 3677. -/
