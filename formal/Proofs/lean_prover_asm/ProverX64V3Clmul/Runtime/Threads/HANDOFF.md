@@ -1153,6 +1153,62 @@ named premises until their walks track reads, the start's from the start line).
    `drain` writes `WorkerOwn`, so `site_keeps`' `hCo`/`hCr` become layout: `KC`/`SW` apart from `WorkerOwn` and
    from `Ro`.
 
+The joint induction and `hret`/`hA`/`hB`/`hDr`/`h0F` are done in the twenty-ninth part (below).
+
+## Step 2, twenty-ninth part (worker `ThreadPool28`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merge**: a-thstart `d26389a5c3` (`b4d640a901`; `StartBox`/`StartClosure` `dpMapped`/`dpNoWrap`, `StartAt.atShim`).
+  Fork main was already in; `Pool/` needed no change.
+- **The table carries a fact per move; `site_keeps`' step split out** (`592cd6e9ec`):
+  - `feet_starts`, `pool_feet`, `pool_feet_at` carry `Ex j m` beside `FootAt` (`FeetBelow`: the footprints and `Ex`
+    below a move, the premises' induction hypothesis). `hA` gives `Ex` in the phases with their own rely, `hEo` out
+    of them; `hB` sees the mover's. A start in `In'` is handled by `hA`.
+  - `ctrUp_feet` (the counter's bound and bytes mapped, from the movers' footprints and `XOn`), `site_keep_step` (one
+    thread's rely at one move, **taking `CtrUp … (m + 1)` as a premise**), `wrS_ctr`, `site_rely_at` (the step at the
+    site's `WrS`/`RdS`; it derives `CtrUp` itself from the footprints below and the mover's).
+- **One induction: `site_feet`** (`a26789538d`, new `Pool/SiteFeet.lean`): `pool_feet_at` at a site's pieces within
+  the horizon `m < b` (no worker at a stop entry before `b`, `hNS`). Named by equations: `Dw` (`WrD` in `drain`,
+  `WrE` after it), `W0` (`Wo0` or thread 0's `Dw`), the reads `Rt`/`R0` (`RdAt` in `drain`, `RoW`/`Ro0` out of it),
+  `Ex` (in `drain`: `drain`'s own footprint and `XOn`), the site's `Wo`/`Ro` (thread 0's `Wo0`/`Ro0`, a worker's
+  `WorkerOwn`/`RoW`). `hcv`: the table and `Ex` give the site's `WrS`/`RdS` at a move of the window. Derived:
+  `hA` (`entry_rd`/`rd_foot` in `drain`; `hAq` in `Q`), `hB` (`site_rely_at`; `hBq`), `hDr` (`entry_rd` with the rely
+  from the footprints below `M`; `drainW`/`drainX` by `keep_of_safeRd`), `hdr` (from `hent`), `hret` (`ret_foot`),
+  `h0F` (`h0o`), `hEo`. Concludes the table with `Ex`, `CtrUp r ctr a b`, each thread's `SafeRd` up to every
+  `M ≤ b`, and `Q`'s rely. What `site_dispatch` asked of the threads out of `drain` (`hC`) now comes from the table.
+- **The words `drain` keeps, from the layout** (`c5c6373a9f`): `WorkerWords` (a worker's stack, thread-local block,
+  `Thread`'s count), `words_in` (the loop frame's words, `CURRENT`, the count are its own, by `ParkFeet`'s
+  `ParkLayAt`), `words_not_own` (off its claims' stack, `Own`, by `aCura`/`aCount`); the library's never by
+  `ParkFeet` (`hOA`, `hcown`). `site_feet` asks `hXsp` (a worker's `drain` entered at RSP `sp - 8`), `hS200`, `hOwnS`
+  (its claims' stack in its stack), `hcw`/`hWw` (the counter and the claims' bytes off `WorkerWords`).
+  **Clean cutover**: `site_keeps`, `site_dispatch`, `drain_of_window`, `drainW_of_window`, `repl_worker_drain_disp`,
+  `SiteC.lean` (`worker_hC`, `workers_hC`, `site_hC`), `workers_hoff`, `ReplSite`'s `fword_*` removed.
+- **`site_apart`** (`6111a7c053`): `site_feet`'s `hCo`, `hCr`, `hCc` from the layout (thread 0's as `site0_apart`'s,
+  a worker's `WorkerOwn`/`RoW` apart from the others' `KR`, the claims' bytes, the counter, the others' stacks).
+- **`WPos.ret` remembers its `drain`** (`100814a3b8`): `RetFrom` (entered at `n` from the loop, first ended at `e`, no
+  step since), set by `ready_drain`, kept while the worker does not step, passed through `WLater` to `pool_feet`'s
+  `hret`; `ret_foot` takes the buffer at `e`. So `site_feet` needs no exit premise: only `hent`.
+
+**`site_feet`'s named premises left (the site's, replicate's first):**
+- `hent`: a worker at `drain`'s entry (`AtDrain`) at `n' < b` is a thread of the dispatch (`D j`), entering there
+  (`n j = n'`) with that data (`X j`). With `D`/`n`/`X` chosen canonically (the workers that enter `drain` before `b`,
+  their first entry) it needs: no worker enters `drain` twice before `b` and none before the opening (the
+  generation: after its exit a worker spins on the generation, which changes only at the next opening; at `S0` no
+  worker is in `drain`). From `PoolAt`/`GenSite`, the joins' balance. [INFERENCE] 200–400 lines, `Pool/Joins.lean`.
+- `E` (`SiteEntry` per thread of the dispatch at its entry: the site's layout at `X j`, `relyR` at the entry),
+  `hbuf` (its buffer at the entry: a worker's loop frame, `DrainHyp.drain`'s `BufIn`), `ha`, `hrunK`.
+- thread 0: `hAq` = `site0_q`, `hBq` = `site0_rely` (their premises: `DRAIN-ENDS.md` item 7), `h0o` (thread 0 out of
+  `drain` and `Q`: the opening code 95–108 before `s`, `h0C`, not walked), `Wo0`/`Ro0`.
+- the layout: `hl` (`DispLay`), `hXsp`, `hS200`, `hOwnS`, `hcw`, `hWw`, `site_apart`'s premises, `hB0`, `hBc`, `hDw`,
+  `h0S` … `hDU` (instantiated at `Dw`/`W0`), `hPA`, `hPF0`; `hc0`/`hm0` (`ctr_window_start`), `hJs`, `hroom`
+  (`repl_room`), `sh`/`hrun` at replicate: `repl_shape (repl_cell (E j hD).hs)`, `hoff _ (repl_cell (E j hD).hs)`.
+- the pool's (unchanged from `pool_feet_at`): `hPS0`, `hS`, the reads `hRs`/`hRw`/`hrd`/`hXR`, `hmX`, …
+
+**Next, in Main's order:** `hent` (above); then the rest of replicate's items 7–12 (`DRAIN-ENDS.md` §1) against
+`site_feet`: 7 (thread 0: `site0_q`'s premises, `h0o`), 8 (the workers' `E`, `StartOff`, `RefusedOff`, `hrd`), 9
+(`GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`), 10–11, 12 (`DrainEnds` from `site_feet`'s conclusion at `b`
+thread 0's first `out`), then POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
@@ -2083,23 +2139,10 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - **The row**: `boxApartB` now also checks that neither the box nor the regions wrap (`boxApartR`, `boxOthersR`);
     `RealRun/C12_09StartOf.lean` `boxApart_of` shows the check gives `StartBoxApart`, so the row's `StartBoxApart` is
     `holds` (both workers).
-  - **Stage 16 → 17** (second commit, `Start/Stage15.lean` `adv_at67`): `clos_run` (now with DF) by `fr_upto`
-    (`KeptIn.a`, guard `Inv := True`), then `call68_image` (now a run of `CodePc` steps whose post keeps the frame
-    mapped) by `frun_upto` (now for any frame `b`/`len` and any kept set `Kp`), to `StartAt.atShim` (stage 17, the shim
-    placed at `ks`, RSP `sp - 80`, RDI `dp`; `startStages` 18). `adv_at67` takes `Placed Closure0Closure1Shim.code ks`
-    (internal premise of `start_safe`, as the stub's). `Stage9.lean`: `factsC_call`/`factsC_frame` (the facts but the
-    box; `facts_call`/`facts_frame` add it).
-  - **The closure's data mapped** (Main: internal premises): `StartBox` and `StartClosure` gain `dpMapped : Mapped d
-    dp 56` and `dpNoWrap : NoWrap dp 56`; the row checks both at the entry (`StartBox.dpMapped`, `StartBox.dpNoWrap`).
-    `shHead_run` now also gives DF.
-  - **Left, in order:** (2) the shim: `adv_atShim` with `shHead_run` (fb = `sp - 248`, 16-aligned since
-    `(sp - 80) % 16 = 8`; reads `dp`'s 56 bytes, `StartKept`, `dpMapped`/`dpNoWrap`), by `frun_upto` with the
-    frame `(sp - 248, 176)`; `shHead_run` must first also give the copied words at `fb + 64` (the vector's capacity
-    and length `0`, the hooks `0`, and at `fb + 96`/`fb + 104` the pool and `num`, which `shLoop_run` loads), as leaf
-    facts of the walk; then a stage at the hooks' call (23); (3) the 90 path (`lazy_init`, `lazy_run`, the call at 93
-    by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13: `plt_stub` and a `lcall_upto` for their
-    frame), the loop head (TLS at 11), `initialize`, `Once::call`, `start_safe` (premises `Placed tlsStubCode ks`,
-    `Placed Closure0Closure1Shim.code ks`), `#print axioms`, `once_mem`, `once_buf`.
+  - **Left, in order:** (2) `clos_run` (67 → 68) with `KeptIn.a`, `call68_run`, the shim; (3) the 90 path
+    (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13:
+    `plt_stub` + `lcall_upto`-like for their frame), the loop head (TLS at 11), `initialize`, `Once::call`,
+    `start_safe` (premise `Placed tlsStubCode ks`), `#print axioms`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
