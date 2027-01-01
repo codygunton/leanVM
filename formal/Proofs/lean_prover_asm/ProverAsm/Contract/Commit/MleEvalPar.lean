@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.NullFrom
 
 /-!
 # `mle_eval_par`'s machine-code contract
@@ -143,18 +144,11 @@ def MleEvalSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat
     SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
 
-/-- **`mle_eval`'s contract with its stops told apart**: for few threads and a whole table a stop is a failed
-allocation. -/
-def MleEvalSpecAlloc [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
-    Prop :=
+/-- **`mle_eval`'s contract with its stops named** in the stage `G`, for few threads and a whole table. -/
+def MleEvalSpecNamed [Host] (G : Stage) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrAllocIf (FewThreads T ∧ table.length = 2 ^ point.length) (Kraken.label! mleEvalLabel)
-      (MleEvalPre rt S σ T pool wp cell sc table point)
-      (MleEvalParPost rt S σ T pool wp cell sc table point)
-
-theorem MleEvalSpecAlloc.spec [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
-    (h : MleEvalSpecAlloc rt S cell tb off) : MleEvalSpec rt S cell tb off :=
-  fun σ T pool wp sc table point h1 h2 ↦ (h σ T pool wp sc table point h1 h2).orStop
+    SpecNamed G (FewThreads T ∧ table.length = 2 ^ point.length) (Kraken.label! mleEvalLabel)
+      (MleEvalPre rt S σ T pool wp cell sc table point) (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 /-- **`mle_eval`'s contract** on a pool of `T` threads, for a table of `len` words and a point of `n` coordinates: it returns as its contract
 says, or stops as `Stp` says. -/
@@ -175,6 +169,12 @@ def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : 
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
+
+/-- **`mle_eval_par`'s contract with its stops named** in the stage `G`, for few threads and sizes that the assertions take (`ParFits`). -/
+def MleEvalParSpecNamed [Host] (G : Stage) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
+    SpecNamed G (FewThreads T ∧ ParFits table.length point.length) (Kraken.label! mleEvalParLabel)
+      (MleEvalParPre rt S σ T pool wp cell sc table point) (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 /-- **`mle_eval_par`'s contract with its stops told apart**: for few threads and sizes that the assertions take
 (`ParFits`) a stop is a failed allocation. -/

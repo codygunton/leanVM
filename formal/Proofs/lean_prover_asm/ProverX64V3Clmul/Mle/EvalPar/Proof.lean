@@ -23,8 +23,8 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.MleEval (LivePos livePos_of_liveMapped)
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpecAlloc FillTabIn)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc PackedEqIn)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabIn)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqIn)
 open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 

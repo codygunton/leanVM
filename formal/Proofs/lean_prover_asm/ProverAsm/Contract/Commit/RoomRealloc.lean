@@ -113,6 +113,11 @@ theorem PosixMemalignTo.via {Stp : MachineState → Prop} {align n : Nat} (h : P
     PosixMemalignVia rt rt' (fun _ ↦ Full) Stp S align n := fun σ m hm ↦
   (h σ m hm).mono fun _ ⟨p1, p2, ⟨p3, p4⟩, p5⟩ ↦ .inl ⟨p1, p2, ⟨p3, fun h ↦ p4 (.inl h)⟩, p5⟩
 
+theorem AllocsVia.mono {G : Kraken.Label → MachineState → Prop} {Stp Stp' : MachineState → Prop} (h : AllocsVia rt G Stp S)
+    (hs : ∀ st, Stp st → Stp' st) : AllocsVia rt G Stp' S :=
+  ⟨fun n hn σ m hm ↦ (h.malloc n hn σ m hm).mono fun _ ↦ Or.imp_right (hs _),
+    fun align n σ m hm ↦ (h.memalign align n σ m hm).mono fun _ ↦ Or.imp_right (hs _)⟩
+
 /-- The C library's contracts, which tell nothing of a failure. -/
 theorem AllocsVia.any {Stp : MachineState → Prop} (hm : MallocSpec rt S) (hp : PosixMemalignSpec rt S) :
     AllocsVia rt (fun _ _ ↦ True) Stp S :=

@@ -36,7 +36,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt load_eq_wordOf' load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree wordAt_of_find addr_ofNat_add)
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpecAlloc FillTabIn Born
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabIn Born
   gotApart_byte)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add Mapped.sub eq_add_of_inRange apart_of_out
   inRange_add)

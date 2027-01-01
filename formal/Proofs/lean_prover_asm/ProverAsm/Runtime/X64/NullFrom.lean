@@ -77,6 +77,31 @@ theorem FailNames.stage {calls : List (Label × Int64)} {Stp : MachineState → 
     FailNames (FailedFrom s0) Stp calls := fun _ hc r _ hpc ⟨c, h1, h2, h3, h4⟩ hr hs ↦
   hS _ (.lib (List.mem_map_of_mem hc) hs ⟨c, r, hpc ▸ h1, h2, hpc, h3, h4, trivial, hr⟩)
 
+/-- **The run's stop from `s0`**: where `c` holds, a named stop of the stage `G`; elsewhere any stop entry. `c` is a condition on the call's
+sizes, such as those that the code asserts. -/
+@[expose] def StopIf (G : Stage) (c : Prop) (s0 st : MachineState) : Prop := (c ∧ StageStop G s0 st) ∨ (¬ c ∧ AtStop st)
+
+theorem StopIf.named {G : Stage} {c : Prop} {st : MachineState} (h : StopIf G c s0 st) (hc : c) : StageStop G s0 st :=
+  h.elim And.right fun h ↦ absurd hc h.1
+
+/-- **A contract with its stops named** (`StopIf`, from the call's entry). -/
+@[expose] def SpecNamed (G : Stage) (c : Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ StopIf G c ⟨m, entry⟩ st) ⟨m, entry⟩
+
+/-- **The stops of a run from `s0` in `calls`, or where `c` fails, or off the runs from `s0`**: the run takes the last one away. -/
+theorem StopIf.of_run {c : Prop} {calls : List (Label × Int64)} {P : MachineState → Prop}
+    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ (StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st)) s0) :
+    Eventually (step1 Host.exe) (fun st ↦ P st ∨ StopIf (failStage calls) c s0 st) s0 :=
+  (eventually_reaches h).mono fun _ ⟨h, hr⟩ ↦ h.imp_right fun h ↦ h.resolve_right fun h ↦ h hr
+
+/-- `FailNames` for a run whose stops are those of `StopIf`, where `c` holds or the proof does not ask. -/
+theorem FailNames.stopIf {c : Prop} {calls : List (Label × Int64)} :
+    FailNames (FailedFrom s0) (fun st ↦ StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st) calls := fun _ hc r st hpc hG hr hs ↦ by
+  by_cases h : c
+  · exact FailNames.stage (Stp := fun st ↦ StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st) (fun _ h' ↦ .inl (.inl ⟨h, h'⟩)) _ hc r st hpc hG hr hs
+  · exact .inl (.inr ⟨h, hs.atStop⟩)
+
 /-- **From an allocation's return `r` to the end**: a run that may end at `raw_vec::handle_error` only when the call failed (`C`), and a name for
 that end. -/
 theorem alloc_then {C : Prop} {P : MachineState → Prop} {r : MachineState}

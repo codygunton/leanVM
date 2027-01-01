@@ -29,7 +29,7 @@ namespace ProverX64V3Clmul.Mle
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.Room
-open ProverX64V3Clmul.Mle.FillTab (Disp FillTabPre FillTabPost FillTabSpecAlloc)
+open ProverX64V3Clmul.Mle.FillTab (Disp FillTabPre FillTabPost)
 
 @[expose] public section
 
@@ -50,14 +50,6 @@ end
 public section
 
 variable [Host] {rt rt' : Runtime} {Sc : Nat} {X : Disp}
-
-theorem FillTab.FillTabSpecAlloc.toIn (h : FillTabSpecAlloc rt Sc X) (r : List E) :
-    FillTab.FillTabIn (AllocStopIf (FewThreads X.T)) rt Sc X r :=
-  fun S σ lines m hm ↦ h S σ lines r m hm
-
-theorem PackedEq.PackedEqSpecAlloc.toIn (h : PackedEq.PackedEqSpecAlloc rt Sc X) (r : List E) :
-    PackedEq.PackedEqIn (AllocStopIf (FewThreads X.T)) rt rt Sc X r :=
-  fun S σ lines D m hm ↦ h S σ lines D r m hm
 
 theorem FillTab.FillTabIn.mono {Stp Stp' : MachineState → Prop} {r : List E} (h : FillTab.FillTabIn Stp rt Sc X r)
     (hS : ∀ st, Stp st → Stp' st) : FillTab.FillTabIn Stp' rt Sc X r :=

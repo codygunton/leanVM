@@ -36,7 +36,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.Commit
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp FillTabSpec FillTabIn mleDisp fill_specIn)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqSpecAlloc PackedEqIn packed_eq_specIn)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqIn packed_eq_specIn)
 open ProverAsm.Contract.Commit.Room (MallocVia AllocsVia Weaker mallocTo_of)
 open ProverX64V3Clmul.Mle.FoldLadder (fold_ladder_spec)
 open ProverX64V3Clmul.Mle.MleEval (evalStack mleEval_specIn)
@@ -151,40 +151,6 @@ theorem mleEvalPar_in_libc {G : Label → MachineState → Prop} {Stp : MachineS
     (Nat.le_trans hfit h0t) h24 (Nat.le_refl _) (ProverX64V3Clmul.Pool.MleEvalPar.mleDrain_of hpt hpr hdr (Nat.le_trans hfit h0t) h24 (Nat.le_refl _))
     (Nat.le_refl _) hS h160 hbad hfew (hNam.sub fun _ ↦ List.mem_append_left _)
 
-/-- **`packed_eq`'s contract with its stops told apart**, for a dispatch of the thread that `__tls_get_addr`'s contract
-names. -/
-theorem packedEq_alloc_libc {kp kf kd kj : Nat}
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
-    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {X : Disp}
-    (htb : X.tb = tb) (hcell : X.cell = cell) (hoff : X.off = off) :
-    PackedEqSpecAlloc rt (calleeStack S0) X := by
-  obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
-  exact fun S σ lines D r ↦ packedEq_in_libc (G := fun _ _ ↦ True) (Stp := AllocStopIf (FewThreads X.T)) hpp hpf hpd hpj hfit (.any (hmal.up h0c) (hpma.up h0c))
-    hfree htls hplt hdr htb hcell hoff (fun _ _ _ _ _ _ _ h ↦ h.alloc.to_if) (fun h _ hs ↦ .dead hs h) r S σ lines D
-
-/-- **`mle_eval`'s contract with its stops told apart** (`MleEvalSpecAlloc`), from the placed code of the functions
-it runs and the contracts of the library and of `drain` that they use. -/
-theorem mleEval_alloc_libc {ke kp kl kf kd kj : Nat}
-    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
-    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
-    (hS : evalStack (calleeStack S0) ≤ S) : MleEvalSpecAlloc rt S cell tb off := by
-  obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
-  exact fun σ T pool wp sc table point htb hoff ↦ mleEval_in_libc (G := fun _ _ ↦ True) (Stp := AllocStopIf (FewThreads T ∧ table.length = 2 ^ point.length))
-    hpe hpp hpl hpf hpd hpj hfit (.any (hmal.up h0c) (hpma.up h0c)) hfree htls hplt hdr hS (fun _ _ _ _ _ _ _ h ↦ h.alloc.to_if)
-    (fun h _ hs ↦ .dead hs fun hc ↦ h hc.1) (fun h _ hs ↦ .dead hs fun hc ↦ h hc.2) σ pool wp sc table point htb hoff rfl rfl
-
 /-- **`mle_eval_par`'s contract with its stops told apart** (`MleEvalParSpecAlloc`), from the placed code of the
 functions it runs (itself, the rows' trampoline and row evaluation, `mle_eval`, `packed_eq`, `fold_ladder`,
 `fill_eq_table` with its trampoline, `fill_eq_doubling`) and the runtime's contracts they use: `malloc`,
@@ -222,74 +188,9 @@ theorem fillTab_spec_libc {kf kd kj : Nat}
     (fun _ hn ↦ (mallocTo_of (hmal.up (closed_budget S0).2.2.2.1) hn).via) hfree htls hplt hdr htb hcell hoff
     (fun _ _ _ _ _ _ _ h ↦ h.atStop) (fun _ _ h ↦ h) r S σ lines
 
-/-- **`packed_eq`'s contract**, from `packedEq_alloc_libc`. -/
-theorem packedEq_spec_libc {kp kf kd kj : Nat}
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
-    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {X : Disp}
-    (htb : X.tb = tb) (hcell : X.cell = cell) (hoff : X.off = off) :
-    PackedEqSpec rt (calleeStack S0) X :=
-  (packedEq_alloc_libc hpp hpf hpd hpj hfit hmal hpma hfree htls hplt hdr htb hcell hoff).spec
-
-/-- **`mle_eval`'s contract**, from `mleEval_alloc_libc`. -/
-theorem mleEval_spec_libc {ke kp kl kf kd kj : Nat}
-    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
-    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
-    (hS : evalStack (calleeStack S0) ≤ S) : MleEvalSpec rt S cell tb off :=
-  (mleEval_alloc_libc hpe hpp hpl hpf hpd hpj hfit hmal hpma hfree htls hplt hdr hS).spec
-
-/-- **`mle_eval_par`'s contract**, from `mleEvalPar_alloc_libc`. -/
-theorem mleEvalPar_spec_libc {km kt kr ke kp kl kf kd kj : Nat}
-    (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
-    (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
-    (hpr : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr)
-    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
-    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
-    (hS : closedStack S0 ≤ S) : MleEvalParSpec rt S cell tb off :=
-  (mleEvalPar_alloc_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hpma hfree htls hplt hdr hS).spec
-
-/-- `mle_eval_par`'s contract from the end statements' bundle (`RuntimeContracts`): `mleEvalPar_spec_libc`, with the
-workers' stack `Sw` holding a claim. -/
-theorem mleEvalPar_spec_placed {km kt kr ke kp kl kf kd kj : Nat}
-    (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
-    (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
-    (hpr : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr)
-    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hrt : RuntimeContracts rt S0 Sw tb cell off) (hSw : claimStack S0 ≤ Sw) {S : Nat}
-    (hS : closedStack S0 ≤ S) : MleEvalParSpec rt S cell tb off := by
-  obtain ⟨-, -, h0d, -⟩ := closed_budget S0
-  obtain ⟨hfit, -, -, -, -, -, hmal, -, -, hpma, hfree, -, htls, hplt, -⟩ := hrt.1
-  exact mleEvalPar_spec_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit.1 hmal hpma hfree htls hplt (hrt.2.1 _ h0d hSw) hS
-
 end
 
-#guard_axioms ProverX64V3Clmul.Mle.EvalPar.packedEq_spec_libc
 #guard_axioms ProverX64V3Clmul.Mle.EvalPar.fillTab_spec_libc
-#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEval_spec_libc
-#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_spec_libc
-#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_spec_placed
+#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_alloc_libc
 
 end ProverX64V3Clmul.Mle.EvalPar

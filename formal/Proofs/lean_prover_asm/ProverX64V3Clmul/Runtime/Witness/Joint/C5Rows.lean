@@ -32,7 +32,7 @@ open ProverAsm.Commit.X64.Keep
 open ProverAsm.Commit.X64.Absorb (CodePlaced absorbStack)
 open ProverAsm.Statement.TranscriptTier (addRootStack duplexStack DuplexSpec ReserveSpec)
 open ProverAsm.Contract.Commit.Room (Weaker NewSpecAt)
-open ProverAsm.Contract.Commit.MleEvalPar (MleEvalParSpec)
+open ProverAsm.Contract.Commit.MleEvalPar (MleEvalParSpecNamed)
 open ProverAsm.Transcript.X64Tier.SampleVec (CallSpec)
 open ProverAsm.Witness.TwoState (sT mC mPost spongeZ)
 
@@ -70,11 +70,11 @@ theorem reserve_joint : ReserveSpec (wrt 64) 65528 := by
   exact ProverAsm.Runtime.X64.ReserveFs.reserve_fs_spec hg hh h.malloc h.realloc (by decide)
 
 /-- `mle_eval_par`'s contract for the same stack. -/
-theorem mleEvalPar_joint : MleEvalParSpec (wrt 64) 65528 WarmProve.cellW (scJ.tbs 0) scJ.off := by
+theorem mleEvalPar_joint : ∃ G, MleEvalParSpecNamed G (wrt 64) 65528 WarmProve.cellW (scJ.tbs 0) scJ.off := by
   obtain ⟨_, _, _, _, _, _, _, _, _, h⟩ := mle_premises
   rw [show scJ.tbs 0 = EntryProve.tbP from WarmProve.tb_eq.symm]
-  exact ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_spec_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc
-    h.memalign h.free h.tls h.plt h.drain (by rw [(ProverX64V3Clmul.Mle.EvalPar.closed_budget 64).2.2.2.2.2.2.2]; decide)
+  exact ⟨_, ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_named_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc
+    h.memalign h.free h.tls h.plt h.drain (by rw [(ProverX64V3Clmul.Mle.EvalPar.closed_budget 64).2.2.2.2.2.2.2]; decide)⟩
 
 /-! ## C5.06 -/
 
@@ -124,20 +124,22 @@ theorem atOodHeld_joint : ∃ m0 m, CommitPre (wrt 64) 65536 sT 2 Two.pE Two.wE 
   · exact hs.1.elim
 
 /-- **The premises of `OodPacketAt3748` hold together.** -/
-theorem c507_premises : ∃ (k : Nat) (m0 m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ 65528 + 8 ≤ 65536 ∧
-    duplexStack + 8 ≤ 65536 ∧ CallSpec (wrt 64) 65528 ∧ MleEvalParSpec (wrt 64) 65528 WarmProve.cellW (scJ.tbs 0) scJ.off ∧ DuplexSpec ∧
+theorem c507_premises : ∃ (k : Nat) (G : Stage) (m0 m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ 65528 + 8 ≤ 65536 ∧
+    duplexStack + 8 ≤ 65536 ∧ CallSpec (wrt 64) 65528 ∧ MleEvalParSpecNamed G (wrt 64) 65528 WarmProve.cellW (scJ.tbs 0) scJ.off ∧ DuplexSpec ∧
     ReserveSpec (wrt 64) 65528 ∧
     CommitPre (wrt 64) 65536 sT 2 Two.pE Two.wE WarmProve.cellW scJ proveCommitLoc (Commit.zs 1024) m0 ∧
     OodEntry 65536 sT 2 Two.pE Two.wE WarmProve.cellW scJ (Commit.zs 1024) spongeZ [] ⟨0, 0⟩ 0 m0 ∧
     AtOodHeld (wrt 64) 65536 sT 2 Two.pE Two.wE WarmProve.cellW scJ (Commit.zs 1024) spongeZ [] ⟨0, 0⟩ m0 m := by
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
   obtain ⟨m0, m, h1, h2, h3⟩ := atOodHeld_joint
-  exact ⟨k, m0, m, hk, by decide, by decide, sampleVec_joint, mleEvalPar_joint, duplex_joint, reserve_joint, h1, h2, h3⟩
+  obtain ⟨G, hG⟩ := mleEvalPar_joint
+  exact ⟨k, G, m0, m, hk, by decide, by decide, sampleVec_joint, hG, duplex_joint, reserve_joint, h1, h2, h3⟩
 
 /-- So `OodPacketAt3748` speaks of a run on this host. -/
-example : ∃ k m, Eventually (step1 Host.exe) (fun s => AtStop s ∨ s.pc = Host.addrOf (k + 3748)) ⟨m, Host.addrOf (k + 3677)⟩ := by
-  obtain ⟨k, m0, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := c507_premises
-  exact ⟨k, m, (Deployment.C5.Target.OodPacketAt3748_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ m0 m k h1 h2 h3 h4 h5 h6 h7 h8 h9 h10).mono fun _ h => h.imp_right And.left⟩
+example : ∃ k G c m, Eventually (step1 Host.exe) (fun s => StopIf (ProverAsm.Commit.X64.Ood.oodStage G) c ⟨m, Host.addrOf (k + 3677)⟩ s ∨
+    s.pc = Host.addrOf (k + 3748)) ⟨m, Host.addrOf (k + 3677)⟩ := by
+  obtain ⟨k, G, m0, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := c507_premises
+  exact ⟨k, G, _, m, (Deployment.C5.Target.OodPacketAt3748_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ m0 m k G h1 h2 h3 h4 h5 h6 h7 h8 h9 h10).mono fun _ h => h.imp_right And.left⟩
 
 /-! ## C5.04 -/
 

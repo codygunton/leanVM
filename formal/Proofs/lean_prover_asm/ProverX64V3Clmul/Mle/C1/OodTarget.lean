@@ -1,9 +1,9 @@
 import ProverAsm.Commit.X64.Ood.Entry.Producer
-import ProverAsm.Commit.X64.Ood.Placed
+import ProverAsm.Commit.X64.Ood.Named
 import ProverAsm.Heavy
 
 /-!
-# C1.07: the statements of `ood_entry`, `ood_spec_libc` and `entry_ood`, written out
+# C1.07: the statements of `ood_entry`, `ood_named_libc` and `entry_ood`, written out
 
 Each `def` has the landed statement with its arguments in the text. It is that statement by definition (`…_eq`), so the landed theorem
 proves it (`…_holds`).
@@ -45,16 +45,19 @@ end
 section
 
 open ProverAsm ProverAsm.Commit ProverAsm.Commit.X64 ProverAsm.Commit.X64.Ood
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (duplexStack)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
-open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack closed_budget mleEvalPar_alloc_libc)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack evalParCalls)
+open ProverAsm.Contract.Commit.MleEvalPar (ParFits)
 
-/-- **C1.07, the sampling: 3677 to 3748.** The text was not fixed in advance: it repeats the landed statement.
+/-- **C1.07, the sampling: 3677 to 3748.**
 
 The row says: "From OodPre, the loaded instructions sample the point, derive the MLE arguments and append the result, or reach a stop entry."
 
-The statement covers this. -/
+The statement covers this, and says where a stop is (`StopIf`, `oodStage`): for few threads and sizes that `mle_eval_par`'s assertions take
+(`ParFits`), in `mle_eval_par` after an allocation of `evalParCalls` failed, or inside `sample_vec` (at a failed allocation) or the transcript's
+reserve (at a stop entry). For these two the call that failed is not named. -/
 def ood_spec_libc : Prop :=
   ∀ [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv → Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx →
@@ -66,11 +69,16 @@ def ood_spec_libc : Prop :=
     Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj → ∀ {rt : Runtime} {S0 S Sr : Nat} {tb cell : BitVec 64} {off : Nat}, rt.budget ≤ S0 →
     MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt S0 → FreeSpec rt S0 → TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" →
     DrainSpec rt (claimStack S0) cell off → closedStack S0 ≤ Sr → duplexStack + frameSize ≤ Sr → Sr + 8 ≤ S →
-    OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc
+    ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
+      ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+          OodPost rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m st.data) ∨
+          StopIf (oodStage (failStage (evalParCalls km ke kp kf))) (FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m))
+            ⟨m, Host.addrOf (k + 3677)⟩ st) ⟨m, Host.addrOf (k + 3677)⟩
 
-theorem ood_spec_libc_eq : Deployment.C1.Target.ood_spec_libc = type_of% @ProverAsm.Commit.X64.Ood.ood_spec_libc := rfl
+theorem ood_spec_libc_eq : Deployment.C1.Target.ood_spec_libc = type_of% @ProverAsm.Commit.X64.Ood.ood_named_libc := rfl
 
-theorem ood_spec_libc_holds : Deployment.C1.Target.ood_spec_libc := @ProverAsm.Commit.X64.Ood.ood_spec_libc
+theorem ood_spec_libc_holds : Deployment.C1.Target.ood_spec_libc := @ProverAsm.Commit.X64.Ood.ood_named_libc
 
 end
 
