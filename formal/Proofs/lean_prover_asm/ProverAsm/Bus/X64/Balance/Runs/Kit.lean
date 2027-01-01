@@ -63,6 +63,10 @@ structure Here [Host] (k : Nat) (c : Call) (g : Nat → BitVec 64) (A : Cut2) (s
 def edgeTo (A B : Cut2) (n : Nat) (lf : Leaf) : Bool :=
   lf.stop == .at B.i && (B.regs.all fun p ↦ lf.S.reg p.1 == some p.2 && pureS n p.2) && B.words.all fun w ↦ hasWord A lf.S 0 w.off w.v && pureS n w.v
 
+/-- The same where RAX has the value `v`, and the template `B` says of it only that it is the variable `n`. -/
+def edgeWith (A B : Cut2) (n : Nat) (v : Sym) (lf : Leaf) : Bool :=
+  lf.stop == .at B.i && lf.S.reg .rax == some v && (B.regs.all fun p ↦ (decide (p.1 = .rax) && p.2 == .var n) || (lf.S.reg p.1 == some p.2 && pureS n p.2)) && B.words.all fun w ↦ hasWord A lf.S 0 w.off w.v && pureS n w.v
+
 /-- The leaf `lf` of a walk from `A` calls `l` and will return to the template `B`, with RAX the variable `n`, if the call writes only the ranges `L` of the frame: each other register of `B` is one that the call keeps or
 RSP, and has the symbol that `B` says, and so has each word. -/
 def callTo (A B : Cut2) (n : Nat) (l : Label) (L : List (Nat × Nat)) (lf : Leaf) : Bool :=
@@ -187,6 +191,26 @@ theorem Here.edge (hA : OneRegion A 2456 na) (hB : OneRegion B 2456 nb) (hg : g 
     refine leaf_fr hA hg hl ?_
     rwa [Nat.sub_add_cancel h6]
 
+/-- **The same with a value that is new in `B`**, in RAX. -/
+theorem Here.edgeWith {v : Sym} (hA : OneRegion A 2456 na) (hB : OneRegion B 2456 nb) (hg : g 17 = rspOf c.m0 - BitVec.ofNat 64 (2456 + 8)) (hn : 17 < n)
+    (hl : lf.Holds (A.envAt k g st.data) k st') (h : edgeWith A B n v lf = true) : Here k c (put g n (v.eval (A.envAt k g st.data))) B st' := by
+  simp only [CutState.edgeWith, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true] at h
+  obtain ⟨⟨⟨h1, h0⟩, h2⟩, h3⟩ := h
+  have hg' : ∀ i < n, put g n (v.eval (A.envAt k g st.data)) i = g i := fun i hi ↦ put_lt hi
+  refine ⟨?_, fun p hp ↦ ?_, fun w hw ↦ ?_⟩
+  · have := hl.2.2
+    rw [h1] at this
+    exact this
+  · rcases h2 p hp with ⟨h4, h5⟩ | ⟨h4, h5⟩
+    · rw [h4, h5]
+      exact (leaf_reg hl h0).trans put_same.symm
+    · exact (leaf_reg hl h4).trans (pure_same hA hB hg hn hg' h5).symm
+  · obtain ⟨h4, h5⟩ := h3 w hw
+    rw [pure_same hA hB hg hn hg' h5]
+    obtain ⟨-, -, h6⟩ := hB.words w hw
+    refine leaf_fr hA hg hl ?_
+    rwa [Nat.sub_add_cancel h6]
+
 /-- **The template after a call** that keeps the registers that it must and the frame but the ranges `L`. -/
 theorem Here.ret {l : Label} {L : List (Nat × Nat)} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} (hA : OneRegion A 2456 na) (hB : OneRegion B 2456 nb)
     (hg : g 17 = rspOf c.m0 - BitVec.ofNat 64 (2456 + 8)) (hn : 17 < n)
@@ -232,6 +256,11 @@ theorem Body.leaf {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List
   · rw [h3 q hq]
     exact hn
 
+/-- What is off the stack stays at such a leaf: the `ProverState` and the held blocks. -/
+theorem Body.same_off {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {d : DataMem} (hE : AtEntry c) (hb : Body c σ' lines own δ m)
+    (h : ∀ q, ¬ scratchRet c.m0 c.S q → d.get? q = m.dmem.get? q) : OwnSame ((balancePs c.m0, 288) :: own) m.dmem d :=
+  ownSame_off h fun _ hx _ hq ↦ (List.mem_cons.mp hx).elim (fun e hs ↦ hE.home.stk_blocks hs ⟨_, List.mem_cons_self, e ▸ hq⟩) fun hx ↦ hb.call.own_stk hE.home hx hq
+
 /-- **A call of `__rust_alloc`** at a leaf of a walk from the template `A`, which returns to the template `B` with the answer as the variable `n`: a refusal, whose exit is a named stop, or a new held block. -/
 theorem rust_alloc_step {Sr len i : Nat} {s0 st1 : MachineState} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {lim : List (Nat × Nat × Nat)} {v : Sym}
     {R : MachineState → Prop} (hj : ∃ calls, leafJobAllocs calls) (hal : RustAllocSpec c.rt Sr) (hE : AtEntry c) (hSr : Sr + (2456 + 8) ≤ c.S) (hb : Body c σ' lines own 0 st.data) (hA : OneRegion A 2456 64) (hB : OneRegion B 2456 64)
@@ -262,8 +291,7 @@ theorem rust_alloc_step {Sr len i : Nat} {s0 st1 : MachineState} {σ' : RtState}
   obtain ⟨q1, q2, q3, q4⟩ := alloc_back hE.home hE.args hb1.call (by decide) hSr hA2 hdf hsp
   have hbody : ∃ own', Body c σ'' lines own' 0 st2.data := q4.elim (fun q ↦ ⟨_, q.2, hh⟩) fun q ↦ ⟨_, q.2.2.2, hh⟩
   obtain ⟨own', hb2⟩ := hbody
-  have hsame : OwnSame ((balancePs c.m0, 288) :: own) st.data.dmem st1.data.dmem := ownSame_off hx1 fun x hx q hq ↦ (List.mem_cons.mp hx).elim
-    (fun e hs ↦ hE.home.stk_blocks hs ⟨_, List.mem_cons_self, e ▸ hq⟩) fun hx ↦ hb.call.own_stk hE.home hx hq
+  have hsame := hb.same_off hE hx1
   refine cont σ'' st2 (Here.ret hA hB hg hn hl h p1 q3 q1 hb2) ((hf1.trans q1).mono ?_) (hsame.trans q2) p5 (q4.imp (fun ⟨r1, r2⟩ ↦ ⟨r1, ⟨r2, hh⟩, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, ?_, r3, r4, hh⟩)
   · rw [List.append_nil]
     refine List.all_eq_true.mpr fun r hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, ?_⟩))
