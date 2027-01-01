@@ -15,7 +15,7 @@ allocation's address. `NamesAllocs F` says that `F` has none of the second kind,
 **The heap blocks that a frame holds** are a list `own` of pairs (address, bytes): live, pairwise apart, off the call's stack (`OwnOk`). `Held` and `VecHeld` say that an object's bytes are in one of them.
 -/
 
-namespace ProverAsm.Contract.Cut
+namespace ProverAsm.Contract.Prove.Cut
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
 
@@ -119,4 +119,4 @@ theorem vecHeld_unique {own own' : List (BitVec 64 × Nat)} {xs ys : List E} (h 
 
 end
 
-end ProverAsm.Contract.Cut
+end ProverAsm.Contract.Prove.Cut
