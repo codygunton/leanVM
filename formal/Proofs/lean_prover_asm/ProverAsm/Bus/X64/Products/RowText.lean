@@ -54,10 +54,10 @@ structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   inTask : WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   hole : HoleKept m0 m
   mem : SameOutside m0.dmem m.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions W p
-  own : OwnOk S m0 σ' own
   kept : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions freed q) m0.dmem m.dmem
   old : ∀ b ∈ own, b ∈ σ.live → b ∈ freed ∨ b ∈ sc.blocks T
   offLines : ∀ b ∈ own, b ∉ ({ sc with lines := lines } : Scratches).blocks T
+  own : OwnOk S m0 σ' own
 
 /-- **The function returned to its caller**: the registers it keeps; the runtime and the pool, which lost no block but those of `freed`; what may have changed; the result's blocks `own`. What was data memory still is, but for
 the runtime's and the freed blocks (`kept`). No block of the result is one that the caller keeps (`old`), and none is a worker's scratch line. A block that the function does not free is not excluded. -/
@@ -71,9 +71,9 @@ structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   inTask : WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   hole : HoleKept m0 st.data
   mem : SameOutside m0.dmem st.data.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions W p
-  own : OwnOk S m0 σ' own
   kept : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions freed q) m0.dmem st.data.dmem
   old : ∀ b ∈ own, b ∈ σ.live → b ∈ freed ∨ b ∈ sc.blocks T
+  own : OwnOk S m0 σ' own
 
 /-- The registers that the function pushes, below the return address at `RSP`, and RBP their frame pointer. -/
 def rbpSlots (m0 : MachineData) : List (Reg64 × BitVec 64) :=
