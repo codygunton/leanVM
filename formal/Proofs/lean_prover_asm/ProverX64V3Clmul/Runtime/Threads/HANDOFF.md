@@ -1576,7 +1576,20 @@ dispatch theorem as a function of that state, with the window theorem giving the
 re-derives `PoolThere` at a `Late` change). Also `hroom` (no bound on `y.tasks`), `SeqOffLib.Open`, and the
 generation's row as a range (the certificate names a label at 3388, outside `[599, 1008)`).
 
-**Next:** the plan owner's answer on the cut, then the proof.
+**The re-cut** (plan owner: yes; `drafts/live/SITE-FORM.md`, sent to lane B):
+- a site gives its dispatch theorem as a function of the pool's state: `PoolAtOpen` (14 fields, the window gives
+  them) → `SiteAtOpen` (12 fields, the function's) → `DispatchAt`; plus `SiteClaims` and `SiteAtOpen` at its
+  sequential opening. Landed sites: one adapter `Open.dispatchAt_of` (to write), the common body of the kits'
+  `AtOpen.dispatchAtTo`; `sums_window` shows it at one kit, `AtOpen` built from the two halves field by field.
+- `hroom` is no site premise: `DispatchAt.room` (`CounterRoom`) with at most `5 T + 1` drains.
+- `SiteRow.visits`: the directives the opening's checker visits (`openVisits`, `Open.ok`'s ways), one output, two
+  rows in `SiteRow.Ok`: each near an instruction (`SeqOffLib.Open`), no lock on the generation but the tail's
+  (`OpenOnceGen`). `replRow_ok`, `sumsRow_ok` hold.
+- `WinEnd`'s atomicity starts at the opening `s₀`; thread 0 between sites is `between_jobs`', no atomicity claimed.
+- `sums_window` now lacks only `hS0` (the function's half), `hoff` (claims, by the jobs' checks) and `A` (arrival);
+  `repl_window` also `hsite` (replicate's `DispatchAt` is inside `pool_dispatch`: the adapter gives it).
+
+**Next:** the proof of `WindowThm`, and `Open.dispatchAt_of`.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
