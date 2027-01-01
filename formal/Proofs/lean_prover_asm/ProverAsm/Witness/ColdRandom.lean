@@ -62,7 +62,7 @@ structure EntryPremises [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.St
   secs : ∃ szs secs p q v, LayoutSecs szs secs p q v
   exec : ExecLink
   objects : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0
-  library : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off
+  library : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off
   getenv : GetenvDbgProfSpec b.rt b.rt.budget
   claimStack : b.rt.budget + 6128 ≤ Sc
   workerStack : Sc + SegRun.workerFrame ≤ Sw
@@ -83,19 +83,19 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-! ## They are the premises of the end theorems -/
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block C₀ szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid h.rate h.trace h.entry h.random h.mask h.tables
+  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid h.rate h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  pool_at_prove_run (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide))
+  pool_at_prove_run (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide))
     h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  prove_execution_path (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.once h.segments h.walk h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
+  prove_execution_path (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.once h.segments h.walk h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
     (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry (startOnTrace_calls h.list h.library.toDf h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library.toDf
+  publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library
 
 /-- The walk's code is one of the ingested functions. -/
 theorem walk_of_list (hl : ListPlaced) : ∃ i, Placed ExecuteMem.code i :=
@@ -134,7 +134,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
   obtain ⟨_, h3⟩ := walk_of_list list2
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesF (B := B) hostFacts2 hX hk
-  obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibrary_of_stacks (T := 130160) hR dfKept2 (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
+  obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
   obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   exact ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, {
     fits := by decide +kernel

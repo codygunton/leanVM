@@ -104,7 +104,7 @@ theorem once_meets : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off : Nat) (
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   have hw : 1312 + 51888 ≤ Sw := P.worker
   exact ⟨_, (wrt 1312).withBudget 1312, 1312 + 10608 + Shim.Start.fsz, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, P.getenv, seedLinked_of P.list P.more (ProverAsm.Witness.CallHost.tables_pos ProverAsm.Witness.ColdLib.windows2),
-    .of_contracts P.df E.runtime.withBudget, ⟨Nat.le_refl _, by omega⟩⟩, _, _, onceMeets_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl⟩
+    .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget, ⟨Nat.le_refl _, by omega⟩⟩, _, _, onceMeets_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl⟩
 
 /-- **All premises of the clause of `P06EventsFixed` on the walk hold at one state**, `t j`, with the text's outer premises. The execution `t` starts at a built state at directive 1216 of `execute_once`. -/
 theorem walk_meets : ∃ (_ : Host) (rt : Runtime) (L Sw off : Nat) (tls cell : BitVec 64),
@@ -115,7 +115,7 @@ theorem walk_meets : ∃ (_ : Host) (rt : Runtime) (L Sw off : Nat) (tls cell : 
   obtain ⟨kp, cd, Sw, P, hT⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   obtain ⟨t, j, c, h⟩ := walkMeets_built P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT rfl rfl rfl rfl
-  exact ⟨_, _, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, eventsLinked_of P.list P.more P.call.loaded, .of_contracts P.df E.runtime.withBudget⟩, k, t, j, c, E.once, h⟩
+  exact ⟨_, _, 1312, Sw, _, _, _, ⟨E.runtime.withBudget, eventsLinked_of P.list P.more P.call.loaded, .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget⟩, k, t, j, c, E.once, h⟩
 
 #guard_axioms once_meets
 #guard_axioms walk_meets

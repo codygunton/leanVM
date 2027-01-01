@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Run.Cuts
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.OneStep
 public import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Witness.X64.Tramp.Run.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -38,7 +39,9 @@ sym_walk w718 := run code (jumpTable code) cuts c718.i c718.S
 sym_walk w747 := run code (jumpTable code) cuts c747.i c747.S
 sym_walk w26 := run code (jumpTable code) cuts c26.i c26.S
 sym_walk w32 := run code (jumpTable code) cuts c32.i c32.S
-sym_walk w34 := run code (jumpTable code) cuts c34.i c34.S
+-- To the store fence.
+sym_walk wF := run code (jumpTable code) [37] c34.i c34.S
+sym_walk w34 := run code (jumpTable code) cuts 37 wF.S0
 sym_walk w846 := run code (jumpTable code) cuts c846.i c846.S
 
 /-- The state after a division of a round's end: RAX and RDX ghosts `40` and `41`. -/
@@ -80,6 +83,9 @@ theorem chk_26 : writesWithin w26.S0 [(4, 0, 1320)] = true ∧ w26.S0.reg .rsp =
 theorem chk_32 : writesWithin w32.S0 [(4, 0, 1320)] = true ∧ w32.S0.reg .rsp = some (.ptr 4 0) ∧
     w32.S0.reg .rdi = some (.var 32) ∧ callOk2 [] [] [] c32 c34 9 w32.S0 [(4, 0, 1320)] [] [] = true := by
   decide +kernel
+
+theorem chk_fence : writesWithin wF.S0 [] = true ∧ wF.S0.reg .rsp = some (.ptr 4 8) ∧
+    (stepAt code 37 wF.S0).map (·.2) = some .fall := by decide +kernel
 
 theorem chk_34 : writesWithin w34.S0 [(4, 0, 1320)] = true ∧ edgeOk2 σ34 c34 c846 9 w34.S0 [(4, 0, 1320)] = true ∧
     edgeOk2 σ34 c34 head 9 w34.S0 [(4, 0, 1320)] = true := by decide +kernel

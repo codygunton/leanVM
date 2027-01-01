@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 # `slot_slices`' claims, confined, with their values
 
 `slices_claims`: each claim of the job, from the memory `e` of the dispatch's start (`JobIn`, `TaskEnv.Ok`), is `ClaimRunSlots`: it keeps to the
-bytes that it reads, its worker's slot and the slot's vector, and it adds to the vector `v.delta t` for each of its tasks `t`, or the run stops.
-No fact of a task is a hypothesis.
+bytes that it reads, its worker's slot and the slot's vector, and it adds to the vector `v.delta t` for each of its tasks `t`, or the run stops where
+its `malloc` failed (`sliceCalls`). No fact of a task is a hypothesis.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices
@@ -57,9 +57,10 @@ theorem TaskEnv.Ok.agree [Kraken.Labels] {v : TaskEnv} {E : BitVec 64} {R R' : B
 variable [Host] {k : Nat} {x : Ctx} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {J : BitVec 64 → Prop} {e : DataMem}
 
 /-- **Each claim's confined walk, with its values.** -/
-theorem slices_claims (hp : Placed code k) {cell : BitVec 64} (hj : JobIn k x tbs ids job J e) {v : TaskEnv} (hv : v.Ok x.cenv x.R e) :
+theorem slices_claims (hp : Placed code k) (hst : ∀ s, ClaimNull (sliceCalls k) s → x.stp s) {cell : BitVec 64} (hj : JobIn k x tbs ids job J e) {v : TaskEnv}
+    (hv : v.Ok x.cenv x.R e) (hf : v.Fits x.slots job.tasks) :
     ClaimRunSlots x.rt x.S x.T tbs ids job cell J (slotK x.arr x.slots v.delta) (fun _ ↦ x.R) (slotW x) (fun _ _ _ ↦ True) (fun _ ↦ 2) x.stp e :=
-  slices_run hp hj fun _ _ hc hx hR ↦ task_ok hx hp (Nat.lt_of_le_of_lt hc.2.1 hj.tasks) (hv.agree (fun _ h ↦ .inl h) hR)
+  slices_run hp hst hj fun _ _ hc hx hR ↦ task_ok hx hp (Nat.lt_of_le_of_lt hc.2.1 hj.tasks) (hv.agree (fun _ h ↦ .inl h) hR) hf hc.2.1
 
 #guard_axioms slices_claims
 #guard_axioms slices_use

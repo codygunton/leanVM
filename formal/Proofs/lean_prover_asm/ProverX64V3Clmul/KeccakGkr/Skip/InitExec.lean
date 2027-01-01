@@ -93,7 +93,6 @@ sym_part v31 := exec b31 (vecS .rcx .rdx)
 sym_part i32 := exec b32 noS
 sym_part i33 := exec b33 noS
 sym_part s34 := exec b34 (scaS 72)
-sym_part p158 := exec b158 fS
 sym_part p165 := exec b165 noS
 sym_part p166 := exec b166 noS
 sym_part p167 := exec b167 noS
@@ -208,8 +207,8 @@ theorem p165_out : p165.exit = .jump ".LSkipClmulSkipBlockClosure1_9" ∧ p165.o
     KeepsBut p165.out [.rbx] := by decide +kernel
 theorem p168_out : p168.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" ∧
     p168.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
-theorem p158_out : p158.exit = .call "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail" ∧
-    p158.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
+/-- `handle_error` with the layout's alignment in RDI. -/
+theorem p168_rdi : p168.out.reg .rdi = some (.lit 8) := by decide +kernel
 theorem i7_out : i7.exit = .cond ((SBool.cmp .ult .W64 (.load 2 8 8) (.lit 1599)).or
       (SBool.cmp .eq .W64 (.load 2 8 8) (.lit 1599))) ".LSkipClmulSkipBlockClosure1_5" ∧
     i7.out.mem = [] ∧ i7.out.reg .rax = some (.load 1 0 8) ∧ i7.out.reg .rdx = some (.load 2 8 8) ∧

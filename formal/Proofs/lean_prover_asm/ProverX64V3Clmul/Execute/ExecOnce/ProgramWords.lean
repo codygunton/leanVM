@@ -32,7 +32,7 @@ The run, its lanes, their blocks and the page count `P` are the same at 23, 69 a
 - the text says that 23, 69, 118 and 112 are the first arrivals at their exits (`Before`). Here only their order on `r`, and no listed stop before them. The text speaks of a run by `Eventually`, this file of each execution `r`; that step is not in this file;
 - with the ends `TopoOwn`, `PoolOwn` a listed stop can be the entry of a setup that does not return. That state is no `ColdStop`; for ends that are stop entries it is one;
 - the stack for `layout_of` is `T - 3968` for the call's stack `T`. `program_words_at` (`ProgramWordsAt.lean`) has each smaller `Sl`, if the library's bounds hold at `Sl + 3968`;
-- `DfKept` is a premise (in `ProveLibrary`), which is false for a process with this machine's C library.
+- `LibDf` is a premise (in `ProveLibraryDf`): `bcmp` and the two setups return with the direction flag clear. Nothing here shows it for a real C library.
 
 **Not here, but in `program_ends`:** the returns with 17, 18 or a fault; and at 118 the build's precondition (`known`, `ready`), which a caller that goes on needs.
 -/
