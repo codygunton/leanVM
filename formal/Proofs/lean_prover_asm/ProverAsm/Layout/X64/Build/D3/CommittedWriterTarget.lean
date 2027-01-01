@@ -48,6 +48,7 @@ On the way the run passes one of two places:
 The start is S3's end, with its facts (`S3.PD`): C9.01 has the carve of the column at 1038. Between 1038 and 1856, by `D2.d2_run` the build fills the words after the last window, and by `S3.s3_run` it writes its frame (and `IN_TASK`), the table of the
 windows and the padding lanes. No landed theorem says that the column's bytes keep their values there, and nothing here needs it: `run` writes them all.
 `Sd` is the stack of a claim. The premises on the code and on the library are those of `D3.run_site`.
+`writer_two` shows that the premises hold together with two threads; that they also hold where the code dispatches (513 blocks or more) is shown by a recorded run of a recursive proof, not in Lean.
 
 **Open: the pooled case is shown by the real run only.** It is not stated here which worker runs which claim, nor that two workers run claims: the effect does not depend on a claim's worker. -/
 def CommittedWriterReturn [Host] : Prop :=
