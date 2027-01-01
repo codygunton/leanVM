@@ -623,9 +623,10 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     changed) and its lift `Lift.dtors_stepAt` (from every view, by `view_stepAt` and `StartHyp.mapped`; RDI the
     word in the end's memory); `cnt_step` (9, 60: the count's 8 bytes alone, `tCnt`; the word the leaf's `v`, no
     other byte changed, the flags as `tNext j tCnt` gives them).
-  - Next: `cnt_step`'s lift by `view_stepAt` (`Wr` the count's 8 bytes, in `StartWr`, apart from `F`), with the
-    count's value from `CountOn` at the composition; evaluate `v` (`x ± 1`) and the flags for `inc_run`'s and
-    `drop_run`'s branch conditions. `AtomOn` will want the count's and `DTORS`' steps as `StepA` (one piece, as
+    `Lift.cnt_stepAt`: its lift from every view `d` (the post names `d`, related to the thread's memory by `R`, and
+    the count's new word `v` on `d`), the count's 8 bytes apart from `F`.
+  - Next: the count's value from `CountOn` at the composition (the `d` of `cnt_stepAt` is the view at that moment);
+    evaluate `v` (`x ± 1`) and the flags for `inc_run`'s and `drop_run`'s branch conditions. `AtomOn` will want the count's and `DTORS`' steps as `StepA` (one piece, as
     `Drain/Run.lean`'s `ctr_at`): `stepA_any` with `one_reads`.
   - The loop head's `tls12`, `tls13`, `tls24` (`word_stepAt`), `once31` (kept), `got48`, `got49` (`StartImage`),
     `inc27`, `dec39` (as `inc9`). The hooks' and the shim's accesses.

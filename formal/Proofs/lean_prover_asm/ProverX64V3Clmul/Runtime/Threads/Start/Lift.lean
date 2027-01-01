@@ -108,6 +108,31 @@ theorem dtors_stepAt {K W : BitVec 64 → Prop} {k j : Nat} (hp : Placed ProverX
       ⟨⟨h1, h2.trans (by rw [wordOf_same hso (by decide) fun _ _ h ↦ h]; rfl), h3, h4,
         mapped_same hso (by decide) (fun _ _ h ↦ h) hfd⟩, hso⟩) h
 
+/-- **The count's `lock incq`/`lock decq` is a step within `R`** (`thread_start` 9, 60; R15 the handle `tp`), from
+whatever view `d`: the count in the end's memory is the leaf's `v` on `d` (the view the step found, related to the
+thread's own memory by `R`), no other byte of `d` changed, the registers and the direction flag kept, the flags as
+`tNext j tCnt` gives them on `d`; and the bytes of `K` outside the count as the thread's own memory held them. -/
+theorem cnt_stepAt {K W : BitVec 64 → Prop} {k j : Nat} {v : Sym}
+    (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+    (hj : (j = 9 ∧ v = .bin .add .W64 (.load 0 0 8) (.lit 1)) ∨ (j = 60 ∧ v = .bin .sub .W64 (.load 0 0 8) (.lit 1)))
+    (hy : StartHyp Call Lg R tp K W) (hF : ∀ q, F q → ¬ InRange tp 8 q) {s : MachineState}
+    (hpc : s.pc = Host.addrOf (k + j)) (hl : ¬ lib s.pc) (h15 : reg s.data .r15 = tp) (hf : Mapped s.data.dmem tp 8)
+    (hnw : NoWrap tp 8) :
+    StepAt lib Call Spawn tb F R Lg s fun st ↦
+      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
+        ∃ d, R s.data.dmem d ∧
+          WordAt st.data.dmem tp 8 (v.eval (envF tp 8 { s.data with dmem := d } 0)).toNat ∧
+          Sym.FlagsOk (envF tp 8 { s.data with dmem := d } 0) (ThreadStart.tNext j ThreadStart.tCnt).flags
+            st.data.status) ∧
+      ∀ q, K q → ¬ InRange tp 8 q → st.data.dmem.get? q = s.data.dmem.get? q :=
+  view_stepAt (Wr := InRange tp 8) (wl := DrainWalk.bytesOf tp 8) hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl
+    fun d hd ↦ by
+      have hfd : Mapped d tp 8 := fun i hi ↦
+        hy.mapped _ _ hd _ (.inr (LibcWitness.inRange_ofNat hi (by decide))) (hf i hi)
+      have h := ThreadStart.cnt_step (m := { s.data with dmem := d }) hp hj h15 hfd hnw
+      rw [← hpc] at h
+      exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨⟨h1, h4, h5, d, hd, h2, h6⟩, h3⟩) h
+
 end
 
 end ProverAsm.Threads.Start
