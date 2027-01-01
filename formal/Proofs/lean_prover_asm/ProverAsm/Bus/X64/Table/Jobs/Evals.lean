@@ -90,8 +90,11 @@ def evalsCalls [Host] (km kp : Nat) : List LibSite :=
   [.c "malloc" (Host.addrOf (km + 48)) VecExit, .c "malloc" (Host.addrOf (km + 178)) VecExit, .c "malloc" (Host.addrOf (kp + 14)) VecExit,
     ⟨"posix_memalign", Host.addrOf (kp + 34), fun a ↦ a.setWidth 32 ≠ 0, VecExit, fun _ _ ↦ True⟩]
 
-/-- **The claims' job**: each claim writes its columns' values at the point, or stops where an allocation failed. A column has at most six segment ends:
-three allocations and three frees. -/
+/-- **The runtime's GOT slots, for claims that allocate**: pairwise apart, and off the job's bytes `J`. -/
+def GotClear [Kraken.Labels] (J : BitVec 64 → Prop) : Prop :=
+  runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) ∧ ∀ q, J q → GotApart q 1
+
+/-- **The claims' job**: each claim writes its columns' values at the point, or stops where an allocation failed. Claim `c` has at most `N c` segment ends. -/
 def EvalsClaims [Host] (k km kp kl kf kd : Nat) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code k → NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearMleEval.code km →
   NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp → NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl →
@@ -100,8 +103,8 @@ def EvalsClaims [Host] (k km kp kl kf kd : Nat) : Prop :=
     ∀ (y : EvalsJob) (rt : Runtime) (S S' T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64) (J : BitVec 64 → Prop) (e : DataMem)
       (stp : MachineState → Prop),
       (∀ st, ClaimNull (evalsCalls km kp) st → stp st) → Entered rt k job y.data y.cols.length (evalsFrame + mleFrame) S S' → y.In e →
-      Places T job.tasks J y.objs (fun _ _ ↦ False) y.own →
-        ClaimRunSlots rt S T tbs False job cell J Slots.none (fun _ ↦ InRegions y.objs) y.own y.Q (fun c ↦ 6 * (c.stop - c.start)) stp e
+      Places T job.tasks J y.objs (fun _ _ ↦ False) y.own → GotClear J →
+        ∃ N, ClaimRunSlots rt S T tbs False job cell J Slots.none (fun _ ↦ InRegions y.objs) y.own y.Q N stp e
 
 /-- **The claims share nothing.** -/
 def EvalsShares [Host] : Prop :=

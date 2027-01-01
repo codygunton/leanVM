@@ -125,7 +125,7 @@ theorem RG.out1 (hx : Ok x) {j : Nat} {d : MachineData} (h : RG x j g d) : InK x
 
 theorem out_reg1 (hx : Ok x) {j : Nat} {d d' : MachineData} (hL : RG x j g d) {g' : Nat → BitVec 64} (h : g' 155 = g 155) :
     ∀ (i : Nat) (q : Nat × Nat), [(155, 24)][i]? = some q → InK x ([Kd.out].getD i .frm) (g' q.1) q.2 ∧
-      ([Kd.out].getD i .frm = .heap → Mapped d'.dmem (g' q.1) q.2) := fun i q hq ↦ by
+      ([Kd.out].getD i .frm = .heap → HeapIn x bf d'.dmem (g' q.1) q.2) := fun i q hq ↦ by
   rcases i with _ | i
   · cases hq
     exact ⟨by show InK x .out (g' 155) 24; rw [h]; exact hL.out1 hx, fun h ↦ by cases h⟩
@@ -142,8 +142,8 @@ theorem load_col1 (hx : Ok x) {env : Env} {r n i z : Nat} (hr : env.regions[r]? 
     (Sym.load r 0 8).eval env = (colAt x.colsA i z).lane.toBitVec :=
   load_bytes hr fun t ht ↦ by rw [Nat.zero_add]; exact col_word hx h hz hd ht
 
-theorem uc_step (hp : Placed code k) (hx : Ok x) {j i c : Nat} (hA : At k x bf uc (UcQ x j i c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
+theorem uc_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j i c : Nat} (hA : At k x bf uc (UcQ x j i c) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
   obtain ⟨-, hL, hS, hi, h157, hC, h159, hsrc, h86, h88, h140⟩ := hA.p
   have hro := hL.rows hx
   obtain ⟨hc, hlen, hl64⟩ := col_of1 hx hL hi (c := c) (by rw [hsrc]; exact List.mem_singleton_self _)
@@ -156,7 +156,7 @@ theorem uc_step (hp : Placed code k) (hx : Ok x) {j i c : Nat} (hA : At k x bf u
   have c2 : (SBool.not (.cmp .ult .W64 (.var 157) (.load 9 8 8))).eval (uc.envAt k g st.data) = false := by
     show (!(CmpOp.apply .ult .W64 (g 157) ((Sym.load 9 8 8).eval (uc.envAt k g st.data)))) = false
     rw [h157, hl, nlt_eval hro.2.1 hl64]; exact decide_eq_false (by omega)
-  refine At2.walk hp hA wUc ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wUc ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · exact absurd (c1.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · exact absurd (c2.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · have hg := gOf_ge (n := 173) (σ := sUcK) (by decide) (env := uc.envAt k g st.data)
@@ -169,8 +169,8 @@ theorem uc_step (hp : Placed code k) (hx : Ok x) {j i c : Nat} (hA : At k x bf u
     rw [hsrc]
     rfl
 
-theorem up_step (hp : Placed code k) (hx : Ok x) {j i c c' : Nat} (hA : At k x bf up (UpQ x j i c c') g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
+theorem up_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j i c c' : Nat} (hA : At k x bf up (UpQ x j i c c') g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
   obtain ⟨-, hL, hS, hi, h157, hC, h158, hsrc, h86, h88, h89, h140, h141⟩ := hA.p
   have hro := hL.rows hx
   obtain ⟨hc, hlen, hl64⟩ := col_of1 hx hL hi (c := c) (by rw [hsrc]; exact List.mem_cons_self ..)
@@ -196,7 +196,7 @@ theorem up_step (hp : Placed code k) (hx : Ok x) {j i c c' : Nat} (hA : At k x b
   have c4 : (SBool.not (.cmp .ult .W64 (.var 157) (.load 11 8 8))).eval (up.envAt k g st.data) = false := by
     show (!(CmpOp.apply .ult .W64 (g 157) ((Sym.load 11 8 8).eval (up.envAt k g st.data)))) = false
     rw [h157, hl', nlt_eval hro.2.1 hl64']; exact decide_eq_false (by omega)
-  refine At2.walk hp hA wUp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine hA.walk hr hp hx wUp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · exact absurd (c1.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · exact absurd (c2.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)

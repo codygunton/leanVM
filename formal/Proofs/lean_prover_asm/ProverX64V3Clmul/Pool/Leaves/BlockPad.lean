@@ -153,7 +153,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem padSlot_eq (P : PadLoop) {so o : Nat} (h : P.o0 + 8 = so) :
@@ -165,7 +165,7 @@ theorem padSlot_eq (P : PadLoop) {so o : Nat} (h : P.o0 + 8 = so) :
 /-- **A padding's run** from its cut `A` (RSP the frame's word `8`, RAX the first slot's offset `o`,
 the bound's register `E`, slots `so + o ..< so + E` of the frame) to the cut `B` after it: every
 slot `F192::ONE`, memory changed only there, the registers but RAX kept. -/
-theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw : P.Walk)
+theorem Ok.padRun (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw : P.Walk)
     {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH A PA g st (rtRel x.σ0.own)) (hAi : A.i = P.head) (hBi : B.i = P.out)
     {so o E : Nat} (hso : P.o0 + 8 = so) (hrsp : st.data.regs.get64 .rsp = x.fb + 8#64)
@@ -177,7 +177,7 @@ theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw
       SameOutside st.data.dmem st'.data.dmem (InRange (off x.fb (so + o)) (E - o)) →
       Kept st.data.dmem st'.data.dmem → (∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r) →
       st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st' (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g · (rtRel x.σ0.own)) st := by
+    Eventually ρ.tr (At2 k x.m0 fsz x.Out NoH B PB g · (rtRel x.σ0.own)) st := by
   have hf : fsz = 64752 := rfl
   have hnw := hx.frameNoWrap
   unfold NoWrap at hnw
@@ -206,9 +206,10 @@ theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw
   simp only at hpc
   rw [hAi] at hpc
   subst hpc
-  exact (padLoop_spec hp hP hw ((E - o) / 24 - 1) (by omega) hhead).mono
+  refine hρ.acc.run ⟨d, _⟩ _ ((padLoop_spec (fun i hi ↦ hρ.inp _ _ (hx.oneIn hi)) hp hP hw ((E - o) / 24 - 1) (by omega)
+    (by rw [hslot]; exact hρ.frame hx (by omega) _) hhead).monoR
     fun st' ⟨hpc', hb, hs, hk, hK⟩ ↦ hcont st' (by rw [hBi]; exact hpc')
-      (fun i hi ↦ by rw [← hslot]; exact hb i hi) (by rw [← hslot]; exact hs) hk hK.1 hK.2
+      (fun i hi ↦ by rw [← hslot]; exact hb i hi) (by rw [← hslot]; exact hs) hk hK.1 hK.2)
 
 end
 
