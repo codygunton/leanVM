@@ -328,7 +328,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
         (by rw [hfb]; omega)
     rw [← hr] at hmap
     exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) hpc hmap
-      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨zero_of_cond hc0.1, h⟩
+      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
   · -- `low` handed out: `fill_eq_doubling(r, 10, low, 1024)`.
     obtain ⟨hm, hc, hpc, hret2⟩ := h2
     set env := Env.ofMachine st1.data [(fb m0, 248)] (fun _ ↦ 0) (Host.addrOf (k + 44)).toBitVec
@@ -591,7 +591,7 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} (hm
           (by rw [hfb]; omega)
       rw [← hr] at hmap
       exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) hpc6 hmap
-        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨zero_of_cond hc0.1, h⟩
+        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
     · -- `high` handed out: the recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`.
       obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
       obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr12_6, hr13_6, hr14_6, hrbx6, hrbp6, hr15_6,

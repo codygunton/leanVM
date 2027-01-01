@@ -31,7 +31,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 eAt_of_agree wordAt_of_find)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec Born
-  inRange_self gotApart_byte)
+  gotApart_byte)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add addr_eq Mapped.sub
   eq_add_of_inRange apart_of_out)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono Frame.of_post not_isNone_of_isSome
@@ -573,7 +573,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have F45 : Frame rt σ2 σ2 (InRange (reg m0 .rdi) 24) (fun _ ↦ False) m4 m5 :=
     frame_of_rtAt (rtAt_of_frame Ffill) k45 c45
       (fun q hq ↦ hown2 q (hout_q q hq).1 (hout_q q hq).2.1 (hout_q q hq).2.2.1)
-      fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (inRange_self _)
+      fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (FillTab.inRange_self _)
   -- The effect from the entry.
   have hW3 : ∀ q, X.W lines m3.dmem q → D q := fun q hq ↦
     hpre.dW q ((FillTab.Disp.W_congr harr3 q).mp hq)

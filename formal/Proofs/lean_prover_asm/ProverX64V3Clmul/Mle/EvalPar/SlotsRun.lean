@@ -557,7 +557,6 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     have hkF : ∀ {a : BitVec 64} {n : Nat}, Blk σ X lines m0 σc linesc a n → ∀ x, InRange a n x →
         st'.data.dmem.get? x = st.data.dmem.get? x := fun hb x hx ↦
       (hz'.same x (hapart hb x hx)).trans (hkeepB hb x hx)
-    refine alloc_done ?_
     exact cont st' σ2 linesc q {
       pc := hz.pc, rsp := hz.rsp, df := hz.df
       r12 := hz.r12, r13 := hz.r13, rbp := hz.rbp, T57 := hT57, mid := hmidF
@@ -643,6 +642,7 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     have hL40 : env4.load 0 40 8 = BitVec.ofNat 64 X.T := Trace.eval_load W40
     have hregs : ∀ r ∈ [Reg64.rbp, .r12], reg st4.data r = reg st3.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hzk1 hr
+    refine alloc_done ?_
     refine zero4_loop hp hgeo (vbp := BitVec.ofNat 64 (2 ^ 63)) (v12 := reg m0 .rdx)
       (fun i st5 n hi hz ↦ hi.elim (fun ⟨h1, h2⟩ ↦ by subst h1 h2; exact fin st5 hz)
         (fun ⟨h1, h2⟩ ↦ by subst h1 h2; exact h182 st5 hz)) _ 0 rfl st4 {
@@ -683,6 +683,7 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     have hL32 : env4.load 0 32 8 = q := by rw [Trace.eval_load (v := q.toNat) W32, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have hregs : ∀ r ∈ [Reg64.rbp, .r12], reg st4.data r = reg st3.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hzk2 hr
+    refine alloc_done ?_
     exact h182 st4 {
       pc := hpc4
       rsp := by show st4.data.regs.get64 .rsp = _; rw [hm4.regs _ _ hzsp2]; rfl

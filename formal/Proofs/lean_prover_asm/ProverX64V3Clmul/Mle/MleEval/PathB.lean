@@ -244,9 +244,11 @@ theorem pathB (hp : Placed code k)
   have hprec : RtPre rt Sc σ mc ∧ 0 < (reg mc .rdi).toNat ∧ CallRule mc :=
     ⟨EqTab.RtPre.of_frame_below (d := 160) ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ F0c hrspc
       (by omega) fun _ h ↦ h.elim, by rw [hrdic]; omega, (by call_rule hm1.df.trans (H.df.trans hdf0))⟩
-  refine call_leafS hpc1 (hmal _ hprec.2.1 σ) ⟨hprec.1, rfl, hprec.2.2⟩ (fun st2 hpc2 hrsp2 hpost2 ↦ ?_)
-    fun st h ↦ .done _ (.inr h)
-  obtain ⟨⟨⟨σ1, hal⟩, hG2⟩, hdf2⟩ := hpost2
+  refine Eventually.bind ((hmal _ hprec.2.1 σ).apply hpc1.1 ⟨hprec.1, rfl, hprec.2.2⟩) fun st2 hr2 ↦ ?_
+  rcases hr2 with ⟨hpc2, hrsp2, ⟨⟨σ1, hal⟩, hG2⟩, hdf2⟩ | hr2
+  swap
+  · exact .done _ (.inr hr2)
+  replace hpc2 := hpc2.trans hpc1.2
   refine alloc_then (C := reg st2.data .rax = 0) ?_ fun h0 s hr hs ↦
     .inr (hNam.stop (by simp [mleCalls]) hpc2 hpc1.2 (hG2 h0) hr hs)
   set m2 := st2.data with hm2def
@@ -376,7 +378,7 @@ theorem pathB (hp : Placed code k)
   · -- A null result: `handle_error`.
     obtain ⟨hm3, hc3, hpc3⟩ := h
     exact alloc_stop_at hp hst160 wP315 rfl stops_rdi.2 hpc3
-      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr ⟨zero_of_cond hc3.1, h⟩
+      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr ⟨null_of_cond hc3.1, h⟩
   obtain ⟨hm3, hc3, hpc3⟩ := h
   set buf := reg m2 .rax with hbufdef
   have hbuf0 : buf ≠ 0 := by

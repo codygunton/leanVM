@@ -37,7 +37,7 @@ open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt load_eq_wordOf' load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree wordAt_of_find addr_ofNat_add)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpecAlloc FillTabIn Born
-  inRange_self gotApart_byte)
+  gotApart_byte)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add Mapped.sub eq_add_of_inRange apart_of_out
   inRange_add)
 open ProverX64V3Clmul.Mle.EqTab (frame_of_rtAt rtAt_of_frame)
@@ -695,7 +695,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
       · exact not_isNone_of_isSome hm0q h'
     have Fw : Frame rt σc σc (InRange out 24) (fun _ ↦ False) m m' :=
       frame_of_rtAt (rtAt_of_frame Fx) k' c' houtOwn
-        fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (inRange_self _)
+        fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (FillTab.inRange_self _)
     have hstkG : ∀ q, (Ln q ∨ Born σ m0 q) ∨ False → ¬ scratchRet m0 S q := fun q hq hs ↦ by
       rcases hq with (⟨i, hi, hl⟩ | h' | h') | h'
       · exact hpre.stack q hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
@@ -1052,9 +1052,8 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
     by_contra h
     have : 2 ^ r.length < 2 ^ 3 := Nat.pow_lt_pow_right (by omega) (by omega)
     omega
-  refine call_leafS hpc5 (hpm hr3 σ2) ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
-    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, (by call_rule hm5.df.trans hdf4)⟩ (fun st6 hpc6 hrsp6 hpost6 ↦ ?_)
-    fun st h ↦ .done _ (.inl (.inr h))
+  refine Eventually.bind ((hpm hr3 σ2).apply hpc5.1 ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
+    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, (by call_rule hm5.df.trans hdf4)⟩) fun st6 hr6 ↦ ?_
   · rw [hrdi5]
     intro i hi
     rw [addr_ofNat_add]
@@ -1071,7 +1070,10 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
     have : scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) := hFstk (n := 24) (by omega) (hslotF _ hin)
     exact hgoff l hl i hi this
   -- Back from `posix_memalign` in `m6`.
-  obtain ⟨⟨⟨σ3, hpost⟩, hG6⟩, hdf6⟩ := hpost6
+  rcases hr6 with ⟨hpc6, hrsp6, ⟨⟨σ3, hpost⟩, hG6⟩, hdf6⟩ | hr6
+  swap
+  · exact .done _ (.inl (.inr hr6))
+  replace hpc6 := hpc6.trans hpc5.2
   refine alloc_done ?_
   refine alloc_then (C := (reg st6.data .rax).setWidth 32 ≠ 0) ?_ fun h0 s hr hs ↦
     .inr (hNam.stop (by simp [packedCalls]) hpc6 hpc5.2 (hG6 h0) hr hs)

@@ -39,7 +39,7 @@ def mleCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf
 def parCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf (k + 70)), ("posix_memalign", Host.addrOf (k + 135))]
 
 /-- The null check of a pointer, taken. -/
-theorem zero_of_cond {a : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 a a) (BitVec.ofNat 64 0) = true) : a = 0 := by
+theorem null_of_cond {a : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 a a) (BitVec.ofNat 64 0) = true) : a = 0 := by
   simpa [CmpOp.apply, BinOp.apply] using h
 
 /-- **A walk to a call of `handle_error`** with `v ≠ 0` in RDI ends at the stop of a failed allocation. -/

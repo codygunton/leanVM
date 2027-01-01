@@ -257,9 +257,11 @@ theorem rows_c (hp : Placed code k) {Stp : MachineState → Prop} {G : Label →
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_leafS hpc2 (hmal (24 * rOf n) (by omega) σc) ⟨hrtc, hrdic, (by call_rule hm2.df.trans H.df)⟩
-    (fun st3 hpc3 hrsp3 hpost3 ↦ ?_) fun st h ↦ .done _ (hR _ h)
-  obtain ⟨⟨⟨σm, hal3⟩, hG3⟩, hdf3⟩ := hpost3
+  refine Eventually.bind ((hmal (24 * rOf n) (by omega) σc).apply hpc2.1 ⟨hrtc, hrdic, (by call_rule hm2.df.trans H.df)⟩) fun st3 hr3 ↦ ?_
+  rcases hr3 with ⟨hpc3, hrsp3, ⟨⟨σm, hal3⟩, hG3⟩, hdf3⟩ | hr3
+  swap
+  · exact .done _ (hR _ hr3)
+  replace hpc3 := hpc3.trans hpc2.2
   refine alloc_then (C := reg st3.data .rax = 0) ?_ fun h0 s hr hs ↦
     hR _ (hNam.stop (by simp [mleCalls]) hpc3 hpc2.2 (hG3 h0) hr hs)
   set m3 := st3.data with hm3def
@@ -320,7 +322,7 @@ theorem rows_c (hp : Placed code k) {Stp : MachineState → Prop} {G : Label →
     obtain ⟨hm4, hc4, hpc4⟩ := h
     exact alloc_stop_at hp hst160 wP309 rfl stops_rdi.1 hpc4
       ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi))
-      fun st h ↦ .inr ⟨zero_of_cond hc4.1, h⟩
+      fun st h ↦ .inr ⟨null_of_cond hc4.1, h⟩
   rotate_left
   · -- `2^L > |table|`: never.
     obtain ⟨-, hc4, -⟩ := h
