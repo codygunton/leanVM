@@ -166,7 +166,7 @@ def Wr (p : BitVec 64) : Prop :=
 
 end Ctx
 
-/-- **The loop's hypotheses**: `HandOverSpec`'s on the job (the sink's contract as `SinkSpecR`, its
+/-- **The loop's hypotheses**: `HandOverSpec`'s on the job (the sink's
 calls composing in a row as `SinkSeq`), the claim's blocks the job's, the job's invariant and the
 claim's readiness at the start, the runtime and the workers' scratches there, the job's heap live
 and its bytes off the runtime's state, the memory the runtime could hand out at the start among the
@@ -180,7 +180,6 @@ structure Ctx.Ok [Host] (x : Ctx) : Prop where
   fh : x.firstRow + x.held < 2 ^ 64
   nw : ∀ r ∈ x.rs, NoWrap r.1 r.2
   rsJ : ∀ p, InRegions x.rs p → ¬ x.J p
-  sink : SinkSpecR x.rt x.Ss x.s x.j x.J x.H
   steps : x.j.Steps
   seq : SinkSeq x.j x.J x.H (InRange x.w (8 * (x.held * x.numNtts)))
   heapReads : HeapReads x.J x.H

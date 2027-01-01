@@ -53,14 +53,14 @@ theorem OwnEnds.mono {rt : Runtime} {tb : BitVec 64} {rd wr : BitVec 64 → Prop
   · exact .inr (.inr (.inl ⟨h', h.mono fun _ h => hG _ _ h⟩))
   · exact .inr (.inr (.inr ⟨n, hn, h.mono fun _ h => hG _ _ h⟩))
 
-/-- **The own segments**, each to the next position, or to the call of the runtime that ends it. The only stops are the
-lines' overflow and a failed allocation. -/
+/-- **The own segments**, each to the next position, or to the call of the runtime that ends it. The only stop is that of
+a failed allocation. -/
 theorem ip_own_ends (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N0 P Bad)
     (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s)
     (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ =>
-      (D.stop st₁ ∧ ((e = 2 ∧ 2 ^ 55 ≤ x.need) ∨ (e = 3 ∧ Refused m0 st))) ∨
+      (D.stop st₁ ∧ e = 3 ∧ Refused m0 st) ∨
       OwnEnds (D.rt.at γ.rt) (D.tbs c.worker) x m0 e (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
         (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st')) st := by
   have hG := r.ghost _ _ _ hR.1
@@ -93,10 +93,10 @@ theorem ip_own_ends (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf
     exact (seg1 C hlo hi hdf h).monoR fun s1 h => .inr (OwnEnds.mono (own hi (by decide))
       (h.imp (fun h => ⟨h, fun e => absurd e (by decide)⟩) fun h => .inr (.inl ⟨by decide, h⟩)))
   · obtain ⟨hi, h⟩ := h
-    exact (seg2 C hlo hi hdf h).monoR fun s1 h => h.imp (And.imp_right fun h => .inl ⟨rfl, h⟩) fun h =>
+    exact (seg2 C hlo hi hdf h).monoR fun s1 h => .inr <|
       OwnEnds.mono (own hi (by decide)) (h.imp (And.imp_right fun h _ => h) fun h => .inr (.inr h))
   · obtain ⟨hi, h⟩ := h
-    exact (seg3 C hlo hi h).monoR fun s1 h => h.imp (And.imp_right fun h => .inr ⟨rfl, h⟩) fun h =>
+    exact (seg3 C hlo hi h).monoR fun s1 h => h.imp (And.imp_right fun h => ⟨rfl, h⟩) fun h =>
       OwnEnds.mono (own hi (by decide)) (h.imp (fun h => ⟨h, fun e => absurd e (by decide)⟩) fun h =>
         .inl ⟨by decide, h⟩)
   · obtain ⟨hi, h⟩ := h
@@ -231,7 +231,6 @@ theorem ipTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
     { np_pos := fun _ _ => Nat.succ_pos _
       ne_pos := fun _ => Nat.one_pos
       len_pos := hlen
-      stop := o.stop
       words := hwords
       reads := r.reads
       loc := fun M γ s q hR hq => (glob hR).loc q hq

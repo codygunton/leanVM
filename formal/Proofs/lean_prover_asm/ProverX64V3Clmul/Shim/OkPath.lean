@@ -131,10 +131,10 @@ theorem g73_eq {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
   simp [resF, Nat.mod_eq_of_lt (g 73).isLt]
 
 /-- **Past the proof's buffer's `free`**, the proof longer than the buffer: the status `3`. -/
-theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem long_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterFree105 (QLong C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨bs, hres, hlt, hp⟩ := hA.p
   have hW := hp.W_ok hres
   simp only [hlt, ↓reduceIte] at hW
@@ -142,16 +142,16 @@ theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ (PF.toL2 H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
       (σ := [(29, .lit 3)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
-      (by rw [hW]; rfl)).mono fun _ h ↦ h.final, trivial⟩
+      (by rw [hW]; rfl)), trivial⟩
 
 /-- **The proof's length written**: within the buffer to `fits`; else its buffer given back, the
 status `3`. -/
-theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem okPath_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Final C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨hp, bs, hres⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
   have h73 := g73_eq hp hres
@@ -198,7 +198,7 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (hp.gw.mono (fun j hj ↦ gOf_notin _ (by simp; omega))
         (by rw [hW]; exact h73) (by rw [hW]; exact (gOf_notin _ (by simp)).trans hp.gw.fpc)
-        (by rw [hW]; exact ⟨hlen, (by decide : (0 : Nat) < 2 ^ 64)⟩)) (by rw [hW]; rfl)).mono fun _ h ↦ h.final
+        (by rw [hW]; exact ⟨hlen, (by decide : (0 : Nat) < 2 ^ 64)⟩)) (by rw [hW]; rfl))
   · -- Longer: its buffer given back.
     have hlt : c.cap < bs.length := by
       have := hc.2.1
@@ -218,7 +218,7 @@ theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rfl hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 16, 24)]) (by heavy_decide) (by rfl)
       (by heavy_decide) ?_ (sg := [(66, .var 73)]) (by heavy_decide) (by heavy_decide) hk h73
       ((gOf_notin _ (by simp)).trans hp.gw.fpc) ⟨hlen, by decide⟩ (fun _ h ↦ by cases h) rfl
-      fun _ hp2 ↦ ⟨bs, hres, hlt, hp2⟩).bind fun _ h ↦ long_final H h
+      fun _ hp2 ↦ ⟨bs, hres, hlt, hp2⟩).bind fun _ h ↦ long_ended H h
     refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
     simp [resF, eval_var]
 

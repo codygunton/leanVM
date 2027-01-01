@@ -99,7 +99,7 @@ theorem hand_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h28 : B.toNat + 28 ≤
     omega
 
 section
-variable [Host] {c : Call} {k kh S Ss : Nat} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {c : Call} {k kh S Ss : Nat} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {m0 m : MachineData} {o : MachineState}
 
 /-- A byte that the closure reads is one of the frame, of the sink's vtable or of the window. -/
@@ -285,11 +285,11 @@ theorem Call.Free.disp {X : PubSite} {q : BitVec 64} (f : c.Free S ls σ m0.dmem
     (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0) (hX : X.Ok) (hp : Pre c)
     (hs : c.PubShared it) (hv : c.VtOff it X.vtl) {slot : BitVec 64 → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
     {D : Disp}
-    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk mem = D)
     (En : EntryAt D) (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) :
     (¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ LocalJob.S0 D q ∧ ¬ D.Barred q) ∧ D.mem.get? q = m0.dmem.get? q := by
   obtain ⟨b1, b2⟩ := free_byte (S' := S) (job := X.job c) (lines := ls) (md := m) (c0 := 0) (stk := stk)
-    (mem := mem) (slot := slot) (priv := fun _ => False) (stop := AtStop) h.two (hp.entryAt hX.vt h.two hs hv)
+    (mem := mem) (slot := slot) (priv := fun _ => False) (stop := Stp) h.two (hp.entryAt hX.vt h.two hs hv)
     (E.mem.since h hX hp hs) E.rdi f.pool f.off.2.1 not_false
   rw [hD] at b1 b2
   have hm : (D.m.dmem.get? q).isSome := by rw [← hD]; exact f.mapped
@@ -317,7 +317,7 @@ theorem DrainEntry.heap_disp {X : PubSite} {Loc : Type} {P : SinkParts Loc}
     (SO : SinkStart P c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0)
     (hj : ∀ q, JobByte P.J P.H c.m0.dmem q → m0.dmem.get? q = c.m0.dmem.get? q) {slot : BitVec 64 → Prop}
     {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp}
-    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk mem = D)
     (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) : P.H D.mem = P.H c.m0.dmem := by
   refine (SO.reads c.m0.dmem D.mem fun q hq => ?_).symm
   have hq : JobByte P.J P.H c.m0.dmem q := hq
@@ -342,7 +342,7 @@ theorem DrainEntry.stacks_off {X : PubSite} (E : DrainEntry X c it k S ls σ m0.
     (hS : S + drainFrame + 624 ≤ c.S) {Bad : BitVec 64 → Prop} (hbad : ∀ q, Bad q → InHole q)
     (hstk : ∀ q, scratchRet c.m0 c.S q → ¬ Bad q) {slot : BitVec 64 → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
     {D : Disp}
-    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk mem = D)
     (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) {q : BitVec 64} (hq : D.Stacks q) : ¬ Bad q :=
   fun hx => by
     have sc : scratch D.m (D.S + drainFrame) q → False := fun hx' => by
@@ -366,14 +366,14 @@ theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Pr
     (e1 : P.S = Ss) (e2 : P.sink = c.a.sink) (e3 : P.j = c.j) (e4 : P.J = c.J) (e5 : P.H = c.H)
     (e6 : P.first = c.a.firstRow) (e7 : P.k = c.a.blockLog c.T) (e8 : P.blk = c.blk) {slot : BitVec 64 → Prop}
     {stk : Nat → BitVec 64} {mem : DataMem}
-    (En : EntryAt (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk
+    (En : EntryAt (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk
       mem))
-    (hB : BarFix (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk
+    (hB : BarFix (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk
       mem))
     (Pl : ProverAsm.Runtime.Placed S c.T stk σ m mem) :
-    HoAt (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem)
+    HoAt (dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk mem)
       (c.hoArgs Ss) kh P Bad := by
-  generalize hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk
+  generalize hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (handSite.job c) c.cell σ ls 0 m slot (fun _ => False) Stp stk
     mem = D at En hB ⊢
   have Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem := by rw [← hD]; exact Pl
   have hstkJ : ∀ q, scratchRet c.m0 c.S q → ¬ c.j.Fresh q ∧ ¬ JobByte c.J c.H c.m0.dmem q := by
@@ -406,7 +406,7 @@ theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Pr
   exact {
     entryOk := En.ok Pl
     bar := hB
-    stop := fun _ hx => by rw [← hD]; exact hx
+    chunk := Nat.ne_of_gt (Nat.mul_pos hp.num_pos (Nat.two_pow_pos _))
     code := hkh
     entry := by
       rw [← hD]

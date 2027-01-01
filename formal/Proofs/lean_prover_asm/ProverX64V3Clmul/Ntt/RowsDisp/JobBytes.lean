@@ -62,8 +62,9 @@ structure Call.Free (c : Call) (S : Nat) (ls : Nat → BitVec 64 × Nat) (σ : R
 /-- The dispatch in the machine's terms, from `drain`'s entry `m`: a claim's stack of `S` bytes, the claims' stacks at
 `stk` in the memory `mem`. -/
 abbrev Call.disp (c : Call) (X : PubSite) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
-    (slot : BitVec 64 → Prop) (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
-  dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem
+    (slot : BitVec 64 → Prop) (stk : Nat → BitVec 64) (mem : DataMem)
+    (stop : MachineState → Prop := AtStop) : Disp :=
+  dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) stop stk mem
 
 end
 
@@ -72,7 +73,7 @@ end
 public section
 
 section
-variable [Host] {k S : Nat} {X : PubSite} {c : Call} {O : BitVec 64 → Prop} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {k S : Nat} {X : PubSite} {c : Call} {O : BitVec 64 → Prop} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {m0 m : MachineData} {o : MachineState} {q : BitVec 64}
 
 namespace DrainEntry
@@ -127,7 +128,7 @@ theorem free (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c ls σ m0) (
 directive. -/
 theorem bytes (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c ls σ m0) (hX : X.Ok) (hp : Pre X c)
     (hS : S + drainFrame + 608 ≤ c.S) (hO : OutOk c O) (hr : OutRo c X O) {slot : BitVec 64 → Prop}
-    {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem) (EA : EntryAt D)
+    {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem Stp) (EA : EntryAt D)
     (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hq : c.Reads X O q ∨ O q) :
     (¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
       ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) ∧ D.mem.get? q = m0.dmem.get? q := by
@@ -137,7 +138,7 @@ theorem bytes (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c ls σ m0) 
       fun _ _ _ hq => hq.elim⟩
     have f := E.free h hX hp hS hO hr hq
     obtain ⟨hbar, hid⟩ := free_byte (job := X.job c) (S' := S) (c0 := 0) (stk := stk) (mem := mem) (slot := slot)
-      (priv := fun _ => False) (stop := AtStop) (md := m) h.two hp.entry (E.mem.since h hX hp) E.rdi f.pool f.off.2.1 id
+      (priv := fun _ => False) (stop := Stp) (md := m) h.two hp.entry (E.mem.since h hX hp) E.rdi f.pool f.off.2.1 id
     exact ⟨f.stack, hid, hbar, f.off⟩
   have hj := hJ.job EA P hq
   have ho := hJ.off q hq
@@ -147,7 +148,7 @@ theorem bytes (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c ls σ m0) 
 
 /-- **The GOT slots that a claim calls through** may be read. -/
 theorem got (E : DrainEntry X c k S ls σ m0 o m) {slot : BitVec 64 → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
-    {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem) (EA : EntryAt D) (hB : BarFix D)
+    {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem Stp) (EA : EntryAt D) (hB : BarFix D)
     (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) {l : Label} (h1 : l ∈ runtimeSyms)
     (h2 : l ≠ "__tls_get_addr") (hq : InRange (gotAddr l) 8 q) :
     ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
@@ -164,9 +165,9 @@ theorem got (E : DrainEntry X c k S ls σ m0 o m) {slot : BitVec 64 → Prop} {s
 /-- **No claim writes a byte that the pool's code reads**, `slot` the words of the frame that the wait loads. -/
 theorem fixed (E : DrainEntry X c k S ls σ m0 o m) (hp : Pre X c) (hT : 2 ≤ c.T) (hO : OutOk c O)
     (hr : OutRo c X O) {slot : BitVec 64 → Prop} (hsl : ∀ q, slot q → scratchRet c.m0 c.S q) {stk : Nat → BitVec 64}
-    {mem : DataMem} (hq : O q) : ¬ Disp.Fixed (c.disp X S σ ls m slot stk mem) q := by
+    {mem : DataMem} (hq : O q) : ¬ Disp.Fixed (c.disp X S σ ls m slot stk mem Stp) q := by
   refine free_write (rt := c.rt) (S' := S) (σ0 := c.σ) (σ := σ) (sc := c.sc) (md := m) (m := c.m0) (job := X.job c)
-    (lines := ls) (c0 := 0) (stk := stk) (mem := mem) (priv := fun _ => False) (stop := AtStop) (hO.pool q hq)
+    (lines := ls) (c0 := 0) (stk := stk) (mem := mem) (priv := fun _ => False) (stop := Stp) (hO.pool q hq)
     (hr.got q hq) (hr.vt q hq) (fun hx => ?_) (fun hx => hO.stack q hq (hsl q hx)) (hr.ro hT q hq)
   rw [show rspOf m = c.fbase from E.rsp] at hx
   exact hO.stack q hq (hp.fr_stk (Nat.lt_of_lt_of_le hx (by decide)))
