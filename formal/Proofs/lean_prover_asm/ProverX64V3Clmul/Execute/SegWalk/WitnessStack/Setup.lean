@@ -375,7 +375,7 @@ theorem entry_atG (H : WitnessPre c rd r sp es) {D : List (Nat × Nat × Nat)} {
     · exact out_seg H.toHFrame
     · exact fun i hi ↦ out_hint H.toHandlerPre i (by simp only [hintBytes] at *; omega)
   born j hj := by cases hj
-  p := ⟨hg, fun _ ↦ rfl, H.on.df.df⟩
+  p := ⟨hg, fun _ ↦ rfl, H.on.df⟩
 
 /-- **`WitnessStack`'s entry is at the cut `entry`**, the ghosts `gE`. -/
 theorem entry_at (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q base len) :

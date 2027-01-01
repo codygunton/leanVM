@@ -135,7 +135,7 @@ theorem entry_at (H : Pre c mo tail b8 cap out x flags la hk ks) :
   have L := H.locals
   refine ⟨rfl, Fixed.of_low (CellsKit.gE_fixed HF (hiOf c)) fun j hj ↦ ?_, ?_, ?_,
     fun _ h ↦ h, fun _ _ ↦ rfl, fun _ _ _ _ _ _ _ h ↦ h, fun r hr ↦ by simp [entryCut] at hr,
-    H.on.df.df, fun _ _ ↦ rfl⟩
+    H.on.df, fun _ _ ↦ rfl⟩
   · simp [gK, CellsKit.gE, hj, show j ≠ 18 by omega, show j ≠ 19 by omega]
   · refine Env.wf_of_ro (by rw [hreg]; exact ⟨⟨hmapF, hnwF⟩, ⟨parts_mapped hKc, hT.1⟩,
       ⟨H.opMem.1, H.opMem.2.1⟩, trivial⟩) ?_

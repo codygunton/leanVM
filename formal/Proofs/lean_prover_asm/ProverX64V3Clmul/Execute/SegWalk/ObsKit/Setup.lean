@@ -303,7 +303,7 @@ theorem entry_at (H : OPre c n fs) (hos : ∀ o ∈ os, 8 ≤ o ∧ (o - 8) % 16
     · exact out_seg H.toHFrame
     · exact fun i hi ↦ out_hint H.toHandlerPre i (by have := H.nLe; omega)
   born r hr := by rw [show E.born = [] from SE.born] at hr; cases hr
-  p := ⟨PutKit.gE_gh H.toHFrame X_exOk, H.on.df.df, PutKit.stepped_refl H.toHFrame⟩
+  p := ⟨PutKit.gE_gh H.toHFrame X_exOk, H.on.df, PutKit.stepped_refl H.toHFrame⟩
 
 end
 

@@ -176,7 +176,7 @@ theorem err_call_of (hR : E.Ok) (hE : ExecErrorNewE E z.rt z.S) (hF : E.Full) (h
     unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi1]
     obtain ⟨hsa, hso, hec⟩ := hrd st1.data hr1 fun p hp ↦ hw01 p hp
-    refine ⟨hPc.rt, hPc.df.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
+    refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
       ⟨hfF.1, ?_, fun i hi ho ↦ (frame_byte H (inF _ (inRange_off0 hi))).2.1 ho⟩, ?_,
       hsa, hso, hec⟩

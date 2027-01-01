@@ -138,7 +138,7 @@ theorem SegFullAt.of_links (H : SegHeld σ d sa h s pg pgt ga n gh tb)
 /-- **The run's fixed regions**: a copy in the segment at `sa`, the frame's top 8 bytes the entry's
 return address. -/
 theorem SegOn.geo {L : Lay} (O : SegOn rt (S + 64) σ sa h s pg pgt ga n gh tb m)
-    (hF : rspOf m = F + 64#64) (hF' : F.toNat + 64 < 2 ^ 64) (hsz : L.sz = segBytes)
+    (hF : rspOf m = F + 64#64) (hF' : F.toNat + 64 < 2 ^ 64) (hal : F.toNat % 16 = 8) (hsz : L.sz = segBytes)
     (ho : L.o + 32 ≤ L.sz) (hpl : L.pool = linkPoolLabel) : (⟨rt, S, F, sa, L⟩ : LCtx).Geo := by
   obtain ⟨hS1, hS2, -⟩ := O.rt.1
   have e64 : (rspOf m).toNat = F.toNat + 64 := by

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Packed
 public import ProverX64V3Clmul.Mle.FillTab.Mid
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval_par`'s run between its entry and its return (x86-64)
@@ -583,7 +585,7 @@ theorem free_step (hfree : FreeSpec rt Sc) (hb0 : Base rt S Sc σ X lines m0)
     rw [hrdi]
     exact fun i hi hs ↦ hb0.gf_not_stack (hb.gf i hi) (hb0.callee_scratchRet hrsp hT hs).1
   refine Eventually.bind (Spec.apply (hfree σc n) hpc
-    ⟨freePre_live (hmid.rtPre hb0 hrsp hT) (by show (reg st.data .rdi, n) ∈ _; rw [hrdi]; exact hb.live) hoff, hdf⟩)
+    ⟨freePre_live (hmid.rtPre hb0 hrsp hT) (by show (reg st.data .rdi, n) ∈ _; rw [hrdi]; exact hb.live) hoff, (by call_rule hdf)⟩)
     fun st' ⟨hpc', hrsp', ⟨σ', hp⟩, hdf'⟩ ↦ ?_
   have hhk := hp.2
   rcases hp.1 with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩

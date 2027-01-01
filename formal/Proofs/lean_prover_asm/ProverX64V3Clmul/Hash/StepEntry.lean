@@ -117,7 +117,7 @@ theorem step0 {lim : Nat} (hfc : FallibleFor c.E c.Stp lim c.rt c.S) (hlim : 2 *
   have hbase : ∀ {st' : MachineState}, Wr c (fun _ => False) st.data st'.data →
       Base c ((Sym.load 1 0 8).eval ((node C 0).envAt k g st.data)) (eM.eval ((node C 0).envAt k g st.data))
         ((Sym.load 1 24 8).eval ((node C 0).envAt k g st.data)) st'.data := fun hw =>
-    hw.base ⟨hC, hM, hI, by rw [hst]; exact he.df, by rw [hst]; exact HoleKept.refl _⟩
+    hw.base ⟨hC, hM, hI, by rw [hst]; exact he.df.df, by rw [hst]; exact HoleKept.refl _⟩
   have hip : ∀ {st' : MachineState}, Wr c (fun _ => False) st.data st'.data →
       eIn.eval ((node C 0).envAt k g st.data) = true →
       Ip c ((Sym.load 1 0 8).eval ((node C 0).envAt k g st.data)) (eM.eval ((node C 0).envAt k g st.data))
@@ -127,7 +127,7 @@ theorem step0 {lim : Nat} (hfc : FallibleFor c.E c.Stp lim c.rt c.S) (hlim : 2 *
     have h0 : c.t.mask ≠ 0 := fun h0 => by rw [h0] at hpath; simp [capOf] at hpath
     have hIp : Ip c ((Sym.load 1 0 8).eval ((node C 0).envAt k g st.data)) (eM.eval ((node C 0).envAt k g st.data))
         ((Sym.load 1 24 8).eval ((node C 0).envAt k g st.data)) (eC.eval ((node C 0).envAt k g st.data)) st.data :=
-      ⟨⟨hC, hM, hI, by rw [hst]; exact he.df, by rw [hst]; exact HoleKept.refl _⟩, hpath,
+      ⟨⟨hC, hM, hI, by rw [hst]; exact he.df.df, by rw [hst]; exact HoleKept.refl _⟩, hpath,
         by rw [hst]; exact rt_entry he, hCap⟩
     have hW := win_oldBlk he (show Alive c st.data from ⟨c.σ, [], by rw [hst]; exact rt_entry he⟩) h0
     have hNb := old_blkN he h0
@@ -223,7 +223,7 @@ theorem step0 {lim : Nat} (hfc : FallibleFor c.E c.Stp lim c.rt c.S) (hlim : 2 *
       (σ := Copy.σE33) (res := []) (resM := [(0, 32, 24), (0, 40, 25), (0, 48, 26)]) (p := 5)
       (lim := [(0, (0, 112))]) (clim := [(0, (32, 64))])
       (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ (st1.data.dmem.get? a).isNone) hok3 ?_) fun st2 h2 => ?_
-    · rw [hWr.df, hst]; exact he.df
+    · rw [hWr.df, hst]; exact he.df.df
     · rw [hout]
       intro i hi
       rw [addr_add]

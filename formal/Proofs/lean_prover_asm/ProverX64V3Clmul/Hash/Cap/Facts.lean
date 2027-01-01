@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.Hash.Cap.Cuts
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fallible_with_capacity`, x86v3clmul: the cuts' facts
@@ -141,7 +143,7 @@ theorem stack_nw (h : FalliblePre rt S σ0 m0) : NoWrap (rspOf m0 - BitVec.ofNat
 /-- The frame's precondition, the header the one object. -/
 theorem pre_fpre (h : FalliblePre rt S σ0 m0) : FPre rt S σ0 objs m0 := by
   obtain ⟨hdf, hrt, hmap, hnw, hno, hgot, -⟩ := id h
-  refine ⟨hdf, hrt, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩
+  refine ⟨(by call_rule hdf), hrt, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩
   simp only [objAddrs, List.map_cons, List.map_nil, List.mem_singleton] at ho
   subst ho
   have hin : ∀ i < 32, InRange (reg m0 .rdi) 32 (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi ↦ by

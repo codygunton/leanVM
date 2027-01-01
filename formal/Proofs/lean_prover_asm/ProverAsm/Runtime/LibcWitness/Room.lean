@@ -54,7 +54,7 @@ variable [Host] {k B S : Nat} {N : Names}
 theorem mallocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) {n : Nat} (a : Nat) (hn : 0 < n) :
     MallocTo (wrtR B (blockRoom n + a)) (wrtR B a) False S n := fun σ m ⟨h1, h2, h3⟩ => by
   obtain ⟨h, hi, hr⟩ := h1.2.1
-  refine (malloc_fits (B := B) (S := S) hp hdf σ m ⟨RtPre.weak (wrtR_wrt _ _) h1, by omega, h3⟩).mono
+  refine (malloc_fits (B := B) (S := S) hp hdf σ m ⟨RtPre.weak (wrtR_wrt _ _) h1, by omega, h3.df⟩).mono
     fun _ ⟨p1, p2, ⟨⟨σ', hA, hR⟩, _⟩, p3⟩ => ?_
   rw [h2] at hA hR
   obtain ⟨hne, -, h', hle, hI⟩ := hR h hi (by unfold blockRoom at hr; omega)
@@ -64,7 +64,7 @@ theorem callocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept)
     (hms : Spec (Kraken.label! "memset") MemsetPre MemsetPost) {n : Nat} (a : Nat) (hn : 0 < n) :
     CallocTo (wrtR B (blockRoom n + a)) (wrtR B a) False S n := fun σ m ⟨h1, h2, h3⟩ => by
   obtain ⟨h, hi, hr⟩ := h1.2.1
-  refine (calloc_fits (B := B) (S := S) hp hdf hms σ m ⟨RtPre.weak (wrtR_wrt _ _) h1, by omega, h3⟩).mono
+  refine (calloc_fits (B := B) (S := S) hp hdf hms σ m ⟨RtPre.weak (wrtR_wrt _ _) h1, by omega, h3.df⟩).mono
     fun _ ⟨p1, p2, ⟨⟨_, _, hz⟩, hR⟩, p3⟩ => ?_
   rw [h2] at hz hR
   obtain ⟨hne, σ', hA, hI⟩ := hR h hi (by unfold blockRoom at hr; omega)

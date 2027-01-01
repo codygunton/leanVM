@@ -258,7 +258,7 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
-  df : CallRule m
+  df : m.df = false
   held : SegHeld σ m.dmem sa h s pg pgt ga n gh tb
   consts : HintsConsts σ m S
   vtable : VtableAt m.dmem ∧ VtableOffStack σ m S

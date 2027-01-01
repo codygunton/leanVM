@@ -168,12 +168,15 @@ theorem MallocSpec.holed (h : MallocSpec rt S) : MallocSpec (rt.holed H) S := by
   exact (h σ0 m ⟨hp0, hn, hdf⟩).mono fun st ⟨hpc, hsp, ⟨σ', ha⟩, hdf'⟩ =>
     ⟨hpc, hsp, ⟨σ'.holed H, ha.holed hI hH⟩, hdf'⟩
 
+omit hI in
 theorem MemcpySpec.holed (h : MemcpySpec rt S) : MemcpySpec (rt.holed H) S :=
   h.of_inv fun _ d hi ↦ let ⟨_, σ1, h1, e⟩ := hi; ⟨σ1, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
+omit hI in
 theorem MemmoveSpec.holed (h : MemmoveSpec rt S) : MemmoveSpec (rt.holed H) S :=
   h.of_inv fun _ d hi ↦ let ⟨_, σ1, h1, e⟩ := hi; ⟨σ1, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
+omit hI in
 theorem MemsetSpec.holed (h : MemsetSpec rt S) : MemsetSpec (rt.holed H) S :=
   h.of_inv fun _ d hi ↦ let ⟨_, σ1, h1, e⟩ := hi; ⟨σ1, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 

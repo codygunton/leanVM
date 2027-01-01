@@ -880,7 +880,7 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
     rfl
   have hstop : Stop.Ok env k st1 (.callAt (.load 1 0 8) cc.ret) :=
     ⟨hl1.2.2.1, (ρ.view_retOf _).symm.trans hl1.2.2.2⟩
-  refine callAt_leaf (env := env) hstop (l := "malloc") ht (hmal σ) ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi]; omega, (by call_rule hdf1)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+  refine callAt_leaf (env := env) hstop (l := "malloc") ht (hmal σ) ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi]; omega, (.of_push hy.frame.al hrsp1 hdf1)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf2⟩ := hq
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
