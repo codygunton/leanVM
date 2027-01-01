@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.FnDone
 public import ProverX64V3Clmul.Ntt.Replicate.Arith
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -436,9 +437,15 @@ theorem call_leaf (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpe
   have hsb : (rspOf X.m0 - BitVec.ofNat 64 X.S).toNat = (rspOf X.m0).toNat - X.S := toNat_sub_of hst0.1
   have hS1 := hst0.1
   have hfs : (X.fb - BitVec.ofNat 64 Smc).toNat = X.fb.toNat - Smc := toNat_sub_of (by omega)
+  have hinv1 := hA.inv.writes h hk1 fun a ha ↦ hs01 a fun hin ↦ ha (.inl (h.fb_scratch hS (Nat.lt_of_lt_of_le hin (by decide))))
   -- `memcpy`'s precondition.
-  have hpre : MemcpyPre st'.data ∧ StackOk st'.data Smc ∧ st'.data.df = false := by
-    refine ⟨⟨⟨by omega, by rw [hrsp1]; omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩, hm.df.trans hA.df⟩
+  have hpre : MemcpyPre st'.data ∧ StackOk st'.data Smc ∧ DataRule rt (CopyMem Smc st'.data) st'.data := by
+    refine ⟨⟨⟨by omega, by rw [hrsp1]; omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩,
+      .of_inv (.of_sub h.rsp16 hrsp1 (by decide) (hm.df.trans hA.df)) hinv1.rtAt.1 fun q hq ho ↦
+        h.wr_not_rt (hq.elim (fun hq ↦ .inr (.inr (.inl (by
+          rw [hrdi, hrdx, hn8, ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hq
+          rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+          omega)))) fun hq ↦ .inl (h.callee_scratch hSmc hrsp1 hq)) (hinv1.own q ho)⟩
     · rw [hrsp1, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact Mapped.of_kept (fun i hi ↦ hA.inv.fbMapped h hS i (by omega)) hk1
     · rw [hrdi, hrdx, hn8]

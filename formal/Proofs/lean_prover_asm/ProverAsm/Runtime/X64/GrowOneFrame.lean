@@ -183,7 +183,7 @@ theorem entry_atG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : 48 ≤ S) {ret
     (wfro_of (by rw [he]; exact fun x hx => (h1 x hx).1)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2))
     (fun w hw => by cases hw)
-    (fun _ _ _ hr i hi => (regions_entG hpre hS hreg hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_entG hpre hS hreg hr).2 i hi |>.2) hpre.1.df
 
 /-- A byte of the stack, the return address included, is no byte of the runtime's GOT slots. -/
 theorem not_got_stackG (hpre : GrowOnePreFor size rt S σ0 h m0) {a : BitVec 64}

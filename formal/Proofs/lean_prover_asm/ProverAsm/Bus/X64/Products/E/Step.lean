@@ -5,6 +5,8 @@ public import ProverAsm.Bus.X64.Products.E.Facts
 public import ProverAsm.Bus.X64.Products.E.Walks
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `gkr::prove_products_with`: `E`'s steps
@@ -298,7 +300,8 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
       omega
   refine Eventually.mono (pcall hpre hS f_std cut2_std hA'.toRel hm hpc (hmal σ0)
     ⟨callee_rtPre hpre hSr hpf.base.loc hr (Kept.toRel hk0) hrt1,
-      by rw [hrdi]; have := List.length_pos_of_ne_nil hne; omega, hm.df.trans hpf.base.df⟩
+      by rw [hrdi]; have := List.length_pos_of_ne_nil hne; omega, .of_push (by have := hpf.base.loc.1; omega) hr
+        (hm.df.trans hpf.base.df)⟩
     (σ := σL ++ [(26, dS)]) (res := [(.rax, 28)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
     okFPm0 (by decide) (by decide)
     (fun q hq => by simp only [show f.dirty.tail = [] from rfl, List.nil_append, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq

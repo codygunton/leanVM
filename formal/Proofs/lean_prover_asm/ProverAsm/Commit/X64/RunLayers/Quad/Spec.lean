@@ -9,8 +9,8 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.TailStores
 /-!
 # The radix-4 closure's contract
 
-`quad_spec`: the closure `s1` of `run_layers` (`ProverX64V3Clmul.Ntt.RunLayersClosure3.code`) meets `QuadSpec`, given
-`twiddle`'s and `memcpy`'s contracts. `quad_run` is the same for any step relation that has the steps within the
+`quad_run`: the closure `s1` of `run_layers` (`ProverX64V3Clmul.Ntt.RunLayersClosure3.code`) goes from its entry to its postcondition `QuadPost`,
+given `twiddle`'s and `memcpy`'s contracts, under any step relation that has the steps within the
 closure's bytes. From the entry, `entry_step` to `c30_step` and `setup_step`
 reach the loop's head `c193` or the return `c1431`; from `c193` the loop's cuts form a table
 (`Cfg.spec2`) whose steps go down in the measure `μQ` or end the closure.
@@ -264,16 +264,7 @@ theorem quad_run [Host] {tr : MachineState → (MachineState → Prop) → Prop}
       · simpa only [ofNum_num] using hlt
   · exact (c1431_step C h hS hp h1431).monoR fun _ hf => hf
 
-/-- **The radix-4 closure's contract**, at the code's first label, given `twiddle`'s and `memcpy`'s
-contracts and 800 bytes of stack more than `memcpy` needs. -/
-theorem quad_spec [Host] {k S Sm : Nat} (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
-    {quad : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) (htw : TwiddleSpecT)
-    (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) : QuadSpec quad S :=
-  fun _ _ h => quad_run hp hl .all (twR_all htw) (mcR_all hmc) hSm h
-
 #guard_axioms quad_run
-#guard_axioms quad_spec
 
 end
 

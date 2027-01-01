@@ -141,9 +141,9 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     hf.ops⟩
     ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
     (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩) hp hpT hpJ hpA hc hpR hpL hpC hpM hpad
-    (malloc_hole hmal) (calloc_hole hcal) (realloc_hole hre) (posix_memalign_hole hpos) (free_hole hfree) hms
+    (malloc_hole hmal) (calloc_hole hcal) (realloc_hole hre) (posix_memalign_hole hpos) (free_hole hfree) (memset_hole hms)
     (tls_get_addr_hole htls) hplt (by rw [F.offEq]; exact drainSpec_hole hd) hbud hS2 hSd hSj hSm hlin (loneLib_hole Lo)
-    hcpy hcpyM hτ (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦
+    (memcpy_hole hcpy) (memcpy_hole hcpyM) hτ (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦
       ⟨h1, window_unhole h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
         ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
           ⟨h1, h2.unhole, h3.mono fun _ ⟨h4, h5, h6⟩ ↦ ⟨h4, buildPost_unhole h5, h6⟩⟩⟩⟩

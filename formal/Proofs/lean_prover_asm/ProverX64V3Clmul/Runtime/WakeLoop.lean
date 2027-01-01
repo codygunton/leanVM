@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverX64V3Clmul.Pool.GPowers.Fill
 public import Elf.X64.Sym.Walk
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch's wake loop, for any function's code and registers (x86-64)
@@ -159,6 +160,7 @@ variable [Kraken.Labels]
 the pool's array and parker words (`WakeOk`) mapped and apart from the stack; `24 T` a word; the word at `F` mapped, which `syscall` loads. -/
 structure WCtx (Sw : Nat) (F p wp : BitVec 64) (T : Nat) (d1 : DataMem) : Prop where
   low : 8 + Sw ≤ F.toNat
+  al : F.toNat % 16 = 0
   wake : WakeOk p wp T d1
   arrMapped : Mapped d1 wp (workerBytes * T)
   stMapped : ∀ q, wakeSt F Sw q → (d1.get? q).isSome
@@ -406,7 +408,8 @@ theorem wake_park {k : Nat} (hp : Placed code k) (W : WakeCode code R) {Sw : Nat
     have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ hsi1).trans (parker_eval (hm0.aliases (.load 1 0 8) 2 (-40) rfl))
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
       ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl,
-        by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+        by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩,
+        .of (by rw [hrspm, slot_toNat hF8]; have := hc.al; omega) (hm'.df.trans hdf)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
     obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
     have hw2 : Woken wp T (wakeSt F Sw) d1 st2.data.dmem := hwm.of_st hsv.2 fun q hq' ↦ hso q fun hs ↦ hq' (by
       unfold scratch at hs

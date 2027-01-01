@@ -162,7 +162,7 @@ theorem step0 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st : 
       · -- The facts at group 0.
         refine ⟨⟨?_, ?_, e20, e21, e26, e31⟩, 0, ⟨?_, Nat.zero_le _, fun _ h ↦ absurd h (by omega),
           .inl ⟨?_, fun _ h ↦ absurd h (by omega)⟩⟩, ?_⟩
-        · rw [hm.df]; show st.data.df = false; rw [hst]; exact he.df
+        · rw [hm.df]; show st.data.df = false; rw [hst]; exact he.df.df
         · have hso := hm.sameOutside_within hA.wf (edgeOk2_writes okE)
           rw [hmem] at hso
           refine hso.mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ ?_

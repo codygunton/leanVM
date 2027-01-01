@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Copy12
 public import ProverX64V3Clmul.KeccakGkr.Skip.Calls
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # An empty slot's weights: the allocations and the copies (x86-64)
@@ -39,7 +41,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
     (hcopy : CopyGoal c kT kE) {σ : RtState} {F W : BitVec 64} {st : MachineState}
     (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf kT)
     (hrsp : rspOf st.data = F - 8#64) (hrdi : reg st.data .rdi = 12800#64)
-    (hrbx : reg st.data .rbx = W) (hpre : RtPre rt S' σ st.data) (hdf : st.data.df = false)
+    (hrbx : reg st.data .rbx = W) (hpre : RtPre rt S' σ st.data) (hdf : CallRule st.data)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hfrO : ∀ p, InRange (F - 8#64) 33896 p → ¬ σ.own p) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →

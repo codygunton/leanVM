@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A leaf function's frame, objects and runtime, for its cut proofs
@@ -46,12 +47,12 @@ objects. -/
 def frameRs (fsz : Nat) (objs : List (Reg64 × Nat)) (m0 : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8) :: objAddrs objs m0
 
-/-- The function's precondition, the runtime at `σ` with `S` bytes of stack: DF clear, the
+/-- The function's precondition, the runtime at `σ` with `S` bytes of stack: the calling rule, the
 runtime's precondition; the objects data memory, not wrapping, apart from the stack and from each
 other, none of the runtime's memory nor of its GOT slots. -/
 def FPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List (Reg64 × Nat))
     (m : MachineData) : Prop :=
-  m.df = false ∧ RtPre rt S σ m ∧
+  CallRule m ∧ RtPre rt S σ m ∧
     (∀ o ∈ objAddrs objs m, Mapped m.dmem o.1 o.2 ∧ NoWrap o.1 o.2 ∧
       Apart o.1 o.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
       (∀ i < o.2, ¬σ.own (o.1 + BitVec.ofNat 64 i)) ∧ GotApart o.1 o.2) ∧
@@ -223,7 +224,7 @@ theorem entry_at (ret : Nat) (ro : List Nat) (hpre : FPre rt S σ0 objs m0)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2)
   exact At2.entry2 (labs := []) (lw := []) hwf (fun _ hw => by cases hw)
     (fun _ _ _ hr i hi => (regions_ent hpre hold hS (entry_regions fsz objs ret ro m0) hr).2 i hi
-      |>.2) hpre.1
+      |>.2) hpre.1.df
 
 /-! ## The runtime across the cuts -/
 

@@ -3,7 +3,9 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Lab
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase A: its records, and a leaf, a runtime call and `malloc` over them
@@ -448,7 +450,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hL : ∀ x ∈ padF g ++ s.blocks r, x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, by rw [hrdi1]; exact hsz, hdf⟩ rfl
+    ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, by rw [hrdi1]; exact hsz, (by call_rule hdf)⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := A.rs.length) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ False)
     (H' := Hp σ0 m0) (P' := fun g' d => AMal rt σ0 m0 r (padF g') j sz g' d ∧ Q g') hok ?_)

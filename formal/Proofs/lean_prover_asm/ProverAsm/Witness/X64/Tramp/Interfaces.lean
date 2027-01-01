@@ -5,6 +5,7 @@ public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Runtime.Sites.BlocksLink
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The Keccak GKR witness's trampolines: the pieces' contracts
@@ -58,7 +59,7 @@ sets
 that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step. -/
 def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
     (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
+  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt.loose Rd Wr)
     (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
 
 /-! ## Words and buffers -/
@@ -167,7 +168,7 @@ variable [Kraken.Labels]
 frame, with the state at word `0`, `u` at `8`, the capacity word `40` `-1` (no extent) and the
 state plus `32` at `64`; R12 `u + 32`, R14 `0`; the state and `u` (102400 bytes each) apart from
 each other, the frame and `linear`'s stack below it; `linear`'s tables (`PI`, `RHO`) and the round
-constants (`rcLabel`) apart from what is written; the direction flag clear. -/
+constants (`rcLabel`) apart from what is written; the calling rule. -/
 def RoundPre (m : MachineData) : Prop :=
   let st := BitVec.ofNat 64 (frameWord m 0); let u := BitVec.ofNat 64 (frameWord m 8)
   let r := (reg m .rbx).toNat
@@ -180,7 +181,7 @@ def RoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, FrameAndBelow m roundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    CallRule m
+    m.df = false
 
 /-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s
 tables and the round
@@ -235,7 +236,7 @@ RSI the environment's closure `c`, whose word `48` is `&padding` (the padding la
 `0` for none, and their count `padLen`) and word `40` `&column` (the column's words `col`, `n`, and
 the slot count `slots`); the frame, its words `88` (`4096·t + 63`) and `96` (`-4096·t`); block `t`
 inside the column; the padding there (`pad` not null), `512` lanes a slot; the column, the padding and the frame apart
-from each other and from `memcpy`'s stack below the frame; `memcpy`'s GOT slot; the direction flag clear. -/
+from each other and from `memcpy`'s stack below the frame; `memcpy`'s GOT slot; RSP a multiple of 16 (the frame, before a call pushes), the direction flag clear. -/
 def PadPre (S : Nat) (m : MachineData) : Prop :=
   ∃ c pd pad padLen cp col n slots : Nat,
     let f := rspOf m; let t := frameWord m 112
@@ -259,7 +260,7 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 pd) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
-    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ CallRule m
+    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false
 
 /-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it
 only reads `memcpy`'s GOT

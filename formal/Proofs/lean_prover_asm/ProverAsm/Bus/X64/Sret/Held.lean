@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Contract.Prove.Hold
 import ProverAsm.Contract.Prove.LayoutImage
 import ProverAsm.Runtime.Hole
@@ -60,6 +61,7 @@ regions `ro`. -/
 structure Ctx (rt : Runtime) (S fsz rsz : Nat) (σ0 : RtState) (ro : List Blk) (m0 : MachineData) : Prop where
   rtPre : RtPre rt S σ0 m0
   df : m0.df = false
+  al : (base fsz m0).toNat % 16 = 8
   hS : fsz ≤ S
   rpos : 0 < rsz
   map : Mapped m0.dmem (reg m0 .rdi) rsz

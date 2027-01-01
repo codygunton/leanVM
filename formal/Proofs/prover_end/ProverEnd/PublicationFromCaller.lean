@@ -52,7 +52,8 @@ variable [Host] {rt : Runtime} {T kp ke : Nat} {σ : RtState} {x : ProverAsm.Sta
 theorem listedStop_none {b : ProverX64V3Clmul.Shim.Ctx} {q : MachineState} : ListedStop (fun _ ↦ False) (fun _ ↦ False) b tb off q ↔ AllocAbort q :=
   or_iff_left fun h ↦ (h.ends.elim id id).elim
 
-/-- **The published run in one given execution of a Rust caller's call**, for the layout `shape` and any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
+/-- **The published run in one given execution of a Rust caller's call**, for the layout `shape` and any ends `Et`, `Ep` of the two setups. `T`: the stack below the call.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem publication_own_program_on (shape : CallShape) {Et Ep : MachineState → Prop}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -63,6 +64,7 @@ theorem publication_own_program_on (shape : CallShape) {Et Ep : MachineState →
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -76,7 +78,8 @@ theorem publication_own_program_on (shape : CallShape) {Et Ep : MachineState →
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact publication_own_program hfit hl hm hke hkp L E B hge h1 h2 h3 hv hρ I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hr h0 hN hex
 
-/-- **The same with the pool set up at the call**: no end inside a setup is allowed. -/
+/-- **The same with the pool set up at the call**: no end inside a setup is allowed.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem publication_own_program_warm_on (shape : CallShape)
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
@@ -89,6 +92,7 @@ theorem publication_own_program_warm_on (shape : CallShape)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -96,9 +100,10 @@ theorem publication_own_program_warm_on (shape : CallShape)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication shape _ r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  publication_own_program_on shape hfit hl hm hkp hke L E hRC hdk hge hT hSw I hP hsp hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex
+  publication_own_program_on shape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex
 
-/-- **The published run in one given execution of a Rust caller's call, for a program with function ranges and source lines.** A stop inside a setup is in a call of it that `r` makes. -/
+/-- **The published run in one given execution of a Rust caller's call, for a program with function ranges and source lines.** A stop inside a setup is in a call of it that `r` makes.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem publication_own_caller
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -109,6 +114,7 @@ theorem publication_own_caller
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -117,9 +123,10 @@ theorem publication_own_caller
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication callerShape _ r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 := by
   obtain ⟨_, B, -⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
-  exact publication_own_program_on callerShape hfit hl hm hkp hke L E hRC hdk hge hT hSw I hP hsp hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
+  exact publication_own_program_on callerShape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
 
-/-- **The same with the pool set up at the call**: the published run, or a failed allocation. -/
+/-- **The same with the pool set up at the call**: the published run, or a failed allocation.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem publication_own_caller_warm
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
@@ -132,6 +139,7 @@ theorem publication_own_caller_warm
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -139,7 +147,7 @@ theorem publication_own_caller_warm
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication callerShape _ r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  publication_own_program_warm_on callerShape hpool hfit hl hm hkp hke L E hRC hdk hge hT hSw I hP hsp hv hρ hr h0 hex
+  publication_own_program_warm_on callerShape hpool hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 hex
 
 end
 

@@ -271,7 +271,7 @@ def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
 
 /-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
 of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of locals and the callee's return
-address a level; its caller bounds the coordinates' height): the direction flag clear; the runtime at `σ`; the
+address a level; its caller bounds the coordinates' height): the calling rule; the runtime at `σ`; the
 coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
 terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only

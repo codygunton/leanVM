@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.Links.Held
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `link` (x86-64): the calls of a push
@@ -170,7 +172,7 @@ theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
 
 /-- **`reserve_rehash`'s precondition.** -/
 theorem tablePre (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rspOf m = c.F)
-    (hdf : m.df = false) (hrdi : reg m .rdi = c.hdr) :
+    (hdf : CallRule m) (hrdi : reg m .rdi = c.hdr) :
     TablePre 32 (bytesE enc32) foldHash32 linksPools (fun _ ↦ True) c.rt c.S σ ctrl
       (withVal g (bytesV m.dmem ctrl)) (valMap g (bytesV m.dmem ctrl)) m := by
   obtain ⟨hb1, hb2⟩ := h.tab.bytes

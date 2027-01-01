@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Ntt.Transform.HaPost
 public import ProverX64V3Clmul.Ntt.Transform.HaSet
 import ProverAsm.Contract.Commit.BlockLog
@@ -158,7 +159,7 @@ theorem Call.LateM.inTaskCall {d1 : MachineData} (L1 : c.LateM it σ ls d1.dmem)
     rwa [← po_off] at this
   refine (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ d1 ⟨hpre, by
     rw [hrdi]
-    exact fun i hi => by rw [idx i hi]; exact im i hi, by rw [hrdi]; exact inw, hdf⟩).bind
+    exact fun i hi => by rw [idx i hi]; exact im i hi, by rw [hrdi]; exact inw, by call_rule hdf⟩).bind
     fun s2 ⟨p1, p2, ⟨σ2, hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_
   have L2 : c.LateM it σ2 ls s2.data.dmem := L1.rtCall hp hsh hin hs hSc hrsp hpost hlive hhk
   have hax : reg s2.data .rax = tb := by

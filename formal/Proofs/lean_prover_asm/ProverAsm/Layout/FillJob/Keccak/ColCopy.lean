@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.ColCut
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `KECCAK`'s fill's trampoline: a column's copy
@@ -126,7 +127,7 @@ theorem Ok.winCopy (hx : Ok x) {t c n0 m : Nat} (hw : WinOn x c) (hc : c < 137) 
     (hk : Kept x.m0.dmem st1.dmem) (hdi : reg st1 .rdi = dstA x t c + BitVec.ofNat 64 n0)
     (hsi : reg st1 .rsi = srcA x c + BitVec.ofNat 64 n0) (hdx : (reg st1 .rdx).toNat = m)
     (hdf : st1.df = false) (ht1 : x.cl.start ≤ t) (ht2 : t < x.cl.stop) :
-    (MemcpyPre st1 ∧ StackOk st1 x.Sb ∧ st1.df = false) ∧
+    (MemcpyPre st1 ∧ StackOk st1 x.Sb ∧ CallRule st1) ∧
       ∀ st2 : MachineData, ProverAsm.Runtime.UpToScratch x.Sb MemcpyPost st1 st2 →
         (∀ j < m, st2.dmem.get? (dstA x t c + BitVec.ofNat 64 (n0 + j)) =
           st1.dmem.get? (srcA x c + BitVec.ofNat 64 (n0 + j))) ∧
@@ -155,7 +156,8 @@ theorem Ok.winCopy (hx : Ok x) {t c n0 m : Nat} (hw : WinOn x c) (hc : c < 137) 
     fun i hi ↦ (hx.frameByte hi).2.1
   have notStk : ∀ j < m, ¬ scratchRet x.m0 x.S (dstA x t c + BitVec.ofNat 64 n0 + BitVec.ofNat 64 j) :=
     fun j hj ↦ (hx.rowsByte (win j hj).2 ht1 ht2 hk).2.1
-  refine ⟨⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, hdf⟩, fun st2 hpost ↦ ?_⟩
+  refine ⟨⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk,
+      .of (by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; obtain ⟨h1, -, -, h4⟩ := hx.fr_toNat; have := x.fr.isLt; omega) hdf⟩, fun st2 hpost ↦ ?_⟩
   · rw [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
     exact hk _ (isSome_of_not_unm (hx.stackOff (frameIn i (by omega))).1)
   · rw [hdi, hdx]; intro j hj; exact (hx.rowsByte (win j hj).2 ht1 ht2 hk).2.2.2

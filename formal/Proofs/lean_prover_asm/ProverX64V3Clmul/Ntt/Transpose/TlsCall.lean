@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Prologue
 public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -57,7 +58,7 @@ theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The call of `__tls_get_addr`**: from the entry walk's call leaf to `c15`. -/
-theorem to_c15 (hx : Ok x) (hi : Idx x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
+theorem to_c15 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hi : Idx x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     (hplt : PltJmp "__tls_get_addr") (htb : x.tbs 0 = tb) {st1 : MachineState}
     (hm : Match (entry.envAt k (g0 x) x.m0) wEntry.S1 st1.data)
     (hpc : Stop.Ok (entry.envAt k (g0 x) x.m0) k st1 (.call "__tls_get_addr@PLT" 15)) :
@@ -104,7 +105,7 @@ theorem to_c15 (hx : Ok x) (hi : Idx x) {tb : BitVec 64} (htls : TlsGetAddrSpec 
   obtain ⟨htlsAt, htlsOff⟩ := hi
   refine At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt x.σ0)
     ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
-      hm.df.trans hx.1⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
+      .of_sub h16 hrsp (by decide) (hm.df.trans hx.1)⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
         (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) wEntry_1
     fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ ↦ ?_
   have hscr : ∀ a, scratch st1.data x.S a → InRange x.lo (x.n - 176) a := fun a h ↦ by

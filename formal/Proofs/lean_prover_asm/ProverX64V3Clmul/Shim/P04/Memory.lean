@@ -30,17 +30,17 @@ theorem Edge.callEdge {i : Nat} {l : Label} {c : MachineState} (e : Edge k i l s
 
 /-- **The target**: `g_powers`' allocation. -/
 theorem p04_powersAlloc (rt : Runtime) (S : Nat) : P04PowersAlloc rt S := by
-  intro k σ st a hp hpc n hrt _ hdf _ hn _ hrdi hspec
+  intro k σ st a hp hpc n hrt h16 hdf _ hn _ hrdi hspec
   refine step1_mono (got_edge (l := "malloc") hp (by decide) (by decide +kernel) malloc_ok hrt hpc) fun c e => ?_
   have hc : (reg c.data .rdi).toNat = 8 * n := (congrArg BitVec.toNat (e.args .rdi (by simp))).trans hrdi
   refine ⟨e.callEdge hdf, e.rtPre hrt, hc, ?_⟩
-  refine (e.ret_of (hspec σ) ⟨e.rtPre hrt, by omega, e.df.trans hdf⟩).mono fun s ⟨h1, h2, ⟨σ', h3⟩, h4⟩ =>
+  refine (e.ret_of (hspec σ) ⟨e.rtPre hrt, by omega, .of_push h16 e.rsp (e.df.trans hdf)⟩).mono fun s ⟨h1, h2, ⟨σ', h3⟩, h4⟩ =>
     ⟨h1, h2, h4, σ', ?_⟩
   rwa [hc] at h3
 
 /-- **The copy after the build** (`memcpy`, 2631), of at least one byte. -/
 theorem build_copy (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 2631))
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hn : 0 < (reg st.data .rdx).toNat)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hn : 0 < (reg st.data .rdx).toNat)
     (hmd : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hms : Mapped st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat)
     (hwd : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat)
@@ -75,7 +75,8 @@ theorem build_copy (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
     exact ⟨StackOk.mono (e.stack hs) (Nat.zero_le _), fun i hi => e.kept _ (hmd i hi), fun i hi => e.kept _ (hms i hi),
       hwd, hws, hap, slot_apart hs hn hwd od⟩
   refine ⟨e.callEdge hdf, e.stack hs, hpre, ed, es, by rw [en], ?_⟩
-  refine (e.ret_of hspec ⟨hpre, e.stack hs, e.df.trans hdf⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h4, ?_, ?_, h3⟩
+  refine (e.ret_of hspec ⟨hpre, e.stack hs, .of_rt (.of_push h16 e.rsp (e.df.trans hdf)) (e.rtPre hrt)
+    fun q hq => (hoff q (.inl (by rwa [ed, en] at hq))).2⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h4, ?_, ?_, h3⟩
   · obtain ⟨⟨d, h, -⟩, -⟩ := h3
     exact h.1.trans ed
   · obtain ⟨⟨d, ⟨-, h, -⟩, hsc⟩, -⟩ := h3
@@ -90,7 +91,7 @@ theorem build_copy (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
 
 /-- **A page's release** (`free`, 2642): the call of the pages' loop, with `free`'s address in R12. -/
 theorem page_free {n : Nat} (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 2642))
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h12 : reg st.data .r12 = addrOf "free")
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (h12 : reg st.data .r12 = addrOf "free")
     (hl : (reg st.data .rdi, n) ∈ σ.live) (hm : Mapped st.data.dmem (reg st.data .rdi) n)
     (hw : NoWrap (reg st.data .rdi) n)
     (hoff : ∀ q, InRange (reg st.data .rdi) n q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
@@ -106,20 +107,20 @@ theorem page_free {n : Nat} (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Hos
     rw [ed]
     exact ⟨hl, fun i hi => e.kept _ (hm i hi), hw, fun i hi hx =>
       hoff _ (inRange_add hlt hi) (e.scratch_in hrt.1 hx)⟩
-  exact ⟨e.callEdge hdf, ed, hpre, (e.ret_of (hspec σ n) ⟨hpre, e.df.trans hdf⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
+  exact ⟨e.callEdge hdf, ed, hpre, (e.ret_of (hspec σ n) ⟨hpre, .of_push h16 e.rsp (e.df.trans hdf)⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2, h4, h3⟩⟩
 
 /-- **The target**: the copy of the 296 bytes after the build. -/
 theorem p04_buildCopy (rt : Runtime) (S : Nat) : P04BuildCopy rt S := by
-  intro k σ st hp hpc dst src n hdx hrt _ hdf hmd hms hwd hws hap hoff hspec
-  have h := build_copy (S := S) hp hpc hrt hdf (by rw [hdx]; decide)
+  intro k σ st hp hpc dst src n hdx hrt h16 hdf hmd hms hwd hws hap hoff hspec
+  have h := build_copy (S := S) hp hpc hrt hdf h16 (by rw [hdx]; decide)
   rw [hdx] at h
   exact h hmd hms hwd hws hap hoff hspec
 
 /-- **The target**: a page's release. -/
 theorem p04_pagesFree (rt : Runtime) (S : Nat) : P04PagesFree rt S := by
-  intro k σ st n hp hpc h12 p hrt _ hdf _ hl hm hw hoff hspec
-  exact page_free hp hpc hrt hdf h12 hl hm hw hoff hspec
+  intro k σ st n hp hpc h12 p hrt h16 hdf _ hl hm hw hoff hspec
+  exact page_free hp hpc hrt hdf h16 h12 hl hm hw hoff hspec
 
 end
 
@@ -133,6 +134,7 @@ theorem p04_paddingZero [Host] (rt : Runtime) (S : Nat) : P04PaddingZero rt S :=
   refine Eventually.bind (pad_div hp (by omega) ht I1 hpc1) fun s2 ⟨I2, hpc2⟩ => ?_
   refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx⟩ => ?_
   have hst3 : StackOk s3.data (S + 8) := StackOk.of_same hst hr3 (by rw [hd]; exact fun _ h => h)
+  have hrt3 : RtPre rt (S + 8) σ s3.data := RtPre.of_same (W := fun _ => False) hrt hr3 (by rw [hd]; exact fun _ h => h) (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
   refine .step _ _ (reg_edge hp memset_ok hst3 hbp3 hpc3) fun c e => .done _ ?_
   have hsz : size < 2 ^ 64 := by omega
   have h0 : 0 < size := by omega
@@ -165,7 +167,10 @@ theorem p04_paddingZero [Host] (rt : Runtime) (S : Nat) : P04PaddingZero rt S :=
     exact ⟨StackOk.mono (e.stack hst3) (Nat.zero_le _), fun i hi => e.kept _ (hmapd i hi), hnwd,
       slot_apart hst3 h0 hnwd hso⟩
   refine ⟨⟨e.pc, by rw [e.rsp, hr3], e.ret, e.df.trans hdf3⟩, e.stack hst3, hpre, ed, by rw [es]; rfl, en, ?_⟩
-  refine (e.ret_of hspec ⟨hpre, e.stack hst3, e.df.trans hdf3⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
+  refine (e.ret_of hspec ⟨hpre, e.stack hst3, .of_rt (.of_push h16 (by rw [e.rsp, hr3]) (e.df.trans hdf3)) (e.rtPre hrt3) fun q hq => (hoff q (by
+      rw [ed, en] at hq
+      have h := hin _ hq
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h)).2⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2.trans hr3, h4, ?_, h3⟩
   obtain ⟨⟨d, ⟨-, h, -⟩, hsc⟩, -⟩ := h3
   simp only [ed, es, en] at h

@@ -30,7 +30,7 @@ theorem ret_leave (hp : Placed code c.k) (hL : Layout c) (h : Ret c σ bl eb tb 
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = false ∧
       ∀ r, calleeSaved r = true → st'.data.regs.get64 r = c.m0.regs.get64 r) st := by
   have hb := h.base
-  have B := hb.sofar.toBase (bl := []) rfl hb.at'.2 hb.df (fun x hx ↦ absurd hx List.not_mem_nil)
+  have B := hb.sofar.toBase (bl := []) hL.align rfl hb.at'.2 hb.df (fun x hx ↦ absurd hx List.not_mem_nil)
     List.nodup_nil
   have D := B.dropping (EW := Ends.NoX)
   have hwf := D.wf B (ex := []) (ret := (Host.addrOf (c.k + 0)).toBitVec) (by simp) (by simp) (by simp)

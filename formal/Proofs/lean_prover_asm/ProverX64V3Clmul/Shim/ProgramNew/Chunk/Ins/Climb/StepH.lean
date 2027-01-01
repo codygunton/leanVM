@@ -89,7 +89,8 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     decide_eq_false_iff_not] at hok
   obtain ⟨⟨⟨-, hX⟩, hG⟩, -⟩ := hok
   obtain ⟨l0, hw0, hP0⟩ := m1_spec hX
-  have hmp : ∀ d : MachineData, MemmovePre Sc d → d.df = false → MemmovePre Sc d ∧ d.df = false :=
+  have hmp : ∀ d : MachineData, MemmovePre Sc d → DataRule rt (CopyMem Sc d) d →
+      MemmovePre Sc d ∧ DataRule rt (CopyMem Sc d) d :=
     fun _ h1 h2 => ⟨h1, h2⟩
   have hsl := sidx_le pi hpi
   set i := sidx pi with hidef

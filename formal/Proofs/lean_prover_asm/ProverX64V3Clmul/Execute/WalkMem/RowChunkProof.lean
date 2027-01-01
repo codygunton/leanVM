@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.RowSwap
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Rows::push` into a new chunk (x86-64): the proof
@@ -876,7 +878,7 @@ theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
       fun q hq ↦ F123.get_eq (H.frame_mapped (tabF hq)).2 (tabNW hq) id (H.frame_mapped (tabF hq)).1
     have e8 : rspOf m3 - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
       rw [hce3.1, BitVec.ofNat_add]; abel
-    refine ⟨hce3.2, rtPre_call h.rt F123 (by rw [hce3.1, h.rsp]) (le_refl _) (fun _ h ↦ h.elim),
+    refine ⟨.of_push h.align hce3.1 hce3.2, rtPre_call h.rt F123 (by rw [hce3.1, h.rsp]) (le_refl _) (fun _ h ↦ h.elim),
       ?_, ?_, fun b hb ↦ ?_, ?_, fun q hq hown ↦ ?_, fun l hl i hi hq ↦ ?_⟩
     · rw [hrdi3]
       exact words_of_agree hrows.1.1 hrows.1.2.1 fun i hi ↦ tabKeep _ (inRange_off0 (by omega))

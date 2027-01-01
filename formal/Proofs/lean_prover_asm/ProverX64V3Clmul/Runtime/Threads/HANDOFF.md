@@ -1242,3 +1242,44 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
   start is worker 6 on the shared records) and `keccak` (the first); `plain` has one thread. The thread model's
   premises are `not checked`.
+
+## Between two dispatches (lane A, worker `BetweenJobs`; branch `prover-fv/worker/a/a-between`)
+
+**Trusted text** (`Design/X64.lean`, `Design/Run.lean`; reviewed, commits `16cf3eb490`, `699396580b`, `d9be10bc2a`,
+`697f2ece0c`):
+- `IdleBytes L q` (was `PoolIdle L d q`): the generation, `Pool::entry`, the workers' array, and of each WORKER
+  (`0 < i`) its record (`PoolLayout.record`), thread-locals, `errno` word and stack.
+- `Keep` turned round: `KeepMine L H r n k` protects `Mine L H'`, thread 0's bytes (its stack, thread-locals, `errno`,
+  the image, the heap blocks it holds), less its `rseq` area (`Rseq`, at `PoolLayout.tp 0`), `IdleBytes` and
+  `L.statics`. `H'` = `Held r H n (k - n)`: `H` at the end, then `heldStep` at each of thread 0's own allocator calls.
+  It is stated on what a mover's step DOES (keeps `Mine` on its view, buffers no entry naming it), not on its spans.
+- `Ends` takes `Keep : Run A → Nat → Nat → Prop`; `DrainEnds` takes `H`.
+- `TCB-runtime.md`'s rseq paragraph; `scripts/rseq-scan.sh` (run it after a change to the pin).
+
+**Proved** (`Between.lean`, `BetweenRun.lean`):
+- `lateFree_idle`, `Late.idle`: the sequential `LateFree` lies in `IdleBytes ∪ L.statics` for the runtime's layout.
+- `between_jobs`: from `Between r L H n` (fairness; `KeepMine` up to the next opening; the pool opens only by thread 0's
+  store; the library owns no byte of `Mine`) and thread 0 at `n` where a `RunsMine` run starts, thread 0 really reaches
+  its end at some `k` before the next opening, holding `Held r H n (k - n)`, its real view agreeing on `Mine`.
+  `between_jobs_idle` adds what the pool's invariant gives of the idle bytes at the same `k`.
+- `not_stepMine_idle_read`: a load of the generation (an idle byte) is no `StepMine` step.
+
+**Obligations, by name:**
+- Of the end theorem: `L` (statics, thread-local and stack sizes, records, thread pointers, `errno` offset) is a
+  definition from the setup's real layout, never chosen by the prover; `L.statics` covers every static a late worker
+  writes (`startStatics`).
+- Of the pool's setup theorem in the thread model: `Between.keep` after the setup (workers start late then too), with
+  `H` its post's list WITHOUT the spawn's blocks (handed to `pthread_create`; `heldStep` does not drop them).
+- `Between.closed` from the pool's invariant (`PoolAt`), `Between.own` from `AllocCalls` and `OwnApart`.
+
+**Left: the bridge from the 71 sites' sequential proofs to `RunsMine`** (estimate 3k to 5k lines):
+- a generic lemma: a sequential `step1Acc Rd Wr` segment with `Rd ⊆ Mine L H` and `Wr` apart from `IdleW L` is a run
+  of `StepMine` steps (about 150 lines);
+- for each library contract the prover calls (`malloc`, `calloc`, `realloc`, `posix_memalign`, `free`, `memcpy`,
+  `memmove`, `memset`, `bcmp`, `__tls_get_addr`, `__errno_location`): the `ProverAsm` contract at an `RtState` view
+  gives `StepMine`'s library clause with the post of the call's own end (about 10 × 100 lines);
+- the invariant that ties the sequential `σ.live` (the caller's live blocks) to `Held` along the run (about 500);
+- for each site, its reads in `Mine` and its writes off `IdleW` from `SharedApart` / `WorkerMem` (20 to 50 lines
+  each, 71 sites; generator-friendly).
+- The positive example (a fair run with `T = 2`, a late worker writing its record while thread 0 mallocs, writes and
+  frees; all of `Between`'s premises) on the library witness (`Start/Witness.lean`).

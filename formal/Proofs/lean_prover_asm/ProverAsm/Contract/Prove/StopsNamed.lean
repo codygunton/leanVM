@@ -160,7 +160,7 @@ theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
       ¬ Runs Host.exe ⟨m, Host.addrOf (cd + 118)⟩ e) (rt := holeRt rt m.dmem) (Sr := Sr) (Sp := Sp) (Sd := Sd)
     (Sf := S - 8) (T := T) (pool := pool) (wp := wp) (cell := tb + addrOf workerIdDtpoffLabel) (tb := tb) (sc := sc)
     (by have := C.fillL; omega) hSp (by have := C.fillD; omega) (by have := C.fillL; omega) b1 b2 b3 b4 b5 b6 b7
-    (free_hole C.free) C.memcpy (tls_get_addr_hole C.tls) C.plt
+    (free_hole C.free) (memcpy_hole C.memcpy) (tls_get_addr_hole C.tls) C.plt
     (C.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩) hdr
     (PaddingS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem)
       (fun _ hp ↦ buildStage_padding (List.of_mem_zip (show _ ∈ ProverAsm.Statement.Build.X64.tableVtables.zip _ from hp)).1) hpad) (cd := cd)
@@ -172,11 +172,11 @@ theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
     hcode.memory hSc8 hSs (malloc_hole (C.malloc.up (by omega))) (tls_get_addr_hole (C.tls.up (by omega))) C.plt hdr
     (by have := C.fillB; omega) (by have := C.fillD; omega)
     (rust_alloc_stage hpA (malloc_hole (C.malloc.up (by omega))) (posix_memalign_hole C.aligned) hSc)
-    (free_hole (C.free.up (by omega))) (C.memset.up (by omega))
+    (free_hole (C.free.up (by omega))) (memset_hole (C.memset.up (by omega)))
     (ReserveS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) reserveSub_mem hres)
     (SortS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) sortSub_mem hsort)
     (BlockLanesS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) blockLanesSub_mem hbl)
-    (by have := C.fillL; omega) C.copyM (free_hole C.free) C.memcpy C.memcpyM hτ hsite hfills
+    (by have := C.fillL; omega) C.copyM (free_hole C.free) (memcpy_hole C.memcpy) (memcpy_hole C.memcpyM) hτ hsite hfills
   refine (ProverAsm.Layout.X64.Build.untie (G := buildStage cd ka)
       (Q := fun st ↦ st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
         EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a W Q iv pi w hold

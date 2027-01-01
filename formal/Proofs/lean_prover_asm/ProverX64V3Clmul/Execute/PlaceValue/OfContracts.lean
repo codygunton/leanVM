@@ -27,7 +27,7 @@ theorem seq_holed (hc : RuntimeContracts rt S0 Sw tb cell off) (hb : rt.budget =
   obtain ⟨⟨-, -, hcp, hmv, hms, -, hma, hca, hre, -, hfr, -⟩, -⟩ := hc
   subst hb
   exact seq_ok (fun _ h => (hma.up h).holed hH) (fun _ h => (hca.up h).holed hH) (fun _ h => (hre.up h).holed hH)
-    (fun _ h => (hfr.up h).holed hH) (fun _ h => hcp.up h) (fun _ h => hmv.up h) fun _ h => hms.up h
+    (fun _ h => (hfr.up h).holed hH) (fun _ h => (hcp.up h).holed) (fun _ h => (hmv.up h).holed) fun _ h => (hms.up h).holed
 
 /-- **`isa::keccak::place_value` meets its contract** in the linked image, with `192` bytes of stack above the runtime's budget, at every runtime that also
 owns bytes of the hole. -/

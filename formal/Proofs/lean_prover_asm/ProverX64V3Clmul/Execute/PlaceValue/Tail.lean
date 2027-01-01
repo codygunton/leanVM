@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.Execute.PlaceValue.Facts
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `place_value` (x86-64): the tail call of `free`
@@ -194,7 +196,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **A tail call of `free`** on the run `E`, of a live block that is not frozen (`KeccakGkr.free_call_off`). -/
 theorem free_call_E {E : RunCfg} (hE : E.Ok) {S n : Nat} (hb : E.rt.budget ≤ S) {σ : RtState} {st : MachineState} {R : MachineState → Prop}
-    (hpc : st.pc = Kraken.label! "free") (hpre : RtPre E.rt S σ st.data) (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (hpc : st.pc = Kraken.label! "free") (hpre : RtPre E.rt S σ st.data) (hdf : CallRule st.data) (hlive : (reg st.data .rdi, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
     (hfz : ∀ q, InRange (reg st.data .rdi) n q → ¬ E.Frozen st.data.dmem q) (hstk : E.OnStk S st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
@@ -349,7 +351,7 @@ theorem tail_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (w
     rw [scratchRet_iff (by rw [hrsp]; omega) (by rw [hrsp]; omega), hrsp] at h
     rw [scratchRet_iff (by omega) (by omega)]
     omega
-  refine free_call_E hE hbud hpc hpre (hm.df.trans hP.df) hlive
+  refine free_call_E hE hbud hpc hpre (by call_rule hm.df.trans hP.df) hlive
     (fun i hi h => he.not_scratchRet_of_heapish (hrt1.heapish hq30 i hi) (hin' _ (by rw [← hrdi]; exact h)))
     (fun q hq => not_frozen he hf1.2.2.2.1 (hrt1.heapish_in hq30 (by rw [← hrdi]; exact hq)))
     (fun q hq => he.pin.stk q (hin' q hq))

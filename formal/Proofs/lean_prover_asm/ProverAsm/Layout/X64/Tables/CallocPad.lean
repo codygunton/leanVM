@@ -88,7 +88,7 @@ structure PadCode [Host] (k k3 n : Nat) (lbl : Label) (b0 b1 b2 b3 : List Direct
     (∃ S2, exec b2 S1 = some (S2, .ret (.load 0 16 8)) ∧ FillOk n S2) ∧
     ∃ S3, exec b3 S1 = some (S3, .call handleError) ∧ S3.reg .rdi = some (.lit 8)
 
-/-- The precondition, with `S` bytes of stack: the runtime's, the direction flag clear, `out` data memory off the
+/-- The precondition, with `S` bytes of stack: the runtime's, the calling rule, `out` data memory off the
 stack and none of the runtime's, and `calloc`'s GOT slot. -/
 def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi

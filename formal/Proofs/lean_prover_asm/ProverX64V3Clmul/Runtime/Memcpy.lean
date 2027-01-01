@@ -6,6 +6,7 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
 
 /-!
@@ -50,7 +51,7 @@ frame mapped; `out` (R15) apart from the stack; `memcpy`'s GOT slot; the frame's
 `buf` at `RSP + 32`, the saved RBX, R14 and R15 and the return address; `n` (R14) bytes at `buf`
 and at `src` (RBX) data memory that does not wrap around, the buffer apart from the source, the
 stack and `out`, the source apart from the frame; the direction flag clear. -/
-def CopyPre [Kraken.Labels] (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
+def CopyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .r15; let src := reg m .rbx; let n := (reg m .r14).toNat
   StackOk m (S + 8) ∧ Mapped m.dmem (r - 8#64) 88 ∧ NoWrap (r - 8#64) 88 ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
@@ -61,7 +62,8 @@ def CopyPre [Kraken.Labels] (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : M
     KeccakF.WordAt m.dmem (r + 72#64) ra ∧
     Mapped m.dmem buf n ∧ Mapped m.dmem src n ∧ NoWrap buf n ∧ NoWrap src n ∧ Apart buf n src n ∧
     Apart buf n (r - BitVec.ofNat 64 (S + 8)) (S + 88) ∧ Apart buf n out 24 ∧
-    Apart src n (r - 8#64) 88 ∧ m.df = false
+    Apart src n (r - 8#64) 88 ∧ (r.toNat % 16 = 0 ∧ m.df = false) ∧
+    rt.DataOk (fun p ↦ InRange buf n p ∨ InRange (r - BitVec.ofNat 64 (S + 8)) (S + 8) p ∨ InRange (r - 8#64) 24 p) m.dmem
 
 /-- The postcondition at the return: the buffer holds the `n` bytes from `src`; `out` holds the
 capacity `n`, the buffer and the length `n`; memory is unchanged outside the buffer, `out`, the
@@ -149,12 +151,12 @@ set_option maxHeartbeats 4000000 in
 /-- **From `.LLeanvmProverPinStringOf_3` to the function's return**, using `memcpy`'s contract
 (`MemcpySpec`). -/
 theorem copy_out {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S)
-    {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre S buf rbx0 r140 r150 ra m) :
+    {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre rt S buf rbx0 r140 r150 ra m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
       rspOf st.data = rspOf m + 80#64 ∧ CopyPost S buf rbx0 r140 r150 m st.data)
       ⟨m, Kraken.label! label_3⟩ := by
   obtain ⟨hst, hfm, hfnw, hom, honw, hoap, hgot, hbuf, hrbx, hr14, hr15, hra, hbm, hsm, hbnw, hsnw,
-    hbs, hbst, hbo, hsf, hdf⟩ := h
+    hbs, hbst, hbo, hsf, ⟨hal, hdf⟩, hdat⟩ := h
   rw [hp.label label_3_at, label_3_eq]
   have hgl : ("memcpy" : Label) ∈ ["memcpy"] := List.mem_singleton_self _
   obtain ⟨-, hgnw, -, hga⟩ := hgot.1 "memcpy" hgl
@@ -255,7 +257,9 @@ theorem copy_out {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpe
     refine ⟨⟨hstk 0 (Nat.zero_le _), fun i hi ↦ hk1m _ (hbm i hi), fun i hi ↦ hk1m _ (hsm i hi),
       by unfold NoWrap; omega, by unfold NoWrap; omega, by unfold Apart; omega,
       by unfold Apart; rw [hr8]; omega⟩, hstk S (Nat.le_refl _)⟩
-  refine call_then hpc hcpy ⟨hpre.1, hpre.2, hdf1.trans hdf⟩
+  refine call_then hpc hcpy ⟨hpre.1, hpre.2, .of_data (.of (by rw [ersp, hr8]; omega) (hdf1.trans hdf)) fun p b hp ↦
+      ⟨(hso1 p fun h ↦ (hdat p b hp).2 (.inr (.inr h))).trans (hdat p b hp).1, fun hw ↦ (hdat p b hp).2 (hw.elim (fun h ↦ .inl (by rwa [erdi, erdx] at h)) fun h ↦
+        .inr (.inl (by unfold scratchRet at h; rwa [ersp, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm 8 S] at h)))⟩⟩
     fun st' hpc' hrsp' ⟨⟨⟨d, ⟨hrax, hbytes, hsod, hsvd⟩, hsc⟩, hkd⟩, _⟩ ↦ ?_
   rw [erdi, ersi, erdx] at hbytes
   rw [erdi, erdx] at hsod

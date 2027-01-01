@@ -108,6 +108,8 @@ structure Ok (x : Ctx) : Prop where
   pagesNe : ∀ p < x.mem.pages.size, x.y.pages p ≠ 0
   /-- The counts that the claims read are below `gpow`'s length, so no bound check fails. -/
   bound : ∀ i < x.cells, (cellIn (x.mem.page (i >>> pageLog)) i).count < x.gpow.size
+  /-- The entry's calling rule: `memcpy` is called from the frame 480 bytes below. -/
+  align : x.rsp0.toNat % 16 = 8
 
 end
 
@@ -118,7 +120,9 @@ structure Runs [Host] (x : Ctx) (tr : MachineState → (MachineState → Prop) �
     Prop where
   lift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
   memcpy : SpecR tr (Kraken.label! "memcpy")
-    (fun m ↦ MemcpyPre m ∧ StackOk m x.S' ∧ m.df = false ∧
+    (fun m ↦ MemcpyPre m ∧ StackOk m x.S' ∧
+      (CallRule m ∧ SameOutside x.m0.dmem m.dmem x.Mod ∧
+        ∀ q, CopyMem x.S' m q → InColumns x.y.cols x.cells q ∨ scratchRet x.m0 x.S q) ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m x.S' q → Rd q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m x.S' q → Wr q)
     (fun m m' ↦ UpToScratch x.S' MemcpyPost m m' ∧ m'.df = false)

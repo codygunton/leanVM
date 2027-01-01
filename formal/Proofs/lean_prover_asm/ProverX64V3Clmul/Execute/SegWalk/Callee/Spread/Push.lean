@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Spread.Store
 public import ProverX64V3Clmul.Execute.GrowLoop
 public import ProverX64V3Clmul.Execute.GrowCall
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Segment::spread` (x86-64): the stack's push and the next cell
@@ -65,7 +67,7 @@ theorem stackPre (P : c.Pre) (I : SInv c x (th.block 4 ++ mh.block 4) m) (hr : r
   have hn2 : NoWrap (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) := by unfold NoWrap; omega
   unfold GrowOnePreFor
   rw [hdi]
-  refine ⟨I.df, hon.rt, ⟨hs.cap, ?_⟩, hs.lt, fun b hb ↦ ?_, Grow.disjoint_cons2 hn1 hn2 bnw ?_
+  refine ⟨(by call_rule I.df), hon.rt, ⟨hs.cap, ?_⟩, hs.lt, fun b hb ↦ ?_, Grow.disjoint_cons2 hn1 hn2 bnw ?_
     (fun b hb ↦ ?_) (fun b hb ↦ ?_) block4_pairwise, fun q ⟨r, hr', hq⟩ ↦ ?_, fun l hl i hi hq ↦ ?_⟩
   · rw [show c.F + 40#64 + 8#64 = c.F + BitVec.ofNat 64 48 by rw [BitVec.add_assoc]; rfl]
     exact hs.ptr

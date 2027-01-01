@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -88,6 +89,29 @@ theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a) :
     (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a :=
   worldM_byte hpre hS hk0 (world_m hW) ha
+
+/-- **The calling rule at a copy into a block of the world**: since the state `d` memory changed only on the stack and
+in the world's blocks, none of them the runtime's, so the library's fixed bytes are in place. -/
+theorem world_rule (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
+    {d1 : MachineData}
+    {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    {a : BitVec 64} {N : Nat} (hb : (a, N) ∈ bl) (hN : N ≤ 2 ^ 64) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 368)
+    (hdf : d1.df = false) {o n : Nat} (ho : o + n ≤ N) (hrdi : reg d1 .rdi = off a o) (hrdx : (reg d1 .rdx).toNat = n)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d1.dmem W) (hWr : ∀ q, W q → scratchRet m0 S q ∨ InRegions bl q) :
+    DataRule rt (CopyMem Sr d1) d1 := by
+  have hC := ctx hpre hS
+  have hst : ∀ q, scratchRet m0 S q → ¬σ.own q := fun q h ho => by
+    obtain ⟨hm, hn⟩ := stack_ok hC h
+    refine (hW.1.2 q ho).elim hn fun hu => ?_
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at hm
+    cases hm
+  have hbl : ∀ q, InRegions bl q → ¬σ.own q := fun q h => (worldM_byte hpre hS hk0 hW (.inr h)).2.1
+  refine .of_inv (.of_sub hpre.2.2.1 hrsp (by decide) hdf) (rt.inv_frame σ _ _ hW.1.1.1 fun q ho =>
+    hs q fun h => (hWr q h).elim (fun h => hst q h ho) fun h => hbl q h ho) fun q hq => hq.elim (fun h => ?_)
+      fun h => hst q (callee_stack hC hSr hrsp h).1
+  rw [hrdi, hrdx] at h
+  exact hbl q ⟨_, hb, Clone.inRange_sub h ho hN⟩
 
 /-- **The world across memory that changes off `self`, its tree and the runtime's memory**, the
 runtime as it was. -/

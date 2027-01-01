@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Entry
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::new`: calls from the frame's base
@@ -139,7 +141,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewIn c.run (c.T + 80)) {o : Nat} (
   have hpre : IndexNewPre c.rt (c.T + 80) σ st.data := by
     unfold IndexNewPre
     rw [e, hrdi]
-    exact ⟨cr.rtPre C hr, hdf, cr.heapOk C hr ho (by omega) (by decide) (List.nil_sublist _)⟩
+    exact ⟨cr.rtPre C hr, (by call_rule hdf), cr.heapOk C hr ho (by omega) (by decide) (List.nil_sublist _)⟩
   refine fnS_then hpc (hidx σ) ⟨hpre, by rw [hrdi]; exact C.fr_mine (n := 56) (by omega)⟩ (C.onStk hr (Nat.le_of_eq e)) (fun st' hpc' hrsp' hpost ↦ ?_) hstop
   unfold IndexNewPost at hpost
   rw [e, hrdi] at hpost
@@ -168,7 +170,7 @@ theorem memcpy_call (C : NCtx c) {σ : RtState} {B : List Region}
     {st : MachineState} (cr : NCarry c σ B st.data) (hr : rspOf st.data = c.base)
     (hdf : st.data.df = false) {dst src : BitVec 64} {n : Nat} (hrdi : reg st.data .rdi = dst)
     (hrsi : reg st.data .rsi = src) (hrdx : (reg st.data .rdx).toNat = n)
-    (hmd : Mapped st.data.dmem dst n) (hms : Mapped st.data.dmem src n) (hnd : NoWrap dst n)
+    (hmd : Mapped st.data.dmem dst n) (hms : Mapped st.data.dmem src n) (hnd : NoWrap dst n) (hno : ∀ i < n, ¬ σ.own (dst + BitVec.ofNat 64 i))
     (hns : NoWrap src n) (hds : Apart dst n src n) (hdr : Apart dst n c.base 8)
     (hrd : ∀ q, InRange src n q → c.run.Rd st.data.dmem q) (hwr : ∀ q, InRange dst n q → c.run.Wr st.data.dmem q)
     (hdst : c.base.toNat ≤ dst.toNat ∨ dst.toNat + n ≤ (rspOf c.m0).toNat - c.N) {env : Env}
@@ -185,7 +187,10 @@ theorem memcpy_call (C : NCtx c) {σ : RtState} {B : List Region}
     unfold MemcpyPre
     simp only [hrdi, hrsi, hrdx, hr]
     exact ⟨hst0, hmd, hms, hnd, hns, hds, hdr⟩
-  refine Cfg.call_thenR hpc (C.ok.memcpy _ C.budgetS) ⟨⟨⟨hpre, hst, hdf⟩, by rw [hrsi, hrdx]; exact hrd,
+  refine Cfg.call_thenR hpc (C.ok.memcpy _ C.budgetS) ⟨⟨⟨hpre, hst, .of_rt (by call_rule hdf) (cr.rtPre C hr) fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+      exact hno i hi⟩, by rw [hrsi, hrdx]; exact hrd,
     by rw [hrdi, hrdx]; exact hwr⟩, C.onStk hr (Nat.le_refl _)⟩ fun st' hpc' hrsp' ⟨hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨dd, hpost, hsod⟩, hk⟩ := hup
   unfold MemcpyPost at hpost

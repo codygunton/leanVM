@@ -83,7 +83,7 @@ variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState}
 /-- **The first allocation of the table of powers, from the test of its capacity** (166 to 187): `n` words, `n` the capacity in RSI. The other two ends are the
 overflow's branch (176) and the empty table's (191). `c` is the state at `malloc`'s entry. -/
 theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 166)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hbp : reg st.data .rbp = 2305843009213693951#64)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hbp : reg st.data .rbp = 2305843009213693951#64)
     (hcx : reg st.data .rcx = 9223372036854775808#64) (hspec : MallocSpec rt S) :
     let n := (reg st.data .rsi).toNat
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
@@ -94,13 +94,13 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
   rcases h with h | h | ⟨hpc1, hr, hd1, h0, hn, hdi, _, hk, hs⟩
   · exact .done _ (.inl h)
   · exact .done _ (.inr (.inl h))
-  refine .step _ _ (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by omega) hspec) fun c ⟨_, _, _, h⟩ => ?_
+  refine .step _ _ (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by rw [hr]; exact h16) (by omega) hspec) fun c ⟨_, _, _, h⟩ => ?_
   refine h.mono fun s' ⟨h1, h2, h3, σ', h4⟩ => .inr (.inr ⟨h1, h2.trans hr, h3, h0, hn, σ', c.data, ?_⟩)
   rwa [hdi] at h4
 
 /-- **The copy of the 296 bytes, from the load of its source** (2624 to 2632): from `src`, the frame's word 192, to the frame's byte 480. -/
 theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) {src : BitVec 64}
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) {src : BitVec 64}
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec rt S) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
@@ -129,7 +129,7 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
   have hsr : ∀ {q}, scratchRet s.data (S + 8) q → scratchRet st.data (S + 8) q := fun hx => by
     unfold scratchRet at hx ⊢
     rwa [hr] at hx
-  have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hdx]; decide)
+  have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hr]; exact h16) (by rw [hdx]; decide)
   rw [hdi, hsi, hdx] at h
   refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
   · rcases hq with hq | hq

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -292,9 +293,9 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
     have hso1 : SameOutside m0.dmem st'.data.dmem (Frame m0) :=
       hso0.trans (hm.sameOutside_within hA.wf ok_wP_malloc.2.1) |>.mono fun a h ↦ h.elim id
         (lim0_frame (by rw [hreg]; rfl) hA.fixed.base)
-    have hPc : RtPre rt S σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ st'.data.df = false :=
+    have hPc : RtPre rt S σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ CallRule st'.data :=
       ⟨ProverX64V3Clmul.Runtime.RtPre.of_push_rt (j := powersFrame) hpre.rt hrsp (Kept.toRel hk1) hso1,
-        by rw [h24]; omega, by rw [hm.df]; exact hdf⟩
+        by rw [h24]; omega, .of_sub hpre.rsp16 hrsp (by decide) (by rw [hm.df]; exact hdf)⟩
     -- `malloc`'s scratch stack is the outer memory below the frame.
     have hsc : ∀ a, scratch st'.data S a → Out S σ m0 a := fun a h ↦ by
       unfold scratch at h

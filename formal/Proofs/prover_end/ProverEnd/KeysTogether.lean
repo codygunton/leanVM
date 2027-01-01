@@ -59,6 +59,6 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨ex, hex⟩ := P.halts
   exact ⟨b, M, cd, ex, hex, prove_published_of_execute (C₀ := C₀) P.list P.more P.prove P.execution P.link E P.exec
-    P.objects P.tables P.runtime P.df P.getenv hrk P.stack P.worker P.legal P.kept P.valid P.rate hex⟩
+    P.objects P.tables P.runtime P.df P.getenv hrk P.stack P.worker ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate hex⟩
 
 end ProverEnd

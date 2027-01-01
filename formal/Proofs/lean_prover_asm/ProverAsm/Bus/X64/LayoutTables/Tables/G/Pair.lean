@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Concat
 public import ProverAsm.Bus.X64.LayoutTables.Tables.Drops
 public import ProverAsm.Bus.X64.LayoutTables.BytesOf
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase G: `Flushes::pair` and the drops' entry
@@ -116,7 +118,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 206
     show PairPre rt Sr σ s.fl.push.buf s.fl.pull.buf flM3.push.length flM3.pull.length st1.data
     unfold PairPre
     rw [hrdi, hrsi, hrdx]
-    exact ⟨hE.1, hE.2.1, hSelf.1, hSelf.2.1, hSelf.2.2.1, hSelf.2.2.2.1, hSelf.2.2.2.2,
+    exact ⟨hE.1, (by call_rule hE.2.1), hSelf.1, hSelf.2.1, hSelf.2.2.1, hSelf.2.2.2.1, hSelf.2.2.2.2,
       (hmg (fr0 m0 + BitVec.ofNat 64 56, 24) (by simp [frameAreas])).1,
       (hmg (fr0 m0 + BitVec.ofNat 64 24, 24) (by simp [frameAreas])).1, hdis, hno, h280.2⟩
   · -- the call takes the `Flushes`' buffers; its rows and the two concatenations' blocks become its rows

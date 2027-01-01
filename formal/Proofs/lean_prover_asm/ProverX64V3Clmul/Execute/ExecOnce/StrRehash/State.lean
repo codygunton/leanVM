@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Table
 public import ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Fold
 public import ProverAsm.Runtime.X64.AllocWalk
 public import ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Walks
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The names' `reserve_rehash`: the states of its proof
@@ -38,7 +40,7 @@ without the stack's alignment. -/
 structure Ent [Kraken.Labels] (S : Nat) (N : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (R W : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : StackOk m S
-  df : m.df = false
+  df : CallRule m
   got : HeapSeen m S
   own : ∀ q, R q ∨ W q → (m.dmem.get? q).isSome ∧ ¬ scratchRet m S q
   sep : ∀ q, W q → ¬ R q ∧ GotApart q 1
@@ -171,7 +173,7 @@ variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVe
 
 /-- `RehashPre` gives such an entry. -/
 theorem Ent.of (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) : Ent S N ctrl t mp R W m0 :=
-  ⟨he.fn.stack, he.fn.df, he.fn.got, he.fn.own, he.fn.sep, he.fn.held, he.tbl, he.rep, he.full, he.noDel, he.few, he.noWrap, he.wr, he.names⟩
+  ⟨he.fn.stack, (by call_rule he.fn.df), he.fn.got, he.fn.own, he.fn.sep, he.fn.held, he.tbl, he.rep, he.full, he.noDel, he.few, he.noWrap, he.wr, he.names⟩
 
 /-! ## The entry -/
 

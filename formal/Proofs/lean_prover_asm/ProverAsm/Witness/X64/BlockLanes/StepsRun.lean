@@ -23,8 +23,8 @@ section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The loop of rounds**: from a round's start, the frees. -/
-theorem rounds {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
-    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec rt x.S') :
+theorem rounds (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
+    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec x.rt x.S') :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own) → x.last - rnd g ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦

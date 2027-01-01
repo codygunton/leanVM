@@ -309,7 +309,7 @@ theorem AtS.call (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0 m
     {res : List (Reg64 × Nat)} (hok : callOk2 σs res [] A B B.rs.length Sy lim [] [] = true)
     (hck : callCk fsz rsz A B Sy lim = true) (hSc : Sc + fsz ≤ S)
     (hPre : ∀ σ, Held rt S rsz σ0 m0 (bl g) σ st1.data → RtPre rt Sc σ st1.data → P g st.data.dmem →
-      Held rt S rsz σ0 m0 (bl g) σ st.data → Pre σ st1.data)
+      Held rt S rsz σ0 m0 (bl g) σ st.data → rspOf st1.data = base fsz m0 → Pre σ st1.data)
     (hPost : ∀ σ d2, Held rt S rsz σ0 m0 (bl g) σ st.data → Held rt S rsz σ0 m0 (bl g) σ st1.data →
       RegsOk S rsz σ0 m0 A g (bl g) → P g st.data.dmem → Post σ st1.data d2 → ∃ σ2 came,
         Eff rt Sc σ σ2 came st1.data d2 ∧ (Held rt S rsz σ0 m0 (came ++ bl g) σ2 d2 →
@@ -364,7 +364,7 @@ theorem AtS.call (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0 m
         rw [← hA.base1, ProverX64V3Clmul.Runtime.inRange_iff hw']
         omega
     exact (C.mine hmine).2.1 (H0.block_byte ha).2.2.2
-  refine (At2.callS hA hm hpc (hspec σ) (hPre σ H hrt hP H0) rfl hok
+  refine (At2.callS hA hm hpc (hspec σ) (hPre σ H hrt hP H0 hsp) rfl hok
     (P' := fun g d ↦ ∃ σ, Held rt S rsz σ0 m0 (bl' g) σ d ∧ RegsOk S rsz σ0 m0 B g (bl' g) ∧ P' g d.dmem) (H' := NoH)
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone) fun st2 hq ↦ ?_).mono
       fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
@@ -429,11 +429,11 @@ theorem AtS.malloc (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0
       (∀ a, InRegions (bl g) a → d2.dmem.get? a = st.data.dmem.get? a) →
       bl' g' = mal (g' j) sz ++ bl g ∧ Tgt k S rsz σ0 m0 B g' (mal (g' j) sz ++ bl g) P' d2) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) st1 := by
-  refine (AtS.call (Stp := fun _ ↦ False) (Pre := fun σ m ↦ RtPre rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+  refine (AtS.call (Stp := fun _ ↦ False) (Pre := fun σ m ↦ RtPre rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (Post := fun σ m m' ↦ (∃ σ', Allocated rt Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) C hA hm hpc
     (fun σ m hp ↦ (hmal σ m hp).mono fun _ h ↦ .inl h) hok hck hSc
-    (fun σ H hrt hP _ ↦ ⟨hrt, by have := hsz hP; omega, H.df⟩) (bl' := bl') (P' := P')
+    (fun σ H hrt hP _ hsp ↦ ⟨hrt, by have := hsz hP; omega, .of (by rw [hsp]; exact C.al) H.df⟩) (bl' := bl') (P' := P')
     fun σ d2 H0 H hrg hP hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim
   obtain ⟨⟨σ2, hal⟩, hdf⟩ := hq
   obtain ⟨hr1, h8⟩ := hsz hP

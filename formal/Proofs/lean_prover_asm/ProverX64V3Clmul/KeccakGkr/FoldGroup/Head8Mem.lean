@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head8
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<8>`'s head: the columns and `memset` (x86-64)
@@ -231,10 +233,10 @@ theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       apply BitVec.eq_of_toNat_eq
       rw [KeccakGkr.toNat_sub_of_le (by omega), KeccakGkr.toNat_sub_of_le (by omega)]
       omega] at this
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data S' ∧ st1.data.df = false := by
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data S' ∧ CallRule st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrspB]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_⟩,
       ⟨by rw [hrspB]; omega, by rw [hrspB]; omega, by rw [hrspB]; exact fun i hi ↦ hkept hm1 _ (hS'M i hi)⟩,
-      hdf1.trans h.df⟩
+      (by call_rule hdf1.trans h.df)⟩
     · rw [hrspB, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hfr1 i (by omega)
     · rw [hdst, hlen1]

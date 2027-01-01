@@ -49,7 +49,7 @@ theorem AtO.regrow (C : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n0) :: rest) 
   · have hl := H.block (b := (q, n0)) List.mem_cons_self
     obtain ⟨h1, h2, -⟩ := H.apart.2.2 _ hl
     rw [hrdi, hrsi]
-    refine ⟨hrt, hl, h1, h2, fun i hi hs ↦ ?_, by omega, H.df⟩
+    refine ⟨hrt, hl, h1, h2, fun i hi hs ↦ ?_, by omega, .of (by rw [hsp]; exact C.al) H.df⟩
     exact (C.stack_byte (C.callee_stack hsp hSr hs)).2.1
       (H.block_byte ⟨_, List.mem_cons_self, inRange_base hi⟩).2.2.2
   · obtain ⟨⟨σ2, hres, hhole⟩, hdf⟩ := hq

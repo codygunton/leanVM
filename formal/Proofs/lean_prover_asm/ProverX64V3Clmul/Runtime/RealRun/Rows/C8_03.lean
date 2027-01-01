@@ -39,7 +39,7 @@ def rowC8_03 : Row :=
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Bus.ProductsIntoClosure0.code),
       .notChecked "le" "free: the stacks of the model (Sk): chosen, no run fixes them",
-      dfK s_f "pre.KPre.df",
+      callRuleK s_f "pre.KPre.CallRule",
       .notChecked "pre.KPre.StackOk" "open: StackOk m Sk",
       atStop s_f "pre.KPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 32 = 24)) fun s ↦ s!"rsp {s.reg .rsp}",
       .notChecked "pre.KPre.TableAt" "open: TableAt m Sk kernelTable",

@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.WalkC
 public import ProverX64V3Clmul.Shim.StartK.PhaseD
 public import ProverX64V3Clmul.Shim.StartK.OrCont
@@ -1032,7 +1033,7 @@ theorem stepE65_cont (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → P
     obtain ⟨_, _⟩ := s1
     exact congrArg _ hpc.1
   rw [hs]
-  refine hks σ s1.data ⟨hdf1, rtpre_of h hn hk1 hrsp, hkp⟩ hag1.2.2.2.1 fun s2 hpc2 hsp2 hq0 ↦ kK _ s2 (call_retSM h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
+  refine hks σ s1.data ⟨by call_rule hdf1, rtpre_of h hn hk1 hrsp, hkp⟩ hag1.2.2.2.1 fun s2 hpc2 hsp2 hq0 ↦ kK _ s2 (call_retSM h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
       show ¬ r < 6; omega)) hm hpc (todo := nameOpBlocks g) hn hth hk1 hrsp
     (Qc := KeysCallPost c.rt c.S c.SM c.tb σ) rfl (σs := []) (res := [(.rax, 144), (.rdx, 145)])
     (resM := []) (lim := dirty0) (clim := []) (G := fun a ↦ c.SM a ∧ InRegions (keysRegions c.tb) a)
@@ -1605,7 +1606,7 @@ theorem r67_pre (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : At
   obtain ⟨hdisj, hnot⟩ := r67_disj h hn hk1 hrsp het.2.2.1 hpool
   have hfo := objFrame h hn hk1 hrsp (o := 616) (n := 32) (by decide) (by decide) (by decide)
   unfold HashTable.TablePre
-  refine ⟨hdf1, rtpre_of h hn hk1 hrsp, ?_, emptyRT_rep _, fun b hb ↦ ?_, fun p hp ↦ hpools p
+  refine ⟨by call_rule hdf1, rtpre_of h hn hk1 hrsp, ?_, emptyRT_rep _, fun b hb ↦ ?_, fun p hp ↦ hpools p
     (List.mem_append_left _ (List.mem_append_left _ hp)), ?_, ?_, ?_, rfl, ?_, rfl, rfl, hr8⟩
   · rw [hrdi]
     exact hraw

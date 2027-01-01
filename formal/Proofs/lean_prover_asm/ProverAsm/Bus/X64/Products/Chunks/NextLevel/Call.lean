@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.Head
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `next_level`'s trampoline: the call of `products_into` (x86-64)
@@ -186,7 +187,10 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     · exact hx.J q (hsgR q hqx) (.inr (.inl hrod))
   unfold ProductsIntoPre
   rw [hc.di, hc.dx, hc.si, hc.cx, hlen', show 4 * nOf y t / 4 = nOf y t by omega]
-  refine ⟨hc.df, hst4, ⟨hTables, hRA⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt' (by omega),
+  refine ⟨.of_inv (.of (by rw [hrsp, hfn]; have := hx.al; omega) hc.df) hrtpre.2.1 fun q hq ho ↦ hq.elim
+    (fun h ↦ hrtpre.2.2.2.1 q h ho)
+      fun h ↦ (hoff q (.inr (hsgR q h))).1 ho, hst4, ⟨hTables, hRA⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt'
+        (by omega),
     fun i hi ↦ ?_, ⟨hslNW, ?_⟩, ⟨hsgNW, ?_⟩, ?_, hgot, by have := hx.cur63; omega⟩
   · exact hes'
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]

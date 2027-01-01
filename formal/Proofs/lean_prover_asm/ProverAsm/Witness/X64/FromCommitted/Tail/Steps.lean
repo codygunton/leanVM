@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.FromCommitted.Tail.Calls
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.FromCommitted.Tail.Walks
 
 /-!
@@ -117,7 +118,8 @@ theorem t331_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     have hrdi : (reg st1.data .rdi).toNat = 2560000 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ chk_331.2.2.2.2.1]; rfl
     obtain ⟨σ, hpre, -, hpost⟩ := hx.mallocEff hA rfl hB hm hr (hrt.leaf (hm.kept_ro hA.wf) hl)
-    refine (At2.call hA hm hpc (B := t344) (hms σ) ⟨hpre, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := σ344)
+    refine (At2.call hA hm hpc (B := t344) (hms σ) ⟨hpre, by rw [hrdi]; decide,
+      .of_sub hx.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := σ344)
       (res := [(.rax, 33)]) (resM := []) (p := 5) (lim := LI) (clim := []) (cp := [])
       (Rc := Rc x σ (fun _ ↦ False) st1.data) chk_331.2.2.2.2.2 fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono
       fun st2 h ↦ .inr ⟨_, h⟩
@@ -184,7 +186,7 @@ theorem t354_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   have hr := rsp_call (.inl rfl) hB hm chk_354.2.1
   have hrdi : reg st1.data .rdi = g 35 := hm.regs .rdi _ chk_354.2.2.1
   obtain ⟨σ, hpre, hmiss, hpost⟩ := hx.freeEff hA rfl hB hm hr (hrt.leaf (hm.kept_ro hA.wf) hl) hrdi h35
-  refine (At2.call hA hm hpc (B := t359) (hfs σ _) ⟨hpre, hm.df.trans hdf⟩ rfl (σ := [])
+  refine (At2.call hA hm hpc (B := t359) (hfs σ _) ⟨hpre, .of_sub hx.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := [])
     (res := []) (resM := []) (p := 5) (lim := LF) (clim := []) (cp := [])
     (Rc := Rc x σ (InRange (g 35) (8 * (g 34).toNat)) st1.data) chk_354.2.2.2 fun st2 ⟨hfp, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ ⟨_, h⟩

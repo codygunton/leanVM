@@ -6,8 +6,10 @@ public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
 public import ProverAsm.Runtime.X64.Topology.Inner.GrowAllocWalks
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.Inner.GrowAllocWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` of `alloc` meets its contract, for bytes
@@ -258,7 +260,7 @@ theorem at24 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he :
   obtain ⟨hB1, hf1, hb, h14, h15⟩ := mid_walk he hS' hM hm hk hs' rfl (by decide +kernel) rfl rfl rfl
   have hdi : (reg st1.data .rdi).toNat = (reg m0 .rcx).toNat :=
     (congrArg BitVec.toNat (hm.regs .rdi _ rfl)).trans hM.r14
-  refine Eventually.bind (Spec.apply (hmal σ) hpc1.1 ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by omega, hf1.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ) hpc1.1 ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by omega, (by call_rule hf1.df)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hdi] at ha
   have hM2 := mid_call he hS hB1 hf1 hb h14 h15 (Eff.of_allocated ha h4) h2 (L' := []) (List.Perm.refl _)
@@ -292,7 +294,7 @@ theorem at14 (hp : NativeRustcX64.Placed code k) (hrea : ReallocSpec rt S0) (he 
   have hbk := hB1.blk he.pre he.ok.2.2 hf1.rsp0 hS hL
   refine Eventually.bind (Spec.apply (hrea σ (reg m0 .rsi).toNat) hpc1.1
     ⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, by rw [hdi]; exact hB1.mem_live hL, by rw [hdi]; exact hbk.1,
-      by rw [hdi]; exact hbk.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2, by omega, hf1.df⟩)
+      by rw [hdi]; exact hbk.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2, by omega, (by call_rule hf1.df)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha, hh⟩, h4⟩ ↦ ?_
   rw [hdi, hsz] at ha
   have hM2 := mid_call he hS hB1 hf1 hb h14 h15

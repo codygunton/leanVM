@@ -40,8 +40,8 @@ abbrev outW : BitVec 64 := 0x50000020#64
 /-- The inner buffer, one 8-byte element. -/
 abbrev inW : BitVec 64 := 0x50000040#64
 
-/-- The 64 bytes of stack below RSP (`0x40000000`) and the return address. -/
-abbrev stkW : BitVec 64 := 0x3fffffc0#64
+/-- The 64 bytes of stack below RSP (`0x40000008`) and the return address. -/
+abbrev stkW : BitVec 64 := 0x3fffffc8#64
 
 /-- The words from `objW`: the value `(cap 1, ptr outW, len 1)` and a pad word, the outer buffer's
 inner `Vec` `(cap 1, ptr inW, len 1)` and a pad word, the inner buffer's element. -/
@@ -63,16 +63,16 @@ def rtW : Runtime := ⟨0, 0, fun _ ↦ True, fun σ _ ↦ ∀ i, σ.tls i = 0, 
 /-- The runtime owns nothing; the two blocks are live. -/
 def σW : RtState := ⟨fun _ ↦ False, blW, fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
-/-- RSP `0x40000000`, the value at RDI. -/
+/-- RSP `0x40000008`, the value at RDI. -/
 def mW : MachineData where
-  regs := { rsp := 0x40000000, rdi := 0x50000000 }
+  regs := { rsp := 0x40000008, rdi := 0x50000000 }
   dmem := dW
 
 end
 
 public section
 
-theorem rsp_mW : rspOf mW = 0x40000000#64 := rfl
+theorem rsp_mW : rspOf mW = 0x40000008#64 := rfl
 
 theorem dW_get (p : BitVec 64) : dW.get? p =
     if (p - objW).toNat < 72 then some (objByte (p - objW).toNat)
@@ -199,7 +199,7 @@ theorem pre_nonempty :
     obtain ⟨e, hlt⟩ := got_toNat hl hi
     generalize gotAddr l + BitVec.ofNat 64 i = p at e hs'
     bv_omega
-  refine ⟨?_, ?_, ?_, free_eq, ⟨hstk, fun _ ↦ rfl, hlive, fun _ _ h ↦ h, gotSlotsW, hgotoff⟩, rfl,
+  refine ⟨?_, ?_, ?_, free_eq, ⟨hstk, fun _ ↦ rfl, hlive, fun _ _ h ↦ h, gotSlotsW, hgotoff⟩, ⟨by rw [rsp_mW]; decide, rfl⟩,
     fun q hq ↦ ?_, fun o ho l hl i hi h ↦ ?_, by rw [free_eq]; rfl, by decide,
     fun b hb ↦ ⟨hb, ?_⟩, fun b hb i hi ↦ ?_, ?_⟩
   · show fieldOf dW objW 2 ≤ fieldOf dW objW 0

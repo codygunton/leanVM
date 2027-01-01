@@ -9,6 +9,7 @@ public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `KECCAK`'s block closure: what its steps share
@@ -237,21 +238,21 @@ theorem inLim_keep {A B : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
 /-- **A call of `memset`, one step** of the block, its stack and destination the block's. -/
 theorem memset_specR {Sm : Nat} (hb : J.rt.budget ≤ Sm) :
     SpecR (J.tr shape) (Kraken.Labels.label! "memset")
-      (fun m => (MemsetPre m ∧ StackOk m Sm ∧ m.df = false) ∧ (∀ q, scratchRet m Sm q → J.Rd shape q) ∧
+      (fun m => (MemsetPre m ∧ StackOk m Sm ∧ CallRule m) ∧ (∀ q, scratchRet m Sm q → J.Rd shape q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → J.Wr shape q)
       (fun m m' => ProverAsm.Runtime.UpToScratch Sm MemsetPost m m' ∧ m'.df = false) :=
   fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ =>
-    .step _ _ (.inr (.inr (.inr (.inl ⟨Sm, hb, rfl, h1, h2, h3, h4, h5, fun _ h => h⟩)))) fun _ h => .done _ h
+    .step _ _ (.inr (.inr (.inr (.inl ⟨Sm, hb, rfl, h1, h2, .loose h3, h4, h5, fun _ h => h⟩)))) fun _ h => .done _ h
 
 /-- **A call of `memcpy`, one step** of the block, its stack, source and destination the block's. -/
 theorem memcpy_specR {Sm : Nat} (hb : J.rt.budget ≤ Sm) :
     SpecR (J.tr shape) (Kraken.Labels.label! "memcpy")
-      (fun m => (MemcpyPre m ∧ StackOk m Sm ∧ m.df = false) ∧
+      (fun m => (MemcpyPre m ∧ StackOk m Sm ∧ CallRule m) ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → J.Rd shape q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → J.Wr shape q)
       (fun m m' => ProverAsm.Runtime.UpToScratch Sm MemcpyPost m m' ∧ m'.df = false) :=
   fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ =>
-    .step _ _ (.inr (.inl ⟨Sm, hb, rfl, h1, h2, h3, h4, h5, fun _ h => h⟩)) fun _ h => .done _ h
+    .step _ _ (.inr (.inl ⟨Sm, hb, rfl, h1, h2, .loose h3, h4, h5, fun _ h => h⟩)) fun _ h => .done _ h
 
 /-- **A frame range off the live slots** holds none of their bytes. -/
 theorem keep_off {J : Job} (hJ : Start J) {o n : Nat} (hn : o + n ≤ frameSize)
@@ -376,9 +377,9 @@ theorem memset_call {Sm : Nat} (hms : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     unfold NoWrap at hnw
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hdN]; simp only [frameSize] at hnw hon; omega), hdN] at h
     exact h
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sm ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨stackOk_below hstk (by omega) hrsp1 hk1, ?_, ?_, ?_⟩, stackOk_below hstk hSm hrsp1 hk1,
-      hm.df.trans hdf⟩
+      .of (by rw [hrsp1, hfb]; have := hpre.2.2.2.2.2.2.2.2.2; omega) (hm.df.trans hdf)⟩
     · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hdi, hdx]
       intro i hi
@@ -502,9 +503,9 @@ theorem memcpy_call {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     unfold NoWrap at hnw
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hdN]; simp only [frameSize] at hnw hon; omega), hdN] at h
     exact h
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨stackOk_below hstk (by omega) hrsp1 hk1, ?_, ?_, ?_, ?_, ?_, ?_⟩, stackOk_below hstk hSm hrsp1 hk1,
-      hm.df.trans hdf⟩
+      .of (by rw [hrsp1, hfb]; have := hpre.2.2.2.2.2.2.2.2.2; omega) (hm.df.trans hdf)⟩
     · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hdi, hdx]
       intro i hi

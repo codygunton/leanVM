@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.StandardTablesRow
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `standard`'s tables' loop: its calls
@@ -54,7 +55,7 @@ theorem TRow.memset_pre (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc �
     (h : TRow rt S σ0 dim m0 σ B P T i d0) (hs : SameOutside d0.dmem d.dmem (InRange (frameLo m0) 448))
     (hk : Kept d0.dmem d.dmem) (hrsp : rspOf d = frameLo m0) {u n : Nat} (hun : 8 * u + n ≤ 6144)
     (hdi : reg d .rdi = fbase m0 + BitVec.ofNat 64 (440 + 8 * u)) (hdx : (reg d .rdx).toNat = n) (hdf : d.df = false) :
-    MemsetPre d ∧ StackOk d Sc ∧ d.df = false := by
+    MemsetPre d ∧ StackOk d Sc ∧ DataRule rt (CopyMem Sc d) d := by
   have ht := h.call_traj c hs hk
   have hr := c.rsp
   have hS := c.hS
@@ -62,7 +63,8 @@ theorem TRow.memset_pre (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc �
   have hf := c.fbase_toNat
   have hfr := (c.frame_ok ht).1
   refine ⟨⟨(rtPre_call ht c.entry (S' := 0) (c := 6640) (by omega) (by omega) hrsp).1, ?_, ?_, ?_⟩,
-    (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp).1, hdf⟩
+    (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp).1,
+    .of_rt (.of_sub (n := 6640) c.align hrsp (by decide) hdf) (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp) fun q hq => ?_⟩
   · intro j hj
     rw [hdx] at hj
     rw [hdi, addr_add, ← frame_addr]
@@ -71,6 +73,10 @@ theorem TRow.memset_pre (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc �
     rw [hdi, hdx, Sym.toNat_add_ofNat _ _ (by omega)]; omega
   · show (reg d .rdi).toNat + (reg d .rdx).toNat ≤ (rspOf d).toNat ∨ (rspOf d).toNat + 8 ≤ (reg d .rdi).toNat
     rw [hdi, hdx, hrsp, Sym.toNat_add_ofNat _ _ (by omega)]; omega
+  · rw [hdi, hdx] at hq
+    obtain ⟨j, hj, rfl⟩ := addr_of_inRange hq
+    rw [addr_add]
+    refine ht.not_own_scratch c.entry (scratch_of_sub hr.1 ?_ ?_) <;> rw [Sym.toNat_add_ofNat _ _ (by omega), hf] <;> omega
 
 /-- **After `memset`** of `n > 0` bytes of the buffer from word `u`: the row's state, the frame's words outside the
 bytes written, the words written zero, the callee-saved registers. -/
@@ -177,7 +183,7 @@ theorem TRow.memcpy_pre (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc �
     (h : TRow rt S σ0 dim m0 σ B P T i d0) (hs : SameOutside d0.dmem d.dmem (InRange (frameLo m0) 448))
     (hk : Kept d0.dmem d.dmem) (hrsp : rspOf d = frameLo m0) (hdi : reg d .rdi = T + BitVec.ofNat 64 (6144 * i))
     (hsi : reg d .rsi = fbase m0 + BitVec.ofNat 64 440) (hdx : (reg d .rdx).toNat = 6144) (hdf : d.df = false) :
-    MemcpyPre d ∧ StackOk d Sc ∧ d.df = false := by
+    MemcpyPre d ∧ StackOk d Sc ∧ DataRule rt (CopyMem Sc d) d := by
   have ht := h.call_traj c hs hk
   have hr := c.rsp
   have hS := c.hS
@@ -192,7 +198,12 @@ theorem TRow.memcpy_pre (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc �
       (m0.dmem.get? (T + BitVec.ofNat 64 (6144 * i) + BitVec.ofNat 64 j)).isNone := fun j hj => by
     rw [addr_add]; exact h.blkT.fresh _ (by omega)
   refine ⟨⟨(rtPre_call ht c.entry (S' := 0) (c := 6640) (by omega) (by omega) hrsp).1, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp).1, hdf⟩
+    (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp).1,
+    .of_rt (.of_sub (n := 6640) c.align hrsp (by decide) hdf) (rtPre_call ht c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp) fun q hq => by
+      rw [hdi, hdx] at hq
+      obtain ⟨j, hj, rfl⟩ := addr_of_inRange hq
+      rw [addr_add]
+      exact ht.live.1 _ h.blkT.live _ (by show 6144 * i + j < _; omega)⟩
   · intro j hj
     rw [hdx] at hj
     rw [hdi, addr_add]

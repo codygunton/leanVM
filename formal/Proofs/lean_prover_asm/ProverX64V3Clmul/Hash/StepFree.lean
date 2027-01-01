@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Hash.StepExit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # hashbrown's `reserve_rehash` copies, x86v3clmul: the resize's end
@@ -288,7 +290,7 @@ theorem step131 (hfree : ∀ σ n, FreeFn c.E c.rt c.S σ n) (hA : AtC k c 10 g 
     refine Eventually.monoR (At2.callR (B := node C 11) (H' := heap c 11) (P' := factW c 11) hA hm hpc
       (hfree σ' (blkOf C.esz c.ctrl c.t.mask).2).spec
       ⟨⟨he.rtPre_call hrt1 hrsp hk1, by rw [hrdi]; exact hmem, fun i hi hs => he.stk_rel (he.scratch_sub hrsp hs)
-        (.inr ⟨_, hblm, by rw [hrdi]; exact inRange_add _ hi⟩), hwr.df.trans hP.base.df, fun q hq =>
+        (.inr ⟨_, hblm, by rw [hrdi]; exact inRange_add _ hi⟩), (by call_rule hwr.df.trans hP.base.df), fun q hq =>
         he.thaw _ (same_leaf he hA hm hww (by simp [BaseLim])) q (.inr (.inr (.inl (.inr ⟨_, hblm, by rwa [hrdi] at hq⟩))))⟩, he.onStk hrsp⟩ rfl (σ := []) (res := []) (resM := []) (p := 5)
       (lim := [(0, (0, 8)), (1, (0, 24))]) (clim := []) (cp := [])
       (Rc := fun a => σ'.own a ∨ scratch st1.data c.S a ∨
