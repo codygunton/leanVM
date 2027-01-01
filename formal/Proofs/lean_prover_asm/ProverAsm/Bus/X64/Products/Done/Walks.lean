@@ -4,7 +4,6 @@ public import ProverAsm.Bus.X64.Products.Kit.Frame
 public import Elf.X64.Got
 public import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
-public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Vec3
 public meta import ProverAsm.Bus.X64.Products.Kit.Frame
 public meta import Elf.X64.Got
 public meta import Elf.X64.Sym.WalkCmd
