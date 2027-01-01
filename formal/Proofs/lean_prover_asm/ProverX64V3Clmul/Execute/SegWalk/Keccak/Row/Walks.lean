@@ -33,6 +33,8 @@ sym_walk wMret := run code jt [10706] keccakT.mret (mretCut keccakT).S
 sym_walk wPm := run code jt [keccakT.hdr] pmCut.i pmCut.S
 sym_walk wHdr := run code jt [keccakT.row] keccakT.hdr (hdrCut keccakT).S
 sym_walk wRow := run code jt [keccakT.fin] keccakT.row (rowCut keccakT).S
+-- The row is there (`rowIn`), before the pc's step and the test of the loop.
+sym_walk wRowIn := run code jt [rowIn.i] keccakT.row (rowCut keccakT).S
 
 public section
 
@@ -44,6 +46,9 @@ theorem ok_bornD : (bornDList keccakT).all id = true := by decide +kernel
 
 theorem ok_row : (rowChecks keccakT wHdr.S0 wRow.S0).all id = true := by decide +kernel
 
+theorem ok_rowIn : edgeOk2 [] (rowCut keccakT) rowIn 3 wRowIn.S0 (limRow keccakT) = true ∧
+    (low ((rowCut keccakT).dirty ++ limRow keccakT)).all (covered [] [] (rowCut keccakT) rowIn) = true := by decide +kernel
+
 theorem ok_bornR : (bornRList keccakT).all id = true := by decide +kernel
 
 theorem ok_new : (newKChecks wDrained.S1 wDrained.S0 wMret.S1 wPm.S0).all id = true := by
@@ -52,6 +57,8 @@ theorem ok_new : (newKChecks wDrained.S1 wDrained.S0 wMret.S1 wPm.S0).all id = t
 theorem mem_tag : wTag.S0.mem = tagMem keccakT ∧ wTag.S1.mem = tagMem keccakT := by decide +kernel
 theorem mem_body : wBody.S0.mem = bodyMem keccakT := by decide +kernel
 theorem mem_row : rowMemOk keccakT wRow.S0 := by unfold rowMemOk; decide +kernel
+theorem mem_rowIn : rowMemOk keccakT wRowIn.S0 := by unfold rowMemOk; decide +kernel
+theorem mem_fldIn : rowFldOk keccakT wRowIn.S0 = true := by decide +kernel
 /-- The row's push writes the row's fields. -/
 theorem mem_fld : rowFldOk keccakT wRow.S0 = true := by decide +kernel
 

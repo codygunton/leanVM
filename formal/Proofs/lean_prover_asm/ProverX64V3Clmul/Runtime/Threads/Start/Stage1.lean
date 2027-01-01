@@ -116,11 +116,11 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     ⟨⟨hst9.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inl h))))) hst9.2⟩,
       place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel)
         hpc1, hI.code _ (by rw [hpc1]; exact ThreadStart.tsBox_of hpl (by decide) (by decide +kernel))⟩
-  rcases rmw_upto hsys hsp r i n hlib hy.trans hG hpl ThreadStart.code9 incStep9.1 hsp9 hpc1 (base0 h15) hnw8
+  rcases rmw_upto hsys hsp r i n hlib hy hG hpl ThreadStart.code9 incStep9.1 hsp9 hpc1 (base0 h15) hnw8
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inr (inRange_ofNat hj (by decide))) (hf1 j hj)) hp1 hm1M
-      Lift.noReadOn_none hcnt hown hc1 with
+      Lift.noReadOn_none hcnt hown hc1 (fun q hq hd ↦ (dtors_apart hwa).2.2 _ hd (in_wide hq (by decide))) with
     hrun | ⟨m2', s2, hm2, hm2M, ⟨⟨hpc2, hregs2, hdf2, d2', hR2, hw2', -, hso2⟩, hkept2⟩, hp2, hoeq, d, hxd, hw2, hfl2,
-      -⟩
+      -, -⟩
   · exact .inl hrun
   have hole : o m2' ≤ x0 := by
     have h := countOn_le hcnt (m2' - n) (by omega)

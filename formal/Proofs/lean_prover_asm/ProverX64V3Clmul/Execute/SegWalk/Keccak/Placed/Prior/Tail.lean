@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Cert
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Kit
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.LoopWalks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Prior.Iter
+public import ProverX64V3Clmul.Runtime.Via
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the prior words: `place_value`
@@ -76,13 +77,17 @@ theorem call_specOrStop {env : Env} {l : Label} {i : Nat} {st : MachineState}
     Eventually ρ.tr R st :=
   NativeRustcX64.Sym.Cfg.call_leafSR (P := P) (Q := Q) (Stp := ρ.Stp) hpc hspec hP cont hstop
 
-/-- **`place_value` and back** (7917 to 7929): from `LoopAt n`, `AtPlaced`, or a stop entry. -/
+/-- **At the call of `place_value`** (7928): the memory `d` of the loop's end, RSI the prior words' block. -/
+@[expose] def AtPv (k : Nat) (pp : BitVec 64) (d : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 7928) ∧ st.data.dmem = d ∧ reg st.data .rsi = pp
+
+/-- **`place_value` and back** (7917 over the call at 7928 to 7929): from `LoopAt n`, `AtPlaced`, or a stop entry. -/
 theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : SegWalk.Keccak.Pre c mo tail b8 cap out x flags la hk ks)
     (hroom : Room s) (hrm : SegWalk.Room ρ s 4 1) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
     (LA : LoopAt c la hk ks lanes cc base wr s cp pp (placedCells cc) m) :
-    Eventually ρ.tr
+    Runtime.Via ρ.tr ρ.Stp (AtPv k pp m.dmem)
       (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base wr s st.data) ∨
         ρ.Stp st)
       ⟨m, Host.addrOf (k + 7917)⟩ := by
@@ -125,7 +130,9 @@ theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector
   have b1 : (pv.envAt k (gE Z) m).base 1 = c.sa := b1'.trans hg0.sa
   obtain ⟨hS8, htop, e8⟩ := pat_nums M
   have hU : Under ρ k Z.d := M.under hp P.readsOff (hrm.looks (by rw [List.length_map, List.length_range]; omega))
-  refine hU.walk hA (PutKit.cut_rs (X := Z) hU.ok hU.hin (by rfl) hg0.base hg0.sa _) ok_pv ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  have hcut : ∀ d, pv.In (ρ.Rd d) (ρ.Wr d) (gE Z) := fun d ↦ PutKit.cut_rs (X := Z) hU.ok hU.hin (by rfl) hg0.base hg0.sa d
+  refine Runtime.walk_via hU.ok hU.code pv_cut.1 pv_cut.2.1 hA.wf rfl (fun d r b n hb i hi ↦ ⟨(hcut d).rd _ _ r b n hb i hi, fun hr ↦ (hcut d).wr _ _ r b n hb hr i hi⟩) hA.pc hA.m
+    (fun b hpcb hmb ↦ ⟨hpcb, Runtime.mem_same hmb hA.wf pv_cut.2.2.1, (hmb.regs .rsi _ pv_cut.2.2.2).trans e66⟩) fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   set env := pv.envAt k (gE Z) m with henv
   have rr : ∀ {r : Reg64} {v : Sym}, wPv.S0.reg r = some v → reg st1.data r = v.eval env :=
     fun h ↦ hm1.regs _ _ h

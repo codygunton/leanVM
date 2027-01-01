@@ -67,6 +67,8 @@ end
 set_option Elab.async false
 
 sym_walk wIn := run code jt [] 4151 sNone
+-- The walk cut at its call.
+sym_walk wInC := run code jt [4164] 4151 sNone
 sym_walk wInR := run code jt [7916, 4214, 4217] 4165 sNone
 sym_walk wInE := run code jt [] 7916 sNone
 sym_walk wInEr := run code jt [7658] 7923 sNone
@@ -76,6 +78,12 @@ sym_walk wLp := run code jt [4237] 4217 sLanePush
 /-- `wIn`, its call by name. -/
 public theorem in_eq :
     run code jt [] 4151 sNone = some [⟨[], wIn.S0, .call SegWalk.keccakInputLabel 4165⟩] := wIn
+
+/-- **The walk cut at the call** (4164): nothing written, RSI the flags. -/
+public theorem in_cut : ∃ S, run code jt [4164] 4151 sNone = some [⟨[], S, .at 4164⟩] ∧ run code jt [] 4164 S = some [⟨[], wIn.S0, .call SegWalk.keccakInputLabel 4165⟩] ∧
+    S.mem = [] ∧ S.reg .rsi = some inFlagsS := by
+  refine ⟨_, wInC, ?_, by decide +kernel, by decide +kernel⟩
+  decide +kernel
 
 /-- `wInE`, its call by name. -/
 public theorem inE_eq :

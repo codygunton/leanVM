@@ -420,7 +420,7 @@ of a thread's `errno` word from its block, some `LibCalls G` is `MemCallIn` at t
 `TlsCall` at `__tls_get_addr` (`TlsCalls`). -/
 theorem libCalls_exist (hA : LibApart) (rt : Runtime) (off : BitVec 64) (G : Type) :
     ∃ C : LibCalls G, MemCalls rt.loose C ∧ TlsCalls rt C off := by
-  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
+  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   refine ⟨⟨fun tb g st P ↦ wCall rt off (fun _ ↦ False) tb st (P g), fun _ _ ↦ wRd rt,
     fun tb _ ↦ wWr rt off tb, fun _ _ ↦ False, fun _ ↦ True,
