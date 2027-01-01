@@ -1820,6 +1820,40 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
        directives, all in `BoxLive`; their library calls at RSP `sp - 128`), `lazy_run`, the call at 93,
        `spec2_run`; the shim, the hooks, the loop head, `initialize`, `Once::call`, `start_safe`, `once_mem`,
        `once_buf`.
+- **Worker `ThreadStart20`** (all `Start/*`, `Pool/*`, `Drain/*`, `Site/*`, `Atom`, `Lift`, `Between*`, the row and
+  `realrun` built before each commit; `run.py complete --rows C12_09Start` ok; `all` not run):
+  - **Every GOT slot the start reads, once** (Main's ruling, 0aeb3d54ec): `Statement.startRtSyms` (`syscall`, `memcpy`,
+    `free`, `__cxa_thread_atexit_impl`, `__tls_get_addr`) beside `threadSyms`; `StartImage` holds both lists' slots
+    (the list by function in its docstring), `StartCommon.rtGot` their words (replaces `sys`), `gotNoWrap` over both.
+    The row checks the words (`startRtSymsR`, they hold on keccak and recursion) and the slots' not wrapping.
+  - **Stages 11 to 14** (0aeb3d54ec): `at49`/`at53` carry the name buffer's `NUL` (`nul`, for `pthread_setname_np`'s
+    `Pre`), new `at56` (stage 13) and `atFree` (stage 15, at `free`'s entry, RDI/RBX the box, R14 `dp`, R12 the
+    vtable, the count `1 + c`); `startStages` 16. `Stage9.lean`: `tgot_upto` (a call instruction through the GOT),
+    `tcall_upto` (the call to the view after its return; named frame writes `Wn`, return `Qp`), `facts_call`,
+    `facts_frame`. `Stage11.lean` `adv_at49` (memcpy by `LibContracts.mem` at `rt.loose`: `Site.stepAt_mem`,
+    `Site.atomAt_mem`; no fixed-bytes premise, Main), `Stage10.lean` `adv_at53`, `adv_at56`, `Stage12.lean`
+    `adv_at58` (box loads, `lock decq` with `cnt_dec`, the call of `free`). `rmw_upto` takes `StartHyp` and carries
+    `DTORS`; `copy_run`, `self_run`, `setn_run`, `named_run`, `drop_run` give the frame bytes and DF.
+  - **For the free** (Main's rulings, in the commit after 0aeb3d54ec): `StartBoxApart box dp p np nl` (a `StartSafe`
+    premise: the box apart from `dp` 56, the workers' array, the name, `StartImage`; the stored words and the stack
+    are already `StartWordsApart.reads`/`StartStackApart`), row-checked (`boxApartB`); `Hyps.BoxBlock` (internal
+    premise of `start_safe`, `LiveHeld`'s shape: the box is `B`'s live block of 24 at `BoxLive` moments). `Lift`:
+    `can_step_buf2` (the library's state after the step in its own set `Lg₂`, `R'` ⊇ the step's rely ignoring its
+    bytes; `can_step_buf` is the instance); `Atom.step_upto3` (the step within `R₀` between the wait's `R` and the
+    end's `R'`, `Lg'` asked only where the thread steps from; `step_upto2` is the instance).
+  - **Left, in order:** (1) the free stage: `StartAt.at67` (stage 16: no `boxW`, R14 `dp`, R12 the vtable, count
+    `1 + c`), `adv_atFree` stated for any `Rs` with `Rs 15 = boxRel box R`, `Rs 16 = R`: `step_upto3` with
+    `R := boxRel`, `R₀ := boxRel` (the step from `Lg' := Lg ∧ B · box 24`, `stepAt_free`: `Pre` from `boxW` kept by
+    `boxRel` and `BoxBlock`; `AllocCalls.1` fixes the size 24, `AllocCalls.2.1` the box unowned), `R' := R`,
+    `Lg₂ := Lg`, `hRo₂ := StartHyp.lib`; `F₂ := F ∨ ¬ (scratchRet ∨ box)`; the facts after it on the view
+    (`SPos.toView`), kept by `StartKept ∩ F₂` with `StartBoxApart`; `free_upto` (Switch) can then be restated on
+    `step_upto3` or dropped; (2) `clos_run`, `call68`; the stages after the free need the `SiteLib`/`StageKit`
+    lemmas for `StartKept` (generalize `K`, `hKs : stack ⊆ K`, `K ⊆ StartKeptB`); (3) the 90 path (`lazy_init`,
+    `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`) with the guard's `lazy_init` case;
+    (4) the shim, the hooks, the loop head, `initialize`, `Once::call`, `start_safe`, `#print axioms`, `once_mem`,
+    `once_buf`. After lane B's land42 (the PLT stub as one step reading its GOT slot), merge main and move the TLS
+    call at 14 off `TlsCallRun` (the stub's place a `StartPlace`); on a modify/delete conflict of
+    `RealRun/Rows.lean`, `git rm --cached` it.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
