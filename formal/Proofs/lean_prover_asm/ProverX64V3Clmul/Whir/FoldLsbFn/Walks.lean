@@ -27,11 +27,5 @@ sym_walk w173 := run Whir.WhirFoldLsb.code jt cuts c173.i c173.S
 sym_walk w180 := run Whir.WhirFoldLsb.code jt cuts c180.i c180.S
 end
 
-#print w19.S0
-#print w19.S1
-#print w180
-#print w180.S0
-#print w173.S0
-#print w0.S1
 
 end ProverX64V3Clmul.Whir.FoldLsbFn
