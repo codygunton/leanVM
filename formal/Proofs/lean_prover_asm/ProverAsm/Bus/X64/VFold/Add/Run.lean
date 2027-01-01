@@ -51,11 +51,12 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData} {Out W : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **The block from `k0` to `c32`.** -/
 theorem block_run (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
     (hload : LoadsOkG (blkCtx (k := k)) Q (arith 15 G e)) :
-    BStepV k m0 Out W Q G e k0 c32 F0 F32 S (fun j => S j + mulSumVal (arith 15 G e) formulaA j) :=
+    BStepV C k m0 Out W Q G e k0 c32 F0 F32 S (fun j => S j + mulSumVal (arith 15 G e) formulaA j) :=
   BStepG.trans (bs1 hp hQ hload) <|
     BStepG.trans (bs2 hp hQ hload) <|
     BStepG.trans (bs3 hp hQ hload) <|

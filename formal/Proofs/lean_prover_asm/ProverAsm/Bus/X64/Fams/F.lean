@@ -20,7 +20,7 @@ holds, and the `SplitEq`'s `loBits` word.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr
@@ -72,6 +72,7 @@ structure Bs [Kraken.Labels] (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : Ma
 section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 theorem bytesAt_mapped {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
@@ -124,10 +125,39 @@ theorem apart_below (hpre : FamsPre rt S pairs rows identity values r identityPa
   rw [this] at hc
   omega
 
+/-- **What a walk of the task writes**: the frame, the message, the local area, the callees' return slot and the regions `ex`. -/
+theorem wr_at {S : Nat} {m0 : MachineData} {C : WConf} {l : BitVec 64 × Nat} [WIn C (TaskW S [(reg m0 .rdi, 96), l] m0)] (hS : 3840 ≤ S) {g : Nat → BitVec 64}
+    {d : MachineData} (hf : Fixed m0 48 g) (hB : Bs S [(reg m0 .rdi, 96), l] m0 g d) {A : Cut2} (ex : List (Nat × Nat) := [])
+    (h : wrIn A.toCut ([(17, 56), (5, 96), (22, 712), (22, 3784), (23, 8)] ++ ex) = true := by decide)
+    (hx : ∀ p ∈ ex, ∀ i < p.2, C.Wr (g p.1 + BitVec.ofNat 64 i) := by exact fun _ h => nomatch h) : A.toCut.WIn C.Wr g := by
+  have e22 : g 22 = rspOf m0 - BitVec.ofNat 64 3832 := by rw [hB.g22, hf.base_eq, BitVec.sub_sub]; rfl
+  have e23 : g 23 = rspOf m0 - BitVec.ofNat 64 3840 := by rw [hB.g23, e22, BitVec.sub_sub]; rfl
+  refine wIn_of h fun p hp => ?_
+  rcases List.mem_append.mp hp with hp | hp
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
+    · exact wIn_frame (outs := [(reg m0 .rdi, 96), l]) hf (show 48 ≤ S by omega)
+    · show ∀ i < 96, C.Wr (g 5 + BitVec.ofNat 64 i)
+      rw [show g 5 = reg m0 .rdi from hf.regs .rdi]
+      exact wIn_out (m0 := m0) (S := S) (outs := [(reg m0 .rdi, 96), l]) List.mem_cons_self
+    · intro i hi
+      show C.Wr (g 22 + _)
+      rw [e22]
+      exact wIn_stack (outs := [(reg m0 .rdi, 96), l]) (show 3832 ≤ S by omega) i (by simp only at hi; omega)
+    · intro i hi
+      show C.Wr (g 22 + _)
+      rw [e22]
+      exact wIn_stack (outs := [(reg m0 .rdi, 96), l]) (show 3832 ≤ S by omega) i (by simp only at hi; omega)
+    · intro i hi
+      show C.Wr (g 23 + _)
+      rw [e23]
+      exact wIn_stack (outs := [(reg m0 .rdi, 96), l]) hS i (by simp only at hi; omega)
+  · exact hx p hp
+
 /-- **From the entry to `f`.** -/
 theorem entry_step (hp : Placed code k)
     (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0)
         f (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st)
         ⟨m0, Host.addrOf k⟩ := by
@@ -137,7 +167,13 @@ theorem entry_step (hp : Placed code k)
   have hS0 := TaskPre.rsp_sub_toNat hpre.1 (le_refl S)
   have h48 := TaskPre.rsp_sub_toNat hpre.1 (n := 48) (by omega)
   obtain ⟨oa, ob, oc, ov, ox, oi, oe, ha, hb, hc, hv, hx, hi, he, hlm, hln, hlw, hle⟩ := env_objs hpre
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl
+    · exact wIn_frame (outs := (outs pairs rows identity values r identityPairs eq dst index m0)) hA.fixed (show 48 ≤ S by omega)
+    · show ∀ i < 96, C.Wr (g0 m0 5 + BitVec.ofNat 64 i)
+      rw [show g0 m0 5 = reg m0 .rdi from hA.fixed.regs .rdi]
+      exact wIn_out (m0 := m0) (S := S) (outs := (outs pairs rows identity values r identityPairs eq dst index m0)) List.mem_cons_self) (cuts := cuts) (jt := jumpTargets) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hr := entry_regions (k := k) (m0 := m0) (d := m0)
