@@ -137,7 +137,7 @@ theorem TreeStateAt.keep {p : BitVec 64} {b : TreeBufs} {st : Layer} {t : Array 
   have hones := Buf.ag (b := ⟨b.op, b.ocap⟩) (z := 16) ho (fun x hx ↦ hb x (List.mem_append_right _ hx)) h.onesCap.2
   refine ⟨ProverAsm.Bus.X64.LeaveGroups.LayerAt.frame h.layer h.bufs (by have := h.groups.1; have := h.groups.2.1; omega) fun q hq ↦ ?_, ⟨Ag.usize b1 (hp.head (by omega)), Ag.usize b2 (hp.part (by omega)),
     Ag.usize b3 (hp.part (by omega)), Ag.usize b4 (hp.part (by omega)), Ag.usize b5 (hp.part (by omega)), Ag.usize b6 (hp.part (by omega)), Ag.usize b7 (hp.part (by omega))⟩,
-    ⟨Ag.usize h.onesCap.1 (hp.part (by omega)), h.onesCap.2⟩, h.groups, ⟨n, Ag.usize n1 (hp.part (by omega)), n2, n3⟩, h.ok, h.nones, h.stored⟩
+    ⟨Ag.usize h.onesCap.1 (hp.part (by omega)), h.onesCap.2⟩, h.groups, ⟨n, Ag.usize n1 (hp.part (by omega)), n2, n3⟩, h.ok, h.nones, h.stored, h.ends⟩
   rcases hq with hq | hq | hq | hq
   · exact hp.at hq
   · exact blk (b.vp, 24 * b.vcap) (by simp) _ (Nat.mul_le_mul_left _ hv) q hq

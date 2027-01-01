@@ -62,7 +62,7 @@ theorem treeState_left {d d' : DataMem} {a : BitVec 64} {b : TreeBufs} {b' : Lay
   have word : ∀ {o n : Nat}, o + 8 ≤ 104 → (∀ i < 104, o ≤ i → d'.get? (off a i) = d.get? (off a i)) → UsizeAt d (off a o) n → UsizeAt d' (off a o) n := fun {o n} ho hs hu ↦ Ag.usize hu fun i hi ↦ by
     have := hs (o + i) (by omega) (by omega)
     simpa only [off, BitVec.ofNat_add, BitVec.add_assoc] using this
-  refine ⟨hl, hb, ⟨word (by omega) h72 h.onesCap.1, by rw [e.2.2.2]; exact h.onesCap.2⟩, ⟨by omega, ?_⟩, ?_, treeOk_leave h.ok, fun i hi ↦ by omega, ?_⟩
+  refine ⟨hl, hb, ⟨word (by omega) h72 h.onesCap.1, by rw [e.2.2.2]; exact h.onesCap.2⟩, ⟨by omega, ?_⟩, ?_, treeOk_leave h.ok, fun i hi ↦ by omega, ?_, by rw [e.2.2.2, e.2.1]; exact h.ends⟩
   · rcases hc with ⟨rfl, -⟩ | ⟨h1, -, h3, -⟩
     · exact h.groups.2
     · rw [h1, h3]; decide
