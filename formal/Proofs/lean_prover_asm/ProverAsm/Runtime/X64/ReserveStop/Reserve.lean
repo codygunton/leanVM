@@ -151,7 +151,7 @@ section
 variable [Host] {k kf : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : VecHdr}
   {m0 : MachineData}
 
-/-- A live block of a header has fewer than `2^63` bytes: so has its capacity. -/
+/-- A live block of a header has fewer than `2^61` bytes, so its capacity is below `2^63`. -/
 theorem cap_lt (hpre : ReservePreFor 1 1 false rt S σ0 h m0) : h.cap.toNat < 2 ^ 63 := by
   by_cases h0 : h.cap = 0
   · simp [h0]

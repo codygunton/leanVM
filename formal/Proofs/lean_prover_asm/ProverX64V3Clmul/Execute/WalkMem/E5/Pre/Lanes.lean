@@ -19,7 +19,7 @@ lanes (`wLp`) and reaches the inlined `keccak_f` (4237): `PushDone`, from which 
 (`RoundsPre`).
 
 - `lanesCap_of_held`: the `Vec<Lanes>`'s buffer, `200 · cap` bytes, is below `2^63`: when the
-  capacity is not `0` it is a live block, which the runtime keeps below `2^63` bytes
+  capacity is not `0` it is a live block, which the runtime keeps below `2^61` bytes
   (`LiveMapped`).
 - `On.lanesGrowPre`: `grow_one`'s precondition (`GrowOnePreFor 200`) at its call from the loop.
 - `push_at`: the push from its state (`LanesAt`) to 4237, the loop with the lanes pushed
@@ -42,7 +42,7 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- **The `Vec<Lanes>`'s buffer is below `2^63` bytes**: when its capacity is not `0`, its block
 `(ptr, 200 · cap)` is one of the loop's blocks, live (`Held.live`), which the runtime keeps below
-`2^63` bytes (`LiveMapped`). -/
+`2^61` bytes (`LiveMapped`). -/
 theorem lanesCap_of_held {d d' : DataMem} (H : Held c s d) (hlm : LiveMapped s.σ d') :
     lanesBytes * s.hk.cap.toNat < 2 ^ 63 := by
   by_cases h0 : s.hk.cap = 0
@@ -176,7 +176,7 @@ theorem push_at (hpl : Placed ExecuteMem.code k) {s : LS} {m : MachineData} (hon
   have hroom := hA.room
   have hL : lanesBytes = 200 := rfl
   have hle : lanesBytes * s.ks.size + 200 ≤ lanesBytes * hk'.cap.toNat := by rw [hL]; omega
-  have h63 : lanesBytes * hk'.cap.toNat < 2 ^ 63 := (hA.frame.2.2.1.2.2 _ hlive).2.2.2.1
+  have h63 : lanesBytes * hk'.cap.toNat < 2 ^ 63 := Nat.lt_trans (hA.frame.2.2.1.2.2 _ hlive).2.2.2.1 (by decide)
   set elA := hk'.ptr + BitVec.ofNat 64 (lanesBytes * s.ks.size) with helA
   have hmapE : Mapped st.data.dmem elA 200 := E3.sub_mapped hmapB hle
   have hnwE : NoWrap elA 200 := E3.sub_noWrap hnwB hle (by decide)
