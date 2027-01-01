@@ -19,6 +19,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.GatheredRun (mul_ev add_ev sub_ev)
@@ -363,7 +364,7 @@ theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 
 /-- **The arm, from the entry to the return.** -/
 theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) :
-    Eventually (step1 Host.exe) (fun st => Ret rt S σ0 n ps w m0 st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => Ret rt S σ0 n ps w m0 st ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
   have hp0 := hW.ps0
   refine Eventually.bind (arg_step hp hW hS) fun st h => ?_

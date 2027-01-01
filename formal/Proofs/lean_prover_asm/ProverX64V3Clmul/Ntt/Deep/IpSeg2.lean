@@ -44,13 +44,11 @@ theorem not_refused (h : rspOf st.data = fr m0 8) : ¬ Refused m0 st := fun hr =
   rw [← gbase_fr] at h
   bv_omega
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the task needs `2 ^ 55`
-lines or more. -/
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`.** The layout does not overflow (`IpAt.small`). -/
 theorem reserve_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ s.data.dmem)
     (A : AtReserve k x m0 i (cellOf D c) line len s) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s1 => (X64.Reserve.AtHandleError s1 ∧ 2 ^ 55 ≤ x.need) ∨
-        ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧ nc.toNat ≤ 2 * x.need + 4 ∧
+      (fun s1 => ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧ nc.toNat ≤ 2 * x.need + 4 ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf 98 nc
             (reg s.data .r12) s.data.dmem s1) ∨
           (line.2 ≠ 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf 66 nc 64#64
@@ -93,10 +91,11 @@ theorem reserve_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ s.data.dmem)
       rw [e3]
       omega) hR C.racc
   refine Eventually.monoR hrun fun s1 h => ?_
-  rcases h with ⟨h, h'⟩ | ⟨nc, h1, _, h3, h4, ht, h5⟩
+  rcases h with ⟨-, h'⟩ | ⟨nc, h1, _, h3, h4, ht, h5⟩
   · have h' : 2 ^ 57 ≤ 2 * x.need + 4 := Nat.le_trans h' htop
-    exact .inl ⟨h, by omega⟩
-  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r12, A.task⟩, h3, Nat.le_trans ht htop, ?_⟩
+    have := C.at_.small
+    omega
+  refine ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r12, A.task⟩, h3, Nat.le_trans ht htop, ?_⟩
   · rw [e1, e2] at h1
     omega
   · rcases h5 with ⟨h5, h6⟩ | ⟨h5, h6, h7⟩
@@ -240,13 +239,11 @@ theorem borrow_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hdf : 
         (h2 q fun h => hq (wr q h)).trans (s7 q fun h => hq (jWr_cell h)), h3⟩
   · exact (take_run C hpc hsp hbx hdf h12 hT hF hline).monoR fun s' ⟨h1, h2, h3⟩ => ⟨h1, h2.mono wr, h3⟩
 
-/-- **Segment 2**: to the lines ready, to `posix_memalign`, or to `handle_error` if the task needs `2 ^ 55` lines or
-more. -/
+/-- **Segment 2**: to the lines ready, or to `posix_memalign`. -/
 theorem seg2 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At2 k D x c m0 i (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s => (D.stop s ∧ 2 ^ 55 ≤ x.need) ∨
-        (Post0 D (IpBd k ka kf D x i) c m0 2 γ st (fun _ => False) s ∧ ¬ Refused m0 s) ∨
+      (fun s => (Post0 D (IpBd k ka kf D x i) c m0 2 γ st (fun _ => False) s ∧ ¬ Refused m0 s) ∨
         ∃ n ≤ askMost x, AlignedIn (D.rt.at γ.rt) 6 n (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (IpBd k ka kf D x i) c m0 2 γ st fun _ => False)) st := by
   obtain ⟨⟨line, hline, htok⟩, hsp, hpc, hbx, h12, hT, hF⟩ := h
@@ -254,14 +251,13 @@ theorem seg2 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.star
   refine (toRun (borrow_run C hdf hsp hpc hbx h12 hT hF hline)).bindR ?_
   rintro s ⟨hkept, hsame, len, R | R⟩
   · -- no call
-    exact .done _ (.inr (.inl ⟨C.here rfl hkept hsame ⟨C.pre, hlo, R.df, hi, line, len, .inl ⟨htok, R⟩⟩,
-      not_refused R.rsp⟩))
+    exact .done _ (.inl ⟨C.here rfl hkept hsame ⟨C.pre, hlo, R.df, hi, line, len, .inl ⟨htok, R⟩⟩,
+      not_refused R.rsp⟩)
   · -- `do_reserve_and_handle`
     have C1 := C.move hkept hsame
     refine Eventually.monoR (reserve_run C1 R) fun s1 hrun => ?_
-    rcases hrun with ⟨hrun, hx⟩ | ⟨nc, hN, h4, htop, hs1⟩
-    · exact .inl ⟨C.at_.stop s1 (X64.Reserve.AtHandleError.atStop hrun), hx⟩
-    refine .inr (.inr ⟨64 * nc.toNat, Nat.mul_le_mul_left _ htop, ?_⟩)
+    obtain ⟨nc, hN, h4, htop, hs1⟩ := hrun
+    refine .inr ⟨64 * nc.toNat, Nat.mul_le_mul_left _ htop, ?_⟩
     have go : ∀ (j : Nat) (v : BitVec 64),
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf j nc v s.data.dmem s1 →
         ((line.2 = 0 ∧ j = 98 ∧ v = reg s.data .r12) ∨ (line.2 ≠ 0 ∧ j = 66 ∧ v = 64#64 ∧

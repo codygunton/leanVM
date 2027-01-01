@@ -19,6 +19,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.GatheredRun (mul_ev add_ev sub_ev)
@@ -112,20 +113,26 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr N start deep n : Nat} {σ0 : RtSt
 
 /-! ## The calls that end at `handle_error` -/
 
-sym_walk wEr0 := run code jtQ [] (er 1188 1191).i (er 1188 1191).S
+sym_walk wEr0 := run code jtQ [] erD.i erD.S
 sym_walk wEr1 := run code jtQ [] (er 1358 1362).i (er 1358 1362).S
 
 theorem er0_stop (hp : Placed code k)
-    (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (er 1188 1191) P g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) AtStop st := by
+    (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) erD (fun g _ => g 58 = 8#64) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) AllocAbort st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr0 ⟨rfl, trivial⟩ ?_
-  exact ⟨fun st1 ⟨_, _, hpc⟩ => .done _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩), trivial⟩
+  exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (.of_raw hpc.1 (by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi (.var 58) rfl]
+    show g 58 ≠ 0
+    rw [hA.p]
+    decide)), trivial⟩
 
 theorem er1_stop (hp : Placed code k)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (er 1358 1362) P g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) AllocAbort st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr1 ⟨rfl, trivial⟩ ?_
-  exact ⟨fun st1 ⟨_, _, hpc⟩ => .done _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩), trivial⟩
+  exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (.of_raw hpc.1 (by
+    rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
+    decide)), trivial⟩
 
 /-! ## The output -/
 
@@ -173,7 +180,7 @@ sym_walk wQd := run code jtQ cutsQ qd.i qd.S
 /-- **The output's `malloc`.** -/
 theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (h : Filled1 k rt S σ0 m0 N deep n ps st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
+    Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
       (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st'
       (rtRel σ0.own)) st := by
   have hS : 608 ≤ S := by omega
@@ -195,7 +202,7 @@ theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
   have hx : (BitVec.ofNat 64 (n * ps.length * 8)).toNat = 8 * (n * ps.length) := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
   refine At2.walk hp hA (cuts := cutsQ) (jt := jtQ) wQd ⟨trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, hc2, _⟩ => ?_, trivial⟩
   · have h0 := (zero_test _ hc1.1).mp rfl
     rw [hsize] at h0
     have := congrArg BitVec.toNat h0
@@ -213,9 +220,8 @@ theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
     · exact (hcase.resolve_left fun h => h0 h.1).2
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · exact Eventually.mono (er0_stop hp (to_edge hA hc hm (B := er 1188 1191) hpc (σs := []) (lim := [])
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (al := []) rfl
-      (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun _ _ => True) trivial)) fun _ h => .inl h
+  · -- the size fits
+    exact (size_fits' htot hsz hc2.1).elim
 
 sym_walk wOm := run code jtQ cutsQ om.i om.S
 
@@ -224,7 +230,7 @@ theorem om_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
       (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
+    Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
       (fun g d => AtOut rt σ0 m0 N deep n ps g d ∧ g 32 = off (reg m0 .r9) (8 * 0)) g st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std1 om = true := by decide +kernel
@@ -232,9 +238,9 @@ theorem om_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
   obtain ⟨-, hP⟩ := hA.p
   refine At2.walk hp hA (cuts := cutsQ) (jt := jtQ) wOm ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
-  · exact Eventually.mono (er0_stop hp (to_edge hA hc hm (B := er 1188 1191) hpc (σs := []) (lim := [(0, 0, 608)])
+  · exact Eventually.mono (er0_stop hp (to_edge hA hc hm (B := erD) hpc (σs := [(58, .lit 8)]) (lim := [(0, 0, 608)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (al := []) rfl
-      (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun _ _ => True) trivial)) fun _ h => .inl h
+      (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun g _ => g 58 = 8#64) rfl)) fun _ h => .inl h
   · have h0 : g 40 ≠ 0 := fun h => by
       have := (zero_test (.var 40) hc1.1).mpr h
       cases this
@@ -516,7 +522,7 @@ sym_walk wPv' := run code jtQ cutsQ (pv 1356).i (pv 1356).S
 /-- **After the parts' `malloc`**: a null block ends at `handle_error`. -/
 theorem pv_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (h : Pv' k rt S σ0 m0 N deep n ps st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs
+    Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs
       (AtFs rt σ0 m0 N deep n ps r) g st' (rtRel σ0.own)) st := by
   obtain ⟨i, r, g, hi, hA⟩ := h
   rcases hi with rfl | rfl

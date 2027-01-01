@@ -25,24 +25,25 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {bs : List Nat}
 
 /-- **From the deep pass's end to the return**, `IN_TASK`'s address in RBX. -/
 theorem Call.EndAt.deepReturns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {s : MachineState}
     (h : c.EndAt it true bs ls σ s.data) (hbx : reg s.data .rbx = it) (hpc : s.pc = Host.addrOf (k + 1156)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
-  obtain ⟨deep, _, -, -, -, g5, g4, -⟩ := id h.plan
-  obtain ⟨h0, hlt⟩ := g5 rfl
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data ∧
+        ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem) s := by
+  obtain ⟨-, g5, g4, -⟩ := id h.plan
+  have hlt := g5.1 rfl
   have hN64 : c.a.N < 2 ^ 64 := by
     obtain ⟨_, _, -, -, -, -, -, h63, -⟩ := hp.args
     omega
-  have hdx := g4 (64, deep) (by simp)
-  refine (deep_skip hk (h.clearEnv hp hit hs hin hc) hpc h.rsp hbx (g4 (32, c.a.N) (by simp)) hdx hN64 h0 hlt).bind
+  have hdx := g4 (64, c.ds) (by simp)
+  refine (deep_skip hk (h.clearEnv hp hit hs hin hc) hpc h.rsp hbx (g4 (32, c.a.N) (by simp)) hdx hN64 hp.ds_pos.1 hlt).bind
     fun s1 ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩ => ?_
   have h1 := h.clear hp hP hit hs hin hc hcp hso p2 p3 p4 p6 p7
   refine h1.toReturn hk hp hP hit hsh hs hin hc hso hC p8 ?_ p1
@@ -53,7 +54,7 @@ theorem Call.EndAt.deepReturns (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 
 /-- **At 1036 with two threads or more** the setup is a site whose job calls the sink. -/
 theorem Call.DeepSet.sinkAt {m : MachineData} (h : c.DeepSet it ls σ m) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hsh : c.OffShared it) (hin : c.InlShared it) (hs : c.PubShared it) (hv : c.VtOff it deepInPlaceVtableLabel)
     (hT : 2 ≤ c.T) : c.SinkAt deepSite it ls σ m :=
   ⟨h.late.poolSite deepSite_ok hp hsh hin hs hv (fun q hq => hP.2.2.2.2.2.2.1.window _ deepVt_mem q hq) hT h.rsp h.df
@@ -61,18 +62,20 @@ theorem Call.DeepSet.sinkAt {m : MachineData} (h : c.DeepSet it ls σ m) (hp : P
 
 /-- **The deep pass on the pool**, from its dispatch to the return of `transform`. -/
 theorem Call.DeepSet.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hv : c.VtOff it deepInPlaceVtableLabel)
     (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hso : c.SinkOff it)
     (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S) (hd : DrainSpecMachine c.rt S c.cell c.sc.off)
+    (hok : StopsOk Stp) (hstp : ∀ st, StpS st → Stp st)
     (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) (hT : 2 ≤ c.T)
-    {s : MachineState} (h : c.DeepSet it ls σ s.data) (ht : c.TrampAt deepSite it k S Ss ls σ s.data.dmem Bad)
+    {s : MachineState} (h : c.DeepSet it ls σ s.data) (ht : c.TrampAt Stp deepSite it k S Ss ls σ s.data.dmem Bad)
     (hpc : s.pc = Host.addrOf (k + 1036)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data ∧
+        ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem) s := by
   have hA := h.sinkAt hp hP hsh hin hs hv hT
-  refine (hA.handed hk deepSite_ok hp hP hs hv hS hbud hd hst hC ht hpc).bind fun st h' => ?_
+  refine (hA.handed hk deepSite_ok hp hP hs hv hS hbud hd hok hstp hst hC ht hpc).bind fun st h' => ?_
   rcases h' with h' | ⟨m, σ', ls', bs, H⟩
   · exact .done _ (.inl h')
   obtain ⟨_, E⟩ := id H.entry
