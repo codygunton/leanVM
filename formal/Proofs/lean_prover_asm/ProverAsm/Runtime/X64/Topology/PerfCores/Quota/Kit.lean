@@ -376,7 +376,12 @@ theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
     rw [scratch_iff hst.1] at hp
     rw [scratchRet_iff hst.1 hst.2.1]
     omega
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hcl.1.2.2 h.fr.df) hcl.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨y, hy, rfl⟩ := inRange_off hq
+    obtain ⟨i, hi, e⟩ := inRange_off (hin y hy)
+    rw [e]
+    exact hcl.1.1.2.2.1.1 _ (h.body.mem_live hm) i hi⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hdst.1
   · rw [hdx]; exact hs.1
@@ -419,7 +424,10 @@ theorem Cr.cpyF (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
   have hcl := h.callOk (tk := []) he hS (.refl L)
   have hst := hcl.1.1.1
   have hout := h.outOk he hS (o := o) (n := n) h8 (by omega)
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hcl.1.2.2 h.fr.df) hcl.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq
+    exact (hout.1.2.2 i hi).1⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hout.1.1
   · rw [hdx]; exact fun i hi ↦ (h.body.blk_byte (hs i hi)).1

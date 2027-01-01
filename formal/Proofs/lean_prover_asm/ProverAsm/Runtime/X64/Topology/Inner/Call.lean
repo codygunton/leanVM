@@ -143,7 +143,11 @@ theorem St.cpyB (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
     rw [scratch_iff hst.1] at hp
     rw [scratchRet_iff hst.1 hst.2.1]
     omega
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.down hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.frm.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.down hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hok.1.2.2 h.frm.df) hok.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨b, hb', hq'⟩ := hin q hq
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq'
+    exact hok.1.1.2.2.1.1 b (h.body.mem_live hb') i hi⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hdst.1
   · rw [hsi, hdx]; exact hsm
@@ -194,7 +198,10 @@ theorem St.cpyF (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
   have hds : ∀ i < len, scratchRet m0 S (fr F m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [addr_add]
     exact frame_scr c.stk c.hF (by omega)
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.down hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.frm.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.down hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hok.1.2.2 h.frm.df) hok.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq
+    exact (hdst.1.2.2 i (by omega)).1⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact fun i hi ↦ hdst.1.1 i (by omega)
   · rw [hsi, hdx]; exact hsm

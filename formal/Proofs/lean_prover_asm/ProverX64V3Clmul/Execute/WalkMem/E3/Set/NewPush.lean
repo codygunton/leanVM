@@ -299,7 +299,7 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
   obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data 2 n e rfl rfl hon
     (by decide) htabOf hn' hmodn hsl1 hce1 hrdi1
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD 2 0 * chunkRows := by rw [hrdi1]; decide
-  refine call_leaf hpc1 (hmal s'.σ) ⟨hpre.1, by rw [hN]; decide, (by call_rule hpre.2)⟩
+  refine call_leaf hpc1 (hmal s'.σ) ⟨hpre.1, by rw [hN]; decide, hpre.2⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [hN] at hal
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hce1.1]; exact BitVec.sub_add_cancel _ _

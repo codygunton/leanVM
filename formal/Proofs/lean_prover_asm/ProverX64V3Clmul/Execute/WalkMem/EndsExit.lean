@@ -299,7 +299,7 @@ theorem exit_main {W : Prop} (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64
         (rowSetFree st1.data.dmem (reg st1.data .rdi)) (rowSetReads st1.data.dmem (reg st1.data .rdi))
         [] st1.data := by
     rw [hrdi, hfree, hreads]
-    refine ⟨hok, hpre, (by call_rule hdf1), fun q hq ↦ ?_, fun q hq ↦ ?_, rfl, List.nodup_nil, nofun, nofun, nofun⟩
+    refine ⟨hok, hpre, .of_push hon.align hrsp1' hdf1, fun q hq ↦ ?_, fun q hq ↦ ?_, rfl, List.nodup_nil, nofun, nofun, nofun⟩
     · simp only [List.mem_singleton] at hq
       subst hq
       have hfx := fun {i : Nat} (hi : i < 184) ↦ hon.fixed_facts ⟨(c.ra, runBytes), List.mem_of_getElem? hR3, hinRun hi⟩

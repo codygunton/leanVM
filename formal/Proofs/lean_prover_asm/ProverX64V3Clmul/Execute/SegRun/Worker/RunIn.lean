@@ -146,7 +146,7 @@ theorem frame (hρ : On ρ c) (he : c.Entry) {q : BitVec 64} (h : InRange c.fr.b
 /-- A callee's stack, from RSP at the frame's base. -/
 theorem onStk (hρ : On ρ c) (he : c.Entry) {d : MachineData} (hd : rspOf d = c.fr.base) : ρ.OnStk c.S d := fun q hq ↦ hρ.stk q (he.ok.scratch_sub hd hq)
 
-theorem malloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "malloc") (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+theorem malloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "malloc") (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢

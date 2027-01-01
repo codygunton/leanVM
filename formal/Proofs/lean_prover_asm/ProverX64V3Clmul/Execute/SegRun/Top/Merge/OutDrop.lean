@@ -38,7 +38,7 @@ public section
 /-- **The drop's precondition**: the output's blocks `bl` in the order of the drop, `bl'`. -/
 theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 → Prop}
     {entries : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} {σ : RtState} {g : SegOut} {bl : List Region}
-    {m : MachineData} (h : RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
+    {m : MachineData} (h : RtPre rt S σ m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       (SegWalk.Kit.workerKit reads entries).Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl) :
     ∃ bl', bl'.Perm bl ∧ InBlocks bl' = InRegions bl ∧ RunVec2Ok m.dmem (reg m .rdi) ∧
@@ -53,7 +53,7 @@ theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 
     ⟨b, hp.mem_iff.1 hb, inRange_off0 hi⟩
   have hnd : bl'.Nodup := hp.nodup_iff.2 (ProverX64V3Clmul.Trace.Append.Body.live_nodup (σ := { σ with live := bl }) (d := m.dmem)
     ⟨fun b hb ↦ la.1 b (hbl b hb).1, hdj.2, fun b hb ↦ la.2.2 b (hbl b hb).1⟩)
-  refine ⟨bl', hp, hin, hL.ok fun b hb ↦ (la.2.2 b (hlv b hb)).2.2.2.1, hrt, (by call_rule hdf), ?_, ?_, hL.free, hnd,
+  refine ⟨bl', hp, hin, hL.ok fun b hb ↦ (la.2.2 b (hlv b hb)).2.2.2.1, hrt, hdf, ?_, ?_, hL.free, hnd,
     fun b hb ↦ ⟨hlv b hb, (la.2.2 b (hlv b hb)).2.2.2.2.1⟩, ?_, ?_⟩
   · rintro q hq
     rw [List.mem_singleton] at hq
