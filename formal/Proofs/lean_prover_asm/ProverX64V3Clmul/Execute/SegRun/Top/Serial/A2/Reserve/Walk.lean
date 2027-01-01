@@ -161,7 +161,7 @@ theorem virt_post (hso : Sofar X.c X.σ0 (X.bl ++ X.own) X.tb X.d0) (hR : RsvAt 
     (hn0 : 0 < n) (hn : ps.length = n) (ht : x.pages + n = t) :
     MemCallPost X.c.rt (X.c.S + walkFrame + growFrame) X.σ0 X.c.ma hm x X.tb { x with pages := t } (fun _ ↦ False) []
       (fun _ _ ↦ True) (resM X.c X.d0 x.used) { resM X.c X.d0 x.used with dmem := m.dmem } := by
-  have hQ := carry_memPost (resPre0 (u := x.used) hso hR.pre) rfl hR.pos hR.le hlk C hn hn0
+  have hQ := carry_memPost (resPre0 (u := x.used) hso hR.pre) (resM_al hso hR.pre.align) rfl hR.pos hR.le hlk C hn hn0
   rw [hn, ht, resM_rdi] at hQ
   exact hQ
 
@@ -244,7 +244,7 @@ theorem reserve_walk0 (hX : X.Ok) (I : RsvIn X u es) (hstop : ∀ st', AllocAbor
     have hd1 : st1.data.dmem = X.d0 := (hm1.dmem_eq_ro hA.wf (writes_nil (edgeOk2_writes ok_Rs0.1))).trans hd
     have hgs' : GSame a2Fx X.g0 (gOf σRs00 (rs0.envAt X.c.k X.g0 st.data)) :=
       gSame_gOf (E := rs0.envAt X.c.k X.g0 st.data) (fun _ _ ↦ rfl) (by decide) fun _ ↦ rfl
-    have C0 := resCarry hso (resPre0 (u := u.1.used) hso hR.pre) rfl hR.pos hR.le
+    have C0 := resCarry hso (resPre0 (u := u.1.used) hso hR.pre) (resM_al hso hR.pre.align) rfl hR.pos hR.le
     have hB : At2 X.c.k X.c.m0 frameSize (Out X.c) NoH pl (TurnP X hm u.1 (r / 65536 + 1) 0)
         (gOf σRs00 (rs0.envAt X.c.k X.g0 st.data)) st1 X.c.rel :=
       Px.edge (B := pl) (ws := []) (ro := []) hX hA rfl rfl (by decide) rfl hm1 hpc (limF := []) ok_Rs0.1 ok_Rs0.2.1

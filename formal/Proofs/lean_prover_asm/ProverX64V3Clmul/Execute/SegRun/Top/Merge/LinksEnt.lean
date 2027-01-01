@@ -318,7 +318,8 @@ theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
       rw [hrdi, hrdx] at hq
       obtain ⟨i, hi, rfl⟩ := InRange.offset hq
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) (inRange_off0 (by dsimp only; omega))).1⟩ fun st2 h1 h2 ⟨⟨⟨d, ⟨_, hby, hsd, hsv, _⟩, hsc⟩, hk⟩, hdf⟩ ↦ ?_
+      have hi' : 4 * (s.g.val I).length + i < 4 * (s.lvh I).cap.toNat := by omega
+      exact (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) (inRange_off0 hi')).1⟩ fun st2 h1 h2 ⟨⟨⟨d, ⟨_, hby, hsd, hsv, _⟩, hsc⟩, hk⟩, hdf⟩ ↦ ?_
   rw [hrdi, hrsi, hrdx] at hby
   rw [hrdi, hrdx] at hsd
   -- a byte of a call's stack is none of the block's

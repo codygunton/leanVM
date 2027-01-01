@@ -123,7 +123,7 @@ theorem res_scratch (hso : Sofar c σ lv tb d) {p : BitVec 64}
 /-- RSP at the virtual entry is `8` modulo `16`. -/
 theorem resM_al (hso : Sofar c σ lv tb d) (h : (rspOf c.m0).toNat % 16 = 8) : (rspOf (resM c d u)).toNat % 16 = 8 := by
   obtain ⟨-, h1, h2⟩ := res_stack (u := u) hso
-  have hfe := segRunFrame_eq
+  have hn := hso.toNats
   rw [h2]
   omega
 
