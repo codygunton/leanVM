@@ -1506,8 +1506,21 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
       `Pool/Off.lean`'s `startOff_of_safe` takes them.
     - `Hyps.lean`: `boxRel box R` (R and the box kept), `StartHyp.box`, which gives `StartHyp` of `boxRel` over
       `StartKeptB` for the library states that own no byte of the box, and `StartKeptB.cases`.
+  - **`Atom.lean`, Main's rulings (1) and (2)**. `step_upto2` is the step with two relies: it waits and reads atomically
+    within `R` from `Lg`, and the step itself is within `R' ⊇ R` from `Lg'`. It asks for the rely and the library's
+    states only while the thread has not stepped since `m`: `hk` at those moments, `hg` there, and `hg'` there and
+    right after the first step. `atom_step` takes the step's own `R'`/`Lg'`. `step_upto_le`/`run_upto_le` take `hg`
+    bounded by the window. `step_upto`/`run_upto` keep their old unbounded forms as corollaries, so their callers are
+    unchanged.
   - **Open, the switch from `boxRel` back to `R`** (Main: instantiate the stage lemmas at `boxRel box R` over the span
-    where the box is live, then switch at the first moment it is not). Two things block it as the lemmas stand:
+    where the box is live, then switch at the first moment it is not). Truncating at `M₁`, the first moment that is not
+    `BoxLive`, does not work as it stands. The stage lemmas ask for `Lg₁`, and hence `KeepOn (boxRel …)`, at every
+    `k ≤ M₁`, `M₁` included, and at `M₁` the box may already be the library's. The way out is `step_upto2`'s guarded
+    premises. While the thread stands at a `BoxLive` state, `BoxOn` gives `boxRel` and `BoxNotLib` gives `Lg₁`. Just
+    after a step from a `BoxLive` state other than `free`'s entry, the box is still unowned. `BoxNotLib` should say so
+    (a statement change for Main, not done; the pool discharges it the same way). Then `Start`'s run lemmas
+    (`run_upto_pc`, `spos_*`, `call_upto`, `rmw_upto`, `dtors_upto`, `StageKit`, the stages) take these guarded
+    premises per step instead of `KeepOn`/`hg` over the whole window. The two points below are the analysis that led here:
     1. Every run lemma takes `hg : ∀ k, Lg (r.s k).lib` unbounded (`Atom.step_upto` uses it at the step's post moment
        `m' + 1`). `Lg ∧ box unowned` does not hold after the free, so the stage lemmas cannot take it as they are. Fix:
        bound it, `∀ k, n₀ ≤ k → k ≤ M → …`, in `Atom.step_upto`/`run_upto` (not this branch's file) and in `Start`'s
