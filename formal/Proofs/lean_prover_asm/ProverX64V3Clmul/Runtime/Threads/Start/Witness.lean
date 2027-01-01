@@ -1011,4 +1011,13 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
 
 end
 
+/-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image:
+`libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and `StartApart glibcAlloc`. -/
+theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (rt : Runtime) (off : BitVec 64)
+    (Th : BitVec 64 → Prop) :
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C off ∧ (∀ lib, OthersFenced lib C) ∧
+      OwnApart C Th := by
+  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho⟩ := libCalls_all_exist (A := glibcAlloc) hA hS rt off Th HostImage
+  exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS⟩⟩, hfe, ho⟩
+
 end ProverAsm.Threads.Start

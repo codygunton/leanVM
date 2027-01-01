@@ -636,6 +636,29 @@ def AllocCalls [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C :
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C off tb B K g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
+/-- **The C library's contracts in the thread model, at one `errno` offset** (trusted, of the library that the program
+is linked with): every clause that names a thread's `errno` word takes it `off` from the thread's block, and the
+pthread calls and the allocator share the live blocks `B` and keys `K`. The clauses: `memcpy`, `memmove`, `memset` and
+`bcmp` (`MemCalls`), `__tls_get_addr` (`TlsCalls`), `__errno_location` (`ErrnoCalls`), the futex (`FutexCalls`), a
+worker's start's pthread and `atexit` calls (`StartCalls`) and glibc's allocator with the Host's image (`AllocCalls`),
+their entries apart (`LibApart`, `StartApart`). -/
+structure LibContracts [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop where
+  mem : MemCalls rt C
+  tls : TlsCalls rt C off
+  errno : ErrnoCalls rt C off
+  futex : FutexCalls rt C off
+  start : StartCalls rt C off B K
+  alloc : AllocCalls rt glibcAlloc C off B K HostImage
+  libApart : LibApart
+  startApart : StartApart glibcAlloc
+
+/-- **The library's calls meet their contracts at the `errno` offset `off`** (`LibContracts`, for some live blocks and
+keys of the library's state): the one premise on the library's calls of `DrainEnds` and `StartSafe`, which take it at
+the layout's offset, so that `__errno_location`'s word and the word the other calls may write are one. -/
+def LibModel [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∃ B K, LibContracts rt C off B K
+
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
 theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
@@ -757,7 +780,7 @@ def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g
 omit [Host] in
 /-- **The threads' own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
 storage and its `errno` word, `L.errnoOff` from that block. `DrainEnds` asks `OwnApart` of exactly these, and ties
-each to the real threads (`ThreadsAt`, `ErrnoCalls`). -/
+each to the real threads (`ThreadsAt`, `LibModel`'s `ErrnoCalls`). -/
 def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
   ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
     InRange ((L.tls i).1 + L.errnoOff) 4 q
@@ -790,10 +813,11 @@ threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "
 holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
 them, so no use of it can choose fewer; and `L` is tied to the real threads: each thread's block is `L`'s
 (`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
-word is where its `__errno_location` says (`ErrnoCalls rt Call L.errnoOff`, the runtime's stack budget `rt`). -/
+word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
+(`LibModel rt Call L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (Post : DataMem → Prop) (A : List Int64) : Prop :=
-  ThreadsAt lib Call Spawn L S0 → ErrnoCalls rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
+  ThreadsAt lib Call Spawn L S0 → LibModel rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
