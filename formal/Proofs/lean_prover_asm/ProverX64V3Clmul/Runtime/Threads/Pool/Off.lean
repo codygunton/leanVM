@@ -848,6 +848,21 @@ def labelAtP (j : Nat) : Bool :=
   | some (.label _) => true
   | _ => false
 
+/-- **A directive of positive size parts two addresses**: at `z`, with `x ≤ z < y`. -/
+theorem addr_ne_between {x z y : Nat} (hz : 0 < Host.layout.size z) (h1 : x ≤ z) (h2 : z < y) :
+    Host.addrOf x ≠ Host.addrOf y := fun e ↦ by
+  obtain ⟨d, hd⟩ : ∃ d, Host.prog[z]? = some d := by
+    cases hd : Host.prog[z]? with
+    | some d => exact ⟨d, rfl⟩
+    | none => simp [Kraken.Layout.size, hd] at hz
+  have hc : Host.exe.program[z]? = some {directive := d, size := Host.layout.size z} := by
+    rw [Host.exe_getElem?, hd]; rfl
+  have h0 := Host.sizeBefore_eq_of_addrOf_eq e
+  have m1 := Host.exe.sizeBefore_mono h1
+  have m2 := Host.exe.sizeBefore_mono (Nat.le_succ z)
+  have m3 := Host.exe.sizeBefore_mono (Nat.succ_le_of_lt h2)
+  grind
+
 include hp
 
 theorem size_of_instr {j : Nat} (h : instrAtP j = true) : 0 < Host.layout.size (k + j) := by
@@ -923,6 +938,29 @@ theorem not_back_stop (hs : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) {st
   · exact off 56 (by decide) (size_of_instr hp (by decide +kernel)) (e55.trans (h.symm.trans hpc))
   · exact off 67 (by decide) (size_of_instr hp (by decide +kernel)) (e66.trans (h.symm.trans hpc))
   · exact off 195 (by decide) (size_of_instr hp (by decide +kernel)) (h.symm.trans hpc)
+
+/-- **No directive of a function apart from the loop is at a place of the way back**: the function `G` placed at
+`b`, neither text having the other's entry label (`apart`, a check of the kernel). -/
+theorem not_back_apart {G : List Directive} {b j : Nat} (hG : Placed G b)
+    (hap : NativeRustcX64.apart Closure0Closure1Closure12.code G = true) (hj : j < G.length) :
+    ¬ BackPc k (Host.addrOf (b + j)) := by
+  have hz1 := size_of_instr hp (j := 1) (by decide +kernel)
+  have hne := NativeRustcX64.off_of_apart hp hG hap hj
+  -- before the loop, its instruction 1 parts the addresses; in it, `apart`; after it, the instruction `c`
+  have key : ∀ c, c < Closure0Closure1Closure12.code.length → 2 ≤ c → 0 < Host.layout.size (k + c) →
+      Host.addrOf (b + j) ≠ Host.addrOf (k + c) := by
+    intro c hc h2 hzc e
+    rcases Nat.lt_or_ge (b + j) k with hlt | hge
+    · exact addr_ne_between hz1 (by omega) (by omega) e
+    · rcases Nat.lt_or_ge (b + j) (k + Closure0Closure1Closure12.code.length) with hin | hout
+      · exact hne (b + j - k) (by omega) (by omega)
+      · exact addr_ne_between hzc (Nat.le_refl _) (by omega) e.symm
+  have e55 := addr_of_label hp (j := 55) (by decide +kernel)
+  have e66 := addr_of_label hp (j := 66) (by decide +kernel)
+  rintro (h | h | h)
+  · exact key 56 (by decide +kernel) (by decide) (size_of_instr hp (by decide +kernel)) (h.trans e55.symm)
+  · exact key 67 (by decide +kernel) (by decide) (size_of_instr hp (by decide +kernel)) (h.trans e66.symm)
+  · exact key 195 (by decide +kernel) (by decide) (size_of_instr hp (by decide +kernel)) h
 
 /-- **A state of a parking segment is at no place of the way back.** -/
 theorem not_back_nb {s : MachineState} (h : NB k s) : ¬ BackPc k s.pc := by
