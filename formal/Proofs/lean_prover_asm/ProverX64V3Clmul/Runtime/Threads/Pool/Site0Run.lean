@@ -11,7 +11,10 @@ ended up to the window's end `b`. Its rely there is what the others do to its vi
 - `open_upto`, `wait_upto`: it stays in `OpenPos` up to `drain`'s entry, in `WaitPos` up to its `out`, under its rely
   (`open_next`, `wait_next`), the futex wake a premise (`hwake`);
 - `wrE_after`: after a step of `drain`, the buffer names only what `drain` left (`WrE`), off the counter;
-- `site0_q`: `site_dispatch`'s `hAq` for thread 0.
+- `site0_q`: `site_dispatch`'s `hAq` for thread 0;
+- `site0_apart`: `site_dispatch`'s `hCo`, `hCr`, `hCc` for thread 0 from the layout: the bytes it may write (`Z`)
+  apart from every other thread's `KR`, from the claims' bytes and from the counter, those it may read (`Zr`) apart
+  from the claims' bytes and the other threads' stacks.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -121,6 +124,24 @@ theorem WrE.mono {j n m m' : Nat} {x : MachineData} {W : Claim → BitVec 64 →
 
 variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
   {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
+
+/-- **`site_dispatch`'s `hCo`, `hCr` and `hCc` for thread 0, from the layout**: what it writes at any move lies in
+`Z`, apart from the `KR` of every other thread of the dispatch, from every claim's bytes and from the counter; what it
+reads lies in `Zr`, apart from every claim's bytes and from the other threads' stacks (`Own`). -/
+theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    {Z Zr : BitVec 64 → Prop} (hWZ : ∀ m q, Wo 0 m q → Z q) (hRZ : ∀ m q, Ro 0 m q → Zr q)
+    (hZK : ∀ i q, D i → i ≠ 0 → Z q → ¬ KR (X i) job R (cell i) S q) (hZW : ∀ c q, Z q → ¬ W c q)
+    (hZc : ∀ q, Z q → ¬ InRange ctr 8 q) (hRW : ∀ c q, Zr q → ¬ W c q)
+    (hRO : ∀ i q, D i → i ≠ 0 → Zr q → ¬ Own (X i) S q) :
+    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo 0 m q) ∧
+    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro 0 m q) ∧
+    (∀ m q, InRange ctr 8 q → ¬ Wo 0 m q) := by
+  refine ⟨fun i m hi h0i q hK hw ↦ ?_, ?_, fun m q hq hw ↦ hZc q (hWZ m q hw) hq⟩
+  · exact kc_apart (P := Z) (fun q hq ↦ hZK i q hi.1 (Ne.symm h0i) hq) (fun c q hq ↦ hZW c q hq) q hK (hWZ m q hw)
+  · rintro i m hi h0i q ⟨_, _, _, _, -, -, -, -, hs⟩ hro
+    rcases hs with h | h
+    · exact hRW _ q (hRZ m q hro) h
+    · exact hRO i q hi.1 (Ne.symm h0i) (hRZ m q hro) h
 
 include hsys hsp in
 /-- **`site_dispatch`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to

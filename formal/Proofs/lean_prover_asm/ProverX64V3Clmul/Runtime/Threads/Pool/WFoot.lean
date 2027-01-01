@@ -9,7 +9,10 @@ in `drain` (`wrE_after`), kept while it takes no step (`bufIn_still`).
 
 - `bufIn_still`: a buffer clause stays while the thread takes no step;
 - `ret_foot`: a worker at its exit, back from `drain` at `e` and no step since, reads and writes only `exited`, its
-  buffer naming only what `drain` left.
+  buffer naming only what `drain` left;
+- `wpos_foot`: a worker at a walked place of its loop (`WPos.free`, `.load`, `.join`, `.into`) writes only its loop
+  frame, `Bo` and the entry word, reads only its loop frame and the pool's two words; else it is in `drain`, at its
+  exit, past a stop entry or on a path not walked (`WLater`).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -33,9 +36,50 @@ theorem bufIn_still {j e : Nat} {B : BitVec 64 → Prop} (h : BufIn r j e B) :
     intro hs
     exact bufIn_next (ih fun m' h1 h2 ↦ hs m' h1 (by omega)) fun hIS ↦ absurd hIS (hs m hem (by omega))
 
+/-- **A worker not at a walked place of its loop**: in `drain` since an entry at `n`, not ended; at its exit; past a
+stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `.ret`, `.stop`, `.off`). -/
+def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m : Nat) : Prop :=
+  (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧ AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
+    ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') ∨
+  (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st) ∨
+  (∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) ∨
+  (∃ n₀, n₀ ≤ m ∧ OffFrom k r i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
+
+variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+
+include hsys hsp in
+/-- **A worker at a walked place of its loop is within its footprint** (`foot_seg`, `foot_load`, `foot_join`): it
+writes only its loop frame, `Bo` and the entry word, and reads only its loop frame and the pool's two words; or it
+stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked), whose footprints come from
+`drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. -/
+theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    {p sp : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat} (Wh : WorkerHyp k r p sp T i)
+    {Bo : BitVec 64 → Prop} {m : Nat} (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp Bo i m) :
+    FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q)
+      (fun q ↦ InRange (wframe sp) 80 q ∨ InRange (p + BitVec.ofNat 64 0) 8 q ∨
+        InRange (p + BitVec.ofNat 64 256) 8 q) ∨ WLater k r p sp i m := by
+  cases h with
+  | free t s mid ht hr hat hs _ hb _ =>
+    exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h))
+      fun q h ↦ .inl h).mono (fun _ h ↦ h) fun _ h ↦ .inl h)
+  | load t j ht hr hj hw hb _ =>
+    exact .inl ((foot_load hsys hsp hp hlib hnw ht hr hj hw (Wh.mapG m) (Wh.mapE m) hb
+      fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)).mono (fun _ h ↦ h) fun _ h ↦ .inr h)
+  | join t ht hr hw _ _ hb _ =>
+    exact .inl ((foot_join hsys hsp hp hl201 hnw ht hr hw (Wh.mapE m) hb
+      (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)) fun q h ↦ .inr (.inr h)).mono (fun _ h ↦ h)
+      fun _ h ↦ .inr (.inr h))
+  | into t s mid ht hr hat hs _ hb _ =>
+    exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ .inl h) fun q h ↦ .inl h).mono (fun _ h ↦ h)
+      fun _ h ↦ .inl h)
+  | drain n t₀ hnm ht₀ _ hd _ _ _ hne => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, hne⟩)
+  | ret t ht hr hw _ => exact .inr (.inr (.inl ⟨t, ht, hr, hw⟩))
+  | stop n₀ hle hst => exact .inr (.inr (.inr (.inl ⟨n₀, hle, hst⟩)))
+  | off n₀ hle hfrom hnb _ => exact .inr (.inr (.inr (.inr ⟨n₀, hle, hfrom, hnb⟩)))
+
 variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
   {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
-  (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
 
 include hsys hsp in
 /-- **A worker at its exit, back from `drain`, is within its footprint** (`site_dispatch`'s `hC` at `WPos.ret`):
