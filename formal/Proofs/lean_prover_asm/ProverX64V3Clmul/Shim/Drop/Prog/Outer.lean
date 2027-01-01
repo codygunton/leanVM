@@ -95,6 +95,7 @@ variable (C : Cx k kh rt S Sf σ a m0 mp)
 include C
 
 theorem Cx.L2_ok : (L2 k).Ok pF where
+  al := by decide
   hA := b24_in_code.trans C.hp.1 (List.cons_ne_nil _ _)
   hB := by
     have e : (L2 k).kA + (L2 k).bA.length = k + b25Offset := by

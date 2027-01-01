@@ -197,7 +197,7 @@ theorem ColdLibsDf.fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
   obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := fill_claims (B := (holeRt rt d0).budget) (Sd := Sd) h1 h2
   exact S4.fills_run_of hp hfc Stp (Sr := Sr) (Sc := Sr) (Sd := Sd) (Sf := S - 8) (by omega) (by omega) (by omega)
       (by omega)
-    b1 b2 b3 b4 b5 b6 b7 (free_hole C.free) (calloc_hole C.calloc) C.memcpy
+    b1 b2 b3 b4 b5 b6 b7 (free_hole C.free) (calloc_hole C.calloc) (memcpy_hole C.memcpy)
     (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (by rw [ho]; exact drainSpec_hole C.drain)
 
 /-- **The table fills for each place of the pool**, with the hole owned: `ColdLibsDf.fills`. -/
@@ -296,9 +296,9 @@ theorem coldCx_env_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clm
     job := by show Sd + 768 ≤ S; omega
     drainS := by show Sd + drainFrame + 8 ≤ S; omega
     linear := C.linear
-    memset := C.memset.up hle
-    memcpy := C.memcpy.up hle
-    memcpyM := C.memcpyM
+    memset := (memset_hole C.memset).up hle
+    memcpy := (memcpy_hole C.memcpy).up hle
+    memcpyM := memcpy_hole C.memcpyM
     free := (free_hole C.free).up hle
     blockLanes := fun s d m' hm ↦ (BlockLanesS.of_placed hcs.blockLanes hcs.lanes hcs.linear
         ((malloc_hole C.malloc).up hle1)
@@ -364,7 +364,7 @@ theorem coldCx_fills_named_ends {Ep : MachineState → Prop} (hE : ∀ d, Prover
   have hK := keccak_claim (rt := holeRt rt m.dmem) (Sd := Sd) tK pC pP b5 b6 b7
   have hcall : ProverAsm.Layout.TableFill.ColdFillsSpecBy (holeRt rt m.dmem) (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (Disp.PlAt tb off) (ColdTiedOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩) :=
     cold_fills_spec_call pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
-      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK
+      b4 (memcpy_hole C.memcpy) (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK
           (by show 72464 + Si ≤ S - 8; omega) C.si8
       (poolUp_ends hE m.dmem _) fun _ _ _ _ _ _ h ↦ h.scratch
   exact ⟨{
@@ -374,7 +374,7 @@ theorem coldCx_fills_named_ends {Ep : MachineState → Prop} (hE : ∀ d, Prover
     padding := paddingSpec q1 q2 q3 q4 q5 (calloc_hole C.calloc) (Nat.le_refl _)
     cold := fun _ _ hk ↦ (hcall _ _ hk).clause
     warm := fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
-      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK }, hcall⟩
+      b4 (memcpy_hole C.memcpy) (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK }, hcall⟩
 
 /-- **The contracts of the table fills**, with a pool and with none, for the prover's build. The setup of `POOL` ends in `Ep` only (`hE`). -/
 theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :

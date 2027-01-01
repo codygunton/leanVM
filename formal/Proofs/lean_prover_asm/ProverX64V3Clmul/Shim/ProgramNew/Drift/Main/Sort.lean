@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Main.Malloc
 
 /-!
@@ -114,7 +115,7 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr 
       exact ProverAsm.Bus.X64.LayoutOf.StackOffsets.apart_of_disj (by omega) (by omega) hVk hscrk
         (kind_disj hpre hS (by omega) (by decide) hp4)
   have hPc : DriftPre rt Sr σ false xs st1.data := by
-    refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
+    refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
       by rw [hrdi]; exact hv1, by rw [hrsi]; exact hn, hnpos, hn14, by rw [hrdx, hrcx]; exact hscrM,
       by rw [hrcx]; exact hk.1, by rw [hrcx]; exact hk.2, fun h => absurd h (by decide),
       by rw [hrdi, hrdx, hrcx]; exact hregs, by rw [hrdi]; exact hpre.2.2.2.2.2.2.2.2⟩

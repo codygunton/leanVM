@@ -29,7 +29,7 @@ set_option maxRecDepth 100000
 abbrev fl : BitVec 64 := 0x10000
 
 /-- RSP at the entry. -/
-abbrev rsp : BitVec 64 := 0x70000
+abbrev rsp : BitVec 64 := 0x70008
 
 /-- The regions: the GOT slot, the stack and the return address, the `Flushes`' six words, the moved `Vec`s, the
 two buffers. -/
@@ -80,7 +80,7 @@ theorem gotSlots : GotSlots σ dm :=
 theorem pair_pre : PairPre rt 64 σ bP bL 1 0 m := by
   refine ⟨⟨stackOk, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, ?_, fun b hb ↦ ?_⟩, fun _ _ h ↦ h, gotSlots,
       fun l hl i hi h ↦ ?_⟩,
-    rfl, ⟨usize 2 (by decide) rfl (by decide), usize 3 (by decide) rfl (by decide),
+    ⟨by decide, rfl⟩, ⟨usize 2 (by decide) rfl (by decide), usize 3 (by decide) rfl (by decide),
       usize 4 (by decide) rfl (by decide), by decide, by decide, by decide, by decide⟩,
     ⟨usize 5 (by decide) rfl (by decide), usize 6 (by decide) rfl (by decide),
       usize 7 (by decide) rfl (by decide), by decide, by decide, by decide, by decide⟩,

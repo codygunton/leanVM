@@ -7,8 +7,10 @@ public import Elf.X64.Sym.WalkIn
 public import Elf.X64.Sym.Cfg.Frame
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
 public import ProverAsm.Runtime.LibcWitness.Steps
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' claims: the claim's bytes and its walks
@@ -93,7 +95,7 @@ abbrev Ran (bs : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop := ProverAsm.R
 end
 
 /-- A step inside a segment of the claim while it holds the blocks `bs`. -/
-abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt (x.rd bs) (x.wr bs)
+abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
 
 end Ctx
 
@@ -106,7 +108,7 @@ structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
   stack : StackOk x.m0 x.S
   room : 5376 + 8 + x.S' ≤ x.S
   budget : x.rt.budget ≤ x.S'
-  df : x.m0.df = false
+  df : CallRule x.m0
   rdi : reg x.m0 .rdi = x.data
   rsi : (reg x.m0 .rsi).toNat = x.start
   rdx : (reg x.m0 .rdx).toNat = x.stop
@@ -225,7 +227,13 @@ theorem low {m : MachineData} (h : rspOf m = x.B) {q : BitVec 64} (hq : scratch 
   rw [hx.stk_iff, hx.fr_iff]
   omega
 
-theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : st.data.df = false)
+/-- The calling rule at a call from the frame's base. -/
+theorem rule {m : MachineData} (h : rspOf m = x.B) (hd : m.df = false) : CallRule m := by
+  obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
+  have h4 := hx.df.align
+  exact .of (by rw [h]; omega) hd
+
+theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : CallRule st.data)
     (hm : ∀ q, scratchRet x.m0 x.S q → (st.data.dmem.get? q).isSome) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
   have e' : (rspOf st.data - BitVec.ofNat 64 x.S').toNat = x.B.toNat - x.S' := by
@@ -510,14 +518,14 @@ theorem Ctx.Ok.memset (hx : x.Ok) {st : MachineState} {p : BitVec 64} {n : Nat} 
       st2.data.df = false → (∀ i < n, ¬ scratch st.data x.S' (p + BitVec.ofNat 64 i) → st2.data.dmem.get? (p + BitVec.ofNat 64 i) = some 0) →
       SameOutside st.data.dmem st2.data.dmem (fun q ↦ InRange p n q ∨ scratch st.data x.S' q) → Kept st.data.dmem st2.data.dmem →
       Eventually (x.tr bs) P st2) : Eventually (x.tr bs) P st := by
-  have H := hx.heapCall hrsp hdf hstk
+  have H := hx.heapCall hrsp (hx.rule hrsp hdf) hstk
   have hst : StackOk st.data 0 := by
     obtain ⟨-, h1, h2⟩ := H.stack
     refine ⟨Nat.zero_le _, h1, fun i hi ↦ ?_⟩
     have := hstk _ (hx.fr_stk (hx.fr_at (i := i) (by omega)).2)
     rwa [← hrsp, show rspOf st.data = rspOf st.data - BitVec.ofNat 64 0 by simp] at this
   subst hrdi hrdx
-  refine .step _ _ (.inr (.inr (.inr (.inl ⟨x.S', hx.budget, hpc, ⟨hst, hm, hnw, by rw [hrsp]; exact hap⟩, H.stack, hdf,
+  refine .step _ _ (.inr (.inr (.inr (.inl ⟨x.S', hx.budget, hpc, ⟨hst, hm, hnw, by rw [hrsp]; exact hap⟩, H.stack, .loose H.df,
     fun q hq ↦ .inr (.inr (.inl (H.sub q hq))), fun q hq ↦ hq.elim (hwr q) fun h ↦ .inr (.inl (hx.low hrsp h).1), fun st2 h ↦ h⟩)))) ?_
   rintro st2 ⟨h1, h2, ⟨⟨d, ⟨-, hb, hs, hsv⟩, hd⟩, hk⟩, h3⟩
   refine cont st2 h1 (h2.trans (by rw [hrsp])) hsv.1 h3 (fun i hi hn ↦ ?_) (fun q hq ↦ ?_) hk

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.ResizeWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg3
 public import ProverX64V3Clmul.Ntt.Transpose.Zero
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.ResizeWalks
 import ProverAsm.Heavy
 
@@ -47,6 +48,7 @@ structure ResizeAt [Kraken.Labels] (N S : Nat) (m0 : MachineData) (cell : BitVec
     (d : DataMem) (Rd Wr : BitVec 64 → Prop) : Prop where
   stk : StackOk m0 N
   room : S + 512 ≤ N
+  al : (rspOf m0).toNat % 16 = 8
   smap : ∀ q, scratchRet m0 N q → (d.get? q).isSome
   cmap : Mapped d cell scratchCellBytes
   cnw : NoWrap cell scratchCellBytes
@@ -270,7 +272,7 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : ResizeAt N S m0 cell line d Rd Wr) (hs : ScratchF d cell line (2 ^ 64 - 1) len) (hlt : len < (y.need + 7) / 8)
     (hcap : (y.need + 7) / 8 ≤ line.2) (hmax : (y.need + 7) / 8 ≤ 2 ^ 58) (A : At52 k y m0 cell len d st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (At71 k y m0 line S d) st := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (At71 k y m0 line S d) st := by
   have hroom := C.room
   have hN : 512 ≤ N := by omega
   have h01 := C.stk.1
@@ -421,9 +423,9 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     have : (q - (line.1 + BitVec.ofNat 64 (64 * len))).toNat < 64 * ((y.need + 7) / 8 - len - 1) := hq
     unfold lineBytes
     omega
-  have hpre : MemsetPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧ (∀ q, scratchRet s1.data S q → Rd q) ∧
-      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data S q → Wr q := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_⟩, hsok, hm.df.trans A.df,
+  have hpre : MemsetPre s1.data ∧ StackOk s1.data S ∧ CallRule s1.data ∧ (∀ q, scratchRet s1.data S q → Rd q) ∧
+      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data S q → Wr q := by
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_⟩, hsok, .of_sub C.al (hsp.trans (fr_zero m0)) (by decide) (hm.df.trans A.df),
       fun q hq => (C.acc q (.inl (hstk q (hstkS q hq)))).1, fun q hq => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
@@ -444,7 +446,7 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     · rcases hq with hq | hq
       · rw [hdi, hdx] at hq
         exact (C.acc q (.inr (.inr (hz q hq)))).2
-      · exact (C.acc q (.inl (hstk q (hstkS q (BarFix.toRet hq))))).2
+      · exact (C.acc q (.inl (hstk q (hstkS q hq)))).2
   have hcall := X64.memsetR_claim (Rd := Rd) (Wr := Wr) hS s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memset"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
@@ -660,7 +662,7 @@ theorem ResizeAt.of (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.ta
     rw [BarFix.at_off]
     exact BarFix.self q
   have hloc : ∀ q, scratchRet m0 D.S q → D.Local q := fun q hq => LocalJob.scratch_local S.stk hco hq
-  exact ⟨S.pre.2.2.2.1, by omega, fun q hq => (hff q (.inr (.inl hq))).2.1, hs.2.2.2.2.2.2.2.2.1,
+  exact ⟨S.pre.2.2.2.1, by omega, S.pre.2.2.2.2.1, fun q hq => (hff q (.inr (.inl hq))).2.1, hs.2.2.2.2.2.2.2.2.1,
     hs.2.2.2.2.2.2.2.2.2, fun q hq hq' => hO.cell_loc hco.2.2 hq (hloc q hq'),
     fun q hq => ⟨fun hq' => hO.loc_src (hloc q hq') (src_iff.2 (hh q (hl q hq))),
       fun hq' => hO.cell_src hco.2.2 hq' (src_iff.2 (hh q (hl q hq)))⟩, g1, g2,
@@ -679,7 +681,7 @@ theorem resize_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.
     {line : BitVec 64 × Nat} {len : Nat} (R : Ready k y m0 (cellOf D c) line len st)
     (ht : γ.tok c.worker = lineTok line) (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (jWr D True y.W c m0 γ) ∧
         Still D y c m0 s.data.dmem ∧ ∃ len, Sized k y m0 (cellOf D c) line len s) st := by
   have C := ResizeAt.of h hG hco S R.scr ht hg hpl hh

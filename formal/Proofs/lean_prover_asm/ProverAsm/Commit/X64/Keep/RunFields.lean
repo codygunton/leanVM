@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.RunKnown
 public import ProverAsm.Commit.X64.Keep.RunReady
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -101,7 +102,7 @@ abbrev RunSegAt (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kk kq w : Nat) (c : Claim) (i : Nat)
     (m : MachineData) (b : Nat) (γ : Ghost) (on : Option OnceRun) (st : MachineState)
     (s s' : DataMem × (Claim → RLoc)) (tb : BitVec 64) (oR oW held Sh : BitVec 64 → Prop) : Prop :=
-  Eventually (RunStepIn Host.exe rt (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
+  Eventually (RunStepIn Host.exe rt.loose (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
     (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
       step1 Host.exe st₁ (RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on · s')) ∨
       SegEnd Host.exe (rt.at γ.rt) tb on (runRd Ss σ0 m0 msg pin cx w c i m b s)
@@ -125,7 +126,7 @@ theorem runSeg_zero (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
   have e1 : reg ({ m with dmem := st.data.dmem } : MachineData) .rdi = frameAt m0 296 := hJ.call.2.1
   have e2 : NativeRustcX64.word st.data.dmem (reg ({ m with dmem := st.data.dmem } : MachineData) .rdi) =
       frameAt m0 1344 := (hJ.lead hs.pre hs.stack hs.image hps hs.ctx hs.place).1
-  refine (run_seg0 (rt' := rt) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  refine (run_seg0 (rt' := rt.loose) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 0 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 0 γ st.data.dmem (reg st.data .rax) s s)
     h0 hs.pre hs.stack hs.image hps hs.ctx hs.place hK.pc hK.pa hs.frame (fun q hq ↦ ?_) hsh
@@ -153,7 +154,7 @@ theorem runSeg_one (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a
     (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q) :
     RunSegAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 1 γ on st s s tb oR oW held Sh := by
   have hJ : RunJob rt Ss σ0 T sc 4 m0 msg pin cx a w c i m st.data.dmem γ s := hlow.job
-  exact (run_seg1 (rt' := rt) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  exact (run_seg1 (rt' := rt.loose) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 1 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 1 γ st.data.dmem (reg st.data .rax) s s)
     hlow hs hK.pa hK.pi (fun _ hq ↦ hq) hsh
@@ -176,7 +177,7 @@ theorem runSeg_two (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a
   have hJ : RunJob rt Ss σ0 T sc 4 m0 msg pin cx a w c i m st.data.dmem γ s :=
     Or.elim hlow (·.job) (·.1)
   have hrep := hJ.rep
-  refine (run_seg2 (rt' := rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  refine (run_seg2 (rt' := rt.loose) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 2 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 2 γ st.data.dmem (reg st.data .rax) s
       (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s))
@@ -343,10 +344,10 @@ end
 /-- **An atomic end names its word in the memory at the segment's start**, and what the segment wrote. -/
 theorem seg_named (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a) {Rd : BitVec 64 → Prop}
     (h : RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s) {P Q : MachineState → Prop}
-    (hr : Eventually (RunStepIn Host.exe rt Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
+    (hr : Eventually (RunStepIn Host.exe rt.loose Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
         step1 Host.exe st₁ P) ∨ Q st₁) st) :
-    Eventually (RunStepIn Host.exe rt Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
+    Eventually (RunStepIn Host.exe rt.loose Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ ∃ x ∈ sinkL m0 (ctrWords m0 pin) st.data.dmem,
         AtomicAt Host.exe [x] st₁ ∧
         step1 Host.exe st₁ fun st' ↦ P st' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
@@ -444,7 +445,7 @@ theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 ×
     (hs' : s' = runSteps (((runSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map
         (liftStep c)) s) :
-    Eventually (RunStepIn Host.exe rt (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
+    Eventually (RunStepIn Host.exe rt.loose (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (b + 1 < 71 ∧ ∃ x ∈ sinkL m0 (ctrWords m0 pin) st.data.dmem, AtomicAt Host.exe [x] st₁ ∧
         step1 Host.exe st₁ fun st' ↦
           RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on st' s' ∧

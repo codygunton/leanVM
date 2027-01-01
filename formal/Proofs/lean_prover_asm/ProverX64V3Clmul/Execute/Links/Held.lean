@@ -73,6 +73,7 @@ def Wr (p : BitVec 64) : Prop := InRange c.stk.1 (c.S + 8) p ∨ InRange c.hdr 3
 the pools 16-aligned. -/
 structure Geo : Prop where
   S_le : c.S ≤ c.F.toNat
+  al : c.F.toNat % 16 = 8
   top : c.F.toNat + frameBytes ≤ 2 ^ 64
   selfNw : NoWrap c.a c.L.sz
   hdrIn : c.L.o + 32 ≤ c.L.sz

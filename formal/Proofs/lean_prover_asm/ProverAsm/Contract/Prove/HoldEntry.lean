@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverAsm.Contract.Prove.HoldProve
 public import ProverX64V3Clmul.Shim.Main
 public import ProverX64V3Clmul.Shim.ProgramApart
@@ -494,7 +495,7 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
       exact witness_frame hr fun b hb i hi ↦
         (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
   have hpre : CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, by call_rule hdf1, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, hwitn, fun b hb ↦
         ⟨(ht1.2 b (List.mem_append_left _ hb)).1, hfresh b (List.mem_append_left _ hb)⟩⟩, ?_,

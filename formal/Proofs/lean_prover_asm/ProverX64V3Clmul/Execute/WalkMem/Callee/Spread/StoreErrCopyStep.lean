@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreErrConf
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::spread` (x86-64): the error to the result, the moved `Vec` freed
@@ -277,7 +279,7 @@ theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c
   have hbB : (mh.ptr, 4 * mh.cap.toNat) ∈ s.hm.blocks s.x ++ (th.block 4 ++ mh.block 4 ++ eb) :=
     List.mem_append_right _ hbm
   obtain ⟨hbl, hbpos, -⟩ := I5.tmpLive _ hbm
-  refine free_call_off hfree hpcf hpre I5.df (by rw [hrdi]; exact hbl)
+  refine free_call_off hfree hpcf hpre (by call_rule I5.df) (by rw [hrdi]; exact hbl)
     (fun i hi hs ↦ src_not_stack (hsub.1 _ hs) (I5.src hP hbB (by rw [hrdi]; exact SegWalk.inRange_of_lt _ hi)))
     fun st6 σ' hpc6 hrsp6 hsv6 hdf6 hF hl _ ↦ ?_
   rw [hrdi] at hF hl

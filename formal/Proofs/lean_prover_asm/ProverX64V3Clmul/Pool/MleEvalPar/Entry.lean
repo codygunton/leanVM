@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The trampoline's entry and its call of `__tls_get_addr` (x86-64)
@@ -572,7 +574,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     (hst : StackOk m S) (hrdi : reg m .rdi = y.data) (hinv : MleInv y m.dmem)
     (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
     (hJ : ∀ p, scratchRet m S p → ¬ InRange y.data 16 p ∧ ¬ InRange (addrOf mleTlsIndex) 16 p)
-    (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) :
+    (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) (h16 : (rspOf m).toNat % 16 = 8) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
       rspOf st.data = fb m + 16#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
@@ -625,7 +627,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hdf1 : st1.data.df = false := hc.df.trans hdf
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine Eventually.bind (Spec.apply hspec hc.pc ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
-    by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1']; exact hinv.tls_noWrap, (by call_rule hdf1)⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
   have hthr := hpost.2.2.2.2.2.2
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.

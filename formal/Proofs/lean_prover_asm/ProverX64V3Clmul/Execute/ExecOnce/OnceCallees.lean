@@ -53,12 +53,16 @@ public section
 
 variable [Host] {rt : Runtime} {tb : BitVec 64} {S : Nat}
 
+/-- The memory functions' contracts at the shared runtime: its fixed bytes are the runtime's own. -/
+theorem mem_shared (L : LoneLib rt tb) (Sh : Shared) : MemSpecs (plainRt rt Sh) rt.budget :=
+  L.mem.of_inv fun _ _ hi ↦ let ⟨r, _, d1, e, h1, _, _, h2⟩ := hi; ⟨r, d1, h1, fun q hq ↦ have h' := e ▸ .inl hq; ⟨h', h2 q h'⟩⟩
+
 /-- The library as the executor's functions take it, for every shared memory. -/
 theorem lib_shared (L : LoneLib rt tb) (Sh : Shared) : LibSpecs (plainRt rt Sh) rt.budget :=
-  ⟨L.malloc.plain Sh, L.calloc.plain Sh, L.realloc.plain Sh, L.free.shared Sh _ _, L.mem.copy, L.mem.move, L.mem.fill⟩
+  ⟨L.malloc.plain Sh, L.calloc.plain Sh, L.realloc.plain Sh, L.free.shared Sh _ _, (mem_shared L Sh).copy, (mem_shared L Sh).move, (mem_shared L Sh).fill⟩
 
 theorem inner_shared (C : OnceCode) (L : LoneLib rt tb) (Sh : Shared) : FormatInnerSpec (plainRt rt Sh) (rt.budget + 416) :=
-  ProverAsm.Runtime.X64.Fmt.formatInner_spec C.fmt (L.malloc.plain Sh) (L.realloc.plain Sh) L.mem.copy (by omega) (by omega)
+  ProverAsm.Runtime.X64.Fmt.formatInner_spec C.fmt (L.malloc.plain Sh) (L.realloc.plain Sh) (mem_shared L Sh).copy (by omega) (by omega)
 
 /-- **`format!`'s call.** -/
 theorem once_format (C : OnceCode) (L : LoneLib rt tb) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) : TwiceFormatSpec (plainRt rt Sh) S :=
@@ -92,7 +96,7 @@ theorem once_lib (C : OnceCode) (L : LoneLib rt tb) (hb : BcmpSpecDf rt.budget) 
     free := (L.free.shared Sh _ _).up (by omega)
     malloc := (L.malloc.plain Sh).up (by omega)
     calloc := (L.calloc.plain Sh).up (by omega)
-    memcpy := L.mem.copy.up (by omega)
+    memcpy := (mem_shared L Sh).copy.up (by omega)
     new := ⟨S - gpowNewFrame, by unfold gpowNewFrame; omega, Hints.gpowNew_of_lib C.gpow (lib_shared L Sh) (by unfold gpowNewFrame; omega)
       (by unfold gpowNewFrame; omega)⟩
     grow := ⟨S - Grow.growFrame, by unfold Grow.growFrame; omega, Grow.growHole_spec_alloc h7 h8 h4 ((L.calloc.plain Sh).up (by unfold Grow.growFrame; omega))

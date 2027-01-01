@@ -155,7 +155,7 @@ theorem publish_to_execution [CallShape] {tc tr tr' : MachineState → (MachineS
     (hW1 : Walks tr' Prove.CpuProve.code k (Sym.jumpTable Prove.CpuProve.code) Shim.CpuProve.cuts Shim.CpuProve.afterExec) (hW2 : Walks tr' Prove.CpuProve.code k (Sym.jumpTable Prove.CpuProve.code) Shim.CpuProve.cuts Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' Prove.CpuProve.code k (Sym.jumpTable Prove.CpuProve.code) Shim.CpuProve.cuts Shim.CpuProve.okRun) (hcall' : CallsBy tc tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
-    (hmc : Shim.CpuProve.MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : Shim.CpuProve.MemcpyBy rt tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off_ σ0 m0 m0.dmem) bl (ProverAsm.Contract.Prove.withPages e P) ks ebl kbl m0 σ H st ∧
         Eventually tr' (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
           ExecEntry rt (publishVocab tb off_ σ0 m0 m0.dmem).topoed tb off_ Sc x program bl (ProverAsm.Contract.Prove.withPages e P) ks ebl kbl ρ σ1 H1 mx) st)

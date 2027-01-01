@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.X64.Topology.PerfCores.IoErr
 public import ProverAsm.Runtime.X64.Topology.PerfCores.ScanKit
 public import ProverAsm.Runtime.X64.Topology.Stat.State
 public import ProverAsm.Runtime.X64.Topology.Str.Kit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A function of `Topology/Stat` between its calls
@@ -783,7 +785,9 @@ theorem memcpy_call {S0 n : Nat} (hcpy : MemcpySpec rt S0) {st : MachineState} (
       Eff rt S0 σ σ (InRange (reg st.data .rdi) n) [] [] st.data st'.data) st := by
   subst hn
   have hst := hok.1.1.1
-  refine (Spec.apply hcpy hpc ⟨?_, hst, hok.1.2.1⟩).mono fun st2 ⟨h1, h2, h3, h4⟩ ↦
+  refine (Spec.apply hcpy hpc ⟨?_, hst, .of_rt (by call_rule hok.1.2.1) hok.1.1 fun q hq ↦ by
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq
+    exact (hd.2.2 i hi).1⟩).mono fun st2 ⟨h1, h2, h3, h4⟩ ↦
     ⟨h1, h2, Eff.of_memcpy hok.1.1 h3 h4 hd hga⟩
   refine ⟨StackOk.mono hst (Nat.zero_le _), hd.1, hs.1, hd.2.1, hs.2.1, ?_, ?_⟩
   · by_cases hz : (reg st.data .rdx).toNat = 0
@@ -815,7 +819,7 @@ theorem free_tail {S0 n : Nat} {q : BitVec 64} (hfree : FreeSpec rt S0) (hf : Fn
   have hr' : rspOf st.data = rspOf m0 - BitVec.ofNat 64 0 := h1.trans (BitVec.sub_zero _).symm
   refine (Spec.apply (hfree σ n) hpc ⟨⟨hB.rtPre (j := 0) hf.pre hf.take_off hr' (by omega), .inr (by
     rw [hdi]
-    exact ⟨hlive, g1, g2, fun i hi ↦ ((hB.blk (j := 0) hf.pre hf.take_off hr' (by omega) hL).2.2 i hi).2⟩)⟩, hd⟩).mono fun st2 ⟨k1, k2, k3, k4⟩ ↦ ?_
+    exact ⟨hlive, g1, g2, fun i hi ↦ ((hB.blk (j := 0) hf.pre hf.take_off hr' (by omega) hL).2.2 i hi).2⟩)⟩, (by call_rule hd)⟩).mono fun st2 ⟨k1, k2, k3, k4⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := Eff.of_free k3 (by rw [hdi]; exact g3) k4
   rw [hdi] at ef
   refine ⟨k1.trans h2, k2.trans (by rw [h1]), ⟨σ', Md.tail_eff hf hB h1 h3 hR hS ef (L' := []) (.refl _)

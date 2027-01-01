@@ -23,7 +23,7 @@ public section
 theorem cxa_room [Host] {k B S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) (r : Nat) :
     CxaThreadAtexitSpec (wrtR B r) S := by
   intro σ
-  refine spec_df' hdf (fun _ h => h.2.1) fun m ⟨hpre, _⟩ => ?_
+  refine spec_df' hdf (fun _ h => h.2.1.df) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 56) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
@@ -32,7 +32,7 @@ theorem cxa_room [Host] {k B S : Nat} {N : Names} (hp : NativeRustcX64.Placed (l
 /-- `bcmp` keeps the direction flag clear. -/
 theorem bcmp_df [Host] {k S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) :
     BcmpSpecDf S :=
-  spec_df hdf fun m hm _ => bcmp_spec hp m hm
+  spec_df' hdf (fun _ h => h.2.df) fun m h => bcmp_spec hp m h
 
 /-- **`RoomLib` on a host that places the witness's library.** -/
 theorem roomLib_host [h : Host] {N : Names} {k kc ks : Nat} (B : Nat) (hp : NativeRustcX64.Placed (libcOf N) k)

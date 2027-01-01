@@ -45,7 +45,7 @@ def SlotsOwn [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 �
 
 /-- A stable sort's entry, with the runtime at `σ` and `S` bytes of stack: `xs` (`w` words each) at
 RDI, its length in RSI, the closure at RDX as `Env` says; the slice and `areas` apart, off the stack,
-none the runtime's; the GOT slots of `got`; the direction flag clear. -/
+none the runtime's; the GOT slots of `got`; the calling rule. -/
 def StableSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (w : Nat)
     (Env : DataMem → BitVec 64 → Prop) (areas : List (BitVec 64 × Nat)) (got : List Label)
     (xs : List (List Nat)) (m : MachineData) : Prop :=

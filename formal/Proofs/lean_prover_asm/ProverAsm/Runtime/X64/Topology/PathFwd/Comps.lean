@@ -3,6 +3,8 @@ module
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Kit
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Two path iterators in a frame
@@ -308,7 +310,7 @@ theorem item_at (F : Fn S f lo NoG rs m0) (hI : In S f NoG rs kp m0 st.data) (hS
 /-- **A call of `eq`** on the components at `a` and `c`: AL is `0`, or a name that is more than `/` and `.` in the
 second path is one in the first. -/
 theorem eq_call (hE : EqSpec S') (F : Fn S f lo NoG rs m0) (hI : In S f NoG rs kp m0 st.data)
-    (hkp : ∀ r ∈ kp, calleeSaved r = true) (hS : f + S' ≤ S) (hsp : rspOf st.data = fr f m0)
+    (hkp : ∀ r ∈ kp, calleeSaved r = true) (hS : f + S' ≤ S) (hrule : CallRule m0) (hf16 : f % 16 = 0) (hsp : rspOf st.data = fr f m0)
     (hdi : reg st.data .rdi = fr f m0 + BitVec.ofNat 64 a) (hsi : reg st.data .rsi = fr f m0 + BitVec.ofNat 64 c)
     (ha : 8 ≤ a ∧ a + 24 ≤ f) (hc : 8 ≤ c ∧ c + 24 ≤ f) {q : BitVec 64} {n' u u' j l j' l' : Nat}
     (ho : Off S m0 p n) (ho' : Off S m0 q n') (hslot : Off S m0 (gotAddr "bcmp") 8)
@@ -323,7 +325,7 @@ theorem eq_call (hE : EqSpec S') (F : Fn S f lo NoG rs m0) (hI : In S f NoG rs k
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have pre : EqPre S' u u' (p + BitVec.ofNat 64 j) (q + BitVec.ofNat 64 j') l l' st.data :=
     { stk := hI.stack F hsp hS
-      df := hI.df
+      df := (by call_rule hI.df)
       a := by rw [hdi]; exact item_at F hI hS hsp ha ho i1
       b := by rw [hsi]; exact item_at F hI hS hsp hc ho' i2
       slot := hI.off F hsp hS hslot

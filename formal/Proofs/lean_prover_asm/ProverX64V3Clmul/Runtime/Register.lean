@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.X64.CallR
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 
 /-!
@@ -46,9 +47,9 @@ def entryS : SState :=
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S` for
 `__cxa_thread_atexit_impl` and its state `σ`: the runtime's precondition with 56 more bytes of stack, the
-direction flag clear, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
+calling rule, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
 def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt (S + 56) σ m ∧ m.df = false ∧ GotAt m (S + 56) [] ["__cxa_thread_atexit_impl"] ∧
+  RtPre rt (S + 56) σ m ∧ CallRule m ∧ GotAt m (S + 56) [] ["__cxa_thread_atexit_impl"] ∧
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- The postcondition: `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`) with the frame's 56 bytes in
@@ -287,7 +288,7 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
     · cases hr'
   obtain ⟨d2, pc2⟩ := st2
   obtain rfl : pc2 = Kraken.label! "__cxa_thread_atexit_impl" := hpc2
-  refine (hcxa σ d2 ⟨⟨hpre, hm2.df.trans hdf, hm2.regs .rdx _ hrdx⟩, hin2⟩).monoR
+  refine (hcxa σ d2 ⟨⟨hpre, hdf.same hrsp2 (hm2.df.trans hdf.df), hm2.regs .rdx _ hrdx⟩, hin2⟩).monoR
     fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩
   · rw [h1, hret]
   · rw [h2, hrsp2]

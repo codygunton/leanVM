@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Bus.Equiv
 public import ProverAsm.Witness.Commit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The bus's statements mean what they say
@@ -113,13 +114,13 @@ def cur4 : List E := List.replicate 4 0
 
 /-- The constant at `0` (its label's address), `memcpy`'s GOT slot at `40` (the labels' slot of the sixth of
 `runtimeSyms`) holding its label, the level at `0x2000`, the output at `0x3000`, the stack's return address at
-`0x10000`. -/
+`0x10008`. -/
 def entsPi : List Ent := [
   (0, 32, reduceNibbles ++ reduceNibbles),
   (40, 8, Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt),
   (0x2000, 96, cur4.flatMap E.toBytes),
   (0x3000, 24, List.replicate 24 0),
-  (0x10000, 8, List.replicate 8 0)]
+  (0x10008, 8, List.replicate 8 0)]
 
 theorem entsPi_len : ∀ e ∈ entsPi, e.2.2.length = e.2.1 := by decide
 
@@ -133,13 +134,13 @@ theorem holdPi (i : Nat) (h : i < entsPi.length) : HoldsAt dmPi entsPi[i].1 ents
 
 /-- The entry state. -/
 def sPi : MachineData :=
-  { regs := { rsp := 0x10000, rdi := 0x2000, rsi := 4, rdx := 0x3000, rcx := 1 }, dmem := dmPi }
+  { regs := { rsp := 0x10008, rdi := 0x2000, rsi := 4, rdx := 0x3000, rcx := 1 }, dmem := dmPi }
 
 theorem gotPi : gotAddr "memcpy" = 40#64 := by decide
 
 /-- **`products_into`'s precondition holds** on a level of four scalars, `memcpy`'s GOT slot apart from it. -/
-theorem productsInto_pre {rt : Runtime} : ProductsIntoPre rt 0 cur4 sPi := by
-  refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
+theorem productsInto_pre {rt : Runtime} : ProductsIntoPre rt.loose 0 cur4 sPi := by
+  refine ⟨.loose (.of (by decide) rfl), ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
     ⟨by unfold NoWrap; decide, holdPi 2 (by decide)⟩, rfl, mapped_of (holdPi 3 (by decide)) 24 (by decide),
     by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide,
     ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩, by decide⟩

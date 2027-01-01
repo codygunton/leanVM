@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitSteps
 
 /-!
@@ -141,15 +142,15 @@ end
 
 /-! ## The call's precondition -/
 
-/-- **A copy's facts at its call**: the stack, the arguments, the two byte strings mapped and not
+/-- **A copy's facts at its call**: the stack, the calling rule and the library's data, the arguments, the two byte strings mapped and not
 wrapping, the destination apart from the return address and, when `sep`, from the source. -/
-def CopyFacts (Sr : Nat) (d : MachineData) (dst src : BitVec 64) (N : Nat) (sep : Bool) : Prop :=
-  StackOk d Sr ∧ StackOk d 0 ∧ d.df = false ∧ reg d .rdi = dst ∧ reg d .rsi = src ∧
+def CopyFacts (rt : Runtime) (Sr : Nat) (d : MachineData) (dst src : BitVec 64) (N : Nat) (sep : Bool) : Prop :=
+  StackOk d Sr ∧ StackOk d 0 ∧ DataRule rt (CopyMem Sr d) d ∧ reg d .rdi = dst ∧ reg d .rsi = src ∧
     (reg d .rdx).toNat = N ∧ Mapped d.dmem dst N ∧ Mapped d.dmem src N ∧ NoWrap dst N ∧
     NoWrap src N ∧ Apart dst N (rspOf d) 8 ∧ (sep = true → Apart dst N src N)
 
-theorem memmove_pc {Sr : Nat} {d : MachineData} {dst src : BitVec 64} {N : Nat} {sep : Bool}
-    (h : CopyFacts Sr d dst src N sep) : MemmovePre Sr d ∧ d.df = false := by
+theorem memmove_pc {rt : Runtime} {Sr : Nat} {d : MachineData} {dst src : BitVec 64} {N : Nat} {sep : Bool}
+    (h : CopyFacts rt Sr d dst src N sep) : MemmovePre Sr d ∧ DataRule rt (CopyMem Sr d) d := by
   obtain ⟨h1, -, hdf, hdi, hsi, hdx, hmd, hms, hnd, hns, hap, -⟩ := h
   refine ⟨?_, hdf⟩
   show StackOk d Sr ∧ Mapped d.dmem (reg d .rdi) (reg d .rdx).toNat ∧
@@ -158,8 +159,8 @@ theorem memmove_pc {Sr : Nat} {d : MachineData} {dst src : BitVec 64} {N : Nat} 
   rw [hdi, hsi, hdx]
   exact ⟨h1, hmd, hms, hnd, hns, hap⟩
 
-theorem memcpy_pc {Sr : Nat} {d : MachineData} {dst src : BitVec 64} {N : Nat}
-    (h : CopyFacts Sr d dst src N true) : MemcpyPre d ∧ StackOk d Sr ∧ d.df = false := by
+theorem memcpy_pc {rt : Runtime} {Sr : Nat} {d : MachineData} {dst src : BitVec 64} {N : Nat}
+    (h : CopyFacts rt Sr d dst src N true) : MemcpyPre d ∧ StackOk d Sr ∧ DataRule rt (CopyMem Sr d) d := by
   obtain ⟨h1, h0, hdf, hdi, hsi, hdx, hmd, hms, hnd, hns, hap, hsep⟩ := h
   refine ⟨?_, h1, hdf⟩
   show StackOk d 0 ∧ Mapped d.dmem (reg d .rdi) (reg d .rdx).toNat ∧
@@ -239,7 +240,7 @@ theorem copy_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz �
     (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
     (hQc : ∀ m m', Qc m m' → UpToScratch Sr MemmovePost m m' ∧ m'.df = false)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hPc : ∀ d, CopyFacts Sr d (nbase rD g + BitVec.ofNat 64 oD) (nbase rS g + BitVec.ofNat 64 oS) N
+    (hPc : ∀ d, CopyFacts rt Sr d (nbase rD g + BitVec.ofNat 64 oD) (nbase rS g + BitVec.ofNat 64 oS) N
       (rD != rS) → Pc d)
     {Q Q' : FNode → (Nat → BitVec 64) → DataMem → Prop}
     (hQ : ∀ ns n (st1 : MachineState) (d2 : MachineData), SCtx rt r cj w ns n g st.data →
@@ -313,8 +314,17 @@ theorem copy_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz �
   dsimp only at hD1 hS1n
   have hdst_off : ∀ t < N, ¬scratchRet r.m0 S (dst + BitVec.ofNat 64 t) := fun t ht => by
     rw [hdst, Repr.addr_add]; exact hD.2.2.2.2.2 (oD + t) (by omega)
-  have hcf : CopyFacts Sr st1.data dst src N (rD != rS) := by
-    refine ⟨callee_stack hpre hSr hk01 hrsp, callee_stack hpre (by omega) hk01 hrsp, hdf1, hrdi,
+  have hrule : DataRule rt (CopyMem Sr st1.data) st1.data := by
+    have hxn := List.mem_cons_of_mem (g 31, 128 * r.prog.length)
+      (List.mem_append_right (bytecodeBlocks st1.data.dmem (nBlk r.prog.length) (g 65).toNat cj) (sctx_W hctx1 _ (nbase_mem hrD g)))
+    obtain ⟨-, σ', hrtA, -, -, -, ⟨-, how⟩, -⟩ := id hctx1.1.1.2.2.2.2.2.2.2.2.2.2.2
+    refine .of_rt (by call_rule hdf1) (rtPre_call hpre hSr hrtA hk01 hrsp) fun q hq ho => ?_
+    rw [hrdi, hrdx] at hq
+    obtain ⟨t, ht, rfl⟩ : ∃ t < N, q = dst + BitVec.ofNat 64 t := ⟨_, hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+    rw [hdst, Repr.addr_add] at ho
+    exact hrtA.2.1.1.1 _ (how _ hxn).2.1 (oD + t) (by show _ < 368; omega) ho
+  have hcf : CopyFacts rt Sr st1.data dst src N (rD != rS) := by
+    refine ⟨callee_stack hpre hSr hk01 hrsp, callee_stack hpre (by omega) hk01 hrsp, hrule, hrdi,
       hrsi, hrdx, fun t ht => ?_, fun t ht => ?_, hdnw, hsnw, ?_, fun hsep => ?_⟩
     · rw [hdst, Repr.addr_add]; exact hD1.2.1 (oD + t) (by omega)
     · rw [hsrc, Repr.addr_add]; exact hS1n.2.1 (oS + t) (by omega)

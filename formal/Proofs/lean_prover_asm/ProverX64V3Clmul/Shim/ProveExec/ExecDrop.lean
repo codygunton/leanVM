@@ -49,7 +49,7 @@ source's word at 288, and the 296 bytes at 480. RBP is as it was. -/
 theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt)
     (hcpy : MemcpySpec rt S) (hfree : FreeSpec rt S) (hfree' : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hal : (rspOf st.data).toNat % 16 = 0)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) {ps : List (BitVec 64)}
     (h0 : ProverAsm.Runtime.WordAt st.data.dmem (src + 0#64) 8 capP) (h8 : ProverAsm.Runtime.WordAt st.data.dmem (src + 8#64) 8 b.toNat)
@@ -95,7 +95,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
     rw [eq] at h1 h2
     exact ⟨h1, h2⟩
   -- the copy and the pages
-  refine Eventually.bind (copy_release (cap := 8 * capP) (N := N) hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy hfree ps h8 h16 (by omega) (by omega) hw
+  refine Eventually.bind (copy_release (cap := 8 * capP) (N := N) hp hpc hF hO hrt hdf hal hs hm hn ha hoff hcpy hfree ps h8 h16 (by omega) (by omega) hw
     (fun hne => List.nodup_cons.2 ⟨fun hx => dP _ hx _ (List.mem_append_left _ (inB ?_)) rfl, ndP⟩) (fun hne x hx => ?_))
     fun s1 ⟨pc1, r1, df1, bx1, by1, F1, fw1, kr1, w448, σ1, rt1, O1, l1, k1⟩ => ?_
   · have := List.length_pos_iff.2 hne
@@ -113,7 +113,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
   have nB : capP ≠ 0 → (b, 8 * capP) ∉ ps.map (fun p => (p, N)) := fun h hx => dP _ hx _ (List.mem_append_left _ (inB h)) rfl
   have nR : capR ≠ 0 → (b', 4 * capR) ∉ ps.map (fun p => (p, N)) := fun h hx => dP _ hx _ (List.mem_append_right _ (List.mem_append_left _ (inR h))) rfl
   -- the two buffers
-  refine Eventually.bind (tail_free (cap := capP) (N := 8 * capP) (cap' := capR) (N' := 4 * capR) hp pc1 F1 O1 rt1 df1 (w1 (o := 0) (by decide) h0) hcapP bx1
+  refine Eventually.bind (tail_free (cap := capP) (N := 8 * capP) (cap' := capR) (N' := 4 * capR) hp pc1 F1 O1 rt1 df1 (by rw [r1]; exact hal) (w1 (o := 0) (by decide) h0) hcapP bx1
     (w1 (o := 32) (by decide) h32) hcapR (w1 (o := 40) (by decide) h40)
     (fun h => ⟨by rw [l1]; exact mem_foldl_erase (aB h).1 (nB h), fun q hq => ⟨fun hx => ((aB h).2 q hq).1 (stk1.1 hx), by rw [r1]; exact ((aB h).2 q hq).2⟩⟩)
     (fun h => ⟨by rw [l1]; exact mem_foldl_erase (aR h).1 (nR h), fun q hq hx => ((aR h).2 q hq).1 (stk1.1 hx)⟩)
@@ -218,7 +218,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
       exact ((aT x hx).2 _ hx').2 this
     · exact ndT.imp_of_mem fun hx hy hne => pairwise_of_mem (fun _ _ h => by unfold Apart at *; omega) rt2.2.2.1.2.1 (l2' _ hx) (l2' _ hy) hne
   -- the trace
-  refine (trace_drop (S := S) hp hpT hfree' hS pc2 F2 rt2 df2 T2 (by rw [htb2]; exact hR) (by rw [htb2]; exact l2')).mono
+  refine (trace_drop (S := S) hp hpT hfree' hS pc2 F2 rt2 df2 (by rw [r2']; exact hal) T2 (by rw [htb2]; exact hR) (by rw [htb2]; exact l2')).mono
     fun s ⟨a1, a2, a3, a4, σ', a5, a6, a7⟩ => ?_
   rw [htb2] at a6 a7
   have fk3 : ∀ o, 8 ≤ o → o < 2208 → s.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) = s2.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) ∧

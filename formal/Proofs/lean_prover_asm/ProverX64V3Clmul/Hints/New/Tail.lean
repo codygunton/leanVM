@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Calls
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::new`: the table before it grows
@@ -329,7 +331,7 @@ theorem tail_step (hp : Placed code k) (C : NCtx c)
   have hloc := fun (o n : Nat) (hon : o + n ≤ 1320) (i : Nat) (hi : i < n) ↦
     cr5.stk_mapped C (q := c.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i) (by
       rw [add_off]; exact (frame_byte C (by omega)).1.1)
-  refine memcpy_call C cr5 ersp5 (hdf5.trans hdf4) (dst := c.base + BitVec.ofNat 64 264)
+  refine memcpy_call C cr5 (hno := fun i hi ↦ cr5.stk_not_own C (by rw [add_off]; exact (frame_byte C (by omega)).1.1)) ersp5 (hdf5.trans hdf4) (dst := c.base + BitVec.ofNat 64 264)
     (src := c.base + BitVec.ofNat 64 776) (n := 512)
     ((hm5.regs _ _ hrdi5).trans (ptr_eval 264)) ((hm5.regs _ _ hrsi5).trans (ptr_eval 776))
     (by rw [show reg st5.data .rdx = _ from hm5.regs _ _ hrdx5]; rfl)
@@ -431,7 +433,7 @@ theorem tail_step (hp : Placed code k) (C : NCtx c)
   have hpre : InsertPre c.rt (c.T + 32) σ4 h2 Index.new st7.data := by
     unfold InsertPre
     rw [e, erdi7]
-    refine ⟨cr7.rtPre C ersp7, hdf7.trans hdf6,
+    refine ⟨cr7.rtPre C ersp7, (by call_rule hdf7.trans hdf6),
       by have := C.hT; simp only [insertFrame]; omega, hidx2, hwf0,
       cr7.heapOk C ersp7 (o := 208) (n := 56) (by decide) (by decide) (by decide) ?_, ?_, ?_⟩
     · exact List.sublist_append_right _ _

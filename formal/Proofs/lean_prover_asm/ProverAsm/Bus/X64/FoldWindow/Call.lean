@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.FoldWindow.Loop
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Bus.X64.Products.Facts
 
 /-!
 # `fold_scalar`'s window: its calls of `memcpy`
@@ -132,6 +134,7 @@ theorem lowW_keep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
 from `src` in the frame to `dst`, in the frame (the stage, `clim`) or in the output; at `B` its facts
 `Q'` from the copy and the memory the walk and the callee kept. -/
 theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec rt Sm)
+    (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH A (fun g d => Bs S n m0 g d ∧ Q g d) g st)
@@ -182,7 +185,7 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     · exact inK_facts hI hS' (k := .out) h
     · exact ⟨by unfold NoWrap; omega, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
   have hsf' := inK_facts hI hS' (k := .frm) (b := src) (len := len) ⟨hsl.1, by omega⟩
-  have hdr : ∀ {a : BitVec 64}, InRange dst len a →
+  have hdr' : ∀ {a : BitVec 64}, InRange dst len a →
       ((rspOf m0).toNat - 440 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨
         InRange (reg m0 .rdx) (outN n) a := fun {a} h => by
     have hnw := hdf.1
@@ -193,8 +196,23 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     · exact .inr ((out_iff hI).mpr (by omega))
     · omega
   have hsc1 := fun {a : BitVec 64} => scratch_call hI hSm ersp (a := a)
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-    refine ⟨?_, stackOk_call hI hSm hk0 ersp, (hm.df).trans hB.df⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ DataRule rt (CopyMem Sm st1.data) st1.data := by
+    refine ⟨?_, stackOk_call hI hSm hk0 ersp,
+      hdr.sub (.of (by rw [ersp]; have := hI.rsp8; omega) ((hm.df).trans hB.df)) (fun a ha => ?_) fun a ha => ?_⟩
+    rotate_left
+    · refine (hso1 a fun h => ha (.inl ?_)).trans (hB.mem a fun h => ha ?_)
+      · rw [scratchRet_iff hI]
+        have := hlimC a h
+        unfold FrameW at this
+        omega
+      · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [scratchRet_iff hI]; omega) id
+    · rcases ha with h | h
+      · rw [hdi, hdx] at h
+        exact (hdr' h).imp (fun h => by rw [scratchRet_iff hI]; omega) id
+      · refine .inl ?_
+        rw [ProverAsm.Bus.X64.Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
+        rw [scratchRet_iff hI]
+        omega
     unfold MemcpyPre
     dsimp only
     rw [hdi, hsi, hdx]
@@ -235,7 +253,7 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
   have hchW : ∀ a, Ch S m0 dst len a → W S n m0 a := fun a h => by
     rcases h with h | h | h
     · exact .inl ((scratch_iff hI).mpr (by unfold FrameW at h; omega))
-    · rcases hdr h with h | h
+    · rcases hdr' h with h | h
       · exact .inl ((scratch_iff hI).mpr (by omega))
       · exact .inr h
     · exact .inl ((scratch_iff hI).mpr (by omega))

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Rebuild.Grow
 public import ProverAsm.Witness.X64.Tramp.PadSlot
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -283,7 +284,7 @@ theorem Cx.memcpy (C : Cx D x k ka kf kr kl N0 c m0 γ s.data.dmem) (hpc : s.pc 
     (hsi : reg s.data .rsi = b) (hdx : (reg s.data .rdx).toNat = n) (hW : ∀ q, InRange a n q → x.W c q)
     (hS : ∀ i < n, InWords (γ.tok c.worker) (b + BitVec.ofNat 64 i)) (ha : NoWrap a n) (hb : NoWrap b n)
     (h1 : Apart a n b n) (h2 : Apart a n (fr m0 0) 8) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s2 => s2.pc = retOf s.data ∧
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s2 => s2.pc = retOf s.data ∧
       rspOf s2.data = fr m0 8 ∧ s2.data.df = false ∧ (∀ r, calleeSaved r = true → reg s2.data r = reg s.data r) ∧
       Copied s.data.dmem s2.data.dmem a b n ∧ SameOutside s.data.dmem s2.data.dmem (fun q => InRange a n q ∨
         InRange (fr m0 0 - BitVec.ofNat 64 D.rt.budget) (D.rt.budget + 8) q) ∧ Kept s.data.dmem s2.data.dmem) s := by
@@ -302,12 +303,12 @@ theorem Cx.memcpy (C : Cx D x k ka kf kr kl N0 c m0 γ s.data.dmem) (hpc : s.pc 
     rw [hsp]
     exact ProverAsm.Runtime.inRange_ofLt hi
   have smp : Mapped s.data.dmem b n := fun t ht => (C.facts (jWr_tok (hS t ht))).2.1
-  have hpre : MemcpyPre s.data ∧ StackOk s.data D.rt.budget ∧ s.data.df = false ∧
+  have hpre : MemcpyPre s.data ∧ StackOk s.data D.rt.budget ∧ CallRule s.data ∧
       (∀ p, InRange (reg s.data .rsi) (reg s.data .rdx).toNat p ∨ scratchRet s.data D.rt.budget p →
         Rd1 D x c m0 γ p) ∧
-      ∀ p, InRange (reg s.data .rdi) (reg s.data .rdx).toNat p ∨ scratch s.data D.rt.budget p →
+      ∀ p, InRange (reg s.data .rdi) (reg s.data .rdx).toNat p ∨ scratchRet s.data D.rt.budget p →
         Wr1 D x c m0 γ p := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, hdf,
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, .of_sub C.pre.align (hsp.trans (fr_zero m0)) (by decide) hdf,
       fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s.data.dmem (reg s.data .rdi) (reg s.data .rdx).toNat
       rw [hdi, hdx]
@@ -332,7 +333,7 @@ theorem Cx.memcpy (C : Cx D x k ka kf kr kl N0 c m0 γ s.data.dmem) (hpc : s.pc 
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact .inl (hW p hp)
-      · exact wr1_stk (hstk p (BarFix.toRet hp))
+      · exact wr1_stk (hstk p hp)
   have hcall := X64.memcpyR_claim (Rd := Rd1 D x c m0 γ) (Wr := Wr1 D x c m0 γ) (Nat.le_refl D.rt.budget) s.data hpre
   have es : (⟨s.data, Kraken.label! "memcpy"⟩ : MachineState) = s := by
     show _ = (⟨s.data, s.pc⟩ : MachineState)
@@ -369,7 +370,7 @@ theorem line_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) {j : Nat} (h
     (H : Half j m0 a b base pos st.data) (hr : WordAt st.data.dmem (fr m0 264) 8 (BitVec.ofNat 64 row).toNat)
     (h8 : a.toNat % 8 = 0) (ha : a.toNat + 64 ≤ 2 ^ 64) (hb : b.toNat + 64 ≤ 2 ^ 64)
     (hW : ∀ q, InRange a 64 q → x.W c q) (hS : ∀ i < 64, InWords (γ.tok c.worker) (b + BitVec.ofNat 64 i)) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
       s.pc = Host.addrOf (k + (lineW j).ret) ∧ Full D j m0 a b base pos row st.data.dmem s.data) st := by
   obtain ⟨h, hh, hh8, hal⟩ := headOf_lt a h8
   obtain ⟨v1, v2, v3⟩ := part_vals h hh
@@ -396,7 +397,7 @@ theorem line_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) {j : Nat} (h
       Copied st.data.dmem s1.data.dmem a b e → Kept st.data.dmem s1.data.dmem →
       SameOutside st.data.dmem s1.data.dmem (fun q => InRange a 64 q ∨ scratchRet m0 D.S q) →
       (∀ o, 8 ≤ o → o < 328 → s1.data.dmem.get? (fr m0 o) = st.data.dmem.get? (fr m0 o)) →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
         s.pc = Host.addrOf (k + (lineW j).ret) ∧ Full D j m0 a b base pos row st.data.dmem s.data) s1 := by
     intro s1 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13
     have C1 := C.move1 t11 (t12.mono fun q hq => hq.elim (fun hq => .inl (hW q hq)) wr1_stk)

@@ -112,7 +112,8 @@ theorem nf_kl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hC
   simp only [Bool.and_eq_true] at hP
   have hlv : LeavesOf [l0, l1] l1 := .inr ⟨l0, _, _, _, rfl, hP.1, @c330_dead⟩
-  have hmp : ∀ d : MachineData, MemmovePre Sc d → d.df = false → MemmovePre Sc d ∧ d.df = false :=
+  have hmp : ∀ d : MachineData, MemmovePre Sc d → DataRule rt (CopyMem Sc d) d →
+      MemmovePre Sc d ∧ DataRule rt (CopyMem Sc d) d :=
     fun _ h1 h2 => ⟨h1, h2⟩
   have hpi : pi ≤ n := by obtain ⟨-, -, -, -, -, -, -, -, -, -, h, -⟩ := hA.p; exact h
   by_cases hlt : pi < n

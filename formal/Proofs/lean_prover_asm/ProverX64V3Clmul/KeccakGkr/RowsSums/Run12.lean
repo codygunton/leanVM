@@ -34,6 +34,7 @@ theorem prol_ok : prol.Ok where
   regV := by simp only [prol, List.forall_mem_cons]; exact ⟨fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ h ↦ by cases h⟩
   wordV := fwOf_ok (by decide)
   pos := by decide
+  al := by decide
 
 variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {t : Nat}
 

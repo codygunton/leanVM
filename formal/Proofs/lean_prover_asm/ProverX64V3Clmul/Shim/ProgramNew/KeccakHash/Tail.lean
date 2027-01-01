@@ -3,6 +3,7 @@ module
 public import NativeRustcX64.Hasher.FinalizeInv
 public import ProverX64V3Clmul.Shim.ProgramNew.KeccakHash.Facts
 public import ProverX64V3Clmul.Shim.ProgramNew.KeccakHash.Walk
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -168,9 +169,26 @@ theorem memcpy_step {rt : Runtime} {σ : RtState} {bs : List UInt8} {Sm : Nat} (
     fun h0 ↦ src_add g (by omega)
   have hQlt := (reg m0 .rsi + BitVec.ofNat 64 q).isLt
   have hd := g.d
-  have hmpre : MemcpyPre st.data ∧ StackOk st.data Sm ∧ st.data.df = false := by
+  have hmpre : MemcpyPre st.data ∧ StackOk st.data Sm ∧ DataRule rt (CopyMem Sm st.data) st.data := by
+    have hin : ∀ p : BitVec 64, (rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 8 → scratchRet m0 S p := fun p hp ↦ by
+      have := (rspOf m0).isLt
+      unfold scratchRet InRange
+      rw [BitVec.toNat_sub, rsp_sub (by omega)]
+      omega
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp0, hF]; omega, fun i hi ↦ ?_⟩, fun i hi ↦ ?_, fun i hi ↦ ?_,
-      ?_, ?_, ?_, ?_⟩, ⟨by rw [hrsp0, hF]; omega, by rw [hrsp0, hF]; omega, fun i hi ↦ ?_⟩, h.fr.df⟩
+      ?_, ?_, ?_, ?_⟩, ⟨by rw [hrsp0, hF]; omega, by rw [hrsp0, hF]; omega, fun i hi ↦ ?_⟩,
+      .of_inv (.of (by rw [hrsp0, hF]; have := hpre.2.1.1; omega) h.fr.df)
+        (rt.inv_frame σ _ _ hpre.1.2.1 fun p hp ↦ h.fr.same p fun hq ↦ hpre.1.2.2.2.1 p (hin p ⟨hq.1, by omega⟩) hp)
+        fun p hw ↦ hpre.1.2.2.2.1 p (hin p ?_)⟩
+    rotate_right
+    · have := p.isLt
+      rcases hw with hw | hw
+      · unfold InRange at hw
+        rw [hrdi, hN, BitVec.toNat_sub, hD] at hw
+        omega
+      · unfold scratchRet InRange at hw
+        rw [BitVec.toNat_sub, hrsp0, rsp_sub (by rw [hF]; omega), hF] at hw
+        omega
     · rw [hrsp0, show frAt m0 - BitVec.ofNat 64 0 = frAt m0 from BitVec.sub_zero _]
       exact h.fr.mapped hpre g i (by omega)
     · rw [hN] at hi

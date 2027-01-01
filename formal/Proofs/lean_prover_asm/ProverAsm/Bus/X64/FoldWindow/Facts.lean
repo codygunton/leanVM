@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.Coarsen.Facts
 public import ProverAsm.Bus.X64.ProductsInto.Facts
 public import ProverAsm.Bus.X64.Products.Defs
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s window: what the entry gives
@@ -128,9 +129,9 @@ structure Inp (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E
   chal : BytesAt m0.dmem (xA m0) r.toBytes
   obj : ∀ o ∈ objs m0 identity values, Obj S n m0 o.1 o.2
 
-theorem pre_inp (hpre : FoldWindowPre S identity values r base n inputs m0) :
+theorem pre_inp {rt : Runtime} (hpre : FoldWindowPre rt S identity values r base n inputs m0) :
     Inp S identity values r base n m0 := by
-  obtain ⟨⟨hdf, hst, h16, hro, hgot, hR, hout, -, hin⟩, hb, hc, hrows, hsz, hs, hal⟩ := hpre
+  obtain ⟨⟨hdf, hst, h16, hro, hgot, hR, hout, -, hin⟩, hb, hc, hrows, hsz, hs, hal, -⟩ := hpre
   obtain ⟨hmap, hoff⟩ := hout _ (List.mem_singleton_self _)
   obtain ⟨c, f, v, x, p, q, e1, e2, e3, e4, hv, hr, hrv, hes, hx, n1, n2, n3, n4, n5, we, wc, wp, wf, wv, wq,
     wx⟩ := envAt_parts (hR _ fun _ _ => rfl)
@@ -175,6 +176,10 @@ abbrev lab (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 /-- The window's outer memory (`At2`'s): the stack below the frame and the output. -/
 def Out (S n : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 440) a ∨ InRange (reg m0 .rdx) (outN n) a
+
+/-- The bytes that the calls of `memcpy` may write: the stack with the return address, and the output. -/
+def Wt (S n : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  scratchRet m0 S a ∨ InRange (reg m0 .rdx) (outN n) a
 
 /-- The memory the window may change: the scratch stack and the output. -/
 def W (S n : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=

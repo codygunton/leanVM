@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.LibcWitness.MemBlocks
 public import NativeRustcX64.Mem.Memcpy
 public import Elf.X64.Frame
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `memmove` meets its contract
@@ -395,7 +396,7 @@ theorem fwd_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre
 /-- **`memmove` meets its contract** wherever placed, in a host whose steps keep the direction
 flag. -/
 theorem memmove_spec {rt : Runtime} (hp : Placed (libcOf N) k) (hdf : DfKept) : MemmoveSpec rt S := by
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => CallRule.df (DataRule.call h.2)) fun m ⟨hpre, _⟩ => ?_
   have hpre' := hpre
   obtain ⟨hstk, hmd, -, hnd, hns, -⟩ := hpre'
   unfold NoWrap at hnd hns

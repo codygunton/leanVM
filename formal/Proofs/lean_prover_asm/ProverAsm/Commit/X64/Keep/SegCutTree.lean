@@ -60,11 +60,11 @@ theorem chunks_loopR {rt' : Runtime} {tr : MachineState → (MachineState → Pr
   -- the accesses of `LeafHasher::hash` on a chunk
   have hcL : ∀ (kc len cnt : Nat) (m : MachineData), HashArgs m0 (kc * len) len cnt (frameAt m0 96) m →
       (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre rt Sl m →
-      LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+      LeafHashPre rt' Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
         ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q := by
     intro kc len cnt m ha hlen hcnt hP
     obtain ⟨hW, hR⟩ := chunk_sets (st := st) (np := np) (first := first) hrt hSl ha hlen hcnt
-    exact ⟨hP, hR, hW⟩
+    exact ⟨⟨hP.1.weaken hfix, hP.2⟩, hR, hW⟩
   have h33 : (g 33).toNat = 0 := hA.p.2.1.1
   refine Cfg.spec2R anode (fun _ _ _ => False) (afact rt S lanes σ0 st np up ups fp done first xs m0) (aμ st xs)
     (fun j g s hA => ?_) (j := 0) { hA with p := afact_H.2 (by rw [h33]; exact hA.p) }
@@ -88,7 +88,7 @@ theorem chunks_loopR {rt' : Runtime} {tr : MachineState → (MachineState → Pr
   | 2, hA =>
     have hP := afact_I.1 hA.p
     have e43 := hP.2.2.1
-    exact Eventually.monoR (cK_stepR hL hp h hS hSh hB.many
+    exact Eventually.monoR (cK_stepR hL hp h hS hSh (fun m hm => hB.many m ⟨⟨hm.1.1.weaken hfix, hm.1.2⟩, hm.2⟩)
       (fun _ ha => hashMany_sets hrt hSh ha)
       (kc := (g 33).toNat) (t := st.cut - (g 43).toNat) (g := g) { hA with p := hP }) fun s' ⟨g', h'⟩ => by
         have e := h'.p.1.2.1.1
@@ -159,7 +159,7 @@ theorem cS_to_intoR_any {rt' : Runtime} {tr : MachineState → (MachineState →
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
   by_cases hcut : st.cut = 0
-  · exact cS_to_intoR hL hB hp h hC hcut hS hSl hSc hA
+  · exact cS_to_intoR hL hB hp hfix h hC hcut hS hSl hSc hA
   · exact cS_to_intoR_cut hL hB hp hfix h hC hcut hS hSl hSh hSm hSc hA
 
 /-- **`cS_to_intoR_any`, confined**: each step within `Rd` and `Wr`, which hold `blockRd` and `blockWr`.

@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement8
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement16
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement32
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement64
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' sums trampoline: a claim's confined walk
@@ -44,17 +46,17 @@ public section
 variable [Host]
 
 /-- Every step of the code within `Rd` and `Wr` is one of a claim's segment. -/
-theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt Rd Wr) Rd Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
 
 /-- `memset` in a claim's segment. -/
-theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt Rd Wr) Rd Wr S := by
+theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr S := by
   rintro m ⟨⟨hpre, hst, hdf⟩, hstk, hdst⟩
-  refine .step _ (RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m) (.inr (.inr (.inr (.inl ⟨S, hS, rfl, hpre, hst, hdf,
+  refine .step _ (RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m) (.inr (.inr (.inr (.inl ⟨S, hS, rfl, hpre, hst, .loose hdf,
     fun q hq ↦ (hstk q hq).1, fun q hq ↦ hq.elim (hdst q) fun hq ↦ (hstk q (LibcWitness.scratch_scratchRet hq)).2, fun _ h ↦ h⟩)))) fun st h ↦ .done _ h
 
 /-- `fold_group`'s instances in a claim's segment. -/
 theorem foldsIn (hF : FoldsPlaced) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : FoldGroup.frame 64 + rt.budget ≤ S) :
-    ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (RunStepIn Host.exe rt Rd Wr) Rd Wr N S := by
+    ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr N S := by
   intro N hN
   obtain ⟨k, hp⟩ := hF N hN
   have hm := memsetIn rt Rd Wr (Nat.le_refl rt.budget)
@@ -146,7 +148,7 @@ omit C in
 /-- What a claim finds at the trampoline's entry. -/
 theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat} (hS : fsz L + Sf ≤ S) {c : Claim} (hc0 : c.start < c.stop)
     (hcn : c.stop ≤ y.tasks) {m : MachineData} (hrdi : reg m .rdi = y.e) (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop)
-    (hst : StackOk m S) (hJ : ∀ q, scratchRet m S q → ¬ Bytes y q) (hinv : Inv y m.dmem) (hdf : m.df = false) (hgot : GotSeen m S) :
+    (hst : StackOk m S) (hJ : ∀ q, scratchRet m S q → ¬ Bytes y q) (hinv : Inv y m.dmem) (hdf : CallRule m) (hgot : GotSeen m S) :
     Ok L ⟨y, c, m, S, Sf⟩ := by
   have hms : ("memset" : Kraken.Label) ∈ runtimeSyms := by simp [runtimeSyms]
   have hG : ∀ q, scratchRet m S q → ¬ RdG y q := fun q hq hr ↦ hr.elim (fun hr ↦ hJ q hq (.inl hr)) fun hr ↦
@@ -163,19 +165,19 @@ theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat}
 theorem claimRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (rt : Runtime) {S T : Nat} (hS : stackRoom L rt.budget S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) (cell : BitVec 64) :
     ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop := by
-  intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ hgot
+  intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, h16, hJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨y, c, m, S, FoldGroup.frame 64 + rt.budget⟩
   have hentry : (job y).entry = Host.addrOf (k + 0) := hp.label htr
-  show Eventually (RunStepIn Host.exe rt x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
+  show Eventually (RunStepIn Host.exe rt.loose x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
   rw [hentry, Nat.add_zero]
-  exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv hdf hgot) (liftIn rt x.Rd x.Wr)
+  exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv (.of h16 hdf) hgot) (liftIn rt x.Rd x.Wr)
     (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget))) (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))
 
 /-- **The trampoline called by the site itself**, on all the tasks: the machine's own steps, `memset` by its contract. -/
 theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) :
     SpecOrStop (Kraken.label! y.tramp) (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
-        (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ m.df = false ∧ GotSeen m S)
+        (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ DataRule rt (fun q ↦ regionsW y.reg y.tasks ⟨0, y.tasks, 0⟩ q ∨ scratchRet m S q) m ∧ GotSeen m S)
       (fun m m' ↦ SameOutside (tasksRun y.task y.tasks m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) := by
   intro m ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hgot⟩
   have hn := hinv.env.n_pos
@@ -187,21 +189,22 @@ theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (
     rw [ht]; omega
   let c : Claim := ⟨0, y.tasks, 0⟩
   let x : Ctx := ⟨y, c, m, S, FoldGroup.frame 64 + S'⟩
-  have h : Ok L x := okOf hL hK hS ht0 (Nat.le_refl _) hrdi (by rw [hrsi]; rfl) (by rw [hrdx, toNat_ofNat_of (by omega)]) hst hJ hinv hdf hgot
+  have h : Ok L x := okOf hL hK hS ht0 (Nat.le_refl _) hrdi (by rw [hrsi]; rfl) (by rw [hrdx, toNat_ofNat_of (by omega)]) hst hJ hinv hdf.1 hgot
+  have hw : ∀ q, x.Wr q → ∀ b, ¬ rt.Fixes q b := fun q hq b hb ↦ (hdf.2 q b hb).2 hq
   have hentry : Kraken.label! y.tramp = Host.addrOf (k + 0) := hp.label htr
   rw [hentry, Nat.add_zero]
   have hf : ∀ M, FoldGroup.frame M ≤ FoldGroup.frame 64 → FoldGroup.frame M + S' ≤ FoldGroup.frame 64 + S' := fun M h ↦ by omega
-  have hfold : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (step1 Host.exe) x.Rd x.Wr N x.Sf := by
+  have hfold : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (ProverAsm.Runtime.X64.Conf.fix rt).tr x.Rd x.Wr N x.Sf := by
     intro N hN
     obtain ⟨j, hj⟩ := hF N hN
     simp only [FoldGroup.chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
     rcases hN with rfl | rfl | rfl | rfl
-    · exact FoldGroup.foldGroupSpecR8 hj (hf 8 (by decide)) (.of_spec hms)
-    · exact FoldGroup.foldGroupSpecR16 hj (hf 16 (by decide)) (.of_spec hms)
-    · exact FoldGroup.foldGroupSpecR32 hj (hf 32 (by decide)) (.of_spec hms)
-    · exact FoldGroup.foldGroupSpecR64 hj (hf 64 (by decide)) (.of_spec hms)
-  have hset : MemsetR (step1 Host.exe) x.Rd x.Wr x.Sf := by
-    rintro m1 ⟨⟨hpre, hst1, hdf1⟩, -⟩
+    · exact FoldGroup.foldGroupSpecR8 hj (hf 8 (by decide)) (.of_spec hms hw)
+    · exact FoldGroup.foldGroupSpecR16 hj (hf 16 (by decide)) (.of_spec hms hw)
+    · exact FoldGroup.foldGroupSpecR32 hj (hf 32 (by decide)) (.of_spec hms hw)
+    · exact FoldGroup.foldGroupSpecR64 hj (hf 64 (by decide)) (.of_spec hms hw)
+  have hset : MemsetR (ProverAsm.Runtime.X64.Conf.fix rt).tr x.Rd x.Wr x.Sf := by
+    rintro m1 ⟨⟨hpre, hst1, hdf1⟩, hstk, hdst⟩
     have hst1 : StackOk m1 (FoldGroup.frame 64 + S') := hst1
     have hs2 : StackOk m1 S' := by
       obtain ⟨q1, q2, q3⟩ := hst1
@@ -214,12 +217,17 @@ theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (
               KeccakGkr.toNat_sub_of_le (by omega)]; omega)
       rw [e]
       exact q3 j hj
-    refine (hms m1 ⟨hpre, hs2, hdf1⟩).mono fun st ⟨e1, e2, ⟨⟨d, hq, hsc⟩, hk⟩, e4⟩ ↦ ⟨e1, e2, ⟨⟨d, hq, fun q hq' ↦ hsc q fun hs ↦ hq' ?_⟩, hk⟩, e4⟩
+    refine (MemsetR.of_spec (Rd := x.Rd) hms hw m1 ⟨⟨hpre, hs2, hdf1⟩, fun q hq ↦ hstk q (by
+      show scratchRet m1 (FoldGroup.frame 64 + S') q
+      rw [KeccakGkr.scratchRet_iff hs2.1 hs2.2.1] at hq
+      rw [KeccakGkr.scratchRet_iff hst1.1 hst1.2.1]
+      omega), hdst⟩).monoR fun st ⟨e1, e2, ⟨⟨d, hq, hsc⟩, hk⟩, e4⟩ ↦ ⟨e1, e2, ⟨⟨d, hq, fun q hq' ↦ hsc q fun hs ↦ hq' ?_⟩, hk⟩, e4⟩
     rw [KeccakGkr.scratch_iff hs2.1] at hs
     show scratch m1 (FoldGroup.frame 64 + S') q
     rw [KeccakGkr.scratch_iff hst1.1]
     omega
-  refine Eventually.monoR (trampoline (x := x) C hp h Lift.plain hfold hset) fun st hst ↦ hst.imp_left fun ⟨e1, e2, e3, e4⟩ ↦ ⟨e1, e2, ?_, e4⟩
+  refine Eventually.monoR (ProverAsm.Runtime.X64.Conf.fix_run (trampoline (x := x) C hp h (Lift.fix hw) hfold hset)
+    fun p b hp ↦ ⟨(hdf.2 p b hp).1, fun h ↦ h⟩) fun st hst ↦ hst.1.imp_left fun ⟨e1, e2, e3, e4⟩ ↦ ⟨e1, e2, ?_, e4⟩
   have := regionsEff_whole y.task y.tasks 0 m.dmem
   rw [← this]
   exact e3

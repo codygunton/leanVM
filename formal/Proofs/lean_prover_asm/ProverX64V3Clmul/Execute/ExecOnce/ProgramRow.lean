@@ -54,11 +54,12 @@ theorem program_call_row_ends {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallRow r Block Et Ep (PoolSet r rt tb off m.dmem) kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolStartRow Ep r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   call_row (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hf hN hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
-    (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables
+    (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) I.pre.2.1 (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hb hz h hR hM' ↦ (poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM').setup (runCode hl hm hke) B hr (fun hu ↦ hN (hb hu)) |>.row
 
-/-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`), with the executor's path and the pools from one 23. A stop in a setup has its call on `r`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
+/-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`), with the executor's path and the pools from one 23. A stop in a setup has its call on `r`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem program_call_row {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -68,6 +69,7 @@ theorem program_call_row {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.

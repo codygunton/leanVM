@@ -45,7 +45,7 @@ def dropBlocks (up : BitVec 64) (ups : List (BitVec 64)) (cnt : Nat → Nat) (fp
     List (BitVec 64 × Nat) :=
   (up, 16 * ups.length) :: innerBlocks ups cnt fp n
 
-/-- The entry state: the runtime at `σ`, the direction flag clear; at RDI a `Progress` whose counters'
+/-- The entry state: the runtime at `σ`, the calling rule; at RDI a `Progress` whose counters'
 outer box at `up` holds `ups.length` entries, level `j`'s box `ups[j]` of `cnt j` counters, whose
 flags' buffer `fp` of `n` bytes is initialized (its `Once` word `0`); each block not empty a live
 block of data memory; the `Progress` and the blocks apart, off the stack, none of the runtime's and

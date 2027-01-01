@@ -322,7 +322,7 @@ theorem cB_reserve (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
     regs_off h hS8 hA (by rw [cB_rs]; exact rsB_eq rsP) rfl ⟨hB.2.1, hB.2.2.1,
         hg56⟩ h87 hr1 (extraB h hS8 (cB_rs n) hla1 hb1 hxo) hrb hj
   have hPre : ReservePreFor 24 8 true rt Sr σ ⟨g 167, g 166⟩ st1.data := by
-    refine ⟨hm.df.trans hB.1, hpre, ⟨?_, ?_⟩, ?_, ?_, fun _ => ⟨?_, ?_⟩, ?_, ?_, ?_⟩
+    refine ⟨call_rule_frag h hrsp1 (hm.df.trans hB.1), hpre, ⟨?_, ?_⟩, ?_, ?_, fun _ => ⟨?_, ?_⟩, ?_, ?_, ?_⟩
     · show WordAt st1.data.dmem (reg st1.data .rdi) 8 (g 167).toNat
       rw [hrdiV]
       exact ProverAsm.Bus.X64.wordAt_of_usizeAt hu167

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Rebuild.Rows
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -287,7 +288,7 @@ theorem enter_layers (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i s
 
 /-- **`run_layers` on a coset**: from the coset to its return. -/
 theorem layers_call (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st) (hi : i < x.cnt) (hhi : t < c.stop)
-    (ho : o < x.n / 8) : Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
+    (ho : o < x.n / 8) : Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
       Back D x k c m0 γ line.1 t o i (octL x m0 (cellOf D c) line.1 t o) st.data.dmem s) st := by
   have H := R.loop
   have C := H.cx

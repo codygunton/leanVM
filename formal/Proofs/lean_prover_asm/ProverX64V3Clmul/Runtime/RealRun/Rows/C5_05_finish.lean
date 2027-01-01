@@ -50,7 +50,7 @@ def rowC5_05_finish : Row :=
       atStop s_f "lt" (fun _ ↦ decide (0 < tierLanes)) argsText "lanes = 4, the tier's batch width",
       atStop s_f "le#2" (fun _ ↦ decide (tierLanes ≤ 512)) argsText "lanes = 4, the tier's batch width",
       rtPreK s_f "pre.FinishPre.RtPre",
-      dfK s_f "pre.FinishPre.df",
+      callRuleK s_f "pre.FinishPre.CallRule",
       builderAtK s_f "pre.FinishPre.BuilderAt" (·.reg .rsi),
       atStop s_f "pre.FinishPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rsi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.FinishPre.Mapped#2" (fun s ↦ mappedAtB s ((s.reg .rdi)) (cutTreeBytes)) fun s ↦ s!"rsp {s.reg .rsp}",

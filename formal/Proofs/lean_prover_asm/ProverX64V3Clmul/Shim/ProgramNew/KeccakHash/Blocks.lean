@@ -184,7 +184,7 @@ theorem entry_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g 
         rw [hF] at h1 h2
         omega)
       kept := hm1.kept_ro hwf
-      df := hm1.df.trans hpre.2.1 }
+      df := hm1.df.trans hpre.2.1.df }
   have hz : ∀ {d : MachineData}, (∀ j < 200, fb m0 d (8 + j) = 0) → St m0 d (stN bs 0) :=
     fun h j hj ↦ (h j hj).trans (getD_lanesBytes_zero j).symm
   refine walk_then hp wEntry hwf ⟨trivial, rfl, trivial⟩ rfl hm

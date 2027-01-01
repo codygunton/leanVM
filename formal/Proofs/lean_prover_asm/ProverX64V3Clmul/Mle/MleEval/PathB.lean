@@ -4,6 +4,8 @@ import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.PathA
 public import ProverX64V3Clmul.Mle.MleEval.Low
 public import ProverX64V3Clmul.Mle.FoldLadder.Proof
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval` with one or two coordinates (x86-64)
@@ -236,9 +238,9 @@ theorem pathB (hp : Placed code k)
       (by omega)
   have hrdic : (reg mc .rdi).toNat = 24 * n := by
     rw [hregc _ _ hdiB, h24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hprec : RtPre rt Sc σ mc ∧ 0 < (reg mc .rdi).toNat ∧ mc.df = false :=
+  have hprec : RtPre rt Sc σ mc ∧ 0 < (reg mc .rdi).toNat ∧ CallRule mc :=
     ⟨EqTab.RtPre.of_frame_below (d := 160) ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ F0c hrspc
-      (by omega) fun _ h ↦ h.elim, by rw [hrdic]; omega, hm1.df.trans (H.df.trans hdf0)⟩
+      (by omega) fun _ h ↦ h.elim, by rw [hrdic]; omega, (by call_rule hm1.df.trans (H.df.trans hdf0))⟩
   refine call_leaf hpc1 (hmal σ) hprec fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
   set m2 := st2.data with hm2def
@@ -602,7 +604,7 @@ theorem pathB (hp : Placed code k)
       omega
   have hfpre : FoldPre rt (S - 160) Sc σ1 c rest buf n n m4 := {
     rt := hrtpre4
-    df := hm5.df.trans hdf4
+    df := (by call_rule hm5.df.trans hdf4)
     hS := by unfold FoldLadder.frameSize; omega
     hSc := by omega
     capW := by

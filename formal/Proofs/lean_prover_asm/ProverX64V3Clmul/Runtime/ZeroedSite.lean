@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The call sites of `__rust_alloc_zeroed` (x86-64)
@@ -183,7 +184,7 @@ theorem zeroedFirst_of_leaf {S : SState} {env : Env} (hm : Match env S st.data)
 /-- **The call at a site**, under `RustAllocZeroedSpec`: from the runtime's state at the call, the
 machine returns to directive `i`, RSP restored, with the contract's postcondition. -/
 theorem ZeroedCall.step (h : ZeroedCall k i m st) (hpos : 0 < (reg st.data .rdi).toNat)
-    (hdf : m.df = false) {rt : Runtime} {S : Nat} (hspec : RustAllocZeroedSpec rt S) {σ : RtState}
+    (hal : (rspOf m).toNat % 16 = 0) (hdf : m.df = false) {rt : Runtime} {S : Nat} (hspec : RustAllocZeroedSpec rt S) {σ : RtState}
     (hrt : RtPre rt S σ st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧
       rspOf st'.data = rspOf m ∧
@@ -191,7 +192,10 @@ theorem ZeroedCall.step (h : ZeroedCall k i m st) (hpos : 0 < (reg st.data .rdi)
           (fun p ↦ p.toNat % (reg st.data .rsi).toNat = 0) ∧
         (reg st'.data .rax ≠ 0 → BytesAt st'.data.dmem (reg st'.data .rax)
           (List.replicate (reg st.data .rdi).toNat 0))) ∧ st'.data.df = false) st :=
-  (Spec.apply (hspec σ) h.pc ⟨hrt, hpos, h.pow, h.align, h.df.trans hdf⟩).mono
+  (Spec.apply (hspec σ) h.pc ⟨hrt, hpos, h.pow, h.align, .of (by
+      have := (rspOf m).isLt
+      rw [h.rsp, BitVec.toNat_sub, BitVec.toNat_ofNat]
+      omega) (h.df.trans hdf)⟩).mono
     fun _ ⟨hpc, hsp, hq⟩ ↦ ⟨hpc.trans h.ret,
       by rw [hsp, h.rsp]; exact BitVec.sub_add_cancel _ _, hq⟩
 

@@ -4,6 +4,7 @@ public import NativeRustcX64.KeccakF.Bytes
 public import Bridge.Elf.X64.Spec.Got
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverX64V3Clmul.Code.Ntt.ReplicateClosure1Closure0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `replicate`'s task on x86-64
@@ -121,8 +122,8 @@ def CaptureAt (d : DataMem) (a : BitVec 64) (c : Capture) : Prop :=
 def reads (a : BitVec 64) (c : Capture) : List (BitVec 64 × Nat) :=
   [(a, 8), (c.cl, 40), (c.pR, 8), (c.pI, 1), (c.pL, 8), (c.pD, 8), (c.pM, 8)]
 
-/-- **The closure's entry**, with `S` bytes of stack for `memcpy`: the stack and the direction flag
-clear; the captures at RDI; the tasks `[lo, hi)` in RSI and RDX, `replicate`'s; the window mapped;
+/-- **The closure's entry**, with `S` bytes of stack for `memcpy`: the stack and the calling rule
+; the captures at RDI; the tasks `[lo, hi)` in RSI and RDX, `replicate`'s; the window mapped;
 the message its first replica or apart from it; `memcpy`'s GOT slot; the window and the stack apart
 from what is read and from each other. -/
 def ReplPre [Kraken.Labels] (S : Nat) (c : Capture) (m : MachineData) : Prop :=
@@ -148,9 +149,10 @@ def ReplPost (S : Nat) (c : Capture) (m m' : MachineData) : Prop :=
       InRange (c.copyDst t) (8 * c.len t) p) ∨ InRange (stackBelow m n) n p) ∧
     Saved m m' ∧ m'.df = m.df
 
-/-- **The closure's contract**, `memcpy`'s with `S` bytes of stack given. -/
-def ReplSpec [Host] (S : Nat) : Prop :=
-  ∀ c, Spec (Kraken.label! replLabel) (ReplPre S c) (ReplPost S c)
+/-- **The closure's contract**, `memcpy`'s with `S` bytes of stack given, the C library's fixed bytes in place and off the stack and the window. -/
+def ReplSpec [Host] (rt : ProverAsm.Runtime.Runtime) (S : Nat) : Prop :=
+  ∀ c, Spec (Kraken.label! replLabel) (fun m ↦ ReplPre S c m ∧ rt.DataOk (fun q ↦ InRange (stackBelow m (replStack S)) (replStack S + 8) q ∨
+    InRange c.dst c.winBytes q) m.dmem) (ReplPost S c)
 
 end
 

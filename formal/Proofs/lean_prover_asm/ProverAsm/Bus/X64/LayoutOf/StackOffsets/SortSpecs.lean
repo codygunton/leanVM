@@ -124,7 +124,7 @@ def SortedPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs
 
 /-- `sort4_stable`'s entry: the four words `xs` at RDI, the 32 bytes at RSI it writes, `sizes` at RDX,
 its length in RCX, each word an index of `sizes`; the three apart, off the stack, none the runtime's;
-the direction flag clear. -/
+the calling rule. -/
 def Sort4Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rsi; let sp := reg m .rdx
   RtPre rt S σ m ∧ xs.length = 4 ∧ UsizesAt m.dmem v xs ∧ Mapped m.dmem dst 32 ∧
@@ -147,7 +147,7 @@ def Sort4Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `bidirectional_merge`'s entry: the runs `l` and `r` at RDI, each sorted by `KeyLe sizes`, `l` the
 first `len / 2` of the `len ≥ 2` words, `len` in RSI, no word repeated; the `8 len` bytes at RDX it
 writes; the captured `sizes` at `c` in RCX, at `sp`; the four apart, off the stack, none the
-runtime's; the direction flag clear. -/
+runtime's; the calling rule. -/
 def MergePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rdx; let c := reg m .rcx; let n := (l ++ r).length
@@ -174,7 +174,7 @@ def MergeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `median3_rec`'s entry: RDI, RSI, RDX three runs of the `n ≥ 1` (RCX) words of `xs` at `v`, each
 word an index of `sizes`; the closure at `e` in R8; `xs`, `sizes`, the closure and the captured
-`sizes` apart, off the stack, none the runtime's; the direction flag clear. -/
+`sizes` apart, off the stack, none the runtime's; the calling rule. -/
 def Median3Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (v c sp : BitVec 64)
     (m : MachineData) : Prop :=
   let n := (reg m .rcx).toNat; let e := reg m .r8
@@ -200,7 +200,7 @@ def Median3Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 the scratch's `k` (RCX) words at RDX, `k ≥ len` and `k ≥ 48`; the limit (ECX) at most `L`; the
 ancestor pivot at R9 (`AncAt`); the closure's address `e` in the stack argument; the slices, the
 closure, the captured `sizes`, the stack argument and the ancestor pivot apart, off the stack, none
-the runtime's; the direction flag clear; `v`'s end below `2^64`, as the partition's end pointer
+the runtime's; the calling rule; `v`'s end below `2^64`, as the partition's end pointer
 `v + 8 len` (directive 222) must not wrap. The GOT slot of `memcpy` is the runtime's (`RtPre`'s
 `GotSlots`). -/
 def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat)

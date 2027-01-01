@@ -30,7 +30,7 @@ theorem atG : AtP mG := ⟨rfl, rfl⟩
 theorem finishGrow_pre : FgPreAl (wrt 64) 144 8 ColdFill.σC mG := by
   have ho : old 8 mG = [] := rfl
   have hb := atG.buf (S := 144) (A := 0x20001000) (n := 24) (by decide) (by decide) (by decide)
-  refine ⟨rfl, atG.rtPre (by decide), ⟨by decide, by decide⟩, by decide, by decide, ?_, hb.1, hb.2.1, hb.2.2, fun i hi ↦ not_own ?_, ?_, gotApart (by decide) (by decide)⟩
+  refine ⟨⟨show (0x40000008#64).toNat % 16 = 8 by decide, rfl⟩, atG.rtPre (by decide), ⟨by decide, by decide⟩, by decide, by decide, ?_, hb.1, hb.2.1, hb.2.2, fun i hi ↦ not_own ?_, ?_, gotApart (by decide) (by decide)⟩
   · rw [ho]
     nofun
   · show 0x20000000 ≤ (0x20001000#64 + BitVec.ofNat 64 i).toNat

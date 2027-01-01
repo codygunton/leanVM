@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Main.Sort
 import ProverAsm.Heavy
 
@@ -96,7 +97,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4176 �
         rw [hrdi]; exact (hnb1.2.2 i hi).1
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (32 * rN xs.length))
       ⟨freePre_live (callee_rtPre hpre hSr hrsp hk0 hrt1)
-        (by rw [show st1.data.regs.get64 .rdi = g 23 from hrdi, hl]; simp) fun i hi h => ?_, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf⟩ rfl
+        (by rw [show st1.data.regs.get64 .rdi = g 23 from hrdi, hl]; simp) fun i hi h => ?_, by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 4176)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (reg st1.data .rdi) (32 * rN xs.length) a ∨
         (st1.data.dmem.get? a).isNone)

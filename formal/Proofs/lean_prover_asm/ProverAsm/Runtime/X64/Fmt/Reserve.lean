@@ -3,8 +3,10 @@ module
 public import ProverAsm.Runtime.X64.Fmt.Grow
 import ProverAsm.Runtime.Word
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `alloc`, by its cuts
@@ -175,7 +177,7 @@ theorem entry_at (hpre : RsvPre rt S σ0 L a b bs m0) (hF : 64 ≤ S) :
     AtF k m0 64 (Out σ0 S 64 b.In m0) NoH entry (fun _ d ↦ d.df = false) (entryG m0 64 []) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b.In)) := by
   obtain ⟨hw, hrdi, -⟩ := hpre
   refine entryV (rest := [(5, 16)]) (labs := []) (lw := []) (ret := 21) (ro := []) (rs0 := [(reg m0 .rdi, 16)])
-    hw.rt hF (fun p hp ↦ hw.off p (.inr hp)) hw.stk (entry_regs (by decide)) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df
+    hw.rt hF (fun p hp ↦ hw.off p (.inr hp)) hw.stk (entry_regs (by decide)) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df.df
   · intro x hx
     rw [List.mem_singleton] at hx
     subst hx
@@ -262,7 +264,7 @@ theorem entry_step {tr : Steps} [TakesV tr]
       rw [hdi, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hr1.rd_frame hw hS hd (by omega) (by omega)
     have hG : GrowPre rt Sf σ0 L b st1.data :=
-      { df := hr1.df
+      { df := (by call_rule hr1.df)
         rt := hW1.rt
         cap := hsi
         ptr := hdx

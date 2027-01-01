@@ -183,9 +183,12 @@ theorem foldGroupSpecR_of (hh : HeadSpec tr Rd Wr N k S) (ht : TailSpec tr Rd Wr
   · exact .done _ (.inr hstop)
 
 /-- The plain contract from the one under any `tr`. -/
-theorem foldGroupSpec_of (h : FoldGroupSpecR (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) N S) : FoldGroupSpec N S :=
-  fun ws cs n slots start out m0 hpre ↦ h ws cs n slots start out m0
-    ⟨.plain, fun _ _ _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩⟩ hpre
+theorem foldGroupSpec_of {rt : Runtime} (h : FoldGroupSpecR (ProverAsm.Runtime.X64.Conf.fix rt).tr (fun _ ↦ True) (ProverAsm.Runtime.X64.Conf.fix rt).Wr N S) :
+    FoldGroupSpec rt N S := fun ws cs n slots start out m0 hpre ↦
+  (ProverAsm.Runtime.X64.Conf.fix_run (h ws cs n slots start out m0
+    ⟨.fix fun _ h ↦ h, fun _ _ _ _ ↦ trivial, fun q h1 h2 ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inl ⟨h1, h2⟩)⟩,
+      fun q hq ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inr hq)⟩⟩ hpre.1)
+    fun p b hp ↦ ⟨(hpre.2 p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1
 
 end
 

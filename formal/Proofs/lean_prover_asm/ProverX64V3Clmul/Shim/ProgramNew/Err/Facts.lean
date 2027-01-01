@@ -808,7 +808,7 @@ RDI the compiled program, its bytes, `cbl`'s and the drop's jump table's as at t
 and none of the runtime's. -/
 theorem dropPre_of (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {o Sc : Nat}
     (hS : Sc + o ≤ S) {σ : RtState} {d : MachineData} (hrt : RtPre rt Sc σ d) (hdf : d.df = false)
-    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o)
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o) (ho : o % 16 = 0)
     (hrdi : reg d .rdi = reg m0 .rsi)
     (hb : ∀ q ∈ (reg m0 .rsi, 128) :: cbl, ∀ i < q.2,
       d.dmem.get? (q.1 + BitVec.ofNat 64 i) = m0.dmem.get? (q.1 + BitVec.ofNat 64 i))
@@ -826,7 +826,7 @@ theorem dropPre_of (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {o Sc :
       rcases List.mem_cons.mp hq with rfl | h
       · simp
       · exact List.mem_append_right _ h
-  refine ⟨hrt, hdf, hlen, ?_, by rw [hr]; exact hcb, by rw [hr]; exact hca, hnd, hlive, ?_, ?_,
+  refine ⟨hrt, .of_sub hpre.2.2.1 hrsp ho hdf, hlen, ?_, by rw [hr]; exact hcb, by rw [hr]; exact hca, hnd, hlive, ?_, ?_,
     by rw [hrdi]; exact hgcp, ?_, ?_⟩
   · intro i hi
     rw [hrdi, hb (reg m0 .rsi, 128) (by simp) i (by rw [hlen] at hi; exact hi)]

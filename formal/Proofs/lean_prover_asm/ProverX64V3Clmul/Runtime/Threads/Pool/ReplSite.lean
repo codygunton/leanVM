@@ -31,7 +31,7 @@ open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Site
 section
 variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {off : BitVec 64}
 
-theorem libModel_mem (h : LibModel rt C off) : MemCalls rt C := let ⟨_, _, h⟩ := h; h.mem
+theorem libModel_mem (h : LibModel rt C off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
 
 theorem libModel_tls (h : LibModel rt C off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
 

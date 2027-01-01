@@ -83,8 +83,18 @@ theorem edge_rsp [End] {k : Nat} {l : Label} {rdi rsi rdx : UInt64} {c : Machine
   rw [show rspOf (mArg rdi rsi rdx) = 0x20100000#64 from rfl]
   decide)
 
+/-- The calling rule holds there: the state before the call has RSP at a multiple of 16. -/
+theorem edge_rule [End] {k : Nat} {l : Label} {rdi rsi rdx : UInt64} {c : MachineState} (e : Edge k 0 l (mArg rdi rsi rdx) c) : CallRule c.data :=
+  ⟨by rw [edge_rsp e]; decide, e.df⟩
+
+/-- So does the rule on the library's data, if the callee writes the 64 bytes from `0x20002000`. -/
+theorem edge_data [End] {k : Nat} {l : Label} {rdi rsi rdx : UInt64} {c : MachineState} (e : Edge k 0 l (mArg rdi rsi rdx) c)
+    (h1 : reg c.data .rdi = 0x20002000#64) (h3 : reg c.data .rdx = 64#64) : DataRule (wrt 64) (CopyMem 64 c.data) c.data :=
+  .of_rt (edge_rule e) (e.rtPre arg_rt) fun q hq => (area_off (arg_stack (rdi := rdi) (rsi := rsi) (rdx := rdx)) (A := 0x20002000) (n := 64)
+    (by decide) (by decide) (by rw [h1, h3] at hq; exact hq)).2
+
 /-- **C12.01, `memcpy`**: 64 bytes between two buffers. -/
-theorem memcpy_call : CallAt "memcpy" (fun a => MemcpyPre a ∧ StackOk a 64 ∧ a.df = false)
+theorem memcpy_call : CallAt "memcpy" (fun a => MemcpyPre a ∧ StackOk a 64 ∧ DataRule (wrt 64) (CopyMem 64 a) a)
     (fun a m' => UpToScratch 64 MemcpyPost a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at cj.memcpy site_memcpy (by decide) 0x20002000 0x20003000 64 fun k c e => ?_
@@ -92,7 +102,7 @@ theorem memcpy_call : CallAt "memcpy" (fun a => MemcpyPre a ∧ StackOk a 64 ∧
   have h2 : reg c.data .rsi = 0x20003000#64 := e.args .rsi (by simp)
   have h3 : reg c.data .rdx = 64#64 := e.args .rdx (by simp)
   have hs := e.stack arg_rt.1
-  refine ⟨?_, hs, e.df⟩
+  refine ⟨?_, hs, edge_data e h1 h3⟩
   unfold MemcpyPre
   rw [h1, h2, h3, edge_rsp e]
   exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hs (Nat.zero_le _), fun i hi => e.kept _ (arg_mapped (A := 0x20002000) (n := 64) (by decide) i hi),
@@ -100,28 +110,28 @@ theorem memcpy_call : CallAt "memcpy" (fun a => MemcpyPre a ∧ StackOk a 64 ∧
     by unfold Apart; decide, by unfold Apart; decide⟩
 
 /-- **C12.01, `memset`**: 64 bytes. -/
-theorem memset_call : CallAt "memset" (fun a => MemsetPre a ∧ StackOk a 64 ∧ a.df = false)
+theorem memset_call : CallAt "memset" (fun a => MemsetPre a ∧ StackOk a 64 ∧ DataRule (wrt 64) (CopyMem 64 a) a)
     (fun a m' => UpToScratch 64 MemsetPost a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at cj.memset site_memset (by decide) 0x20002000 0 64 fun k c e => ?_
   have h1 : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have h3 : reg c.data .rdx = 64#64 := e.args .rdx (by simp)
   have hs := e.stack arg_rt.1
-  refine ⟨?_, hs, e.df⟩
+  refine ⟨?_, hs, edge_data e h1 h3⟩
   unfold MemsetPre
   rw [h1, h3, edge_rsp e]
   exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hs (Nat.zero_le _), fun i hi => e.kept _ (arg_mapped (A := 0x20002000) (n := 64) (by decide) i hi),
     by unfold NoWrap; decide, by unfold Apart; decide⟩
 
 /-- **C12.01, `memmove`**: 64 bytes, the source 16 bytes above the destination. -/
-theorem memmove_call : CallAt "memmove" (fun a => MemmovePre 64 a ∧ a.df = false)
+theorem memmove_call : CallAt "memmove" (fun a => MemmovePre 64 a ∧ DataRule (wrt 64) (CopyMem 64 a) a)
     (fun a m' => UpToScratch 64 MemmovePost a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at cj.memmove site_memmove (by decide) 0x20002000 0x20002010 64 fun k c e => ?_
   have h1 : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have h2 : reg c.data .rsi = 0x20002010#64 := e.args .rsi (by simp)
   have h3 : reg c.data .rdx = 64#64 := e.args .rdx (by simp)
-  refine ⟨?_, e.df⟩
+  refine ⟨?_, edge_data e h1 h3⟩
   unfold MemmovePre
   rw [h1, h2, h3, edge_rsp e]
   exact ⟨e.stack arg_rt.1, fun i hi => e.kept _ (arg_mapped (A := 0x20002000) (n := 64) (by decide) i hi),
@@ -129,42 +139,43 @@ theorem memmove_call : CallAt "memmove" (fun a => MemmovePre 64 a ∧ a.df = fal
     by unfold Apart; decide⟩
 
 /-- **C12.01, `bcmp`**: two buffers of 64 bytes. -/
-theorem bcmp_call : CallAt "bcmp" (BcmpPre 64) (BcmpPost 64) := by
+theorem bcmp_call : CallAt "bcmp" (fun a => BcmpPre 64 a ∧ CallRule a) (BcmpPost 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at cj.bcmp site_bcmp (by decide) 0x20002000 0x20003000 64 fun k c e => ?_
   have h1 : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have h2 : reg c.data .rsi = 0x20003000#64 := e.args .rsi (by simp)
   have h3 : reg c.data .rdx = 64#64 := e.args .rdx (by simp)
+  refine ⟨?_, edge_rule e⟩
   unfold BcmpPre
   rw [h1, h2, h3]
   exact ⟨e.stack arg_rt.1, fun i hi => e.kept _ (arg_mapped (A := 0x20002000) (n := 64) (by decide) i hi),
     fun i hi => e.kept _ (arg_mapped (A := 0x20003000) (n := 64) (by decide) i hi), by unfold NoWrap; decide, by unfold NoWrap; decide⟩
 
 /-- **C12.02, `malloc`**: 64 bytes. -/
-theorem malloc_call : CallAt "malloc" (fun a => RtPre (wrt 64) 64 sT a ∧ 0 < (reg a .rdi).toNat ∧ a.df = false)
+theorem malloc_call : CallAt "malloc" (fun a => RtPre (wrt 64) 64 sT a ∧ 0 < (reg a .rdi).toNat ∧ CallRule a)
     (fun a m' => (∃ σ', Allocated (wrt 64) 64 sT σ' a m' (reg m' .rax) (reg a .rdi).toNat (MallocAligned (reg a .rdi).toNat)) ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
-  refine call_at (cj.malloc sT) site_malloc (by decide) 64 0 0 fun k c e => ⟨e.rtPre arg_rt, ?_, e.df⟩
+  refine call_at (cj.malloc sT) site_malloc (by decide) 64 0 0 fun k c e => ⟨e.rtPre arg_rt, ?_, edge_rule e⟩
   rw [show reg c.data .rdi = 64#64 from e.args .rdi (by simp)]
   decide
 
 /-- **C12.02, `calloc`**: 4 elements of 16 bytes. -/
-theorem calloc_call : CallAt "calloc" (fun a => RtPre (wrt 64) 64 sT a ∧ 0 < (reg a .rdi).toNat * (reg a .rsi).toNat ∧ a.df = false)
+theorem calloc_call : CallAt "calloc" (fun a => RtPre (wrt 64) 64 sT a ∧ 0 < (reg a .rdi).toNat * (reg a .rsi).toNat ∧ CallRule a)
     (fun a m' => CallocPost (wrt 64) 64 sT a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
-  refine call_at (cj.calloc sT) site_calloc (by decide) 4 16 0 fun k c e => ⟨e.rtPre arg_rt, ?_, e.df⟩
+  refine call_at (cj.calloc sT) site_calloc (by decide) 4 16 0 fun k c e => ⟨e.rtPre arg_rt, ?_, edge_rule e⟩
   rw [show reg c.data .rdi = 4#64 from e.args .rdi (by simp), show reg c.data .rsi = 16#64 from e.args .rsi (by simp)]
   decide
 
 /-- **C12.02, `posix_memalign`**: 128 bytes at a multiple of 64, the address written at `0x20002000`. -/
-theorem memalign_call : CallAt "posix_memalign" (fun a => PosixMemalignPre (wrt 64) 64 sT a ∧ a.df = false)
+theorem memalign_call : CallAt "posix_memalign" (fun a => PosixMemalignPre (wrt 64) 64 sT a ∧ CallRule a)
     (fun a m' => PosixMemalignPost (wrt 64) 64 sT a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at (cj.memalign sT) site_memalign (by decide) 0x20002000 64 128 fun k c e => ?_
   have h1 : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have h2 : reg c.data .rsi = 64#64 := e.args .rsi (by simp)
   have h3 : reg c.data .rdx = 128#64 := e.args .rdx (by simp)
-  refine ⟨?_, e.df⟩
+  refine ⟨?_, edge_rule e⟩
   unfold PosixMemalignPre
   dsimp only
   rw [h1, h2, h3]
@@ -184,12 +195,12 @@ theorem block_stack [End] {k : Nat} {l : Label} {rdi rsi rdx : UInt64} {c : Mach
   omega
 
 /-- **C12.03, `free`**: the live block of 64 bytes. -/
-theorem free_call : CallAt "free" (fun a => FreePre (wrt 64) 64 sT 64 a ∧ a.df = false)
+theorem free_call : CallAt "free" (fun a => FreePre (wrt 64) 64 sT 64 a ∧ CallRule a)
     (fun a m' => FreePost (wrt 64) 64 sT 64 a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   refine call_at (cj.free sT 64) site_free (by decide) 0x100004D0 0 0 fun k c e => ?_
   have h1 : reg c.data .rdi = 0x100004D0#64 := e.args .rdi (by simp)
-  refine ⟨?_, e.df⟩
+  refine ⟨?_, edge_rule e⟩
   unfold FreePre
   dsimp only
   rw [h1]
@@ -198,7 +209,7 @@ theorem free_call : CallAt "free" (fun a => FreePre (wrt 64) 64 sT 64 a ∧ a.df
 
 /-- **C12.03, `realloc`**: the live block from 64 to 128 bytes. -/
 theorem realloc_call : CallAt "realloc" (fun a => RtPre (wrt 64) 64 sT a ∧ (reg a .rdi, 64) ∈ sT.live ∧ Mapped a.dmem (reg a .rdi) 64 ∧
-      NoWrap (reg a .rdi) 64 ∧ (∀ i < 64, ¬ scratchRet a 64 (reg a .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg a .rsi).toNat ∧ a.df = false)
+      NoWrap (reg a .rdi) 64 ∧ (∀ i < 64, ¬ scratchRet a 64 (reg a .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg a .rsi).toNat ∧ CallRule a)
     (fun a m' => let p := reg a .rdi; let n := (reg a .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) a m' ∧ σ'.live = sT.live) ∨
         (q ≠ 0 ∧ RtPostRel (wrt 64) 64 sT σ' (InRange p 64) (InRange p 64) a m' ∧ Handed 64 sT σ' (InRange p 64) a m' q n ∧
@@ -210,7 +221,7 @@ theorem realloc_call : CallAt "realloc" (fun a => RtPre (wrt 64) 64 sT a ∧ (re
   have h2 : reg c.data .rsi = 128#64 := e.args .rsi (by simp)
   rw [h1, h2]
   exact ⟨e.rtPre arg_rt, block_live, fun i hi => e.kept _ (arg_mapped (A := 0x100004D0) (n := 64) (by decide) i hi),
-    by unfold NoWrap; decide, block_stack e, by decide, e.df⟩
+    by unfold NoWrap; decide, block_stack e, by decide, edge_rule e⟩
 
 /-- The vector registers before the call of `log10`: `1` in the low 64 bits of XMM0. -/
 def logZ : RegZmms := { ({} : RegZmms) with zmm0 := 1#512 }
@@ -224,7 +235,7 @@ theorem rtPre_zmms {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (z 
 theorem callData_zmms (m : MachineData) (z : RegZmms) (x : BitVec 64) : (callData { m with zmms := z } x).zmms = z := rfl
 
 /-- **C12.17, `log10`**, of a positive argument. -/
-theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧
+theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ CallRule a ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧
     (wrt 64).DataOk (scratchRet a 64) a.dmem) (NoEffectPost 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hd⟩ := site_log10
@@ -236,7 +247,9 @@ theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ 0 < a.zmms.zmm0.t
     (got_enter hd hslot hs _).2 rfl
   have hz : (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0 = 1#512 := by
     rw [show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms = logZ from callData_zmms _ _ _]; rfl
-  have hP := And.intro hc.1 (And.intro (show 0 < (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 by rw [hz, BitVec.toNat_one (by decide)]; decide)
+  have hrl : CallRule (callData mLog (Host.addrOf (k + 1)).toBitVec) :=
+    ⟨by rw [(edge_callData hd hslot hs).rsp]; exact (show (0x20100000#64 - 8#64).toNat % 16 = 8 by decide), (edge_callData hd hslot hs).df⟩
+  have hP := And.intro hc.1 (And.intro hrl <| And.intro (show 0 < (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 by rw [hz, BitVec.toNat_one (by decide)]; decide)
     (And.intro (show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 by rw [hz, BitVec.toNat_one (by decide)]; decide)
       (show (wrt 64).DataOk _ _ from fun p b hp ↦ ⟨(hp _ _ hc.2.1).2, fun hw ↦ hc.2.2.2.1 p hw (hp _ _ hc.2.1).1⟩)))
   exact ⟨k, _, _, hd, hslot, hs, ha, hP, (got_call cj.log10 hd hslot hs).2 _ ha hP⟩

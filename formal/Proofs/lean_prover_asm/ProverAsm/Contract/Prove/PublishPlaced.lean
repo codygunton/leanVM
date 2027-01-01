@@ -44,7 +44,7 @@ theorem publish_to_entry_by [CallShape] {tc tr tr' : MachineState → (MachineSt
     (hW1 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterExec) (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun) (hcall' : CallsBy tc tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
-    (hmc : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy rt tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
         Eventually tr' (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
           SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 Sc σ1 H1 x program bl (withPages e P) ks ebl kbl ρ mx ∧
@@ -190,7 +190,7 @@ theorem publish_placed_by [CallShape] {tc tr tr' : MachineState → (MachineStat
     (hcall₃ : ∀ d, CallsBy (tc₃ d) (tr₃ d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (ke + 104)) (Ly d))
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
-    (hmc : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc (b.S - 1024)) (hS : 3968 ≤ b.S)
+    (hmc : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy b.rt tc (b.S - 1024)) (hS : 3968 ≤ b.S)
     (hlo : ∀ d r, ReturnsBy (tc₃ d) (Ly d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧

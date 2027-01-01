@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpKit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -158,7 +159,7 @@ theorem enter_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : s
 theorem seg0_enter (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : st.pc = D.job.entry)
     (hreg : ∀ r, reg st.data r = reg m0 r) (hdf : st.data.df = false) (hF : Frame [] m0 st.data.dmem)
     (hrest : Rested D c (γ.tok c.worker) st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
         (Post0 D (IpBd k ka kf D x c.start) c m0 0 γ st fun _ => False)) st := by
   have hO := C.at_.entryOk
@@ -172,7 +173,8 @@ theorem seg0_enter (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : 
   have htls : ∀ j < 16, s.data.dmem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) =
       D.mem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) := fun j hj =>
     (E.same _ ((C.region hin).2 _ (ProverAsm.Runtime.inRange_ofLt hj))).trans (C.glob.region hin j hj)
-  refine hq.tlsIn trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _) E.pc ?_ ?_ (fun q hq' => ?_)
+  refine hq.tlsIn trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _)
+    (.of_sub C.pre.align (E.rsp.trans (fr_zero m0)) (by decide) E.df) E.pc ?_ ?_ (fun q hq' => ?_)
     fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [E.rdi]
     exact fun j hj => by rw [htls j hj]; exact C.at_.tls.1 j hj
@@ -333,7 +335,7 @@ theorem seg0_back (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) {i : Nat
     (h15 : reg st.data .r15 = BitVec.ofNat 64 (i - 1)) (hF : Frame (headW x m0 (cellOf D c)) m0 st.data.dmem)
     {line : BitVec 64 × Nat} {len : Nat} (hscr : ScratchF st.data.dmem (cellOf D c) line (2 ^ 64 - 1) len)
     (htok : γ.tok c.worker = lineTok line) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => (i < c.stop ∧ Post0 D (IpBd k ka kf D x i) c m0 0 γ st (fun _ => False) s) ∨
         (i = c.stop ∧ Post0 D (fun c m0 _ tk st => IpFin D c m0 tk st) c m0 0 γ st (fun _ => False) s)) st := by
   refine (toRun (back_run C hi hi' hpc hrsp hdf h15 hF hscr)).monoR fun s ⟨w1, w2, w3, w4, h⟩ => ?_
