@@ -1,13 +1,14 @@
 module
 
 public import ProverAsm.Contract.Commit.MerkleSinkSim
+public import ProverAsm.Contract.Commit.Room
 public import ProverAsm.Heavy
 
 /-!
 # The sink's contract by its two sides
 
 `SinkCallPre` and `SinkCallPost` are the precondition and the postcondition of one call of the sink. `sinkSpec_iff`:
-`SinkSpec` is the contract with them, or a stop.
+`SinkSpec` is the contract with them, or a stop. `SinkSpecTo Stp` is the contract with its stops in `Stp`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep.Sink
@@ -48,6 +49,22 @@ def SinkCallPost (rt : Runtime) (S : Nat) (σ : RtState) (j : SinkJob) (J : BitV
     SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
       (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p) ∧ SameThreads σ σ') ∧
     SavedOff (RtMem σ 0 noLines m.dmem) m m' ∧ m'.df = false ∧ HoleKept m m'
+
+/-- **The sink's contract (`SinkSpec`) with its stops in `Stp`.** -/
+def SinkSpecTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ σ k first xs, ProverAsm.Contract.Commit.Room.SpecVia Stp sink.entry (SinkCallPre rt S sink j J H σ k first xs)
+    fun m m' ↦ SinkCallPost rt S σ j J H (j.eff first xs m.dmem) m m'
+
+/-- With each stop entry as a stop it is `SinkSpec`. -/
+theorem sinkSpecTo_atStop {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
+    {H : DataMem → List (BitVec 64 × Nat)} : SinkSpecTo AtStop rt S sink j J H ↔ SinkSpec rt S sink j J H :=
+  Iff.rfl
+
+theorem SinkSpecTo.mono {Stp Stp' : MachineState → Prop} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpecTo Stp rt S sink j J H)
+    (hs : ∀ st, Stp st → Stp' st) : SinkSpecTo Stp' rt S sink j J H :=
+  fun σ k first xs m hm ↦ (h σ k first xs m hm).mono fun _ h ↦ h.imp_right (hs _)
 
 /-- `SinkCallPre` and `SinkCallPost` are `SinkSpec`'s precondition and postcondition, by definition. -/
 theorem sinkSpec_iff (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)

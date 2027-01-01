@@ -31,8 +31,8 @@ rustc specialised the arguments to that (`FoldArgs`):
 
 The `BitFold` is `BitFold::new(ws)`'s for `8 N` weights `ws` (`ProverX64V3Clmul.BitFold.NewPost`'s
 layout): its nibble entries' address at `32`, their count `24 N` at `40`, `N` at `48`, and the
-`24 N` entries of `bitFoldNew ws` (`FoldBitFoldAt`). Each slot's `slot * n + start` does not wrap
-around; the code panics (a stop entry) if one's 64 words are not inside `committed`.
+`24 N` entries of `bitFoldNew ws` (`FoldBitFoldAt`). Each slot's 64 words are inside `committed`; the
+code would panic else, and with any other length of the `BitFold`'s entries.
 
 `FoldGroupPost`: `out`'s 64 elements are `foldGroup N (BitFold.new ws) committed n slots start`'s
 (`Open/Model.lean`); memory is the same but for them and the stack below RSP; the callee-saved
@@ -153,11 +153,12 @@ def FoldGroupPost (N S : Nat) (ws : List E) (cs : List K) (n : Nat) (slots : Lis
 def FoldWr (S : Nat) (out : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
   (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 24 ∨ InRange out outBytes q
 
-/-- **`fold_group::<N>`'s contract**: from `FoldGroupPre`, the C library's fixed bytes in place and off what it writes (it calls `memset`), it returns
-as `FoldGroupPost` or stops (a slot's words outside `committed`). -/
+/-- **`fold_group::<N>`'s contract**: from `FoldGroupPre`, each slot's 64 words inside `committed`, the C library's fixed bytes in place and off what
+it writes (it calls `memset`), it returns as `FoldGroupPost`. It does not panic. -/
 def FoldGroupSpec [Host] (rt : Runtime) (N S : Nat) : Prop :=
-  ∀ ws cs n slots start out, SpecOrStop (Kraken.label! (label N))
-    (fun m ↦ FoldGroupPre N S ws cs n slots start out m ∧ rt.DataOk (FoldWr S out m) m.dmem) (FoldGroupPost N S ws cs n slots start out)
+  ∀ ws cs n slots start out m, FoldGroupPre N S ws cs n slots start out m → (∀ s ∈ slots, s * n + start + 64 ≤ cs.length) →
+    rt.DataOk (FoldWr S out m) m.dmem → Eventually (step1 Host.exe)
+      (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FoldGroupPost N S ws cs n slots start out m st.data) ⟨m, Kraken.label! (label N)⟩
 
 /-- The instance's code is placed in the host at `k`. -/
 def PlacedN [Host] (N k : Nat) : Prop :=

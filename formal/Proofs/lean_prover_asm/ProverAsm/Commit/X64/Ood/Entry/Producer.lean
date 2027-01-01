@@ -72,16 +72,16 @@ variable [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp c
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m1 : MachineData} {k : Nat}
 
-/-- **The producer of `OodPre`, from the runtime `rt` to `rt'`**: from `commit_keeping`'s stop to `ood_sample`'s start,
-the proof's capacity there as `Cap` says. The run stops only where `add_root` does (`Stp`). -/
-theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
+/-- **`ood_entryIn` with the message's address**: `ood_sample`'s stack is the commitment's message. -/
+theorem ood_entry_msgIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
     (hAR : AddRootSpecHIn Stp Cap rt rt' Sx proof ⟨pv, ⟨0, p⟩, []⟩)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+      (AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+        proveOodLoc.stack s.data = proveCommitLoc.msg m0) ∧
       ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -123,7 +123,7 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
       c.get_slot hRt hS e h1 h3 (ProverAsm.Transcript.X64Tier.inRange_add _ hi))
   have h120 := hword 120 _ (by decide) (by decide) w120
   have h136 := hkeep 136 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.1
-  exact ⟨σ2, lines, pv'.ptr, pv'.cap.toNat, oodPre_of_after haft hS h e hdf3
+  refine ⟨⟨σ2, lines, pv'.ptr, pv'.cap.toNat, oodPre_of_after haft hS h e hdf3
     ((hcs .rbp rfl).trans (hbp2.trans hbp)) ((hcs .r13 rfl).trans (h132.trans h13))
     ((hcs .r14 rfl).trans (h142.trans h14))
     (hkeep 1696 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.2)
@@ -131,7 +131,22 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
     (rootObserved_ground e.ground _) hps (root_inTask h hSx e c a hpost (c.inTask hS h e)), haft,
     root_hole hRt hS e hhc a hhole, ⟨h120, h136⟩,
     hdat.step (fun i hi => hframe 2720 168 (by decide) (by decide) _
-      (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩
+      (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩, ?_⟩
+  exact congrArg (BitVec.ofNat 64) (hword 160 _ (by decide) (by decide) w160)
+
+/-- **The producer of `OodPre`, from the runtime `rt` to `rt'`**: from `commit_keeping`'s stop to `ood_sample`'s start,
+the proof's capacity there as `Cap` says. The run stops only where `add_root` does (`Stp`). -/
+theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (hAR : AddRootSpecHIn Stp Cap rt rt' Sx proof ⟨pv, ⟨0, p⟩, []⟩)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+      ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
+      ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  (ood_entry_msgIn hp hwk hAR hSx h e hq hdf).mono fun _ hs => hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2.1, h3⟩
 
 /-- The goal of `ood_entry`: 3677 with `OodPre`. -/
 abbrev OodAt (k : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
@@ -139,8 +154,8 @@ abbrev OodAt (k : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc
   s.pc = Host.addrOf (k + 3677) ∧ AtOod rt S T pool wp cell sc msg sponge proof m0 s.data
 
 /-- **The producer of `OodPre`, with `add_root`'s part abstract**: `fin` is given `add_root`'s precondition at its entry
-and what its return gives (`hQ`: 3677 with `OodPre`), and says how the run goes from there. -/
-theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+and what its return gives (`hQ`: 3677 with `OodPre`), and says how the run goes from there. For any step relation `tr` of the function's own walk. -/
+theorem ood_entry_genW {tr : MachineState → (MachineState → Prop) → Prop} {R : MachineState → Prop} (hW : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k [] [3677] cA)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false)
@@ -149,8 +164,8 @@ theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.
       (∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧
         AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
         OodAt k rt S T pool wp cell sc msg sponge proof m0 s) →
-      Eventually (step1 Host.exe) R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
-    Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + 3673)⟩ := by
+      Eventually tr R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
+    Eventually tr R ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   obtain ⟨σ1, lines, c, ⟨hbp, h13, h14⟩, ⟨w120, w160⟩, hroot⟩ := left_of_post hq
@@ -158,7 +173,7 @@ theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.
     show rspOf m1 - BitVec.ofNat 64 8 = rspOf m0 - BitVec.ofNat 64 8
     rw [c.rsp]
   have hfa : ∀ o, frameAt m1 o = frameAt m0 o := fun o => by unfold frameAt; rw [c.rsp]
-  refine call_at hp (by rw [c.rsp]; exact e.frame.1) (by rw [c.rsp]; exact e.frame.2.1) (fun i hi => ?_)
+  refine call_atW hW (by rw [c.rsp]; exact e.frame.1) (by rw [c.rsp]; exact e.frame.2.1) (fun i hi => ?_)
     fun m2 hrsp hret hrdi hrsi hbp2 h132 h142 hdf2 hk hs => ?_
   · rw [hfb]
     exact (c.byte fun hr => (held_frag hRt hS e
@@ -190,6 +205,20 @@ theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.
     (hkeep 136 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.1)
     (hword 120 _ (by decide) (by decide) w120) (hword 160 _ (by decide) (by decide) w160)
     (rootObserved_ground e.ground _) hps (root_inTask h hSx e c a hpost (c.inTask hS h e))⟩
+
+/-- `ood_entry_genW` for the machine's step. -/
+theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false)
+    (fin : ∀ (σ1 : RtState) (m2 : MachineData),
+      AddRootPre rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 →
+      (∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧
+        AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
+        OodAt k rt S T pool wp cell sc msg sponge proof m0 s) →
+      Eventually (step1 Host.exe) R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
+    Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  ood_entry_genW (walks_exe hp) hSx h e hq hdf fin
 
 /-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
 theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpec rt Sx)
@@ -361,6 +390,7 @@ end
 
 end
 
+#guard_axioms ood_entry_msgIn
 #guard_axioms ood_entryIn
 #guard_axioms ood_entry_gen
 #guard_axioms ood_entry

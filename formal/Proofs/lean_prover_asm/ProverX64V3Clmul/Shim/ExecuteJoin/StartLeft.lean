@@ -40,7 +40,7 @@ theorem blocks_left [Kraken.Labels] {S : Nat} {σ σ' : RtState} {m m' : Machine
 section
 variable [Host] {c : Call} {k : Nat} {m1 d : MachineData}
 
-/-- **What `start` leaves**: its postcondition at the runtime's state `σ'`, and the process with `TABLES`' buffers kept. -/
+/-- **What `start` leaves**: its postcondition at the runtime's state `σ'`, and the process with `TABLES`' buffers kept. `table`: `TABLE` and its blocks are memory that the program had at the entry. -/
 structure StartLeft (c : Call) (m1 d : MachineData) (σ' : RtState) (t' : Option GPowHdr) : Prop where
   post : RtPostW c.rt c.S c.σ σ' (fun p ↦ InRange (c.base + 64#64) 296 p ∨ InRange (at' (reg c.m .rsi) 16) 16 p ∨ InRegions (startWrites c.tb) p) m1 d
   df : d.df = false
@@ -48,6 +48,7 @@ structure StartLeft (c : Call) (m1 d : MachineData) (σ' : RtState) (t' : Option
   result : ProverAsm.Model.End.StartPost shimRepr c.x (reg c.m .rsi) (c.base + 64#64) c.σ m1 σ' d.dmem
   leaves : StartLeaves c.S c.tb c.σ σ' (c.base + 64#64) m1 d
   kept : Kept c σ' (withTables c.M d.dmem) t' d
+  table : ∀ q, TableMem t' q → (c.m.dmem.get? q).isSome ∧ ¬ c.σ.own q
   frame : SameOutside c.m.dmem d.dmem (Frame c)
   mapped : ∀ q, (c.m.dmem.get? q).isSome → ¬ c.σ.own q → (d.dmem.get? q).isSome ∧ ¬ σ'.own q
   same : ∀ q, (c.m.dmem.get? q).isSome → ¬ c.σ.own q → ¬ InRegions (startWrites c.tb) q → ¬ InRange (rspOf c.m - BitVec.ofNat 64 c.n) c.n q → ¬ InRange (at' (reg c.m .rsi) 16) 16 q → d.dmem.get? q = c.m.dmem.get? q
@@ -220,7 +221,7 @@ theorem started_left (hc : c.Legal) (hA : AtStart c k ⟨m1, Kraken.label! start
         exact ProverAsm.Runtime.not_none_of_some g1 hq
       · exact offl g1 g2 g3 b hb hq⟩ }
   refine ⟨σ', t', hP, hdf, hw, hres, hL, ⟨⟨p2, p3, p5⟩, K', fun q hq ↦ (p7 q hq).imp_right fun h ↦ .inl (dn1 h), fun b hb hn ↦ ⟨hL.1 b hb, K'.off_block p3 (hL.1 b hb) ?_⟩, fun b hb ↦ (newb b hb).imp_right fun h q hq ↦ (h q hq).imp_right .inl, fun q hq ↦ ?_⟩,
-    fun q hq ↦ ?_, mapd, samed0⟩
+    fun q hq ↦ ?_, fun q hq ↦ ?_, mapd, samed0⟩
   · -- a block with no kept byte has none now
     have hoff := hc.kept.off_block hla hb hn
     rintro ⟨q, hq, hx⟩
@@ -252,6 +253,11 @@ theorem started_left (hc : c.Legal) (hA : AtStart c k ⟨m1, Kraken.label! start
         · exact .inr hp
       · exact .inr ((hn q hq).imp_right .inl)
     · exact .inl (.inr hq)
+  · rcases table_facts (tb := c.tb) K.table hq with h | ⟨b, hb, h⟩
+    · obtain ⟨⟨h1, h2, -⟩, -⟩ := writable_facts himg h
+      exact ⟨wback q h1, h2⟩
+    · obtain ⟨i, hi, rfl⟩ := range_offset h
+      exact ⟨(hla.2.2 b hb).1 i hi, hla.1 b hb i hi⟩
   · have g1 : (c.m.dmem.get? q).isSome := Classical.byContradiction fun h ↦ hq (.inr (.inr (.inr (.inr (none_of_not h)))))
     have hns : ¬ InRegions (startWrites c.tb) q := fun h ↦ hq (.inr (.inr (.inr (.inl (.inr (.inl (.inl (.inr (written_stat h)))))))))
     exact samed0 q g1 (fun h ↦ hq (.inr (.inr (.inl h)))) hns (fun h ↦ hq (.inr (.inl h))) fun h ↦ hq (.inl (.inl h))

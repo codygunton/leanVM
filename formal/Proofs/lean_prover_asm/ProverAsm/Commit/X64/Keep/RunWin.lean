@@ -28,14 +28,14 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 
 /-- **The published job's calls on the window are admissible off `Bad`** (`SinkAdmissibleOnce`), from the sink's code
 for the calls whose stacks are off `Bad`. -/
-theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs}
+theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs}
     {first0 wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     (hL : MerkleInst.Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
     (hN : N = 2 ^ cx.sh.h) (hkT : aT.blockLog T = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
     (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hw : wt ∣ first0) {exe : Executable} {rt : Runtime}
     {Ss : Nat} {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} (hLa : ∀ d, AlignedWords (L d))
-    (hreal : SinkStepsRealizedOnce Bad Ro exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
+    (hreal : SinkStepsRealizedOnceTo Stp Bad Ro exe rt Ss aT.sink (merkleJob p base units uptr N cut lh tabs Arena Free
       (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H T wt
       aT.firstRow cx.sh.b (blockRows aT.N aT.start aT.numNtts cx.sh.b aT.lane) L W
       (fun c ↦ (runLabels cx p base uptr N cut Arena (fun _ ↦ a) first0 c).map (RunStep.fn p)) runL0
@@ -43,9 +43,9 @@ theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Bad Ro : BitVec 64 → Prop}
         (MerklePreP cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b
           (blockRows aT.N aT.start aT.numNtts cx.sh.b aT.lane))
       (MerkleSame p Arena Free)) :
-    SinkAdmissibleOnce Bad Ro exe rt Ss T aT (merkleJob p base units uptr N cut lh tabs Arena Free
+    SinkAdmissibleOnceTo Stp Bad Ro exe rt Ss T aT (merkleJob p base units uptr N cut lh tabs Arena Free
       (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H := by
-  unfold SinkAdmissibleOnce
+  unfold SinkAdmissibleOnceTo
   dsimp only
   rw [hkT, hwt]
   exact ⟨RLoc, fun c ↦ (runLabels cx p base uptr N cut Arena (fun _ ↦ a) first0 c).map (RunStep.fn p), runL0, L, W,
@@ -54,7 +54,7 @@ theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Bad Ro : BitVec 64 → Prop}
 
 /-- `merkleP_sinkAdmissibleOnce` with the arguments of `transform` that the steps read (`aT`'s size, layer, width and
 sink) given by equations. An instance then needs no unfolding of `aT` in the types of the steps. -/
-theorem admissibleOnce_args [Kraken.Labels] {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs} {hN hs hw : Nat}
+theorem admissibleOnce_args [Kraken.Labels] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs} {hN hs hw : Nat}
     {sink : Sink} {first0 wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)}
     (eN : aT.N = hN) (eS : aT.start = hs) (eW : aT.numNtts = hw) (eK : aT.sink = sink)
@@ -63,7 +63,7 @@ theorem admissibleOnce_args [Kraken.Labels] {Bad Ro : BitVec 64 → Prop} {T : N
     (hNN : N = 2 ^ cx.sh.h) (hkT : aT.blockLog T = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
     (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hwd : wt ∣ first0) {exe : Executable} {rt : Runtime}
     {Ss : Nat} {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} (hLa : ∀ d, AlignedWords (L d))
-    (hreal : SinkStepsRealizedOnce Bad Ro exe rt Ss sink (merkleJob p base units uptr N cut lh tabs Arena Free
+    (hreal : SinkStepsRealizedOnceTo Stp Bad Ro exe rt Ss sink (merkleJob p base units uptr N cut lh tabs Arena Free
       (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H T wt
       aT.firstRow cx.sh.b (blockRows hN hs hw cx.sh.b aT.lane) L W
       (fun c ↦ (runLabels cx p base uptr N cut Arena (fun _ ↦ a) first0 c).map (RunStep.fn p)) runL0
@@ -71,7 +71,7 @@ theorem admissibleOnce_args [Kraken.Labels] {Bad Ro : BitVec 64 → Prop} {T : N
         (MerklePreP cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b
           (blockRows hN hs hw cx.sh.b aT.lane))
       (MerkleSame p Arena Free)) :
-    SinkAdmissibleOnce Bad Ro exe rt Ss T aT (merkleJob p base units uptr N cut lh tabs Arena Free
+    SinkAdmissibleOnceTo Stp Bad Ro exe rt Ss T aT (merkleJob p base units uptr N cut lh tabs Arena Free
       (merkleEff cx p base uptr N cut Arena a) (MerklePreP cx p base uptr N cut Arena Free wt blk)) J H := by
   subst eN eS eW eK
   exact merkleP_sinkAdmissibleOnce hL hF hfa hNN hkT hfirst hwt hw0 hwd hLa hreal
@@ -79,7 +79,7 @@ theorem admissibleOnce_args [Kraken.Labels] {Bad Ro : BitVec 64 → Prop} {T : N
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64}
 
 /-- **The published job's calls on the window `w` are admissible off `Bad`**, from the sink's code there. -/
@@ -87,8 +87,8 @@ theorem runWinAdmissible {Bad : BitVec 64 → Prop} (h : CommitPre rt S σ0 T po
     (hS : 8 ≤ S) {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) {w : Nat}
-    (hSR : WinRealizedOnce Bad rt Ss σ0 T sc lanes m0 msg cx pin a w) :
-    SinkAdmissibleOnce Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg pin.b w pin.buf)
+    (hSR : WinRealizedOnceTo Stp Bad rt Ss σ0 T sc lanes m0 msg cx pin a w) :
+    SinkAdmissibleOnceTo Stp Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg pin.b w pin.buf)
       (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin) := by
   have hL := layout_of_pin h hS hps
   have hF : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q →

@@ -314,12 +314,13 @@ theorem XaddCall.arrive [Host] {kq Sc S0 : Nat} {m0 : MachineData} {st : Builder
 /-! ## The run -/
 
 section
-variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 : MachineData} {ka kq : Nat}
 
 /-- **From the claimed flag to `complete`'s first `lock xadd`, confined**, for a call of `absorb` entered at `m0`:
-each step within `Rd` and `Wr`, which hold `segRdN` and `segWrN`, the machine gets from `cXs` at `s0` to a stop, to
+each step within `Rd` and `Wr`, which hold `segRdN` and `segWrN`, and the block's flag clear before (`hclr`), the machine
+gets from `cXs` at `s0` to
 `absorb`'s epilogue after `complete` returned (the block's group was the whole level of the cut), or to the `lock
 xadd`. There:
 
@@ -346,11 +347,11 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
       (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
-        (rtRel σ0.own)) :
+        (rtRel σ0.own)) (hclr : done (g 27).toNat = false) :
     let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ Stp s ∨
       (((Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
           ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
             RepMem np uptr N cut d0 c.m0.dmem (Absorb.hashedSt st first xs)) ∧
@@ -365,7 +366,7 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     (fun q hq ↦ hRd q (.inr (.inr (Absorb.leadRd_block hq)))) (fun q hq ↦ hWr q (.inl hq)) hs))).bindR
     fun s ⟨hs, hso⟩ ↦ ?_
   rcases hs with hs | ⟨g1, hA1⟩
-  · exact .done _ (.inl hs.1)
+  · exact absurd (hclr.symm.trans hs.2) (by decide)
   obtain ⟨-, -, -, hsh, hbk, ⟨_, ⟨f, nf⟩, -, -, hol, -, hfl, -⟩, hkx⟩ := hA1.p
   -- the memory at `s0`, from the facts at `cS`: the steps between write only the stack
   have hx : ∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦
@@ -486,7 +487,7 @@ theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
       (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
-        (rtRel σ0.own)) :
+        (rtRel σ0.own)) (hclr : done (g 27).toNat = false) :
     let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)
@@ -494,7 +495,7 @@ theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
     let F := first >>> st.cut
     let L := st.cut + Builder.climbHeight 4 n
     let r := runAbsorb keccakF1600 2 (.node 64 st.cut F n) (Absorb.hashedSt st first xs)
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ Stp s ∨
       ((∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q) ∧
         (∀ q, HeapAt (merkleHeap (reg m0 .rdi)) s0.data.dmem q → ¬ scratchRet m0 S q) ∧
         ((Ret s ∧ r.2 = .done ∧ RepMem np uptr N cut d0 s.data.dmem r.1 ∧
@@ -507,9 +508,9 @@ theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
                 s'.data.dmem.get? q = s0.data.dmem.get? q))) s0 := by
   intro Ret n F L r
   obtain ⟨-, ⟨_, hN2, -⟩, -⟩ := Absorb.apre_b h
-  refine Eventually.monoR (cXs_to_xaddN (Nd := blockSet st np first xs) hpa hpq hfix h hC hS hbl hleaf hSl hSc hb hHM hS0
+  refine Eventually.monoR (cXs_to_xaddN (Stp := Stp) (Nd := blockSet st np first xs) hpa hpq hfix h hC hS hbl hleaf hSl hSc hb hHM hS0
     (fun _ hq ↦ hq) (fun q hq ↦ hRd q (Or.imp_left (Or.imp_right (hNd q)) hq))
-    (fun q hq ↦ hWr q (Or.imp_right (hNd q) hq)) hrep huptr hA)
+    (fun q hq ↦ hWr q (Or.imp_right (hNd q) hq)) hrep huptr hA hclr)
     fun s hs ↦ ?_
   rcases hs with hs | ⟨⟨⟨g', hr⟩, hwh⟩ | ⟨c, hx, hr⟩, hso, hxn, hh, -⟩
   · exact .inl hs

@@ -45,7 +45,7 @@ buffer. -/
 theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {st : MachineState}
     (hp : Placed C k) (hcf : Conf tr Rd Wr 16 S cs.length out m0) (hS : frame 16 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : AtPast k S ws cs n slots start out m0 st) :
     Eventually tr
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ FoldStop cs n slots start st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨hI, hpc⟩ := h
   have hpre' := hI.pre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -128,13 +128,10 @@ theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
     · exact (rfl : (Host.addrOf (k + 162)).toBitVec = _)) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP16 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP17 (by simp [stopEntries]) (by decide) hBN hpc1
-      ((rsp_ptr8 hm1 wT_stops.2).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+  obtain ⟨hN, h24⟩ := foldAsserts (env := env) (r := 1) rfl (fun i hi ↦ hdat _ (hd1 i hi)) hbf
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact absurd (hN.symm.trans hc.1) Bool.noConfusion
+  · exact absurd (h24.symm.trans hc.1) Bool.noConfusion
   obtain ⟨hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr152, hwr, hkeep2⟩ := wT_memset
   have hrspB : rspOf st1.data = base m0 := by
     show reg st1.data .rsp = _
@@ -321,9 +318,9 @@ theorem head16
     (hp : Placed C k) (hS : frame 16 + S' ≤ S) (hset : MemsetR tr Rd Wr S') :
     HeadSpec tr Rd Wr 16 k S := by
   intro ws cs n slots start out m0 hcf hpre
-  have hpost : ∀ st, (AtStop st ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st) →
+  have hpost : ∀ st, (FoldStop cs n slots start st ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st) →
       Eventually tr (fun st ↦
-        (∃ nib, ColsAt 16 k S ws cs n slots start out nib m0 st) ∨ AtStop st) st := by
+        (∃ nib, ColsAt 16 k S ws cs n slots start out nib m0 st) ∨ FoldStop cs n slots start st) st := by
     rintro st (hs | ⟨nib, hM⟩)
     · exact .done _ (.inr hs)
     · exact (stepC hp hcf hS hM).monoR fun _ h ↦ .inl ⟨nib, h⟩

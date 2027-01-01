@@ -74,7 +74,7 @@ theorem sinkStepsRealized_model [Kraken.Labels] {exe : Executable} {rt : Runtime
 off `Bad`, the initializer's call split: the second branch of `SinkAdmissible` at `transform`'s arguments `a` (the block
 log of `a` and `T`, the rows of the lane), with `SinkStepsRealizedOnce Bad` in place of `SinkStepsRealized`. `W` are the
 `Once` words. What the sink writes of the job's bytes is off `Ro`. -/
-def SinkAdmissibleOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
+def SinkAdmissibleOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
     (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   let k := a.blockLog T
   let blk := blockRows a.N a.start a.numNtts k a.lane
@@ -84,7 +84,10 @@ def SinkAdmissibleOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Exec
     (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop),
     Linearizable Pre j.Same steps l0 (claimEff (a.blockEff j k)) T ∧
     ReadySteps Pre j.Inv l0 (a.claimReady j k) steps n ∧ (∀ d, AlignedWords (L d)) ∧
-    SinkStepsRealizedOnce Bad Ro exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
+    SinkStepsRealizedOnceTo StpS Bad Ro exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
+
+/-- `SinkAdmissibleOnceTo` with each stop entry as a stop. -/
+abbrev SinkAdmissibleOnce [Kraken.Labels] := SinkAdmissibleOnceTo AtStop
 
 /-- **The read-only bytes that the code of `transform`'s dispatches reads**: with two threads or more the words that a
 worker's start only reads (`ThreadRo`), and the `call` slots of `transform`'s vtables. -/
@@ -178,7 +181,7 @@ nothing of the sink's code. About the real `Ss` the proof gets three things:
 - the sink's code between the threads, `SinkAdmissibleOnce` at `Ss`.
 
 No clause bounds `Ss` against `S`, here or in `TransformPre`. That bound is a premise of the proof of the contract. -/
-def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
+def TransformPreOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
     (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   (∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q) ∧
@@ -191,8 +194,11 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
     DispatchOff S σ T pool wp sc m ∧ JobOff S σ T pool wp cell sc a j J H m ∧
     InTaskOff (sc.tbs 0 + addrOf inTaskDtpoffLabel) a j J H m ∧
     (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
-    SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H ∧
+    SinkAdmissibleOnceTo StpS Bad (dispatchRo T) exe rt Ss T a j J H ∧
     CallerMem S σ T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) m
+
+/-- `TransformPreOnceTo` with each stop entry as a stop. -/
+abbrev TransformPreOnce [Kraken.Labels] := TransformPreOnceTo AtStop
 
 /-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`, and
 the hole left alone at the return. `Bad` must be inside the hole for it, as the pool keeps the claims' stacks off the

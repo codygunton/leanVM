@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64 (RtAt)
 open ProverAsm.Commit.X64 (unm_of_kept)
-open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 ult64 envAt_vars')
+open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 sub64 and64 ult64 eq64 envAt_vars')
 open ProverAsm.Field.Lanes (lw0 lw1 lw2)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
@@ -140,11 +140,12 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm.2 _ (by omega)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hd _ (by omega)
 
-/-- **The slot taken**: a panic, or the chunks' loop head at the claim's first chunk. -/
+/-- **The slot taken**: the chunks' loop head at the claim's first chunk. The slot's bounds check does not fail, as the claim's worker is one of
+the pool's. -/
 theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩ := hA.p
   have hc : Std0 post = true := by decide +kernel
@@ -160,18 +161,39 @@ theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
       m0.dmem.get? (P.slot c.worker + BitVec.ofNat 64 j) := fun j hj =>
     mine_kept_f hpre hS hA hc hb (by decide +kernel)
       (((regs0_cases (i := 9) hpre (by decide) rfl).resolve_left (by omega)).2.2 j hj)
+  have hw : ∀ {i : Nat} {b : BitVec 64} {n off v : Nat}, 0 < i → i < 9 → (regs0 m0 P c)[i]? = some (b, n) →
+      off + 8 ≤ n → WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v → E0.load i off 8 = BitVec.ofNat 64 v :=
+    fun hi0 hi hbi hoff hwd => region_word hpre hS hc h17 h5 h18 hb hkr hi0 hi hbi hoff hwd
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- the worker's slot is one of the view's `T`
+    have hT := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    have hTN := slots_lt hpre
+    obtain ⟨-, -, -, hv8, hv16, -⟩ := hpre.2.2.2.2.2.2.1
+    have l8 : E0.load 3 8 8 = BitVec.ofNat 64 1 := hw (i := 3) (by decide) (by decide) rfl (by decide) hv8
+    have l16 : E0.load 3 16 8 = BitVec.ofNat 64 P.T := hw (i := 3) (off := 16) (by decide) (by decide) rfl (by decide) hv16
+    have l0 : E0.load 8 0 8 = BitVec.ofNat 64 c.worker := hw (i := 8) (off := 0) (by decide) (by decide) rfl (by decide)
+      (by simpa using hpre.2.2.2.2.2.1)
+    have h1 := hcd.1
+    rw [← hE0] at h1
+    simp only [SBool.eval, Sym.eval, ult64, sub64, mul64, and64, eq64, l0, l8, l16] at h1
+    have hd : (BitVec.ofNat 64 P.T - BitVec.ofNat 64 c.worker * BitVec.ofNat 64 1).toNat = P.T - c.worker := by
+      unfold slotBytes at hTN
+      rw [← BitVec.ofNat_mul, Nat.mul_one, BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (show P.T < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show c.worker < 2 ^ 64 by omega)]
+      omega
+    have h0 := congrArg BitVec.toNat (of_decide_eq_true h1)
+    split at h0
+    · exact absurd h0 (by decide)
+    · rw [hd] at h0
+      simp at h0
+      omega
   · -- an empty claim: not reached
     have h1 := hcd.1
     simp only [SBool.eval, Sym.eval, ult64, envAt_vars'] at h1
     simp only [Bool.not_eq_true', decide_eq_false_iff_not, h4, h3] at h1
     omega
   · -- the claim's first chunk
-    have hw : ∀ {i : Nat} {b : BitVec 64} {n off v : Nat}, 0 < i → i < 9 → (regs0 m0 P c)[i]? = some (b, n) →
-        off + 8 ≤ n → WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v → E0.load i off 8 = BitVec.ofNat 64 v :=
-      fun hi0 hi hbi hoff hwd => region_word hpre hS hc h17 h5 h18 hb hkr hi0 hi hbi hoff hwd
     obtain ⟨-, -, hv0, hv8, -, -, hmc0, hmc8, -, hpv16, -⟩ := hpre.2.2.2.2.2.2.1
     have gO : ∀ j, (σC.lookup j).isNone → gOf σC E0 j = g j := fun j hj => by
       show ((σC.lookup j).getD (.var j)).eval E0 = _
@@ -191,12 +213,12 @@ theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
       Env.base_eq (n := n) (show (oh.regions (gOf σC E0))[i]? = _ by
         rw [regions_eq (by decide +kernel) ((gO 17 rfl).trans h17) ((gO 5 rfl).trans h5)
           ((gO 18 rfl).trans h18) hb' hi, h])
-    refine .done _ (.inr ⟨_, hA.next (B := oh) hm hpc (σ := σC) (p := 10) (lim := [(0, 0, 112), (9, 0, 8)])
+    refine .done _ ⟨_, hA.next (B := oh) hm hpc (σ := σC) (p := 10) (lim := [(0, 0, 112), (9, 0, 8)])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim) ⟨⟨hm.df.trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := [(0, 0, 112), (9, 0, 8)]) (by decide +kernel)
           (by decide) hrt, hlive⟩, hb'⟩, c.start, ⟨le_refl _, hlt, ?_, ?_, ?_, ?_, ?_, e39, ?_, ?_, e42,
-          ?_, ?_⟩, ?_⟩⟩)
+          ?_, ?_⟩, ?_⟩⟩
     · -- the frame's pointers
       simp only [oh, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
