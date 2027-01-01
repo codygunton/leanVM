@@ -1,3 +1,4 @@
+import ProverAsm.Witness.ThreeThreads
 import ProverX64V3Clmul.Execute.ExecOnce.KeptLate
 import ProverAsm.Heavy
 
@@ -8,7 +9,7 @@ The state between two calls is `KeptState` (`Execute/ExecOnce/LaterCall.lean`): 
 
 - `readyAfterReturnLate`: the pool's threads keep it (`KeptState.late_names`);
 - `nextWarmEntryAfterLate`: after steps of the caller and of the pool's threads, in any order, the next call is legal (`KeptState.laterCalls_between`);
-- `joinedAndPending`: a state with three threads that has the premises, one worker started and one not. **Open.**
+- `joinedAndPending`: a state with three threads that has the premises, one worker started and one not (`Witness/ThreeThreads.lean`).
 
 **Where a return has the state.** `prove_return_kept` (`ExecOnce/PublicationEnds.lean`): from any return of `cpu::prove`, with a proof or with an error, Prove returns with it (`LateKept`). **Open**: that
 `cpu::prove` itself returns with a proof and with its part (`CpuSharedRet`). `RetainedFromOf.kept` (`ExecOnce/KeptAt.lean`) has the state up to directive 2658 of `prove_execution`; what follows is the commitment
@@ -70,9 +71,7 @@ theorem nextWarmEntryAfterLate_holds [Host] (b b' : ProverX64V3Clmul.Shim.Ctx) (
   exact L b' x' R' hrt (K.here r) hp C (hobj t' K)
 
 /-- **Three threads: worker 1 has started, worker 2 has not, and it starts between the calls.** A state with the premises of `readyAfterReturnLate` and a late step that changes worker
-2's `Once` word from INCOMPLETE to COMPLETE. It shows only that the premises hold together. It says nothing of a real run.
-
-**Open**: no proof yet. -/
+2's `Once` word from INCOMPLETE to COMPLETE. It shows only that the premises hold together. It says nothing of a real run. -/
 def joinedAndPending : Prop :=
   ∃ (_ : Host) (rt : Runtime) (σ σ' : RtState) (tb pool wp : BitVec 64) (off : Nat) (sc : Scratches)
     (M : BitVec 64 → Prop) (t : Option GPowHdr) (mr m : MachineData),
@@ -82,7 +81,12 @@ def joinedAndPending : Prop :=
     WordAt mr.dmem (onceAddr wp 1) 4 0 ∧ WordAt mr.dmem (onceAddr wp 2) 4 3 ∧
     Late rt 3 wp sc.tbs σ mr.dmem σ' m.dmem ∧ WordAt m.dmem (onceAddr wp 2) 4 0
 
+theorem joinedAndPending_holds : joinedAndPending := by
+  obtain ⟨h, rt, σ, σ', tb, pool, wp, off, sc, M, mr, m, K⟩ := ProverAsm.Witness.ThreeThreads.three_witness
+  exact ⟨h, rt, σ, σ', tb, pool, wp, off, sc, M, none, mr, m, K⟩
+
 #guard_axioms readyAfterReturnLate_holds
 #guard_axioms nextWarmEntryAfterLate_holds
+#guard_axioms joinedAndPending_holds
 
 end Deployment.C12.Target
