@@ -279,7 +279,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **The generation's loads of the loop with their registers** (63, 191, 207): a step within equality on the view
 to the next place, memory as it was, R12 the generation on the view, R13 kept. -/
 theorem genJ_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hlib : LibOffProg lib) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
     {tb : BitVec 64} {F : BitVec 64 → Prop} {j : Nat} (hj : j ∈ [63, 191, 207]) {st : MachineState}
     {d : DataMem} (hw : WReg k sp p j st) (hmG : Mapped d (p + BitVec.ofNat 64 0) 8) :
     StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) (view st d)
@@ -301,10 +301,7 @@ theorem genJ_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
   have hl : ∀ {S' : Sym.SState}, DrainWalk.oneStep Closure0Closure1Closure12.code j (tWordRo 0) S' = true →
       ¬ lib (view st d).pc := fun h hl ↦ by
     rw [hpc] at hl
-    obtain ⟨dd, hd, hz⟩ := DrainWalk.oneStep_placed hp h
-    obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
-    have h2 := h1.symm.trans (hlib _ hl)
-    simp at h2
+    exact hlib _ k j hp (DrainWalk.oneStep_lt h) hl
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
   rcases hj with rfl | rfl | rfl
   · refine load_stepAt (hl ok63R) ?_ (hpc ▸ word_nowr hp (by decide) (by decide) ok63R hb hnw hmG) fun _ h ↦ h.2.1
@@ -318,7 +315,7 @@ theorem genJ_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
 
 /-- **The entry word's load with the registers** (195): R12 and R13 kept. -/
 theorem entryJ_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hlib : LibOffProg lib) {sp p : BitVec 64} (hnw : NoWrap p poolBytes)
     {tb : BitVec 64} {F : BitVec 64 → Prop} {st : MachineState}
     {d : DataMem} (hw : WReg k sp p 195 st) (hmE : Mapped d (p + BitVec.ofNat 64 256) 8) :
     StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) (view st d)
@@ -330,10 +327,7 @@ theorem entryJ_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
   have hb : reg (view st d).data .r14 = p := hw.2.2
   have hl : ¬ lib (view st d).pc := fun hl ↦ by
     rw [hpc] at hl
-    obtain ⟨dd, hd, hz⟩ := DrainWalk.oneStep_placed hp ok195R
-    obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
-    have h2 := h1.symm.trans (hlib _ hl)
-    simp at h2
+    exact hlib _ k 195 hp (DrainWalk.oneStep_lt ok195R) hl
   refine load_stepAt hl ?_ (hpc ▸ word_nowr hp (by decide) (by decide) ok195R hb hnw hmE) fun _ h ↦ h.2.1
   rw [hpc]
   exact Kraken.Effects.AllAcc.post (fun st' ⟨h1, h2, h3, _, h5⟩ ↦
@@ -396,7 +390,7 @@ inductive JPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 g : BitV
       n ≤ m → (r.s n).thr i = some t₀ → t₀.mode = .run →
       AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) → (d = true → reg t₀.st.data .r12 = g) →
       JoinedH r p i n → BufIn r i n (InRange (wframe sp) 80) → Lift.Quiet r i (WordByte p) n m →
-      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') →
+      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
       WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i) →
       FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i) →
       JPos k r p sp cura q56 g i a m (drank d)
@@ -423,7 +417,7 @@ theorem gen_not_wframe {sp p : BitVec 64} (ha : Apart (wframe sp) 80 p poolBytes
 section
 variable {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 g : BitVec 64} {T i a : Nat}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+  (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hnw : NoWrap p poolBytes) (W : WorkerHyp k r p sp cura q56 T i)
 
 include hlib hnw W in
@@ -497,11 +491,11 @@ theorem ready_drainJ (hlw : WordsOff r p i) {m n : Nat} {d : Bool} {t₀ : Thr M
     (hd : AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)))
     (h12 : d = true → reg t₀.st.data .r12 = g) (hjn : JoinedH r p i n)
     (hbn : BufIn r i n (InRange (wframe sp) 80)) (hq : Lift.Quiet r i (WordByte p) n m)
-    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n')
+    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n')
     (hR₀ : WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i))
     (hW : FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i)) :
     ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a m ph ∧ drank d ≤ ph := by
-  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data m
+  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop m
   · obtain ⟨t, ht, hr, ⟨hpc, hrsp, hcs, hdf⟩ | hst⟩ := hE
     · have hJ := joinedH_stays hlw hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
       rw [Nat.add_sub_cancel' hnm] at hJ
@@ -784,7 +778,7 @@ end
 invariant held up to the third. -/
 theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T i : Nat} {sp cura q56 : BitVec 64}
@@ -808,7 +802,8 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
       have := hst (l - (a + 1)) (by omega)
       rw [show a + 1 + (l - (a + 1)) = l by omega] at this
       rw [this]
-  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all hl201 hl205 hmapE hmapX hi hT hpool (a + 1) (by omega)
+  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all (fun _ _ _ _ ↦ .inr trivial) hl201 hl205 hmapE hmapX hi hT
+    hpool (a + 1) (by omega)
   obtain ⟨ph₀, h0⟩ := jpos_of_wpos (g := BitVec.ofNat 64 (wordsAt (r.s (a + 1)).mem p).gen) (a := a) hw (.inl ha)
   obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0
     (c - (a + 1)) (by omega)
@@ -854,7 +849,7 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
-  (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+  (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
   {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
   (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
