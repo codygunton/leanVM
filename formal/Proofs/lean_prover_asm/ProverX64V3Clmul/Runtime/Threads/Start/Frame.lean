@@ -1,0 +1,145 @@
+module
+
+public import ProverAsm.Runtime.X64.Drain.Steps
+public import Elf.X64.Sym.WalkAcc
+public import ProverAsm.Runtime.X64.Hrk.Kit
+
+/-!
+# A walk on one frame (threads, a thread's start)
+
+The start's functions are walked between their cuts with one region, their frame: the `n` bytes at `b`. Such a walk
+is a run whose every step reads and writes only the frame (`FAcc b n`), so each of its steps is a step of the thread
+model whatever the other threads write elsewhere (`Start/Lift.lean`'s `frame_stepAt`). `fwalk` runs a walk of any
+function from a state the thread matches; at each leaf the frame is still mapped (`leaf_mapped`) and a register the
+leaf gives as a place of the frame is that address (`leaf_ptr`).
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
+open ProverAsm.Runtime.LibcWitness (inRange_ofNat)
+
+@[expose] public section
+
+/-- A step that reads and writes only the frame, the `n` bytes at `b`. -/
+abbrev FAcc [Host] (b : BitVec 64) (n : Nat) : MachineState → (MachineState → Prop) → Prop :=
+  step1Acc (InRange b n) (InRange b n) Host.exe
+
+/-- A frame walk's environment: the frame alone. -/
+abbrev envF (b : BitVec 64) (n : Nat) (u : MachineData) (ret : BitVec 64) : Env :=
+  Env.ofMachine u [(b, n)] (fun _ ↦ 0) ret
+
+/-- The callee-saved registers RBX and R12 to R15 of `st` are those of `u`. -/
+def Saved (u st : MachineData) : Prop :=
+  reg st .rbx = reg u .rbx ∧ reg st .r12 = reg u .r12 ∧ reg st .r13 = reg u .r13 ∧ reg st .r14 = reg u .r14 ∧
+    reg st .r15 = reg u .r15
+
+end
+
+public section
+
+section
+variable [Host] {b : BitVec 64} {n : Nat}
+
+omit [Host] in
+theorem envF_wf {u : MachineData} (hf : Mapped u.dmem b n) (hnw : b.toNat + n ≤ 2 ^ 64) (ret : BitVec 64) :
+    (envF b n u ret).WF :=
+  Env.wf_of ⟨⟨hf, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
+
+omit [Host] in
+theorem envF_in {u : MachineData} {ret : BitVec 64} (hn : n ≤ 2 ^ 64) :
+    ∀ (r : Nat) (b' : BitVec 64) (n' : Nat), (envF b n u ret).regions[r]? = some (b', n') → ∀ i < n',
+      InRange b n (b' + BitVec.ofNat 64 i) := by
+  intro r b' n' hb i hi
+  match r, hb with
+  | 0, hb => cases hb; exact inRange_ofNat hi hn
+  | _ + 1, hb => simp at hb
+
+/-- **A walk on one frame**, of the function `code` placed at `k`, from its place `i` and a start state `S0` that the
+thread matches. -/
+theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
+    {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
+    (hm : Match (envF b n u.data ret) S0 u.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv)
+    {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv) :
+    Eventually (FAcc b n) Q u :=
+  have hn : n ≤ 2 ^ 64 := by omega
+  walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
+
+/-- At a leaf the frame is still mapped. -/
+theorem leaf_mapped (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineData} (hf : Mapped u.dmem b n) {ret : BitVec 64}
+    {S : SState} {st : MachineData} (hs : Match (envF b n u ret) S st) : Mapped st.dmem b n :=
+  fun i hi ↦ hs.kept_ro (envF_wf hf hnw ret).toWFRo _ (hf i hi)
+
+/-- A register that a state gives as the frame's place `o` holds `b + o`. -/
+theorem leaf_ptr {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {r : Reg64} {o : Nat} (h : S.reg r = some (.ptr 0 (o : Int))) :
+    reg st r = b + BitVec.ofNat 64 o :=
+  (hs.regs r _ h).trans (by show b + BitVec.ofInt 64 (o : Int) = _; rw [BitVec.ofInt_natCast])
+
+/-- A leaf that keeps the callee-saved registers. -/
+theorem leaf_saved {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) (h1 : S.reg .rbx = some (.reg .rbx)) (h2 : S.reg .r12 = some (.reg .r12))
+    (h3 : S.reg .r13 = some (.reg .r13)) (h4 : S.reg .r14 = some (.reg .r14)) (h5 : S.reg .r15 = some (.reg .r15)) :
+    Saved u st :=
+  ⟨hs.regs .rbx _ h1, hs.regs .r12 _ h2, hs.regs .r13 _ h3, hs.regs .r14 _ h4, hs.regs .r15 _ h5⟩
+
+/-- A 16-byte alignment fact at the frame's place `o` holds where `b + o` is a multiple of 16. -/
+theorem align_ok {u : MachineData} {ret : BitVec 64} {o : Nat} (h16 : (b.toNat + o) % 16 = 0) :
+    ((alignFactAt 0 o 16).1.eval (envF b n u ret)).toNat < (alignFactAt 0 o 16).2 := by
+  show (BinOp.apply .and .W64 (b + BitVec.ofInt 64 (o : Int)) (BitVec.ofNat 64 15)).toNat < 1
+  rw [BitVec.ofInt_natCast]
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [show (15 % 2 ^ 64 : Nat) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+/-! The branch conditions of the leaves, on the walk's start. -/
+
+theorem not_eval {E : Env} (b : SBool) : (SBool.not b).eval E = !b.eval E := rfl
+
+theorem zero64_eval {u : MachineData} {ret : BitVec 64} (r : Reg64) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 (.reg r) (.reg r)) (.lit 0)).eval (envF b n u ret) =
+      decide (reg u r = 0) := by
+  simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, envF, Env.ofMachine, NativeRustcX64.reg, low, ext,
+    Bool.beq_eq_decide_eq]
+
+theorem zero32_eval {u : MachineData} {ret : BitVec 64} (r : Reg64) :
+    (SBool.cmp .eq .W32 (.bin .and .W32 (.reg r) (.reg r)) (.lit 0)).eval (envF b n u ret) =
+      decide ((reg u r).setWidth 32 = 0) := by
+  simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, envF, Env.ofMachine, NativeRustcX64.reg, low, ext,
+    Bool.beq_eq_decide_eq]
+
+/-- A 32-bit zero test of any value: its low 32 bits are `0`. -/
+theorem zero32s_eval {E : Env} (s : Sym) :
+    (SBool.cmp .eq .W32 (.bin .and .W32 s s) (.lit 0)).eval E = decide ((s.eval E).setWidth 32 = 0) := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext]
+  simp [Bool.beq_eq_decide_eq]
+
+theorem eq64_eval {u : MachineData} {ret : BitVec 64} (r r' : Reg64) :
+    (SBool.cmp .eq .W64 (.reg r) (.reg r')).eval (envF b n u ret) = decide (reg u r = reg u r') := by
+  simp [SBool.eval, Sym.eval, CmpOp.apply, envF, Env.ofMachine, NativeRustcX64.reg, low, Bool.beq_eq_decide_eq]
+
+theorem dec64_eval {u : MachineData} {ret : BitVec 64} (r : Reg64) :
+    (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg r) (.lit 1)) (.lit 0)).eval (envF b n u ret) =
+      decide (reg u r - 1#64 = 0) := by
+  simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, envF, Env.ofMachine, NativeRustcX64.reg, low, ext,
+    Bool.beq_eq_decide_eq]
+
+/-- A load of the frame's `m` bytes at its place `off` is their word at the start. -/
+theorem load_frame {u : MachineData} {ret : BitVec 64} (hf : Mapped u.dmem b n) {off m : Nat} (h : off + m ≤ n) :
+    (Sym.load 0 off m).eval (envF b n u ret) = BitVec.ofNat 64 (wordOf u.dmem (b + BitVec.ofNat 64 off) m) :=
+  Hrk.load_eval rfl ⟨fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hf (off + i) (by omega), rfl⟩
+
+/-- A register that a state gives as the register `r'` at the start holds its value there. -/
+theorem leaf_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {r r' : Reg64} (h : S.reg r = some (.reg r')) : reg st r = reg u r' :=
+  hs.regs r _ h
+
+end
+
+end
+
+end ProverAsm.Threads.Start

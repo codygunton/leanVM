@@ -152,7 +152,7 @@ theorem Since.byte (hb : RowsByte S σ0 T pool wp sc m0 q) :
 
 /-- **The memory that a dispatch reads, at the site**, where nobody has written what a worker's start only reads. -/
 theorem Since.shared (hro : 2 ≤ T → ∀ q, ThreadRo q → d.get? q = m0.dmem.get? q) :
-    SharedApart σ S pool wp T cell { sc with lines := ls } [] { m0 with dmem := d } := by
+    SharedApart σ S pool wp T cell { sc with lines := ls } [] { m0 with dmem := d } [] := by
   have hmap := fun q hq => reads_mapped (q := q) hpre hq
   have hthr := hs.disp.2.2.2.2.2.2.2
   obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsh⟩ := hpre

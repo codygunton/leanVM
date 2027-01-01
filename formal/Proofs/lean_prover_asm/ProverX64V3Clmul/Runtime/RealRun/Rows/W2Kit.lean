@@ -114,8 +114,25 @@ def libStackW2 : Nat := 2048
 
 def dfK (e k : String) : Premise := atStop e k dfB fun _ ↦ "df is set"
 
+/-- `CallRule m`. -/
+def callRuleK (e k : String) : Premise := atStop e k callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}"
+
 def rspK (e k : String) (r : Nat) : Premise :=
   atStop e k (fun s ↦ decide ((s.reg .rsp).toNat % 16 = r)) fun s ↦ s!"rsp {s.reg .rsp}"
+
+/-- The mappings of the C library's file (`libc.so.6`), where the fixed bytes that `memcpy`, `memmove` and `memset` read are. -/
+def libcRegions (s : Stop) : List (Nat × Nat) :=
+  (s.regions.filter fun r ↦ decide (1 < (r.name.splitOn "libc.so").length)).map fun r ↦ (r.base, r.size)
+
+/-- The part of `DataRule rt W m` that is not yet in its text (`Runtime.DataOk`): no byte of `W`, the ranges `ws`, is in a
+mapping of the C library's file. That the bytes there are the file's is not read. -/
+def libcApartK (e : String) (ws : Stop → List (BitVec 64 × Nat)) : Premise :=
+  { name := "+ DataRule's fixed bytes (Runtime.DataOk, not yet in its text): W is apart from the C library's mappings", stops := [e]
+    check := fun c ↦ c.at e fun s ↦
+      let ls := libcRegions s
+      let t := s!"W {(ws s).map fun (a, n) ↦ (a.toNat, n)}, libc.so mappings {ls}"
+      if ls.isEmpty then (.notChecked "the record names no mapping of libc.so", "")
+      else (verdictOf ((ws s).all fun (a, n) ↦ ls.all fun (b, m) ↦ decide (a.toNat + n ≤ b ∨ b + m ≤ a.toNat)) t, "") }
 
 /-- `RtPre rt S σ m` but the runtime's invariant, `S := libStackW2 - extra`, `σ` as `Stop.σ`. -/
 def rtPreK (e k : String) (extra : Nat := 0) : Premise :=

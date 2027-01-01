@@ -100,7 +100,7 @@ def FragmentPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     CalleesPre S σ T pool wp tb cell openTables (rs ++ frame ++ sc.regions T) m ∧
     Regions σ m S rs ∧ FramePre frame rs m ∧
     ScratchPre T sc (rs ++ frame ++ Statement.tableRegions (openTables ++ calleeTables)) ∧
-    SharedApart σ S pool wp T cell sc (rs ++ frame) m
+    SharedApart σ S pool wp T cell sc (rs ++ frame) m []  -- ro = []: the frame and the regions the fragment writes, no read-only data
 
 /-! ## A script of sends and samples on the transcript -/
 
@@ -180,7 +180,7 @@ def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     Mapped m.dmem (off (rspOf m) 8) 8 ∧ (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
     Regions σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) ∧
     ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ Statement.tableRegions (recTables ++ calleeTables)) ∧
-    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
+    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m []  -- ro = []: each region is an argument or a block the call writes or owns
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
 any program `P` that accepts along it from the sponge and the trees `cs`. -/
@@ -340,7 +340,7 @@ def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
     (Regions σ m S (loc.regions b point sHat m) ∧
       ∀ r ∈ ringRodata, OffStack m S r.1 r.2 ∧ ∀ r' ∈ loc.regions b point sHat m, Apart r.1 r.2 r'.1 r'.2) ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m [] ∧
     RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ ∀ i < 16, ¬ σ.own (tlsIndex + BitVec.ofNat 64 i)
 
