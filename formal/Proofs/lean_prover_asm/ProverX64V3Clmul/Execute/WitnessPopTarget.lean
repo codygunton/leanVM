@@ -172,7 +172,7 @@ theorem seg_dest_heap {m m' : SegMem GPow} {r : Run} {name : String} {p o n b : 
   · simp only [bind, StateT.bind, Except.bind, liftM, monadLift, MonadLift.monadLift, StateT.lift, pure, Except.pure, hb] at h; cases h
   rcases hr : runAt kk o n with e | c
   · simp only [bind, StateT.bind, Except.bind, liftM, monadLift, MonadLift.monadLift, StateT.lift, pure, Except.pure, hb, hr] at h; cases h
-  simp only [bind, StateT.bind, Except.bind, liftM, monadLift, MonadLift.monadLift, StateT.lift, pure, Except.pure, StateT.pure, hb, hr, Except.ok.injEq, Prod.mk.injEq] at h
+  simp only [bind, StateT.bind, Except.bind, liftM, monadLift, MonadLift.monadLift, StateT.lift, pure, Except.pure, hb, hr, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨hlt, kk, rfl, (runAt_inv hr).1, (runAt_inv hr).2⟩
 
@@ -321,7 +321,7 @@ theorem seg_words [Host] {Q : RunCfg} {k : Nat} {c : SegWalk.HCtx} {r : Run} {sp
        Eventually Q.tr (fun after ↦ Q.Stp after ∨
         (PopAt true heap k c.R (sp + BitVec.ofNat 64 (40 * c.sid)) len before after ∧ PopObservation (sp + BitVec.ofNat 64 (40 * c.sid)) x len before after ∧
          (∃ σ hdr tb, SegWalk.SegHeld σ after.data.dmem c.sa hdr s0 c.pg c.pgt c.ga c.n c.gh tb) ∧ Eventually Q.tr HP after)) before)) st0 :=
-  h.monoR fun before ⟨hB, hN⟩ ↦ .inr ⟨hB.seg, hN.monoR fun after h ↦ h.imp_right fun ⟨hA, hE⟩ ↦
+  h.monoR fun _ ⟨hB, hN⟩ ↦ .inr ⟨hB.seg, hN.monoR fun _ h ↦ h.imp_right fun ⟨hA, hE⟩ ↦
     ⟨⟨hC _ hB.pc, hR _ hA.pc, hB.rsp, hA.rsp, hB.rsi, hB.rdx, hB.rdi⟩, seg_obs hB hA hx, hA.seg, hE.bindR fun _ h ↦ hEnd _ h⟩⟩
 
 theorem segment_cuts [Host] {Q : RunCfg} {T : Nat} (hE : Q.Ok) (hF : Q.Full) (C : SegWalk.HandlerCallees Q Q.rt (T - (SegWalk.Loop.walkFrame + 8)))
