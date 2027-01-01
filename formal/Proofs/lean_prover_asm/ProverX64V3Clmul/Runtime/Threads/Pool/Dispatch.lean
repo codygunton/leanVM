@@ -194,6 +194,22 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (fun m h1 h2 hIS ↦ ⟨(hK j m ⟨hD, h1, by omega⟩ hIS).1, (hK j m ⟨hD, h1, by omega⟩ hIS).2.1⟩)
     (fun m h1 h2 hIS ↦ (hK j m ⟨hD, h1, by omega⟩ hIS).2.2), hF⟩
 
+/-- **A thread's `drain` from a dispatch window, up to every moment before it ends**: `SafeRd` up to the window's
+end `b` (`site_dispatch`) gives `SafeAt` up to every `M` before which `drain` has not ended, as `drain` ends before
+`b` (`hend`: at the window's end, the next opening, every joined worker has exited). The clause of
+`WorkerHyp.drain`. -/
+theorem drain_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} {F : BitVec 64 → Prop}
+    (hsafe : ∀ M, n ≤ M → M ≤ b → SafeRd r i n (F := F) x job J' Wc Rdc M)
+    (hend : ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n') :
+    ∀ M, n ≤ M → (∀ n', n ≤ n' → n' < M → ¬ Ended r i x n') → SafeAt r i n (F := F) x J' M := by
+  intro M h1 h2
+  obtain ⟨n', a1, a2, a3⟩ := hend
+  have hM : M ≤ b := Nat.le_of_not_lt fun h ↦ h2 n' a1 (by omega) a3
+  rcases hsafe M h1 hM with ⟨hr, -⟩ | ⟨n'', b1, b2, b3, b4, -, -, -, b5⟩
+  · exact .inl hr
+  · exact .inr ⟨n'', b1, b2, b3, b4, b5⟩
+
 end
 
 end ProverAsm.Threads.Pool

@@ -64,6 +64,16 @@ def KC (r : Run (arch lib Call Spawn)) (i n : Nat) (x : MachineData) (job : Job)
   KR x job R cell S q ∨ ∃ m₀ v b w, n ≤ m₀ ∧ m₀ < m ∧ XaddAt r i m₀ (ctrAt x) v b ∧ w ≤ v + b ∧
     W (clOf v w wk) q
 
+/-- **Bytes apart from a thread's `KR` and from every claim's are apart from its `KC`**: the premise `hB0` for a
+buffer at `drain`'s entry that names only such bytes (a worker's loop frame). -/
+theorem kc_apart {i n m wk' : Nat} {x : MachineData} {job : Job} {R : BitVec 64 → Prop}
+    {W : Claim → BitVec 64 → Prop} {cell : BitVec 64} {S : Nat} {P : BitVec 64 → Prop}
+    (hK : ∀ q, P q → ¬ KR x job R cell S q) (hW : ∀ c q, P q → ¬ W c q) :
+    ∀ q, KC r i n x job R W cell S wk' m q → ¬ P q := by
+  rintro q (h | ⟨_, _, _, _, _, _, _, _, h⟩) hp
+  · exact hK q hp h
+  · exact hW _ q hp h
+
 /-- **Two threads' `lock xadd`s take disjoint task ranges**, the counter not falling between. -/
 theorem xadd_disjoint {ctr : BitVec 64} {a b : Nat} (hc : CtrUp r ctr a b) {i j m₁ m₂ v₁ b₁ v₂ b₂ : Nat}
     (hij : i ≠ j) (h₁ : XaddAt r i m₁ ctr v₁ b₁) (h₂ : XaddAt r j m₂ ctr v₂ b₂) (ha₁ : a ≤ m₁) (hb₁ : m₁ < b)
