@@ -483,6 +483,16 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - For the accesses: a one-region access walk is `fwalk` with `envF a n` when its region is written, as the count's
     `lock incq` is. A read-only region (the box, `DTORS`, the vtable) needs the env's `roRegions`, as `call68_run` has
     it, so that its write set is empty.
+  - The accesses' leaves (checked with `#eval` on `run … [i+1] i`) are all one step to `i + 1` with no condition:
+    - the box's reads set R15 (8, 36), R14 (58, the closure's data), R12 (59, the vtable) and RDI (62) from its
+      words at 0, 8, 16 and 0;
+    - the `ArcInner`'s set RCX (19, the id at 16), RSI (37, the name at 24) and RAX (40, the length at 32);
+    - `DTORS` (24, 86) sets RDI;
+    - `cur35` and `id85` are stores through RAX, and `tls15` and `tls18` are accesses at RAX plus the `@DTPOFF`.
+  - An access walk has one region, not the frame. So carrying `TAt` across it needs a lemma that the walk's run
+    changes no byte outside its write set, at least that the frame stays mapped. No such lemma is in `Sym/Access.lean`
+    (`AllAcc` says only which bytes are accessed). It can come from `Elf/X64/Frame.lean`'s `step1Acc_sim` with a
+    relation "equal outside `Wr`", or the access walk can take the frame as a second region, as `call68_run` does.
   - The image's words the start reads are now in `StartKept` (`StartImage`, Main's decision): the GOT entries of
     `threadSyms`, the worker closure's vtable (32 bytes), the handle closure's vtable slot, and the `tls_index`es.
     They are read at `vt69`, `call68` and the loop head's GOT loads. The premise is internal and is discharged at the
