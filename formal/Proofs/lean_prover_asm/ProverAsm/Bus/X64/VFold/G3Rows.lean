@@ -118,7 +118,7 @@ theorem rw3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   have hL : CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (g 49) (minV3 g)) (BitVec.ofNat 64 65) =
       decide (v.size - min v.size (64 * (2 * x + 1)) < 65) := by
     rw [hsub, ultN (by omega) (by decide)]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw3 ⟨trivial, rfl, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw3 ⟨trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- more than 64 rows left: never
     have c1 := hc.1
@@ -155,7 +155,7 @@ theorem rf3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   obtain ⟨ht3, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
   obtain ⟨rdi, rdx, rsp, rsi, -⟩ := rp3_regs
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf3 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf3 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc
     (od := 7168) (b := 600) (by decide) (by decide) (by decide) rdi rdx rsp rsi (σ := []) (fun _ _ => rfl) rfl
@@ -181,7 +181,7 @@ theorem pd3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   obtain ⟨v, hd, -, hpad⟩ := hP.rows
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd3) rfl g st.data
   obtain ⟨-, -, -, -, rdi, rdx, rsp, rsi⟩ := rp3_regs
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd3 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd3 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc
     (od := 7168) (b := 600) (by decide) (by decide) (by decide) rdi rdx rsp rsi (σ := []) (fun _ _ => rfl) rfl

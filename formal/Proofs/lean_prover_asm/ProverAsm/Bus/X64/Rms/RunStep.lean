@@ -300,7 +300,7 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   have hpkz : (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (peekV 30 g) (peekV 30 g)) (BitVec.ofNat 64 0)) =
       decide (peekV 30 g = 0#64) := by rw [and64, eq64]; rfl
   obtain ⟨eQ, eN⟩ := rows_loads hI hS hA rfl hB.rows
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i, q116.i, k142.i, f923.i]) (jt := jt) w103
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [r103.i, q116.i, k142.i, f923.i]) (jt := jt) w103
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -452,7 +452,7 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         simp [h, this]
     · have : BitVec.ofNat 64 identity[j].1 ≠ g 102 := fun h' => h (by rw [← h', toNat_ofNat_lt hst])
       simp [h, show ¬identity[j].1 < (g 102).toNat by omega, this]
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i, k142.i, f923.i]) (jt := jt) w116
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [r103.i, k142.i, f923.i]) (jt := jt) w116
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

@@ -80,7 +80,7 @@ theorem entry_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i 
   have hA := entry_at (k := k) (H := Hv inputs dst i m0) hpre (by omega)
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
-  refine At2.walkW hp hA (wIn_of (l := [(17, 56), (5, 288)]) (by decide) fun p h => by
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 288)]) (by decide) fun p h => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl
     · exact wIn_frame (outs := outs inputs dst i m0) hA.fixed (show 48 ≤ S by omega)

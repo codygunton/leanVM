@@ -160,7 +160,7 @@ theorem p2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     Eventually C.tr (fun st => AtCXlt k S inputs dst i m0 X p2 Pp2 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f2 Pf2 st) st := by
   obtain ⟨hagain, hlast⟩ := p2_search hpre hS (at2_fst hA)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (p2_again hpre hS hX hA hm hpc (hagain hc.1))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (p2_last hpre hS hX hA hm hpc (hlast hc.1))), trivial⟩
 

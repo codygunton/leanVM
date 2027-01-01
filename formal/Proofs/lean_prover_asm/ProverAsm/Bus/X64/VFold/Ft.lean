@@ -106,7 +106,7 @@ theorem f_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
     Eventually C.tr (FOut k S inputs dst i m0) st := by
   have hB := hA.p
   have h21 := g21_of hA rfl rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `panic_bounds_check`: the task below the tasks' count, so not reached
     have c := hc.1

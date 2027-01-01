@@ -194,7 +194,7 @@ theorem fl_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       st := by
   obtain ⟨hP, hy⟩ := hA.p
   have h21 := g21_of hA rfl rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFl ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFl ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := fl.envAt k g st.data
   let G := gOf [(33, .var 49)] env
@@ -297,7 +297,7 @@ theorem mq_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hlen : eq.lo.size / 8 < 2 ^ 64 := by
     unfold NoWrap at hnwP; omega
   have hlt : jx < eq.lo.size / 8 := lo8_idx_lt hpre hP.toPh
-  refine At2.walkW hp hT (wr_at hpre.1.2.1 hS hA.fixed hP.toBase) (cuts := cuts) (jt := jumpTargets) wMq ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hT (wr_at hpre.1.2.1 hS hA.fixed hP.toBase) (cuts := cuts) (jt := jumpTargets) wMq ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `panic_bounds_check`: the index in range, so not reached
     have c := hc.1

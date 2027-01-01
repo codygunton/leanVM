@@ -278,7 +278,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     rw [e22]
     exact stage_keep (hm.sameOutside_within hA.wf (writesWithin_of hok)) hz
       (stage_not_limF (k := k) hpre hS (c := e1) rfl hf hB.g22)
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no row: the message part
     obtain ⟨tq', -⟩ := tq_keep (σ := []) (env := env) rfl (by decide) tq sq

@@ -167,7 +167,7 @@ theorem entry_step (hp : Placed code k)
   have hS0 := TaskPre.rsp_sub_toNat hpre.1 (le_refl S)
   have h48 := TaskPre.rsp_sub_toNat hpre.1 (n := 48) (by omega)
   obtain ⟨oa, ob, oc, ov, ox, oi, oe, ha, hb, hc, hv, hx, hi, he, hlm, hln, hlw, hle⟩ := env_objs hpre
-  refine At2.walkW hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl
     · exact wIn_frame (outs := (outs pairs rows identity values r identityPairs eq dst index m0)) hA.fixed (show 48 ≤ S by omega)

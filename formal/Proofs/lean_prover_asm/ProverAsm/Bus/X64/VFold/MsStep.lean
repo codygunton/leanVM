@@ -77,7 +77,7 @@ theorem ms_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     exact hok.1.1.2
   have hb15 : env.regions[15]? = some (g 50, 1536) := rfl
   have h31 := hP.lt
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase [(50, 1536)] (by decide) fun p hp => by
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase [(50, 1536)] (by decide) fun p hp => by
       rw [List.mem_singleton.mp hp]
       show ∀ j < 1536, C.Wr (g 50 + BitVec.ofNat 64 j)
       rw [hP.out]

@@ -361,7 +361,7 @@ theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       identity.length = v := fun v hv h => by
     have := congrArg BitVec.toNat (beq_iff_eq.mp h)
     rwa [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC0 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC0 ⟨trivial, trivial, trivial, trivial⟩ ?_
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (c0.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -461,7 +461,7 @@ theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   rw [endsL_getD hml] at hinv'
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (s3.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS3 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS3 ⟨trivial, trivial, trivial⟩ ?_
   have e30 : (gOf σS3 (s3.envAt k g st.data) 30).toNat = (g 30).toNat - (g 30).toNat / 2 := by
     rw [gOf_lookup (T := szT) rfl, szT_eval]; rfl
   have e29 : (gOf σS3 (s3.envAt k g st.data) 29).toNat = if base < identity[(g 29).toNat + (g 30).toNat / 2].2 then
@@ -532,7 +532,7 @@ theorem s4_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   have hf := fT_eval (env := s4.envAt k g st.data) hE (end_lt hI hlo)
     (by show (g 29).toNat + 1 < 2 ^ 64; omega)
   simp only [show ∀ j, (s4.envAt k g st.data).vars j = g j from fun _ => rfl, g4_base hI hA.fixed] at hf
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS4 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS4 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hok : edgeOk2 σJ5 s4 j5 10 wS4.S0 [(0, 0, 440)] = true := by decide +kernel
   have hkp : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σJ5.lookup j == none) = true := by decide +kernel

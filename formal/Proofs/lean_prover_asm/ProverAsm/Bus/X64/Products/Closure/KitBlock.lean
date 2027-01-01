@@ -179,7 +179,7 @@ theorem bstepG {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed cod
     Eventually W.tr (fun st' => ∃ g', (∀ j < C.low, g' j = g j) ∧
       At2 k m0 fsz Out H B (PBk Q C.Gh R F' S') g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walkW hp hA (wIn_congr (hAr.trans C.c0_rs.symm) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wIn_congr (hAr.trans C.c0_rs.symm) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   have hlow : ∀ j < C.low, gOf (σAt lf.S B fresh) (A'.envAt k g st.data) j = g j := fun j hj =>

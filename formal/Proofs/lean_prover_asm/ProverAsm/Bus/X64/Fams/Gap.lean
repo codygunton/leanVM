@@ -328,7 +328,7 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have tX : (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (g 40) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 4)).toNat =
       8 * (g 40).toNat + 4 := by
     rw [add64, toNat_add_ofNat _ _ (by rw [t54]; omega), t54]
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wSg ⟨trivial, trivial, trivial, rfl, trivial, trivial,
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wSg ⟨trivial, trivial, trivial, rfl, trivial, trivial,
     trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -500,7 +500,7 @@ theorem on_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
       ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
   have e24 : BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 49) = BitVec.ofNat 64 (3072 * index + 24 * (e + 1)) := by
     rw [add64, h49, ← BitVec.ofNat_add, show 24 + (3072 * index + 24 * e) = 3072 * index + 24 * (e + 1) by ring]
-  refine At2.walkW hp hA (wr_at hS hf hB [(52, 24)] (by decide) fun p hp => by
+  refine At2.walkWr hp hA (wr_at hS hf hB [(52, 24)] (by decide) fun p hp => by
     rw [List.mem_singleton.mp hp]
     refine wIn_kind (S := S) hpre.1 (by omega) (kd := .stk 48 3120) rfl (on_new hpre hS hf hB.g22 fa he ?_ 17 (g 52) 24 le_rfl rfl).1
     rw [h52, h49]) (cuts := cuts) (jt := jumpTargets) wOn ⟨trivial, trivial, trivial⟩ ?_

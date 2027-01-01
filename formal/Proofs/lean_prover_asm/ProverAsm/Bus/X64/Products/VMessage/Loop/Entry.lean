@@ -266,7 +266,7 @@ theorem en_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have hst := TaskPre.stack hpre.1
   have hlt := locTop_le hpre hS
   have h48 := TaskPre.rsp_sub_toNat hpre.1 (n := 48) (by omega)
-  refine At2.walkW hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl
     · exact wIn_frame (outs := [(reg m0 .rdi, 96)]) hA.fixed (show 48 ≤ S by omega)
@@ -489,7 +489,7 @@ theorem ft_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have hlast : task * 32 < lastG values task := by unfold lastG; simp only [Vertical.TASK]; omega
   have hlg : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _
   have hv := hpre.2.2.2.1
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := [lc.i, 2220]) (jt := jt) wFt ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := [lc.i, 2220]) (jt := jt) wFt ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the exit before the loop: never
     exfalso

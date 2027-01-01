@@ -87,7 +87,7 @@ theorem c32_ms (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
   have hok := edgeOk2_of_edgeOkF Add.edge33
   have hww : writesWithin Add.w33.S0 dirtyB = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hPh.toBase) (cuts := [ms.i]) (jt := jumpTargets) Add.w33 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hPh.toBase) (cuts := [ms.i]) (jt := jumpTargets) Add.w33 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := Add.c32.envAt k g st.data
   let G' := gOf Add.σ33 env

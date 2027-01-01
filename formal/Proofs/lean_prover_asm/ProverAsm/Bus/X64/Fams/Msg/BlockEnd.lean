@@ -186,7 +186,7 @@ theorem e1034_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     have := hR.pe; have := hR.eW; have := tq.1
     omega
   have c := (hpre.2.2.2.2.2.2.2.2.2.2.1 p0 hpp).2
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [x1121.i, 1358]) (jt := jumpTargets) we0 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [x1121.i, 1358]) (jt := jumpTargets) we0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the block past `hi`'s length: excluded
     have c' : (!CmpOp.apply .ult .W64 (g 45) (g 57)) = true := hc.1
@@ -250,7 +250,7 @@ theorem xstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity valu
   have hfx := hA.fixed
   have hA17 : A.rs.take 17 = baseRs 712 := by rw [hAr]; rfl
   have hB17 : B.rs.take 17 = baseRs 712 := by rw [hBr]; rfl
-  refine At2.walkW hp hA (wr_at hS hfx hB [] hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hfx hB [] hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σE lf.S B 18 fresh
@@ -323,7 +323,7 @@ theorem c1194_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
   have hld := hi_loads (k := k) (V := V) (e := e) (T := T) (Sr := Sr) hpre (by omega) (A := c1194) rfl hB hb h105
   have h3 : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ c1194 B 17 Sy limM = true →
       gOf σ env 3 = g 3 := fun hok => by rw [gOf_low (edgeOk2_low hok) (show 3 < 18 by decide)]; rfl
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [k459.i, r427.i, f1243.i]) (jt := jumpTargets) we3 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [k459.i, r427.i, f1243.i]) (jt := jumpTargets) we3 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block ended before the run's end: the next block
     have c := hc.1

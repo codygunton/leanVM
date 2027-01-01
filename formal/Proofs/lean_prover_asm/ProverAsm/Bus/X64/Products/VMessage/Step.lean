@@ -212,7 +212,7 @@ theorem bstep {C : WConf} (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code
     Eventually C.tr (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) B (PB Q G e F' S') g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walkW hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σAt lf.S B fresh
   set env := A.envAt k g st.data

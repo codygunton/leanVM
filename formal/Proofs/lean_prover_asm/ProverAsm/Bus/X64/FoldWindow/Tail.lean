@@ -65,7 +65,7 @@ theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
   have hal := hI.align
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 ∧ hd g % 8 = 0 := by unfold hd; omega
   have hcl := hq.cle
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC55 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC55 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c55.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)
@@ -183,7 +183,7 @@ theorem c65_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
   have hlt := hsl.lt
   have hleft := hsl.left
   have hsz := hsl.sz
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC65 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC65 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no scalars left: the return
     have c1 := hc.1

@@ -241,7 +241,7 @@ theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity value
   unfold outN at ho hn hle
   have hal := hI.align
   have hs4 := hq.sl.four
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC328 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC328 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c328.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)

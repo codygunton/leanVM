@@ -80,7 +80,7 @@ theorem f923_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       TaskPost S [(reg m0 .rdi, 96)]
         (fun d ↦ MsgAt d (reg m0 .rdi) (rmsWindow R fullPairs identity eq values index)) m0 st'.data) st := by
   obtain ⟨⟨hdf, hmem⟩, hQ⟩ := hA.p
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := []) (jt := jt) w923 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := []) (jt := jt) w923 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := exit923
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hok
   have hww : writesWithin w923.S0 (dirtyB ++ [(1, 0, 96)]) = true := by

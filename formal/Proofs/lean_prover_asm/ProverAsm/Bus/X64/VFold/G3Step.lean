@@ -87,7 +87,7 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     congr 1
     funext v kk jj
     exact hG _ (by omega)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wG2 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wG2 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- rows

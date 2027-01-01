@@ -83,7 +83,7 @@ theorem bexit {C : ProverAsm.Runtime.X64.WConf} (hp : Placed ProverX64V3Clmul.Bu
       At2 k m0 48 Out (fun _ _ => False) head
         (PH Q' fun j => S j + mulSumVal (arith 8 G e) formula j) g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walkW hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hmt, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σAt lf.S head 300

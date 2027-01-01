@@ -80,7 +80,7 @@ theorem xm_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have t21 := hB.loc
   let env := ex.envAt k g st.data
   have h6 : env.regions[6]? = some (g 21, 5696) := rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wX ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wX ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨r1, r2, r3, r4⟩ := wX_regs
   have hrsp : rspOf st1.data = g 21 - 8#64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r4]
@@ -201,7 +201,7 @@ theorem xf_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have t21 := hB.loc
   let env := xm.envAt k g st.data
   have h6 : env.regions[6]? = some (g 21, 5696) := rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wXm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wXm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨r1, r2⟩ := wXm_regs
   have hrsp : rspOf st1.data = g 21 - 8#64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r2]
@@ -288,7 +288,7 @@ theorem ret_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq ta
       (fun g d => Bs S m0 g d ∧ TotX values ones eq task g) g st) :
     Eventually C.tr (Done S values ones eq task m0) st := by
   obtain ⟨hB, hT⟩ := hA.p
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := []) (jt := jt) wXf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := []) (jt := jt) wXf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exitX
   have hww : writesWithin wXf.S0 (dirtyB ++ [(1, 0, 96)]) = true := by
     have hok := exitX

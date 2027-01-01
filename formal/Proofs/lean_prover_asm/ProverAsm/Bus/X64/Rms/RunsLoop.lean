@@ -142,7 +142,7 @@ theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
       (fun st' => ∃ g' j, AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g' st') st := by
   obtain ⟨g25, g26, hlh, g55, g30, g56, g57, g58⟩ := hA.p.2
   have hl := len_le hI
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hσ := σ_63_103
   have hok := e63_103

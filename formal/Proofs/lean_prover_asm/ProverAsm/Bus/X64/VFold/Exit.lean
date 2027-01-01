@@ -202,7 +202,7 @@ theorem x0_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have b1 : env.regions[1]? = some (reg m0 .rdi, 288) := by
     have e : env.regions[1]? = some (g Reg64.rdi.idx, 288) := rfl
     rw [e, hA.fixed.regs]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX0 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX0 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨rdi, rsi, rdx, rsp⟩ := x0_regs
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
@@ -329,7 +329,7 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   obtain ⟨-, -, hl3⟩ := id hP.loc
   have hsf := stack_facts hpre
   have h21 := g21_of hA rfl rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX1 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX1 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨rdi, rsp⟩ := x1_regs
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
@@ -455,7 +455,7 @@ theorem x2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have b1 : env.regions[1]? = some (reg m0 .rdi, 288) := by
     have e : env.regions[1]? = some (g Reg64.rdi.idx, 288) := rfl
     rw [e, hA.fixed.regs]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX2 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX2 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2_exit
   have hww : writesWithin wX2.S0 (dirtyB ++ [(1, 0, 288)]) = true := by

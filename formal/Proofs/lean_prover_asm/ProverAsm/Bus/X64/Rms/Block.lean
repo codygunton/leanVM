@@ -324,7 +324,7 @@ theorem k142_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     show min _ (g 42).toNat = _
     simp only [SplitEq.blockEnd]; exact Nat.min_comm _ _
   have hlt : (g 60).toNat < eq.blockEnd (g 42).toNat (g 60).toNat := eq.lt_blockEnd hR.pe
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [h0.i, e715.i]) (jt := jt) w142 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [h0.i, e715.i]) (jt := jt) w142 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block empty: excluded
     have c := hc.1
@@ -454,7 +454,7 @@ theorem h0_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values 
     rw [ult64, add64, BitVec.toNat_add, e61, hR.cnt, BitVec.toNat_ofNat]
     simp only [ne_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_not]
     omega
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [b0.i, 937, 942, 948]) (jt := jt) w180
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [b0.i, 937, 942, 948]) (jt := jt) w180
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 4 (by decide)),
       fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 5 (by decide)), fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 6 (by decide)),

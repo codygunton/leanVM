@@ -321,7 +321,7 @@ theorem k459_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     show min _ (g 42).toNat = _
     simp only [SplitEq.blockEnd]; exact Nat.min_comm _ _
   have hlt : (g 54).toNat < eq.blockEnd (g 42).toNat (g 54).toNat := eq.lt_blockEnd hR.pe
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [h994.i, e1034.i]) (jt := jumpTargets) w459 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [h994.i, e1034.i]) (jt := jumpTargets) w459 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block empty: excluded
     have c := hc.1
@@ -415,7 +415,7 @@ theorem h994_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     have : (g 52).toNat ≤ (g 42).toNat := by rw [hK.w.bend]; exact eq.blockEnd_le _ _
     omega
   have c1 := (hpre.2.2.2.2.2.2.2.2.2.2.1 p hpp).1
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [k1004.i, 1315, 1352]) (jt := jumpTargets) w994
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [k1004.i, 1315, 1352]) (jt := jumpTargets) w994
     ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `lo`'s index past its length: excluded
@@ -602,7 +602,7 @@ theorem k1004_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
       · show gOf σ env 113 = xsD (Lf.val _ _) (lims _ [RD.w] 2 0)
         rw [xsD_one, lkAll_eval hl (j := 113) (T := .load 17 16 8) (by simp)]
         exact l17 2 (by decide)
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [b501s.i, b501o.i, 1322]) (jt := jumpTargets) w1004
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [b501s.i, b501o.i, 1322]) (jt := jumpTargets) w1004
     ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the identity row

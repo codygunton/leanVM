@@ -111,7 +111,7 @@ theorem rf2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   have hP := hA.p.1
   obtain ⟨ht3, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl rf2_ok rf2_cv rf2_rows
@@ -143,7 +143,7 @@ theorem pd2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   have hP := hA.p.1
   obtain ⟨v, hd, -, hpad⟩ := hP.rows
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd2) rfl g st.data
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl pd2_ok pd2_cv pd2_rows

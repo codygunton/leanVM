@@ -329,7 +329,7 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       else BinOp.apply .add .W64 (env.load 17 8 8) (BitVec.ofNat 64 32)) = _
     rw [hT, hF, bmul, t8_eq ht3, Nat.zero_add, hn12]
     exact end_eval hN (by omega)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wFt ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wFt ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the tree past the three: impossible
     have c := hc.1

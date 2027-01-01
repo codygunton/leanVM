@@ -782,7 +782,7 @@ theorem n9_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 31) (g 31)) (BitVec.ofNat 64 n) =
         decide (2 * (g 31).toNat < n) := fun hn => by
     rw [dbl_eval, ProverAsm.Bus.X64.ProductsInto.bult, toNat_of (by omega), toNat_of hn]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wN9 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wN9 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- rows

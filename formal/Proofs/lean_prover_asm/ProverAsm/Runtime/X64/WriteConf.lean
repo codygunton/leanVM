@@ -13,7 +13,7 @@ bytes reads no other (`confine_reads`).
 
 - `WIn C W`: the bytes `W` are among those that the run `C` may write. A function's theorems take it for the function's stack and outputs.
 - `SpecW C entry P Q W`: a contract under `C` of a function that writes `W m`. `SpecW.spec`: the sequential contract.
-- `At2.walkW`, `walk_thenW`, `walk_casesW`, `exec_atW`: a walk or a block whose writable regions are among `C.Wr`. `Cut.WIn` says it of a cut; `wrIn` checks that the
+- `At2.walkWr`, `walk_thenW`, `walk_casesW`, `exec_atW`: a walk or a block whose writable regions are among `C.Wr`. `Cut.WIn` says it of a cut; `wrIn` checks that the
   cut's writable regions are in a list, by their ghosts.
 - `MemcpyW`, `MemsetW`: the calls.
 -/
@@ -118,7 +118,7 @@ theorem wIn_out {S : Nat} {outs : List (BitVec 64 × Nat)} [h : WIn C (TaskW S o
     ∀ i < n, C.Wr (a + BitVec.ofNat 64 i) := fun _ hi ↦ h.sub _ (.inr ⟨_, ho, inRange_base_add hi⟩)
 
 /-- **A walk from a cut whose writable regions the run may write.** -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkW {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {Out : BitVec 64 → Prop}
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkWr {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hp : NativeRustcX64.Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) (hW : A.toCut.WIn C.Wr g) {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}

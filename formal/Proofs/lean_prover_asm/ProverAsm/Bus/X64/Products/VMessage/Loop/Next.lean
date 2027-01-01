@@ -46,7 +46,7 @@ theorem h_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq, decide_eq_true_eq]
     exact ⟨fun e => ofNat_inj (by omega) hlg e, fun e => by rw [e]⟩
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := [lc.i, 2220]) (jt := jt) wHd ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := [lc.i, 2220]) (jt := jt) wHd ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last group done: the exit
     have c := hc.1

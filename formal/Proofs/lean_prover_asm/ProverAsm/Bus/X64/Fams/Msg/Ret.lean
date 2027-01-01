@@ -282,7 +282,7 @@ theorem f1243_step (hp : Placed code k)
   have hal := hpre.2.2.2.2.2.2.1
   have hc' : (BinOp.apply .mul .W64 (nRows.eval (f1243.envAt k g st.data)) (BitVec.ofNat 64 4)).toNat < 129 :=
     nrows_lt (a := (g 33).toNat) rfl e3 (by omega) (first_le hpre tq) (by omega)
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [1344]) (jt := jumpTargets) wFS ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [1344]) (jt := jumpTargets) wFS ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the rows' length check fails: excluded
     have c : (!(CmpOp.apply .ult .W64 (BinOp.apply .mul .W64 (nRows.eval (f1243.envAt k g st.data)) (BitVec.ofNat 64 4))
@@ -463,7 +463,7 @@ theorem c1275_step (hp : Placed code k)
   simp only [LayerState.pairsPerTask] at h33
   obtain ⟨hhd, hhd64⟩ := hdB_le Fo
   have hle : Fo.2 ≤ 3072 := by rw [hL]; omega
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1275 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1275 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no 64 bytes after the head: the rest
     let env := c1275.envAt k g st.data
@@ -806,7 +806,7 @@ theorem c1286_step (hp : Placed code k)
   obtain ⟨hnm, hnO, hapMO, hapO, hapM, hSr, hr8⟩ := copy_facts hpre
   obtain ⟨ts, t22⟩ := stg_toNat hpre hS hA.fixed hB.g22
   obtain ⟨hle, hcle, t77, t107, t108a, t108⟩ := c1286_addr hpre hS hA
-  refine At2.walkW hp hA (wr_at hS hA.fixed hB [(107, 64), (108, 64)] (by decide) fun q hq => by
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hB [(107, 64), (108, 64)] (by decide) fun q hq => by
     have hst := TaskPre.stack hpre.1
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -878,7 +878,7 @@ theorem c1296_step (hp : Placed code k)
     have := hpre.2.2.2.2.2.2.1
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   have hh8 := hdB_8 hx8 (by rw [hL]; omega)
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1296 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1296 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c1296.envAt k g st.data
   obtain ⟨hk1, hcov⟩ := Bool.and_eq_true _ _ |>.mp k96
@@ -984,7 +984,7 @@ theorem c1306_ret (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
   have hL := fo2 hpre tq
   have h33 := tq.2.1
   simp only [LayerState.pairsPerTask] at h33
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1306 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1306 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exitAl hm hpc exit1306
   have hww : writesWithin w1306.S0 [] = true := by
     have := exit1306

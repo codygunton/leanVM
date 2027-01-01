@@ -41,7 +41,7 @@ theorem j5_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   have h2 : (g 2).toNat = 4 * n := by rw [show (2 : Nat) = Reg64.rcx.idx from rfl, hf.regs]; exact hI.cnt
   have h3 : g 3 = reg m0 .rdx := hf.regs .rdx
   have h4 := g4_base hI hf
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wJ5 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wJ5 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no output: the return
     have hc1 := hc.1

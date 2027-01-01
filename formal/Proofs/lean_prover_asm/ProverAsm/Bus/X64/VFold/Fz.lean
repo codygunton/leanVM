@@ -102,7 +102,7 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hsf := stack_facts hpre
   obtain ⟨-, hxm, hxw⟩ := env_objs hpre (j := 5) (by decide)
   have e5 : envSz[5]! = 192 := rfl
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFo ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFo ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := fo.envAt k g st.data
   have hw : writesWithin wFo.S0 dirtyC = true := by

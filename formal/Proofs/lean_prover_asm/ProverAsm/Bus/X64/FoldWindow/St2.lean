@@ -113,7 +113,7 @@ theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
   have e48 : g 48 = BitVec.ofNat 64 4 := BitVec.eq_of_toNat_eq (by rw [h48]; rfl)
   obtain ⟨ν, ok, -, -⟩ := hq.it
   have hcur : (g 35).toNat = base + k0 + j := (ok.front f2).2.1
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wSt2 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wSt2 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := st2.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)
@@ -214,7 +214,7 @@ theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
   have hj : j ≤ 2 := by have := hsl.sz; omega
   have hv : ∀ i, (c304.envAt k g st.data).vars i = g i := fun _ => rfl
   have b0 := beq_lit (g 45) (show 0 < 2 ^ 64 by decide)
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC304 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC304 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- scalars left: the next half
     have c1 := hc.1

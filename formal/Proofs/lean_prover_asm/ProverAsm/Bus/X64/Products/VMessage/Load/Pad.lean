@@ -140,7 +140,7 @@ theorem g_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
   have eSub : BinOp.apply .sub .W64 (g 26) (minS.eval env) = BitVec.ofNat 64 (values.size - 64 * j) := by
     rw [eMin, h26]
     exact subn (by omega) (by omega)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts ++ [2245]) (jt := jt) wG ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts ++ [2245]) (jt := jt) wG ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the panic: never
     exfalso
@@ -328,7 +328,7 @@ theorem c_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
   let env := pc.envAt k g st.data
   have hA' : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) pc
       (fun g d => LP S values ones eq task m0 j j g d ∧ True) g st := { hA with p := ⟨hA.p.1, trivial⟩ }
-  refine At2.walkW hp hA' (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wPc ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA' (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wPc ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   refine .done _ ⟨_, lstep (B := bt) (al := eqAl) hpre hS hA' rfl rfl rfl rfl hm hpc ePc σSlots_keys ksS bt_kinds rfl
     ?_ ?_ (fun q hq => by cases hq) rfl ⟨fun s hs i hi => ?_, hnc⟩⟩

@@ -104,7 +104,7 @@ theorem n_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
       (BitVec.ofNat 64 63)) (g 26)) = decide (values.size ≤ 64 * j + 63) := by
     rw [e64, addn, h26, ProverAsm.Bus.X64.ProductsInto.bult, toNat_of (by omega), toNat_of (by omega)]
     by_cases h : values.size ≤ 64 * j + 63 <;> simp [h]; omega
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wN ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wN ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c := hc.1
     change (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (g 29) (BitVec.ofNat 64 6))
@@ -149,7 +149,7 @@ theorem i_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
   let env := gi.envAt k g st.data
   have hb8 : env.base 8 = envW m0 4 + BitVec.ofNat 64 (1536 * j) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 45, 1536) from rfl), h45]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wI ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wI ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   refine .done _ ⟨_, lstep (B := bt) (al := eqAl) hpre hS hA rfl rfl rfl rfl hm hpc eI σSlots_keys ksS bt_kinds rfl ?_ ?_
     (fun q hq => by cases hq) rfl ⟨fun s hs i hi => ?_, hnc⟩⟩

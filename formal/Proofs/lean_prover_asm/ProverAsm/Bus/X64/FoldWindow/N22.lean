@@ -220,7 +220,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
   have a1 := and8_one (g 38)
   have hfl : flag (g 38) = (g 38).toNat := by unfold flag; omega
   have hra := run_addr hI po.2.1
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wN22
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wN22
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

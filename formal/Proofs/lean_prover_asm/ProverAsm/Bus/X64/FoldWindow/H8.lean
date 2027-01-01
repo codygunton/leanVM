@@ -86,7 +86,7 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
         (hq.it.none hfr fun i hi => hkeep i (by simp at hi ⊢; omega))
     · show flag (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 2)) = 2
       rw [flag_merge]; rfl
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH8 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH8 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no front: the next run

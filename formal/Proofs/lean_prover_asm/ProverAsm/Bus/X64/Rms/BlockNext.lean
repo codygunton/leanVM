@@ -111,7 +111,7 @@ theorem c875_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   rw [← he] at hmsg
   have hnx := hW.nxt
   have hpe := hC.pe
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [k142.i, r103.i, f923.i]) (jt := jt) we3 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [k142.i, r103.i, f923.i]) (jt := jt) we3 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block ended before the run's end: the next block
     have c := hc.1

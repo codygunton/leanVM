@@ -98,7 +98,7 @@ theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     constructor
     · intro h; rw [h, BitVec.toNat_add]; simp; rw [hK.cur]; omega
     · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_add, hK.cur]; simp; omega
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next pair
     have c := hc.1

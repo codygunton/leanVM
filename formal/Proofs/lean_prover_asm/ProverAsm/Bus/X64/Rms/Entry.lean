@@ -230,7 +230,7 @@ theorem edge_low {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState} {
 theorem entry_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S) :
     Eventually C.tr (fun st => ∃ g, AtR k S m0 s11 (Q11 m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [s11.i]) (jt := jt) wE ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [s11.i]) (jt := jt) wE ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := eE_11
   have b2 : (entry.envAt k (g0 m0) m0).base 2 = reg m0 .rsi := Env.base_eq (n := 40) (by rw [entry_regions]; rfl)

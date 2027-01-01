@@ -177,7 +177,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfx : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ e2 B 17 Sy limM = true →
       Fixed m0 48 (gOf σ env) := fun hok =>
     hf.of_low fun j hj => by rw [gOf_low (edgeOk2_low hok) hj]; rfl
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the task's pairs empty: the final store
     have hle : (g 32).toNat ≤ 16 * index := by

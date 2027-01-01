@@ -284,7 +284,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
         exact next_none hah h1
       · intro h; rw [e51, e33] at h; exact absurd h (Nat.lt_irrefl _)
   have hs := hpre.2.2.2.2.1
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- kept, none left
@@ -413,7 +413,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
       WQ values r identity index (gOf σ env) st'.data := fun {σ Sy st'} hm hok h22 h40 => by
     have := wq_keep (k := k) hpre hS (A := rr) rfl hA.wf hf hB.g22 hm hok h22 hst
     rw [WQ, gOf_keep h40]; exact this
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wRr ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wRr ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the run holds the row: its rows to its end, or the rows' end
     have hin : identity[κ].1 ≤ (g 40).toNat := by
@@ -510,7 +510,7 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have wq := fun {Sy : SState} {st' : MachineState} {B : Cut2} (hm : Match env Sy st'.data)
       (hok : edgeOk2 [] nx B 17 Sy limF = true) =>
     wq_keep (k := k) hpre hS (A := nx) rfl hA.wf hf hB.g22 hm hok rfl hst
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wNx ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wNx ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hge : (g 33).toNat ≤ (g 40).toNat := by
       have := hc.1

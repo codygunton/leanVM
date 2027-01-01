@@ -235,7 +235,7 @@ theorem mstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity valu
     omega
   have hA17 : A.rs.take 17 = baseRs 712 := by rw [hAr]; cases twoA <;> rfl
   have hB17 : B.rs.take 17 = baseRs 712 := by rw [hBr]; cases twoB <;> rfl
-  refine At2.walkW hp hA (wr_at hS hfx hB _ hAw fun q hq => by
+  refine At2.walkWr hp hA (wr_at hS hfx hB _ hAw fun q hq => by
       obtain ⟨w1, w2⟩ := wr_pair (C := C) hpre hS hfx hB.g22 tq hK
       have q1 : ∀ i < 96, C.Wr (g 109 + BitVec.ofNat 64 i) := by rw [h109]; exact w1
       cases twoA with
@@ -383,7 +383,7 @@ theorem c759_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     constructor
     · intro h; rw [h, BitVec.toNat_add]; simp; rw [hK.cur]; omega
     · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_add, hK.cur]; simp; omega
-  refine At2.walkW hp hA (wr_at hS hfx hB [(109, 96)] (by decide) fun q hq => by
+  refine At2.walkWr hp hA (wr_at hS hfx hB [(109, 96)] (by decide) fun q hq => by
       rw [List.mem_singleton.mp hq]
       show ∀ i < 96, C.Wr (g 109 + BitVec.ofNat 64 i)
       rw [h109]

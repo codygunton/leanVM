@@ -227,7 +227,7 @@ theorem r18_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
   obtain ⟨lq, ls⟩ := rowsVec_loads hI hB.mem (env := env) rfl h10
   have hsz : (BitVec.ofNat 64 values.size).toNat = values.size := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hI.size; omega)]
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wR18 ⟨trivial, rfl, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wR18 ⟨trivial, rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered: the identity
     have c1 := hc.1
@@ -429,7 +429,7 @@ theorem rw_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH q1 (fun g d => Bs S n m0 g d ∧ QW Fq1 n identity values r base m0 g d) g' st' ∧
       K3 g g') st := by
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wRw ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wRw ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := rw) (B := q1) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eRw
     (keepG_eq ▸ kRw) fRw, k3_keep (k3_sub kRw (by decide) (by decide))⟩, trivial⟩
 
@@ -440,7 +440,7 @@ theorem q1_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH q2 (fun g d => Bs S n m0 g d ∧ QW Fq2 n identity values r base m0 g d) g' st' ∧
       K3 g g') st := by
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wQ1 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wQ1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q1) (B := q2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ1
     (keepG_eq ▸ kQ1) fQ1, k3_keep (k3_sub kQ1 (by decide) (by decide))⟩, trivial⟩
 
@@ -451,7 +451,7 @@ theorem q2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH p2 (fun g d => Bs S n m0 g d ∧ QW Fp2 n identity values r base m0 g d) g' st' ∧
       K3 g g') st := by
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wQ2 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wQ2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, qw_next (A := q2) (B := p2) hI hS rfl rfl rfl rfl rfl rfl hA hm hpc eQ2
     (keepG_eq ▸ kQ2) fQ2, k3_keep (k3_sub kQ2 (by decide) (by decide))⟩, trivial⟩
 
@@ -464,7 +464,7 @@ theorem p2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       K3 g g') st := by
   obtain ⟨hB, k0, j, hq, hlt, h48, h114, h49, hF⟩ := hA.p
   have hf0 := hA.fixed
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wP2 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wP2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := p2.envAt k g st.data
   have hkeep : (rwG ++ [18, 19, 20, 21, 22, 23, 24]).all (fun j => (σE wP2.S0 FoldWindow.st []).lookup j == none) = true :=
@@ -535,7 +535,7 @@ theorem st_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
   have hf0 := hA.fixed
   have h4 := hq.four
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wSt ⟨rfl, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wSt ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c1 := hc.1
     change (CmpOp.apply .ult .W64 (g 45) (BitVec.ofNat 64 3) || CmpOp.apply .eq .W64 (g 45) (BitVec.ofNat 64 3)) = true at c1

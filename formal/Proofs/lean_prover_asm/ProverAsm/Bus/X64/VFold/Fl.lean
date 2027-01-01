@@ -299,7 +299,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     exact ⟨fun e => ofNat_inj (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (g 31).isLt) hBlt e, fun e => by rw [e]⟩
   have e48 : ∀ G : Nat → BitVec 64, G 48 = shSym.eval env → (G 48).toNat = eq.loBits - 3 := fun G h => by
     rw [h, eS, toNat_of (by omega)]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFk ⟨trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFk ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the group's block the message's
     have c := hc.1

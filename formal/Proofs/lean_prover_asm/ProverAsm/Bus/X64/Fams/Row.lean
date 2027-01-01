@@ -475,13 +475,13 @@ theorem fo_body (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) c323
         (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F323))
         g' st') st := by
-  refine At2.walkW hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB1 ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB1 ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
   have h1 := body_next hpre hS hA (A := fo) (B := c248) rfl rfl rfl rfl c248_kinds hm1 hpc1 eB1 kB1 fB1
-  refine At2.walkW hp h1 (wr_fo hpre hS h1 rfl) (cuts := cuts) (jt := jumpTargets) wB2 ⟨trivial, trivial⟩ ⟨fun s2 ⟨hm2, _, hpc2⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h1 (wr_fo hpre hS h1 rfl) (cuts := cuts) (jt := jumpTargets) wB2 ⟨trivial, trivial⟩ ⟨fun s2 ⟨hm2, _, hpc2⟩ => ?_, trivial⟩
   have h2 := body_next hpre hS h1 (A := c248) (B := c271) rfl rfl rfl rfl c271_kinds hm2 hpc2 eB2 kB2 fB2
-  refine At2.walkW hp h2 (wr_fo hpre hS h2 rfl) (cuts := cuts) (jt := jumpTargets) wB3 ⟨trivial, trivial⟩ ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h2 (wr_fo hpre hS h2 rfl) (cuts := cuts) (jt := jumpTargets) wB3 ⟨trivial, trivial⟩ ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
   have h3 := body_next hpre hS h2 (A := c271) (B := c296) rfl rfl rfl rfl c296_kinds hm3 hpc3 eB3 kB3 fB3
-  refine At2.walkW hp h3 (wr_fo hpre hS h3 rfl) (cuts := cuts) (jt := jumpTargets) wB4 ⟨trivial, trivial⟩ ⟨fun s4 ⟨hm4, _, hpc4⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h3 (wr_fo hpre hS h3 rfl) (cuts := cuts) (jt := jumpTargets) wB4 ⟨trivial, trivial⟩ ⟨fun s4 ⟨hm4, _, hpc4⟩ => ?_, trivial⟩
   exact .done _ ⟨_, (body_row kB4).trans ((body_row kB3).trans ((body_row kB2).trans (body_row kB1))),
     body_next hpre hS h3 (A := c296) (B := c323) rfl rfl rfl rfl c323_kinds hm4 hpc4 eB4 kB4 fB4⟩
 
@@ -702,7 +702,7 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
   have t58 : (g 58).toNat = (stg g).toNat + 96 * (rowOf g - 32 * index) := by
     rw [h58, toNat_add_ofNat _ _ (by omega)]
   have h53' : 1 ≤ (g 53).toNat := by omega
-  refine At2.walkW hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB5 ⟨rfl, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB5 ⟨rfl, trivial, trivial, trivial⟩ ?_
   have next_lt : (!CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 53) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = true →
       rowOf g + 1 < (g 51).toNat := fun this => by
     rw [sub_one_eq_zero h53'] at this

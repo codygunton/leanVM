@@ -183,7 +183,7 @@ theorem entry_step {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)] (hp 
       (fun st => ∃ g, At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
-  refine At2.walkW hp hA (wIn_of (l := [(17, 448)]) (by decide) fun p h => by
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 448)]) (by decide) fun p h => by
     rw [List.mem_singleton.mp h]; exact wIn_frame (outs := [(reg m0 .rdx, outN n)]) hA.fixed (show 440 ≤ S by omega)) (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0

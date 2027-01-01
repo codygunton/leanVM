@@ -114,7 +114,7 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     load_inp hpre (by omega) hB rfl (rr := 8) (o := 64) (by rw [hb8]) (within_sub hwh (by omega)) h64
   have hlo : BinOp.apply .bzhi .W64 (g 29) (g 32) = BitVec.ofNat 64 (j % 2 ^ shiftOf eq) := by
     rw [show g 32 = BitVec.ofNat 64 (shiftOf eq) by rw [ofNat_toNat64 (g 32), h32], bzhi_eq _ hsh, hQ.grp]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
   have hfl : j % 2 ^ shiftOf eq < eq.lo.size / 8 := by
     have h1 := hpre.2.2.2.2.2.2.1
     unfold LoFits at h1

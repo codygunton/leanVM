@@ -88,7 +88,7 @@ theorem p3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     rw [Env.base_eq (show (p3.envAt k g st.data).regions[15]? = some (g 44, 16) from rfl), hP.run]
   obtain ⟨hagain, hlast⟩ := probe_step (A := p3) (k := k) (d := st.data) hP.toProbe hs hlen
     (by omega) (rng_obj hrs hw hmid).2.1.1 ((rng_load hpre (by omega) hP.mem rfl hrs hw hmid).1 hb15)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP3 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP3 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hQ := hagain hc.1
     have hobj := (rng_obj hrs hw hQ.mid_lt).1
@@ -141,7 +141,7 @@ theorem f3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   obtain ⟨hnone, hend⟩ := f3_search hpre hS (at2_fst hA)
   let env := f3.envAt k g st.data
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF3 ⟨trivial, trivial, rfl, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF3 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not covered, rows
@@ -217,7 +217,7 @@ theorem e3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     rw [Env.base_eq (show env.regions[15]? = some (g 44, 8) from rfl), hP.run]
   have hcov := end_test (A := e3) (k := k) (d := st.data) hP.toEnd (by omega) (rng_obj hrs hw hj).2.2.1
     ((rng_load hpre (by omega) hP.mem rfl hrs hw hj).2 hb15)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE3 ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE3 ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered: the identity

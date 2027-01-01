@@ -75,7 +75,7 @@ theorem h7_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       (g' 33).toNat + 4 ≤ (g 33).toNat) st := by
   obtain ⟨hB, hb1, kk, hk, h33, h32, hdone, hit⟩ := hA.p
   have hf := hA.fixed
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH7 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH7 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := h7.envAt k g st.data
   have hkp : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σH8.lookup j == none) = true := by decide

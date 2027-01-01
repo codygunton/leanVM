@@ -145,7 +145,7 @@ theorem c348_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 := by unfold hd; omega
   have hv : ∀ i, (c348.envAt k g st.data).vars i = g i := fun _ => rfl
   have b0 := beq_lit (BinOp.apply .and .W64 (g 104) (BitVec.ofNat 64 18446744073709551552)) (show 0 < 2 ^ 64 by decide)
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC348 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC348 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no 64 bytes after the head: the rest
     have c1 := hc.1
@@ -322,7 +322,7 @@ theorem c360_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
       rw [toNat_add_ofNat _ _ (by omega)]
       unfold outN
       omega
-  refine At2.walkW hp hA hWr (cuts := cuts) (jt := jt) wC360 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA hWr (cuts := cuts) (jt := jt) wC360 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- 64 more fit: the loop again
     have c1 := hc.1

@@ -358,7 +358,7 @@ theorem rw2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
       !CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 49) (minV g)) (BitVec.ofNat 64 64)) =
       decide (64 < v.size - min v.size (128 * (g 31).toNat)) := by
     rw [hsub, gt_eval (by omega) (by omega)]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw2 ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw2 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c := hc.1
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (x128 g) (BitVec.ofNat 64 64)) (g 49) ||

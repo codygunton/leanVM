@@ -161,7 +161,7 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
   have hj := hQ.grp_lt hpre.2.2.2.1
   have h28 : g 28 = BitVec.ofNat 64 ones.length := by rw [ofNat_toNat64 (g 28), hQ.e28]
   have hlen := ones_len hpre (by omega)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wL ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wL ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run
     have c := hc.1
@@ -254,7 +254,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hP.run]
   obtain ⟨hagain, hlast⟩ := probe_step (A := sp) (r := 8) (k := k) (d := st.data) (by decide) hP
     hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hmid).1 rfl ((run_load hpre (by omega) hB rfl hmid).1 hb8)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wP ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wP ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hQ' := hagain hc.1
     have hdec : (gOf (σP1 8 31) env 41).toNat < (g 41).toNat := by
@@ -295,7 +295,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hL.run]
   obtain ⟨hnone, hend⟩ := last_step (A := sf) (r := 8) (k := k) (d := st.data) (by decide) hL
     hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hbl).1 rfl ((run_load hpre (by omega) hB rfl hbl).1 hb8)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wF ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eF0 (by simp) ksB (by decide) rfl
       (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (fun q hq => by cases hq) rfl (hnone hc.1)⟩)
@@ -325,7 +325,7 @@ theorem e_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 8) from rfl), hE.run]
   have hcov := end_test (A := se) (k := k) (d := st.data) hE (by omega) (run_lt hpre hi).2
     ((run_load hpre (by omega) hB rfl hi).2 hb8)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wE ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := scuts) (jt := jt) wE ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c := hc.1
     change (!CmpOp.apply .ult .W64 (env.load 8 0 8) (g 38)) = true at c

@@ -524,7 +524,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   have h30 : (g 30).toNat < 3 := by rw [hB.t]; exact ht3
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: not covered
     have c := hc.1
@@ -658,7 +658,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       Mem S inputs dst i m0 st'.data := fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the probe again
     have hQ := hagain hc.1
@@ -716,7 +716,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       Mem S inputs dst i m0 st'.data := fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the index 0: not covered
     refine .done _ (.inl ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := fun G d => Pn9 S inputs dst i m0 G d ∧ X G d)
@@ -787,7 +787,7 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       XAdv S inputs i m0 X (gOf σN env) st'.data := fun hm hw hc =>
     ⟨g, st.data, hx, e31, hc, gOf_keep e1 σN rfl, fun j hj => gOf_keep e1 σN (keepsM_none (by decide) j hj),
       stk_leaf hpre hS rfl hA hP.loc hm hw⟩
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered, the task's last group: the exit
     have c1 := hc.1

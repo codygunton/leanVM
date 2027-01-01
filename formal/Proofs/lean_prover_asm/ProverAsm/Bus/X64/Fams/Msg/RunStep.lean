@@ -172,7 +172,7 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
       decide (peekV 56 g = 0#64) := by rw [and64, eq64]; rfl
   have h3 : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ r427 B 17 Sy limM = true →
       gOf σ env 3 = g 3 := fun hok => by rw [gOf_low (edgeOk2_low hok) (show 3 < 18 by decide)]; rfl
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, q440.i, k459.i, f1243.i]) (jt := jumpTargets) w427
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, q440.i, k459.i, f1243.i]) (jt := jumpTargets) w427
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -310,7 +310,7 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
         simp [h, this]
     · have : BitVec.ofNat 64 identityPairs[j].1 ≠ g 102 := fun h' => h (by rw [← h', toNat_ofNat_lt hst])
       simp [h, show ¬identityPairs[j].1 < (g 102).toNat by omega, this]
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, k459.i, f1243.i]) (jt := jumpTargets) w440
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, k459.i, f1243.i]) (jt := jumpTargets) w440
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

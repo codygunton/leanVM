@@ -116,7 +116,7 @@ theorem ms_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     rw [gOf_lookup h, show (lenS 14).eval (ms.envAt k g st.data) = _ from eL, hL]
   have e62 : ∀ {σ : List (Nat × Sym)}, σ.lookup 62 = some (ptrS 14) →
       gOf σ (ms.envAt k g st.data) 62 = pairsP m0 := fun h => by rw [gOf_lookup h]; exact eP
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [p2.i, f2.i, e2.i]) (jt := jumpTargets) wMs ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [p2.i, f2.i, e2.i]) (jt := jumpTargets) wMs ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: the search done
     have hok : edgeOk2 σMs0 ms e2 17 wMs.S0 limM = true := σMs_0 ▸ eMs_0
@@ -225,7 +225,7 @@ theorem p2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (first_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := p2) hpre (by omega) rfl hB hR hj
       (by rw [hq.2.2.2.2.2, hq.2.2.2.2.1, hq.2.2.2.1, ← e]))
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [p2.i, f2.i]) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [p2.i, f2.i]) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hok : edgeOk2 σP2a p2 p2 17 wP2.S0 limM = true := σP2_0 ▸ eP2_0
     obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP2a env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
@@ -269,7 +269,7 @@ theorem f2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfin := last_vals (env := env) (g := g) (key := first) rfl hpre.2.2.2.2.2.1 hR.len hq
     (first_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := f2) hpre (by omega) rfl hB hR hj (by rw [hq.2.2, hq.2.1, ← e]))
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [e2.i]) (jt := jumpTargets) wF2 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [e2.i]) (jt := jumpTargets) wF2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok : edgeOk2 σF2a f2 e2 17 wF2.S0 limM = true := σF2_0 ▸ eF2_0
   obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := f2) rfl hA.wf hf hB.g22 hm hok (by decide) tq mq

@@ -418,7 +418,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
   obtain ⟨-, -, eP, eL⟩ := env_loads (k := k) (A := f) (loc := 3784) hpre (by omega) rfl hB (d := st.data)
   obtain ⟨-, -, -, hl⟩ := sizes hpre
   have hL := ofNat_toNat_of (a := identity.length) (by omega)
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: the search done
     have h0 : identity.length = 0 := by
@@ -663,7 +663,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := p1) hpre (by omega) rfl hB (env_runs hpre) hj
       (by rw [hq.2.2.2.2.2, hq.2.2.2.2.1, hq.2.2.2.1, ← e]))
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP0 env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
       (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
@@ -703,7 +703,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfin := last_vals (env := env) (g := g) (key := row0) rfl hpre.2.2.2.2.1 hl hq
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := f1) hpre (by omega) rfl hB (env_runs hpre) hj (by rw [hq.2.2, hq.2.1, ← e]))
-  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨tq', sq'⟩ := tq_keep (σ := σFin) (env := env) rfl (by decide) tq sq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f1) (B := e1) (locA := 3784) (locB := 3784)

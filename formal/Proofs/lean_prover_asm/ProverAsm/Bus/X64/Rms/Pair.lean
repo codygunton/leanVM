@@ -95,7 +95,7 @@ theorem pstep (hp : Placed code k) (hI : Inp S R fullPairs identity eq values in
     Eventually C.tr (fun st' => ∃ g', AtR k S m0 B (QB R fullPairs index identity eq values m0 p0 p F') g' st' ∧
       g' 42 = g 42) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
-  refine At2.walkW hp hA (wr_at hS hA hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   have low : ∀ j ∈ allG ++ [60, 61, 63] ++ accG ++ [20, 21, 42],

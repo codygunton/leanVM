@@ -109,7 +109,7 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   have hB := hC.lb
   have hAd : ∀ q ∈ e715.dirty, q = (0, 0, 728) := fun q hq => by simpa [e715, mkL, dirtyB] using hq
   have c := (pair_bounds hI (lt_of_lt_of_le hR.pe hR.eW)).2.2
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · have c' : (!CmpOp.apply .ult .W64 (g 45) (g 31)) = true := hc.1
     rw [ult64, hB.hiN, hW.blk] at c'
@@ -166,7 +166,7 @@ theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc834) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, hblk, g105, hF⟩ := id hX
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c834.i]) (jt := jt) we1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [c834.i]) (jt := jt) we1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set σ := σE we1.S0 c834 5 300
   have low : ∀ j < 300, gOf σ (x802.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (lookup_none_of_keys (σE_keys (by decide)) hj)
@@ -200,7 +200,7 @@ theorem c834_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc875) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, -, -, hF⟩ := id hX
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c875.i]) (jt := jt) we2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [c875.i]) (jt := jt) we2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set σ := σE we2.S0 c875 5 340
   have low : ∀ j < 340, gOf σ (c834.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (lookup_none_of_keys (σE_keys (by decide)) hj)

@@ -186,7 +186,7 @@ theorem fz_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       GrpOk env o w := fun hs v m q => load_of_byteOf fun t ht => by
     rw [hm0, hb8, ← addr_add]
     exact hs v m q t ht
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFz ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFz ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hkeep : ∀ j < 200, gOf σFk env j = g j := fun j hj => sv_keep (σFk_none hj)
   refine .done _ (to_loop hpre hS rfl rfl rfl hA hP.toPh (fun j hj => σFk_none (by omega)) (σFk_none (by decide))

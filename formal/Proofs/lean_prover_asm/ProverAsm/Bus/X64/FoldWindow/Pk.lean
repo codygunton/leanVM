@@ -137,7 +137,7 @@ theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     rw [minS_eval]; show min (endS.eval env).toNat _ = _; rw [hEv, hEn]; rfl
   have hsl := sorted_lt hI.sorted hν
   obtain ⟨l0', l8'⟩ := rows_loads hI (c := pk) rfl hB
-  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wPk ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wPk ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- inside the run, its front empty: not reached

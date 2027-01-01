@@ -145,7 +145,7 @@ theorem r_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
       (fun g d => LPm S values ones eq task m0 j { M with block := j / 2 ^ shiftOf eq } g d ∧
         (Slots G g ∧ (g 32).toNat = shiftOf eq)) g' st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, h46, hs, h32⟩ := hA.p
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wR ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wR ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   let env := fr.envAt k g st.data
   have keep : ∀ i, i ≠ 24 → gOf σR env i = g i := fun i hi => gOf_none (σR_none hi)
@@ -210,7 +210,7 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     exact ⟨fun e => ofNat_inj hj hBlt e, fun e => by rw [e]⟩
   have e32 : (gOf σT env 32).toNat = shiftOf eq := by
     rw [gOf_some (by rfl : σT.lookup 32 = some shS), eS, toNat_of (by omega)]
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wT ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wT ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the group's block the message's
     have c := hc.1

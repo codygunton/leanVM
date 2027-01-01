@@ -154,7 +154,7 @@ theorem s11_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     Eventually C.tr (fun st' => ∃ g', AtR k S m0 c18 (Q18 R fullPairs index m0) g' st') st := by
   obtain ⟨g22, g23⟩ := hA.p.2
   obtain ⟨hhi, hR, -⟩ := bounds_win hI
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c18.i]) (jt := jt) w11 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [c18.i]) (jt := jt) w11 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := e11_18
   set env := s11.envAt k g st.data
@@ -333,7 +333,7 @@ theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     rw [ult64, e25, e26]
   have hs := sorted_endsL hI.sorted
   have hlE : (endsL identity).length = identity.length := by simp [endsL]
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [l39.i, e47.i, n63.i, f923.i]) (jt := jt) w18 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [l39.i, e47.i, n63.i, f923.i]) (jt := jt) w18 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an empty window, no run: the final store
@@ -492,7 +492,7 @@ theorem l39_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   have kv : ∀ {σ : List (Nat × Sym)} (j : Nat), σ.lookup j = some (.var j) → gOf σ (l39.envAt k g st.data) j = g j :=
     fun j h => by rw [gOf_some h]; rfl
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [l39.i, e47.i]) (jt := jt) w39 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [l39.i, e47.i]) (jt := jt) w39 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- another step
     have c1 := (hstep _ hc.1).mp rfl
@@ -624,7 +624,7 @@ theorem e47_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     rw [ult64]; show decide ((g 25).toNat < (g 26).toNat) = _; rw [g25, g26]
   have kv : ∀ {σ : List (Nat × Sym)} (j : Nat), σ.lookup j = some (.var j) → gOf σ (e47.envAt k g st.data) j = g j :=
     fun j h => by rw [gOf_some h]; rfl
-  refine At2.walkW hp hA (wr_at hS hA) (cuts := [n63.i, f923.i]) (jt := jt) w47 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [n63.i, f923.i]) (jt := jt) w47 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c1 := hc.1
     simp only [SBool.eval, Sym.eval, hwin, Bool.not_eq_true', decide_eq_false_iff_not] at c1

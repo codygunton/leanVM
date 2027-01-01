@@ -169,7 +169,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   obtain ⟨hnone, hend⟩ := f2_search hpre hS (at2_fst hA)
   let env := f2.envAt k g st.data
   have h47 : (Sym.var 47).eval env = BitVec.ofNat 64 (2 * (g 31).toNat) := hP.g47
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF2 ⟨trivial, trivial, rfl, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF2 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not covered, rows
@@ -246,7 +246,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hcov := end_test (A := e2) (k := k) (d := st.data) hP.toEnd (by omega) (rng_obj hrs hw hj).2.2.1
     ((rng_load hpre (by omega) hP.mem rfl hrs hw hj).2 hb15)
   have h47 : (Sym.var 47).eval env = BitVec.ofNat 64 (2 * (g 31).toNat) := hP.g47
-  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered: the identity
