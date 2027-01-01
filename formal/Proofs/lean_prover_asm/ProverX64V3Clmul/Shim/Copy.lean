@@ -313,6 +313,23 @@ theorem post_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   afterProve_final (fun _ h ↦ h) H (fun _ _ h ↦ okPath_ended H (fun _ _ h ↦ fits_ended H
     (fun _ _ h ↦ copied_ended H h) h) h) hA
 
+/-- **`post_ended`, and a buffer that is too small for the proof is as at the entry.** `h0`: it is so at the return of `cpu::prove`. -/
+theorem post_kept (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) (h0 : ∀ a, InRange c.buf c.cap a → s.data.dmem.get? a = c.m0.dmem.get? a) :
+    Eventually (step1 Host.exe) (fun st ↦ Ended C c x r st ∧ ∀ bs, r.cpu C x = .ok bs → c.cap < bs.length → ∀ a, InRange c.buf c.cap a → st.data.dmem.get? a = c.m0.dmem.get? a) s := by
+  by_cases hl : ∃ bs, r.cpu C x = .ok bs ∧ c.cap < bs.length
+  · obtain ⟨bs, hres, hlt⟩ := hl
+    refine (afterProve_cases (O := c.NoBuf) (E := EndedKept c.NoBuf C c x r) H (fun _ _ h ↦ okPath_kept H (fun _ _ h ↦ ?_) h) (fun _ _ h ↦ absurd hres (h.p.2.1 bs)) (at_noBuf rfl hA h0)).mono
+      fun _ h ↦ ⟨h.1, fun _ _ _ a ha ↦ h.2 a ha fun ho ↦ ?_⟩
+    · obtain ⟨bs', h1, h2, -⟩ := h.p
+      rw [hres] at h1
+      cases h1
+      omega
+    · obtain ⟨j, hj, rfl⟩ := inRange_exists (H.he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])) ha
+      have hs := steady_buf' H.he hj
+      exact ho.elim hs.2.1 hs.2.2.1
+  · exact (post_ended H hA).mono fun _ h ↦ ⟨h, fun bs h1 h2 ↦ absurd ⟨bs, h1, h2⟩ hl⟩
+
 /-- **Past `cpu::prove`, to the entry's end.** -/
 theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}

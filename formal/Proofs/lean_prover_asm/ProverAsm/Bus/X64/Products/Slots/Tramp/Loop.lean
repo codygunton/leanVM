@@ -19,6 +19,7 @@ namespace ProverAsm.Bus.X64.Products.Tramp
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 @[expose] public section
 
@@ -109,7 +110,7 @@ theorem envF_wf {n : Nat} {m st : MachineData} (hmap : Mapped st.dmem (fb n m) (
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {rt : Runtime} {dT : DataMem}
 
@@ -141,12 +142,13 @@ theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
 
 /-- **One turn of the loop**: from `L7` before task `i`, task `i`'s value folded in, at `L7` before
 task `i + 1` or, past the last task, at the epilogue; or at a stop entry. -/
-theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q)
+theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y tasks P inputs val outs Q)
     (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT) {i : Nat} {st : MachineState}
+    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT)
+    (hdd : rt.DataOk (ClaimW y S W m) dT) {i : Nat} {st : MachineState}
     (h : LoopAt tc k S y val out c m dT i st) :
     Eventually (step1 Host.exe) (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
-      EpiAt tc k S y val out c m dT st' ∨ AtStop st') st := by
+      EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
   have hn := hx.hn
   have hk3 := hx.hk
   have hfb := hx.fb_toNat
@@ -188,7 +190,7 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P
     show reg st.data .rdx + _ = _
     rw [h.dx]
     exact (BitVec.ofNat_add _ _).symm
-  refine Eventually.bind (task_call hcl hok hx hrt hT hpc1.1 hrsp1 (buf := bufA n) (by unfold bufA; omega)
+  refine Eventually.bind (task_call hcl hok hx hrt hT hdd hpc1.1 hrsp1 (buf := bufA n) (by unfold bufA; omega)
     (by unfold bufA fr; omega) hrdi1 hrsi1 h.lo h.hi hrdx1 hmid1 (hm1.df.trans h.df))
     fun st2 h2 ↦ h2.elim (fun ⟨hpc2, hrsp2, hsv2, hes2, hmid2, hfr2, hdf2⟩ ↦ ?_) fun hs ↦ .done _ (.inr (.inr hs))
   -- After the call: `b11` from the frame.
@@ -272,17 +274,18 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P
 
 /-- **The loop**: from `L7` before task `i`, the epilogue with every task folded in, or a stop
 entry. -/
-theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q)
+theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y tasks P inputs val outs Q)
     (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT) :
+    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT)
+    (hdd : rt.DataOk (ClaimW y S W m) dT) :
     ∀ (l i : Nat) (st : MachineState), c.stop - i = l → LoopAt tc k S y val out c m dT i st →
-      Eventually (step1 Host.exe) (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ AtStop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
   intro l
   induction l with
   | zero => intro i st hl h; exact absurd h.hi (by omega)
   | succ l ih =>
     intro i st hl h
-    exact Eventually.bind (loop_step hp hcl hok hx hrt hT h) fun st' h' ↦
+    exact Eventually.bind (loop_step hp hcl hok hx hrt hT hdd h) fun st' h' ↦
       h'.elim (fun hl' ↦ ih (i + 1) st' (by omega) hl') fun h'' ↦ .done _ h''
 
 end
