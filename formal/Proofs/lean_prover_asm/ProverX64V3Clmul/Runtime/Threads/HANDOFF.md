@@ -245,10 +245,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   vtable's size word (69).
 - `Start/LazyInit.lean`: `LazyKey::lazy_init` (frame 40 below the return address): walks between `lCuts`, and
   `DTORS+8`'s loads (5, 14) stepped alone.
+- `Start/LazyCas.lean`: `cas30`, `lazy_init`'s `lock cmpxchgq` on `DTORS` (30) from any memory, as `join201`.
 
 **Next:**
-- `lazy_init`'s `lock cmpxchgq` on `DTORS` (30), as `Pool/Join.lean`'s `join201` (`stepCmpxchg`,
-  `ok_lockCmpxchgFork`).
 - `thread_start`'s call through the vtable (68, `callq *24(%r12)`: its slot read, then the call shim 240702 and the
   hooks closure `Closure0Closure1Closure0`).
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
