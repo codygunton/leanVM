@@ -2,9 +2,11 @@ module
 
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Segs
 public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
+public import ProverX64V3Clmul.Runtime.Threads.Pool.Loads
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public meta import ProverX64V3Clmul.Runtime.Threads.Pool.Walks
+public meta import ProverX64V3Clmul.Runtime.Threads.Pool.Loads
 
 /-!
 # The walks of a worker's parking path (threads, step 2, the parking 69-188)
@@ -78,6 +80,44 @@ sym_walk s89 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jum
 sym_walk s154 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [155] 154 (tAt .r13 4 0)
 sym_walk s160 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [161] 160 (tAt .r13 4 0)
 sym_walk s177 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [178] 177 (tAt .rax 4 0)
+sym_walk gen69 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [70] 69 (tWord 584)
+sym_walk gen72 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [73] 72 (tWord 576)
+sym_walk gen76 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [77] 76 (tWord 0)
+sym_walk gen95 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [96] 95 (tWord 584)
+sym_walk gen98 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [99] 98 (tWord 576)
+sym_walk gen103 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWord 0)
+
+public section
+
+/-! Each access is one step of the symbolic executor (`oneStep`), so `oneStep_sound` gives it from any memory in which
+its bytes are data. -/
+
+theorem ok75 : DrainWalk.oneStep Closure0Closure1Closure12.code 75 (tFlag .rax .rdx) s75.S0 = true := by
+  decide +kernel
+theorem ok102 : DrainWalk.oneStep Closure0Closure1Closure12.code 102 (tFlag .rcx .rsi) s102.S0 = true := by
+  decide +kernel
+theorem ok80 : DrainWalk.oneStep Closure0Closure1Closure12.code 80 (tAt .rax 8 0) s80.S0 = true := by decide +kernel
+theorem ok83 : DrainWalk.oneStep Closure0Closure1Closure12.code 83 (tAt .r12 8 (-16)) s83.S0 = true := by
+  decide +kernel
+theorem ok86 : DrainWalk.oneStep Closure0Closure1Closure12.code 86 (tAt .r12 4 40) s86.S0 = true := by
+  decide +kernel
+theorem ok89 : DrainWalk.oneStep Closure0Closure1Closure12.code 89 (tAt .r12 8 0) s89.S0 = true := by decide +kernel
+theorem ok160 : DrainWalk.oneStep Closure0Closure1Closure12.code 160 (tAt .r13 4 0) s160.S0 = true := by
+  decide +kernel
+theorem ok177 : DrainWalk.oneStep Closure0Closure1Closure12.code 177 (tAt .rax 4 0) s177.S0 = true := by
+  decide +kernel
+
+/-! The pool's loads on the path, for `word_load`: its length (584), the workers' array (576), the generation (0). -/
+
+theorem ok69 : DrainWalk.oneStep Closure0Closure1Closure12.code 69 (tWord 584) gen69.S0 = true := by decide +kernel
+theorem ok72 : DrainWalk.oneStep Closure0Closure1Closure12.code 72 (tWord 576) gen72.S0 = true := by decide +kernel
+theorem ok76 : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWord 0) gen76.S0 = true := by decide +kernel
+theorem ok95 : DrainWalk.oneStep Closure0Closure1Closure12.code 95 (tWord 584) gen95.S0 = true := by decide +kernel
+theorem ok98 : DrainWalk.oneStep Closure0Closure1Closure12.code 98 (tWord 576) gen98.S0 = true := by decide +kernel
+theorem ok103 : DrainWalk.oneStep Closure0Closure1Closure12.code 103 (tWord 0) gen103.S0 = true := by
+  decide +kernel
+
+end
 
 public section
 
