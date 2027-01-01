@@ -392,6 +392,16 @@ theorem free_cut {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : 
     · exact h'
     · exact absurd (hpc.symm.trans hp) hne, fun Q hQ ↦ (h.2.2.1 Q).2 (.inl hQ), h.2.2.2⟩
 
+/-- **A library call reads atomically** when its reads are kept bytes (`StartHyp.keep`: memories that `R` relates
+agree on them) and its writes outside the library's bytes are in `W` (`Atomic`'s clause (b), `StartNoRead`). -/
+theorem atomAt_kept {K W' W : BitVec 64 → Prop} {s : MachineState} (hy : StartHyp Call Lg R tp K W')
+    (hl : lib s.pc) (hrd : ∀ g d, Lg g → R s.data.dmem d → ∀ q, Call.rd tb g (view s d) q → K q)
+    (hwr : ∀ g d, Lg g → R s.data.dmem d → ∀ q, Call.wr tb g (view s d) q → ¬ Call.own g q → W q) :
+    Lift.AtomAt lib Call tb W K R Lg s := fun g d hg hd ↦
+  have hr : ∀ q, Reads lib Call tb g s d q → K q := fun q hq ↦
+    hq.elim (fun h ↦ hrd g d hg hd q h.2) fun h ↦ absurd hl h.1
+  ⟨.inr fun q hq d₁ d₂ hR ↦ (hy.keep d₁ d₂ hR q (hr q hq)).symm, fun _ q hq ho ↦ hwr g d hg hd q hq ho, hr⟩
+
 /-- The key argument (EDI) at the callee's entry, on any view, is the site's. -/
 theorem callEnd_key {k j : Nat} {b : BitVec 64} {n o : Nat} {pc' : Int64} (hce : CallEnd k j b n o pc' u st)
     (d : DataMem) : keyOf (view st d).data = keyOf u.data := by

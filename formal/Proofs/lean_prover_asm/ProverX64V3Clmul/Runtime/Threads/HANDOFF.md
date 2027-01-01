@@ -957,10 +957,13 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     is, so those calls can stay inside a segment's `Eventually`. The stack and the TLS block are `ThreadsOwn`, so
     `OwnApart` keeps them in every `P`.
   - **Left, in order:**
-    - `AtomAt` of each step, for `AtomOn`. Confined steps get it by `atomAt_of_acc` with `StartHyp.keep`, and the
-      memory calls by `Site.atomAt_mem`. The `LibCallAt` and TLS calls need a lemma like `atomAt_mem`: their reads
-      are `libRd`, in the stack, the image's `tls_index` and `oldBlk`, all kept; their writes, the stack and the box,
-      go in `StartNoRead`'s `W`.
+    - `AtomAt` of each step, for `AtomOn`. **Done:** `eventually_stepA_start` and `frameRo_stepA`
+      (`Start/Lift.lean`) cover the confined segments, and `got_thenA`/`plt_thenA` (`Start/SiteCalls.lean`) the call
+      instruction with a library step given as `StepA`. `atomAt_kept` (`Start/SiteLib.lean`) gives a library call's
+      `AtomAt` when its reads are kept bytes (`libRd`: the stack, the image's `tls_index`, `oldBlk` the box) and its
+      writes are in `W` (`StartNoRead`'s stack and box). The memory calls use `Site.atomAt_mem`. **Left:** read set
+      `Rd := StartKept` for every step (`AtomAt.mono`, `Lift.eventually_rel`), and the `rd` clauses of the contract
+      cuts (`start_cut`, `free_cut` give `wr` only; `StartCalls`' `.1`, `AllocCalls`' `.2.2 … .1`, `TlsCalls`' `.1`).
     - The composition `start_safe` (part 4), as `drain_safe_rd`. It runs from `PosA` through each segment
       (`pos_upto`, with `StepA` runs), takes the count's steps with `rmw_mem` and `CountOn`, and takes the
       `StartCalls`/`free` calls one at a time, as above. It carries `StartEnd.ready`'s facts: the TLS words through
