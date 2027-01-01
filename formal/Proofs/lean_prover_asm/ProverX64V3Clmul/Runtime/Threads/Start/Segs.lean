@@ -1,8 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Threads.Start.Walks
-public import ProverAsm.Runtime.X64.Drain.Steps
-public import Elf.X64.Sym.WalkAcc
+public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
 import all ProverX64V3Clmul.Runtime.Threads.Start.Walks
 
 /-!
@@ -27,17 +26,14 @@ A worker stands at a place `j` of the loop head (`HAt`) with RSP `fsp`, R14 the 
 namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool
-open ProverAsm.Runtime.LibcWitness (inRange_ofNat)
 
 @[expose] public section
 
 /-- A step of the loop head that reads and writes only its frame, the 128 bytes at `fsp`. -/
-abbrev HAcc [Host] (fsp : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
-  step1Acc (InRange fsp 128) (InRange fsp 128) Host.exe
+abbrev HAcc [Host] (fsp : BitVec 64) : MachineState → (MachineState → Prop) → Prop := FAcc fsp 128
 
 /-- The frame walks' environment: the frame alone. -/
-abbrev envH (fsp : BitVec 64) (u : MachineData) (ret : BitVec 64) : Env :=
-  Env.ofMachine u [(fsp, 128)] (fun _ ↦ 0) ret
+abbrev envH (fsp : BitVec 64) (u : MachineData) (ret : BitVec 64) : Env := envF fsp 128 u ret
 
 /-- **A worker in the loop head at `k` at its place `j`**: RSP the frame's base `fsp`, R14 the pool `p`, the frame
 mapped. -/
@@ -54,20 +50,6 @@ public section
 section
 variable [Host] {k : Nat} {fsp p : BitVec 64}
 
-omit [Host] in
-theorem envH_wf {u : MachineData} (hf : Mapped u.dmem fsp 128) (hnw : fsp.toNat + 128 ≤ 2 ^ 64)
-    (ret : BitVec 64) : (envH fsp u ret).WF :=
-  Env.wf_of ⟨⟨hf, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
-
-omit [Host] in
-theorem envH_in {u : MachineData} {ret : BitVec 64} :
-    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (envH fsp u ret).regions[r]? = some (b, n) → ∀ i < n,
-      InRange fsp 128 (b + BitVec.ofNat 64 i) := by
-  intro r b n hb i hi
-  match r, hb with
-  | 0, hb => cases hb; exact inRange_ofNat hi (by decide)
-  | _ + 1, hb => simp at hb
-
 theorem envH_match {u : MachineData} (h : rspOf u = fsp) (ret : BitVec 64) : Match (envH fsp u ret) hFrame u :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨by
     show rspOf u = fsp + BitVec.ofInt 64 0
@@ -80,8 +62,7 @@ theorem hwalk (hp : Placed Closure0Closure1Closure12.code k) {cuts : List Nat} {
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envH fsp u.data ret) k) lv) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envH fsp u.data ret) k st → Eventually (HAcc fsp) Q st) lv) :
     Eventually (HAcc fsp) Q u :=
-  walk_thenAcc hp hw (envH_wf hu.mapped hnw ret).toWFRo hret envH_in (fun r b n h _ ↦ envH_in r b n h) hu.pc
-    (envH_match hu.rsp ret) cont
+  fwalk hp hw hnw hu.pc hu.mapped (envH_match hu.rsp ret) hret cont
 
 /-- **A leaf of a frame walk is a place**: RSP and R14 as at the start, the frame mapped. -/
 theorem leaf_hat (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} {i : Nat} (hu : HAt k fsp p i u)
@@ -94,7 +75,7 @@ theorem leaf_hat (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} {i : Nat}
     show fsp + BitVec.ofInt 64 0 = fsp
     rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
   r14 := (hs.regs .r14 _ h14).trans hu.r14
-  mapped := fun n hn ↦ hs.kept_ro (envH_wf hu.mapped hnw ret).toWFRo _ (hu.mapped n hn)
+  mapped := leaf_mapped hnw hu.mapped hs
 
 /-! ## The runs -/
 
