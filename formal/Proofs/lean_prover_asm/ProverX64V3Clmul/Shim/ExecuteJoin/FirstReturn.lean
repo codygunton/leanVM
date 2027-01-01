@@ -307,7 +307,7 @@ theorem end_back {R : Int64} (hc : OffCode R) (hr : retOf (r 0).data = R) (hi : 
     exact .threads first (inside_back h inside) (stays_back h never) at_ fun ha ↦ ⟨(asked ha).1, h.noMemory (asked ha).2⟩
   | refused order at_ =>
     rw [h.at_] at at_
-    exact .refused (h.mono order) (entropy_back h hc.outside hr at_)
+    exact .refused (h.mono order) (entropy_back h hc hr at_)
   | silent request no => exact .silent (request_back h request) (silent_back h no)
   | again request no never =>
     obtain rfl := whole h never
