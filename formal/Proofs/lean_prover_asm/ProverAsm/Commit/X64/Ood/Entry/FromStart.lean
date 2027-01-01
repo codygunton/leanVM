@@ -61,7 +61,8 @@ abbrev commitRo : List (BitVec 64 × Nat) :=
 
 - `consts`: the commitment's tables and vtables are off the frame. Source: the image's sections and the stack;
 - `claim`: the slot that `ClaimOnceVtableAt` reads is none of the runtime's, off the stack and the frame. Source: the
-  same. -/
+  same;
+- `errno`: so is the GOT slot of `__errno_location`, which a claim's `Once::call` loads (`OnceErrnoSlot`). Source: the same. -/
 structure OodStart (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
     (m : MachineData) : Prop where
   tables : TablesAt m S oodTables
@@ -76,6 +77,7 @@ structure OodStart (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
   consts : ∀ r ∈ commitConsts, Apart r.1 r.2 (frameAt m 8) 2880
   claim : ∀ q, InRange claimOnceSlot.1 claimOnceSlot.2 q →
     ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
+  errno : ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ σ.own q
 
 variable {rt : Runtime} {S : Nat} {σ σ' : RtState} {slots : List (Nat × Nat)} {pv : VecHdr} {m m' : MachineData}
   {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
@@ -142,7 +144,7 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
     CommitPre rt S σ' T pool wp cell sc (locWith L') msg m' := by
   have hent := fun r hr => h.regionEntry (r := r) hr
   obtain ⟨-, hal, hF, hRt, hP, -, htab, hvt, hcl, hrc, hks, hlen, hN6, hρ, hNρ, hnL, hreg, hres, hfrm, hfa, hscr, hpan,
-    hrod, hhole⟩ := h
+    hrod, hhole, herr⟩ := h
   have hstk := hRt.1
   have hnw : NoWrap (rspOf m) 2888 := hF.2.1
   have hw := a.words hsl hstk hS hF
@@ -221,7 +223,8 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
   refine ⟨hdf, by rw [a.rsp]; exact hal, ?_, a.rtPre hRt, (a.dispatchRt hsl.1 hP hF).2.2.1, hL,
     fun t ht => ?_, fun v hv => ⟨?_, (hvt v hv).2⟩, ⟨?_, hcl.2⟩, fun i hi => ?_, ?_, hlenE.trans hlen, ?_, ?_, ?_, ?_,
     ?_,
-    ?_, ?_, ?_, ?_, ?_, fun r hr => ?_, fun q hq => a.hole q hq (hhole q hq)⟩
+    ?_, ?_, ?_, ?_, ?_, fun r hr => ?_, fun q hq => a.hole q hq (hhole q hq),
+    ⟨fun i hi => a.kept _ (herr.1 i hi) (e.errno _ (inRange_add _ hi)), herr.2.1, fun i hi hs => herr.2.2 i hi (by unfold scratchRet at hs ⊢; rwa [a.rsp] at hs)⟩⟩
   · rw [hmsg, hresE, hfrE]
     have := a.frame hRt hS hsl.1 hP hF (bs := []) (fun _ h => by cases h) commitRo_not_frame
     rwa [List.nil_append] at this

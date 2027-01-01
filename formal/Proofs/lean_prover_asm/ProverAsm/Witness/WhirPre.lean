@@ -1051,7 +1051,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸
         mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide),
       noWrap_of (by decide), by unfold scratchRet InRange; decide⟩,
-    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide, by decide⟩
   · exact regionsRo_of mO S0 _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · exact scratchPre _ (by decide +kernel)
 
