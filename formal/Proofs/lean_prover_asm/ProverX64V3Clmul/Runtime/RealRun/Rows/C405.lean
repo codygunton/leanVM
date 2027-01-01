@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.GatheredClaim
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
+public import ProverX64V3Clmul.Runtime.RealRun.PoolKit
 
 /-!
 # C4.05 on a record: a claim's loops of `GatheredPass::run`
@@ -64,7 +65,7 @@ def c405 : Row where
   premises := [
     placedPremise "Placed" ProverX64V3Clmul.Ntt.RunClosure0.code, codeAt runClosure0Sym "gp_claim",
     .notChecked "LoopCalls" "contracts of Stage::fill, run_layers and the stage's layers over all states",
-    atClaim "Site.ok" fun h R s ↦ letI : Host := h; entryParts R s,
+    (atClaim "Site.ok" fun h R s ↦ letI : Host := h; entryParts R s).onRecords,
     atClaim "Site.entry" fun h _ s ↦ letI : Host := h; [("the vtable's function", fun _ ↦ decide ((poolJobOf s).entry = Kraken.label! ProverX64V3Clmul.Ntt.RunClosure0.entryLabel))],
     atClaim "Site.data" fun h _ s ↦ letI : Host := h; [("the pool's word", fun _ ↦ decide ((poolJobOf s).data = (gjobOf s).env))],
     atClaim "Site.inv" fun h _ s ↦ letI : Host := h; invParts s (gjobOf s),
@@ -122,7 +123,7 @@ def c405 : Row where
     atLoop "GhostOk.forall" fun h _ s0 s ↦ letI : Host := h; [("tokLiveB", fun _ ↦ tokLiveB s0 s)],
     atLoop "GhostOk.forall#2" fun h _ s0 s ↦ letI : Host := h; [("tokApartB", fun _ ↦ tokApartB s0 s)],
     atLoop "GhostOk.forall#3" fun _ _ _ _ ↦ [],
-    atLoop "Solid" fun h R s0 s ↦ letI : Host := h; solidParts R s0 s,
+    (atLoop "Solid" fun h R s0 s ↦ letI : Host := h; solidParts R s0 s).onRecords,
     atLoop "forall" fun h R s0 s ↦ letI : Host := h; [("rtMemB", fun _ ↦ (lineTok (claimLine s0 s)).all (rtMemB R s0))]]
 
 end

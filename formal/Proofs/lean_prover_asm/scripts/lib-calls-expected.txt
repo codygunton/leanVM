@@ -1,0 +1,69 @@
+# lib-calls-scan.sh's findings in the pin: each external function symbol with its references, and each
+# number of `syscall` with its call sites, in its group of `Design/X64.lean` (C: a clause of its own or a
+# stop entry; A: a row of `otherRows`; B: only behind a panic, a backtrace, a thread's end or an abort).
+# Written by LIB_SCAN_WRITE=1 lib-calls-scan.sh; give each new line (`?`) its group.
+C	_Unwind_Resume	412
+C	__cxa_thread_atexit_impl	2
+C	__errno_location	31
+C	__tls_get_addr	75
+C	abort	1
+C	bcmp	33
+C	calloc	48
+C	free	2225
+C	malloc	609
+C	memcpy	431
+C	memmove	38
+C	memset	132
+C	posix_memalign	61
+C	pthread_create	1
+C	pthread_key_create	2
+C	pthread_key_delete	2
+C	pthread_self	1
+C	pthread_setname_np	1
+C	pthread_setspecific	8
+C	realloc	30
+C	syscall 202	237
+A	__xpg_strerror_r	1
+A	close	21
+A	dlsym	1
+A	fstat64	3
+A	getenv	1
+A	getpid	1
+A	getrandom	1
+A	log10	1
+A	lseek64	1
+A	open64	1
+A	pthread_attr_destroy	4
+A	pthread_attr_init	1
+A	pthread_attr_setstacksize	2
+A	pthread_detach	1
+A	read	6
+A	sched_getaffinity	1
+A	stat64	2
+A	statx	4
+A	strlen	5
+A	syscall 318	1
+A	syscall 332	2
+A	sysconf	2
+A	write	4
+A	writev	2
+B	_Unwind_Backtrace	1
+B	_Unwind_DeleteException	1
+B	_Unwind_GetDataRelBase	2
+B	_Unwind_GetIP	3
+B	_Unwind_GetIPInfo	1
+B	_Unwind_GetLanguageSpecificData	1
+B	_Unwind_GetRegionStart	1
+B	_Unwind_GetTextRelBase	2
+B	_Unwind_RaiseException	1
+B	_Unwind_SetGR	1
+B	_Unwind_SetIP	1
+B	dl_iterate_phdr	1
+B	getcwd	1
+B	gettid	2
+B	mmap64	1
+B	munmap	11
+B	pause	1
+B	readlink	1
+B	realpath	1
+B	syscall 186	1
