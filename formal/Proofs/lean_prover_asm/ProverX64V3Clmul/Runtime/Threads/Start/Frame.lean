@@ -76,8 +76,54 @@ theorem fwalkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List N
   have hn : n ≤ 2 ^ 64 := by omega
   walk_thenAcc hp hw (envF_wf hf hnw ret).toWFRo hret (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm cont
 
+/-- **A walk whose steps stand at places `Ok`**, in any environment whose regions are read within `Rd` and written
+within `Wr`, of `code` placed at `k`, from its place `i` (of `C`, which holds every directive that is not a cut)
+and a start state `S0` that the thread matches: each step from a directive `j` of `code` of `C` (by `walk_okPc`),
+which `hok` makes a place of `Ok`. -/
+theorem walkOk {Ok : Int64 → Prop} {C : Nat → Prop} {env : Env} {Rd Wr : BitVec 64 → Prop} {code : List Directive}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState} {lv : List Leaf} (hp : Placed code k)
+    (hw : run code jt cuts i S0 = some lv) (hwf : env.WFRo)
+    (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i))
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i))
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hm : Match env S0 u.data)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk env k) lv) {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds env k st →
+      Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) Q st) lv)
+    (hC : ∀ j, j ∉ cuts → C j) (hok : ∀ j, C j → j < code.length → Ok (Host.addrOf (k + j))) (hi : C i) :
+    Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) Q u := by
+  obtain ⟨d, pc⟩ := u
+  simp only at hpc
+  subst hpc
+  have h := walk_okPc (jt := jt) hp hC hwf _ [] i _ S0 lv hw (dropN_eq i code).symm hi
+    (fun _ h => mem_of_allOf hret h) trivial d hm
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ ⟨h1, _, h2, _, j, h4, h5, h6⟩ =>
+      ⟨Kraken.Effects.AllAcc.mono (Env.rd_sub hRd) (Env.wr_sub hWr) h1,
+        (congrArg Ok (h2.trans (congrArg Host.addrOf h4))).mpr (hok j h5 h6)⟩) h)
+    fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+
+/-- **A walk on one frame whose steps stand at places `Ok`** (`walkOk` with the frame alone). -/
+theorem fwalkOk {Ok : Int64 → Prop} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat}
+    {S0 : SState} {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv)
+    (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n)
+    {ret : BitVec 64} (hm : Match (envF b n u.data ret) S0 u.data)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (envF b n u.data ret) k) lv) {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st →
+      Eventually (fun s P ↦ FAccR b n s P ∧ Ok s.pc) Q st) lv)
+    (hok : ∀ j, j ∉ cuts → j < code.length → Ok (Host.addrOf (k + j))) (hi : i ∉ cuts) :
+    Eventually (fun s P ↦ FAccR b n s P ∧ Ok s.pc) Q u :=
+  have hn : n ≤ 2 ^ 64 := by omega
+  walkOk (C := (· ∉ cuts)) hp hw (envF_wf hf hnw ret).toWFRo (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc
+    hm hret cont (fun _ h ↦ h) hok hi
+
+/-- **A place of one of the start's functions**, from `walkOk`'s directive. -/
+theorem codePc_of {code : List Directive} {k : Nat} (hp : Placed code k) (hc : code ∈ startCodes)
+    {j : Nat} (hj : j < code.length) : CodePc (Host.addrOf (k + j)) :=
+  ⟨code, hc, k, j, hp, hj, rfl⟩
+
 /-- **A walk on one frame of one of the start's functions**, `code` placed at `k`, from its place `i` (not a cut)
-and a start state `S0` that the thread matches: each step from a directive of `code` (`CodePc`, by `walk_okPc`). -/
+and a start state `S0` that the thread matches: each step from a directive of `code` (`CodePc`, by `fwalkOk`). -/
 theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat} {S0 : SState}
     {lv : List Leaf} (hp : Placed code k) (hw : run code jt cuts i S0 = some lv) (hnw : b.toNat + n ≤ 2 ^ 64)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem b n) {ret : BitVec 64}
@@ -85,17 +131,8 @@ theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envF b n u.data ret) k st → Eventually (FAcc b n) Q st) lv)
     (hc : code ∈ startCodes := by simp [startCodes]) (hi : i ∉ cuts := by decide) :
-    Eventually (FAcc b n) Q u := by
-  have hn : n ≤ 2 ^ 64 := by omega
-  obtain ⟨d, pc⟩ := u
-  simp only at hpc
-  subst hpc
-  have h := walk_okPc (jt := jt) hp (envF_wf hf hnw ret).toWFRo _ [] i _ S0 lv hw (dropN_eq i code).symm hi
-    (fun _ h => mem_of_allOf hret h) trivial d hm
-  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ ⟨h1, _, h2, _, j, h4, _, h6⟩ =>
-      ⟨Kraken.Effects.AllAcc.mono (Env.rd_sub (envF_in hn)) (Env.wr_sub fun r b n h _ ↦ envF_in hn r b n h) h1,
-        code, hc, k, j, hp, h6, h4 ▸ h2⟩) h)
-    fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
+    Eventually (FAcc b n) Q u :=
+  fwalkOk hp hw hnw hpc hf hm hret cont (fun j _ hj ↦ ⟨code, hc, k, j, hp, hj, rfl⟩) hi
 
 /-- At a leaf the frame is still mapped. -/
 theorem leaf_mapped (hnw : b.toNat + n ≤ 2 ^ 64) {u : MachineData} (hf : Mapped u.dmem b n) {ret : BitVec 64}

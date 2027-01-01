@@ -42,8 +42,7 @@ namespace W3C8R
 `MorePlaced`), `cell` the thread's `WORKER_ID`; the library's contracts are over all states; `RuntimeFits rt S0` is on the model's stack. -/
 def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts" ++ [
   .notChecked "BusCalls.contracts.Contracts.RuntimeFits" "free: rt and S0, the C library's stack (RuntimeFits rt S0)",
-  atHost stop "BusCalls.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
-    (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+  W3C7R.eqCellK "BusCalls.contracts.Contracts.eq_cell",
   atHost stop "BusCalls.code" (fun h _ ↦ letI : Host := h;
       ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
     (fun h _ ↦ letI : Host := h;
@@ -78,8 +77,9 @@ def balParts (key : String) (parts : Stop → List (String × Bool)) (ghosts : S
 `ProverState` read at the eighth stack word, the inputs and the layout as `W3BalKit.lean` reads them, the tables, the pools' alignment, the
 scratches off the stack. -/
 def entryK : List Premise := [
-  onPool "BalanceInputs.toBalanceEntry" "entry" false (fun h R s ↦ letI : Host := h; (balanceEntryParts R s).all (·.2))
-    fun h R s ↦ letI : Host := h; (balanceEntryParts R s).map fun p ↦ (s!"{p.1} (ps {(balancePs s).toNat}, S {buildStack s})", p.2),
+  (onPool "BalanceInputs.toBalanceEntry" "entry" false (fun h R s ↦ letI : Host := h; (balanceEntryParts R s).all (·.2))
+    fun h R s ↦ letI : Host := h; (balanceEntryParts R s).map fun p ↦ (s!"{p.1} (ps {(balancePs s).toNat}, S {buildStack s})", p.2)).partly
+      "rt.Inv σ m₀.dmem of BalanceEntry's RtPre (free)",
   balParts "BalanceInputs.inputsAt" balInputsParts "a := balanceArgsOf: L, cols, colBufs read at entry (balLayout, balCols)",
   balParts "BalanceInputs.stable" balInputsParts
     "a.inputs := the bytes InputsAt reads (balInputs), so InputsAt on any d that agrees there is this check's; not proved by a lemma",
