@@ -26,7 +26,8 @@ another id (104, `write_all` then `abort`), `pthread_setspecific`'s failure (97,
 
 The walks run the code between the accesses that are not the frame (the box, the handle's words, the thread-local
 words, `DTORS`, the vtable) and the calls; each of those accesses is stepped alone, its bytes the only region. No walk
-is stuck, so no other instruction reaches memory outside the frame.
+is stuck, so no other instruction reaches memory outside the frame. The call through the vtable is stepped alone too
+(`call68`): its `call_once` slot is taken to hold the shim (`Closure0Closure1Shim`), which a proof takes from the image.
 -/
 
 namespace ProverAsm.Threads.Start.ThreadStart
