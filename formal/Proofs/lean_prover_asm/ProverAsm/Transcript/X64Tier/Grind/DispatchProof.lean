@@ -248,7 +248,7 @@ theorem dispatch_spec_ns {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatSha
   have hopen : QuietOpen Host.exe rt S T wp σ K.Slot (fun _ ↦ False) st0 m JO
       (Open.bound (KO.seen openFin (Host.addrOf (k + 195)) st0.data) openFin code k openHead 60) := by
     rw [hm]
-    refine Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed hpc0 hSat rfl rfl (by omega) PP.align
+    refine Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed hpc0 hSat rfl rfl (by omega) PP.align h.align
       (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) ?_
     obtain ⟨v, hv, hw⟩ := PP.closed
     exact ⟨v, hv, wordAt_pool hl.poolKeep (by decide) (fun j hj ↦ by unfold Lock.LockOff poolEntry; omega) hw⟩

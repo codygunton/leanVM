@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Runtime.X64.FinishGrowFs
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrowFs
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` of `fiat_shamir_prover`, with its stops told apart
@@ -236,7 +238,7 @@ theorem mal_stepW (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) 
   have hE : Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postM
       (PostP rt True σ0 S 1 m0) g' st2 (rtRel (Rls σ0 1 m0))) st1 := by
     refine Eventually.mono (At2.call hA.toRel hm hpc (hmalT σ0)
-      ⟨hPc, hrdi, hm.df.trans hdf⟩ rfl (σ := [])
+      ⟨hPc, hrdi, (by call_rule hm.df.trans hdf)⟩ rfl (σ := [])
       (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 32)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
@@ -348,7 +350,7 @@ theorem entry_stepW (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr
         ⟨hPc, by rw [hrdi]; exact hl.1, by rw [hrdi]; exact fun i hi => hk1 _ (hl.2.1 i hi),
           by rw [hrdi]; exact hl.2.2,
           by rw [hrdi]; exact old_not_scratch hpre hS hrsp (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
-          hrsi, hm.df.trans hA.p⟩ rfl (σ := [])
+          hrsi, (by call_rule hm.df.trans hA.p)⟩ rfl (σ := [])
         (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 32)]) (clim := []) (cp := [])
         (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
           InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat) a ∨

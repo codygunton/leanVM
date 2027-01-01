@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.HashSet.RehashCopy
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.HashSet.RehashWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `reserve_rehash`: its start
@@ -459,7 +461,14 @@ theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec rt S0) (hh1
     rw [scratch_iff hst.1, hr1, hf] at hq
     rw [scratchRet_iff h0 h0']
     omega
-  refine Eventually.bind (Spec.apply hset hpc1.1 ⟨?_, hst, hb1.fr.df⟩) fun st2 ⟨h1, h2, h3, h4⟩ ↦ ?_
+  refine Eventually.bind (Spec.apply hset hpc1.1 ⟨?_, hst, .of_rt (by call_rule hb1.fr.df) (hb1.body.rtPre he.pre he.ok.2.2 hb1.fr.rsp0 hS) fun q hq ↦ ?_⟩) fun st2 ⟨h1, h2, h3, h4⟩ ↦ ?_
+  rotate_left
+  · rw [hdi, hdx] at hq
+    have ho := hb1.body.at_.2.1.1 _ (hb1.body.mem_live List.mem_cons_self) (24 * b + (q - (nb + BitVec.ofNat 64 (24 * b))).toNat) (by
+      have : (q - (nb + BitVec.ofNat 64 (24 * b))).toNat < b + 16 := hq
+      show _ < 25 * b + 16; omega)
+    rwa [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at ho
+  rotate_left
   · unfold MemsetPre
     simp only [hdi, hdx]
     refine ⟨StackOk.mono hst (Nat.zero_le _), hwin.2.1, hwin.2.2.1, apart_of_off (by omega) (by decide) hwin.2.2.1 ?_
@@ -561,7 +570,7 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
       (congrArg BitVec.toNat (hm.regs .rdi (sizeS (.reg .r13)) (by decide +kernel))).trans z4
     have hb1 := hB1 0 rfl
     refine Eventually.bind (Spec.apply (hmal σ) hpc1.1 ⟨hb1.body.rtPre he.pre he.ok.2.2 hb1.fr.rsp0 hS, by omega,
-      hb1.fr.df⟩) fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
+      (by call_rule hb1.fr.df)⟩) fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
     rw [hdi] at ha
     have hal : reg st2.data .rax ≠ 0 → (reg st2.data .rax).toNat % 16 = 0 := fun hne ↦ by
       rcases ha.2.1 with ⟨h0, -⟩ | ⟨-, -, h5, -⟩

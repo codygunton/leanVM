@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.HoleGuard
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+import ProverAsm.Runtime.Mono
 
 /-!
 # A runtime that keeps the hole
@@ -130,6 +131,10 @@ theorem FreeSpec.fence (h : FreeSpec rt S) (hH : ∀ p, H p → InHole p) : Free
   obtain ⟨σ, rfl, hpre, hn⟩ := hpre.of_fence
   refine (h σ n m ⟨⟨hpre, h1⟩, h2⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ'.guard H, ?_, hk⟩, e3⟩
   exact ha.imp (fun ⟨h0, h3, h4⟩ ↦ ⟨h0, h3.fence hH hn hk, h4⟩) fun ⟨h0, h3, h4⟩ ↦ ⟨h0, h3.fence hH hn hk, h4⟩
+
+/-- `memcpy`'s: a fixed byte of `rt` is one of `rt.fence H`. -/
+theorem MemcpySpec.fence (h : MemcpySpec rt S) : MemcpySpec (rt.fence H) S :=
+  h.of_inv fun _ d ⟨⟨σ, e, hi⟩, _⟩ ↦ ⟨σ, d, hi, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
 end
 

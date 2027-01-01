@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Over.Body
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Over.SeedProbe
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Segment::over` (x86-64): from the entry to the seeds
@@ -318,7 +319,7 @@ theorem miss_stage {Stp : MachineState → Prop} (hE : c.E.Ok) (hp : Placed code
     clear hS hm O hk hs
     -- The call.
     have hcall := hrh σ ctrl _ _ R2.held.tab.items_le st2.data
-      ⟨⟨R2.held.tablePre G hrsp2 hdf2 hrdi2, OH.tblIn G R2.step Φ.thaw hrsp2 hrdi2⟩, OH.onStk G hrsp2⟩
+      ⟨⟨R2.held.tablePre G hrsp2 (.of (by rw [hrsp2]; exact Φ.al) hdf2) hrdi2, OH.tblIn G R2.step Φ.thaw hrsp2 hrdi2⟩, OH.onStk G hrsp2⟩
     rw [show st2 = ⟨st2.data, Kraken.label! overRehashLabel⟩ from by rw [← hpcl]]
     refine hcall.bindR fun st3 h3 ↦ ?_
     rcases h3 with ⟨hpc3, hrsp3, hpost, hhole⟩ | h3

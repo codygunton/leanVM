@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Qs.WalksS
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Kit.Call
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Contract
 public import ProverAsm.Commit.X64.Arith
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `quicksort`: from cut to cut

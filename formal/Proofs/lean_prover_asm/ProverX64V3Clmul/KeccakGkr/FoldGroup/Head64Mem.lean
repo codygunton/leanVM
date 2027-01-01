@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head64
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<64>`'s head: the checks, `memset` and the mask (x86-64)
@@ -198,7 +200,7 @@ theorem stepM64 {st : MachineState}
   have hbB : ∀ x, x < 5848 → (base64 m0 + BitVec.ofNat 64 x).toNat = (base64 m0).toNat + x :=
     fun x hx ↦ addN (by omega)
   refine memset_leaf hset hpc1 hrspB hdst hlen1 hsi (by decide) (by omega) (by omega)
-    (fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hS'M i hi))) (hdf1.trans h.df)
+    (fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hS'M i hi))) (by call_rule hdf1.trans h.df)
     (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st3 hpc3 hrsp3 hzero hso hsv hkept3 hdf3 ↦ .done _ (.inr ⟨nib, ?_⟩)
   have hrbp3 : reg st3.data .rbp = reg m0 .rbp := (hsv .rbp rfl).trans
     ((Match.reg_kept hm1 hkeep2 List.mem_cons_self).trans (h.regs .rbp (by simp [loopRegs])))

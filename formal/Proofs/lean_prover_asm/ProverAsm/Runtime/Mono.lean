@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.RtPost
 public import Bridge.ProverAsm.Statement.Runtime
 public import Elf.X64.Sym.Bytes
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -157,36 +158,54 @@ theorem SpecOrStop.weaken {e : Int64} {P P' : MachineData → Prop}
   fun m hm => Eventually.mono (h m (hP m hm)) fun _ hs => hs.imp_left fun ⟨a, b, c⟩ => ⟨a, b, hQ _ _ hm c⟩
 
 theorem MemcpySpec.up (h : MemcpySpec rt S) (hle : S ≤ S') : MemcpySpec rt S' :=
-  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c.mono fun _ h => h.imp_right (scratch_mono b hle)⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
 theorem MemsetSpec.up (h : MemsetSpec rt S) (hle : S ≤ S') : MemsetSpec rt S' :=
-  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c.mono fun _ h => h.imp_right (scratch_mono b hle)⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
 theorem MemmoveSpec.up (h : MemmoveSpec rt S) (hle : S ≤ S') : MemmoveSpec rt S' :=
-  Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
+  Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d.mono fun _ h => h.imp_right (scratch_mono a hle)⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.1.1 hle u, d⟩
 
 theorem BcmpSpec.up (h : BcmpSpec S) (hle : S ≤ S') : BcmpSpec S' :=
-  Spec.weaken h (fun _ ⟨a, r⟩ => ⟨StackOk.down a hle, r⟩)
-    fun _ _ hm ⟨e, so, sv⟩ => ⟨e, SameOutside.mono so fun _ => scratch_mono' hm.1 hle, sv⟩
+  Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
+    fun _ _ hm ⟨e, so, sv⟩ => ⟨e, SameOutside.mono so fun _ => scratch_mono' hm.1.1 hle, sv⟩
 
 theorem FutexWakeSpec.up (h : FutexWakeSpec S) (hle : S ≤ S') : FutexWakeSpec S' :=
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨⟨so, sv⟩, d⟩ => ⟨⟨SameOutside.mono so fun _ => scratch_mono' hm.1.1 hle, sv⟩, d⟩
 
 theorem Log10Spec.up (h : Log10Spec rt S) (hle : S ≤ S') : Log10Spec rt S' :=
-  Spec.weaken h (fun _ ⟨a, h0, h1, hd⟩ => ⟨StackOk.down a hle, h0, h1, fun p b hp =>
+  Spec.weaken h (fun _ ⟨a, hc, h0, h1, hd⟩ => ⟨StackOk.down a hle, hc, h0, h1, fun p b hp =>
       ⟨(hd p b hp).1, fun hs => (hd p b hp).2 (scratch_mono a hle hs)⟩⟩)
     fun _ _ hm ⟨so, sv⟩ => ⟨SameOutside.mono so fun _ => scratch_mono' hm.1 hle, sv⟩
 
 /-- `log10`'s contract for a runtime `rt'` whose states are states of `rt`, with the same bytes or more. -/
 theorem Log10Spec.of_inv {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ σ0, rt.Inv σ0 d ∧ ∀ q, σ0.own q → σ.own q)
     (h : Log10Spec rt S) : Log10Spec rt' S :=
-  Spec.weaken h (fun _ ⟨a, h0, h1, hd⟩ => ⟨a, h0, h1, fun p b hp => hd p b fun σ d hσ =>
+  Spec.weaken h (fun _ ⟨a, hc, h0, h1, hd⟩ => ⟨a, hc, h0, h1, fun p b hp => hd p b fun σ d hσ =>
     let ⟨σ0, h2, h3⟩ := hi σ d hσ
     ⟨h3 p (hp σ0 d h2).1, (hp σ0 d h2).2⟩⟩) fun _ _ _ h => h
+
+section
+variable {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
+include hi
+
+/-- `memcpy`'s contract for a runtime that has the fixed bytes of `rt`. -/
+theorem MemcpySpec.of_inv (h : MemcpySpec rt S) : MemcpySpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memmove`'s. -/
+theorem MemmoveSpec.of_inv (h : MemmoveSpec rt S) : MemmoveSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, c⟩ => ⟨a, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memset`'s. -/
+theorem MemsetSpec.of_inv (h : MemsetSpec rt S) : MemsetSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+end
 
 theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S ≤ S') :
     TlsGetAddrSpec rt S' tb := fun σ =>

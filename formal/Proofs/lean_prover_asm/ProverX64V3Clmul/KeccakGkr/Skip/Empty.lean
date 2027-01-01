@@ -97,7 +97,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     ProverX64V3Clmul.Runtime.inRange_iff hfrN
   -- `b7` to `b34`: the weight vectors.
   refine (init_run hp hmal h0 hf hV hpc hrsp hj hS hfr hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn
-    hapR hapI hWN hW hdf).bind fun s1 h1 ↦ ?_
+    hapR hapI hWN hW hdf (by omega)).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hn16, σ1, wb, hpc1, hrsp1, hrax1, hrbx1, hcs1, hdf1, hF1, hl1, hv1, hap1,
     hh0, hh1, hk1⟩
   · exact .done _ (.inl h1)
@@ -122,7 +122,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       (by rw [inRange_win (by omega) (by decide)]; omega)]
   -- `b40` to `b42`: the totals and the slot.
   refine (box_run hp hca h0 (hF12.mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc2
-    hrsp2 hj hS hfr hfrN hr12' hslN hsl hslG hstop2 hdf2).mono fun s3 h3 ↦ ?_
+    hrsp2 hj hS hfr hfrN hr12' hslN hal hsl hslG hstop2 hdf2).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨σ3, tot, hpc3, hrsp3, hrdi3, hcs3, hdf3, hF3, hl3, ht0, htN, htM, htf, htz,
     hslw, hfk3⟩
   · exact .inl h3

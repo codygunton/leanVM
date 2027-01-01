@@ -266,7 +266,7 @@ theorem Opened.drainEntry {m0 : MachineData} {o : MachineState} (hO : Opened X c
     exact (Open.view_entry hOk).wordAt (by decide)
   · have hr : k + X.ret = k + (c.poCtx X S σ.thr o.data).C.call + 1 := (Nat.add_assoc k X.cert.call 1).symm
     have hq := Open.quietOpen_view (K := c.poCtx X S σ.thr o.data) (S := S) (slot := slot) (priv := fun _ => False)
-      hfrag hOk hX.check hX.fixed hpc hSat rfl rfl (Nat.le_trans hbud (Nat.le_add_right _ _)) hal
+      hfrag hOk hX.check hX.fixed hpc hSat rfl rfl (Nat.le_trans hbud (Nat.le_add_right _ _)) hal (ProverAsm.Runtime.body_align hp.align (by decide))
       (fun q ⟨o, ho, _⟩ => absurd ho (hX.rd_off o))
       (fun q => ⟨False.elim, fun ⟨o, ho, _⟩ => absurd ho (hX.wr_off o)⟩) hO.shut
     rw [← hr] at hq

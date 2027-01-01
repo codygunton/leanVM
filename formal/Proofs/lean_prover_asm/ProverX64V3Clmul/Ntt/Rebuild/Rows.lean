@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Rebuild.Loops
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -105,7 +106,7 @@ theorem head_call (H : Loop D x k ka kf kr kl N0 c m0 γ line len d0 ws t o pos 
     (g1 : reg s.data (lineW ℓ).d = a) (g2 : reg s.data (lineW ℓ).h = BitVec.ofNat 64 (headOf a))
     (g3 : reg s.data (lineW ℓ).s = b) (g4 : reg s.data (lineW ℓ).r = BitVec.ofNat 64 (64 - headOf a))
     (g5 : ℓ ≠ 7 → reg s.data .rbp = x.srcAt line.1 i j ∧ reg s.data .r12 = BitVec.ofNat 64 (x.start i + j)) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j ℓ) s := by
   have C := H.cx
   have C1 := C.move hk (hsame.mono fun q hq => jWr_stk (C.frame_stk hq))
@@ -165,7 +166,7 @@ theorem first_get {env : Env} {S : SState} {m : MachineData} (hm : Match env S m
 
 /-- **From a row to its first line.** -/
 theorem row_start (R : RowAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i j st) (L : LineIx x c t o i j) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j 0) st := by
   have H := R.loop
   have C := H.cx
@@ -268,7 +269,7 @@ theorem row_start (R : RowAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i j st
   have hF := H.frame
   obtain ⟨S0, S1, hw', ok, hr⟩ := wS_ok
   have fin : ∀ s1 : MachineState, Match E S1 s1.data → s1.pc = Kraken.label! "memcpy" →
-      retOf s1.data = Host.addrOf (k + 258) → Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      retOf s1.data = Host.addrOf (k + 258) → Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j 0) s1 := by
     intro s1 hm' hpc' hret'
     have hbx : (Sym.reg .rbx).eval E = BitVec.ofNat 64 j := (hv _).trans R.rbx
@@ -306,7 +307,7 @@ theorem row_start (R : RowAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i j st
 /-- **A line's second part**: the line is in the rows built. -/
 theorem row_full (R : RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j ℓ st) (L : LineIx x c t o i j)
     (hs : ℓ < 8) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j ℓ) st := by
   have H := R.loop
   have C := H.cx
@@ -353,7 +354,7 @@ theorem row_full (R : RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j �
 /-- **From a line to the next one.** -/
 theorem row_step (R : RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j ℓ st) (L : LineIx x c t o i j)
     (hs : ℓ < 7) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j (ℓ + 1)) st := by
   have H := R.loop
   have C := H.cx
@@ -414,7 +415,7 @@ theorem row_step (R : RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j �
   have edst : (dstV 2 w (224 - 8 * ℓ)).eval E = x.lineAt t o i j (ℓ + 1) := dstV_eval f3 g3 ew f4
   have fin : ∀ s1 : MachineState, Match E S0 s1.data → s1.pc = Kraken.label! "memcpy" →
       retOf s1.data = Host.addrOf (k + (lineW (ℓ + 1)).mid) →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j (ℓ + 1)) s1 := by
     intro s1 hm' hpc' hret'
     obtain ⟨u1, u2, -, u4⟩ := slots_leaf hm' hwf hb0 ok
@@ -444,7 +445,7 @@ theorem row_step (R : RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j �
 /-- **The lines of a row**, from its line `ℓ`. -/
 theorem row_lines (L : LineIx x c t o i j) : ∀ (n ℓ : Nat) (st : MachineState), ℓ + n = 7 →
     RowMid D x k ka kf kr kl N0 c m0 γ line len d0 t o i j ℓ st →
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j 7) st
   | 0, ℓ, st, h, R => by
     obtain rfl : ℓ = 7 := h
@@ -526,7 +527,7 @@ theorem row_next (R : RowDone D x k ka kf kr kl N0 c m0 γ line len d0 t o i j 7
 theorem rows_run (hlo : c.start ≤ t) (hhi : t < c.stop) (ho : o < x.n / 8) (hi : i < x.cnt) :
     ∀ (n j : Nat) (st : MachineState), j + n + 1 = (x.live i).length →
         RowAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i j st →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => s.pc = Host.addrOf (k + 168) ∧
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => s.pc = Host.addrOf (k + 168) ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (cosL x m0 (cellOf D c) line.1 t o i) t o (x.start (i + 1)) 0
             s.data ∧
           Staged x line.1 t o s.data.dmem) st := by

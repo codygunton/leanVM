@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.OnceCell
 public import ProverAsm.Runtime.Placed
 public import ProverAsm.Runtime.BarFix
+public import ProverAsm.Runtime.X64.CallRule
 
 /-! # Jobs whose claims share a `Once` cell
 
@@ -407,7 +408,7 @@ structure OnceJob [Host] (D : Disp) (U A : Prop) (O : OnceCell) (R W : Claim →
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) → (∀ p, InHole p → (D.mem.get? p).isNone → (st.data.dmem.get? p).isNone) →
     (∀ q, O.Rd md (R c) q → R' c q ∨ W' c q) → (∀ q, O.Wr md (W c) q → W' c q) →
     (∀ q, O.Rd md (fun _ ↦ False) q → (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ InWords (γ.tok c.worker) q) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ OwnRun D U W' c m0 γ st.data.dmem st₁.data.dmem ∧ i + 1 < n c ∧
           OnceAt D O U c m0 (γ.tok c.worker) (OnceSeen D O R W c (γ.tok c.worker) st.data.dmem) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) (B c m0 (i + 1)) st₁ md ∨
         SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st (fun _ ↦ False) st₁ ∨

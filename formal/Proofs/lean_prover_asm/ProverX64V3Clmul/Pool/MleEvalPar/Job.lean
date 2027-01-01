@@ -58,7 +58,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
   refine Eventually.bind (entry_run hp htls hplt hS hst hrdi hinv
     (fun p hp ↦ ⟨(hoff p (.inr hp)).1, (hoff p (.inr hp)).2.1⟩)
     (fun p hp ↦ ⟨fun h ↦ hJ p hp (by rw [hrel (a := y.data) (p := p)]; exact words_inJ hwd h),
-      fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf)
+      fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf hal)
     fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
       hown', hthr⟩ ↦ ?_
   let dT := st1.data.dmem

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.Copies
 public import ProverX64V3Clmul.Pool.Leaves.NtLoop
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `build_leaves`' trampoline: a block's copies, their calls
@@ -89,7 +91,7 @@ theorem Ok.pcbLow (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {
 /-- **`memcpy` of output bytes from the frame**, called from the frame's base between block cuts:
 the `n` bytes at `D` those at the frame's offset `o`, memory written only there and on the outer
 stack, the callee-saved registers kept; then `B`, or a stop entry. -/
-theorem Ok.memcpyCall {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B : Cut2}
+theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.rt x.S') {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {ci j : Nat} (hC : BlockCtx x g ci j)
@@ -126,9 +128,15 @@ theorem Ok.memcpyCall {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B
     simp only [hrdi, hrsi, hrdx, hrs]
     exact ⟨stackOk_zero hstk, hmapD, hfm, hDnw, hfnw, hap, hapR⟩
   refine (frameCall hA (by rw [hArs]; rfl) hAd hAb (hx.blockMap hA hArs hAl hC) hm hpc
-      (Pc := fun m ↦ MemcpyPre m ∧ StackOk m x.S' ∧ m.df = false)
+      (Pc := fun m ↦ MemcpyPre m ∧ StackOk m x.S' ∧ DataRule x.rt (CopyMem x.S' m) m)
       (Qc := fun m m' ↦ UpToScratch x.S' MemcpyPost m m' ∧ m'.df = false) (Stp := AtStop)
-      (fun m hPm ↦ (hms m hPm).mono fun _ h ↦ .inl h) ⟨hpre, hstk, hdf⟩ hi hok
+      (fun m hPm ↦ (hms m hPm).mono fun _ h ↦ .inl h) ⟨hpre, hstk, .of_inv (by call_rule hdf) hrtσ.1 fun q hq ho ↦ by
+        rcases hq with hq | hq
+        · rw [hrdi, hrdx] at hq
+          have hO := hDo _ hq
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hO
+          exact (hown q ho).elim (hx.offRt q (.inl (.inr hO))).1 (hx.outMapped hO)
+        · exact hx.frameOwn hown (hx.calleeRet' hrs hq) ho⟩ hi hok
       (fun q hq ↦ absurd hq List.not_mem_nil) (by rw [hBrs]; rfl) hBd fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ by rwa [gC_nil] at h
   have hsrc : Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat := by
@@ -165,7 +173,7 @@ theorem Ok.inputs_copy (hx : Ok x) {d1 d2 : DataMem} {D : BitVec 64} {n : Nat}
 
 /-- **Copy `l`'s head**: `memcpy` of its `cH` bytes from the stage, then `B` with `Pmh`, or a stop
 entry. -/
-theorem Ok.copyHead {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B : Cut2}
+theorem Ok.copyHead (hx : Ok x) (hms : MemcpySpec x.rt x.S') {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {l ci j : Nat} (hl : l < 3)
@@ -332,7 +340,7 @@ theorem dst1_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Mac
   rw [hb, m24'_eval hp, add_apply, cDst, cPos, pow_zero, Nat.div_one]
 
 /-- **The leaves' head**: `memcpy` of its bytes into the side's leaves, then `m1`, or a panic. -/
-theorem side_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec rt x.S') {g : Nat → BitVec 64}
+theorem side_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH side (Pside x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')

@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.TwoOnce
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Two claims with interleaved allocations and one `Once`
@@ -229,7 +231,7 @@ theorem pair_safe : Safe D Post GInv gfp where
     have wr : ∀ q, scratch r.m0 512 q → (gfp x C w).wr q := fun q hq ↦ ⟨r, hr, .inl hq⟩
     obtain ⟨ow, oq⟩ := once_word h w
     -- An allocation ends the segment.
-    have alloc : ∀ (k' t : Nat) (on : Option OnceRun) (m1 : MachineData), k' = k → RtPre (wrt 64) 64 C.gh.rt m1 → reg m1 .rdi = 64#64 → m1.df = false →
+    have alloc : ∀ (k' t : Nat) (on : Option OnceRun) (m1 : MachineData), k' = k → RtPre (wrt 64) 64 C.gh.rt m1 → reg m1 .rdi = 64#64 → CallRule m1 →
         (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) → on = r.once →
         (∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
           Seg C x w r k' on ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 t (reg m' .rax))) →
@@ -401,7 +403,7 @@ theorem host_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = so
   obtain ⟨ho, m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_own h hr hl
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m1, Kraken.label! "malloc"⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
   rintro _ rfl
-  refine (host_malloc h h2 h3 h4 h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
+  refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
   exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩
@@ -415,7 +417,7 @@ theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = 
   obtain ⟨m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_value h hr hl ho
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m1, Kraken.label! "malloc"⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
   rintro _ rfl
-  refine (host_malloc h h2 h3 h4 h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
+  refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
   exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩

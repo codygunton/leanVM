@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A1
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadEntry
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
 public import ProverX64V3Clmul.Trace.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `segments::run`'s serial part (x86-64): a `free` of one of the function's own blocks
@@ -236,12 +237,12 @@ theorem sc_free0 (hpre0 : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.
       · exact not_out_of_wIdx hr' (hEr hr) hi (hso1.out_of_calleeScratch hL hrsp1 ha)
       · exact (base_ro0 hpre0 hso1 (hEr hr) hr' hi).2 (scratchRet_of_scratch (scratch_callee hrsp1 ha))
     · exact not_inRange_of_apart' (live_apart_base hL hso1 hblv _ hbm) hnwb (hL.noWrap _ hbm) ha (inRange_off0 hi)
-  have hPc : FreePre c.rt (c.S + walkFrame) σ b.2 st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre c.rt (c.S + walkFrame) σ b.2 st1.data ∧ CallRule st1.data :=
     ⟨freePre_live (hso1.rtPre_callee hrsp1) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hbσ) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]
       exact fun i hi hs ↦ (hso1.live_safe hbσ (inRange_off0 hi)).2
-        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hm.df.trans hdf⟩
+        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hso1.callRule hL hrsp1 (hm.df.trans hdf)⟩
   have hi : B.i = i' := by rw [hBe]; rfl
   refine At2.call (B := B) (P' := AfterFree0 c it σ lv lv' tb b lim0 st.data.dmem) (H' := NoH) hA hm hpc
     (hfree σ b.2) hPc hi (σ := σs) (res := []) (resM := []) (p := 13) (lim := lim) (clim := []) (cp := [])

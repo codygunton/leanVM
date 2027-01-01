@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.SegQuiet
 public import ProverAsm.Runtime.ThereOf
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -195,7 +196,7 @@ theorem SegCall.here {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.
 /-- **A segment that ends at `posix_memalign`**: `AlignedIn`, given the next boundary at each return. The out word is in
 the claim's footprint. A call that gives a block puts it in the worker's hands. -/
 theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "posix_memalign")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "posix_memalign")
     {j N : Nat} (hj : 3 ≤ j) (hal : (reg st1.data .rsi).toNat = 2 ^ j) (hN : (reg st1.data .rdx).toNat = N)
     (hsz : 0 < (reg st1.data .rdx).toNat)
     (hnw : NoWrap (reg st1.data .rdi) 8) (hout : ∀ q, InRange (reg st1.data .rdi) 8 q → jWr D U W c m0 γ q)
@@ -222,7 +223,7 @@ theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.da
     ⟨hj, (h.foot p hj).1⟩
   refine ⟨hal, hN, S, γ.rt, ⟨hS, rfl⟩, hpc,
     ⟨h.pre, ⟨j, hj, hal⟩, hmap, hnw, fun i hi => ⟨?_, hoff _ (hbyte i hi)⟩, ?_, hsz⟩,
-    h.df, fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩, hout, ?_⟩
+    hcr, fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩, hout, ?_⟩
   · exact (h.foot _ (hout _ (hbyte i hi))).2.2.1
   · intro l hl i hi hin
     exact (h.foot _ (hout _ hin)).2.2.2 l hl i hi (BarFix.self _)
@@ -243,7 +244,7 @@ theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.da
 
 /-- The same as `RtCallIn`. -/
 theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "posix_memalign")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "posix_memalign")
     (hal : ∃ k, 3 ≤ k ∧ (reg st1.data .rsi).toNat = 2 ^ k) (hsz : 0 < (reg st1.data .rdx).toNat)
     (hnw : NoWrap (reg st1.data .rdi) 8) (hout : ∀ q, InRange (reg st1.data .rdi) 8 q → jWr D U W c m0 γ q)
     (hoff : ∀ q, InRange (reg st1.data .rdi) 8 q → ¬ scratchRet st1.data S q)
@@ -261,13 +262,13 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
     RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
   have ⟨_, hk, he⟩ := hal
-  (h.posixIn hU hA hi hS hpc hk he rfl hsz hnw hout hoff hok hfail).call
+  (h.posixIn hU hA hi hS hcr hpc hk he rfl hsz hnw hout hoff hok hfail).call
 
 /-- **A segment that ends at `free`** of a block in the worker's hands: `FreeIn`, given the next boundary at each
 return. The other blocks stay in the worker's hands. -/
 theorem SegCall.free (O : LocalJob.EntryOk D) (hF : FootOk D W c γ) (hco : ClaimOf D.T D.job.tasks c)
     (hstk : rspOf m0 = D.stk c.worker) {st st1 : MachineState}
-    (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A) (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S)
+    (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A) (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data)
     (hpc : st1.pc = Kraken.label! "free") {N : Nat} (hb : (reg st1.data .rdi, N) ∈ γ.tok c.worker)
     (hB : ∀ (σ' : RtState) (st' : MachineState),
       RtPostRel D.rt S γ.rt σ' (InRange (reg st1.data .rdi) N) (InRange (reg st1.data .rdi) N) st1.data st'.data →
@@ -281,7 +282,7 @@ theorem SegCall.free (O : LocalJob.EntryOk D) (hF : FootOk D W c γ) (hco : Clai
     .inr (.inr (.inr ⟨_, hb, .inl hU, hq⟩))
   have hRW : ∀ q, scratchRet st1.data S q ∨ InRange (reg st1.data .rdi) N q → jWr D U W c m0 γ q := fun q hq =>
     hq.elim (fun hq => .inr (.inl (h.sub q hq))) (hblk q)
-  refine ⟨S, γ.rt, N, ⟨hS, rfl⟩, hpc, ⟨h.pre, .inr ⟨hl, hmap, hnw, fun i hi hs => ?_⟩⟩, h.df,
+  refine ⟨S, γ.rt, N, ⟨hS, rfl⟩, hpc, ⟨h.pre, .inr ⟨hl, hmap, hnw, fun i hi hs => ?_⟩⟩, hcr,
     fun q hq => ⟨.inr (.inr (hRW q (hq.imp_right And.right))), hRW q (hq.imp_right And.right)⟩, ?_⟩
   · -- the block is memory that the runtime could hand out, the stack is not
     exact O.loc_src (LocalJob.scratch_local hstk hco (h.sub _ hs))

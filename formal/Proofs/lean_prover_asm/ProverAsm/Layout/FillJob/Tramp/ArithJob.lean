@@ -21,7 +21,7 @@ open ProverAsm.Model.Witness.Tables (TableKind)
 
 public section
 
-theorem offsOk : OffsOk O := ⟨by decide, by decide, by decide⟩
+theorem offsOk : OffsOk O := ⟨by decide, by decide, by decide, by decide⟩
 
 theorem bufOk : BufOk O := ⟨by decide, by decide, by decide⟩
 

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.Entry
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert` with room for the key (x86-64)
@@ -131,7 +133,7 @@ theorem room_edge (hpre : BasePre rt S σ hc t m0)
       have := G.sl_st; have := G.t_st; omega
   have hidx' : IndexAt st'.data.dmem (aOf m0) hc t := IndexAt.of_agree hidx hagree
   have hctx : Ctx rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t g' st'.data := by
-    refine ⟨hm.df.trans hdf, h21, by rw [h22], hwf, hroom, hrt.1.1, hx0, hnew, hdisj,
+    refine ⟨hm.df.trans hdf.df, h21, by rw [h22], hwf, hroom, hrt.1.1, hx0, hnew, hdisj,
       fun p hp ↦ .inr (.inr hp), σ, rfl, ?_, ?_, hno, hmap0.of_kept hk, holeKept_of_match hA.wf rfl hm⟩
     · refine (Frame.of_writes hrt hk hso fun p hp ↦ (frame_stack G (hfr p hp).1).1).mono
         (fun p hp ↦ ?_) (fun p hp ↦ hp.elim)

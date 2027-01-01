@@ -531,7 +531,7 @@ theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc :
     rw [hm2.df]; exact h.df
   -- the runtime owns none of the fresh block nor of the callee's stack
   have hrule : DataRule rt (CopyMem Sc s6.data) s6.data :=
-    DataRule.of_inv (CallRule.of_sub (n := 6640) c.align hrsp6 (by decide) hdf6) hst.2.1 fun q hq => hq.elim
+    DataRule.of_inv (CallRule.of_sub (n := 6640) c.align hrsp6 (by decide) hdf6) hst.2.1 fun q hq => Or.elim hq
       (fun hq => by
         rw [hdi, hdxn] at hq
         obtain ⟨b, hb, hin⟩ := (hG' q hq)

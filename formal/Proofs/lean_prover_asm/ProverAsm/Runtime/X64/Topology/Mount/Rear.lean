@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.Mount.Fields
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.Topology.Mount.Walks
 import all ProverAsm.Runtime.X64.Topology.Mount.ScanWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `find_mountpoint`: the fields from the end of a line
@@ -227,7 +229,7 @@ theorem An.bcmp (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.lengt
   have hb : BytesAt st.data.dmem (Kraken.label! l).toBitVec cs :=
     c.he.img_bytes h.fm.body hl (Nat.le_refl _) (c.he.img.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hs)
   refine Eventually.bind (c.hD.bcmp.call_keeps hpc.1 ⟨hp.1.1, by rw [hdi, hn]; exact c1.1, by rw [hsi, hn]; exact c2.1,
-    by rw [hdi, hn]; exact c1.2.1, by rw [hsi, hn]; exact c2.2.1⟩ h.fm.fr.df) fun st2 ⟨⟨p1, p2, r1, r2⟩, hd⟩ ↦ ?_
+    by rw [hdi, hn]; exact c1.2.1, by rw [hsi, hn]; exact c2.2.1⟩ (by call_rule h.fm.fr.df)) fun st2 ⟨⟨p1, p2, r1, r2⟩, hd⟩ ↦ ?_
   have ef := eff_scratch hp r2 (hd.trans h.fm.fr.df)
   have b := h.fm.ret0 c.he c.hS hpc.2 p1 p2 ef (List.Perm.refl _) hks
   obtain ⟨h1, h2⟩ := h.back hw hT b (M.frame _ _ _ _ _ h.rest fun q hq ↦ r2.1 q fun hq' ↦ zone_off_stack hp.1

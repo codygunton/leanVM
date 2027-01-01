@@ -443,7 +443,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hopen : QuietOpen Host.exe rt Sd T wp σ K.Slot (fun _ ↦ False) o m JO
       (Open.bound (KO.seen C.fins (Host.addrOf (k + C.ret)) o.data) C.fins C.code k C.hd 60) := by
     have := Open.quietOpen_view (K := KO) (slot := K.Slot) (priv := fun _ ↦ False) hfrag hKOk hC.opn hC.fixed O.pub.pc
-        hSat rfl rfl hbud hal
+        hSat rfl rfl hbud hal P.align
       (fun q ⟨c, ho, hq⟩ ↦ ⟨c, hC.rd.1 c ho, by rw [hKsp]; exact hq⟩) (fun q ↦ ⟨False.elim,
           fun ⟨_, ho, _⟩ ↦ (nowr ho).elim⟩) O.shut
     rw [ecall] at this

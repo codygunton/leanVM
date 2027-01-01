@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.SweepRows
 public import ProverX64V3Clmul.Ntt.GatheredRun.SweepWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.FillRun
+public import ProverAsm.Runtime.RunSlot
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -11,8 +13,8 @@ import ProverAsm.Heavy
 The closure calls one of `run_layers`' three leaves for each block of a sweep: `s0` for three layers (`octL`), `s1` for
 two (`quadL`), `s2` for one (`loneL`).
 
-The premises are `OctIn N0`, `QuadIn N0` and `LoneIn N0` (`LeafIn`): the leaves' contracts `OctSpec`, `QuadSpec`
-and `LoneSpec`, within the bytes that the caller gives, with `N0` bytes of stack above the runtime's budget.
+The premises are `OctIn N0`, `QuadIn N0` and `LoneIn N0` (`LeafIn`): the leaves' contracts (`OctPost`, `QuadPost`
+and `LonePost`) within the bytes that the caller gives, with `N0` bytes of stack above the runtime's budget.
 
 - `InS`: in the layers of the first block, at a memory `d`: the frame's words `ws`, and the group in the stage.
 - `BlockCall r`: the call of the leaf of a sweep of `r` layers takes `GJob.sweepG L b` to `GJob.sweepG L (b + 1)`.
@@ -50,7 +52,7 @@ def LeafIn [Host] {α : Type} (l : Label) (Pre : Nat → α → MachineData → 
     Pre (rt.budget + N0) a m → NttAt m.dmem (self a) ev tb (dim a) →
     (∀ q, LeafRd (rt.budget + N0) (nttRegionsL (self a) ev tb (dim a) ++ cells a) (blk a) (src a) m q → Rd q) →
     (∀ q, InRange (blk a).1 (blk a).2 q ∨ scratchRet m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+    Eventually (RunStepW Host.exe rt.loose Rd Wr) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       Post (rt.budget + N0) a m s.data) ⟨m, Kraken.label! l⟩
 
 /-- `s0`'s contract: a block of three layers. -/
@@ -604,8 +606,8 @@ theorem oct_call {N0 : Nat} (hL : OctIn N0) (hN : N0 + 512 ≤ N) : BlockCall 3 
     rw [hblk, hbe] at hq
     exact hreg.1 q hq
   subst eS
-  have R := hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
-    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw)
+  have R := runW_in (hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
+    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw))
   have es : (⟨st.data, Kraken.label! octL⟩ : MachineState) = st := by
     show _ = (⟨st.data, st.pc⟩ : MachineState)
     rw [hpc]
@@ -728,8 +730,8 @@ theorem quad_call {N0 : Nat} (hL : QuadIn N0) (hN : N0 + 512 ≤ N) : BlockCall 
     rw [hblk, hbe] at hq
     exact hreg.1 q hq
   subst eS
-  have R := hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
-    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw)
+  have R := runW_in (hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
+    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw))
   have es : (⟨st.data, Kraken.label! quadL⟩ : MachineState) = st := by
     show _ = (⟨st.data, st.pc⟩ : MachineState)
     rw [hpc]
@@ -851,8 +853,8 @@ theorem lone_call {N0 : Nat} (hL : LoneIn N0) (hN : N0 + 512 ≤ N) : BlockCall 
     rw [hblk, hbe] at hq
     exact hreg.1 q hq
   subst eS
-  have R := hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
-    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw)
+  have R := runW_in (hL a X.y.ev X.y.tb X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
+    (jWr X.D True X.y.W X.c X.m0 X.γ) st.data hP H.loop.inv.2.1 (C.rd T H hw hregs) (C.wr T H hw))
   have es : (⟨st.data, Kraken.label! loneL⟩ : MachineState) = st := by
     show _ = (⟨st.data, st.pc⟩ : MachineState)
     rw [hpc]

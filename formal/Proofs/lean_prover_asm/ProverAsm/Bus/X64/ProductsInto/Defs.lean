@@ -49,7 +49,7 @@ def kernelTable : Label × List UInt8 := (".LCPI311_0", reduceNibbles ++ reduceN
 /-- The closure's entry state, with `Sk` bytes of stack: the operands at RSI, RDX, RCX, R8 and the
 result's 192 bytes at RDI, 32-aligned, off the stack, the result apart from the operands and the
 table; RSP 8 below a 32-aligned address (the caller's aligned frame); the table in place; the
-direction flag clear. -/
+calling rule. -/
 def KPre [Kraken.Labels] (Sk : Nat) (a b c d : Fin 8 → E) (m : MachineData) : Prop :=
   CallRule m ∧ StackOk m Sk ∧ (rspOf m).toNat % 32 = 24 ∧ TableAt m Sk kernelTable ∧
     X8At m.dmem (reg m .rsi) a ∧ X8At m.dmem (reg m .rdx) b ∧ X8At m.dmem (reg m .rcx) c ∧

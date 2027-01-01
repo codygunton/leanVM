@@ -65,7 +65,7 @@ theorem nested_pages {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.En
     -- The callees' contracts, and the step relations of the stretches.
     (executor : ∀ C : Callees (EntryTypes RunTrace Unit), (∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) →
       ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (pagedReprOf Unit N) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
-    (copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc (b.S - 1024)) (layout : ∀ d r, ReturnsBy (tc₃ d) (Ly d) (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r))
+    (copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy b.rt tc (b.S - 1024)) (layout : ∀ d r, ReturnsBy (tc₃ d) (Ly d) (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r))
     (K : LegStepsBy tc tc₃ kp ke m tr tr' tr₃ Stp Ly) :
     Eventually tr (fun out ↦ Stp out ∨ ∃ P ebl kbl, N (publishedRun program y es) P ∧ PublishedWords kp b.rt σ x bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl out ∧
         ((publishedRun program y es).unconstrainedReads = [] → Eventually tr' (fun layout ↦ ∃ σL,

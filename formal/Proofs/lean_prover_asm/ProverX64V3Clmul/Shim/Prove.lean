@@ -1,12 +1,14 @@
 module
 
 public import ProverX64V3Clmul.Shim.Copy
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `leanvm_prover_prove`: the call of `cpu::prove`
@@ -353,7 +355,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       rw [hj'] at hf
       obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
       exact Ctx.not_fresh h1 h2 hf
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, (by call_rule hdf1), ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦
         ⟨(ht1.2 b (List.mem_append_left _ hb)).1, hfresh b (List.mem_append_left _ hb)⟩⟩, ?_,

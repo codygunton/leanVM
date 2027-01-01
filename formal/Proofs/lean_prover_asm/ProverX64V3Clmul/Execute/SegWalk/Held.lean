@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Hints.Contract
 public import ProverAsm.Model.Segments.GPowTable
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A segment's machine in memory (x86-64)

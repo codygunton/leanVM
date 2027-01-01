@@ -110,7 +110,7 @@ theorem randomState_later {d0 : DataMem} (hr : RandomPlaced) (hleaf : LeafLater 
     (hSh : Sh + 848 ≤ S) (hSt : St + 16 ≤ S) (hmask : PathMaskAt d0) : RandomStateCont (Later t p G) rt S SM tb d0 := by
   obtain ⟨⟨_, h1⟩, -⟩ := hr
   intro σ m hm hag kR
-  exact randomState_cont (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm k ↦ .done _ (hleaf σ m hm.1 (hm.2 trivial) k)) hSt (by omega) hm (fun _ ↦ hmask.of_agree hag) fun r h1 h2 h3 ↦ kR r h1 h2 h3.1
+  exact randomState_cont (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm k ↦ .done _ (hleaf σ m ⟨hm.1.1, hm.1.2.1.df, hm.1.2.2⟩ (hm.2 trivial) k)) hSt (by omega) hm (fun _ ↦ hmask.of_agree hag) fun r h1 h2 h3 ↦ kR r h1 h2 h3.1
 
 end
 

@@ -174,11 +174,11 @@ variable [Kraken.Labels]
 /-- **A call from a memory that agrees on its footprint**: every return is one from the old memory, with the same
 registers and place, that agrees with it on the footprint. -/
 theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState → Prop} {d : DataMem}
-    (h : MemCallIn rt (memRd rt st) (memWr rt st) st P)
-    (hag : ∀ q, memRd rt st q ∨ memWr rt st q → st.data.dmem.get? q = d.get? q) :
-    MemCallIn rt (memRd rt st) (memWr rt st) (view st d) fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
+    (h : MemCallIn rt.loose (memRd rt.loose st) (memWr rt.loose st) st P)
+    (hag : ∀ q, memRd rt.loose st q ∨ memWr rt.loose st q → st.data.dmem.get? q = d.get? q) :
+    MemCallIn rt.loose (memRd rt.loose st) (memWr rt.loose st) (view st d) fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
-      ∀ q, memRd rt st q ∨ memWr rt st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
+      ∀ q, memRd rt.loose st q ∨ memWr rt.loose st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   rcases h with ⟨S, h0, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, h0, hpc, hpre, hdf, hrd, hwr, hpost⟩ |
     ⟨S, h0, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, h0, hpc, hpre, hdf, hrd, hwr, hpost⟩
   · obtain ⟨-, hmd, hms, hn1, hn2, ha1, ha2⟩ := hpre
@@ -191,7 +191,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inl ⟨S, h0, hpc, ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst0 (Nat.zero_le _),
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      mapped_tr hms hsrc, hn1, hn2, ha1, ha2⟩, hst0, hdf, hrd, hwr, fun st' hr ↦ ?_⟩
+      mapped_tr hms hsrc, hn1, hn2, ha1, ha2⟩, hst0, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩
     obtain ⟨h1, h2⟩ := copy_end (bs := fun dm ↦ NativeRustcX64.bytesOf dm (reg st.data .rsi) (reg st.data .rdx).toNat)
       hst hn1 hagW (bytesOf_tr hsrc) (by simp [NativeRustcX64.bytesOf]) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
@@ -208,7 +208,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inr (.inl ⟨S, h0, hpc, ⟨hst0,
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      mapped_tr hms hsrc, hn1, hn2, ha⟩, hdf, hrd, hwr, fun st' hr ↦ ?_⟩)
+      mapped_tr hms hsrc, hn1, hn2, ha⟩, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩)
     obtain ⟨h1, h2⟩ := copy_end (bs := fun dm ↦ NativeRustcX64.bytesOf dm (reg st.data .rsi) (reg st.data .rdx).toNat)
       hst hn1 hagW (bytesOf_tr hsrc) (by simp [NativeRustcX64.bytesOf]) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
@@ -222,7 +222,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inr (.inr (.inl ⟨S, h0, hpc, ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst0 (Nat.zero_le _),
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      hn1, ha⟩, hst0, hdf, hrd, hwr, fun st' hr ↦ ?_⟩))
+      hn1, ha⟩, hst0, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩))
     obtain ⟨h1, h2⟩ := copy_end (bs := fun _ ↦ List.replicate (reg st.data .rdx).toNat (UInt8.ofNat (reg st.data .rsi).toNat))
       hst hn1 hagW rfl (by simp) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
@@ -305,17 +305,17 @@ open Classical in
 /-- The library's calls, its bytes `own`: `MemCallIn` at the memory functions, `TlsCall` elsewhere. -/
 noncomputable def wCall [Kraken.Labels] (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
     (P : MachineState → Prop) : Prop :=
-  if MemPc st.pc then MemCallIn rt (memRd rt st) (memWr rt st) st P else TlsCall rt own tb st P
+  if MemPc st.pc then MemCallIn rt.loose (memRd rt.loose st) (memWr rt.loose st) st P else TlsCall rt own tb st P
 
 open Classical in
 /-- Their reads: `memRd`, or `__tls_get_addr`'s (`libRd`, the `tls_index` named). -/
 noncomputable def wRd [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
-  if MemPc st.pc then memRd rt st q else libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data q
+  if MemPc st.pc then memRd rt.loose st q else libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data q
 
 open Classical in
 /-- Their writes: `memWr`, or `__tls_get_addr`'s (`libWr`, no footprint of the caller's). -/
 noncomputable def wWr [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
-  if MemPc st.pc then memWr rt st q else libWr rt (fun _ _ ↦ False) st.data q
+  if MemPc st.pc then memWr rt.loose st q else libWr rt (fun _ _ ↦ False) st.data q
 
 section
 variable [Kraken.Labels]
@@ -381,7 +381,7 @@ theorem w_mono (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : 
 
 /-- **The library's calls exist**: under `LibApart`, for any type `G` of the library's state, some `LibCalls G` is
 `MemCallIn` at the memory functions (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`). -/
-theorem libCalls_exist (hA : LibApart) (rt : Runtime) (G : Type) : ∃ C : LibCalls G, MemCalls rt C ∧ TlsCalls rt C := by
+theorem libCalls_exist (hA : LibApart) (rt : Runtime) (G : Type) : ∃ C : LibCalls G, MemCalls rt.loose C ∧ TlsCalls rt C := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   refine ⟨⟨fun tb g st P ↦ wCall rt (fun _ ↦ False) tb st (P g), fun _ _ ↦ wRd rt, fun _ _ ↦ wWr rt,

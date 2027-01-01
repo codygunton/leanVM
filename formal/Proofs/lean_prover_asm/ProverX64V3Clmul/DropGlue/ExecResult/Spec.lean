@@ -463,7 +463,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hfree : FreeSpec rt Sf)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv rt (S - 16) σ bl m0 st1.data 0 st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       fun r hr ↦ by rw [hm1.regs r _ (hkR1 r hr)]; rfl⟩
   have erdi1 : st1.data.regs.get64 .rdi = reg m0 .rdi := by
     rw [hm1.regs .rdi _ hrdi1]; exact BitVec.add_zero _

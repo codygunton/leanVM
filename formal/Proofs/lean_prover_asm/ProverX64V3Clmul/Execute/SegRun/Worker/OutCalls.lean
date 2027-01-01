@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.OutKit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The segment worker (x86-64): the output path's calls that give blocks back
@@ -183,7 +184,7 @@ theorem drop_call (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hdrop : OutDropE
       show (Sym.ptr 0 888 : Sym) = Sym.ptr 0 ((888 : Nat) : Int) from rfl, eval_ptr h0]
   have hxbo : ∀ b ∈ bo, b ∈ bo ++ rest ++ doneBlocks bl c.lo cc := fun b hb ↦
     List.mem_append_left _ (List.mem_append_left _ hb)
-  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false ∧
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ CallRule st1.data ∧
       (∃ x, OutAt st1.data.dmem (reg st1.data .rdi) x og) ∧
       c.K.Heap st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdi + 288#64)
         (reg st1.data .rdi + 560#64) og.1 og.2.1 og.2.2 bo ∧
@@ -191,7 +192,7 @@ theorem drop_call (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hdrop : OutDropE
       OutPlace σ' st1.data c.S bo := by
     have hpl := outPlace_frame he hmid.rt hrsp1 hmid.kept hrdi1 hxbo
     rw [hrdi1]
-    refine ⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept.toRel, hdf1, hout, hheap, fun b hb ↦
+    refine ⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept.toRel, .of (by rw [hrsp1]; exact he.base_al) hdf1, hout, hheap, fun b hb ↦
       ⟨(hmid.rt.live b).mpr (.inl (hxbo b hb)), (hmid.rt.handed b (hxbo b hb)).1,
         (hmid.rt.handed b (hxbo b hb)).2.1⟩,
       ⟨fun b hb ↦ hmid.xbDisj.1.1 b (List.mem_append_left _ hb),
@@ -209,7 +210,7 @@ theorem drop_call (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hdrop : OutDropE
       obtain ⟨i, hi, rfl⟩ := inRange_addr hin
       exact ⟨hmid.xbFoot b (List.mem_append_left _ hb) i hi, .inl (hmid.rt.heapish (hxbo b hb) i hi)⟩
   refine At2.callSR (B := B) (P' := P') (H' := heap c j') hA hm hpc'
-    (Pc := fun m ↦ (RtPre c.rt c.S σ' m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
+    (Pc := fun m ↦ (RtPre c.rt c.S σ' m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
       c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) og.1 og.2.1 og.2.2 bo ∧
       BlocksLive σ' m.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo ∧ OutPlace σ' m c.S bo) ∧ OutDropIn ρ c.K c.S σ' bo m)
     (Qc := fun m m' ↦ ∃ σ'', RtPostRel c.rt c.S σ' σ'' (InRegions bo) (InRegions bo) m m' ∧ LiveSwap σ' σ'' bo [] ∧ m'.df = false ∧ HoleKept m m')
@@ -288,10 +289,10 @@ theorem free_call (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {A B : Cut2} {j j
   have hb : (p, n) ∈ [(p, n)] ++ rest ++ doneBlocks bl c.lo cc :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))
   have hPc : RtPre c.rt c.S σ' st1.data ∧ (reg st1.data .rdi, n) ∈ σ'.live ∧ (∀ i < n, ¬ scratchRet st1.data c.S (reg st1.data .rdi + BitVec.ofNat 64 i)) ∧
-      st1.data.df = false ∧ ∀ q, InRange (reg st1.data .rdi) n q → ¬ ρ.Frozen st1.data.dmem q := by
+      CallRule st1.data ∧ ∀ q, InRange (reg st1.data .rdi) n q → ¬ ρ.Frozen st1.data.dmem q := by
     rw [hrdi1]
     exact ⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept.toRel, (hmid.rt.live _).mpr (.inl hb),
-      fun i hi h ↦ ((hmid.rt.handed _ hb).2.2 i hi).2.2 (he.ok.scratch_sub hrsp1 h), hdf1,
+      fun i hi h ↦ ((hmid.rt.handed _ hb).2.2 i hi).2.2 (he.ok.scratch_sub hrsp1 h), .of (by rw [hrsp1]; exact he.base_al) hdf1,
       fun q hq ↦ hρ.unfrozen he h2.le hmid (List.mem_append_left _ (List.mem_singleton_self _)) hq⟩
   have hpc' : Stop.Ok E k st1 (.call "free" B.i) := hpc
   refine At2.callR (B := B) (P' := P') (H' := heap c j') hA hm hpc' (hρ.free σ' n) ⟨hPc, hρ.onStk he hrsp1⟩ rfl

@@ -549,7 +549,7 @@ theorem entry_atR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : 48 �
     (wfro_of (by rw [he]; exact fun x hx => (h1 x hx).1)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2))
     (fun w hw => by cases hw)
-    (fun _ _ _ hr i hi => (regions_entR hpre hS hreg hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_entR hpre hS hreg hr).2 i hi |>.2) hpre.1.df
 
 omit [Host] in
 /-- A byte of the frame's first 48 bytes. -/
@@ -828,7 +828,7 @@ theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
   have hFg : FgPreQ align rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, ⟨h0, hr8⟩, hr9, ⟨hnb, hcap⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hpre.1.sub hrsp (by decide) (hm.df.trans hA.p), hPc, ⟨h0, hr8⟩, hr9, ⟨hnb, hcap⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩

@@ -44,7 +44,7 @@ def markM (m : Mem GPow) (x : Nat) : Mem GPow :=
 def MemGrowRun [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr),
     SpecOrAbort (Kraken.label! memGrowLabel)
-      (fun m ↦ MemCallPre0 rt S σ (reg m .rdi) hm x tb m ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
+      (fun m ↦ MemCallPre0 rt S σ (reg m .rdi) hm x tb m ∧ (rspOf m).toNat % 16 = 8 ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
         ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
       (fun m m' ↦ ∃ σ' hm' old new keep, SwapRun rt S σ σ' (reg m .rdi) hm x (growW (reg m .rdi))
           old new keep m m' ∧
@@ -171,9 +171,9 @@ theorem grow_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
   have hsiN : (reg st1.data .rsi).toNat = x.toNat := by
     rw [hrsi1, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   have hpre := B.callPre P hrsp1 (hm1.df.trans Rg.df) hk1 hw1
-  have hP : MemCallPre0 c.rt c.S σ1 (reg st1.data .rdi) h1 x1 c.tb st1.data ∧
+  have hP : MemCallPre0 c.rt c.S σ1 (reg st1.data .rdi) h1 x1 c.tb st1.data ∧ (rspOf st1.data).toNat % 16 = 8 ∧
       (reg st1.data .rsi).toNat < 2 ^ 32 ∧ ∀ c', ∀ p ∈ x1.links c', p ≤ (reg st1.data .rsi).toNat :=
-    ⟨by rw [hrdi1]; exact hpre, by rw [hsiN]; omega, by rw [hsiN]; exact hlk⟩
+    ⟨by rw [hrdi1]; exact hpre, by rw [hrsp1]; have : c.R.toNat % 16 = 8 := P.1.align; omega, by rw [hsiN]; omega, by rw [hsiN]; exact hlk⟩
   have hS := hg σ1 h1 x1 c.tb
   refine call_leafS (env := env)
     (Q := fun m m' ↦ ∃ σ' hm' old new keep, SwapRun c.rt c.S σ1 σ' (reg m .rdi) h1 x1

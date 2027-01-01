@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.HashSet.RehashState
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.HashSet.RehashWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `reserve_rehash`: its end
@@ -307,7 +309,7 @@ theorem free_end (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (h
   have hbk := hB1.blk he.pre he.ok.2.2 hf1.rsp0 hS hmem
   refine Eventually.bind (Spec.apply (hfree σ (25 * (t.mask + 1) + 16)) hpc1.1
     ⟨⟨hB1.rtPre he.pre he.ok.2.2 hf1.rsp0 hS, .inr ⟨by rw [hdi]; exact hB1.mem_live hmem, by rw [hdi]; exact hlive.1,
-      by rw [hdi]; exact hlive.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2⟩⟩, hf1.df⟩) fun st2 ⟨h1, h2, hfp, h4⟩ ↦ ?_
+      by rw [hdi]; exact hlive.2.1, by rw [hdi]; exact fun i hi ↦ (hbk.2.2 i hi).2⟩⟩, (by call_rule hf1.df)⟩) fun st2 ⟨h1, h2, hfp, h4⟩ ↦ ?_
   obtain ⟨σ', e⟩ := Eff.of_free hfp hne h4
   rw [hdi] at e
   have hperm : (tabBlk nb b :: setBlk ctrl t).Perm ([tabBlk (oldAt ctrl t) (t.mask + 1)] ++ [tabBlk nb b]) := by

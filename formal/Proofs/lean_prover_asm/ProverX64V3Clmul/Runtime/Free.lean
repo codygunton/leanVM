@@ -6,6 +6,7 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Ntt.ScratchLineRefCell
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.ScratchLineRefCell
 
 /-!
@@ -52,7 +53,7 @@ def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
     GotAt m 0 [(p, 40)] ["free"] ∧
     KeccakF.WordAt m.dmem (p + 8#64) cap ∧ KeccakF.WordAt m.dmem (p + 16#64) buf ∧
     (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n ∧
-      ∀ i < n, ¬ scratchRet m S (buf + BitVec.ofNat 64 i))) ∧ m.df = false
+      ∀ i < n, ¬ scratchRet m S (buf + BitVec.ofNat 64 i))) ∧ CallRule m
 
 /-- The function's postcondition: with capacity `0`, the state byte written and nothing else changed;
 else `free`'s postcondition from a state `m1` at `free`'s entry with the state byte written and the
@@ -247,7 +248,7 @@ theorem destroy_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hfree : Free
       unfold NoWrap at hnw
       have := hst0.2.1
       bv_omega
-    refine (Spec.apply (hfree σ n) hpc2 ⟨hpre, hdf2.trans (hdf1.trans hdf)⟩).mono
+    refine (Spec.apply (hfree σ n) hpc2 ⟨hpre, hdf.same hrsp2 (hdf2.trans (hdf1.trans hdf.df))⟩).mono
       fun st3 ⟨h1, h2, h3, _⟩ ↦ ⟨?_, ?_, ?_⟩
     · rw [h1, hret]
     · rw [h2, hrsp2]

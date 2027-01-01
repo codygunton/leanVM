@@ -367,7 +367,7 @@ def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
   VecAt d p np (cutTreeNodes t).length ∧ DigestsAt d np (cutTreeNodes t) ∧ UsizeAt d (off p 24) t.cut ∧
     UsizeAt d (off p 32) t.numLeaves
 
-/-- `finish`'s entry state: the runtime at `σ`; the direction flag clear (it calls `realloc` and `free`); the
+/-- `finish`'s entry state: the runtime at `σ`; the calling rule (it calls `realloc` and `free`); the
 result's 40 bytes at RDI; the builder in state `st` at RSI, its 328 bytes data memory, its buffers live heap
 blocks of the sizes `builderRegions` gives, which `finish` takes, its flags some blocks done (`FlagsAt`, which
 `absorb` keeps). The result and the builder's regions are apart, off the stack, none of the runtime's and apart

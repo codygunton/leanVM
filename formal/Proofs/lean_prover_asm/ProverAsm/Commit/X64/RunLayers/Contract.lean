@@ -14,15 +14,15 @@ public import Bridge.ProverAsm.Statement.Commit.Spec
 `memcpy`'s with the direction flag clear, and the shuffle table of `run_layers`' closures
 (`layersShuffleBytes`). This base has neither, and its `Statement/Commit/X64.lean` and `Runtime/Libc.lean` do not build on
 the union Kraken (`Runtime/Pool.lean`'s `label`); this module copies what the proof needs on the union
-Kraken (`Kraken.label!`), to be replaced by the statement's at the merge: `TwiddleSpecT` is
-`prover-fv/a`'s `TwiddleSpec` with the direction flag kept, `MemcpySpecDf` its `MemcpySpec`, and `twiddleLabelL`, `OffStackL`,
+Kraken (`Kraken.label!`), to be replaced by the statement's at the merge: `TwiddlePreT` and `TwiddlePostL` are
+`prover-fv/a`'s with the direction flag kept, and `twiddleLabelL`, `OffStackL`,
 `nttRegionsL`, `TableAtL`, `TablesAtL`, `twiddleTablesL` its `twiddleLabel`, `OffStack`,
 `nttRegions`, `TableAt`, `TablesAt`, `twiddleTables`.
 
 Then the contract of the lone-layer closure (`s2`, `RunLayersClosure4`), which the proof states
-itself: `LoneSpec`, the block `b` of a lone layer's sweep, `butterfly_interleaved_block` with the
+itself: `LonePre` and `LonePost`, the block `b` of a lone layer's sweep, `butterfly_interleaved_block` with the
 twiddle `twiddle(layer, sub · num_blocks + b)`, on the block copied from `src` when there is one.
-And the radix-4 closure's (`s1`, `RunLayersClosure3`): `QuadSpec`, the block `b` of a radix-4
+And the radix-4 closure's (`s1`, `RunLayersClosure3`): `QuadPre` and `QuadPost`, the block `b` of a radix-4
 sweep, `butterfly_interleaved_fused_2layer` with the block's three twiddles (`QuadArgs.tws`), as
 `Model.Ntt.Fused`'s `runSchedule radix4Schedule` on each group of four rows, from `src` when there
 is one.
@@ -94,16 +94,6 @@ end
 def TwiddlePostL (dim layer block : Nat) (m m' : MachineData) : Prop :=
   reg m' .rax = (twiddleOf dim layer block).lane.toBitVec ∧
     SameOutside m.dmem m'.dmem (scratch m twiddleStackL) ∧ Saved m m' ∧ m'.df = m.df
-
-/-- `prover-fv/a`'s `TwiddleSpec`. -/
-def TwiddleSpecT [Host] : Prop :=
-  ∀ dim layer block, Spec (Kraken.Labels.label! twiddleLabelL) (TwiddlePreT dim layer block)
-    (TwiddlePostL dim layer block)
-
-/-- `prover-fv/a`'s `MemcpySpec`: the direction flag clear at the call and at the return. -/
-def MemcpySpecDf [Host] (S : Nat) : Prop :=
-  Spec (Kraken.Labels.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
-    (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-! ## The lone-layer closure -/
 
@@ -221,10 +211,6 @@ def LonePost (S : Nat) (a : LoneArgs) (m m' : MachineData) : Prop :=
   SameOutside m.dmem m'.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m S p) ∧
   Saved m m' ∧ m'.df = false
 
-/-- **The lone-layer closure's contract**, at its label `lone`. -/
-def LoneSpec [Host] (lone : Label) (S : Nat) : Prop :=
-  ∀ a, Spec (Kraken.Labels.label! lone) (LonePre S a) (LonePost S a)
-
 
 /-! ## The radix-4 closure -/
 
@@ -336,10 +322,6 @@ def QuadPost (S : Nat) (a : QuadArgs) (m m' : MachineData) : Prop :=
         kAt m.dmem (a.inPtr + BitVec.ofNat 64 (8 * (a.start + (i * a.q + r) * a.n + l))))).getD k 0) ∧
   SameOutside m.dmem m'.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m S p) ∧
   Saved m m' ∧ m'.df = false
-
-/-- **The radix-4 closure's contract**, at its label `quad`. -/
-def QuadSpec [Host] (quad : Label) (S : Nat) : Prop :=
-  ∀ a, Spec (Kraken.Labels.label! quad) (QuadPre S a) (QuadPost S a)
 
 end
 

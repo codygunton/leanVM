@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg0
 public import ProverX64V3Clmul.Runtime.RegisterCall
 public import ProverAsm.Runtime.X64.GotSlots
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GatheredPass::run`'s job, segment 1: from `__tls_get_addr`'s return to the borrow or to the C library
@@ -189,7 +191,7 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     {Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : 2 ≠ n c)
     {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k D y Rest c m0 1 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun st₁ => SegPost D True A y.W Q n (Bd k D y Rest) c m0 1 γ st (fun _ => False) st₁ ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) st₁
           (SegPost D True A y.W Q n (Bd k D y Rest) c m0 1 γ st fun _ => False)) st := by
@@ -236,7 +238,7 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hq1 : QuietCall D m0 γ st.data.dmem (D.rt.budget + 56) s.data :=
       QuietCall.of hO hco r.stk hs0 hg hpl hL.kept hsame (hL.df.trans a.df) (j := 512) hrsp0 (by omega)
     have hpre : ProverX64V3Clmul.Runtime.Register.RegisterPre D.rt D.rt.budget γ.rt s.data :=
-      ⟨hq1.pre, hq1.df, (RtPre.gotAt hq1.pre
+      ⟨hq1.pre, (by call_rule hq1.df), (RtPre.gotAt hq1.pre
         (List.singleton_sublist.mpr (show "__cxa_thread_atexit_impl" ∈ runtimeSyms by decide)) (areas := [])
         fun _ h => absurd h List.not_mem_nil).1, h.cxa⟩
     have hrun := ProverX64V3Clmul.Runtime.Register.register_call hkr hpre
@@ -257,7 +259,8 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO hco r.stk hs0 hg hpl (fun q hq => hC.saved.2 q (hL.kept q hq)) hs2 hC.df (j := 512)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial hA hn (Nat.le_refl _) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
+    refine hq2.cxa trivial hA hn (Nat.le_refl _)
+      (.of_sub (n := 512) r.pre.2.2.2.2.1 (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 520 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
       (hq2.stack hO hpl hp (fr_stk hs0 hN ho) (fr_above hs0 hN (by omega) hsp2 ho)).trans

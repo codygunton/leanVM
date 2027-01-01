@@ -8,7 +8,9 @@ public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverAsm.Commit.X64.Keep.Asserts
 public import ProverX64V3Clmul.Mle.EqEval.Facts
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Layout.X64.Build.Walks1
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The build fragment's first segment (S1): from its start to `__tls_get_addr`'s return
@@ -341,7 +343,8 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
     refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
       (cp := []) (Rc := fun q => σs.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ _ => False) (P' := PMC Stp rt S σs k (tb + addrOf inTaskDtpoffLabel) m0)
-      hA hm ⟨hpc, hret⟩ (Spec.runs (hmal σs)) ⟨hpre, by rw [hrdi]; exact Nat.mul_pos (by decide) hnp, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
+      hA hm ⟨hpc, hret⟩ (Spec.runs (hmal σs)) ⟨hpre, by rw [hrdi]; exact Nat.mul_pos (by decide) hnp,
+        call_rule_frag h hrsp (hm.df.trans h.1)⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨⟨σ', hpost, hres, hhk⟩, hdf2⟩, hrsp2, hruns⟩ := hq
     have hcall : MallocCall Stp k st2.data := ⟨st1, hstp, hpc, hret, by
@@ -548,7 +551,8 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0)
     hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
-      ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw, hm.df.trans hB.1⟩ rfl hok
+      ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,
+        call_rule_frag h hrsp (hm.df.trans hB.1)⟩ rfl hok
       fun st2 hq => ?_).mono fun _ h => ⟨_, h⟩
   obtain ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ := hq
   rw [hrdi, h8] at hrax

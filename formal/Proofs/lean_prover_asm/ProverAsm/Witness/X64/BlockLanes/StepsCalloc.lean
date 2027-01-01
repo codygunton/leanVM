@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.BlockLanes.StepsAlloc
 public import ProverAsm.Witness.X64.Tramp.Run.Slice
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.BlockLanes.Walks
 
 /-!
@@ -119,7 +120,8 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   obtain ⟨σ, hrtσ, -, hlive, hown, hborn, hh1, hthr⟩ := hrt1
   refine (At2.call hA hm hpc (B := c49 x.tag) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown,
     by rw [show reg st1.data .rdi = 102400#64 from hm.regs .rdi _ chk_39.2.2.1,
-      show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_39.2.2.2.1]; decide, hm.df.trans hdf⟩
+      show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_39.2.2.2.1]; decide,
+      .of (by have := hx.fr_toNat; rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (hm.df.trans hdf)⟩
     rfl (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
       (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_39.2.2.2.2 fun st2 ⟨hpost,
@@ -163,7 +165,8 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   obtain ⟨σ, hrtσ, -, hlive, hown, hborn, hh1, hthr⟩ := id hrt1
   refine (At2.call hA hm hpc (B := c56 x.tag) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown,
     by rw [show reg st1.data .rdi = 102400#64 from hm.regs .rdi _ chk_49.2.2.2.1,
-      show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_49.2.2.2.2.1]; decide, hm.df.trans hdf⟩
+      show reg st1.data .rsi = 1#64 from hm.regs .rsi _ chk_49.2.2.2.2.1]; decide,
+      .of (by have := hx.fr_toNat; rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (hm.df.trans hdf)⟩
     rfl (σ := []) (res := [(.rax, 24)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
       (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_49.2.2.2.2.2 fun st2 ⟨hpost,

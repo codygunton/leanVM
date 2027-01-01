@@ -797,7 +797,7 @@ block or of the image `Img`), each call whose contract's premises hold returning
 (`OthersFenced`) and owns none of `Th` (`OwnApart`). -/
 theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (off : BitVec 64)
     (Th Img : BitVec 64 → Prop) :
-    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt C ∧ TlsCalls rt C ∧ ErrnoCalls rt C off ∧
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt.loose C ∧ TlsCalls rt C ∧ ErrnoCalls rt C off ∧
       FutexCalls rt C off ∧ StartCalls rt C WLib.B WLib.K ∧ AllocCalls rt A C WLib.B WLib.K Img ∧
       (∀ lib, OthersFenced lib C) ∧ OwnApart C Th := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=

@@ -10,7 +10,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Topology.Value
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `<[u8]>::to_vec` meets its contract
@@ -384,8 +386,12 @@ theorem back14 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (he
   have hzone : ∀ p, InRange (reg st.data .rax) (reg m0 .rdx).toNat p → Zone σ0 [] m0 p := fun p hp ↦
     hB1.zone p ⟨_, hL, hp⟩
   have hpos : 0 < (reg m0 .rdx).toNat := Nat.pos_of_ne_zero hn
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S0 ∧ st1.data.df = false := by
-    refine ⟨?_, hst, hm.df.trans hM.df⟩
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S0 ∧ DataRule rt (CopyMem S0 st1.data) st1.data := by
+    refine ⟨?_, hst, .of_rt (by call_rule hm.df.trans hM.df) (hB1.rtPre he.pre (fun _ ↦ no_take) hrsp hS) fun q hq ↦ ?_⟩
+    rotate_left
+    · rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := inRange_off hq
+      exact (hd.2.2 i hi).1
     unfold MemcpyPre
     simp only [hrdi, hrsi, hrdx]
     refine ⟨StackOk.mono hst (Nat.zero_le _), hd.1, hsr.1, hd.2.1, hsr.2.1, ?_, ?_⟩
@@ -563,7 +569,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0)
     · exact pushed 32 .r15 (by decide) (by decide +kernel)
     · exact pushed 40 .rbp (by decide) (by decide +kernel)
     · exact hra
-  refine Eventually.bind (Spec.apply (hmal σ0) hpc1.1 ⟨hpre, by rw [hrdi]; omega, hm.df.trans he.ok.1.2.1⟩)
+  refine Eventually.bind (Spec.apply (hmal σ0) hpc1.1 ⟨hpre, by rw [hrdi]; omega, (by call_rule hm.df.trans he.ok.1.2.1)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hrdi] at ha
   have e := Eff.of_allocated ha h4

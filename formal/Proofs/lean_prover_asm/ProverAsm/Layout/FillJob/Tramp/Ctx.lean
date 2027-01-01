@@ -4,6 +4,7 @@ public import ProverAsm.Layout.FillJob.Tramp.Cuts
 public import ProverAsm.Layout.FillJob.Tramp.Window
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The fills' trampolines: a claim and what each cut carries
@@ -85,7 +86,7 @@ def Rd [Kraken.Labels] (p : BitVec 64) : Prop :=
   FillRd x.kind x.y x.a x.tb p ∨ fillW x.kind x.a x.cl p ∨ scratchRet x.m0 x.S p
 
 /-- **A step of the claim.** -/
-def tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt x.Rd x.Wr
+def tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose x.Rd x.Wr
 
 /-- **The windows' bytes written** by the claim at task `t`'s column `col`, `n` of its bytes copied: byte `o` of
 window `i` when its task `o / 256` is the claim's and before `t`, or `t` and its column before `col`, or `col` and
@@ -109,6 +110,7 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
   align : x.rsp0.toNat % 16 = 8
   big : O.fsz + x.Sb + x.Sm + 16 ≤ x.S
   fsz56 : 56 ≤ O.fsz
+  fsz16 : O.fsz % 16 = 0
   stackJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
   inv : FillInv x.kind x.y x.a x.tb x.m0.dmem
   got : GotSeen x.m0 x.S

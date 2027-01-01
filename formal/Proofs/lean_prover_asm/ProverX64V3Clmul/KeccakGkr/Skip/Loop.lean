@@ -310,7 +310,7 @@ theorem task_step (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     fun hi ↦ hbx _ (.inl (inRange_of_add' hw.box hi))
   have hrd := hE.rd _ hseg
   -- `b44` to `b51`.
-  refine (task_run hp hms hlay hwfr h0 hf hpc hrsp hj hS hfr hfrN hr13 hr12 hrdi ht ht64
+  refine (task_run hp hms hlay hwfr h0 hf hpc hrsp hj hS hfr hfrN hal hr13 hr12 hrdi ht ht64
     hE.fc0 hE.fc8 hE.fc16 hE.fcM hw.fc hE.wr hw.wp hE.nb hw.nbp hE.l8 hE.l16 hE.l24 hE.lM hw.lay
     hrd hrdN hE.s0 hE.s16 hE.s24 hE.slM hw.slot
     (fun p h ↦ ⟨fun h' ↦ hfS p h (.inl h'), fun h' ↦ hfS p h (.inr (.inl h')),

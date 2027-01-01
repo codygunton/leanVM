@@ -140,6 +140,7 @@ theorem After.sfix : SFix rt (F.C σ2 m2) := by
   have hout : ∀ {q}, InRange F.base (584 * F.L) q → F.Firm q := fun hq ↦ (h.out hq).1
   exact
   { frame := hF
+    al := hS.align
     sr := hS.sr
     sm := hS.sm
     lowOk := fun q hq ↦ A.not_born (h.stk_old hq) (h.stk_steps hq) (fun _ h ↦ h)

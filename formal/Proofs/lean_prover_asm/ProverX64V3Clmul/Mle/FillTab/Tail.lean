@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Mle.FillTab.Rows
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fill_eq_table`'s tail (x86-64)
@@ -128,7 +130,7 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
     rw [hrdi]
     exact fun i hi hs ↦ hpre.born_not_stack (hb.born i hi) (hpre.callee_scratchRet hrsp hT hs)
   refine Eventually.bind (Spec.apply (hfree σc n) hpc
-    ⟨freePre_live (hmid.rtPre hpre hrsp hT) (by show (reg st.data .rdi, n) ∈ _; rw [hrdi]; exact hb.live) hoff, hdf⟩)
+    ⟨freePre_live (hmid.rtPre hpre hrsp hT) (by show (reg st.data .rdi, n) ∈ _; rw [hrdi]; exact hb.live) hoff, (by call_rule hdf)⟩)
     fun st' ⟨hpc', hrsp', ⟨σ', hp⟩, hdf'⟩ ↦ ?_
   have hhk := hp.2
   rcases hp.1 with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩

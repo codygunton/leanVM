@@ -1,9 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Execute.PopFail.Facts
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Execute.PopFail.Cuts
 import ProverX64V3Clmul.Execute.Pop
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Stream::pop`'s failing call meets its contract (x86-64)
@@ -178,7 +180,7 @@ theorem fmt_pre (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S)
       · have := hrdc vt_pop
         rwa [strWriteVtBytes_length] at this
   have hres := he.rt.2.2.2.2.2
-  refine ⟨⟨rtPre_callee he.rt hS (Y := NoX) (fun _ h ↦ h.elim) hd hk1 hrt1, hm.df.trans hdf, ?_, hok, hlt, hn, ?_, ?_,
+  refine ⟨⟨rtPre_callee he.rt hS (Y := NoX) (fun _ h ↦ h.elim) hd hk1 hrt1, (by call_rule hm.df.trans hdf), ?_, hok, hlt, hn, ?_, ?_,
     .of_bytes (hct digits_pop) (hct vt_pop), ?_, ?_⟩, fun r hr q hq ↦ ?_⟩
   · rw [hrdx, fr_toNat hs hF (by decide)]
     have := he.align

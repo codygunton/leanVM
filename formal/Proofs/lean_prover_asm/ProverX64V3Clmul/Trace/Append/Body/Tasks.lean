@@ -4,8 +4,10 @@ public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.Loop
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
+public import ProverAsm.Runtime.X64.CallRule
 -- `PartsBytes` is not exposed.
 import all ProverX64V3Clmul.Trace.Append.Tasks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A table's tasks' loop in `RowSet::append`'s body (x86-64)
@@ -251,7 +253,7 @@ theorem grow_pre (hy : THyp fo S m0 F K Z B Q start)
     have := cap_pos h0
     show 0 < 32 * h.cap.toNat
     omega
-  refine ⟨hdf, ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
+  refine ⟨.of_push hy.frame.al hrsp hdf, ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
     fun q hq ↦ (hl.lowOk q (hsl q hq)).2.1, hl.rt.2.2, fun l hl' i hi hin ↦ hy.got l hl' i hi ?_⟩,
     ⟨by rw [hrdi]; exact hcap, by rw [hrdi, show slot F 56 + 8#64 = slot F 64 by
       unfold slot; rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]]; exact hptr⟩,

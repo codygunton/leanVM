@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps7
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopKit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): the parts' loop, a part's header (492 to 514 or 861)
@@ -206,7 +208,7 @@ theorem lp79_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Ma
       rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
     have hmem1 : M st1.data.dmem := hM _ _ (fun _ hh ↦ held_leaf he hrs hA hm hW hrt hh) hP.mem
     refine (At2.call (B := c514) (P' := PIdRet c g0 g bl M h part) (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc
-      (hmal σ') ⟨hpre, by rw [hdi]; omega, hdf1⟩ rfl (σ := σPart) (res := [(.rax, 72)]) (resM := [])
+      (hmal σ') ⟨hpre, by rw [hdi]; omega, (by call_rule hdf1)⟩ rfl (σ := σPart) (res := [(.rax, 72)]) (resM := [])
       (p := 12) (lim := lim0) (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False)
       hk1 fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨σ'', hpost, hcase, hh⟩, hdf2⟩ := hq

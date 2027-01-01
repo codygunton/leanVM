@@ -302,7 +302,7 @@ theorem fresh_many {σ0 : RtState} {cbs : List UInt8} {prog : List ProverAsm.Mod
 theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) {l : Label}
     {Pc : MachineData → Prop}
     (hspec : Spec (Kraken.label! l) Pc fun m m' ↦ UpToScratch Sc MemmovePost m m' ∧ m'.df = false)
-    (hpc' : ∀ d : MachineData, MemmovePre Sc d → d.df = false → Pc d)
+    (hpc' : ∀ d : MachineData, MemmovePre Sc d → DataRule rt (CopyMem Sc d) d → Pc d)
     {A B : Cut2} (hrs : A.rs.take 11 = baseRs) (hlab : A.labels = labsIdx)
     {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 → Prop} {xb L i : Nat}
     {f : Nat → Option Src} {E : List FNode → FNode → (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}

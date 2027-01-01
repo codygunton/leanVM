@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.Body.Rules
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -64,6 +65,7 @@ structure Pm.Ok (z : Pm) : Prop where
   pre : RtPre z.rt z.S z.σ0 z.m0
   hF : z.F ≤ z.S
   df : z.m0.df = false
+  al : z.base.toNat % 16 = 8
   live : z.σ0.live.Perm (z.gv ++ z.r0)
   wl : ∀ a, InRegions z.wl a → (z.m0.dmem.get? a).isSome ∧ ¬ z.Src a ∧ ¬ scratchRet z.m0 z.S a ∧
     ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a
@@ -95,6 +97,14 @@ variable [Kraken.Labels] {z : Pm} {Sc : Nat} {σ σ2 : RtState} {d d' d2 : Machi
   {bl op bl' op' gone came rest : List Blk} {P P' : DataMem → Prop} {W : BitVec 64 → Prop}
 
 /-! ## The entry's memory -/
+
+omit [Kraken.Labels] in
+/-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
+theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
+    (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by
+  have := h.1
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
 
 theorem Pm.Ok.stack (C : z.Ok) : z.S ≤ (rspOf z.m0).toNat ∧ (rspOf z.m0).toNat + 8 ≤ 2 ^ 64 ∧ z.F ≤ z.S ∧
     z.base.toNat = (rspOf z.m0).toNat - z.F :=

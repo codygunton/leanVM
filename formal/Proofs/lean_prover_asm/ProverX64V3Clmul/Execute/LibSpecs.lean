@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.X64.Budget
 public import ProverX64V3Clmul.Execute.Holed
 public import ProverX64V3Clmul.Runtime.Ghost.Cfg
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -43,7 +44,7 @@ theorem LibSpecs.up (h : LibSpecs rt S0) (hS : S0 ≤ S) : LibSpecs rt S :=
 /-- At the runtime that also owns bytes `H` of the hole. -/
 theorem LibSpecs.holed (h : LibSpecs rt S0) {H : BitVec 64 → Prop} (hI : ∀ p, H p → InHole p) :
     LibSpecs (rt.holed H) S0 :=
-  ⟨h.malloc.holed hI, h.calloc.holed hI, h.realloc.holed hI, h.free.holed hI, h.memcpy, h.memmove, h.memset⟩
+  ⟨h.malloc.holed hI, h.calloc.holed hI, h.realloc.holed hI, h.free.holed hI, h.memcpy.holed, h.memmove.holed, h.memset.holed⟩
 
 /-- **The program's own run**, its calls with `S0` bytes of stack, is one that the functions' proofs take. -/
 theorem LibSpecs.seqOk (h : LibSpecs rt S0) : (seqCfg (rt.withBudget S0)).Ok :=

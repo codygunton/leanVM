@@ -94,7 +94,11 @@ theorem loop_at (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 96 ≤
   let rg := ((m.regs.set64 .rsp (rspOf m - 96#64 + 80#64)).set64 .rdi p).set64 .rsi (g 32)
   let v : MachineData := { st.data with regs := rg.set64 .rcx (reg m .rdi) }
   let y : Pm := Pm.mk rt S 16 σ0 m [] gv r0
-  have Cy : y.Ok := ⟨C.pre, by show 16 ≤ S; omega, C.df, C.live, C.wl, C.gv⟩
+  have Cy : y.Ok := ⟨C.pre, by show 16 ≤ S; omega, C.df, by
+    have h : (rspOf m - 96#64).toNat % 16 = 8 := C.al
+    have h16 : (rspOf m - 16#64).toNat = (rspOf m).toNat - 16 := by bv_omega
+    show (rspOf m - 16#64).toNat % 16 = 8
+    omega, C.live, C.wl, C.gv⟩
   have hby : rspOf v = y.base := by
     show rspOf m - 96#64 + 80#64 = rspOf m - 16#64
     generalize rspOf m = x

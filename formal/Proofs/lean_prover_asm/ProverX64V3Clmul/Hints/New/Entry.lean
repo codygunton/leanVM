@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Copy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::new`'s entry and the powers' loop
@@ -197,7 +199,7 @@ theorem entry_step (hp : Placed code k) (C : NCtx c)
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs _ _ hrdi1]; rfl
   -- `malloc(8)`.
-  refine Cfg.call_thenR hpc1 (C.ok.malloc _ C.budgetS c.σ0) ⟨⟨cr1.rtPre C ersp1, by rw [erdi1]; decide, hdf1.trans C.df0⟩,
+  refine Cfg.call_thenR hpc1 (C.ok.malloc _ C.budgetS c.σ0) ⟨⟨cr1.rtPre C ersp1, by rw [erdi1]; decide, (by call_rule hdf1.trans C.df0)⟩,
     C.onStk ersp1 (Nat.le_refl _)⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal

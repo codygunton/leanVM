@@ -232,7 +232,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   have e5 : Execute.ExecOnce.frameSize = 2896 := rfl
   have hlay : ∀ (d : MachineData) (r : RtState), ReturnsBy (fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) AllocAbort (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry rt (T - 3968) ke d r) (LayoutBack rt (T - 3968) d r) :=
     fun d r m' hm' ↦ layoutOf_first (Sr := rt.budget + 176) (layoutCode hl hm.layout) E hcl (@LayoutLib.of_contracts (exitHost _) _ _ _ _ _ _ LC.1 (Nat.le_add_right _ 176)) (by omega) (by omega) (by omega) (by omega) hm'.1
-  have hcopy : Shim.CpuProve.MemcpyBy (fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (T - 1024) := fun m' hm' ↦ by
+  have hcopy : Shim.CpuProve.MemcpyBy rt (fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (T - 1024) := fun m' hm' ↦ by
     have h := (@contracts_up (exitHost _) _ _ _ _ _ _ LC.1 (show rt.budget ≤ T - 1024 by omega)).1 m' hm'
     have e : @instLabelsOfHost (exitHost (exitAddrs kp ke (retOf m))) = @instLabelsOfHost _ := mask_inst
     have h := run_of_exitHost h

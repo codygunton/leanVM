@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public import ProverAsm.Witness.X64.Tramp.Round.Spec
 public import ProverAsm.Witness.X64.Linear.Spec
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.CallRule
@@ -174,7 +175,7 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : Linear.LinearSpecIn) : FcLi
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   have hdiA : reg s.data .rdi = st := (hm.regs .rdi _ hAdi).trans hrbx
   have hsiA : reg s.data .rsi = u := hm.regs .rsi _ hAsi
-  have hdfA : s.data.df = false := hm.df.trans (ProverAsm.Runtime.CallRule.df hdf)
+  have hdfA : s.data.df = false := hm.df.trans hdf
   have hstk : stackOf s.data linearStack = rspOf m - BitVec.ofNat 64 roundStack := by
     unfold stackOf
     rw [hspA, BitVec.sub_sub, ← BitVec.ofNat_add]
@@ -212,7 +213,7 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : Linear.LinearSpecIn) : FcLi
     · change InRange (stackOf s.data linearStack) roundStack p at h
       rw [hstk] at h
       exact hin.frame p (hbelowFB p h)
-  have linRun : Eventually (ProverAsm.Runtime.RunStepIn Host.exe rt Rd Wr)
+  have linRun : Eventually (ProverAsm.Runtime.RunStepIn Host.exe rt.loose Rd Wr)
       (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
     obtain ⟨ds, ps⟩ := s
     obtain rfl : ps = _ := hpc.1
