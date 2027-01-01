@@ -143,11 +143,15 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact (R (left nl 0 g)) F σ0 m0 nl rw dw lw 0)
       g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => Next k R F G S Srt lanes σ0 m0 nl rw dw lw 0 g st.data s ∨ Stp s) st := by
-  refine (step0_cA hp hpre hS hR hA).mono fun _ h => h.imp (fun h => h.imp (fun h => .inl (.inr h)) fun ⟨g', h⟩ => .inr ⟨1, g', h, ?_⟩) id
-  have := W_big
-  simp only [μ, phase]
-  simp
-  omega
+  refine (step0_cA hp hpre hS hR hA).mono fun _ h => ?_
+  rcases h with (h | ⟨g', h⟩) | h
+  · exact .inl (.inl (.inr h))
+  · refine .inl (.inr ⟨1, g', h, ?_⟩)
+    have := W_big
+    simp only [μ, phase]
+    simp
+    omega
+  · exact .inr h
 
 end
 

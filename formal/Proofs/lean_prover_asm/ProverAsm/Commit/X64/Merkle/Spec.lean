@@ -118,10 +118,10 @@ theorem new_specAt [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! n
 theorem new_keccak [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Srt nl rw dw lw : Nat} {σ0 : RtState} {m0 : MachineData}
     (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt) (hcal : CallocSpec rt Srt) (hz : 0 < zbOf dw lw) :
     Eventually (_root_.step1 Host.exe) (fun st => KeccakAt k st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ :=
-  (step0_cA (R := fun _ => rt) (F := False) (G := fun _ _ => False) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).via
+  (step0_cA (R := fun _ => rt) (F := True) (G := fun _ _ => True) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).via
     (entry_at (k := k) hpre hS).toRel).bind fun st' h =>
     h.elim (fun h => h.elim (fun h => .done _ (.inr h.1)) fun ⟨_, h⟩ =>
-      (step1_call (R := fun _ => rt) (G := fun _ _ => False) (lanes := 4) hp hpre hS h).mono fun _ h =>
+      (step1_call (R := fun _ => rt) (G := fun _ _ => True) (lanes := 4) hp hpre hS h).mono fun _ h =>
         h.elim (fun h => .inr h.1) fun h => h.elim (fun h => absurd h.1 (by omega)) fun h => .inl h.1) False.elim
 
 /-- **`MerkleBuilder::new` meets its contract.** -/
