@@ -1569,6 +1569,20 @@ Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.Wind
     entered at `b` is in `D` but in no `InD`/`KpD` (both ask `m < b`), so nothing else changed.
 - The StartIn re-basing (open item 4) is asked of `ThreadStart29` (its route: shifting `StartSafeAt`/`StartOffTo`
   to `r.after b` from the facts on `r`, after its library merge and `start_safe`).
+- **Merge** of fork `main` `537c665ca6` (the library model; `75eba229db`). `Pool/MapsKept.lean` is gone on main: the
+  build list is `/tmp/tp39-mods` on Lucy (`tp31-mods` without it, with `SiteForm`, `WindowThm`, `StartAt`).
+- **`hSo`/`hSw`/`hJs`** (`SomeOn`): `someOn_run` (`Pool/SiteFeet.lean`) at every moment, from `MapInv K` at the
+  window's start, none of `K` the library's after any move, `LibContracts.mapsKept` and `SpawnOk`
+  (`libKeepsAt_of`, `Pool/Mapped.lean`). `LibKeepsAt` (and `mapInv_step`'s `hL`) now ask the move's end at the
+  library's state of the next moment, not at every state (what `MapsKept`'s `own g'` needs).
+- **Open item 1, the way back's history**: `PT`/`PPos` take `pre : Prop` (approved): `PT.back195`'s history is
+  `pre ∨ ∃ l, …`. In-run parkings (`park_start`, `park_run`, `park_back`) are at `False`; `OffHyp.start` and
+  `ParkStart0` at `True`, carrying `¬ Back … 0` in place of "not at 66" (`ppos_not_back0` deleted).
+  `PT.after`/`PPos.after` (`Pool/StartAt.lean`) re-base a worker's parking place at `b`.
+- **Next (Main's decisions)**: room 3 on the count's base (`XAt` `x + 3`, `ParkStart0`'s base `x + 3`, `OffHyp.start`
+  and Pool's `StartIn` `x0 + 5`; `XAtL.park` weakens to 2; the in-run parking's base from `XAt` at the parking);
+  then `h = false` at a walked pc from the path's structure (`x0w` for an off-path worker at 191 on the way back);
+  then `winStart_at_out` for an off-path worker (`PPos.after`, the count at `b` from the base).
 
 ## Step 2, thirty-ninth part (worker `ThreadPool38`, branch `a-threads3`; the walked workers at `out`)
 

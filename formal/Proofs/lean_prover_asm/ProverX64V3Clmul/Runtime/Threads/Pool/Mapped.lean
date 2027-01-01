@@ -189,16 +189,27 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 
 variable (lib Call Spawn) in
 /-- **The library steps at the move `m` keep `X` mapped** (K2's premise on the library, per move): if the mover
-`who m` stands at a place of the library, each end of its call keeps every byte of `X` mapped on its view mapped;
-and each end of a spawn does. It is each thread's fact which contract its call is under (`libCallAt_kept`,
-`tlsCall_kept`, `memCallIn_kept` give it; `moves_frame` off the call's `wr`). -/
+`who m` stands at a place of the library, each end of its call to the library's state at `m + 1` keeps every byte
+of `X` mapped on its view mapped; and each end of a spawn does. `libKeepsAt_of` gives it from the library's
+contracts (`MapsKept`, `SpawnOk`) when none of `X` is the library's at `m + 1`. -/
 def LibKeepsAt (r : Run (arch lib Call Spawn)) (X : BitVec 64 → Prop) (m : Nat) : Prop :=
   ∀ t, (r.s m).thr (r.who m) = some t →
-    (lib t.st.pc → ∀ g' l es, Moves (arch lib Call Spawn) t.tb (r.s m).lib
-      (t.st, (r.s m).view (arch lib Call Spawn) (r.who m)) g' (l, es) →
+    (lib t.st.pc → ∀ l es, Moves (arch lib Call Spawn) t.tb (r.s m).lib
+      (t.st, (r.s m).view (arch lib Call Spawn) (r.who m)) (r.s (m + 1)).lib (l, es) →
       ∀ q, X q → (((r.s m).view (arch lib Call Spawn) (r.who m)).get? q).isSome → (l.data.dmem.get? q).isSome) ∧
-    ∀ g' l o, Spawn t.tb (r.s m).lib (view t.st ((r.s m).view (arch lib Call Spawn) (r.who m))) g' l o →
+    ∀ l o, Spawn t.tb (r.s m).lib (view t.st ((r.s m).view (arch lib Call Spawn) (r.who m))) (r.s (m + 1)).lib l o →
       ∀ q, X q → (((r.s m).view (arch lib Call Spawn) (r.who m)).get? q).isSome → (l.data.dmem.get? q).isSome
+
+/-- **`LibKeepsAt` from the library's contracts**: every call unmaps no byte the library does not own at its end
+(`MapsKept`, `LibContracts.mapsKept`) and neither does `pthread_create` (`SpawnOk`'s `SavedOff`), so a set `X` none
+of whose bytes is the library's at `m + 1` stays mapped. -/
+theorem libKeepsAt_of {rt : Runtime} {L : PoolLayout} {r : Run (arch lib Call Spawn)} {X : BitVec 64 → Prop}
+    {m : Nat} (hMK : MapsKept Call) (hSO : SpawnOk Call Spawn rt L)
+    (hX : ∀ q, X q → ¬ Call.own (r.s (m + 1)).lib q) : LibKeepsAt lib Call Spawn r X m := fun _ _ ↦
+  ⟨fun hl _ _ hm q hq hs ↦ moves_lib (R := fun g' st ↦ ∀ q, ¬ Call.own g' q →
+      (((r.s m).view (arch lib Call Spawn) (r.who m)).get? q).isSome → (st.data.dmem.get? q).isSome) hl
+      (fun _ hc ↦ hMK _ _ _ _ hc) hm q (hX q hq) hs,
+    fun _ _ hsp q hq hs ↦ (hSO _ _ _ _ _ _ hsp).1.2.2.2.1.2 q (hX q hq) hs⟩
 
 /-- **One step keeps `MapInv`**, none of `X` the library's after it, its library call or spawn keeping `X` mapped
 (`hL`): a program step by `moves_end`; what lands at once is the library's (`landed_off`); a step that drains writes
@@ -206,18 +217,18 @@ memory with its end. -/
 theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (arch lib Call Spawn) i S S')
     {X : BitVec 64 → Prop} (hI : MapInv X S) (hown : ∀ q, X q → ¬ Call.own S'.lib q)
     (hL : ∀ t, S.thr i = some t →
-      (lib t.st.pc → ∀ g' l es, Moves (arch lib Call Spawn) t.tb S.lib (t.st, S.view (arch lib Call Spawn) i) g' (l, es) →
-        ∀ q, X q → ((S.view (arch lib Call Spawn) i).get? q).isSome → (l.data.dmem.get? q).isSome) ∧
-      ∀ g' l o, Spawn t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i)) g' l o →
+      (lib t.st.pc → ∀ l es, Moves (arch lib Call Spawn) t.tb S.lib (t.st, S.view (arch lib Call Spawn) i) S'.lib
+        (l, es) → ∀ q, X q → ((S.view (arch lib Call Spawn) i).get? q).isSome → (l.data.dmem.get? q).isSome) ∧
+      ∀ l o, Spawn t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i)) S'.lib l o →
         ∀ q, X q → ((S.view (arch lib Call Spawn) i).get? q).isSome → (l.data.dmem.get? q).isSome) :
     MapInv X S' := by
   -- the end of a step that saw `S.view i`, where `X` is mapped
-  have hend : ∀ t, S.thr i = some t → ∀ g' l es d, d = S.view (arch lib Call Spawn) i →
-      Moves (arch lib Call Spawn) t.tb S.lib (t.st, d) g' (l, es) → ∀ q, X q → (l.data.dmem.get? q).isSome := by
-    intro t ht g' l es d hd hm q hq
+  have hend : ∀ t, S.thr i = some t → ∀ l es d, d = S.view (arch lib Call Spawn) i →
+      Moves (arch lib Call Spawn) t.tb S.lib (t.st, d) S'.lib (l, es) → ∀ q, X q → (l.data.dmem.get? q).isSome := by
+    intro t ht l es d hd hm q hq
     subst hd
     by_cases hl : lib t.st.pc
-    · exact (hL t ht).1 hl _ _ _ hm q hq (hI.view i hq)
+    · exact (hL t ht).1 hl _ _ hm q hq (hI.view i hq)
     · exact (moves_end hm).2.2 hl q (hI.view i hq)
   -- a step that drains: its buffer empty, it saw memory
   have hnil : S.buf i = [] → S.view (arch lib Call Spawn) i = S.mem := fun hb ↦ by
@@ -225,7 +236,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
   cases h with
   | exec ht _ _ _ _ _ hm _ =>
     simp only [Sys.set] at hown
-    have hX := hend _ ht _ _ _ _ rfl hm
+    have hX := hend _ ht _ _ _ rfl hm
     have hv := (moves_end hm).1
     refine ⟨fun q hq ↦ ?_, fun j e he x hx hxq ↦ ?_⟩
     · simp only [Sys.set]
@@ -249,7 +260,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
       show ((Arch.view _ S.mem _).get? q).isSome
       unfold Arch.view
       rw [show List.foldl (arch lib Call Spawn).apply S.mem _ = _ from (moves_end hm).2.1]
-      exact hend _ ht _ _ _ _ (hnil hb).symm hm q hq
+      exact hend _ ht _ _ _ (hnil hb).symm hm q hq
     · simp only [Sys.set]
       split
       · intro e he; simp at he
@@ -266,7 +277,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
     rw [← hv]
     unfold Arch.view
     rw [show List.foldl (arch lib Call Spawn).apply S.mem _ = _ from (moves_end hm).2.1]
-    exact hend _ ht _ _ _ _ (hnil hb).symm hm q hq
+    exact hend _ ht _ _ _ (hnil hb).symm hm q hq
   | spurious _ _ =>
     refine ⟨hI.1, fun j ↦ ?_⟩
     simp only [Sys.set]
@@ -280,7 +291,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
       show ((Arch.view _ S.mem _).get? q).isSome
       unfold Arch.view
       rw [show List.foldl (arch lib Call Spawn).apply S.mem _ = _ from (moves_end hm).2.1]
-      exact hend _ ht _ _ _ _ (hnil hb).symm hm q hq
+      exact hend _ ht _ _ _ (hnil hb).symm hm q hq
     · simp only [Sys.set]
       split
       · intro e he; simp at he
@@ -291,7 +302,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
     refine ⟨fun q hq ↦ ?_, fun k ↦ ?_⟩
     · show ((_ : DataMem).get? q).isSome
       rw [hs2]
-      exact (hL _ ht).2 _ _ _ (by rw [hnil hb]; exact hs1) q hq (hI.view i hq)
+      exact (hL _ ht).2 _ _ (by rw [hnil hb]; exact hs1) q hq (hI.view i hq)
     · show MapsX X (if k = j then [] else S.buf k).flatten
       split
       · intro e he; simp at he

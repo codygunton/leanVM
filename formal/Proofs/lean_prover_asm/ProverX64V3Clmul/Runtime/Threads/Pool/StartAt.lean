@@ -81,6 +81,29 @@ theorem wpos_out {k T i d : Nat} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 
 variable {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
   {Wf : Nat → Nat → BitVec 64 → Prop}
 
+/-- **A place of the parking path, re-based at `b`**: the places are the state's, but the way back's load at 195,
+whose history may lie before `b`; re-based, it is `pre := True`. -/
+theorem PT.after {k : Nat} {f : PF} {cur wp tb off : BitVec 64} {h : Bool} {pre : Prop} {n₀ m b : Nat}
+    {st : MachineState} :
+    PT r i k f cur wp tb off h pre n₀ m st → PT (r.after b) i k f cur wp tb off h True 0 0 st
+  | .cut j h1 h2 h3 => .cut j h1 h2 h3
+  | .ecall h1 h2 h3 h4 h5 h6 => .ecall h1 h2 h3 h4 h5 h6
+  | .fut h1 h2 h3 h4 h5 h6 h7 => .fut h1 h2 h3 h4 h5 h6 h7
+  | .stop h => .stop h
+  | .ud2 h => .ud2 h
+  | .back66 h1 h2 h3 => .back66 h1 h2 h3
+  | .back195 h1 h2 h3 _ h7 => .back195 h1 h2 h3 (.inl trivial) h7
+
+/-- **Where a worker stands on its parking path at `b`, re-based at `b`** (`ParkStart0`'s `PPos … True 0 0`): the
+same place, segment or wait, with the same count's base. -/
+theorem PPos.after {k : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop}
+    {x : Nat} {pre : Prop} {n₀ b : Nat} :
+    PPos k r i f rt cur wp tb off F x pre n₀ b → PPos k (r.after b) i f rt cur wp tb off F x True 0 0
+  | .seg h t s mid ht hr htb hat hs hrest hc =>
+    .seg h t s mid ht hr htb hat hs (fun s' hm ↦ eventually_weaken _ _ _ _ (fun _ hp ↦ hp.after) (hrest s' hm)) hc
+  | .here h t ht hr htb hpt hc => .here h t ht hr htb hpt.after hc
+  | .wait t ht hmode htb hb hfa hc => .wait t ht hmode htb hb hfa hc
+
 /-- **The parking bytes mapped on the re-based run**, no stop entry before `d`. -/
 theorem ParkInv.after {f : PF} {cur wp tb off : BitVec 64} {T d : Nat}
     (I : ParkInv Call r i f rt cur wp tb off T) (hN : NoStopBefore r T d) :

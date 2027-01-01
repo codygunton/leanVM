@@ -278,6 +278,21 @@ structure PoolSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (Bo : Nat �
   cw : CW r L.p L.T 0
   tail : OpenTail r L.p 0 s
 
+/-- **`SomeOn` is `MapInv` at the moment**: the same two clauses. -/
+theorem someOn_of_mapInv {r : Run (arch lib Call Spawn)} {K : BitVec 64 → Prop} {m : Nat} (h : MapInv K (r.s m)) :
+    SomeOn r K m :=
+  ⟨h.1, fun j ↦ h.2 j⟩
+
+/-- **`SomeOn` at every moment of a window** (`site_feet`'s `hJs`, `site0_rely`'s `hSo` and `hSw`): `K` mapped at
+the window's start with no buffered entry unmapping a byte of it (`MapInv`), none of it the library's after any move,
+and the library's contracts: no call unmaps a byte it does not own at its end (`LibContracts.mapsKept`), nor does
+`pthread_create` (`SpawnOk`). -/
+theorem someOn_run {rt : Runtime} {L : PoolLayout} {r : Run (arch lib Call Spawn)} {K : BitVec 64 → Prop}
+    (hMK : MapsKept Call) (hSO : SpawnOk Call Spawn rt L) (h0 : MapInv K (r.s 0))
+    (hown : ∀ m q, K q → ¬ Call.own (r.s (m + 1)).lib q) (m : Nat) : SomeOn r K m :=
+  someOn_of_mapInv (mapInv_run (N := m) h0 (fun m' _ ↦ hown m') (fun m' _ ↦ libKeepsAt_of hMK hSO (hown m')) m
+    (Nat.le_refl m))
+
 /-- **The footprint table at a site's window, as one induction with the site's** (`pool_feet_at` at the site's
 pieces, within the horizon `m < b`, no worker at a stop entry before `b`: `hNS`). The pool's premises are
 `pool_feet_at`'s; the site's are `site_rely_at`'s and `entry_rd`'s (the layout `hl`, the counter `0` at `a`, `hz0`,

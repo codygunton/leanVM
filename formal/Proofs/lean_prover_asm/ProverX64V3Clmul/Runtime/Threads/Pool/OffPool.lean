@@ -332,9 +332,9 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
       (∃ sp0 tb wp t x0 num n_s, StartOffTo r (OffFs p sp Bo) p i sp0 tb wp t x0 num n_s Ns ∧ n_s ≤ Ns ∧
         sp0 - 376#64 = sp ∧ cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧
         t + 16#64 = cv ∧ x0 + 4 < 2 ^ 63) ∨
-      ((∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧ ∃ w64 rt cur wp tb off x,
+      (¬ Back k r i 0 ∧ ∃ w64 rt cur wp tb off x,
         2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off
-          (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off)) x 0 0 ∧
+          (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off)) x True 0 0 ∧
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off 0 T N ∧
         (∀ q, ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off q → Bo q) ∧ cur + 16#64 = cv))
     (refused : RefusedOff k r i (OffFs p sp Bo)) (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
@@ -363,7 +363,7 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
   fBo := offFs_out
   hNs := hNs
   start hW0 := (start hW0).imp id fun ⟨h66, w64, rt, cur, wp, tb, off, x, hx, hx63, h0, P, hBo, hcv⟩ ↦
-    ⟨ppos_not_back0 (parkHyp_of P) h0 h66, w64, rt, cur, wp, tb, off, _, x, hx, hx63, h0, parkHyp_of P,
+    ⟨h66, w64, rt, cur, wp, tb, off, _, x, hx, hx63, h0, parkHyp_of P,
       fun _ h ↦ .inl h, fun q h ↦ (offFp_out q h).imp id (hBo q), hcv⟩
   refused := refused
   buf0 := hb0
@@ -398,9 +398,9 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
           p i sp0 tb wp t x0 num' n_s Ns ∧ n_s ≤ Ns ∧
         sp0 - 376#64 = sp ∧ cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num' ∧
         t + 16#64 = cur + 16#64 ∧ x0 + 4 < 2 ^ 63) ∨
-      ((∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧
+      (¬ Back k r i 0 ∧
         ∃ w64 x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff
-          (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff)) x 0 0 ∧
+          (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff)) x True 0 0 ∧
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff 0 T N))
     (refused : RefusedOff k r i
       (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)))

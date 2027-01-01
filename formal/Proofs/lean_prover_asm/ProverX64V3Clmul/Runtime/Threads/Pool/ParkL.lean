@@ -434,15 +434,17 @@ theorem offPark_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp
     fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h), fun q h ↦ (offFp_out q h).imp id (hBo q)⟩
 
 /-- **Worker `i` of `L` on the parking path at the run's start** (`OffHyp.start`'s second case at `L`): `PPos … 0 0`,
-not at 66, with the count's base and `CURRENT`'s value at moment 0. It does not depend on a horizon. -/
+not at the way back there, with the count's base and `CURRENT`'s value at moment 0. Its way back may have loaded the
+generation before moment 0 (a window's start re-based at a wait's end), so `PPos`'s `pre` is `True`. It does not
+depend on a horizon. -/
 abbrev ParkStart0 (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (i num : Nat)
     (sp0 : BitVec 64) : Prop :=
-  (∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧ ∃ w64 x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧
+  ¬ Back k r i 0 ∧ ∃ w64 x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧
     PPos k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
       BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff
       (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p,
         Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i)
-        L.wp (L.tls i).1 L.errnoOff)) x 0 0 ∧
+        L.wp (L.tls i).1 L.errnoOff)) x True 0 0 ∧
     (∃ x', WordAt (Vw r i 0) (L.record i) 8 x' ∧ 2 ≤ x' ∧ x' + 2 < 2 ^ 63) ∧
     WordAt (Vw r i 0) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat
 
