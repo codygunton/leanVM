@@ -208,6 +208,7 @@ theorem Now.copy4 (S : Start c σ1 m1 all (Xw c)) (hp : Placed ec k) (W : ReadsI
 
 /-! ## All the reads -/
 
+omit [Host] in
 theorem low8_12 {n : Nat} (h : n % 16 < 4) : n % 256 &&& 12 = 0 := by
   have key : ∀ a < 256, a % 16 < 4 → a &&& 12 = 0 := by decide +kernel
   exact key (n % 256) (Nat.mod_lt _ (by decide)) (by omega)
