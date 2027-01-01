@@ -39,6 +39,10 @@ theorem tCallPre_unhole (hp : TCallPre (holeRt rt d0) N σ X lines ps sp pf os h
     ⟨a, b, c, e, not_own_of_withHole f, g⟩, h9, h10, h11, fun p hp ↦ ⟨(h12 p hp).1, not_own_of_withHole (h12 p hp).2⟩, h13,
     h14.unholed, h15, fun hT ↦ (h16 hT).unholed⟩, hn⟩
 
+/-- The linked file is off what the runtime owns, without the hole too. -/
+theorem imageOff_unhole {σ0 : RtState} (hi : ImageOff (withHole σ0 d0) X lines N ps rs h m) : ImageOff σ0 X lines N ps rs h m :=
+  ⟨hi.1, fun q hq ↦ have ⟨a, b, e⟩ := hi.2 q hq; ⟨a, not_own_of_withHole b, e⟩⟩
+
 omit [Kraken.Labels] in
 theorem gv_hole {p : BitVec 64} (hp : Gv σ X lines h F m p) : Gv (withHole σ d0) X lines h F m p := hp.imp_left .inl
 
@@ -63,18 +67,19 @@ theorem proveLayerSpec_hole
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
     (h : ProveLayerSpec rt N X pl) : ProveLayerSpec (holeRt rt d0) N X pl := by
-  intro σ lines Rd w cl pb wb tb pdb sp pf os hh m ⟨hpre, h2, h3, h4⟩
+  intro σ lines Rd w cl pb wb tb pdb sp pf os hh hv m ⟨⟨hpre, h2, h3, h4⟩, hi⟩
   obtain ⟨σ0, rfl, hpre0, hn⟩ := tCallPre_unhole hpre
-  exact (h σ0 lines Rd w cl pb wb tb pdb sp pf os hh m ⟨hpre0, h2, fun p hp ↦ ⟨not_own_of_withHole (h3 p hp).1, (h3 p hp).2⟩, h4⟩).mono
+  exact (h σ0 lines Rd w cl pb wb tb pdb sp pf os hh hv m
+    ⟨⟨hpre0, h2, fun p hp ↦ ⟨not_own_of_withHole (h3 p hp).1, (h3 p hp).2⟩, h4⟩, imageOff_unhole hi⟩).mono
     fun st hst ↦ hst.imp_left fun ⟨a, b, cl', sp', pf', σ', pb', wb', c1, c2, c3, c4⟩ ↦
       ⟨a, b, cl', sp', pf', withHole σ' d0, pb', wb', c1, c2, c3, tCallPost_hole c4 hn⟩
 
 /-- **`open`'s contract with the hole owned.** -/
 theorem openKSpec_hole (h : OpenKSpec rt N X) : OpenKSpec (holeRt rt d0) N X := by
-  intro σ lines Rd sh committed cl pb wb a ca ea ia sp pf os hh m ⟨hpre, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  intro σ lines Rd sh committed cl pb wb a ca ea ia sp pf os hh m ⟨⟨hpre, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, hi⟩
   obtain ⟨σ0, rfl, hpre0, hn⟩ := tCallPre_unhole hpre
   exact (h σ0 lines Rd sh committed cl pb wb a ca ea ia sp pf os hh m
-    ⟨hpre0, h1, h2, h3, h4, h5, h6, h7, fun p hp ↦ ⟨not_own_of_withHole (h8 p hp).1, (h8 p hp).2⟩, h9⟩).mono
+    ⟨⟨hpre0, h1, h2, h3, h4, h5, h6, h7, fun p hp ↦ ⟨not_own_of_withHole (h8 p hp).1, (h8 p hp).2⟩, h9⟩, imageOff_unhole hi⟩).mono
     fun st hst ↦ hst.imp_left fun ⟨a, b, o, sp', pf', σ', ob, sb, c1, c2, c3, c4, c5, c6, c7⟩ ↦
       ⟨a, b, o, sp', pf', withHole σ' d0, ob, sb, c1, c2, c3, c4, c5, c6, tCallPost_hole c7 hn⟩
 
