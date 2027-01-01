@@ -1,0 +1,111 @@
+import ProverX64V3Clmul.Runtime.Threads.Start.SiteLib
+
+/-!
+# What `start_safe` takes beside `StartSafe`'s premises (threads, a thread's start)
+
+`StartSafe` (`Start/Statement.lean`) is the statement. The theorem `start_safe` proves it from the premises
+below, as `drain_safe` takes `Hyp` (Main's decision, with the plan owner).
+
+- `StartLibs`: the library's contracts. They are the trusted contract assumptions that the end theorem takes once
+  for all threads (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls … glibcAlloc … HostImage`, `LibApart`,
+  `StartApart glibcAlloc`). With them: the library in order in every state of `Lg`, the entries the start calls at
+  places of the library, and `pthread_create` (`Spawn`) at none of them.
+- `DtorsLive`: once std's `DTORS` holds a nonzero key, that key stays live. An internal premise, discharged at the
+  pool's setup.
+- `StartNoRead`: no other thread reads the thread's stack, or the box, while the thread starts. An internal premise,
+  discharged at the pool's setup.
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+
+/-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
+contract assumptions (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls` of `glibcAlloc` with `HostImage`, `LibApart`,
+`StartApart glibcAlloc`), the library in order in every state of `Lg` (`ok`), the entries the start calls at places of
+the library, `syscall` too, and `pthread_create` at none of the start's entries. -/
+structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
+    (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop where
+  start : StartCalls rt Call B K
+  tls : TlsCalls rt Call
+  mem : MemCalls rt Call
+  alloc : AllocCalls rt glibcAlloc Call B K HostImage
+  libApart : LibApart
+  startApart : StartApart glibcAlloc
+  ok : ∀ g, Lg g → Call.ok g
+  sys : lib (Kraken.label! "syscall")
+  startLib : ∀ pc, StartPc pc → lib pc
+  memLib : ∀ pc, MemPc pc → lib pc
+  tlsLib : lib (Kraken.label! "__tls_get_addr@PLT")
+  freeLib : lib (Kraken.label! glibcAlloc.free)
+  spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
+  spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
+    ¬ StartPc st.pc ∧ ¬ MemPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧
+      st.pc ≠ Kraken.label! glibcAlloc.free
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+
+theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+    Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := fun e ↦ by
+  have hd := h.libApart.1
+  simp [e] at hd
+
+theorem StartLibs.start_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) {l : Label} (hl : l ∈ startLabels) :
+    Kraken.label! l ≠ Kraken.label! "syscall" := fun e ↦
+  h.startApart.2 (Kraken.label! l) (by
+    simp only [startLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [startHeapAddrs]) (by rw [e]; simp)
+
+theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt B K Lg) :
+    Kraken.label! glibcAlloc.free ≠ Kraken.label! "syscall" := fun e ↦
+  h.startApart.2 (Kraken.label! glibcAlloc.free) (by simp [startHeapAddrs]) (by rw [e]; simp)
+
+end
+
+/-- **Once std's `DTORS` holds a nonzero key, that key stays live** (thread `i`'s view, from `n` up to `M`): a nonzero
+word `v` in `DTORS` at a moment `k` is a live key (`K`, its low 32 bits: `pthread_key_t`) of the library's state at
+every moment from `k` on. An internal premise of `start_safe`, discharged at the pool's setup: the program never
+deletes `DTORS`' key, and `lazy_init` deletes only a key it made itself and lost the race to publish, never the one
+published (`LazyKey::lazy_init`, the `lock cmpxchg` at 30 and the delete at 33). -/
+def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (K : G → Nat → Prop) (n M : Nat) : Prop :=
+  ∀ k, n ≤ k → k ≤ M → ∀ v, v ≠ 0 →
+    WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
+    ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
+
+/-- **No other thread reads the thread's stack or the box while it starts** (from `n` up to `M`, while thread `i`'s
+steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the call's stack (in
+`L.stack i`) and, for `free`, the box's block. An internal premise of `start_safe`, discharged at the pool's setup: no
+other thread holds a pointer into this worker's stack during its start, and the box is this thread's alone after the
+spawn. glibc's thread descriptor (`struct pthread`, at the top of the thread's stack mapping), which other threads'
+library code reads (`pthread_join`, the thread list), is the library's own (`LibCalls.own`), so `OwnApart (ThreadsOwn
+L)` keeps it out of `L.stack i`, and no other thread's read of it is a read of `L.stack i`. -/
+def StartNoRead [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (L : PoolLayout) (box : BitVec 64)
+    (n M : Nat) : Prop :=
+  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q) n n M
+
+/-- **No state of `Lg` owns a byte the rely keeps**: `R` ignores the library's bytes (`StartHyp.lib`) and keeps `K`
+(`StartHyp.keep`), so a byte of both could be changed and kept at once. So the kept bytes of the view after a library
+call, the library's state then in `Lg`, are those before it (`can_step_buf`'s `Keeps`). -/
+theorem StartHyp.not_own [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
+    {g : G} (hg : Lg g) {q : BitVec 64} (hq : K q) : ¬ Call.own g q := fun ho ↦ by
+  have h := hy.lib g ∅ ∅ ((∅ : DataMem).insert q 0) hg (hy.refl _) fun q' hq' ↦ by
+    have hne : q ≠ q' := fun e ↦ hq' (e ▸ ho)
+    simp [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, hne]
+  have := hy.keep _ _ h q hq
+  simp at this
+
+/-- The thread's stack is none of the library's, from `OwnApart (ThreadsOwn L)` and `i < L.T` (`ThreadsAt`). -/
+theorem stk_not_own {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat}
+    (hO : OwnApart Call (ThreadsOwn L)) (hi : i < L.T) : ∀ g q, StkOf L i q → ¬ Call.own g q :=
+  fun g q hq ↦ hO g q ⟨i, hi, .inl hq⟩
+
+end ProverAsm.Threads.Start

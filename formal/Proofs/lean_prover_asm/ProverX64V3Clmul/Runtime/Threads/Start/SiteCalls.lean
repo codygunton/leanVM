@@ -20,12 +20,14 @@ open ProverAsm.Threads.Lift (StepAt)
 
 /-- **Where a call instruction leaves the thread** (from `u`, at directive `j` of a function placed at `k`, the frame
 the `n` bytes at `b` with RSP `b + o`): at the callee's address `pc'`, the return address `j + 1`, RSP 8 lower, every
-other register and the direction flag kept, no byte changed outside the frame, nor in it but the return address's 8. -/
+other register and the direction flag kept, no byte changed outside the frame, nor in it but the return address's 8,
+and the frame still mapped. -/
 def CallEnd [Host] (k j : Nat) (b : BitVec 64) (n o : Nat) (pc' : Int64) (u st : MachineState) : Prop :=
   st.pc = pc' ∧ retOf st.data = Host.addrOf (k + (j + 1)) ∧ rspOf st.data = rspOf u.data - 8#64 ∧
     (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
     SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
-    ∀ i < n, (i < o - 8 ∨ o ≤ i) → st.data.dmem.get? (b + BitVec.ofNat 64 i) = u.data.dmem.get? (b + BitVec.ofNat 64 i)
+    (∀ i < n, (i < o - 8 ∨ o ≤ i) → st.data.dmem.get? (b + BitVec.ofNat 64 i) = u.data.dmem.get? (b + BitVec.ofNat 64 i)) ∧
+    Mapped st.data.dmem b n
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
