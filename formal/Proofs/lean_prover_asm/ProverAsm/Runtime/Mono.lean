@@ -291,12 +291,11 @@ theorem WorkerImage.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs :
   ⟨fun r hr => let ⟨a, b, c⟩ := h.1 r hr
     ⟨a, b, fun p hp => ⟨fun h' => (c p hp).1 (scratch_mono hs hle h'), (c p hp).2⟩⟩, h.2⟩
 
-/-- An end of `TOPOLOGY`'s setup, with more stops, and for a runtime whose `errno` is at the same address. -/
-theorem TopologyInitEnd.imp {Stp Stp' : MachineState → Prop} {rt rt' : Runtime} {st : MachineState} (h1 : Stp st → Stp' st) (h2 : ∀ e, ErrnoAt rt e → ErrnoAt rt' e) :
-    TopologyInitEnd Stp rt st → TopologyInitEnd Stp' rt' st
+/-- An end of `TOPOLOGY`'s setup, with more stops. -/
+theorem TopologyInitEnd.imp {Stp Stp' : MachineState → Prop} {st : MachineState} (h1 : Stp st → Stp' st) : TopologyInitEnd Stp st → TopologyInitEnd Stp' st
   | .stop h => .stop (h1 h)
-  | .request ⟨l, hl, hpc, t, ht, h0, h⟩ => .request ⟨l, hl, hpc, t, ht, h0, h.imp_right fun ⟨e, he, h⟩ => ⟨e, h2 e he, h⟩⟩
-  | .mounts h t ht h0 hr => .mounts h t ht h0 hr
+  | .request h => .request h
+  | .mounts h c t ht h0 hr => .mounts h c t ht h0 hr
   | .mount h hn => .mount h hn
 
 theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle : S ≤ S') :

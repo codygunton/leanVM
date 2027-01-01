@@ -75,7 +75,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 /-- What the function's run reaches. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
-    Eff rt S σ0 σ' IoG [] [] m0 st.data ∧ (reg st.data .rax).toNat ≤ 1) ∨ TopoOut rt st
+    Eff rt S σ0 σ' IoG [] [] m0 st.data ∧ (reg st.data .rax).toNat ≤ 1) ∨ TopoOut st
 
 /-- A flag as `setcc` leaves it in a cleared register. -/
 def flagS (c : SBool) : Sym := .bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0))

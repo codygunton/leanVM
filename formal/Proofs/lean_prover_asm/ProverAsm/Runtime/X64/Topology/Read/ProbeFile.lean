@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Runtime.SmallProbeFile (code jumpTargets)
 
 /-- **`small_probe_read::<File>(fd, v)`** (EDI, any word, and RSI), by the ranges it uses. -/
 def ProbeFileRangeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap len, TopoOrOut rt (Kraken.label! probeFileLabel)
+  ∀ σ p cap len, TopoOrOut (Kraken.label! probeFileLabel)
     (fun m ↦ CallOk rt S σ (bufBlk p cap) m ∧ IoArgs σ S (bufBlk p cap) (reg m .rsi) [] m ∧
       VecAt m.dmem (reg m .rsi) p cap len)
     (fun m m' ↦ ProbePost rt S σ (reg m .rsi) p cap len m m')
@@ -71,7 +71,7 @@ structure Md [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : Bit
 /-- What the function's run reaches: the contract's return, or a stop. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProbePost rt S σ0 v p cap len m0 st.data) ∨ TopoOut rt st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProbePost rt S σ0 v p cap len m0 st.data) ∨ TopoOut st
 
 end
 
@@ -443,7 +443,7 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
       Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
   intro σ st hL hpc
-  refine ask_loop (l := "read") (by decide) (errnoAt herr) (a := Host.addrOf (k + 23)) (sp := fr 96 m0 + 8#64)
+  refine ask_loop (e := e) (l := "read") (by decide) (a := Host.addrOf (k + 23)) (sp := fr 96 m0 + 8#64)
     (Inv := fun s ↦ ∃ σ, Lp rt S σ0 v p cap len R m0 8 σ s.data ∧ s.pc = Host.addrOf (k + 17)) (fun _ h ↦ .inr h) ?_ ⟨σ, hL, hpc⟩
   clear hL hpc
   intro st ⟨σ, hL, hpc⟩
@@ -453,7 +453,7 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
     (by decide +kernel) (by decide +kernel)
   have hdx : (reg st1.data .rdx).toNat = 32 := congrArg BitVec.toNat (regV f.hm .rdx (.lit 32))
   have hsi : reg st1.data .rsi = fr 96 m0 + BitVec.ofNat 64 8 := regV f.hm .rsi (.ptr 0 8)
-  refine .done _ (.inr ⟨f.pc.1, f.pc.2, by rw [hL1.st.fr.rsp0], Eventually.bind ((hread σ).out (rt := rt) f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; decide, by
+  refine .done _ (.inr ⟨f.pc.1, f.pc.2, by rw [hL1.st.fr.rsp0], errnoFrom herr (hL1.st.callPre he hS rfl), Eventually.bind ((hread σ).out f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; decide, by
     rw [hdx, hsi]; exact (hL1.st.outOk he hS (by decide) (by decide) (by decide)).1⟩) fun st2 h2 ↦ ?_⟩)
   rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
   swap

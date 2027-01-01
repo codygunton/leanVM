@@ -95,7 +95,7 @@ def Res [Kraken.Labels] (d : DataMem) (a : BitVec 64) : Prop :=
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     Eff rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 176 p ∨ IoG p) [] [] m0 st.data ∧
-      Res st.data.dmem (reg m0 .rdi)) ∨ TopoOut rt st
+      Res st.data.dmem (reg m0 .rdi)) ∨ TopoOut st
 
 /-- The path, at a state of the body. -/
 def Path (S : Nat) (σ0 : RtState) (m0 m : MachineData) : Prop :=

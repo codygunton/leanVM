@@ -409,7 +409,7 @@ def P08ExecutionPublication [Host] : Prop :=
     let loc := ProverAsm.Contract.Layout.proveLayoutOfLoc
     let exits := [retOf m, Host.addrOf (kp + 67)]
     Before [retOf m, Host.addrOf (kp + 23)] (fun out ↦
-      ProverX64V3Clmul.DispKit.ColdStop rt out ∨
+      ProverX64V3Clmul.DispKit.ColdStop out ∨
       (out.pc = Host.addrOf (kp + 23) ∧
       rspOf out.data = rspOf m - 1016#64 ∧ out.data.df = false ∧
       reg out.data .r12 = reg m .rsi ∧

@@ -65,7 +65,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 /-- **A stop of the execution from Prove's entry `b`**: a failed allocation; or, only for a process with no pool, a stop inside a setup of the pool, at an end with a name. -/
 abbrev NamedStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off kl : Nat) (st : MachineState) : Prop :=
-  ColdOrAbort (TopologyInitEnd TopoEnd b.rt) (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) b tb off st
+  ColdOrAbort (TopologyInitEnd TopoEnd) (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) b tb off st
 
 /-! ## The premises of each clause at a state -/
 
@@ -204,7 +204,7 @@ theorem setupConditions_later {W : MachineState → Prop} {s0 s1 : MachineState}
 
 /-- **The ends of the two setups on the execution `r`**, with their names. -/
 private theorem namedEnds (hC : SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) (hu : PoolUninit b.m0.dmem) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
-    SetupsEnd (OrOff (ColdEnd b (TopologyInitEnd TopoEnd b.rt)) r) (OrOff (ColdEnd b (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)) r) b.rt tb off := by
+    SetupsEnd (OrOff (ColdEnd b (TopologyInitEnd TopoEnd)) r) (OrOff (ColdEnd b (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)) r) b.rt tb off := by
   have key : ∀ {E : MachineState → Prop} {st}, ProverX64V3Clmul.DispKit.OrUnmet E ⟨b.m0, Host.addrOf b.k⟩ st → OrOff (ColdEnd b E) r st := fun {E st} h ↦ by
     by_cases hs : ∃ i, r i = st
     · obtain ⟨i, rfl⟩ := hs
@@ -248,7 +248,7 @@ theorem events_at_own
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0 := A.start
   have runs (i : Nat) : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r i) := h0 ▸ hr.runs (Nat.zero_le i)
   have cold : PoolUninit m0.dmem → PoolUninit b.m0.dmem := fun hu ↦ Classical.byContradiction fun hn ↦ A.warm hn hu
-  let Et' := OrOff (ColdEnd b (TopologyInitEnd TopoEnd b.rt)) r
+  let Et' := OrOff (ColdEnd b (TopologyInitEnd TopoEnd)) r
   let Ep' := OrOff (ColdEnd b (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)) r
   let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ ProverX64V3Clmul.DispKit.SetupStopOf Et' Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
@@ -319,7 +319,7 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
   have hs : PublishStart (b.rt.withBudget b.rt.budget) tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0 := A.start
   have runs (i : Nat) : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r i) := h0 ▸ hr.runs (Nat.zero_le i)
   have cold : PoolUninit m0.dmem → PoolUninit b.m0.dmem := fun hu ↦ Classical.byContradiction fun hn ↦ A.warm hn hu
-  let Et' := OrOff (ColdEnd b (TopologyInitEnd TopoEnd b.rt)) r
+  let Et' := OrOff (ColdEnd b (TopologyInitEnd TopoEnd)) r
   let Ep' := OrOff (ColdEnd b (PoolSetupEnd kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)) r
   let G (st : MachineState) : Prop := AllocAbort st ∨ PoolUninit b.m0.dmem ∧ ProverX64V3Clmul.DispKit.SetupStopOf Et' Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h

@@ -494,19 +494,19 @@ def Hrk.Asks (e : BitVec 64) (l : Label) (m : MachineData) : Prop :=
 /-- **The functions of the C library by which `TOPOLOGY`'s setup asks the system.** -/
 def topoRequests : List Label := topoLibcSyms ++ ["read", "open64", "getrandom", "syscall", "statx"]
 
-/-- `errno` is at `e`: `__errno_location` returns this address. -/
-def ErrnoAt [Host] (rt : Runtime) (e : BitVec 64) : Prop :=
-  ∃ S, ∀ σ, Spec (Kraken.label! "__errno_location") (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8) (fun _ m' ↦ reg m' .rax = e)
+/-- **`__errno_location`, called from the state `m`, returns `e`**: if the machine enters it with the registers, the stack and the memory of `m`, each run comes back to `m`'s return address with RAX `e`. -/
+def ErrnoFrom [Host] (m : MachineData) (e : BitVec 64) : Prop :=
+  Eventually (step1 Host.exe) (fun st ↦ BackFrom m st ∧ reg st.data .rax = e) ⟨m, Kraken.label! "__errno_location"⟩
 
 /-- **A request without an answer.** At `st` the machine enters one of `topoRequests`, and there is an execution from here in which
 
 - no later place is a return of this call; or
 - after each place there is one more return to this address, at this RSP, with a result that asks for the same call again (`EINTR`, or `getrandom` with a count of `0`). So std makes the
-  request again for ever. -/
-def Unanswered [Host] (rt : Runtime) (st : MachineState) : Prop :=
+  request again for ever. `errno` is read at the address that `__errno_location` returns if it is called in the place of this request. -/
+def Unanswered [Host] (st : MachineState) : Prop :=
   ∃ l ∈ topoRequests, st.pc = Kraken.label! l ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧
     ((∀ j, 0 < j → ¬ BackFrom st.data (t j)) ∨
-      ∃ e, ErrnoAt rt e ∧ ∀ N, ∃ j, N ≤ j ∧ BackFrom st.data (t j) ∧ Hrk.Asks e l (t j).data)
+      ∃ e, ErrnoFrom st.data e ∧ ∀ N, ∃ j, N ≤ j ∧ BackFrom st.data (t j) ∧ Hrk.Asks e l (t j).data)
 
 /-- `std::sys::thread::unix::cgroups::find_mountpoint`, which searches `/proc/self/mountinfo`. -/
 def Topo.findMountLabel : Label := "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix7cgroups15find_mountpoint"
@@ -518,16 +518,17 @@ def Topo.PathFwd.startsWithLabel : Label := "_RNvMs16_NtCs8ZKwes1zzDd_3std4pathN
 
 - `stop`: a stop in `Stp`; the contract has the stop entries there (`AtStop`);
 - `request`: a request to the system without an answer (`Unanswered`);
-- `mounts`: the machine enters `find_mountpoint`, and there is an execution from here that after each place enters `read` once more: a file without an end. The kernel's `/proc/self/mountinfo` ends;
+- `mounts`: the machine enters `find_mountpoint`, and there is an execution from here that after each place enters `read` once more for this search: a file without an end. Each of these calls returns to directive 155 of
+  `find_mountpoint`, the place after its own call of `read`, and is made with the 656 bytes of this call's frame on the stack. The kernel's `/proc/self/mountinfo` ends;
 - `mount`: std tests whether a cgroup's path starts with a mount point that has no name in it, only `/` and `.` bytes, such as `/`. Where a cgroup v1 `cpu` hierarchy is mounted there, std can take the parent
   of the path for ever (`cgroups::quota_v1` in `library/std/src/sys/thread/unix.rs`): `/` is its own parent and starts with `/`. A run that comes to this test counts as ended here, also if it would return.
 
 Nothing is claimed of what follows an end. -/
-inductive TopologyInitEnd [Host] (Stp : MachineState → Prop) (rt : Runtime) (st : MachineState) : Prop
+inductive TopologyInitEnd [Host] (Stp : MachineState → Prop) (st : MachineState) : Prop
   | stop (at_ : Stp st)
-  | request (no : Unanswered rt st)
-  | mounts (at_ : st.pc = Kraken.label! Topo.findMountLabel) (t : Nat → MachineState) (run : Trace t) (start : t 0 = st)
-      (reads : ∀ N, ∃ j, N ≤ j ∧ (t j).pc = Kraken.label! "read")
+  | request (no : Unanswered st)
+  | mounts (at_ : st.pc = Kraken.label! Topo.findMountLabel) {k : Nat} (code : Host.prog[k]? = some (.label Topo.findMountLabel)) (t : Nat → MachineState) (run : Trace t) (start : t 0 = st)
+      (reads : ∀ N, ∃ j, N ≤ j ∧ (t j).pc = Kraken.label! "read" ∧ retOf (t j).data = Host.addrOf (k + 155) ∧ rspOf (t j).data + 656#64 = rspOf st.data)
   | mount (at_ : st.pc = Kraken.label! Topo.PathFwd.startsWithLabel)
       (noName : ∀ i < (reg st.data .rcx).toNat, ∃ c, st.data.dmem.get? (reg st.data .rdx + BitVec.ofNat 64 i) = some c ∧ (c = 47 ∨ c = 46))
 
@@ -565,7 +566,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' T, RtPost rt S σ σ'
         (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics (σ.tls 0)) p) m st.data ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ HoleKept m st.data ∧ NewFromRt σ σ' m ∧ StdUsable (σ.tls 0) st.data.dmem ∧ RandomStatics st.data.dmem) ∨
-      TopologyInitEnd AtStop rt st) ⟨m, Kraken.label! topologyInitLabel⟩
+      TopologyInitEnd AtStop st) ⟨m, Kraken.label! topologyInitLabel⟩
 
 /-- **The pool's setup**, on the dispatcher, whose block of thread-local storage `σ.tls 0` is the `tb` that `__tls_get_addr`
 gives it and whose `WORKER_ID` is data memory, not the runtime's and none of `startStatics`: called while `POOL` is data memory and not initialized, with

@@ -92,7 +92,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- What the function's run reaches. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoOut rt st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoOut st
 
 end
 

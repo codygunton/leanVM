@@ -374,7 +374,7 @@ theorem core_deps (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc �
       tls := hL.tls.up hle
       plt := hL.plt
       realloc := hL.realloc.up hle
-      keys := randomKeys_spec (by omega) h1 h2 h3 h4 h5 h6 hV (errnoAt hL.hrk.errno)
+      keys := randomKeys_spec (by omega) h1 h2 h3 h4 h5 h6 hV
       capacity := capacity_all hC hL (by omega)
       toEnd := to_end_all hC hL (by omega)
       utf8 := PerfCores.utf8_tag_spec h7
@@ -384,7 +384,7 @@ theorem core_deps (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc �
 /-- **`TOPOLOGY`'s setup ends at its return or at a named end** (`TopologyInitEnd TopoStop`), with the direction flag clear at the return and
 `2400` bytes of stack besides the C library's `Sc`. `ht0`: the linker does not place `TOPOLOGY` at address `0`. -/
 theorem topology_init_ends (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S)
-    (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn (TopoOut rt) rt S tb := by
+    (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn TopoOut rt S tb := by
   obtain ⟨_, h1⟩ := hC.init
   obtain ⟨_, h2⟩ := hC.closure
   obtain ⟨_, h3⟩ := hC.core
@@ -398,7 +398,7 @@ theorem topology_init_ends (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 24
 /-- **`TOPOLOGY`'s setup meets the trusted contract**, under the same premises. -/
 theorem topology_init_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S)
     (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitSpec rt S tb :=
-  (topology_init_ends hC hL hS ht0).init.spec fun _ h ↦ h.imp TopoStop.stop fun _ ↦ id
+  (topology_init_ends hC hL hS ht0).init.spec fun _ h ↦ h.imp TopoStop.stop
 
 end
 

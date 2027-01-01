@@ -105,7 +105,7 @@ variable [Host] {k ks ke km Sw : Nat} {σ : RtState} {x : ProverAsm.Statement.In
   {tb : BitVec 64} {off S0 : Nat} {H : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
 
 /-- The stops of a claim are in `OnceStop`. -/
-theorem join_onceStop {rt : ProverAsm.Runtime.Runtime} : ∀ st, SegRun.Top.Prep.JoinStop st → OnceStop rt st := fun _ h ↦ h.imp_left .inl
+theorem join_onceStop : ∀ st, SegRun.Top.Prep.JoinStop st → OnceStop st := fun _ h ↦ h.imp_left .inl
 
 /-- `walk::<Mem>`'s contract, at each stack of `4656` bytes or more. -/
 theorem ExecPremises.walkMem (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es) {K : WalkMem.MemWalkKit} {S : Nat} (hS : 1312 + 3344 ≤ S) :
@@ -127,7 +127,7 @@ theorem ExecPremises.aligned (P : ExecPremises k ks ke km Sw σ x program bl tb 
 
 /-- `segments::run`'s contract at `execute_once`'s calls. -/
 theorem ExecPremises.segRun (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es) :
-    SegRunAtOnce (OnceStop ((wrt 1312).withBudget 1312)) ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m :=
+    SegRunAtOnce OnceStop ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m :=
   segRun_closed P.seg P.segCode P.extra P.loaded P.made P.valid P.runtime P.df (Nat.le_refl _) P.worker (by decide) join_onceStop
     fun _ ↦ ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl
 
@@ -138,11 +138,11 @@ theorem p06_seg_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
     ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es ∧
       SegRun.Top.OnceLibs (wrt 1312) 8000 (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 σ m (fun _ _ _ _ ↦ True) ∧
-      ProverX64V3Clmul.DispKit.SetupStops (OnceStop (wrt 1312)) (wrt 1312) tb off ∧ SegRunAtOnce (OnceStop (wrt 1312)) (wrt 1312) tb off S0 8000 x program σ H m := by
+      ProverX64V3Clmul.DispKit.SetupStops OnceStop (wrt 1312) tb off ∧ SegRunAtOnce OnceStop (wrt 1312) tb off S0 8000 x program σ H m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
   have hl : SegRun.Top.OnceLibs (wrt 1312) 8000 (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 σ m (fun _ _ _ _ ↦ True) :=
     SegRun.Top.onceLibs_of_contracts P.runtime P.segCode P.extra P.df P.aligned (P.loaded.align (by decide +kernel)) P.loaded.tableAt (Nat.le_refl _) P.worker (by decide)
-  have h2 : ProverX64V3Clmul.DispKit.SetupStops (OnceStop (wrt 1312)) (wrt 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl
+  have h2 : ProverX64V3Clmul.DispKit.SetupStops OnceStop (wrt 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, hl, h2,
     SegRun.Top.segRun_of_libs P.seg P.aligned (by decide) P.valid P.made join_onceStop h2 (by decide) P.runtime.1 hl⟩
 
@@ -169,7 +169,7 @@ theorem p06_walk_joint : ∃ (_ : Host) (c : SegRun.Top.Ctx), WalkMem.WalkMemSpe
 theorem p08_closed_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
     ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es ∧
-      ExecuteOnceSharedIn (OnceStop ((wrt 1312).withBudget 1312)) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+      ExecuteOnceSharedIn OnceStop (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
         (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H q) σ m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P,
@@ -180,13 +180,13 @@ theorem p08_closed_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (
 theorem p08_in_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
     ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es ∧
-      SegRunAtOnce (OnceStop ((wrt 1312).withBudget 1312)) ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m ∧
-      (∀ R, WalkMemIn (OnceStop ((wrt 1312).withBudget 1312)) (fixedKit R rowsHeld) ((wrt 1312).withBudget 1312) (8000 + 2448) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      SegRunAtOnce OnceStop ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m ∧
+      (∀ R, WalkMemIn OnceStop (fixedKit R rowsHeld) ((wrt 1312).withBudget 1312) (8000 + 2448) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) ∧
-      ExecuteOnceSharedIn (OnceStop ((wrt 1312).withBudget 1312)) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+      ExecuteOnceSharedIn OnceStop (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
         (pagedReprExact Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H q) σ m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
-  have hw : ∀ R, WalkMemIn (OnceStop ((wrt 1312).withBudget 1312)) (fixedKit R rowsHeld) ((wrt 1312).withBudget 1312) (8000 + 2448) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+  have hw : ∀ R, WalkMemIn OnceStop (fixedKit R rowsHeld) ((wrt 1312).withBudget 1312) (8000 + 2448) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) := fun R ↦
     walkIn_of_spec (P.walkMem (by decide)) (fun _ h ↦ .inl (.inl h.1)) seed_sizes (seed_walk_ok P.serial rfl)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id P.runtime.withBudget.1

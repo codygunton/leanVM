@@ -76,7 +76,7 @@ besides the library's `Sc`, `TOPOLOGY` not at address `0`, few processors (`hfew
 theorem coldTopology_ends {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hm : ColdTopology rt S tb σ m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoStop rt st) ⟨m, Kraken.label! topologyInitLabel⟩ := by
+      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoStop st) ⟨m, Kraken.label! topologyInitLabel⟩ := by
   refine eventually_tied ((topology_init_ends hC hL hS ht0 σ m ⟨hm.rt, hm.main, hm.mapped, hm.noWrap, hm.off, hm.got, .inl hm.fresh, hm.statics, hm.kept, hm.std, hm.vtable, hm.random, hm.image, hm.errno, hm.errnoOff,
     hm.df, hm.align⟩).mono fun st h ↦ ?_)
   rcases h with ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, w⟩ | h
@@ -102,10 +102,10 @@ theorem coldTopology_ends_named {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc rt
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hmem : SmallMemory ⟨m, Kraken.label! topologyInitLabel⟩) (hcpu : SmallCpuRanges ⟨m, Kraken.label! topologyInitLabel⟩)
     (hm : ColdTopology rt S tb σ m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoEnd rt st) ⟨m, Kraken.label! topologyInitLabel⟩ :=
+      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoEnd st) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   eventually_tied ((coldTopology_ends hC hL hS ht0 hfew hm).mono fun st h ↦ by
     by_cases hr : Runs Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st
-    · exact h.imp_right fun h ↦ .inl (h.imp (·.real (hmem st hr) (hcpu st hr)) fun _ ↦ id)
+    · exact h.imp_right fun h ↦ .inl (h.imp (·.real (hmem st hr) (hcpu st hr)))
     · exact .inr (.inr hr))
 
 /-- **`POOL`'s setup in a first call returns with the pool ready, or it is at a named end.** Beside the premises of `poolSetup_ends`, on the runs of this call: the entry (`PoolInitPre`, `ColdPool`), and `hcur`, that the runtime's

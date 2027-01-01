@@ -351,7 +351,7 @@ variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 : Ma
 
 /-- What the function's run reaches: the return, or a request that need not get an answer. -/
 @[expose] def Goal (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post rt S σ0 m0 st.data) ∨ TopoOut rt st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post rt S σ0 m0 st.data) ∨ TopoOut st
 
 /-- **A walk of the loop.** -/
 theorem owalk (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
@@ -545,7 +545,7 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
       Mid rt S σ0 m0 σ st.data → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   intro σ st hpc hM
-  refine ask_loop (l := "open64") (by decide) (errnoAt hL.errno) (a := Host.addrOf (k + 95)) (sp := fo m0 + 8#64)
+  refine ask_loop (e := e) (l := "open64") (by decide) (a := Host.addrOf (k + 95)) (sp := fo m0 + 8#64)
     (Inv := fun s ↦ ∃ σ, s.pc = Host.addrOf (k + 89) ∧ Mid rt S σ0 m0 σ s.data) (fun _ h ↦ .inr h) ?_ ⟨σ, hpc, hM⟩
   clear hpc hM
   intro st ⟨σ, hpc, hM⟩
@@ -563,7 +563,7 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
     refine (h.1.regs .rdi _ rfl).trans ((load_eval rfl (hM.saved (16, reg m0 .rsi) (by simp [saves]))).trans ?_)
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hrun1 := hM.run.trans (hr1.mono fun p hp ↦ hp.elim (Lo.wo he.base) .inr)
-  refine .done _ (.inr ⟨h.2.2.1, h.2.2.2, by rw [hrsp1], Eventually.bind ((hL.open64 σ).out (rt := rt) h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
+  refine .done _ (.inr ⟨h.2.2.1, h.2.2.2, by rw [hrsp1], errnoFrom hL.errno (⟨hb1.rt, hb1.df, hb1.img.1⟩), Eventually.bind ((hL.open64 σ).out h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
     by rw [hdi]; exact path_ok he hS hrun1 hrsp1⟩) fun st2 h2 ↦ ?_⟩)
   rcases h2 with ⟨hpc2, hrsp2, ⟨σ', hpost, hgift, hlive, hhole, -⟩, hdf2⟩ | h2
   swap

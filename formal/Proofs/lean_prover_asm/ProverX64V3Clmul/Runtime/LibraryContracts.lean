@@ -163,8 +163,8 @@ variable {rt : Runtime} {L : LibraryShape rt} {Sw off : Nat} {tb : BitVec 64}
 
 /-- **`TOPOLOGY`'s setup**, proved from the contracts of `sched_getaffinity`, `sysconf`, the file calls, the random bytes, the allocator and the memory functions. It returns with
 the direction flag clear. -/
-theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitDfIn (TopologyInitEnd AtStop rt) rt rt.budget tb := fun σ m hm ↦
-  (topology_init_ends (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop fun _ ↦ id)
+theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitDfIn (TopologyInitEnd AtStop) rt rt.budget tb := fun σ m hm ↦
+  (topology_init_ends (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop)
 
 /-- **`POOL`'s setup**, proved from the contracts of the thread functions, the allocator and `memcpy`, and the premise `threads.worker` on a new thread's start: it returns with the pool ready, or it is at an end of
 `PoolInitEnd`. The direction flag is clear at the return. -/

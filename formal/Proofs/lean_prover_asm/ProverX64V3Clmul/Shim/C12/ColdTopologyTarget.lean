@@ -30,7 +30,7 @@ def coldTopologyReturn : Prop :=
     SetupCode → SetupLibc rt Sc tb e → 2400 + Sc ≤ S → addrOf topologyLabel ≠ 0 →
     FewTopology ⟨m, Kraken.label! topologyInitLabel⟩ → ColdTopology rt S tb σ m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoStop rt st)
+      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoStop st)
       ⟨m, Kraken.label! topologyInitLabel⟩
 
 theorem coldTopologyReturn_holds : Deployment.C12.Target.coldTopologyReturn := fun {_ _ _ _ _ _ _ _} hC hL hS ht hf hm ↦ coldTopology_ends hC hL hS ht hf hm

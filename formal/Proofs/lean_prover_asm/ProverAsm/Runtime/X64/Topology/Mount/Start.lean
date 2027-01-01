@@ -371,10 +371,15 @@ theorem find_mount_spec (hp : NativeRustcX64.Placed code k) (hD : MountDeps rt S
   have c : Cx rt (fun s ↦ Goal rt S σ0 m0 s ∨ AtRead rt S k σ0 σ0.live m0 s) S S0 k σ0 tb e σ0.live m0 :=
     ⟨⟨h1, h2, h3⟩, List.Perm.refl _, hS, h24, hp, hD, fun _ ↦ .inl, fun _ ↦ .inr⟩
   have hpc : Kraken.label! findMountLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  refine (reads_end (Cut := AtRead rt S k σ0 σ0.live m0) (fun _ h ↦ h.1) (fun _ ↦ after_read c) (by rw [hpc]; exact at0 c)).mono fun s hs ↦ ?_
+  have at0' : Host.prog[k]? = some (.label findMountLabel) := by
+    obtain ⟨hlt, h⟩ := List.getElem?_eq_some_iff.1 (show FindMountpoint.code[0]? = some (.label findMountLabel) from rfl)
+    exact (List.isInfixAt_iff_getElem?.1 hp.1 0 hlt).trans (congrArg some h)
+  refine (reads_end (Cut := AtRead rt S k σ0 σ0.live m0) (fun _ ↦ after_read c) (by rw [hpc]; exact at0 c)).mono fun s hs ↦ ?_
   rcases hs with hs | ⟨rfl, t, ht, h0, hr⟩
   · exact hs
-  · exact .inr (.mounts rfl t ht h0 hr)
+  · exact .inr (.mounts rfl (k := k) at0' t ht h0 fun N ↦ by
+      obtain ⟨j, h1, h2, h3, _, _, _, -, -, -, -, h4⟩ := hr N
+      exact ⟨j, h1, h2, h3, by rw [h4.fm.fr.rsp0]; exact BitVec.sub_add_cancel _ _⟩)
 
 #guard_axioms find_mount_spec
 

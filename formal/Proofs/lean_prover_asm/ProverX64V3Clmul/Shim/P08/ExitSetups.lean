@@ -156,8 +156,8 @@ theorem runtime_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Plac
     (@topology_init_all (exitHost A) rt rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2)
 
 /-- The setup of `TOPOLOGY` at its named ends, with the direction flag clear at the return. -/
-private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn (TopologyInitEnd TopoStop rt) rt S tb) : TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb := fun σ m hm ↦
-  (h σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop fun _ ↦ id)
+private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn (TopologyInitEnd TopoStop) rt S tb) : TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb := fun σ m hm ↦
+  (h σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop)
 
 /-- **`POOL`'s setup with its named ends and the direction flag clear at the return**, from placed code, the library's contracts and the premise on a new thread's start. -/
 private theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc Sl off At Ks Sw lib StartRefused) :

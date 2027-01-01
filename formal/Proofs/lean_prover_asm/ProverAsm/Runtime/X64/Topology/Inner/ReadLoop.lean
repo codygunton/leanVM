@@ -366,7 +366,7 @@ theorem reads (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
       Rd rt S σ0 R m0 8 σ P C N M X st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
       st.pc = Host.addrOf (k + 304) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   intro σ st h h12 hpc
-  refine ask_loop (l := "read") (by decide) (errnoAt D.errno.1) (a := Host.addrOf (k + 310)) (sp := fr 560 m0 + 8#64)
+  refine ask_loop (e := e) (l := "read") (by decide) (a := Host.addrOf (k + 310)) (sp := fr 560 m0 + 8#64)
     (Inv := fun s ↦ ∃ σ, Rd rt S σ0 R m0 8 σ P C N M X s.data ∧ reg s.data .r12 = P + BitVec.ofNat 64 N.toNat ∧ s.pc = Host.addrOf (k + 304))
     (fun _ h ↦ .inr h) ?_ ⟨σ, h, h12, hpc⟩
   clear h h12 hpc
@@ -383,7 +383,7 @@ theorem reads (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   have hb : (P, C.toNat) ∈ bufBlk P C.toNat := mem_buf (by omega)
   have hblk := h1.st.blkC c hS hb hroom
   have hsp : rspOf st1.data + 8#64 = fr 560 m0 + 8#64 := by rw [h1.st.rsp0]
-  refine .done _ (.inr ⟨hf.pc.1, hf.pc.2, hsp, Eventually.bind ((D.read.1 σ).out (rt := rt) hf.pc.1 ⟨(h1.st.call0 c hS).1, by rw [hdx]; exact hpos, by
+  refine .done _ (.inr ⟨hf.pc.1, hf.pc.2, hsp, errnoFrom D.errno.1 (h1.st.call0 c D.errno.2).1, Eventually.bind ((D.read.1 σ).out hf.pc.1 ⟨(h1.st.call0 c hS).1, by rw [hdx]; exact hpos, by
     rw [hdx, hsi]; exact hblk⟩) fun st2 h2 ↦ ?_⟩)
   rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
   swap
@@ -679,7 +679,7 @@ theorem probe (D : Deps rt S tb e s) {j : Nat}
       St rt S 560 σ0 [] R (hd m0) m0 8 σ' (bufBlk P' C'.toNat) (exL P' C' N' M) [] st'.data ∧ N'.toNat ≤ C'.toNat ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ((reg st'.data .rax = 0#64 ∧ N'.toNat = N.toNat + (reg st'.data .rdx).toNat) ∨
-        (reg st'.data .rax = 1#64 ∧ IoErrOk (reg st'.data .rdx) ∧ N'.toNat = N.toNat))) ∨ TopoOut rt st') st := by
+        (reg st'.data .rax = 1#64 ∧ IoErrOk (reg st'.data .rdx) ∧ N'.toNat = N.toNat))) ∨ TopoOut st') st := by
   have hS := D.probe.2
   have a8 : fr 560 m0 + BitVec.ofNat 64 488 + 8#64 = fr 560 m0 + BitVec.ofNat 64 496 := addr_add _ 488 8
   have a16 : fr 560 m0 + BitVec.ofNat 64 488 + 16#64 = fr 560 m0 + BitVec.ofNat 64 504 := addr_add _ 488 16

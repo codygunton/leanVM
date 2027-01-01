@@ -50,7 +50,7 @@ theorem after_read (c : Cx rt Q S S0 k σ0 tb e R m0) (h : AtRead rt S k σ0 R m
   have hcb : CallerBytes σ S0 st.data w.B 8192 := by
     have := h1.fm.blkCb c.he c.hS An.memB (o := 0) (k := 8192) (Nat.le_refl _)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-  refine ((c.hD.read σ).out (rt := rt) p1 ⟨h1.fm.callPre c.he c.hS, by rw [a3]; decide, by rw [a2, a3]; exact hcb⟩).mono fun st2 h2 ↦ ?_
+  refine ((c.hD.read σ).out p1 ⟨h1.fm.callPre c.he c.hS, by rw [a3]; decide, by rw [a2, a3]; exact hcb⟩).mono fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, ⟨⟨σ', q1, q2, q3, q4, -⟩, q5⟩, q6⟩ | h2
   swap
   · exact .inl (.inr h2)

@@ -98,7 +98,7 @@ theorem leafLater_on (hr : RandomPlaced) (hL : HrkCallsOn t rt Sh e V) (ht : Tra
 /-- The leaf where each request on `t` returns. -/
 theorem leafLater_back (hr : RandomPlaced) (hL : HrkCallsWith rt (CallBack t) (fun _ _ _ _ ↦ True) Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i) : LeafLater t p G rt Sh := by
   obtain ⟨-, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact fun σ m hm hpm K ↦ leaf_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm K (fun i k h1 h2 h _ ↦ hG i k m h1 h2 (h hpm)) (fun i ↦ hE i m) fun j _ _ _ h1 _ _ _ hc ↦ .inl ((hc j h1).imp fun _ h ↦ ⟨Nat.le_of_lt h.1, h.2⟩)
+  exact fun σ m hm hpm K ↦ leaf_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm K (fun i k h1 h2 h _ ↦ hG i k m h1 h2 (h hpm)) (Kq := fun _ ↦ True) (fun i hi h ↦ hE i m hi h.endless) fun j _ _ _ h1 _ _ _ hc ↦ ⟨trivial, .inl ((hc j h1).imp fun _ h ↦ ⟨Nat.le_of_lt h.1, h.2⟩)⟩
 
 /-- The leaf where the library's state bounds the results that ask again. -/
 theorem leafLater_of_retries (hr : RandomPlaced) (hL : HrkLibc Q Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : LeafLater t p G rt Sh := by

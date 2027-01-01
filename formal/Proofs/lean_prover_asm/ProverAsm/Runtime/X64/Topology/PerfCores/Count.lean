@@ -57,7 +57,7 @@ public section
 
 /-- What the count's run reaches: a count, or an end. -/
 @[expose] def CountEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
-    (st : MachineState) : Prop := Counted rt S k σ0 tb R m0 st ∨ TopoOut rt st
+    (st : MachineState) : Prop := Counted rt S k σ0 tb R m0 st ∨ TopoOut st
 
 section
 variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk} {m0 : MachineData}

@@ -92,7 +92,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (m0 :
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' p' cap' n' q' cap2' n2',
     Eff rt S σ0 σ' (QuotaG m0) take (bufBlk p' cap' ++ bufBlk q' cap2') m0 st.data ∧
       VecAt st.data.dmem (reg m0 .rdi) p' cap' n' ∧ VecAt st.data.dmem (reg m0 .rsi) q' cap2' n2' ∧
-      Fin p n m0.dmem st.data.dmem p' n') ∨ TopoOut rt st
+      Fin p n m0.dmem st.data.dmem p' n') ∨ TopoOut st
 
 end
 
@@ -208,9 +208,9 @@ theorem close_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L 
     (hpc : st.pc = Kraken.label! "close" ∧ retOf st.data = Host.addrOf (k + j)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
       ∃ σ', Q rt S σ0 take R m0 8 σ' P C E L D N [] st'.data ∧
-        ∀ q, InBlks (bl P C L D) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∨ TopoOut rt st') st := by
+        ∀ q, InBlks (bl P C L D) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∨ TopoOut st') st := by
   have hS := D'.close.2
-  refine (CallSpec.out (rt := rt) (D'.close.1 σ) hpc.1 (h.st.call0 e.c hS).1).mono fun st' h1 ↦ h1.imp_left fun ⟨h1, h2, h3⟩ ↦ ?_
+  refine (CallSpec.out (D'.close.1 σ) hpc.1 (h.st.call0 e.c hS).1).mono fun st' h1 ↦ h1.imp_left fun ⟨h1, h2, h3⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := h3.toEff
   exact ⟨h1.trans hpc.2, σ', h.callN e hS ef h2 [] (fun _ h ↦ h.elim) []⟩
 

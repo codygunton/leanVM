@@ -61,7 +61,7 @@ end
 public section
 
 /-- It gives the trusted contract, if each state in `Stp` is one of its ends. -/
-theorem TopologyInitIn.spec [Host] {Stp : MachineState → Prop} {rt : Runtime} {S : Nat} {tb : BitVec 64} (hE : ∀ st, Stp st → TopologyInitEnd AtStop rt st) (h : TopologyInitIn Stp rt S tb) : TopologyInitSpec rt S tb :=
+theorem TopologyInitIn.spec [Host] {Stp : MachineState → Prop} {rt : Runtime} {S : Nat} {tb : BitVec 64} (hE : ∀ st, Stp st → TopologyInitEnd AtStop st) (h : TopologyInitIn Stp rt S tb) : TopologyInitSpec rt S tb :=
   fun σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right (hE _)
 
 end

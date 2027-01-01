@@ -103,7 +103,7 @@ def P05BuildColdSetupFrozen [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (o
     Eventually (step1 Host.exe) (fun last =>
       (last.pc = retOf m ∧ rspOf last.data = rspOf m + 8#64 ∧
         ∃ σ' p wp, SetUpFrozen proveImage rt Si σ σ' tb off line T p wp m last.data) ∨
-      (ProverX64V3Clmul.DispKit.SetupStop rt last ∧
+      (ProverX64V3Clmul.DispKit.SetupStop last ∧
         ProverX64V3Clmul.DispKit.RunTo Host.exe ⟨m, Kraken.label! poolInitLabel⟩ last))
       ⟨m, Kraken.label! poolInitLabel⟩
 

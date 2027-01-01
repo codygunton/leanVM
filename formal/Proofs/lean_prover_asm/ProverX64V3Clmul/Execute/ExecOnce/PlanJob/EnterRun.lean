@@ -119,7 +119,7 @@ variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat �
 
 /-- **`enter_topo`, with no pool after it.** -/
 theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn (ProverAsm.Runtime.TopologyInitEnd ProverAsm.Runtime.AtStop rt) rt St tb)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn (ProverAsm.Runtime.TopologyInitEnd ProverAsm.Runtime.AtStop) rt St tb)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ PoolUninit d1.dmem ∧
@@ -205,7 +205,7 @@ theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb
 
 /-- **`TOPOLOGY` not detected**: through its setup to the inline path or to `POOL`'s test. -/
 theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn (ProverAsm.Runtime.TopologyInitEnd ProverAsm.Runtime.AtStop rt) rt St tb)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn (ProverAsm.Runtime.TopologyInitEnd ProverAsm.Runtime.AtStop) rt St tb)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧

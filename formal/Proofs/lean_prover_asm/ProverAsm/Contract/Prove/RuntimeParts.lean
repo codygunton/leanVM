@@ -49,7 +49,7 @@ structure OnceParts [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (of
 structure RuntimeParts [Host] (rt : Runtime) (Sl Sc Sp Sw lib : Nat) (tb : BitVec 64) (off : Nat) (A : Attrs) (K : PthreadKeys) : Prop where
   fits : RuntimeFits rt rt.budget
   library : LibraryAt rt Sl tb
-  cores : PerfCoresIn (TopologyInitEnd AtStop rt) rt Sp tb
+  cores : PerfCoresIn (TopologyInitEnd AtStop) rt Sp tb
   drain : ∀ S', rt.budget ≤ S' → S' ≤ Sw → DrainSpec rt S' (tb + addrOf workerIdDtpoffLabel) off
   threads : SpawnExternal rt Sc Sl off A K Sw lib StartRefused
   /-- The linker does not place `TOPOLOGY` at the address `0`, which the setup's code takes for "taken". -/
@@ -116,7 +116,7 @@ theorem runtimeContracts_iff_once (h : ListPlaced) : RuntimeContracts rt S Sw tb
       L.tls, L.plt, L.log10, L.cxa, P.topology, P.pool, P.drainAt, onceCall_of_list h S⟩, P.drain, onceCall_of_list h⟩
 
 /-- **`TOPOLOGY`'s setup from `perf_cores`' contract**, from the placed code. -/
-theorem topologyInit_of_cores (h : ListPlaced) (hC : PerfCoresIn (TopologyInitEnd AtStop rt) rt Sp tb) (h0 : addrOf topologyLabel ≠ 0) (hS : Sp + 176 ≤ S) :
+theorem topologyInit_of_cores (h : ListPlaced) (hC : PerfCoresIn (TopologyInitEnd AtStop) rt Sp tb) (h0 : addrOf topologyLabel ≠ 0) (hS : Sp + 176 ≤ S) :
     TopologyInitSpec rt S tb := by
   obtain ⟨_, h1⟩ := poolAt h 17 rfl
   obtain ⟨_, h2⟩ := poolAt h 18 rfl

@@ -11,9 +11,9 @@ import ProverAsm.Heavy
 
 The contracts of the functions that ask the system (`OnRuns`) say, for each execution, what holds if the call returns. So a walk that makes such a call has one more end, `TopologyInitEnd.request`.
 
-- **`TopoOut rt`**: the ends of the setup: the calls of `TopoStop`, and the three kinds of `TopologyInitEnd` that need not end;
+- **`TopoOut`**: the ends of the setup: the calls of `TopoStop`, and the three kinds of `TopologyInitEnd` that need not end;
 - **`CallSpec.out`**: a request returns with its postcondition, or it is at such an end;
-- **`reads_end`**: a walk that is cut at each call of `read` comes to its goal, or an execution from its start calls `read` for ever;
+- **`reads_end`**: a walk that is cut at certain states comes to its goal, or an execution from its start is in such states for ever;
 - **`ask_loop`**: a loop that makes one request again while its result asks for it (`Asks`). It comes to its goal, or the request is asked for ever, which is an end too. No bound on these results is asked.
 -/
 
@@ -28,11 +28,11 @@ open ProverX64V3Clmul.DispKit (Trace BackFrom CallThen eventually_iff_traces)
 def OnRuns [Host] : Hrk.CallRel := fun st P ↦ ∀ t, Trace t → CallThen t st P
 
 /-- **The ends of the setup**, with the named calls of `TopoStop` as its stops. -/
-abbrev TopoOut [Host] (rt : Runtime) : MachineState → Prop := TopologyInitEnd TopoStop rt
+abbrev TopoOut [Host] : MachineState → Prop := TopologyInitEnd TopoStop
 
 /-- **A contract whose run may come to one of these ends.** -/
-def TopoOrOut [Host] (rt : Runtime) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ TopoOut rt st) ⟨m, entry⟩
+def TopoOrOut [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ TopoOut st) ⟨m, entry⟩
 
 end
 
@@ -40,32 +40,32 @@ public section
 
 variable [Host] {rt : Runtime} {st : MachineState}
 
-instance : Coe (TopoStop st) (TopoOut rt st) := ⟨.stop⟩
+instance : Coe (TopoStop st) (TopoOut st) := ⟨.stop⟩
 
-theorem _root_.ProverAsm.Runtime.TopoStop.out (h : TopoStop st) : TopoOut rt st := .stop h
+theorem _root_.ProverAsm.Runtime.TopoStop.out (h : TopoStop st) : TopoOut st := .stop h
 
-theorem TopoOut.done {Q : MachineState → Prop} (h : TopoOut rt st) : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ TopoOut rt st) st := .done _ (.inr h)
+theorem TopoOut.done {Q : MachineState → Prop} (h : TopoOut st) : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ TopoOut st) st := .done _ (.inr h)
 
 theorem TopoOut.of_call (c : TopoCall) {k : Nat} (hp : NativeRustcX64.Placed c.place.1 k) (h : st.pc = Kraken.label! c.place.2.2 ∧ retOf st.data = Host.addrOf (k + c.place.2.1))
-    (hw : c.Why st.data) : TopoOut rt st := .stop (.of_call c hp h hw)
+    (hw : c.Why st.data) : TopoOut st := .stop (.of_call c hp h hw)
 
 variable {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
 
 /-- A contract with the named calls alone is one with all ends. -/
-theorem _root_.ProverAsm.Runtime.TopoOrStop.out (h : TopoOrStop entry P Q) : TopoOrOut rt entry P Q := fun m hm ↦ (h m hm).mono fun _ ↦ Or.imp_right .stop
+theorem _root_.ProverAsm.Runtime.TopoOrStop.out (h : TopoOrStop entry P Q) : TopoOrOut entry P Q := fun m hm ↦ (h m hm).mono fun _ ↦ Or.imp_right .stop
 
-theorem TopoOrOut.call (h : TopoOrOut rt entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ Q st.data st'.data) ∨ TopoOut rt st') st := by
+theorem TopoOrOut.call (h : TopoOrOut entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ Q st.data st'.data) ∨ TopoOut st') st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   exact h m hP
 
-/-- The address of `errno`, from the library's contract. -/
-theorem errnoAt {S : Nat} {e : BitVec 64} (h : ErrnoLocationSpec rt S e) : ErrnoAt rt e := ⟨S, fun σ m hm ↦ (h σ m hm).mono fun _ h ↦ ⟨h.1, h.2.1, h.2.2.2.1⟩⟩
+/-- The address of `errno` at a call, from the library's contract. -/
+theorem errnoFrom {S : Nat} {σ : RtState} {e : BitVec 64} {m : MachineData} (h : ErrnoLocationSpec rt S e) (hm : CallPre rt S σ m) : ErrnoFrom m e := (h σ m hm).mono fun _ h ↦ ⟨⟨h.1, h.2.1⟩, h.2.2.2.1⟩
 
 /-- **A request returns with its postcondition, or it need not get an answer.** -/
 theorem request_out {l : Label} (hl : l ∈ topoRequests) (hpc : st.pc = Kraken.label! l) {R : MachineState → Prop} (h : OnRuns st R) :
-    Eventually (step1 Host.exe) (fun r ↦ R r ∨ TopoOut rt r) st := by
+    Eventually (step1 Host.exe) (fun r ↦ R r ∨ TopoOut r) st := by
   by_cases hu : ∃ t, Trace t ∧ t 0 = st ∧ ∀ j, 0 < j → ¬ BackFrom st.data (t j)
   · obtain ⟨t, h1, h2, h3⟩ := hu
     exact .done _ (.inr (.request ⟨l, hl, hpc, t, h1, h2, .inl h3⟩))
@@ -76,36 +76,36 @@ theorem request_out {l : Label} (hl : l ∈ topoRequests) (hpc : st.pc = Kraken.
 
 /-- **A contract of a function that asks the system**, at a call. -/
 theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.out {l : Label} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hl : l ∈ topoRequests := by decide) :
-    Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) ∨ TopoOut rt r) st :=
+    Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) ∨ TopoOut r) st :=
   request_out hl hpc (h.apply hpc hP)
 
 /-- `CallSpec.out` in a walk whose goal `G` has the setup's ends: what is left is the return. -/
-theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.go {l : Label} {G : MachineState → Prop} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hG : ∀ r, TopoOut rt r → G r)
+theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.go {l : Label} {G : MachineState → Prop} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hG : ∀ r, TopoOut r → G r)
     (k : ∀ r, (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) → Eventually (step1 Host.exe) G r) (hl : l ∈ topoRequests := by decide) :
     Eventually (step1 Host.exe) G st :=
-  (h.out (rt := rt) hpc hP hl).bind fun _ hr ↦ hr.elim (k _) fun hr ↦ .done _ (hG _ hr)
+  (h.out hpc hP hl).bind fun _ hr ↦ hr.elim (k _) fun hr ↦ .done _ (hG _ hr)
 
 /-- **A loop that makes a request again while its result asks for it.** `Inv` holds at its head. From there each run comes to the goal, or to the request of `l` that returns to `a` with RSP `sp`;
 from its return, to the goal, or to the head again if the result asks for it. -/
-theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} (he : ErrnoAt rt e) {a : Int64} {sp : BitVec 64} {Inv Goal : MachineState → Prop} (out : ∀ s, TopoOut rt s → Goal s)
-    (step : ∀ s, Inv s → Eventually (step1 Host.exe) (fun c ↦ Goal c ∨ (c.pc = Kraken.label! l ∧ retOf c.data = a ∧ rspOf c.data + 8#64 = sp ∧
+theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} {a : Int64} {sp : BitVec 64} {Inv Goal : MachineState → Prop} (out : ∀ s, TopoOut s → Goal s)
+    (step : ∀ s, Inv s → Eventually (step1 Host.exe) (fun c ↦ Goal c ∨ (c.pc = Kraken.label! l ∧ retOf c.data = a ∧ rspOf c.data + 8#64 = sp ∧ ErrnoFrom c.data e ∧
       Eventually (step1 Host.exe) (fun r ↦ Goal r ∨ (r.pc = a ∧ rspOf r.data = sp ∧ Eventually (step1 Host.exe) (fun s' ↦ Goal s' ∨ (Asks e l r.data ∧ Inv s')) r)) c)) s)
     (hs : Inv st) : Eventually (step1 Host.exe) Goal st := by
   refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hn ↦ ?_
   have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hn ⟨j, hj⟩
   -- One round: the request, its return, the head again.
-  have round : ∀ i, Inv (t i) → ∃ c r s, i ≤ c ∧ c < r ∧ r ≤ s ∧ ((t c).pc = Kraken.label! l ∧ retOf (t c).data = a ∧ rspOf (t c).data + 8#64 = sp) ∧
+  have round : ∀ i, Inv (t i) → ∃ c r s, i ≤ c ∧ c < r ∧ r ≤ s ∧ ((t c).pc = Kraken.label! l ∧ retOf (t c).data = a ∧ rspOf (t c).data + 8#64 = sp ∧ ErrnoFrom (t c).data e) ∧
       ((t r).pc = a ∧ rspOf (t r).data = sp ∧ Asks e l (t r).data) ∧ Inv (t s) := fun i hi ↦ by
     obtain ⟨c, h1, h2⟩ := (step _ hi).along_trace ht rfl
-    obtain ⟨c1, c2, c3, c4⟩ := h2.resolve_left (no c)
+    obtain ⟨c1, c2, c3, ce, c4⟩ := h2.resolve_left (no c)
     obtain ⟨r, h3, h4⟩ := c4.along_trace ht rfl
     obtain ⟨r1, r2, r3⟩ := h4.resolve_left (no r)
     obtain ⟨s, h5, h6⟩ := r3.along_trace ht rfl
     obtain ⟨s1, s2⟩ := h6.resolve_left (no s)
-    refine ⟨c, r, s, h1, Nat.lt_of_le_of_ne h3 fun h ↦ ?_, h5, ⟨c1, c2, c3⟩, ⟨r1, r2, s1⟩, s2⟩
+    refine ⟨c, r, s, h1, Nat.lt_of_le_of_ne h3 fun h ↦ ?_, h5, ⟨c1, c2, c3, ce⟩, ⟨r1, r2, s1⟩, s2⟩
     rw [← h] at r2
     bv_omega
-  obtain ⟨c, -, -, -, -, -, ⟨c1, c2, c3⟩, -, -⟩ := round 0 (h0 ▸ hs)
+  obtain ⟨c, -, -, -, -, -, ⟨c1, c2, c3, he⟩, -, -⟩ := round 0 (h0 ▸ hs)
   have inv : ∀ N, ∃ s, N ≤ s ∧ Inv (t s) := fun N ↦ by
     induction N with
     | zero => exact ⟨0, Nat.le_refl _, h0 ▸ hs⟩
@@ -127,12 +127,12 @@ theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.weaken {l : Label} {P' : MachineDa
     (hQ : ∀ m m', P' m → Q m m' → Q' m m') : CallSpec OnRuns l P' Q' := fun m hm t ht i hi ↦
   (h m (hP m hm) t ht i hi).imp_left fun ⟨j, hj, h1, h2, h3⟩ ↦ ⟨j, hj, h1, h2, hQ _ _ hm h3⟩
 
-/-- **A walk that is cut at each call of `read`** (`Cut`), from its start `st`: it comes to its goal, or there is an execution from the start that after each place calls `read` once more. -/
-theorem reads_end {Goal Cut : MachineState → Prop} (atRead : ∀ s, Cut s → s.pc = Kraken.label! "read")
+/-- **A walk that is cut at certain states** (`Cut`), from its start `st`: it comes to its goal, or there is an execution from the start that after each place is in such a state once more. -/
+theorem reads_end {Goal Cut : MachineState → Prop}
     (step : ∀ s, Cut s → Eventually (step1 Host.exe) (fun r ↦ Goal r ∨ (rspOf r.data ≠ rspOf s.data ∧ Eventually (step1 Host.exe) (fun s' ↦ Goal s' ∨ Cut s') r)) s)
     (start : Eventually (step1 Host.exe) (fun s ↦ Goal s ∨ Cut s) st) :
-    Eventually (step1 Host.exe) (fun s ↦ Goal s ∨ (s = st ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ (t j).pc = Kraken.label! "read")) st := by
-  by_cases hu : ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ (t j).pc = Kraken.label! "read"
+    Eventually (step1 Host.exe) (fun s ↦ Goal s ∨ (s = st ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ Cut (t j))) st := by
+  by_cases hu : ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ Cut (t j)
   · exact .done _ (.inr ⟨rfl, hu⟩)
   refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hn ↦ hu ⟨t, ht, h0, fun N ↦ ?_⟩
   have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hn ⟨j, .inl hj⟩
@@ -148,7 +148,7 @@ theorem reads_end {Goal Cut : MachineState → Prop} (atRead : ∀ s, Cut s → 
       obtain ⟨j, h7, h8⟩ := h6.along_trace ht rfl
       have : i ≠ r := fun h ↦ h5 (h ▸ rfl)
       exact ⟨j, by omega, h8.resolve_left (no j)⟩
-  exact (cuts N).imp fun j h ↦ ⟨h.1, atRead _ h.2⟩
+  exact cuts N
 
 end
 

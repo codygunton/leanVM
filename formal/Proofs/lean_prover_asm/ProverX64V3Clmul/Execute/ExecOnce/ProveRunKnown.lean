@@ -70,10 +70,10 @@ theorem prove_run_pool_causes {E' : MachineState → Prop}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md (TopoStops b) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md (TopoStops b) E' Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes hLc (md := md) (W := fun st ↦ TopoStops b st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) hmd (fun _ h ↦ .inl (.stop h)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ ⟨fun _ _ _ h ↦ h, fun hS _ _ ↦ hP.up hS⟩)
+      RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopologyInitEnd AtStop) E' Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_run_causes hLc (md := md) (W := fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) hmd (fun _ h ↦ .inl (.stop h)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ ⟨fun _ _ _ h ↦ h, fun hS _ _ ↦ hP.up hS⟩)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, h, h'⟩ ↦ ⟨l, h, h', fun _ ↦ RunStop.met⟩
 
 variable {Sp S0 k0 k1 kl St lib : Nat} {A : Attrs} {K : PthreadKeys} {W : MachineState → Prop}
@@ -100,9 +100,9 @@ theorem prove_run_pool {E' : MachineState → Prop}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md (TopoStops b) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md (TopoStops b) E' LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+      RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopologyInitEnd AtStop) E' LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_pool_causes hasAlloc_cause hmd hP hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run_known` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
@@ -129,9 +129,9 @@ theorem prove_run_known_causes
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md (TopoStops b) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md (TopoStops b) (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+      RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopologyInitEnd AtStop) (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_pool_causes hLc hmd (poolInitIn_known hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with the cause of each stop inside `POOL`'s setup** (`KnownEnd`), where each possible run has few threads.
@@ -159,9 +159,9 @@ theorem prove_run_known
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md (TopoStops b) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md (TopoStops b) (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+      RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopologyInitEnd AtStop) (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_known_causes hasAlloc_cause hmd hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end

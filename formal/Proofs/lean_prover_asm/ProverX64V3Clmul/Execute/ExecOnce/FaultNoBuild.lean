@@ -120,8 +120,8 @@ def RequestIn [Host] (Bad : Int64 → Prop) (st : MachineState) : Prop :=
     ∃ n, Bad (t n).pc ∧ ((∀ j, 0 < j → j < n → ¬ BackFrom st.data (t j)) ∨ (t n).pc = retOf st.data ∨ (t n).pc = Kraken.label! "read")
 
 /-- **The ends of an execution that makes no build**: a stop entry or a named end of a setup, or a request of `TOPOLOGY`'s setup that may come to the build. -/
-def NoBuildEnd [Host] (ke k1 k2 k3 k4 k5 : Nat) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  StopOrPoolEnd rt tb off s0 st ∨ RequestIn (InFns (buildFns ke k1 k2 k3 k4 k5)) st
+def NoBuildEnd [Host] (ke k1 k2 k3 k4 k5 : Nat) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  StopOrPoolEnd tb off s0 st ∨ RequestIn (InFns (buildFns ke k1 k2 k3 k4 k5)) st
 
 /-- **The code on the way of an input on which the executor fails**, with Prove at `k` and `prove_execution` at `ke`, of which only the 69 directives before the layout are asked. -/
 structure WayPlaced [Host] (k ke : Nat) : Prop where
@@ -383,14 +383,22 @@ private theorem closed_stuck {fs : List (Nat × List Directive)} {st : MachineSt
     exact Nat.lt_irrefl 0 hz
   exact mask_stuck (M := AtBad (InFns fs)) hlt hz (show InFns _ (Host.addrOf (F.1 + j)) from e ▸ hn) (m := st.data) (Q := Q) (by rw [← e]; exact hs)
 
-private theorem errnoAt_unmask {fs : List (Nat × List Directive)} {rt : Runtime} {e : BitVec 64} (h : @ErrnoAt (closedHost fs) rt e) : ErrnoAt rt e := by
-  unfold ErrnoAt Spec at h
+private theorem errnoFrom_unmask {fs : List (Nat × List Directive)} {m : MachineData} {e : BitVec 64} (h : @ErrnoFrom (closedHost fs) m e) : ErrnoFrom m e := by
+  unfold ErrnoFrom at h
   rw [closed_inst] at h
-  exact h.imp fun _ h σ m hm ↦ eventually_of_off (eventually_unmask (h σ m hm))
+  exact eventually_of_off (eventually_unmask h)
+
+/-- A label of the masked program is one of the program. -/
+private theorem label_unmask {N : Nat → Prop} [DecidablePred N] {k : Nat} {l : Label} (h : (Host.mask (H := H) N).prog[k]? = some (.label l)) : Host.prog[k]? = some (.label l) := by
+  rw [show (H.mask N).prog[k]? = _ from maskProg_getElem? k] at h
+  obtain ⟨d, hd, e⟩ := Option.map_eq_some_iff.1 h
+  have h1 := mask_label (M := N) k d l hd
+  rw [e, show (Kraken.Directive.label l).isLabel l = true from Kraken.Directive.isLabel_iff.2 rfl] at h1
+  rw [hd, Kraken.Directive.isLabel_iff.1 h1.symm]
 
 /-- **A named end of `TOPOLOGY`'s setup at the host with closed code** is one at the first host, or an execution from there may come to this code. -/
-private theorem topologyEnd_unmask {fs : List (Nat × List Directive)} {rt : Runtime} {st : MachineState} (h : @TopologyInitEnd (closedHost fs) (@AtStop (@instLabelsOfHost (closedHost fs))) rt st) :
-    TopologyInitEnd AtStop rt st ∨ RequestIn (InFns fs) st := by
+private theorem topologyEnd_unmask {fs : List (Nat × List Directive)} {st : MachineState} (h : @TopologyInitEnd (closedHost fs) (@AtStop (@instLabelsOfHost (closedHost fs))) st) :
+    TopologyInitEnd AtStop st ∨ RequestIn (InFns fs) st := by
   classical
   -- an execution of the closed host is one of the first host, or it starts one that comes to the closed code
   have cut : ∀ {t : Nat → MachineState}, @Trace (closedHost fs) t → t 0 = st → Trace t ∨ ∃ n u, Trace u ∧ u 0 = st ∧ InFns fs (u n).pc ∧ (∀ j ≤ n, u j = t j) ∧ ∀ j, n ≤ j → t j = u n := fun {t} ht h0 ↦ by
@@ -410,25 +418,27 @@ private theorem topologyEnd_unmask {fs : List (Nat × List Directive)} {rt : Run
     obtain ⟨l, hl, hpc, t, ht, h0, h⟩ := h
     rw [closed_inst] at hpc
     rcases cut ht h0 with ht' | ⟨n, u, hu, u0, hn, e, hs⟩
-    · exact .inl (.request ⟨l, hl, hpc, t, ht', h0, h.imp_right fun ⟨e, he, h⟩ ↦ ⟨e, errnoAt_unmask he, h⟩⟩)
+    · exact .inl (.request ⟨l, hl, hpc, t, ht', h0, h.imp_right fun ⟨e, he, h⟩ ↦ ⟨e, errnoFrom_unmask he, h⟩⟩)
     · refine .inr ⟨.inr ⟨l, hl, hpc⟩, u, hu, u0, n, hn, ?_⟩
       rcases h with h | ⟨_, _, h⟩
       · exact .inl fun j h1 h2 hb ↦ h j h1 (e j (Nat.le_of_lt h2) ▸ hb)
       · obtain ⟨j, hj, hb, _⟩ := h n
         rw [hs j hj] at hb
         exact .inr (.inl hb.1)
-  | mounts h t ht h0 hr =>
+  | @mounts h k code t ht h0 hr =>
     rw [closed_inst] at h hr
+    have code : Host.prog[k]? = some (.label Topo.findMountLabel) := label_unmask code
+    simp only [show ∀ n, @Host.addrOf (closedHost fs) n = Host.addrOf n from fun n ↦ mask_addrOf n] at hr
     rcases cut ht h0 with ht' | ⟨n, u, hu, u0, hn, e, hs⟩
-    · exact .inl (.mounts h t ht' h0 hr)
-    · obtain ⟨j, hj, hb⟩ := hr n
+    · exact .inl (.mounts h code t ht' h0 hr)
+    · obtain ⟨j, hj, hb, -⟩ := hr n
       rw [hs j hj] at hb
       exact .inr ⟨.inl h, u, hu, u0, n, hn, .inr (.inr hb)⟩
   | mount h hn =>
     rw [closed_inst] at h
     exact .inl (.mount h hn)
 
-private theorem stopOrPoolEnd_unmask {ke k1 k2 k3 k4 k5 : Nat} {rt : Runtime} {tb : BitVec 64} {off : Nat} {s s' : MachineState} (h : @StopOrPoolEnd (closedHost (buildFns ke k1 k2 k3 k4 k5)) rt tb off s s') : NoBuildEnd ke k1 k2 k3 k4 k5 rt tb off s s' := by
+private theorem stopOrPoolEnd_unmask {ke k1 k2 k3 k4 k5 : Nat} {tb : BitVec 64} {off : Nat} {s s' : MachineState} (h : @StopOrPoolEnd (closedHost (buildFns ke k1 k2 k3 k4 k5)) tb off s s') : NoBuildEnd ke k1 k2 k3 k4 k5 tb off s s' := by
   rcases h with h | ⟨rt, S, σ, T, m, h1, h2, h3, h4⟩
   · exact (topologyEnd_unmask h).imp_left .inl
   · rw [closed_inst] at h1 h2 h3 h4
@@ -619,7 +629,7 @@ theorem back_any_libDf {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨c1, c2, c3⟩ := W.exec
   obtain ⟨_, hkp⟩ := W.at_ 0 rfl
   obtain ⟨_, hkx⟩ := W.at_ 2 rfl
@@ -641,7 +651,7 @@ theorem back_any_libDf {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
   have hdrop : ∀ rt, FreeSpec rt b.rt.budget → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S := fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkq hf (by omega)
   have henv := envLookup_once hvar hget hge hs B.contracts h1 h3
   -- a run that fails
-  have fails {e : ExecError} (hf : RunFails x program e) : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
+  have fails {e : ExecError} (hf : RunFails x program e) : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
     have once := once_tied_fault_closed (Block := Unit) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df henv h1 h2 h3 ⟨m, Kraken.label! cpuProveLabel⟩
     have hcpu := publish_fault hkp hkx A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo hpath hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 hdrop hlib'.1 hρ Z hM hup hnew hfr A hld a9 hcpu
@@ -664,7 +674,7 @@ theorem back_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
   back_any_libDf W hpath hxo B.toDf hge h1 h2 h3 I hv hρ hx K
 
 /-- **From `start`'s return to `cpu::prove`'s call, or to Prove's return with an error**, of the placed code only what `prove_to_call_of` asks. -/
@@ -692,8 +702,8 @@ theorem entry_any_libDf {ke pc : Nat} {f : Exec.Fault} {r : Nat → MachineState
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ → LeafLater r a G b.rt b.rt.budget) :
-    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
-  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
+    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
+  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
   · exact .done _ (start_of_leaf_placed hs0 hsp hrp B hT0 I.image hmask ht (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ hleaf G (fun k h ↦ hR k (.inl (.inr (.inl (.stop h))))) (fun k h ↦ hR k (.inr h)) a m hat hs) hpre K)
   · refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_placed W hlk hxo B I hMx hs)).bind fun st ⟨h, hrun'⟩ ↦ ?_
     rcases h with h | ⟨hpc, σ, program, bl, C⟩
@@ -710,7 +720,7 @@ theorem entry_any {ke pc : Nat} {f : Exec.Fault} {r : Nat → MachineState} {E :
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ → LeafLater r a G b.rt b.rt.budget) :
-    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k :=
+    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k :=
   entry_any_libDf W hs0 hsp hrp L hlk hT0 hxo B.toDf hge h1 h2 h3 I hMx hv hρ hx hmask ht h0 hleaf
 
 variable {ke k1 k2 k3 k4 k5 : Nat}
@@ -733,7 +743,7 @@ theorem fail_off_call_libDf
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (C : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
+    Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
   have I' : @LegalCall (closedHost (buildFns ke k1 k2 k3 k4 k5)) b x R tb (tb + @addrOf (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) workerIdDtpoffLabel) off M t := by
     rw [closed_inst]; exact legalCall_mask I
   have C' : @CallKnown (closedHost (buildFns ke k1 k2 k3 k4 k5)) ProverAsm.Model.End.Repr.shimShape b tb off x R M t σ program bl ⟨m, @Kraken.Labels.label! (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) cpuProveLabel⟩ := by
@@ -757,7 +767,7 @@ theorem fail_off_call
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (C : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
+    Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
   fail_off_call_libDf hl hm hp hb L hxo B.toDf (lib.toDf B.df) h1 h2 h3 I hv hρ hx C
 
 /-- **One execution of the host with the build closed, from Prove's entry**, comes to its return, to a stop entry or a named end of a setup, or to a place in `E`. `hleaf`: what `hashmap_random_keys` does on it. -/
@@ -773,7 +783,7 @@ private theorem fail_entry_closed {r : Nat → MachineState} {E : Nat → Prop}
     (ht : @Trace (closedHost (buildFns ke k1 k2 k3 k4 k5)) r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : @RandomPlaced (closedHost (buildFns ke k1 k2 k3 k4 k5)) → ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ →
       @LeafLater (closedHost (buildFns ke k1 k2 k3 k4 k5)) r a G b.rt b.rt.budget) :
-    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
+    ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
   have I' : @LegalCall (closedHost (buildFns ke k1 k2 k3 k4 k5)) b x R tb (tb + @addrOf (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) workerIdDtpoffLabel) off M t := by
     rw [closed_inst]; exact legalCall_mask I
   have L' : @BuildRunLink (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) := by rw [closed_inst]; exact L
@@ -831,7 +841,7 @@ theorem fail_no_build_call_libDf
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (C : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `T` is one execution.
     (ht : Trace T) {c : Nat} (hc : T c = ⟨m, Kraken.label! cpuProveLabel⟩) :
-    ∃ n, c ≤ n ∧ (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ (T n)) ∧
+    ∃ n, c ≤ n ∧ (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨m, Kraken.label! cpuProveLabel⟩ (T n)) ∧
       ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) :=
   along hb ht (fail_off_call_libDf hl hm hp hb L hxo B lib h1 h2 h3 I hv hρ hx C) hc
 
@@ -848,7 +858,7 @@ theorem fail_no_build_call
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (C : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `T` is one execution.
     (ht : Trace T) {c : Nat} (hc : T c = ⟨m, Kraken.label! cpuProveLabel⟩) :
-    ∃ n, c ≤ n ∧ (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨m, Kraken.label! cpuProveLabel⟩ (T n)) ∧
+    ∃ n, c ≤ n ∧ (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨m, Kraken.label! cpuProveLabel⟩ (T n)) ∧
       ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) :=
   fail_no_build_call_libDf hl hm hp hb L hxo B.toDf (lib.toDf B.df) h1 h2 h3 I hv hρ hx C ht hc
 
@@ -880,7 +890,7 @@ theorem fail_no_build_libDf
     (ht : Trace T) (h0 : T 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `T` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     {V : Hrk.Seen} {eno : BitVec 64} (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) :
-    (∃ n, (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (T n)) ∧
+    (∃ n, (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨b.m0, Host.addrOf b.k⟩ (T n)) ∧
         ∀ j < n, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118)) ∨
       (∃ n, StartEndlessAt b eno T n ∨ StartBlockedAt b T n) ∧ ∀ j, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) := by
   classical
@@ -929,7 +939,7 @@ theorem fail_no_build
     (ht : Trace T) (h0 : T 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `T` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     {V : Hrk.Seen} {eno : BitVec 64} (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) :
-    (∃ n, (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (T n)) ∧
+    (∃ n, (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨b.m0, Host.addrOf b.k⟩ (T n)) ∧
         ∀ j < n, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118)) ∨
       (∃ n, StartEndlessAt b eno T n ∨ StartBlockedAt b T n) ∧ ∀ j, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) :=
   fail_no_build_libDf hl hm hp hb L hlk hxo B.toDf (lib.toDf B.df) h1 h2 h3 I hMx hv hρ hx ht h0 hL hmask hT0

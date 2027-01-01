@@ -77,7 +77,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
       VecAt st.data.dmem (reg m0 .rdi) q n n ∧ i ≤ j ∧
       j ≤ (reg m0 .rdx).toNat ∧
       WordAt st.data.dmem (reg m0 .rdi + 24#64) 8 (reg m0 .rsi + BitVec.ofNat 64 i).toNat ∧
-      WordAt st.data.dmem (reg m0 .rdi + 32#64) 8 (j - i)) ∨ TopoOut rt st
+      WordAt st.data.dmem (reg m0 .rdi + 32#64) 8 (j - i)) ∨ TopoOut st
 
 /-- A walk's environment. -/
 abbrev fenv (m0 : MachineData) (Ws Rs : List Blk) (m : MachineData) (ret : BitVec 64) : Env := wenv fsz m0 Ws Rs m ret

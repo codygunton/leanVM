@@ -94,7 +94,7 @@ def SeedOnOf [CallShape] [Host] (Et Ep : MachineState → Prop) (b : ProverX64V3
 /-- **`SeedOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SeedOn [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState)
     (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  SeedOnOf (TopoStops b) (PoolStops b tb off) b tb off S k ks ke x program σ0 seg m L D
+  SeedOnOf (TopologyInitEnd AtStop) (PoolStops b tb off) b tb off S k ks ke x program σ0 seg m L D
 
 /-- **The stops of `execute_once`** in the run from Prove's entry (`once_tied_on`). `md`: how much is said of one in `segments::run`. -/
 def RunOnceStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -102,7 +102,7 @@ def RunOnceStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W E
 
 /-- **`RunOnceStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev RunOnceStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  RunOnceStopOf .any (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) b tb off S σ0 m0 st
+  RunOnceStopOf .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) b tb off S σ0 m0 st
 
 /-- **From the call of `execute_once` at `m`, the last of `D`, on the path `L`**: its return `r`, with its postcondition for the program's serial run `y`, `es`: with segments that run or
 `None`, without them that run. Or one of its stops. -/
@@ -114,7 +114,7 @@ def ReturnOnOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et E
 /-- **`ReturnOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ReturnOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program)
     (y : WalkState GPow) (es : List Emit) (σ0 : RtState) (m0 : MachineData) (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  ReturnOnOf .any (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb off S Hm program y es σ0 m0 seg m L D
+  ReturnOnOf .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb off S Hm program y es σ0 m0 seg m L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**: a call of `execute_once` at `m`, with what holds there (`OwnOnce`), and from it `SeedOn` and `ReturnOn`. The run
 surely reaches it. -/
@@ -127,7 +127,7 @@ def FirstOnceOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : 
 /-- **`FirstOnceOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev FirstOnceOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (L D : List MachineState) : Prop :=
-  FirstOnceOnOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb off S k ks ke Hm x program y es bl0 σ0 m0 L D
+  FirstOnceOnOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb off S k ks ke Hm x program y es bl0 σ0 m0 L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**: `prove_execution`'s entry at `mx`, for callees `C` that return the program's serial run `y`, `es` with `P` pages of
 memory, and from it `ExecutionOn` for that run. The blocks that no call shares are there, and at 118, as at `m0` (`OwnBlocks`). Or a stop inside a call of `execute_once` (`InOnce`). -/
@@ -147,7 +147,7 @@ def PublishedOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : 
 abbrev PublishedOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
-  PublishedOnOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb cell off cd S Hm x Rp program y es bl0 σ0 m0 L D
+  PublishedOnOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb cell off cd S Hm x Rp program y es bl0 σ0 m0 L D
 
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
@@ -165,7 +165,7 @@ def ProveOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block : Type
 /-- **`ProveOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ProveOn [CallShape] [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ProveOnOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
+  ProveOnOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
 end
 

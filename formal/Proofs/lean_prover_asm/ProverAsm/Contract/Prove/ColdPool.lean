@@ -694,7 +694,7 @@ theorem topology_setup (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb) 
         (ProverAsm.Runtime.WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem)) → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' T, ColdAt I rt σ' tb off line st.data ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ SameThreads σ σ' ∧
         (∀ r, calleeSaved r = true → st.data.regs.get64 r = m.regs.get64 r) ∧
-        SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m st.data) ∨ TopologyInitEnd AtStop rt st)
+        SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m st.data) ∨ TopologyInitEnd AtStop st)
       ⟨m, Kraken.label! topologyInitLabel⟩ := by
   rintro m ⟨h, hs, ht⟩
   obtain rfl := h.main

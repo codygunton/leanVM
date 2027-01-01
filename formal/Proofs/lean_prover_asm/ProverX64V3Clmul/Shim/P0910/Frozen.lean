@@ -195,10 +195,10 @@ initializer reached from this build entry; TOPOLOGY was already detected.
 The inner setup stop is not a classification of the OS failure. -/
 -- B: form B names this stop `StopEntry` (`ExecOnce/ProveBuildEach.lean`), with the same clauses; main's `Handoff.BuildStop` is
 -- another text (the setup's stop as `PoolStopIn`), from which `buildStop_of` below gives this one.
-def BuildStop [Host] (rt : ProverAsm.Runtime.Runtime) (k : Nat) (entry : MachineData) (st : MachineState) : Prop :=
+def BuildStop [Host] (k : Nat) (entry : MachineData) (st : MachineState) : Prop :=
   AllocationStop st ∨
     (PoolUninit entry.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T entry.dmem) ∧
-      ProverX64V3Clmul.DispKit.SetupStop (ProverX64V3Clmul.Runtime.holeRt rt entry.dmem) st ∧
+      ProverX64V3Clmul.DispKit.SetupStop st ∧
       ∃ setup : MachineData,
         ProverX64V3Clmul.DispKit.RunTo Host.exe
           ⟨entry, Host.addrOf (k + 118)⟩ ⟨setup, Kraken.label! poolInitLabel⟩ ∧
@@ -226,7 +226,7 @@ def P09 [Host] : Prop :=
     Eventually (step1 Host.exe) (fun st ↦
       -- B: the same window and stops, on the places of one execution (`BuildPlaces`); form B also has the case that the execution
       -- never reaches 118 (`EarlyBack`, `LateBack`, `RunStop`).
-      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop rt k m st)
+      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop k m st)
       ⟨m, Host.addrOf (k + 118)⟩
 
 /-- P.10 target shape. `prepared = true` consumes the upstream constructor
@@ -244,13 +244,13 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
     -- `rt.budget + 51888` bytes, more than `FinishStacks.fillClaim` asks (`P10Gaps` names the difference).
     FinishStacks rt S Sr Sd Si S2 Sm → MemcpySpec rt Sm → (prepared = true → ProgramPowersAt σ m.dmem) →
     Placed Execute.TraceTraceTrace.code drop → Sr + 56 ≤ S →
-    Eventually (step1 Host.exe) (fun cut ↦ BuildStop rt k m cut ∨
+    Eventually (step1 Host.exe) (fun cut ↦ BuildStop k m cut ∨
       (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-        Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k m joined ∨
+        Eventually (step1 Host.exe) (fun joined ↦ BuildStop k m joined ∨
           (joined.pc = Host.addrOf (k + 2009) ∧
             ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data)
               (keccakInputsOf a.blocks (shape a).n).toList ∧
-            Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k m stop ∨
+            Eventually (step1 Host.exe) (fun stop ↦ BuildStop k m stop ∨
               (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w,
                 0 < chunk ∧
                 ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
@@ -454,7 +454,7 @@ theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec
 
 /-- **Main's stop of the build gives the frozen one**: the setup's stop as `PoolStopIn` is a named end of the setup that runs from 118 and from the setup's
 entry reach. -/
-theorem buildStop_of {st : MachineState} (h : BuildStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt k tb tlsOff m st) : BuildStop rt k m st :=
+theorem buildStop_of {st : MachineState} (h : BuildStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt k tb tlsOff m st) : BuildStop k m st :=
   h.imp_right fun ⟨h1, h2, _, _, hp⟩ ↦ let ⟨hs, m', r1, r2⟩ := PoolStopIn.run hp; ⟨h1, h2, hs, m', r1, r2⟩
 
 /-- The build's `ColdLibs` give `ColdLibsDf`: `POOL`'s setup returns with the flag clear, from `DfKept`. -/
@@ -466,7 +466,7 @@ private theorem coldLibsDf_of {Sr Sd S2 Sm Si : Nat} (B : ColdLibs rt S Sr Sd S2
 theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced windowCode)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (C : Calls rt S Sr Ss Sd Si tb tlsOff) (G : P09Gaps rt S Sr Sd Si k σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop rt k m st)
+      (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop k m st)
       ⟨m, Host.addrOf (k + 118)⟩ := by
   obtain ⟨S2, h1, h2, h3⟩ := G.worker
   have B := libs_of_calls C C.copy G.setupMin (by have := C.paddingStack; have := C.libBudget; omega) h1 h2 h3 G.fillClaim G.fillWorker

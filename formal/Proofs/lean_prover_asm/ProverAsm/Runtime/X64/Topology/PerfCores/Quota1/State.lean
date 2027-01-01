@@ -86,7 +86,7 @@ def Miss [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R :
 /-- What one place reaches. -/
 def TryEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData) (u : JU)
     (i : Nat) (st : MachineState) : Prop :=
-  MountFound rt S k σ0 tb R m0 u st ∨ Miss rt S k σ0 tb R m0 u i st ∨ TopoOut rt st
+  MountFound rt S k σ0 tb R m0 u st ∨ Miss rt S k σ0 tb R m0 u i st ∨ TopoOut st
 
 /-- **The two file names' bytes** at the entry: "cpu.cfs_quota_us" and "cpu.cfs_period_us". -/
 def quotaName : List UInt8 := [99, 112, 117, 46, 99, 102, 115, 95, 113, 117, 111, 116, 97, 95, 117, 115]

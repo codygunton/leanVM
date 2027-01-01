@@ -79,7 +79,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
       WordAt st.data.dmem (reg m0 .rdi) 8 (2 ^ 64 - 1) ∧
       ∃ v, IoErrOk v ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 v.toNat) ∨
     ∃ p cap len, Eff rt S σ0 σ' (fun q ↦ InRange (reg m0 .rdi) 24 q ∨ IoG q) [] (bufBlk p cap) m0 st.data ∧
-      VecAt st.data.dmem (reg m0 .rdi) p cap len ∧ cap < 2 ^ 64 - 1 ∧ StrAt st.data.dmem p len) ∨ TopoOut rt st
+      VecAt st.data.dmem (reg m0 .rdi) p cap len ∧ cap < 2 ^ 64 - 1 ∧ StrAt st.data.dmem p len) ∨ TopoOut st
 
 end
 

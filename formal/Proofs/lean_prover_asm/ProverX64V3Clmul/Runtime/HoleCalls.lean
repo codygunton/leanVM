@@ -313,12 +313,6 @@ theorem onceVtable_unhole {σ : RtState} {vt cl : Label} {word : BitVec 64} {m :
     (h : OnceVtable S (withHole σ d0) vt cl word m) : OnceVtable S σ vt cl word m :=
   ⟨h.1, h.2.1, fun p hp ↦ let ⟨a, b, c⟩ := h.2.2 p hp; ⟨a, not_own_of_withHole b, c⟩⟩
 
-/-- `errno` is where it was, with the hole owned. -/
-theorem errnoAt_hole {e : BitVec 64} (h : ErrnoAt rt e) : ErrnoAt (holeRt rt d0) e :=
-  h.imp fun _ h σ m ⟨hpre, hr⟩ ↦ by
-    obtain ⟨σ0, rfl, hpre0, -⟩ := rtPre_hole hpre
-    exact h σ0 m ⟨hpre0, hr⟩
-
 /-- **`TOPOLOGY`'s setup with the hole owned.** -/
 theorem topology_init_hole (h : TopologyInitSpec rt S tb) : TopologyInitSpec (holeRt rt d0) S tb := by
   intro σ m ⟨hpre, tl, mp, nw, ns, ga, w, sr, sk, u, ov, ri, ti, hrest⟩
@@ -331,7 +325,7 @@ theorem topology_init_hole (h : TopologyInitSpec rt S tb) : TopologyInitSpec (ho
     ⟨fun r hr ↦ let ⟨x, y, z⟩ := ti.1 r hr
       ⟨x, y, fun p hp ↦ let ⟨x, y, z⟩ := z p hp; ⟨x, not_own_of_withHole y, z⟩⟩, ti.2⟩, hrest⟩).mono fun st hst ↦ ?_
   exact hst.imp (fun ⟨hpc, hrsp, σ1, T, hrt, hng, hkl, ht, hT, hk, hnew, hr⟩ ↦
-    ⟨hpc, hrsp, withHole σ1 d0, T, rtPost_hole hrt hn hk, noGift_hole hng, hkl, ht, hT, hk, newFromRt_hole hnew, hr⟩) (.imp id fun _ ↦ errnoAt_hole)
+    ⟨hpc, hrsp, withHole σ1 d0, T, rtPost_hole hrt hn hk, noGift_hole hng, hkl, ht, hT, hk, newFromRt_hole hnew, hr⟩) id
 
 /-- **The precondition of `POOL`'s setup without the hole.** -/
 theorem poolInitPre_unhole {m : MachineData} {σ : RtState} {T off : Nat} {tb : BitVec 64} (h : PoolInitPre (holeRt rt d0) S σ T tb off m) :

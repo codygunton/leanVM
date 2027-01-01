@@ -140,7 +140,7 @@ theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E 
       ∃ σ' P' C', Q rt S σ0 take R m0 8 σ' P' C' E L D N [] st'.data ∧ E.toNat + j ≤ C'.toNat ∧
         (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∀ i < E.toNat,
           st'.data.dmem.get? (P' + BitVec.ofNat 64 i) = st.data.dmem.get? (P + BitVec.ofNat 64 i)) ∨
-      TopoOut rt st') st := by
+      TopoOut st') st := by
   have hS := D'.res.2
   have hg : reg m0 .rdi ∈ hd m0 := List.mem_cons_self
   obtain ⟨ho, hob⟩ := h.st.gOut e.c hS hg

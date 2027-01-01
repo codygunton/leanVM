@@ -154,7 +154,7 @@ theorem fillsTo_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat} {H : BitVec 64 → Prop} {W Et Ep At : MachineState → Prop} {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
 
 /-- Where the setups' ends are those of the trusted contracts, each of these stops is one of the ends of `StopFrom`. -/
-theorem RunStop.stopFrom {st : MachineState} (h : RunStop .any (TopoStops b) (PoolStops b tb off) LayoutCause At b tb off cd st) : StopFrom b tb off st := by
+theorem RunStop.stopFrom {st : MachineState} (h : RunStop .any (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause At b tb off cd st) : StopFrom b tb off st := by
   cases h with
   | alloc h => exact .inl <| .stop <| h.elim (fun h ↦ atStop_of_atAllocFailure h.1) (Or.elim · allocationStop_atStop FailStop.atStop)
   | setup h => exact SetupStopOf.ends h

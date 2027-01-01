@@ -131,11 +131,7 @@ theorem DrainSpecMachine.withBudget {S : Nat} {cell : BitVec 64} {off : Nat} (hb
   obtain ⟨g1, X, Inv, fp, g2⟩ := h14 stk mem hp
   exact ⟨g1, X, Inv, fp, Safe.lower hb g2 fun γ M hM j hj d hd σ' d' hl => hM j hj d hd σ' d' hl.withBudget⟩
 
-theorem TopologyInitSpec.withBudget {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb) : TopologyInitSpec (rt.withBudget b) S tb :=
-  fun σ m hm => (h σ m hm).mono fun st h => by
-    rcases h with h | h
-    · exact .inl h
-    · exact .inr (TopologyInitEnd.imp (rt := rt) id (fun _ h => h) h)
+theorem TopologyInitSpec.withBudget {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb) : TopologyInitSpec (rt.withBudget b) S tb := h
 
 /-- **The runtime's contracts, for the runtime whose budget is the contracts' own.** -/
 theorem RuntimeContracts.withBudget {S Sw : Nat} {tb cell : BitVec 64} {off : Nat}

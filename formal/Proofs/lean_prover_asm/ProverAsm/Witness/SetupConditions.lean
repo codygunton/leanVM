@@ -73,7 +73,7 @@ structure SetupConditions [Host] (rt : Runtime) (tb : BitVec 64) (off kl : Nat) 
 
 /-- **A stop inside a setup that the run from `s0` calls, at an end with a name.** -/
 abbrev NamedSetupStop [Host] (rt : Runtime) (tb : BitVec 64) (off kl : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop :=
-  SetupStopOf (TopologyInitEnd TopoEnd rt) (PoolSetupEnd kl W s0) rt tb off s0 st
+  SetupStopOf (TopologyInitEnd TopoEnd) (PoolSetupEnd kl W s0) rt tb off s0 st
 
 end
 
@@ -96,7 +96,7 @@ theorem PoolSetupEnd.earlier {s1 : MachineState} (h : PoolSetupEnd kl W s1 st) (
   h.imp_right (.imp_left (.imp (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩) (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩)))
 
 /-- **The two setups end by name on the runs from `s0`.** The ends of a setup at an entry or at a state that no such run comes to are any. -/
-theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet (TopologyInitEnd TopoEnd rt) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by
+theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet (TopologyInitEnd TopoEnd) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by
   obtain ⟨⟨ht0, hp0⟩, hC, ht, ⟨Sc, e, hL, hS⟩, ⟨Sp, S0, k0, k1, St, lib, A, K, P⟩⟩ := h
   constructor
   · intro S Rd hb hRd _ _ σ m hm
@@ -104,7 +104,7 @@ theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd
     · have H := topoSetupStops_df ((topology_init_ends hC hL hS ht).up hb) σ m
         ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
       refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨h, h1⟩ ↦ h.imp_right fun h ↦ .inl ?_
-      exact h.imp (·.real ((ht0 m hr).memory st h1) ((ht0 m hr).cpus st h1)) fun _ ↦ id
+      exact h.imp (·.real ((ht0 m hr).memory st h1) ((ht0 m hr).cpus st h1))
     · exact .done _ (.inr (.inr hr))
   · intro S hb _ _ σ T m hm
     by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩
@@ -114,7 +114,7 @@ theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd
     · exact .done _ (.inr (.inr hr))
 
 /-- **A stop inside a setup is at a state of a run from `s0`**, so it is at an end with a name. -/
-theorem namedSetupStop_of (h : SetupStopOf (OrUnmet (TopologyInitEnd TopoEnd rt) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off s0 st) : NamedSetupStop rt tb off kl W s0 st :=
+theorem namedSetupStop_of (h : SetupStopOf (OrUnmet (TopologyInitEnd TopoEnd) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off s0 st) : NamedSetupStop rt tb off kl W s0 st :=
   h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.met (.refl s0)⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.met (.refl s0)⟩
 
 end

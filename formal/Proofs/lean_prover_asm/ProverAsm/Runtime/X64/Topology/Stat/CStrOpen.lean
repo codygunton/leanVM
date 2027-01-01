@@ -116,7 +116,7 @@ structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb a :
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     Eff rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 16 p ∨ OsfG p) [] [] m0 st.data ∧
-      FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoOut rt st
+      FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoOut st
 
 /-- The environment of a walk. -/
 abbrev EO [Kraken.Labels] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=

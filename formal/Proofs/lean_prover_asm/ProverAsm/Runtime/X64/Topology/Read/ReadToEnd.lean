@@ -107,7 +107,7 @@ structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : Bit
 /-- What the function's run reaches: the contract's return, or a stop. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ToEndPost rt S σ0 v p cap len m0 st.data) ∨ TopoOut rt st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ToEndPost rt S σ0 v p cap len m0 st.data) ∨ TopoOut st
 
 /-- **What the loop does from a longer `Vec`**: the induction's hypothesis at `len1`. -/
 def More [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
@@ -449,7 +449,7 @@ theorem reads (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX6
   have hfd : (56, fd) ∈ (88, M) :: exR fd l0 v X := by simp [exR]
   have h80 : (80, v) ∈ (88, M) :: exR fd l0 v X := by simp [exR]
   intro σ st hL hpc
-  refine ask_loop (l := "read") (by decide) (errnoAt herr) (a := Host.addrOf (k + 169)) (sp := fr 144 m0 + 8#64)
+  refine ask_loop (e := e) (l := "read") (by decide) (a := Host.addrOf (k + 169)) (sp := fr 144 m0 + 8#64)
     (Inv := fun s ↦ ∃ σ, Rd rt S σ0 v p cap len fd R m0 l0 M X 8 σ p1 cap1 len1 s.data ∧ s.pc = Host.addrOf (k + 163)) (fun _ h ↦ .inr h) ?_ ⟨σ, hL, hpc⟩
   clear hL hpc
   intro st ⟨σ, hL, hpc⟩
@@ -478,7 +478,7 @@ theorem reads (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX6
       obtain ⟨i, hi, rfl⟩ := inRange_off hq
       rw [addr_add]
       exact ⟨_, hb, inRange_at hblk.2.1 (by omega)⟩
-  refine .done _ (.inr ⟨f.pc.1, f.pc.2, by rw [hL1.st.fr.rsp0], Eventually.bind ((hread σ).out (rt := rt) f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; exact hpos, by
+  refine .done _ (.inr ⟨f.pc.1, f.pc.2, by rw [hL1.st.fr.rsp0], errnoFrom herr (hL1.st.callPre he hS rfl), Eventually.bind ((hread σ).out f.pc.1 ⟨hL1.st.callPre he hS rfl, by rw [hdx]; exact hpos, by
     rw [hdx, hsi]; exact callerBytes_sub hblk hpos hroom⟩) fun st2 h2 ↦ ?_⟩)
   rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
   swap

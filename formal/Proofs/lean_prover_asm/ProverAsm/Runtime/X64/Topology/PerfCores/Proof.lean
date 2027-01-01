@@ -145,7 +145,7 @@ end
 theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitVec 64} (hp : NativeRustcX64.Placed code k)
     (hfr : FreeSpec rt S') (hcl : CloseSpec rt S') (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (hre : ReserveUsizeSpec rt S') (hS : fsz + S' ≤ S) (hs : Segments rt S k tb) :
-    PerfCoresIn (TopoOut rt) rt S tb := by
+    PerfCoresIn TopoOut rt S tb := by
   rintro σ0 m0 ⟨h1, h2⟩
   have he : Ent rt S σ0 tb m0 := ⟨h1, h2⟩
   have hR : σ0.live.Perm ([] ++ σ0.live) := .refl _

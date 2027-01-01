@@ -31,7 +31,7 @@ def FindMountG [Kraken.Labels] (m : MachineData) (q : BitVec 64) : Prop := InRan
 /-- **`find_mountpoint(out, p, n)`** (RDI, RSI, RDX) for the path of `n` bytes at `p`: none, the word at `out` `-2`; or
 a `String` of `k` bytes, the mount point, and at `24` a part of the path. -/
 def FindMountSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrOut rt (Kraken.label! findMountLabel)
+  ∀ σ, TopoOrOut (Kraken.label! findMountLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 40 ∧
       CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat)
     (fun m m' ↦ ∃ σ',

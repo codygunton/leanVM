@@ -37,7 +37,7 @@ def cold_setup : Prop :=
     c.R.toNat % 16 = 0 → Si ≤ c.S + WalkMem.walkFrame → 8 ≤ c.S + WalkMem.walkFrame → WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 →
     WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 2006) →
     reg st.data .rsp = c.R → st.data.df = false → st.data.dmem = d →
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop c.rt st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧

@@ -42,7 +42,7 @@ def once_closed : Prop :=
     SerialRun x program m1 y es → RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off → DispKit.LibDf rt Sl tb off →
     EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off → Sl + 6128 ≤ Sc → Sc + SegRun.workerFrame ≤ Sw →
     Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame → (∀ st, SegRun.Top.Prep.JoinStop st → Stp st) →
-    (∀ st, DispKit.ColdStop (rt.withBudget Sl) st → Stp st) →
+    (∀ st, DispKit.ColdStop st → Stp st) →
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0
 

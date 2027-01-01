@@ -209,7 +209,7 @@ theorem Cr.trim (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (ht : TrimSpec trimP
     (hsi : (reg st.data .rsi).toNat = c) (htx : StrAt st.data.dmem (a + BitVec.ofNat 64 o) c)
     (hks : keptOk ex = true) :
     Eventually (step1 Host.exe) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
-      ∃ i, reg st'.data .rax = a + BitVec.ofNat 64 (o + i) ∧ i + (reg st'.data .rdx).toNat ≤ c) ∨ TopoOut rt st') st := by
+      ∃ i, reg st'.data .rax = a + BitVec.ofNat 64 (o + i) ∧ i + (reg st'.data .rdx).toNat ≤ c) ∨ TopoOut st') st := by
   have hw : ((Kraken.label! whiteMap).toBitVec, 256) ∈ topoImageReads := by
     refine List.mem_append_right _ (List.mem_map.mpr ⟨(whiteMap, 256), List.mem_append_right _ ?_, rfl⟩)
     simp [topoImageCallees, whiteMap]
@@ -254,7 +254,7 @@ theorem Cr.hrk (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hh : RandomKeysSpec 
     (hpc : st.pc = Kraken.label! hashmapRandomKeysLabel ∧ retOf st.data = Host.addrOf (k + j)) (hnk : NoKeys tb m0)
     (hks : keptOk ex = true) :
     Eventually (step1 Host.exe) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Same L st.data st'.data) ∨ TopoOut rt st') st := by
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Same L st.data st'.data) ∨ TopoOut st') st := by
   have hF : fsz ≤ S := by omega
   obtain ⟨g1, g2⟩ := h.random he hS
   refine (TopoOrOut.call (hh σ) hpc.1 ⟨(h.callPre he hS).1, h.fr.df, g1, g2⟩).mono

@@ -96,13 +96,13 @@ def PacketPlaces [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ct
 
 /-- **A stop of the build from its start `m`** (118), at a stop entry: a failed allocation; or, with no pool at 118 and two threads or more, a stop entry that a run from the entry of `POOL`'s setup reaches, which a run from 118 reaches. A failed allocation is a label and a register: `st` can be such a
 state at any place, also after the build. -/
-def StopEntry [Host] (rt : Runtime) (cd : Nat) (m : MachineData) (st : MachineState) : Prop :=
-  AllocationStop st ∨ PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ SetupStop rt st ∧
+def StopEntry [Host] (cd : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  AllocationStop st ∨ PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ SetupStop st ∧
     ∃ setup : MachineData, RunTo Host.exe ⟨m, Host.addrOf (cd + 118)⟩ ⟨setup, Kraken.label! poolInitLabel⟩ ∧ RunTo Host.exe ⟨setup, Kraken.label! poolInitLabel⟩ st
 
 /-- **The execution `r` is at a stop of the build from `m` at the place `i`.** In the setup of `POOL` (`PoolOwn`, case `own`) this can be the setup's entry, in a call that `r` makes and never returns from. In each case `r` is at a stop entry (`StopEntry`) at `i` or later. -/
 def StopAt [Host] (r : Nat → MachineState) (rt : Runtime) (cd : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (i : Nat) : Prop :=
-  BuildStopOf (PoolOwn r rt tb tlsOff) rt cd tb tlsOff m (r i) ∧ ∃ n, i ≤ n ∧ StopEntry rt cd m (r n)
+  BuildStopOf (PoolOwn r rt tb tlsOff) rt cd tb tlsOff m (r i) ∧ ∃ n, i ≤ n ∧ StopEntry cd m (r n)
 
 /-- **At a place `j` from `i`: the cut (`Cut j`, and from there `Then j`), or a stop (`Stop j`) with no place from `i` up to `j` at the cut.** So a run that comes to the cut stops, if at all, before it. -/
 def CutOrStop (Stop Cut Then : Nat → Prop) (i : Nat) : Prop :=

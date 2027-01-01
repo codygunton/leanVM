@@ -28,7 +28,7 @@ theorem libDf_of_library [Host] {rt : Runtime} {Sl Sc Sp B Sw lib k ki kc off : 
     (hp : SetupPlaced k) (L : LibraryAt rt Sl tb) (hcmp : BcmpSpecDf Sl) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc)
     (hB : Sc + 896 ≤ B) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc Sl off A K Sw lib StartRefused)
     (hi : NativeRustcX64.Placed Topo.Init.codeI ki) (hi' : NativeRustcX64.Placed Topo.Init.codeC kc) (ht0 : addrOf topologyLabel ≠ 0)
-    (hcore : Topo.PerfCoresIn (TopologyInitEnd AtStop rt) rt Sp tb) (hSp : Sp + 176 ≤ B) : LibDf rt B tb off where
+    (hcore : Topo.PerfCoresIn (TopologyInitEnd AtStop) rt Sp tb) (hSp : Sp + 176 ≤ B) : LibDf rt B tb off where
   bcmp := hcmp.up (by omega)
   topology := by
     obtain ⟨_, hp1⟩ := hp.once

@@ -73,7 +73,7 @@ theorem contractsS {B Sw kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (hw : 
   have C := cContracts (B := B) (S := 16) hlib Place.All.lib_flags hmc hms
   exact runtimeContracts_of_library ⟨StopLib.placedS (f := Place.Pool1.fParallelPoolClosure0) (StopLib.inPool1 _ (by simp [Place.Pool1.fns])), ⟨_, hon⟩, hl⟩
     ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩ (by decide) (by decide) (by omega)
-    ⟨Nat.le_refl _, StopLib.currentS B, fun _ ↦ trivial⟩ rfl ((Topo.topology_init_ends StopLib.setupCodeS (setupLibcS B 0) h1 topology_ne).init.spec fun _ h ↦ h.imp TopoStop.stop fun _ ↦ id)
+    ⟨Nat.le_refl _, StopLib.currentS B, fun _ ↦ trivial⟩ rfl ((Topo.topology_init_ends StopLib.setupCodeS (setupLibcS B 0) h1 topology_ne).init.spec fun _ h ↦ h.imp TopoStop.stop)
     (fun _ _ _ ↦ drain_code hlib Place.All.lib_flags hmc hms hon hdr StopLib.topology_wrapS) hw StopLib.poolS_ne (StopLib.spawnS hs off)
 
 /-- **The premises that speak of no state hold together**, for each place `off` of the scratch, with no premise left. What this does not show is in the module's text. -/

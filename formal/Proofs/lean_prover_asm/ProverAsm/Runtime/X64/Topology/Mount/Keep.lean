@@ -240,7 +240,7 @@ theorem An.memchr (h : An rt S σ0 R m0 0 σ w ex rg i T st.data) (hD : MemchrSp
     (hsi : reg st.data .rsi = w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 a)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 (T.length - a)) (h16 : a + 16 ≤ T.length)
     (hks : keptOk (ex ++ core m0 w) = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true) {Q : MachineState → Prop}
-    (stop : ∀ st', TopoOut rt st' → Q st')
+    (stop : ∀ st', TopoOut st' → Q st')
     (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An rt S σ0 R m0 8 σ w ex rg i T st'.data →
       ((reg st'.data .rax = 0#64 ∧ Free T (UInt8.ofNat x) a T.length) ∨
         (reg st'.data .rax = 1#64 ∧ ∃ r, a + r < T.length ∧ reg st'.data .rdx = BitVec.ofNat 64 r ∧

@@ -188,7 +188,7 @@ theorem at834 (hp : NativeRustcX64.Placed code k) (ht : TlsGetAddrSpec rt S' tb)
     (hh : RandomKeysSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Rest rt S σ0 tb R m0 B cnt cap p c st.data) (hpc : st.pc = Host.addrOf (k + 834)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 841) ∧ reg st'.data .rbx = hashKeysCell tb ∧
-      Rest rt S σ0 tb R m0 B cnt cap p c st'.data) ∨ TopoOut rt st') st := by
+      Rest rt S σ0 tb R m0 B cnt cap p c st'.data) ∨ TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨σ, hC⟩ := h.cr
   refine Cr.step0 (j := 836) (ex' := stW B cnt cap) hp w834 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
@@ -252,7 +252,7 @@ theorem at841 (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLa
     (hpc : st.pc = Host.addrOf (k + 841)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c0 k0 k1, Back rt S k σ0 tb R m0 (listW B cnt cap c0 0#64 0#64 0#64 k0 k1)
       855 (bufBlk B cap.toNat) st' ∧ ∃ o, reg st'.data .rax = B + BitVec.ofNat 64 o ∧
-        o + (reg st'.data .rdx).toNat ≤ cap.toNat) ∨ TopoOut rt st') st := by
+        o + (reg st'.data .rdx).toNat ≤ cap.toNat) ∨ TopoOut st') st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨σ, hC⟩ := h.cr
   have hle := h.le

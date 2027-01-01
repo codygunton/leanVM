@@ -69,7 +69,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : 
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' p' cap' len',
     Eff rt S σ0 σ' (fun q ↦ InRange v 24 q ∨ IoG q) (bufBlk p cap) (bufBlk p' cap') m0 st.data ∧
       VecAt st.data.dmem v p' cap' len' ∧ StrAt st.data.dmem p' len' ∧
-      (reg st.data .rax ≠ 0#64 → IoErrOk (reg st.data .rdx))) ∨ TopoOut rt st
+      (reg st.data .rax ≠ 0#64 → IoErrOk (reg st.data .rdx))) ∨ TopoOut st
 
 end
 

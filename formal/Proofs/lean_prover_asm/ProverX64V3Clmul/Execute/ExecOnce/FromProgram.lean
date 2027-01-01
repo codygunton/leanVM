@@ -92,7 +92,7 @@ inductive ProgramEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Blo
 /-- **The ends as the trusted contracts give them**: a stop entry, or inside `POOL`'s setup one of its named ends (`PoolStops`). -/
 abbrev ProgramEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
-  ProgramEndOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb cell off cd S Hm x Rp st
+  ProgramEndOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb cell off cd S Hm x Rp st
 
 end
 

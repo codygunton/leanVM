@@ -442,7 +442,7 @@ variable [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line 
 /-- **`TOPOLOGY`'s setup in a process with no pool**, from the trusted `TopologyInitSpec`. -/
 theorem topoInitIn_at (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
-    TopoInitIn (TopologyInitEnd AtStop rt) rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
+    TopoInitIn (TopologyInitEnd AtStop) rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
   rintro m ⟨h1, -, -, -, -, hdf, hal, h, ht, hs⟩
   have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩
   have hp := topologyPre_of_cold h hl hS hI (.inl ht)
@@ -452,9 +452,9 @@ theorem topoInitIn_at (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : Im
   exact ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩
 
 /-- **`TOPOLOGY`'s setup in a process with no pool**, from its contract with the flag. -/
-theorem topoInitIn_of_df (hspec : Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb) (hl : ImageLink I tb)
+theorem topoInitIn_of_df (hspec : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
-    TopoInitIn (TopologyInitEnd AtStop rt) rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
+    TopoInitIn (TopologyInitEnd AtStop) rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) := fun σ ↦ by
   rintro m ⟨h1, -, -, -, -, hdf, hal, h, ht, hs⟩
   have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩
   have hp := topologyPre_of_cold h hl hS hI (.inl ht)
@@ -464,7 +464,7 @@ theorem topoInitIn_of_df (hspec : Topo.TopologyInitDfIn (TopologyInitEnd AtStop 
   exact ⟨hpc, hsp, ⟨σ', T, a, b, c, d, e, f, g, u, v⟩, hd⟩
 
 /-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `Stp`. -/
-theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt tb off) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb) (hspec : TopologyInitSpec rt S tb)
+theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt tb off) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb) (hspec : TopologyInitSpec rt S tb)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) : TopoInitIn Stp rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
   h.topo hbS (fun σ m ⟨h1, _, _, _, _, hdf, hal, h, ht, hs⟩ ↦ by
     have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩
@@ -475,7 +475,7 @@ theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt
 /-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `ColdStop`. -/
 theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
-    TopoInitIn (ColdStop rt) rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
+    TopoInitIn ColdStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
   fun σ ↦ callOrStop_cold (topoInitIn_at hdk hspec hl hI σ)
 
 end

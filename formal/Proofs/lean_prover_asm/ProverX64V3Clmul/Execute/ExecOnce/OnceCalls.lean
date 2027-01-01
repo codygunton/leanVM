@@ -44,7 +44,7 @@ open ProverX64V3Clmul.Execute.WalkMem (InsMatch)
 
 /-- **A stop of `execute_once`**: an allocation failure, a stop inside one of the two setups, or the entry at which the
 dispatcher raises a claim's panic again. -/
-def OnceStop [Host] (rt : Runtime) (st : MachineState) : Prop := ColdStop rt st ∨ st.pc = Kraken.label! resumeUnwindLabel
+def OnceStop [Host] (st : MachineState) : Prop := ColdStop st ∨ st.pc = Kraken.label! resumeUnwindLabel
 
 /-- The image's bytes that the runtime does not own: the statics and the thread-locals. -/
 abbrev ImgRw [Kraken.Labels] (tb : BitVec 64) : BitVec 64 → Prop :=

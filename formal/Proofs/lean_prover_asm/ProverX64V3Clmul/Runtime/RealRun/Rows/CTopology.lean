@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 # C12.07: `TOPOLOGY`'s setup in a first call, on a record
 
 `coldTopologyReturn`: from the entry of `TOPOLOGY`'s setup with `ColdTopology rt S tb σ m` (its `Once` word the image's `3`), under `SetupCode`, `SetupLibc`, `2400 + Sc ≤ S`,
-`addrOf topologyLabel ≠ 0` and `FewTopology`, the call returns or comes to an end of `TopologyInitEnd TopoStop rt`: a `TopoStop`, a request to the system without an answer, a search of the mounts that reads for ever, or the test of a cgroup's path against a mount point without a name. One stop: the first arrival at the setup's entry.
+`addrOf topologyLabel ≠ 0` and `FewTopology`, the call returns or comes to an end of `TopologyInitEnd TopoStop`: a `TopoStop`, a request to the system without an answer, a search of the mounts that reads for ever, or the test of a cgroup's path against a mount point without a name. One stop: the first arrival at the setup's entry.
 
 **Variables**: `rt` is free; `tb` is the arriving thread's FS base (`σ.tls 0`, and the first of the record's threads); `σ = Stop.σT` (`Stop.σ`, with the program's thread-locals `KEYS` and `SPAWN_HOOKS` taken out of the runtime's memory: they lie in the C library's regions); `Sc = libStack`, `S = 2400 + Sc`; `m` is the stop's state;
 `e` (errno), `R`, `M`: the contracts' ghosts, not in a record. The record is at the first arrival: the `Once` word is `3`.

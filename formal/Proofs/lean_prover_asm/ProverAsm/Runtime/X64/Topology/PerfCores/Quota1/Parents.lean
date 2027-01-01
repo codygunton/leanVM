@@ -115,7 +115,7 @@ theorem pop_run (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' �
     (h : JS rt S σ0 tb R m0 u v 0 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M)
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 24) {n : Nat} (hn : E.toNat ≤ n)
     (hpc : st.pc = Kraken.label! popLabel ∧ retOf st.data = Host.addrOf (k + 1611)) :
-    Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TopoOut st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
   refine (h.pv.pop hpo he hS hpc hdi).mono fun st1 h1 ↦ h1.symm.imp id fun ⟨g1, g2, E', g3, g4, g5, _⟩ ↦ ?_
   have hJ := h.move g3 (g1.2 _ rfl)
       (g1.2 _ rfl)
@@ -133,10 +133,10 @@ theorem pop_run (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' �
 theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JS rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M) {n : Nat} (hn : E.toNat ≤ n)
     (hpc : st.pc = Host.addrOf (k + 1632)) :
-    Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TopoOut st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
   have hm : ∀ {st1 : MachineState}, JS rt S σ0 tb R m0 u v 8 C P E D Q N st1.data → reg st1.data .r15 = v.M →
       (st1.pc = Host.addrOf (k + 1605) ∨ st1.pc = Host.addrOf (k + 1608) ∨ st1.pc = Host.addrOf (k + 1645)) →
-      Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
+      Eventually (step1 Host.exe) (fun st' ↦ TopoOut st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
     intro st1 h1 e15 hs
     have go : ∀ {i : Nat} {lv : List Leaf} (_ : run code jumpTargets [] i frameS = some lv)
         (_ : st1.pc = Host.addrOf (k + i)) (_ : retsTo 1611 lv = true)
@@ -144,7 +144,7 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
         (_ : (lv.all fun lf ↦ decide (lf.S.reg .rsp = some (.ptr 0 ((0 : Nat) : Int))) &&
           decide (lf.S.reg .rdi = some (.ptr 0 ((24 : Nat) : Int))) && keepsAll [.r12, .r14, .r15] lf.S &&
           decide (lf.stop = .call popLabel 1611)) = true),
-        Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st')
+        Eventually (step1 Host.exe) (fun st' ↦ TopoOut st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st')
             st1 := by
       intro i lv hw hs hj hl ho
       refine h1.pv.go0 hp hw he (by omega) hs 1611 hj [(0, 0, 8)] hl rfl (by decide +kernel)
@@ -167,7 +167,7 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
       reg st1.data .r15 = v.M → (w = .W32 ∨ w = .W64) → ProverX64V3Clmul.Pool.TopologyPerfCores.code[i]? = some (divDir
           w .rcx) → reg st1.data .rdx = 0#64 →
       low w (reg st1.data .rcx) ≠ 0 → st1.pc = Host.addrOf (k + i) → (i = 1604 ∨ i = 1644) →
-      Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
+      Eventually (step1 Host.exe) (fun st' ↦ TopoOut st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
     intro i w st1 h1 e15 hw hd hdx hcx hs hi
     refine Eventually.bind (div_run hp hw hd hdx hcx hs) fun st2 ⟨g1, g2⟩ ↦ ?_
     refine hm (h1.move (h1.pv.kp g2 rfl) (g2.regs _ rfl) (g2.regs _ rfl))

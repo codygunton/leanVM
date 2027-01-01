@@ -119,7 +119,7 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = u.ag)
     (hdx : reg st.data .rdx = u.len) :
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data) ∨
-      TopoOut rt st') st := by
+      TopoOut st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hcg := (hC.bufC (p := u.ag) (cap := u.cg.toNat) (o := 0) (n := u.len.toNat) he hS (fun _ h ↦
     List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h))) (by omega)).1
@@ -296,7 +296,7 @@ theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) : ∀ n i, i + (n + 1) = 3 → ∀ st, Head rt S k σ0 tb R m0 u i st →
       Eventually (step1 Host.exe) (fun st' ↦ MountFound rt S k σ0 tb R m0 u st' ∨ (st'.pc = Host.addrOf (k + 1651) ∧
-        ∃ C P E D Q N, PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st'.data ∧ reg st'.data .rbp = P) ∨ TopoOut rt st') st
+        ∃ C P E D Q N, PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st'.data ∧ reg st'.data .rbp = P) ∨ TopoOut st') st
   | n, i, hi, st, h => by
     refine Eventually.bind (quota1_head hp hfr hex hcp hre hm0 hm1 hfm he hS hu (by omega) h) fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hpc, h15, C, P, E, D, Q, N, h1, hb⟩ | h1

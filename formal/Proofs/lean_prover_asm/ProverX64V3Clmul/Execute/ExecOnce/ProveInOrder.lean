@@ -66,7 +66,7 @@ def WayStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (Et Ep :
 
 /-- **`WayStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev WayStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (st : MachineState) : Prop :=
-  WayStopOf .any (TopoStops b) (PoolStops b tb off) b tb off st
+  WayStopOf .any (TopologyInitEnd AtStop) (PoolStops b tb off) b tb off st
 
 /-- **From a state in the call of `execute_once` at `m`, the last of `D`, on the path `L`**: this call's return `r`, with its postcondition; *after it* `prove_execution`'s entry (`PublishedOn`). -/
 def BackOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
@@ -80,7 +80,7 @@ def BackOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : Type)
 abbrev BackOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 m : MachineData) (L D : List MachineState) : Prop :=
-  BackOnOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D
+  BackOnOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**, in this order: the first call of `execute_once` at `m`, the call `c` of `segments::run` at the seed, the launch `u` of
 its first dispatch and the workers' join `j`, and `BackOn`; or `segments::run`'s epilogue `u`, with no launch named on the path, and `BackOn`. -/
@@ -99,7 +99,7 @@ def WayOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : Type) 
 abbrev WayOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
-  WayOnOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
+  WayOnOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
 
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
@@ -117,7 +117,7 @@ def ProveInOrderOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block :
 /-- **`ProveInOrderOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ProveInOrder [CallShape] [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ProveInOrderOf (StopFrom b tb off) (TopoStops b) (PoolStops b tb off) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
+  ProveInOrderOf (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
 end
 

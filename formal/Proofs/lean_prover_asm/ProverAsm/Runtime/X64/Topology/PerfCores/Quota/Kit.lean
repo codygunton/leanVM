@@ -324,7 +324,7 @@ theorem Cr.reserve (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hr : ReserveStdS
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ' c' p', n + a ≤ c'.toNat ∧
         Cr rt S σ0 tb R m0 8 σ' (bufBlk p' c'.toNat ++ L') ((o, c') :: (o + 8, p') :: ex') st'.data ∧
         (∀ i < c.toNat, st'.data.dmem.get? (p' + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
-        SameB L' st.data st'.data) ∨ TopoOut rt st') st := by
+        SameB L' st.data st'.data) ∨ TopoOut st') st := by
   have hb : ∀ b ∈ bufBlk p c.toNat, b ∈ L := fun b hb ↦ hL.mem_iff.mpr (List.mem_append_left _ hb)
   have hin : o + 16 ≤ fsz := by
     rw [pcOk, Bool.and_eq_true] at hok

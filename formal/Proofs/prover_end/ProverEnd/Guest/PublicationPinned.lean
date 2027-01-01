@@ -51,7 +51,7 @@ theorem guest_publication_reaches
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es)
     -- The program is this fork's pinned guest, with its hint table, and `ReachesCall` is proved.
     (hprog : x.prog = LeanVM.Guest.guestProgram) (hhints : x.adv.hints = LeanVM.Guest.Data.adviceHints) :
-    Eventually (step1 Host.exe) (fun out ↦ ColdStop b.rt out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
+    Eventually (step1 Host.exe) (fun out ↦ ColdStop out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
         ((publishedRun program y es).unconstrainedReads = [] → Eventually (step1 Host.exe) (fun layout ↦ ∃ σL,
           LayoutWords ke (execStack b) b.rt σ x program m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout ∧
           Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
