@@ -8,39 +8,16 @@ public import ProverAsm.Runtime.LibcWitness.MallocStep
 /-!
 # An experiment: the abstract `drain` has an answer
 
-`DrainOut` (`DrainStep.lean`) is an assumption on the answers of an abstract step. Here:
+`DrainOutAt` (`DrainStep.lean`) is an assumption on the answers of an abstract step. Here:
 
-- `two_outs`: as it stands there, for EVERY end `out` of the wait, it can have no answer: two sites' ends at one call contradict each other. So `out` must be a function `Out` of the call's
-  return address.
-- `exists_answer`: with that, and with the site's premises shown on a host `Hm out` whose run cannot go on from `out` or from a stop entry, there is a library beside the program that
+- `two_outs`: an answer cannot be at two ends `out` of the wait. So `out` must be a function `Out` of the call's return address.
+- `answer_exists`: with that, and with the site's premises shown on a host `Hm out` whose run cannot go on from `out` or from a stop entry, there is a library beside the program that
   meets the contract for ALL numbers of workers, jobs and ghost states at once, and each of its calls has an answer. The answer is the end of the run of the model's `drain` on one thread.
 -/
 
 namespace ProverAsm.Runtime.DrainStep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.LibStep ProverAsm.Runtime ProverAsm.Runtime.LocalJob ProverAsm.Runtime.LibcWitness
-
-@[expose] public section
-
-/-- The run of the host ends where it reaches `out` or a stop. -/
-def Ends (H : Host) (out : Int64) (stop : MachineState → Prop) : Prop := ∀ u, stop u ∨ u.pc = out → Dead H u
-
-/-- The answers that meet the contract for each dispatch that the call at `st` can belong to. -/
-def DrainAns (Hm : Int64 → Host) (Out : Int64 → Int64) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (st t : MachineState) : Prop :=
-  ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
-    (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-    @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Ends (Hm out) out stop → out = Out (retOf st.data) → @Opens (Hm out) S T wp priv o m J st → DrainDone Post out I stop m t
-
-/-- **`drain`'s step for the sites whose wait ends at `Out` of the return address**, the site's premises shown on the host `Hm out`. Assumed until the thread model's `DrainEnds`. -/
-def DrainOutAt [Host] (L : Lib) (Hm : Int64 → Host) (Out : Int64 → Int64) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
-    (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-    @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Ends (Hm out) out stop → ∀ st, out = Out (retOf st.data) → @Opens (Hm out) S T wp priv o m J st →
-      L.entry st.pc ∧ ∀ t, L.ans st t → DrainDone Post out I stop m t
-
-end
 
 public section
 

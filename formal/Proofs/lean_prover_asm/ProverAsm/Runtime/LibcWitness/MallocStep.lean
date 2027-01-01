@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Memalign
-public import ProverAsm.Runtime.X64.MaskedHost
+public import ProverAsm.Runtime.X64.MaskedCall
 public import ProverAsm.Runtime.X64.RustAllocLib
 
 /-!
@@ -37,30 +37,12 @@ public section
 section
 variable [M : Host] {k n : Nat}
 
-theorem index_eq {i j : Nat} (hi : 0 < Host.layout.size i) (hj : 0 < Host.layout.size j) (h : Host.addrOf i = Host.addrOf j) : i = j := by
-  have key : ∀ {i j : Nat}, 0 < Host.layout.size i → i < j → Host.exe.sizeBefore i < Host.exe.sizeBefore j := fun {i j} hi hl ↦ by
-    cases hd : Host.prog[i]? with
-    | none =>
-      unfold Kraken.Layout.size at hi
-      rw [hd] at hi
-      exact absurd hi (Nat.lt_irrefl 0)
-    | some d =>
-      have h1 := Kraken.Executable.sizeBefore_succ (e := Host.exe) (n := i) (c := { directive := d, size := Host.layout.size i }) (by rw [Host.exe_getElem?, hd]; rfl)
-      have h2 := Kraken.Executable.sizeBefore_mono (e := Host.exe) (j := i + 1) (k := j) hl
-      dsimp only at h1
-      omega
-  have h0 := Host.addr_determines_offset i j h
-  rcases Nat.lt_trichotomy i j with hl | hl | hl
-  · exact absurd h0 (Nat.ne_of_lt (key hi hl))
-  · exact hl
-  · exact absurd h0.symm (Nat.ne_of_lt (key hj hl))
-
 theorem off_body : ∀ i d, (@Host.prog (M.mask (Body k n)))[i]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog (M.mask (Body k n))) (@Host.layout (M.mask (Body k n))) i →
     Entry M k n (@Host.addrOf (M.mask (Body k n)) i) → IsData d := by
   rintro i d hd hz ⟨j, hj, hz', e⟩
   rw [show (M.mask (Body k n)).layout.size i = _ from mask_size i] at hz
   rw [mask_addrOf] at e
-  obtain rfl := index_eq hz' hz e
+  obtain rfl := addr_unique hz' hz e
   rw [show (M.mask (Body k n)).prog[j]? = _ from maskProg_getElem? j] at hd
   obtain ⟨d', -, rfl⟩ := Option.map_eq_some_iff.1 hd
   unfold maskAt

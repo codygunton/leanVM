@@ -2,16 +2,17 @@ module
 
 public import Elf.X64.LibStep
 public import ProverAsm.Runtime.LibcWitness.SiteOpen
-public import ProverAsm.Runtime.LibcWitness.SiteWait
 public import ProverAsm.Runtime.LibcWitness.Dispatch
 public import ProverAsm.Runtime.ClaimIn
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.MaskedStepIn
 
 /-!
 # An experiment: `drain` as one abstract step
 
-`drain`'s code is not in the program; its entry is an entry of `Lib`. `DrainOut` and `DrainBack` are two contracts of that step, **assumed until the thread model's `DrainEnds` is proved**: the
-answer at the end of the site's wait, or the answer at `drain`'s return. Each gives the pool's contract from the site's opening (`DrainSpecR L.step`).
+`drain`'s code is not in the program; its entry is an entry of `Lib`. `DrainOutAt` is the contract of that step, **assumed until the thread model's `DrainEnds` is proved**: the answer is at the
+end of the site's wait, one end `Out` for each return address. Each site shows its premises on a host `Hm out` whose run ends there (`Host.haltAt`: the program with data at `out`). `drain_of_outAt` gives the
+pool's contract from the site's opening, and `dispatchL` the dispatch.
 -/
 
 namespace ProverAsm.Runtime.DrainStep
@@ -48,40 +49,33 @@ def DrainDone (Post : Ghost → DataMem → Prop) (out : Int64) (I stop : Machin
   (fun st ↦ stop st ∨
       st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem)
 
-/-- `DrainSpecMachine` under the step relation `R`. -/
-def DrainSpecR [Host] (R : MachineState → (MachineState → Prop) → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+/-- The run of the host ends where it reaches `out` or a stop. -/
+def Ends (H : Host) (out : Int64) (stop : MachineState → Prop) : Prop := ∀ u, stop u ∨ u.pc = out → Dead H u
+
+/-- The answers that meet the contract for each dispatch that the call at `st` can belong to. -/
+def DrainAns (Hm : Int64 → Host) (Out : Int64 → Int64) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (st t : MachineState) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
     (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Eventually R (DrainDone Post out I stop m) o
+    @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Ends (Hm out) out stop → out = Out (retOf st.data) → @Opens (Hm out) S T wp priv o m J st → DrainDone Post out I stop m t
 
-/-- The contract in the Bridge is the case of the machine's own step. -/
-theorem drainSpecR_iff [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64} : DrainSpecR (step1 Host.exe) rt S cell off ↔ DrainSpecMachine rt S cell off :=
-  ⟨fun h a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13 ↦ h a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13⟩,
-    fun h a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13⟩ ↦ h a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13⟩
+/-- **`drain`'s step for the sites whose wait ends at `Out` of the return address**, the site's premises shown on the host `Hm out`. Assumed until the thread model's `DrainEnds`. -/
+def DrainOutAt [Host] (L : Lib) (Hm : Int64 → Host) (Out : Int64 → Int64) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+  ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
+    (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
+    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
+    @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Ends (Hm out) out stop → ∀ st, out = Out (retOf st.data) → @Opens (Hm out) S T wp priv o m J st →
+      L.entry st.pc ∧ ∀ t, L.ans st t → DrainDone Post out I stop m t
 
 section
 variable [Host] (L : Lib)
 
-/-- **`drain`'s step, its answer at the end of the site's wait.** At the call that the site reaches from its opening. **It asks too much of one call**: two dispatches with two
-ends `out` leave no answer (`DrainAnswer.lean`, `two_outs`). `DrainOutAt` there is the form that an answer meets. -/
-def DrainOut (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+/-- **The pool's contract beside the library**, for a site whose premises are shown on the host `Hm out`. -/
+def DrainSpecAt (Hm : Int64 → Host) (Out : Int64 → Int64) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
     (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m →
-      ∀ st, Opens S T wp priv o m J st → L.entry st.pc ∧ ∀ t, L.ans st t → DrainDone Post out I stop m t
-
-/-- **`drain`'s step, its answer at `drain`'s return**: no worker has joined in the sequential view, and `Post` holds of the returned memory whatever the site's wait leaves in the two counts. -/
-def DrainBack (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
-    (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
-    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m →
-      ∀ st, Opens S T wp priv o m J st → L.entry st.pc ∧ ∀ t, L.ans st t → stop t ∨
-        (t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → t.data.regs.get64 g = st.data.regs.get64 g) ∧ t.data.df = false ∧
-          (∀ q, slot q ∨ Counts (reg m .rdi) q → t.data.dmem.get? q = m.dmem.get? q) ∧
-          ∃ γ, ∀ d, (∀ q, ¬ Counts (reg m .rdi) q → d.get? q = t.data.dmem.get? q) → Waited (reg m .rdi) 0 d → Post γ d)
+    @DrainPrem (Hm out) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → Ends (Hm out) out stop → out = Out (retOf m) → Eventually L.step (DrainDone Post out I stop m) o
 
 /-- The futex wake's contract beside the library. -/
 def WakeL (S : Nat) : Prop := L.Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ CallRule m) (fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false)
@@ -160,27 +154,23 @@ theorem priv_off {T : Nat} {job : Job} {c : Nat} {σ : RtState} {tbs : Nat → B
     have hb := (hsl q (.inr h)).2.2.2.1
     exact ⟨fun h' => hb (.inl h'), fun h' => hb (.inr (.inl ⟨P.two, .inr (.inl h')⟩))⟩
 
-/-- **The pool's contract from `drain`'s step that ends after the wait.** -/
-theorem drain_of_out (hfx : ∀ S', rt.budget ≤ S' → WakeL L S') (h : DrainOut L rt S cell off) : DrainSpecR L.step rt S cell off := by
-  intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hp
-  obtain ⟨hpre, hce, hrt, htls, hcg, hoff, P, hrm, hen, hex, hqo, hq, hst, hsafe⟩ := id hp
-  exact (open_fromL hfx hpre.1 hrt P (priv_off hp) hqo).bindR fun st ho ↦ .step _ _ (.inl (h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp st ho)) fun _ ↦ .done _
+/-- At the call of `drain` the return address is the view's. -/
+theorem ret_at {T : Nat} {σ : RtState} {slot priv : BitVec 64 → Prop} {J : MachineState → Prop} {μ : MachineState → Nat} {wp : BitVec 64} {o st : MachineState} {m : MachineData}
+    (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ) (h : Opens S T wp priv o m J st) : retOf st.data = retOf m := by
+  have hm := (hq.last st h.j h.pc h.rsp h.rdi).2
+  unfold retOf
+  rw [h.rsp, NativeRustcX64.Sym.loadInt_congr fun i hi ↦ hm _ (.inr (.inl (inRange_ofNat hi (by decide))))]
 
-/-- **The pool's contract from `drain`'s step that ends at its return**, the site's wait run as instructions. -/
-theorem drain_of_back (hfx : ∀ S', rt.budget ≤ S' → WakeL L S') (h : DrainBack L rt S cell off) : DrainSpecR L.step rt S cell off := by
-  intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hp
-  obtain ⟨hpre, hce, hrt, htls, hcg, hoff, P, hrm, hen, hex, hqo, hq, hst, hsafe⟩ := id hp
-  refine (open_fromL hfx hpre.1 hrt P (priv_off hp) hqo).bindR fun st ho ↦ .step _ _ (.inl (h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp st ho)) fun t ht ↦ ?_
-  rcases ht with ht | ⟨h1, h2, h3, h4, hk, γ, hP⟩
-  · exact .done _ (.inl ht)
-  have h0c : 0 < entryClosed := by unfold entryClosed; decide
-  have he0 : WordAt t.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 := hen.of_agree fun i hi =>
-    hk _ (.inr (.inl (inRange_ofNat hi (by decide))))
-  have hx0 : WordAt t.data.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0 := hex.of_agree fun i hi =>
-    hk _ (.inr (.inr (inRange_ofNat hi (by decide))))
-  have hI := hq.enter _ t ho.j ho.pc ho.rsp ho.rdi h1 h2 h3 h4 (fun q h => hk q (.inl h))
-    (fun q h => h.elim he0.1.isSome_of_inRange hx0.1.isSome_of_inRange) ⟨0, h0c, he0⟩
-  exact (toLib L (site_run hq hI he0 hx0)).monoR fun st' ⟨g1, g2, g3, g4⟩ => .inr ⟨g1, g2, ⟨0, h0c, g3⟩, γ, hP _ (fun q h => g4 q fun h' => h (.inl h')) g3⟩
+/-- **The pool's contract from `drain`'s one step.** -/
+theorem drain_of_outAt {Hm : Int64 → Host} {Out : Int64 → Int64} (U : ∀ out, Under ‹Host› (Hm out)) (hfx : ∀ S', rt.budget ≤ S' → WakeL L S') (h : DrainOutAt L Hm Out rt S cell off) :
+    DrainSpecAt L Hm Out rt S cell off := by
+  intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he hout
+  have hpv := @priv_off (Hm out) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp
+  obtain ⟨hpre, -, hrt, -, -, -, P, -, -, -, hqo, -, -, -⟩ := id hp
+  rw [(U out).labels] at hrt P hqo
+  have hqo := hqo.of_steps (U out).step (U out).atomic
+  refine (open_fromL hfx hpre.1 hrt P hpv hqo).bindR fun st ho ↦ .step _ _ (.inl (h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp he st (hout.trans (congrArg Out (ret_at hqo ho).symm)) ?_)) fun _ ↦ .done _
+  exact @Opens.mk (Hm out) _ _ _ _ _ _ _ _ ho.j (by rw [(U out).labels]; exact ho.pc) ho.rsp ho.rdi ho.kept ho.entry ho.same
 
 end
 
@@ -188,37 +178,64 @@ section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} {L : Lib}
 
-/-- `ClaimRunIn.dispatch` beside the library. -/
-theorem dispatchL (hd : DrainSpecR L.step rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
+/-- What a local job leaves. -/
+abbrev LocalPost [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) (slot priv : BitVec 64 → Prop) (stop : MachineState → Prop) (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 → Prop) (γ : Ghost) (d : DataMem) : Prop :=
+  LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d
+
+/-- **A dispatch of a local job meets the pool's premises.** -/
+theorem dispatch_prem (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop}
     (hrun : ProverAsm.Runtime.ClaimRunIn rt S T job cell Inv J eff W R stop) (hc : Confined eff W R cell)
+    (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
+    (hInv : ∀ c d, ClaimOf T job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d) :
+    ∃ μ, DrainPrem rt S cell off T job 0 σ tbs lines (LocalPost rt S T tbs off job cell σ lines m slot priv stop eff W) slot out priv J₀ I stop μ wp o m := by
+  have e := there_wp hA.there
+  subst e
+  obtain ⟨μ, hopen⟩ := hA.opened
+  refine ⟨μ, hA.pre, hA.cellEq, hA.rtAt, hA.tls, hA.cells, hA.loc, hA.there, hA.room, hA.entry0, hA.exited0, hopen, hA.quiet, hA.stops, fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩⟩
+  have E := hA.entry stk mem
+  exact LocalJob.dispatch E P (ProverAsm.Runtime.ClaimRunIn.localJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) E
+    (hA.pool stk mem) P hrun hc hap (hJ stk mem) hInv)
+
+/-- **What the pool's end says of a local job.** -/
+theorem dispatch_done (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
+    {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} (hc : Confined eff W R cell)
+    (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q) {st : MachineState}
+    (h : DrainDone (LocalPost rt S T tbs off job cell σ lines m slot priv stop eff W) out I stop m st) :
+    stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
+        Woken T wp σ.thr m.dmem st.data.dmem := by
+  have e := there_wp hA.there
+  subst e
+  refine h.imp_right ?_
+  rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
+  exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem }) (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
+    (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
+
+/-- **`ClaimRunIn.dispatch` beside the library**, the site and the claims shown on the host `Hm out`. -/
+theorem dispatchL {Hm : Int64 → Host} {Out : Int64 → Int64} (U : ∀ out, Under ‹Host› (Hm out)) (hd : DrainSpecAt L Hm Out rt S cell off) (he : Ends (Hm out) out stop)
+    (hout : out = Out (retOf m)) (hA : @DispatchAt (Hm out) rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
+    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop}
+    (hrun : @ProverAsm.Runtime.ClaimRunIn (Hm out) rt S T job cell Inv J eff W R stop) (hc : Confined eff W R cell)
     (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
     (hInv : ∀ c d, ClaimOf T job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d) :
     Eventually L.step (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
         Woken T wp σ.thr m.dmem st.data.dmem) o := by
-  have e := there_wp hA.there
-  subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W
-    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m ⟨hA.pre, hA.cellEq, hA.rtAt, hA.tls, hA.cells,
-    hA.loc, hA.there, hA.room, hA.entry0, hA.exited0, hopen, hA.quiet, hA.stops, fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩⟩).monoR fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    exact LocalJob.dispatch E P (ProverAsm.Runtime.ClaimRunIn.localJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) E
-      (hA.pool stk mem) P hrun hc hap (hJ stk mem) hInv)
-  · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
-    exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem }) (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
-
+  rw [← (U out).labels] at hJ
+  obtain ⟨μ, hp⟩ := @dispatch_prem (Hm out) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hA _ _ _ _ _ hrun hc hap hJ hInv
+  refine (hd _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hp he hout).monoR fun st h ↦ ?_
+  have h := @dispatch_done (Hm out) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hA _ _ _ hc hap st h
+  rwa [(U out).labels] at h
 
 end
 
 end
 
-#guard_axioms drain_of_out
-#guard_axioms drain_of_back
+#guard_axioms drain_of_outAt
 #guard_axioms dispatchL
 #guard_axioms NativeRustcX64.LibStep.toLib
 #guard_axioms NativeRustcX64.LibStep.spec_ofHost

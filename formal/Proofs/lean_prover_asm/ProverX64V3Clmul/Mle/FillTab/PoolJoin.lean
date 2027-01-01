@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Mle.FillTab.Quiet
 public import ProverX64V3Clmul.Mle.FillTab.Open
 public import ProverX64V3Clmul.Mle.FillTab.Claims
 public import ProverAsm.Runtime.PoolCarry
+public import ProverAsm.Runtime.DispatchUnder
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
 
 /-!
@@ -135,6 +136,7 @@ end
 
 public section
 
+section
 variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
@@ -235,13 +237,55 @@ theorem drain_pre (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {l
         fun he ↦ hitA.2.2.2.2.2 (he ▸ hq)
   exact ⟨hDP, hinv1, hrt1, htls1, fun q hq ↦ h.offRt hpre (hq.imp_right hscD)⟩
 
-/-- **The pool's path**: from `POOL`'s test with two tasks and two threads, to `Goal`. -/
-theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
-    (hfree : FreeSpec rt Sc) {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off)
-    (hSd : Sd + drainFrame ≤ Sc) (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) (hpre : FillTabPre rt S Sc σ X lines r m0)
+end
+
+/-- The window from the opening to `drain`'s call, on a host `H'` with these labels. -/
+theorem window_open [lb : Kraken.Labels] {H' : Host} (hl : @instLabelsOfHost H' = lb) {f : List Directive} {k : Nat} (hf : @Quiet.Frag H' f k)
+    (hc : Open.check openCert openFin f openHead 60 189 (Open.openSt .r14 [] openCert) = true) {X : Disp} {m0 : MachineData} {Sd : Nat} {thr : Nat → BitVec 64} {o : MachineState}
+    {rt : Runtime} {σ : RtState} {slot : BitVec 64 → Prop} (hK : (openCtx X m0 Sd thr o.data).Ok) (hpc : o.pc = @Host.addrOf H' (k + 189))
+    (hs : Open.Sat (openCtx X m0 Sd thr o.data) 0 1#64 (Open.openSt .r14 [] openCert) o.data) (hthr : thr = σ.thr) (hN : (openCtx X m0 Sd thr o.data).N = Sd + drainFrame)
+    (hb : rt.budget ≤ Sd + drainFrame) (hal : X.p.toNat % 128 = 0) (hF : (fb m0 + 8#64).toNat % 16 = 0)
+    (shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (X.p + BitVec.ofNat 64 poolEntry) 8 v) :
+    ∃ J : MachineState → Prop, (∃ μ, QuietOpen (@Host.exe H') rt Sd X.T X.wp σ slot (fun _ ↦ False) o ((openCtx X m0 Sd thr o.data).view openFin (@Host.addrOf H' (k + 202)) o.data) J μ) ∧
+      ∀ st, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf ((openCtx X m0 Sd thr o.data).view openFin (@Host.addrOf H' (k + 202)) o.data) → reg st.data .rdi = X.p →
+        ∀ g, calleeSaved g = true → st.data.regs.get64 g = ((openCtx X m0 Sd thr o.data).view openFin (@Host.addrOf H' (k + 202)) o.data).regs.get64 g := by
+  subst hl
+  have hr := @Open.viewRegs_get (@instLabelsOfHost H') (openCtx X m0 Sd thr o.data) openFin o.data.regs
+  refine ⟨_, ⟨_, @Open.quietOpen_view H' (openCtx X m0 Sd thr o.data) f k openFin openHead 60 hf hK rt Sd 189 _ σ slot (fun _ ↦ False) o hc open_fixed hpc hs hthr hN hb hal hF
+    (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) shut⟩, ?_⟩
+  refine @Open.saved_of H' ((openCtx X m0 Sd thr o.data).seen openFin (@Host.addrOf H' (k + 202)) o.data) f k openFin openHead 60 ?_ hr.1 hr.2.1
+  show (reg ((openCtx X m0 Sd thr o.data).view openFin (@Host.addrOf H' (k + 202)) o.data) .rdi).toNat % 128 = 0
+  rw [show reg ((openCtx X m0 Sd thr o.data).view openFin (@Host.addrOf H' (k + 202)) o.data) .rdi = X.p from hr.1]
+  exact hal
+
+/-- The wait, on a host `H'` with these labels. -/
+theorem window_wait [lb : Kraken.Labels] {H' : Host} (hl : @instLabelsOfHost H' = lb) {k : Nat} (hf : @Quiet.Frag H' waitCode (k + 202)) {p : BitVec 64} {m : MachineData} {J : MachineState → Prop}
+    (hJ : ∀ st₀, J st₀ → st₀.pc = Kraken.label! drainLabel → rspOf st₀.data = rspOf m → reg st₀.data .rdi = p → ∀ g, calleeSaved g = true → st₀.data.regs.get64 g = m.regs.get64 g)
+    (hK : (waitCtx p m).Ok) (h12 : m.regs.get64 .r12 = BitVec.ofNat 64 (2 ^ 63)) (hret : retOf m = @Host.addrOf H' (k + 202)) :
+    QuietWait (@Host.exe H') p (waitCtx p m).Slot m J (@Host.addrOf H' (k + 220)) (@Quiet.Inv H' (waitCtx p m) (k + 202) waitTable) := by
+  subst hl
+  exact @fill_quiet H' k p m hf J hJ hK h12 hret
+
+section
+variable {H' : Host} [K : Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+  {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
+
+/-- **The dispatch at the site**, from the store that opens it: the pool's premises on any host `H'` that runs a part of this one, if the site's window (`f`) and its wait are there. -/
+theorem pool_site (U : Under K H') {f : List Directive} (hfrag : @Quiet.Frag H' f k)
+    (hchk : Open.check openCert openFin f openHead 60 189 (Open.openSt .r14 [] openCert) = true) (hwait : @Quiet.Frag H' waitCode (k + 202)) {Sd : Nat}
+    (hSd : Sd + drainFrame ≤ Sc) (hbud : rt.budget ≤ Sd) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
-    (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) {st0 : MachineState}
+    (h0 : AtOpen k S m0 X dz (layout m0 lo hi R r).data (layout m0 lo hi R r).tasks st0) :
+    ∃ (m : MachineData) (JO : MachineState → Prop), rspOf m = fb m0 ∧ reg m .rdi = X.p ∧ reg m .r14 = X.p ∧ m.df = false ∧ retOf m = Host.addrOf (k + 202) ∧
+      PubMem S m0 X dz (layout m0 lo hi R r).data (layout m0 lo hi R r).tasks m.dmem ∧ WordAt m.dmem (X.p + BitVec.ofNat 64 poolEntry) 8 0 ∧
+      @DispatchAt H' rt Sd X.T X.tbs X.off (fillJob (layout m0 lo hi R r) (addrOf vtLabel)) X.cell σc linesc X.wp st0 m (waitCtx X.p m).Slot (fun _ ↦ False)
+        (Host.addrOf (k + 220)) JO (@Quiet.Inv H' (waitCtx X.p m) (k + 202) waitTable) (fun _ ↦ False) ∧
+      FillInv (layout m0 lo hi R r) m.dmem ∧
+      (∀ i < 8, ¬ (layout m0 lo hi R r).Out (X.cell + BitVec.ofNat 64 i) ∧ ¬ FillR (layout m0 lo hi R r) (X.cell + BitVec.ofNat 64 i)) ∧
+      (∀ q, FillR (layout m0 lo hi R r) q → ¬ (layout m0 lo hi R r).Out q) ∧
+      ∀ stk mem, JobOk (dispOf rt Sd X.T X.tbs X.off (fillJob (layout m0 lo hi R r) (addrOf vtLabel)) X.cell σc linesc 0 m (waitCtx X.p m).Slot (fun _ ↦ False) (fun _ ↦ False) stk mem)
+        (FillJ (layout m0 lo hi R r)) (fun _ ↦ FillR (layout m0 lo hi R r)) (fillW (layout m0 lo hi R r)) := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -275,8 +319,6 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
   have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (inRange_ofLt hi))
-  -- To the opening.
-  refine Eventually.bind (pool_lock hp hpre hT h) fun st0 h0 ↦ ?_
   have hM0 := h0.mem
   set d := st0.data.dmem with hd0
   -- The sequential view of `drain`'s call.
@@ -393,19 +435,15 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
   have hSat : Open.Sat KO 0 1#64 (Open.openSt .r14 [] openCert) st0.data :=
     Open.sat_open (K := KO) (pR := .r14) (ps := []) hMem h0.rsp h0.r14 rfl hgen (fun _ ho ↦ absurd ho List.not_mem_nil) (fun _ ho ↦ absurd ho List.not_mem_nil) h0.df
-  have hfrag : Quiet.Frag code k := by
-    have := Quiet.Frag.of_placed hp 0 code.length
-    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
-  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen openFin (Host.addrOf (k + 202)) st0.data) openFin code k openHead 60 r st'
-  have hopen : QuietOpen Host.exe rt Sd X.T X.wp σc K.Slot (fun _ ↦ False) st0 m JO
-      (Open.bound (KO.seen openFin (Host.addrOf (k + 202)) st0.data) openFin code k openHead 60) := by
-    rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h0.pc hSat rfl rfl (by omega) hpp.align (by
-        show (fb m0 + 8#64).toNat % 16 = 0
-        have h1 := hpre.rsp16
-        obtain ⟨_, _, _, _, h2, _⟩ := hpre.geo
-        rw [hF9]; omega) (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
-      (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h0.shut
+  have hF16 : (fb m0 + 8#64).toNat % 16 = 0 := by
+    have h1 := hpre.rsp16
+    obtain ⟨_, _, _, _, h2, _⟩ := hpre.geo
+    rw [hF9]; omega
+  obtain ⟨JO, hopen, hsaved⟩ := window_open (slot := K.Slot) U.labels hfrag hchk hKOk (h0.pc.trans (U.addr _).symm) hSat rfl (show Sd + drainFrame = _ from rfl) (show rt.budget ≤ Sd + drainFrame by omega)
+    hpp.align hF16 h0.shut
+  rw [U.addr, ← hm] at hopen
+  rw [U.addr] at hsaved
+  have hsaved := hm ▸ hsaved
   have hKok : K.Ok := ⟨hr14m, show Reg64.r14 ≠ .rsp from nofun, by
     show X.p.toNat + (poolExited + 8) ≤ 2 ^ 64
     unfold NoWrap poolBytes at hpnw
@@ -435,32 +473,130 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     rcases Nat.le_total X.T (y.tasks / 4) with hle | hle
     · rw [Nat.max_eq_right hle]; omega
     · rw [Nat.max_eq_left hle]; omega
-  have hDA : DispatchAt rt Sd X.T X.tbs X.off (fillJob y (addrOf vtLabel)) X.cell σc linesc X.wp st0 m K.Slot (fun _ ↦ False)
-      (Host.addrOf (k + 220)) JO (Quiet.Inv K (k + 202) waitTable) (fun _ ↦ False) := {
-    pre := hDP
-    cellEq := hpre.disp.cellE
-    rtAt := hrt1
-    tls := htls1
-    cells := hpre.disp.cellsGot
-    loc := fun q hq ↦ hoff1 q (.inr hq)
-    there := hthere
-    room := hroom
-    entry0 := by rw [hrdi]; exact hentry1
-    exited0 := by rw [hrdi]; exact hM1.exited
-    opened := ⟨_, hopen⟩
-    quiet := by
-      rw [hrdi]
-      refine fill_quiet hp ?_ hKok hr12m hret1
-      have hal : (reg (KO.view openFin (Host.addrOf (k + 202)) st0.data) .rdi).toNat % 128 = 0 := by
-        rw [show reg (KO.view openFin (Host.addrOf (k + 202)) st0.data) .rdi = X.p from hvr.1]
-        exact hpp.align
-      rw [hm]
-      exact Open.saved_of (K := KO.seen openFin (Host.addrOf (k + 202)) st0.data) hal hvr.1 hvr.2.1
-    stops := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
-    slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
-    pool := fun _ _ ↦ barFix_of_since (sc := ⟨X.tbs, X.off, lines⟩) hT E hL hSO }
+  refine ⟨m, JO, hrspm, hrdi, hr14m, hdfm, hret1, hM1, hentry1, .of_labels U.labels hDP hpre.disp.cellE hrt1 htls1 hpre.disp.cellsGot (fun q hq ↦ hoff1 q (.inr hq)) hthere hroom
+    (by rw [hrdi]; exact hentry1) (by rw [hrdi]; exact hM1.exited) hopen ?_ ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩ (fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim)
+    (fun _ _ ↦ barFix_of_since (sc := ⟨X.tbs, X.off, lines⟩) hT E hL hSO), hinv1, hcellR, happ,
+    fun stk mem ↦ h.jobOk hpre hT E hTd hrspm hinv1 hL hSO (fun _ h ↦ h.elim) _ stk mem⟩
+  rw [hrdi, ← U.addr]
+  exact window_wait U.labels hwait hsaved hKok hr12m (hret1.trans (U.addr _).symm)
+
+end
+
+variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+  {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
+
+/-- **The pool's path**: from `POOL`'s test with two tasks and two threads, to `Goal`. -/
+theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
+    (hfree : FreeSpec rt Sc) {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off)
+    (hSd : Sd + drainFrame ≤ Sc) (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
+    (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+  obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
+  unfold levelBytes at hS
+  have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  have hFnw : NoWrap (fb m0) 248 := by unfold NoWrap; rw [hfb]; omega
+  have E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] (addrOf vtLabel) m0 :=
+    (hpre.there hT).entryOk hpre.rt hpre.disp hpre.stack (hpre.disp.vtOk hpre.stack)
+  have hfbW : (fb m0).toNat + 248 ≤ 2 ^ 64 := hFnw
+  have hTd : Sd + drainFrame + levelBytes ≤ S := by unfold levelBytes; omega
+  have hmid := h.mid
+  have hdisp := hmid.disp
+  have hpp := hdisp.pool hT
+  have hpz := hpp.pool
+  have hpnw := (PoolAt.bytes hpz).2
+  have hanw := (PoolAt.array hpz).2
+  have hthr0 : σ.thr = X.thr := hpre.disp.thr
+  set y := layout m0 lo hi R r with hy
+  have hok : FillOk y := h.fillOk hpre
+  have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
+    Trace.scratchRet_of_scratch hq
+  have hitS : ∀ {ls : Nat → BitVec 64 × Nat} {d : DataMem}, X.Shared ls d X.it :=
+    .inr (.inl (.inr (.inl (inRange_self _))))
+  have hPMs : ∀ {q : BitVec 64}, PoolMem X.p X.wp X.T dz q → X.Shared linesc dz q := fun hq ↦
+    .inl (.inl ⟨hT, .inl hq⟩)
+  have hPp : ∀ {q : BitVec 64}, InRange X.p poolBytes q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inl hq⟩
+  have hAp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inr (.inl hq)⟩
+  have hanp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → ¬ InRange X.p poolBytes q := fun hq ↦
+    not_inRange_of_apart hpp.workers hpnw hanw hq
+  have hnscD : ∀ q, scratchRet m0 S q → ¬ X.Shared linesc dz q := fun q hq ↦ (hmid.stack hpre hq).2.2.1
+  have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
+      q ≠ X.it := fun {q} hq ↦
+    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
+  have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    .inr (.inr (inRange_ofLt hi))
+  -- To the opening.
+  refine Eventually.bind (pool_lock hp hpre hT h) fun st0 h0 ↦ ?_
+  have hM0 := h0.mem
+  set d := st0.data.dmem with hd0
+  have hfrag : Quiet.Frag code k := by
+    have := Quiet.Frag.of_placed hp 0 code.length
+    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
+  obtain ⟨m, JO, hrspm, hrdi, hr14m, hdfm, -, hM1, hentry1, hDA, hinv1, hcellR, happ, hjob⟩ :=
+    pool_site (.refl _) hfrag open_check (Quiet.Frag.of_placed hp 202 19) hSd hbud hpre hT h h0
+  set M1 := m.dmem with hM1d
+  have hkd1 : Kept dz M1 := hM1.kept
+  have hL0 : CallSince X.T X.p X.wp [] σ lines m0.dmem σc linesc d := h.callSince hpre hT hM0
+  have hL : CallSince X.T X.p X.wp [] σ lines m0.dmem σc linesc M1 := h.callSince hpre hT hM1
+  -- A shared byte off the pool's memory and `IN_TASK` is `dz`'s at `M1`.
+  have hnPB : ∀ q, X.Shared linesc dz q → ¬ PoolMem X.p X.wp X.T dz q → ¬ PB S m0 X dz q :=
+    fun q hs hnp hb ↦ hb.elim (fun ⟨hsc, _⟩ ↦ (hmid.stack hpre (hsr hsc)).2.2.1 hs) fun hpo ↦
+      hnp hpo.poolMem.2
+  have hag1 : ∀ q, X.Shared linesc dz q → ¬ PoolMem X.p X.wp X.T dz q → q ≠ X.it →
+      M1.get? q = dz.get? q := fun q hs hnp hqi ↦ hM1.agree q hqi (hnPB q hs hnp)
+  have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := fun hq ↦
+    hpre.callee_scratchRet hrspm hTd hq
+  -- `drain`'s precondition.
+  obtain ⟨hDP, hinv1, hrt1, htls1, hoff1⟩ := drain_pre hpre hT h hSd hrspm hrdi hdfm hM1
+  rw [hdisp.w0E] at hDP
+  have hlive : ∀ b ∈ σ.live, (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∉ ([] : List (BitVec 64 × Nat)) → b ∈ σc.live :=
+    fun b hb hne _ ↦ hmid.live b hb (hpre.rt.2.2.1.2.2 b hb).2.2.2.2.1 hne
+  have hwo : ∀ {o v : Nat}, 560 ≤ o ∧ o + 8 ≤ poolBytes → WordAt dz (X.p + BitVec.ofNat 64 o) 8 v →
+      ∀ {d'' : DataMem}, PubMem S m0 X dz y.data y.tasks d'' → WordAt d'' (X.p + BitVec.ofNat 64 o) 8 v :=
+    fun {o v} ho hw d'' hM ↦ hw.of_agree fun i hi ↦ by
+      rw [FillDbl.addr_ofNat_add]
+      exact hM.pool _ (by omega) (by unfold PubOff; omega)
+  have hwp := (PoolAt.workers hpz).1
+  have hwl := (PoolAt.workers hpz).2
+  -- The words that a worker's start only reads are the entry's.
+  have hro1 : ∀ q, ThreadRo q → M1.get? q = m0.dmem.get? q := fun q hq ↦ by
+    have hs : X.Shared linesc dz q := Disp.shared_of_ro hT hq
+    have h1 := hmid.there hpre hT
+    refine (hag1 q hs (fun hm ↦ h1.ro_not_W hdisp hT hq (.inl ⟨hT, .inl hm⟩)) fun he ↦ h1.itRo (he ▸ hq)).trans ?_
+    have hs0 : X.Shared lines m0.dmem q := Disp.shared_of_ro hT hq
+    refine hmid.keep (hpre.disp.mapped q hs0) (hpre.disp.own q hs0).1 fun hw ↦ ?_
+    rcases hw with hw | hw | hw | hw
+    · exact hpre.stack q (hsr hw) hs0
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hw
+      exact (hpre.out.off hj).2.2 hs0
+    · exact (hpre.there hT).ro_not_W hpre.disp hT hq hw
+    · exact hw.elim (hpre.disp.own q hs0).1 (KeccakGkr.not_isNone_of_isSome (hpre.disp.mapped q hs0))
+  -- The pool at the dispatch.
+  let K := waitCtx X.p m
+  have hKS : ∀ q, ¬ K.Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
+  have hSO : SiteOn m0 m S Sd X.p K.Slot (fun _ ↦ False) :=
+    ⟨hrdi, hDP.1, fun q hq ↦ hscD hq, fun q hq ↦ hq.elim (fun hq ↦ absurd hq (hKS q)) False.elim⟩
+  have hthere : PoolThere Sd X.T X.tbs X.off X.cell σc linesc (fillJob y (addrOf vtLabel)) X.wp m :=
+    poolThere_of_since (sc := ⟨X.tbs, X.off, lines⟩) hT E hL hSO (fun q hq ↦ by
+        have hn : ¬ X.W lines m0.dmem q := fun hw ↦ (hpre.disp.apart q hw).2.2.2.2.1 hq
+        exact ⟨fun hm ↦ hn (.inl ⟨hT, .inl hm⟩), fun hl ↦ hn (.inl ⟨hT, .inr ((Disp.late_iff hthr0).mpr hl)⟩)⟩)
+      hlive (hwo (by decide) hwp hM1) (hwo (by decide) hwl hM1) hro1
+  -- The job.
+  have hcellB : ∀ i < 8, PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem (X.cell + BitVec.ofNat 64 i) := fun i hi ↦
+    .inl (.inr (.inr (.inr (.inl (inRange_ofLt hi)))))
+  have hcellR : ∀ i < 8, ¬ y.Out (X.cell + BitVec.ofNat 64 i) ∧ ¬ FillR y (X.cell + BitVec.ofNat 64 i) := fun i hi ↦
+    ⟨fun hs ↦ h.job_free hpre hT (.inl hs) (hcellB i hi), fun hr ↦ h.job_free hpre hT (.inr hr) (hcellB i hi)⟩
+  have happ : ∀ q, FillR y q → ¬ y.Out q := fun q hr hout ↦ by
+    rcases hr with hr | ⟨w, hw, hr⟩ | hr
+    · exact hok.apart q hout hr
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hr
+      exact (hinv1.words_apart w hw).2 j hj hout
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hr
+      exact hinv1.const_apart j hj hout
+  have hcell : ∀ i < 8, ¬ y.Out (X.cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (X.cell + BitVec.ofNat 64 i) := fun i hi ↦
+    ⟨(hcellR i hi).1, fun hr ↦ (hcellR i hi).2 (.inl hr)⟩
   refine Eventually.bind (fill_dispatch hpT hd h24 hDA hinv1 hcellR happ
-    fun stk mem ↦ h.jobOk hpre hT E hTd hrspm hinv1 hL hSO (fun _ h ↦ h.elim) _ stk mem) fun st3 h3 ↦ ?_
+    hjob) fun st3 h3 ↦ ?_
   rcases h3 with hstop | ⟨hpc3, hI3, ⟨_, hwait⟩, ⟨σ', lines', hend⟩, hwoken⟩
   · exact hstop.elim
   obtain ⟨hrsp3, hr14_3, hdf3⟩ := fill_out hp hI3 hpc3
