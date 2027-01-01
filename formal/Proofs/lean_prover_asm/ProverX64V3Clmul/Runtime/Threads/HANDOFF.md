@@ -246,10 +246,15 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 - `Start/LazyInit.lean`: `LazyKey::lazy_init` (frame 40 below the return address): walks between `lCuts`, and
   `DTORS+8`'s loads (5, 14) stepped alone.
 - `Start/LazyCas.lean`: `cas30`, `lazy_init`'s `lock cmpxchgq` on `DTORS` (30) from any memory, as `join201`.
+- `Start/Hooks.lean`: the `call_once` shim (240702: the closure's 56 bytes copied, then the hooks (23) and the pool's
+  loop (26), `ud2` after) and the spawn hooks `Closure0Closure1Closure0` (an `align` directive at 48, the `#APP`
+  markers no directives: the directive numbers are the dump's, not the asm's). Walks between `hkCuts`; the closure's
+  words, `SPAWN_HOOKS` (its state byte at `@DTPOFF+8` by an alias, its word through R14), the old hooks' count,
+  `free`'s GOT slot, a hook's box and vtable words stepped alone.
 
 **Next:**
-- `thread_start`'s call through the vtable (68, `callq *24(%r12)`: its slot read, then the call shim 240702 and the
-  hooks closure `Closure0Closure1Closure0`).
+- `thread_start`'s call through the vtable (68, `callq *24(%r12)`: its slot read), and the hooks' indirect calls (59,
+  63), as one step each into the shim and the hooks (the prover sets no spawn hook: the vector is empty).
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
