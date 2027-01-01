@@ -55,7 +55,6 @@ structure Turn [Host] (X : LoopCx) (N : Nat) : Prop where
   lane : LaneOk X.y
   tasks : X.D.job.tasks = X.y.gp.step / 8
   room : X.D.rt.budget + N ≤ X.D.S
-  stop : ∀ st, AtStop st → X.D.stop st
   co : ClaimOf X.D.T X.D.job.tasks X.c
 
 /-- In the loop, at the memory `d`. -/

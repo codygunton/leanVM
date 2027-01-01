@@ -153,14 +153,15 @@ theorem RtIn.run {P : MachineState → Prop} {st : MachineState} {l : BitVec 64 
 
 /-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
 grown, or to a stop. -/
-theorem c98_c379 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hres : ReserveLinesSpec x.rt x.S)
+theorem c98_c379 {Stp : MachineState → Prop} {most : Nat} (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8)
+    (hres : ReserveLinesTo Stp x.rt x.S most) (hmost : needOf x ≤ most)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel))
-    {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
+    {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk) (hfew : l.2 < needOf x)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (fun g d ↦ ∃ l, PG x 69 l g d) g' st2 (rtRel x.Rel)) ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
   obtain ⟨σ, hrt0, hF0, hot0, hR⟩ := hIn
   let env := c98.envAt k g st.data
@@ -298,7 +299,8 @@ theorem c98_c379 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hres : Reserve
   have hneed : len < needOf x := by unfold needOf; omega
   rw [reserveLbl_eq] at hpc
   refine Eventually.mono (At2.callS (H' := Hh x) (P' := fun g d ↦ ∃ l, PG x 69 l g d) hA hm hpc
-    (hres σ1 (hdrOf l)) ⟨hpre, by rw [hrsiN, hrdx]; unfold needOf; omega⟩ rfl
+    (hres σ1 (hdrOf l)) ⟨hpre, by rw [hrsiN, hrdx]; omega,
+      by rw [show (hdrOf l).cap.toNat = l.2 from (BitVec.toNat_ofNat ..).trans (Nat.mod_eq_of_lt hl64)]; omega⟩ rfl
     (σ := [(69, .load 8 24 8), (70, v70S)]) (res := []) (resM := []) (p := 14)
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨

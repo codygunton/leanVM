@@ -25,7 +25,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {s : MachineData} {st : MachineState}
 
 /-- The first rows of the first `n` blocks. -/
@@ -48,16 +48,16 @@ theorem inl_blocks (O : (c.inlCtx Ss σ ls s).Ok) (h : c.HandWin Ss s.dmem) (hp 
 
 /-- **`hand_over`'s inline loop**, from directive 1356 to the state at 1414. -/
 theorem Call.HandSet.inlined (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it) (hSs : Ss + 624 ≤ c.S)
-    (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hsink : ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo StpS c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {st0 : MachineState}
     (h : c.HandSet Ss it ls σ st0.data) (hpc : st0.pc = Host.addrOf (k + 1356)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
+    Eventually (step1 Host.exe) (fun st => StpS st ∨ st.pc = Host.addrOf (k + 1414) ∧
       WordAt st.data.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat ∧ ∃ σ' bs, c.EndAt it false bs ls σ' st.data)
       st0 := by
   refine (h.inline hk hp hP hs hin hv hSs hsink hst hC hfr hpc).mono fun st h' => h'.imp_right fun ⟨hpc', X⟩ => ?_
-  have O := h.inlOk hp hP hs hin hv hSs hsink hst hC hfr
+  have O := h.inlOk hp hP hs hin hv hSs hst hC hfr
   obtain ⟨⟨F, σ', A⟩, ersp, hsv, -, hkeep, hwr, hdf⟩ := id X
   obtain ⟨-, T, heap, -, -, -⟩ := O.exit_post (mm := st.data) A hkeep
   have hkeep : ∀ q, InRegions (c.hoArgs Ss).rs q → st.data.dmem.get? q = st0.data.dmem.get? q := fun q hq =>
@@ -218,8 +218,8 @@ theorem Call.HandSet.inlined (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     · exact absurd e (hne i hi)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · obtain ⟨deep, maxG, p1, p2, p3, p4⟩ := h.plan
-    refine ⟨deep, maxG, p1, p2, p3, fun e => absurd e Bool.false_ne_true, fun y hy => word ?_ (p4 y hy),
+  · obtain ⟨p3, p4⟩ := h.plan
+    refine ⟨p3, h.noDefer, fun y hy => word ?_ (p4 y hy),
       fun r hr l hl j hj => ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
       rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp
