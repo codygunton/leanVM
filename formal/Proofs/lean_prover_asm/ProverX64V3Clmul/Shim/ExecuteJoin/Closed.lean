@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 # The end statement of `leanvm_prover_execute` holds, from the return of the entry
 
 `inv_start`, `inv_step`, `legal_of`: the invariant of the process that the text asks for (`Inv`: the C library's state, and the state that an earlier call leaves) holds at the start, the caller's steps keep it, and from it a proper call is a legal one for the join.
-**`executeCorrect_of`**: so the text holds, from `EntryReturn`.
+**`executeCorrect_of`**: so the text holds, from `FirstReturn`.
 -/
 
 namespace ProverAsm.Statement.Closed
@@ -154,7 +154,7 @@ theorem inv_step (h : Inv p σ K m) (s : Between p K σ m σ' m') : Inv p σ' K 
 
 /-- **A proper call is a legal one** for the join. -/
 theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m) (C : Proper p K σ a m) :
-    ∃ c : Call, c.Legal ∧ c.m = m ∧ c.rt = p.rt ∧ c.σ = σ ∧ c.x = a.x ∧ c.buf = a.buf ∧ c.cap = a.cap ∧ c.n = a.n ∧ c.tb = p.tb ∧ c.off = p.off ∧ (∀ q, Bytes c.tb c.σ c.M c.t q → K q) ∧ ∀ q, c.pool.mem c.σ c.m.dmem q → c.M q := by
+    ∃ c : Call, c.Legal ∧ c.m = m ∧ c.rt = p.rt ∧ c.σ = σ ∧ c.x = a.x ∧ c.buf = a.buf ∧ c.cap = a.cap ∧ c.n = a.n ∧ c.tb = p.tb ∧ c.off = p.off ∧ c.Sw = p.Sw ∧ (∀ q, Bytes c.tb c.σ c.M c.t q → K q) ∧ ∀ q, c.pool.mem c.σ c.m.dmem q → c.M q := by
   obtain ⟨hr, M, t, hk, hK⟩ := h
   obtain ⟨P, hP, hPM⟩ := hk.ready.poolSt
   have cb : ∀ {q}, CallByte a.n 8 (InMem a.R m.dmem) a.buf a.cap m q → ¬ σ.own q ∧ ¬ Bytes p.tb σ M t q := fun hq ↦
@@ -230,7 +230,7 @@ theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m)
     tables := L.positive _ (by simp)
     mask := (hk.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
     fits := C.hints
-    outside := C.outside }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
+    outside := C.outside }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
 
 /-- The memory that an earlier call keeps, with its blocks, is kept memory. -/
 private theorem shared_kept {c : Call} (hc : c.Legal) {q : BitVec 64} (hq : HeldMem c.σ (sharedMem c.tb c.M c.t) q) : KeptByte c.σ c.tb c.M c.t q := by
@@ -260,13 +260,24 @@ private theorem frame_kept {c : Call} (hc : c.Legal) (h : ∀ q, c.pool.mem c.σ
 
 end
 
-/-- **The end statement holds**, from the return of the entry. -/
-theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.EntryReturn) : ExecuteCorrect := by
+/-- **The end statement holds**, from the first return of the entry. -/
+theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.FirstReturn) : ExecuteCorrect := by
   intro _ p hl L B
   refine ⟨Inv p, fun σ m ↦ inv_start L, fun σ K m σ' m' ↦ inv_step, fun σ K m a hI C r e hr h0 hH ↦ ?_⟩
-  obtain ⟨c, hc, rfl, hrt, rfl, hx, hbuf, hcap, hn, htb, hoff, hK, hP⟩ := legal_of L B hI C
+  obtain ⟨c, hc, rfl, hrt, rfl, hx, hbuf, hcap, hn, htb, hoff, hSw, hK, hP⟩ := legal_of L B hI C
   have placed : ProverX64V3Clmul.Shim.ExecuteJoin.AllPlaced := ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩
-  obtain ⟨j, hj, h1 | ⟨h1, h3, h5, -, h4⟩⟩ := h c placed hc r anyAnswer e hr (hrt ▸ hH) h0
+  have out : ProverX64V3Clmul.Shim.ExecuteJoin.AtExit c r anyAnswer e := {
+    contracts := by
+      have L1 := @Library.contracts (Frozen.P08.exitHost [retOf c.m]) p hH.library
+      have e1 : @addrOf (@instLabelsOfHost (Frozen.P08.exitHost [retOf c.m])) workerIdDtpoffLabel = addrOf workerIdDtpoffLabel := by rw [mask_inst]
+      rw [e1] at L1
+      unfold ProverX64V3Clmul.Shim.ExecuteJoin.Call.cell
+      rw [hrt, htb, hoff, hSw]
+      exact L1
+    library := by rw [hrt, htb, hoff]; exact @Library.flag (Frozen.P08.exitHost [retOf c.m]) p hH.library
+    profile := by rw [hrt]; exact @Library.profile (Frozen.P08.exitHost [retOf c.m]) p hH.library
+    random := by rw [hrt]; exact hH.random }
+  obtain ⟨j, hj, h1 | ⟨h1, h3, h5, -, h4⟩⟩ := h c placed hc r anyAnswer e hr out h0
   · exact ⟨j, hj, .inl h1⟩
   obtain ⟨σ', M', t', k⟩ := h4.kept
   have free : ∀ {q}, ProverX64V3Clmul.Shim.ExecuteJoin.Free c q → K q ∨ c.σ.own q ∨ (c.m.dmem.get? q).isNone := fun hq ↦ by
