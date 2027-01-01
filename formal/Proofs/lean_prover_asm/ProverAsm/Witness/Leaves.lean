@@ -7,7 +7,7 @@ public import ProverAsm.Witness.Commit
 # `build_leaves`' job invariant holds
 
 `leaves_inv`: one memory `dm` and one job `wy` on which `LeavesInv` holds, so `BuildLeavesJobSpec` is not vacuous;
-`leaves_filled`: the job meets `LeavesFilled`. The job has one task, rows `0 .. 16` of its one group, which holds one
+`leaves_filled`, `leaves_room`: the job meets `LeavesFilled` and `LeavesRoom`. The job has one task, rows `0 .. 16` of its one group, which holds one
 block (height `2^4`, sixteen real rows, no terms, not `onto`), no columns, sixteen leaves per side; its level buffers
 are nine zeroed regions from `0x20000`. The inputs are the regions `inEnts` (their bytes alone, `reads_of`), the labels
 `ProverAsm.Witness.Commit`'s (`F192::ONE` at `0x80370`), but for `fill`'s three pools, from `0x80400` (`labels`); `products_into`'s two constants, which that table does not
@@ -43,7 +43,7 @@ def inEnts : List Ent := [
   (0x10308, 8, w 0x10700), (0x10310, 8, w 1),
   (0x10708, 8, w 0x10800), (0x10710, 8, w 1),
   (0x10800, 8, w 0), (0x10808, 8, w 8), (0x10810, 8, w 0), (0x10818, 8, w 0), (0x10820, 8, w 0),
-  (0x10828, 8, w 4), (0x10830, 8, w 16), (0x10838, 24, (0 : E).toBytes), (0x10850, 1, [0]),
+  (0x10828, 8, w 4), (0x10830, 8, w 16), (0x10838, 24, (0 : E).toBytes), (0x10850, 1, [0]), (0x10851, 7, z 7),
   (0x10408, 8, w 0x10900), (0x10410, 8, w 0),
   (0x10500, 8, w 0x20000), (0x10508, 8, w 0x21000), (0x10510, 8, w 0x22000),
   (0x10518, 8, w 0x23000), (0x10520, 8, w 0x24000), (0x10528, 8, w 0x25000),
@@ -224,6 +224,37 @@ theorem leaves_inv : LeavesInv wy dm := by
   · exact out_in p ⟨_, out_mem l hl s hs, hp⟩
   · exact one_in hi
   · exact mapped_of (hold (List.mem_append_right _ (out_regs hl hs))) _ (by simp)
+
+/-- The job's one block has no terms, its side is `0`, its 88 bytes are inputs; there are no columns. -/
+theorem leaves_room : LeavesRoom wy := by
+  refine ⟨by decide +revert, fun grp hg blk hb ↦ ?_, fun g h ↦ ?_, fun i hi ↦ absurd hi (by simp [wy]), fun i h ↦ absurd h (by simp [wy])⟩
+  · simp only [wy, List.mem_singleton] at hg
+    subst hg
+    simp only [List.mem_singleton] at hb
+    subst hb
+    exact ⟨by decide, by decide, fun t ht ↦ absurd ht (by simp [lb])⟩
+  · obtain rfl : g = 0 := by simpa [wy] using h
+    refine ⟨fun i hi ↦ ?_, fun j hj ↦ ?_⟩
+    · have hi : i < 88 := hi
+      have h := fun (e : Ent) (he : e ∈ inEnts) (o : Nat) (ho : e.1 = (0x10800 : BitVec 64) + BitVec.ofNat 64 o) (h1 : o ≤ i) (h2 : i < o + e.2.1) ↦
+        (show wy.inputs (off 0x10800 i) from by
+          have := inputs_of he (j := i - o) (by omega)
+          rw [ho, BitVec.add_assoc, ← BitVec.ofNat_add, show o + (i - o) = i by omega] at this
+          exact this)
+      rcases (by omega : i < 8 ∨ (8 ≤ i ∧ i < 16) ∨ (16 ≤ i ∧ i < 24) ∨ (24 ≤ i ∧ i < 32) ∨ (32 ≤ i ∧ i < 40) ∨ (40 ≤ i ∧ i < 48) ∨
+        (48 ≤ i ∧ i < 56) ∨ (56 ≤ i ∧ i < 80) ∨ (80 ≤ i ∧ i < 81) ∨ (81 ≤ i ∧ i < 88)) with h' | h' | h' | h' | h' | h' | h' | h' | h' | h'
+      · exact h (0x10800, 8, w 0) (by simp [inEnts]) 0 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10808, 8, w 8) (by simp [inEnts]) 8 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10810, 8, w 0) (by simp [inEnts]) 16 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10818, 8, w 0) (by simp [inEnts]) 24 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10820, 8, w 0) (by simp [inEnts]) 32 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10828, 8, w 4) (by simp [inEnts]) 40 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10830, 8, w 16) (by simp [inEnts]) 48 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10838, 24, (0 : E).toBytes) (by simp [inEnts]) 56 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10850, 1, [0]) (by simp [inEnts]) 80 (by decide) (by omega) (by simp only; omega)
+      · exact h (0x10851, 7, z 7) (by simp [inEnts]) 81 (by decide) (by omega) (by simp only; omega)
+    · obtain rfl : j = 0 := by simpa [wy] using hj
+      exact ⟨by unfold NoWrap; decide +revert, fun i hi ↦ absurd hi (by simp [wy, lb])⟩
 
 /-- The job's one group starts with a block that is not `onto`. -/
 theorem leaves_filled : LeavesFilled wy := by
