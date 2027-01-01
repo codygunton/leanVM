@@ -82,12 +82,12 @@ theorem CallRet.weak {rt rt' : Runtime} (hw : Room.Weaker rt' rt) {Sc n : Nat} {
   exact ⟨m1, m2, ⟨c1, c2, c3, c4, c5, c6, ⟨c7, hw _ _ c8, c9⟩⟩, hr, ⟨e1, σ1, p, ⟨q1, hw _ _ q2, q3⟩, q4⟩, h5⟩
 
 /-- **`Once::call`, by the program's own steps**, from its entry (`AtCall`) to its return, from its contract and the
-closure's at the state `σ`. It stops only if `Full` holds. -/
-theorem once_call_run {Full : Prop} (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureAt rt Sc σ n Full)
+closure's at the state `σ`. It stops only in `Stp`. -/
+theorem once_call_run {Stp : MachineState → Prop} (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureAt rt Sc σ n Stp)
     (hz : reg m0 .rsi ≠ 0) (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState}
     (a : AtCall m0 st2.data) (hpc : st2.pc = Kraken.label! onceCallLabel) :
-    Eventually (step1 Host.exe) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ (AtStop st ∧ Full)) st2 := by
-  refine eventually_at hpc (honce (fun _ ↦ Full) σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
+    Eventually (step1 Host.exe) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ (AtStop st ∧ Stp st)) st2 := by
+  refine eventually_at hpc (honce Stp σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
     (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a
         exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩))
