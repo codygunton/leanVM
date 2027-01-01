@@ -467,7 +467,7 @@ paths not walked from the run's start): `OffHyp` at `OffFs` for worker `i` of th
 - at the run's start, the worker not at a walked place: on its start (its statement up to `Ns ≥ N`, `StartOffTo`)
   or on the parking path (`PPos`,
   with the count's base and `CURRENT`'s value at moment 0, so `ParkFeet.pool` there);
-- a refused start (`refused`), its buffer empty at the run's start (`hb0`);
+- a refused start (`refused`), its buffer at the run's start naming only its frame and `Bo` (`hb0`);
 - at each parking, as `offPark_at` (`hpk`), the path's writes in `Bo`;
 - the words `XAtL` (`CURRENT` holding `L.record i + 16`): a start's `Thread` is `L.record i` and its `x0` leaves room
   (`x0 + 4 < 2 ^ 63`), the words hold at a walked place at moment 0 (`x0w`), their bytes are off the frame and the
@@ -478,7 +478,8 @@ theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {
     (mapF : ∀ m, Mapped (Vw r i m) (wframe (sp0 - 376#64)) 80)
     (mapG : ∀ m, Mapped (Vw r i m) (L.p + BitVec.ofNat 64 0) 8)
     (start : OffStartL k r L rt i num sp0 Bo Ns)
-    (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo)) (hb0 : (r.s 0).buf i = [])
+    (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo))
+    (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe (sp0 - 376#64)) 80 q ∨ Bo q))
     (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →

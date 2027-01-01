@@ -50,8 +50,10 @@ nothing asked per move:
   `L.record j`, its frame among its kept bytes (`hfK`); its rely from the others' footprints as `pool_feet`'s
   (`hap0`, and `hapW_of` from `hPA`, the box `hKb` and `drain`'s writes apart, `hDw`);
 and, at every moment, each worker's frame and generation mapped (`mapF`, `mapG`), a refused start (`refused`), its
-buffer empty at the run's start (`hb0e`), its parkings running with its block (`hpk`), the parking path's writes in
-`Bo` (`hBo`), the words at a walked place at moment 0 (`x0w`) and off its frame and the pool's words (`xF`); the pool's
+buffer at the run's start naming only its frame and `Bo`, off the pool's words (`hb0e`: the run may start with a
+worker on its way from `drain`'s exit to its parking), its parkings running with its block (`hpk`), the parking
+path's writes in `Bo` (`hBo`), the words at a walked place at moment 0 (`x0w`) and off its frame and the pool's
+words (`xF`); the pool's
 invariant at the start, kept by thread 0 (`h0P`, `hsite`, `hgen`), fewer than `2 ^ 32` threads (`hT32`), each step by
 a thread below `L.T` (`hT`). Thread 0's premises on the pool (`hgen` at each horizon `M`, `hsite` at each move `m`)
 are asked within `Hz` and see the footprints below (up to the move `m` included): thread 0's steps in `drain` are
@@ -94,7 +96,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
-    (hb0e : ∀ j, 1 ≤ j → j < L.T → (r.s 0).buf j = [])
+    (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
@@ -188,7 +190,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       OffHyp (Call := Call) k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) (OffFs L.p (sp0 j - 376#64) (Bo j)) L.T M Ns :=
     fun M hg hM j hj hjT _ hNs hs ↦ offHyp_at (hPF M hg hM j hj hjT) (mapF j · hj hjT) (hmapG j · hj hjT) hs
-      (refused j hj hjT) (hb0e j hj hjT) (hpk j hj hjT) (hBo j hj hjT) hNs (x0w j hj hjT) (xF j hj hjT)
+      (refused j hj hjT) ((hb0e j hj hjT).mono offFs_out) (hpk j hj hjT) (hBo j hj hjT) hNs (x0w j hj hjT)
+      (xF j hj hjT)
   -- where a worker not at a walked place at moment 0 is, up to `m + 1`: in its start, its statement from `StartIn`
   -- with its rely up to `m` from the footprints below `m + 1` (`startRl_move`); else on the parking path
   have hS1 : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) →
@@ -253,13 +256,13 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       (fun j hs ↦ (hPF0 j (hSt j hs).1 (hSt j hs).2).hY.nwF) hfK
       (fun j hs m ↦ mapF j m (hSt j hs).1 (hSt j hs).2)
       (fun j hs ↦ have P := hPF0 j (hSt j hs).1 (hSt j hs).2; offFs_frame P.hY.apart (P.hY.lay 0#64).nwP P.hY.nwF)
-      (fun _ _ ↦ offFs_out) hRs hRw hrd (fun j hs e he ↦ by simp [hb0e j (hSt j hs).1 (hSt j hs).2] at he)
+      (fun _ _ ↦ offFs_out) hRs hRw hrd (fun j hs ↦ hb0e j (hSt j hs).1 (hSt j hs).2)
       hap0 hapW hlib hD hmap hdr hret h0F hEo hA
       (fun i m hg hin hn hmv ↦ hB i m hg (hFJ m hg) hin hn hmv)
     · -- `hpos`: `wpos_zero` at moment 0, `wpos_at` at the horizon `m + 1`
       intro M hg hM j hj hjT
       cases M with
-      | zero => exact wpos_zero (fun e he ↦ by simp [hb0e j hj hjT] at he) (x0w j hj hjT)
+      | zero => exact wpos_zero ((hb0e j hj hjT).mono offFs_out) (x0w j hj hjT)
       | succ m =>
         have hm : Hz m := hHd m hM
         exact wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (hH1 m hg hM)

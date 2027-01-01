@@ -16,7 +16,7 @@ the bytes kept and what those paths may leave buffered:
   (`startWr_offFs`). A parking keeps `OffFp` of its own writes only (`parkHyp_of`), not of `Bo`: so it keeps
   `CURRENT`, which the start writes but the parking path only loads, and `ParkHyp`'s conditions on `F` (`fF`, `curF`
   and the accesses' `AccOk`) are layout (from `ParkPool`);
-- `offHyp_of`: `OffHyp` at `F := OffFs p sp Bo`, the buffer at the run's start from an empty buffer;
+- `offHyp_of`: `OffHyp` at `F := OffFs p sp Bo`, the buffer at the run's start naming only the frame and `Bo`;
 - `parkBack_of_off`: PoolJoins' `ParkBack` from `OffHyp`'s parking premise; `DrainHyp`, `workerHyp_of`: `WorkerHyp` with
   `off := worker_off`;
 - `off_footAt`: the footprint on a path not walked (`pool_feet`'s): its writes and buffer from `OffHyp` within the
@@ -337,7 +337,7 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
           (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off)) x 0 0 ∧
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off 0 T N ∧
         (∀ q, ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off q → Bo q) ∧ cur + 16#64 = cv))
-    (refused : RefusedOff k r i (OffFs p sp Bo)) (hb0 : (r.s 0).buf i = [])
+    (refused : RefusedOff k r i (OffFs p sp Bo)) (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
       t₀.mode = .run ∧
       ∃ rt cur wp off, ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off n₀ T N ∧
@@ -366,7 +366,7 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
     ⟨ppos_not_back0 (parkHyp_of P) h0 h66, w64, rt, cur, wp, tb, off, _, x, hx, hx63, h0, parkHyp_of P,
       fun _ h ↦ .inl h, fun q h ↦ (offFp_out q h).imp id (hBo q), hcv⟩
   refused := refused
-  buf0 e he := by simp [hb0] at he
+  buf0 := hb0
   park n₀ t₀ ht hpk hX := by
     obtain ⟨hr, rt, cur, wp, off, P, hBo⟩ := park n₀ t₀ ht hpk hX
     exact ⟨hr, rt, cur, wp, off, _, parkHyp_of P, fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h),
@@ -404,7 +404,8 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff 0 T N))
     (refused : RefusedOff k r i
       (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)))
-    (hb0 : (r.s 0).buf i = [])
+    (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨
+      PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff q))
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
       XAt r i cura (cur + 16#64) n₀ → t₀.mode = .run ∧ t₀.tb = (L.tls i).1 ∧
       ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur L.wp (L.tls i).1 L.errnoOff n₀ T N)
