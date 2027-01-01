@@ -354,7 +354,8 @@ opening, the entry word in the wait: `hWo`, `hWw`) and reads within `Ro 0` (`Ope
 the pool's counts: `hRo`, `hRk`, `hRw`); at the futex wake (`open_wake`) it writes the call's stack and its `errno`
 word (`hWk`), which are none of the pool's, the array's or the records' bytes, nor the library's (`hown`, `hstk`,
 `herr`). In the wait its buffer names what its `drain` left (`WrE`, from its footprint at the last move of `drain`).
-Thread 0's drain is the dispatch's drain `0` (`hth0`), its only one (`h0u`). -/
+Thread 0's drain is the dispatch's drain `0` (`hth0`), its only one (`h0u`). The conclusion is `site_feet`'s `hAq` at
+a phase `Q` of thread 0 alone (`hQj`). -/
 theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64} (hFx : FutexCalls rt Call off)
     (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall") {Ss T : Nat}
     {wp : BitVec 64} {σ : RtState}
@@ -365,7 +366,7 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
     (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
     (hs : OpenPos r T wp priv mc Jo a s)
-    (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
+    (hQj : ∀ j m, Q j m → j = 0) (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
     (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
       (e₀ ≤ m → m < b → BufIn r 0 m (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀)) →
       (s ≤ m → m < n 0 → OthersOpen T (reg mc .rdi) wp σ.thr (rspOf mc)
@@ -399,13 +400,15 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
     (hRk : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → ∀ q,
       libRd rt futexRd (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data q → Ro 0 m q)
     (hRw : ∀ m, e₀ ≤ m → m < b → ∀ q, slot q ∨ Counts (reg mc .rdi) q → Ro 0 m q) :
-    ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
-        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+    ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
+        Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
         FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
-          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q 0 m →
-        FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro 0 m) := by
-  intro M hR m hmM hF hq
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q j m →
+        FootAt r j m (fun q ↦ Wo j m q ∨
+          ∃ u, th u = j ∧ KpD D n b u m ∧ WrE r j (n u) (X u) W S (wk u) (B u) m q) (Ro j m) := by
+  intro j M hR m hmM hF hq
+  obtain rfl := hQj j m hq
   rcases (hQ0 m).1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · -- the opening: thread 0 in `OpenPos` at `m`
     have hR' : ∀ m', s ≤ m' → m' < m → OpenPos r T wp priv mc Jo a m' → ¬ IS r 0 m' →
@@ -449,7 +452,7 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
         (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inr ⟨g1, by omega⟩)) hn)
           (hp.imp fun _ h ↦ ⟨h.1, h.2.1⟩) fun _ _ ↦ let ⟨_, _, _, _, hb⟩ := hp; hb).2 g1 (by omega)) m h1 (by omega)
     exact (waitPos_foot hsys hsp hQw hpos (hpc (Nat.lt_succ_self m))).mono
-      (fun q h ↦ h.elim (fun h ↦ .inr ⟨⟨hD0, by omega, h2⟩, h.mono h1⟩) fun h ↦ .inl (hWw m h1 h2 q h))
+      (fun q h ↦ h.elim (fun h ↦ .inr ⟨0, hth0, ⟨hD0, by omega, h2⟩, h.mono h1⟩) fun h ↦ .inl (hWw m h1 h2 q h))
       fun q h ↦ hRw m h1 h2 q h
 
 end

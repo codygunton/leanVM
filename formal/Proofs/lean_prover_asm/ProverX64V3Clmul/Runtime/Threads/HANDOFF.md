@@ -1209,6 +1209,51 @@ The joint induction and `hret`/`hA`/`hB`/`hDr`/`h0F` are done in the twenty-nint
 (`GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`), 10–11, 12 (`DrainEnds` from `site_feet`'s conclusion at `b`
 thread 0's first `out`), then POOL's setup.
 
+## Step 2, thirtieth part (worker `ThreadPool29`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merge**: fork main `eba79cfde6` (`18236878054a`). `fix-place-index` changed nothing, and `Pool/` needed no change.
+- **`repl_site_feet`** (`25b1ca239f`, `Pool/ReplFeet.lean`): `site_feet` at replicate's job, stated as a theorem. Each
+  drain's `Shape` is `repl_shape`, its claims' run is `hoff` at its cell (`repl_cell (E u hD).hs`), and the counter's
+  room is `repl_room hw hU48`. The premises fit.
+- **Finding: `hent` was false.** A worker can join one dispatch twice. It reads the generation `g₁` before the
+  opening's bump lands and is delayed. The opening's `0` lands, so its join succeeds, and it runs `drain` on the new
+  job and exits (R13 = `g₁`). It then reads the bumped `g₂ ≠ g₁` and joins again while the entry word is still
+  open. TSO allows this: the generation is read before the bump lands, the entry word after the `0` lands. This is
+  harmless in the real code. The job is written before the Release store that opens the entry word. The second drain
+  reads the same job and takes only the tasks left on the counter; its load sees the counter at or past the tasks,
+  so it fetches nothing (the case `CounterRoom`'s docstring names). `exited = joins` counts both. No trusted text
+  assumes one join per worker (checked: `Waited`, `AllLeft`, `OthersWait`, `EndMem`, `QuietOpen`, `QuietWait`,
+  `Woken`, `OthersOpen`, `WorkerIdsSet`, `DrainEnds`). `Waited`'s docstring says "`j` workers joined", but `j`
+  counts joins; Main passed that wording to the plan owner. `IN_TASK` is set once in `worker_main` and `drain` never
+  touches it. The NTT `SCRATCH` borrow ends inside each claim. In Lean each drain has its own `SiteEntry`, so nothing
+  assumes a first entry.
+- **Drains indexed by drain** (`bdcc6054f9`): drain `u` is thread `th u`'s, entered at `n u` with `X u` (`InD`,
+  `KpD`, `WrS`, `RdS`, `DispLay` with `th`, `site_rely_at`, `site_keep_step`, `wrS_ctr`, `site_noRead`,
+  `site0_apart`, `site0_q`, `ret_foot`, `site_feet`, `repl_site_feet`). The apartness premises are between drains of
+  different threads (`th i ≠ th j`). The counter's bound counts drains in a finite set `U` (`overAt`, `ctr_bound`,
+  `ctrUp_of`, `ctrUp_feet`; `hroom : tasks + 4096 (|U| + 2) ≤ 2^64`, `repl_room` for `|U| ≤ 2^48`). A worker's
+  arrival at `drain`'s entry by its own step (`Arr`, `Position.lean`) is recorded by `WPos.drain`, `JPos.drain`,
+  `RetFrom`, `WLater`, `DrainHyp` and `WorkerHyp`. `site_feet`'s `hent` asks only of arrivals. The table holds each
+  drain a thread runs at a move, so no premise says that a thread runs one drain at a time.
+- **`double_join`** (`03d4e92c8f`, `Pool/DoubleJoin.lean`): the positive example. One worker (`T = 2`) joins,
+  exits, joins and exits again; `Balance` holds throughout, and at the end `exited = joins = 2`.
+- **`site0_q` concludes `site_feet`'s `hAq`** (the commit after `03d4e92c8f`): for a phase `Q` of thread 0 alone
+  (`hQj`), in the `∃ u` form. `hBq` is `site0_rely` at `Wr m := WrS … (r.who m) m` with `Rq 0 m` the implication
+  `site0_q`'s `hRq` unfolds (its premises `hKo`, `hLo`, `hSo`, `hSw`, `hwk`, `hent`: item 7).
+
+**`site_feet`'s drain premises left:**
+- `hent` (arrival form) and `hU` (`D u → u ∈ U`) with `|U| ≤ 2^48`. Plan: take `D` canonically as thread 0's drain
+  plus each worker's arrival in `[a, b)`, `u` encoding `(j, n')`. The bound needs the arrivals to inject into the
+  joins: at most 4 per worker while the entry word is open (`worker_joins_le`), so `|U| ≤ 4 (T - 1) + 1`. The
+  injection needs a join between two recorded arrivals. Make `WPos.into`/`WPos.drain` record "the first arrival
+  after the join at `s`" (`.into` is created at the join's step, where the thread stands at 202, not at `drain`'s
+  label), so that `hent` is asked only of such arrivals. It also needs `a ≤ n'`: no worker arrives at `drain` before
+  the opening (the setup's `S0`). [INFERENCE] 300–600 lines.
+
+**Next:** the `hent`/`hU` plan above; then replicate's items 7–12 against `site_feet` as in the twenty-ninth part's
+list (7: `site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`; 8; 9; 10–11; 12), then POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
