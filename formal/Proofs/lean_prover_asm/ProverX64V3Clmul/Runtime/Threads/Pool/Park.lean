@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Segs
 public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Loads
+public import ProverX64V3Clmul.Runtime.Threads.Pool.WalkPc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public meta import ProverX64V3Clmul.Runtime.Threads.Pool.Walks
@@ -40,8 +41,13 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
 @[expose] public section
 
 /-- The parking path's cuts: the accesses of bytes other than the loop frame, the way back (66, 195), and `Thread::new`'s
-path (107). -/
-def pCuts : List Nat := [66, 72, 75, 76, 80, 83, 86, 89, 95, 98, 102, 103, 107, 154, 160, 195]
+path (107); and the spin's head (55) and the first instructions at 55 and 66 (56, 67), which share those places'
+addresses: no walk of the path starts a step there (`PAcc`). -/
+def pCuts : List Nat := [55, 56, 66, 67, 72, 75, 76, 80, 83, 86, 89, 95, 98, 102, 103, 107, 154, 160, 195]
+
+/-- **A step of a parking walk**: on the loop's frame alone, from a directive of the loop at `k` that is no cut. -/
+abbrev PAcc [Host] (k : Nat) (sp : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
+  step1AccPc (InRange (wframe sp) 80) (InRange (wframe sp) 80) k pCuts
 
 /-- At `xchgb` of the parked flag, `16(%b, %i, 8)`: the flag alone, the address's base and index an alias of it. -/
 def tFlag (b i : Reg64) : SState :=
@@ -278,16 +284,16 @@ variable (hp : Placed Closure0Closure1Closure12.code k) (hnw : (wframe f.sp).toN
 include hp hnw
 
 /-- **A parking walk on the frame alone**, from its place `i`, each leaf keeping what the path keeps. -/
-theorem wwalkP {cuts : List Nat} {i : Nat} {lv : List Leaf}
-    (hw : run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cuts i tW = some lv)
+theorem wwalkP {i : Nat} {lv : List Leaf}
+    (hw : run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts i tW = some lv)
     {u : MachineState} (hu : PAt k f i u) {ret : BitVec 64}
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envW f.sp u.data ret) k) lv)
     (hk : AllOf (fun lf ↦ keepOk lf.S = true) lv) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envW f.sp u.data ret) k st → PK f st →
-      Eventually (WAcc f.sp) Q st) lv) :
-    Eventually (WAcc f.sp) Q u :=
-  wwalk (p := f.p) hp hw hnw ⟨hu.pc, hu.rsp, hu.pk.r14, hu.pk.mapped⟩ hret
-    (allOf_imp2 (fun _ hk hc st hh ↦ hc st hh (leaf_pk hnw hu.pk hh.1 hk)) hk cont)
+      Eventually (PAcc k f.sp) Q st) lv) (hi : i ∉ pCuts := by decide) :
+    Eventually (PAcc k f.sp) Q u :=
+  walk_thenPc hp hi hw (envW_wf hu.pk.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
+    (envW_match hu.rsp ret) (allOf_imp2 (fun _ hk hc st hh ↦ hc st hh (leaf_pk hnw hu.pk hh.1 hk)) hk cont)
 
 omit hp hnw in
 theorem PAt.wat {j : Nat} {st : MachineState} (h : PAt k f j st) : WAt k f.sp f.p j st :=
@@ -355,7 +361,7 @@ abbrev panicL : Int64 := Kraken.label! "_RNvNtCskADBYZwJmSU_4core9panicking18pan
 
 /-- **After the pool's length** (70): to the array's load (72), or the bounds' panic. -/
 theorem prun70 {u : MachineState} (hu : PAt k f 70 u) :
-    Eventually (WAcc f.sp) (fun st ↦ (PAt k f 72 st ∧ reg st.data .r13 = reg u.data .r13) ∨
+    Eventually (PAcc k f.sp) (fun st ↦ (PAt k f 72 st ∧ reg st.data .r13 = reg u.data .r13) ∨
       PCall k f.sp panicL 218 st) u :=
   wwalkP (ret := (Host.addrOf (k + 218)).toBitVec) hp hnw w70 hu ⟨rfl, trivial, trivial⟩
     ⟨by decide +kernel, by decide +kernel, trivial⟩
@@ -364,7 +370,7 @@ theorem prun70 {u : MachineState} (hu : PAt k f 70 u) :
 
 /-- **After the array's load** (73): to the flag's `xchgb` (75), RDX three times the worker's number. -/
 theorem prun73 {u : MachineState} (hu : PAt k f 73 u) :
-    Eventually (WAcc f.sp) (fun st ↦ PAt k f 75 st ∧ reg st.data .r13 = reg u.data .r13 ∧
+    Eventually (PAcc k f.sp) (fun st ↦ PAt k f 75 st ∧ reg st.data .r13 = reg u.data .r13 ∧
       reg st.data .rax = reg u.data .rax ∧ reg st.data .rdx = f.q56) u :=
   wwalkP (ret := 0) hp hnw w73 hu ⟨trivial, trivial⟩ ⟨by decide +kernel, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ hk ↦ .done _ ⟨leaf_pat hs rfl hk hq, hs.regs .r13 _ rfl, hs.regs .rax _ rfl,
@@ -373,7 +379,7 @@ theorem prun73 {u : MachineState} (hu : PAt k f 73 u) :
 /-- **After the generation's load** (77): to `CURRENT`'s load (80), RAX its address, or, the generation moved, to
 95. -/
 theorem prun77 {u : MachineState} (hu : PAt k f 77 u) :
-    Eventually (WAcc f.sp) (fun st ↦ (PAt k f 95 st ∧ reg st.data .r13 = reg u.data .r13) ∨
+    Eventually (PAcc k f.sp) (fun st ↦ (PAt k f 95 st ∧ reg st.data .r13 = reg u.data .r13) ∨
       (PAt k f 80 st ∧ reg st.data .r13 = reg u.data .r13 ∧ reg st.data .rax = f.cura)) u :=
   wwalkP (ret := 0) hp hnw w77 hu ⟨trivial, trivial, trivial⟩ ⟨by decide +kernel, by decide +kernel, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ hk ↦ .done _ (.inl ⟨leaf_pat hs rfl hk hq, hs.regs .r13 _ rfl⟩),
@@ -382,7 +388,7 @@ theorem prun77 {u : MachineState} (hu : PAt k f 77 u) :
 
 /-- **After `CURRENT`'s load** (81), `CURRENT` above 2: to the count's `lock incq` (83). -/
 theorem prun81 {u : MachineState} (hu : PAt k f 81 u) (h12 : 2 < (reg u.data .r12).toNat) :
-    Eventually (WAcc f.sp) (fun st ↦ PAt k f 83 st ∧ reg st.data .r12 = reg u.data .r12 ∧
+    Eventually (PAcc k f.sp) (fun st ↦ PAt k f 83 st ∧ reg st.data .r12 = reg u.data .r12 ∧
       reg st.data .r13 = reg u.data .r13) u :=
   wwalkP (ret := 0) hp hnw w81 hu ⟨trivial, trivial, trivial⟩ ⟨by decide +kernel, by decide +kernel, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ _ ↦ absurd hc.1 (by
@@ -396,7 +402,7 @@ theorem prun81 {u : MachineState} (hu : PAt k f 81 u) (h12 : 2 < (reg u.data .r1
 /-- **After the count's `lock incq`** (84): to the parker's `lock decl` (86), R12 the `Thread`, or, the count
 overflowed, the `ud2` (283). -/
 theorem prun84 {u : MachineState} (hu : PAt k f 84 u) {c : BitVec 64} (h12 : reg u.data .r12 = c + 16#64) :
-    Eventually (WAcc f.sp) (fun st ↦ PAt k f 283 st ∨
+    Eventually (PAcc k f.sp) (fun st ↦ PAt k f 283 st ∨
       (PAt k f 86 st ∧ reg st.data .r12 = c ∧ reg st.data .r13 = reg u.data .r13)) u :=
   wwalkP (ret := 0) hp hnw w84 hu ⟨trivial, trivial, trivial⟩ ⟨by decide +kernel, by decide +kernel, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ hk ↦ .done _ (.inl (leaf_pat hs rfl hk hq)),
@@ -410,7 +416,7 @@ theorem prun84 {u : MachineState} (hu : PAt k f 84 u) {c : BitVec 64} (h12 : reg
 /-- **After the parker's `lock decl`** (87): to its state's load (160, parked), R13 the parker's state, `24(%rsp)`
 zero, or the count's `lock decq` (89). -/
 theorem prun87 {u : MachineState} (hu : PAt k f 87 u) :
-    Eventually (WAcc f.sp) (fun st ↦
+    Eventually (PAcc k f.sp) (fun st ↦
       (PAt k f 160 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r12 + 40#64 ∧
         Z24 f st.data.dmem) ∨
       (PAt k f 89 st ∧ reg st.data .r12 = reg u.data .r12)) u :=
@@ -426,7 +432,7 @@ abbrev dropSlowL : Int64 := Kraken.label!
 /-- **After the count's `lock decq`** (90, R13 restored from `64(%rsp)`): to the length's load (95), or, ZF set (the
 count was 1), `drop_slow`. -/
 theorem prun90 {u : MachineState} (hu : PAt k f 90 u) :
-    Eventually (WAcc f.sp) (fun st ↦ (PAt k f 95 st ∧ reg st.data .r13 = f.w64) ∨ u.data.status.zf = true) u :=
+    Eventually (PAcc k f.sp) (fun st ↦ (PAt k f 95 st ∧ reg st.data .r13 = f.w64) ∨ u.data.status.zf = true) u :=
   wwalkP (ret := (Host.addrOf (k + 94)).toBitVec) hp hnw w90 hu ⟨trivial, rfl, trivial⟩
     ⟨by decide +kernel, by decide +kernel, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ hk ↦ .done _ (.inl ⟨leaf_pat hs rfl hk hq,
@@ -436,7 +442,7 @@ theorem prun90 {u : MachineState} (hu : PAt k f 90 u) :
 
 /-- **After the length's load** (96): to the array's load (98), or the bounds' panic. -/
 theorem prun96 {u : MachineState} (hu : PAt k f 96 u) :
-    Eventually (WAcc f.sp) (fun st ↦ (PAt k f 98 st ∧ reg st.data .r13 = reg u.data .r13) ∨
+    Eventually (PAcc k f.sp) (fun st ↦ (PAt k f 98 st ∧ reg st.data .r13 = reg u.data .r13) ∨
       PCall k f.sp panicL 222 st) u :=
   wwalkP (ret := (Host.addrOf (k + 222)).toBitVec) hp hnw w96 hu ⟨rfl, trivial, trivial⟩
     ⟨by decide +kernel, by decide +kernel, trivial⟩
@@ -445,7 +451,7 @@ theorem prun96 {u : MachineState} (hu : PAt k f 96 u) :
 
 /-- **After the array's load** (99): to the flag's `xchgb` (102), RSI three times the worker's number. -/
 theorem prun99 {u : MachineState} (hu : PAt k f 99 u) :
-    Eventually (WAcc f.sp) (fun st ↦ PAt k f 102 st ∧ reg st.data .r13 = reg u.data .r13 ∧
+    Eventually (PAcc k f.sp) (fun st ↦ PAt k f 102 st ∧ reg st.data .r13 = reg u.data .r13 ∧
       reg st.data .rcx = reg u.data .rcx ∧ reg st.data .rsi = f.q56) u :=
   wwalkP (ret := 0) hp hnw w99 hu ⟨trivial, trivial⟩ ⟨by decide +kernel, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ hk ↦ .done _ ⟨leaf_pat hs rfl hk hq, hs.regs .r13 _ rfl, hs.regs .rcx _ rfl,
@@ -454,7 +460,7 @@ theorem prun99 {u : MachineState} (hu : PAt k f 99 u) :
 /-- **The way back from the parking** (104, after the generation's load into R12): to the spin's count check (66)
 when R12 equals R13, else to the entry word's load (195); R12 and R13 as they were. -/
 theorem prun104 {u : MachineState} (hu : PAt k f 104 u) :
-    Eventually (WAcc f.sp) (fun st ↦ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
+    Eventually (PAcc k f.sp) (fun st ↦ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
       ((PAt k f 66 st ∧ reg u.data .r12 = reg u.data .r13) ∨
         (PAt k f 195 st ∧ reg u.data .r12 ≠ reg u.data .r13))) u :=
   wwalkP (ret := 0) hp hnw w104 hu ⟨trivial, trivial, trivial⟩ ⟨by decide +kernel, by decide +kernel, trivial⟩
@@ -466,7 +472,7 @@ theorem prun104 {u : MachineState} (hu : PAt k f 104 u) :
 /-- **After the parker's `lock cmpxchgl`** (155): to the count's `lock decq` (89, the state taken) or its load
 (160), `24(%rsp)` zero. -/
 theorem prun155 {u : MachineState} (hu : PAt k f 155 u) :
-    Eventually (WAcc f.sp) (fun st ↦ (PAt k f 89 st ∧ reg st.data .r12 = reg u.data .r12) ∨
+    Eventually (PAcc k f.sp) (fun st ↦ (PAt k f 89 st ∧ reg st.data .r12 = reg u.data .r12) ∨
       (PAt k f 160 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
         Z24 f st.data.dmem)) u :=
   wwalkP (ret := 0) hp hnw w155 hu ⟨trivial, trivial, trivial⟩ ⟨by decide +kernel, by decide +kernel, trivial⟩
@@ -478,7 +484,7 @@ theorem prun155 {u : MachineState} (hu : PAt k f 155 u) :
 parked) or the futex call through RBX, with the pinned wait's arguments. -/
 theorem prun161 {u : MachineState} (hu : PAt k f 161 u) (hz : Z24 f u.data.dmem)
     (h13 : (reg u.data .r13).toNat % 4 = 0) :
-    Eventually (WAcc f.sp) (fun st ↦
+    Eventually (PAcc k f.sp) (fun st ↦
       (PAt k f 154 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13) ∨
       (PCall k f.sp (Kraken.label! "syscall") 174 st ∧ PK f st ∧ reg st.data .r12 = reg u.data .r12 ∧
         reg st.data .r13 = reg u.data .r13 ∧ WaitArgs st.data ∧ Z24 f st.data.dmem)) u :=
@@ -513,7 +519,7 @@ theorem prun161 {u : MachineState} (hu : PAt k f 161 u) (hz : Z24 f u.data.dmem)
 /-- **After the futex returns** (174): to the `lock cmpxchgl` (154) or, RAX negative, `__errno_location` through
 RBP. -/
 theorem prun174 {u : MachineState} (hu : PAt k f 174 u) (hz : Z24 f u.data.dmem) :
-    Eventually (WAcc f.sp) (fun st ↦
+    Eventually (PAcc k f.sp) (fun st ↦
       (PAt k f 154 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13) ∨
       (PCall k f.sp (Kraken.label! "__errno_location") 177 st ∧ PK f st ∧ reg st.data .r12 = reg u.data .r12 ∧
         reg st.data .r13 = reg u.data .r13 ∧ Z24 f st.data.dmem)) u :=
@@ -529,7 +535,7 @@ theorem prun174 {u : MachineState} (hu : PAt k f 174 u) (hz : Z24 f u.data.dmem)
 
 /-- **After `errno`'s comparison** (178): to the parker's load (160, `EINTR`) or the `lock cmpxchgl` (154). -/
 theorem prun178 {u : MachineState} (hu : PAt k f 178 u) (hz : Z24 f u.data.dmem) :
-    Eventually (WAcc f.sp) (fun st ↦
+    Eventually (PAcc k f.sp) (fun st ↦
       (PAt k f 160 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
         Z24 f st.data.dmem) ∨
       (PAt k f 154 st ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13)) u :=

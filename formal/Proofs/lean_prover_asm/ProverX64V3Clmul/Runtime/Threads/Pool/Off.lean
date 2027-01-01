@@ -110,13 +110,33 @@ theorem stepAt_eq {tb : BitVec 64} {Lg : G → Prop} {Rd Wr F : BitVec 64 → Pr
         · exact (hag q (.inr hq)).symm
         · rw [h₂ q hq, h₁ q hq]) hwl hF hl h
 
-/-- **A run of the loop's frame is a run within `RW`**, for any library states `Lg`. -/
-theorem wsegL (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {tb sp : BitVec 64} {Lg : G → Prop}
-    {F : BitVec 64 → Prop} (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop}
-    {s : MachineState} (h : Eventually (WAcc sp) Q s) :
-    Eventually (Lift.StepAt lib Call Spawn tb F (RW sp) Lg) Q s :=
-  Lift.eventually_stepAt hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
-    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
+/-- **Not at a cut of the parking path**: at the address of a directive `k + j` of positive size, `j` no cut. -/
+def NB (k : Nat) (s : MachineState) : Prop :=
+  ∃ j, s.pc = Host.addrOf (k + j) ∧ 0 < Host.layout.size (k + j) ∧ j ∉ pCuts
+
+/-- **A step of the parking path's frame runs**: within `RW`, from a directive that is no cut. -/
+abbrev PStep (lib : Int64 → Prop) (Call : LibCalls G)
+    (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (k : Nat)
+    (tb : BitVec 64) (F : BitVec 64 → Prop) (sp : BitVec 64) (Lg : G → Prop) (s : MachineState)
+    (P : MachineState → Prop) : Prop :=
+  Lift.StepAt lib Call Spawn tb F (RW sp) Lg s P ∧ NB k s
+
+/-- **A run of the loop's frame is a run within `RW`**, for any library states `Lg`, each step from a directive that
+is no cut of the parking path. -/
+theorem wsegL (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {k : Nat} {tb sp : BitVec 64}
+    {Lg : G → Prop} {F : BitVec 64 → Prop} (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop}
+    {s : MachineState} (h : Eventually (PAcc k sp) Q s) :
+    Eventually (PStep lib Call Spawn k tb F sp Lg) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    by_cases hl : lib s.pc
+    · have h1 := hs.1
+      unfold Sym.step1Acc Executable.step at h1
+      rw [hlib _ hl] at h1
+      exact ih s h1
+    · exact .step s mid ⟨Lift.stepAt_of_acc (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
+        (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl hs.1, hs.2⟩ ih
 
 /-- **A worker's step within a rely, in the run**, the library's state in `Lg`: quiet on `F`, its state after it an
 end of the step. -/
@@ -526,56 +546,56 @@ theorem panic_stop {st : MachineState} {j : Nat} (h : PCall k f.sp panicL j st) 
 
 /-- After the length's load (70). -/
 theorem chain70 {u : MachineState} (hu : PAt k f 70 u) (h13 : reg u.data .r13 = f.w64) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 72 h1 ⟨by decide, h2.trans h13⟩)
     fun h ↦ .stop (panic_stop h)) (prun70 hp hnw hu)
 
 /-- After the array's load (73). -/
 theorem chain73 {u : MachineState} (hu : PAt k f 73 u) (h13 : reg u.data .r13 = f.w64)
-    (hax : reg u.data .rax = wp) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    (hax : reg u.data .rax = wp) : Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4⟩ ↦ .cut 75 h1 ⟨h2.trans h13, h3.trans hax, h4⟩)
     (prun73 hp hnw hu)
 
 /-- After the generation's load (77). -/
 theorem chain77 {u : MachineState} (hu : PAt k f 77 u) (h13 : reg u.data .r13 = f.w64) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 95 h1 ⟨by decide, h2.trans h13⟩)
     fun ⟨h1, h2, h3⟩ ↦ .cut 80 h1 ⟨h2.trans h13, h3⟩) (prun77 hp hnw hu)
 
 /-- After `CURRENT`'s load (81), `CURRENT` the `Thread` plus 16, above 2. -/
 theorem chain81 {u : MachineState} (hu : PAt k f 81 u) (h13 : reg u.data .r13 = f.w64)
     (h12 : reg u.data .r12 = cur + 16#64) (h2 : 2 < (cur + 16#64).toNat) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3⟩ ↦ .cut 83 h1 ⟨h3.trans h13, h2.trans h12⟩)
     (prun81 hp hnw hu (by rw [h12]; exact h2))
 
 /-- After the count's `lock incq` (84). -/
 theorem chain84 {u : MachineState} (hu : PAt k f 84 u) (h13 : reg u.data .r13 = f.w64)
-    (h12 : reg u.data .r12 = cur + 16#64) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    (h12 : reg u.data .r12 = cur + 16#64) : Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun h ↦ .ud2 h.pc)
     fun ⟨h1, h2, h3⟩ ↦ .cut 86 h1 ⟨h3.trans h13, h2⟩) (prun84 hp hnw hu h12)
 
 /-- After the parker's `lock decl` (87). -/
 theorem chain87 {u : MachineState} (hu : PAt k f 87 u) (h12 : reg u.data .r12 = cur) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, by rw [h3, h12], h4⟩)
     fun ⟨h1, h2⟩ ↦ .cut 89 h1 (h2.trans h12)) (prun87 hp hnw hu)
 
 /-- After the count's `lock decq` (90), ZF clear (the count was not 1). -/
 theorem chain90 {u : MachineState} (hu : PAt k f 90 u) (hz : u.data.status.zf = false) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 95 h1 ⟨by decide, h2⟩)
     fun h ↦ absurd (h.symm.trans hz) (by decide)) (prun90 hp hnw hu)
 
 /-- After the length's load (96). -/
 theorem chain96 {u : MachineState} (hu : PAt k f 96 u) (h13 : reg u.data .r13 = f.w64) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 98 h1 ⟨by decide, h2.trans h13⟩)
     fun h ↦ .stop (panic_stop h)) (prun96 hp hnw hu)
 
 /-- After the array's load (99). -/
 theorem chain99 {u : MachineState} (hu : PAt k f 99 u) (h13 : reg u.data .r13 = f.w64)
-    (hcx : reg u.data .rcx = wp) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    (hcx : reg u.data .rcx = wp) : Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4⟩ ↦ .cut 102 h1 ⟨h2.trans h13, h3.trans hcx, h4⟩)
     (prun99 hp hnw hu)
 
@@ -583,21 +603,21 @@ theorem chain99 {u : MachineState} (hu : PAt k f 99 u) (h13 : reg u.data .r13 = 
 theorem chain104 {u : MachineState} (hu : PAt k f 104 u) (h13 : reg u.data .r13 = f.w64) {l : Nat}
     (hl : n₀ ≤ l ∧ l ≤ m)
     (h12 : reg u.data .r12 = BitVec.ofNat 64 (wordOf ((r.s l).view (arch lib Call Spawn) i) f.p 8)) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3⟩ ↦ h3.elim (fun ⟨h4, _⟩ ↦ .back66 h4 (h2.trans h13))
     fun ⟨h4, h5⟩ ↦ .back195 h4 (h2.trans h13) (by rw [h1, h2]; exact h5) ⟨l, hl.1, hl.2, h1.trans h12⟩)
     (prun104 hp hnw hu)
 
 /-- After the parker's `lock cmpxchgl` (155). -/
 theorem chain155 {u : MachineState} (hu : PAt k f 155 u) (h12 : reg u.data .r12 = cur)
-    (h13 : reg u.data .r13 = cur + 40#64) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    (h13 : reg u.data .r13 = cur + 40#64) : Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 89 h1 (h2.trans h12))
     fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, h3.trans h13, h4⟩) (prun155 hp hnw hu)
 
 /-- After the parker's load (161). -/
 theorem chain161 {u : MachineState} (hu : PAt k f 161 u) (h12 : reg u.data .r12 = cur)
     (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) (ha : (cur + 40#64).toNat % 4 = 0) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩)
     fun ⟨h1, h2, h3, h4, h5, h6⟩ ↦ .fut h1 h2 (h3.trans h12) (h4.trans h13) h5 h6)
     (prun161 hp hnw hu hz (by rw [h13]; exact ha))
@@ -605,14 +625,14 @@ theorem chain161 {u : MachineState} (hu : PAt k f 161 u) (h12 : reg u.data .r12 
 /-- After the futex returns (174). -/
 theorem chain174 {u : MachineState} (hu : PAt k f 174 u) (h12 : reg u.data .r12 = cur)
     (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩)
     fun ⟨h1, h2, h3, h4, h5⟩ ↦ .ecall h1 h2 (h3.trans h12) (h4.trans h13) h5) (prun174 hp hnw hu hz)
 
 /-- After `errno`'s load (178). -/
 theorem chain178 {u : MachineState} (hu : PAt k f 178 u) (h12 : reg u.data .r12 = cur)
     (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) :
-    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+    Eventually (PAcc k f.sp) (PT r i k f cur wp tb off n₀ m) u :=
   eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, h3.trans h13, h4⟩)
     fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩) (prun178 hp hnw hu hz)
 
