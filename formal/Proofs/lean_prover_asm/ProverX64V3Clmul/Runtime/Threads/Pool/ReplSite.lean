@@ -13,7 +13,9 @@ What the pool line's lemmas ask of a site, discharged at `replicate`'s from its 
   pool's lemmas take (`FutexCalls`, `ErrnoCalls` at a free offset, `MemCalls`, `LibApart`), from the one bundle
   `DrainEnds` assumes, `LibModel rt Call L.errnoOff`: a caller takes them at the layout's offset;
 - `repl_wait_notLib`: `site0_q`'s `hIl`, no state of the wait (`Quiet.Inv` of `waitTable`, directives 109 to 127) at
-  a place of the library: each directive the table names is an instruction of the placed code;
+  a place of the library: each directive the table names is an instruction of the placed code, or a directive of no
+  bytes before one (`not_lib_chain`);
+- `repl_noSlot`: the site has no slot, so `site0_rely`'s `hKw` and `hLw` hold trivially;
 - `first_pc`: the first arrival of a thread at a place from a moment on, which gives `site0_q`'s `hnd` (thread 0's
   first arrival at `drain`'s entry from `s`, as `n 0`) and `hnout` (its first arrival at `out` from `e₀`, as `b`);
 - `fword_apart`, `fword_not_pool`: the loop frame's two words (`FWordByte`) are off `drain`'s frame and the stack it
@@ -89,6 +91,13 @@ theorem not_lib_near {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.
       rcases (by omega : u = 0 ∨ u = 1) with rfl | rfl
       · exact h0
       · exact h1
+
+omit [Host] in
+/-- **`replicate`'s site has no slot of its own** (`waitCtx`'s offsets are none): `site0_rely`'s `hKw` and `hLw`
+hold there for any mover and any library state. -/
+theorem repl_noSlot (p : BitVec 64) (m : MachineData) (q : BitVec 64) :
+    ¬ (ProverX64V3Clmul.Ntt.ReplicateFn.waitCtx p m).Slot q :=
+  fun ⟨_, h, _⟩ ↦ nomatch h
 
 /-- **`replicate`'s wait is at no place of the library** (`site0_q`'s `hIl`): a state of its invariant stands at a
 directive of `waitTable`, each followed within two directives by an instruction of the placed code. -/
