@@ -24,7 +24,7 @@ public section
 
 /-- **2009 to 2656 with a pool, from the start that has it.** `hfills`: the tables' fills for each place of the pool. -/
 theorem Cx.movedEnd9 [Host] {c : Cx} [∀ i, StopOk c.Stp { c.a with inputs := i }] {Sr Sd Sm kc km : Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code c.cd)
+    (hp : NativeRustcX64.Sym.PlacedBut 2656 ProverX64V3Clmul.Prove.CpuProveExecution.code c.cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hd : DrainSpecMachine c.rt Sd c.cell c.off) (hbud : c.rt.budget + 480 ≤ Sd) (hSf : Sd + drainFrame + 8 ≤ c.S)

@@ -262,7 +262,7 @@ theorem c60_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
     (hr : IsRun a.g a.subs r)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c60 (AllocdPost rt σ0 m0 [] [] (fixD a r) 34 (8 * r)) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ AtL k rt S σ0 a m0 r 0 st) st := by
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ AtL k rt S σ0 a m0 r 0 st) st := by
   obtain ⟨hdf, -, hfx, σr, hrt, -, hcase⟩ := hA.p
   obtain ⟨hx, h29, h32, h35, h36, h38⟩ := fixD_parts hfx
   have hg := ghost hx
@@ -297,7 +297,9 @@ theorem c60_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w60 ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (.of_raw hpc.1 (by
+      rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
+      decide)))
   · have hr16 : 16 ≤ r := by
       have hc1 := hc.1
       simp only [SBool.eval, Bool.not_eq_true'] at hc1
