@@ -35,7 +35,48 @@ private theorem exists_least_le {P : Nat → Prop} {n : Nat} (h : P n) :
   induction n using Nat.strongRecOn with
   | ind n ih => grind
 
-/-- A program and its layout, in which two directives at the same address are at the same offset. -/
+namespace NativeRustcX64
+
+@[expose] public section
+
+/-- RSP's value. -/
+def rspOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsp
+
+/-- Where `ret` goes from `m`: the 8 bytes at RSP, as Kraken's `ret` reads them. -/
+def retOf (m : MachineData) : Int64 :=
+  Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt m.dmem (rspOf m) 8).getD 0))
+
+end
+
+end NativeRustcX64
+
+/-- Bytes that the machine does not run. -/
+@[expose] public def IsData : Directive → Prop
+  | .byteArray _ | .word _ _ => True
+  | _ => False
+
+/-- **The C library beside a program, as abstract steps.** The library has no code in the program. A call entered at one of its entries is one step, to any of its answers.
+What the answers are is a premise of each theorem that uses a contract of the library. -/
+public structure HostLib (p : Program) (l : Kraken.Layout p) where
+  /-- The library's entries. -/
+  entry : Int64 → Prop
+  /-- The call entered at the first state can come back, or end, in the second one. -/
+  ans : MachineState → MachineState → Prop
+  /-- The program has no code at an entry: what has bytes there is data, which the machine does not run. An import's label stands before the bytes of the library's section. -/
+  off : ∀ k d, p[k]? = some d → 0 < l.size k → entry ((l.apply p).addrOf k) → IsData d
+
+/-- **Each call of the library gives some answer**, if it does not return to an entry of the library. This is a fact on the real library, which an end theorem asks for: without it, a contract that no call
+can meet would be true. It is no field of `HostLib`, as no proof of the prover's code needs it, and the proof of a failure's cause uses a library that gives no answer where memory is full. -/
+@[expose] public def HostLib.Live {p : Program} {l : Kraken.Layout p} (L : HostLib p l) : Prop :=
+  ∀ s, L.entry s.pc → ¬ L.entry (NativeRustcX64.retOf s.data) → ∃ t, L.ans s t
+
+/-- No library: the program is all there is. -/
+@[expose] public def HostLib.none (p : Program) (l : Kraken.Layout p) : HostLib p l where
+  entry _ := False
+  ans _ _ := False
+  off _ _ _ _ h := h.elim
+
+/-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/
 public class Host where
   /-- The program. -/
   prog : Program
@@ -44,6 +85,10 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
+  /-- The C library beside the program. There is no default: who gives a host says what library it has. -/
+  library : HostLib prog layout
+  /-- What a null answer to a request for memory proves. -/
+  refuses : Prop := True
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
@@ -52,6 +97,10 @@ public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k
+
+/-- **A step of the program with the C library beside it**: at an entry of the library each of its answers, elsewhere the machine's. -/
+@[expose] public def Host.step [Host] (s : MachineState) (Q : MachineState → Prop) : Prop :=
+  (Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → Q t) ∨ (¬ Host.library.entry s.pc ∧ step1 Host.exe s Q)
 
 public instance [Host] : Labels := Kraken.Executable.labels Host.exe
 
