@@ -33,7 +33,7 @@ section
 variable [Host] {k : Nat} {s0 : MachineState}
 
 /-- **A part after a run**: from `s0` to a border and from there to the next. -/
-theorem part_after {a : Nat} {P : MachineData → Prop} {R Q : MachineState → Prop} (h : Eventually (step1 Host.exe) (fun st ↦ R st ∨ ProductsRefused k s0 st) s0)
+public theorem part_after {a : Nat} {P : MachineData → Prop} {R Q : MachineState → Prop} (h : Eventually (step1 Host.exe) (fun st ↦ R st ∨ ProductsRefused k s0 st) s0)
     (hR : ∀ st, R st → At k a P st) (hp : Part k a P Q) : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ ProductsRefused k s0 st) s0 := by
   refine Eventually.bind (eventually_reaches h) fun st ⟨h1, h2⟩ ↦ ?_
   rcases h1 with h1 | h1
