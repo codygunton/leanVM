@@ -227,7 +227,7 @@ theorem ready_start (hsh : (readyVocab (e.σ0.tls 0) cell off σs ms).Sh.At e.σ
       (.inl ⟨fun q hq hx ↦ (hW q hx).2 hq, wk_still, fun hT ↦ (hp.2.2.2.1 hT).2.1 1 Nat.one_pos hT, hr.words hp⟩)⟩
   · have hc : PoolCold e.σ0 (e.σ0.tls 0) cell off M e.m0.dmem := hr.pool.resolve_right fun ⟨T, p, wp, sc, h1, h2, h3, h5, h4⟩ ↦ by
       obtain rfl : T = e.threads := topologyAt_unique h3.1.1 C.topo
-      exact (h3.2.2.2 C.two).2.1 1 Nat.one_pos C.two (C.cold.threads 1 Nat.one_pos)
+      exact (h3.2.2.2.1 C.two).2.1 1 Nat.one_pos C.two (C.cold.threads 1 Nat.one_pos)
     obtain ⟨line0, hs', hl⟩ := hc.scratch
     obtain rfl := scratchAt_unique (C.cold.scratch 0 Nat.one_pos).1 (hs' 0 Nat.one_pos).1
     refine ⟨fun q hq ↦ ?_, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ ?_) (.inr ⟨hc, C.two⟩)⟩
