@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Wake0
+import ProverX64V3Clmul.Runtime.Threads.Pool.Window
 
 /-!
 # Thread 0 through a dispatch window (threads, step 2)
@@ -8,9 +9,17 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Wake0
 ended up to the window's end `b`. Its rely there is what the others do to its view (`OthersOpen`, `OthersWait`).
 
 - `open_start`: after the opening's store thread 0 is in `OpenPos`;
-- `open_upto`, `wait_upto`: it stays in `OpenPos` up to `drain`'s entry, in `WaitPos` up to its `out`, under its rely
+- `open_upto`, `wait_upto'`: it stays in `OpenPos` up to `drain`'s entry, in `WaitPos` up to its `out`, under its rely
   (`open_next`, `wait_next`), past the futex wake (`hwake`; `open_wake`, `Pool/Wake0.lean`);
 - `wrE_after`: after a step of `drain`, the buffer names only what `drain` left (`WrE`), off the counter;
+- `first_after`: the first moment from `s` of a property that holds at some moment from `s`; `n 0` chosen as thread
+  0's first arrival at `drain`'s entry from `s` is `site0_q`'s `hnd`, the window's end `b` chosen as its first
+  arrival at `out` from `e₀` is `hnout`;
+- `wait_upto'` excludes the library's places by the site's wait code (`hIl`: no state of `I` is at a place of the
+  library; `QuietWait`'s `I` does not say it, since `step1In` holds of a state where no instruction lies);
+- `others_wait`, `hent_of_pool`: `site0_rely`'s `hent` from the pool's invariant: at a move that is not thread 0's
+  step, thread 0 with no entry on the pool's words, an open entry word stays open (a join has room: `JoinsBounded`),
+  a closed one stays, and a closed one with `exited` its joins keeps `exited` (no worker is joined, so none exits);
 - `site0_q`: `site_dispatch`'s `hAq` for thread 0;
 - `site0_apart`: `site_dispatch`'s `hCo`, `hCr`, `hCc` for thread 0 from the layout: the bytes it may write (`Z`)
   apart from every other thread's `KR`, from the claims' bytes and from the counter, those it may read (`Zr`) apart
@@ -69,22 +78,39 @@ theorem open_upto {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
     · exact open_next hsys hsp hQ (by omega) h
         (fun t ht ↦ ⟨hnd m hsm (by omega) t ht, fun hl ↦ hlib ⟨t, ht, hl⟩⟩) (hR m hsm (by omega))
 
+omit [Host] in
+/-- **The first moment from `s` of a property `P`** that holds at some moment from `s`: it holds there and at no
+moment from `s` before. Thread 0's entry of `drain` at `n 0` chosen so gives `site0_q`'s `hnd`, the window's end `b`
+chosen so (its first arrival at `out` from `e₀`) gives `hnout`. -/
+theorem first_after {P : Nat → Prop} {s : Nat} (h : ∃ m, s ≤ m ∧ P m) :
+    ∃ n, s ≤ n ∧ P n ∧ ∀ m, s ≤ m → m < n → ¬ P m := by
+  classical
+  have h' : ∃ d, P (s + d) := let ⟨m, h1, h2⟩ := h; ⟨m - s, by rwa [Nat.add_sub_cancel' h1]⟩
+  refine ⟨s + Nat.find h', Nat.le_add_right _ _, Nat.find_spec h', fun m h1 h2 hP ↦ ?_⟩
+  exact Nat.find_min h' (m := m - s) (by omega) (by rwa [Nat.add_sub_cancel' h1])
+
 include hsys hsp in
-/-- **Thread 0 stays in `WaitPos`** from `e₀` up to `N`: not at its `out` nor at a place of the library before `N`,
-its rely at each move not its step. -/
-theorem wait_upto {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData} {J : MachineState → Prop}
+/-- **Thread 0 stays in `WaitPos`** from `e₀` up to `N`, not at its `out` before `N` (`hnout`), where no state of its
+wait (`I`) is at a place of the library (`hIl`, the site's wait code has no call), its rely at each move not its step. -/
+theorem wait_upto' {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData} {J : MachineState → Prop}
     {out : Int64} {I : MachineState → Prop} (hQ : QuietWait Host.exe p slot mc J out I) {E : BitVec 64 → Prop}
-    {e₀ N : Nat} (he : WaitPos r p I E e₀)
-    (hout : ∀ m, e₀ ≤ m → m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc)
+    {e₀ N : Nat} (he : WaitPos r p I E e₀) (hIl : ∀ st, I st → ¬ lib st.pc)
+    (hnout : ∀ m, e₀ ≤ m → m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out)
     (hR : ∀ m, e₀ ≤ m → m < N → ¬ IS r 0 m →
       OthersWait p slot ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) :
-    ∀ m, e₀ ≤ m → m ≤ N → WaitPos r p I E m := by
+    ∀ m, e₀ ≤ m → m ≤ N → WaitPos r p I E m ∧
+      (m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc) := by
   intro m hem
   induction m, hem using Nat.le_induction with
-  | base => exact fun _ ↦ he
+  | base => exact fun _ ↦ ⟨he, fun hN t ht ↦ ⟨hnout e₀ (Nat.le_refl _) hN t ht, by
+      obtain ⟨t', ht', -, hI, -⟩ := he
+      rw [ht'] at ht; cases ht; exact fun hl ↦ hIl _ hI hl⟩⟩
   | succ m hem ih =>
     intro hmN
-    exact wait_next hsys hsp hQ (ih (by omega)) (hout m hem (by omega)) (hR m hem (by omega))
+    have hw := wait_next hsys hsp hQ (ih (by omega)).1 ((ih (by omega)).2 (by omega)) (hR m hem (by omega))
+    refine ⟨hw, fun hN t ht ↦ ⟨hnout (m + 1) (by omega) hN t ht, ?_⟩⟩
+    obtain ⟨t', ht', -, hI, -⟩ := hw
+    rw [ht'] at ht; cases ht; exact fun hl ↦ hIl _ hI hl
 
 /-- **Where thread 0's `drain` returns, it is in its wait** (`QuietWait.enter`): in `OpenPos` at `drain`'s entry
 `n₀`, standing there at `⟨x, drain⟩` on its view (`SiteEntry.thr`), with `x`'s RSP and RDI the sequential view's
@@ -163,6 +189,113 @@ theorem site0_rely {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitV
     exact ⟨fun q hq ↦ hk q hq, fun q hq ↦ (hSw m h1 h2).view 0 hq, (hent m h1 h2 hn).1,
       (hent m h1 h2 hn).2⟩
 
+/-- With no entry of thread 0 on the pool's words, its view and memory agree on them. -/
+theorem view0_words {S : Sys MachineState DataMem Ent G} {p : BitVec 64} (h : wordEnts p (S.buf 0) = [])
+    {q : BitVec 64} (hq : WordByte p q) : (S.view (arch lib Call Spawn) 0).get? q = S.mem.get? q := by
+  show (List.foldl Ent.apply S.mem (S.buf 0).flatten).get? q = _
+  refine Lift.get_apply_nmem _ _ _ fun hm ↦ ?_
+  obtain ⟨x, hx, hxq⟩ := List.mem_map.1 hm
+  obtain ⟨e, he, hxe⟩ := List.mem_flatMap.1 hx
+  obtain ⟨g, hg, heg⟩ := List.mem_flatten.1 he
+  have := mem_wordEnts hg heg ⟨x, hxe, hxq ▸ hq⟩
+  rw [h] at this; cases this
+
+include hsys hsp in
+/-- **The others' moves in a site's wait, on the pool's words in memory**: at a move that is not thread 0's step,
+where the pool's invariant holds, thread 0 runs with no entry on the words and, open, the entry word has room for a
+join (`hroom`, `JoinsBounded`'s): thread 0 still has none after it; an open entry word stays open, a closed one stays;
+with no worker joined `exited` stays (none exits). -/
+theorem others_wait {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat}
+    (hinv : PoolAt r p T m) (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
+    (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
+    (hw0 : wordEnts p ((r.s m).buf 0) = [])
+    (hroom : ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit) :
+    wordEnts p ((r.s (m + 1)).buf 0) = [] ∧
+      (¬ Closed (wordsAt (r.s m).mem p).entry → ¬ Closed (wordsAt (r.s (m + 1)).mem p).entry) ∧
+      (Closed (wordsAt (r.s m).mem p).entry →
+        (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry) ∧
+      (joinedAny (fun j ↦ JoinedH r p j m) T = 0 →
+        (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited) := by
+  rcases r.next m with hst | hfl | ⟨-, -, he⟩
+  · have hw : r.who m ≠ 0 := fun h ↦ h0 ⟨h, h ▸ hst⟩
+    have hb' : wordEnts p ((r.s (m + 1)).buf 0) = [] := by
+      rw [(step_other hst (Ne.symm hw) hlive).2]; exact hw0
+    rcases hwork (by omega) hst with hqt | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1))
+      exact ⟨hb', fun h ↦ by rw [he]; exact h, fun _ ↦ he, fun _ ↦ hx⟩
+    · obtain ⟨-, -, -, -, -, ⟨-, hrax, he, he'⟩ | ⟨-, hmem⟩⟩ :=
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
+      · have hopen : ¬ Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; omega
+        have := hroom hopen
+        exact ⟨hb', fun _ ↦ by unfold Closed; omega, fun h ↦ absurd h hopen, fun _ ↦ he'⟩
+      · exact ⟨hb', fun h ↦ by simp only [wordsAt, hmem]; exact h, fun _ ↦ by simp only [wordsAt, hmem],
+          fun _ ↦ by simp only [wordsAt, hmem]⟩
+    · obtain ⟨-, -, he, -⟩ := exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m)
+        (exited_lt (by omega) (hT hst) hn hinv) hst
+      exact ⟨hb', fun h ↦ by rw [he]; exact h, fun _ ↦ he,
+        fun hz ↦ absurd hn (not_joined_of_zero (J := fun j ↦ JoinedH r p j m) hz (by omega) (hT hst))⟩
+  · obtain ⟨-, ⟨hw', he, hx⟩ | ⟨e, B, h1, -, -⟩⟩ := flush_words hinv.1 hfl
+    · exact ⟨by rw [hw']; exact hw0, fun h ↦ by rw [he]; exact h, fun _ ↦ he, fun _ ↦ hx⟩
+    · rw [hw0] at h1; cases h1
+  · exact ⟨by rw [he]; exact hw0, fun h ↦ by rw [he]; exact h, fun _ ↦ by rw [he], fun _ ↦ by rw [he]⟩
+
+include hsys hsp in
+/-- **`site0_rely`'s `hent` from the pool's invariant** (`others_wait` on thread 0's view, which agrees with memory on
+the pool's words while thread 0 has no entry on them): at a move that is not thread 0's step, an open entry word stays
+open, a closed one stays, and `Waited` stays. -/
+theorem hent_of_pool {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64}
+    (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
+    (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
+    (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
+    (hw0 : wordEnts p ((r.s m).buf 0) = [])
+    (hroom : ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit) :
+    (∀ v, WordAt ((r.s m).view (arch lib Call Spawn) 0) (p + BitVec.ofNat 64 poolEntry) 8 v →
+      (v < entryClosed → ∃ k < entryClosed,
+        WordAt ((r.s (m + 1)).view (arch lib Call Spawn) 0) (p + BitVec.ofNat 64 poolEntry) 8 k) ∧
+      (entryClosed ≤ v →
+        WordAt ((r.s (m + 1)).view (arch lib Call Spawn) 0) (p + BitVec.ofNat 64 poolEntry) 8 v)) ∧
+    ∀ j, Waited p j ((r.s m).view (arch lib Call Spawn) 0) →
+      Waited p j ((r.s (m + 1)).view (arch lib Call Spawn) 0) := by
+  obtain ⟨hw1, ho, hc, hx⟩ :=
+    others_wait hsys hsp hp hl201 hl205 hnw hmapE hmapX hinv hT hwork hlw h0 hlive hw0 hroom
+  have eE : p + BitVec.ofNat 64 poolEntry = entryAt p := rfl
+  have eX : p + BitVec.ofNat 64 poolExited = exitedAt p := rfl
+  -- on the pool's words, the view is memory
+  have toMem : ∀ n, wordEnts p ((r.s n).buf 0) = [] → ∀ a, (∀ i < 8, WordByte p (a + BitVec.ofNat 64 i)) →
+      ∀ v, (WordAt ((r.s n).view (arch lib Call Spawn) 0) a 8 v ↔ WordAt (r.s n).mem a 8 v) := fun n hn a ha v ↦
+    ⟨wordAt_congr fun i hi ↦ (view0_words hn (ha i hi)).symm, wordAt_congr fun i hi ↦ view0_words hn (ha i hi)⟩
+  have hE : ∀ i < 8, WordByte p (entryAt p + BitVec.ofNat 64 i) := fun i hi ↦ .inl (in_lt hi (by decide))
+  have hX : ∀ i < 8, WordByte p (exitedAt p + BitVec.ofNat 64 i) := fun i hi ↦ .inr (in_lt hi (by decide))
+  have hEm : WordAt (r.s m).mem (entryAt p) 8 (wordsAt (r.s m).mem p).entry := ⟨hmapE m, rfl⟩
+  have hEm' : WordAt (r.s (m + 1)).mem (entryAt p) 8 (wordsAt (r.s (m + 1)).mem p).entry := ⟨hmapE (m + 1), rfl⟩
+  have hXm' : WordAt (r.s (m + 1)).mem (exitedAt p) 8 (wordsAt (r.s (m + 1)).mem p).exited := ⟨hmapX (m + 1), rfl⟩
+  rw [eE]
+  refine ⟨fun v hv ↦ ?_, fun j ⟨hj1, hj2⟩ ↦ ?_⟩
+  · have hv' : (wordsAt (r.s m).mem p).entry = v := ((toMem m hw0 _ hE v).1 hv).2
+    refine ⟨fun hlt ↦ ⟨_, ?_, (toMem (m + 1) hw1 _ hE _).2 hEm'⟩, fun hle ↦ ?_⟩
+    · have := ho (by unfold Closed closedBit; unfold entryClosed at hlt; omega)
+      unfold Closed closedBit at this; unfold entryClosed; omega
+    · have he := hc (by unfold Closed closedBit; unfold entryClosed at hle; omega)
+      refine (toMem (m + 1) hw1 _ hE _).2 ?_
+      rw [← hv', ← he]; exact hEm'
+  · rw [eE] at hj1; rw [eX] at hj2
+    have h1 : (wordsAt (r.s m).mem p).entry = entryClosed + j := ((toMem m hw0 _ hE _).1 hj1).2
+    have h2 : (wordsAt (r.s m).mem p).exited = j := ((toMem m hw0 _ hX _).1 hj2).2
+    have hcl : Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; unfold entryClosed at h1; omega
+    have hz : joinedAny (fun j ↦ JoinedH r p j m) T = 0 := by
+      rcases hinv.2 with hbal | ⟨-, hz⟩
+      · unfold Balance joins closedBit at hbal; rw [h1, h2] at hbal; unfold entryClosed at hbal; omega
+      · exact hz
+    refine ⟨(toMem (m + 1) hw1 _ hE _).2 ?_, (toMem (m + 1) hw1 _ hX _).2 ?_⟩
+    · rw [← h1, ← hc hcl]; exact hEm'
+    · rw [← h2, ← hx hz]; exact hXm'
+
 /-- **After a step of `drain`, the buffer names only what `drain` left**: a thread within `WrD` at `m` (in `drain`
 since `n`) names at `m + 1` only `WrE`, no byte of the counter, which `drain` writes only by its `lock xadd`s. -/
 theorem wrE_after {j n m : Nat} {x : MachineData} {W : Claim → BitVec 64 → Prop} {S wk : Nat}
@@ -212,7 +345,8 @@ theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat 
 include hsys hsp in
 /-- **`site_dispatch`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to
 its entry of `drain` at `n 0` (`hnd`: not there before), and from `e₀`, where `drain` has first ended (`hnE`; thread
-0 stands there in `QuietWait`'s `I`: `hI`), up to the window's end `b`, before which it is not at its `out` (`hout`).
+0 stands there in `QuietWait`'s `I`: `hI`), up to the window's end `b`, before which it is not at its `out` (`hnout`;
+`b` its first arrival there, `first_after`), where no state of its wait is at a place of the library (`hIl`).
 Its rely `Rq 0` there is `OthersOpen` and `OthersWait` of its views (`hRq`). It writes within `Wo 0` (`OpenW` in the
 opening, the entry word in the wait: `hWo`, `hWw`) and reads within `Ro 0` (`OpenRd`, the futex's, its slots and
 the pool's counts: `hRo`, `hRk`, `hRw`); at the futex wake (`open_wake`) it writes the call's stack and its `errno`
@@ -250,7 +384,8 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     (hcnt : ∀ q, Counts (reg mc .rdi) q → (((r.s e₀).view (arch lib Call Spawn) 0).get? q).isSome)
     (hopen : ∃ k < entryClosed, WordAt ((r.s e₀).view (arch lib Call Spawn) 0)
       (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 k)
-    (hout : ∀ m, e₀ ≤ m → m < b → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc)
+    (hIl : ∀ st, I st → ¬ lib st.pc)
+    (hnout : ∀ m, e₀ ≤ m → m < b → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out)
     (hWo : ∀ m, s ≤ m → m < n 0 → ∀ q, OpenW r T wp priv mc a m q → Wo 0 m q)
     (hWw : ∀ m, e₀ ≤ m → m < b → ∀ q, InRange (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 q → Wo 0 m q)
     (hWk : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → ∀ q,
@@ -298,10 +433,10 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
       (n 0) hsn (Nat.le_refl _)
     obtain ⟨t', ht', hr', he, hns⟩ := hend
     obtain ⟨t, ht, hr, hIt⟩ := wait_enter hQw hpos0 hx hxm hret ht' hr' he hns hslot hcnt hopen
-    have hpos := wait_upto hsys hsp hQw (E := WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀) ⟨t, ht, hr, hIt, hb.mono
-      fun _ h ↦ .inl h⟩ (fun m' g1 g2 ↦ hout m' g1 (by omega)) (fun m' g1 g2 hn ↦
-        (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inr ⟨g1, by omega⟩)) hn)).2 g1 (by omega)) m h1 (Nat.le_refl m)
-    exact (waitPos_foot hsys hsp hQw hpos (hout m h1 h2)).mono
+    obtain ⟨hpos, hpc⟩ := wait_upto' hsys hsp hQw (E := WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀) (N := m + 1)
+      ⟨t, ht, hr, hIt, hb.mono fun _ h ↦ .inl h⟩ hIl (fun m' g1 g2 ↦ hnout m' g1 (by omega)) (fun m' g1 g2 hn ↦
+        (hRq m' _ _ (hR m' (by omega) ((hQ0 m').2 (.inr ⟨g1, by omega⟩)) hn)).2 g1 (by omega)) m h1 (by omega)
+    exact (waitPos_foot hsys hsp hQw hpos (hpc (Nat.lt_succ_self m))).mono
       (fun q h ↦ h.elim (fun h ↦ .inr ⟨⟨hD0, by omega, h2⟩, h.mono h1⟩) fun h ↦ .inl (hWw m h1 h2 q h))
       fun q h ↦ hRw m h1 h2 q h
 
