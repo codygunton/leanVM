@@ -390,7 +390,7 @@ inductive JPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 g : BitV
       n ≤ m → (r.s n).thr i = some t₀ → t₀.mode = .run →
       AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) → (d = true → reg t₀.st.data .r12 = g) →
       JoinedH r p i n → BufIn r i n (InRange (wframe sp) 80) → Lift.Quiet r i (WordByte p) n m →
-      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') →
+      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
       WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i) →
       FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i) →
       JPos k r p sp cura q56 g i a m (drank d)
@@ -491,11 +491,11 @@ theorem ready_drainJ (hlw : WordsOff r p i) {m n : Nat} {d : Bool} {t₀ : Thr M
     (hd : AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)))
     (h12 : d = true → reg t₀.st.data .r12 = g) (hjn : JoinedH r p i n)
     (hbn : BufIn r i n (InRange (wframe sp) 80)) (hq : Lift.Quiet r i (WordByte p) n m)
-    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n')
+    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n')
     (hR₀ : WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i))
     (hW : FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i)) :
     ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a m ph ∧ drank d ≤ ph := by
-  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data m
+  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop m
   · obtain ⟨t, ht, hr, ⟨hpc, hrsp, hcs, hdf⟩ | hst⟩ := hE
     · have hJ := joinedH_stays hlw hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
       rw [Nat.add_sub_cancel' hnm] at hJ

@@ -50,7 +50,7 @@ section
 variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → UInt8} {cell : BitVec 64}
   {wk T : Nat} {F : BitVec 64 → Prop} {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k kr : Nat}
-  {rt : Runtime} {Smc : Nat} {stop : MachineState → Prop}
+  {rt : Runtime} {Smc : Nat} {stop Stp : MachineState → Prop}
 
 /-- The cell is apart from the window, by the layout. -/
 theorem repl_cell (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) wk T F) :
@@ -89,7 +89,7 @@ theorem repl_drain_ends (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
     (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q)
-    (hst : ∀ s, stop s → AtStop s) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+    (hst : ∀ s, stop s → Stp s) (hNM : DrainWalk.NoMem Stp) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
     (hjob : JobAt (reg x .rdi) (replJob env c) x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
@@ -107,10 +107,10 @@ theorem repl_drain_ends (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
     (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     ∃ n', n ≤ n' ∧ Lift.Quiet r i F n n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
-      EndsAt x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) t'
+      EndsAt x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) Stp t'
         ((r.s n').view (arch lib Call Spawn) i) :=
   site_drain_ends (repl_shape (repl_cell hs)) hoff hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg hfair i n
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r hg hfair i n
     hkeep hkeepC t ht htb hr hat
 
 /-- **`drain` at `replicate`'s site up to a moment, with `Atomic`** (`site_drain_safe`): the premises on the others
@@ -126,7 +126,7 @@ theorem repl_drain_safe (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
     (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q)
-    (hst : ∀ s, stop s → AtStop s) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+    (hst : ∀ s, stop s → Stp s) (hNM : DrainWalk.NoMem Stp) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
     (hjob : JobAt (reg x .rdi) (replJob env c) x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
@@ -143,9 +143,9 @@ theorem repl_drain_safe (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
-    SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) M :=
+    SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) Stp M :=
   site_drain_safe (repl_shape (repl_cell hs)) hoff hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     hkeep hkeepC hnr t ht htb hr hat
 
 end

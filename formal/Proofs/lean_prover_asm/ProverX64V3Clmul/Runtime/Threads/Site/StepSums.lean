@@ -116,9 +116,9 @@ theorem sums_drain_safe1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.K
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At (relyR x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
-    SafeAt r i n (F := F) x (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) M :=
+    SafeAt r i n (F := F) x (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) AtStop M :=
   drain_safe hsys hspL r i n hg (sums_hyp1 hoff hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
-    (fun _ h ↦ h) hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+    (fun _ h ↦ h) noMem_atStop hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
 
 end
 

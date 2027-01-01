@@ -313,18 +313,20 @@ theorem rw_locked {sp p : BitVec 64} (ha : Apart (wframe sp) 80 p poolBytes) (hn
 /-! ## The worker's places in a run -/
 
 /-- **`drain`, entered with `x`, has ended for `t`**: at its return, RSP and the callee-saved registers as `drain`
-leaves them, or at a stop entry. -/
-def EndedT (x : MachineData) (t : Thr MachineState) : Prop :=
+leaves them, or in the stop set `Stp` (one that reads no memory, `DrainWalk.NoMem`; within `AtStop` where the pool's
+invariant needs it). -/
+def EndedT (x : MachineData) (Stp : MachineState → Prop) (t : Thr MachineState) : Prop :=
   (t.st.pc = retOf x ∧ rspOf t.st.data = rspOf x + 8#64 ∧
-    (∀ g, calleeSaved g = true → reg t.st.data g = reg x g) ∧ t.st.data.df = false) ∨ AtStop t.st
+    (∀ g, calleeSaved g = true → reg t.st.data g = reg x g) ∧ t.st.data.df = false) ∨ Stp t.st
 
-/-- Thread `i` stands at `m` where `drain`, entered with `x`, has ended. -/
-def Ended (r : Run (arch lib Call Spawn)) (i : Nat) (x : MachineData) (m : Nat) : Prop :=
-  ∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ EndedT x t
+/-- Thread `i` stands at `m` where `drain`, entered with `x`, has ended (at its return or in `Stp`). -/
+def Ended (r : Run (arch lib Call Spawn)) (i : Nat) (x : MachineData) (Stp : MachineState → Prop) (m : Nat) : Prop :=
+  ∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ EndedT x Stp t
 
-theorem ended_of {r : Run (arch lib Call Spawn)} {i : Nat} {x : MachineData} {J : DataMem → Prop} {m : Nat}
+theorem ended_of {r : Run (arch lib Call Spawn)} {i : Nat} {x : MachineData} {J : DataMem → Prop}
+    {Stp : MachineState → Prop} {m : Nat}
     {t : Thr MachineState} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
-    (h : DrainWalk.EndsAt x J t ((r.s m).view (arch lib Call Spawn) i)) : Ended r i x m :=
+    (h : DrainWalk.EndsAt x J Stp t ((r.s m).view (arch lib Call Spawn) i)) : Ended r i x Stp m :=
   ⟨t, ht, hr, h.imp (fun ⟨h1, h2, h3, h4, _⟩ ↦ ⟨h1, h2, h3, h4⟩) id⟩
 
 /-- Thread `i` stands at a stop entry at `n`. -/
@@ -400,8 +402,8 @@ structure WorkerHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : B
   drain : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
     AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
     BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → (∀ m, m < M → PoolAt r p T m) →
-    (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data n') →
-    ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J M
+    (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
+    ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M
   off : ∀ n₀, OffFrom k r p sp cura q56 (fun _ ↦ True) i n₀ → ∀ m, n₀ ≤ m →
     (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
     (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
@@ -412,7 +414,7 @@ structure WorkerHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : B
   drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
     AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
     BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
-    (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data n') → IS r i m →
+    (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
     ∀ q, FWordByte sp q →
       ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q
   /-- The pool's two words are no library bytes on its view. -/
@@ -469,7 +471,7 @@ inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec
       AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
       BufIn r i n (InRange (wframe sp) 80) →
       Lift.Quiet r i (WordByte p) n m →
-      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') →
+      (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
       WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i) →
       FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i) →
       WPos k r p sp cura q56 Bo i m
@@ -578,11 +580,11 @@ theorem ready_drain (hlw : WordsOff r p i) {m n : Nat} {t₀ : Thr MachineState}
     (ht₀ : (r.s n).thr i = some t₀)
     (hr₀ : t₀.mode = .run) (hd : AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)))
     (hjn : JoinedH r p i n) (hbn : BufIn r i n (InRange (wframe sp) 80)) (hq : Lift.Quiet r i (WordByte p) n m)
-    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n')
+    (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n')
     (hR₀ : WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i))
     (hW : FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i)) :
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m := by
-  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data m
+  by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop m
   · obtain ⟨t, ht, hr, ⟨hpc, hrsp, hcs, hdf⟩ | hst⟩ := hE
     · have hJ := joinedH_stays hlw hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
       rw [Nat.add_sub_cancel' hnm] at hJ

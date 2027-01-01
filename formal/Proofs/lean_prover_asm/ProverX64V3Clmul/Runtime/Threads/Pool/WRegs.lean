@@ -47,7 +47,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
 what the view holds there (`h16`, `h56`: `drain` writes below the loop's frame, the others not in it). -/
 theorem wregs_drain [Host] {sp cura q56 : BitVec 64} {st₀ : MachineState} {d₀ : DataMem} {x : MachineData}
     (hw : WRegs sp cura q56 st₀ d₀) (hx : st₀.data.regs = x.regs) {J : DataMem → Prop} {t : Thr MachineState}
-    {d : DataMem} (hend : DrainWalk.EndsAt x J t d) (hns : ¬ AtStop t.st)
+    {d : DataMem} (hend : DrainWalk.EndsAt x J AtStop t d) (hns : ¬ AtStop t.st)
     (h16 : WordAt d (sp + 16#64) 8 cura.toNat) (h56 : WordAt d (sp + 56#64) 8 q56.toNat) :
     WRegs sp cura q56 t.st d := by
   rcases hend with ⟨-, -, h3, h4, -⟩ | hs
