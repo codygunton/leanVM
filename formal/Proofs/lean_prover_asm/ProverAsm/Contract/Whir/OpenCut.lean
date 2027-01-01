@@ -72,19 +72,25 @@ structure OpenBase : Prop where
 address of the start. Frame word 104 is the buffer of the ring claims. -/
 structure AtRing : Prop where
   base : OpenBase rt S σ T pool wp tb cell sc a m0 σ' own m
-  transcript : TranscriptAt own a.ps (transcriptState a.sponge a.proof a.openings) m
+  state : ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs
   one : reg m .rbx = 1
   lo : (reg m .r14).toNat = min (ringBlock a.μ a.layout) a.stack.length
   hi : (reg m .r13).toNat = min (ringBlock a.μ a.layout + 2 ^ (a.layout.placement qkeccak).variableCount) a.stack.length
   start : OfrWord m0 80 (a.stackBuf.toNat + 8 * min (ringBlock a.μ a.layout) a.stack.length) m
   ringClaims : OfrWord m0 104 a.ringBufs.claims.toNat m
 
-/-- **Directive 1627: the ring switch is done.** The sixteen challenges are drawn; the coordinate weights are at 5248; the `Vec` at 232 has one state of the ring switch, `sp`, with the claim's point, `pp`, and its slices. -/
-structure AtBatch : Prop where
-  base : OpenBase rt S σ T pool wp tb cell sc a m0 σ' own m
-  transcript : TranscriptAt own a.ps (transcriptState (ringDraw a).2 a.proof a.openings) m
+/-- **The held blocks at directive 1627**: the block `sb` of the ring switch's one state, the block `pt` of its copy of the point, where its capacity `ct` is not 0, and the blocks that the call took. -/
+def batchOwn (sb pt : BitVec 64 × Nat) (ct : Nat) : List (BitVec 64 × Nat) := sb :: ((if ct = 0 then [] else [pt]) ++ (a.owned ++ a.psBufs.blocks))
+
+/-- **Directive 1627: the ring switch is done.** The sixteen challenges are drawn; the coordinate weights are at 5248; the `Vec` at 232 has one state of the ring switch, in the block `sb`, with the claim's point, in
+the block `pt`, and its slices. -/
+structure AtBatch (sb pt : BitVec 64 × Nat) (cb ct : Nat) : Prop where
+  base : OpenBase rt S σ T pool wp tb cell sc a m0 σ' (batchOwn a sb pt ct) m
+  state : ProverStateAt m.dmem a.ps (ringDraw a).2 a.proof a.openings a.psBufs
   weights : EsAt m.dmem (ofr m0 5248) (coordinateWeights (ringDraw a).1)
-  states : ∃ sp pp : BitVec 64, VecAt m.dmem (ofr m0 232) sp 1 ∧ VecEAt m.dmem sp pp a.point ∧ EsAt m.dmem (off sp 24) a.slices ∧ Held own sp proveStateBytes ∧ Held own pp (24 * a.point.length)
+  states : VecAt m.dmem (ofr m0 232) sb.1 1 ∧ UsizeAt m.dmem (ofr m0 232) cb ∧ sb.2 = proveStateBytes * cb
+  point : VecEAt m.dmem sb.1 pt.1 a.point ∧ UsizeAt m.dmem sb.1 ct ∧ (ct ≠ 0 → pt.2 = 24 * ct)
+  slices : EsAt m.dmem (off sb.1 24) a.slices
 
 /-- **The blocks that the return frees**: the block `e` of the deferred claims; the buffer `pt` of the one claim's point, where its capacity `ct` is not 0; the buffer `pw` of the powers of the batching
 challenge, where its capacity `cw` is not 0. -/
