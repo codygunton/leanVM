@@ -131,4 +131,51 @@ theorem tail_keep {w s : Nat} (hcw : CW r p T w) (ht : OpenTail r p w s) {m : Na
 
 end
 
+/-! ## The next window's start, re-based at `b` -/
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T b : Nat}
+
+/-- A thread that never steps is never joined. -/
+theorem joinedH_never {j : Nat} (h : ∀ m, ¬ IS r j m) : ∀ m, ¬ JoinedH r p j m := by
+  intro m
+  induction m with
+  | zero => exact fun h0 ↦ h0
+  | succ m ih =>
+    rintro (hJ | ⟨-, hJ⟩)
+    · obtain ⟨hIS, -⟩ := hJ
+      exact h m hIS
+    · exact ih hJ
+
+/-- **The pool's invariant at a window's start, re-based**: at a moment `b` with the pool closed and quiet (`CW`: no
+worker joined) and the threads from `T` on never stepping, the invariant at `b` is the re-based run's at `0`, where
+no worker has joined yet (`site_feet`'s `PS.P0` at the next window, from `pool_feet_at`'s exported `PoolAt`). -/
+theorem poolAt_after (hinv : PoolAt r p T b) (hcw : CW r p T b) (hnone : ∀ j m, T ≤ j → ¬ IS r j m) :
+    PoolAt (r.after b) p T 0 := by
+  have hz := joinedAny_zero_iff.mp hcw.2.2.2
+  refine poolInv_congr (fun j hj ↦ ⟨fun h ↦ False.elim h, fun h ↦ ?_⟩) hinv
+  rcases Nat.lt_or_ge j T with hjT | hjT
+  · exact absurd h (hz j hj hjT)
+  · exact absurd h (joinedH_never (fun m ↦ hnone j m hjT) b)
+
+/-- **Closed and quiet at a window's start, re-based** (`site_feet`'s `PS.cw` at the next window). -/
+theorem cw_after (hcw : CW r p T b) : CW (r.after b) p T 0 :=
+  ⟨hcw.1, hcw.2.1, hcw.2.2.1, joinedAny_zero_iff.mpr fun _ _ _ h ↦ False.elim h⟩
+
+/-- **Buffers well formed at a window's start, re-based** (`site_feet`'s `h0` at the next window): from the previous
+window's start `w`, at any later moment `b` (`bufsOk_run`). -/
+theorem h0_after {w : Nat} (h0 : BufsOk ((r.after w).s 0)) (hwb : w ≤ b) : BufsOk ((r.after b).s 0) := by
+  have h : BufsOk (r.s (w + (b - w))) := bufsOk_run (r.after w) h0 (b - w)
+  show BufsOk (r.s (b + 0))
+  rwa [show b + 0 = w + (b - w) by omega]
+
+/-- **The entry word at a window's start, re-based** (`site_feet`'s `PS.gs` at the next window): closed. -/
+theorem gs_after (hcw : CW r p T b) :
+    ¬ Closed (wordsAt ((r.after b).s 0).mem p).entry → (wordsAt ((r.after b).s 0).mem p).entry = 0 :=
+  fun h ↦ absurd hcw.2.2.1 h
+
+end
+
 end ProverAsm.Threads.Pool

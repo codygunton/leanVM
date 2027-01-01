@@ -1552,6 +1552,35 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, thirty-eighth part (worker `ThreadPool37`, branch `a-threads3`; the adapter, condition 3, the start at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm` and `Pool.WindowThm`; not `all`. No trusted
+change, no `sorry`.
+
+- **The one adapter** (`49696e0124`). `Pool/SiteForm.lean` now holds the site form (`SiteRow`, `PoolAtOpen`,
+  `SiteAtOpen`, `JobBytes`, moved from `WindowThm.lean`, names unchanged) and `Open.dispatchAt_of`: each kit's
+  `AtOpen.dispatchAtTo` body once, over the row, from `SiteRow.KitOk` (one `decide`: the opening's check, its finals
+  fixed, the pool in a callee-saved register, the wait's known registers among the finals, the wait's check, no own
+  slot, no slot holding the pool, `ret = call + 1`) and the two halves, at the row's view `SiteRow.view`. A kit with
+  own slots would need the adapter with slots (none of the two instances has one). `repl_window` uses it
+  (`replRow_kit`) and now lacks only `hS0`, `hT`, `hoff`, `A`, as `sums_window`.
+- **Condition 3** (`2eedc7a903`). `IdleW` (`BetweenRun.lean`, the bytes thread 0 may not write between two sites)
+  holds all of the pool's words: the counter and `exited` beside the generation and the entry word. Every proof
+  treats `IdleW` as a set, so no walk changed. The stretch therefore ends at the opening's tail `o₂ = o - 2`:
+  `Arrive` now has thread 0 where `o₂` stands, `Quiet r 0 (IdleW L) w s₀` and no opening since `w`; `TailTo`
+  (a per-site premise) relates `o₂` to the opening `o` by the tail's first two stores (`tailMem`). `openTail_of`
+  gives `OpenTail` (`PS.tail`, with its `exited` clause) from that and the tail's three stores.
+- **The start at `out`**: `pool_feet_at` also exports `PoolAt` up to each horizon and each worker's `WPos` there
+  (`site_feet` ignores them, `⟨hF, hFJb, -⟩`). `Carry.lean`: `poolAt_after`, `cw_after`, `gs_after`, `h0_after`
+  re-base `PoolAt`, `CW`, the entry word and `BufsOk` at `out` to the next window's moment `0` (`PS.P0`, `PS.cw`,
+  `PS.gs`, `h0`), with `joinedH_never`.
+
+**Next**, in ThreadPool36's order: the workers' part of `WinStart` at `out` (`hb0e`, `hPF0`, `hPS0`, `x0w`, the
+starts) from the exported `WPos` at `b` (the ThreadPool18 re-basing: `Walked0`, `ParkStart0`, `StartIn`);
+`site_feet` to export `PoolAt`/`WPos` at the window's end (its horizon is `· < b`, so `out` itself needs one more
+move); then the phase premises from the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause,
+`KeepMine` and atomicity.
+
 ## Step 2, thirty-seventh part (worker `ThreadPool36`, branch `a-threads3`; the cut's statement, step 1 only)
 
 The plan owner's cut: one window theorem; a site gives its `DispatchAt` and its claims. `Pool/WindowThm.lean` (copy:
