@@ -53,11 +53,11 @@ theorem joinedAny_zero_iff {J : Nat → Prop} {T : Nat} : joinedAny J T = 0 ↔ 
   exact ⟨fun h j h1 h2 hj ↦ h h2 ⟨h1, hj⟩, fun h j hj ⟨h1, hJ⟩ ↦ h j h1 hj hJ⟩
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A step of thread `i` leaves every other live thread alive and its buffer as it was.** -/
-theorem step_other {S S' : Sys MachineState DataMem Ent} {i j : Nat} (h : Step (arch lib Call Spawn) i S S')
+theorem step_other {S S' : Sys MachineState DataMem Ent G} {i j : Nat} (h : Step (arch lib Call Spawn) i S S')
     (hj : j ≠ i) (hl : S.thr j ≠ none) : S'.thr j ≠ none ∧ S'.buf j = S.buf j := by
   cases h with
   | exec => simp [Sys.set, hj, hl]
@@ -75,7 +75,7 @@ theorem step_other {S S' : Sys MachineState DataMem Ent} {i j : Nat} (h : Step (
     · simp [h, hj, hl]
 
 /-- **A step of thread `i` leaves it alive.** -/
-theorem step_self {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
+theorem step_self {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
     S'.thr i ≠ none := by
   cases h <;> simp [Sys.set]
 
@@ -92,7 +92,7 @@ theorem joinedAny_zero_next {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m
 open Classical in
 /-- **A flush, on the words**: the words and thread 0's entries on them as they were, or thread 0's first entry on
 the words lands. -/
-theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent} {j : Nat}
+theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent G} {j : Nat}
     (hc : BufC J T p S) (h : Flush (arch lib Call Spawn) j S S') :
     S'.thr = S.thr ∧
       ((wordEnts p (S'.buf 0) = wordEnts p (S.buf 0) ∧ (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry ∧
@@ -138,12 +138,13 @@ theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys Mac
 /-- **A move that is not a step of thread 0, while the pool is closed and quiet** and thread 0's entries on the words
 are stores of `0` to `exited`: thread 0 stays alive, no worker joins, the entry word stays; the words and thread 0's
 entries on them are as they were, or its first one lands. -/
-theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
     (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i)
     (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none) (hcl : Closed (wordsAt (r.s m).mem p).entry)
     (hq : joinedAny (fun j ↦ JoinedH r p j m) T = 0)
     (hex : ∀ e ∈ wordEnts p ((r.s m).buf 0), IsZ (exitedAt p) e) :
@@ -168,7 +169,7 @@ theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
   · have hw0 : r.who m ≠ 0 := fun h ↦ h0 ⟨h, h ▸ hst⟩
     obtain ⟨ht0, hb0⟩ := step_other hst (Ne.symm hw0) hlive
     rcases hwork (by omega) hst with hqt | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, -, -, -, -, hn⟩
-    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1))
       exact same ht0 hb0 he hx
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, -, -⟩ | ⟨-, hmem⟩⟩ :=
         join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
@@ -209,20 +210,20 @@ theorem cw_of_wait {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m : Nat} (
   ⟨hlive, h0, hcl, hinv.2.elim (fun hb ↦ site_quiet hb hw) (·.2)⟩
 
 section
-variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
   {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
   (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
   (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
   (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
-  (h0 : ¬ IS r 0 m)
-include hsys hsp hp hl201 hnw hmapE hinv hT hwork h0
+  (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m)
+include hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0
 
 /-- **Closed and quiet, kept by every move but thread 0's steps.** -/
 theorem cw_next (h : CW r p T m) : CW r p T (m + 1) := by
   obtain ⟨hlive, hw, hcl, hq⟩ := h
   obtain ⟨hl', hq', he, ⟨hw', -⟩ | ⟨_, _, h1, -, -⟩⟩ :=
-    others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq (by rw [hw]; nofun)
+    others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq (by rw [hw]; nofun)
   · exact ⟨hl', hw'.trans hw, by rw [he]; exact hcl, hq'⟩
   · rw [hw] at h1; cases h1
 
@@ -232,7 +233,7 @@ theorem win_next (h : Win r p T m) : Win r p T (m + 1) := by
   obtain ⟨hlive, ⟨e₁, hw, hz⟩ | ⟨hw, hx, hcl, hq⟩⟩ := h
   · obtain ⟨hcl, hq⟩ := hinv.1.quiet (by rw [hw]; nofun)
     obtain ⟨hl', hq', he, ⟨hw', -⟩ | ⟨e, B, h1, h2, hm⟩⟩ :=
-      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq
+      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq
         (by rw [hw]; exact fun e he ↦ (List.mem_singleton.1 he) ▸ hz)
     · exact ⟨hl', .inl ⟨e₁, hw'.trans hw, hz⟩⟩
     · rw [hw, List.cons.injEq] at h1
@@ -241,7 +242,7 @@ theorem win_next (h : Win r p T m) : Win r p T (m + 1) := by
       show wordOf _ _ 8 = 0
       rw [hm]; exact apply_zero hz _
   · obtain ⟨hl', hq', he, ⟨hw', hx'⟩ | ⟨_, _, h1, -, -⟩⟩ :=
-      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq (by rw [hw]; nofun)
+      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq (by rw [hw]; nofun)
     · exact ⟨hl', .inr ⟨hw'.trans hw, hx'.trans hx, by rw [he]; exact hcl, hq'⟩⟩
     · rw [hw] at h1; cases h1
 

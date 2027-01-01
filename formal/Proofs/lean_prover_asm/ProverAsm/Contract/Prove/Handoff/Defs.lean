@@ -230,7 +230,7 @@ def PacketAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVe
     σ.tls 0 = tb ∧ sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ T < 2 ^ 64 ∧
     PoolReady σ T pool wp cell sc m.dmem ∧ (2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem) ∧
     PoolPlacementAt σ T pool wp cell sc m.dmem ∧
-    FragmentFrame σ pool wp cell T sc S 2888 [] m ∧
+    FragmentFrame σ pool wp cell T sc S 2888 [] m [] ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     FileAt proveImage m.dmem ∧ LoaderAt proveImage tlsOff m ∧ ImageOff σ tb m ∧ HoleUnmapped m.dmem ∧
     GPowTablesAt σ m.dmem ∧ PowersKept σ entry.dmem m.dmem ∧

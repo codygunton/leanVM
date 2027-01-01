@@ -106,7 +106,7 @@ theorem drop_heap (hm : (m1.dmem.get? q).isSome) (ho : OffHeap σ' q) :
   · exact h2 ⟨b, hl, hx⟩
 
 omit Z in
-theorem drop_frameLend : FragmentFrame (lend σ' bs) pool wp cell T sc S 2888 [] m1 :=
+theorem drop_frameLend : FragmentFrame (lend σ' bs) pool wp cell T sc S 2888 [] m1 [] :=
   frame_lend E.state.frame E.state.rt.2.2.1 t.lend
 
 /-- A word of the frame. -/
@@ -172,7 +172,7 @@ theorem drop_state (hi : rt.Inv σd m2.dmem) (hdf : m2.df = false) :
   have hit := H.itOk
   have hitb : ∀ q, InRange (itR sc).1 (itR sc).2 q → ¬ InRegions bs q := fun q hq ⟨b, hb, hx⟩ ↦
     (hit.2 q hq).2 b (t.lend.live b hb) hx
-  have hF : FragmentFrame σd pool wp cell T sc S 2888 [] m2 := by
+  have hF : FragmentFrame σd pool wp cell T sc S 2888 [] m2 [] := by
     have hs : ∀ q, InRegions bs q → ¬ scratchRet m1 S q := fun q ⟨b, hb, hq⟩ ↦
       Fragment.not_scratchRet_of_offStack H.rt.1 (t.regions.1 b (List.mem_cons_of_mem _ hb)).1 hq
     exact Z.frame (rtPre_lend H.rt t.lend hs) H.eight no_slots.1 (poolReady_lend H.ready hla t.lend)

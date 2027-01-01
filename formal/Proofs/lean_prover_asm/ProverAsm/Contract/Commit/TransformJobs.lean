@@ -326,6 +326,7 @@ def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     0 < msgRows ∧ msgRows ∣ held ∧ Mapped m.dmem w (8 * (held * numNtts)) ∧ NoWrap w (8 * (held * numNtts)) ∧
     (reg m .rdx ≠ 0 → KsAt m.dmem (reg m .rdx) msgW ∧ msgW.length = msgRows * numNtts) ∧
     VtablesAt m.dmem [(replicateVtableLabel, (transformVtables.lookup replicateVtableLabel).getD "")] ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc rs m
+    -- ro = []: the regions are the window and the message, which the call writes or reads, no read-only data
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc rs m []
 
 end ProverAsm.Contract.Commit.TransformJobs

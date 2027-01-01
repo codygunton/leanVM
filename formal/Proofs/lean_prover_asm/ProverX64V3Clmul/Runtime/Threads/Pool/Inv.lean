@@ -23,11 +23,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 open ProverAsm.Threads.DrainWalk (wordOf_tr in_lt)
 
 /-- **The pool is settled**: the balance of joins holds, or the entry word is closed and no worker is joined. -/
-def Settled (J : Nat → Prop) (T : Nat) (p : BitVec 64) {B : Type} (S : Sys MachineState DataMem B) : Prop :=
+def Settled (J : Nat → Prop) (T : Nat) (p : BitVec 64) {B G : Type} (S : Sys MachineState DataMem B G) : Prop :=
   Balance J T p S ∨ (Closed (wordsAt S.mem p).entry ∧ joinedAny J T = 0)
 
 section
-variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64} {B : Type} {S S' : Sys MachineState DataMem B} {i : Nat}
+variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64} {B G : Type} {S S' : Sys MachineState DataMem B G} {i : Nat}
 
 open Classical in
 theorem not_joined_of_zero (h : joinedAny J T = 0) (hi : 1 ≤ i) (hT : i < T) : ¬ J i :=
@@ -71,11 +71,11 @@ theorem apply_get (m : DataMem) (e : Ent) (q : BitVec 64) (h : ∀ x ∈ e.bytes
     simp [h x List.mem_cons_self]
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A flush lands one entry of the thread's buffer, or none.** -/
-theorem flush_mem {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (arch lib Call Spawn) j S S') :
+theorem flush_mem {S S' : Sys MachineState DataMem Ent G} {j : Nat} (h : Flush (arch lib Call Spawn) j S S') :
     S'.mem = S.mem ∨ ∃ g ∈ S.buf j, ∃ e ∈ g, S'.mem = Ent.apply S.mem e := by
   cases h with
   | head _ =>
@@ -91,7 +91,7 @@ theorem flush_mem {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (ar
 def WordByte (p q : BitVec 64) : Prop := InRange (entryAt p) 8 q ∨ InRange (exitedAt p) 8 q
 
 /-- **A flush of entries off a word leaves the word as it was.** -/
-theorem flush_word {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (arch lib Call Spawn) j S S')
+theorem flush_word {S S' : Sys MachineState DataMem Ent G} {j : Nat} (h : Flush (arch lib Call Spawn) j S S')
     {a : BitVec 64} (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ InRange a 8 x.1) :
     wordOf S'.mem a 8 = wordOf S.mem a 8 := by
   rcases flush_mem h with hm | ⟨g, hg, e, he, hm⟩
@@ -100,7 +100,7 @@ theorem flush_word {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (a
     exact wordOf_tr fun n hn ↦ apply_get _ _ _ fun x hx hxq ↦ hav g hg e he x hx (hxq ▸ in_lt hn (by decide))
 
 /-- **A flush of entries that hold neither word keeps the pool settled.** -/
-theorem settled_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
+theorem settled_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent G}
     {j : Nat} (hs : Settled J T p S) (h : Flush (arch lib Call Spawn) j S S')
     (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ WordByte p x.1) : Settled J T p S' :=
   settled_same hs (fun _ _ ↦ Iff.rfl) (flush_word h fun g hg e he x hx h' ↦ hav g hg e he x hx (.inl h'))
@@ -111,7 +111,7 @@ theorem settled_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys M
 /-- **While the entry word is closed and no worker is joined**, a flush off the entry word (the opening's store of
 `0` to `exited`, or to the job's words and the counter) keeps it so. -/
 theorem settled_flush_closed {J : Nat → Prop} {T : Nat} {p : BitVec 64}
-    {S S' : Sys MachineState DataMem Ent} {j : Nat}
+    {S S' : Sys MachineState DataMem Ent G} {j : Nat}
     (hc : Closed (wordsAt S.mem p).entry ∧ joinedAny J T = 0) (h : Flush (arch lib Call Spawn) j S S')
     (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ InRange (entryAt p) 8 x.1) : Settled J T p S' :=
   .inr ⟨by show closedBit ≤ wordOf S'.mem (entryAt p) 8; rw [flush_word h hav]; exact hc.1, hc.2⟩
@@ -119,8 +119,8 @@ theorem settled_flush_closed {J : Nat → Prop} {T : Nat} {p : BitVec 64}
 omit [Host] in
 /-- **The opening's store of `0` to the entry word, landed after its store of `0` to `exited`**: both words `0`, no
 worker joined, so the balance holds. -/
-theorem settled_zero {J : Nat → Prop} {T : Nat} {p : BitVec 64} {B : Type}
-    {S : Sys MachineState DataMem B} (he : (wordsAt S.mem p).entry = 0) (hx : (wordsAt S.mem p).exited = 0)
+theorem settled_zero {J : Nat → Prop} {T : Nat} {p : BitVec 64} {B G : Type}
+    {S : Sys MachineState DataMem B G} (he : (wordsAt S.mem p).entry = 0) (hx : (wordsAt S.mem p).exited = 0)
     (h0 : joinedAny J T = 0) : Settled J T p S :=
   .inl (by simp [Balance, joins, he, hx, h0])
 
@@ -128,13 +128,13 @@ theorem settled_zero {J : Nat → Prop} {T : Nat} {p : BitVec 64} {B : Type}
 
 /-- **A plain step** (at no draining instruction, no place of the library, not the `syscall`) leaves memory and the
 other threads as they were: its entries join its buffer. -/
-theorem plain_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent}
+theorem plain_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent G}
     {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
     (hns : t.st.pc ≠ Kraken.label! "syscall") (hnd : ¬ FlushAt Host.exe t.st)
     (h : Step (arch lib Call Spawn) i S S') :
     S'.mem = S.mem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } := by
   cases h with
-  | @exec _ l _ ht' _ _ _ _ _ _ _ =>
+  | @exec _ _ l _ ht' _ _ _ _ _ _ _ =>
     rw [ht] at ht'; cases ht'
     exact ⟨by simp only [Sys.set]; rw [Lift.landed_nolib hl]; rfl, fun j hj ↦ by simp [Sys.set, hj], l,
       by simp only [Sys.set, ite_true]⟩
@@ -145,7 +145,7 @@ theorem plain_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
 end
 

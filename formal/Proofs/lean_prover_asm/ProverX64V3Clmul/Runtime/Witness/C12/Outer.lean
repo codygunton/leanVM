@@ -26,7 +26,7 @@ For each target, one host on which its premises hold at once:
 namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.Spawn
-open ProverAsm.Contract.Prove.EntryImage (ProveLibrary)
+open ProverAsm.Contract.Prove.EntryImage (ProveLibrary ProveLibraryDf)
 
 attribute [local instance high] instLabelsOfHost
 
@@ -63,11 +63,11 @@ theorem zeroedWrapperRequestAt_outer : ∃ kw kr, Placed ProverX64V3Clmul.Keccak
   rw [hlo]
   exact ColdFill.dX_mapped (by omega)
 
-/-- **C12.05: all premises of `claimedStackBudgetAt` hold together**, on the host of the joint examples: `Sw` is the least that `ProveLibrary` takes for a library of `64` bytes, and a thread's stack has std's default size, `2 MiB`, with a guard page, `8192` bytes of
+/-- **C12.05: all premises of `claimedStackBudgetAt` hold together**, on the host of the joint examples: `Sw` is the least that `ProveLibraryDf` takes for a library of `64` bytes, and a thread's stack has std's default size, `2 MiB`, with a guard page, `8192` bytes of
 thread-local storage, `4096` for the descriptor, `64` for the alignment, and a trampoline of `4096` bytes. These five numbers are examples, not measurements. -/
-theorem claimedStackBudgetAt_example : ProveLibrary (wrt 64) 0x20000 51952 0 EntryProve.tbP WarmProve.cellW (PlaceCells.startOf cellsAt scratchDtpoffLabel) ∧
+theorem claimedStackBudgetAt_example : ProveLibraryDf (wrt 64) 0x20000 51952 0 EntryProve.tbP WarmProve.cellW (PlaceCells.startOf cellsAt scratchDtpoffLabel) ∧
     51952 + 80 + 384 + 4096 + 8 + 4096 + 8192 + 4096 + 64 ≤ 2097152 :=
-  ⟨⟨stand_contracts (Nat.le_refl _) _, dfKeptS, by decide, by decide, by decide, by decide⟩, by decide⟩
+  ⟨ProveLibrary.toDf ⟨stand_contracts (Nat.le_refl _) _, dfKeptS, by decide, by decide, by decide, by decide⟩, by decide⟩
 
 end Stand
 

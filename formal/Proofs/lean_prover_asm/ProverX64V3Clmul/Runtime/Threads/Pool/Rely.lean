@@ -11,8 +11,9 @@ view stays when the mover's step keeps `q` on its own view and the entries in th
 
 - `foldl_apply_agree`: memories that agree at `q` agree there under the same entries;
 - `keep_other`: a move that is not thread `i`'s step keeps a set `K` on its view, given that a step of another thread
-  keeps `K` on that thread's view, that another thread's buffer names no byte of `K` when it flushes, and that a
-  flush of `i`'s own keeps `K` (a premise: a streaming entry may pass an older one on the same byte, `Ent.Pass`);
+  keeps `K` on that thread's view and `K` holds no byte the library keeps in it (a library call lands those at
+  once), that another thread's buffer names no byte of `K` when it flushes, and that a flush of `i`'s own keeps `K`
+  (a premise: a streaming entry may pass an older one on the same byte, `Ent.Pass`);
 - `BufIn`, `bufIn_next`: the buffer clause, what a thread's buffer names, kept by every move given what its own
   steps add (`QuietAt`'s second half);
 - `bufIn_foot`: for a thread in `drain` (`drain_safe_foot`'s `FootOn`), its buffer names only what it named at the
@@ -42,12 +43,12 @@ theorem foldl_apply_agree {q : BitVec 64} (es : List Ent) {m m' : DataMem} (h : 
   exact foldl_put_agree _ h
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)}
 
 omit [Host] in
-theorem view_eq [Host] (S : Sys MachineState DataMem Ent) (i : Nat) :
+theorem view_eq [Host] (S : Sys MachineState DataMem Ent G) (i : Nat) :
     S.view (arch lib Call Spawn) i = ((S.buf i).flatten).foldl Ent.apply S.mem := rfl
 
 /-! ## Another thread's move -/
@@ -59,6 +60,7 @@ theorem keep_other {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some
     (hn : ¬ IS r i m) {K : BitVec 64 → Prop}
     (hstep : r.who m ≠ i → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) →
       Lift.Keeps K ((r.s m).view (arch lib Call Spawn) (r.who m)) ((r.s (m + 1)).view (arch lib Call Spawn) (r.who m)))
+    (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.own (r.s (m + 1)).lib q)
     (hflush : r.who m ≠ i → ∀ e ∈ ((r.s m).buf (r.who m)).flatten, ∀ y ∈ e.bytes, ¬ K y.1)
     (hself : r.who m = i → Flush (arch lib Call Spawn) i (r.s m) (r.s (m + 1)) →
       Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
@@ -69,7 +71,8 @@ theorem keep_other {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some
     have hbi := (Lift.others_keep hs hw hi hr).2
     have hkq := hstep hw hs q hq
     rcases (step_bufs hs).2 with hmem | ⟨h0, h1⟩
-    · rw [view_eq, view_eq, hbi, hmem]
+    · rw [view_eq, view_eq, hbi]
+      exact foldl_apply_agree _ (hmem q (hlib hw q hq))
     · rw [view_eq, view_eq, h0, h1] at hkq
       simp only [List.flatten_nil, List.foldl_nil] at hkq
       rw [view_eq, view_eq, hbi]

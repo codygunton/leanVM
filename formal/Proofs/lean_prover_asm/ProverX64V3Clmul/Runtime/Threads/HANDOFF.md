@@ -1,6 +1,7 @@
 # Threads: where it stands (handoff)
 
-The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover-fv/drafts/live/THREADS.md`, outside the repository. Option A, store buffers in the model, is chosen; `THREADS-TSO.md` gives the reasons. The review is `THREADS-review.md`; its M1 to M5, R1 and P3 are fixed, and R2 is kept permissive by the coordinator's rule.
+The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads merged and ported to the library state;
+`a-threads` stays as history). The design page is `docs/ai/prover-fv/drafts/live/THREADS.md`, outside the repository. Option A, store buffers in the model, is chosen; `THREADS-TSO.md` gives the reasons. The review is `THREADS-review.md`; its M1 to M5, R1 and P3 are fixed, and R2 is kept permissive by the coordinator's rule.
 
 ## Done, all built
 
@@ -107,7 +108,53 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
 - **What `drain` writes** (`a11063ff67`, `Drain/Run.lean`, `Drain/Counter.lean`, `Atom.lean`, `Site/Generic.lean`; Main gave this worker those files for the change): `Hyp.claim` keeps every byte outside the claim's `Wc v w` (`StepA tb (F ∨ ¬ Wc v w)`, `site_claim` gives it); the counter's loads write nothing (`ctr_nowr`, from `tCtrRo`); the segment lemmas (`load_at` … `to_next`, `xstep`) take the set they keep explicitly; `Lift.step_upto` says the step taken is the thread's first since `m`. `drain_safe_foot` (`SafeFoot`): as `drain_safe`, and the thread's steps write only `WrAt`: its frame, the counter at its own `lock xadd`s (`XaddAt` at that step), the bytes `Wc v w` of the claims it made before (`FootOn`). `drain_safe` is its corollary, statement unchanged.
 - **Pieces of the joint induction** (`62dfa0b8a4`, `Pool/Rely.lean`): `keep_other` (a move that is not thread `i`'s step keeps a set `K` on its view: the mover's step keeps `K` on its own view, the mover's buffer names no byte of `K` when it flushes, and `i`'s own flush keeps `K`), `BufIn` / `bufIn_next` (the buffer clause along a run), `bufIn_foot` (in `drain`, a thread's buffer names only what it named at the entry or `WrAt` of a step since).
 
+- **The library-memory merge** (a-thstart `62fa3e4f77`, held for Cody's review of its trusted part): a step changes memory only on the bytes the library keeps in the thread's view (`step_bufs`), so a quiet step leaves the words only when they are no library bytes: `WordsOff r p i` (`Pool/Run.lean`, OPEN internal premise like `JoinsBounded`: the pool is the program's memory, from the site's layout) is threaded through `joinedH_stays`, `poolInv_worker`, `worker_keepOn`, `worker_step`, `poolInv_run_workers` (all workers), `WorkerHyp.lw`, `others_move` and the windows; `repl_worker_drain` takes `hlw` and `hlm` (the job, its stack and the counter hold no library byte at the entry, `relyR`'s new conjunct); `keep_other` takes `hlib` (the kept bytes are no library bytes on the mover's view).
+
+## Step 2, seventh part (worker `ThreadPool6`; each module built alone, then all of `Runtime/Threads` together, not `all`)
+
+**Done:**
+- **The library's streaming stores** (Main's decision (a); `059c362427`, landed as main `24fa7a4ee316`):
+  `Design/Fence.lean` (imports only `Bridge…Runtime.Machine`): `InstrAt`, `NtStore`, `SFence`, `MFence`, `Locked`,
+  `FlushAt` moved there, `FenceAt`, and `NtFenced exe tr` (every streaming store of a call's run is followed by a
+  fence before its return), the form lane B's glibc theorems conclude. `LibCalls.fenced`; `MemCalls` asks it of the
+  memory functions (OBLIGATION, lane B), `OthersFenced` of the others (the scan). A fenced call's streaming entries
+  are `⟨[(a, v)], true, true⟩`; `Ent.Pass` lets nothing pass a `fence` entry, which still passes older entries
+  (`fenced_passes`, `fenced_holds`). RESIDUAL, agreed by Main as a proof obligation on the claims: a fenced call's
+  streaming entry may still pass an OLDER own plain entry on the same byte (a claim's plain store, then `memcpy` to
+  the same byte), which changes the own view; that is `site_keeps`' `hself`.
+- **What `drain` reads** (`0a38a36799`): `AtomAt`/`StepA` take a read set `Rd` (`Reads` only within it);
+  `Lift.step_upto`/`run_upto` collect `ReadOn`; `one_ctr` names the counter's bytes (`OneSpan`); `DRd` (`Kd` and the
+  counter) for `drain`'s own steps; `Hyp` gains `Rdc` (the claims' read set; `siteRd` at a site: `R`, the claim's
+  bytes, the stack); `drain_safe_rd` concludes `SafeRd` (`SafeFoot` and `RdOn`: reads within `RdAt`);
+  `drain_safe_foot` is its corollary, statement unchanged; `site_drain_rd`.
+- **The joint rely** (`da37728712`, `Pool/Joint.lean`, `Pool/JointSite.lean`): `FootAt` (writes, reads, buffer at a
+  move), `keep_feet`, `noRead_feet`, `foot_in_drain`, the induction over time `joint` / `feet_all` (a thread's
+  footprint at `m` needs its rely only before `m`; the mover's own flush at `m` is `hB`'s own case). At a site:
+  `DispLay` (each thread's stack apart from every other's `KR`, the counter and the claim bytes apart from every
+  `KR`, claims on disjoint task ranges apart), `KC` (`KR` and the bytes of the claims made before), `CtrUp`,
+  `xadd_disjoint`, `wrAt_apart`, `rdAt_apart`, `site_keeps` (`KC` kept at every move of every thread in `drain`,
+  every thread within its footprint), `site_noRead` (`hnr`), `relyR_of_keeps` / `relyC_of_keeps` (`hsite`, `hoth`,
+  `hkeepC` from `KC` kept and `RelyRest`).
+
 **Left, in order:**
+1. **Instantiate `site_keeps` at `replicate`'s site** and feed `repl_worker_drain`: `In j m` = worker `j` in
+   `drain` (`WPos`'s "in `drain` since `n`", or thread 0 in its own `drain`); `hA` from `site_drain_rd` +
+   `foot_in_drain` with `KeepOn` from `relyR_of_keeps` (needs `RelyRest` along the window); the premises still open:
+   `DispLay` from the replicate layout (`taskRegions`' disjointness gives `wTasks`); `CtrUp` (the counter written
+   only by `lock xadd`s, which drain, and bounded: `hroom`); `RelyRest` (mapping kept: no write unmaps; `Lm`: the
+   library keeps no job/stack/counter byte); `hB0` (a worker's buffer at `drain`'s entry: its loop frame only);
+   `hC`/`hCo`/`hCr`: thread 0's site code between bump and close and the workers' loop places (`wseg`: loop frame
+   only; parking and start: item 4), their write and read sets apart from every `KC`/`siteW`; `hself` (the claims'
+   own-flush obligation above). Plan for ThreadStart2's StartCalls (decision (c), pending): a late starter's
+   library calls may write unmapped bytes and `free` writes the start block, so its `Wo` must be apart from `KC`
+   and `Keep`'s `F` must exclude unmapped bytes and the start blocks.
+2. **`WordsOff`** (open, internal): needs the pool's words never library bytes on any view: the pool block stays
+   allocated (no `free` of it, so `Gives`/`mem_frame` keep it out of `Call.mem`), not derivable from the layout alone.
+3. **`JoinsBounded`**, as below.
+4. **The parking path 69-188 and the start 0-54**, discharging `WorkerHyp.off`/`.stop`, with write and read sets
+   for item 1's `hC`.
+
+**Left from the sixth part (kept for its detail):**
 1. **The rely among the dispatch's threads**, at `replicate`'s site: `repl_worker_drain`'s `hsite`, `hoth`, `hkeepC`, `hnr`. The induction over time (as `PoolAt`'s): at each moment every dispatch thread in `drain` has `SafeFoot` up to it, so (`keep_other`, `bufIn_foot`) a move changes a thread's view only at bytes of the mover's `WrAt`. What is still needed:
    - a dispatch layout across threads: each thread's frame and stack (`Own`) apart from every other thread's `KR` and claim bytes; the task regions of disjoint task ranges apart (a `Shape` field: `W (clOf v w _)` and `W (clOf v' w' _)` apart when `[v, w)` and `[v', w')` are, for `replicate` from `taskRegions`); then `WrAt` of `j` is apart from `KR` of `i` and, by `XaddAt.apart`, from `i`'s claim's bytes;
    - the counter: `WrAt` names it at a thread's own `lock xadd` only (a draining step, so no entry), there it rises (no wrap: `hroom` and the tiling bound it); `relyR`'s `ctr` clause from that;
@@ -117,6 +164,48 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
    - workers outside `drain` (the loop: `wseg` within `RW`, writing only the loop frame; the parking path and the start: item 4) and thread 0 outside its `drain` (the site's code: the job's words, its stack, the bump, the close, the spin) as movers: their write sets, apart from every `KR`.
 2. **`JoinsBounded`** (OPEN, internal). The argument, per window (the entry word's `0` landed .. the close), per worker: each successful join is on a generation value `g` in R12 read before it; after it (`movq %r12, %r13` at 205, or 190 after a failed one) the worker joins again only on a value it read that differs from R13, and the generation only grows, so the values of its joins strictly increase; every join after the first in the window is on a value read in the window, `G` or `G + 1` (one bump per opening), so at most three joins per worker per window, and the entry word, which counts the window's joins (only joins change it while open), is at most `3 (T - 1)`. Needed: R12/R13 at the leaves of the walks (`Pool/Segs.lean`'s leaves give them symbolically), across `drain` (callee-saved, `EndedT`), and across the parking path (an extension of `WorkerHyp.off`: back at 66 with R13 restored from `64(%rsp)`, at 195 with R12 ≠ R13); the site's premise that only thread 0 bumps the generation, once per opening, after the entry word's `0` lands (the `lock incq` drains the buffer); and that thread 0 changes the entry word only by its close while it is open.
 3. **The parking path 69-188 and the start 0-54 walked**, discharging `WorkerHyp.off`, with the write sets item 1 needs.
+
+## Step 2, eighth part (worker `ThreadPool7`; all of `Runtime/Threads` built together, not `all`)
+
+**Done:**
+- **Same-byte order** (main `625dabe6a2`, trusted, approved): `Ent.Pass` only between entries with no common byte
+  (a core's own stores to one byte land in program order, streaming or not; Ex86 for Intel, APM vol. 2 for AMD).
+- **`hself` is gone** (`Pool/Self.lean`): a thread's own flush leaves its whole view (`flush_self`, `self_keeps`),
+  from `GroupOk` (one value per byte in each group: a library call's entries name distinct bytes, an instruction's
+  carry the memory it ended with; `moves_groupOk`) kept along the run (`bufsOk_run`) from the start (`bufsOk_nil`:
+  empty buffers). `keep_feet`, `site_keeps` take `BufsOk (r.s 0)`.
+- **The dispatch together** (`Pool/JointSite.lean`, `Pool/Dispatch.lean`): `site_keeps` gives each thread its rely
+  over its keep window (`Kp`: from its entry to the window's end, past its `drain`), the rely now `KC` kept and
+  `NoRd` (no other thread reads what its claims may write, `SW`), so `drain`'s `hnr` comes from the induction too;
+  `hCr` asks threads out of `drain` to read apart from `SW`. `SiteEntry`, `entry_rd` (`site_drain_rd` from `KC`,
+  `NoRd`, `RelyRest`), `rd_foot` (a thread not yet `Ended` is within its footprint), `site_dispatch`: every thread
+  of a dispatch `SafeRd` up to every `M` of the window, every thread within its footprint at every move. `hA` is
+  discharged.
+- **The port to the library state** (Main's decision): a-thstart's rewrite (`Sys.lib`, `LibCalls G`, `Lg`) with
+  a-threads' read sets (`AtomAt`/`StepA`'s `Rd`). `atom_step` gets `Atomic`'s clause (b) on the library's own bytes
+  from `StepAt`'s library branch. The sites' `relyR`/`relyC` lost their library conjunct; `siteLg` (the library owns
+  no byte of the job or the thread's stack) is the sites' `Lg`, and `hg` (every library state of the run in it) a
+  premise; the loop's steps take `Lg := True`. `WordsOff`: the words owned by no library state of the run.
+
+**Left, in order** (all internal premises, none in an end statement):
+1. At `replicate`'s site, instantiate `site_dispatch` (`repl_shape`, `repl_run` per thread) and feed
+   `repl_worker_drain`; the premises still open there:
+   - `CtrUp` (counter not falling, no wrap). Plan: `XaddAt` gains `drained` (the buffer is empty after the
+     `lock xadd`, a draining step; from `xadd_mem`/`step_drains`), so no buffer ever names the counter (`BufIn`
+     refined as `bufIn_foot`); movers write it only at their own `lock xadd` (`WrAt`) or not at all (`Wo` apart);
+     the room needs a bound on the counter: each thread takes at most one batch (≤ 4096) past `job.tasks` in its
+     `drain` (after a `lock xadd` with `v ≥ tasks` `drain` ends; state it in `FootOn`'s counter clause), and a new
+     layout premise `job.tasks + T * 4096 < 2^64`.
+   - `RelyRest` (counter mapped and not falling on the view; `J` and the stack staying mapped): the counter part is
+     `CtrUp` on the view (no buffer names it); the mapping part needs that no entry unmaps a byte of `J` or a stack
+     (the claims' writes keep `J` mapped; an entry's `none` only from a library call on its own bytes).
+   - `hB0` (a worker's buffer at `drain`'s entry: its loop frame only): `WPos.into`'s steps with `F := ¬ wframe`
+     (`wseg` allows it) after the join emptied the buffer; thread 0's is empty after its close; then `DispLay`
+     gains the loop frames apart from every `KC`.
+   - `hC`, `hCo`, `hCr`, `hlib`: items 2 and 5 of the seventh part; `hlib` is now `KC` owned by no library state
+     (`siteLg`-like, from `hg`).
+2. `WordsOff` from the pool's block never owned by the library (static `OnceLock<Pool>`, never dropped).
+3. `JoinsBounded`, 4. the walks 0-54 and 69-188 (`WorkerHyp.off`/`.stop`): as in the seventh part.
 
 ## Next, in the coordinator's order
 
