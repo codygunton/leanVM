@@ -27,7 +27,7 @@ theorem errnoFrom_unique (stuck : ∀ d Q, ¬ step1 Host.exe ⟨d, retOf m⟩ Q)
   refine Classical.byContradiction fun hne ↦ ?_
   have all := eventually_iff_traces.mp h
   have all' := eventually_iff_traces.mp h'
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m, Kraken.label! "__errno_location"⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ h.elim) ⟨m, Kraken.label! "__errno_location"⟩
   obtain ⟨i, hi, ei⟩ := all t ht h0
   obtain ⟨j, hj, ej⟩ := all' t ht h0
   have stay : ∀ {n : Nat}, (t n).pc = retOf m → ∀ l, n ≤ l → t l = t n := fun {n} hp ↦ Trace.stays ht (by

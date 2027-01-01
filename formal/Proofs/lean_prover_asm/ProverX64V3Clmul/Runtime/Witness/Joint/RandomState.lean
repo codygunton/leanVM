@@ -67,7 +67,7 @@ attribute [local instance high] instLabelsOfHost
 
 /-- **Each step of the host keeps the direction flag.** -/
 theorem dfKeptS : DfKept :=
-  dfKept_of_noDf hostS (show (placeProg codesS callLabels ++ libS).all noDf = true from place_noDf codesS_noDf libS_noDf)
+  dfKept_of_noDf hostS (fun _ h ↦ h) (show (placeProg codesS callLabels ++ libS).all noDf = true from place_noDf codesS_noDf libS_noDf)
 
 /-- **`RandomState::new` and its callees are placed on the host.** -/
 theorem randomPlacedS : RandomPlaced where

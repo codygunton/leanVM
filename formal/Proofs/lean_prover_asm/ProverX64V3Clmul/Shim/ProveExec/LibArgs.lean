@@ -428,8 +428,8 @@ theorem page_run {S n : Nat} {rt : Runtime} {σ : RtState} (hp : NativeRustcX64.
     (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
   have hoff1 : ∀ q, InRange (reg s.data .rdi) n q → ¬ scratchRet s.data (S + 8) q := fun q hq hx =>
     hoff q (by rwa [hdi] at hq) (by unfold scratchRet at hx ⊢; rwa [hr] at hx)
-  refine .step _ _ (page_free (S := S) (n := n) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr]; exact h16) (h12'.trans h12) (by rw [hdi]; exact hl)
-    (by rw [hdi, hd]; exact hm) (by rw [hdi]; exact hpn) hoff1 hspec) fun c ⟨e, ed, hpre, h⟩ => ?_
+  refine NativeRustcX64.Eventually.bind (.one (page_free (S := S) (n := n) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr]; exact h16) (h12'.trans h12) (by rw [hdi]; exact hl)
+    (by rw [hdi, hd]; exact hm) (by rw [hdi]; exact hpn) hoff1 hspec)) fun c ⟨e, ed, hpre, h⟩ => ?_
   exact h.mono fun s' ⟨h1, h2, h3, h4⟩ => ⟨h1, h2.trans hr, h3, c, e.pc, ed.trans hdi, hpre, h4⟩
 
 end

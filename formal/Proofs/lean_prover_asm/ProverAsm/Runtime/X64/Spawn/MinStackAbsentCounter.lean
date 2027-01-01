@@ -37,7 +37,7 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
 
 theorem step_empty (s : MachineState) (p : MachineState → Prop)
     (hb : s.data.fsBase = (@Host.tp emptyHost)) (h : @NativeRustcX64.step1 emptyHost (@Host.exe emptyHost) s p) : p s := by
-  replace h := h hb
+  replace h := (h hb).elim (fun h ↦ h.1.elim) (·.2)
   have hw : ∀ a, Kraken.Executable.withAddresses (⟨a, []⟩ : Executable) = [] := by
     intro a; simp [Kraken.Executable.withAddresses]
   have hd : (@Host.exe emptyHost).directivesAtAddress s.pc = [] := by

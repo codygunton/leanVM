@@ -68,7 +68,7 @@ private theorem jump_step [Host] {l l' : Label} {k : Nat} (hp : Placed (jumpFn l
   have h1 : Host.addrOf (k + 1) = Kraken.label! l := (ProverAsm.Runtime.addrOf_label (hp.1.getElem?_of (i := 0) rfl rfl)).trans (hp.label (j := 0) rfl).symm
   rw [← h1]
   have ht : ∀ a b : Int64, a + (b - a) = b := fun a b ↦ by rw [Int64.add_comm, Int64.sub_add_cancel]
-  refine LibcWitness.stepAny (step1In_at (hp.1.getElem?_of (i := 1) rfl rfl) ?_)
+  refine fun _ ↦ .inr ⟨instr_off (hp.1.getElem?_of (i := 1) rfl rfl), LibcWitness.allIn_all (step1In_at (hp.1.getElem?_of (i := 1) rfl rfl) ?_)⟩
   simp only [jmpI, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, ConstExpr.interp!, AllIn, Int64.ofBitVec_toBitVec, ht]
 
 /-- **`memcpy` can meet its contract and pass the label of another function** (see the module's docstring). -/
@@ -86,7 +86,7 @@ public theorem memcpySpec_passes {rt : Runtime} : ∃ H : Host, (∀ S, @MemcpyS
     rintro _ rfl
     refine .step _ _ (s2 m) ?_
     rintro _ rfl
-    exact memmove_spec hk (dfKept_of_all pass_all) m ⟨⟨hs, p2, p3, p4, p5, p7⟩, hd⟩
+    exact memmove_spec hk (dfKept_of_all (fun _ h ↦ h) pass_all) m ⟨⟨hs, p2, p3, p4, p5, p7⟩, hd⟩
   · rcases ht 0 with ⟨-, h⟩ | ⟨h, -⟩
     · have h1 := h (· = ⟨Witness.m0, Kraken.label! passed⟩) (by rw [h0]; exact s1 _)
       exact congrArg (·.pc) h1

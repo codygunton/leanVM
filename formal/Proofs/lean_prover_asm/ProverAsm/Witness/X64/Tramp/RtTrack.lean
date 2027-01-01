@@ -292,7 +292,7 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → σ0.own q ∨ Unm m0 q := fun _ h ↦ h.elim
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
-  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell (by rw [hl.1, hlive]) hborn⟩
+  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell (by rw [hl.1, hlive]) hborn, hl.2⟩
   · refine .inr ⟨hne, hh, (hz hne).1, (hz hne).2, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell
       (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb

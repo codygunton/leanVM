@@ -152,9 +152,8 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {sp : BitVec 64}
   {m0 : MachineData} {k : Nat}
 
-omit [Host] in
 /-- **A word of `v`**: its 8 bytes the function's own, not wrapping. -/
-theorem vword_mine [Host] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem vword_mine (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     NoWrap (off (reg m0 .rdi) (8 * j)) 8 ∧
       ∀ i < 8, Mine σ S m0 (l ++ r).length (off (reg m0 .rdi) (8 * j) + BitVec.ofNat 64 i) := by
   have hnw := (pre_parts hpre).2.1.1
@@ -164,9 +163,8 @@ theorem vword_mine [Host] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (h
   · rw [off, addr_add]
     exact mine_pre hpre (x := (reg m0 .rdi, 8 * (l ++ r).length)) (by simp [rsPre]) (by simp only; omega)
 
-omit [Host] in
 /-- **A size**: its 8 bytes the function's own, not wrapping. -/
-theorem size_mine [Host] (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx : x < sizes.length) :
+theorem size_mine (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx : x < sizes.length) :
     NoWrap (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8) 8 ∧
       ∀ i < 8, Mine σ S m0 (l ++ r).length (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8 +
         BitVec.ofNat 64 i) := by
@@ -178,63 +176,55 @@ theorem size_mine [Host] (hpre : MergePre rt S σ sizes l r sp m0) {x : Nat} (hx
   · rw [addr_add]
     exact mine_pre hpre (x := (sp, 8 * sizes.length)) (by simp [rsPre]) (by simp only; omega)
 
-omit [Host] in
 /-- The closure's reference: its 16 bytes the function's own, not wrapping. -/
-theorem ref_mine [Host] (hpre : MergePre rt S σ sizes l r sp m0) :
+theorem ref_mine (hpre : MergePre rt S σ sizes l r sp m0) :
     NoWrap (reg m0 .rcx) 16 ∧
       ∀ i < 16, Mine σ S m0 (l ++ r).length (reg m0 .rcx + BitVec.ofNat 64 i) :=
   ⟨((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 (reg m0 .rcx, 16) (by simp [rsPre])).1.1,
     fun i hi => mine_pre hpre (x := (reg m0 .rcx, 16)) (by simp [rsPre]) hi⟩
 
-omit [Host] in
 /-- A word of `v`, read from a region at it. -/
-theorem load_v [Host] (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q j : Nat}
+theorem load_v (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q j : Nat}
     (hr : env.regions[q]? = some (off (reg m0 .rdi) (8 * j), 8)) (hj : j < (l ++ r).length)
     (hk : Keeps σ S m0 (l ++ r).length env.mem0) :
     env.load q 0 8 = BitVec.ofNat 64 ((l ++ r).getD j 0) :=
   Sort4.load_elem hr (src_of hpre hk) hj
 
-omit [Host] in
 /-- `sizes`' length, read from a region at the closure's reference. -/
-theorem load_len [Host] (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q : Nat}
+theorem load_len (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q : Nat}
     (hr : env.regions[q]? = some (reg m0 .rcx, 16)) (hk : Keeps σ S m0 (l ++ r).length env.mem0) :
     env.load q 8 8 = BitVec.ofNat 64 sizes.length :=
   Coarsen.load_usize hr (ref_of hpre hk).2.1
 
-omit [Host] in
 /-- `sizes`' address, read from a region at the closure's reference. -/
-theorem load_sp [Host] (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q : Nat}
+theorem load_sp (hpre : MergePre rt S σ sizes l r sp m0) {env : Env} {q : Nat}
     (hr : env.regions[q]? = some (reg m0 .rcx, 16)) (hk : Keeps σ S m0 (l ++ r).length env.mem0) :
     env.load q 0 8 = sp := by
   have hu := (ref_of hpre hk).1
   rw [show reg m0 .rcx = reg m0 .rcx + BitVec.ofNat 64 0 by simp] at hu
   rw [Coarsen.load_usize hr hu, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Host] in
 /-- `sizes`' length is below `2^64`. -/
-theorem slen_lt [Host] (hpre : MergePre rt S σ sizes l r sp m0) : sizes.length < 2 ^ 64 := by
+theorem slen_lt (hpre : MergePre rt S σ sizes l r sp m0) : sizes.length < 2 ^ 64 := by
   have := (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.1
   unfold NoWrap at this; omega
 
-omit [Host] in
 /-- A word of `v` is an index of `sizes`. -/
-theorem word_lt [Host] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem word_lt (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     (l ++ r).getD j 0 < sizes.length := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
   exact (pre_parts hpre).2.2.2.2.2.2.2.2.1 _ (List.getElem_mem _)
 
-omit [Host] in
 /-- A word of `v` against `sizes`' length, as words. -/
-theorem word_lt' [Host] (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
+theorem word_lt' (hpre : MergePre rt S σ sizes l r sp m0) {j : Nat} (hj : j < (l ++ r).length) :
     (BitVec.ofNat 64 ((l ++ r).getD j 0)).toNat < (BitVec.ofNat 64 sizes.length).toNat := by
   have h1 := word_lt hpre hj
   have h2 := slen_lt hpre
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt h2]
   exact h1
 
-omit [Host] in
 /-- A size is below `2^64`. -/
-theorem size_lt [Host] (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : sizes.getD x 0 < 2 ^ 64 := by
+theorem size_lt (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : sizes.getD x 0 < 2 ^ 64 := by
   by_cases hx : x < sizes.length
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, Option.getD_some]
     exact ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.2 x hx).1
@@ -243,10 +233,9 @@ theorem size_lt [Host] (hpre : MergePre rt S σ sizes l r sp m0) (x : Nat) : siz
 
 /-! ## The loop's regions -/
 
-omit [Host] in
 /-- **The loop head's regions**: the frame, the closure's reference, the four words read, the two
 written. -/
-theorem l_regions [Host] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
+theorem l_regions (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
     {i a b a' b' : Nat} (hi : i < l.length) (hF : Front sizes l r i a b) (hB : Back sizes l r i a' b')
     (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72) (e2 : g 2 = reg m0 .rcx)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))

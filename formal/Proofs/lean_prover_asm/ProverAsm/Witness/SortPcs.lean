@@ -78,6 +78,7 @@ def σ0 : RtState := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦
 
 /-- An entry state on `dm`: RSP `rspN`, the arguments in RDI, RSI, RDX, RCX. -/
 def mk (rdi rsi rdx rcx : Nat) : MachineData where
+  fsBase := 0
   regs := { rsp := UInt64.ofNat rspN, rdi := UInt64.ofNat rdi, rsi := UInt64.ofNat rsi,
             rdx := UInt64.ofNat rdx, rcx := UInt64.ofNat rcx }
   dmem := dm

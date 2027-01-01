@@ -45,7 +45,7 @@ theorem Allocated.plain {align : BitVec 64 → Prop} (h : Allocated rt S r r' m 
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨e, hl⟩ | ⟨a, ⟨hm, hnw, hb⟩, b, hl⟩
   · exact ⟨plain_post hs h1 hst (fun b hb _ ↦ hl.1 ▸ hb) fun b hb ↦ .inl (hl.1 ▸ hb),
-      .inl ⟨e, by simp only [view, hl]⟩, h3⟩
+      .inl ⟨e, by simp only [view, hl.1], hl.2⟩, h3⟩
   -- a byte that the allocator had is not held
   have hoff : ∀ i < n, ¬ HeldMem r H (p + BitVec.ofNat 64 i) := fun i hi hx ↦ by
     obtain ⟨o1, o2, -⟩ := heldMem_off hs hr.2.2.1 hr.2.2.2.2.1.2.1 hx

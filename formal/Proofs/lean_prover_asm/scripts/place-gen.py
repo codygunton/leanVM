@@ -693,7 +693,7 @@ theorem codes_noDf : (codes.all fun f ↦ f.code.all noDf) = true := by
 
 /-- **Each step of the host keeps the direction flag**: no directive of its program is `cld` or `std`. -/
 theorem host_dfKept : @DfKept host :=
-  dfKept_of_noDf host (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
+  dfKept_of_noDf host (fun _ h ↦ h) (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
 
 /-- **With room in the heap, this host's `malloc` and `calloc` do not fail**, and its `free` keeps the room. This is a
 fact of the bump allocator here. No theorem on the prover's code takes it. -/

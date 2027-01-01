@@ -206,8 +206,7 @@ variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {wp : BitVec 64} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
   {E : RsEnv} {src : RowSrc} {lc : Label} {n : Nat} {vt : BitVec 64} {entry : Int64}
 
-omit [Host] in
-theorem SiteBytes.jobOk [Host] {D : ProverAsm.Runtime.Disp} (h : SiteBytes E src lc T n D)
+theorem SiteBytes.jobOk {D : ProverAsm.Runtime.Disp} (h : SiteBytes E src lc T n D)
     (hm : ∀ q, RsJ E src lc T n q → (D.m.dmem.get? q).isSome) (hn : 96 * n < 2 ^ 64) :
     JobOk D (RsJ E src lc T n) (fun _ ↦ RsRd E src lc) (ownW (slotV E T) (rowsOf E n)) where
   mapped := hm

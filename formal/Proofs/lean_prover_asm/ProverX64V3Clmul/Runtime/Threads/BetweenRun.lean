@@ -66,11 +66,10 @@ inductive RunsMine (tb : BitVec 64) (L : PoolLayout) (Q : MachineState → List 
   | step {s H P} : StepMine lib Call Spawn tb L H s P → (∀ s' H', P s' H' → RunsMine tb L Q s' H') →
       RunsMine tb L Q s H
 
-omit [Host] in
 theorem keeps_trans {M : BitVec 64 → Prop} {a b c : DataMem} (h₁ : Keeps M a b) (h₂ : Keeps M b c) : Keeps M a c :=
   fun q hq ↦ (h₂ q hq).trans (h₁ q hq)
 
-omit [Host] in
+omit in
 /-- `heldStep` reads the caller's registers only. -/
 theorem heldStep_congr [Host] {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
     {H : List (BitVec 64 × Nat)} (h : { m₁ with dmem := d } = { m₂ with dmem := d }) :

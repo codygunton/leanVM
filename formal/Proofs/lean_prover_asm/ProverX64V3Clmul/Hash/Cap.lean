@@ -130,12 +130,12 @@ theorem ov_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inr ⟨hns, _, by simp [stopEntries], hpc.1⟩)), trivial⟩
 
 /-- **`malloc` failed**: `handle_alloc_error`. -/
-theorem ae_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : 64 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ae_step (href : Host.refuses) (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : 64 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 64 (Out σ0 S 64 m0 []) NoH ae P g st (rtRel σ0.own)) :
     Eventually E.tr (Done E.rt S σ0 m0) st :=
   At2.walkE hE hp hA (cap_in hE hU h hS (mid_regions hA) rfl _) (cuts := []) (jt := jumpTable code) wA ⟨rfl, trivial⟩
-    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl (.inl hpc.1))), trivial⟩
+    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl ⟨.inl hpc.1, href⟩)), trivial⟩
 
 /-- **The buckets**: a size overflow goes to `ov`; else `malloc` of the block. -/
 theorem bk_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : Sc + 72 ≤ S) (hp : Placed code k)

@@ -476,7 +476,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
   simp only [PcOk] at hpc3
   have ht : raxZero.eval env1 = (reg st2.data .rax == 0) := raxZero_eval _ _ _ _
   rw [ht] at hpc3
-  rcases hres with ⟨h0, -⟩ | ⟨hne, hh1, -, hlive1⟩
+  rcases hres with ⟨h0, -, hr⟩ | ⟨hne, hh1, -, hlive1⟩
   · -- `malloc` failed: on to `handle_error`.
     replace hpc3 : st3.pc = Host.addrOf (k + b5Offset) := by
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc3
@@ -484,7 +484,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine run_blk hC.toOk hk5 fail1.run hwf1 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 _ ↦ .done _ (.inr ?_)
     rw [fail1_exit] at hpc4
-    exact .of_raw hpc4.1 fun h ↦ absurd ((hm4.regs .rdi _ fail1_rdi).symm.trans h) (show BitVec.ofNat 64 8 ≠ 0 by decide)
+    exact .of_raw hpc4.1 (fun h ↦ absurd ((hm4.regs .rdi _ fail1_rdi).symm.trans h) (show BitVec.ofNat 64 8 ≠ 0 by decide)) hr
   -- `malloc` succeeded: the block `buf`.
   set buf := reg st2.data .rax with hbuf
   replace hpc3 : st3.pc = Host.addrOf (k + b2Offset) := by
@@ -653,7 +653,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine run_blk hC.toOk hk6 fail2.run hwf3 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc6 hm6 fun st7 hm7 hpc7 _ ↦ .done _ (.inr ?_)
     rw [fail2_exit] at hpc7
-    exact .of_raw hpc7.1 fun h ↦ absurd ((hm7.regs .rdi _ fail2_rdi).symm.trans h) (show BitVec.ofNat 64 1 ≠ 0 by decide)
+    exact .of_raw hpc7.1 (fun h ↦ absurd ((hm7.regs .rdi _ fail2_rdi).symm.trans h) (show BitVec.ofNat 64 1 ≠ 0 by decide)) hr
   -- `calloc` succeeded: the tags' block `tags`; the header's stores and the return.
   set tags := reg st5.data .rax with htags
   replace hpc6 : st6.pc = Host.addrOf (k + b4Offset) := by

@@ -34,7 +34,7 @@ def rawVecNullFailureSource : Prop :=
 theorem rawVecNullFailureSource_holds : Deployment.C12.Target.rawVecNullFailureSource := fun {_} ρ {_ _ _ _ _} hp hmal hre hS σ m hm ↦
   (fg_specAl_relabel ρ hp hmal hre hS σ m hm).mono fun _ ⟨a, b, _, σ', hr, _, hc⟩ ↦ ⟨a, b, fun h1 ↦ by
     rcases hc with ⟨_, hl, hq, hh⟩ | ⟨h0, _⟩
-    · exact ⟨⟨σ', hr, hl, hh⟩, hq.1⟩
+    · exact ⟨⟨σ', hr, hl, hh⟩, fun h ↦ (hq h).1⟩
     · rw [h0] at h1
       exact absurd h1 (by decide)⟩
 

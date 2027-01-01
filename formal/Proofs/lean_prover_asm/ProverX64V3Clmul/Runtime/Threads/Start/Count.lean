@@ -56,7 +56,7 @@ theorem one_cnt {j : Nat} (hj : j = 9 ∨ j = 60) {m : MachineData} (hn : (reg m
     · exact ⟨.inr (Cfg.placed_infix hp code60)⟩
   rcases hk with hk | hk <;>
   · refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
-    simp only [Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
+    simp only [Directive.interp, Instr.interp, Operation.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
       BitVec.toAddressSize, BitVec.signed, DrainWalk.take_64_self, DrainWalk.addr_disp, Int64.toBitVec_ofNat,
       MachineData.rmw, Kraken.Effects.rmw]
     rw [show m.regs.r15.toBitVec + 0 = reg m .r15 from BitVec.add_zero _]
@@ -77,7 +77,7 @@ theorem one_dtors {j : Nat} (hj : j = 24 ∨ j = 86) {m : MachineData}
     · exact Cfg.placed_infix hp code86
   refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
   simp only [Directive.interp, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp,
-    MachineData.load, AddrExpr.interp, ConstExpr.interp!, rip_at]
+    MachineData.load, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, rip_at]
   rw [show (Kraken.label! "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS").toBitVec =
     addrOf dtorsLabel from rfl]
   refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ ?_)
@@ -388,7 +388,7 @@ theorem one_inc27 [Host] {k : Nat} (hp : Placed Closure0Closure1Closure12.code k
   obtain ⟨v, hv⟩ := LibcWitness.loadInt_mapped hmap
   have hk := Cfg.placed_infix hp code27
   refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
-  simp only [Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
+  simp only [Directive.interp, Instr.interp, Operation.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
     BitVec.toAddressSize, BitVec.signed, DrainWalk.take_64_self, DrainWalk.addr_disp, MachineData.rmw,
     Kraken.Effects.rmw]
   have hae : m.regs.rax.toBitVec + (-16 : Int64).toBitVec = a := by

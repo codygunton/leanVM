@@ -95,7 +95,7 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
       blks nb B (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)).Perm (bx g ++ blks nb A g))
     (hin : ∀ d2, ∀ b ∈ bx g, b ∈ bx' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
-      (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
+      ((g' j = 0 → Host.refuses) ∧ (g' j ≠ 0 → Al8 (g' j))) → P g d → P' g' d) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtB k nb rt S σ0 m0 B (fun g ↦ mal (g j) sz ++ bx' g) P' g' st2) st1 :=
         by
   have hr1 : (reg st1.data .rdi).toNat = sz := by
@@ -116,7 +116,7 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
     ⟨frame_eff hpost, hpost.1.1, hdf, hhole, ⟨σ.live, .rfl, h1⟩, fun b hb a ha ↦
       (h2 b hb a ha).imp_right .inl⟩
   have hPd : (∀ a, InRegions (bx g ++ blks nb A g) a → ¬ InLim (A.envAt k g st.data) [] a →
-      d2.dmem.get? a = st1.data.dmem.get? a) → (reg d2 .rax ≠ 0 → Al8 (reg d2 .rax)) →
+      d2.dmem.get? a = st1.data.dmem.get? a) → ((reg d2 .rax = 0 → Host.refuses) ∧ (reg d2 .rax ≠ 0 → Al8 (reg d2 .rax))) →
       ∀ d' : DataMem, (∀ a, InRegions ((fun g ↦ mal (g j) sz ++ bx' g)
         (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
@@ -127,11 +127,11 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
   rcases hres with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
   · refine ⟨σ2, [], [], bx g ++ blks nb A g, hE [] (by rw [hl.1]; exact .rfl) (fun _ h ↦ nomatch h),
         (fun _ h ↦ nomatch h),
-      .rfl, ?_, fun hs ↦ hPd hs fun h ↦ absurd h0 h⟩
+      .rfl, ?_, fun hs ↦ hPd hs ⟨fun _ ↦ hl.2, fun h ↦ absurd h0 h⟩⟩
     simp only [hgj, h0, mal, ite_true, List.nil_append]
     exact hbl d2
   · refine ⟨σ2, [], [(reg d2 .rax, sz)], bx g ++ blks nb A g, hE _ (by rw [hl]; exact .rfl) (fun b hb a ha ↦ ?_),
-      (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs fun _ ↦ hal 3 (by decide) (by omega)⟩
+      (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs ⟨fun h ↦ absurd h h0, fun _ ↦ hal 3 (by decide) (by omega)⟩⟩
     · rw [List.mem_singleton] at hb
       subst hb
       obtain ⟨i, hi, rfl⟩ := range_offset ha

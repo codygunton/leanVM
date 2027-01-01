@@ -182,7 +182,7 @@ theorem libS_noDf : libS.all noDf = true := by decide +kernel
 
 /-- **Each step of the host keeps the direction flag.** -/
 theorem dfKeptS : DfKept :=
-  dfKept_of_noDf hostS (show (placeProg codes callLabels ++ libS).all noDf = true from place_noDf codes_noDf libS_noDf)
+  dfKept_of_noDf hostS (fun _ h ↦ h) (show (placeProg codes callLabels ++ libS).all noDf = true from place_noDf codes_noDf libS_noDf)
 
 end
 

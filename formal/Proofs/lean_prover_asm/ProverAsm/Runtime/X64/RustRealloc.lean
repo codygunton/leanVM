@@ -631,7 +631,7 @@ def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat �
       (((g 22).setWidth 32 = 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 23) (reg m0 .rcx).toNat ∧
           (g 23).toNat % (reg m0 .rdx).toNat = 0 ∧
           σ1.live = (g 23, (reg m0 .rcx).toNat) :: σ0.live) ∨
-        ((g 22).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live))
+        ((g 22).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live ∧ Host.refuses))
 
 /-- After `memcpy`: DF clear, the hole as at the entry, the new block (ghost 23) handed out,
 aligned, live and holding the old block's first `min(old, n)` bytes. -/
@@ -1103,7 +1103,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hmc
     have hcz := (cZ_spec hz).symm
     rw [hv23, hv22] at hcz
     have hrax : reg st'.data .rax = 0 := hm.regs .rax (.lit 0) rfl
-    have hl : σ1.live = σ0.live := by
+    have hl : σ1.live = σ0.live ∧ Host.refuses := by
       rcases hcase with ⟨h0, -, -, hl⟩ | ⟨-, hl⟩
       · have hne : g 23 ≠ 0 := (hla1.2.2 _ (by rw [hl]; exact List.mem_cons_self ..)).2.2.1
         rw [decide_eq_false hne, decide_eq_true h0] at hcz
@@ -1375,7 +1375,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hral : ReallocSpec rt S)
           exact not_stack hpre h1' (by omega) (by omega)
         · rw [hj]
           exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans palign.2 (Nat.dvd_of_mod_eq_zero hal))
-      · exact .inr ⟨h0, hlv.1⟩
+      · exact .inr ⟨h0, hlv⟩
 
 end
 

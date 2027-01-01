@@ -63,7 +63,7 @@ theorem pad_step [Host] (rt : Runtime) (S : Nat) :
   refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx, hsv⟩ => ?_
   have hst3 : StackOk s3.data (S + 8) := StackOk.of_same hst hr3 (by rw [hd]; exact fun _ h => h)
   have hrt3 : RtPre rt (S + 8) σ s3.data := RtPre.of_same (W := fun _ => False) hrt hr3 (by rw [hd]; exact fun _ h => h) (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
-  refine .step _ _ (reg_edge hp memset_ok hst3 hbp3 hpc3) fun c e => .done _ ?_
+  refine NativeRustcX64.Eventually.bind (.one (reg_edge hp memset_ok hst3 hbp3 hpc3)) fun c e => .done _ ?_
   have hsz : size < 2 ^ 64 := by omega
   have h0 : 0 < size := by omega
   have ed : reg c.data .rdi = dst := (e.args .rdi (by simp)).trans hdi

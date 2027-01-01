@@ -139,7 +139,7 @@ theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp
   exact {
     hrk := ⟨herr, fun σ ↦ onRuns_of fun m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io (io_ok h.1 h3 h4 h6 fun h ↦ zero_ne h5 h.1), .inr (by rw [h5]; exact Nat.zero_le _)⟩,
       fun σ ↦ onRuns_of fun m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io (io_ok h.1 h3 h4 h6 fun h ↦ three_ne h5 h.1)⟩⟩
-    keys := ⟨seenAny, fun _ ht ↦ (kernelCalls_of hdf hp ho S).on ht⟩
+    keys := ⟨seenAny, fun _ ht hb ↦ (kernelCalls_of hdf hp ho S).on ht hb⟩
     libc := topoLibc_of hdf hp S bumpW
     malloc := C.malloc
     realloc := C.realloc

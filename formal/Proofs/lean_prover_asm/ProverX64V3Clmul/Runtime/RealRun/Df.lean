@@ -39,7 +39,7 @@ end
 
 public section
 
-theorem dfKept_of [h : Host] (hn : noDfB = true) : DfKept := dfKept_of_noDf h hn
+theorem dfKept_of [h : Host] (hl : ∀ a, ¬ Host.library.entry a) (hn : noDfB = true) : DfKept := dfKept_of_noDf h hl hn
 
 /-- **One `std` in the program, and `DfKept` is false.** -/
 theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := by
@@ -65,7 +65,7 @@ theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := 
       rw [show Host.exe = Host.prog.toExecutable from rfl,
         Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd hz)]
       exact Iff.rfl
-    exact ⟨fun h ↦ raw.1 (h rfl), fun h _ ↦ raw.2 h⟩
+    exact ⟨fun h ↦ raw.1 ((h rfl).resolve_left fun hx ↦ instr_off hd hx.1).2, fun h _ ↦ .inr ⟨instr_off hd, raw.2 h⟩⟩
   intro h
   unfold DfKept at h
   have := (key _).mp (h ⟨({ fsBase := Host.tp } : MachineData), Host.addrOf k⟩ (fun _ ↦ True) ((key _).mpr trivial))

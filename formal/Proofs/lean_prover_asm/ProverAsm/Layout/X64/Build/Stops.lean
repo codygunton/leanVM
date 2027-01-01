@@ -279,8 +279,8 @@ theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] 
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) Stp st' :=
-  (fail_leaf_raw hp hA hrs hm hrsp hf hd hpc).mono fun s h => hs.fail s h
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) Stp st' :=
+  (fail_leaf_raw hp hA hrs hm hrsp hf hd hpc href).mono fun s h => hs.fail s h
 
 /-- **A leaf at a panic's call**, its conditions refuted by the arguments' facts: the run is in `Stp`. -/
 theorem panic_leafOf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a] (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d) {m0 : MachineData}

@@ -188,7 +188,7 @@ theorem HideOk.allocated (H : HideOk rt F d0) {σ σ' : RtState} {m m' : Machine
     (hpre : RtPre (hideRt rt F d0) S σ m) (h : Allocated rt S (σ.up F) σ' m m' p n al Host.refuses) : ∃ σ'', Allocated (hideRt rt F d0) S σ σ'' m m' p n al Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
-  · exact ⟨σ'.down F σ.live, (H.post hpre h1 (.inl hl.1) fun _ h ↦ h.elim).1, .inl ⟨h0, rfl⟩, h3⟩
+  · exact ⟨σ'.down F σ.live, (H.post hpre h1 (.inl hl.1) fun _ h ↦ h.elim).1, .inl ⟨h0, rfl, hl.2⟩, h3⟩
   · obtain ⟨a, b⟩ := H.post hpre h1 (L := (p, n) :: σ.live) (.inr (by rw [hl]; exact List.perm_middle)) fun _ h ↦ h.elim
     exact ⟨σ'.down F ((p, n) :: σ.live), a, .inr ⟨h0, HideOk.handed hh b List.mem_cons_self, hal, rfl⟩, h3⟩
 

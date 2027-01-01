@@ -49,7 +49,7 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {e 
     (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc) (hL : ∀ t, Trace t → HrkCallsOn t rt S0 e V) : RandomKeysSpec rt S := by
+    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc) (hL : ∀ t, Trace t → (t 0).data.fsBase = Host.tp → HrkCallsOn t rt S0 e V) : RandomKeysSpec rt S := by
   intro σ m ⟨h1, h2, h3, h4⟩
   refine eventually_iff_traces.mpr fun t ht h0 ↦ ?_
   have req : ∀ {kh ko' : Nat} {l : Label} {a : Int64}, LeafSite kh ko' l a → l ∈ topoRequests := fun h ↦ by

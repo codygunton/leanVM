@@ -214,8 +214,8 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
     · rw [hg' 25 (by decide), hg' 26 (by decide), hg' 27 (by decide)]; exact hlim
     · rw [hg' 23 (by decide), hg' 24 (by decide)]; exact hfr
     · rw [hg' 22 (by decide)]; exact h22
-  rcases hal.2 with ⟨h0, -⟩ | ⟨hp0, hH, halign, hlive⟩
-  · exact ⟨t, h, kk, kb, m, c, xs, hG', .inl ⟨by rw [g39]; exact h0, rfl⟩⟩
+  rcases hal.2 with ⟨h0, -, hr⟩ | ⟨hp0, hH, halign, hlive⟩
+  · exact ⟨t, h, kk, kb, m, c, xs, hG', .inl ⟨by rw [g39]; exact h0, rfl, hr⟩⟩
   -- the clone's words, kept by the leaf (the frame) and by `malloc`
   · rw [hrdi] at hH halign hlive
     have h544 : (BitVec.ofNat 64 544).toNat = 544 := rfl

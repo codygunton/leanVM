@@ -47,7 +47,7 @@ def P04PowersAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=
       Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 187) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         ∃ σ', Allocated rt S σ σ' callee.data st'.data (reg st'.data .rax)
-          (8 * n) (MallocAligned (8 * n))) callee)
+          (8 * n) (MallocAligned (8 * n)) Host.refuses) callee)
 
 /-- P.04 inline padding zero. Directives 1038–1049 build the pair at RSP+2192:
 its first word points to RSP+240 and its second word points to the chunk view

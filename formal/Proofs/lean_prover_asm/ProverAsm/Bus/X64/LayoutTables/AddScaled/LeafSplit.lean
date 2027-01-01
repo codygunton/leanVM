@@ -229,8 +229,8 @@ def Full (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (T : Node) (cx
 
 /-- `ls1`, `ls2`: after `malloc(544)` (65) for the new leaf: null, or (`ls2`: always) a new block, the
 world's spare one. -/
-def PLs1 (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g' 65 = 0 ∧ nonNull = false) ∨
+def PLs1 [Host] (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (g' 65 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
     (g' 65 ≠ 0 ∧ (g' 65).toNat % 16 = 0 ∧ ∃ t h k kb m c T cx a ks,
       Full rt σ0 m0 f g tf tg t h k kb m c T cx a ks [(g' 65, 544)] g' d)
 

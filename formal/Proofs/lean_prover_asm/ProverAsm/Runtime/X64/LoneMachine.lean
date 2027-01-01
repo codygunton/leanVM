@@ -156,7 +156,7 @@ theorem LoneLib.segEnd_run {stop : MachineState → Prop} (L : LoneLib rt tb) {k
   · exact .done _ (.inl ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩)
   · exact .bind (.one (atomicAt_writes hat h)) fun st' ⟨h1, h2⟩ ↦ .done _ (.inl ⟨_, _, h1, stay _ _ h2
       (fun q hq ↦ .inr (haS q hq).1) fun o e q hq hq' ↦ (hcl q hq').2.2 o e hq⟩)
-  · exact .bind (.one (step1In_writes h)) fun st' ⟨h1, h2⟩ ↦
+  · exact .bind (.one (LibcWitness.allIn_all (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
       .done _ (.inl ⟨_, _, h1, wr _ h2⟩)
   · exact lib (G' := fun fr ↦ G fr on) (.inl h) fun _ _ h ↦ h
   · exact lib (G' := fun fr ↦ G fr on) (.inr (.inl h)) fun _ _ h ↦ h

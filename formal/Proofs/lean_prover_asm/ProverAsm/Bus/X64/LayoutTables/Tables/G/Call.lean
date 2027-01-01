@@ -870,8 +870,8 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   have hP' := hP.keep fun j' hj' => hg st2.data j' (by omega)
   unfold GMal GFacts Stage
   simp only [GRecs.rb_eq (r := r) hg22, hj st2.data, hpad st2.data]
-  rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · refine .inl ⟨h0, ⟨hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hpk⟩
+  rcases hal.2 with ⟨h0, hl2, hr⟩ | ⟨h0, hH, hal8, hl2⟩
+  · refine .inl ⟨h0, ⟨⟨hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hpk⟩, hr⟩
   · refine .inr ⟨h0, hal8 3 (by decide) h8, ⟨hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩, fun x hx => ?_⟩
     · rw [hl2]
       simp only [List.append_assoc, List.cons_append] at hperm ⊢

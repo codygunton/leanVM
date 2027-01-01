@@ -47,12 +47,12 @@ def stageOf [Host] (F : List Directive) (k lo hi : Nat) : Stage where
 
 /-- Whether a directive takes an allocation's address as data, in any register or place. -/
 def takesAlloc : Directive → Bool
-  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => (allocOf.lookup l).isSome
+  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => (allocOf.lookup l).isSome
   | _ => false
 
 /-- The register and the name of a directive that loads a named word into a register, as `movq calloc@GOTPCREL(%rip), %r15`. -/
 def loads : Directive → Option (Reg64 × Label)
-  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => some (r, l)
+  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => some (r, l)
   | _ => none
 
 /-- **The calls of an allocation through a register**, each with its directive and the allocation: the register's nearest load before the call, in the order of the text, is the allocation's address.

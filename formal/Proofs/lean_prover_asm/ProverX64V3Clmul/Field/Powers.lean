@@ -342,11 +342,14 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
     Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal⟩ := hA.p
+  have href : g 21 = 0 → Host.refuses := fun h0 ↦ by
+    obtain ⟨-, -, _, _, _, -, -, -, -, ha, -⟩ := hmal
+    exact (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
         rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
-        decide⟩, href hc⟩),
+        decide⟩, href (by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1)⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval

@@ -32,7 +32,7 @@ set_option Elab.async false
 def heightsOf (rows : Vector Nat 6) : List Nat := tableLogHeightsRs rows.toList
 
 /-- A pointer that is null or aligned. -/
-def AlM (j : Nat) (g : Nat → BitVec 64) : Prop := g j ≠ 0 → Al8 (g j)
+def AlM [Host] (j : Nat) (g : Nat → BitVec 64) : Prop := (g j = 0 → Host.refuses) ∧ (g j ≠ 0 → Al8 (g j))
 
 /-- The four row counts less one. -/
 def P26 (rows : Vector Nat 6) (g : Nat → BitVec 64) (_ : DataMem) : Prop :=
@@ -194,7 +194,7 @@ theorem step14 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
         (fun _ _ ↦ True) g st)
       st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w14 ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inr ⟨rfl, r14⟩))),
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inr ⟨rfl, r14⟩) (null_ghost hA (fun h ↦ h.1) hc.1))),
       fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨_, AtB.edge (B := a16) (σs := []) C hA hm hpc ok14 ck14 fun σ H ↦ ?_⟩),
           trivial⟩
   have hne : g 40 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 40) hc.1).mp h)
@@ -312,7 +312,7 @@ theorem step88 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
     Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w88 ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inl rfl))),
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inl rfl) (null_ghost hA (fun h ↦ h.1.1) hc.1))),
       fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨_, AtB.edge (B := a90) (σs := []) C hA hm hpc ok88 ck88 fun σ H ↦ ?_⟩),
           trivial⟩
   have hne : g 41 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 41) hc.1).mp h)

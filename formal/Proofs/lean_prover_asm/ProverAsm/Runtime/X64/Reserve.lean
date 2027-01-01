@@ -1207,8 +1207,8 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
-      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
-  (post_tag_stepR hp hin hhe hpre hS48 hsize hA hQ).monoR fun _ hs => hs.imp_right fun ⟨he, _, hr⟩ => ⟨he, hr.1⟩
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st :=
+  (post_tag_stepR hp hin hhe hpre hS48 hsize hA hQ).monoR fun _ hs => hs.imp_right fun ⟨he, _, hr⟩ => ⟨he, hr⟩
 
 /-- `post_cap_stepR` without the fact of the new capacity. -/
 theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)

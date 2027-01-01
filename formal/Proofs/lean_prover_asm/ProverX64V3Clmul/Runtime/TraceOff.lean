@@ -73,8 +73,8 @@ theorem Trace.unshut (ht : @Trace (H.mask (AtBad Bad)) t) (h : ∀ n, ¬ Bad (t 
   (ht n).imp (fun ⟨⟨Q, h1⟩, h2⟩ ↦ ⟨⟨Q, (step_shut (h n)).1 h1⟩, fun Q hQ ↦ h2 Q ((step_shut (h n)).2 hQ)⟩) fun ⟨h1, h2⟩ ↦ ⟨fun ⟨Q, h3⟩ ↦ h1 ⟨Q, (step_shut (h n)).2 h3⟩, h2⟩
 
 /-- **An execution of the masked host, up to its first place in `Bad`**, starts one of the first host. -/
-theorem Trace.thaw (ht : @Trace (H.mask (AtBad Bad)) t) {n : Nat} (h : ∀ j < n, ¬ Bad (t j).pc) : ∃ u, Trace u ∧ ∀ j ≤ n, u j = t j := by
-  obtain ⟨v, hv, h0⟩ := trace_exists (t n)
+theorem Trace.thaw (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (ht : @Trace (H.mask (AtBad Bad)) t) {n : Nat} (h : ∀ j < n, ¬ Bad (t j).pc) : ∃ u, Trace u ∧ ∀ j ≤ n, u j = t j := by
+  obtain ⟨v, hv, h0⟩ := trace_exists hlv (t n)
   refine ⟨fun j ↦ if j ≤ n then t j else v (j - n), fun j ↦ ?_, fun j hj ↦ ite_eq_left hj⟩
   dsimp only
   rcases Nat.lt_or_ge j n with hj | hj

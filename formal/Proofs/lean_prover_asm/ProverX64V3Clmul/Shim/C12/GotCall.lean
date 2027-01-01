@@ -96,8 +96,8 @@ theorem got_call {k : Nat} {l : Label} {m : MachineData}
   refine ⟨(got_enter hd hslot hs _).2 ⟨rfl, hret, rsp_callData _ _⟩, fun a ha hP => ?_⟩
   have hae : a = callData m (Host.addrOf (k + 1)).toBitVec := ((got_enter hd hslot hs _).1 ha).symm
   subst hae
-  refine .step _ (fun st ↦ st = ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩)
-    (fun _ ↦ (got_enter hd hslot hs _).2 rfl) fun st hst => ?_
+  refine NativeRustcX64.Eventually.bind (.one (P := fun st ↦ st = ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩)
+    ((got_enter hd hslot hs _).2 rfl)) fun st hst => ?_
   subst hst
   refine (hspec.apply (s := ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩) rfl hP).mono
     fun st ⟨h1, h2, h3⟩ => ⟨?_, ?_, h3⟩

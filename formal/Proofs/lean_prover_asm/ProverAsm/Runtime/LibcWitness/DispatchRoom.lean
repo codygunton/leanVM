@@ -153,7 +153,7 @@ theorem dispatch_called (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
     hk _ (.inr (.inr (inRange_ofNat hi (by decide))))
   have hI := hq.enter _ st hJ0 rfl hr0 hdi0 (h1.trans hretx) (by rw [h2, hr0]) h4 h5 (fun q h => hk q (.inl h))
     (fun q h => by rw [hk q (.inr h)]; exact hcm q h) ⟨0, by unfold entryClosed; decide, he0⟩
-  exact (site_run hq hI he0 hx0).mono fun st' ⟨g1, g2, g3, g4⟩ =>
+  exact (Eventually.beside (site_run hq hI he0 hx0)).mono fun st' ⟨g1, g2, g3, g4⟩ =>
     .inr ⟨g1, g2, g3, _, h3, fun q h => hk q (.inr h), g4⟩
 
 /-- `dispatch_called`, from the site's opening to the end of its wait. -/

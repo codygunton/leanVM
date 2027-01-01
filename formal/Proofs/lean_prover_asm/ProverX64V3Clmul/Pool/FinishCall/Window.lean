@@ -146,7 +146,7 @@ end
 
 /-- Every stop entry is a stop that the pool's contract allows a claim: `resume_unwind` is one of them. -/
 theorem atStop_ok [Host] : StopsOk AtStop :=
-  ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide, h⟩⟩
+  ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩⟩
 
 /-- The passes' claims have no stop. -/
 theorem noStop_ok [Host] : StopsOk (fun _ ↦ False) :=

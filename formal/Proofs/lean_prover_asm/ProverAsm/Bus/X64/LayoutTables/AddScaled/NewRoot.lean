@@ -51,7 +51,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ .v g'' < μ .er2 g') st := by
   have hc : Std0 er2 = true := by decide +kernel
   obtain ⟨t, h, kk, kb, m, c, xs, hG, hcase⟩ := hA.p
-  obtain ⟨-, -, σ, hW, hCl, hSp⟩ := hcase.resolve_left fun h => Bool.noConfusion h.2
+  obtain ⟨-, -, σ, hW, hCl, hSp⟩ := hcase.resolve_left fun h => Bool.noConfusion h.2.1
   obtain ⟨h29, hcw, hxs, h8, h28a⟩ := hCl
   have hV := hG.2.2.2.1.1.1
   have hcap : m.length < 2 ^ 63 := Nat.lt_of_le_of_lt hV.2.2.2.1 hV.2.2.2.2.1

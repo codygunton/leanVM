@@ -102,7 +102,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
   have hS' : EntrySeg c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq' ops := { hS with
     hints := fun j hj ↦ absurd hj (by rw [s2]; exact Nat.not_lt_zero _) }
   obtain ⟨hwf, hEn⟩ := hsp.plan hv program.decoded.witness
-  obtain ⟨t, ht, h0⟩ := trace_exists st
+  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ h.elim) st
   have e4 : c.mf = 0 := h4
   have hc : ∃ j, AtCalls k c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg (t j) := by
     cases seg with

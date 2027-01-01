@@ -1,8 +1,11 @@
 module
 
 public import Elf.X64.Sym.Sound
+public import Elf.X64.Sym.Cfg.Step1
 import all Kraken.X64.Semantics
+public import Elf.X64.Sym.Cfg.Step1
 import all Kraken.X64.OmniSemantics
+public import Elf.X64.Sym.Cfg.Step1
 import ProverAsm.Heavy
 
 /-!
