@@ -190,7 +190,7 @@ theorem cX_swap (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilde
         rw [he]; exact ProverAsm.Runtime.inRange_add hi)
       (stepAt_acc hp hS' hwf hA.pc hm)
   refine allAcc_mono (allAcc_conj (step1Acc_frame hacc) (cX_xchg hp h hS hA))
-    fun s ⟨⟨g', hA'⟩, hm', hs⟩ ↦ ⟨⟨g', hA', ?_⟩, ?_, hs⟩
+    fun s ⟨⟨g', hA', _⟩, hm', hs⟩ ↦ ⟨⟨g', hA', ?_⟩, ?_, hs⟩
   · exact (hA'.m.regs .r14 (.var 25) rfl).symm.trans
       ((hm'.regs .r14 _ hr14).trans (hA.m.regs .r14 (.var 25) rfl))
   · have h3 := hm'.mem 0 (g 29) 1 rfl 0 (by decide)

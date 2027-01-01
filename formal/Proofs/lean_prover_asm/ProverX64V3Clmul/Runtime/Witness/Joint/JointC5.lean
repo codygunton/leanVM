@@ -15,9 +15,9 @@ Each row's credited theorem, its premises instantiated on `hostS` (`Joint/Host.l
 runtime's contracts at 64 bytes by `stand_contracts`, the Merkle callees' contracts by their own proofs.
 
 - C5.02 `Merkle.new_spec`: `NewSpec (wrt 64) (608 + Sc 64) lanes`, `new`'s label its placed code's.
-- C5.03 `Absorb.absorb_spec`: `AbsorbSpec (wrt 64) (absorbStack 64) 4`, from `LeafHasher::hash`'s,
-  `hash_many_from_state_uninit`'s and `complete`'s proofs.
-- C5.03 (complete) `Complete.complete_spec`: `CompleteSpec (fsz + hashManyStack 64) 4`.
+- C5.03 `Absorb.absorb_spec`: `AbsorbSpecTo (wrt 64) (absorbStack 64) 4`, its stop the null `calloc` of the flags'
+  closure, from `LeafHasher::hash`'s, `hash_many_from_state_uninit`'s and `complete`'s proofs.
+- C5.03 (complete) `Complete.complete_runs`: `CompleteRuns (fsz + hashManyStack 64) 4`.
 - C5.05 (finish) `Finish.finish_spec`: `FinishSpec (wrt 64) 128 lanes`, `drop_in_place::<Progress>`'s contract from its
   placed code (`Finish.drop_spec`).
 
@@ -58,13 +58,13 @@ example (lanes : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderNe
 example : ∃ k kh kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k ∧
     Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh ∧
     Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ HashManySpec (wrt 64) 64 ∧
-    CompleteSpec (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 := by
+    ProverAsm.Commit.X64.Complete.CompleteRuns (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderComplete
   obtain ⟨kh, hh⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨kf, hf⟩ := placedS_Keccak_Keccak256KeccakF
   obtain ⟨⟨-, -, hmc, -⟩, -⟩ := stand_contracts (Nat.le_refl 64) 0
   have hhm := ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hh hf hmc
-  exact ⟨k, kh, kf, hk, hh, hf, hhm, ProverAsm.Commit.X64.Complete.complete_spec hk hhm (Nat.le_refl _)⟩
+  exact ⟨k, kh, kf, hk, hh, hf, hhm, ProverAsm.Commit.X64.Complete.complete_runs hk hhm (Nat.le_refl _)⟩
 
 section
 open ProverAsm.Commit.X64.Absorb
@@ -73,12 +73,13 @@ open ProverAsm.Commit.X64.Absorb
 `keccak_f` and `complete` are placed and the runtime's `Once::call`, `calloc`, `memset` and `memcpy` meet their contracts
 at 64 bytes. So the callees' contracts that `absorb_spec` takes hold, from their proofs, and `absorb` meets its contract
 at the batch width `4` on `absorbStack 64` bytes. -/
-example : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
+example : ∃ k kc, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
     ProverAsm.Statement.Keccak.LeafHashSpec (wrt 64) 64 ∧ HashManySpec (wrt 64) 64 ∧
-    CompleteSpec (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 ∧ AbsorbSpec (wrt 64) (absorbStack 64) 4 := by
+    ProverAsm.Commit.X64.Complete.CompleteRuns (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 ∧
+    AbsorbSpecTo (wrt 64) (absorbStack 64) 4 (ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kc)) := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderAbsorb
   obtain ⟨_, hi⟩ := placedS_Commit_MerkleProgressClosure0
-  obtain ⟨_, hc⟩ := placedS_Commit_MerkleProgressClosure02
+  obtain ⟨kc, hc⟩ := placedS_Commit_MerkleProgressClosure02
   obtain ⟨_, hl⟩ := placedS_Commit_LeafHasherHash
   obtain ⟨_, hh⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨_, hf⟩ := placedS_Keccak_Keccak256KeccakF
@@ -86,7 +87,7 @@ example : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
   obtain ⟨⟨-, -, hmc, -, hms, -, -, hcal, -⟩, -, hon⟩ := stand_contracts (Nat.le_refl 64) 0
   have hhm := ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hh hf hmc
   have hleaf := ProverAsm.Commit.X64.LeafHash.leaf_hash_correct hl ⟨hhm, hms, hmc⟩
-  have hcomp := ProverAsm.Commit.X64.Complete.complete_spec hm hhm (Nat.le_refl _)
+  have hcomp := ProverAsm.Commit.X64.Complete.complete_runs hm hhm (Nat.le_refl _)
   have hb : ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64 ≤ leafHashStack 64 ∧ 64 ≤ leafHashStack 64 := by
     simp only [ProverAsm.Commit.X64.Complete.fsz, leafHashStack]
     omega
@@ -96,11 +97,12 @@ example : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
     omega
   -- `absorb_spec` at a stack `S` above `LeafHasher::hash`'s frame, then at `absorbStack 64`.
   have hS : ∀ S, leafHashStack 64 + ProverAsm.Commit.X64.Absorb.fsz ≤ S →
-      ProverAsm.Commit.X64.OnceInit.initStack 64 + ProverAsm.Commit.X64.Absorb.fsz ≤ S → AbsorbSpec (wrt 64) S 4 :=
+      ProverAsm.Commit.X64.OnceInit.initStack 64 + ProverAsm.Commit.X64.Absorb.fsz ≤ S →
+      AbsorbSpecTo (wrt 64) S 4 (ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kc)) :=
     fun S hS0 hSo => absorb_spec hk (by decide) (by decide) hi hc (hon _) hcal hSo hleaf hS0 hhm
       (Nat.le_trans (Nat.add_le_add_right (Nat.le_trans (Nat.le_add_left _ _) hb.1) _) hS0) hmc
       (Nat.le_trans (Nat.add_le_add_right hb.2 _) hS0) hcomp (Nat.le_trans (Nat.add_le_add_right hb.1 _) hS0)
-  exact ⟨k, hk, hleaf, hhm, hcomp, hS _ (Nat.le_refl _) hSo⟩
+  exact ⟨k, kc, hk, hleaf, hhm, hcomp, hS _ (Nat.le_refl _) hSo⟩
 
 end
 
