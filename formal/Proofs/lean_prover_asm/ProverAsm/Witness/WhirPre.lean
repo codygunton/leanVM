@@ -1300,6 +1300,9 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   weight := ⟨Array.size_replicate, basis0_represents⟩
   basis := ⟨layout0, [], [], ⟨[], [rw0], rfl, rfl, by simp, by simp [rw0]⟩, by decide, by decide⟩
   queries := by decide
+  taken := fun b hb ↦ List.mem_append_left _ (by
+    have h : ra.taken mR.dmem = owned0 := taken_eq
+    rwa [h] at hb)
 
 /-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide
