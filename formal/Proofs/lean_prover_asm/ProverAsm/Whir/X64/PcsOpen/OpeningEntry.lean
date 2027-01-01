@@ -131,7 +131,7 @@ theorem names_refused {k : Nat} : Names m0 k fun st => PcsRefused k ⟨m0, Host.
 
 /-- **The cut at the call of `open_batch_mixed_whir_stacked`**: the opening's whole precondition for the arguments `openArgs`, and what `pcs::open` needs at its own return. -/
 def AtOpening (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = Kraken.label! openLabel ∧ ∃ σ b own, OpenPre rt (S - pcsOpenFrame) σ T pool wp tb cell sc b st.data ∧ (∃ g ps, b = openArgs a m0 g ps) ∧ (∀ level ∈ b.levels, 0 < level.queries) ∧
+  st.pc = Kraken.label! openLabel ∧ ∃ σ b own, OpenPre rt (S - pcsOpenFrame) σ T pool wp tb cell sc b st.data ∧ (∃ g ps, b = openArgs a m0 g ps) ∧ (∀ level ∈ b.levels, 0 < level.queries) ∧ OpenRoom T b st.data.dmem ∧
       CallKept rt S σ0 T pool wp tb cell sc pcsOpenFrame [a.oodBlock m0.dmem] a.ps m0 σ sc.lines own st.data
 
 /-- **`pcs::open` from its entry to the call of `open_batch_mixed_whir_stacked`**: there the opening's whole precondition holds, for the arguments `openArgs`, and what `pcs::open` needs at its own return is kept. The one other end is `Stp`, which contains the refused allocations (`Names`). -/
@@ -140,7 +140,7 @@ theorem opening_run {k Sg : Nat} {Stp : MachineState → Prop} (hp : NativeRustc
     Eventually (step1 Host.exe) (fun st ↦ AtOpening rt S σ0 T pool wp tb cell sc a m0 st ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   refine (open_call hp hmal hcpy hfree hgrow hSg hS h0.pre (by omega) hStp).mono fun st h => h.imp_left fun ⟨hpc, g, c, ps, p, H⟩ => ?_
   obtain ⟨σ, h, hpre⟩ := open_pre h0 hlow hpt hn hS H
-  exact ⟨hpc, σ, _, _, hpre, ⟨g, _, rfl⟩, levels_queries (entryOf h0.pre).adm, open_kept h0 hlow H h hpre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.1⟩
+  exact ⟨hpc, σ, _, _, hpre, ⟨g, _, rfl⟩, levels_queries (entryOf h0.pre).adm, ⟨h0.few, (open_taken h0 h).symm ▸ h0.takenApart⟩, open_kept h0 hlow H h hpre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- **`opening_run` with its failure named**: the run comes to the opening's call, or an allocation of `pcs::open` or of `grow_one` is refused. -/
 theorem opening_entry {k Sg : Nat} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)

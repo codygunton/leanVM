@@ -264,6 +264,8 @@ theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP wher
   once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
   links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  few := ⟨by decide, by decide, by unfold FewThreads; decide⟩
+  takenIn := by rw [show pa.taken mP.dmem = ra.taken mR.dmem from rfl, rec_taken]; exact List.Subperm.refl _
 
 /-- The stacks of the three entries are enough for the rows that start there. -/
 theorem entry_stacks : openNeed rt.budget ≤ S0 ∧ pcsNeed rt.budget ≤ Sp := by decide

@@ -6,6 +6,7 @@ public import ProverAsm.Model.Whir.Recursive.LevelAt
 public import ProverAsm.Model.Whir.StackOpen.OpenEq
 public import ProverAsm.Model.Whir.StackOpen.SpecWeight
 public import ProverAsm.Commit.X64.Keep.StackBudget
+import ProverAsm.Bus.X64.Kit
 
 /-!
 # The entry of the recursive prover
@@ -75,6 +76,34 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   sub : SubBlocks m.dmem a.data (a.μ - 6 + a.ρ) (ProverAsm.Model.Merkle.rowWordsOf a.nLanes)
   few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60 ∧ FewThreads T
   takenApart : ((a.taken m.dmem).map (·.1)).Nodup
+
+/-- The trusted `CodewordAt` gives `SubBlocks`. -/
+theorem subBlocks_of {d : DataMem} {p : BitVec 64} {N ρ w : Nat} {lane : Nat → Array K} {msg : List K} (h : CodewordAt d p N ρ w lane msg) (hw : w ≤ 64) (hN : N ≤ 49) : SubBlocks d p N w := by
+  have un : ∀ {q : BitVec 64} {i j : Nat}, UsizeAt d q i → UsizeAt d q j → i = j := fun h1 h2 => (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h2).2
+  intro h1 deep' hd'
+  obtain ⟨-, -, -, deep, _, hd, -, -, -, h⟩ := h
+  obtain rfl := un hd hd'
+  refine ⟨(Nat.mul_le_mul hw (Nat.pow_le_pow_right (by decide) (Nat.le_trans (Nat.sub_le _ _) hN))).trans (by decide), ?_⟩
+  rcases h with ⟨h0, -⟩ | ⟨-, v, xs, ⟨⟨c, -, -, hl, -⟩, -⟩, -, ⟨e, he, hx⟩, -⟩ | ⟨h2, -⟩
+  · exact absurd (un h0 h1) (by decide)
+  · rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at hl
+    exact ⟨e, he, (ProverAsm.Bus.X64.wordAt_of_usizeAt hl).2.trans hx⟩
+  · exact absurd (un h2 h1) (by decide)
+
+/-- **What the recursive prover asks of the opening's call and `OpenPre` does not say**: the vectors of the proof are short and the threads few, and the taken buffers are at different addresses. -/
+structure OpenRoom [Kraken.Labels] (T : Nat) (a : OpenArgs) (d : DataMem) : Prop where
+  few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60 ∧ FewThreads T
+  takenApart : ((a.taken d).map (·.1)).Nodup
+
+/-- Blocks of a positive size that are pairwise apart are at different addresses. -/
+theorem nodup_of_apart {l : List (BitVec 64 × Nat)} (h : l.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) (h0 : ∀ x ∈ l, 0 < x.2) : (l.map (·.1)).Nodup := by
+  rw [List.Nodup, List.pairwise_map]
+  refine h.imp_of_mem fun {x y} hx hy hxy he => ?_
+  have h1 := h0 x hx
+  have h2 := h0 y hy
+  unfold Apart at hxy
+  rw [he] at hxy
+  omega
 
 /-- **The sizes of the basis's terms**, as the jobs of `Terms::project` and of the lifted basis ask them: a block has `2 ^ 10` words, a pattern's tables and the one ring's have the size of a block or of the blocks of a
 lane, each claim has its `gamma` and its range, there is a claim, and no size overflows. -/
