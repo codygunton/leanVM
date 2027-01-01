@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.SiteForm
+import ProverX64V3Clmul.Runtime.Threads.BetweenRun
 import ProverX64V3Clmul.Runtime.Threads.Site.StepSums
 import ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen
 
@@ -20,10 +21,16 @@ Its premises, by giver:
 - once per window: `WinStart` at the window's start `w`, given by the previous window's `WinEnd` (at the first site,
   by POOL's setup);
 - once per site: its row of code `SiteRow` (`SiteRow.Ok`, one `decide`), its dispatch theorem in the site form
-  (`PoolAtOpen → SiteAtOpen → DispatchAt`), its `SiteAtOpen` at its sequential opening, its claims (`SiteClaims`);
-- the arrival at the opening (`Arrive`): `between_jobs` and `IdleView` (`repl_next_opening_or`'s premise), or a stop.
+  (`PoolAtOpen → SiteAtOpen → DispatchAt`), its `SiteAtOpen` at its sequential opening `o`, the opening's first two
+  stores from the tail's start `o₂` to `o` (`TailTo`), its claims (`SiteClaims`);
+- the arrival at the opening's tail (`Arrive`): `between_jobs` (thread 0 where `o₂` stands, having written none of
+  the pool's words since `w`, `IdleW`) and `IdleView` (`repl_next_opening_or`'s premise), or a stop.
 
-Its conclusion `WinEnd`: from thread 0's arrival at the opening `s₀` up to its first arrival at `out`, each step is
+Condition 3's consequence: `between_jobs`' footprint `IdleW` holds all of the pool's words, so its stretch ends at the
+opening's tail and `OpenTail` (`site_feet`'s `PS.tail`, with its `exited` clause) follows from it and the tail's
+three stores (`openTail_of`).
+
+Its conclusion `WinEnd`: from thread 0's arrival at the opening's tail `s₀` up to its first arrival at `out`, each step is
 atomic and off the library (`AtomicAt`, `LibOffAt`: `Atomic`'s and `LibOff`'s clauses at one move); at that arrival,
 unless a thread stood at a stop, `DrainEnds`' end clause, the next window's start and `KeepMine` up to the next
 opening. Thread 0's code between the sites (from `w` to `s₀`) is `between_jobs`', the other threads kept off its
@@ -150,16 +157,49 @@ structure SiteClaims (rt : Runtime) (S T : Nat) (job : Job) (JobAt Inv : DataMem
   run : ∀ cell, (∀ q, InRange cell 8 q → ¬ J q ∧ ¬ R q) →
     Shape T job Inv J R eff W ∧ SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop
 
-/-- **Thread 0 at the site's opening at `s₀`**, or a thread at a stop since `w`: `between_jobs`' end (thread 0 where
-the sequential opening `o` stands, its real view agreeing with `o`'s memory on its bytes `Mine L H`) and `IdleView`
-of that view (`repl_next_opening_or`'s premise). -/
+/-- **Thread 0 at the opening's tail at `s₀`**, or a thread at a stop since `w`: `between_jobs`' end (thread 0 where
+the sequential state `o₂` at the tail's start stands, its real view agreeing with `o₂`'s memory on its bytes
+`Mine L H`; none of the pool's words written by thread 0 since `w`, `IdleW`; the pool not opened) and `IdleView` of
+that view for the opening `o` (`repl_next_opening_or`'s premise). -/
 def Arrive (r : Run (arch lib Call Spawn)) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (w s₀ : Nat) (rt : Runtime)
-    (S : Nat) (tbs : Nat → BitVec 64) (slot priv : BitVec 64 → Prop) (σ σ' : RtState) (o : MachineState)
+    (S : Nat) (tbs : Nat → BitVec 64) (slot priv : BitVec 64 → Prop) (σ σ' : RtState) (o₂ o : MachineState)
     (m : MachineData) : Prop :=
-  StopBefore r w s₀ ∨ ∃ t, (r.s s₀).thr 0 = some t ∧ t.mode = .run ∧
-    view t.st ((r.s s₀).view (arch lib Call Spawn) 0) = view o ((r.s s₀).view (arch lib Call Spawn) 0) ∧
-    (∀ q, X64.Mine L H q → ((r.s s₀).view (arch lib Call Spawn) 0).get? q = o.data.dmem.get? q) ∧
+  StopBefore r w s₀ ∨ Lift.Quiet r 0 (IdleW L) w s₀ ∧ (∀ j, w ≤ j → j ≤ s₀ → ¬ Opens L (r.s j)) ∧
+    ∃ t, (r.s s₀).thr 0 = some t ∧ t.mode = .run ∧
+    view t.st ((r.s s₀).view (arch lib Call Spawn) 0) = view o₂ ((r.s s₀).view (arch lib Call Spawn) 0) ∧
+    (∀ q, X64.Mine L H q → ((r.s s₀).view (arch lib Call Spawn) 0).get? q = o₂.data.dmem.get? q) ∧
     IdleView rt S L.T L.wp tbs slot priv L H σ σ' o m ((r.s s₀).view (arch lib Call Spawn) 0)
+
+/-- The memory after the opening's first two stores: `0` to `Pool::counter` and to `Pool::exited`. -/
+def tailMem (p : BitVec 64) (d : DataMem) : DataMem :=
+  Mem.storeInt (Mem.storeInt d (p + BitVec.ofNat 64 poolCounter) 8 0) (p + BitVec.ofNat 64 poolExited) 8 0
+
+/-- **The opening's first two stores** in the site's sequential run, from `o₂` at the tail's start (`o - 2`,
+`OpeningShape`) to the opening `o`: `0` to `Pool::counter` and to `Pool::exited`, the pool `p` in the row's
+register. The site's sequential proof passes both. -/
+def TailTo (P : SiteRow) (kS : Nat) (p : BitVec 64) (o₂ o : MachineState) : Prop :=
+  2 ≤ P.o ∧ o₂.pc = Host.addrOf (kS + (P.o - 2)) ∧ reg o₂.data P.pR = p ∧ o.pc = Host.addrOf (kS + P.o) ∧
+    o.data = { o₂.data with dmem := tailMem p o₂.data.dmem }
+
+variable {lib Call Spawn} in
+/-- **`OpenTail` from the stretch and the tail's stores** (`site_feet`'s `PS.tail`, its `exited` clause
+included): thread 0's steps from the window's start `w` to its arrival at the opening's tail at `s₀` write none of
+the pool's words (`between_jobs`' `Quiet r 0 (IdleW L)`, `IdleW` holding the entry word and `exited`); then the
+tail: `0` to the counter at `s₀`, to `exited` at `x`, to the entry word at `s - 1`, no other step of thread 0
+between. -/
+theorem openTail_of {r : Run (arch lib Call Spawn)} {L : PoolLayout} {w s₀ x s : Nat} {eC eX eE : Ent}
+    (hws : w ≤ s₀) (hq : Lift.Quiet r 0 (IdleW L) w s₀) (hC : Store0 r s₀ eC) (hzC : IsZ (L.p + 128#64) eC)
+    (hsx : s₀ < x) (hno₁ : ∀ m, s₀ < m → m < x → ¬ IS r 0 m) (hx : IS r 0 x) (hX : Store0 r x eX)
+    (hzX : IsZ (exitedAt L.p) eX) (hxs : x + 1 < s) (hno₂ : ∀ m, x < m → m + 1 < s → ¬ IS r 0 m)
+    (hE : Store0 r (s - 1) eE) (hzE : IsZ (entryAt L.p) eE) : OpenTail r L.p w s := by
+  refine ⟨x, eX, eE, by omega, hxs, fun m hwm hmx hIS ↦ ?_, hx, hX, hzX, hno₂, hE, hzE⟩
+  rcases Nat.lt_trichotomy m s₀ with h | rfl | h
+  · refine .inl (quietAt_mono (hq m hwm h hIS) fun q hw ↦ ?_)
+    rcases hw with hw | hw
+    · exact .inl (.inr (.inl hw))
+    · exact .inr (.inr (.inr hw))
+  · exact .inr ⟨eC, hC, hzC⟩
+  · exact absurd hIS (hno₁ m h hmx)
 
 /-! ## The conclusion -/
 
@@ -248,9 +288,10 @@ def WindowThm : Prop :=
       DispatchAt rt S L.T tbs off job cell σ lines L.wp o (vw σ o) (slot (vw σ o)) priv (Host.addrOf (kS + P.out))
         (J₀ σ o) (Quiet.Inv ⟨L.p, vw σ o, P.pR, P.offs⟩ (kS + P.ret) P.table) stop) →
     SiteClaims lib rt S L.T job JobAt Inv J R eff W stop →
-  ∀ (σ : RtState) (o : MachineState), SiteAtOpen P kS rt S L.T cell L.p F job JobAt o (vw σ o) →
+  ∀ (σ : RtState) (o₂ o : MachineState), SiteAtOpen P kS rt S L.T cell L.p F job JobAt o (vw σ o) →
+    TailTo P kS L.p o₂ o →
   ∀ (H : List (BitVec 64 × Nat)) (s₀ : Nat) (σ' : RtState), w ≤ s₀ →
-    Arrive lib Call Spawn r L H w s₀ rt S tbs (slot (vw σ o)) priv σ σ' o (vw σ o) →
+    Arrive lib Call Spawn r L H w s₀ rt S tbs (slot (vw σ o)) priv σ σ' o₂ o (vw σ o) →
     WinEnd lib Call Spawn r L rt k sp0 num Bo K Kb H w s₀ (Host.addrOf (kS + P.out))
       (Quiet.Inv ⟨L.p, vw σ o, P.pR, P.offs⟩ (kS + P.ret) P.table) (ClaimsPost L.T job J eff (vw σ o))
 
@@ -290,8 +331,9 @@ dispatch theorem in the site form (the one adapter `Open.dispatchAt_of` on the l
 the job's `Shape` at each cell (`repl_shape`). What they do not give, each a premise here and nothing else:
 - `hS0`: the function's half at the sequential opening (its proof up to 95: `RX.Pre`, `ReplicateFn.AtOpen`, with
   `Pub.replInv` for the job's invariant);
+- `hT`: the opening's first two stores from the tail's start `o₂` (its proof up to 95 passes them);
 - `hoff`: the claims' confined run, by the job's checks (`repl_site_feet`'s `hoff`);
-- `A`: thread 0's arrival (`between_jobs`, `IdleView`). -/
+- `A`: thread 0's arrival at the tail (`between_jobs`, `IdleView`). -/
 theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb : WinLib lib Call Spawn rt Bl Img Th)
     (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th)
     (V : WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w)
@@ -300,13 +342,13 @@ theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) L.T (replJob env cp) cl (ReplInv env cp Bv) (replJ env cp)
         (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) (fun _ ↦ replR env cp) AtStop)
-    {σ σ' : RtState} {o : MachineState}
+    {σ σ' : RtState} {o₂ o : MachineState}
     (hS0 : SiteAtOpen replRow kS rt (replStack Smc) L.T cell L.p F (replJob env cp) (ReplInv env cp Bv) o
       (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data))
-    (hws : w ≤ s₀)
+    (hT : TailTo replRow kS L.p o₂ o) (hws : w ≤ s₀)
     (A : Arrive lib Call Spawn r L H w s₀ rt (replStack Smc) tbs
-      (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)).Slot (fun _ ↦ False) σ σ' o
-      (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) :
+      (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)).Slot (fun _ ↦ False) σ σ'
+      o₂ o (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) :
     WinEnd lib Call Spawn r L rt k sp0 num Bo K Kb H w s₀ (Host.addrOf (kS + replRow.out))
       (Quiet.Inv (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) (kS + replRow.ret)
         replRow.table)
@@ -322,7 +364,7 @@ theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
     (fun σ o ↦ replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) (fun m ↦ (replRow.waitCtx L.p m).Slot)
     (fun _ ↦ False) (fun σ o ↦ replRow.JO kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) AtStop
     (fun _ _ _ hP hS ↦ Open.dispatchAt_of stopsOk_all replRow_kit hp hP hS)
-    ⟨fun _ h ↦ h, fun cl hcl ↦ ⟨repl_shape (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o hS0 H s₀ σ' hws A
+    ⟨fun _ h ↦ h, fun cl hcl ↦ ⟨repl_shape (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws A
 
 open ProverX64V3Clmul.KeccakGkr.StepSums (Layout Bytes RdG) in
 /-- **The window theorem at `step_sums::<1>`'s site in `open`** (opening 601): a site inside a long function with its
@@ -332,8 +374,9 @@ kit). What the site's landed theorems give: that, the row (`sumsRow_ok`), the jo
 (`sums_shape`). What they do not give, each a premise here and nothing else:
 - `hS0`: the function's half at the sequential opening (its proof up to 601 in `open`; the job's memory at the call,
   `Inv` and the buffer zero);
+- `hT`: the opening's first two stores from the tail's start `o₂` (its proof up to 601 passes them);
 - `hoff`: the claims' confined run, by the job's checks (`sums_hyp1`'s `hoff`);
-- `A`: thread 0's arrival (`between_jobs`, `IdleView`). -/
+- `A`: thread 0's arrival at the tail (`between_jobs`, `IdleView`). -/
 theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb : WinLib lib Call Spawn rt Bl Img Th)
     (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th)
     (V : WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w)
@@ -342,15 +385,16 @@ theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange y.buf (24 * y.N) (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt S L.T (ProverX64V3Clmul.KeccakGkr.StepSums.job y) cl
         (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop)
-    {σ σ' : RtState} {o : MachineState}
+    {σ σ' : RtState} {o₂ o : MachineState}
     (hS0 : SiteAtOpen sumsRow kS rt S L.T cell L.p F (ProverX64V3Clmul.KeccakGkr.StepSums.job y)
       (fun d ↦ ProverX64V3Clmul.KeccakGkr.StepSums.Inv y d ∧ ∀ q, InRange y.buf (24 * y.N) q → d.get? q = some 0) o
       (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data))
-    (hws : w ≤ s₀)
+    (hT : TailTo sumsRow kS L.p o₂ o) (hws : w ≤ s₀)
     (A : Arrive lib Call Spawn r L H w s₀ rt S tbs
       (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.waitCtx L.p
         (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data)).Slot
-      (fun _ ↦ False) σ σ' o (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data)) :
+      (fun _ ↦ False) σ σ' o₂ o
+      (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data)) :
     WinEnd lib Call Spawn r L rt k sp0 num Bo K Kb H w s₀ (Host.addrOf (kS + sumsRow.out))
       (Quiet.Inv ⟨L.p, ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data,
         sumsRow.pR, sumsRow.offs⟩ (kS + sumsRow.ret) sumsRow.table)
@@ -373,7 +417,7 @@ theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
         loc := hP.loc, there := hP.there, stk := hS.stk, top := hS.top, bar := hP.bar, inv := hS.jobAt.1,
         bytes := fun sl hsl stk mem ↦ ⟨(hP.bytes sl hsl stk mem).off, (hP.bytes sl hsl stk mem).fixed⟩,
         zero := hS.jobAt.2 } hp)
-    ⟨fun _ h ↦ h.1, fun cl hcl ↦ ⟨sums_shape y (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o hS0 H s₀ σ' hws A
+    ⟨fun _ h ↦ h.1, fun cl hcl ↦ ⟨sums_shape y (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws A
 
 end
 

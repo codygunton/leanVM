@@ -827,7 +827,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         · exact hent0 s (by omega) hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hw hst
       start := hgs }
   -- the table, one induction with the site's
-  obtain ⟨hF, hFJb⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0) (num := num)
+  obtain ⟨hF, hFJb, -⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0) (num := num)
     (Bo := Bo)
     (K := K) (Kb := Kb) (Dw := Dw) (W0 := W0) (St := St) (Ro := Rt) (R0 := R0) (Ex := Ex) (box := box)
     (In' := fun j m ↦ (∃ u, th u = j ∧ InD r D th n X AtStop b u m) ∨ Q j m)
