@@ -2423,6 +2423,19 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   projections or `addrOf … + c` with metavariables: state helpers with label variables (`tls_in`, `tls_map`,
   `tls_dtors'`) and generalize addresses (`sl`). Stage 19 and the library-facing parts wait for LibModel's
   successor commit (HOLD).
+- **Worker `ThreadStart28`** (gate list = ThreadStart27's plus `Start.Stage23Init`, `Start.Stage23Adv`). Statement
+  change (approved by Main): `StartCommon.vtNoWrap` (the handle closure's vtable slot at `handleVtableLabel + 32`
+  does not wrap; `Once::call`'s call at 76 reads it), row key `vtNoWrap`; the pool's setup has it (`Setup.lean`).
+  **Stage 23 is proved**: `adv_atHd12` (`Stage23Adv.lean`) takes `StartAt.atHd12` to `EndBy` (`StartEnd.ready` at 51,
+  on the view by `StartHyp.keep`), by `hd_arr` (12 → 24), `hd_cur` (24 → 31), `hd_once` (31 → 250, `Stage23.lean`),
+  `hd_init` (250 → 251: `init_in`, `once_body`, `init_out`, `Stage23Init.lean`) and `hd_back` (251 → 51). Its
+  premises beyond stage 22's: `o n ≤ x0`, `x0 + 3 < 2 ^ 63` and the placements of `initialize`, `Once::call` and
+  the closure (`ki`, `ko`, `kc`). The frames below the loop head's (`sp - 376`): the call's return at `sp - 384`,
+  `initialize`'s 48 bytes at `sp - 424`, `Once::call`'s 112 at `sp - 536`, the closure's 16 at `sp - 552`; the
+  kit (`stk_off`, `stk_in`, `stk_apart` on `sp - a` addresses, `sr_upto` = `mix_upto` on the stack and the record's
+  words) is at the top of `Stage23Init.lean`. `OnceSegs`' walks now also give DF and the return address word
+  (`frW … 104`) kept, `cWalk_run` its regions mapped, `oCall76_run` `Once::call`'s frame kept. Left: stage 19,
+  `start_safe` (composing the stages, `startSafeAt_of`), `once_mem`, `once_buf` (HOLD for the library commit).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

@@ -63,7 +63,25 @@ theorem bytes_kept_at {u : MachineData} {L : List (BitVec 64 × Nat)} {vars : Na
   simp only [memByte, hw _ hlt]
   rfl
 
+/-- **Bytes a leaf did not write**, of a region `r` of any walk's environment `E`: as in `E`'s memory. -/
+theorem bytes_kept_env {E : Env} {S : SState} {st : MachineData} (hs : Match E S st) {r : Nat} {a : BitVec 64}
+    {n' o m : Nat} (hr : E.regions[r]? = some (a, n')) (ho : o + m ≤ n')
+    (hw : ∀ i < m, findWrite r (o + i) S.mem = none) :
+    ∀ q, InRange (a + BitVec.ofNat 64 o) m q → st.dmem.get? q = E.mem0.get? q := by
+  intro q hq
+  obtain ⟨he, hlt⟩ := LibcWitness.eq_add_of_inRange hq
+  rw [he, BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr _ (by omega)]
+  simp only [memByte, hw _ hlt]
+
 end
+
+/-- The loop head's call of `initialize` (250) ends at a `CallLeaf`. -/
+theorem callLeaf_init250 : CallLeaf hdInit250.S0 8 :=
+  ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
+
+/-- `initialize`'s call of `Once::call` (16) ends at a `CallLeaf`. -/
+theorem callLeaf_iCall16 : CallLeaf iCall16.S0 8 :=
+  ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
 
 section
 variable [Host] {k : Nat}
@@ -228,7 +246,8 @@ theorem oCall76_run (hp : Placed ProverX64V3Clmul.Isa.OnceCall.code k) {fb sl : 
         Host.exe s P ∧ CodePc s.pc)
       (fun st ↦ st.pc = Kraken.label! handleClosureLabel ∧ retOf st.data = Host.addrOf (k + 77) ∧
         rspOf st.data = fb - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
-        st.data.df = u.data.df ∧ Mapped st.data.dmem (fb - 8#64) 120) u := by
+        st.data.df = u.data.df ∧ Mapped st.data.dmem (fb - 8#64) 120 ∧
+        ∀ q, InRange fb 112 q → st.data.dmem.get? q = u.data.dmem.get? q) u := by
   have hwf : (envV76 fb sl u.data (Host.addrOf (k + 77)).toBitVec).WFRo :=
     Env.wf_of_ro ⟨⟨hfm, hfn⟩, ⟨hslot.1, hvn⟩, trivial⟩ fun r r' b b' n n' hro hne hb hb' ↦ by
       match r, r', hb, hb' with
@@ -258,7 +277,9 @@ theorem oCall76_run (hp : Placed ProverX64V3Clmul.Isa.OnceCall.code k) {fb sl : 
     cases r <;> first | rfl | exact absurd rfl hr
   refine walkOk (C := (· ∉ [77])) hp oCall76 hwf (fun r b n hb i hi ↦ ?_) (fun r b n hb hro i hi ↦ ?_) hpc hm
     ⟨rfl, trivial⟩ ⟨fun st ⟨hs, _, hq1, hq2⟩ ↦ .done _ ⟨hq1, hq2, ?_, fun r hr ↦ ?_, hs.df,
-      fun j hj ↦ hs.kept_ro hwf _ (hfm j hj)⟩, trivial⟩ (fun _ h ↦ h)
+      fun j hj ↦ hs.kept_ro hwf _ (hfm j hj), fun q hq ↦ bytes_kept_env hs (r := 0) rfl (o := 8) (m := 112)
+        (by omega) (by decide) q (by rw [show fb - 8#64 + BitVec.ofNat 64 8 = fb by bv_omega]; exact hq)⟩,
+      trivial⟩ (fun _ h ↦ h)
     (fun _ _ hl ↦ codePc_of hp (by simp [startCodes]) hl) (by decide)
   · match r, hb with
     | 0, hb => cases hb; exact .inl (inRange_ofNat hi (by decide))

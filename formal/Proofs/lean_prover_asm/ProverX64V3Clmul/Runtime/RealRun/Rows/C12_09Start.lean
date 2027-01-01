@@ -189,7 +189,8 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
     ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
-    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)),
+    ("vtNoWrap", decide ((addrOf handleVtableLabel + 32#64).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StackGotApart`** (an internal premise of `start_safe`, no premise of the statement): the runtime's GOT slots
 (`runtimeSyms`) each apart from the stack's region below RSP. -/

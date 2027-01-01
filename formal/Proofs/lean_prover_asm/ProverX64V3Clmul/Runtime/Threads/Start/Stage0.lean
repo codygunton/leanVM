@@ -177,6 +177,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     hoff q (ko_workers hw) (hX.workers q hw)
   dtors := hD
   gotNoWrap := h.gotNoWrap
+  vtNoWrap := h.vtNoWrap
   dtorsFn := mp_tr h.dtorsFn (by decide) fun q hq ↦
     have hi : StartImage q := .inr (.inr (.inr (.inr (.inr hq))))
     hoff q (ko_img hi) (hX.image q hi)

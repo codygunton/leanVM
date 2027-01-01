@@ -461,6 +461,10 @@ structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl :
   workers : WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
   dtors : Mapped d (addrOf dtorsKeyLabel) 8
   gotNoWrap : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8
+  /-- The handle closure's vtable slot (`ThreadImage`'s word at `handleVtableLabel + 32`, read by `Once::call`'s call
+  of the closure at 76) does not wrap. About addresses only, like `gotNoWrap`; the pool's setup has it
+  (`Statement/Runtime/Setup.lean`). -/
+  vtNoWrap : NoWrap (addrOf handleVtableLabel + 32#64) 8
   dtorsFn : Mapped d (addrOf dtorsKeyLabel + 8#64) 8
 
 /-- **A worker in its start, at the place of stage `j`** (the state `st`, its view `d`): what holds of a worker
