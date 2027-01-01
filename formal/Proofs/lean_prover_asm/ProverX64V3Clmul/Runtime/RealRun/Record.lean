@@ -55,6 +55,10 @@ structure Stop where
   directive : Option Nat := none
   nth : Nat := 1
   ret : Bool := false
+  after : Option String := none
+  sameThread : Bool := false
+  /-- The other threads stood still from the stop `after` to this one. -/
+  alone : Bool := false
   tid : Nat
   pc : Nat
   threads : List Thread

@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Run
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeProver.Transcript.Bytes
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Transcript.X64Tier.SampleVec.Contract
 import Elf.X64.Sym.Cfg.RtPost
 import ProverAsm.Runtime.X64.CallRuleTac
 
@@ -16,11 +17,12 @@ The segment's challenges, `ps.sample_vec(shape.seg_log())`, called from `c33` (`
 `12`, no segment bit) or `c55`.
 
 - `psAt_keep`: a transcript in memory survives writes off it and off its blocks;
-- `seg_pre`: before the first call, with memory the entry's off the frame, `sample_vec`'s
-  precondition holds with the callees' `S` bytes of stack;
-- `seg_call`: the call, from `c33` or `c55`, to its return at `c64` (`P64`: the runtime, the
-  transcript after the samples, the segment's `Vec`), or a stop;
-- `c33_step`, `c55_step`, and `to_seg`: from the entry to `c64` or a stop.
+- `seg_pre`, `seg_callPre`: before the first call, with memory the entry's off the frame, `sample_vec`'s
+  precondition (`CallPre`) holds with the callees' `S` bytes of stack;
+- `SegCall`: a state at the call, and that `sample_vec`'s contract (`CallSpec`) gives its return at `c64` (`P64`: the
+  runtime, the transcript after the samples, the segment's `Vec`), or a stop; `seg_call`: a call leaf from `c33` or `c55` is one;
+- `c33_step`, `c55_step`, and `to_segCall`: from the entry to the call, with no stop (the asserts on the shape and on the
+  block's size hold); `to_seg`: to `c64` or a stop.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -115,6 +117,30 @@ theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
       exact he.outOwn p (.inr (.inr hin))
     · exact he.outOwn p (.inr (.inl hin))
 
+/-- **`sample_vec`'s precondition at this call site** (`CallPre`): `seg_pre`'s, the alignment of RSP, and the two objects off the runtime's GOT
+slots, the segment's `Vec` data memory. -/
+theorem seg_callPre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
+    (hs : SameOutside c.m0.dmem m.dmem (InFrame c))
+    (hr : rspOf m = rspOf c.m0 - BitVec.ofNat 64 2000)
+    (hdi : reg m .rdi = c.base + BitVec.ofNat 64 488) (hsi : reg m .rsi = reg c.m0 .rdx)
+    (hdx : (reg m .rdx).toNat < 2 ^ 58) (hdf : m.df = false) :
+    ProverAsm.Transcript.X64Tier.SampleVec.CallPre c.rt c.S c.σ c.sp c.pf c.os c.h m := by
+  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
+  have hrt : (rspOf m).toNat = (rspOf c.m0).toNat - 2000 := by
+    rw [hr, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+  have hb488 : (c.base + BitVec.ofNat 64 488).toNat = c.base.toNat + 488 :=
+    toNat_add_ofNat _ _ (by omega)
+  have hstk : ∀ p, InRange (reg m .rdi) 24 p → scratchRet c.m0 c.n p := fun p hp ↦ by
+    rw [hdi, inRange_iff (by omega), hb488] at hp
+    rw [he.stack_iff]; omega
+  refine ⟨he.seg_pre hk hs hr hdi hsi (by omega) hdf, by rw [hrt]; have := he.rsp16; omega, hdx,
+    fun l hl i hi h ↦ he.rt.2.2.2.2.2 l hl i hi (hstk _ h), fun i hi ↦ hk _ ?_, by rw [hsi]; exact he.gotApart.2⟩
+  have hin := hstk _ (inRange_of_lt (reg m .rdi) hi)
+  unfold scratchRet at hin
+  obtain ⟨j, hj, e⟩ := eq_add_of_inRange hin
+  rw [e]
+  exact he.rt.1.2.2 j hj
+
 end ProvePre
 
 
@@ -185,10 +211,19 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- **The segment's `sample_vec` call**, from a cut `A` over the entry's regions before any call:
-its return at `c64`, or a stop. -/
-theorem seg_call (he : Entry c)
-    (hsv : SampleVecSpec c.rt c.S) {A : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
+/-- **The state at the segment's `sample_vec` call**: the call returns to directive `64`, its arguments are the transcript and the segment's number of
+challenges, and it meets the callee's precondition. From the callee's contract the run reaches `c64`, or a stop. -/
+structure SegCall (k : Nat) (c : Call) (st : MachineState) : Prop where
+  pc : st.pc = Kraken.label! sampleVecSym
+  ret : retOf st.data = Host.addrOf (k + 64)
+  rsi : reg st.data .rsi = reg c.m0 .rdx
+  rdx : (reg st.data .rdx).toNat = segN c
+  pre : ProverAsm.Transcript.X64Tier.SampleVec.CallPre c.rt c.S c.σ c.sp c.pf c.os c.h st.data
+  run : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec c.rt c.S → Eventually (step1 Host.exe) (fun st2 ↦
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st2 (rtRel (RelC c))) ∨ AtStop st2) st
+
+/-- **The segment's `sample_vec` call**, from a cut `A` over the entry's regions before any call. -/
+theorem seg_call (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hA3 : A.rs[3]? = some (Reg64.rdx.idx, 288)) (hborn : A.born = []) (hPS : PS c g st.data)
@@ -200,8 +235,7 @@ theorem seg_call (he : Entry c)
     (hdx : (reg st1.data .rdx).toNat = segN c)
     (hok : callOk2 [] [] segRes A c64 8 S lim0 segClim [] = true)
     (hcv : (A.dirty ++ lim0 ++ segClim).all (covered [] (exOf [] segRes) A c64) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st2 (rtRel (RelC c))) ∨ AtStop st2) st1 := by
+    SegCall k c st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hb0 := region0 hA hA0
   have hb3 : (A.envAt k g st.data).regions[3]? = some (reg c.m0 .rdx, 288) := by
@@ -235,15 +269,16 @@ theorem seg_call (he : Entry c)
     simp only
     generalize c.w.shape.depth = d at hd0 hd24 hdvd
     interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
-  have hpre := he.seg_pre hk1 hs1 hr1 hdi1 hsi1 (by rw [hdx]; omega) (hm.df.trans hPS.df)
+  have hpre := he.seg_callPre hk1 hs1 hr1 hdi1 hsi1 (by rw [hdx]; omega) (hm.df.trans hPS.df)
+  refine ⟨hpc.1, hpc.2, hsi1, hdx, hpre, fun hsv ↦ ?_⟩
   let env := A.envAt k g st.data
   let Rc : BitVec 64 → Prop := fun a ↦
     c.σ.own a ∨ InRange c.lo (c.S - 8) a ∨ (st1.data.dmem.get? a).isNone
-  refine (At2.callS (Stp := AtStop) (B := c64) (P' := P64 c) (H' := NoH) hA hm hpc
+  refine (At2.callS (Stp := ProverAsm.Runtime.AllocStop) (B := c64) (P' := P64 c) (H' := NoH) hA hm hpc
     (hsv c.σ c.sp c.pf c.os c.h) hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
     (lim := lim0) (clim := segClim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono
-    fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩ := hpost
+    fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) fun h ↦ .inr h.atStop
+  obtain ⟨⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩, -⟩ := hpost
   rw [hsi1, hdx] at hps2
   rw [hdi1, hdx] at hvec
   have hlo : rspOf st1.data - BitVec.ofNat 64 c.S = c.lo := by
@@ -390,33 +425,55 @@ theorem segS_eval {env : Env} (he : Entry c) (h12 : c.w.shape.depth ≤ 12)
   generalize c.w.shape.depth = d at hd0 h12 hdvd
   interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
 
-variable (hp : Placed WitnessProve.code k) (he : Entry c) (hsv : SampleVecSpec c.rt c.S)
-include hp he hsv
+/-- The block's size as the assert before the segment computes it, from `n_log` and the quotient `24 / depth`: `1` shifted by
+`n_log + 64 - clz(25 · quotient - 1)`. -/
+def sizeV (n q : BitVec 64) : BitVec 64 :=
+  let z := UnOp.apply (.zext .W8) .W32 q
+  let f := BinOp.apply .add .W64 z (BinOp.apply .mul .W64 z 4#64)
+  let s := BinOp.apply .add .W64 f (BinOp.apply .mul .W64 f 4#64)
+  BinOp.apply .shl .W64 1#64 (BinOp.apply .add .W32 n (BinOp.apply .sub .W64 64#64 (UnOp.apply .clz .W64 (BinOp.apply .sub .W64 s 1#64))))
 
-/-- **From `c33`**: a stop, the second division (`depth` at most `12`), or, with one segment,
-`sample_vec`'s return. -/
+omit [Host] in
+theorem sizeV_eq : ∀ d ∈ [1, 2, 3, 4, 6, 8, 12, 24], ∀ n < 59, n + LeanVM.log2Ceil (25 * (24 / d)) < 64 →
+    sizeV (BitVec.ofNat 64 n) (BitVec.ofNat 64 (24 / d)) = BitVec.ofNat 64 (2 ^ (n + LeanVM.log2Ceil (25 * (24 / d)))) := by heavy_decide
+
+variable (hp : Placed WitnessProve.code k) (he : Entry c)
+include hp he
+
+/-- **From `c33`**: the second division (`depth` at most `12`), or, with one segment, `sample_vec`'s call. -/
 theorem c33_step {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g' st' (rtRel (RelC c))) ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st' (rtRel (RelC c))) st := by
-  obtain ⟨hP, -⟩ := hA.p
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g' st' (rtRel (RelC c))) ∨ SegCall k c st') st := by
+  obtain ⟨hP, h32⟩ := hA.p
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
-  obtain ⟨r0, hW1, hz⟩ := w33_ok
+  obtain ⟨-, hW1, hz⟩ := w33_ok
   obtain ⟨c1, c2, c3, c4, cW⟩ := w33_call
   have hle : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
       (.cmp .eq .W64 (.var 30) (.lit 12))).eval (c33.envAt k g st.data) =
       decide (c.w.shape.depth ≤ 12) :=
     le_cond hP.g30 (by omega) (by decide)
   refine At2.walk hp hA w33 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the committed block's size is not `2 ^ (n_log + slot_log)`
+    have h : (!(g 8 == sizeV (g 31) (g 32))) = true := hc.1
+    have hsz : (reg c.m0 .r8).toNat = 2 ^ (c.w.shape.nLog + LeanVM.log2Ceil (25 * (24 / c.w.shape.depth))) := he.committed.1.trans he.block
+    have hlt : c.w.shape.nLog + LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) < 64 := by
+      rw [← Nat.pow_lt_pow_iff_right (a := 2) (by decide), ← hsz]; exact (reg c.m0 .r8).isLt
+    have hmem : c.w.shape.depth ∈ [1, 2, 3, 4, 6, 8, 12, 24] := by
+      revert hdvd; clear hlt hsz h
+      generalize c.w.shape.depth = d at hd0 hd24
+      intro hdvd
+      interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+    have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+    rw [hP.g31, h32, sizeV_eq _ hmem _ he.nLog59 hlt, h8, ← hsz, BitVec.ofNat_toNat, BitVec.setWidth_eq, beq_self_eq_true] at h
+    exact Bool.noConfusion h
   · have h1 : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
         (.cmp .eq .W64 (.var 30) (.lit 12))).eval (c33.envAt k g st.data) = true := hc.1
     rw [hle, decide_eq_true_eq] at h1
-    refine .done _ (.inr (.inl ⟨_, At2.nextF (B := c54) (P' := P54 c) (H' := NoH) hA hm hpc e54
+    refine .done _ (.inl ⟨_, At2.nextF (B := c54) (P' := P54 c) (H' := NoH) hA hm hpc e54
       (fresh2_none (Nat.le_refl _)) (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
-      (covered_cov (fun _ _ ↦ rfl) e54_cov fun a h ↦ h) ?_⟩))
+      (covered_cov (fun _ _ ↦ rfl) e54_cov fun a h ↦ h) ?_⟩)
     · simp only [c54, base, List.mem_singleton] at hq
       subst hq
       refine align0 he ?_
@@ -434,38 +491,36 @@ theorem c33_step {g : Nat → BitVec 64} {st : MachineState}
       generalize c.w.shape.depth = d
       intro hd24 hdvd h1
       interval_cases d <;> first | rfl | (exfalso; revert hdvd; decide)
-    refine (seg_call he hsv hA rfl rfl rfl hP hm hpc cW c1 c2 c3 ?_ e64a e64a_cov).mono
-      fun _ h ↦ h.elim (fun h ↦ .inr (.inr h)) .inl
+    refine .done _ (.inr (seg_call he hA rfl rfl rfl hP hm hpc cW c1 c2 c3 ?_ e64a e64a_cov))
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ c4, segN_24 h24]
     rfl
 
-/-- **From `c55`**: `sample_vec`'s return, or a stop. -/
+/-- **From `c55`**: `sample_vec`'s call. -/
 theorem c55_step {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st' (rtRel (RelC c))) ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (SegCall k c) st := by
   obtain ⟨hP, h12, h34⟩ := hA.p
   obtain ⟨c1, c2, c3, c4, cW⟩ := w55_call
   refine At2.walk hp hA w55 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-    seg_call he hsv hA rfl rfl rfl hP hm hpc cW c1 c2 c3 ?_ e64b e64b_cov, trivial⟩
+    .done _ (seg_call he hA rfl rfl rfl hP hm hpc cW c1 c2 c3 ?_ e64b e64b_cov), trivial⟩
   rw [show reg st1.data .rdx = _ from hm.regs .rdx _ c4]
   exact segS_eval he h12 h34
 
 
-/-- **From the entry to the segment**: a stop, or `sample_vec`'s return at `c64`. -/
-theorem to_seg :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
-      ∃ g, At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ := by
-  refine (entry_step hp he).bind fun st h ↦ ?_
-  rcases h with h | ⟨g, hA⟩
-  · exact .done _ (.inl h)
+/-- **From the entry to the segment's call**, with no stop. -/
+theorem to_segCall : Eventually (step1 Host.exe) (SegCall k c) ⟨c.m0, Host.addrOf k⟩ := by
+  refine (entry_step hp he).bind fun st ⟨g, hA⟩ ↦ ?_
   refine (c32_step hp he hA).bind fun st hA ↦ ?_
-  refine (c33_step hp he hsv hA).bind fun st h ↦ ?_
-  rcases h with h | ⟨g, hA⟩ | ⟨g, hA⟩
-  · exact .done _ (.inl h)
-  · refine (c54_step hp he hA).bind fun st hA ↦ ?_
-    exact (c55_step hp he hsv hA).mono fun _ h ↦ h.elim .inr .inl
-  · exact .done _ (.inr ⟨g, hA⟩)
+  refine (c33_step hp he hA).bind fun st h ↦ ?_
+  rcases h with ⟨g, hA⟩ | h
+  · exact (c54_step hp he hA).bind fun st hA ↦ c55_step hp he hA
+  · exact .done _ h
+
+/-- **From the entry to the segment**: a stop, or `sample_vec`'s return at `c64`. -/
+theorem to_seg (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec c.rt c.S) :
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+      ∃ g, At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ :=
+  (to_segCall hp he).bind fun _ h ↦ (h.run hsv).mono fun _ h ↦ h.symm
 
 end
 

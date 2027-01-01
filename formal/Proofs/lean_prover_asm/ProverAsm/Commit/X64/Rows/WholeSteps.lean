@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Rows.WholeFacts
+import ProverAsm.Commit.X64.Absorb.Div
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockCalls
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -19,6 +20,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.GatheredRun (mul_ev add_ev sub_ev)
@@ -105,11 +107,79 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr N n : Nat} {σ0 : RtState} {ps : 
 def fixS (n cnt : Nat) : List (Nat × BitVec 64) :=
   [(21, BitVec.ofNat 64 cnt), (22, BitVec.ofNat 64 n), (23, BitVec.ofNat 64 (n * cnt))]
 
+omit [Host] in
+/-- The words of a list that fits are less than `2 ^ 61`. -/
+theorem size_shr [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+    (hs : 8 * s < 2 ^ 63) : (Sym.bin .shr .W64 a (.lit 61)).eval env = 0#64 := by
+  show BinOp.apply .shr .W64 (a.eval env) (BitVec.ofNat 64 61) = 0#64
+  refine BitVec.eq_of_toNat_eq ?_
+  rw [ProverAsm.Commit.X64.Absorb.shr_apply_toNat _ (by decide), ha, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt (by omega)]
+  rfl
+
+omit [Host] in
+/-- Its bytes are at most `2 ^ 63 - 8`. -/
+theorem size_le [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+    (hs : 8 * s < 2 ^ 63) : (SBool.or (.cmp .ult .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))
+      (.cmp .eq .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))).eval env = true := by
+  have h2 : (Sym.bin .mul .W64 a (.lit 8)).eval env = BitVec.ofNat 64 (s * 8) := mul_ev ha rfl
+  show (_ || _) = true
+  rw [Bool.or_eq_true]
+  rcases Nat.lt_or_ge (s * 8) 9223372036854775800 with hlt | hge
+  · exact .inl ((ult_ev h2 rfl (by omega) (by decide)).trans (decide_eq_true hlt))
+  · have he : s * 8 = 9223372036854775800 := by omega
+    right
+    show (low .W64 ((Sym.bin .mul .W64 a (.lit 8)).eval env) == low .W64 (BitVec.ofNat 64 9223372036854775800)) = true
+    rw [h2, he]
+    exact beq_self_eq_true _
+
+omit [Host] in
+/-- **The test of a list's size does not fail for a list that fits**: `s` words, `8 * s` bytes. -/
+theorem size_fits [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+    (hs : 8 * s < 2 ^ 63)
+    (h : (SBool.cmp .eq .W8 (.bin .and .W8
+      (.bin .merge .W8 (.bin .shr .W64 a (.lit 61)) (.ite (.cmp .eq .W64 (.bin .shr .W64 a (.lit 61)) (.lit 0))
+        (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.lit 9223372036854775800) (.ite (.or
+        (.cmp .ult .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))
+        (.cmp .eq .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))) (.lit 1) (.lit 0))))
+      (.lit 0)).not.eval env = false) : False := by
+  have h1 : (Sym.bin .shr .W64 a (.lit 61)).eval env = 0#64 := size_shr ha hs
+  exact Bool.noConfusion ((show ∀ (x : BitVec 64) (b : Bool), x = 0#64 → b = true →
+    (!(CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+      (BinOp.apply .merge .W8 x (if CmpOp.apply .eq .W64 x (BitVec.ofNat 64 0) then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 9223372036854775800) (if b then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0))) = true by
+      rintro _ _ rfl rfl; decide) _ _ h1 (size_le ha hs) |>.symm.trans h)
+
+omit [Host] in
+/-- `size_fits` for the test as the other arm has it. -/
+theorem size_fits' [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+    (hs : 8 * s < 2 ^ 63)
+    (h : (SBool.cmp .eq .W8 (.bin .or .W8
+      (.bin .merge .W8 (.lit 9223372036854775800) (.ite (.and
+        (SBool.not (.cmp .ult .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800)))
+        (SBool.not (.cmp .eq .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800)))) (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.bin .shr .W64 a (.lit 61)) (.ite (SBool.not (.cmp .eq .W64 (.bin .shr .W64 a (.lit 61))
+        (.lit 0))) (.lit 1) (.lit 0))))
+      (.lit 0)).eval env = false) : False := by
+  have h1 : (Sym.bin .shr .W64 a (.lit 61)).eval env = 0#64 := size_shr ha hs
+  have h2 : (_ || _) = true := size_le ha hs
+  have h3 : ∀ b c : Bool, (b || c) = true → (!b && !c) = false := by decide
+  exact Bool.noConfusion ((show ∀ (x : BitVec 64) (b : Bool), x = 0#64 → b = false →
+    (CmpOp.apply .eq .W8 (BinOp.apply .or .W8
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 9223372036854775800) (if b then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 x (if !(CmpOp.apply .eq .W64 x (BitVec.ofNat 64 0)) then BitVec.ofNat 64 1
+        else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0)) = true by
+      rintro _ _ rfl rfl; decide) _ _ h1 (h3 _ _ h2) |>.symm.trans h)
+
 sym_walk wArg := run code jtW cutsW arg.i arg.S
 
 /-- **From the entry to the test of the size.** The dimension is the codeword's, and the tag is 0. -/
 theorem arg_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz
+    Eventually (step1 Host.exe) (fun st => AllocAbort st ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz
       (Allocd rt σ0 m0 [] [] (fixS n ps.length)) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hC := hW.ctx hS
   have hA := arg_at (k := k) hW.toArmPre hS
@@ -128,7 +198,7 @@ theorem arg_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS :
   have l6 : (Sym.load 6 0 8).eval (arg.envAt k (gA k m0) m0) = BitVec.ofNat 64 ps.length :=
     ProverX64V3Clmul.Trace.eval_load (by rw [b6, BitVec.add_zero]; exact hW.cnt)
   refine At2.walk hp hA (cuts := cutsW) (jt := jtW) wArg ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, _, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_,
+  refine ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, hc2, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_,
     trivial⟩
   · have h : (!(SBool.cmp .eq .W64 (.load 3 8 8) (.load 2 40 8)).eval (arg.envAt k (gA k m0) m0)) = true := hc1.1
     rw [eq_ev l8 l40 hW.cwN.1 hW.cwN.1] at h
@@ -143,7 +213,8 @@ theorem arg_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS :
       · exact l6
       · exact l16
       · exact mul_ev l16 l6, hB.p.2.2.2⟩ }⟩)
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- the size fits
+    exact (size_fits (env := arg.envAt k (gA k m0) m0) (mul_ev l16 l6) hW.size hc2.1).elim
   · have := (zero_test (.load 3 0 8) hc1.1).mpr l0
     cases this
 
@@ -299,7 +370,7 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 [] [] ((21, BitVec.ofNat 64 ps.length) :: fixL n ps.length xs.length w) 24
         (8 * (n * ps.length))) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp
+    Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp
       (AtHead rt σ0 m0 n ps xs.length w 0) g' st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std post = true := by decide +kernel
@@ -312,9 +383,11 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
   have hp0 := hW.ps0
   have hnl := hW.cwn.1
   refine At2.walk hp hA (cuts := cutsW) (jt := jtW) wPost ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨_, _, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
     trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (.of_raw hpc.1 (by
+      rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
+      decide)))
   · have h0 : g 21 = 0 := (zero_test (.var 21) hc1.1).mp rfl
     have := congrArg BitVec.toNat (h21.symm.trans h0)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show (0 : BitVec 64).toNat = 0 from rfl] at this

@@ -12,7 +12,7 @@ run is a wrong text or a bug.** One that holds is evidence on these runs, not a 
 ```
 
 First build the Lean program: `lake build realrun` in `lean_prover_asm`; `./run.py --help` has all commands. The answers: `holds`, `FAILS`, `not checked` (what no run can show: a contract over all states, a
-free predicate, a ghost with no chosen value), `not reached` (the run has no such state), `not recorded` (the record was made without this stop).
+free predicate, a ghost with no chosen value), `not reached` (the run has no such state), `not recorded` (the record was made without this stop, or for another place, order or `alone` than the row asks for now).
 
 **A row with traces of its own** (`traces := ["twice"]`) is about a state that no standard trace has. `check` without a trace's name takes these for it, and its score names them: `1/1 on twice`. `record` without a name
 does not make them: name the trace (`record twice --own NAME --rows ID`). If the record is missing, each premise is `not recorded` and the row has not passed.

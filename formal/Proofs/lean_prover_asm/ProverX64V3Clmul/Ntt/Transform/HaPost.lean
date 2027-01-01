@@ -20,22 +20,24 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k kh S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k kh S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop}
 
 /-- **`transform` from `hand_over`'s dispatch to the return.** -/
 theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkh : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code kh) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hBad : ∀ q, Bad q → InHole q) (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it)
     (hv : c.VtOff it handOverVtableLabel) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it)
     (hso : c.SinkOff it) (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S) (hSs : Ss + 32 ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hok : StopsOk Stp) (hstp : ∀ st, StpS st → Stp st)
+    (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {s : MachineState}
     (h : c.HandAt Ss it ls σ s.data) (hpc : s.pc = Host.addrOf (k + 1246)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
-  refine (h.sinkAt.handed hk handSite_ok hp hP hs hv hS hbud hd hst hC
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data ∧
+        ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem) s := by
+  refine (h.sinkAt.handed hk handSite_ok hp hP hs hv hS hbud hd hok hstp hst hC
     (h.tramp hkh hp hP hBad hs hv hin hso hS hSs hC hfr) hpc).bind fun st h' => ?_
   rcases h' with h' | ⟨m, σ', ls', bs, H⟩
   · exact .done _ (.inl h')

@@ -59,7 +59,8 @@ runs at `M`, or reached the access's end at a fresh moment `m'`, the count on th
 theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
     (hca : StartCountApart L i box tp dp p wp np nl num) {a : BitVec 64} {len : Nat}
     (hK : ∀ q, InRange a len q → StartKept L i box tp dp p wp np nl num q)
-    (hW : ∀ q, InRange a len q → StartWr L i box tp wp num q) {Q : MachineState → Prop} {s : MachineState}
+    (hW : ∀ q, InRange a len q → StartWr L i box tp wp num q)
+    (hD : ∀ q, InRange a len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Q : MachineState → Prop} {s : MachineState}
     {m : Nat} (h : Eventually (AccPc (InRange a len) (InRange a len)) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m)) :
@@ -71,7 +72,7 @@ theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ .inl (hK q h))
           (fun _ h ↦ h))
         (word_stepP (F := fun q ↦ F q ∨ ¬ InRange a len q) (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib (fun _ h ↦ CodePc.prog h) hy hK
-          hW (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (hW q hin) hF) (· hin)) (fun _ h ↦ .inr (.inl h)) h))
+          hW (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (hW q hin) hF) (· hin)) hD (fun _ h ↦ .inr (.inl h)) h))
       hp hmM Lift.noReadOn_none with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -⟩
   · exact .inl hrun
@@ -116,7 +117,7 @@ theorem fr_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : St
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') := by
   rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := b) (len := len) (fun q hq ↦ hstk q (hfr q hq))
-      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) h hp
+      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) h hp
       hmM with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -⟩
   · exact .inl hrun

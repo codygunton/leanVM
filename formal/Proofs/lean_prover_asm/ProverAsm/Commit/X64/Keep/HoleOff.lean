@@ -63,7 +63,7 @@ job's bytes are off what the pool's code uses at each call where `J` holds (`hpo
 off
 the job (`hagree`); the entry has what a dispatch needs (`hentry`, `hjob`, `hits`, `hmem`); and the window's claims are
 admissible off `Bad` where `J` holds, at the real `Ss` (`hcode`). -/
-theorem CallAt.preOnce {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {j : SinkJob}
+theorem CallAt.preOnce {StpS : MachineState → Prop} {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {j : SinkJob}
     {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (hstk : ∀ d, rspOf d = Fragment.fragBase m0 → ∀ q, scratchRet d Sr q → ¬ Bad q ∧ ¬ j.Fresh q)
     (hpool : ∀ os i σ lines d, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d → J os i σ lines d →
@@ -91,10 +91,10 @@ theorem CallAt.preOnce {Bad : BitVec 64 → Prop} {Ss Ss' : Nat} {j : SinkJob}
         (sc.tbs 0 + addrOf inTaskDtpoffLabel) d)
     (hcode : ∀ b w buf ev tb σ lines d, b ≤ 1 → 0 < w → w ≤ 2 ^ b →
       J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d →
-      SinkAdmissibleOnce Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H)
+      SinkAdmissibleOnceTo StpS Bad (dispatchRo T) Host.exe rt Ss T (keepArgs m0 msg b w buf) j Jb H)
     {b w : Nat} {buf ev tb : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hc : CallAt rt S Sr Ss' σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines d) :
-    TransformPreOnce Bad Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
+    TransformPreOnceTo StpS Bad Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
         j Jb H
       d := by
   obtain ⟨hb1, hw0, hwb, hd, hdi, hsi, hrt, hfs, hN, hbuf, hJ, -, hpre⟩ := hc

@@ -13,7 +13,7 @@ fails, and the closure returns.
 
 - `SinkRoom`: the sink's contract with room for `A` bytes: it returns.
 - `Left`: the room left at each position of the run.
-- `ip_room`: the run. Its premise on the lines, `x.need < 2 ^ 55`, excludes the only other stop, their overflow.
+- `ip_room`: the run.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Deep
@@ -47,12 +47,12 @@ end
 public section
 
 section
-variable [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 As a : Nat} {P : SinkParts Loc}
+variable [Host] {Stp : MachineState → Prop} {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 As a : Nat} {P : SinkParts Loc}
   {Bad : BitVec 64 → Prop} {c : Claim} {m0 : MachineData} {B : DataMem} {Rm : Nat → Runtime}
 
 /-- **The turns with room in the heap**: no stop. -/
-theorem turns_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D.tbs c.worker))
-    (hneed : x.need < 2 ^ 55) (hsink : SinkRoom D.rt Rm P.S P.sink P.j P.J P.H As) :
+theorem turns_room (h : IpRun Stp D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D.tbs c.worker))
+    (hsink : SinkRoom D.rt Rm P.S P.sink P.j P.J P.H As) :
     Turns D x k ka kf P Bad B c m0 (fun _ => False) (Left Rm m0 c.stop (alignedRoom (askMost x)) As a) := by
   refine ⟨fun i e γ st hi hO A ⟨⟨r, hI, hr⟩, hx⟩ => ?_, fun i γ m1 A hE hF hC ⟨⟨r, hI, hr⟩, _⟩ => ?_⟩
   · generalize hAo : alignedRoom (askMost x) = Ao at hr ⊢
@@ -70,8 +70,7 @@ theorem turns_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm
       (h.ok.ownFoot c m0 i e γ st (aloneS D) q h.co h.rsp A.rep hO hq).2.1)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho => hso q fun hq =>
       (t.ownFoot c m0 i e γ st (aloneS D) q h.co h.rsp A.rep hO (.inr hq)).2.1 ho
-    rcases hs with ⟨-, ⟨-, hs⟩ | ⟨he, hs⟩⟩ | hs
-    · exact absurd hs (Nat.not_le_of_lt hneed)
+    rcases hs with ⟨-, he, hs⟩ | hs
     · exact absurd hs (hx he)
     have hR : RoomEnd (D.rt.at γ.rt) (D.tbs c.worker) (askMost x) (Rd0 D x c m0 γ) (Wr0 D c m0 γ)
         (fun fr s' => OwnNext D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) Bad c m0 i e γ st (aloneS D) fr
@@ -96,8 +95,8 @@ theorem turns_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm
 
 /-- **`DeepPass::in_place`'s closure on one thread, with room in the heap**: from its entry on all tasks to its return,
 where memory is the sink's effect on all blocks, from `B`, and room for `a` bytes is left. -/
-theorem ip_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D.tbs c.worker))
-    (hneed : x.need < 2 ^ 55) (hsink : SinkRoom D.rt Rm P.S P.sink P.j P.J P.H As)
+theorem ip_room (h : IpRun Stp D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D.tbs c.worker))
+    (hsink : SinkRoom D.rt Rm P.S P.sink P.j P.J P.H As)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker) (hm : m0.dmem = D.mem) (hinv : P.j.Inv D.mem)
     (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem)
@@ -112,7 +111,7 @@ theorem ip_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D
       rw [hm]
       exact hroom
     · rw [Nat.sub_zero, Nat.zero_mul, Nat.add_zero]
-  refine ((turns_room h L hneed hsink).run h hpre hid hm hinv hready hB h0).monoR fun st hs => ?_
+  refine ((turns_room h L hsink).run h hpre hid hm hinv hready hB h0).monoR fun st hs => ?_
   obtain ⟨γ, h1, h2, ⟨r, hI, hr⟩, -⟩ := hs.resolve_left id
   exact ⟨γ, h1, h2, L.mono (by omega) _ _ hI⟩
 

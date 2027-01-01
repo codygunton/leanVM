@@ -52,7 +52,9 @@ def placedP (name : String) (F : List Directive) : Premise :=
 
 /-- The premise `p` with its stops renamed by `f`: the check sees the stop `f id` where it asks for `id`. -/
 def Premise.rename (f : String → String) (p : Premise) : Premise :=
-  { p with stops := p.stops.map f, check := fun c ↦ p.check { c with stop := fun id ↦ c.stop (f id) } }
+  { p with stops := p.stops.map f, check := fun c ↦ match p.check { c with stop := fun id ↦ c.stop (f id) } with
+      | (.notReached ids, g) => (.notReached (ids.map f), g)
+      | r => r }
 
 /-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`; `#n` after an
 `n`-th arrival but the first. -/

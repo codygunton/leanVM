@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 # `transform`'s transpose, the inline path: the closure's call from 424 to its return
 
 With fewer than two tasks or one thread `transform` calls the transpose's task closure itself, for every tile, on its
-own stack (directive 424). `Call.InlT.transposed` runs that call by the closure's contract (`Transpose.tlm_spec`): a
+own stack (directive 424). `Call.InlT.transposed` runs that call by the closure's contract (`Transpose.tlm_specTo`): a
 stop, or directive 425 with every tile of the output made from the message at 424, the registers that the call keeps,
 and the rest as `TlmPost` says.
 
@@ -33,7 +33,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Ntt.Transpose (tlmRegions tlmStack tlmLabel TlmPre TlmPost TlmCallees)
+open ProverX64V3Clmul.Ntt.Transpose (tlmRegions tlmStack tlmLabel TlmPre TlmPost TlmCalleesTo)
 
 set_option Elab.async false
 
@@ -228,20 +228,26 @@ theorem Call.InlT.pre (hp : Pre c) (hit : c.ItOk it) (hSc : Sc + 624 ≤ c.S) (h
         hat.2.2.2.1 _ ((htls 0 hT0).2.1 hpos)
       exact fun l hl i hi hin => hg l hl i hi (by rw [BarFix.one hin]; exact hq)
 
-/-- **`transform`'s transpose on the inline path**, from directive 424 to the closure's return (425). -/
-theorem Call.InlT.transposed {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+/-- **`transform`'s transpose on the inline path**, from directive 424 to the closure's return (425), with the
+stops of `do_reserve_and_handle`. -/
+theorem Call.InlT.transposed {Stp : MachineState → Prop} {kt most : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hc : TlmCallees c.rt S' (c.sc.tbs 0)) (hp : Pre c) (hit : c.ItOk it) (hSc : Sc + 624 ≤ c.S)
+    (hc : TlmCalleesTo Stp c.rt S' (c.sc.tbs 0) most)
+    (hmost : c.tcap.chunk < 2 ^ 64 → (c.tcap.chunk + 7) / 8 ≤ most) (hp : Pre c) (hit : c.ItOk it) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : tlmStack S' + 624 ≤ c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ, c.InlinedT k S' σ s.data st) s := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ σ, c.InlinedT k S' σ s.data st) s := by
   have hJ := Call.InlT.job hp hA
   refine (Call.InlT.enter hk hA).bind fun e ⟨hpc, hret, hsp, hdi, hsi, hdx, hsv, hdf, hk1, hs1⟩ => ?_
   obtain ⟨σ, hth, hlive, hown, hpre⟩ := Call.InlT.pre hp hit hSc hsh hs hin ht hS hA hsp hdi hdx hdf hk1 hs1
   have he : e = ⟨e.data, Kraken.label! tlmLabel⟩ := by rw [← hpc]
-  have run := ProverX64V3Clmul.Ntt.Transpose.tlm_spec hkt hc (off := c.sc.off) σ c.T c.sc.tbs c.sc.lines c.tcap rfl
-    e.data hpre
+  have hchunk : c.tcap.chunk < 2 ^ 64 := by
+    obtain ⟨-, -, -, -, -, hcap, -⟩ := id hpre
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := hcap
+    exact h
+  have run := ProverX64V3Clmul.Ntt.Transpose.tlm_specTo hkt hc (off := c.sc.off) σ c.T c.sc.tbs c.sc.lines c.tcap rfl
+    (hmost hchunk) e.data hpre
   rw [← he] at run
   refine run.mono fun st h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h

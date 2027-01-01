@@ -486,6 +486,9 @@ theorem br_job (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {X :
   tls := index_at hF (data_rows itT) ProverAsm.Contract.Prove.EntryImage.scratch_mem
   dtp := (loader_at (m := mR G C) hF (data_rows itT) rfl).scratch
   cxa := (loader_at (m := mR G C) hF (data_rows itT) rfl).cxa
+  small := by
+    show (1 * 2 ^ (8 - 7) + 7) / 8 < 2 ^ 55
+    decide
 
 /-! ## `Rebuild::run`'s job -/
 
@@ -564,6 +567,7 @@ theorem rb_job (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536)
   tls := index_at hF (data_rows itT) ProverAsm.Contract.Prove.EntryImage.scratch_mem
   dtp := (loader_at (m := mR G C) hF (data_rows itT) rfl).scratch
   cxa := (loader_at (m := mR G C) hF (data_rows itT) rfl).cxa
+  small := by decide +kernel
 
 /-! ## The jobs' preconditions -/
 
@@ -577,7 +581,8 @@ theorem br_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {
     (hX : (X.vtl, X.tramp) ∈ rowsVtables) {v : Arm} {e : BitVec 64} {Sj : Nat}
     (J : BrJob X (cR G C S) (brT v e) kb ka kf kr N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 288 ≤ Sj)
     (hN0 : (wrt 64).budget + N0 + 208 ≤ Sj) :
-    BrAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (X.job (cR G C S)) cellW sT (scW C).lines (eR G C))
+    BrAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (X.job (cR G C S)) cellW sT (scW C).lines (eR G C)
+      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
       (brT v e) kb ka kf kr N0 := by
   have hp : Pre X (cR G C S) := pre_rows hF hT hS (by omega) hX
   have hO : ∀ q, (brT v e).Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by
@@ -590,7 +595,8 @@ theorem br_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {
 theorem rb_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {Sj : Nat}
     (J : RbJob runSite (cR G C S) rbT kb ka kf kr kl N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 448 ≤ Sj)
     (hN0 : (wrt 64).budget + N0 + 368 ≤ Sj) (hSf : 504 ≤ Sj) :
-    RbAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (runSite.job (cR G C S)) cellW sT (scW C).lines (eR G C))
+    RbAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (runSite.job (cR G C S)) cellW sT (scW C).lines (eR G C)
+      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
       rbT kb ka kf kr kl N0 := by
   have hp : Pre runSite (cR G C S) := pre_rows hF hT hS (by omega) sites_mem.2.2
   have hO : ∀ q, rbT.Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by
