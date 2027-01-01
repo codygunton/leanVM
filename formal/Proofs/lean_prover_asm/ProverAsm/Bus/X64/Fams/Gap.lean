@@ -17,7 +17,7 @@ segment's end (50), the element's address `RBX + RAX` (52, region 17); the words
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup add_toNat Ahead esAt_keep)
@@ -82,6 +82,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 /-- RBX plus an offset past `3072 index`: the stage's byte. -/
@@ -150,6 +151,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The rows' count, loaded from the rows' `Vec` (region 12). -/
 theorem size_load (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
@@ -286,7 +288,7 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (rowOf g' = (g 40).toNat ∧
         At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
           (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st') ∨
@@ -326,7 +328,7 @@ theorem sg_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have tX : (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (g 40) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 4)).toNat =
       8 * (g 40).toNat + 4 := by
     rw [add64, toNat_add_ofNat _ _ (by rw [t54]; omega), t54]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wSg ⟨trivial, trivial, trivial, rfl, trivial, trivial,
+  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wSg ⟨trivial, trivial, trivial, rfl, trivial, trivial,
     trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -461,7 +463,7 @@ theorem on_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     {e : Nat} (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0 e)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) on
         (FoldP pairs rows identity values r identityPairs eq dst index S m0 (OQ values r identity index m0 (e + 1))) g' st' ∨
       (4 * ((g' 40).toNat - 32 * index) = e + 1 ∧
@@ -498,7 +500,10 @@ theorem on_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
       ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
   have e24 : BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 49) = BitVec.ofNat 64 (3072 * index + 24 * (e + 1)) := by
     rw [add64, h49, ← BitVec.ofNat_add, show 24 + (3072 * index + 24 * e) = 3072 * index + 24 * (e + 1) by ring]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wOn ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hS hf hB [(52, 24)] (by decide) fun p hp => by
+    rw [List.mem_singleton.mp hp]
+    refine wIn_kind (S := S) hpre.1 (by omega) (kd := .stk 48 3120) rfl (on_new hpre hS hf hB.g22 fa he ?_ 17 (g 52) 24 le_rfl rfl).1
+    rw [h52, h49]) (cuts := cuts) (jt := jumpTargets) wOn ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next element
     have hlt' : e + 1 < 4 * ((g 51).toNat - 32 * index) := by

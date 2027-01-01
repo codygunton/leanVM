@@ -26,7 +26,7 @@ bit 0 in RDX, ghost 41), the runs before the kept one ending at or before `pos`.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup add_toNat)
@@ -132,6 +132,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The stage's bytes: from the local area's byte 712 to its end, below the frame. -/
 theorem stg_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
@@ -229,6 +230,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The fold's aliases: the rows' word's, the rows' `Vec`'s, the challenge's. -/
 theorem fold_alias {B : Cut2} {loc : Nat} (hBr : B.rs.take 17 = baseRs loc) {g : Nat → BitVec 64}
@@ -254,7 +256,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ MQ values r identity index g d) g' st' ∨
@@ -276,7 +278,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     rw [e22]
     exact stage_keep (hm.sameOutside_within hA.wf (writesWithin_of hok)) hz
       (stage_not_limF (k := k) hpre hS (c := e1) rfl hf hB.g22)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no row: the message part
     obtain ⟨tq', -⟩ := tq_keep (σ := []) (env := env) rfl (by decide) tq sq

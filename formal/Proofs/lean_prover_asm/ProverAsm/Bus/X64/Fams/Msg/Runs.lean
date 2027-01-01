@@ -18,7 +18,7 @@ runs' iterator `Rms.ItR` over the identity pairs' runs, the totals `Rms.QF`.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup gOf_low edgeOk2_low endsL pp_endsL flag flag_lit ptr_word)
@@ -79,6 +79,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The `SplitEq` at the entry: its `lo` and `hi` `Vec`s, its low bits, within the bytes the task
 reads. -/
@@ -161,7 +162,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hS : 3840 ≤ S) (V : Array E) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 e2
       (SP identityPairs m0 (Q80 identityPairs (16 * index))) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
         (QE (rmsWindow 16 pairs identityPairs eq V index) m0) g' st' ∨
       ∃ j, AtM pairs rows identity values r identityPairs eq dst index S k m0 r427
@@ -176,7 +177,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfx : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ e2 B 17 Sy limM = true →
       Fixed m0 48 (gOf σ env) := fun hok =>
     hf.of_low fun j hj => by rw [gOf_low (edgeOk2_low hok) hj]; rfl
-  refine At2.walk hp hA (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the task's pairs empty: the final store
     have hle : (g 32).toNat ≤ 16 * index := by
