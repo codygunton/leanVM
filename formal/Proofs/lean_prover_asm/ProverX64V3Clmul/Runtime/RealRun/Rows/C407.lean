@@ -70,10 +70,6 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-- The ghosts `b` and `w` of `keepArgs m0 msg b w buf`: `2^(N - b)` rows a window, from row `2^(N - b) · (w - 1)`. -/
-def keepB (a : TfArgs) : Nat := a.N - Nat.log2 a.rows
-def keepW (a : TfArgs) : Nat := (if a.rows = 0 then 0 else a.firstRow / a.rows) + 1
-
 def rowC407 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
   let s_p := s!"{c_p}@3567"
@@ -126,7 +122,7 @@ def rowC407 : Row :=
       partsPremise "TransformPreOnceTo.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"Sr = {tfS}",
       .notChecked "TransformPreOnceTo.JobOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
       .notChecked "TransformPreOnceTo.InTaskOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnceTo.exists" "a contract over all states",
+      .notChecked "TransformPreOnceTo.exists" "it has the sink's contract (SinkAdmissible) in it; its state clauses are the + line of TransformPre",
       .notChecked "TransformPreOnceTo.SinkAdmissibleOnceTo" "a contract over all states (the sink's code between the threads, its stops AllocAbort)",
       partsPremise "TransformPreOnceTo.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"Sr = {tfS}; the arguments as the entry holds them (TransformPre ties keepArgs to them)",
       .notChecked "SinkSpecTo" "a contract over all states (the sink's call alone, its stops AllocAbort)",
@@ -148,7 +144,9 @@ def rowC407 : Row :=
       .notChecked "forall" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
 ] ++ tfStackPremises s_t "WholeParts." ++ [
       rtPrePremise "+ RtPre rt Sr σ m at transform's entry (TransformPre's)" s_t tfS,
-      partsPremise "+ TransformPre's state clauses of ∃ ev tb, but SinkAdmissible" s_t (fun h R s ↦ letI : Host := h; tfPreParts R s tfS) s!"Sr = {tfS}",
+      { partsPremise "+ keepArgs m0 at transform's entry, m0's RSP = RSP + 8" s_t (fun h _ s ↦ letI : Host := h; ("the source, R8 = RSP + 248", decide (s.reg .r8 = s.reg .rsp + 248#64)) :: keepParts s) "b, w as in le" with
+        proved := false },
+      partsPremise "+ TransformPre's state clauses of ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" s_t (fun h R s ↦ letI : Host := h; tfPreParts R s tfS) s!"Sr = {tfS}",
       codeAt c_p s_p,
       codeAt c_t s_t] }
 
