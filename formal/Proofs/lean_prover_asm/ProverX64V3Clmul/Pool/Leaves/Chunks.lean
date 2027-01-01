@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Pool.Leaves.Tasks
 /-!
 # `build_leaves`' trampoline: a task's chunks
 
-- `chunk_step`: from a chunk's head, its group's entry (`Pg`: `len`, the task's rows), or a panic
+- `chunk_step`: from a chunk's head, its group's entry (`Pg`: `len`, the task's rows), or a refused allocation
   (the group past the groups' `Vec`);
 - `grp_step`: from the group's entry, its first block (`Pb`), or, the group empty, the next chunk
   or the task's end;
@@ -40,11 +40,11 @@ theorem ro_grp : ∀ r < grp.rs.length, r ∉ grp.ro → r = 0 := by decide
 omit [Host] in
 theorem ro_block : ∀ r < block.rs.length, r ∉ block.ro → r = 0 := by decide
 
-/-- **A chunk's head**: the group's entry, or a panic. -/
+/-- **A chunk's head**: the group's entry, or a refused allocation. -/
 theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
-      g' 22 = g 22 ∧ g' 28 = g 28) ∨ AtStop st') st := by
+      g' 22 = g 22 ∧ g' 28 = g 28) ∨ AllocStop st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ci, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
@@ -74,18 +74,15 @@ theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
     show (if CmpOp.apply .ult .W64 (Sym.eval env rowsE) (BitVec.ofNat 64 2048) then Sym.eval env rowsE
       else BitVec.ofNat 64 2048) = _
     rw [hrows]; exact len_eval (by omega)
+  have hgrp : (task x.y t).1 < x.y.groups.length := by
+    rw [task_eq htl]; exact hx.room.1 _ (List.getElem_mem htl)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wChunk ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · -- the group past the groups' `Vec`: a panic
-    exact (hx.stopLeaf hp hA rfl hm (by
-      have := stops_rsp; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.1.1.1.1.1.1.2)
-      (by decide) hpc).mono fun _ h ↦ .inr h
-  · have hgrp : (task x.y t).1 < x.y.groups.length := by
-      have h1 : SBool.eval env _ = false := hc.1
-      change (!CmpOp.apply .ult .W64 (g 24) ((Sym.load 7 8 8).eval env)) = false at h1
-      rw [hglen, f24, ult_ofNat' hg1 hgl] at h1
-      simpa using h1
-    obtain ⟨hk, -⟩ := (hx.lowWrites hA rfl hm low_wChunk_S0).symm
+  · -- the group past the groups' `Vec`: none
+    have h1 : (!CmpOp.apply .ult .W64 (g 24) ((Sym.load 7 8 8).eval env)) = true := hc.1
+    rw [hglen, f24, ult_ofNat' hg1 hgl, decide_eq_true hgrp] at h1
+    cases h1
+  · obtain ⟨hk, -⟩ := (hx.lowWrites hA rfl hm low_wChunk_S0).symm
     obtain ⟨hrt', hst'⟩ := hx.lowKeep hA rfl hm low_wChunk_S0 hrt hst
     have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have hr' := (hx.leaf hA (.inl rfl) rfl hm (writes_edge e_chunk_grp)).2.2.2

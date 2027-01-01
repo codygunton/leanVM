@@ -147,7 +147,7 @@ entry. -/
 theorem x1_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
   obtain ⟨ci, j, h0, ⟨g53, g56, g54, g57, g55⟩, g58⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   have hregs := copy1_regs
@@ -203,16 +203,14 @@ theorem c2_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
   refine ⟨hb, hd, hn, head_eval hn (al2_eval hd h8) (by rw [cN_eq]; omega)
     (by have := toAlign_lt (cDst x.y (tk g) ci j 1).toNat; omega)⟩
 
-/-- **The fours' head**: `memcpy` of it into the side's fours, then `m3`, or a panic. -/
+/-- **The fours' head**: `memcpy` of it into the side's fours, then `m3`, or a refused allocation. -/
 theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st')
         st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
   have hregs := copy2_regs
@@ -221,7 +219,11 @@ theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 1) (by decide)
   have hpl := hx.pos_lt hC hs
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hx.stopLeaf hp hA rfl hm hsr.1.2 (by decide) hpc).mono fun _ h ↦ .inr h,
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (sideS.eval (m2.envAt k g st.data)) (BitVec.ofNat 64 2) &&
+        !CmpOp.apply .eq .W64 (sideS.eval (m2.envAt k g st.data)) (BitVec.ofNat 64 2)) = true := hc.1
+      rw [side_eval rfl hC hr, gt_false (Nat.le_of_lt_succ hs) (by decide)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := m2.envAt k g st.data
   obtain ⟨hb, hd, hn, hh⟩ := c2_eval (c := m2) (k := k) (d := st.data) rfl hC hr hs g55 hpl h8
@@ -349,7 +351,7 @@ entry. -/
 theorem x2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
   obtain ⟨ci, j, h0, ⟨g62, g63, g64, g65, g55⟩, g66⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have h17 := g17_of hA
@@ -409,16 +411,14 @@ theorem c3_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
   refine ⟨hb, hd, hn, head_eval hn (al2_eval hd h8) (by rw [cN_eq]; omega)
     (by have := toAlign_lt (cDst x.y (tk g) ci j 2).toNat; omega)⟩
 
-/-- **The sixteens' head**: `memcpy` of it into the side's sixteens, then `m5`, or a panic. -/
+/-- **The sixteens' head**: `memcpy` of it into the side's sixteens, then `m5`, or a refused allocation. -/
 theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st')
         st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
   have hregs := copy3_regs
@@ -427,7 +427,11 @@ theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 2) (by decide)
   have hpl := hx.pos_lt hC hs
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM4 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hx.stopLeaf hp hA rfl hm hsr.2 (by decide) hpc).mono fun _ h ↦ .inr h,
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (sideS.eval (m4.envAt k g st.data)) (BitVec.ofNat 64 2) &&
+        !CmpOp.apply .eq .W64 (sideS.eval (m4.envAt k g st.data)) (BitVec.ofNat 64 2)) = true := hc.1
+      rw [side_eval rfl hC hr, gt_false (Nat.le_of_lt_succ hs) (by decide)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := m4.envAt k g st.data
   obtain ⟨hb, hd, hn, hh⟩ := c3_eval (c := m4) (k := k) (d := st.data) rfl hC hr hs g55 hpl h8
@@ -554,7 +558,7 @@ stop entry. -/
 theorem x3_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
   obtain ⟨ci, j, h0, ⟨g71, g72, g73, g74, g55⟩, g75⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hj : j < (grpOf x.y (tk g)).length := hC.2.2.2.2.2.1

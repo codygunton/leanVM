@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.Head
 public import ProverX64V3Clmul.Pool.Leaves.Arith
-public import ProverX64V3Clmul.Pool.Leaves.Stops
 
 /-!
 # `build_leaves`' trampoline: an edge between cuts, in general
@@ -124,33 +123,6 @@ theorem Ok.leaf (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData 
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   exact ⟨hs, hk, hin, hx.reads hin⟩
-
-/-- **A leaf at a panic's block**, RSP the frame's word `8`: the machine reaches the stop entry. -/
-theorem Ok.stopLeaf (hp : Placed code k) (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState}
-    (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {i : Nat}
-    (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) AtStop st' := by
-  have h17 : g 17 = x.fb := by
-    have := hA.fixed.base
-    simp only [Ctx.fb, Ctx.rsp0]
-    rw [← this, BitVec.add_sub_cancel]
-  have hr : rspOf st'.data = x.fb + 8#64 := by
-    rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
-    show (c.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
-    rw [base_of hr0, h17]; rfl
-  have hk : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hnw := hx.frameNoWrap
-  unfold NoWrap at hnw
-  have hf : fsz = 64752 := rfl
-  obtain ⟨d, pc⟩ := st'
-  simp only at hpc hr
-  subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_
-  · rw [hr, BitVec.add_sub_cancel]
-    exact hx.stackKept hk (hx.frameByte (by omega : j < fsz + 8)).2
-  · rw [hr, BitVec.add_sub_cancel]
-    unfold NoWrap; omega
 
 end
 
