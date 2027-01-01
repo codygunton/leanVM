@@ -136,15 +136,17 @@ public import Bridge.Elf.X64.Basic
 # More functions of the x86-64 prover pin
 
 Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: {len(more)} ingested functions of the pinned prover that
-`proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. They are the standard
-library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what
-it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`). `execute_once` calls
-`std::env::var::inner`. `__eprint` reaches the writer for stderr, `write_str` with `write_all`, and the wait for a lock that
-another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal. The start of the pool drops what a
-refused thread leaves. A thread starts in `thread_start`, which creates the key of its destructors with `lazy_init`
+`proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. All but two are the
+standard library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs
+with what it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`).
+`execute_once` calls `std::env::var::inner`. `__eprint` reaches the writer for stderr, `write_str` with `write_all`, and
+the wait for a lock that another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal. The
+start of the pool drops what a refused thread leaves. A thread starts in `thread_start`, which creates the key of its
+destructors with `lazy_init`.
 The worker's spawn hooks drop an empty slice of boxed closures. The openings' bytes grow a `Vec<Vec<u8>>`. The prover's steps
 drop tracing spans. A new thread initializes its `OnceLock<Thread>` with a closure (`RUNTIME` in
-`rustc_prover/ingest/wrappers.py`).
+`rustc_prover/ingest/wrappers.py`). `prove_execution` gives `weights_of` the addresses of two functions of the crate
+`verifier`, `output_word_windows` and `input_word_windows`, which it calls through a register.
 
 `proverFunctionsAside`, the last of them ({len(aside)}), is not among the functions that the hosts of the examples are built
 from (`proverFunctionsMain` is): they have a stand-in at its label, until the start of a thread (`thread_start`) is proved

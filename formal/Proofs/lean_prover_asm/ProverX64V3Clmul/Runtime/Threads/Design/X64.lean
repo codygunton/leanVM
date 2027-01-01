@@ -19,9 +19,15 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   step changed outside its spans, of which Kraken's semantics has none, are buffered after them (`Changed`).
 - **One instruction's entries are one group**: they land in any order among themselves (`Flush.pass`), as the
   pieces of `rep movs` and of stores wider than 8 bytes may (SDM vol. 3A, 9.2.4).
-- **Draining steps** (`direct`): a locked instruction, `xchg` with memory, `mfence`, and the `syscall` (the futex
-  and `clone` reach memory by locked instructions or full barriers in the kernel) are taken only on an empty buffer
-  and write memory at once.
+- **Draining steps** (`direct`): a locked instruction, `xchg` with memory, `mfence`, and a futex call of `syscall`
+  (RDI `202`) are taken only on an empty buffer and write memory at once. A locked instruction and `mfence` drain
+  streaming stores too (Ex86, POPL 2022, Fig. 2, cells I10 and I11). The futex's wait and wake both pass a full
+  barrier in the kernel (Linux v6.18.1, `kernel/futex/futex.h:381` and `406`). The clause drains at ANY futex
+  operation; the pin makes only the wait (RDX `128` or `137`) and the wake (`129`), and other operations have no
+  contract here (`FutexCalls` constrains only those two). Other calls of `syscall` do not
+  drain: a system call in general does not order the caller's buffered stores (`getrandom` need not), and the pin
+  makes them only in its setup, before a second thread runs. `clone` is not among them: glibc's `pthread_create`
+  makes it itself, not through `syscall`, and a new thread is `Arch.spawn`.
 - **Streaming stores** (`vmovntdq`): their entries are marked `nt`. An entry may land before an older one when either
   is a streaming store and the two name no common byte (`pass`), so a later plain store can become visible before
   an older streaming one: weakly ordered, SDM vol. 3A, 9.2.2. A core's own stores to one byte keep program order
@@ -46,8 +52,24 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   a state `g` (`LibCalls.own g`: the heap's free chunks and its metadata, the `dtv` blocks, the thread descriptors,
   each thread's `rseq` area) carry NO meaning: any library call may change them, and the library reads none of
   them for its state. A call's entry on bytes that are the library's after the call lands in memory in its step
-  (`now`); its writes to the block it hands out (`calloc`'s zeroes, `realloc`'s copy) and to the caller's live
-  blocks go through the CALLER's buffer, in order with the caller's older stores. Each thread's stack, its block of
+  (`now`). This rests on a named assumption: **a library call's writes to its own bytes are seen by other threads
+  only through library calls, which see them in order**. No instruction of the program reads those bytes
+  (`LibOff`), the library reads `Sys.lib`, whose calls are linearizable, and not the bytes, and the bytes pass to a
+  thread only by a call that takes them from the library (`gives`). So no step of the program, and no library call
+  outside a lock, can tell the early landing apart. The case that matters is a `free` of a block in thread A, then a
+  `malloc` of the same block in thread B. A's stores to the block before the `free` are plain entries of A's
+  buffer, not `now`'s: the block was A's, not the library's, when A wrote it. B's `malloc` takes the block from the
+  library, and `gives` holds it back until no plain entry of A's is left on the block. On the machine, the arena's
+  lock drains them (a locked instruction of A's, at the `free` or when A's thread cache gives the chunk back to an
+  arena), and the thread cache never hands a block to another thread. A's streaming entries are not held back:
+  the code's `sfence` excludes them. The model has one order that x86 does not: an older buffered store of A's
+  to a byte can land after a later call's `now` entry on the same byte (after A's `free`, over the chunk's
+  metadata; after a `free` that unmaps an mmapped chunk, it can show the byte mapped again). It is harmless for the
+  same reasons: the byte is the library's, the program reads none (`LibOff`), the library reads `Sys.lib`, not the
+  byte, and `gives` still holds another thread's allocation back. Its writes to the block it hands out
+  (`calloc`'s zeroes, `realloc`'s copy)
+  and to the caller's live blocks go through the CALLER's buffer, in order with the caller's older stores. Each
+  thread's stack, its block of
   thread-local storage and its `errno` are the thread's own, not the library's. A call reads the caller's bytes
   through its VIEW, as the machine does by store forwarding. That no instruction of the program reads or writes a
   byte the library owns is the obligation `LibOff`, proved, not assumed.
@@ -276,7 +298,7 @@ noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls
       ∀ cs, Changed (ntAt s.1.pc) s.2 st.data.dmem ws cs →
         P g (st, (if sfAt s.1.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.1.pc) ws st.data.dmem ++ cs))
   ready _ _ := True
-  direct l := FlushAt Host.exe l ∨ l.pc = Kraken.label! "syscall"
+  direct l := FlushAt Host.exe l ∨ (l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64)
   wait l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧
       (reg l.data .rdx = 128#64 ∨ reg l.data .rdx = 137#64) ∧ reg l.data .r8 = 0#64
     then some (reg l.data .rsi, low32 (reg l.data .rcx)) else none
