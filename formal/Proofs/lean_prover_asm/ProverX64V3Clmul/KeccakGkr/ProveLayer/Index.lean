@@ -318,7 +318,9 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     rwa [show ((Sym.lit (mixP i)).eval _).toNat = mixP i from by
       show (BitVec.ofNat 64 (mixP i)).toNat = _
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]] at this
-  refine memcpy_call hmc hpc5.1 (L5.rtPre hSm) (by call_rule L5.df) (by
+  refine memcpy_call hmc hpc5.1 (L5.rtPre hSm) (.of (by
+      rw [L5.rsp, hf.base_add (o := 8) (show 8 < 74480 by decide)]
+      have := hf.al; omega) L5.df) (by
       rw [hdi5', hdx5']; intro i hi; rw [add_add_ofNat]; exact (L5.frameAt (by omega)).1)
     (by rw [hdi5', hdx5']; exact hoN (by decide)) (by rw [hdx5']; decide)
     (by rw [hsi5', hdx5']; intro i hi; rw [add_add_ofNat]; exact (L5.frameAt (by omega)).1)

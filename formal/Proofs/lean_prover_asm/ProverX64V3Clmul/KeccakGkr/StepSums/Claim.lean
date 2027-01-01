@@ -148,13 +148,13 @@ omit C in
 /-- What a claim finds at the trampoline's entry. -/
 theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat} (hS : fsz L + Sf ≤ S) {c : Claim} (hc0 : c.start < c.stop)
     (hcn : c.stop ≤ y.tasks) {m : MachineData} (hrdi : reg m .rdi = y.e) (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop)
-    (hst : StackOk m S) (hJ : ∀ q, scratchRet m S q → ¬ Bytes y q) (hinv : Inv y m.dmem) (hdf : m.df = false) (hgot : GotSeen m S) :
+    (hst : StackOk m S) (hJ : ∀ q, scratchRet m S q → ¬ Bytes y q) (hinv : Inv y m.dmem) (hdf : CallRule m) (hgot : GotSeen m S) :
     Ok L ⟨y, c, m, S, Sf⟩ := by
   have hms : ("memset" : Kraken.Label) ∈ runtimeSyms := by simp [runtimeSyms]
   have hG : ∀ q, scratchRet m S q → ¬ RdG y q := fun q hq hr ↦ hr.elim (fun hr ↦ hJ q hq (.inl hr)) fun hr ↦
     CallGot.not_apart ⟨"memset", by simp, hr⟩ (hgot.2 q hq)
   exact {
-    hL, K := hK, st := hc0, le := hcn, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, room := hS, df := (by call_rule hdf), env := hinv.env
+    hL, K := hK, st := hc0, le := hcn, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, room := hS, df := hdf, env := hinv.env
     rdM := fun q hq ↦ hq.elim (fun hq ↦ hinv.mapped q (.inl hq)) fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact (hgot.1 _ hms).1.1 i hi
@@ -165,19 +165,19 @@ theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat}
 theorem claimRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (rt : Runtime) {S T : Nat} (hS : stackRoom L rt.budget S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) (cell : BitVec 64) :
     ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop := by
-  intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ hgot
+  intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, h16, hJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨y, c, m, S, FoldGroup.frame 64 + rt.budget⟩
   have hentry : (job y).entry = Host.addrOf (k + 0) := hp.label htr
   show Eventually (RunStepIn Host.exe rt.loose x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
   rw [hentry, Nat.add_zero]
-  exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv hdf hgot) (liftIn rt x.Rd x.Wr)
+  exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv (.of h16 hdf) hgot) (liftIn rt x.Rd x.Wr)
     (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget))) (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))
 
 /-- **The trampoline called by the site itself**, on all the tasks: the machine's own steps, `memset` by its contract. -/
 theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) :
     SpecOrStop (Kraken.label! y.tramp) (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
-        (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ m.df = false ∧ GotSeen m S)
+        (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ CallRule m ∧ GotSeen m S)
       (fun m m' ↦ SameOutside (tasksRun y.task y.tasks m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) := by
   intro m ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hgot⟩
   have hn := hinv.env.n_pos

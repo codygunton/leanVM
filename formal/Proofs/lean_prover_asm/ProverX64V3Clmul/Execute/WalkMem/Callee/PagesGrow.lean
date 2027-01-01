@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Swap
 public import ProverX64V3Clmul.Execute.GrowOneCore
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::grow` as a call on the `Mem` (x86-64)
@@ -173,7 +175,7 @@ theorem growPre (P : MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb
       (S + Grow.growFrame + 8) := P.stack _ List.mem_cons_self
   exact {
     rt := P.rt
-    df := P.df
+    df := (by call_rule P.df)
     mem := fun i hi ↦ P.mapped i (lt_of_lt_of_le hi hle)
     memNoWrap := hnw
     memStack := by

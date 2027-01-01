@@ -397,8 +397,8 @@ theorem pm_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     have hsS : ∀ q, scratchRet st1.data Sc q → scratchRet m0 S q := fun q hq ↦ by
       have hS0 := h.2.1.1.1
       have hS1 := h.2.1.1.2.1
-      rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp, rsp_sub (by omega)]; omega) (by rw [hrsp, rsp_sub (by omega)]; omega), hrsp,
-        rsp_sub (by omega)] at hq
+      have e : (rspOf st1.data).toNat = (rspOf m0).toNat - 64 := by rw [hrsp]; exact rsp_sub (by omega)
+      rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), e] at hq
       rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff hS0 hS1]
       omega
     have hrule : DataRule E.rt (CopyMem Sc st1.data) st1.data := .of_inv (h.1.sub hrsp (by decide) (hm.df.trans hdf)) hrt1.1 fun q hq ↦ hq.elim

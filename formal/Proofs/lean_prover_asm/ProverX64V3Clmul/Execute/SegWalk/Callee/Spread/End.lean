@@ -147,14 +147,14 @@ variable [Host] {c : SCtx} {k : Nat} {s : SegMem GPow} {todo : List Nat}
 
 /-- **`malloc` from the body.** -/
 theorem malloc_step (hE : c.E.Ok) (hS : c.E.rt.budget ≤ c.S) {σ : RtState} {st : MachineState} {R : MachineState → Prop}
-    (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre c.rt c.S σ st.data) (h0 : 0 < (reg st.data .rdi).toNat) (hdf : st.data.df = false)
+    (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre c.rt c.S σ st.data) (h0 : 0 < (reg st.data .rdi).toNat) (hdf : CallRule st.data)
     (hstk : c.E.OnStk c.S st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.df = false →
       Allocated c.rt c.S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat (MallocAligned (reg st.data .rdi).toNat) →
       Eventually c.E.tr R st') : Eventually c.E.tr R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
-  exact Eventually.bindR (hE.malloc c.S hS σ m ⟨⟨hpre, h0, (by call_rule hdf)⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ cont st' σ' h1 h2 h4 h3
+  exact Eventually.bindR (hE.malloc c.S hS σ m ⟨⟨hpre, h0, hdf⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ cont st' σ' h1 h2 h4 h3
 
 /-- **`free` of a block of `spread`'s own**, RSP the frame's base or the entry's. -/
 theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SInv c x tmp st.data) (P : c.Pre) (hE : c.E.Ok)
@@ -211,7 +211,14 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
   have I1 := I0.leafF P hwf h0 rfl O rfl I0.df
   have hrsp1 : rspOf st1.data = c.F := by rw [O.rsp, hb0]; exact ofInt0 _
   have hrdi : (reg st1.data .rdi).toNat = 4 := by rw [O.rv (.rdi, .lit 4) (by simp)]; rfl
-  refine malloc_step hE hS (hpc1.1.trans (got_pc (r := 3) (senv_base (r := 0) rfl) hgw)) (I1.rtPre P (.inl hrsp1)) (by rw [hrdi]; decide) I1.df
+  refine malloc_step hE hS (hpc1.1.trans (got_pc (r := 3) (senv_base (r := 0) rfl) hgw)) (I1.rtPre P (.inl hrsp1)) (by rw [hrdi]; decide)
+    (.of (by
+      have hal : c.R.toNat % 16 = 8 := P.call.align
+      have h1 := P.F_toNat
+      have h2 := P.T_le
+      unfold SCtx.T at h2
+      rw [hrsp1, h1]
+      omega) I1.df)
     (fun q hq ↦ P.acc.seg.stk q ((P.sub (.inl hrsp1)).1 q hq)) fun st2 σ' hpc2' hrsp2 hdf2 ⟨hpost, hres, hhole⟩ ↦ ?_
   have hpc2 : st2.pc = Host.addrOf (k + 13) := hpc2'.trans hpc1.2
   rw [hrdi] at hres

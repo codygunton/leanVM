@@ -289,7 +289,7 @@ theorem drained_mret (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (
   have hspec := specOrStop_of hFn
   have hRP := H0.rtPre P hb hr1
   refine callRt P (by rw [hrs]; rfl) hA hm hpc rfl hcall hspec
-    ⟨⟨hRP, by rw [hrdi1]; exact r.cb_pos, (by call_rule hm.df.trans hdf)⟩, hU.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
+    ⟨⟨hRP, by rw [hrdi1]; exact r.cb_pos, .of_push P.align hr1 (hm.df.trans hdf)⟩, hU.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
     hborn (by decide) rfl
     fun st2 hq ↦ ⟨fresh2_none (by simp [mretCut, mkCut, rs0]),
       fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod, fun hp0 ↦ ?_⟩
