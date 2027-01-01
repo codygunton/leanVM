@@ -297,9 +297,10 @@ structure Parts : Prop where
   children : ∀ j, Part k 2689 (Child rt S σ T pool wp tb cell sc g m0 j)
     fun st ↦ if leftAt g.D j = 2 then At k 1358 (Done rt S σ T pool wp tb cell sc g m0) st else At k 1457 (Step rt S σ T pool wp tb cell sc g m0 (j + 1)) st
   done : Part k 1358 (Done rt S σ T pool wp tb cell sc g m0) fun st ↦
-    ∃ σ' own point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' own st ∧
-      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (reg m0 .rdx) g.ps sp bytes ∧
-      VecHeld own st.data.dmem (reg m0 .rdi) point ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
+    ∃ σ' pv, ∃ z : TranscriptTier.VecHdr, ∃ point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' (pv.block 1 ++ z.block 24) st ∧
+      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧
+      sp.ground = none ∧ TranscriptTier.ProverStateAt σ' st.data.dmem (reg m0 .rdx) sp (g.ps.proof ++ bytes) g.ps.openings { g.ps.heap with proof := pv } ∧
+      VecEAt st.data.dmem (reg m0 .rdi) z.ptr point ∧ UsizeAt st.data.dmem (reg m0 .rdi) z.cap.toNat ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
 
 end parts
 
