@@ -11,6 +11,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_09Start
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_18Io
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_19
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01_delayedSum
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
@@ -129,6 +130,8 @@ def rows : List Row := ([
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
   Rows.rowC1218Io,
+  Rows.c1219Late,
+  Rows.c1219Next,
   Rows.rowC1_01,
   Rows.rowC1_01_delayedSum,
   Rows.rowC1_03,
