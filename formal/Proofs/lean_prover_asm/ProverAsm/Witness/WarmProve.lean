@@ -802,7 +802,8 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   refine ⟨⟨topology_at hF, fun _ => pool_pre hF hT, hw, tls_scratch hF hT,
       congrArg (· + addrOf workerIdDtpoffLabel) tb_eq, hnw, fun _ => ⟨?_, ?_, fun i hi h => absurd h (not_started hi),
         fun i h0 hi => ?_⟩, ?_, no_panic hF⟩, fun i hi => ⟨?_, fun p hp => ?_⟩, late_off hF hT,
-    fun _ => ⟨fun hq => ?_, fun i h0 hi => ?_, fun q hq => ⟨fun h => ?_, fun h => ?_⟩⟩⟩
+    fun _ => ⟨fun hq => ?_, fun i h0 hi => ?_, fun q hq => ⟨fun h => ?_, fun h => ?_⟩⟩,
+    fun i _ hi h => absurd h (not_started hi)⟩
   · rw [live_eq2]
     exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   · rw [live_eq2]
