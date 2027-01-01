@@ -189,7 +189,8 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
 runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
-workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
+workers' scratches hold some lines (`TlsScratch`), the callee-saved registers are kept, and the mapped memory but the
+runtime's, the workers' old lines and the blocks `taken` (`SavedOff`: `free` may unmap its pages), and
 memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
 `W`. -/
 def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
@@ -197,7 +198,7 @@ def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool 
   rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
     (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
-    Saved m m' ∧ Kept m.dmem m'.dmem ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions taken p) m m' ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
 /-! ## `gkr::prove_products_with` -/
