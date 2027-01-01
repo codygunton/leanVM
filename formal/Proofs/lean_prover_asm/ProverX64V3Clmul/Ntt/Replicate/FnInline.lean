@@ -314,13 +314,13 @@ theorem copy_geo (h : X.Pre rt) {t : Nat} (ht : t < ntask X.cap) (hs : ¬ X.cap.
   have hd : (X.cap.copyDst t).toNat = X.w.toNat + 8 * copyOff X.cap t :=
     toNat_add_of (show X.w.toNat + 8 * copyOff X.cap t < 2 ^ 64 by
       have : 0 < X.cap.len t := by
-        have : X.cap.start t < X.cap.msgLen := Replicate.Run.start_lt (R := ⟨0, X.cap, {}⟩) ht hR
+        have : X.cap.start t < X.cap.msgLen := Replicate.Run.start_lt (R := ⟨0, X.cap, { fsBase := 0 }⟩) ht hR
         unfold Capture.len chunk; omega
       omega)
   have hsr : (X.cap.copySrc t).toNat = X.msgA.toNat + 8 * X.cap.start t :=
     toNat_add_of (show X.msgA.toNat + 8 * X.cap.start t < 2 ^ 64 by
       have : 0 < X.cap.len t := by
-        have : X.cap.start t < X.cap.msgLen := Replicate.Run.start_lt (R := ⟨0, X.cap, {}⟩) ht hR
+        have : X.cap.start t < X.cap.msgLen := Replicate.Run.start_lt (R := ⟨0, X.cap, { fsBase := 0 }⟩) ht hR
         unfold Capture.len chunk; omega
       rw [RX.cap_msgLen] at h2; omega)
   refine ⟨hd, by omega, hsr, h2, ?_⟩
@@ -330,7 +330,7 @@ theorem copy_geo (h : X.Pre rt) {t : Nat} (ht : t < ntask X.cap) (hs : ¬ X.cap.
   · have hm : X.msgA = X.w := by unfold RX.msgA RX.w; rw [ite_eq_left hz]
     have hip : X.cap.inPlace = true := by show decide (reg X.m0 .rdx = 0) = true; exact decide_eq_true hz
     have : X.cap.start t + X.cap.len t ≤ copyOff X.cap t :=
-        Replicate.Run.off_apart_src (R := ⟨0, X.cap, {}⟩) ht hR hip hs
+        Replicate.Run.off_apart_src (R := ⟨0, X.cap, { fsBase := 0 }⟩) ht hR hip hs
     rw [hm]; right; omega
   · have ha := h.msg_apart hz
     have hm : X.msgA = reg X.m0 .rdx := by unfold RX.msgA; rw [ite_eq_right hz]

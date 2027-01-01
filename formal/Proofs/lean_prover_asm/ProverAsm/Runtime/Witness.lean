@@ -313,6 +313,7 @@ def poolMem : DataMem :=
     (0x1108#64 - 152#64) 0 160
 
 def m1 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem
 
@@ -472,6 +473,7 @@ word) `3`, the image's value: not initialized. The word is `TOPOLOGY`'s efficien
 def poolMem2 : DataMem := store (store poolMem 0x3008#64 3 8) 0x3000#64 0 8
 
 def m2 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem2
 

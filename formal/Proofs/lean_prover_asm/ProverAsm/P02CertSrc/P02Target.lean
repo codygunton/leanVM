@@ -13,7 +13,7 @@ namespace Deployment.P02.Target
 
 open NativeRustc.Binary.Elf64 NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.X64
 open ProverAsm.P02CertSrc
-open Frozen (Entry CallSite)
+open ProverAsm.P02CertSrc.Frozen (Entry CallSite)
 
 @[expose] public section
 

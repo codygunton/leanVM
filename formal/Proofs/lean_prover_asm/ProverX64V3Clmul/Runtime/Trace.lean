@@ -23,7 +23,7 @@ open NativeRustcX64
 
 variable [Host]
 
-/-- **One modeled execution.** -/
+/-- **One modeled execution**, by Kraken's own step: `exists_trace` shows one from each state, whatever the base of FS. -/
 def Trace (t : Nat → MachineState) : Prop :=
   ∀ n, ((∃ Q, _root_.step1 Host.exe (t n) Q) ∧ StepTo Host.exe (t n) (t (n + 1))) ∨ ((¬ ∃ Q, _root_.step1 Host.exe (t n) Q) ∧ t (n + 1) = t n)
 

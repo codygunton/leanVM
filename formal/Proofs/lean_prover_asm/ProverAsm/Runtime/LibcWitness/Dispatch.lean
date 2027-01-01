@@ -622,7 +622,7 @@ theorem drain_spec (hp : NativeRustcX64.Placed (libcOf { topology := lt, once :=
       hk _ (.inr (.inr (inRange_ofNat hi (by decide))))
     have hI := hq.enter _ st hJ0 rfl hr0 hdi0 h1 h2 h3 h4 (fun q h => hk q (.inl h)) (fun q h => by rw [hk q (.inr h)]; exact hcm q h)
       ⟨0, h0c, he0⟩
-    refine (site_run hq hI he0 hx0).mono fun st' ⟨g1, g2, g3, g4⟩ => .inr ⟨g1, g2, ⟨0, h0c, g3⟩, γ, ?_⟩
+    refine (eventually_step1At (site_run hq hI he0 hx0)).mono fun st' ⟨g1, g2, g3, g4⟩ => .inr ⟨g1, g2, ⟨0, h0c, g3⟩, γ, ?_⟩
     have hnE : ∀ q, ¬ Counts (reg m .rdi) q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q h => g4 q fun h' => h (.inl h')
     have hR' : RtAt (wrt B) γ.rt st'.data.dmem := rtAt_congr hR (fun q ho => hnE q fun h => hO q h ho) (fun b hb q hq' => by
         by_cases hc : InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q

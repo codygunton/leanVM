@@ -106,6 +106,7 @@ theorem slot_rg {l : Label} (hl : l ∈ slotSyms) : NoWrap (gotAddr l) 8 ∧ ∀
 
 /-- The setup's entry: RSP at `0x40000008`. The callee-saved registers hold what the dispatch site after it uses (`siteCode`). -/
 def mS : MachineData where
+  fsBase := 0
   regs := { rsp := 0x40000008, rbx := 0x10000080, r12 := 0x8000000000000000, r13 := 0x9000, r14 := 0x9100, r15 := 2 }
   dmem := mem
 
