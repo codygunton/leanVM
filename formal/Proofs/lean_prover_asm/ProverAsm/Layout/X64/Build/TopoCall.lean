@@ -19,7 +19,7 @@ path (`.LBB325_210`, 1298): it calls `OnceLock<Topology>::initialize` (1300) and
 - `cTopoU_step`: from the test (`cTopoU`) to the slow path (`cTopoV`, 1298); the walk has no other leaf.
 - `Along.tlsCore`, `ColdAt.alongCore`, `setupStack_atCore`: `Along.tls`, `ColdAt.along` and `setupStack_at` from
   `BuildPreCore`.
-- `topo_call`: from the slow path to an end of the setup's contract (`TopologyInitEnd`) or to 218, with the setup's call
+- `topo_call`: from the slow path to a stop of the setup's contract (`Stp`) or to 218, with the setup's call
   `c` named: the process still with no pool at `c` (`ColdAt`), the setup's stack, and its return (`TopoBack`):
   `TOPOLOGY` set with `T` threads.
 -/
@@ -173,26 +173,27 @@ theorem setupStack_atCore {m : MachineData} (hi : ImageOffFrame S tb m0)
   · have := hp.2.1
     omega
 
-/-- **`TOPOLOGY`'s setup on the slow path** (1298): to an end of its contract (`TopologyInitEnd`), or back at 218 with
+/-- **`TOPOLOGY`'s setup on the slow path** (1298): to a stop of its contract (`Stp`), or back at 218 with
 the setup's call `c` named: there the process has no pool (`ColdAt`) and the setup's stack (`SetupStack`), and the setup
 returned with `TOPOLOGY` set (`TopoBack`); at 218 the memory and the callee-saved registers are the return's, RSP the
-start's. -/
-theorem topo_call (hp : Placed code k) (hdf : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt Si tb)
+start's; the buffer as at the slow path. -/
+theorem topo_call {Stp : MachineState → Prop} (hp : Placed code k) (hdf : Topo.TopologyInitDfIn Stp rt Si tb)
     (hSi : Si + 8 ≤ S) (h8 : 8 ≤ Si) (hl : ImageLink proveImage tb) (hi : ImageOffFrame S tb m0)
     (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreCore (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0)
     (hU : WordAt m0.dmem (addrOf topologyLabel + 16#64) 4 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 cTopoV
       (PTopoU rt S σ0 k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun e ↦ TopologyInitEnd AtStop e ∨ ∃ σ c m', Along rt S σ0
+    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ ∃ σ c m', Along rt S σ0
         (tb + addrOf inTaskDtpoffLabel) m0 σ st.data ∧
+      ((g 26 = 0 ∧ g 22 = 8) ∨ FreshK σ0 σ m0 (g 22, 8 * (g 26).toNat) st.data) ∧
       AtSetupCall k 1301 (rspOf m0 - 16#64) keptRegs st.data c ∧ ColdAt proveImage rt σ tb off line c ∧
       SetupStack proveImage Si σ tb line c ∧ TopoBack rt Si σ c m' ∧ e.pc = Host.addrOf (k + 218) ∧
       rspOf e.data = rspOf m0 ∧ (∀ q, e.data.dmem.get? q = m'.dmem.get? q) ∧
       (∀ r ∈ keptRegs, reg e.data r = reg m' r) ∧ e.data.df = m'.df) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : cTopoV.rs[0]? = some (17, 2888 + 8) := rfl
-  obtain ⟨⟨⟨hB, σ, hr, -⟩, -⟩, -⟩ := id hA.p
+  obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, -⟩, -⟩ := id hA.p
   have hstk := h.rtPre.1
   have h1 : S ≤ (rspOf m0).toNat := hstk.1
   have h2 : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -255,10 +256,10 @@ theorem topo_call (hp : Placed code k) (hdf : Topo.TopologyInitDfIn (TopologyIni
       · have := (firm q (inRange_le hx (by decide))).1
         rw [Option.isNone_iff_eq_none.1 (hc.hole q hq)] at this
         cases this
-  refine (cold_call (Stp := TopologyInitEnd AtStop) (Q := TopoBack rt Si σ) hp hw o1 hw' o2 (hdf σ)
+  refine (cold_call (Stp := Stp) (Q := TopoBack rt Si σ) hp hw o1 hw' o2 (hdf σ)
     (fun m m' hq q hin hqm ↦ ?_) (by decide) nw (hA.pc) (hrsp.trans eb.symm) hmap fun m hC ↦ ?_).mono
     fun e he ↦ he.imp_right fun ⟨m, m', hC, hQ, hpc, hrsp', hmem, hregs, hdf'⟩ ↦
-      ⟨σ, m, m', hr, hC, (call hC).1, (call hC).2, hQ, hpc, hrsp'.trans eb, hmem, hregs, hdf'⟩
+      ⟨σ, m, m', hr, hbuf, hC, (call hC).1, (call hC).2, hQ, hpc, hrsp'.trans eb, hmem, hregs, hdf'⟩
   · obtain ⟨σ', T, hpost, -⟩ := hq
     have hf := firm q hin
     exact hpost.1.2 q (fun hx ↦ hx.elim (fun ho ↦ (hr.own q ho).elim hf.2 fun hu ↦ unm_none hu hf.1) id) hqm

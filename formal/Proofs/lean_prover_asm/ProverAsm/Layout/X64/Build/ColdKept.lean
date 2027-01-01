@@ -291,6 +291,31 @@ theorem startG_same {it : BitVec 64}
   rw [fx, wE, w1]
   rfl
 
+/-- **The start's facts on its ghosts (`PB`) at a start with the same registers**, the same bytes in the frame and in
+what the build reads. -/
+theorem pb_same {it : BitVec 64} {g : Nat → BitVec 64} {x : MachineData}
+    (hf : ∀ q, Fragment.InFrag m0 2888 q → d'.get? q = m0.dmem.get? q)
+    (hreg : ∀ r ∈ buildReads proveBuildLoc m0, ∀ q, InRange r.1 r.2 q → d'.get? q = m0.dmem.get? q)
+    (h : PB k it m0 g x) : PB k it { m0 with dmem := d' } g x := by
+  have eG : startG it { m0 with dmem := d' } = startG it m0 := startG_same fun _ ho ↦ hf _ (rsp_frag (inR _ ho))
+  obtain ⟨p1, p2, p3, p4, p5, p6⟩ := h
+  refine ⟨p1, by rw [eG]; exact p2, by rw [eG]; exact p3, p4, fun j hj h56 ↦ (p5 j hj h56).trans (Eq.symm ?_), p6⟩
+  have hbase : ∀ r, (c0.envAt k (startG it { m0 with dmem := d' }) { m0 with dmem := d' }).base r =
+      (c0.envAt k (startG it m0) m0).base r := fun r ↦ by
+    rw [eG]; rfl
+  refine eval_low (E := c0.envAt k (startG it m0) m0) (by rw [eG]; rfl) hbase (fun r hr q hq o x hox ↦ ?_) _
+      (sv_low j h56)
+  refine ProverAsm.Layout.TableFill.load_congr (hbase r) fun i hi ↦ ?_
+  show d'.get? _ = m0.dmem.get? _
+  have hio : o + i < q.2 := by omega
+  rcases (show r = 0 ∨ r = 1 ∨ r = 2 by omega) with rfl | rfl | rfl
+  · obtain rfl := Option.some.inj hq
+    exact hf _ (inR _ hio)
+  · obtain rfl := Option.some.inj hq
+    exact hreg (proveBuildLoc.exec m0, 296) (by simp [buildReads]) _ (inR _ hio)
+  · obtain rfl := Option.some.inj hq
+    exact hreg (proveBuildLoc.blocks m0, 24) (by simp [buildReads]) _ (inR _ hio)
+
 section
 variable {it : BitVec 64} (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0
     (coldScratch tb off line0)
@@ -344,5 +369,6 @@ end
 #guard_axioms kept_some
 #guard_axioms startG_moved
 #guard_axioms pb_moved
+#guard_axioms pb_same
 
 end ProverAsm.Layout.X64.Build

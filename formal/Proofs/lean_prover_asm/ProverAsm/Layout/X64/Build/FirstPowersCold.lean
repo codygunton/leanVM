@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.ColdStops
+public import ProverAsm.Layout.X64.Build.ColdStopsU
 public import ProverAsm.Layout.X64.Build.S2BPl
 public import ProverAsm.Layout.X64.Build.Back.GPow
 public import ProverAsm.Contract.Prove.ColdRun
@@ -67,6 +68,25 @@ structure ColdBuildPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitV
   threads : n < 2 ^ 64
   lanes : a.LanesHeld
 
+/-- **The build's start at 118 with no pool, `TOPOLOGY` set or not**: `ColdBuildPre` with `WarmStartCore` in the place of
+`WarmStartAt` (with no pool, `TOPOLOGY`'s bytes data memory, set or not), and
+
+- `front`: the build's precondition without `TOPOLOGY`'s counts (`BuildPreCore`), which the caller states as the ready
+  route states `BuildPre`;
+- `topo`: `TOPOLOGY` set with `n` threads (`TopologyAt`), or not set, its `Once` word `3`. -/
+structure ColdBuildPreU [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat)
+    (line : BitVec 64 × Nat) (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step)
+    (a : BuildArgs) (n : Nat) (m : MachineData) : Prop
+    extends WarmStartCore (some n) rt S σ tb off prog img steps a 1 0#64 0#64 (coldScratch tb off line) m where
+  front : BuildPreCore (some n) rt S σ 1 0#64 0#64 (tb + addrOf workerIdDtpoffLabel) tb (coldScratch tb off line)
+    proveBuildLoc (onFoot a m) m
+  topo : TopologyAt n m.dmem ∨ WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3
+  reads : RegionsApart (imageList tb) (buildReads proveBuildLoc m)
+  link' : ImageLink proveImage tb
+  cold : ColdAt proveImage rt σ tb off line m
+  threads : n < 2 ^ 64
+  lanes : a.LanesHeld
+
 end
 
 public section
@@ -121,47 +141,33 @@ theorem rsp_at339 {T : Nat} {sc : Scratches} {a : BuildArgs} {it : BitVec 64} {�
   rw [Fragment.fragBase_add m0 (Nat.le_refl 8)]
   exact BitVec.add_zero _
 
-/-- **`g_powers` from the build's start (118) with no pool to `split_stack`'s start (339)**, in C7.02's terms: the
-table at R13, RSP and the arguments (the layout's 208 bytes in the frame among them) as at the start, the process still
-with no pool or the pool that this run set up, the buffer live; or a failed allocation, or a named end inside `POOL`'s
-setup that this run calls. `StopFacts` refutes the panics. -/
-theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
-    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
-    (C : ColdBuildPre rt S σ0 tb off line prog img steps a n m0)
-    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
-    (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
-    (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S)
-    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
-        KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
-        ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
-            ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
-              PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
-              ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
-          (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
-      ColdEndStop rt Si tb off ⟨m0, Host.addrOf (k + 118)⟩ st) ⟨m0, Host.addrOf (k + 118)⟩ := by
-  have F := C.toWarmStartAt
-  set s0 : MachineState := ⟨m0, Host.addrOf (k + 118)⟩ with hs0
-  let Stp : MachineState → Prop := fun e ↦ ColdEndStop rt Si tb off s0 e ∨ ¬ Runs Host.exe s0 e
-  have hf' : StopFacts (onFoot a m0) :=
-    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
-  have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
-  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp (onFoot a m0) :=
-    StopOkC.of_stopOk (fun s hs _ he ↦ by
-      obtain rfl := List.mem_singleton.1 hs
-      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
-  have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
-    Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
-  have H := cold_339C (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) (Stp := Stp)
-    List.mem_cons_self (fun _ h ↦ h) hp hpT F C.reads C.link' C.cold hup C.threads h8 hSi hd h40 hSd hbud hSr hmal
-    htls hplt
+/-- **C7.02's post at 339 from main's route to 339 with no pool** (`cold_339C`'s end but its stops): from the start `m0`
+with no pool, `n` threads in `TOPOLOGY` (`WarmStartAt (some n)`), the process there with no pool (`ColdAt`) and the
+arguments holding the steps' lanes. -/
+theorem post339 {pool wp0 : BitVec 64}
+    (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
+    (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
+    (hc : ColdAt proveImage rt σ0 tb off line m0) (hL : a.LanesHeld) {st : MachineState}
+    (hx : (∃ g, AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 c339F
+          (PFAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0)
+            k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) ∨
+        2 ≤ n ∧ MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
+          ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339F
+            (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel)
+              m1) g st) :
+    st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
+      KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
+      ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
+          ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
+            PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
+            ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
+        (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live) := by
   have hS8 := F.eight
   have hB0 := F.buildPre
   have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, (List.mem_append.mp hr).elim
     (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h)),
     hq⟩ hx
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨hx, hr⟩ ↦ ?_
-  rcases hx with (⟨g, hA⟩ | ⟨h2, rt₀, σ1, p, wp, sc, m1, esc, ereg, eword, K, W, g, hA⟩) | hx
+  rcases hx with ⟨g, hA⟩ | ⟨h2, rt₀, σ1, p, wp, sc, m1, esc, ereg, eword, K, W, g, hA⟩
   · -- the same start: no pool set up
     obtain ⟨hB, -, -, h87, hD, σ, P, hbuf⟩ := hA.p
     obtain ⟨hks, hlive⟩ := powers_at hB0 hA hB hD hbuf
@@ -172,8 +178,8 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
         exact layout339 hB0 hA hB h87 hi
       · obtain ⟨hcr, hl⟩ := F.layout_live hb
         exact (quiet_pl hB0 hS8 ⟨.inr (.inr ⟨b, hb, hx⟩), fun hf ↦ F.frame_off_live hl hx (F.frame_of_rsp hf),
-          (F.live_byte hcr hl hx).some⟩).same P).toAt C.lanes
-    refine .inl ⟨hA.pc, rsp_at339 hA, hks, hat, σ, .inl ⟨C.cold.past C.link' hi hS8 hB0 P, P.live⟩, hlive⟩
+          (F.live_byte hcr hl hx).some⟩).same P).toAt hL
+    exact ⟨hA.pc, rsp_at339 hA, hks, hat, σ, .inl ⟨hc.past hl hi hS8 hB0 P, P.live⟩, hlive⟩
   · -- a moved start: the pool that this run set up
     obtain ⟨hB, -, -, h87, hD, σ, P, hbuf⟩ := hA.p
     have hB1 := W.buildPre
@@ -192,7 +198,7 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
           have hr'' : r' ∈ imageList tb := (List.mem_append.mp hr').elim
             (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h))
           rcases List.mem_append.mp hr with hb | hb
-          · exact C.reads q ⟨r', hr'', hx'⟩ ⟨r, hb, hx⟩
+          · exact hreads q ⟨r', hr'', hx'⟩ ⟨r, hb, hx⟩
           · exact ((F.image r' hr'').2 q hx').2 r (F.arg_live hb) hx
         gone := fun hg ↦ K.goneCaller q hg ⟨r, List.mem_cons_of_mem _ (List.mem_append_left _ hr), hx⟩ }
       have h1 : m1.dmem.get? q = m0.dmem.get? q := K.same q hfirm
@@ -253,10 +259,48 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
       · exact hsame q hq
       · obtain ⟨i, hi, rfl⟩ := range_offset hq
         exact hfr i hi
-      · exact hlay b hb q hx).toAt C.lanes
-    refine .inl ⟨hA.pc, (rsp_at339 hA).trans e1, hks, hat, σ,
+      · exact hlay b hb q hx).toAt hL
+    exact ⟨hA.pc, (rsp_at339 hA).trans e1, hks, hat, σ,
       .inr ⟨p, wp, { sc with lines := sc.lines }, P.rt.1, P.rt.2.2.1, fun b hb hne ↦ P.live b (K.live b hb
         fun hg ↦ hne (List.mem_singleton.1 hg))⟩, hlive⟩
+
+/-- **`g_powers` from the build's start (118) with no pool to `split_stack`'s start (339)**, in C7.02's terms: the
+table at R13, RSP and the arguments (the layout's 208 bytes in the frame among them) as at the start, the process still
+with no pool or the pool that this run set up, the buffer live; or a failed allocation, or a named end inside `POOL`'s
+setup that this run calls. `StopFacts` refutes the panics. -/
+theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
+    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (C : ColdBuildPre rt S σ0 tb off line prog img steps a n m0)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
+    (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
+        KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
+        ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
+            ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
+              PoolReady σ' n p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
+              ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
+          (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
+      ColdEndStop rt Si tb off ⟨m0, Host.addrOf (k + 118)⟩ st) ⟨m0, Host.addrOf (k + 118)⟩ := by
+  have F := C.toWarmStartAt
+  set s0 : MachineState := ⟨m0, Host.addrOf (k + 118)⟩ with hs0
+  let Stp : MachineState → Prop := fun e ↦ ColdEndStop rt Si tb off s0 e ∨ ¬ Runs Host.exe s0 e
+  have hf' : StopFacts (onFoot a m0) :=
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
+  have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
+  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp (onFoot a m0) :=
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
+  have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
+    Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
+  have H := cold_339C (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) (Stp := Stp)
+    List.mem_cons_self (fun _ h ↦ h) hp hpT F C.reads C.link' C.cold hup C.threads h8 hSi hd h40 hSd hbud hSr hmal
+    htls hplt
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨hx, hr⟩ ↦ ?_
+  rcases hx with hx | hx
+  · exact .inl (post339 F C.reads C.link' C.cold C.lanes hx)
   · exact .inr (hx.resolve_right fun hn ↦ hn hr)
 
 /-- **`first_powers_cold_at` with the arguments but the layout** (`BuildArgs.HeapAt`). -/
@@ -278,9 +322,69 @@ theorem first_powers_cold (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
   (first_powers_cold_at hf hE hp hpT C h8 hSi hd h40 hSd hbud hSr hmal htls hplt).mono fun _ h ↦
     h.imp_left fun ⟨hpc, hrsp, hks, ⟨e, p, b, c, _⟩, hσ⟩ ↦ ⟨hpc, hrsp, hks, ⟨e, p, b, c⟩, hσ⟩
 
+/-- **With `TOPOLOGY` set, the start is `ColdBuildPre`.** -/
+theorem ColdBuildPreU.set (C : ColdBuildPreU rt S σ0 tb off line prog img steps a n m0) (ht : TopologyAt n m0.dmem) :
+    ColdBuildPre rt S σ0 tb off line prog img steps a n m0 :=
+  ⟨C.toWarmStartCore.toAt ht, C.reads, C.link', C.cold, C.threads, C.lanes⟩
+
+/-- **`g_powers` from the build's start (118) with no pool and `TOPOLOGY` not set to `split_stack`'s start (339)**, in
+C7.02's terms: as `first_powers_cold_at`, the pool that this run set up for the `nT` threads that `TOPOLOGY`'s setup
+counted; or a failed allocation, a named end inside `POOL`'s setup, or an end of `TOPOLOGY`'s setup (`TopoStopIn`), that
+this run calls. `StopFacts` refutes the panics. -/
+theorem first_powers_cold_atU (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
+    (hT : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt Si tb)
+    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (C : ColdBuildPreU rt S σ0 tb off line prog img steps a n m0)
+    (hU : WordAt m0.dmem (addrOf topologyLabel + 16#64) 4 3)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd Sr : Nat}
+    (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ nT, st.pc = Host.addrOf (k + 339) ∧ rspOf st.data = rspOf m0 ∧
+        KsAt st.data.dmem (reg st.data .r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m0 st.data.dmem ∧
+        ∃ σ', ((ColdAt proveImage rt σ' tb off line st.data ∧ KeepsLive σ0 σ') ∨
+            ∃ p wp sc', RtAt rt σ' st.data.dmem ∧
+              PoolReady σ' nT p wp (tb + addrOf workerIdDtpoffLabel) sc' st.data.dmem ∧
+              ∀ b ∈ σ0.live, b ≠ lineBlock line → b ∈ σ'.live) ∧
+          (a.run.span = 0 ∨ (reg st.data .r13, 8 * a.run.span) ∈ σ'.live)) ∨
+      ColdEndStop rt Si tb off ⟨m0, Host.addrOf (k + 118)⟩ st ∨ TopoStopIn ⟨m0, Host.addrOf (k + 118)⟩ st)
+      ⟨m0, Host.addrOf (k + 118)⟩ := by
+  have F := C.toWarmStartCore
+  set s0 : MachineState := ⟨m0, Host.addrOf (k + 118)⟩ with hs0
+  let Stp : MachineState → Prop := fun e ↦ (ColdEndStop rt Si tb off s0 e ∨ TopoStopIn s0 e) ∨ ¬ Runs Host.exe s0 e
+  have hf' : StopFacts (onFoot a m0) :=
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
+  have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl (.inl h)), .inl hf'⟩
+  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp (onFoot a m0) :=
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
+  have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off)
+      (fun e ↦ ColdEndStop rt Si tb off s0 e ∨ ¬ Runs Host.exe s0 e) :=
+    Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
+  have H := cold_339CU (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) (Stp := Stp)
+    List.mem_cons_self (fun _ h ↦ h.imp_left .inl) (fun _ h ↦ h.imp_left .inr) hp hpT F C.front C.reads C.link' C.cold
+    hU (topoInit_tied hT s0) hup h8 hSi hd h40 hSd hbud hSr hmal htls hplt
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨hx, hr⟩ ↦ ?_
+  rcases hx with ⟨nT, d1, -, -, hold, F1, hc1, hx⟩ | hx
+  · obtain ⟨-, -, -, eExec, eReads, -⟩ := F.topoSame C.reads hold
+    have hreads1 : RegionsApart (imageList tb) (buildReads proveBuildLoc { m0 with dmem := d1 }) := by
+      rw [eReads]; exact C.reads
+    obtain ⟨hpc, hrsp, hks, hat, σ', hσ, hlive⟩ := post339 F1 hreads1 C.link' hc1 C.lanes hx
+    have hat' : a.At proveBuildLoc m0 st.data.dmem := by
+      have h := hat
+      unfold BuildArgs.At at h ⊢
+      rw [eExec] at h
+      exact h
+    exact .inl ⟨nT, hpc, hrsp, hks, hat', σ', hσ, hlive⟩
+  · exact .inr ((hx.resolve_right fun hn ↦ hn hr))
+
 end
 
+#guard_axioms post339
 #guard_axioms first_powers_cold_at
+#guard_axioms ColdBuildPreU.set
+#guard_axioms first_powers_cold_atU
 #guard_axioms first_powers_cold
 
 end ProverAsm.Layout.X64.Build
