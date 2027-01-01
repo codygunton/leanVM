@@ -181,6 +181,17 @@ theorem ret_pat {pc : Int64} {j : Nat} {s l : MachineState} {X : BitVec 64 → P
 end
 
 
+/-- **A step within `R` to `P` is one to any weaker `Q`.** -/
+theorem stepAt_post {tb : BitVec 64} {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop}
+    {s : MachineState} {P Q : MachineState → Prop} (hPQ : ∀ st, P st → Q st) (h : Lift.StepAt lib Call Spawn tb F R Lg s P) :
+    Lift.StepAt lib Call Spawn tb F R Lg s Q := by
+  have hE : ∀ st, Lift.EndIn R P st → Lift.EndIn R Q st := fun st ⟨m₁, hP, hR, he⟩ ↦ ⟨m₁, hPQ _ hP, hR, he⟩
+  rcases h with ⟨hl, h⟩ | ⟨hl, hs, h⟩
+  · exact .inl ⟨hl, fun d hd ↦ stepS.mono (fun st _ _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨⟨hE st h1, h2, h3⟩, h4⟩) (h d hd)⟩
+  · refine .inr ⟨hl, hs, fun g d hg hd ↦ ?_⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h g d hg hd
+    exact ⟨h1, h2, h3, h4, h5, h6, fun Q' hQ' ↦ h7 Q' fun g' st ho he hk ↦ hQ' g' st ho (hE st he) hk⟩
+
 /-! ## The pool's loads on the parking path, as steps within equality -/
 
 /-- **A load of a pool word at place `j`** (`tWord o`, into `g`): a step within equality on the view to `j + 1`, the
@@ -208,6 +219,49 @@ theorem load_cut {k : Nat} {f : PF} (hp : Placed Closure0Closure1Closure12.code 
   rintro st' ⟨⟨hpc, hm, hdf, hgv, hr⟩, -⟩
   exact ⟨⟨hpc, (hr .rsp (Ne.symm hgs.1)).trans hu.rsp, pk_of_same hu.pk (hr .r14 (Ne.symm hgs.2.1))
     (hr .rbx (Ne.symm hgs.2.2.1)) (hr .rbp (Ne.symm hgs.2.2.2)) hdf fun j _ ↦ by rw [hm]⟩, hgv, hr, hm⟩
+
+/-! ## The accesses of other bytes at the cuts, as steps within equality -/
+
+section Acc
+variable {k : Nat} {f : PF} (hp : Placed Closure0Closure1Closure12.code k)
+  (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+  {tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop}
+include hp hlib hnf
+
+/-- The conditions of an access of the `n` bytes at `a` on the parking path: mapped, not wrapping, apart from the
+frame, no byte of `F`. -/
+def AccOk (f : PF) (F : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
+  Mapped d a n ∧ a.toNat + n ≤ 2 ^ 64 ∧
+    ((wframe f.sp).toNat + 80 ≤ a.toNat ∨ a.toNat + n ≤ (wframe f.sp).toNat) ∧ ∀ q, F q → ¬ InRange a n q
+
+/-- **An access through `r + o`** (`tAt r n o`) at place `j` of the parking path: a step within equality to `j + 1`
+and the walk's state. -/
+theorem accAt_cut {j : Nat} {r : Reg64} {n : Nat} {o : Int} {S' : Sym.SState}
+    (hj : DrainWalk.oneStep Closure0Closure1Closure12.code j (tAt r n o) S' = true) (hk : accOk S' n = true)
+    {st : MachineState} (hu : PAt k f j st) {a : BitVec 64} (ha : reg st.data r = a + BitVec.ofInt 64 (-o))
+    (hA : AccOk f F st.data.dmem a n) (hn : n < 2 ^ 64) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f (j + 1) st' ∧ Sym.Match (envA st.data a n) S' st'.data) := by
+  have hst : st = ⟨st.data, Host.addrOf (k + j)⟩ := by rw [← hu.pc]
+  have h := acc_at (k := k) hp hj ha hA.1 hA.2.1 hn
+  rw [← hst] at h
+  exact cut_acc (nolib_of_oneStep hp hlib hj) hu hnf h hk hA.1 hA.2.1 hA.2.2.1 hA.2.2.2
+
+/-- **The parked flag's `xchgb`** at place `j` (`tFlag b i`): a step within equality to `j + 1`. -/
+theorem accFlag_cut {j : Nat} {b i : Reg64} {S' : Sym.SState}
+    (hj : DrainWalk.oneStep Closure0Closure1Closure12.code j (tFlag b i) S' = true)
+    (hsym : Sym.mkAdd64 (Sym.mkAdd64 (.reg b) (Sym.mkBin .mul .W64 (.reg i) (.lit 8))) (.lit 16) =
+      .bin .add .W64 (.bin .add .W64 (.reg b) (.bin .mul .W64 (.reg i) (.lit 8))) (.lit 16))
+    (hk : accOk S' 1 = true) {st : MachineState} (hu : PAt k f j st) {a : BitVec 64}
+    (ha : reg st.data b + reg st.data i * 8#64 + 16#64 = a) (hA : AccOk f F st.data.dmem a 1) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f (j + 1) st' ∧ Sym.Match (envA st.data a 1) S' st'.data) := by
+  have hst : st = ⟨st.data, Host.addrOf (k + j)⟩ := by rw [← hu.pc]
+  have h := acc_flag (k := k) hp hj hsym ha hA.1 hA.2.1
+  rw [← hst] at h
+  exact cut_acc (nolib_of_oneStep hp hlib hj) hu hnf h hk hA.1 hA.2.1 hA.2.2.1 hA.2.2.2
+
+end Acc
 
 /-! ## The errno call -/
 
