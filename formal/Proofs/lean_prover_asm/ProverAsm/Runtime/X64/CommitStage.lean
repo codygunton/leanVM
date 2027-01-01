@@ -20,7 +20,8 @@ import ProverAsm.Heavy
 
 - Its one `malloc` is the window's buffer (3496), before a `raw_vec::handle_error` (3487, `VecExit`).
 - `new`, `standard` and `finish` stop only where one of their own allocations fails (`newStage`, `standardStage`, `finishStage`).
-- The transcript's reserve has no named end yet (`SubSite.none`).
+- The transcript's reserve has the ends `False` here (`SubSite.none`). The start of the transcript (2950 to 3267) calls it, and its allocation can fail: `transcriptStage` (`Commit/X64/Ood/StageNamed.lean`)
+  names these stops.
 - `transform` has no allocation of its own. Its stops are those of a refused allocation of `calls` in its claims, on the caller's thread or on
   a worker (`ClaimNull calls`).
 - `commitPlaces` is the same stage with any stop entry inside `transform` (`SubSite.place`). It names the callee, not the cause.

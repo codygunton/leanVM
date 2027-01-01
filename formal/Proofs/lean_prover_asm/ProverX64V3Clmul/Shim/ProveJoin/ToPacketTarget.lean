@@ -6,20 +6,18 @@ import ProverX64V3Clmul.Shim.P0910.Build
 import ProverAsm.Contract.Prove.Handoff.RetainedAll
 import ProverX64V3Clmul.Runtime.MetPlaces
 import ProverAsm.Runtime.X64.Reach
+import ProverX64V3Clmul.Mle.EvalPar.Closed
 import ProverAsm.Heavy
 
 /-!
 # C5.08: one call of Prove from its entry to the packet at 3748 (x86-64)
 
-`prove_to_packet_each`: each execution `r` of `leanvm_prover_prove` from a legal entry comes to the end of the build (2656) with what the commitment needs (`AtBuildEnd`), and each way on from there goes
-through the commitment, the call and the return of `transform`, the root, the calls and returns of `sample_vec` and `mle_eval_par`, to the packet at 3748, or to a named stop (`CommitRun`); or `r` has
-an end of `BuildEach` before the end of the build.
+- `prove_to_buildEnd_each`: each execution `r` of `leanvm_prover_prove` from a legal entry comes to the end of the build (2656) with what the commitment needs (`AtBuildEnd`), or has an end of `BuildEach`
+  before it (`EarlierEnd`). `RunRows.reference` says that the committed words are those of the reference witness `W`.
+- `AtBuildEnd.run`: each way on from the end of the build goes through the commitment, the call and the return of `transform`, the root, the calls and returns of `sample_vec` and `mle_eval_par`, to the packet at
+  3748, or to a named stop (`CommitRun`).
 
-It joins `buildEach` (`Shim/P0910`) with `build_to_packet` (`Commit/X64/Ood/Entry/ToPacketTarget.lean`). The committed words are those of the reference witness `W` (`RunRows.reference`).
-
-**Premises that are no theorem here**: `MleEnds`, the ends of `mle_eval_par` by name.
-
-**Not said**: that an end before 2656 has a name with a cause. The ends there are those of `BuildEach`: `RunStop`, `EarlyBack`, `LateBack`, a stop of the build, and a request for random bytes without an answer.
+`PiecesTarget.lean` joins the two, and lists what is open.
 -/
 
 namespace Deployment.C5.Target
@@ -35,6 +33,7 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace PoolOwn OrOff)
+open ProverAsm.Contract.Commit.MleEvalPar
 
 section
 variable [Host]
@@ -50,9 +49,12 @@ structure CommitPlaces (kn ks kf kg kc kv kh : Nat) : Prop where
   sampleVec : Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv
   growBytes : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh
 
-/-- **The stages from 2656 to 3748**, with `mle_eval_par`'s ends `M`. -/
-def commitStages (k kn ks kf kg kc kv kh : Nat) (M : SubSite) : List Stage :=
-  [transcriptStage kh, commitStage (transformCalls kg kc) k kn ks kf, oodStage kh kv M]
+/-- **`mle_eval_par`'s ends**: the run from its call is at a failed allocation. The call of the C library that failed is not named. -/
+def mleSub : SubSite := SubSite.place mleEvalParLabel AllocStop
+
+/-- **The stages from 2656 to 3748.** -/
+def commitStages (k kn ks kf kg kc kv kh : Nat) : List Stage :=
+  [transcriptStage kh, commitStage (transformCalls kg kc) k kn ks kf, oodStage kh kv mleSub]
 
 /-- **The run from the end of the build to the packet**: the commitment's start at 3267, and from there `PacketRun`. `N`: the stops. -/
 def CommitRun (N : MachineState → Prop) (k kc : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (iv pi : LeanVM.Protocol.Digest256)
@@ -117,12 +119,30 @@ theorem RetainedCut.atBuildEnd {rt : Runtime} {S : Nat} {pi : BitVec 64} {m cut 
     · rw [Array.getElem?_eq_none (by omega), Array.getElem?_replicate]
       split_ifs <;> rfl
 
+/-- **`mle_eval_par` returns, or its run is at a failed allocation**, for a table that fits and fewer than `2^56` threads. -/
+theorem mleEnds_of {cd : Nat} (K : ProverAsm.Contract.Prove.PlacedCode.RunCode cd) {rt : Runtime} {S0 Sw : Nat} {cell tb : BitVec 64} {off T len n : Nat} (hR : RuntimeContracts rt S0 Sw tb cell off)
+    (hSw : jobStack S0 ≤ Sw) (hT : FewThreads T) (hp : ParFits len n) : MleEnds mleSub rt (transformStack S0) cell tb off T len n := by
+  have hC := CommitCode.of_placed K.commit
+  obtain ⟨_, h1⟩ := hC.evalPar
+  obtain ⟨_, h2⟩ := hC.claimShim
+  obtain ⟨_, h3⟩ := hC.evalParRow
+  obtain ⟨_, h4⟩ := hC.eval
+  obtain ⟨_, h5⟩ := hC.packedEq
+  obtain ⟨_, h6⟩ := hC.foldLadder
+  obtain ⟨_, h7⟩ := hC.fillEqTable
+  obtain ⟨_, h8⟩ := hC.fillEqDoubling
+  obtain ⟨_, h9⟩ := hC.claimShim2
+  obtain ⟨⟨hfit, -, -, -, -, -, hmal, -, -, hpma, hfree, -, htls, hplt, -⟩, hdr, -⟩ := hR
+  obtain ⟨-, hj, -, he⟩ := commit_fits hfit.1 hSw (Nat.le_refl (commitStack S0))
+  have hs := (ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_alloc_libc h1 h2 h3 h4 h5 h6 h7 h8 h9 hfit.1 hmal hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval).toIn T len n
+  refine ⟨rfl, fun σ pool wp sc table point a1 a2 a3 a4 m hm => (eventually_reaches (hs σ pool wp sc table point a1 a2 a3 a4 m hm)).mono fun _ ⟨h, hr⟩ => h.imp_right fun h => ⟨hr, h.2 ⟨hT, hp⟩⟩⟩
+
 /-- **From the end of the build to the packet** in the execution `r`. -/
-theorem AtBuildEnd.run {kn ks kf kg kc kv kh : Nat} {Ml : SubSite} {s0 : MachineState} (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+theorem AtBuildEnd.run {N : MachineState → Prop} {kn ks kf kg kc kv kh : Nat} {s0 : MachineState} (hN : ∀ G ∈ commitStages cd kn ks kf kg kc kv kh, ∀ st, StageStop G s0 st → N st) (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hk : CommitPlaces kn ks kf kg kc kv kh) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff) (hcell : cell = tb + addrOf workerIdDtpoffLabel) {σ' : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     {msg : List K} {p w : BitVec 64} {len : Nat} {built : MachineState} (hρ : x.rho ≤ 4) (h : AtBuildEnd cd b.rt (execStack b + 8) σ' T pool wp tb tlsOff sc msg x W p len w built)
-    (hmle : MleEnds Ml b.rt (transformStack b.rt.budget) cell tb tlsOff T msg.length W.layout.stackLog) (h0 : Reaches s0 built) :
-    CommitRun (fun st => ∃ G ∈ commitStages cd kn ks kf kg kc kv kh Ml, StageStop G s0 st) cd kc b.rt (execStack b + 8) T pool wp cell sc msg (fiatShamirIv (bytecodeWords x.prog))
+    (hT : FewThreads T) (h0 : Reaches s0 built) :
+    CommitRun N cd kc b.rt (execStack b + 8) T pool wp cell sc msg (fiatShamirIv (bytecodeWords x.prog))
       (publicInputDigest x.input) built := by
   subst hcell
   have K := runCode hl hm hcd
@@ -140,9 +160,13 @@ theorem AtBuildEnd.run {kn ks kf kg kc kv kh : Nat} {Ml : SubSite} {s0 : Machine
   have hrate := h.rate
   dsimp only at hlog hrate
   subst htb hoff
-  rw [← hlog] at hmle
-  exact build_to_packet (N := fun st => ∃ G ∈ commitStages cd kn ks kf kg kc kv kh Ml, StageStop G s0 st) (fun _ hs => ⟨_, by simp [commitStages], hs⟩) (fun _ hs => ⟨_, by simp [commitStages], hs⟩)
-    (fun _ hs => ⟨_, by simp [commitStages], hs⟩) K.commit hcd hk.new hk.standard hk.finish hk.grow hk.once hk.sampleVec hk.growBytes B.contracts rfl B.df.bcmp (by omega) (by omega)
+  have hz := h.start.sizes
+  have hmle := mleEnds_of (T := T) K B.contracts (show jobStack b.rt.budget ≤ Sw by omega) hT (show ParFits msg.length (proveCommitLoc.logN m) from by
+    refine ⟨by rw [hlog]; exact h.msgLe, Nat.le_trans (by decide) hz.logGe, ?_⟩
+    have h16 : 16 ≤ proveCommitLoc.logN m := hz.logGe
+    rw [Nat.min_eq_right (Nat.le_trans (by decide : 10 ≤ 16) h16), hz.words]
+    exact Nat.mod_eq_zero_of_dvd (Dvd.dvd.mul_left (pow_dvd_pow 2 (by have h16 : 16 ≤ frameWord m 1992 := hz.logGe; show 10 ≤ frameWord m 1992 - 6; omega)) _))
+  exact build_to_packet (N := N) (hN _ (by simp [commitStages])) (hN _ (by simp [commitStages])) (hN _ (by simp [commitStages])) K.commit hcd hk.new hk.standard hk.finish hk.grow hk.once hk.sampleVec hk.growBytes B.contracts rfl B.df.bcmp (by omega) (by omega)
     (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop hd hlib.2.2.2.2.2.2.2.2.1 (Nat.le_refl _)) (by omega) hmle h.start h.image (by rw [hrate]; exact hρ) h0
 
 /-- **From the start of the build (118) to its end**, or a stop of the build, in the execution `r`. -/
@@ -185,13 +209,12 @@ inductive EarlierEnd (md : SegRun.Top.SegMode) {Block : Type} (C₀ : Callees (E
   /-- `start` got no random bytes. -/
   | random {i : Nat} (end_ : ProverX64V3Clmul.Shim.StartK.StartRefusedAt b V e r i ∨ ProverX64V3Clmul.Shim.StartK.StartEndlessAt b e r i ∨ ProverX64V3Clmul.Shim.StartK.StartBlockedAt b r i)
 
-/-- **C5.08 on one execution of Prove**, with the ends before 2656 as `BuildEach` has them. -/
-theorem prove_to_packet_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
+/-- **Each execution of Prove comes to the end of the build, or has an end before it**, as `BuildEach` has them. -/
+theorem prove_to_buildEnd_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
     {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {md : SegRun.Top.SegMode} (hmd : md.Ok x.adv)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
-    {kn kS kf kg kc kv kh : Nat} (hk : CommitPlaces kn kS kf kg kc kv kh)
     -- The linked file.
     (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
@@ -201,24 +224,16 @@ theorem prove_to_packet_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t : 
     -- The state at the call, with the input, and the reference witness.
     (I : LegalCall b x R tb cell tlsOff M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) (hW : witness? x.prog x.input ex = some W)
-    -- `mle_eval_par` with its ends `Ml`, for the sizes that a build can have.
-    {Ml : SubSite} (hmle : ∀ T len, T < 2 ^ 64 → 16 ≤ W.layout.stackLog → W.layout.stackLog ≤ 30 → len ≤ 2 ^ W.layout.stackLog →
-      MleEnds Ml b.rt (transformStack b.rt.budget) cell tb tlsOff T len W.layout.stackLog)
     -- One execution, and the five functions for random bytes in it.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V)
     (hmask : ProverAsm.Runtime.Hrk.PathMaskAt b.m0.dmem) :
-    (∃ i σ T pool wp sc msg p len w, AtBuildEnd cd b.rt (execStack b + 8) σ T pool wp tb tlsOff sc msg x W p len w (r i) ∧
-      CommitRun (fun st => ∃ G ∈ commitStages cd kn kS kf kg kc kv kh Ml, StageStop G (r 0) st) cd kc b.rt (execStack b + 8) T pool wp cell sc msg (fiatShamirIv (bytecodeWords x.prog))
-        (publicInputDigest x.input) (r i)) ∨
+    (∃ i σ T pool wp sc msg p len w, AtBuildEnd cd b.rt (execStack b + 8) σ T pool wp tb tlsOff sc msg x W p len w (r i)) ∨
       EarlierEnd md C₀ b tb tlsOff cd M t x V e r := by
   rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 hrule I hMx hv hρ hex Rp hparts hr h0 hL hmask with
     (⟨i0, i1, σ, M', hold, a, -, h, -⟩ | ⟨-, ⟨i, h⟩ | ⟨i, program, m1, y, es, a1, a2, h⟩ | ⟨i, h, -⟩⟩) | ⟨-, i, h⟩
   · obtain ⟨i, hi, h' | ⟨σ', T, pool, wp, sc, msg, p, len, hb⟩⟩ := BuildStart.to_buildEnd h hr hl hm hcd B L.claim hW
     · exact .inr (.build hi h.2.1 h')
-    · have hz := hb.start.sizes
-      have hn : W.layout.stackLog = frameWord (r i).data 1992 := hb.logN.symm
-      exact .inl ⟨i, σ', T, pool, wp, sc, msg, p, len, _, hb, hb.run hl hm hcd hk B I.cellEq hρ.2 (hmle T _ hb.threads (by rw [hn]; exact hz.logGe) (by rw [hn]; exact hz.logLe) hb.msgLe)
-        (ProverAsm.Runtime.Runs.reaches (hr.runs (Nat.zero_le i)))⟩
+    · exact .inl ⟨i, σ', T, pool, wp, sc, msg, p, len, _, hb⟩
   · exact .inr (.early h)
   · exact .inr (.late a1 a2 h)
   · exact .inr (.listed h)
@@ -226,7 +241,8 @@ theorem prove_to_packet_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t : 
 
 end
 
-#guard_axioms prove_to_packet_each
+#guard_axioms mleEnds_of
+#guard_axioms prove_to_buildEnd_each
 #guard_axioms RetainedCut.atBuildEnd
 #guard_axioms AtBuildEnd.run
 #guard_axioms BuildStart.to_buildEnd
