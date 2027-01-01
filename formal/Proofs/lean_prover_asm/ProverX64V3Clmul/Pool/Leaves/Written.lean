@@ -79,7 +79,7 @@ theorem Has.chunk (hf : LeavesFilled y) {l s p : Nat} (hl : l < 3) {ci' : Nat} (
     exact Has.block hf hl (Nat.zero_le _) (Nat.le_refl _) (by rw [stB_zero]; exact ih (by omega))
 
 /-- **A slot of a copy's part is one that the task writes.** -/
-theorem task_has (hf : LeavesFilled y) (hci : ci < nchOf y t) (hj : j < (grpOf y t).length) {l : Nat} (hl : l < 3) (hs : (blkOf y t j).side < 3)
+theorem task_has (hf : LeavesFilled y) (hci : ci < nchOf y t) (hj : j < (grpOf y t).length) {l : Nat} (hl : l < 3)
     (hfit : cPos y t ci j l + lenOf y t / 4 ^ l ≤ y.levelLen l (blkOf y t j).side) {i : Nat} (hi : i < lenOf y t / 4 ^ l) :
     Has (taskLv y t) l (blkOf y t j).side (cPos y t ci j l + i) := by
   rw [taskLv_eq]
@@ -90,6 +90,7 @@ theorem task_has (hf : LeavesFilled y) (hci : ci < nchOf y t) (hj : j < (grpOf y
   rw [stB_succ_level hj hl, ite_t rfl]
   refine writeAt_some (written_cPart hf hj hl) (.inr ⟨Nat.le_add_right _ _, by rw [size_cPart hl]; omega, ?_⟩)
   rw [size_stB, size_noLevels y.lens hl]
+  have hfit' : cPos y t ci j l + lenOf y t / 4 ^ l ≤ y.lens (blkOf y t j).side / 4 ^ l := hfit
   omega
 
 /-- **A byte of a copy's destination is its task's.** -/
@@ -98,10 +99,10 @@ theorem dst_task (hf : LeavesFilled y) (hci : ci < nchOf y t) (hj : j < (grpOf y
     {i : Nat} (hi : i < cN y t l) : taskW y t (cDst y t ci j l + BitVec.ofNat 64 i) := by
   unfold NoWrap at hnw
   have hcN : i < 24 * (lenOf y t / 4 ^ l) := hi
-  obtain ⟨v, hv⟩ := task_has hf hci hj hl hs hfit (i := i / 24) (by omega)
+  obtain ⟨v, hv⟩ := task_has hf hci hj hl hfit (i := i / 24) (by omega)
   refine ⟨l, hl, _, hs, ?_⟩
   have e : (cDst y t ci j l + BitVec.ofNat 64 i - y.bases l (blkOf y t j).side).toNat = 24 * cPos y t ci j l + i := by
-    unfold cDst off
+    unfold cDst ProverAsm.Statement.Commit.off
     rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     omega
   unfold slotByte

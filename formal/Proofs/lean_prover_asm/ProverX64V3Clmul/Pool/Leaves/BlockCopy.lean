@@ -470,7 +470,7 @@ theorem Ok.copyLoop (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {L : NtL
   rw [hAi] at hpc
   subst hpc
   refine hρ.acc.run ⟨d, _⟩ _ ((ntLoop_spec (fun i hi ↦ by rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact hρ.out _ _ (hout _ (by omega)))
-    (fun i hi ↦ by rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact (hρ.frame hx hso _ _ (by omega)).1) hp hL hw hok hpos hhead).monoR fun st2 ⟨hpc2, hcp, hso2, hk2, hkeep⟩ ↦ ?_
+    (fun i hi ↦ by rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact (hρ.frame hx hso _ _ (by omega)).1) hp hL hw hok hpos hhead).monoR fun st2 ⟨hpc2, hcp, hso2, hk2, hkeep⟩ ↦ ?_)
   have hso2' : SameOutside d.dmem st2.data.dmem (fun p ↦ InRange (cDst x.y (tk g) ci j l +
       BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) p ∨ CopyW x p) :=
     hso2.mono fun _ h ↦ .inl h
@@ -487,7 +487,7 @@ theorem Ok.copyLoop (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {L : NtL
     (by rw [hpc2, hBi]) hk2 hso2 (fun a h ↦ .inr (.inr (.inr (hRo a h))))
     (hx.bwordsNotOut hA hArs hAl hC hBws hRo) (fun r hr ↦ hkeep.1 r hr.1 hr.2)
     (by rw [hBal]; exact blockAl_ok (hBrs.trans hArs) hC hr2)
-    (ccut_bounds (hBrs.trans hArs) hBbd hC hr2 hs) ⟨ci, j, hp2, hG, hB0⟩)
+    (ccut_bounds (hBrs.trans hArs) hBbd hC hr2 hs) ⟨ci, j, hp2, hG, hB0⟩
 
 /-! ## The leaves' loop -/
 

@@ -50,7 +50,7 @@ theorem stepK {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop
     Eventually ρ.tr (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st :=
   h.bindR fun st1 h1 ↦ match h1 with
-    | .inl ⟨g1, hA1, hk1⟩ => (step g1 st1 hA1).mono fun _ h2 ↦ h2.imp (fun ⟨g2, hB, hk2⟩ ↦ ⟨g2, hB, hk1.trans hk2⟩) id
+    | .inl ⟨g1, hA1, hk1⟩ => (step g1 st1 hA1).monoR fun _ h2 ↦ h2.imp (fun ⟨g2, hB, hk2⟩ ↦ ⟨g2, hB, hk1.trans hk2⟩) id
     | .inr hs => .done _ (.inr hs)
 
 /-- A step that cannot stop, as one that can. -/
@@ -59,7 +59,7 @@ theorem stopless {B : Cut2} {PB : (Nat → BitVec 64) → MachineData → Prop} 
       ∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st) :
     Eventually ρ.tr (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st :=
-  h.mono fun _ h ↦ .inl h
+  h.monoR fun _ h ↦ .inl h
 
 /-- **A block's steps**: from its head, `fill`, the products, the paddings and the three copies,
 to `m6` with the block's chunk state, or a refused allocation. -/
@@ -255,7 +255,7 @@ theorem blocks_run (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hfs : Pr
       rcases h2 with ⟨g2, hA2, e22⟩ | ⟨g2, hA2, e22, e28⟩ | ⟨g2, hA2, e22, e28, hlt⟩
       · exact .done _ (.inl ⟨g2, hA2, e22.trans k22⟩)
       · exact .done _ (.inr (.inl ⟨g2, hA2, e22.trans k22, by rw [← k28]; exact e28⟩))
-      · refine (blocks_run hρ hp hx hfs hps hms n (by omega) hA2).mono fun st3 h3 ↦ ?_
+      · refine (blocks_run hρ hp hx hfs hps hms n (by omega) hA2).monoR fun st3 h3 ↦ ?_
         rcases h3 with ⟨g3, hA3, e3⟩ | ⟨g3, hA3, e3, l3⟩ | hs
         · exact .inl ⟨g3, hA3, e3.trans (e22.trans k22)⟩
         · exact .inr (.inl ⟨g3, hA3, e3.trans (e22.trans k22), by rw [← k28, ← e28]; exact l3⟩)
@@ -271,17 +271,17 @@ theorem chunks_run (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hfs : Pr
         (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨ Stp st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
-    refine (chunk_step hρ hp hx hA).bindR fun st1 h1 ↦ ?_
+    refine (chunk_step (Stp := Stp) hρ hp hx hA).bindR fun st1 h1 ↦ ?_
     rcases h1 with ⟨g1, hA1, e22, e28⟩ | hs
     · refine (grp_step hρ hp hx hA1).bindR fun st2 h2 ↦ ?_
       rcases h2 with ⟨g2, hA2, f22⟩ | ⟨g2, hA2, f22, f28⟩ | ⟨g2, hA2, f22, f28⟩
       · exact .done _ (.inl ⟨g2, hA2, f22.trans e22⟩)
-      · refine (chunks_run hρ hp hx hfs hps hms n (by rw [← e28] at hn; omega) hA2).mono fun _ h ↦ ?_
+      · refine (chunks_run hρ hp hx hfs hps hms n (by rw [← e28] at hn; omega) hA2).monoR fun _ h ↦ ?_
         exact h.imp (fun ⟨g3, hA3, f3⟩ ↦ ⟨g3, hA3, f3.trans (f22.trans e22)⟩) id
       · refine (blocks_run hρ hp hx hfs hps hms _ (Nat.lt_succ_self _) hA2).bindR fun st3 h3 ↦ ?_
         rcases h3 with ⟨g3, hA3, f3⟩ | ⟨g3, hA3, f3, l3⟩ | hs
         · exact .done _ (.inl ⟨g3, hA3, f3.trans (f22.trans e22)⟩)
-        · refine (chunks_run hρ hp hx hfs hps hms n (by rw [f28, e28] at l3; omega) hA3).mono fun _ h ↦ ?_
+        · refine (chunks_run hρ hp hx hfs hps hms n (by rw [f28, e28] at l3; omega) hA3).monoR fun _ h ↦ ?_
           exact h.imp (fun ⟨g4, hA4, f4⟩ ↦ ⟨g4, hA4, f4.trans (f3.trans (f22.trans e22))⟩) id
         · exact .done _ (.inr hs)
     · exact .done _ (.inr hs)
@@ -297,13 +297,13 @@ theorem tasks_run (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hfs : Pro
     -- the task's end, from the head
     have hend : ∀ st1 g1, At2 k x.m0 fsz x.Out NoH tend (Pt x) g1 st1 (rtRel x.σ0.own) → (g1 22).toNat = (g 22).toNat →
         Eventually ρ.tr (ClaimEnd x Stp) st1 := fun st1 g1 hA1 e1 ↦ by
-      refine (tend_step hρ hp hx hA1).bindR fun st2 h2 ↦ ?_
+      refine (tend_step (Stp := Stp) hρ hp hx hA1).bindR fun st2 h2 ↦ ?_
       rcases h2 with ⟨g2, hA2, e2⟩ | hc
       · match n, hn with
         | 0, hn => omega
         | n + 1, hn => exact tasks_run hρ hp hx hfs hps hms n (by omega) hA2
       · exact .done _ hc
-    refine (head_step hρ hp hx hA).bindR fun st1 h1 ↦ ?_
+    refine (head_step (Stp := Stp) hρ hp hx hA).bindR fun st1 h1 ↦ ?_
     unfold HeadEnd at h1
     rcases h1 with ⟨g1, hA1, e1⟩ | ⟨g1, hA1, e1⟩ | hs
     · exact hend st1 g1 hA1 e1

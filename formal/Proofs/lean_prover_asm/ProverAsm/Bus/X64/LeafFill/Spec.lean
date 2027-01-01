@@ -64,34 +64,41 @@ theorem run {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (
     Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FillPost ρ.rt S σ lb z0 out cols m st.data) ∨ Stp st)
       ⟨m, Kraken.label! fillLabel⟩
 
+/-- **The end of the run is the contract's.** -/
+theorem Fin.post (hx : Ok x) {st : MachineState} (hf : Fin x st) :
+    st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ FillPost x.rt x.S x.σ0 x.lb x.z0 x.out x.cols x.m0 st.data := by
+  obtain ⟨hpc, hrsp, hsv, hsm, ⟨σ', hn, hb⟩, hax, hdx, hsl⟩ := hf
+  refine ⟨hpc, hrsp, σ', ⟨rtPost_saved hsv fun _ h ↦ h, hn.inv, hn.live, hsm.mono fun q hq ↦ ?_, fun q hq ↦ ?_, hn.tail.1, hn.tail.2⟩, hn.own, hb, hax,
+    by rw [hdx]; exact hx.len, hsl, hn.hole, hn.df⟩
+  · have low : ∀ {q : BitVec 64}, (rspOf x.m0).toNat - x.S ≤ q.toNat → q.toNat < (rspOf x.m0).toNat → scratch x.m0 x.S q := fun h1 h2 ↦ by
+      have := (lowStack_nat hx.pre.1 (Nat.zero_le x.S)).mpr ⟨h1, by omega⟩
+      unfold LowStack at this
+      exact this
+    have hfb : x.fb.toNat = (rspOf x.m0).toNat - 320 := frame_nat hx.pre.1 hx.frame
+    have hst : x.S ≤ (rspOf x.m0).toNat := hx.pre.1.1
+    have hfr : 320 ≤ x.S := hx.frame
+    rcases hq with hq | hq | (hq | hq) | (hq | hq) | hq
+    · have h1 : x.fb.toNat ≤ q.toNat := hq.1
+      have h2 : q.toNat < x.fb.toNat + 320 := hq.2
+      exact .inr (.inl (low (by omega) (by omega)))
+    · exact .inr (.inr (.inl hq))
+    · exact .inl hq
+    · exact .inr (.inr (.inr hq))
+    · exact .inl hq
+    · have h1 : (rspOf x.m0).toNat - x.S ≤ q.toNat ∧ q.toNat < (rspOf x.m0).toNat - 320 := (lowStack_nat hx.pre.1 hx.frame).mp hq
+      exact .inr (.inl (low (by omega) (by omega)))
+    · exact .inr (.inr (.inr hq))
+  · exact (hn.own q hq).imp_right .inl
+
 /-- **`LeafBlock::fill` meets its contract** in every run, which ends at the call of `posix_memalign` that refused the coefficients' buffer (`FailAt`). -/
 theorem fill_fn (hp : Placed code k) {ρ : RunCfg} {S Sr : Nat} (hh : ρ.Heap ρ.rt Sr) (hS : Sr + 320 ≤ S) : FillFn ρ S (FailAt ρ (fillSite k)) := by
   intro σ lb tp z0 out cols cs inputs m h h1 h2 h3
-  have hx := ok_of h (by omega)
-  rw [show Kraken.label! fillLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel)]
-  refine (run (Sr := Sr) ⟨hh, h1, h2, h3⟩ hp hx hS).monoR fun st hf ↦ ?_
-  rcases hf with ⟨hpc, hrsp, hsv, hsm, ⟨σ', hn, hb⟩, hax, hdx, hsl⟩ | hf
-  · refine .inl ⟨hpc, hrsp, σ', ⟨rtPost_saved hsv fun _ h ↦ h, hn.inv, hn.live, hsm.mono fun q hq ↦ ?_, fun q hq ↦ ?_, hn.tail.1, hn.tail.2⟩, hn.own, hb, hax,
-      by rw [hdx]; exact hx.len, hsl, hn.hole, hn.df⟩
-    · have low : ∀ {q : BitVec 64}, (rspOf m).toNat - S ≤ q.toNat → q.toNat < (rspOf m).toNat → scratch m S q := fun h1 h2 ↦ by
-        have := (lowStack_nat hx.pre.1 (Nat.zero_le S)).mpr ⟨h1, by omega⟩
-        unfold LowStack at this
-        exact this
-      have hfb : (rspOf m - BitVec.ofNat 64 320).toNat = (rspOf m).toNat - 320 := frame_nat hx.pre.1 hx.frame
-      have hst : S ≤ (rspOf m).toNat := hx.pre.1.1
-      rcases hq with hq | hq | (hq | hq) | (hq | hq) | hq
-      · have h1 : (rspOf m - BitVec.ofNat 64 320).toNat ≤ q.toNat := hq.1
-        have h2 : q.toNat < (rspOf m - BitVec.ofNat 64 320).toNat + 320 := hq.2
-        exact .inr (.inl (low (by omega) (by omega)))
-      · exact .inr (.inr (.inl hq))
-      · exact .inl hq
-      · exact .inr (.inr (.inr hq))
-      · exact .inl hq
-      · have h1 : (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat - 320 := (lowStack_nat hx.pre.1 hx.frame).mp hq
-        exact .inr (.inl (low (by omega) (by omega)))
-      · exact .inr (.inr (.inr hq))
-    · exact (hn.own q hq).imp_right .inl
-  · exact .inr hf
+  let x : Ctx := ⟨ρ.rt, S, σ, lb, tp, z0, out, cols, cs, inputs, m⟩
+  have hx : Ok x := ok_of h (Nat.le_trans (Nat.le_add_left _ _) hS)
+  have hr : InRun ρ x Sr := ⟨hh, h1, h2, h3⟩
+  have he : Kraken.label! fillLabel = Host.addrOf k := hp.label (j := 0) (by decide +kernel)
+  rw [he]
+  exact (run hr hp hx hS).monoR fun st hf ↦ hf.imp_left (Fin.post hx)
 
 /-- The exit of `fill`'s refused allocation is a named stop. -/
 theorem fillSite_exit {st : MachineState} (h : (fillSite k).exit st) : AllocStop st := h.symm

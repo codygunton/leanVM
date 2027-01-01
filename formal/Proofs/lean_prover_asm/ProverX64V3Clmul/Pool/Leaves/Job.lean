@@ -75,9 +75,8 @@ theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S'
       exact hx.scratchOf h.1 (by have : fsz = 64752 := rfl; omega)
     rw [hso p fun h ↦ h.elim (fun h ↦ hp (.inl h)) fun h ↦ h.elim
         (fun h ↦ h.elim (fun h ↦ hp (.inl (hlo p h))) fun h ↦ h.elim (fun h ↦ hp (.inr ⟨.inl h, hnoNew p⟩)) ho)
-        fun h ↦ hp (.inr ⟨.inr (.inl h), hnoNew p⟩),
-      foldl_out hlf _ _ fun t ht h ↦ ho ⟨t, (mem_claim.mp ht).1, (mem_claim.mp ht).2, h⟩]
-    rfl
+        fun h ↦ hp (.inr ⟨.inr (.inl h), hnoNew p⟩)]
+    exact (foldl_out hlf _ m.dmem fun t ht h ↦ ho ⟨t, (mem_claim.mp ht).1, (mem_claim.mp ht).2, h⟩).symm
 
 /-- **`BuildLeavesJobSpec`**, from the code: `fill` placed at `kf` (`fill_spec`, with the allocator's contracts on `Sr`),
 `products_into` and its kernel placed at `kpi` and `kk` (`products_into_ret`, with `memcpy`'s contract on `Sm`). -/
