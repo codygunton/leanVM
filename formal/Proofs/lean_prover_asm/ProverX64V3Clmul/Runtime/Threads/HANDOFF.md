@@ -303,9 +303,15 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    (`.LBB576_40`); after the exit (`lock incq 384`) and after a closed entry word (`js .LBB576_8`) comes
    `movq %r12, %r13`, so a worker joins again only on a generation value it has not joined on; the spin stores R13
    to `64(%rsp)` before the parking path. Each window's joins per worker: at most one per generation value read.
-5. The walks 0-54 (ThreadStart's `Start/Walks.lean` has 0..51) and 69-188 (the parking path: `Arc` refcounts at
-   asm listing lines 102/105/108, `drop_slow` 113, `ThreadId` 142, `Thread::new` 150, `pthread_setspecific` 157/208,
-   the parker's `cmpxchgl` 176, the futex `syscall` 195/198, `lazy_init` 204) for `WorkerHyp.off`/`.stop`.
+   SPLIT OFF to worker `PoolJoins` (worktree `a-pooljoins`, `Pool/Joins.lean`): `JoinsBounded r p T` now asks the
+   bound only where `PoolAt` has held up to the moment (`worker_step` takes the history).
+5. SPLIT OFF to worker `PoolOff` (worktree `a-pooloff`, `Pool/Park.lean`, `Pool/Off.lean`): `worker_off` from the
+   start's `StartSafeAt` and the parking path. `worker_stop` (`WorkerHyp.stop`) stays OPEN here: after a caught panic
+   the worker runs std's panic and unwind code back through `drain`'s landing pads, not walked (or weaken
+   `poolInv_run_loop` to hold up to the first stop). The walks 0-54 (ThreadStart's `Start/Walks.lean` has 0..51)
+   and 69-188 (the parking path: `Arc` refcounts at asm listing lines 102/105/108, `drop_slow` 113, `ThreadId` 142,
+   `Thread::new` 150, `pthread_setspecific` 157/208, the parker's `cmpxchgl` 176, the futex `syscall` 195/198,
+   `lazy_init` 204) for `WorkerHyp.off`.
 
 ## Next, in the coordinator's order
 
