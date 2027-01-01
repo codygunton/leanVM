@@ -51,9 +51,14 @@ def RecArgs.taken (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
     (a.dataBufs.nodes, 32 * wordOf d (off a.data 120) 8)] ++
     (if wordOf d a.data 8 = 2 then [] else [(BitVec.ofNat 64 (wordOf d (off a.data 56) 8), 8 * wordOf d (off a.data 48) 8)])).filter fun b ↦ 0 < b.2
 
+/-- **A codeword that keeps its words before the deep layers (tag 1) keeps a whole number of sub-blocks**: the `Codeword` at `p`, of `2 ^ N` rows of `words` words. Without this a claim's slice may end inside a
+sub-block, and the code panics. -/
+def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
+  UsizeAt d p 1 → ∀ deep, UsizeAt d (off p 32) deep → words * 2 ^ (N - deep) ≤ 2 ^ 55 ∧ ∃ e, N - deep ≤ e ∧ wordOf d (off p 64) 8 = words * 2 ^ e
+
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
 bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
-writes is on the word of its stack argument, which is in the caller's frame. -/
+writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -65,6 +70,7 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   arg : NoWrap (off (rspOf m) 8) 8 ∧ GotApart (off (rspOf m) 8) 8 ∧ ∀ q, InRange (off (rspOf m) 8) 8 q → ¬ σ.own q ∧
     ¬ InRegions (sc.regions T ++ a.regions ++ a.owned ++ a.psBufs.blocks) q ∧ ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q) ∧
     q ≠ tb + addrOf inTaskDtpoffLabel
+  sub : SubBlocks m.dmem a.data (a.μ - 6 + a.ρ) (ProverAsm.Model.Merkle.rowWordsOf a.nLanes)
 
 end ProverAsm.Contract.Whir
 

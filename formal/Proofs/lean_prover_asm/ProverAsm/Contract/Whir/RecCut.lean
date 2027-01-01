@@ -137,7 +137,8 @@ def CommitmentHeld (own : List (BitVec 64 × Nat)) (p : BitVec 64) (b : DataBufs
   ExtBacking m p (off p 72) (off p 120) b poly cols level.fold level.logInvRate ∧ (∀ x ∈ CodewordBuf m.dmem p, ∃ n, x.2 ≤ n ∧ (x.1, n) ∈ own) ∧
     (∀ q ∈ [b.ev, b.tb, b.nodes], ∃ n, (q, n) ∈ own) ∧
     let N := cols + level.logInvRate
-    Held own b.ev (8 * (nttEvals N).length) ∧ Held own b.tb (tableBytes * N) ∧ Held own b.nodes (32 * (cutNodes N (cutOf N) (ligeroCommitExt poly cols level.fold level.logInvRate)).length)
+    Held own b.ev (8 * (nttEvals N).length) ∧ Held own b.tb (tableBytes * N) ∧ Held own b.nodes (32 * (cutNodes N (cutOf N) (ligeroCommitExt poly cols level.fold level.logInvRate)).length) ∧
+    SubBlocks m.dmem p N (3 * 2 ^ level.fold)
 
 /-- The blocks of the stack's commitment that the rounds of level `0` leave: of those that the stack and the `ProverData` hold at `d`, all but the stack's, and that one too where the codeword keeps nothing (tag 2). -/
 def RecArgs.openedBlocks (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) := (a.taken d).filter fun b ↦ b.1 ≠ a.stackBuf ∨ wordOf d a.data 8 = 2

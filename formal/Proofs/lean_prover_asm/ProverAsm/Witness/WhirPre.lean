@@ -1309,6 +1309,18 @@ theorem arg_off : NoWrap (off rspR 8) 8 ∧ GotApart (off rspR 8) 8 ∧ ∀ q, I
     subst h; rcases e with e | e <;> [skip; omega]
     rw [e] at h1; exact absurd h1.1 (by decide)
 
+/-- The stack's codeword keeps nothing: its tag is `2`. -/
+theorem rec_tag : wordOf mR.dmem ra.data 8 = 2 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
+
+theorem rec_taken : ra.taken mR.dmem = owned0 := by
+  have h1 : wordOf mR.dmem ra.stackVec 8 = 1024 := (wordOf_hold 3 (by decide) 0 (by decide) (by decide)).trans (by decide)
+  have h2 : wordOf mR.dmem (off ra.data 72) 8 = 66 := (wordOf_hold 4 (by decide) 7 (by decide) (by decide)).trans (by decide)
+  have h3 : wordOf mR.dmem (off ra.data 96) 8 = 11 := (wordOf_hold 4 (by decide) 10 (by decide) (by decide)).trans (by decide)
+  have h4 : wordOf mR.dmem (off ra.data 120) 8 = 4095 := (wordOf_hold 4 (by decide) 13 (by decide) (by decide)).trans (by decide)
+  unfold RecArgs.taken
+  rw [h1, h2, h3, h4, rec_tag]
+  decide
+
 /-- **The entry of the recursive prover's rows holds of a state**: the precondition, what its jobs read, and a basis that `initial_basis` builds for one ring claim. -/
 theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.replicate (2 ^ 16) 0) mR where
   pre := rec_pre
@@ -1320,10 +1332,9 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   weight := ⟨Array.size_replicate, basis0_represents⟩
   basis := ⟨layout0, [], [], ⟨[], [rw0], rfl, rfl, by simp, by simp [rw0]⟩, by decide, by decide⟩
   queries := by decide
-  taken := fun b hb ↦ List.mem_append_left _ (by
-    have h : ra.taken mR.dmem = owned0 := taken_eq
-    rwa [h] at hb)
+  taken := fun b hb ↦ List.mem_append_left _ (rec_taken ▸ hb)
   arg := arg_off
+  sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans rec_tag) (by decide)
 
 /-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide
