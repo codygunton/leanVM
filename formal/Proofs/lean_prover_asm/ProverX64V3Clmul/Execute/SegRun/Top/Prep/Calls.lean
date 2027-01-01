@@ -188,7 +188,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
 call writes (`hDw`), none safe at `Ready` but the `Mem`'s table's, none of the frame's kept bytes, in
 the template's ranges `clim` or in a block no region covers: the next template with the
 invariant, the `n` bytes copied. -/
-theorem copy_next {rt : Runtime} (hL : Layout c) (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame))
+theorem copy_next (hL : Layout c) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hr : FxOk c r yp es bl) {i i' ret ret' : Nat} {regs regs' : List (Reg64 × Sym)}
     {words words' : List Write} {A B : Cut2} (hAe : A = pc i regs words (ret := ret))
     (hBe : B = pc i' regs' words' (ret := ret')) {g : Nat → BitVec 64}
@@ -252,7 +252,7 @@ theorem copy_next {rt : Runtime} (hL : Layout c) (hcpy : MemcpySpec rt (c.S + Wa
     exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt1.1 (Nat.zero_le _), hdm, hsm1, hnd, hns, hap,
       hds⟩
   refine (pc_call hL hAe hBe hM.ghosts.base hM.ghosts.got hA hM.sofar (hM.env hL hr) hm hrsp hw
-    lim_ret.1 hpc (spec_orAlloc hcpy) ⟨hmp, hrt1.1, hM1.df⟩
+    lim_ret.1 hpc (spec_orAlloc hcpy) ⟨hmp, hrt1.1, .of_rt (hso1.callRule hL hrsp1 hM1.df) hrt1 fun q hq ↦ hown q (by rwa [hrdi, hrdx] at hq)⟩
     (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) hok hcv hG hGx hGxR (P' := P')
     fun st2 hQ ↦ ?_).mono fun st2 h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   obtain ⟨hup, hdf2⟩ := hQ

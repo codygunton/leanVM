@@ -245,7 +245,7 @@ theorem Px.free (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hA : 
     exact ⟨hbl, hbm.1, hbm.2.1, fun i hi hs ↦ (hso1.live_safe hbl (inRange_off0 hi)).2
       (scratchRet_of_scratch (X.c.call_scratch (X.c.callStk_of_scratchRet hrsp1 hs)))⟩
   refine (At2.callS (Stp := fun _ ↦ False) (B := B) (H' := NoH) (P' := X.In xb' Q') hA hm hpc
-    (Pc := fun m ↦ FreePre X.c.rt (X.c.S + walkFrame) σ b.2 m ∧ m.df = false)
+    (Pc := fun m ↦ FreePre X.c.rt (X.c.S + walkFrame) σ b.2 m ∧ CallRule m)
     (Qc := fun m m' ↦ FreePost X.c.rt (X.c.S + walkFrame) σ b.2 m m' ∧ m'.df = false) (fun m hm' ↦ (hfree σ b.2 m hm').mono fun s h ↦ .inl h) hPc rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (X.c.S + walkFrame) a ∨ InRange b.1 b.2 a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨⟨σ', hc, hh⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ h.elim id False.elim

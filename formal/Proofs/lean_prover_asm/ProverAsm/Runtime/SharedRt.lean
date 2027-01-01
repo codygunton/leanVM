@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.CallPost
 public import ProverAsm.Runtime.Ranges
+import ProverAsm.Runtime.Mono
 public import Bridge.ProverAsm.Statement.Runtime
 import ProverAsm.Heavy
 
