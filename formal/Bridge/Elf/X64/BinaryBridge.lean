@@ -592,7 +592,8 @@ theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64
   rw [verifyX64Elf_structuralOk hok] at hok
   simpa using hok
 
-/-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout. -/
+/-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout. The program is `spec`'s alone: none of it is the C library's code
+(`Host.isLib`). -/
 @[instance_reducible]
 def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
     Host where
@@ -607,6 +608,7 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
       simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
+  isLib := fun _ => false
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :
@@ -721,7 +723,7 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
     have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈ secs :=
       (mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hi)
     obtain ⟨m, hm, hsec_eq⟩ := List.mem_iff_getElem.mp hmem
-    refine ⟨flatOffsetOf secs m, ?_, fun j hj => ?_⟩
+    refine ⟨flatOffsetOf secs m, ?_, fun j hj => ?_, fun _ _ => rfl⟩
     · have hinf := flat_isInfixAt (.int64 0) secs m hm
       rw [hsec_eq] at hinf
       exact hinf
