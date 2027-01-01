@@ -74,7 +74,7 @@ theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
         (hr : rspOf m' = rspOf m) (hlive : ∀ b ∈ freed, b ∈ σ.live)
     (hrs : ∀ b ∈ freed, b ∈ rs) (hst : ∀ q, InRegions freed q → ¬ scratchRet m S q)
     (hro : ∀ q, ThreadRo q → m'.dmem.get? q = m.dmem.get? q) :
-    FragmentFrame σ' pool wp cell T { sc with lines := lines' } S 2888 [] m' := by
+    FragmentFrame σ' pool wp cell T { sc with lines := lines' } S 2888 [] m' [] := by
   have hla := hRt.2.2.1
   have hsh := hF.sharedApart
   have hfb : Fragment.fragBase m' = Fragment.fragBase m := by
@@ -155,7 +155,7 @@ theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
 
 /-- **The frame with the regions `rs`**, none of whose bytes a dispatch or the pool's threads use. What the threads only
 read may be in a region of `ro`. -/
-theorem frame_with (hF : FragmentFrame σ pool wp cell T sc S 2888 [] m)
+theorem frame_with (hF : FragmentFrame σ pool wp cell T sc S 2888 [] m [])
     (h1 : ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → ¬ InRegions rs q)
     (h2 : 2 ≤ T → ∀ q, ThreadRo q → ∀ r ∈ rs, InRange r.1 r.2 q → r ∈ ro) :
     FragmentFrame σ pool wp cell T sc S 2888 rs m ro := by

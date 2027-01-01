@@ -297,7 +297,7 @@ def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
     Regions σ m S rs ∧
     ScratchPre T sc (rs ++ tableRegions (ts ++ calleeTables)) ∧
-    SharedApart σ S pool wp T cell sc rs m
+    SharedApart σ S pool wp T cell sc rs m []  -- ro = []: each region is an argument or a block the call writes or owns
 
 /-- `pcs::open`'s return: `OpenPostOff` on the claims `rest ++ [ood]`, the out-of-domain point's block freed with the
 taken ones. -/

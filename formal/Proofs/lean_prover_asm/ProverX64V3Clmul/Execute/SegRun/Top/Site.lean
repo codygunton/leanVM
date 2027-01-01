@@ -205,7 +205,7 @@ theorem PoolSite.pool_place (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hq 
 /-- **The pool's bytes are apart from what a callee may write.** -/
 theorem PoolSite.shared (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region}
     (hrs : ∀ q, InRegions rs q → InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q) :
-    ProverAsm.Statement.Commit.X64.SharedApart σ (c.S + segRunFrame) P.p P.wp c.threads P.cell ⟨P.tbs, P.off, l⟩ rs (c.virt d) := by
+    ProverAsm.Statement.Commit.X64.SharedApart σ (c.S + segRunFrame) P.p P.wp c.threads P.cell ⟨P.tbs, P.off, l⟩ rs (c.virt d) [] := by
   refine ⟨fun q hq ↦ ?_, h.ctx.topoNw, h.ctx.poolNw, fun q hq ↦ ?_, fun hT q hq ↦ ?_, fun hT ↦ ?_⟩
   · have hs := (h.ready.1.2.1 hq.1).statics q hq
     rintro (h' | h' | h' | h')
