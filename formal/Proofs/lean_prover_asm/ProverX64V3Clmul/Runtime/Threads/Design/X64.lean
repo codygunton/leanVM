@@ -507,10 +507,10 @@ def FatalStop [Kraken.Labels] (lib : Int64 → Prop) (st : MachineState) : Prop 
 every state at which the library ends the process (`FatalStop lib`), its RSP and return address within the call's
 own stack below the caller's return address, memory changed only on `libWr` and the bytes the library owns before or
 after, no byte unmapped that the library does not own at the end (`abort` unmaps nothing before the process dies),
-the hole still unmapped, is an end of the call, at any library state `g'` that owns every byte `g` owns: `abort`
-frees nothing the program can see. That last is an assumption on the ghost state `own`, not on bytes; every call's
-returns keep `own` already (`LibCallAt`'s `keep`, `OtherCallIn`). glibc's `__cxa_thread_atexit_impl` ends so when it
-has no memory for the destructor's record (`calloc(1, 32)` refused, then `__libc_fatal`: the sequential
+the hole still unmapped, is an end of the call, at any library state `g'` that owns every byte `g` owns: the library
+gives none of its bytes back to the program. That last is an assumption on the ghost state `own`, not on bytes; every
+call's returns keep `own` already (`LibCallAt`'s `keep`, `OtherCallIn`). glibc's `__cxa_thread_atexit_impl` ends so when
+it has no memory for the destructor's record (`calloc(1, 32)` refused, then `__libc_fatal`: the sequential
 `DtorNoMemory` names the cause; in the thread model the end is allowed at every such call). -/
 def FatalEnd [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop)
     (W : MachineData → BitVec 64 → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) : Prop :=
