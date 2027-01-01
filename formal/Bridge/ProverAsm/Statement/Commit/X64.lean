@@ -57,10 +57,10 @@ storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch may rewrite them (
 runtime's `CxaThreadAtexitSpec` (`Register.register_spec`, `ProverX64V3Clmul/Code/Runtime/Register.lean`, lane B's
 `d03f8d2d55`).
 
-**Open trust gap.** The parameters of `Theorems` (`placed`, `Frames`, `commitAt`, `oodAt`, `commitLoc`,
-`oodLoc`) are free: `commitLoc.logN := fun _ ↦ 0` or `Frames.standard := 2^64` makes a field vacuous (its
-precondition false, or its stack unmapped). They stay free until the end theorem fixes them from the ingested
-code; until then the fields mean something only at the values the end theorem supplies.
+**Open trust gap.** The contracts' parameters (the stacks of `Frames`, `commitAt`, `oodAt`, `CommitLoc`, `OodLoc`)
+are free: `commitLoc.logN := fun _ ↦ 0` or a stack of `2^64` makes a contract vacuous (its precondition false, or its
+stack unmapped). They stay free until the end theorem fixes them from the ingested code; until then the contracts
+mean something only at the values the end theorem supplies.
 
 **At the H2 rebase.** `Commit/Layout.lean`'s `VecAt`, `UsizeAt`, `KsAt`, `VecKAt` and `off` duplicate lane B's
 `Statement/Layout.lean` (`VecAt R size align elem`, `NatAt`, `WordAt`, `at'`, `VecKAt`) and clash with them
@@ -1649,7 +1649,7 @@ def proveOodLoc : OodLoc where
   liveIn m := reg m .rbp = BitVec.ofNat 64 (frameWord m 1696) ∧ reg m .r13 = BitVec.ofNat 64 (frameWord m 136)
   frameBytes := 2888
 
-/-! ## The theorems -/
+/-! ## The frames -/
 
 /-- The stack each entry point uses, the runtime's callees' budget, `SCRATCH`'s offset in the thread's
 block of thread-local storage (its `@DTPOFF`). -/
@@ -1666,30 +1666,6 @@ structure Frames where
   ood : Nat
   /-- `SCRATCH`'s offset in the thread's block of thread-local storage. -/
   scratchOff : Nat
-
-/-- **The x86-64 contracts of the NTT and the commitment**, on any host placing the pinned functions
-(`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
-`WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`), the
-inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say. `transform`'s
-contract is not here: its precondition needs the proof side's definitions (`TransformSpecOnceTo`), and the proof side's
-record (`ProverAsm.Commit.X64.TheoremsSw`) has it. -/
-structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : ∀ [Host], Int64 × Int64)
-    (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
-  /-- `twiddle` is the specification's twiddle. -/
-  twiddle : ∀ [Host], placed → TwiddleSpec
-  /-- `standard` builds the table of `standard(dim)`. -/
-  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
-  /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
-  /-- `rows` reads the codeword's rows. -/
-  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    RowsSpec rt F.rows cell tb F.scratchOff
-  /-- `commit_keeping` commits to the stack. -/
-  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    CommitSpec rt F.commit cell tb F.scratchOff commitAt.1 commitAt.2 commitLoc
-  /-- `ood_sample` takes the commitment's out-of-domain sample. -/
-  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    OodSpec rt F.ood cell tb F.scratchOff oodAt.1 oodAt.2 oodLoc
 
 end
 
