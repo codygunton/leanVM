@@ -84,7 +84,7 @@ def rowC2_07_absorb : Row :=
       atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((absorbStack libStackW2)) absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
       .notChecked "pre.AbsorbPre.Regions" "open: Regions σ m (absorbStack S0) ((reg m rdx, 8 * xs.length) :: builderReg",
-      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304,
+      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 (absorbStack libStackW2),
       errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleProgressClosure0.code)) s_f with name := "+ the code of placement 2 in memory" },
