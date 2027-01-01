@@ -98,16 +98,14 @@ instance (k j : Nat) : (d : Directive) → Decidable (labelFirst k j d)
   | .nop _ => isTrue trivial
   | .nops _ => isTrue trivial
 
-/-- A function's code `F` sits in the program from directive `k`, each of its labels is the
-first of that name in the program, so that a branch to it lands in `F`, and none of it is labelled as
-the C library's code (`Host.isLib`; the label changes no step, `Host.step1_relabel`). -/
+/-- A function's code `F` sits in the program from directive `k`, and each of its labels is the
+first of that name in the program, so that a branch to it lands in `F`. -/
 def Placed (F : List Directive) (k : Nat) : Prop :=
-  F.IsInfixAt Host.prog k ∧ (∀ j (h : j < F.length), labelFirst k j F[j]) ∧
-    ∀ j < F.length, Host.isLib (k + j) = false
+  F.IsInfixAt Host.prog k ∧ ∀ j (h : j < F.length), labelFirst k j F[j]
 
 instance (F : List Directive) (k : Nat) : Decidable (Placed F k) :=
   inferInstanceAs (Decidable (F.IsPrefix (Host.prog.drop k) ∧
-    (∀ j (h : j < F.length), labelFirst k j F[j]) ∧ ∀ j < F.length, Host.isLib (k + j) = false))
+    ∀ j (h : j < F.length), labelFirst k j F[j]))
 
 end
 
@@ -165,7 +163,7 @@ theorem label_eq_addrOf {l : Label} {k : Nat}
 theorem Placed.label {F : List Directive} {k : Nat} (h : Placed F k) {j : Nat} {l : Label}
     (hj : F[j]? = some (.label l)) : label! l = Host.addrOf (k + j) := by
   obtain ⟨hjl, hF⟩ := List.getElem?_eq_some_iff.mp hj
-  have := h.2.1 j hjl
+  have := h.2 j hjl
   rw [hF] at this
   exact label_eq_addrOf this
 

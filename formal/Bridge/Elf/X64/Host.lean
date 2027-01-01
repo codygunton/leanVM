@@ -44,9 +44,6 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
-  /-- **Whether directive `i` is the C library's code**: a label only. No step of the machine reads it (`Host.step1_relabel`), so it is a fact about where the directive
-  comes from, which the one who gives the host must state. A program with no code of the C library has `false` everywhere. -/
-  isLib : Nat → Bool
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
@@ -55,15 +52,6 @@ public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k
-
-/-- **A place in the C library's code**: the address of a directive of the library that has bytes. -/
-@[expose] public def Host.lib [Host] (p : Int64) : Prop := ∃ i, Host.isLib i = true ∧ 0 < Host.layout.size i ∧ p = Host.addrOf i
-
-/-- The host `H` with other labels for the C library's code. -/
-@[expose, instance_reducible] public def Host.relabel (H : Host) (isLib : Nat → Bool) : Host := { H with isLib }
-
-/-- **The labels change no step**: two hosts that differ only in `isLib` have the same machine. -/
-public theorem Host.step1_relabel (H : Host) (isLib : Nat → Bool) : step1 (@Host.exe (H.relabel isLib)) = step1 (@Host.exe H) := rfl
 
 public instance [Host] : Labels := Kraken.Executable.labels Host.exe
 
@@ -112,29 +100,6 @@ public theorem Host.directivesAtAddress_addrOf {k : Nat} {d : Directive}
       List.getElem?_drop, Nat.add_sub_cancel' hjk, hc, Option.toList]
   · grind [Kraken.Executable.getElem?_withAddresses_eq, Kraken.Executable.sizeBefore_mono]
   · grind [Kraken.Executable.getElem?_withAddresses_eq]
-
-/-- **A directive that has bytes and is not the library's is at no place of the library.** -/
-public theorem Host.not_lib_addrOf {k : Nat} (hk : Host.isLib k = false) (hz : 0 < Host.layout.size k) : ¬ Host.lib (Host.addrOf k) := by
-  rintro ⟨i, hi, hi0, he⟩
-  have hs := Host.sizeBefore_eq_of_addrOf_eq he
-  have size_of (n : Nat) (h : 0 < Host.layout.size n) : ∃ c, Host.exe.program[n]? = some c ∧ 0 < c.size := by
-    cases hd : Host.prog[n]? with
-    | none => simp [Kraken.Layout.size, hd] at h
-    | some d => exact ⟨{directive := d, size := Host.layout.size n}, by rw [Host.exe_getElem?, hd]; rfl, h⟩
-  obtain ⟨c, hc, hc0⟩ := size_of k hz
-  obtain ⟨c', hc', hc0'⟩ := size_of i hi0
-  have h1 := Kraken.Executable.sizeBefore_succ _ hc
-  have h2 := Kraken.Executable.sizeBefore_succ _ hc'
-  have : i = k := by
-    rcases Nat.lt_trichotomy i k with h | h | h
-    · have := Host.exe.sizeBefore_mono (show i + 1 ≤ k from h)
-      omega
-    · exact h
-    · have := Host.exe.sizeBefore_mono (show k + 1 ≤ i from h)
-      omega
-  subst this
-  rw [hk] at hi
-  cases hi
 
 /-- One directive of the program, run from its address: the machine inevitably reaches what the
 directive's semantics leads to. -/
