@@ -216,7 +216,7 @@ theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hres : GrowTo
         rw [hrsp, ProverAsm.Commit.X64.add_ofNat_sub]
         omega)).1
     have hPre : ReservePreFor 8 8 true rt Sr σ ⟨g 36, g 35⟩ st1.data := by
-      refine ⟨(by call_rule (hm.df).trans) hdf, ProverAsm.Bus.X64.Coarsen.callee_rtPre_rt hB hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
+      refine ⟨by call_rule ((hm.df).trans hdf), ProverAsm.Bus.X64.Coarsen.callee_rtPre_rt hB hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
         fun _ => ⟨by rw [hrcx]; rfl, by rw [hr8]; rfl⟩, ?_, ?_, ?_⟩
       · show WordAt st1.data.dmem (reg st1.data .rdi) 8 (g 36).toNat
         rw [hrdi]; exact ProverAsm.Bus.X64.wordAt_of_usizeAt w36

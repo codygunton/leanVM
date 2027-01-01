@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.Callees
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Spec
 public import ProverAsm.Bus.X64.LayoutOf.Fn.Vec
 public import ProverAsm.Contract.Prove.HoldAlloc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -53,7 +54,7 @@ theorem CTo.perm {l : Label} {objs wl : MachineData → List Blk} {gv gv' : List
     CTo Stp rt S l objs wl gv' Pre Post := by
   have hin : ∀ {a}, InRegions gv a ↔ InRegions gv' a := ProverAsm.Bus.X64.LayoutOf.Body.inRegions_perm hp
   intro σ m ⟨hc, hpre⟩
-  refine (h σ m ⟨⟨hc.pre, hc.df, ?_, hc.rgs, hc.apart, fun a ha ↦ hc.off a (hin.mp ha)⟩, hpre⟩).mono fun st hs ↦
+  refine (h σ m ⟨⟨hc.pre, hc.df, hc.al, ?_, hc.rgs, hc.apart, fun a ha ↦ hc.off a (hin.mp ha)⟩, hpre⟩).mono fun st hs ↦
     hs.imp_left fun ⟨a1, a2, σ2, came, E, hq⟩ ↦ ⟨a1, a2, σ2, came, ⟨?_, E.saved, E.df, E.hole, ?_, ?_⟩, hq⟩
   · obtain ⟨r0, h0⟩ := hc.live
     exact ⟨r0, h0.trans (hp.symm.append_right _)⟩
@@ -69,7 +70,7 @@ theorem freeBlkTo (hfree : FreeSpec rt S) (b : Blk) :
   obtain ⟨r0, hl⟩ := hc.live
   have hb : b ∈ σ.live := hl.mem_iff.mpr List.mem_cons_self
   obtain ⟨hmap, hnw, hne, -, -, -⟩ := hc.pre.2.2.1.2.2 b hb
-  refine (hfree σ b.2 m ⟨⟨hc.pre, .inr ⟨hrdi ▸ hb, hrdi ▸ hmap, hrdi ▸ hnw, fun i hi ↦ ?_⟩⟩, hc.df⟩).mono
+  refine (hfree σ b.2 m ⟨⟨hc.pre, .inr ⟨hrdi ▸ hb, hrdi ▸ hmap, hrdi ▸ hnw, fun i hi ↦ ?_⟩⟩, .of hc.al hc.df⟩).mono
     fun st ⟨a1, a2, ⟨σ2, h, hhole⟩, hdf⟩ ↦ .inl ⟨a1, a2, ?_⟩
   · rw [hrdi]
     exact (hc.off _ (inRegions_one.mpr (inRange_base hi))).1
@@ -87,7 +88,7 @@ theorem formsPre {σ : RtState} {m : MachineData} {fs : List FormRs} {ns : List 
     (h1 : (reg m .rsi).toNat = fs.length) (h2 : ns.length = fs.length)
     (h3 : ∀ i (h : i < fs.length) (h' : i < ns.length), FormAt m.dmem (off (reg m .rdi) (24 * i)) fs[i] ns[i]) :
     DropFormsPre rt S σ fs ns m := by
-  obtain ⟨hrt, hdf, ⟨r0, hl⟩, hrg, -, hoff⟩ := hc
+  obtain ⟨hrt, hdf, hal, ⟨r0, hl⟩, hrg, -, hoff⟩ := hc
   obtain ⟨hst, -, hla, -⟩ := id hrt
   obtain ⟨g1, g2, g3⟩ := hrg _ (List.mem_singleton_self _)
   have hbl : ∀ b ∈ ns.flatMap formBlocks, b ∈ σ.live := fun b hb ↦ hl.mem_iff.mpr (List.mem_append_left _ hb)
@@ -99,7 +100,7 @@ theorem formsPre {σ : RtState} {m : MachineData} {fs : List FormRs} {ns : List 
     have := hst.1
     have := hst.2.1
     omega
-  refine ⟨hrt, hdf, h1, h2, h3, fun b hb ↦ ⟨hbl b hb, (hla.2.2 b (hbl b hb)).1, (hpos b hb).1⟩, fun q hq ho ↦
+  refine ⟨hrt, .of hal hdf, h1, h2, h3, fun b hb ↦ ⟨hbl b hb, (hla.2.2 b (hbl b hb)).1, (hpos b hb).1⟩, fun q hq ho ↦
     (g3 q (inRegions_one.mp hq)).2.1 ho, fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_,
       List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩⟩
   · rcases List.mem_cons.mp hr with rfl | hr

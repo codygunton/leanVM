@@ -181,7 +181,8 @@ theorem v_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
     have hrdi : (reg st1.data .rdi).toNat = 16 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ v_regs.2]
       exact lit_toNat (by decide)
-    refine Eventually.mono (held_mallocXD (padF := fun _ => []) hmal hC (d := 16) (by decide) (by omega) (B := cM1)
+    refine Eventually.mono (held_mallocXD (padF := fun _ => []) hmal hC (d := 16) (by decide) (by omega)
+      ⟨h.1.2.2.1, by decide⟩ (B := cM1)
       (p := 21) (by decide) rfl hA hstd hm hpc hF (fun _ _ => blkIn21 (by decide) rfl) v_call v_cov1 v_regs.1 hrdi
       (by decide) (by decide) (fun q hq => by simp [GRecs.recs] at hq) (fun _ q hq => by cases hq) (fun _ => rfl)
       (fun _ => rfl) (Q := fun g => GK m0 cp val inOdd fill g ∧ g 47 = BitVec.ofNat 64 col)
@@ -232,7 +233,8 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
     exact lit_toNat (by decide)
   have h47n : (g 47).toNat = col := by rw [h47, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcol]
   have h42n : (g 42).toNat = val := by rw [hgk.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hval]
-  refine held_mallocXD (padF := fun g => [(g 50, 16)]) hmal hC (d := 16) (by decide) (by omega) (B := cM2)
+  refine held_mallocXD (padF := fun g => [(g 50, 16)]) hmal hC (d := 16) (by decide) (by omega) ⟨h.1.2.2.1, by decide⟩
+    (B := cM2)
     (p := 22) (by decide) rfl hA hstd hm hpc hF (fun _ _ => hbl _ fun x hx => List.mem_append_left _ hx) n1_call
     n1_cov n1_regs.1 hrdi (by decide) (by decide) (fun q hq => by simp [GRecs.recs] at hq)
     (fun _ q hq => by cases hq) (fun _ => rfl) (fun _ => rfl)

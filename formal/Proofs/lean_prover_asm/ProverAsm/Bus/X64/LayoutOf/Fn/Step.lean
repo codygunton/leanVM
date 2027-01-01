@@ -536,7 +536,7 @@ theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineStat
       (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 := by
   refine (AtO.call (Stp := fun _ ↦ False) C hA hm hpc (fun σ ↦ Spec.to (hmal σ)) hok hck hSc (rest := bl g)
-    (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt _ ↦ ⟨hrt, by omega, (by call_rule H.df)⟩) (bl' := bl')
+    (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt hsp ↦ ⟨hrt, by omega, .of (by rw [hsp]; exact C.al) H.df⟩) (bl' := bl')
     (P' := P') fun σ d2 H hsp hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim
   obtain ⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩ := hq
   rw [hrdi] at hres

@@ -50,6 +50,7 @@ theorem q_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 912 �
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := q_regs
   exact mv_mal (hz := hzI) (padF := fun _ => []) (A := q) (B := q1) (N := 6) (p := 6) hmal (ctxI h hS) hSr
+    ⟨h.1.2.2.1, by decide⟩
     (by decide) rfl rfl (fs := [(272, fc)]) (List.mem_cons_self ..) hA (regsI h hS hA (by decide))
     (fun _ _ => blkIn_none (by decide) rfl) hm hpc q_call (by decide) (by decide) hr1 hr2 (by decide) (by decide)
     (by simp [movedRe, Tables.movedOk, q_writes]) (by simp) (fun _ => rfl) (fun _ => rfl) fun _ hg => hg
@@ -271,7 +272,8 @@ theorem t1_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 912 
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := t1_regs
   exact mem_pair (A := t1) (B := t2) (oP := 56) (oL := 104) (op := 496) (f0 := constant eGen) hpair hfew
-    (argsI h) (rwI_ok h) rfl (ctxI h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
+    (argsI h) (rwI_ok h) rfl (ctxI h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ ⟨.inl rfl, rfl, rfl, rfl⟩
+      ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
     (by decide) hA hm hpc t1_call
     (by decide +kernel) (by decide) (by decide) (by decide) hr1 ((hm.regs .rdi _ hr2).trans (hA.fixed.regs .rdi)) hr3
     hr4 (by decide) (by decide) t1_writes t1_addr
@@ -287,7 +289,8 @@ theorem t2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 9
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wT2 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3⟩ := t2_regs
-  exact slice_drop (A := t2) (B := t3) (op := 496) hdrop (rwI_ok h) (ctxI h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩
+  exact slice_drop (A := t2) (B := t3) (op := 496) hdrop (rwI_ok h) (ctxI h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩
+    ⟨.inl rfl, rfl, rfl, rfl⟩
     ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide) hA hm hpc t2_call (by decide +kernel) (by decide) (by simp) (by simp) hr1 hr2
     (by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]; rfl) t2_writes
 

@@ -314,8 +314,10 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb) 
   have dstS : ∀ i < 35072, scratchRet x.m0 x.S (x.fr - 8#64 + BitVec.ofNat 64 16400 + BitVec.ofNat 64 i) :=
     fun i hi ↦ by rw [dstB i]; exact frameIn _ (by omega)
   obtain ⟨hstk, hret, hlow⟩ := hx.callee hr hk1
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.Sb ∧ st1.data.df = false := by
-    refine ⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, hm.df.trans hdf⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.Sb ∧ ProverAsm.Runtime.CallRule st1.data := by
+    refine ⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, 
+      .of (by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; obtain ⟨h1, -, -, h4⟩ := hx.fr_toNat; have := x.fr.isLt; omega)
+        (hm.df.trans hdf)⟩
     · rw [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hk1 _ (isSome_of_not_unm (hx.stackOff (frameIn i (by omega))).1)
     · rw [hdst, hn]; intro i hi

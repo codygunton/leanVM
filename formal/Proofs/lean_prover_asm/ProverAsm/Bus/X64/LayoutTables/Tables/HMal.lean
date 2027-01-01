@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.ContractStops
 public import ProverAsm.Bus.X64.LayoutTables.Tables.H343
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Bus.X64.LayoutTables.Tables.Cuts
 
 /-!
@@ -121,9 +122,14 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 206
       show (BinOp.apply .add .W64 (g 25) (BitVec.ofNat 64 18446744073709551592)).toNat = 312
       rw [h25]
       rfl
-    have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
+    have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
       refine ⟨⟨rtPre_callee_stackOk_rt (Sr := 0) (pre_rt hpre) (by omega) hrsp hk0, ?_, ?_, ?_⟩,
-        rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp hk0, hm.df.trans hdf⟩
+        rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp hk0, .of_rt
+          (.of_sub (n := 2064) hpre.2.1 hrsp (by decide) (hm.df.trans hdf))
+          (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1) fun q hq ho => by
+            rw [hrdi, hrdx] at hq
+            obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+            exact (hB.2.2 i (by omega)).2 ho⟩
       · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
         rw [hrdi, hrdx]
         exact fun i hi => hk1 _ (hB.1 i (by omega))

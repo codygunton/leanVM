@@ -110,6 +110,7 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
   align : x.rsp0.toNat % 16 = 8
   big : O.fsz + x.Sb + x.Sm + 16 ≤ x.S
   fsz56 : 56 ≤ O.fsz
+  fsz16 : O.fsz % 16 = 0
   stackJ : ∀ p, scratchRet x.m0 x.S p → ¬ x.J p
   inv : FillInv x.kind x.y x.a x.tb x.m0.dmem
   got : GotSeen x.m0 x.S

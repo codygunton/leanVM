@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.Fn.Entry
 public import ProverAsm.Bus.X64.LayoutTables.BytesOf
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -32,6 +33,7 @@ structure CallOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs g
     Prop where
   pre : RtPre rt S σ m
   df : m.df = false
+  al : (rspOf m).toNat % 16 = 8
   live : ∃ r0, σ.live.Perm (gv ++ r0)
   rgs : ∀ b ∈ objs, 0 < b.2 ∧ NoWrap b.1 b.2 ∧ ∀ a, InRange b.1 b.2 a → (m.dmem.get? a).isSome ∧ ¬ σ.own a ∧
     ¬ scratchRet m S a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a
@@ -52,11 +54,19 @@ public section
 variable [Host] {rt : Runtime} {S F Sc k nb : Nat} {σ : RtState} {gv : List Blk} {m : MachineData}
   {objs : List (Reg64 × Nat)} {wl : List Blk}
 
+omit [Host] in
+/-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
+theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
+    (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by
+  have := h.1
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
 /-- The callee's side. -/
-theorem CallOk.pm (h : CallOk rt S σ (objAt m objs) gv m) (hF : F ≤ S) (hwl : ∀ b ∈ wl, b ∈ objAt m objs) :
-    ∃ r0, (Pm.mk rt S F σ m wl gv r0).Ok := by
+theorem CallOk.pm (h : CallOk rt S σ (objAt m objs) gv m) (hF : F ≤ S) (hwl : ∀ b ∈ wl, b ∈ objAt m objs)
+    (hF16 : F % 16 = 0 := by decide) : ∃ r0, (Pm.mk rt S F σ m wl gv r0).Ok := by
   obtain ⟨r0, hl⟩ := h.live
-  refine ⟨r0, h.pre, hF, h.df, hl, fun a ⟨b, hb, ha⟩ ↦ ?_, fun a ha ↦ (h.off a ha).1⟩
+  refine ⟨r0, h.pre, hF, h.df, base_align h.pre.1 hF h.al hF16, hl, fun a ⟨b, hb, ha⟩ ↦ ?_, fun a ha ↦ (h.off a ha).1⟩
   obtain ⟨h1, h2, h3, h4⟩ := (h.rgs b (hwl b hb)).2.2 a ha
   refine ⟨h1, ?_, h3, h4⟩
   rintro (h' | h' | h')
@@ -89,7 +99,7 @@ theorem HeldO.callOk {bl0 op rest : List Blk} {Q : DataMem → Prop} {d : Machin
     (inRegions_perm hbl).mpr (inRegions_append.mpr (.inl h))
   have hrs : ∀ {a}, InRegions rest a → InRegions bl0 a := fun h ↦
     (inRegions_perm hbl).mpr (inRegions_append.mpr (.inr h))
-  refine ⟨H.rtPre C hsp hSc, H.df, ⟨rest ++ z.r0, ?_⟩, fun b hb ↦ ?_, hap, fun a ha ↦ ⟨fun h ↦ ?_, ?_⟩⟩
+  refine ⟨H.rtPre C hsp hSc, H.df, by rw [hsp]; exact C.al, ⟨rest ++ z.r0, ?_⟩, fun b hb ↦ ?_, hap, fun a ha ↦ ⟨fun h ↦ ?_, ?_⟩⟩
   · rw [← List.append_assoc]
     exact H.live.trans (hbl.append_right _)
   · obtain ⟨h1, h2, h3⟩ := hob b hb

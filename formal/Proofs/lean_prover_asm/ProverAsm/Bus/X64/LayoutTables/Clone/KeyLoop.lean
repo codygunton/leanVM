@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.LeafKit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `clone_subtree`: a key's copy, in either loop
@@ -452,8 +453,12 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 
       m0.dmem.get? (key.1.ptr + BitVec.ofNat 64 j) := fun j hj =>
     mine_leaf hC hA (std0_dirty hc) hm hw0 lo (hsb j hj)
   have hnew1 := hnb.kept hk1'
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf))
+      (callee_rtPre_rt hC hSr hrsp hk1 hrt1) fun q hq ho => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      exact (hnew1.2.2 i hi).2 ho⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk_rt hC (by omega) hrsp hk1, hnew1.1, fun j hj => by rw [hsrc1 j hj]; exact (hsb j hj).1,
       hnew1.2.1, hsnw, apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by omega)

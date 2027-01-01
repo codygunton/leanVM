@@ -349,7 +349,7 @@ theorem commitOk {l w : Nat} {d d2 : MachineData} (hi : c.WordInv l w d) (hrsp :
     by rw [hrcx, word_of_wordAt hi.base.f48, BitVec.ofNat_toNat, BitVec.setWidth_eq], cpW, cpN, gpG,
     f56, f72, f8, f16, f24, D_eq l w, A_eq l w, by ring, rfl, rfl, h.D_mapped hi.hl hi.hw hk2, hDnw,
     cpM, hcp, gpM, hgp, a1, a2, a3, a4, a5, h.commitOk_got hi.hl hi.hw hs2 hrsp,
-    hdf.trans hi.base.df⟩
+    hdf.trans hi.base.df, by have := hF.1; omega⟩
 
 /-- Where the transpose and the commit write: the run, or the stack below the frame, or the frame
 from `80`. -/

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.Body.Rules
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -64,6 +65,7 @@ structure Pm.Ok (z : Pm) : Prop where
   pre : RtPre z.rt z.S z.σ0 z.m0
   hF : z.F ≤ z.S
   df : z.m0.df = false
+  al : z.base.toNat % 16 = 8
   live : z.σ0.live.Perm (z.gv ++ z.r0)
   wl : ∀ a, InRegions z.wl a → (z.m0.dmem.get? a).isSome ∧ ¬ z.Src a ∧ ¬ scratchRet z.m0 z.S a ∧
     ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a
