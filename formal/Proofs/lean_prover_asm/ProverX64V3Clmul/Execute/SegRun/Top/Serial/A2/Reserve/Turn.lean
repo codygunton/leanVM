@@ -169,11 +169,8 @@ theorem RsvAt.push (hR : RsvAt X hm x) (hX : X.Ok) {A : Cut2} {P : (Nat → BitV
   have hnw : NoWrap (X.c.R - 8#64) 2456 := hX.layout.noWrap _ (List.mem_of_getElem? (i := 0) rfl)
   have hs := ret_leaf hA.wf h0 hnw hm1 hw
   have hs1 : SameOutside st.data.dmem st1.data.dmem (InRange (X.c.R - 8#64) 8) := fun q hq ↦ hs q hq
-  have hG := hR.grow hX
-  have hb : rspOf st1.data = stackBelow (resM X.c X.d0 x.used) growFrame := hr1.trans resM_base.symm
-  have hs2 : SameOutside st.data.dmem st1.data.dmem (InRange (stackBelow (resM X.c X.d0 x.used) growFrame) 8) := by rw [resM_base]; exact hs1
-  have C1 := C.push hG hb (hm1.kept_ro hA.wf) hs2
-  refine ⟨hr1, C1, hh.trans (HoleKept.of_sameOutside hs1 fun q hq ↦ ?_)⟩
+  refine ⟨hr1, C.push (hR.grow hX) (hr1.trans resM_base.symm) (hm1.kept_ro hA.wf) (by rw [resM_base]; exact hs1),
+    hh.trans (HoleKept.of_sameOutside hs1 fun q hq ↦ ?_)⟩
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
   exact hA.wf.mapped 0 _ _ h0 i (by omega)
 
@@ -200,7 +197,7 @@ theorem pl_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
   refine (Px.callT (B := rc) (P' := CallocP X hm x t n) hX hA' hg rfl rfl rfl rfl hm1 hpc hr1 hT
     (fun _ ↦ C1.own_fresh) (fun _ ↦ C1.none_fresh) ok_Pl_1907.1 ok_Pl_1907.2.1 (Stp := fun _ ↦ False)
     (Qc := fun m' ↦ CallocPost X.c.rt (X.c.S + walkFrame) σ st1.data m' ∧ m'.df = false)
-    ((hcalloc σ st1.data ⟨h.rtPre C1.fr hrb, by rw [hsz]; norm_num [Grow.pageBytes], (by call_rule hdf1)⟩).mono fun _ h ↦ .inl h) fun m2 hq ↦ ?_).bind
+    ((hcalloc σ st1.data ⟨h.rtPre C1.fr hrb, by rw [hsz]; norm_num [Grow.pageBytes], hX.sofar.callRule hX.layout hr1 hdf1⟩).mono fun _ h ↦ .inl h) fun m2 hq ↦ ?_).bind
     fun st2 h2 ↦ h2.elim (kC _ st2) False.elim
   obtain ⟨⟨σ', ⟨hrt, hc, hk⟩, hz⟩, hdf2⟩ := hq
   have hgs' : GSame a2Fx X.g0 (gC [] [(.rax, 311)] [] ((pl.withRet 1907).envAt X.c.k g st.data) m2) :=
