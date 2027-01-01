@@ -35,12 +35,10 @@ theorem pw_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Comm
   let ⟨σ, l, p, zc, zp, pv, hR, hr⟩ := h
   ⟨σ, l, p, zc, zp, pv, ⟨dispatchRt_weak hw hR.1, hR.2⟩, hr⟩
 
-/-- **`ood_sample`'s run from the runtime `rt0` to `rt3`**: at `prove_execution`'s site (`proveOodLoc`), from directive
-3677 to 3748 of the code placed at `k`, under the contracts of its callees, each called with `Sr + 8 ≤ S` bytes of stack
-(`duplex` with its own). `sample_vec` takes the runtime to `rt1`, `mle_eval_par` to `rt2`, and
-`do_reserve_and_handle` to `rt3`. The code between the calls does not panic, so the run stops only where a callee does
-(`Stp`). -/
-theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runtime} {S Sr : Nat} {cell : BitVec 64}
+/-- **`ood_sample`'s run with its two first calls**, the premises those of `ood_runIn`: the call of `sample_vec` with the address of the challenges' `Vec` in RDI, its
+return with the challenges, the call of `mle_eval_par` with its precondition, its return with its postcondition, and the end at 3748. The run stops only
+where a callee does (`Stp`). -/
+theorem ood_cutsIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runtime} {S Sr : Nat} {cell : BitVec 64}
     {Stp : MachineState → Prop} {B : Nat → Prop} (hw1 : ProverAsm.Contract.Commit.Room.Weaker rt0 rt1)
     (hw2 : ProverAsm.Contract.Commit.Room.Weaker rt1 rt2) (hw3 : ProverAsm.Contract.Commit.Room.Weaker rt2 rt3)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hDup : DuplexSpec)
@@ -51,9 +49,18 @@ theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runti
     (hRS : ∀ σ h, h.cap.toNat = cap0 → cap0 < proof.length + 24 →
       ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt2 rt3 Sr σ h proof.length 24)
     (h : OodPre rt0 S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-      OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st)
-      ⟨m0, Host.addrOf (k + 3677)⟩ := by
+    Eventually (step1 Host.exe) (fun sample => sample.pc = Kraken.label! ProverAsm.Statement.TranscriptTier.sampleVecSym ∧
+      retOf sample.data = Host.addrOf (k + 3681) ∧ reg sample.data .rdi = frameAt m0 320 ∧
+      Eventually (step1 Host.exe) (fun sampled =>
+        (RetOf (fun _ d => ProverAsm.Statement.VecEAt (fun _ => True) d.dmem (frameAt m0 320) (zOf sponge m0).1) sample.data sampled ∧
+        Eventually (step1 Host.exe) (fun eval => eval.pc = Kraken.label! mleEvalParLabel ∧ retOf eval.data = Host.addrOf (k + 3690) ∧
+          reg eval.data .rdi = frameAt m0 1344 ∧ reg eval.data .rsi = proveOodLoc.stack m0 ∧
+          ∃ σe, MleEvalParPre rt1 Sr σe T pool wp cell sc stack (zOf sponge m0).1 eval.data ∧
+          Eventually (step1 Host.exe) (fun evaluated =>
+            (RetOf (MleEvalParPost rt2 Sr σe T pool wp cell sc stack (zOf sponge m0).1) eval.data evaluated ∧
+            Eventually (step1 Host.exe) (fun st => (st.pc = Host.addrOf (k + 3748) ∧
+              OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st) evaluated) ∨ Stp evaluated) eval) sampled) ∨
+        Stp sampled) sample) ⟨m0, Host.addrOf (k + 3677)⟩ := by
   have h1 := oodPre_weak hw1 h
   have h2 := oodPre_weak hw2 h1
   have h3 := oodPre_weak hw3 h2
@@ -77,13 +84,41 @@ theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runti
   have hA0 := start_at (k := k) (P := P0 m0) (H := fun _ _ => False) h hS8
     (fun _ hp => outO_not (S := S) (σ0 := σ0) (pool := pool) (wp := wp) (T := T) (sc := sc) (buf := buf)
       (cap0 := cap0) hp) rfl
-  refine c0_step hp hA0 fun st1 hm hpc hret => (sv_call hw1 h hSr hsv hA0 hm hpc hret).bind fun _ hs => ?_
-  rcases hs with hS | hs
-  · refine cS_step hp hS fun st3 hm3 hpc3 hret3 => (me_call hw2 h1 hS8 hSr hmle hS hm3 hpc3 hret3).bind fun _ h4 => ?_
-    rcases h4 with hM | h4
-    · exact cM_step hp h2 hS8 hM hDS hDup hJ
-    · exact .done _ (.inr h4)
-  · exact .done _ (.inr hs)
+  refine c0_step hp hA0 fun st1 hm hpc hret => .done _ ⟨hpc, hret, (sv_entry hA0 hm).2,
+    (sv_call hw1 h hSr hsv hA0 hm hpc hret).mono fun s hs => hs.imp_left fun hS => ⟨⟨hS.pc.trans hret.symm, ?_, ?_⟩, ?_⟩⟩
+  · rw [(sv_entry hA0 hm).1]
+    refine (hS.m.regs .rsp (.ptr 0 8) rfl).trans ?_
+    show (cS.envAt k _ s.data).base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq (Fragment.region0 hS (size := 2888) rfl s.data)]
+    rfl
+  · obtain ⟨-, _, _, _, _, -, -, -, hv, -⟩ := hS.p
+    exact hv
+  · refine cS_step hp hS fun st3 hm3 hpc3 hret3 => .done _ ⟨hpc3, hret3, ?_⟩
+    obtain ⟨_, _, _, _, -, hrdi, hrsi, -⟩ := me_entry h1 hS8 hSr hS hm3
+    obtain ⟨σe, hpre, hrun⟩ := me_call_post hw2 h1 hS8 hSr hmle hS hm3 hpc3 hret3
+    exact ⟨hrdi, hrsi, σe, hpre, hrun.mono fun _ h4 => h4.imp_left fun ⟨hM, hr⟩ => ⟨hr, cM_step hp h2 hS8 hM hDS hDup hJ⟩⟩
+
+/-- **`ood_sample`'s run from the runtime `rt0` to `rt3`**: at `prove_execution`'s site (`proveOodLoc`), from directive
+3677 to 3748 of the code placed at `k`, under the contracts of its callees, each called with `Sr + 8 ≤ S` bytes of stack
+(`duplex` with its own). `sample_vec` takes the runtime to `rt1`, `mle_eval_par` to `rt2`, and
+`do_reserve_and_handle` to `rt3`. The code between the calls does not panic, so the run stops only where a callee does
+(`Stp`). -/
+theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runtime} {S Sr : Nat} {cell : BitVec 64}
+    {Stp : MachineState → Prop} {B : Nat → Prop} (hw1 : ProverAsm.Contract.Commit.Room.Weaker rt0 rt1)
+    (hw2 : ProverAsm.Contract.Commit.Room.Weaker rt1 rt2) (hw3 : ProverAsm.Contract.Commit.Room.Weaker rt2 rt3)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hDup : DuplexSpec)
+    {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
+    {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
+    (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpecIn Stp rt0 rt1 Sr (proveOodLoc.logN m0))
+    (hmle : MleEvalParSpecIn Stp rt1 rt2 Sr cell (sc.tbs 0) sc.off T stack.length (proveOodLoc.logN m0))
+    (hRS : ∀ σ h, h.cap.toNat = cap0 → cap0 < proof.length + 24 →
+      ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt2 rt3 Sr σ h proof.length 24)
+    (h : OodPre rt0 S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+      OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st)
+      ⟨m0, Host.addrOf (k + 3677)⟩ :=
+  (ood_cutsIn hp hw1 hw2 hw3 hS8 hSr hDS hDup hsv hmle hRS h).bind fun _ ⟨_, _, _, h1⟩ => h1.bind fun _ h1 => h1.elim
+    (fun ⟨_, h2⟩ => h2.bind fun _ ⟨_, _, _, _, _, _, h3⟩ => h3.bind fun _ h3 => h3.elim And.right fun hs => .done _ (.inr hs)) fun hs => .done _ (.inr hs)
 
 /-- **`ood_sample`'s run**, `OodSpec` with `OodEnd`. A stop is a failed allocation when the proof is short, the
 threads are few, and the stack fits (`ParFits`): at `prove_execution`'s site (`proveOodLoc`), from directive 3677 to
@@ -109,6 +144,7 @@ theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat
     (fun σ h' hc hlt => ProverAsm.Runtime.X64.ReserveFs.reserveIn_grow (hRS _) σ h' fun hq =>
       ⟨by rw [hc]; exact hlt, by have := hq.1; omega⟩) h
 
+#guard_axioms ood_cutsIn
 #guard_axioms ood_runIn
 #guard_axioms ood_run
 
