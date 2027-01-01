@@ -1261,6 +1261,11 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     with `.fatal`, `DrainEnds`' abort set `ProcAbort lib` (`AbortStop` has no C `abort`). Witness: `fatal_mono`,
     `fatal_frame`, `fatal_agree`, `libModel_exists` for every `lib`. Pool/Off: `.fatal` is a stop (`abort` ∈
     `stopEntries`). Row: `run.py complete --rows C12_09Start` ok, 32 keys.
+  - **The end theorem's obligations on its parameters** (beside `L`, tied by `ThreadsAt`, and `lib`, the library's
+    places): open: `lib` must not hold a place of the program (std's `abort_internal`, asm 402869, whose return
+    address would make Rust's abort a `FatalStop lib`, so a `ProcAbort`); it comes from `Host.lib` (lane B's one
+    rebuild). `scripts/abort-scan.sh` checks that 402869 is the pin's only reference to `abort` (plan owner's
+    ruling (b) on the reviewer's A1: no clause for `.Ltmp24692`, whose label is not ingested).
   - **Left, in order**: (1) stage 2 (`at14`): the TLS call at 14. `TlsCalls` is keyed at `"__tls_get_addr@PLT"`,
     the program's stub; Main's ruling: the stub (`jmp *GOT`) is a program instruction, the call keyed at glibc's
     `__tls_get_addr`, after lane B's ingestion (`plt-host`'s `PltJmp`); then 15 (`tls15_run`), `cur_run`, 18, `id_run`

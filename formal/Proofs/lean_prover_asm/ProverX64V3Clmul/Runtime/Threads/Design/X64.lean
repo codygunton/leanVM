@@ -467,7 +467,9 @@ def keyOf (m : MachineData) : Nat := ((reg m .rdi).setWidth 32).toNat
 
 /-- **The C library ends the process**: the machine is at the entry of `abort`, called from a place in `lib`, the
 library's code. Rust's own abort is not meant: std's `abort_internal` calls `abort` from the program's code. (Lane B's
-text, `ATEXIT-END.diff`, with `lib` the library's places; this copy goes with the one rebuild.) -/
+text, `ATEXIT-END.diff`, with `lib` the library's places; this copy goes with the one rebuild.) Open: `lib` must not
+hold a place of the program (std's `abort_internal`, asm 402869); it comes from `Host.lib`. That call is the pin's
+only reference to `abort` (`scripts/abort-scan.sh`). -/
 def FatalStop [Kraken.Labels] (lib : Int64 → Prop) (st : MachineState) : Prop :=
   st.pc = Kraken.label! "abort" ∧ lib (retOf st.data)
 
@@ -889,7 +891,10 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
 
 omit [Host] in
 /-- **The ends of the process**: a named abort (`AbortStop`), or the C library ending the process (`FatalStop lib`:
-`abort` called from the library's places, as `__cxa_thread_atexit_impl` without memory for its record). -/
+`abort` called from the library's places, as `__cxa_thread_atexit_impl` without memory for its record). `Ends` applies
+it to a thread's stored state, whose return slot it reads: sound, because the library's own call of `abort` wrote that
+slot, within the call's stack (`FatalEnd`). Open: `lib` must not hold a place of the program (std's `abort_internal`,
+asm 402869, the pin's only reference to `abort`: `scripts/abort-scan.sh`); it comes from `Host.lib`. -/
 def ProcAbort [Kraken.Labels] (st : MachineState) : Prop := AbortStop st ∨ FatalStop lib st
 
 omit [Host] in
