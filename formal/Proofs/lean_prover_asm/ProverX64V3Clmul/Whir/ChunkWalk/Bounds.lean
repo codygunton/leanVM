@@ -24,6 +24,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 def cntS : Sym :=
   .bin .sub .W64 (.bin .sub .W64 (.var 60) (.lit 18446744073709551615)) (.ite (.cmp .ult .W64 (.var 61) (.lit 1)) (.lit 1) (.lit 0))
 
+/-- The chunk's first element `w t`, and its length `min (n - w t) w`, as the code computes them. -/
+def wtS : Sym := .bin .mul .W64 (.var 24) (.var 50)
+def restS : Sym := .bin .sub .W64 (.var 25) wtS
+def lenS : Sym := .ite (.not (.cmp .ult .W64 restS (.var 24))) (.var 24) restS
+
 def wZero : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 24) (.var 24)) (.lit 0)
 def hZero : SBool := .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 25) (.var 24)) (.lit 32)) (.lit 0)
 
@@ -236,6 +241,26 @@ theorem cnt_eval [Kraken.Labels] {env : Env} {n w : Nat} (hw : 0 < w) (hw' : w <
   · simp only [h0, show decide (0 < 1) = true from rfl, ite_true, Nat.add_zero]; exact e0 _
   · simp only [show decide (n % w < 1) = false from decide_eq_false (by omega), h0, ite_false, Bool.false_eq_true, BitVec.ofNat_add]; exact e1 _
 
+theorem wtS_eval [Kraken.Labels] {env : Env} {w t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e50 : env.vars 50 = BitVec.ofNat 64 t) :
+    wtS.eval env = BitVec.ofNat 64 (w * t) := by
+  show BinOp.apply .mul .W64 (env.vars 24) (env.vars 50) = _
+  rw [mul64, e24, e50, ← BitVec.ofNat_mul]
+
+theorem lenS_eval [Kraken.Labels] {env : Env} {w n t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e25 : env.vars 25 = BitVec.ofNat 64 n)
+    (e50 : env.vars 50 = BitVec.ofNat 64 t) (hw : w < 2 ^ 64) (hn : n < 2 ^ 64) (ht : w * t ≤ n) : lenS.eval env = BitVec.ofNat 64 (min (n - w * t) w) := by
+  have er : restS.eval env = BitVec.ofNat 64 (n - w * t) := by
+    show BinOp.apply .sub .W64 (env.vars 25) (wtS.eval env) = _
+    rw [sub64, e25, wtS_eval e24 e50]
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_sub (by rw [toNat_ofNat_of hn]; exact ht), toNat_ofNat_of hn, toNat_ofNat_of (by omega)]
+  have e1 : (SBool.cmp .ult .W64 restS (.var 24)).eval env = decide (n - w * t < w) := by
+    rw [ev_ult, er, show (Sym.var 24).eval env = _ from e24, toNat_ofNat_of (by omega), toNat_ofNat_of hw]
+  show (if (!(SBool.cmp .ult .W64 restS (.var 24)).eval env) = true then env.vars 24 else restS.eval env) = _
+  rw [e1, e24, er]
+  by_cases h : n - w * t < w
+  · rw [decide_eq_true h, ite_eq_right (by decide), Nat.min_eq_left (by omega)]
+  · rw [decide_eq_false h, ite_eq_left (by decide), Nat.min_eq_right (by omega)]
+
 /-- The count is a word. -/
 theorem cnt_lt {n w : Nat} (hw : 0 < w) (hn : n < 2 ^ 64) : (n + w - 1) / w < 2 ^ 64 := by
   rw [ceil_eq hw]
@@ -252,6 +277,69 @@ section
 variable [Host] {x : Ctx} {L : Lay} {k : Nat} {G : Nat → BitVec 64} {dT : DataMem} {a b : Nat} {Q : (Nat → BitVec 64) → Prop}
   {g : Nat → BitVec 64} {st : MachineState} {tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive}
 
+/-- **A division** of the ghost `iN` by the ghost `iD`, in 64 or 32 bits, from the cut `A` to the cut `B` just after it. -/
+theorem divStep {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G)
+    (hsA : Shape L [] none A) (hsB : Shape L [] none B) (hro : ∀ p ∈ L.ro, p.1 < 50) (hLN : L.N ≤ 50) (hBa : B.aliases = []) (hBb : B.bounds = [])
+    (hi : B.i = A.i + 1) {r : Reg64} {iN iD N D : Nat} (hiN : iN < 60) (hiD : iD < 60) {b32 : Bool}
+    (hdiv : code[A.i]? = some (divDir (if b32 then .W32 else .W64) r) ∧ edgeB L [] A B (afterDiv 60 61 A.S) = true ∧
+      stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧ A.S.reg .rdx = some (.lit 0) ∧
+      A.S.reg .rax = some (if b32 then .un .trunc .W32 (.var iN) else .var iN) ∧ A.S.reg r = some (.var iD))
+    (hD : 0 < D) (hD' : D < 2 ^ 64) (hN : N < 2 ^ 64) (h32 : b32 = true → D < 2 ^ 32 ∧ N < 2 ^ 32)
+    (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) (gN : g iN = BitVec.ofNat 64 N) (gD : g iD = BitVec.ofNat 64 D)
+    (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st) :
+    Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 L.F (x.Out L.F) noH B (PB x L.N G dT a b fun g ↦ Q g ∧
+      g 60 = BitVec.ofNat 64 (N / D) ∧ g 61 = BitVec.ofNat 64 (N % D)) g' st') st := by
+  obtain ⟨hd, hok, f60, f61, rdx, rax, rr⟩ := hdiv
+  have hrs : ∀ j, 60 ≤ j → ∀ p ∈ A.rs, p.1 ≠ j := fun j hj p hp ↦ by
+    rw [hsA.rs] at hp
+    simp only [List.append_nil, Option.toList_none, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · simp only; omega
+    · have := hro p hp; omega
+  have hset : ∀ {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {v : BitVec 64}, 60 ≤ j → PB x L.N G dT a b Q g d →
+      PB x L.N G dT a b Q (setG g j v) d := fun {g d j v} hj hP ↦
+    { hP with con := fun i h1 h2 ↦ (setG_ne (by omega)).trans (hP.con i h1 h2), q := Qset _ _ _ hj hP.q }
+  have h1 := hA.update (P := PB x L.N G dT a b Q) (j := 60) (x := BitVec.ofNat 64 (N / D)) (by decide) (hrs 60 (by decide)) f60 (fun _ ↦ Iff.rfl)
+    (hset (by decide) hA.p)
+  have h2 := h1.update (P := PB x L.N G dT a b Q) (j := 61) (x := BitVec.ofNat 64 (N % D)) (by decide) (hrs 61 (by decide)) f61 (fun _ ↦ Iff.rfl)
+    (hset (by decide) h1.p)
+  have g60 : setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) 60 = BitVec.ofNat 64 (N / D) :=
+    (setG_ne (show (60 : Nat) ≠ 61 by decide)).trans setG_eq
+  have g61 : setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) 61 = BitVec.ofNat 64 (N % D) := setG_eq
+  have keep : ∀ j < 60, setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) j = g j := fun j hj ↦
+    (setG_ne (by omega)).trans (setG_ne (by omega))
+  have e24 := (keep iD hiD).trans gD
+  have e25 := (keep iN hiN).trans gN
+  obtain ⟨d, pc⟩ := st
+  have hpc : pc = Host.addrOf (k + A.i) := hA.pc
+  subst hpc
+  have vr : d.regs.get64 r = BitVec.ofNat 64 D := (h2.m.regs _ _ rr).trans e24
+  have vx : d.regs.get64 .rdx = BitVec.ofNat 64 0 := h2.m.regs _ _ rdx
+  have vlo : ∀ v : Nat, v < 2 ^ 32 → (low .W32 (BitVec.ofNat 64 v)).toNat = v := fun v hv ↦ by
+    simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+  have vlow : (low (if b32 then .W32 else .W64) (d.regs.get64 r)).toNat = D := by
+    rw [vr]
+    cases b32 with
+    | true => exact vlo _ (h32 rfl).1
+    | false => rw [ite_eq_right (by decide), low_W64]; exact toNat_ofNat_of hD'
+  have vax : (low (if b32 then .W32 else .W64) (d.regs.get64 .rax)).toNat = N := by
+    rw [h2.m.regs _ _ rax]
+    cases b32 with
+    | true =>
+      show (low .W32 (UnOp.apply .trunc .W32 (setG _ _ _ iN))).toNat = _
+      rw [e25]
+      have := (h32 rfl).2
+      simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+    | false =>
+      show (low .W64 (setG _ _ _ iN)).toNat = _
+      rw [e25, low_W64]; exact toNat_ofNat_of hN
+  refine Eventually.thenR hl (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
+    (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
+  · rw [udivW, vax, vlow]; exact g60
+  · rw [umodW, vax, vlow]; exact g61
+  · refine .done _ ⟨_, step h hC h2 hsA hsB hm1 (by rw [hpc1, hi, Nat.add_assoc]) hok (by simp) (by simp)
+      (by simp [hBa]) (by simp [hBb]) ⟨h2.p.q, g60, g61⟩⟩
+
 /-- **The division** of the length by the width. -/
 theorem BoundsCode.divide (C : BoundsCode L code) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)
     (hC : ConOk x L G) (hw : 0 < x.J.w) (hw' : x.J.w < 2 ^ 64) (hn : x.J.n < 2 ^ 64) (g24 : G 24 = BitVec.ofNat 64 x.J.w) (g25 : G 25 = BitVec.ofNat 64 x.J.n)
@@ -259,55 +347,9 @@ theorem BoundsCode.divide (C : BoundsCode L code) (hp : Placed code k) (hl : ∀
     (hA : At2 k x.m0 L.F (x.Out L.F) noH (C.D b32) (PB x L.N G dT a b Q) g st) :
     Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 L.F (x.Out L.F) noH (C.Q b32) (PB x L.N G dT a b fun g ↦ Q g ∧
       g 60 = BitVec.ofNat 64 (x.J.n / x.J.w) ∧ g 61 = BitVec.ofNat 64 (x.J.n % x.J.w)) g' st') st := by
-  obtain ⟨hd, hok, f60, f61, rdx, rax, rr⟩ := C.div b32
   have hN := C.N
-  have hrs : ∀ j, 60 ≤ j → ∀ p ∈ (C.D b32).rs, p.1 ≠ j := fun j hj p hp ↦ by
-    rw [(C.sD b32).rs] at hp
-    simp only [List.append_nil, Option.toList_none, List.mem_cons] at hp
-    rcases hp with rfl | hp
-    · simp only; omega
-    · have := C.ro p hp; omega
-  have hset : ∀ {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {v : BitVec 64}, 60 ≤ j → PB x L.N G dT a b Q g d →
-      PB x L.N G dT a b Q (setG g j v) d := fun {g d j v} hj hP ↦
-    { hP with con := fun i h1 h2 ↦ (setG_ne (by omega)).trans (hP.con i h1 h2), q := Qset _ _ _ hj hP.q }
-  have h1 := hA.update (P := PB x L.N G dT a b Q) (j := 60) (x := BitVec.ofNat 64 (x.J.n / x.J.w)) (by decide) (hrs 60 (by decide)) f60 (fun _ ↦ Iff.rfl)
-    (hset (by decide) hA.p)
-  have h2 := h1.update (P := PB x L.N G dT a b Q) (j := 61) (x := BitVec.ofNat 64 (x.J.n % x.J.w)) (by decide) (hrs 61 (by decide)) f61 (fun _ ↦ Iff.rfl)
-    (hset (by decide) h1.p)
-  have g60 : setG (setG g 60 (BitVec.ofNat 64 (x.J.n / x.J.w))) 61 (BitVec.ofNat 64 (x.J.n % x.J.w)) 60 = BitVec.ofNat 64 (x.J.n / x.J.w) :=
-    (setG_ne (show (60 : Nat) ≠ 61 by decide)).trans setG_eq
-  have g61 : setG (setG g 60 (BitVec.ofNat 64 (x.J.n / x.J.w))) 61 (BitVec.ofNat 64 (x.J.n % x.J.w)) 61 = BitVec.ofNat 64 (x.J.n % x.J.w) := setG_eq
-  have e24 := (h2.p.con 24 (by decide) (by omega)).trans g24
-  have e25 := (h2.p.con 25 (by decide) (by omega)).trans g25
-  obtain ⟨d, pc⟩ := st
-  have hpc : pc = Host.addrOf (k + (C.D b32).i) := hA.pc
-  subst hpc
-  have vr : d.regs.get64 C.r = BitVec.ofNat 64 x.J.w := (h2.m.regs _ _ rr).trans e24
-  have vx : d.regs.get64 .rdx = BitVec.ofNat 64 0 := h2.m.regs _ _ rdx
-  have vlo : ∀ v : Nat, v < 2 ^ 32 → (low .W32 (BitVec.ofNat 64 v)).toNat = v := fun v hv ↦ by
-    simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
-  have vlow : (low (if b32 then .W32 else .W64) (d.regs.get64 C.r)).toNat = x.J.w := by
-    rw [vr]
-    cases b32 with
-    | true => exact vlo _ (h32 rfl).1
-    | false => rw [ite_eq_right (by decide), low_W64]; exact toNat_ofNat_of hw'
-  have vax : (low (if b32 then .W32 else .W64) (d.regs.get64 .rax)).toNat = x.J.n := by
-    rw [h2.m.regs _ _ rax]
-    cases b32 with
-    | true =>
-      show (low .W32 (UnOp.apply .trunc .W32 (setG _ _ _ 25))).toNat = _
-      rw [e25]
-      have := (h32 rfl).2
-      simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
-    | false =>
-      show (low .W64 (setG _ _ _ 25)).toNat = _
-      rw [e25, low_W64]; exact toNat_ofNat_of hn
-  refine Eventually.thenR hl (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
-    (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hw; cases b32 <;> exact absurd hw (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
-  · rw [udivW, vax, vlow]; exact g60
-  · rw [umodW, vax, vlow]; exact g61
-  · refine .done _ ⟨_, step h hC h2 (C.sD b32) (C.sQ b32) hm1 (by rw [hpc1, (C.free b32).2.2.2.2, Nat.add_assoc]) hok (by simp) (by simp)
-      (by simp [(C.free b32).2.2.1]) (by simp [(C.free b32).2.2.2.1]) ⟨h2.p.q, g60, g61⟩⟩
+  exact divStep hp hl h hC (C.sD b32) (C.sQ b32) C.ro hN.2 (C.free b32).2.2.1 (C.free b32).2.2.2.1 (C.free b32).2.2.2.2 (by decide) (by decide) (C.div b32) hw hw' hn
+    h32 Qset ((hA.p.con 25 (by decide) (by omega)).trans g25) ((hA.p.con 24 (by decide) (by omega)).trans g24) hA
 
 /-- **From a chunk's start to its bounds**: the count is not zero and the chunk is below it. -/
 theorem BoundsCode.bounds (C : BoundsCode L code) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)

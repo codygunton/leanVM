@@ -136,21 +136,9 @@ theorem turn (ht : t < 2 ^ (m - lo)) (hst : c.start ≤ t) (hsp : t < c.stop) (h
   have g24 : g1 24 = BitVec.ofNat 64 (Gr weights) := hc 24 (by decide) (by decide)
   have g25 : g1 25 = BitVec.ofNat 64 (Gr weights * 2 ^ (m - lo)) := hc 25 (by decide) (by decide)
   let env := cC.envAt k g1 st1.data
-  have ewt : wtS.eval env = BitVec.ofNat 64 (Gr weights * t) := by
-    show BinOp.apply .mul .W64 (g1 24) (g1 50) = _
-    rw [mul64, g24, g50, ← BitVec.ofNat_mul]
-  have hrest : Gr weights * 2 ^ (m - lo) - Gr weights * t < 2 ^ 64 := by omega
-  have er : restS.eval env = BitVec.ofNat 64 (Gr weights * 2 ^ (m - lo) - Gr weights * t) := by
-    show BinOp.apply .sub .W64 (g1 25) (wtS.eval env) = _
-    rw [sub64, g25, ewt]
-    apply BitVec.eq_of_toNat_eq
-    rw [toNat_sub (by rw [toNat_ofNat_of (by omega)]; omega), toNat_ofNat_of (by omega), toNat_ofNat_of hrest]
+  have ewt : wtS.eval env = BitVec.ofNat 64 (Gr weights * t) := wtS_eval (env := env) g24 g50
   have el : lenS.eval env = BitVec.ofNat 64 (Gr weights) := by
-    have e1 : (SBool.cmp .ult .W64 restS (.var 24)).eval env = false := by
-      rw [ev_ult, er, show (Sym.var 24).eval env = _ from g24, toNat_ofNat_of hrest, toNat_ofNat_of (by omega)]
-      exact decide_eq_false (by omega)
-    show (if (!(SBool.cmp .ult .W64 restS (.var 24)).eval env) = true then g1 24 else restS.eval env) = _
-    rw [e1]; exact g24
+    rw [lenS_eval (env := env) g24 g25 g50 (by omega) (by omega) (by omega), Nat.min_eq_right (by omega)]
   have epk : ∀ (i : Sym) (v : Nat), i.eval env = BitVec.ofNat 64 v → (packsS i).eval env = BitVec.ofNat 64 (192 * v) := fun i v hv ↦ by
     show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (i.eval env) (BinOp.apply .mul .W64 (i.eval env) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 6) = _
     rw [shl64 _ (by decide), add64, mul64, hv, BitVec.shiftLeft_eq_mul_twoPow, ← BitVec.ofNat_mul, ← BitVec.ofNat_add,

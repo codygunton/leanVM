@@ -28,10 +28,7 @@ def ad (a b : Sym) : Sym := .bin .add .W64 a b
 
 def σE : List (Nat × Sym) := [(50, .var 4)]
 
-/-- The chunk's first pack, its length `min (n - w t) w`, and its end. -/
-def wtS : Sym := .bin .mul .W64 (.var 24) (.var 50)
-def restS : Sym := .bin .sub .W64 (.var 25) wtS
-def lenS : Sym := .ite (.not (.cmp .ult .W64 restS (.var 24))) (.var 24) restS
+/-- The bytes of `i` packs, the chunk's first pack, and its end. -/
 def packsS (i : Sym) : Sym := .bin .shl .W64 (ad i (.bin .mul .W64 i (.lit 2))) (.lit 6)
 def firstS : Sym := ad (.var 23) (packsS wtS)
 def endS : Sym := ad firstS (packsS lenS)
