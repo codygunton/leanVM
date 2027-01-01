@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.AdjacentDots.Edges
 public import ProverX64V3Clmul.Whir.Slots.Kit
+public import ProverX64V3Clmul.Whir.Slots.Vals
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.SlotKit
 import all ProverX64V3Clmul.Whir.AdjacentDots.Edges
 import all ProverX64V3Clmul.Whir.AdjacentDots.Walks
@@ -12,7 +13,7 @@ import all ProverX64V3Clmul.Whir.AdjacentDots.Walks
 - `cx`, `good`: the function's run as a stretch of code; `regs1`, `regs2`: a cut's regions, without and with elements;
 - `Base`, `P39`, `P67`, `P664`, `P688`, `P757`: the facts at the cuts, `Acc` the words of the sums; `PB`: inside a block's code, the terms of a cut's ghosts;
 - `elts`: the elements that a cut names are those of the function's inputs;
-- `valsC`, `v…`: the values that an edge gives to ghosts; `tail_count`: the number of pairs past the blocks.
+- `v…`: the values that an edge gives to ghosts; `tail_count`: the number of pairs past the blocks.
 -/
 
 namespace ProverX64V3Clmul.Whir.AdjacentDots
@@ -21,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverX64V3Clmul.KeccakGkr (StepSums.toNat_off)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
   (Sums F192sAt accW limb limbN inG Tab in_of noWrap_sub f192Byte_limb byteOf_inj noH Term den num_eq nv_lit nv_add nv_mul nv_shl nv_shr nv_ite nv_lt nv_eq nv_and)
-open ProverX64V3Clmul.Whir.Slots (Cx Good Obj WObj regsC Regs Keep lookN)
+open ProverX64V3Clmul.Whir.Slots (Cx Good Obj WObj regsC Regs Keep lookN Acc valsC accC same)
 
 set_option Elab.async false
 
@@ -33,9 +34,6 @@ def cx [Kraken.Labels] (A : DotsAt) (m : MachineData) : Cx := ⟨m, 920, 920, A.
 /-- At a cut, for some ghosts. -/
 def AtD [Host] (k : Nat) (x : Cx) (B : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g, At2 k x.m0 920 x.Out noH B P g st
-
-/-- The ghosts from `b` on are the words of `s`. -/
-def Acc (g : Nat → BitVec 64) (b : Nat) (s : Sums) : Prop := ∀ i < 12, g (b + i) = accW s i
 
 /-- At every cut: the memory but the stack and the place of the sums is the entry's, and the constant's region is found. -/
 structure Base [Kraken.Labels] (A : DotsAt) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -88,15 +86,6 @@ structure P757 [Kraken.Labels] (A : DotsAt) (F G : ℕ → F192) (m : MachineDat
 
 /-! ## The values of an edge's ghosts -/
 
-/-- The ghosts of `l` get these values. -/
-def valsC (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun p ↦ decide (sv σ p.1 = p.2)
-
-/-- So do the twelve from `b` on. -/
-def accC (σ : List (Nat × Sym)) (b : Nat) (f : Nat → Sym) : Bool := (List.range 12).all fun i ↦ decide (sv σ (b + i) = f i)
-
-/-- The ghosts that an edge keeps. -/
-def same (l : List Nat) : List (Nat × Sym) := l.map fun j ↦ (j, .var j)
-
 def shr4 (j : Nat) : Sym := .bin .shr .W64 (.var j) (.lit 4)
 def mns (a b : Sym) : Sym := .ite (.cmp .ult .W64 a b) a b
 /-- Block `208`'s offset. -/
@@ -108,9 +97,6 @@ def fst48 : Sym := ad (.lit 40) (ad (past 44) (.var 2))
 /-- The pairs past the blocks, by the ghost that holds the length. -/
 def cnt (j : Nat) : Sym := .bin .and .W32 (.bin .shr .W32 (.var j) (.lit 1)) (.lit 7)
 def cnt16 : Sym := .bin .shl .W32 (mns (cnt 8) (cnt 3)) (.lit 4)
-/-- Nothing to do. -/
-def isZero (a : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)
-
 end
 
 public section
@@ -132,24 +118,6 @@ theorem v688_757 : valsC g688_757 (same [18]) = true := by decide +kernel
 
 section
 variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
-
-theorem valsC_get {l : List (Nat × Sym)} (h : valsC σ l = true) {j : Nat} {s : Sym} (hm : (j, s) ∈ l) : gOf σ env j = s.eval env := by
-  have := of_decide_eq_true (List.all_eq_true.mp h _ hm)
-  unfold gOf
-  rw [show sv σ j = s from this]
-
-/-- A ghost that the edge keeps. -/
-theorem valsC_same {l : List (Nat × Sym)} (h : valsC σ l = true) {j : Nat} (hm : (j, Sym.var j) ∈ l) : gOf σ env j = env.vars j := valsC_get h hm
-
-theorem accC_get {b : Nat} {f : Nat → Sym} (h : accC σ b f = true) {i : Nat} (hi : i < 12) : gOf σ env (b + i) = (f i).eval env := by
-  have := of_decide_eq_true (List.all_eq_true.mp h i (List.mem_range.mpr hi))
-  unfold gOf
-  rw [this]
-
-theorem isZero_ev {a : Sym} {v : Nat} (ha : a.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) : (isZero a).eval env = decide (v = 0) := by
-  refine nv_eq (x := v) (y := 0) ?_ (nv_lit 0) hv (by decide)
-  show BinOp.apply .and .W64 (a.eval env) (a.eval env) = _
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self, ha]
 
 theorem mns_ev {a b : Sym} {v : Nat} (ha : a.eval env = BitVec.ofNat 64 v) (hb : b.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
     (mns a b).eval env = BitVec.ofNat 64 v := (nv_ite (nv_lt ha hb hv hv) ha hb).trans (num_eq (ite_self _))

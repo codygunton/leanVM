@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
   (Sums F192sAt accW limb limbN inG Tab in_of noH Term den num_eq nv_lit nv_add nv_mul nv_shl nv_shr nv_ite nv_lt nv_eq nv_not pv_add pv_add' pv_zero pv_neg alias_eq edgeC mkσG
     sumsByte sumsByte_eq den_addT)
-open ProverX64V3Clmul.Whir.Slots (Cx Good Regs Keep lookN lookN_named tabOf tabN tabOf_sound tabsC_end limC leafX edgeX edgeC_low atCut)
+open ProverX64V3Clmul.Whir.Slots (Cx Good Regs Keep lookN lookN_named tabOf tabN tabOf_sound tabsC_end limC leafX edgeX edgeC_low atCut Acc valsC accC same isZero valsC_get valsC_same accC_get gOf_low isZero_ev)
 open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 
 set_option Elab.async false
@@ -208,16 +208,7 @@ theorem stage (hp : Placed WhirAdjacentDots.code k) (h : DotsPre A F G m) (hl : 
   have rg : ∀ {g : Nat → BitVec 64} {C : Cut2}, (∀ i < 220, g i = g0 i) → Slots.regsC 920 C [(18, 8), (210, 384), (211, 384)] [(5, 96)] = true → Fixed m 920 g → Regs (cx A m) C g :=
     fun e hC hf ↦ regs2 h hf ((e _ (by decide)).trans h0.g18) (o := 384 * j) (sz := 384) (by omega) (by decide) ((e _ (by decide)).trans h0.g210) ((e _ (by decide)).trans h0.g211) hC
   have hR := rg hP.low hRA hA.fixed
-  have hlow : ∀ i < 220, gOf σ (A'.envAt k g st.data) i = g i := fun i hi ↦ by
-    have : sv σ i = .var i := by
-      unfold sv
-      rw [List.lookup_eq_none_iff.mpr fun p hp ↦ by
-        have := of_decide_eq_true (List.all_eq_true.mp hσ p hp)
-        have hne : i ≠ p.1 := by omega
-        simpa using hne]
-      rfl
-    unfold gOf
-    rw [this]; rfl
+  have hlow : ∀ i < 220, gOf σ (A'.envAt k g st.data) i = g i := fun i hi ↦ gOf_low hσ hi
   have hlow' : ∀ i < 220, gOf σ (A'.envAt k g st.data) i = g0 i := fun i hi ↦ (hlow i hi).trans (hP.low i hi)
   refine At2.walkR hl hp hA (hR.cutIn (good h) hA.fixed) hw ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
