@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.RunData
 public import ProverAsm.Runtime.SegQuiet
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Heavy
 
 /-!
 # A segment whose calls of the memory functions have their return address among the bytes that it writes
