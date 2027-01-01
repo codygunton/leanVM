@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Runtime.DispKit.OpenDisp
 `DispKit.OpenDisp` for a site of `prove`:
 
 - `openPre_of`: what it asks of the head (`OpenPre`), from `prove`'s run there;
-- `Away.opened`: after the dispatch (`OpenEnd`) `prove`'s run holds again, away from the cuts. Workers may have started since.
+- `Away.openedN`, `Away.opened`: after the dispatch (`OpenEnd`) `prove`'s run holds again, away from the cuts. Workers may have started since.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -79,13 +79,14 @@ theorem openPre_of (he : Entry c) (hrun : RunAt c lines bl (sp1 c) σc d) (hT : 
     have ha := hdisp.apart q (.inl hw)
     exact ⟨fun hs ↦ hstk hs (hWS hw), fun e ↦ hdisp.it_poolW ((show q = c.X.it from e) ▸ hw), ha.1, ha.2.1⟩
 
-/-- **After an opened dispatch**, away from the cuts again: the run holds with the runtime `σ'` and the lines `lines'` that the dispatch left. -/
-theorem Away.opened (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT : 2 ≤ c.X.T) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp)
+/-- **After an opened dispatch**, away from the cuts again: the run holds with the runtime `σ'` and the lines `lines'` that the dispatch left, with the blocks `nb` that its claims kept. -/
+theorem Away.openedN (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT : 2 ≤ c.X.T) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp)
     (hr : rspOf d = c.base + 16#64) (hsl : ProverX64V3Clmul.DispKit.slotsOk K.kit = true) (hpos : ∀ b ∈ bl, 0 < b.2) {Bf : BitVec 64 → Prop}
     (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) {d2 : DataMem} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st' : MachineState}
     (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
-    (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st') :
-    Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' bl σ' st'.data := by
+    (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st')
+    {nb : List Region} (hnb : NewBlocks c σc lines d σ' lines' nb) :
+    Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' (nb ++ bl) σ' st'.data := by
   have hrun := h.run
   have hdisp := hrun.disp
   have H := openPre_of (K := K) he hrun hT hvt hr
@@ -175,9 +176,9 @@ theorem Away.opened (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT
     · exact .inl h'
     · exact .inr (.inr (.inr h'))
     · exact .inr (.inr (.inl h'))
-  have hrun' : RunAt c lines' bl (sp1 c) σ' st'.data := by
-    refine RunAt.dispatchW (nb := []) he hrun hf (fun q hq ↦ ?_) (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun i hi q hq ↦ ?_) (fun _ ↦ hL) hpos
-      fun b hb ↦ absurd hb List.not_mem_nil
+  have hrun' : RunAt c lines' (nb ++ bl) (sp1 c) σ' st'.data := by
+    refine RunAt.dispatchW (nb := nb) he hrun hf (fun q hq ↦ ?_) (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun i hi q hq ↦ ?_) (fun _ ↦ hL) hpos
+      hnb
     · rcases hq with hq | hq | hq
       · rcases hDW q hq with hq | hq | hq | hq
         · exact .inl (hfrS hq)
@@ -208,9 +209,19 @@ theorem Away.opened (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT
   · exact .inr (.inl (hPo (hlateW hq)))
   · exact .inr (born3_out (hrel q hq))
 
+/-- **After an opened dispatch**, `Away.openedN` with no new block: the run holds with the runtime `σ'` and the lines `lines'` that the dispatch left. -/
+theorem Away.opened (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT : 2 ≤ c.X.T) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp)
+    (hr : rspOf d = c.base + 16#64) (hsl : ProverX64V3Clmul.DispKit.slotsOk K.kit = true) (hpos : ∀ b ∈ bl, 0 < b.2) {Bf : BitVec 64 → Prop}
+    (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) {d2 : DataMem} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st' : MachineState}
+    (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+    (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st') :
+    Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' bl σ' st'.data :=
+  h.openedN he hT hvt hr hsl hpos hBf hlv E (nb := []) fun _ hb ↦ absurd hb List.not_mem_nil
+
 end
 
 #guard_axioms openPre_of
+#guard_axioms Away.openedN
 #guard_axioms Away.opened
 
 end ProverX64V3Clmul.KeccakGkr.Prove

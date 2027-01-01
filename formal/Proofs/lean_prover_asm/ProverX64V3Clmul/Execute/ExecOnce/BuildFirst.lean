@@ -3,7 +3,6 @@ module
 public import ProverAsm.Contract.Prove.Handoff.RetainedAll
 public import ProverAsm.Contract.Prove.CutsMask
 public import ProverX64V3Clmul.Execute.ExecOnce.CutsFirst
-public import ProverX64V3Clmul.Runtime.BodyOff
 import ProverAsm.Contract.Prove.ReadyNames
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
@@ -19,6 +18,8 @@ Each stretch is taken at a host of its own, with data at its end (`cutHost`), wh
 
 **Premises at the three hosts.** The code of the functions that the build calls is there too: none has an instruction at a cut (`calleesAt`; by their labels). The library's contracts are premises (`hB`): a call of the library does not come to the cut before it ends. They do not follow from those of the first host. For the setup of `POOL` the
 ends are those of `r` itself, for its whole future (`poolInit_own_mask`).
+
+**Conditions not shown together**: no state is shown to have the premises of `build_first` at once.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -38,11 +39,7 @@ private def calleeBodies : List (List Directive) :=
 
 private theorem callee_apart : (calleeBodies.all fun F ↦ apart F CpuProveExecution.code) = true := by decide +kernel
 
-private theorem cut_sites : siteOk CpuProveExecution.code 1856 = true ∧ siteOk CpuProveExecution.code 2009 = true ∧ siteOk CpuProveExecution.code 2656 = true := by decide +kernel
-
 public section
-
-private theorem cut_inst [H : Host] {n : Nat} : @instLabelsOfHost (cutHost H n) = @instLabelsOfHost H := mask_inst
 
 private theorem cut_start [H : Host] {n : Nat} : @WarmStartAt (cutHost H n) = @WarmStartAt H := warmStartAt_mask
 
@@ -61,9 +58,6 @@ private theorem cut_20 [H : Host] {n : Nat} : @Warm20 (cutHost H n) = @Warm20 H 
 /-- A run with its way; the host is found from the goal. -/
 private theorem runs_to {H' : Host} {Q R G : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) Q s) (hR : ∀ s, R s → Q s) (hG : ∀ st, Q st → RunsBy Host.exe R s st → G st) : Eventually (step1 Host.exe) G s :=
   (eventually_runsBy hR h).mono fun st ⟨h1, h2⟩ ↦ hG st h1 h2
-
-private theorem placed_cut [H : Host] {F : List Directive} {j k n : Nat} (hc : Placed CpuProveExecution.code k) (hs : siteOk CpuProveExecution.code n = true) (ha : apart F CpuProveExecution.code = true) (hp : Placed F j) : @Placed (cutHost H (k + n)) F j :=
-  hp.mask fun q hq hz he ↦ off_site (offOk_mk ha hs (Nat.le_refl _)) hp hc ⟨q, hq, hz, Eq.symm he⟩
 
 /-- **The code of the build's stretch that ends at the directive `n`, at the host with data there.** `hb`: `prove_execution` there. -/
 theorem calleesAt {H H' : Host} {k n e : Nat} (hH : H' = cutHost H (k + n)) (hs : siteOk CpuProveExecution.code n = true) (K : @RunCode H k) (hb : PlacedBut e CpuProveExecution.code k) :
@@ -207,32 +201,7 @@ private theorem at1856 {c : Cx} {n : Nat} (hn : c.cd = n) {s : MachineState} (h 
   subst hn
   rcases h with ⟨_, h⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ <;> exact h.pc
 
-private theorem first_place_of {A : Int64} {P : MachineState → Prop} {i : Nat} {s : MachineState} (h : FirstAt (· = A) P s) (hr : Trace r) (hi : r i = s) : ∃ j, i ≤ j ∧ P (r j) ∧ ∀ l, i ≤ l → l < j → (r l).pc ≠ A := along_on h hr hi
-
 private theorem warm_at1856 {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {s : MachineState} (h : Warm18 rt S k σ T pool wp tb sc a m s) : s.pc = Host.addrOf (k + 1856) := let ⟨_, h⟩ := h; h.pc
-
-/-- **Each of three cuts at the first place at its address**, one after the other from the place `i1`, or a stop `St` with no place before it at the next cut. `W`: the claim at the first; `V`: at the second, given the first; `E`: at the third. -/
-private def FirstCuts (r : Nat → MachineState) (A1 A2 A3 : Int64) (St W : MachineState → Prop) (V E : MachineState → MachineState → Prop) (i1 : Nat) : Prop :=
-  ∃ i2, i1 ≤ i2 ∧ (St (r i2) ∨ (r i2).pc = A1 ∧ W (r i2) ∧
-    ∃ i3, i2 ≤ i3 ∧ (St (r i3) ∨ (r i3).pc = A2 ∧ V (r i2) (r i3) ∧
-      ∃ i4, i3 ≤ i4 ∧ (St (r i4) ∨ (r i4).pc = A3 ∧ E (r i2) (r i4)) ∧
-        ∀ l, i3 ≤ l → l < i4 → (r l).pc ≠ A3) ∧
-      ∀ l, i2 ≤ l → l < i3 → (r l).pc ≠ A2) ∧
-    ∀ l, i1 ≤ l → l < i2 → (r l).pc ≠ A1
-
-/-- The three stretches, one after the other on one execution. `X`, `Y`: what the next stretch takes at the first and at the second cut. -/
-private theorem firstCuts_of {A1 A2 A3 : Int64} {G St W X : MachineState → Prop} {V E E' Y : MachineState → MachineState → Prop} {s : MachineState} (hr : Trace r) (hs : r i1 = s)
-    (h1 : FirstAt (· = A1) (fun s ↦ X s ∨ G s) s) (h2 : ∀ s, X s → FirstAt (· = A2) (fun e ↦ G e ∨ e.pc = A2 ∧ V s e ∧ Y s e) s) (h3 : ∀ s e, Y s e → FirstAt (· = A3) (fun st ↦ G st ∨ st.pc = A3 ∧ E' s st) e)
-    (stop : ∀ i, i1 ≤ i → G (r i) → St (r i)) (hX : ∀ s, X s → s.pc = A1 ∧ W s) (hE : ∀ s st, X s → st.pc = A3 → E' s st → E s st) : FirstCuts r A1 A2 A3 St W V E i1 := by
-  obtain ⟨i2, p2, q2, n2⟩ := first_place_of h1 hr hs
-  refine ⟨i2, p2, ?_, n2⟩
-  rcases q2 with q2 | q2
-  swap
-  · exact .inl (stop _ p2 q2)
-  obtain ⟨i3, p3, q3, n3⟩ := first_place_of (h2 _ q2) hr rfl
-  refine .inr ⟨(hX _ q2).1, (hX _ q2).2, i3, p3, q3.imp (stop _ (Nat.le_trans p2 p3)) fun ⟨a1, a2, q3⟩ ↦ ⟨a1, a2, ?_⟩, n3⟩
-  obtain ⟨i4, p4, q4, n4⟩ := first_place_of (h3 _ _ q3) hr rfl
-  exact ⟨i4, p4, q4.imp (stop _ (Nat.le_trans p2 (Nat.le_trans p3 p4))) fun ⟨a1, a2⟩ ↦ ⟨a1, hE _ _ q2 a1 a2⟩, n4⟩
 
 /-- The code at each of the three hosts. -/
 private theorem cut_codes (K : RunCode k) :
