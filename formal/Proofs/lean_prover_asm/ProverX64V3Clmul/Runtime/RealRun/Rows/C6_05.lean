@@ -23,7 +23,6 @@ The claim is an `Eventually` to `AtCopied` or `AppendStops` from the cut: it is 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverX64V3Clmul.Execute.RowSetAppend (b0Offset)
 
 @[expose] public section
 
@@ -31,14 +30,14 @@ def rowC6_05 : Row :=
   let code := ProverX64V3Clmul.Execute.RowSetAppend.code
   let sym := symOf code
   { id := "C6.05", thm := "Deployment.Executor.AppendResizeTasks", work := ["C6.05"]
-    stops := appendStops (b0Offset + ProverX64V3Clmul.Trace.Append.Tbl.iOut .xor)
+    stops := appendStops [xorStart]
     premises := [
       placedPremise "Placed" code,
       { codeAt sym appendEntry with name := "+ the code of RowSet::append in memory" },
       .notChecked "GrowOneStopFor" "a contract over all states",
       .notChecked "MallocSpec" "a contract over all states",
       .notChecked "ReserveStopFor" "a contract over all states"] ++
-      Append.appCallPre appendEntry ++ Append.atStart appendEntry (appendCut (b0Offset + ProverX64V3Clmul.Trace.Append.Tbl.iOut .xor)) }
+      Append.appCallPre appendEntry ++ Append.atStartP appendEntry (appendCut xorStart) :: Append.atStart appendEntry (appendCut xorStart) }
 
 end
 

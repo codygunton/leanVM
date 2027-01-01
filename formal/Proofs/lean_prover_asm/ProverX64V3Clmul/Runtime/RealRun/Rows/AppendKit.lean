@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Pages
 public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Trace.Append.CallPre
+public import ProverX64V3Clmul.Runtime.RealRun.CutState
 
 /-!
 # `RowSet::append`'s call, read from a record (C6.05 to C6.08)
@@ -16,7 +17,7 @@ public import ProverX64V3Clmul.Trace.Append.CallPre
   offsets `op p` and their number `ol p` are the words of its 24-byte entry; the `RowSet`'s table `tb` has its chunks' `Vec` at
   `sf + tb.H` (capacity, buffer, length `c0 tb`) and its length `start tb` at `sf + tb.H + 24`; chunk `c` is at the word after
   `centry ptr c`; part `p`'s chunks' `Vec` is at `cp tb p`, `nc tb p` of them, chunk `c` of `cl tb p c` rows at `src tb p c`.
-- `σ` is `Stop.σP` (`Pool.lean`), `T`, `p`, `wp`, `cell`, `tbk`, `tbs`, `off` and `lines` are those of `Pool.lean`, `w0` is the word
+- `σ` is `Stop.σP` (`Pool.lean`) with the other threads' stacks as the runtime's memory (`Stop.quiet`), `T`, `p`, `wp`, `cell`, `tbk`, `tbs`, `off` and `lines` are those of `Pool.lean`, `w0` is the word
   at `cell`. `S = libStackW2 - 224`, so `RtPre rt (S + 224)` is `rtPreB` at `libStackW2`.
 - `Bp`: the live blocks that hold the parts' bytes: for each region that the call names (the array, a part's words, a chunk's
   `Vec`, its rows, the offsets) the first live block that holds it; a region that no live block holds has none, and its
@@ -133,8 +134,8 @@ end
 def appP (e key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Bool) (ghosts : String := "") : Premise :=
   { name := key, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (sane s && f c.rcd s) s!"P = {nP s}, T = {s.threadCount}, a count passes the bound: {!sane s}",
-        s!"S = {libStackW2 - 224}; σ = Stop.σP; {ghosts}") }
+      (verdictOf (sane s && f c.rcd s.quiet) s!"P = {nP s}, T = {s.threadCount}, a count passes the bound: {!sane s}",
+        s!"S = {libStackW2 - 224}; σ = Stop.σP, the other threads' stacks the runtime's (Stop.quiet); {ghosts}") }
 
 
 section
@@ -256,7 +257,7 @@ def appCallSite (e : String) : List Premise :=
   let k := fun (x : String) ↦ "AppendCallSite." ++ x
   [ { name := k "toAppendCallPre", stops := [e], check := fun c ↦
         let rs := (appCallPre e).map fun p ↦ (p.name, p.check c)
-        match rs.find? fun r ↦ match r.2.1 with | .fails _ => true | _ => false with
+        match rs.find? fun r ↦ match r.2.1 with | .holds | .notChecked _ => false | _ => true with
         | some r => (r.2.1, s!"{r.1}: {r.2.2}")
         | none =>
           match rs.find? fun r ↦ match r.2.1 with | .holds => false | .notChecked why => !why.startsWith "free: " | _ => true with
@@ -340,10 +341,8 @@ def tOutFrame (s t : Stop) : Bool :=
 /-- The region that `SameOutside` leaves out: the frame. -/
 def sameR (s : Stop) : List Blk := [(Fr s - 8#64, 232)]
 
-/-- `AtStart`'s premises: the entry `e` and the cut `a` (the `XOR` table's loop at part `0`). -/
+/-- `AtStart`'s premises but `TOut`'s (`AppendState.lean`): the entry `e` and the cut `a` (the `XOR` table's loop at part `0`). -/
 def atStart (e a : String) : List Premise := [
-  .notChecked "AtStart.Or" "a predicate on ghost sets that no run fixes (LoopRt over the kept bytes K, the bytes Z in no live block, the blocks B and a runtime state the walk chooses); the frame words and registers of TOut are the + check below",
-  twoP e a "+ AtStart.Or: TOut's frame words and registers" (fun _ s t ↦ tOutFrame s t),
   twoP e a "AtStart.PSaved" (fun _ s t ↦
     [(168, Reg64.rbx), (176, Reg64.r12), (184, Reg64.r13), (192, Reg64.r14), (200, Reg64.r15), (208, Reg64.rbp)].all (fun (o, r) ↦
       wordAtB t (slotA s o) 8 (s.reg r).toNat) && wordAtB t (slotA s 216) 8 (wordVal s (slotA s 216) 8) && mappedAtB s (slotA s 216) 8),
@@ -414,39 +413,6 @@ def nextB (s t : Stop) : Bool :=
     frameWordsB s t && wordAtB t (itA s) 1 0
 
 end
-
-/-- The premises that the stops of C6.06 decide: `AtCopied`. -/
-def copiedPremises (e c : String) : List Premise := [
-  .notChecked "AtCopied" "an existence over the ghosts of the resize and the copy (the runtime states, the buffer headers, the chunks' pointers); the registers, the frame, the tasks and the destination are the + check below",
-  twoP e c "+ AtCopied: the registers, the frame, the tasks, dst, PSaved" (fun _ s t ↦ copiedB s t) ]
-
-/-- `SetStartAt`: its parts, at the cut `c` of the `SET` table's first part. -/
-def setStartPremises (e c : String) : List Premise := [
-  .notChecked "SetStartAt.THyp" "a predicate on the ghost sets K and the blocks of the model: not decided by a run",
-  .notChecked "SetStartAt.Or" "TOut's LoopRt is over ghost sets and a runtime state the walk chooses; the frame words and registers are the + check below",
-  twoP e c "+ SetStartAt.Or: TOut's frame words and registers" (fun _ s t ↦ setOutB s t),
-  twoP e c "SetStartAt.forall" (fun _ s t ↦ hdrSame s t),
-  twoP e c "SetStartAt.WordAt" (fun _ s t ↦ wordAtB t (slotA s 8) 8 (itA s).toNat),
-  twoP e c "SetStartAt.WordAt#2" (fun _ s t ↦ wordAtB t (itA s) 1 0),
-  twoP e c "SetStartAt.not_own" (fun R s _ ↦ offOwnB R s (itA s, 1)),
-  .notChecked "SetStartAt.TabGap" "a predicate on the kept bytes of the ghosts Krd: not decided by a run",
-  .notChecked "SetStartAt.forall#2" "PoolWayNew and LinesOff are over the runtime state and the lines that the walk chooses (ghosts)" ]
-
-
-/-- `forall` of C6.07: with a pool, the dispatch lock free, the entry closed, the result mutex free. -/
-def poolFreePremise (e c key : String) : Premise :=
-  twoP e c key (fun _ s t ↦ decide (s.threadCount < 2) || (lockFreeB s t && entryClosedB s t && resultFreeB s t))
-
-/-- `NextAt`'s parts at the cut `c`. -/
-def nextPremises (e c : String) : List Premise := [
-  .notChecked "NextAt.tin" "TabIn is over the ghost sets Krd, the blocks later tables keep and a runtime state the walk chooses; the frame words, IN_TASK and the registers are the + check below",
-  twoP e c "+ NextAt.tin: the frame words and IN_TASK" (fun _ s t ↦ nextB s t),
-  .notChecked "NextAt.way" "PoolWayFreeNew and LinesOff are over the runtime state and the lines that the walk chooses (ghosts)",
-  twoP e c "NextAt.pc" (fun _ _ _ ↦ true) "the stop is at this directive, by its request",
-  twoP e c "NextAt.rsp" (fun _ s t ↦ decide (t.reg .rsp = Fr s)),
-  twoP e c "NextAt.df" (fun _ _ t ↦ dfB t),
-  twoP e c "NextAt.rbx" (fun _ s t ↦ decide (t.reg .rbx = sf s)),
-  twoP e c "NextAt.r14" (fun _ s t ↦ decide (t.reg .r14 = pp s)) ]
 
 end
 
