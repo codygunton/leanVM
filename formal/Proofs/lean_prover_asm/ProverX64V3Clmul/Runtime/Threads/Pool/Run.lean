@@ -258,9 +258,9 @@ theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m 
   have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
   rw [e0, e1] at hk
   exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
-      wordOf_tr fun n hn ↦ hk _ (.inl (in_lt hn (by decide))),
+      wordOf_tr fun n hn ↦ hk _ ⟨.inl (in_lt hn (by decide)), hlw _ (.inl (in_lt hn (by decide)))⟩,
     show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
-      wordOf_tr fun n hn ↦ hk _ (.inr (in_lt hn (by decide)))⟩
+      wordOf_tr fun n hn ↦ hk _ ⟨.inr (in_lt hn (by decide)), hlw _ (.inr (in_lt hn (by decide)))⟩⟩
 
 /-- **The pool's two words are no library bytes** on thread `i`'s view, at every moment: the pool is the program's
 memory, not the C library's (an internal premise of the pool line, from the site's layout). -/

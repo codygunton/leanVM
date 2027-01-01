@@ -48,7 +48,7 @@ theorem keep_feet {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some 
     (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
     Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
-  keep_other hi hr hn (fun hw hs q hq ↦ ((hf hw).wr ⟨rfl, hs⟩).1 q (hK hw q hq)) hlib
+  keep_other hi hr hn (fun hw hs q hq ↦ ((hf hw).wr ⟨rfl, hs⟩).1 q ⟨hK hw q hq, hlib hw q hq⟩) hlib
     (fun hw e he y hy hKy ↦ hK hw _ hKy ((hf hw).buf e he y hy)) fun _ hfl ↦ self_keeps h0 hfl
 
 /-- **No other thread reads `W`**, each mover's read set at each move being apart from it. -/

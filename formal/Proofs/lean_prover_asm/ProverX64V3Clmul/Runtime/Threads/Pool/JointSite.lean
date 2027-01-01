@@ -342,8 +342,8 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
     · exact absurd hw (hCc j m hj q hq)
   -- a `lock xadd` of the counter is a step of a thread in `drain` (out of it the thread keeps the counter)
   have hxin : ∀ j m v b', Ft j m → XaddAt r j m ctr v b' → In j m := fun j m v b' hF hx ↦
-    Classical.byContradiction fun hj ↦ hx.not_quiet (hF.1.wr hx.is) fun q hq hw ↦
-      hw.elim (fun h ↦ hj h.1) fun h ↦ hCc j m hj q hq h.2
+    Classical.byContradiction fun hj ↦ hx.not_quiet (hF.1.wr hx.is) (fun q hq hw ↦
+      hw.elim (fun h ↦ hj h.1) fun h ↦ hCc j m hj q hq h.2) (hlc m)
   -- each move leaves the counter's bytes or is the mover's `lock xadd`
   have hmv : ∀ m, Ft (r.who m) m →
       (∀ k < 8, (r.s (m + 1)).mem.get? (ctr + BitVec.ofNat 64 k) = (r.s m).mem.get? (ctr + BitVec.ofNat 64 k)) ∨
