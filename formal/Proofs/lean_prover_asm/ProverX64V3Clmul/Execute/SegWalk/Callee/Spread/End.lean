@@ -171,7 +171,12 @@ theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SIn
   have hne : reg st.data .rdi ≠ 0 := (h.la.2.2 _ hl).2.2.1
   obtain ⟨m, pc⟩ := st
   subst hpc
-  refine Eventually.bindR (hE.free c.S hS x.σ o.2 m ⟨⟨h.rtPre P hr, hl, fun i hi hs ↦ h.tmp_stack P (hin (Hints.inRange_off0 hi)) (hsub _ hs), (by call_rule h.df),
+  refine Eventually.bindR (hE.free c.S hS x.σ o.2 m ⟨⟨h.rtPre P hr, hl, fun i hi hs ↦ h.tmp_stack P (hin (Hints.inRange_off0 hi)) (hsub _ hs), (.of (by
+      have hal : c.R.toNat % 16 = 8 := P.call.align
+      have h1 := P.F_toNat
+      have h2 := P.T_le
+      unfold SCtx.T at h2
+      rcases hr with hr | hr <;> rw [hr] <;> omega) h.df),
     fun q hq ↦ h.tmp_thaw P (hin hq)⟩, fun q hq ↦ P.acc.seg.stk q (hsub q hq)⟩) fun st' ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ?_
   rcases h3 with ⟨h0, -⟩ | ⟨-, hF, hl'⟩
   · exact absurd h0 hne

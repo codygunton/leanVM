@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Runtime.X64.Hrk.Contract
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What `TOPOLOGY`'s setup takes of the C library and the kernel
@@ -192,7 +193,7 @@ def MountInfoReadSpec [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) 
 /-- **`malloc` reads no file**: `MallocSpec`, and the rest of an open `/proc/self/mountinfo` is left. -/
 def MallocKeepsSpec [Host] {rt : Runtime} (M : MountInfo rt) (S : Nat) : Prop :=
   ∀ σ fd bs, Spec (Kraken.label! "malloc")
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false ∧ M.Rest σ m.dmem fd bs)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m ∧ M.Rest σ m.dmem fd bs)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat) ∧ M.Rest σ' m'.dmem fd bs) ∧ m'.df = false)
 
@@ -201,7 +202,7 @@ def ReallocKeepsSpec [Host] {rt : Runtime} (M : MountInfo rt) (S : Nat) : Prop :
   ∀ σ n0 fd bs, Spec (Kraken.label! "realloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rsi).toNat ∧ m.df = false ∧ M.Rest σ m.dmem fd bs)
+      0 < (reg m .rsi).toNat ∧ CallRule m ∧ M.Rest σ m.dmem fd bs)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧

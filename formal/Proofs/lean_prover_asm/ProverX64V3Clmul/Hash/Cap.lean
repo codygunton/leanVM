@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hash.Cap.Facts
+import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.CallRule
@@ -407,8 +408,8 @@ theorem pm_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
         obtain ⟨i, hi, rfl⟩ := hin hq
         exact hrt1.2.1.1 _ (by rw [hlv]; exact List.mem_cons_self) i hi) fun hq ho ↦ (hrt1.2.2.2 q ho).elim (h.2.1.2.2.2.1 q (hsS q hq)) fun hu ↦ by
           have h1 := ProverX64V3Clmul.KeccakGkr.stackOk_mapped h.2.1.1 (hsS q hq)
-          unfold Unm at hu
-          rw [Option.isNone_iff_eq_none.mp hu] at h1
+          have h2 : m0.dmem.get? q = none := Option.isNone_iff_eq_none.mp (hu.resolve_right fun ⟨_, h, _⟩ ↦ nomatch h)
+          rw [h2] at h1
           cases h1
     refine Eventually.monoR (At2.callR hA hm hpc hms.spec ⟨⟨⟨hpre, hstS, hrule⟩, hwr1⟩, onStk_at hU h (by omega) hrsp⟩ rfl (σ := [(22, capS)])
       (res := []) (resM := []) (p := 4) (lim := [(0, 0, 64)]) (clim := []) (cp := [])

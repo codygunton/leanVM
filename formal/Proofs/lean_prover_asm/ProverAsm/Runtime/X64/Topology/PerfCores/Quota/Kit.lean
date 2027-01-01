@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Calls
 public import ProverAsm.Runtime.X64.Topology.PerfCores.WalkState
 public import ProverAsm.Runtime.X64.Topology.Read.Contract
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: the calls of the cgroup quota's code
@@ -300,7 +302,7 @@ theorem Cr.malloc (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hm : MallocSpec r
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ',
         (reg st'.data .rax = 0 ∧ Cr rt S σ0 tb R m0 8 σ' L ex st'.data) ∨
           (reg st'.data .rax ≠ 0 ∧ Cr rt S σ0 tb R m0 8 σ' ((reg st'.data .rax, n) :: L) ex st'.data)) st := by
-  refine (Spec.apply (hm σ) hpc.1 ⟨(h.callPre he hS).1, by omega, h.fr.df⟩).mono fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
+  refine (Spec.apply (hm σ) hpc.1 ⟨(h.callPre he hS).1, by omega, (by call_rule h.fr.df)⟩).mono fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
   have e := Eff.of_allocated h3 h4
   rw [hdi] at e
   have hC := (h.callF he hS e h2 (.refl _) [] (fun _ h ↦ h.elim) (fun _ h ↦ h) hok).1
@@ -374,7 +376,12 @@ theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
     rw [scratch_iff hst.1] at hp
     rw [scratchRet_iff hst.1 hst.2.1]
     omega
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hcl.1.2.2 h.fr.df) hcl.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨y, hy, rfl⟩ := inRange_off hq
+    obtain ⟨i, hi, e⟩ := inRange_off (hin y hy)
+    rw [e]
+    exact hcl.1.1.2.2.1.1 _ (h.body.mem_live hm) i hi⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hdst.1
   · rw [hdx]; exact hs.1
@@ -417,7 +424,10 @@ theorem Cr.cpyF (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
   have hcl := h.callOk (tk := []) he hS (.refl L)
   have hst := hcl.1.1.1
   have hout := h.outOk he hS (o := o) (n := n) h8 (by omega)
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hcl.1.2.2 h.fr.df) hcl.1.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq
+    exact (hout.1.2.2 i hi).1⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hout.1.1
   · rw [hdx]; exact fun i hi ↦ (h.body.blk_byte (hs i hi)).1

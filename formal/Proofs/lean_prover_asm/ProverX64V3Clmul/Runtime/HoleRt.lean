@@ -146,6 +146,8 @@ variable [Host] {rt : Runtime} {d0 : DataMem} {S : Nat}
 /-- **`malloc`'s contract with the hole owned.** -/
 theorem memmove_hole (h : MemmoveSpec rt S) : MemmoveSpec (holeRt rt d0) S := h.of_inv fun _ d hi ↦ let ⟨σ0, e, h1, _⟩ := hi; ⟨σ0, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
+theorem memcpy_hole (h : MemcpySpec rt S) : MemcpySpec (holeRt rt d0) S := h.of_inv fun _ d hi ↦ let ⟨σ0, e, h1, _⟩ := hi; ⟨σ0, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
+
 theorem memset_hole (h : MemsetSpec rt S) : MemsetSpec (holeRt rt d0) S := h.of_inv fun _ d hi ↦ let ⟨σ0, e, h1, _⟩ := hi; ⟨σ0, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
 
 theorem malloc_hole (h : MallocSpec rt S) : MallocSpec (holeRt rt d0) S := by

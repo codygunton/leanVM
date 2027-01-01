@@ -112,13 +112,13 @@ public section
 /-- `malloc` on the runtime with the open file. -/
 theorem malloc_with [Host] {rt : Runtime} {M : MountInfo rt} {S : Nat} (h : MallocKeepsSpec M S) (fd : BitVec 32)
     (bs : List UInt8) : MallocSpec (M.with fd bs) S := fun σ m ⟨h1, h2, h3⟩ ↦ by
-  refine (h σ fd bs m ⟨⟨h1.1, h1.2.1.1, h1.2.2⟩, h2, h3.df, h1.2.1.2⟩).mono fun st ⟨p1, p2, ⟨σ', ha, hr⟩, p3⟩ ↦
+  refine (h σ fd bs m ⟨⟨h1.1, h1.2.1.1, h1.2.2⟩, h2, h3, h1.2.1.2⟩).mono fun st ⟨p1, p2, ⟨σ', ha, hr⟩, p3⟩ ↦
     ⟨p1, p2, ⟨σ', ⟨⟨ha.1.1, ⟨ha.1.2.1, hr⟩, ha.1.2.2⟩, ha.2.1, ha.2.2⟩⟩, p3⟩
 
 /-- `realloc` on the runtime with the open file. -/
 theorem realloc_with [Host] {rt : Runtime} {M : MountInfo rt} {S : Nat} (h : ReallocKeepsSpec M S) (fd : BitVec 32)
     (bs : List UInt8) : ReallocSpec (M.with fd bs) S := fun σ n0 m ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ by
-  refine (h σ n0 fd bs m ⟨⟨h1.1, h1.2.1.1, h1.2.2⟩, h2, h3, h4, h5, h6, h7.df, h1.2.1.2⟩).mono
+  refine (h σ n0 fd bs m ⟨⟨h1.1, h1.2.1.1, h1.2.2⟩, h2, h3, h4, h5, h6, h7, h1.2.1.2⟩).mono
     fun st ⟨p1, p2, ⟨σ', hc, hh, hr⟩, p3⟩ ↦ ⟨p1, p2, ⟨σ', ?_, hh⟩, p3⟩
   rcases hc with ⟨h0, hp, hl⟩ | ⟨h0, hp, hc⟩
   · exact .inl ⟨h0, ⟨hp.1, ⟨hp.2.1, hr⟩, hp.2.2⟩, hl⟩
