@@ -11,15 +11,17 @@ import ProverAsm.Heavy
 `ProductsCall` and `TableCall` hold of the entry states of `BusEntry.lean`, one thread, three trees of depth 4 and six small tables. So the premises on the state of C8.04, C8.05, C8.09 and C8.10 do not contradict each
 other.
 
-**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. All its other parts hold of that
-state (`balance_call_of`). The columns of the smallest execution do not fit a state that the kernel can check. The states of two recorded runs at this call have the layout and the columns of their witnesses
-(`RealRun/Rows/C8State.lean`), which is a comparison by a program and no theorem.
+**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
+there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads and the bytecode (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
+the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
 -/
 
 namespace ProverAsm.Witness.BusRows
 
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
-open ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.Balance ProverAsm.Witness.BusEntry
+open ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.Balance ProverAsm.Witness.BusEntry ProverAsm.Witness.Commit
+
+attribute [local instance high] labelsE
 
 public section
 
@@ -33,9 +35,26 @@ theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000
 theorem table_call : TableCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aT sT :=
   ⟨table_pre, rfl, few_one, by decide⟩
 
+/-- No byte of the regions `rs`, above the pool's memory and the threads' words, is one of them. -/
+theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (0x6500 ≤ r.1.toNat ∨ (0x3900 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x4000))))
+    (ht : RegionsApart rs [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr (InRegions rs) dmE := fun q hq ↦ by
+  obtain ⟨-, -, -, hs, -, -⟩ := sharedApartE 0 sB rfl rs (ro := []) (by decide) h
+  refine ⟨fun hx ↦ (hs q hx).2.2.2 ?_, fun he ↦ ht q hq ⟨_, List.mem_cons_self, ?_⟩⟩
+  · obtain ⟨r, hr, hin⟩ := hq
+    exact ⟨r, List.mem_append_right _ hr, hin⟩
+  · rw [he]
+    simp [InRange]
+
+/-- **The last three clauses of `BalanceCall` hold** of the entry state of `prove_balance`. -/
+theorem balance_off : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aB.inputs sB.dmem ∧
+    ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) sB.dmem ∧
+    BitVec.ofNat 64 (stackArg sB 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg sB 4)).toNat % 8 = 0 :=
+  ⟨threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), by rw [stackArg4]; decide⟩
+
 end
 
 #guard_axioms products_call
 #guard_axioms table_call
+#guard_axioms balance_off
 
 end ProverAsm.Witness.BusRows
