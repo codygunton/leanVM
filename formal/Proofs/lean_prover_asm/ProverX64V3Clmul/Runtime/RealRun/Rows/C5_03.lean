@@ -97,7 +97,8 @@ def rowC5_03 : Row :=
       claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
       regionsK s_f "pre.AbsorbPre.Regions" c503S (fun _ s ↦
         let v := bviewAt (·.reg .rdi) s
-        (s.reg .rdx, 8 * (ksOf s (s.reg .rdx) (s.reg .rcx).toNat).length) :: builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st),
+        (s.reg .rdx, 8 * (ksOf s (s.reg .rdx) (s.reg .rcx).toNat).length) :: builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st
+          ++ tableRegions absorbTables ++ [claimOnceSlot]),
       onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 c503S,
       errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },

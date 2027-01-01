@@ -105,11 +105,11 @@ def linHoleK (name : String) : Premise :=
       if held.isEmpty then (.notReached ids, "")
       else (.holds, s!"s: prove_execution's state after the head; holds at {held}; the other of {ids} is not reached") }
 
-/-- A premise on the job's environment `e` and the state `s` after the head: the theorem of the dispatch gives it from the entry of C2.06:run (`head_facts`, and the proof of `run_dispatch` for `data`, `slots`, `toNat` and the column's looseness), with
-`e := env3 (rspOf m0) inp col pad nInputs nLog padLen` read from the build's frame and registers (`At3.*`). The entry's premises are those of C2.06:run but its two contracts. It never counts as `holds`: the steps of the head are the theorem's. -/
-def linByHead (key : String) : Premise :=
-  .byTheorem key "ProverAsm.Layout.X64.Build.D3.head_facts" "the head's steps (1856 to 1892 or 2003) are the theorem's, not the record's"
-    (c206Run.premises.filter fun p ↦ not (["DrainSpecMachine", "LoneLib"].contains p.name))
+/-- A premise on the job's environment `e` and the state `s` after the head: the theorem `at3_head` gives `HeadEnd` and `RunOk` (with `e := env3 (rspOf m0) inp col pad nInputs nLog padLen`, read from the build's frame and registers: `At3.*`) from the entry of C2.06:run.
+`only`: the entry's premises that the key needs (`toNat`: `HeadEnd.rbx` and `At3.rbx`; `forall`: `At3.colB`); none: all but the two contracts. It never counts as `holds`: the steps of the head are the theorem's. -/
+def linByHead (key : String) (only : List String := []) : Premise :=
+  .byTheorem key "ProverAsm.Layout.X64.Build.D3.at3_head" "the head's steps (1856 to 1892 or 2003) are the theorem's, not the record's"
+    (c206Run.premises.filter fun p ↦ if only.isEmpty then not (["DrainSpecMachine", "LoneLib"].contains p.name) else only.contains p.name)
 
 def rowC2_06_linearRunJob : Row where
   id := "C2.06:linearRunJob"
@@ -145,9 +145,10 @@ def rowC2_06_linearRunJob : Row where
       -- `slots` [plain]: e.slots = 50
       linByHead "slots",
       -- `toNat` [plain]: (reg s rbx).toNat = e.nBlocks
-      linByHead "toNat",
+      linByHead "toNat" ["At3.rbx"],
       -- `forall` [plain]: ∀ (q : BitVec 64), InRange e.col (8 * (e.slots * e.n)) q → LooseF σ0 T sc fr m0 q
-      linByHead "forall",
+      linByHead "forall" ["At3.colB"],
+      .notChecked "+ RunOk, data, slots, toNat, forall: rt.Inv" "free: rt.Inv, a free predicate (BuildPreAt and At3 take it)",
       -- `le` [plain]: rt.budget ≤ S''
       atStop linBuild "le" (fun _ ↦ decide (2048 ≤ runStack)) (fun _ ↦ "") s!"rt.budget = 2048, S'' = {runStack}",
       -- `DrainSpecMachine` [contract]: DrainSpecMachine rt Sd cell sc.off
