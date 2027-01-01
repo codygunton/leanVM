@@ -317,7 +317,7 @@ theorem step88 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
           trivial⟩
   have hne : g 41 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 41) hc.1).mp h)
   obtain ⟨h1, h2, h3⟩ := H.box _ fun _ _ ↦ rfl
-  refine H.move ?_ fun _ _ ↦ ⟨h1 hne, h3⟩
+  refine H.move ?_ fun _ _ ↦ ⟨h1.2 hne, h3⟩
   show ([(g 42, 48)] ++ [(g 41, 96)]).Perm (mal (g 41) 96 ++ [] ++ [(g 40, 48)])
   rw [mal_ne hne, h2]
   exact .swap _ _ _
