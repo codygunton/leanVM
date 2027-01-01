@@ -717,6 +717,74 @@ visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{kecc
 4. CLAIMS-ENDS.md part 4, items 1 to 4 (lane A): `EndsAt`/`EndedT` with `Stp ⊆ AtStop`; `site_hyp` with library calls, on `SeqOffLib.Claims`; `DrainEndsTo Stp`; `StartEnd.refused` as an end (`Spawn.StartRefused` in `Stp`; `RefusedOff` covers the pool side).
 5. After lane B's callrule-land on main: merge, then port to the full calling rule (`drafts/live/CALLRULE-PORT.md`, gate `pfv-callrule`).
 
+## Step 2, twentieth part (worker `ThreadPool19`, branch `a-threads3`; the Threads modules built, not `all`)
+
+**Done:**
+- **`IdleView.cover`, thread 0's rseq area** (`52ac331a7c`, `Pool/NextOpen.lean`). `cover` now leaves out `Rseq (L.tp 0)`, as `Mine` does. A new field `rseq` says the area is the runtime's or unmapped at `o` (LibraryView: the thread model's `LibCalls.own` holds every rseq area). `keep`, `gen` and `entry` have no such gap: no site keeps an rseq byte, and both words lie in the `Pool`.
+- **The stop set of `drain`'s end** (`e3764dd0f6`). This follows the plan owner's ruling on CLAIMS-ENDS item 3: no `DrainEndsTo`, so `DrainEnds` keeps its fixed set.
+  - `EndsAt`, `EndedT` and `Ended` take a stop set `Stp`.
+  - `Stp` reads the place and the registers only (`DrainWalk.NoMem`).
+  - A claim's sequential stop set is weakened to `Stp` before the lift (`hst : ∀ s, stop s → Stp s`, with `hNM`). `stp_of_at` carries a claim's stop over to the thread's own state.
+  - `SafeAt`, `SafeFoot`, `SafeRd`, the `site_*`/`repl_*` theorems, `entry_rd`, `site_dispatch` and `InD` all take `Stp`.
+  - `noMem_atStop`, `noMem_abortStop`, `abortStop_atStop`: a site weakened to `AbortStop` meets the pool's invariant, which runs up to the first stop entry.
+  - The pool's worker positions (`WPos`, `JPos`, `WorkerHyp`, `WLater`, the replicate window) keep `AtStop`.
+  - **Cannot be weakened to `AbortStop`: `step_sums::<1>`** (`Site/StepSums.lean`). Its claims stop at `AtStop` (`fold_group` panics, `claimRun1`), so it stays at `Stp := AtStop`.
+- **A start that does not reach its loop ends the dispatch** (`c6382a86b5`, `Pool/Off.lean`: `startEnd_ends`, `noMem_startRefused`). Item 4 of the same part.
+- **Merge of fork main `ec4af1d7d1`** (callrule-land, `6c1dcf93c8`).
+  - This branch's `SeqOffLib.Claims` is kept, and main's `MemCalls rt.loose` is taken.
+  - `SeqOffLib.Claims` walks `RunStepOff` at `rt.loose`, as main's `ClaimRunIn` walks `RunStepIn`.
+  - The gate asks one line, `entry …Pool.SeqOffLib.Open syscall`, now in `pfv-callrule.tsv`.
+- **`Bo i := PoolBo`, and `StartOff` at 0** (next commit). `offHyp_poolBo` is `offHyp_of` at `PoolBo`. The parking path's accesses lie in it at every generation, because `ParkBo` does not read `w64`. `startOff_zero` gives `StartOff` at 0 from `StartSafe`'s conclusion from 0, and `startOff_end0` gives it from a `StartEndAt` at 0.
+
+**Left:**
+1. **`OffHyp.start` from `WorkerAt`**: three pieces are still needed.
+   - `StartSafe`'s conclusion at 0 for every `M`. `StartSafe` asks `KeepOn … 0 0 M` and `CountOn` of the others, that is, the pool's rely up to `M`.
+   - On the parking path, `¬ Back … 0`. `PT.back195` cannot hold at `PPos … 0 0` (it needs a load before moment 0). `PT.back66` can: a worker at 66 at moment 0 belongs in `WorkerLoopAt`, so the row's `WorkerParkAt` should exclude it. `PPos.seg` at a place of the way back is not checked.
+   - `ParkPool` from the layout.
+2. **`site_hyp` for claims with allocator calls** (`LocalJob`, `SinkParts`). Today's `site_hyp` is already on `SeqOffLib.Claims` with `MemCalls`, but its read set `R` is constant. `LocalJob`'s claims call `calloc`, `free` and `realloc` (`RtCallIn`, `FreeIn`, `ReallocIn`) under a ghost state. That needs lifting each allocator call to a `StepAt` of the thread model (from `AllocCalls`), as `stepAt_mem` does for the memory calls. Not started.
+3. `IdleView`'s fields, **FixesOff**, and item 5 (the cause in the run's history) as before.
+
+## Step 2, twenty-first part (worker `ThreadPool20`, branch `a-threads3`; the Threads modules built, not `all`)
+
+**Done:**
+- **Trusted, reviewed (24th read), for the plan owner: a thread's thread-local key refused ends the process** (`7e7b931a6f`, `Design/X64.lean`).
+  - `DrainEnds`' ends of the process are `AbortStop st ∨ Spawn.StartRefused st`; `PanicStop` is `AtStop ∧ ¬` that set. Any other `abort_internal` stays a panic stop.
+  - `Spawn.StartRefused` (`key::unix::fail`, or `Stderr::write_fmt` with one of the two key messages in RSI) is reached by any thread's first use of a thread-local with a destructor, a worker's start and thread 0's NTT scratch among them, not only by a worker's start. It reads the place and RSI only.
+  - `ProcAbort lib` (ATEXIT-END) is not on this branch: when it lands, `AbortStop` in that set becomes `ProcAbort lib`.
+- **Trusted, the plan owner's ruling S1 (a): the keep window ends at the first stop** (next commit; `Design/Run.lean`'s `Ends`, docstrings of `DrainEnds`/`PanicStop`, `LIMITATIONS.md`).
+  - `Keep r n k` is asked only while no thread stands at a stop (`Abort ∨ Panic`, the safety clause's set) at any `j` with `n ≤ j < k`: the stop state itself included, as in `ReachPre`. Reason: after a refused key the thread prints (`write_fmt` writes `STDERR`'s lock words in `.bss`) before it aborts, so no clause can protect thread 0's bytes after a stop. One rule, no list of printing paths.
+  - **Consequence, carried:** `repl_next_opening_or` (`Pool/NextOpen.lean`): `DispatchAt` at thread 0's real state, **or** `StopBefore r n k` (some thread stands at a stop at `j`, `n ≤ j < k`). `between_jobs`' matching "or" is BetweenExample's (`Between*`).
+  - **End-theorem obligations carry the same "or"**: every obligation after a dispatch's end (thread 0 at the next opening, `IdleView`'s fields, the next `ReplOpen`, `KeepMine`'s uses) is to hold **or** a thread stands at a stop since the end. No run with a late stop, a late refused key among them, is lost silently: it ends in the stop.
+- **`OffHyp.start` pieces** (Pool line, next commit):
+  - `ppos_not_back0` (`Pool/Off.lean`): on the parking path at moment 0 (`PPos … 0 0`), not at 66 ⇒ `¬ Back … 0`. 195 as a place of the path needs a generation read before 0; a segment (`PPos.seg`, `NB`) or another place is at no place of the way back (`ppos_back`: checked). `offHyp_of`/`offHyp_poolBo` now take "not at 66 at moment 0" in place of `¬ Back … 0`. The row draft's `WorkerParkAt` leaves 66 out (a `WorkerLoopAt` place).
+  - `startOff_of_safe` (`Pool/Off.lean`): `StartOff … 0` from `Start.StartSafe` at `n := 0`, for every `M`, given the worker in its start at 0 (`StartMid`, `o 0 ≤ x0`) and the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`).
+  - `ParkRun`, `ParkLay`, `ParkRun.pool` (`Pool/OffPool.lean`): `ParkPool` is `ParkRun` (library, run, mapping) and its layout, which `ParkLay` gives from the stack's region `s` (at `L`: `s := L.stack i`, `cur := L.record i`, `wp := L.wp`, `tb := (L.tls i).1`, `off := L.errnoOff`): each access off the stack and the pool (`AccIn` ⇒ `AccLay`), the stack at a parking inside `s` (`StackIn`) and `s` apart from the pool (⇒ `stkLay`).
+
+**Left:**
+1. **`StartSafe` asks a fair run** (`r.Fair`), so `startOff_of_safe` gives `StartOff` on fair runs only, while `OffHyp` serves `DrainEnds`' safety clause (every reachable state) and `Atomic`/`LibOff` (every run). Either `StartSafe` drops `r.Fair` (its proof is a safety proof; Start line's call) or a lemma extends each finite prefix to a fair run.
+2. The others' `KeepOn … 0 0 M` and `CountOn … 0 M` for the start from the pool's rely: no rely of the whole pool says yet that the other threads keep a starting worker's `StartKept` bytes; today `worker_keepOn` is per site (`hoth`). Inside the pool's induction the rely is known only up to `M`, so `OffHyp.start` may have to take `StartOff` conditional on the rely up to `M`.
+3. `ParkLay` and `ParkRun` at `L` from the pool's setup (the layout and the run's mappings).
+
+**COUNT for item 2 of the twentieth part** (`site_hyp` with allocator calls; after the pool row): the jobs whose claims call
+the allocator (`malloc`/`calloc`/`posix_memalign`/`realloc`/`free`: `RtCallIn`, `FreeIn`, `ReallocIn`, `AllocGo`), by
+the job's kind, with their sites (fork main `6c1dcf93c8`, `git grep`; paths below `Proofs/lean_prover_asm/`). 14 sites:
+- **`ClaimRunAlloc`** (a `LocalJob`, no slot; `ProverAsm/Runtime/ClaimAlloc.lean`):
+  1. D3 of the build, `witness::run`'s column (`ProverAsm/Layout/X64/Build/D3/Site.lean`; claims `ProverAsm/Witness/X64/Tramp/Run/Job.lean`: `run_claim`, `run_dispatch`);
+  2. `from_committed`'s trampoline (`ProverAsm/Witness/X64/Tramp/Fc/Job.lean`: `fc_claim`; the lone path `Witness/X64/FromCommitted/Lone.lean`);
+  3. the lone dispatch (`ProverAsm/Layout/X64/Build/Disp/Lone.lean`, `ProverAsm/Runtime/X64/LoneAlloc.lean`).
+- **`ClaimRunSlots`** (a `SlotJob`):
+  4. `execute_once`'s `Plan::new` (`ProverX64V3Clmul/Execute/ExecOnce/PlanJob/SiteJob.lean`; `malloc` in `fallible_with_capacity`, `Execute/CapFn`; `free` in `reserve_rehash`, `Execute/ExecOnce/StrRehash`);
+  5. `step_sums`' folds (`ProverX64V3Clmul/KeccakGkr/OpenFolds/Dispatch.lean`; two blocks per group, `BitFold::new`'s two `malloc`s, `BitFold/Claim.lean`);
+  6. `slot_slices` (`ProverX64V3Clmul/KeccakGkr/SlotSlices/Dispatch.lean`).
+- **`SinkParts`** (the sink's `calloc`, `ProverAsm/Contract/Commit/Sink*.lean`):
+  7. `DeepPass::in_place` on the pool (`ProverX64V3Clmul/Ntt/Deep/IpSite.lean`, `IpPool`, `IpSeg3`);
+  8. `hand_over` (`ProverX64V3Clmul/Ntt/HandOver/Pool.lean`; `transform`'s pool path `Ntt/Transform/HaPool.lean`);
+  9. `transform`'s inline deep pass (`ProverX64V3Clmul/Ntt/Transform/DiSite.lean`, one worker);
+  10. Merkle `absorb`'s closure (`ProverAsm/Commit/X64/Absorb/ClosureSplit.lean`).
+- **`OnceJob`**: 11. `g_powers` (C12.12, `ProverX64V3Clmul/Shim/C12/PowersSafeStatement.lean`, `ProverAsm/Runtime/ClaimOnce.lean`).
+- **`posix_memalign` in `finish_grow`, own kits**: 12. transpose (`ProverX64V3Clmul/Ntt/Transpose/Job.lean`, `JobEnd.lean`); 13. gathered and rebuild (`Ntt/GatheredRun/Seg0-3.lean`, `Ntt/Rebuild/Job.lean`); 14. the built rows (`Ntt/BuiltRows/Job.lean`).
+- Also allocating inside claims, through the above: `segments::run`'s per-segment walks (`ProverX64V3Clmul/Execute/SegWalk/*/Lift.lean`, 14 files, `AllocKit`).
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
