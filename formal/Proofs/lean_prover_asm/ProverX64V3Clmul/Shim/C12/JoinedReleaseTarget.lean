@@ -16,7 +16,7 @@ open ProverAsm.Statement.Commit.X64
 /-- C12.13 · The wait of a published dispatch, and the release of its locks.
 
 **The premise `¬ DispatchStatics c.X.cell c.X.it`.** The end, the pool ready again, needs the dispatch's fixed bytes as they were before, but the release clears the per-thread flag `IN_TASK`. So `IN_TASK` must be off the
-statics `TOPOLOGY`, `POOL` and `WORKER_ID`, which must not change. The linked file has to give this. -/
+statics `TOPOLOGY`, `POOL` and `WORKER_ID`, which must not change. `ImageLink.inTask_statics` gives it at the thread's own addresses: from the linked file, and from a thread's block that is apart from the file's objects. -/
 def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)

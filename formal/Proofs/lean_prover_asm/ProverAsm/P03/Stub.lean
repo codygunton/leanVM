@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.P03.Text
 import ProverAsm.Runtime.LibcWitness.Bcmp
+import ProverAsm.Runtime.AtomicLoad
 import Elf.X64.Sym.Bytes
 import Elf.X64.Sym.Lemmas
 import all Kraken.X64.Semantics
@@ -63,5 +64,46 @@ public theorem pltJmp_of_placed [Host] {k : Nat} (h : Placed stubCode k) : PltJm
   rw [BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq, Int64.ofBitVec_toBitVec]
 
 #guard_axioms pltJmp_of_placed
+
+/-- **The stub is one instruction step.** The directive of `__tls_get_addr@PLT` is `jmpq *slot(%rip)`: from a state at the stub's address, whose GOT slot `__tls_get_addr@GOTPCREL` holds
+the word `v`, one machine step reads only the 8 bytes of the slot (`Rd`), writes nothing (`Wr` is empty), changes nothing in the state, and the next pc is `v`. -/
+public theorem plt_step [Host] {k : Nat} (h : Placed stubCode k) {m : MachineData} {v : Nat}
+    (hw : ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v) :
+    step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
+      fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := by
+  have e : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf k := h.label (j := 0) (l := "__tls_get_addr@PLT") rfl
+  have hg : gotAddr "__tls_get_addr" = (Kraken.label! "__tls_get_addr@GOTPCREL").toBitVec := rfl
+  have hi := h.1
+  unfold stubCode at hi
+  have hl : Host.prog[k]? = some (.label "__tls_get_addr@PLT") := hi.getElem?_of (i := 0) rfl rfl
+  have e1 := ProverAsm.Runtime.addrOf_label hl
+  have hi1 := hi.cons.2
+  show step1Acc _ _ Host.exe ⟨m, Kraken.label! ("__tls_get_addr" ++ "@PLT")⟩ _
+  rw [e, ← e1]
+  apply ProverAsm.Runtime.step1Acc_of_interp hi1
+  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!]
+  unfold MachineData.load
+  have ha := rip_label (Host.addrOf (k + 1 + 1)) (Kraken.label! "__tls_get_addr@GOTPCREL")
+  have hl' := loadInt_of_wordAt hw
+  rw [hg] at hl' ⊢
+  simp only [Width.bytes, BitVec.zeroExtend] at ha hl' ⊢
+  rw [ha]
+  refine Kraken.Effects.AllAcc.read (fun j hj ↦ by
+    have : ∀ a b : BitVec 64, a + b - a = b := fun a b ↦ by bv_omega
+    simp only [InRange, this, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hj) ?_
+  rw [hl']
+  simp only [Kraken.Effects.AllAcc]
+  rw [BitVec.ofInt_natCast]
+
+/-- **`PltJmp` from the one step.** -/
+public theorem pltJmp_of_step [Host] {k : Nat} (h : Placed stubCode k) : PltJmp "__tls_get_addr" := by
+  intro m hw
+  have hw' : ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat := hw
+  exact .step _ _ (plt_step h hw').all fun st hst ↦ .done _ (by
+    rw [hst, BitVec.ofNat_toNat, BitVec.setWidth_eq, Int64.ofBitVec_toBitVec])
+
+#guard_axioms plt_step
+#guard_axioms pltJmp_of_step
 
 end ProverAsm.P03
