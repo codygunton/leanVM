@@ -219,7 +219,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 (the pool's words read only), `sCur` 25→27/240, `sInc` 28→31/282, `sOnce` 32→247/39/48, `sDec` 40→41/48, `sDrop`
 42→48, `sGot` 50→51; cuts `[11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]`, the frame 128 bytes.
 
-**Next:** the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
+**Next:** `ErrnoCalls` in `libCalls_all_exist` (an `ErrnoCall` branch in `sCall`, as `TlsCall`; it needs
+`__errno_location` apart from the other entries, e.g. in `startHeapAddrs`, which lane B's certificate then covers).
+Then the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
 (`Once`), 48, 49 (GOT, as `Drain/Walks.lean`'s labels) and the `__tls_get_addr` call (11, `TlsCalls`); the cold
 paths; then `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
 (`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`) are on main (8d7d7e23a5), merged here; the call_once shim (240702) and
