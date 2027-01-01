@@ -173,20 +173,38 @@ theorem limb_addr (m0 : MachineData) {o : Nat} (ho : 1352 ≤ o) (t : Nat) :
   show off (rspOf m0) (o - 8) + _ = off (rspOf m0) 1344 + _
   rw [off_add, off_add, show o - 8 + t = 1344 + (o - 1352 + t) by omega]
 
-/-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
-bytes of stack) returns at `cM` with `PM`, or the run stops. -/
-theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
-    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpecIn Stp rt rt' Sr cell (sc.tbs 0) sc.off T stack.length
-      (proveOodLoc.logN m0))
-    {g : Nat → BitVec 64} {st st1 : MachineState}
+/-- **The entry of `mle_eval_par`**, from `wS`'s leaf at the call: the state there has the callee's precondition `MleEvalParPre`, for the
+stack and the challenges. The other facts are those of the state `d` at `cS` that the call needs too: the runtime at `σ`, the `ProverState` with the
+openings' pointer `p`, and the challenges' block of `cap` scalars at `ptr`, new since the start. -/
+theorem me_entry (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st (rl0 σ0 T sc))
-    (hm : Match (cS.envAt k g st.data) wS.S0 st1.data)
-    (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
-        st2 (rl0 σ0 T sc) ∨ Stp st2) st1 := by
+    (hm : Match (cS.envAt k g st.data) wS.S0 st1.data) : ∃ σ p cap ptr,
+      -- the registers
+      rspOf st1.data = Fragment.fragBase m0 ∧ reg st1.data .rdi = frameAt m0 1344 ∧
+      reg st1.data .rsi = proveOodLoc.stack m0 ∧ reg st1.data .rcx = BitVec.ofNat 64 ptr ∧
+      -- what the walk writes, and the memory since the start
+      (∀ a, InLim (cS.envAt k g st.data) limS a →
+        InRange (Fragment.fragBase m0) 8 a ∨ InRange (frameAt m0 480) 40 a) ∧
+      (∀ r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel),
+        ∀ q, InRange r.1 r.2 q → ¬ InLim (cS.envAt k g st.data) limS q) ∧
+      KeptRel (rl0 σ0 T sc) m0.dmem st1.data.dmem ∧
+      (∀ q, (m0.dmem.get? q).isSome → ¬ DispatchMem S σ0 pool wp T sc m0 q → ¬ SlotW m0 q →
+        st1.data.dmem.get? q = m0.dmem.get? q) ∧
+      -- the runtime
+      Fragment.RtF rt σ0 T sc m0 σ st1.data ∧ DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 st1.data ∧
+      -- the `ProverState`, the proof's block and the hole at `cS`
+      ProverStateAt σ st.data.dmem (proveOodLoc.ps m0) (zOf sponge m0).2 proof [] (heap0 buf cap0 p) ∧
+      (∀ q, InRange buf cap0 q → st.data.dmem.get? q = m0.dmem.get? q) ∧ HoleKept m0 st.data ∧
+      -- the challenges' `Vec`
+      ProverAsm.Statement.VecEAt (fun _ ↦ True) st.data.dmem (frameAt m0 320) (zOf sponge m0).1 ∧
+      WordAt st.data.dmem (frameAt m0 320) 8 cap ∧ WordAt st.data.dmem (frameAt m0 320 + 8#64) 8 ptr ∧
+      (zOf sponge m0).1.length ≤ cap ∧ σ.live = (BitVec.ofNat 64 ptr, 24 * cap) :: σ0.live ∧
+      (∀ i < 24 * cap, σ0.own (BitVec.ofNat 64 ptr + BitVec.ofNat 64 i) ∨
+        Unm m0 (BitVec.ofNat 64 ptr + BitVec.ofNat 64 i)) ∧
+      (∀ q, InRange (BitVec.ofNat 64 ptr) (24 * cap) q → (m0.dmem.get? q).isSome → ¬ σ0.own q → False) ∧
+      MleEvalParPre rt Sr σ T pool wp cell sc stack (zOf sponge m0).1 st1.data := by
   obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK, hhole0⟩ := hA.p
   have hreg := ood_regs h
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
@@ -360,8 +378,49 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
       rw [hz24] at hi
       exact hheapF _ (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)) (frame_facts h hS8 hfr).1
         (frame_facts h hS8 hfr).2.1
-  have hpre := mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
-    hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1
+  exact ⟨σ, p, cap, ptr, hrsp, hrdi, hrsi, hrcx, hlimS, hwalkA, hk1, hsame1, hrt1, hD1, hps0, hbufK, hhole0, hvec0, hzc0, hzp0,
+    hleZ, hlive, hzb, hheapF,
+    mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
+      hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1⟩
+
+/-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
+bytes of stack) returns at `cM` with `PM`, or the run stops. -/
+theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpecIn Stp rt rt' Sr cell (sc.tbs 0) sc.off T stack.length
+      (proveOodLoc.logN m0))
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
+      (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st (rl0 σ0 T sc))
+    (hm : Match (cS.envAt k g st.data) wS.S0 st1.data)
+    (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
+      (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
+        st2 (rl0 σ0 T sc) ∨ Stp st2) st1 := by
+  obtain ⟨σ, p, cap, ptr, hrsp, hrdi, -, -, hlimS, hwalkA, hk1, hsame1, hrt1, hD1, hps0, hbufK, hhole0, hvec0, hzc0, hzp0,
+    hleZ, hlive, hzb, hheapF, hpre⟩ :=
+    me_entry h hS8 hSr hA hm
+  have hreg := ood_regs h
+  obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
+    hslen, -, -, hL1, hL63, -, -, -, hapF, hsp, -, -⟩ := id h
+  have hc63' : cap0 < 2 ^ 63 :=
+    (Bus.X64.wordAt_of_usizeAt hcapP).2.symm.trans (Bus.X64.wordAt_of_usizeAt hcap0).2 ▸ hc63
+  have hstk : StackOk m0 S := hRt.1
+  have hnwF : NoWrap (rspOf m0) 2888 := hF.2.1
+  have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
+    unfold NoWrap; rw [Fragment.sub_toNat hstk.1]; have := hstk.1; have := hstk.2.1; have := (rspOf m0).isLt; omega
+  have hfa : ∀ o, o < 2888 → (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho =>
+    toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
+  have h0 : (cS.envAt k g st.data).regions[0]? = some (Fragment.fragBase m0, 2896) :=
+    Fragment.region0 hA (size := 2888) rfl st.data
+  have hb0 : (cS.envAt k g st.data).base 0 = Fragment.fragBase m0 := Env.base_eq h0
+  obtain ⟨hok, -, hwr⟩ := wS_ok
+  have hs1 := hm.sameOutside_within hA.wf hwr
+  have hinF : ∀ a, InLim (cS.envAt k g st.data) limS a → Fragment.InFrag m0 2888 a := fun a ha =>
+    Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
+  have hzl : (zOf sponge m0).1.length = proveOodLoc.logN m0 := sampledN_length _ _
+  have hz24 : ((zOf sponge m0).1.flatMap E.toBytes).length = 24 * (zOf sponge m0).1.length := es_length _
+  have hzL : (BitVec.ofNat 64 ptr, 24 * cap) ∈ σ.live := by rw [hlive]; exact List.mem_cons_self
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1, -⟩ := id hpre
   have hscm := scratch_mo h
   replace h := oodPre_weak hw h
