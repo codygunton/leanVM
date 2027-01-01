@@ -385,9 +385,9 @@ theorem me_entry (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
       hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1⟩
 
-/-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
-bytes of stack) returns at `cM` with `PM`, or the run stops. -/
-theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+/-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call the state has the contract's precondition, and under the contract (with `Sr + 8 ≤ S`
+bytes of stack) the run returns at `cM` with `PM` and the contract's postcondition, or it stops. -/
+theorem me_call_post {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpecIn Stp rt rt' Sr cell (sc.tbs 0) sc.off T stack.length
       (proveOodLoc.logN m0))
@@ -396,9 +396,11 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st (rl0 σ0 T sc))
     (hm : Match (cS.envAt k g st.data) wS.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
-        st2 (rl0 σ0 T sc) ∨ Stp st2) st1 := by
+    ∃ σ, MleEvalParPre rt Sr σ T pool wp cell sc stack (zOf sponge m0).1 st1.data ∧
+      Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
+        (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
+          st2 (rl0 σ0 T sc) ∧
+        RetOf (MleEvalParPost rt' Sr σ T pool wp cell sc stack (zOf sponge m0).1) st1.data st2 ∨ Stp st2) st1 := by
   obtain ⟨σ, p, cap, ptr, hrsp, hrdi, -, -, hlimS, hwalkA, hk1, hsame1, hrt1, hD1, hps0, hbufK, hhole0, hvec0, hzc0, hzp0,
     hleZ, hlive, hzb, hheapF, hpre⟩ :=
     me_entry h hS8 hSr hA hm
@@ -428,9 +430,22 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
   replace h := oodPre_weak hw h
   replace hrt1 := rtF_weak hw hrt1
   replace hD1 := dispatchRt_weak hw hD1
-  refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
+  refine ⟨σ, hpre, ?_⟩
+  have hrspM : ∀ {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64} {s : MachineState},
+      At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM P g' s (rl0 σ0 T sc) → rspOf s.data = rspOf st1.data + 8#64 :=
+    fun {P g' s} hM => by
+      rw [hrsp]
+      refine (hM.m.regs .rsp (.ptr 0 8) rfl).trans ?_
+      show (cM.envAt k g' s.data).base 0 + BitVec.ofInt 64 8 = _
+      rw [Env.base_eq (Fragment.region0 hM (size := 2888) rfl s.data)]
+      rfl
+  refine (At2.callS (P' := fun g d => PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 g d ∧
+      MleEvalParPost rt' Sr σ T pool wp cell sc stack (zOf sponge m0).1 st1.data d) (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
-    hA hm ⟨hpc, hret⟩ (hmle σ pool wp sc stack (zOf sponge m0).1 rfl rfl rfl hzl) hpre rfl hok fun st2 hq => ?_
+    hA hm ⟨hpc, hret⟩ (hmle σ pool wp sc stack (zOf sponge m0).1 rfl rfl rfl hzl) hpre rfl hok fun st2 hq => ?_).mono
+      fun s hs => hs.imp_left fun hM => ⟨⟨hM.pc, hM.fixed, hM.wf, hM.m, hM.kept, hM.frame, hM.outer, hM.born, hM.p.1⟩,
+        hM.pc.trans hret.symm, hrspM hM, hM.p.2⟩
+  have hq0 := hq
   obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, hhole⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
@@ -603,7 +618,7 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
     fun q hq => by simp [cM] at hq, fun a ha => .inl (covered_all (gC_gok [] [] resV _ st2.data)
       (by decide +kernel : (cS.dirty ++ limS ++ [(0, 1352, 1376)]).all (covered [] (exOf [] resV) cS cM) = true)
       (ha.resolve_right fun h => h)),
-    ⟨σ', lines', p, cap, ptr, ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
+    ⟨⟨σ', lines', p, cap, ptr, ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
         fun b hb hn => hD2.2.1 b (hrt1.2.2.2.2 b hb hn) hn List.not_mem_nil⟩,
       hD1.trans_live hD2 (hk1.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hn _ => hD2.2.1 b
         (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
@@ -617,7 +632,7 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
         have hb := hscm q (blocks_regions ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hl⟩)
         hheapF q hq hb.1 hb.2,
       (hole_walk hhole0 hA.wf rfl hm).trans hhole⟩,
-    fun t ht => ⟨?_, ?_, ?_⟩, hdf2⟩
+    fun t ht => ⟨?_, ?_, ?_⟩, hdf2⟩, hq0⟩
   · -- the call's footprint: its result, `IN_TASK` (clear again) and what code that dispatches may write
     by_cases hia : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 a
     · obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg _ hitM).1.1 hia
@@ -691,6 +706,22 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
       word st2.data.dmem ((cS.envAt k g st.data).base 0 + BitVec.ofNat 64 1368) from rfl, hb0]
     have := hval' 1368 (by decide) (by decide) t ht
     rwa [show 1368 - 1352 + t = 16 + t by omega] at this
+
+/-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
+bytes of stack) returns at `cM` with `PM`, or the run stops. -/
+theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpecIn Stp rt rt' Sr cell (sc.tbs 0) sc.off T stack.length
+      (proveOodLoc.logN m0))
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
+      (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st (rl0 σ0 T sc))
+    (hm : Match (cS.envAt k g st.data) wS.S0 st1.data)
+    (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
+      (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
+        st2 (rl0 σ0 T sc) ∨ Stp st2) st1 :=
+  (me_call_post hw h hS8 hSr hmle hA hm hpc hret).elim fun _ h => h.2.mono fun _ hs => hs.imp_left And.left
 
 end
 

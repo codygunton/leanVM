@@ -145,6 +145,13 @@ theorem splitGroups_step {l : List Nat} (hl : l ≠ []) :
 theorem splitGroups_nil (n : Nat) : splitGroups n [] = [] := by
   cases n <;> rfl
 
+theorem splitGroups_length_le : ∀ (fuel : Nat) (l : List Nat), (splitGroups fuel l).length ≤ fuel
+  | 0, _ => by simp [splitGroups]
+  | fuel + 1, [] => by simp [splitGroups]
+  | fuel + 1, a :: l => by
+    simp only [splitGroups, List.length_cons]
+    exact Nat.succ_le_succ (splitGroups_length_le fuel _)
+
 /-- **The code's size**: `2^63 >>> clz n`, capped at `8` (`lzcnt`, `shrx`, `cmp $8`), is
 `grpSize n`. -/
 theorem shr_clz_eq {x : BitVec 64} (hx : x ≠ 0) :

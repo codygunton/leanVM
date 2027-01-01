@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Walks
+public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Bits
 public import ProverX64V3Clmul.BitFold.Claim
 public import ProverAsm.Model.KeccakGkr.Open.Model
 public import ProverAsm.Runtime.LibcWitness.Pool
@@ -9,6 +9,9 @@ import ProverAsm.Heavy
 
 /-!
 # `step_sums`' folds: a claim, its bytes and its frame
+
+`step_sums::<K>` is in the program for `K = 1` and `K = 2`, each with its own copy of the claim's code: `OpenStepSumsClosure0` (this folder) and
+`OpenStepSumsClosure02` (`OpenFolds2`). What does not depend on the copy is here and in `Row.lean`, `Blocks.lean`, `Claims.lean`, for any `K`.
 
 - `Lay`, `Lay.In`: the job's memory: the closure, the groups of slots, the weights and the output, `56` bytes a group.
 - `Ctx`, `Ctx.Ok`: one claim on the groups `start` to `stop`, and what its entry gives. `Ctx.w` is the claim as `SlotSlices`' windows (`Wins`) read
@@ -20,7 +23,6 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.KeccakGkr.OpenFolds
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure0
 open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 lim_at add_off apart_of_off)
 open ProverX64V3Clmul.BitFold (newStack)
 open LeanVM.Parameters (E)
@@ -30,9 +32,9 @@ open LeanVM.Parameters (E)
 /-- Byte `o` of an element's 24. -/
 def eB (a : E) (o : Nat) : UInt8 := a.toBytes.getD o 0
 
-/-- **The job's memory**: the closure's data word `e`, the closure (the output's word `bp`, and `f`: the groups' `Vec` and the weights' slice), the
-groups `gs` with their slots at `sps`, the weights `wt`, and the output `buf`. -/
-structure Lay where
+/-- **The job's memory**: the closure's data word `e`, the closure (the output's word `bp`, and `f`: the groups' `Vec` and the weights' `K` slices at `wa`),
+the groups `gs`, each with its window below `K` and its slots at `sps`, the weights `wt k` of window `k` at `wp k`, and the output `buf`. -/
+structure Lay (K : Nat) where
   e : BitVec 64
   clo : BitVec 64
   bp : BitVec 64
@@ -40,22 +42,26 @@ structure Lay where
   gv : BitVec 64
   gp : BitVec 64
   wa : BitVec 64
-  wp : BitVec 64
+  wp : Nat → BitVec 64
   buf : BitVec 64
   gs : List (Nat × List Nat)
   sps : List (BitVec 64)
-  wt : Array E
+  wt : Nat → Array E
 
 namespace Lay
-variable (y : Lay)
+variable {K : Nat} (y : Lay K)
 
 /-- The words: an object, an offset, the word's value. -/
 def ws : List (BitVec 64 × Nat × Nat) :=
   [(y.e, 0, y.clo.toNat), (y.clo, 0, y.bp.toNat), (y.clo, 8, y.f.toNat), (y.bp, 0, y.buf.toNat), (y.f, 0, y.gv.toNat), (y.f, 8, y.wa.toNat),
-    (y.gv, 8, y.gp.toNat), (y.gv, 16, y.gs.length), (y.wa, 0, y.wp.toNat), (y.wa, 8, y.wt.size)]
+    (y.gv, 8, y.gp.toNat), (y.gv, 16, y.gs.length)]
 
 /-- The objects of the words. -/
-def objs : List (BitVec 64 × Nat) := [(y.e, 8), (y.clo, 16), (y.bp, 8), (y.f, 16), (y.gv, 24), (y.wa, 16)]
+def objs : List (BitVec 64 × Nat) := [(y.e, 8), (y.clo, 16), (y.bp, 8), (y.f, 16), (y.gv, 24)]
+
+/-- Group `t`'s window, and where its slice is. -/
+def win (t : Nat) : Nat := (y.gs.getD t (0, [])).1
+def sa (t : Nat) : BitVec 64 := y.wa + BitVec.ofNat 64 (16 * y.win t)
 
 /-- Group `t`'s slots, and where they are. -/
 def sl (t : Nat) : List Nat := (y.gs.getD t (0, [])).2
@@ -69,43 +75,41 @@ def ent (t : Nat) : BitVec 64 := y.gp + BitVec.ofNat 64 (24 * t)
 def outA (t : Nat) : BitVec 64 := y.buf + BitVec.ofNat 64 (56 * t)
 
 /-- Group `t`'s row: the 64 weights of each of its slots. -/
-def row (t : Nat) : Array E := ProverAsm.Model.KeccakGkr.groupRow y.wt (y.sl t)
+def row (t : Nat) : Array E := ProverAsm.Model.KeccakGkr.groupRow (y.wt (y.win t)) (y.sl t)
 
 /-- Element `i` of the row, and its place among the weights. -/
-def el (t i : Nat) : E := y.wt.getD (64 * y.slot t (i / 64) + i % 64) 0
-def elA (t i : Nat) : BitVec 64 := y.wp + BitVec.ofNat 64 (24 * (64 * y.slot t (i / 64) + i % 64))
+def el (t i : Nat) : E := (y.wt (y.win t)).getD (64 * y.slot t (i / 64) + i % 64) 0
+def elA (t i : Nat) : BitVec 64 := y.wp (y.win t) + BitVec.ofNat 64 (24 * (64 * y.slot t (i / 64) + i % 64))
 
-/-- **The job's memory in `d`**, all of it among the bytes `R`. The groups are `step_groups`': the single window `0`, and 1, 2, 4 or 8 slots each,
-all of them among the weights. -/
+/-- **The job's memory in `d`**, all of it among the bytes `R`. The groups are `step_groups`': each of a window below `K`, and
+with 1, 2, 4 or 8 slots, all of them among the window's weights. -/
 structure In (R : BitVec 64 → Prop) (d : DataMem) : Prop where
   words : ∀ p ∈ y.ws, WordAt d (p.1 + BitVec.ofNat 64 p.2.1) 8 p.2.2
   obj : ∀ r ∈ y.objs, NoWrap r.1 r.2 ∧ ∀ i < r.2, R (r.1 + BitVec.ofNat 64 i)
   map : ∀ r ∈ y.objs, Mapped d r.1 r.2
-  ent : ∀ t < y.gs.length, WordAt d (y.ent t + BitVec.ofNat 64 0) 8 (y.gs.getD t (0, [])).1 ∧ WordAt d (y.ent t + BitVec.ofNat 64 8) 8 (y.sp t).toNat ∧
+  ent : ∀ t < y.gs.length, WordAt d (y.ent t + BitVec.ofNat 64 0) 8 (y.win t) ∧ WordAt d (y.ent t + BitVec.ofNat 64 8) 8 (y.sp t).toNat ∧
     WordAt d (y.ent t + BitVec.ofNat 64 16) 8 (y.sl t).length ∧ NoWrap (y.ent t) 24 ∧ ∀ i < 24, R (y.ent t + BitVec.ofNat 64 i)
   entMap : ∀ t < y.gs.length, Mapped d (y.ent t) 24
   count : ∀ t < y.gs.length, (y.sl t).length ∈ [1, 2, 4, 8]
-  one : ∀ t < y.gs.length, (y.gs.getD t (0, [])).1 = 0
+  win : ∀ t < y.gs.length, y.win t < K
+  slices : NoWrap y.wa (16 * K) ∧ ∀ k < K, (WordAt d (y.wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 0) 8 (y.wp k).toNat ∧
+    WordAt d (y.wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 8) 8 (y.wt k).size) ∧ ∀ i < 16, R (y.wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 i)
   slots : ∀ t < y.gs.length, NoWrap (y.sp t) (8 * (y.sl t).length) ∧ ∀ c < (y.sl t).length, WordAt d (y.sp t + BitVec.ofNat 64 (8 * c)) 8 (y.slot t c) ∧
     ∀ i < 8, R (y.sp t + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 i)
-  fit : ∀ t < y.gs.length, ∀ c < (y.sl t).length, 64 * y.slot t c + 64 ≤ y.wt.size
-  wt : NoWrap y.wp (24 * y.wt.size) ∧ ∀ i < y.wt.size, ∀ o < 24, d.get? (y.wp + BitVec.ofNat 64 (24 * i + o)) = some (eB (y.wt.getD i 0) o) ∧
-    R (y.wp + BitVec.ofNat 64 (24 * i + o))
+  fit : ∀ t < y.gs.length, ∀ c < (y.sl t).length, 64 * y.slot t c + 64 ≤ (y.wt (y.win t)).size
+  wt : ∀ k < K, NoWrap (y.wp k) (24 * (y.wt k).size) ∧ ∀ i < (y.wt k).size, ∀ o < 24, d.get? (y.wp k + BitVec.ofNat 64 (24 * i + o)) = some (eB ((y.wt k).getD i 0) o) ∧
+    R (y.wp k + BitVec.ofNat 64 (24 * i + o))
 
-theorem In.ne {y : Lay} {R : BitVec 64 → Prop} {d : DataMem} (h : y.In R d) {t : Nat} (ht : t < y.gs.length) : 0 < (y.sl t).length ∧ (y.sl t).length ≤ 8 := by
+theorem In.ne {y : Lay K} {R : BitVec 64 → Prop} {d : DataMem} (h : y.In R d) {t : Nat} (ht : t < y.gs.length) : 0 < (y.sl t).length ∧ (y.sl t).length ≤ 8 := by
   have := h.count t ht
   simp only [List.mem_cons, List.not_mem_nil, or_false] at this
   omega
 
 end Lay
 
-/-- **The calls whose failures are the claim's only stops**: the row's vector, its growth, and the two blocks of `BitFold::new`, placed at `kn`. -/
-def foldCalls [Host] (k kn : Nat) : List LibSite :=
-  .c "malloc" (Host.addrOf (k + 51)) VecExit :: .c "realloc" (Host.addrOf (k + 141)) VecExit :: BitFold.nullCalls kn
-
 /-- One claim of the job, entered at `m0`, on the groups `start` to `stop`. -/
-structure Ctx where
-  y : Lay
+structure Ctx (K : Nat) where
+  y : Lay K
   rt : Runtime
   S : Nat
   S' : Nat
@@ -118,7 +122,7 @@ structure Ctx where
   stp : MachineState → Prop
 
 namespace Ctx
-variable (x : Ctx)
+variable {K : Nat} (x : Ctx K)
 
 /-- The claim for `SlotSlices`' windows. -/
 def w : SlotSlices.Ctx := ⟨x.rt, x.S, x.S', x.m0, x.tb, 0, x.start, x.stop, 0, 0, x.R, x.W, 0, 0, 0, 0, 0, 0, 0, 0, 0, x.stp⟩
@@ -126,9 +130,10 @@ def w : SlotSlices.Ctx := ⟨x.rt, x.S, x.S', x.m0, x.tb, 0, x.start, x.stop, 0,
 /-- The frame's base: where a call from the body puts its return address. -/
 def B : BitVec 64 := rspOf x.m0 - BitVec.ofNat 64 208
 
-/-- The frame's words that the whole body keeps: the place of `handle_error`'s arguments, the closure, the claim's end, the saved registers. -/
+/-- The frame's words that the whole body keeps: the place of `handle_error`'s arguments, the closure, the claim's end, the saved registers.
+The two copies of the code have the closure and the claim's end at their own places. -/
 def base : List (Nat × BitVec 64) :=
-  [(16, x.B + BitVec.ofNat 64 32), (48, x.y.clo), (56, BitVec.ofNat 64 x.stop), (160, reg x.m0 .rbx), (168, reg x.m0 .r12), (176, reg x.m0 .r13),
+  [(16, x.B + BitVec.ofNat 64 32), (56 - 8 * K, x.y.clo), (64 - 8 * K, BitVec.ofNat 64 x.stop), (160, reg x.m0 .rbx), (168, reg x.m0 .r12), (176, reg x.m0 .r13),
     (184, reg x.m0 .r14), (192, reg x.m0 .r15), (200, reg x.m0 .rbp)]
 
 section
@@ -146,7 +151,7 @@ def Go [Host] (End : List (BitVec 64 × Nat) → MachineState → Prop) (n : Nat
 end Ctx
 
 /-- **What the claim's entry gives.** -/
-structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
+structure Ctx.Ok {K : Nat} [Kraken.Labels] (x : Ctx K) : Prop where
   stack : StackOk x.m0 x.S
   room : 216 + newStack x.S' ≤ x.S
   budget : x.rt.budget ≤ x.S'
@@ -166,14 +171,14 @@ structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
 
 /-- **The memory that the body keeps**: the claim's stack is data memory, the bytes that the claim only reads and the return address are as at the
 entry, and the frame has its words, `l` those that the place in the body adds. -/
-structure Fm [Kraken.Labels] (x : Ctx) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
+structure Fm {K : Nat} [Kraken.Labels] (x : Ctx K) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
   stk : ∀ q, scratchRet x.m0 x.S q → (d.get? q).isSome
   fix : ∀ q, x.Fix q → d.get? q = x.m0.dmem.get? q
   ret : ∀ i < 8, d.get? (x.B + BitVec.ofNat 64 (208 + i)) = x.m0.dmem.get? (x.B + BitVec.ofNat 64 (208 + i))
   words : ∀ p ∈ x.base ++ l, WordAt d (x.B + BitVec.ofNat 64 p.1) 8 p.2.toNat
 
 /-- The body at directive `i`. -/
-structure At [Host] (x : Ctx) (k i : Nat) (l : List (Nat × BitVec 64)) (st : MachineState) : Prop where
+structure At {K : Nat} [Host] (x : Ctx K) (k i : Nat) (l : List (Nat × BitVec 64)) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + i)
   rsp : rspOf st.data = x.B + 8#64
   df : st.data.df = false
@@ -188,7 +193,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable {K : Nat} [Kraken.Labels] {x : Ctx K}
 
 namespace Ctx.Ok
 variable (hx : x.Ok)
@@ -324,7 +329,29 @@ theorem Ctx.Ok.objR (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h :
   have hm : Mapped x.m0.dmem r.1 r.2 := hx.lay.map r hr
   refine hx.fixR h ?_ hm h1 fun i hi ↦ .inl (h2 i hi)
   simp only [Lay.objs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Nat.succ_pos _
+  rcases hr with rfl | rfl | rfl | rfl | rfl <;> exact Nat.succ_pos _
+
+/-- The slice of group `t`'s window, and its two words. -/
+theorem Ctx.Ok.saR (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h : Fm x l d) {bs : List (BitVec 64 × Nat)} {t : Nat} (ht : t < x.y.gs.length) :
+    RegOk x.w bs d (x.y.sa t, 16) ∧ WordAt d (x.y.sa t + BitVec.ofNat 64 0) 8 (x.y.wp (x.y.win t)).toNat ∧
+      WordAt d (x.y.sa t + BitVec.ofNat 64 8) 8 (x.y.wt (x.y.win t)).size := by
+  have hw := hx.lay.win t ht
+  obtain ⟨h1, h2⟩ := hx.lay.slices
+  obtain ⟨⟨h3, h4⟩, h5⟩ := h2 _ hw
+  have hf : ∀ i < 16, x.Fix (x.y.sa t + BitVec.ofNat 64 i) := fun i hi ↦ .inl (h5 i hi)
+  have hm : Mapped x.m0.dmem (x.y.sa t) 16 := fun i hi ↦ by
+    by_cases h8 : i < 8
+    · have := h3.1 i h8
+      rwa [add_off, Nat.zero_add] at this
+    · have := h4.1 (i - 8) (by omega)
+      rwa [add_off, show 8 + (i - 8) = i by omega] at this
+  refine ⟨hx.fixR h (by decide) hm ?_ hf, h3.of_agree fun i hi ↦ ?_, h4.of_agree fun i hi ↦ ?_⟩
+  · unfold NoWrap at *
+    unfold Lay.sa
+    rw [Sym.toNat_add_ofNat _ _ (by omega)]
+    omega
+  · rw [add_off]; exact h.fix _ (hf _ (by omega))
+  · rw [add_off]; exact h.fix _ (hf _ (by omega))
 
 /-- A word of the job. -/
 theorem Ctx.Ok.word (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h : Fm x l d) {a : BitVec 64} {o v n : Nat} (hp : (a, o, v) ∈ x.y.ws)
@@ -334,7 +361,7 @@ theorem Ctx.Ok.word (hx : x.Ok) {d : DataMem} {l : List (Nat × BitVec 64)} (h :
 end
 
 section
-variable [Host] {k : Nat} {x : Ctx} {bs : List (BitVec 64 × Nat)}
+variable {K : Nat} [Host] {k : Nat} {x : Ctx K} {bs : List (BitVec 64 × Nat)}
 
 /-- **The windows of a walk**: the frame, then regions that are only read or the claim's to write. -/
 theorem winsAt (hx : x.Ok) {d : DataMem} (h : Mapped d x.B 216) {rs : List (BitVec 64 × Nat)} {ro : List Nat} (hr : ∀ r ∈ rs, RegOk x.w bs d r)

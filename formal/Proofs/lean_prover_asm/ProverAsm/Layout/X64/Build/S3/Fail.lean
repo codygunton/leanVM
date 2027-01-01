@@ -34,7 +34,7 @@ structure Callees1856 [Host] (kr kf kb kl kn : Nat) : Prop where
 stack, the runtime's functions that the build calls `Sr`, the sort `Ss`. -/
 theorem build_1856_fail [Host] {rt : Runtime} {S Sl Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {a : BuildArgs} {cd kt kj kr kf kb kl kn : Nat} {m0 : MachineData} (hp : Placed code cd)
+    {sc : Scratches} {a : BuildArgs} {cd kt kj kr kf kb kl kn : Nat} {m0 : MachineData} (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj) (hc : Callees1856 kr kf kb kl kn)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hf : StopFacts a)

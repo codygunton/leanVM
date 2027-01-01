@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.Back.EndOwn
 public import ProverAsm.Layout.X64.Build.Back.EndRet
 public import ProverAsm.Layout.X64.Build.Back.EndWalks
@@ -100,14 +101,17 @@ theorem gOf_getD [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env} {j : Nat} {x
   | none => rw [hc] at h; exact (gOf_none hc).trans (h ▸ rfl)
   | some y => rw [hc] at h; exact (gOf_some (beq_iff_eq.2 hc)).trans (h ▸ rfl)
 
+/-- The last walks start near 2656, and 2656 is a cut of theirs. -/
+instance fenceF : FenceAt 2656 code jt cutsF := ⟨[2656], by decide +kernel, code_noInd⟩
+
 /-- **The windows' `free`** (2585). -/
-theorem win_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem win_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     {t : Nat} (ht : t < 2) (hA : AtT cd m0 (c2581F t) (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 ownL) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun g ↦
         [gbOf g]) g' st') st := by
-  refine AtT.walk hp hA (win_ok t ht) hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA (win_ok t ht) hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkW, Bool.and_eq_true] at hc
   obtain ⟨ho, hf⟩ := hc
   obtain ⟨hs, hok, h1, h2⟩ := leaf_free (t := { e := { B := c2586, call := some "free" } }) rfl hf hlf
@@ -123,7 +127,7 @@ theorem win_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
   exact x2
 
 /-- **The `Witness` and `g_powers`' buffer's `free`** (2586 to 2624). -/
-theorem gp_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem gp_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun g ↦ [gbOf g]) g st) :
@@ -131,7 +135,7 @@ theorem gp_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
         [])
         g' st') st := by
   have hA1 : AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ [gbOf g]) g st := hA.imp hA.p
-  refine AtT.walk hp hA gp_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA gp_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkG, optFree, Bool.and_eq_true, Bool.or_eq_true] at hc
   obtain ⟨ho, ⟨hf, hz⟩ | ⟨hs, -⟩⟩ := hc
   · obtain ⟨hs, hok, h1, h2⟩ := leaf_free (t := { e := { B := c2624, call := some "free" } }) rfl hf hlf
@@ -147,14 +151,14 @@ theorem gp_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
       (leaf_at (t := { e := { B := c2624, call := some "free" } }) rfl hs hlf) o1 o2 hl)
 
 /-- **The execution's move** (2624 to 2632). -/
-theorem mv_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem mv_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hcpy : MemcpySpec rt Sr)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
         g'
         st') st := by
-  refine AtT.walk hp hA mv_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA mv_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkM, Bool.and_eq_true] at hc
   obtain ⟨⟨⟨⟨⟨⟨ho, hs⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := hc
   have hs := beq_iff_eq.1 hs
@@ -267,14 +271,15 @@ theorem page_word (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
     (S3.taken_byte h hS8 ⟨_, g1, hin j hj⟩).2.2.2.1
 
 /-- **To the pages' loop at `i`, or past it.** -/
-theorem pages_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem pages_next (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     {i : Nat} (_hi : i ≤ a.mem.pages.size) (hA : AtT cd m0 A (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remP a i)) g
     st)
     (hAr : A.rs = rsF) (hAl : A.labels = labs1) {e : SBool × Bool} {x : Sym} (hw : walkT A cutsF limZ false tgtF
     (chkN A e x) A.i A.S = true)
     (hx : x.eval (A.envAt cd g st.data) = BitVec.ofNat 64 i) (he : e.1.eval (A.envAt cd g st.data) =
-    (e.2 == decide (i < a.mem.pages.size))) :
+    (e.2 == decide (i < a.mem.pages.size)))
+    (hi : A.i ∉ fenceF.B := by decide +kernel) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtT cd m0 c2639 (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g' st')
         ∨
       ∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g' st') st := by
@@ -283,7 +288,7 @@ theorem pages_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
   obtain ⟨n1, -, n3, n4⟩ := args_lt h
   have hE := hA.p
   obtain ⟨_, _, _, _, _, hW, -⟩ := id hE
-  refine AtT.walk hp hA hw hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB (hi := hi) hp hA hw hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkN, Bool.or_eq_true, Bool.and_eq_true] at hc
   rcases hc with ⟨⟨hs, hz⟩, hc⟩ | ⟨⟨hz, ho⟩, hf⟩
   · have hz := mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hz)
@@ -389,7 +394,7 @@ theorem pages_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
       fun _ hx ↦ .inr hx
 
 /-- **A page's `free`.** -/
-theorem page_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem page_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     {i : Nat} (hA : AtT cd m0 c2639 (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2643 (fun g d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0
@@ -397,7 +402,7 @@ theorem page_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
       g 272 = BitVec.ofNat 64 (i + 1)) g' st') st := by
   obtain ⟨H, hi, g272, g273⟩ := hA.p
   obtain ⟨w1, w2, w3⟩ := page_word h (by omega) hi H
-  refine AtT.walk hp hA pgi_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA pgi_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkI, Bool.and_eq_true] at hc
   obtain ⟨⟨ho, hf⟩, h72⟩ := hc
   obtain ⟨hs, hok, h1, h2⟩ := leaf_free (t := { e := { B := c2643, call := some "free" } }) rfl hf hlf
@@ -441,7 +446,7 @@ theorem size_eq {i n : Nat} (hi : i < 2 ^ 64) (hn : n < 2 ^ 64) : CmpOp.apply .e
     rfl
 
 /-- **The pages' loop** from page `i`. -/
-theorem pages_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem pages_run (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) :
     ∀ (k i : Nat) (g : Nat → BitVec 64) (st : MachineState), a.mem.pages.size ≤ i + k → AtT cd m0 c2639
       (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g st →
@@ -466,7 +471,7 @@ theorem pages_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
       · exact .done _ hx
 
 /-- **The unconstrained reads' buffer's `free`** (2650 to 2655). -/
-theorem ur_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem ur_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g st) :
@@ -475,7 +480,7 @@ theorem ur_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
         st := by
   obtain ⟨-, n2, -, -⟩ := args_lt h
   obtain ⟨_, _, _, _, _, hW, -⟩ := id hA.p
-  refine AtT.walk hp hA ur_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA ur_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkU, Bool.and_eq_true] at hc
   refine opt_step h hSr hfree (B := c2655) (c := a.urCap) (k := 4) (b := a.urBuf) (rem := []) rfl n2
     (hA.imp ?_) rfl rfl hW.urCap hW.urBuf hc.1 hc.2 hlf hl
@@ -483,13 +488,13 @@ theorem ur_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
   exact hA.p
 
 /-- **To the stop** (2655 to 2656). -/
-theorem last_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem last_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2655 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g'
         st')
         st := by
-  refine AtT.walk hp hA last_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA last_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkE, Bool.and_eq_true] at hc
   have hs := beq_iff_eq.1 hc.2
   obtain ⟨o1, o2⟩ := oldTo_spec (t := { e := { B := c2656 } }) hc.1 (.inl hs) rfl
@@ -529,7 +534,7 @@ theorem end_stack (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd 
   exact end_apart hA
 
 /-- **2581 to 2624**: the windows' block and `g_powers`' go back, the `Witness` is written at `1824(%rsp)`. -/
-theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem end_2624 (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) {t : Nat} (ht : t < 2)
     (hA : AtT cd m0 (c2581 t) (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
@@ -538,7 +543,7 @@ theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
   exact (win_step hp h hSr hfree ht h1).bind fun _ ⟨_, h2⟩ ↦ gp_step hp h hSr hfree h2
 
 /-- **2624 to 2656**: the execution moves to `480(%rsp)`, its pages and its two `Vec`s' buffers go back. -/
-theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem run_2624 (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧

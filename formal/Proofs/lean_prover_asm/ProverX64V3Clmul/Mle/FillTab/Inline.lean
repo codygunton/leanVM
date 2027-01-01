@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
 
-variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **The inline path**: the trampoline on `[0, n)`, then the tail. -/
@@ -39,7 +39,7 @@ theorem inline_path (hp : Placed code k)
     (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
     {st : MachineState} (h : AtDisp 271 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

@@ -24,17 +24,6 @@ open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure0
 open ProverX64V3Clmul.BitFold (inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr0 add_off apart_of_off ofNat_inj)
 
-@[expose] public section
-
-/-- The space that the code asks for: the larger of twice the vector's and what the rest of the chunk needs. -/
-def maxT : Sym := .ite (.and (.not (.cmp .ult .W64 (add64 (.reg .r15) (.lit 64)) (add64 (.reg .r15) (.reg .r15))))
-  (.not (.cmp .eq .W64 (add64 (.reg .r15) (.lit 64)) (add64 (.reg .r15) (.reg .r15))))) (add64 (.reg .r15) (.lit 64)) (add64 (.reg .r15) (.reg .r15))
-
-/-- Its bytes. -/
-def sizeT : Sym := add64 (mulL maxT 8) (mulL (mulL maxT 8) 2)
-
-end
-
 sym_walk w106 := run code jt [77, 114] 106 s106
 sym_walk w77 := run code jt [84] 77 s77
 sym_walk w114 := run code jt [186] 114 s114
@@ -42,69 +31,8 @@ sym_walk w141 := run code jt [77] 141 frS
 
 public section
 
-/-- **Bytes that a walk moves**: byte `a + o` of region `r` is written from byte `a' + o` of region `r'` as the walk found it. -/
-theorem moved [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r r' a a' n sz : Nat} {b b' : BitVec 64} (hr : env.regions[r]? = some (b, sz))
-    (ha : a + n ≤ sz) (hb : env.base r' = b') (hf : ∀ o < n, findWrite r (a + o) S.mem = some (.load r' (a' + 8 * (o / 8)) 8, o % 8)) {f : Nat → UInt8}
-    (h : ∀ o < n, env.mem0.get? (b' + BitVec.ofNat 64 (a' + o)) = some (f o)) : ∀ o < n, m.dmem.get? (b + BitVec.ofNat 64 (a + o)) = some (f o) := fun o ho ↦ by
-  rw [hm.mem r b sz hr (a + o) (by omega), memByte, hf o ho]
-  show some (Sym.byteOf (env.load r' (a' + 8 * (o / 8)) 8) (o % 8)) = _
-  rw [byteOf_load (Nat.mod_lt _ (by decide)) (by decide), hb, show a' + 8 * (o / 8) + o % 8 = a' + o by omega, h o ho]
-  rfl
-
 section
-variable [Kraken.Labels] {x : Ctx} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {cap i : Nat}
-
-omit [Kraken.Labels] in
-theorem back24 (y V : BitVec 64) : y + V = V + (y + 24#64) + BitVec.ofInt 64 (-24) := by
-  rw [show BitVec.ofInt 64 (-24) = -24#64 by decide]
-  bv_omega
-
-/-- The frame's place for an element has an address that is a multiple of 16. -/
-theorem align104 (hx : x.Ok) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} :
-    ((alignFactAt 0 104 16).1.eval (wenv m ((x.B, 216) :: rs) ro ret)).toNat < (alignFactAt 0 104 16).2 := by
-  have h1 := hx.fr_at (i := 104) (by decide)
-  obtain ⟨e, h2, h3, h4⟩ := hx.B_toNat
-  have h5 := hx.align
-  have e1 : (alignFactAt 0 104 16).1.eval (wenv m ((x.B, 216) :: rs) ro ret) = (x.B + BitVec.ofNat 64 104) &&& 15#64 := by
-    show ((Sym.bin .and .W64 (.ptr 0 104) (.lit (16 - 1))).eval _) = _
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rfl
-  rw [e1, BitVec.toNat_and, show (15#64).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, h1]
-  show _ < 1
-  omega
-
-theorem Ctx.Fix.rd {q : BitVec 64} (h : x.Fix q) : AllocRd x.S x.R x.W x.m0 bs q := h.elim .inl fun h ↦ .inr (.inr (.inr (.inl h)))
-
-/-- A frame byte after a call of the allocator. -/
-theorem frame_back (hx : x.Ok) {st st' : MachineState} (hrsp : rspOf st.data = x.B) (hc : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st st') {u : Nat} (hu : u < 216) :
-    st'.data.dmem.get? (x.B + BitVec.ofNat 64 u) = st.data.dmem.get? (x.B + BitVec.ofNat 64 u) := by
-  obtain ⟨-, -, -, h3⟩ := hx.B_toNat
-  exact hc.mem _ (.inr (.inr (.inl (hx.fr_stk hu)))) (fun hs ↦ (hx.low hrsp (by omega) (LibcWitness.scratch_scratchRet hs)).2 hs u hu rfl) id
-
-/-- The vector's space is a word. -/
-theorem Vk.cap_lt {d : DataMem} (h : Vk x bs0 d0 t V cap i d) : 24 * cap < 2 ^ 64 := by
-  have := h.nw
-  unfold NoWrap at this
-  omega
-
-/-- The bytes of a part of the vector's block, for a claim that holds it. -/
-theorem Vk.reg {d : DataMem} (h : Vk x bs0 d0 t V cap i d) (hb : (V, 24 * cap) ∈ bs) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ 24 * cap) :
-    RegOk x.w bs d (V + BitVec.ofNat 64 o, n) := by
-  have h1 := h.nw
-  unfold NoWrap at h1
-  refine ⟨hn, fun u hu ↦ ?_, ?_, fun u hu ↦ ?_, fun u hu ↦ ?_⟩
-  · rw [add_off]; exact h.map _ (by have : u < n := hu; omega)
-  · unfold NoWrap
-    show (V + BitVec.ofNat 64 o).toNat + n ≤ _
-    rw [Sym.toNat_add_ofNat _ _ (by omega)]
-    omega
-  · rw [add_off]; exact .inr (.inr (.inr (.inr ⟨_, hb, inRange_of_lt _ (by have : u < n := hu; show o + u < 24 * cap; omega)⟩)))
-  · rw [add_off]; exact h.stk (by have : u < n := hu; omega)
-
-end
-
-section
-variable [Host] {k kn : Nat} {x : Ctx} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {j i : Nat}
+variable [Host] {k kn : Nat} {x : Ctx 1} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {j i : Nat}
 
 /-- **Element `i` to the frame**; then the vector has space for it, or is full. -/
 theorem el_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i < 64 * x.y.m t) {st : MachineState} (h : AtEl x k bs0 d0 t V j i st) :
@@ -215,34 +143,8 @@ theorem store_step (hx : x.Ok) (hp : Placed code k) (hi : i < 64 * x.y.m t) (hb 
 
 /-! ## The growth -/
 
-omit [Host] in
-/-- A vector of 64 elements or more asks for twice its space. -/
-theorem maxT_eval [Kraken.Labels] {env : Env} {n : Nat} (h64 : 64 ≤ n) (hn : 2 * n < 2 ^ 64) (h : env.regs .r15 = BitVec.ofNat 64 n) : maxT.eval env = BitVec.ofNat 64 (2 * n) := by
-  have ea : (add64 (.reg .r15) (.lit 64)).eval env = BitVec.ofNat 64 (n + 64) := by
-    simp only [add64, Sym.eval, BinOp.apply, low_W64, ext_W64, h]; rw [← BitVec.ofNat_add]
-  have eb : (add64 (.reg .r15) (.reg .r15)).eval env = BitVec.ofNat 64 (2 * n) := by
-    simp only [add64, Sym.eval, BinOp.apply, low_W64, ext_W64, h]; rw [← BitVec.ofNat_add, Nat.two_mul]
-  have hc : (SBool.and (.not (.cmp .ult .W64 (add64 (.reg .r15) (.lit 64)) (add64 (.reg .r15) (.reg .r15))))
-      (.not (.cmp .eq .W64 (add64 (.reg .r15) (.lit 64)) (add64 (.reg .r15) (.reg .r15))))).eval env = false := by
-    simp only [SBool.eval, ea, eb, CmpOp.apply, low_W64]
-    by_cases e : n = 64
-    · subst e; decide
-    · have : BitVec.ult (BitVec.ofNat 64 (n + 64)) (BitVec.ofNat 64 (2 * n)) = true := by
-        rw [BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt hn]; omega
-      rw [this]; rfl
-  unfold maxT
-  rw [Sym.eval, hc]
-  exact eb
-
-omit [Host] in
-theorem sizeT_eval [Kraken.Labels] {env : Env} {n : Nat} (h : maxT.eval env = BitVec.ofNat 64 n) : sizeT.eval env = BitVec.ofNat 64 (24 * n) := by
-  simp only [sizeT, add64, mulL, Sym.eval, BinOp.apply, low_W64, ext_W64, h]
-  rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
-  congr 1
-  omega
-
 /-- After `realloc`'s return, the element still in the frame. -/
-structure AtBack (x : Ctx) (k : Nat) (t j i : Nat) (V : BitVec 64) (st : MachineState) : Prop
+structure AtBack (x : Ctx 1) (k : Nat) (t j i : Nat) (V : BitVec 64) (st : MachineState) : Prop
     extends At x k 141 ((64, x.y.chA t (i / 64) 64) :: (72, BitVec.ofNat 64 (24 * (i - 1))) :: (24, x.y.nxt t (i / 64 + 1)) :: taskL x t) st where
   rbx : reg st.data .rbx = BitVec.ofNat 64 i
   rax : reg st.data .rax = V
@@ -310,12 +212,12 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls
   have edx : x.y.chA t (i / 64) 64 = x.y.elA t i + BitVec.ofInt 64 1536 := by
     unfold Lay.chA Lay.elA
     rw [show BitVec.ofInt 64 1536 = BitVec.ofNat 64 1536 by decide, add_off]
-    exact congrArg (x.y.wp + BitVec.ofNat 64 ·) (by omega)
+    exact congrArg (x.y.wp (x.y.win t) + BitVec.ofNat 64 ·) (by omega)
   have hm : Match E s114 st.data := by
     subst hE
     exact match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨frame_known L.rsp, h.r14, L.rdx.trans edx, L.r12, trivial⟩ ⟨by rw [← hl]; rfl, trivial⟩ trivial trivial
   have e15 : E.regs .r15 = BitVec.ofNat 64 (64 * 2 ^ j) := by subst hE; exact L.r15
-  have eM : maxT.eval E = BitVec.ofNat 64 (64 * 2 ^ (j + 1)) := by rw [hj1]; exact maxT_eval (by omega) (by omega) e15
+  have eM : (maxT .r15).eval E = BitVec.ofNat 64 (64 * 2 ^ (j + 1)) := by rw [hj1]; exact maxT_eval (by omega) (by omega) e15
   have eS := sizeT_eval eM
   have eG : (Sym.load 1 0 8).eval E = (Kraken.label! "realloc").toBitVec := by subst hE; exact ldW rfl g1
   -- the vector has at most 8 slots' elements: its size does not overflow
@@ -323,11 +225,11 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls
     have h1 : Nat.clog 2 (x.y.m t) ≤ 3 := Nat.clog_le_of_le_pow (hx.lay.ne ht).2
     have h2 : 2 ^ (j + 1) ≤ 2 ^ 3 := Nat.pow_le_pow_right (by decide) (Nat.le_trans hjm h1)
     omega
-  have hov : (SBool.and (.not (.cmp .ult .W64 maxT (.lit 384307168202282325))) (.not (.cmp .eq .W64 maxT (.lit 384307168202282325)))).eval E = false := by
+  have hov : (SBool.and (.not (.cmp .ult .W64 (maxT .r15) (.lit 384307168202282325))) (.not (.cmp .eq .W64 (maxT .r15) (.lit 384307168202282325)))).eval E = false := by
     have hlt : BitVec.ult (BitVec.ofNat 64 (64 * 2 ^ (j + 1))) (BitVec.ofNat 64 384307168202282325) = true := by
       rw [BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 64 * 2 ^ (j + 1) < 2 ^ 64 by omega)]
       omega
-    show (!(CmpOp.apply .ult .W64 (maxT.eval E) (BitVec.ofNat 64 384307168202282325)) && _) = false
+    show (!(CmpOp.apply .ult .W64 ((maxT .r15).eval E) (BitVec.ofNat 64 384307168202282325)) && _) = false
     rw [eM]
     simp only [CmpOp.apply, low_W64, hlt, Bool.not_true, Bool.false_and]
   refine W.walk hp w114 (ret := (Host.addrOf (k + 141)).toBitVec) L.pc (hE ▸ hm) ⟨trivial, rfl, trivial, rfl, trivial⟩ ?_
@@ -339,17 +241,17 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls
     exfalso
     have hM' : 64 * 2 ^ (j + 1) < 2 ^ 64 := by omega
     have := c1.2.1
-    change (SBool.not (.cmp .ult .W64 maxT (.lit 5))).eval E = false at this
+    change (SBool.not (.cmp .ult .W64 (maxT .r15) (.lit 5))).eval E = false at this
     simp only [SBool.eval, eM, CmpOp.apply, low_W64, Bool.not_eq_false', Sym.eval, BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat] at this
     rw [show Width.W64.bits = 64 from rfl] at this
     omega
   have hrsp : rspOf s.data = x.B := (h1.regs .rsp (.ptr 0 0) (by decide +kernel)).trans (by subst hE; exact ptr0 _)
   have hdf : s.data.df = false := h1.df.trans (by subst hE; exact L.df)
   have hrdi : reg s.data .rdi = V := (h1.regs .rdi (.reg .r13) (by decide +kernel)).trans (by subst hE; exact L.r13)
-  have hrsi : reg s.data .rsi = BitVec.ofNat 64 (24 * (64 * 2 ^ (j + 1))) := (h1.regs .rsi sizeT (by decide +kernel)).trans eS
+  have hrsi : reg s.data .rsi = BitVec.ofNat 64 (24 * (64 * 2 ^ (j + 1))) := (h1.regs .rsi (sizeT .r15) (by decide +kernel)).trans eS
   have hsz : (reg s.data .rsi).toNat = 24 * (64 * 2 ^ (j + 1)) := by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hrbx : reg s.data .rbx = BitVec.ofNat 64 i := (h1.regs .rbx (.reg .rbx) (by decide +kernel)).trans (by subst hE; exact L.rbx)
-  have hr15 : reg s.data .r15 = BitVec.ofNat 64 (64 * 2 ^ (j + 1)) := (h1.regs .r15 maxT (by decide +kernel)).trans eM
+  have hr15 : reg s.data .r15 = BitVec.ofNat 64 (64 * 2 ^ (j + 1)) := (h1.regs .r15 (maxT .r15) (by decide +kernel)).trans eM
   have hrbp : reg s.data .rbp = x.y.nxt t (x.y.m t) := (h1.regs .rbp (.reg .r9) (by decide +kernel)).trans (by subst hE; exact L.r9)
   have hr14 : reg s.data .r14 = x.y.elA t i + BitVec.ofNat 64 24 := (h1.regs .r14 (.ptr 2 24) (by decide +kernel)).trans (by subst hE; rfl)
   have hF : Fm x ((64, x.y.chA t (i / 64) 64) :: (72, BitVec.ofNat 64 (24 * (i - 1))) :: (24, x.y.nxt t (i / 64 + 1)) :: taskL x t) s.data.dmem := by

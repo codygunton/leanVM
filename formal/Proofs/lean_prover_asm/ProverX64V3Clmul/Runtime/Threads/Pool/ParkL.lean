@@ -246,55 +246,238 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ N : Nat} {f
     mErrno := I.mErrno
     stk := I.stk }
 
+/-- `ParkLayAt` at any remembered generation `w64`: the layout does not read it. -/
+theorem ParkLayAt.lay {L : PoolLayout} {rt : Runtime} {i num : Nat} {sp0 : BitVec 64} (hY : ParkLayAt L rt i num sp0)
+    (w64 : BitVec 64) :
+    ParkLay ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num),
+      w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff (L.stack i) := by
+  unfold ParkLayAt at hY
+  exact ⟨hY.nwP, hY.nwS, hY.stack, hY.pool, hY.aFlag, hY.aCura, hY.aCount, hY.aPark, hY.aErrno, hY.palign,
+    hY.cur2, hY.al, hY.cnt, hY.cur⟩
+
+/-- At `ParkLayAt`, the loop frame does not wrap. -/
+theorem ParkLayAt.nwF {L : PoolLayout} {rt : Runtime} {i num : Nat} {sp0 : BitVec 64}
+    (hY : ParkLayAt L rt i num sp0) : (wframe (sp0 - 376#64)).toNat + 80 ≤ 2 ^ 64 := by
+  have h1 : (wframe (sp0 - 376#64)).toNat + 80 ≤ (L.stack i).1.toNat + (L.stack i).2 := (hY.lay 0#64).stack.2
+  have h2 : NoWrap (L.stack i).1 (L.stack i).2 := (hY.lay 0#64).nwS
+  unfold NoWrap at h2
+  omega
+
+/-- At `ParkLayAt`, the loop frame lies in the worker's stack. -/
+theorem ParkLayAt.frame_in {L : PoolLayout} {rt : Runtime} {i num : Nat} {sp0 : BitVec 64}
+    (hY : ParkLayAt L rt i num sp0) {q : BitVec 64} (h : InRange (wframe (sp0 - 376#64)) 80 q) :
+    InRange (L.stack i).1 (L.stack i).2 q :=
+  stackR_in (f := ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+    BitVec.ofNat 64 (3 * num), 0#64⟩) (hY.lay 0#64).stack (stackR_of hY.nwF (.inr h))
+
+/-- At `ParkLayAt`, the loop frame is apart from the pool (the stack is). -/
+theorem ParkLayAt.apart {L : PoolLayout} {rt : Runtime} {i num : Nat} {sp0 : BitVec 64}
+    (hY : ParkLayAt L rt i num sp0) : Apart (wframe (sp0 - 376#64)) 80 L.p poolBytes := by
+  have h1 : (L.stack i).1.toNat + rt.budget ≤ (wframe (sp0 - 376#64)).toNat ∧
+      (wframe (sp0 - 376#64)).toNat + 80 ≤ (L.stack i).1.toNat + (L.stack i).2 := (hY.lay 0#64).stack
+  have h2 : Apart (L.stack i).1 (L.stack i).2 L.p poolBytes := (hY.lay 0#64).pool
+  unfold Apart at h2 ⊢
+  omega
+
+variable (Call) in
+/-- **What the parking path of worker `i` at the pool's layout `L` asks of the pool, at the horizon `N`**
+(`parkRun_of`'s premises but the count's base and `CURRENT`'s value, which are each parking's): the loop and the
+library (`hp` … `stops`), the library's contracts and states (`hLM`, `hOA`, `hok`), the layout (`hY`), the buffers
+at the run's start (`h0`), the worker's thread (`hthr0`), the footprints `Wf` below `N` (`hf`) and their apartness
+before the first stop (`hapS`, `hapA`, `hapC`, `hapCur`), the array word (`hlibA`, `harr0`), the count off the
+library (`hcown`), `CURRENT` in the worker's block (`hcT`), K2 (`hI`). -/
+structure ParkFeet (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (i num N : Nat)
+    (sp0 : BitVec 64) (Wf : Nat → Nat → BitVec 64 → Prop) : Prop where
+  hp : Placed Closure0Closure1Closure12.code k
+  hlib : LibOffProg lib
+  hsys : lib (Kraken.label! "syscall")
+  herr : lib (Kraken.label! "__errno_location")
+  hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall"
+  hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
+  hns : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
+    st.pc ≠ Kraken.label! "syscall" ∧ st.pc ≠ Kraken.label! "__errno_location"
+  stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
+  hLM : LibModel rt Call lib L.errnoOff
+  hOA : OwnApart Call (ThreadsOwn L)
+  hok : ∀ m, Call.ok (r.s m).lib
+  hiT : i < L.T
+  hY : ParkLayAt L rt i num sp0
+  h0 : BufsOk (r.s 0)
+  hthr0 : ((r.s 0).thr i).isSome
+  hf : ∀ j m, m < N → FootAt r j m (Wf j m) (fun _ ↦ True)
+  hapS : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Wf j m q
+  hapA : ∀ j m, NoStopBefore r L.T (m + 1) → ∀ q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Wf j m q
+  hlibA : ∀ m q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Call.own (r.s (m + 1)).lib q
+  harr0 : WordAt (Vw r i 0) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat
+  hapC : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.record i) 8 q → ¬ Wf j m q
+  hcown : ∀ m q, InRange (L.record i) 8 q → ¬ Call.own (r.s m).lib q
+  hapCur : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i →
+    ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Wf j m q
+  hcT : ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+    InRange (L.tls i).1 (L.tls i).2 q
+  hI : ∀ w64, ParkInv Call r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+    BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff L.T
+
+/-- **`ParkPool` at a parking `n₀`** from `ParkFeet`, the count's base and `CURRENT`'s value there
+(`parkRun_of`, `parkPool_at`), at any remembered generation `w64`. -/
+theorem ParkFeet.pool {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
+    {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf) {n₀ : Nat} (w64 : BitVec 64)
+    (hcnt : ∃ x, WordAt (Vw r i n₀) (L.record i) 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63)
+    (hc0 : WordAt (Vw r i n₀) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat) :
+    ParkPool Call k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ L.T N :=
+  parkPool_at (parkRun_of P.hp P.hlib P.hsys P.herr P.hne P.hsp P.hns P.stops P.hLM P.hOA P.hok P.hiT
+    (P.hY.lay w64) P.h0 P.hthr0 P.hf P.hapS P.hapA P.hlibA P.harr0 P.hapC P.hcown hcnt hc0 P.hapCur P.hcT (P.hI _))
+    P.hY
+
+/-- **The loop frame is the worker's own**, before the first stop and below `N`: the others' footprints are off its
+stack (`hapS`) and no library state owns it (`OwnApart`), as `parkRun_of`'s `frame`. -/
+theorem ParkFeet.frame {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
+    {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf) :
+    ∀ m, NoStopBefore r L.T (m + 1) → m < N → ¬ IS r i m → RW (sp0 - 376#64) (Vw r i m) (Vw r i (m + 1)) := by
+  have hown : ∀ g q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Call.own g q :=
+    fun g q h ↦ P.hOA g q ⟨i, P.hiT, .inl h⟩
+  intro m hN hmN hn q hq
+  have hq' : InRange (wframe (sp0 - 376#64)) 80 q := hq.elim id id
+  exact (keep_other_any (thr_some_run r P.hthr0 m) hn
+    (fun hw hs q' hq' ↦ ((P.hf _ m hmN).wr ⟨rfl, hs⟩).1 q'
+      ⟨P.hapS _ m hN hw q' (P.hY.frame_in hq'), hown _ q' (P.hY.frame_in hq')⟩)
+    (fun _ q' hq' ↦ hown _ q' (P.hY.frame_in hq'))
+    (fun hw e he y hy hq' ↦ P.hapS _ m hN hw _ (P.hY.frame_in hq') ((P.hf _ m hmN).buf e he y hy))
+    (fun _ hfl ↦ self_keeps P.h0 hfl) q hq').symm
+
+/-- **The words at `L`** (`XAt`): `CURRENT` in worker `i`'s block holding its `Thread` `L.record i` plus 16, the count
+at the `Thread`. -/
+abbrev XAtL (r : Run (arch lib Call Spawn)) (L : PoolLayout) (i m : Nat) : Prop :=
+  XAt r i (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64) m
+
+/-- **The words at a parking at `L`**: the count at `L.record i` and `CURRENT` holding it plus 16 (`ParkFeet.pool`'s
+premises), from `XAtL`. -/
+theorem XAtL.park {L : PoolLayout} {i n : Nat} (h : XAtL r L i n) :
+    (∃ x, WordAt (Vw r i n) (L.record i) 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63) ∧
+      WordAt (Vw r i n) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat := by
+  obtain ⟨hc, x, hx, h2, h63⟩ := h
+  rw [BitVec.add_sub_cancel] at hx
+  exact ⟨⟨x, hx, h2, h63⟩, hc⟩
+
+/-- **No library state of the run owns the words at `L`**: `CURRENT` is in the worker's block (`OwnApart`), the count
+is `hcown`'s. -/
+theorem ParkFeet.xown {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
+    {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf) :
+    ∀ m q, XB (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64) q →
+      ¬ Call.own (r.s m).lib q := fun m q h ↦ by
+  rcases h with h | h
+  · exact P.hOA _ q ⟨i, P.hiT, .inr (.inl (P.hcT q h))⟩
+  · rw [BitVec.add_sub_cancel] at h; exact P.hcown m q h
+
+/-- **The others keep the words at `L`**, before the first stop and below `N`: their footprints are off `CURRENT` and
+the count (`hapCur`, `hapC`), and no library state owns them (`ParkFeet.xown`), as `parkRun_of`'s `kcur` and `kc`. -/
+theorem ParkFeet.kx {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
+    {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf) :
+    ∀ m, NoStopBefore r L.T (m + 1) → m < N → ¬ IS r i m →
+      Lift.Keeps (XB (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64))
+        (Vw r i m) (Vw r i (m + 1)) := by
+  have hown := P.xown
+  have hap : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i →
+      ∀ q, XB (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64) q → ¬ Wf j m q :=
+    fun j m hN hj q h ↦ by
+      rcases h with h | h
+      · exact P.hapCur j m hN hj q h
+      · rw [BitVec.add_sub_cancel] at h; exact P.hapC j m hN hj q h
+  intro m hN hmN hn q hq
+  exact keep_other_any (thr_some_run r P.hthr0 m) hn
+    (fun hw hs q' hq' ↦ ((P.hf _ m hmN).wr ⟨rfl, hs⟩).1 q' ⟨hap _ m hN hw q' hq', hown _ q' hq'⟩)
+    (fun _ q' hq' ↦ hown _ q' hq')
+    (fun hw e he y hy hq' ↦ hap _ m hN hw _ hq' ((P.hf _ m hmN).buf e he y hy))
+    (fun _ hfl ↦ self_keeps P.h0 hfl) q hq
+
 /-- **`pool_feet`'s `hPk` at the horizon `N`, from the footprints below it** (the joint induction's step for the
 parkings): worker `i` of the pool's layout `L` (its loop RSP `sp0 - 376`, `CURRENT` in its block, `q56` three times
-its number), at each parking (`hpk`) running with its block, the count's base and `CURRENT` there (K7 and `CURRENT`'s
-value at a parking), the path's writes in `Bo`; the rest as `parkRun_of`, with the footprints `hf` only below `N`. -/
+its number, `CURRENT` holding its `Thread` `L.record i` plus 16), at each parking (`hpk`) running with its block, the
+path's writes in `Bo`; the count's base and `CURRENT` there are the words (`XAtL.park`); the rest `ParkFeet`, with the
+footprints only below `N`. -/
 theorem offPark_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
-    {Bo : BitVec 64 → Prop}
-    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
-    (herr : lib (Kraken.label! "__errno_location"))
-    (hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall")
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hns : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-      st.pc ≠ Kraken.label! "syscall" ∧ st.pc ≠ Kraken.label! "__errno_location")
-    (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
-    (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L)) (hok : ∀ m, Call.ok (r.s m).lib)
-    (hiT : i < L.T) (hY : ParkLayAt L rt i num sp0) (h0 : BufsOk (r.s 0)) (hthr0 : ((r.s 0).thr i).isSome)
-    {Wf : Nat → Nat → BitVec 64 → Prop} (hf : ∀ j m, m < N → FootAt r j m (Wf j m) (fun _ ↦ True))
-    (hapS : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Wf j m q)
-    (hapA : ∀ j m, NoStopBefore r L.T (m + 1) → ∀ q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Wf j m q)
-    (hlibA : ∀ m q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Call.own (r.s (m + 1)).lib q)
-    (harr0 : WordAt (Vw r i 0) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat)
-    (hapC : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.record i) 8 q → ¬ Wf j m q)
-    (hcown : ∀ m q, InRange (L.record i) 8 q → ¬ Call.own (r.s m).lib q)
-    (hapCur : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i →
-      ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Wf j m q)
-    (hcT : ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
-      InRange (L.tls i).1 (L.tls i).2 q)
-    (hI : ∀ w64, ParkInv Call r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff L.T)
+    {Bo : BitVec 64 → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf)
     (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →
-      t₀.mode = .run ∧ t₀.tb = (L.tls i).1 ∧ (∃ x, WordAt (Vw r i n₀) (L.record i) 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63) ∧
-        WordAt (Vw r i n₀) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat)
+      t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
     (hBo : ∀ q, ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
       BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff q → Bo q) :
     OffPark (Call := Call) k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * num)) i Bo L.T N := by
-  intro n₀ t₀ ht hpark
-  obtain ⟨hr, htb, hcnt, hc0⟩ := hpk n₀ t₀ ht hpark
-  have hY' : ParkLay ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), reg t₀.st.data .r13⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff (L.stack i) := by
-    unfold ParkLayAt at hY
-    exact ⟨hY.nwP, hY.nwS, hY.stack, hY.pool, hY.aFlag, hY.aCura, hY.aCount, hY.aPark, hY.aErrno, hY.palign,
-      hY.cur2, hY.al, hY.cnt, hY.cur⟩
+      (BitVec.ofNat 64 (3 * num)) (L.record i + 16#64) i Bo L.T N := by
+  intro n₀ t₀ ht hpark hX
+  obtain ⟨hr, htb⟩ := hpk n₀ t₀ ht hpark
+  obtain ⟨hcnt, hc0⟩ := XAtL.park hX
   rw [htb]
-  exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, _,
-    parkHyp_of (parkPool_at (parkRun_of hp hlib hsys herr hne hsp hns stops hLM hOA hok hiT hY' h0 hthr0 hf hapS
-      hapA hlibA harr0 hapC hcown hcnt hc0 hapCur hcT (hI _)) hY),
+  exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, _, parkHyp_of (P.pool _ hcnt hc0),
     fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h), fun q h ↦ (offFp_out q h).imp id (hBo q)⟩
+
+/-- **Where worker `i` of `L` is at the run's start if not at a walked place** (`OffHyp.start` at `L`): on its start
+(its statement up to `Ns`, `StartOffTo` keeping `OffFs`, its loop RSP, `CURRENT` in its block, `q56` three times its
+number, its `Thread` `L.record i`, room `x0 + 4 < 2 ^ 63`) or on the parking path (`PPos … 0 0`, not at 66, with the
+count's base and `CURRENT`'s value at moment 0). -/
+def OffStartL (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (i num : Nat)
+    (sp0 : BitVec 64) (Bo : BitVec 64 → Prop) (Ns : Nat) : Prop :=
+  ¬ Walked0 k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num)) i →
+    (∃ sp0' tb wp t x0 num' n_s, StartOffTo r (OffFs L.p (sp0 - 376#64) Bo) L.p i sp0' tb wp t x0 num' n_s Ns ∧
+      n_s ≤ Ns ∧
+      sp0' - 376#64 = sp0 - 376#64 ∧
+      Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel) = Start.blockOf tb (addrOf currentDtpoffLabel) ∧
+      (BitVec.ofNat 64 (3 * num) : BitVec 64).toNat = 3 * num' ∧ t = L.record i ∧ x0 + 4 < 2 ^ 63) ∨
+    ((∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) ∧ ∃ w64 x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧
+      PPos k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+        BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff
+        (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p,
+          Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i)
+          L.wp (L.tls i).1 L.errnoOff)) x 0 0 ∧
+      (∃ x', WordAt (Vw r i 0) (L.record i) 8 x' ∧ 2 ≤ x' ∧ x' + 2 < 2 ^ 63) ∧
+      WordAt (Vw r i 0) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat)
+
+/-- **`pool_feet`'s `hOff` at the horizon `N`, from the footprints below it** (the joint induction's step for the
+paths not walked from the run's start): `OffHyp` at `OffFs` for worker `i` of the pool's layout `L`, with
+- the loop frame its own below `N` (`ParkFeet.frame`), apart from the pool and not wrapping (`ParkLayAt`);
+- the frame and the generation mapped (`mapF`, `mapG`);
+- at the run's start, the worker not at a walked place: on its start (its statement up to `Ns ≥ N`, `StartOffTo`)
+  or on the parking path (`PPos`,
+  with the count's base and `CURRENT`'s value at moment 0, so `ParkFeet.pool` there);
+- a refused start (`refused`), its buffer empty at the run's start (`hb0`);
+- at each parking, as `offPark_at` (`hpk`), the path's writes in `Bo`;
+- the words `XAtL` (`CURRENT` holding `L.record i + 16`): a start's `Thread` is `L.record i` and its `x0` leaves room
+  (`x0 + 4 < 2 ^ 63`), the words hold at a walked place at moment 0 (`x0w`), their bytes are off the frame and the
+  pool's two words (`xF`, layout); the others keep them (`ParkFeet.kx`) and no library state owns them
+  (`ParkFeet.xown`). -/
+theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {sp0 : BitVec 64}
+    {Bo : BitVec 64 → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf)
+    (mapF : ∀ m, Mapped (Vw r i m) (wframe (sp0 - 376#64)) 80)
+    (mapG : ∀ m, Mapped (Vw r i m) (L.p + BitVec.ofNat 64 0) 8)
+    (start : OffStartL k r L rt i num sp0 Bo Ns)
+    (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo)) (hb0 : (r.s 0).buf i = [])
+    (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+      ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
+        t₀.st (Vw r i n₀) →
+      t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
+    (hBo : ∀ q, ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff q → Bo q)
+    (hNs : N ≤ Ns)
+    (x0w : Walked0 k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num)) i → XAtL r L i 0)
+    (xF : ∀ q, XB (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64) q →
+      ¬ InRange (wframe (sp0 - 376#64)) 80 q ∧ ¬ WordByte L.p q) :
+    OffHyp (Call := Call) k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num)) (L.record i + 16#64) i Bo (OffFs L.p (sp0 - 376#64) Bo) L.T N Ns :=
+  offHyp_of P.hp P.hlib P.hsys P.hsp P.stops (P.hY.lay 0#64).nwP P.hY.nwF P.hY.apart P.frame mapF mapG
+    (fun hW0 ↦ (start hW0).imp (fun ⟨sp0', tb, wp, t, x0, num', n_s, h1, h2, h3, h4, h5, ht, hx0⟩ ↦
+        ⟨sp0', tb, wp, t, x0, num', n_s, h1, h2, h3, h4, h5, ht ▸ rfl, hx0⟩)
+      fun ⟨h66, w64, x, hx, hx63, h0, hcnt, hc0⟩ ↦
+      ⟨h66, w64, rt, L.record i, L.wp, (L.tls i).1, L.errnoOff, x, hx, hx63, h0, P.pool w64 hcnt hc0,
+        fun q h ↦ hBo q h, rfl⟩)
+    refused hb0 (fun n₀ t₀ ht hpark hX ↦ by
+      obtain ⟨hr, htb⟩ := hpk n₀ t₀ ht hpark
+      obtain ⟨hcnt, hc0⟩ := XAtL.park hX
+      rw [htb]
+      exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, P.pool _ hcnt hc0, fun q h ↦ hBo q h⟩) hNs x0w xF P.xown P.kx
 
 end
 

@@ -180,12 +180,12 @@ theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
     rw [eval_mkAdd64, l8', r.Tok.rowOff_eval ((rowCut r.T).envAt k g' st'.data) (.var 51) _ h51 hmod, hb4,
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h35]
 
-/-- **The row's push**: to the back edge. -/
-theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
+/-- **The row's push**: to a cut after it. -/
+theorem row_end {B : Cut2} (P : r.Loc) (hTr : r.T = T) (W : RowTo T B)
     (hrl : r.nR < 2 ^ 32) {st' : MachineState} (hA : r.At k (rowCut T) r.qRow g st)
     (hm : Match ((rowCut T).envAt k g st.data) W.row st'.data)
-    (hpc : st'.pc = Host.addrOf (k + (endCut T).i)) :
-    r.At k (endCut T) r.qEnd (gOf [] ((rowCut T).envAt k g st.data)) st' := by
+    (hpc : st'.pc = Host.addrOf (k + B.i)) :
+    r.At k B r.qEnd (gOf [] ((rowCut T).envAt k g st.data)) st' := by
   subst hTr
   obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre, hpre⟩, h29, h51, h35⟩ := hA.p
   set E := (rowCut r.T).envAt k g st.data with hE
@@ -195,10 +195,8 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have h3 : E.regions[3]? = some (g 29, 24) := by rw [hreg]; rfl
   have h4 : E.regions[4]? = some (g 35, rowBytes r.t) := by rw [hreg, ← hrb]; rfl
-  have hchk := W.ok
-  simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
-    Bool.and_eq_true] at hchk
-  obtain ⟨-, hok, hcov⟩ := hchk
+  have hok := W.ok
+  have hcov := W.cov
   obtain ⟨hk', hso⟩ := RC.leaf_same hA hm hok
   obtain ⟨hk, hcap, hlen, -⟩ := last_chunk pre
   obtain ⟨hOm, _hk2, hCm, hOo, hCc⟩ := pre_blocks pre
@@ -313,8 +311,8 @@ theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
   have hnwOL : NoWrap y.outer.ptr (24 * y.chunks.length) := by
     have := hnbO.2.1; unfold NoWrap at this ⊢; dsimp only at this; omega
   have post := postRow_at pre hnwOL hcnt hlen' hagA hagO
-  refine RC.next hA hm hpc hok hcov W.hb_row (by decide)
-    (fresh2_none (by simp [endCut, mkCut, rs0])) (fun q hq ↦ by simp [endCut, mkCut] at hq) rfl
+  refine RC.next hA hm hpc hok hcov W.born (by decide)
+    (fresh2_none (by rw [W.rs]; decide)) (fun q hq ↦ by rw [W.noAl.1] at hq; cases hq) W.noAl.2
     ⟨b, σc, postRow y r.nR, hb, by rw [postRow_blocks (by omega)]; exact H', post, rfl,
       by rw [postRow_fst hk]; exact hpre.map _, fun fs hfs f hf ↦ ?_⟩
   -- the row's fields

@@ -121,7 +121,7 @@ theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPreAt .none rt₀ S �
 
 /-- **2009 to 2656, with the cut at 2624 kept**: the tables' fills, the counters, the memory and the release, or a stop
 in `Stp`. The committed stack of the cut at 1856 is `Q`. -/
-theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × BitVec 64} (hp : Placed code cd)
+theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × BitVec 64} (hp : PlacedBut 2656 code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)

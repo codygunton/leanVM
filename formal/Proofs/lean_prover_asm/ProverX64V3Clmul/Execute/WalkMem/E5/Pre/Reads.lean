@@ -286,7 +286,8 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     {st : MachineState}
     (hL : ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out j s st.data)
     (hpc : st.pc = Host.addrOf (k + 3736)) {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
+    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' →
+      FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp → R st')
     (hnext : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + readNext j) →
       ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out (j + 1) s' st'.data →
       Eventually (step1 Host.exe) R st') :
@@ -297,7 +298,7 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hnw := hon.frame_noWrap
   have hF : frameBytes = 2696 := rfl
   have hstop : ∀ st', FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' → Eventually (step1 Host.exe) R st' := fun st' h ↦
-    .done _ (herr st' (.inr h))
+    .done _ (herr st' (.inr h) (.inl h))
   have ha32 : a < 2 ^ 32 := by have := hL.inr j hj; unfold maxCells at this; omega
   have hms : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
   have hcnt : (s.mem.cells a).count + 1 < 2 ^ 32 := by
@@ -427,12 +428,13 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     have hok : ∀ i < 17, E5.keccakCellAt offs s0.r.fp i = .ok (cellOf offs s0.r.fp i) := fun i hi ↦
       keccakCellAt_ok (cellParts_eq offs i) (hL.inr i hi)
-    have hrun : ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r
-        (.keccak mo tail b8 cap out xs fl) = .error .keccakInput := by
-      refine runOp_keccak_reads_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok
-        (keccakReads_err s0.mem (kcells offs s0.r.fp) hlen hL.top ?_)
+    have hfail : ProverAsm.Model.Execute.keccakReads s0.mem (kcells offs s0.r.fp) = .error .keccakInput := by
+      refine keccakReads_err s0.mem (kcells offs s0.r.fp) hlen hL.top ?_
       rw [hka, ← hL.mem, read_word]
       exact htop
+    have hrun : ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r
+        (.keccak mo tail b8 cap out xs fl) = .error .keccakInput :=
+      runOp_keccak_reads_error _ _ _ _ mo tail b8 cap out xs fl (cellOf offs s0.r.fp) hok hfail
     refine (fault_exitG hpl hS hbaby (oo := 464) (of := 752) (by decide) (by decide)
       (by decide) (.inl (by decide)) rKe hk1 hon2 hpc2 (prog_load (op := 40) hprog) (fun _ ↦ rfl)
       (by decide) (by decide) (fun _ _ h ↦ absurd h List.not_mem_nil) hwE hlvE
@@ -440,8 +442,8 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     rintro st3 (⟨hpc3, hkl3, s3, eb, hon3, hstep3, herrAt, hfresh, -, -⟩ | hstop3)
     · exact herr st3 (.inl ⟨fun p hp ↦ (hkl3 p (.inl hp)).trans ((hkl2 p (.inl hp)).trans (ks1 p hp)),
         .inr (.inr ⟨hpc3, s3, eb, .keccakInput, hon3,
-          Step.trans h0 hon' hst1' (Step.trans hon' hon2 hst2 hstep3), herrAt, hfresh, hrun⟩)⟩)
-    · exact herr st3 (.inr (hstop3.with ⟨_, hrun⟩))
+          Step.trans h0 hon' hst1' (Step.trans hon' hon2 hst2 hstep3), herrAt, hfresh, hrun⟩)⟩) (.inr (.inr hfail))
+    · exact herr st3 (.inr (hstop3.with ⟨_, hrun⟩)) (.inl (hstop3.with ⟨_, hrun⟩))
   · -- The top limb zero: the low limbs and the count to the frame, on.
     have htop0 : w.word.c2 = 0 := by
       have := hte0.symm.trans hc.1
@@ -549,7 +551,8 @@ theorem reads_from (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hgo : ReadsGrowOneSpec c.rt c.S) (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
     {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) (hrf : ReadsFit s0.mem s0.r.steps 0) {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
+    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' →
+      FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp → R st')
     (hdone : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 4151) →
       ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out 17 s st.data →
       Eventually (step1 Host.exe) R st) :
@@ -597,7 +600,8 @@ theorem reads_ok (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags}
     {s : LS} {m : MachineData} (h : OpPre c s L (.keccak mo tail b8 cap out xs fl) m)
     {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m st' → R st')
+    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m st' →
+      FailStop (OpFails c s (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s.mem (keccakOffsets mo tail b8 cap out xs) s.r.fp → R st')
     (hdone : ∀ (st : MachineState) (s' : LS) (pb : Nat), st.pc = Host.addrOf (k + 4151) →
       PlaceByte fl pb →
       ReadLoop c s L m (keccakOffsets mo tail b8 cap out xs) fl pb out 17 s' st.data →

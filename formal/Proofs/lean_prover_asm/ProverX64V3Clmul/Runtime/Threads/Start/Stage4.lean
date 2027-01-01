@@ -39,8 +39,7 @@ theorem factsOff_tls (hw : StartWordsApart L i tb box tp dp p wp np nl num) {w :
     h0 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) _ hm
       (tp, 40) List.mem_cons_self q hq
   exact
-    { box := fun q hq hx ↦ (hr q hx).1 hq
-      dp := fun q hq hx ↦ (hr q hx).2.1 hq
+    { dp := fun q hq hx ↦ (hr q hx).2.1 hq
       workers := fun q hq hx ↦ (hr q hx).2.2.1 hq
       handle := fun q hq hx ↦ h1 (wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8) List.mem_cons_self q
         hx hq
@@ -48,6 +47,11 @@ theorem factsOff_tls (hw : StartWordsApart L i tb box tp dp p wp np nl num) {w :
       words := fun q hq hx ↦ h4 q hx (in_sub (o := 16) hq (by decide) (by decide))
       name := fun q hq hx ↦ (hr q hx).2.2.2.1 hq
       image := fun q hq hx ↦ (hr q hx).2.2.2.2 hq }
+
+/-- **A thread-local word of the start is off the box** (`StartWordsApart.reads`). -/
+theorem tls_box (hw : StartWordsApart L i tb box tp dp p wp np nl num) {w : Label × Nat}
+    (hw0 : w ∈ startTlsWords) : ∀ q, InRange box 24 q → ¬ InRange (blockOf tb (addrOf w.1)) w.2 q :=
+  fun q hq hx ↦ (hw.reads _ List.mem_cons_self (blockOf tb (addrOf w.1), w.2) (List.mem_map_of_mem hw0) q hx).1 hq
 
 /-- **`ID`'s word is off every other thread-local word** (`StartWordsApart.std`). -/
 theorem id_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) {w : Label × Nat} (hw0 : w ∈ startTlsWords)
@@ -125,7 +129,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
   exact StartAt.at86 hpl (common_trX hX hoff common htm hmap hcnt1 hD1) hpc1
     (by show reg s1.data .rsp = _; rw [hregs1]; exact rsp) (by rw [hregs1]; exact rbp)
     (by rw [hregs1]; exact rbx) (by rw [hregs1]; exact r14) (by rw [hregs1]; exact r15) (hdf1.trans df)
-    (box_trX hX hoff boxW) hooks (record_trX hX hoff record) hc1
+    (box_trX hX hoff (tls_box hwa hi0) boxW) hooks (record_trX hX hoff record) hc1
 
 end
 
