@@ -27,7 +27,8 @@ open ProverX64V3Clmul.Hints (tableLabel)
 
 /-! ## The process -/
 
-/-- **A thread of a process that uses the prover**: the C library's model `rt`, the thread's block of thread-local storage at `tb`, the place `off` of the prover's `SCRATCH` in such a block, and the stack `Sw` that a worker thread gives a job. -/
+/-- **A thread of a process that uses the prover**: the C library's model `rt`, the thread's block of thread-local storage at `tb`, the place `off` of the prover's `SCRATCH` in such a block, and the stack `Sw` that a worker thread gives a job.
+All calls of the prover in the process are from this one thread, one after the other. -/
 structure Thread where
   rt : Runtime
   tb : BitVec 64
@@ -177,7 +178,7 @@ end
 
 - it holds when the process starts, where the prover keeps its own file's bytes;
 - the caller's own steps between two calls keep it;
-- **from a state that has it, each execution of a proper call returns properly, in a state that has it again, or comes to one of the ends of `End`.** `HrkCallsOn`: the five functions for random bytes do what POSIX says when they return. -/
+- **from a state that has it, each execution of a proper call returns properly, in a state that has it again, or comes to one of the ends of `End`.** `HrkCallsOn`: the five functions for random bytes do what their contracts say when they return. -/
 def ExecuteCorrect : Prop :=
   ∀ [Host] (p : Thread), CodeLoaded → Placement p → Library p →
     ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop,
