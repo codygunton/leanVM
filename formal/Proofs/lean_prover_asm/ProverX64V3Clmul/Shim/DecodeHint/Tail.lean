@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.DecodeHint.Leaf
 public import ProverAsm.Runtime.X64.OutFrame
 public import ProverX64V3Clmul.Shim.DecodeHint.Hint
@@ -444,7 +445,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
   subst hpc
   refine Eventually.mono (hfree σ1 n d ⟨⟨hPc, .inr ⟨by rw [hrdi, hlive]; exact List.mem_cons_self ..,
     by rw [hrdi]; exact hmapP, by rw [hrdi]; exact hh.2.1,
-    fun i hi hs ↦ (hh.2.2 i hi).2.2 (hsr _ (by rwa [hrdi] at hs))⟩⟩, hdf⟩) fun st2 h => ?_
+    fun i hi hs ↦ (hh.2.2 i hi).2.2 (hsr _ (by rwa [hrdi] at hs))⟩⟩, by call_rule hdf⟩) fun st2 h => ?_
   obtain ⟨hpc2, hrsp2, ⟨σ2, hal, hhole⟩, hdf2⟩ := h
   rw [hrdi] at hal
   obtain ⟨hpost2, hlive2⟩ : RtPostFree rt Sf σ1 σ2 (InRange p n) d st2.data ∧

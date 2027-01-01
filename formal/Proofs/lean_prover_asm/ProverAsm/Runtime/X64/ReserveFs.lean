@@ -5,8 +5,10 @@ public meta import ProverAsm.Runtime.X64.Reserve
 public import ProverAsm.Runtime.X64.FinishGrowFs
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `fiat_shamir_prover`, by its cuts
@@ -294,7 +296,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowFs.FgSpe
   have hFg : FinishGrowFs.FgPreFs rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(by call_rule hm.df.trans hA.p), hPc, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩

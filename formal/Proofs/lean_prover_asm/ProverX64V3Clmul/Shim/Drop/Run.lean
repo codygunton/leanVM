@@ -7,7 +7,6 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverX64V3Clmul.Runtime.Ghost.Acc
 public import ProverAsm.Runtime.X64.CallRule
-import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A drop glue's run: the blocks it frees, in order, and its frame
@@ -68,14 +67,14 @@ def Loc [Kraken.Labels] (F : Fr) (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 F.P) F.L a
 
 /-- **A drop's precondition**, for the runtime `rt` with a stack budget `S` for its calls: the
-runtime's precondition with `P + 8` more bytes of stack, the direction flag clear; each object data
+runtime's precondition with `P + 8` more bytes of stack, the calling rule; each object data
 memory not wrapping around, no byte of it the runtime's or on the stack, apart from the GOT slots and
 from each other; the blocks `all` live and distinct, no byte of them on the stack or in an object. -/
 structure Pre [Kraken.Labels] (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (objs all : List Blk)
     (m : MachineData) : Prop where
   ok : F.Ok
   pre : RtPre rt (S + F.P + 8) σ m
-  df : m.df = false
+  df : CallRule m
   obj : ∀ o ∈ objs, Mapped m.dmem o.1 o.2 ∧ NoWrap o.1 o.2 ∧
     (∀ i < o.2, ¬ σ.own (o.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m (S + F.P + 8) (o.1 + BitVec.ofNat 64 i)) ∧
     GotApart o.1 o.2
@@ -538,6 +537,14 @@ theorem Pre.area_obj (hk : Left σ all d m0 st.data.dmem) {o : Blk} (ho : o ∈ 
       (V.obj_off ho (ha.inRange (V.obj o ho).2.1 hi)).2.2, ha.noWrap (V.obj o ho).2.1⟩,
     ha.apart' (V.frm_obj ho (by unfold Within at ha; omega))⟩
 
+/-- **The calling rule at a call from the frame**, whose size leaves RSP at a multiple of 16: the call pushed the return address. -/
+theorem Pre.rule (hal : F.P % 16 = 8) {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 F.P - 8#64) (hd : m.df = false) : CallRule m := by
+  have := V.df.align
+  have := V.T
+  refine .of ?_ hd
+  rw [hr, KeccakGkr.toNat_sub_of_le (S := 8) (by rw [KeccakGkr.toNat_sub_of_le (by omega)]; omega), KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
 /-- An area of a block of `all`: data memory, not wrapping around, apart from the frame. -/
 theorem Pre.area_blk (hk : Left σ all d m0 st.data.dmem) {b : Blk} (hb : b ∈ all) (hbd : b ∉ d) {a : BitVec 64}
     {n : Nat} (ha : Within a n b.1 b.2) (hn : 0 < n) :
@@ -922,7 +929,7 @@ theorem Tail.callR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs all 
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually ρ.tr R st3) :
+      Eventually ρ.tr R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually ρ.tr R st := by
   have hb : b ∈ all := hp.subset (List.mem_append_right _ List.mem_cons_self)
   have hl : b ∈ eraseAll d σ.live := mem_eraseAll (V.live b hb) (not_mem_of_prefix hp V.nodup)
@@ -986,7 +993,7 @@ theorem Tail.callR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs all 
       rw [inRange_num hst (by omega)] at hq
       rw [scratch_iff V.T]
       omega
-  refine free_callR (n := b.2) (G.free σ' _) hpc2.1 hpre2 (by call_rule hdf2) (by rw [hrdi2, hlv]; exact hl)
+  refine free_callR (n := b.2) (G.free σ' _) hpc2.1 hpre2 (V.rule hal (hrsp2.trans (by rw [B.rsp])) hdf2) (by rw [hrdi2, hlv]; exact hl)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by rw [hrdi2] at h; exact down _ h)) (fun q hq ↦ G.stk q (down q hq))
     (fun q hq ↦ by rw [hrdi2] at hq; exact G.thaw _ hsame q (.inr (.inr (.inl ⟨b, hb, hq⟩))))
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hk3 ↦ ?_
@@ -1044,9 +1051,9 @@ theorem Tail.call {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
+      Eventually (step1 Host.exe) R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually (step1 Host.exe) R st :=
-  B.callR V P (grant_seq (freeFn_seq hfree)) hSf (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hret hm hd h0 hmem hrsp hkeep hrdi hdv hpc hp cont
+  B.callR V P (grant_seq (freeFn_seq hfree)) hSf (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hret hm hd h0 hmem hrsp hkeep hrdi hdv hpc hp cont hal
 
 include P in
 /-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its only write
@@ -1078,7 +1085,7 @@ theorem Tail.callDropInR {ρ : RunCfg} (hρ : ρ.Acc) {Fc : Fr} {Sc : Nat} (hSc 
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually ρ.tr R st3) :
+      Eventually ρ.tr R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually ρ.tr R st := by
   have hp' : d ++ dsC <+: all := (List.prefix_append _ r).trans hp
   have hnd : (d ++ dsC).Nodup := V.nodup.sublist hp'.sublist
@@ -1157,7 +1164,7 @@ theorem Tail.callDropInR {ρ : RunCfg} (hρ : ρ.Acc) {Fc : Fr} {Sc : Nat} (hSc 
     exact mem_eraseAll (V.live b (hp'.subset (List.mem_append_right _ hb)))
       (notin_of_pfx hp' V.nodup hb)
   have VC : Pre Fc rt Sc σ' objsC dsC st2.data := by
-    refine ⟨hokC, KeccakGkr.RtPre.mono hpre2 hSc, hdf2.trans B.df, fun o ho ↦ ?_, hpw, hlive,
+    refine ⟨hokC, KeccakGkr.RtPre.mono hpre2 hSc, V.rule hal (hrsp2.trans (by rw [B.rsp])) (hdf2.trans B.df), fun o ho ↦ ?_, hpw, hlive,
       List.Nodup.sublist (List.sublist_append_right _ _) hnd, fun b hb i hi ↦ ⟨?_, fun o ho h ↦ ?_⟩⟩
     · obtain ⟨hnw, hga, hsub⟩ := hobjs o ho
       refine ⟨fun i hi ↦ hsv.2 _ (hown _ (hsub i hi)).2.2, hnw, fun i hi ↦ ⟨(hown _ (hsub i hi)).1,
@@ -1251,10 +1258,10 @@ theorem Tail.callDropIn {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC :
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
+      Eventually (step1 Host.exe) R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually (step1 Host.exe) R st :=
   B.callDropInR V P (seqCfg_acc rt) hSc hokC (X := fun _ ↦ X) hcallee hobjs hpw (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp
-    (fun _ m h h' _ _ ↦ hX m h h') cont
+    (fun _ m h h' _ _ ↦ hX m h h') cont hal
 
 include P in
 /-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its objects
@@ -1279,10 +1286,10 @@ theorem Tail.callDrop {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : F
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
+      Eventually (step1 Host.exe) R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually (step1 Host.exe) R st :=
   B.callDropIn V P hSc hokC hcallee (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1,
-    fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp hX cont
+    fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp hX cont hal
 
 include P in
 /-- **A block that calls a drop whose contract gives back the next blocks `dsC`**, its objects
@@ -1308,12 +1315,12 @@ theorem Tail.callDropR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs 
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually ρ.tr R st3) :
+      Eventually ρ.tr R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually ρ.tr R st := by
   have hp' : d ++ dsC <+: all := (List.prefix_append _ r).trans hp
   refine B.callDropInR V P G.acc hSc hokC (X := fun σc m ↦ X m ∧ Perm ρ Fc Sc σc objsC dsC m) hcallee
     (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1, fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hin hk hx hwf hret hm hd h0 hmem hrsp hkeep
-    hpc hp (fun σ' m h h' hf hdown ↦ ⟨hX m h h', fun q hq ↦ G.stk q (hdown q hq), fun o ho dm q hq ↦ ?_, ?_⟩) cont
+    hpc hp (fun σ' m h h' hf hdown ↦ ⟨hX m h h', fun q hq ↦ G.stk q (hdown q hq), fun o ho dm q hq ↦ ?_, ?_⟩) cont hal
   · obtain ⟨e, hi⟩ := inRange_eq_add hq
     obtain ⟨o', ho', h1⟩ := (hobjs o ho).2.2 _ hi
     rw [← e] at h1
@@ -1481,7 +1488,7 @@ theorem free_done_memR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs 
     rw [scratchRet_iff (by rw [ersp]; omega) (by rw [ersp]; omega), ersp] at h
     rw [scratchRet_iff V.T V.top]
     omega
-  refine free_callR (n := b.2) (G.free σ' _) hpc2 hpre (by call_rule hdf2.trans B.df)
+  refine free_callR (n := b.2) (G.free σ' _) hpc2 hpre (V.df.same ersp (hdf2.trans B.df))
     (by rw [erdi, hl0]; exact mem_eraseAll (V.live b hb) hbd)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by rw [erdi] at h; exact down _ h)) (fun q hq ↦ G.stk q (down q hq))
     (fun q hq ↦ by rw [erdi] at hq; exact G.thaw _ (callW_of_frame hpfx hf2 fun _ h ↦ h) q (.inr (.inr (.inl ⟨b, hb, hq⟩))))

@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.DecodeHint
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.X64.FinishGrowB7
@@ -290,7 +291,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
         (by unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hi)
       exact ⟨this.2.1, this.2.2⟩
     have hFg : FgB7Pre rt Sf σ0 st1.data := by
-      refine ⟨⟨hm.df.trans hA.p, hPc, ?_, ?_, ?_, ?_, ?_⟩, hrsi⟩
+      refine ⟨⟨by call_rule hm.df.trans hA.p, hPc, ?_, ?_, ?_, ?_, ?_⟩, hrsi⟩
       · rw [hrdi]
         intro i hi
         have := htmp i hi
@@ -446,8 +447,16 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec rt Sm) (hS : Sm + 80 �
       omega
     have hpos : 0 < bs.length := Nat.pos_of_ne_zero hn0
     have hsk := stackOk_callee F.out.2.1 hS hrsp hk1
-    have hMc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-      refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsk, hm.df.trans hdf⟩ <;>
+    have hrule : DataRule rt (CopyMem Sm st1.data) st1.data := by
+      refine .of_inv (σ := σ1) (by call_rule hm.df.trans hdf) (rt.inv_frame σ1 _ _ hrt.1 fun a ha ↦ hso1 a fun h ↦
+        not_ent (hrt.2.2.2 a ha) (inLim_ent syms_sub F.out hS80 hreg (by decide) h)) fun p hp ho ↦ hp.elim (fun h ↦ ?_) fun h ↦ ?_
+      · rw [hrdi, hrdx] at h
+        obtain ⟨j, hj, rfl⟩ := inRange_exists' hH.2.1 h
+        exact (hH.2.2 j hj).2.1 ho
+      · have := scratch_stack F.out.2.1 hS hrsp h
+        exact not_stack F.out.2.1 (hrt.2.2.2 p ho) (by omega) (by omega)
+    have hMc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ DataRule rt (CopyMem Sm st1.data) st1.data := by
+      refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsk, hrule⟩ <;>
         simp only [hrdi, hrsi, hrdx]
       · exact hH1.1
       · exact fun i hi ↦ hk1.getRt (src_ok F hi).2.1 (src_ok F hi).1

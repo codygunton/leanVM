@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Entry.Facts
 public import ProverX64V3Clmul.Shim.ProgramNew.Entry.Walk
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Facts
@@ -491,8 +492,8 @@ theorem entry_step (hcal : CallocSpec rt Sc) (hS : Sc + fsz ≤ S) : EntryStep r
         Nat.mod_eq_of_lt (mul_lt hN (le_refl _)), Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide),
         Nat.mul_one]
     have hPc : RtPre rt Sc σ1 st'.data ∧ 0 < (reg st'.data .rdi).toNat * (reg st'.data .rsi).toNat ∧
-        st'.data.df = false :=
-      ⟨rtPre_call hpre hS hB1.1 hk0 hrsp, by rw [hsz]; omega, hdf1⟩
+        CallRule st'.data :=
+      ⟨rtPre_call hpre hS hB1.1 hk0 hrsp, by rw [hsz]; omega, by call_rule hdf1⟩
     refine Eventually.bind (At2.call (B := ent2) (P' := P2 rt r) (H' := Hp r.σ0 r.m0) hA hm hpc
       (hcal σ1) hPc rfl (σ := σCal) (res := [(.rax, 31)]) (resM := []) (p := 11) (lim := limF)
       (clim := []) (cp := [])

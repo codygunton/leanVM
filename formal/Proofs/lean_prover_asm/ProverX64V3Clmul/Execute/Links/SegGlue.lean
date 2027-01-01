@@ -152,7 +152,7 @@ theorem SegOn.geo {L : Lay} (O : SegOn rt (S + 64) σ sa h s pg pgt ga n gh tb m
   have hself : (sa, segBytes) ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
     simp [segRegions]
   have hstk : (⟨rt, S, F, sa, L⟩ : LCtx).stk = (rspOf m - BitVec.ofNat 64 (S + 64), S + 64 + 8) := hst
-  refine ⟨by show S ≤ F.toNat; omega, by show F.toNat + frameBytes ≤ _; unfold frameBytes; omega,
+  refine ⟨by show S ≤ F.toNat; omega, hal, by show F.toNat + frameBytes ≤ _; unfold frameBytes; omega,
     by show NoWrap sa L.sz; rw [hsz]; exact O.held.disj.1 _ hself, ho, ?_, fun q hq ↦ ?_,
     by show GotApart sa L.sz; rw [hsz]; exact O.held.got _ hself, fun l hl i hi hp ↦ ?_⟩
   · rw [hstk]; show Apart _ _ sa L.sz

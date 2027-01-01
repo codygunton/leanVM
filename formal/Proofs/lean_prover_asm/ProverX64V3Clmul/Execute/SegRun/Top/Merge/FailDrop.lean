@@ -342,7 +342,7 @@ theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h
   have hb := h.env.base
-  have B := hF.sofar.toBase rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
+  have B := hF.sofar.toBase hL.align rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
   exact failA_run hp hL hfree hdrop hF B h.aEnd ⟨h.env.setup.1, h.env.setup.2.1⟩
     (B.droppingH (EW := Ends.NoX)) (fun x ↦ by rw [List.nil_append]) (fun _ _ ↦ List.not_mem_nil)
     hb.at'.1
@@ -356,7 +356,7 @@ theorem FailB.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h.failed
   have hb := h.failed.env.base
-  have B := hF.sofar.toBase rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
+  have B := hF.sofar.toBase hL.align rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
   have hnd := List.nodup_append.mp hF.nodup
   refine free_step hp hfree B (B.droppingH (EW := Ends.NoX)) (fun x hx ↦ (List.not_mem_nil hx).elim)
     failB_meets hb.at'.1 (bs := bb) ?_ fun st1 σ1 hpc1 D1 ↦

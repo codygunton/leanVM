@@ -39,7 +39,7 @@ theorem polyEval_hole (hp : Placed PolyEvalNew.code k) (hpp : Placed ProverX64V3
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
   have hA : ∀ {a : BitVec 64} {n T : Nat}, Area T σ m a n → Area T (withHole σ m.dmem) m a n := fun h ↦
     ⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ not_own_withHole hn (h.1 i hi) (h.2.2.2 i hi)⟩
-  refine (PolyEval.polyEval_spec_placed hp hpp (malloc_hole hmal) hset hmove (free_hole hfree) (withHole σ m.dmem) s m
+  refine (PolyEval.polyEval_spec_placed hp hpp (malloc_hole hmal) (memset_hole hset) (memmove_hole hmove) (free_hole hfree) (withHole σ m.dmem) s m
     { hm with rt := rtPre_withHole hm.rt, out := hA hm.out, xp := hA hm.xp, one := hA hm.one, spill := hA hm.spill }).mono fun st h ↦
     h.imp_left fun ⟨h1, h2, hsv, hdf, τ, cap, buf, c1, c2, c3, htb, hF, hl⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', rfl, hF', hn'⟩ := hF.unholed hn

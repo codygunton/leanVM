@@ -124,7 +124,7 @@ theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S)
     have hwr := I.wrap
     unfold NoWrap at hwr
     refine Eventually.bind (pad_chunk (t := t) hp hpc I.pre I.al I.df I.ptr I.chunk I.len I.pair I.r14 (by rw [h15, BitVec.toNat_ofNat]; omega) I.rbp ht I.map
-      I.wrap (fun q hq => (I.off q hq).1) hspec) fun s1 ⟨hpc1, hr1, hdf1, hz, hk1, hs1, hg1⟩ => ?_
+      I.wrap (fun q hq => ⟨(I.off q hq).1, (I.off q hq).2.2⟩) hspec) fun s1 ⟨hpc1, hr1, hdf1, hz, hk1, hs1, hg1⟩ => ?_
     obtain ⟨S2, x2, hx2, rfl, hm2, hk2⟩ := blk1226
     refine blkE hp hx2 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc1 fun s2 M2 hpc2 => ?_
     obtain ⟨S3, x3, hx3, rfl, hm3, hk3, h153⟩ := blk1182
