@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.PlanCallees
 public import ProverAsm.Runtime.AllocWalk
 public import ProverAsm.Runtime.X64.AllocCut
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -99,7 +100,7 @@ structure Fun.At (k : Nat) (cur : List Region) (B : Cut2) (P : (Nat → BitVec 6
 
 /-- A step inside a segment, while the function holds `cur`. -/
 abbrev Fun.tr (rt : Runtime) (cur : List Region) : MachineState → (MachineState → Prop) → Prop :=
-  RunStepIn Host.exe rt (AllocRd (x.S + x.F) x.R x.W x.m0 cur) (AllocWr (x.S + x.F) x.W x.m0 cur)
+  RunStepIn Host.exe rt.loose (AllocRd (x.S + x.F) x.R x.W x.m0 cur) (AllocWr (x.S + x.F) x.W x.m0 cur)
 
 end
 

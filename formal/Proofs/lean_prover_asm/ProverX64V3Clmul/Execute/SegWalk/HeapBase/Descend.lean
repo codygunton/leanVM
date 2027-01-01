@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Glue
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Code on a segment's machine lower on its stack (x86-64)

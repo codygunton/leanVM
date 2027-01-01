@@ -142,7 +142,7 @@ theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt S
       (a := off (lz rt S σ0 m0).base 24) hnum.1 (fun x hx ↦ ⟨hmine x hx, (e.ok.slot_off hsp e.hS (o := 24) (n := 16)
         (by decide) (by show 24 + 16 ≤ 912; decide) (by decide)).2 x hx |>.2⟩) hw1 hw2 fun b hb ↦
         hbl.mem_iff.mpr (List.mem_append_left _ hb)
-    refine ⟨⟨⟨⟨H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hroom, p2, (fun h ↦ nomatch h), ?_, ?_, ?_⟩,
+    refine ⟨⟨⟨⟨.of (by rw [hsp]; exact e.ok.al) H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hroom, p2, (fun h ↦ nomatch h), ?_, ?_, ?_⟩,
       hrcx⟩, ?_⟩, hrsi, hrdx⟩
     · rw [hrdi]
       exact p3

@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Execute.FormatContract
 public import ProverX64V3Clmul.Execute.ExecOnce.Format
 public import ProverX64V3Clmul.Execute.FormatFn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The executor's `format!` contracts from `FormatInnerSpec` (x86-64)
@@ -56,7 +58,7 @@ theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
       ((∀ ps sl : Nat, WordAt m.dmem (reg m .rdx) 8 ps → WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59) → SegWalk.FmtShort linePieces ts) := by
   unfold SiteFormatPre at h
   dsimp only at h
-  obtain ⟨ps, pn, q, sl, hrt, hdf, -, hev, hsi, heb, w0, w8, w16, w24, hq, hsl, -,
+  obtain ⟨ps, pn, q, sl, hrt, hdf, h16, hev, hsi, heb, w0, w8, w16, w24, hq, hsl, -,
     ⟨o1, o2, o3, o4, o5⟩, hr⟩ := h
   have ht : BytesAt m.dmem (reg m .rsi) (fmtTemplate linePieces) := by
     rw [hsi, fmtTemplate_line]
@@ -68,7 +70,7 @@ theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
   -- The arguments' texts: whatever memory holds.
   obtain ⟨t0, hl0, hb0⟩ := exists_bytesAt (hr (BitVec.ofNat 64 q, sl) (by simp)).1
   obtain ⟨t1, h1⟩ := FmtArg.exists_textAt_u32 (hr (BitVec.ofNat 64 pn, 4) (by simp)).1
-  refine ⟨[.str ps q sl, .u32 pn], [t0, t1], ⟨hrt, hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
+  refine ⟨[.str ps q sl, .u32 pn], [t0, t1], ⟨hrt, .of h16 hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩,
     heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_, fun hs ↦
     SegWalk.FmtShort.of_args (d := m.dmem) (a := reg m .rdx) (xs := [.str ps q sl, .u32 pn])
@@ -87,9 +89,9 @@ theorem formatInnerPre_of_twice (h : TwiceFormatPre rt S σ m) :
     ∃ args ts, FormatInnerPre rt S σ twicePieces args ts m := by
   unfold TwiceFormatPre at h
   dsimp only at h
-  obtain ⟨ps, q, sl, hrt, hdf, -, hev, -, ht, w0, w8, hq, hsl, -, ⟨o1, o2, o3, o4, o5⟩, hfc, hr⟩ := h
+  obtain ⟨ps, q, sl, hrt, hdf, h16, hev, -, ht, w0, w8, hq, hsl, -, ⟨o1, o2, o3, o4, o5⟩, hfc, hr⟩ := h
   obtain ⟨t0, hl0, hb0⟩ := exists_bytesAt (hr (BitVec.ofNat 64 q, sl) (by simp)).1
-  refine ⟨[.string ps q sl], [t0], hrt, hdf, hev, twicePieces_ok, by rw [fmtTemplate_twice]; decide +kernel, rfl, ?_,
+  refine ⟨[.string ps q sl], [t0], hrt, .of h16 hdf, hev, twicePieces_ok, by rw [fmtTemplate_twice]; decide +kernel, rfl, ?_,
     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, trivial⟩, hfc,
     ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩
   · rw [fmtTemplate_twice]

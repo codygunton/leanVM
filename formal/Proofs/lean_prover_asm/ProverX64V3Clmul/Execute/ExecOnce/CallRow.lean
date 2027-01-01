@@ -68,7 +68,8 @@ public section
 variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke k ks kw c : Nat} {Block : Type} {Et Ep : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop} {X : Nat → Nat → Prop}
   {Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **One given execution from its call of `cpu::prove` at the place `c`**, with the executor's path and the pools from one 23, for a valid input and a rate of 1 to 4. `A`: the state at the call. The premises are those of `call_path`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
+/-- **One given execution from its call of `cpu::prove` at the place `c`**, with the executor's path and the pools from one 23, for a valid input and a rate of 1 to 4. `A`: the state at the call. The premises are those of `call_path`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The ends of the two setups on `r`.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
@@ -80,6 +81,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
     (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
+    (_hrule : CallRule m)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hst : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem)
     -- What the caller does after each error return at the place `f`.

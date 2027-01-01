@@ -30,10 +30,11 @@ def CopyWr (x : Ctx) (q : BitVec 64) : Prop := scratchRet x.m0 x.n q ∨ OutTile
 /-- **What the copy out reads**, the buffer at `b`: what the lane loop reads, and what it writes. -/
 def CopyRd [Kraken.Labels] (x : Ctx) (b q : BitVec 64) : Prop := LaneRd x b q ∨ CopyWr x q
 
-/-- **The step relation `C` has the copy out's bytes.** -/
+/-- **The step relation `C` has the copy out's bytes**, and RSP is `8` modulo `16` at the entry, as the calls need. -/
 structure CopyIn [Host] (C : X64.Conf) (x : Ctx) (b : BitVec 64) : Prop where
   rd : ∀ q, CopyRd x b q → C.Rd q
   wr : ∀ q, CopyWr x q → C.Wr q
+  al : (rspOf x.m0).toNat % 16 = 8
 
 /-- The regions that the copy out's walks do not store to: all of `.L…_13`'s but the frame. -/
 def cpRo : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]

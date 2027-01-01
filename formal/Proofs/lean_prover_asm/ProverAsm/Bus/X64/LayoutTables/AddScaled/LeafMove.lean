@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafFit
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Hit
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -237,9 +238,11 @@ theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
       ¬scratchRet m0 S (a + BitVec.ofNat 64 x) := fun x hx =>
     ⟨(hk.trans hk1) _ (world_byte hpre hS hk0 hW (.inr (hwb _ (.inl (Clone.inRange_add hx))))).1,
       hsr _ (.inl (Clone.inRange_add hx))⟩
-  have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+  have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnw hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        (df_leaf hm).trans hdf⟩
+        world_rule hpre hS hSr (world_m hW) hk0 (List.mem_append_left _ hblk) (by decide) hrsp ((df_leaf hm).trans hdf)
+          (by omega) hrdi hrdx (hs0.trans hs1)
+        (fun q h => h.elim (fun h => h.elim (fun h => .inr ⟨_, List.mem_append_left _ hblk, h⟩) .inl) .inl)⟩
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := lf2) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun p => scratch st1.data Sr p ∨ InRange (off a (296 + 24 * i)) (24 * (ks.length - i)) p)

@@ -64,7 +64,7 @@ def SizesRefAt (d : DataMem) (e sp : BitVec 64) (sizes : List Nat) : Prop :=
 /-- The sort's entry state, with the runtime at `σ` and `S` bytes of stack: the slice of `xs` at RDI,
 its length in RSI, each an index of `sizes`; the slice `sizes` at `sp`, read through the closure at
 `e` (`Env d e` says how); the slice, `sizes` and the closure's `ne` bytes apart, off the stack, none
-the runtime's; the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s
+the runtime's; the calling rule. The GOT slots it calls through are the runtime's (`RtPre`'s
 `GotSlots`). -/
 def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataMem → BitVec 64 → Prop)
     (ne : Nat) (sizes xs : List Nat) (sp : BitVec 64) (m : MachineData) : Prop :=
@@ -153,7 +153,7 @@ def PoolsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 ×
 /-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
 bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
 summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the two apart, off the stack, none the runtime's; the constant pools;
-the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
+the calling rule. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let sp := reg m .rsi

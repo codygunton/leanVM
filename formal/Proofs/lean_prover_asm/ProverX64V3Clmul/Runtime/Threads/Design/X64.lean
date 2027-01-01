@@ -2,6 +2,7 @@ import Bridge.ProverAsm.Statement.Runtime.Machine
 import ProverX64V3Clmul.Runtime.Threads.Design.Fence
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
 import ProverX64V3Clmul.Runtime.Threads.LibApart
+import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The run relation on x86-64, with store buffers (DESIGN DRAFT)
@@ -664,10 +665,13 @@ is linked with): every clause that names a thread's `errno` word takes it `off` 
 pthread calls and the allocator share the live blocks `B` and keys `K`. The clauses: `memcpy`, `memmove`, `memset` and
 `bcmp` (`MemCalls`), `__tls_get_addr` (`TlsCalls`), `__errno_location` (`ErrnoCalls`), the futex (`FutexCalls`), a
 worker's start's pthread and `atexit` calls (`StartCalls`) and glibc's allocator with the Host's image (`AllocCalls`),
-their entries apart (`LibApart`, `StartApart`); `lib` the library's places, where a fatal end is called from. -/
+their entries apart (`LibApart`, `StartApart`); `lib` the library's places, where a fatal end is called from.
+
+`mem` is at `rt.loose`, the runtime with no fixed byte: a call of a memory function asks for the calling rule, and not that the bytes which the library fixed at its start (glibc's thresholds) are still in place.
+So it is trusted here that no thread has changed them. -/
 structure LibContracts [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop where
-  mem : MemCalls rt C
+  mem : MemCalls rt.loose C
   tls : TlsCalls rt C off
   errno : ErrnoCalls rt C off
   futex : FutexCalls rt C off

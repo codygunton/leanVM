@@ -2,10 +2,12 @@ module
 
 public import ProverAsm.Runtime.X64.Fmt.Placed
 public import ProverAsm.Runtime.X64.Spawn.Contract
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.Fmt.Decimal
 import ProverAsm.Runtime.X64.Fmt.Spec
 import ProverAsm.Runtime.X64.Spawn.Kit
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A worker's name: `format!("parallel-{}", i)`
@@ -93,7 +95,7 @@ private theorem name_ok {i : Nat} (h : i < 2 ^ 64) : (fmtText namePieces [Fmt.Nu
 of stack for them. -/
 theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : Fmt.FmtPlaced) (hmal : MallocSpec rt S0)
     (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : NameFormatSpec rt S := by
-  rintro σ i a m ⟨⟨⟨h1, h2, -⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, h10, h11⟩
+  rintro σ i a m ⟨⟨⟨h1, h2, h16⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, h10, h11⟩
   have hst := h1.1
   have hsn : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap
@@ -104,7 +106,7 @@ theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : Fmt.FmtPlaced)
   obtain ⟨hlen, hnz⟩ := name_ok (i := i) (h9.2 ▸ wordOf_lt_pow _ _ _)
   have ea : BitVec.ofNat 64 a.toNat = a := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hpre : FormatInnerPre rt S σ namePieces [.usize a.toNat] [(displayUsize i).toUTF8.toList] m := by
-    refine ⟨h1, h2, h5, by decide, by decide, rfl, h6,
+    refine ⟨h1, .of h16 h2, h5, by decide, by decide, rfl, h6,
       ⟨h7, ⟨fmtUsizeLabel, List.mem_singleton_self _, h8⟩, ⟨i, by rw [ea]; exact h9, rfl⟩, trivial⟩, h10,
       ⟨h3.1, h3.2.1, fun p hp ↦ ?_, h4, apart_of_off (by decide) (by omega) h3.2.1 hsn fun j hj ↦ (h3.2.2 j hj).2⟩,
       fun r hr ↦ ?_⟩

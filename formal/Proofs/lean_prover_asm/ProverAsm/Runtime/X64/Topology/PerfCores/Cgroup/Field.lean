@@ -10,7 +10,9 @@ public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Calls
 public meta import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Calls
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Fold
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: a cgroup is taken from its line (x86-64)
@@ -245,7 +247,7 @@ theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     have esi : (reg st1.data .rsi).toNat = 1 := congrArg BitVec.toNat (h.hm.regs .rsi _ rfl)
     have e14 : reg st1.data .r14 = p + BitVec.ofNat 64 o := (h.hm.regs .r14 _ rfl).trans hcx
     refine Eventually.bind (Spec.apply (hal σ) h.pc.1 ⟨(hC1.callPre he hS).1, by rw [edi]; exact pos_of_ne hne1,
-      ⟨0, esi⟩, hC1.fr.df⟩) fun st2 ⟨g1, g2, ⟨σ', ha⟩, g3⟩ ↦ ?_
+      ⟨0, esi⟩, (by call_rule hC1.fr.df)⟩) fun st2 ⟨g1, g2, ⟨σ', ha⟩, g3⟩ ↦ ?_
     have e := Eff.of_allocated ha g3
     rw [edi, n13] at e
     have hsv := e.post.1.1

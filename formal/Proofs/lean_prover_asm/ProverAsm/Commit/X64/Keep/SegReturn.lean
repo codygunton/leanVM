@@ -455,7 +455,7 @@ theorem XaddCall.keptRet [Host] {rt : Runtime} {S ka kq Sc S0 : Nat} {σ0 : RtSt
   · -- a node or a counter: mapped at `complete`'s entry, and `complete` unmaps nothing
     exact hk0 q (repMem_mapped hrep hr0 (Absorb.grows_hashed hsh hbk (Absorb.apre_flags h).1) hq hm)
   · -- another byte: `absorb`'s facts at the return
-    obtain ⟨s3, ⟨g', hr'⟩, he⟩ := hret.some hx.pre.df
+    obtain ⟨s3, ⟨g', hr'⟩, he⟩ := hret.some hx.pre.df.df
     rw [← he q hq]
     exact hr'.kept.getRt ho hm
 

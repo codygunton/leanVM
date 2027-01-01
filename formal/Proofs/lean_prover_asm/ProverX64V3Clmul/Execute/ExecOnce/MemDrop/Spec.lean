@@ -300,7 +300,7 @@ theorem mem_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
   have C : Cx k rt S Sf σ hm y m0 st1.data := ⟨V, P, hpos, hp, hfree, hSf, hfull⟩
   have T : Tail mF rt S σ (memFree hm y) m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+    ⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   obtain ⟨-, hptrW, hlenW, hle, -⟩ := C.ptHdr
   have rbx1 : st1.data.regs.get64 .rbx = C.a := by
     rw [hm1.regs _ _ q0_regs.2.1]; exact BitVec.add_zero _

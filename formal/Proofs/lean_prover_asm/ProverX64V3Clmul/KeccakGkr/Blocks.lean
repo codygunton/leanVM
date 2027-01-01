@@ -2,6 +2,8 @@ module
 
 import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Blocks run by the symbolic executor, around calls of `free`
@@ -144,6 +146,7 @@ theorem block_call_free_hole (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState
     (hw : ∀ a, Written env S' a → InRange (rspOf st.data - 8#64) 8 a)
     (hkeep : keeps S0 S' = true) (hrdi : S'.reg .rdi = some d) (hdv : d.eval env = buf)
     (hpc : st.pc = Host.addrOf kc) (hpre : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (h16 : (rspOf st.data).toNat % 16 = 0)
     (hl : (buf, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data (S + 8) (buf + BitVec.ofNat 64 i))
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
@@ -180,7 +183,7 @@ theorem block_call_free_hole (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState
       omega)
   have e2 : (rspOf st2.data).toNat = (rspOf st.data).toNat - 8 := by
     rw [hrsp2, toNat_sub_of_le (by omega)]
-  refine free_call_off (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
+  refine free_call_off (n := n) hfree hpc2.1 hpre2 (.of (by rw [e2]; omega) (hdf2.trans hdf)) (by rw [hrdi2]; exact hl)
     (fun i hi h ↦ hoff i hi (by
       rw [hrdi2, scratchRet_iff (by omega) (by omega), e2] at h
       rw [scratchRet_iff h1 h2]
@@ -210,6 +213,7 @@ theorem block_call_free (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     (hw : ∀ a, Written env S' a → InRange (rspOf st.data - 8#64) 8 a)
     (hkeep : keeps S0 S' = true) (hrdi : S'.reg .rdi = some d) (hdv : d.eval env = buf)
     (hpc : st.pc = Host.addrOf kc) (hpre : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (h16 : (rspOf st.data).toNat % 16 = 0)
     (hl : (buf, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data (S + 8) (buf + BitVec.ofNat 64 i))
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
@@ -217,7 +221,7 @@ theorem block_call_free (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
       σ'.live = σ.live.erase (buf, n) → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st :=
-  block_call_free_hole hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf hl hoff
+  block_call_free_hole hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf h16 hl hoff
     fun st3 σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st3 σ' h1 h2 h3 h4 h5 h6
 
 end

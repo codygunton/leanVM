@@ -5,6 +5,7 @@ public import ProverAsm.Transcript.X64Tier.Grind.DispatchJob
 public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Runtime.Placed
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The grind job is safe on the pool's machine
@@ -370,7 +371,7 @@ theorem ghost_same (v : Nat) (γ : Ghost) {d d' : DataMem} (hk : Kept d d') : Gh
 /-- **A segment**: a claim runs within its footprint to a point or to an atomic access to `best`. -/
 theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf)
     {v n : Nat} {r : Running} (hr : C.thr v = some r) (hl : r.left = n + 1) :
-    Eventually (RunStepIn Host.exe D.rt (gfp e data C v).rd (gfp e data C v).wr)
+    Eventually (RunStepIn Host.exe D.rt.loose (gfp e data C v).rd (gfp e data C v).wr)
       (fun st ↦ D.stop st ∨ SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs v) r.once (gfp e data C v).rd (gfp e data C v).wr
         (C.othRd (gfp e data C) v) (C.othWr (gfp e data C) v) (C.held v) (C.Shared D) st fun fr on st' ↦ ∃ γ,
           GhostStep v C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
@@ -398,7 +399,7 @@ theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : 
     omega
   have hb : BestOk x.1 := hI.val.imp id fun h ↦ Nat.lt_of_lt_of_le h.1 hI.next
   rw [gfp_some hr]
-  refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt _ (scratchRet r.m0 grindClaimStack))
+  refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt.loose _ (scratchRet r.m0 grindClaimStack))
     (fun s P h ↦ .inl (step1Acc_iff.mp (h.mono hCR hCW))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
   rcases h with ⟨pt', h1, h2, h3, h4⟩ | ⟨h1, h2⟩
   · refine .inl ⟨C.gh, ghost_same v _ h3, fun _ h ↦ h.elim, fun C' hM ↦ ?_⟩
@@ -511,7 +512,12 @@ theorem grind_safe (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) 
         · exact .inl h
         · exact .inr (.inr ⟨u, r0, fun hu ↦ (by rw [hu, hc0] at h6; cases h6), h6, h7⟩)
       · exact .inr (.inl ⟨_, rfl, by simp only [Pend]; omega⟩)
-  case move => exact fun x C v r n hI hr hl ↦ move J hI hp hf hr hl
+  case move =>
+    intro x C v r n hI hr hl
+    have W := hI.wk v r hr
+    have hg := good J hI
+    have hloc : ∀ q, C.gh.rt.own q → ¬ D.Local q := fun q ho hq ↦ J.ent.loc_src hq (src_iff.2 (.inl (by rw [hI.gh] at ho; exact ho)))
+    exact run_data (move J hI hp hf hr hl) (.of_inv (D.rt.inv_frame _ _ _ hg.1.1.1 fun q ho ↦ W.shared q (hloc q ho)) fun q hq ↦ ((hg.2 v r hr).1 q hq).2.1)
   case ret =>
     intro x C v r hI hr hl
     have W := hI.wk v r hr

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.BuiltRows.Layers
 public import ProverX64V3Clmul.Ntt.BuiltRows.Entry
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -333,7 +334,7 @@ theorem copy_turn {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
     (hlnw : line.1.toNat + 64 * line.2 ≤ 2 ^ 64) {j : Nat}
     (hj : j < (x.part i).live.length) (hpc : st.pc = Host.addrOf (k + x.v.n 231 210))
     (A : CRow D x k ka kf kr N0 c m0 γ i line.1 d j st.data) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
       CRow D x k ka kf kr N0 c m0 γ i line.1 d (j + 1) s.data ∧
         (j + 1 < (x.part i).live.length → s.pc = Host.addrOf (k + x.v.n 231 210)) ∧
         (j + 1 = (x.part i).live.length → s.pc = Host.addrOf (k + 22))) st := by
@@ -528,13 +529,13 @@ theorem copy_turn {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
   have hpos : 0 < 8 * x.lanes := by omega
   have smp : Mapped s1.data.dmem (line.1 + BitVec.ofNat 64 (8 * (r * x.lanes))) (8 * x.lanes) := fun t htt =>
     (C1.facts (jWr_tok (lw t htt))).2.1
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data D.rt.budget ∧ s1.data.df = false ∧
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data D.rt.budget ∧ CallRule s1.data ∧
       (∀ p, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data D.rt.budget p →
         Rd1 D x c m0 γ p) ∧
-      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratch s1.data D.rt.budget p →
+      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data D.rt.budget p →
         Wr1 D x c m0 γ p := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok,
-      hm.df.trans (hdE.trans A.df), fun p hp => ?_, fun p hp => ?_⟩
+      .of_sub C.pre.align (hsp.trans (fr_zero m0)) (by decide) (hm.df.trans (hdE.trans A.df)), fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
       exact fun t htt => u1 _ (C.facts1 (.inl (dw _ (ProverAsm.Runtime.inRange_ofLt htt)).1)).2.1
@@ -568,7 +569,7 @@ theorem copy_turn {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact .inl (dw p hp).1
-      · exact wr1_stk (hstk p (BarFix.toRet hp))
+      · exact wr1_stk (hstk p hp)
   have hcall := X64.memcpyR_claim (Rd := Rd1 D x c m0 γ) (Wr := Wr1 D x c m0 γ) (Nat.le_refl D.rt.budget) s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memcpy"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
@@ -708,7 +709,7 @@ theorem copy_rows {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
     (hlnw : line.1.toNat + 64 * line.2 ≤ 2 ^ 64) :
     ∀ (n j : Nat) (st : MachineState), n + j + 1 = (x.part i).live.length →
       st.pc = Host.addrOf (k + x.v.n 231 210) → CRow D x k ka kf kr N0 c m0 γ i line.1 d j st.data →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (Done D x k ka kf kr N0 c m0 γ i line.1 d) st := by
   intro n
   induction n with
@@ -727,7 +728,7 @@ theorem copy_rows {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
 /-- **From `run_layers`' return to the task's end.** -/
 theorem rows_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (ht : γ.tok c.worker = lineTok line) (Z : Rowed k D x c m0 i line len st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (Done D x k ka kf kr N0 c m0 γ i line.1 st.data.dmem) st := by
   have hL := (C.at_.shape.task i (C.task_lt hi)).some
   have hle := Z.scr.2.2.2.1.2

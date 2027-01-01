@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.BuiltRows.Resize
 public import ProverX64V3Clmul.Ntt.BuiltRows.Head
 public import ProverX64V3Clmul.Ntt.Deep.IpLayers
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -565,7 +566,7 @@ theorem Cx.shared (C : Cx D x k ka kf kr N0 c m0 γ d) (hq : x.R q) : (d.get? q)
 /-- **`run_layers` on a task**: from the source to its return. -/
 theorem layers_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (ht : γ.tok c.worker = lineTok line)
     (Z : Sized k x m0 i (cellOf D c) line len st) (hi : i < c.stop) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => D.stop s ∨
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => D.stop s ∨
       (Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
         Rowed k D x c m0 i line len s)) st := by
   have h0 := C.pre.stack

@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.X64.PoolInit.TurnState
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The calls of a turn of the spawn loop (x86-64)
@@ -94,7 +96,7 @@ theorem turn_malloc (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m) 
         (reg st'.data .rax ≠ 0 ∧
           TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((reg st'.data .rax, N) :: Bs) R' st'.data)) st := by
   have hdn : (reg st.data .rdi).toNat = N := by rw [hdi]; exact toNat_ofNat_lt hN
-  refine (Spec.apply (hmal σ1) hpc ⟨rtPre_below h.rtp hi.fr hr (Nat.le_refl _), by rw [hdn]; exact h0, hi.df⟩).mono
+  refine (Spec.apply (hmal σ1) hpc ⟨rtPre_below h.rtp hi.fr hr (Nat.le_refl _), by rw [hdn]; exact h0, (by call_rule hi.df)⟩).mono
     fun st' ⟨hpc', hr', ⟨σ2, hal⟩, hdf⟩ ↦ ?_
   have he := Eff.of_allocated hal hdf
   rw [hdn] at he

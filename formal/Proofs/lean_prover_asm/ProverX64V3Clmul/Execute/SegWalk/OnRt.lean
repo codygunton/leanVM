@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Code on the segment's machine under a new runtime (x86-64)

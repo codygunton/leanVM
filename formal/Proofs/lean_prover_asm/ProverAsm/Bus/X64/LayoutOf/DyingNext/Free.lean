@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Desc
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `dying_next`: a call of `free`
@@ -186,7 +188,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
     | 4, _ =>
       obtain ⟨y, ⟨hy, hyF⟩, hyx, rfl, hny⟩ := h4 b n hr
       exact blk_not_rc hpre hSr hF hrt hrsp hx hy hyF hyx (by omega)
-  refine Eventually.mono (At2.call hA hm hpc (hfree σ x.2) ⟨hPc, hdf1⟩ hi (σ := []) (res := res)
+  refine Eventually.mono (At2.call hA hm hpc (hfree σ x.2) ⟨hPc, (by call_rule hdf1)⟩ hi (σ := []) (res := res)
     (resM := []) (p := p) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange x.1 x.2 a ∨ (st1.data.dmem.get? a).isNone)
     (P' := fun g' d => P' g d ∧ g' = g) hok ?_) fun st2 h => by

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Memmove
+public import ProverAsm.Runtime.X64.CallRule
 
 open Kraken.X64 (Operation)
 
@@ -90,7 +91,7 @@ theorem ret0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
 
 /-- **`syscall` meets the futex wake's contract.** -/
 theorem futexWake_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FutexWakeSpec S := by
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => CallRule.df h.2) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 16) rfl]
   have hc : (sy0 ++ sysr).IsInfixAt Host.prog (k + off 16) := blk hp rfl (by simp [sy0])
   refine exec_then hc.append.1 e_sy0 (Env.wf_nil _) (fun _ h => nomatch h) (match_nil _) fun st1 hm1 hpc1 => ?_
@@ -182,7 +183,7 @@ theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := b
 theorem tlsGetAddr_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (rt : Runtime) :
     TlsGetAddrSpec rt S (BitVec.ofNat 64 tlsBase) := fun σ _ ⟨h1, h2, h3, h4⟩ =>
   Eventually.mono ((tlsGetAddr_run hp rt σ h1 h2 h3).dfKept hdf) fun _ ⟨⟨a, b, c⟩, d⟩ =>
-    ⟨a, b, c, d.trans h4⟩
+    ⟨a, b, c, d.trans h4.df⟩
 
 /-! ## `bcmp` -/
 
@@ -317,7 +318,7 @@ theorem bc_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : BcmpPre S m
 
 /-- **`bcmp` meets its contract** wherever placed. -/
 theorem bcmp_spec (hp : Placed (libcOf N) k) : BcmpSpec S := by
-  intro m hpre
+  intro m ⟨hpre, _⟩
   rw [lbl hp (i := 9) rfl]
   refine run0 hp rfl (by simp [bc0]) e_bc0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl

@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.FormAdd.Next
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.FormAdd.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.AddAdd
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `add`: the entry's key
@@ -190,7 +192,7 @@ theorem key_free (hfree : FreeSpec rt Sr) (hS : formAddStack Sr ≤ S) (hpre : F
       (by show (reg st1.data .rdi, 8 * b.cap) ∈ _; rw [hrdi]; exact hM1.live (hD.mem_iff.mpr (by simp)))
       fun i hi h => gone_not_stack hpre hbg hi (by
         rw [show st1.data.regs.get64 .rdi = b.ptr from hrdi] at h
-        exact (callee_stack hC hSr hrsp h).1), hdf1⟩ rfl
+        exact (callee_stack hC hSr hrsp h).1), (by call_rule hdf1)⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 1) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange b.ptr (8 * b.cap) a ∨
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h => h

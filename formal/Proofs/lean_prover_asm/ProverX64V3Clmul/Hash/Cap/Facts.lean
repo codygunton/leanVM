@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.Hash.Cap.Cuts
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fallible_with_capacity`, x86v3clmul: the cuts' facts
@@ -257,7 +259,7 @@ theorem entry_at (h : FalliblePre rt S σ0 m0) (hS : 64 ≤ S) :
     (lw := gotWords 1 syms) (ret := 0) (ro := gotRo 1 2) hwf
     (entryGot_words (fsz := 64) (rest := [(5, 32)]) (syms := syms) (ret := 0) (k := k)
       (fun _ hl _ hi ↦ (pre_got h).1.byte hl hi))
-    (fun _ _ _ hr i hi ↦ (regions_ent h hS (entry_regions m0) hr).2 i hi |>.2) h.1)
+    (fun _ _ _ hr i hi ↦ (regions_ent h hS (entry_regions m0) hr).2 i hi |>.2) h.1.df)
 
 /-! ## The walks' writes -/
 

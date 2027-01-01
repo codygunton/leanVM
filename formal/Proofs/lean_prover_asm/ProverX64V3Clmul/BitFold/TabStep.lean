@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.BitFold.Tab
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `BitFold::new`, x86v3clmul: the steps of the subset-sum loop
@@ -406,11 +407,11 @@ theorem tab_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (h
     have hc8 : Clean c c.base 8 := by
       have := he.frame_clean.sub (o := 0) (n' := 8) (by omega) (by decide)
       rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-    have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false ∧
+    have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ CallRule st1.data ∧
         (∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data c.S q → K.Rd q) ∧
-        ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q → K.Wr q := by
+        ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data c.S q → K.Wr q := by
       refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-        he.stack_call hb hk1, hm.df.trans hP.df, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+        he.stack_call hb hk1, he.rule hb (hm.df.trans hP.df), fun q hq ↦ ?_, fun q hq ↦ ?_⟩
       rotate_left 7
       · rcases hq with hq | hq
         · rw [hsrc, hn] at hq
@@ -421,7 +422,7 @@ theorem tab_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (h
         · rw [hdst, hn] at hq
           obtain ⟨t, ht, rfl⟩ := inRange_idx hnw25 hq
           exact (hI.blk _ (hB6 t ht)).2
-        · exact (hI.frame q (he.scratch_sub hb (scratchRet_of_scratch hq))).2
+        · exact (hI.frame q (he.scratch_sub hb hq)).2
       · rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
         exact hmapF i (by omega)
       · rw [hdst, hn]

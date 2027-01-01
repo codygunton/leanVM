@@ -335,7 +335,7 @@ theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
       rw [List.mem_singleton] at hb'
       subst hb'
       exact ⟨k, op, sz, e1, e2, e3, _, hLc _ _ _ hin, e5⟩
-    · obtain ⟨s2, hs2, he⟩ := q5.some hxC.pre.df
+    · obtain ⟨s2, hs2, he⟩ := q5.some hxC.pre.df.df
       exact sinkAt3_of h hS hps hcx h2 hsees rfl q2 q3 q4 hloc
         ⟨_, st₂.data.dmem, σ₀, x.1, _, _, m1, hsh, hT, hp1, hA, Or.inl ⟨C, _, st₁, hxC, q1, q5⟩, fun _ _ ↦ rfl⟩
         ⟨s2.data.dmem, hrw s2 hs2, he⟩

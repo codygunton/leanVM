@@ -14,7 +14,9 @@ public meta import ProverAsm.Runtime.X64.Topology.PerfCores.WalkState
 public import ProverAsm.Runtime.X64.Topology.Read.IoBridge
 public import ProverAsm.Runtime.X64.Topology.Read.ReadSpecs
 public import ProverAsm.Runtime.X64.Topology.Stat.Contract
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: `/proc/self/cgroup` is read (x86-64)
@@ -266,7 +268,7 @@ theorem e104_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (ht
       exact ⟨hC1.body.mem_live hm, hb.1, hb.2.1, fun i hi ↦ (hb.2.2 i hi).2⟩
     refine Eventually.bind (Spec.apply (hre σ 128) h.pc.1 ⟨(hC1.callPre he hS).1, hpre.1, hpre.2.1, hpre.2.2.1,
         hpre.2.2.2,
-      h0, hC1.fr.df⟩) fun st2 ⟨g1, g2, ⟨σ', hc, hh⟩, g3⟩ ↦ ?_
+      h0, (by call_rule hC1.fr.df)⟩) fun st2 ⟨g1, g2, ⟨σ', hc, hh⟩, g3⟩ ↦ ?_
     rw [hdi] at hc
     have e := Eff.of_realloc (q := reg st2.data .rax) (n := (reg st1.data .rsi).toNat) hh g3
       (hc.imp id fun ⟨a, b, c, _, _, d⟩ ↦ ⟨a, b, c, d⟩)
@@ -474,7 +476,7 @@ theorem e0_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte 
       omega
     · exact nomatch hw
   have hdi : (reg st1.data .rdi).toNat = 128 := congrArg BitVec.toNat (hm.regs .rdi _ rfl)
-  refine Eventually.bind (Spec.apply (hmal σ0) hpc1.1 ⟨(hC1.callPre he hS).1, by rw [hdi]; decide, hC1.fr.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ0) hpc1.1 ⟨(hC1.callPre he hS).1, by rw [hdi]; decide, (by call_rule hC1.fr.df)⟩)
     fun st2 ⟨g1, g2, ⟨σ', ha⟩, g3⟩ ↦ ?_
   have e := Eff.of_allocated ha g3
   rw [hdi] at e

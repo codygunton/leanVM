@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.Place
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Index::insert`'s entry (x86-64)
@@ -25,7 +26,7 @@ set_option Elab.async false
 /-- `InsertPre` but for the stack the re-insertion's call needs. -/
 def BasePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
     (m : MachineData) : Prop :=
-  RtPre rt (S + insertFrame) σ m ∧ m.df = false ∧ IndexAt m.dmem (aOf m) h t ∧ t.WF ∧
+  RtPre rt (S + insertFrame) σ m ∧ CallRule m ∧ IndexAt m.dmem (aOf m) h t ∧ t.WF ∧
     HeapOk σ m (S + insertFrame) (aOf m, indexBytes) (h.blocks t.slots.size) ∧ xOf m ≠ 0 ∧
     ∀ j, ¬ t.Mem (xOf m) j
 
@@ -240,7 +241,7 @@ theorem entry_at (hpre : BasePre rt S σ hc t m0) :
         omega
   suffices h : At2 k m0 80 (OutI S σ m0 (hc.blocks t.slots.size)) (HI S σ m0 (hc.blocks t.slots.size)) entryC PE (g0 m0)
       ⟨m0, Host.addrOf k⟩ from ⟨h.pc, h.fixed, h.wf, h.m, Kept.toRel fun _ h ↦ h, h.frame, h.outer, h.born, h.p⟩
-  refine At2.entry2 hwf (entryGot_words fun l hl i hi ↦ ?_) (fun r b n h i hi ho ↦ ?_) hdf
+  refine At2.entry2 hwf (entryGot_words fun l hl i hi ↦ ?_) (fun r b n h i hi ho ↦ ?_) hdf.df
   · rw [Hints.get?_of_wordAt (hgs.1 l (syms_rt hl)).1 hi, byteOf, Nat.pow_mul]
   · rcases entry_regions0 (k := k) (d := m0) h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
       ⟨-, -, rfl, l, hl, rfl⟩

@@ -43,7 +43,7 @@ variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → U
 theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cl (ReplInv env c B) (replJ env c)
         (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
@@ -75,7 +75,7 @@ theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winByte
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
       Lift.NoReadOn r i (WordByte p) (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk v w) n (m₀ + 1) M) :
-    ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J M := by
+    ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M := by
   have hrdi : reg x .rdi = p := hxd ▸ hd.2.2.2.1
   have hV : (r.s n).view (arch lib Call Spawn) i = x.dmem := by rw [← hxd]; rfl
   have hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
@@ -90,7 +90,7 @@ theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winByte
   rw [hxd]
   exact ⟨_, repl_drain_safe (hoff cell (repl_cell hs)) hC0 hA hlibM hsp hp hlib g hT0 hT4 hroom ha hsc hx hal hs
     (fun _ hq ↦ words_not_frame g (by rw [hrdi]; exact hq)) (fun _ hq ↦ words_not_ctr g (by rw [hrdi]; exact hq))
-    hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
+    hst DrainWalk.noMem_atStop hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     (worker_keepOn hi hTi hpool hlw hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
 
 omit [Host] in
@@ -120,7 +120,7 @@ ended before (`ended_before`). -/
 theorem repl_worker_drain_disp (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cl (ReplInv env c B) (replJ env c)
         (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64)
@@ -145,56 +145,56 @@ theorem repl_worker_drain_disp (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.wi
     (hbuf : ∀ j, D j → BufIn r j (n j) (Bf j)) (ha : ∀ j, D j → a ≤ n j)
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop}
-    (hQ : ∀ j m, Q j m → ¬ InD r D n Xs b j m ∧ a ≤ m ∧ m < b)
+    (hQ : ∀ j m, Q j m → ¬ InD r D n Xs AtStop b j m ∧ a ≤ m ∧ m < b)
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ Lift.IS r j m →
         Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m → FootAt r j' m'
-        (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
-        (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
+        (WrS r (InD r D n Xs AtStop b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
+        (RdS r (InD r D n Xs AtStop b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
           wks Ro j' m')) → Q j m →
         FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
           WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
     (hBq : ∀ i m, Q i m → ¬ Lift.IS r i m →
       (r.who m ≠ i → FootAt r (r.who m) m
-        (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo
+        (WrS r (InD r D n Xs AtStop b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo
           (r.who m) m)
-        (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
+        (RdS r (InD r D n Xs AtStop b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
           wks Ro (r.who m) m)) →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (h0C : ∀ m, a ≤ m → m < b → ¬ InD r D n Xs b 0 m → ¬ Q 0 m →
+    (h0C : ∀ m, a ≤ m → m < b → ¬ InD r D n Xs AtStop b 0 m → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧
         WrE r 0 (n 0) (Xs 0) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks 0) (Bf 0) m q)) (Ro 0 m))
     (hW : ∀ j m, 1 ≤ j → a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m → FootAt r j' m'
-        (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
-        (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
-          wks Ro j' m')) → ¬ InD r D n Xs b j m →
+        (WrS r (InD r D n Xs AtStop b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
+        (RdS r (InD r D n Xs AtStop b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
+          wks Ro j' m')) → ¬ InD r D n Xs AtStop b j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
         WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
-    (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
+    (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs AtStop b j m → j ≠ i →
       ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
         (replStack Smc) (wks i) m q → ¬ Wo j m q)
-    (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
+    (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs AtStop b j m → j ≠ i →
       ∀ q, SW r i (n i) (Xs i) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks i) m q → ¬ Ro j m q)
     (hB0 : ∀ i j m, KpD D n b i m → KpD D n b j m → j ≠ i →
       ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
         (replStack Smc) (wks i) m q → ¬ Bf j q)
     (hBc : ∀ j q, Bf j q → ¬ InRange ctr 8 q)
-    (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
+    (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs AtStop b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i) {p : BitVec 64} (hFi : F i = WordByte p) (hi : 1 ≤ i)
     (hlw : WordsOff r p i) (hjn : JoinedH r p i (n i)) (hnb : n i ≤ b) (hpb : PoolAt r p T b)
     (hwb : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) {K : BitVec 64 → Prop}
     (hKf : ∀ q, K q → ¬ Own (Xs i) (replStack Smc) q ∧ ¬ InRange (frame (Xs i)) 88 q)
     (hKc : ∀ q, K q → ¬ InRange ctr 8 q) (hKw : ∀ cl q, K q → ¬ regionsW (taskReg c) (ntask c) cl q)
     (hKl : ∀ k q, K q → ¬ Call.own (r.s k).lib q) :
-    (∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) n') →
-      ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M) ∧
-    ∀ m, n i ≤ m → (∀ n', n i ≤ n' → n' ≤ m → ¬ Ended r i (Xs i) n') → Lift.IS r i m → ∀ q, K q →
+    (∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) AtStop n') →
+      ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J AtStop M) ∧
+    ∀ m, n i ≤ m → (∀ n', n i ≤ n' → n' ≤ m → ¬ Ended r i (Xs i) AtStop n') → Lift.IS r i m → ∀ q, K q →
       ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q :=
-  have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
+  have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst DrainWalk.noMem_atStop hsys hspL hl hc0 hm0 hJs hDT
     (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
     (fun j hD ↦ hoff (cells j) (repl_cell (E j hD).hs)) E hAC hok hTh hlive hbuf ha
     hrunK hQ hAq hBq (site_hC h0C hW) hCo hCr hB0 hBc hCc h0
-  have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n' :=
+  have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) AtStop n' :=
     ended_before hlw hnb hjn (hFi ▸ hd.2.1 i b hDi hnb (Nat.le_refl _))
       (not_joined_of_wait hi (hDT i hDi) hpb hwb)
   ⟨fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩,

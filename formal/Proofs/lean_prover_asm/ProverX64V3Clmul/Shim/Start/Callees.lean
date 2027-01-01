@@ -104,7 +104,7 @@ own memory and the statics memory `SM` (the thread-local `KEYS`, `getrandom`'s s
 nothing, its live blocks unchanged; the read-only data `start` reads (`StartStatics`) kept. -/
 def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
   ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ m.df = false ∧ RtPre rt S σ m)
+    (fun m ↦ CallRule m ∧ RtPre rt S σ m)
     (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' SM m m' ∧ NoGift σ σ' m ∧
       σ'.live = σ.live ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
         StartStatics σs m'.dmem stk objs)
@@ -148,7 +148,7 @@ def InsertPre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ : RtStat
     (ctrl : BitVec 64) (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords)
     (v : VecWords) (m : MachineData) : Prop :=
   let a := reg m .rsi; let key := (reg m .rdx).toNat % 2 ^ 32
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy 32 hintE m.dmem a ctrl t ∧ t.Rep (H k0 k1) mp ∧
+  CallRule m ∧ RtPre rt S σ m ∧ RawTableAtBy 32 hintE m.dmem a ctrl t ∧ t.Rep (H k0 k1) mp ∧
     fieldOf m.dmem a 4 = k0.toNat ∧ fieldOf m.dmem a 5 = k1.toNat ∧
     mp (UInt32.ofNat key) = none ∧ 1 ≤ t.growth ∧
     BlocksLive σ m.dmem (block 32 ctrl t.mask) ∧ PoolsAt m.dmem insertPools ∧

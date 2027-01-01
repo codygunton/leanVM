@@ -3,7 +3,9 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.Body.Rules
 public import ProverAsm.Bus.X64.LayoutOf.Bytecode
 public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `layout_of`'s body: the calls that write a slot of the frame
@@ -194,7 +196,7 @@ theorem AtB.grow (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
     have hstk : ∀ q', (off (base m0) H).toNat ≤ q'.toNat → q'.toNat < (off (base m0) H).toNat + 16 → ¬ Src σ0 m0 q' :=
       fun q' h1 h2 ↦ (C.mine (C.slot_mine hH (by decide) ((hs3 q').mpr (by omega)))).2.1
     obtain ⟨hf1, hf2, hf3, hf4⟩ := C.stack
-    refine ⟨Hd.df, hrt, ⟨?_, ?_⟩, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+    refine ⟨(by call_rule Hd.df), hrt, ⟨?_, ?_⟩, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
     · rw [hr1]
       show WordAt _ _ 8 (BitVec.ofNat 64 c).toNat
       rw [hw hcl]
@@ -387,7 +389,7 @@ theorem AtB.bcBlock (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 
         (C.mine (C.slot_mine h h0 hx)).2.2.1 l hl i hi rfl⟩
       unfold Apart
       omega
-    refine ⟨hrt, fun i hi ho ↦ ?_, hrsi, by omega, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, Hd.df⟩
+    refine ⟨hrt, fun i hi ho ↦ ?_, hrsi, by omega, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, (by call_rule Hd.df)⟩
     · refine hsrc _ ?_ ?_ (Hd.own ho) <;> rw [hsp, off, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)] <;> omega
     · simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
     · rw [hr2]

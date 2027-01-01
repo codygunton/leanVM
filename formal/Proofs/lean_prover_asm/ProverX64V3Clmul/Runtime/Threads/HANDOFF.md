@@ -658,6 +658,65 @@ Then the row's check: `WorkerAt` at all openings of the records (no record stops
 visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{keccak,recursion}/record.json`,
 `stops[].threads[]` (`rip`, `gpr`); the script used is `/tmp/tp16_stops.py` (nm-symbolized, libc offsets +0x28000).
 
+## Step 2, eighteenth part (worker `ThreadPool17`, branch `a-threads3`; all of `Runtime/Threads` built, not `all`)
+
+**Done** (merged fork main `a46eecd385`; the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **`DispatchAt.late`** (`090d6a469c`, `Pool/DispLate.lean`): DispatchAt at the sequential `o`/`m` and a `Late σ σ'` of
+  `o`'s memory to thread 0's real view `d₀` that keeps `OpenKeep`, `Pool::entry` and the word above the return
+  address (`hK`) ⇒ `σ'.live = σ.live`, the call view `lateView` (`m` on the site's bytes `SiteB`, `d₀` elsewhere) a
+  `Late` change of `m`, and DispatchAt at `⟨{o.data with dmem := d₀}, o.pc⟩`, `σ'`, `lateView`. `m` does NOT stay
+  sequential: `QuietOpen.same` ties the call view to the opening, and the thread proof uses QuietOpen (`opens`,
+  `others`, `quiet` with `OpenKeep`'s slots and stack) and QuietWait/`hslot` of it. Pieces: `of_late` (the
+  certificate at any `Late` change of the call's memory, given QuietOpen there: `there'`, `pre'`, `poolBar'`, `id'`),
+  `late_view`, `quietOpen_late` (first step by `step1Acc_agree` + `step1Acc_frame`, then `others`).
+- **The pool-side lemma** (next commit, same file): `late_of_idle` (Late from the idle pool's change: the converse
+  of `Late.idle`) and `DispatchAt.late_idle`. Its premises are NOT from the pool's invariant: the runtime's view at
+  `d₀` (`RtAt rt σ' d₀`, live blocks and threads the same, `own`/`kept`/`hole`: LibraryView), `d₀` = `o` outside
+  `IdleBytes ∨ statics ∨ own ∨ unmapped` (thread 0's `KeepMine`), the layout's `hidle` (each idle byte or static
+  `LateFree`, the runtime's, or the generation/entry word), `Woken`/`WorkerIdsSet` at `d₀` (`Start.once_mem`).
+- **`hlib` → `LibOffProg`** (`4bf9e4b3b7`): the library's places are off the program's placed code
+  (`Threads/WalkLib.lean`: `ProgPc`, `LibOffProg`, `walk_thenP`); walks carry their place (`WAcc`, `Acc` are
+  `step1AccP`; the parking's `PAcc` is `Start.step1AccPc`; `Pool/WalkPc.lean` removed). Internal premise `SeqOffLib`
+  (`drafts/live/SEQ-OFF-LIB.diff.md`): `SeqOffLib.Claims` (`RunStepOff`) in place of `ClaimRunIn` at the sites,
+  `SeqOffLib.Open` in `open_wake`/`site0_q`. `lib` stays a parameter (plan owner: until `Host.lib`).
+
+**Left:**
+1. Start/* still uses `Lift.eventually_stepAt_nocode`/`eventually_stepA_nocode` (old `hlib`); the start line moves
+   to `LibOffProg` (CodePc/HeadPc → `ProgPc` → `not_lib`) and drops the pair.
+2. The re-basing at moment 0 (HANDOFF 17th part, gap 2): `OffHyp.start` / `OffFrom`'s `n = 0` case as "at a
+   `WorkerAt` place" (`Pool/Off.lean`, `Pool/OffPool.lean`, `Pool/Position.lean`: `wpos_upto`), with `Start.StartMid`
+   (on main, `Start/Statement.lean:295`).
+3. `repl_next_opening` (end → `between_jobs` → next `ReplOpen`, with `DispatchAt.late_idle`); its open premises are
+   `late_idle`'s above.
+
+## Step 2, nineteenth part (worker `ThreadPool18`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done** (the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **Re-basing at moment 0** (`62b3fd6f8a`). A run may start with a worker at any `WorkerAt` place.
+  - `OffFrom`'s first case is now "moment 0, the worker not at a walked place" (`Walked0`: `WPos.free`'s or `.load`'s facts at 0, `Pool/Position.lean`).
+  - `wpos_zero` gives `WPos` at 0 from either side. `wpos_upto` and `workers_hC` take the buffer at 0 (`hb0`).
+  - `OffHyp.start`, for a worker not `Walked0`, takes one of two things:
+    - `StartOff`: before or inside its start (`StartSafe` goes on from any `Start.StartMid`; `StartOff` no longer says "at the entry"), or at its end at 51 (`startOff_end`);
+    - the parking path: `¬ Back … 0` and `PPos … 0 0` with `ParkHyp` (`worker_off_ppos`, `ppos_buf`).
+  - `offHyp_of` takes the same at `OffFs`/`OffFp`.
+  - Why `PT`'s history raises no problem: its only use is at 195 (`back195`). The generation loads of the way back (191, 192 to 195) are walked places, so a worker there at 0 is `Walked0`.
+- **`repl_next_opening`** (next commit, `Pool/NextOpen.lean`). From `DispatchAt` at the next site's sequential `o`/`m`, with thread 0 at `o`'s place and its real view `d₀` agreeing with `o` on `Mine L H` (`between_jobs`' end), it gives `DispatchAt` at thread 0's real state `view t.st d₀`, the runtime at `σ'`, and the call view `lateView`. By `late_idle`.
+  - Open premises, all internal, are the fields of `IdleView`:
+    - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: LibraryView. Ruling (a): one clause of `LibModel`. The draft, per caller, up to the library's bytes, is `drafts/live/RTVIEWS-DRAFT.md` on Lucy. It is not in Design: it waits for LIB-STEP.md and the reviewer.
+    - `idle`: ruling (c), an obligation of the end theorem on `L`, proved with `L` fixed by the setup's layout.
+    - `woken`, `ids`: `Start.once_mem`.
+    - `cover`: layout. Each mapped byte that is not the runtime's, not idle and not a static is `Mine L H`. Note that `Mine` leaves out thread 0's rseq area, which the kernel writes.
+    - `keep`: `OpenKeep` and the return word are in `Mine L H` or are the generation.
+    - `gen`, `entry`: thread 0 is their only writer between two dispatches.
+- **Row draft:** `WorkerStartAt` is restated with `Start.StartMid`, replacing the opaque `StartMid`; item G is updated and the CHAIN's re-basing is resolved.
+
+**Left:**
+1. Per worker, `OffHyp.start`'s pieces from `WorkerAt`: `StartOff` from `StartSafe` at `n = 0`, and `ParkPool` with `¬ Back … 0` on the parking path. Also `Bo i := PoolBo`.
+2. `IdleView`'s fields as above. `between_jobs` itself is BetweenJobs' (a draft statement today).
+3. **FixesOff** (OPEN, named; from lane B's callrule-land, where `LibContracts` has `MemCalls rt.loose C` and `libModel_mem` uses it): the `Runtime.Fixes` bytes are in no thread's write set. It is the thread form of the sequential `run_data`. No proof now; moot if LIB-STEP.md is adopted.
+4. CLAIMS-ENDS.md part 4, items 1 to 4 (lane A): `EndsAt`/`EndedT` with `Stp ⊆ AtStop`; `site_hyp` with library calls, on `SeqOffLib.Claims`; `DrainEndsTo Stp`; `StartEnd.refused` as an end (`Spawn.StartRefused` in `Stp`; `RefusedOff` covers the pool side).
+5. After lane B's callrule-land on main: merge, then port to the full calling rule (`drafts/live/CALLRULE-PORT.md`, gate `pfv-callrule`).
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
@@ -1278,3 +1337,44 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
   start is worker 6 on the shared records) and `keccak` (the first); `plain` has one thread. The thread model's
   premises are `not checked`.
+
+## Between two dispatches (lane A, worker `BetweenJobs`; branch `prover-fv/worker/a/a-between`)
+
+**Trusted text** (`Design/X64.lean`, `Design/Run.lean`; reviewed, commits `16cf3eb490`, `699396580b`, `d9be10bc2a`,
+`697f2ece0c`):
+- `IdleBytes L q` (was `PoolIdle L d q`): the generation, `Pool::entry`, the workers' array, and of each WORKER
+  (`0 < i`) its record (`PoolLayout.record`), thread-locals, `errno` word and stack.
+- `Keep` turned round: `KeepMine L H r n k` protects `Mine L H'`, thread 0's bytes (its stack, thread-locals, `errno`,
+  the image, the heap blocks it holds), less its `rseq` area (`Rseq`, at `PoolLayout.tp 0`), `IdleBytes` and
+  `L.statics`. `H'` = `Held r H n (k - n)`: `H` at the end, then `heldStep` at each of thread 0's own allocator calls.
+  It is stated on what a mover's step DOES (keeps `Mine` on its view, buffers no entry naming it), not on its spans.
+- `Ends` takes `Keep : Run A → Nat → Nat → Prop`; `DrainEnds` takes `H`.
+- `TCB-runtime.md`'s rseq paragraph; `scripts/rseq-scan.sh` (run it after a change to the pin).
+
+**Proved** (`Between.lean`, `BetweenRun.lean`):
+- `lateFree_idle`, `Late.idle`: the sequential `LateFree` lies in `IdleBytes ∪ L.statics` for the runtime's layout.
+- `between_jobs`: from `Between r L H n` (fairness; `KeepMine` up to the next opening; the pool opens only by thread 0's
+  store; the library owns no byte of `Mine`) and thread 0 at `n` where a `RunsMine` run starts, thread 0 really reaches
+  its end at some `k` before the next opening, holding `Held r H n (k - n)`, its real view agreeing on `Mine`.
+  `between_jobs_idle` adds what the pool's invariant gives of the idle bytes at the same `k`.
+- `not_stepMine_idle_read`: a load of the generation (an idle byte) is no `StepMine` step.
+
+**Obligations, by name:**
+- Of the end theorem: `L` (statics, thread-local and stack sizes, records, thread pointers, `errno` offset) is a
+  definition from the setup's real layout, never chosen by the prover; `L.statics` covers every static a late worker
+  writes (`startStatics`).
+- Of the pool's setup theorem in the thread model: `Between.keep` after the setup (workers start late then too), with
+  `H` its post's list WITHOUT the spawn's blocks (handed to `pthread_create`; `heldStep` does not drop them).
+- `Between.closed` from the pool's invariant (`PoolAt`), `Between.own` from `AllocCalls` and `OwnApart`.
+
+**Left: the bridge from the 71 sites' sequential proofs to `RunsMine`** (estimate 3k to 5k lines):
+- a generic lemma: a sequential `step1Acc Rd Wr` segment with `Rd ⊆ Mine L H` and `Wr` apart from `IdleW L` is a run
+  of `StepMine` steps (about 150 lines);
+- for each library contract the prover calls (`malloc`, `calloc`, `realloc`, `posix_memalign`, `free`, `memcpy`,
+  `memmove`, `memset`, `bcmp`, `__tls_get_addr`, `__errno_location`): the `ProverAsm` contract at an `RtState` view
+  gives `StepMine`'s library clause with the post of the call's own end (about 10 × 100 lines);
+- the invariant that ties the sequential `σ.live` (the caller's live blocks) to `Held` along the run (about 500);
+- for each site, its reads in `Mine` and its writes off `IdleW` from `SharedApart` / `WorkerMem` (20 to 50 lines
+  each, 71 sites; generator-friendly).
+- The positive example (a fair run with `T = 2`, a late worker writing its record while thread 0 mallocs, writes and
+  frees; all of `Between`'s premises) on the library witness (`Start/Witness.lean`).

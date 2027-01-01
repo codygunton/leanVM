@@ -256,7 +256,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
       inLim_ent syms_sub hpre.1 hS48 hreg (by decide) h)
     have hrdi : reg st1.data .rdi = reg m0 .rcx := (hm.regs .rdi (.var 2) rfl).trans hg2
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
-      ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
+      ⟨hPc, by rw [hrdi]; omega, hpre.1.1.sub hrsp (by decide) (hm.df.trans hdf)⟩ rfl (σ := [])
       (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.Task
 public import ProverAsm.Bus.X64.ProductsInto.Spec
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `next_level`'s trampoline meets its job's contract (x86-64)
@@ -66,14 +67,14 @@ theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
     (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hmc : MemcpySpec rt Sm)
     (hSmi : Sm + 3704 ≤ Spi) (hSk : 4096 ≤ Spi)
-    (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
+    (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (dtp : Nat) (cell : BitVec 64) :
     NextLevelJobSpec rt S dtp cell := by
   have hpi : ProductsIntoSpec rt Spi := ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk
   intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs _ cl hcl σ lines m hpre
-  obtain ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
+  obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre
   have hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m :=
-    { st := hst, hSpi := hSpi, hSm := hSm, rdi := hrdi, rsi := hrsi, rdx := hrdx, lt := hcl.1,
+    { st := hst, al := hal, hSpi := hSpi, hSm := hSm, rdi := hrdi, rsi := hrsi, rdx := hrdx, lt := hcl.1,
       le := hcl.2.1, inv := hinv, J := hJ, df := hdf, chain := hch, nwh := hnwh, w512 := hw,
       dst8 := hd8, len4 := hl4, cur63 := hcur, ro := hro, reads := hreads, ap := hap,
       inro := hinro, rtat := hrt, offrt := hoff }

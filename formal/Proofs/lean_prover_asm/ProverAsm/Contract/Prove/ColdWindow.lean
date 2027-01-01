@@ -167,7 +167,7 @@ theorem coldCx_window
     sr := by show max Sr ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ S; omega
     budget := hbud
     drainS := hSd
-    memset := hms.up hle
+    memset := (memset_hole hms).up hle
     free := (free_hole hfree).up hle
     blockLanes := fun s d m' hm ↦ (BlockLanesS.of_placed hcs.blockLanes hcs.lanes hcs.linear
         ((malloc_hole hmal).up hle1) ((calloc_hole hcal).up hle1) ((free_hole hfree).up hle1) (Nat.le_refl _)

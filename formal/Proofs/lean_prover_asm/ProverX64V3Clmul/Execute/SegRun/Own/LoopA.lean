@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Own.Win
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Prediction::own` (x86-64): the first block's loops
@@ -231,8 +233,8 @@ theorem mallocB (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {A0 : Cut2} {w sz j
   have hrdi' : (reg st1.data .rdi).toNat = c.blk := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, eval_n8 hbase.g22 hnn]
-  have hPc : (RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false) ∧ ρ.OnStk c.S st1.data :=
-    ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, hm.df.trans hbase.df⟩, hρ.onStk he hb⟩
+  have hPc : (RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ CallRule st1.data) ∧ ρ.OnStk c.S st1.data :=
+    ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, (by call_rule hm.df.trans hbase.df)⟩, hρ.onStk he hb⟩
   have hE8 : (A0.envAt k g st.data).regions[8]? = some (g (w + 2), sz) :=
     win_get hrs g (i := 2) (by decide)
   have hW := hw.within hrt1 hq

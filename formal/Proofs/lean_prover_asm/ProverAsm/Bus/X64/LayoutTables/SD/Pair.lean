@@ -3,9 +3,11 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.SD.Alloc
 public import ProverAsm.Bus.X64.LayoutTables.Heap
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesStateDerived
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `state_derived`: the call of `pair`
@@ -117,7 +119,7 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     apart_of_sep (Q := scratchRet m0 S) (by omega) (hpos b hb) (hfr o ho) fun i hi => (old_byte h hC hb hi).2
   have hoff : ∀ o, 8 ≤ o → o + 24 ≤ 136 → OffStack d1 Sr (frAt m0 o) 24 := fun o h8 ho =>
     frame_offStack hC hSr hrsp h8 (by omega) (by omega)
-  refine ⟨hpre, hdf, ?_, ?_, h.2.2.2.2.1, h.2.2.2.2.2.1, fun b hb => ?_, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨hpre, (by call_rule hdf), ?_, ?_, h.2.2.2.2.1, h.2.2.2.2.2.1, fun b hb => ?_, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
   · rw [hrdi]
     exact VecHdrAt.move h.2.2.1 (hF.head (by omega))
   · rw [hrdi]

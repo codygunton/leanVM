@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Swap
 public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A hint handler's steps on the segment's machine (x86-64)

@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.DropGlue.Contract
 public import ProverX64V3Clmul.Execute.ExecOnce.MemDrop.Kit
 public import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Frees
@@ -201,7 +202,7 @@ theorem glue_pre (he : Entry c) (hX : XOff c X R) {σ' : RtState} {fb bl' : List
         rw [inRange_iff (by omega)]
         omega
   have hin : ∀ b ∈ fb, b ∈ fb ++ bl' := fun b hb ↦ List.mem_append_left _ hb
-  refine ⟨hpre, hdf, hobj ⟨fun i hi ↦ hk.getRt (fun ho ↦ (keptB_facts he hX (hK i hi)).2.2.2 (ho.imp_left .inl)) (hc.2.1 i hi), hc.1, fun i hi ↦
+  refine ⟨hpre, by call_rule hdf, hobj ⟨fun i hi ↦ hk.getRt (fun ho ↦ (keptB_facts he hX (hK i hi)).2.2.2 (ho.imp_left .inl)) (hc.2.1 i hi), hc.1, fun i hi ↦
       ⟨fun h ↦ (keptB_facts he hX (hK i hi)).2.2.2 (hrt.own _ h), hslot i hi⟩⟩, hobj ?_, ha,
     hrt.nodup.of_append_left, fun b hb ↦ ⟨(hrt.block (hin b hb)).1, (hrt.block (hin b hb)).2.2.2.2⟩,
     fun b hb i hi ↦ ⟨hobj fun h ↦ ?_, fun h ↦ ?_⟩, hr⟩

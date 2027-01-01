@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.Elf.X64.Spec.Got
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The contracts of the witness's `lanes` closures (x86-64)
@@ -148,7 +149,7 @@ that reads only
 `LanesRd` and writes only `LanesWr`. -/
 def LanesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ cp gp col st n g mm m, LanesPre S cp gp col st n g mm m →
-    Eventually (RunStepIn Host.exe rt (LanesRd S cp gp col st n g mm m) (LanesWr S col n g mm m))
+    Eventually (RunStepIn Host.exe rt.loose (LanesRd S cp gp col st n g mm m) (LanesWr S col n g mm m))
       (RetOf (LanesPost S col st n g mm) m) ⟨m, Kraken.label! lanesLabel⟩
 
 /-- **What `from_committed`'s closure reads**: the state, the constants, its stack. It writes only its stack. -/
@@ -157,7 +158,7 @@ def FcLanesRd [Kraken.Labels] (S : Nat) (st : BitVec 64) (m : MachineData) (p : 
 
 /-- **`from_committed`'s closure's contract**, its accesses confined to `FcLanesRd` and its stack. -/
 def FcLanesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ st m, FcLanesPre S st m → Eventually (RunStepIn Host.exe rt (FcLanesRd S st m) (scratchRet m S))
+  ∀ st m, FcLanesPre S st m → Eventually (RunStepIn Host.exe rt.loose (FcLanesRd S st m) (scratchRet m S))
     (RetOf (FcLanesPost S) m) ⟨m, Kraken.label! fcLanesLabel⟩
 
 end

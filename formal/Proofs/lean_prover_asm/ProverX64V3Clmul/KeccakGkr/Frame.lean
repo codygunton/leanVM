@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.Common
 public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What a run does to the runtime, between two states
@@ -345,7 +346,7 @@ the block live, `free` returns, the callee-saved registers and the direction fla
 its effect a `Frame` from the entry with the block given back. -/
 theorem free_call_off [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free") (hpre : RtPre rt S σ st.data)
-    (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (hdf : CallRule st.data) (hlive : (reg st.data .rdi, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → st'.data.df = false →

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.BlockLanes.Slot.RoundWalks
 public import ProverAsm.Witness.X64.BlockLanes.Slot.Copy0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A round's copy into the slot
@@ -148,7 +149,7 @@ variable [Host] {k : Nat}
 
 /-- **The copy to the first `memcpy`'s return.** -/
 public theorem rc_part1 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m : MachineData}
-    {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) :
+    {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) (hF : F.toNat % 16 = 0) (hdat : rt.DataOk (RcW S F D) m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc1Ret) ∧
       Rc1Done S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ := by
   let env := r1T.env m (rRegions F) (fun _ ↦ 0) (Host.addrOf (k + rc1Ret)).toBitVec
@@ -226,10 +227,15 @@ public theorem rc_part1 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Me
     rw [toNat_FS hs, BitVec.toNat_sub, toNat_F8 h8, BitVec.toNat_ofNat]
     have := F.isLt
     omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have ret8 : ∀ {p}, InRange (F - 8#64) 8 p → InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) p := fun {p} hp ↦ by
+    rw [hFS]
+    exact inRange_sub (o := S) (n := 8) (by rwa [BitVec.sub_add_cancel]) (Nat.le_refl _) (by omega)
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ DataRule rt (CopyMem S st1.data) st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h.df⟩
+      DataRule.of_data (.of (by rw [e_rsp, toNat_F8 h8]; omega) (hm1.df.trans h.df))
+        (dataOk_sub hdat (hso1.mono fun p hp ↦ .inr (hp.imp_left ret8)) fun p hp ↦ hp.elim (fun hp ↦ .inl ?_) fun hp ↦ .inr <| .inl (by
+          rw [hFS]; unfold scratchRet at hp; rwa [e_rsp] at hp))⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =
@@ -247,6 +253,8 @@ public theorem rc_part1 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Me
       omega
     · rw [e_rsp, ← hFS]
       exact hk1 _ (h.frame i (by omega))
+    · simp only [NativeRustcX64.reg, e_rdi, e_rdx, BitVec.toNat_ofNat] at hp
+      exact inRange_sub (o := 0) (by rw [BitVec.add_zero]; exact hp) (by omega) (by decide)
   refine (Spec.apply hcpy hpc1 hpre).mono fun st2 ⟨hpc2, hrsp2, ⟨⟨d, hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
   simp only [NativeRustcX64.reg, e_rdi, e_rsi, e_rdx, BitVec.toNat_ofNat] at hby hsd
@@ -550,7 +558,7 @@ public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
 /-- **From the loop's exit to the second `memcpy`'s return.** -/
 public theorem rc_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m d : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r)
-    (h2 : Rc2Done S m d F u D) :
+    (h2 : Rc2Done S m d F u D) (hF : F.toNat % 16 = 0) (hdat : rt.DataOk (RcW S F D) m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
       RcPost S m st.data F u D) ⟨d, Host.addrOf (k + rlOut)⟩ := by
   have hs := h.stack
@@ -679,10 +687,15 @@ public theorem rc_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Me
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   have ho : o + tl = 102400 := by omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have ret8 : ∀ {p}, InRange (F - 8#64) 8 p → InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) p := fun {p} hp ↦ by
+    rw [hFS]
+    exact inRange_sub (o := S) (n := 8) (by rwa [BitVec.sub_add_cancel]) (Nat.le_refl _) (by omega)
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ DataRule rt (CopyMem S st1.data) st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h2.df⟩
+      DataRule.of_data (.of (by rw [e_rsp, toNat_F8 h8]; omega) (hm1.df.trans h2.df))
+        (dataOk_sub hdat (fun p hp ↦ (hso1 p fun h' ↦ hp (.inr (.inl (ret8 h')))).trans (h2.same p hp)) fun p hp ↦ hp.elim (fun hp ↦ .inl ?_) fun hp ↦ .inr <| .inl (by
+          rw [hFS]; unfold scratchRet at hp; rwa [e_rsp] at hp))⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =
@@ -707,6 +720,8 @@ public theorem rc_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Me
       rcases hDo' with e | ⟨e1, e⟩ <;> rw [e] <;> omega
     · rw [e_rsp, ← hFS]
       exact hkm _ (h.frame i (by omega))
+    · simp only [NativeRustcX64.reg, e_rdi, e_rdx, BitVec.toNat_ofNat] at hp
+      exact inRange_sub (o := o) hp (by omega) (by decide)
   refine (Spec.apply hcpy hpc1 hpre).mono fun st2 ⟨hpc2, hrsp2, ⟨⟨d', hpost, hsc⟩, hk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨-, hby, hsd, hsv, -⟩ := hpost
   simp only [NativeRustcX64.reg, e_rdi, e_rsi, e_rdx, BitVec.toNat_ofNat] at hby hsd
@@ -775,10 +790,10 @@ public theorem rc_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Me
 /-- **A round's stream copy**: from `468`, under `memcpy`'s contract, the machine reaches `509`
 with the slot's round `D` holding `u`'s 102400 bytes (`RcPost`). -/
 public theorem roundCopy_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m : MachineData}
-    {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) :
+    {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) (hF : F.toNat % 16 = 0) (hdat : rt.DataOk (RcW S F D) m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
       RcPost S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ :=
-  (rc_part1 hp hcpy h).bind fun st1 ⟨hpc1, h1⟩ ↦ by
+  (rc_part1 hp hcpy h hF hdat).bind fun st1 ⟨hpc1, h1⟩ ↦ by
     obtain ⟨d1, pc1⟩ := st1
     simp only at hpc1
     subst hpc1
@@ -786,7 +801,7 @@ public theorem roundCopy_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hcp
       obtain ⟨d2, pc2⟩ := st2
       simp only at hpc2
       subst hpc2
-      exact rc_part3 hp hcpy h h2
+      exact rc_part3 hp hcpy h h2 hF hdat
 
 end
 

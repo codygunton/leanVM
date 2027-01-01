@@ -160,7 +160,7 @@ end ProverAsm.Threads.Pool
 
 namespace ProverAsm.Runtime.DispatchAt
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads.Pool
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads.Pool ProverAsm.Threads.X64
 
 section
 variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64}
@@ -759,6 +759,56 @@ theorem late
   obtain ⟨μ, hQ⟩ := h.opened
   have hL := h.late_view hQ hl
   exact ⟨hl.live, hL, h.of_late hL (h.quietOpen_late hQ hl hK)⟩
+
+/-! ## From the idle pool to `Late` -/
+
+/-- **An idle pool's changes are a `Late` change** (the converse of `Late.idle`): from the sequential opening's
+memory `d` to thread 0's real view `d₀`, the runtime at `σ'` there (`hrt`, the same live blocks and threads, owning
+only what it owned or what was unmapped, keeping its mapped bytes and the hole: the runtime's view, `LibraryView`),
+the others having changed only bytes an idle pool touches, the layout's statics, the runtime's and unmapped ones
+(`hsame`, thread 0's `KeepMine`), where each idle byte or static is a byte the pool's threads may write (`LateFree`),
+the runtime's, or one of the generation and `Pool::entry` (`hidle`, the layout), which are as they were (`hgen`:
+thread 0 is their only writer between two dispatches); the workers' array changed as `Woken` allows and each started
+worker holds its number (`hwk`, `hids`: a worker's start sets its number before its handle). -/
+theorem late_of_idle {rt : Runtime} {L : PoolLayout} {T : Nat} {wp p : BitVec 64}
+    {tbs : Nat → BitVec 64} {σ σ' : RtState} {d d₀ : DataMem}
+    (hrt : RtAt rt σ' d₀) (hlive : σ'.live = σ.live) (hth : SameThreads σ σ')
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) (hkept : KeptOff σ.own d d₀)
+    (hhole : ∀ q, InHole q → (d.get? q).isNone → (d₀.get? q).isNone)
+    (hsame : SameOutside d d₀ fun q ↦ IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (d.get? q).isNone)
+    (hidle : ∀ q, IdleBytes L q ∨ L.statics q →
+      LateFree σ wp T tbs q ∨ σ.own q ∨ InRange p 8 q ∨ InRange (p + BitVec.ofNat 64 poolEntry) 8 q)
+    (hgen : ∀ q, InRange p 8 q ∨ InRange (p + BitVec.ofNat 64 poolEntry) 8 q → d₀.get? q = d.get? q)
+    (hwk : Woken T wp σ.thr d d₀) (hids : WorkerIdsSet T wp tbs d → WorkerIdsSet T wp tbs d₀) :
+    Late rt T wp tbs σ d σ' d₀ := by
+  refine ⟨hrt, hlive, hth, hown, hkept, fun q hq ↦ ?_, hhole, hwk, hids⟩
+  by_cases hi : IdleBytes L q ∨ L.statics q
+  · rcases hidle q hi with h | h | h
+    · exact absurd (.inl h) hq
+    · exact absurd (.inr (.inl h)) hq
+    · exact hgen q h
+  · exact hsame q fun h ↦ h.elim (fun h ↦ hi (.inl h)) fun h ↦ h.elim (fun h ↦ hi (.inr h)) fun h ↦ hq (.inr h)
+
+/-- **`DispatchAt.late` from the idle pool**: the certificate at the real opening, thread 0's view `d₀` the idle
+pool's change of `o`'s memory (`late_of_idle`) agreeing with `o`'s on `OpenKeep`, `Pool::entry` and the word above
+the return address. -/
+theorem late_idle
+    (h : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J I stop) {L : PoolLayout} {d₀ : DataMem}
+    (hrt : RtAt rt σ' d₀) (hlive : σ'.live = σ.live) (hth : SameThreads σ σ')
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (o.data.dmem.get? q).isNone) (hkept : KeptOff σ.own o.data.dmem d₀)
+    (hhole : ∀ q, InHole q → (o.data.dmem.get? q).isNone → (d₀.get? q).isNone)
+    (hsame : SameOutside o.data.dmem d₀ fun q ↦ IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone)
+    (hidle : ∀ q, IdleBytes L q ∨ L.statics q →
+      LateFree σ wp T tbs q ∨ σ.own q ∨ InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q)
+    (hwk : Woken T wp σ.thr o.data.dmem d₀)
+    (hids : WorkerIdsSet T wp tbs o.data.dmem → WorkerIdsSet T wp tbs d₀)
+    (hK : ∀ q, OpenKeep S slot priv m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q ∨
+      InRange (rspOf m + 8#64) 8 q → d₀.get? q = o.data.dmem.get? q) :
+    σ'.live = σ.live ∧ Late rt T wp tbs σ m.dmem σ' (lateView S T wp priv o m d₀) ∧
+      DispatchAt rt S T tbs off job cell σ' lines wp ⟨{ o.data with dmem := d₀ }, o.pc⟩
+        { m with dmem := lateView S T wp priv o m d₀ } slot priv out J I stop :=
+  h.late (late_of_idle hrt hlive hth hown hkept hhole hsame hidle
+    (fun q hq ↦ hK q (hq.elim (fun h ↦ .inl (.inr (.inr (.inr (.inl h))))) fun h ↦ .inr (.inl h))) hwk hids) hK
 
 end
 

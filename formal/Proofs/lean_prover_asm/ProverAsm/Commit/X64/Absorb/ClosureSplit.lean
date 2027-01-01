@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.OnceSplit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The `Once` closure in segments
@@ -38,10 +39,10 @@ within `Rd` and `Wr`. There the call ends the segment (`RtCallIn`), and each ret
 theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
     (hb : rt.budget ≤ Sc) (hσ : rt.pre σ) (tb : BitVec 64) {Rd Wr : BitVec 64 → Prop}
     (hRd : ∀ q, closureRd Sc c nptr lock m q → Rd q) (hWr : ∀ q, closureWr Sc c lock m q → Wr q) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr s fun s' ↦
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr s fun s' ↦
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
         CallocPost rt Sc σ s.data s'.data) ∨ AtStop s) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
-  refine (closure_front (tr := RunStepIn Host.exe rt Rd Wr) hp hpre fun s P h ↦ ?_).monoR
+  refine (closure_front (tr := RunStepIn Host.exe rt.loose Rd Wr) hp hpre fun s P h ↦ ?_).monoR
     fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.left
   · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
   · obtain ⟨hpre4, hnn, hdf4, hsr4⟩ := h.pre hpre
@@ -86,7 +87,7 @@ frame and `lock`. -/
 theorem closure_toRet (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
     {s : MachineState} (h : AtBack k lock m s) {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, backSet lock m q → Rd q)
     (hWr : ∀ q, backSet lock m q → Wr q) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ AtStop st) s := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ AtStop st) s := by
   have hcf : closureFrame = 32 := rfl
   obtain ⟨hlN, hlA⟩ := lock_nums hpre
   exact ((closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h).of_imp fun _ _ h ↦

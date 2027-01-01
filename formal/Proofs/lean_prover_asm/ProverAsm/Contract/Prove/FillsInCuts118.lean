@@ -499,7 +499,7 @@ theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K 
   have h4 := B.fillL
   have I := coldCx_fills (n := 1) (cd := cd) (σ := σ) (pool := pool) (wp := wp) (line := sc.lines 0) (prog := prog) (img := img) (steps := steps) (a := a) (m := m) B hfc
   refine .next (build_cut h hf' hcode.main hcode.gPowers hcode.padTail hpA hcs B.pad (malloc_hole B.malloc) (calloc_hole B.calloc) (realloc_hole B.realloc) (posix_memalign_hole B.aligned)
-    (free_hole B.free) B.memset (tls_get_addr_hole B.tls) B.plt (by rw [F.offEq]; exact drainSpec_hole B.drain) (by show rt.budget + _ ≤ _; omega) (by omega)) fun w hx _ r1 ↦ ?_
+    (free_hole B.free) (memset_hole B.memset) (tls_get_addr_hole B.tls) B.plt (by rw [F.offEq]; exact drainSpec_hole B.drain) (by show rt.budget + _ ≤ _; omega) (by omega)) fun w hx _ r1 ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx
   swap
   · exact .pure fun _ hL ↦ ⟨w, hL, .inl hx⟩
@@ -509,7 +509,7 @@ theorem WarmStart.chain_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K 
   have hwin' : ∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m w.data := hwin.elim fun _ h ↦ window_unhole h
   obtain ⟨-, hc⟩ := chain_1856_in (b := b) (rt := holeRt rt m.dmem) (s0 := ⟨m, Host.addrOf (cd + 118)⟩) (G := FailStop) (Stp := FailStop) (C := C ++ [⟨m, Host.addrOf (cd + 118)⟩]) (S2 := S2) (Sr := Sr) (Sm := Sm) (Sf := S - 8) (Sp := Sr + 512) (off := off) hK hst (fun _ h _ ↦ h)
     hcode.main hcode.run hcode.lanes hcode.linear hcode.counters hcode.memory h hL
-    (by rw [F.offEq]; exact drainSpec_hole B.drain) h1 h2 (by omega) (by omega) B.linear (loneLib_hole (F.tbs.symm ▸ B.lone)) (by omega) B.copyM (free_hole B.free) B.memcpy B.memcpyM (κ := κ1) hκ hτ
+    (by rw [F.offEq]; exact drainSpec_hole B.drain) h1 h2 (by omega) (by omega) B.linear (loneLib_hole (F.tbs.symm ▸ B.lone)) (by omega) B.copyM (free_hole B.free) (memcpy_hole B.memcpy) (memcpy_hole B.memcpyM) (κ := κ1) hκ hτ
     I.sf I.columns I.sp I.padding F.offEq (I.warm.on _) ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
     (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩) F.tbs hA (fun C e _ k1 k2 k3 ↦ hend w C e hwin' k1 (buildPost_unhole k2) k3) r1
   refine hc.mono fun L hL1 ⟨j, k1, k2⟩ ↦ ⟨w, hL1, .inr ⟨⟨hA.pc, hwin'⟩, j, k1, k2.imp_right fun ⟨k3, k4⟩ ↦ ⟨k3, ?_⟩⟩⟩

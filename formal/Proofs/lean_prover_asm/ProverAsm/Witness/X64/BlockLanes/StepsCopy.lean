@@ -186,6 +186,17 @@ theorem Ok.belowFr (hx : Ok x) {i : Nat} (hi : i < x.S' + 1256) :
     scratchRet x.m0 x.S (x.fr - BitVec.ofNat 64 (x.S' + 8) + BitVec.ofNat 64 i) :=
   hx.fabS (n := x.S' + 8) (Nat.le_refl _) (inRange_add (by omega))
 
+/-- The library's fixed bytes are in place, and none of them is in the slot, on the stack or in one of the function's blocks. -/
+theorem Ok.dataOk (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Live x g d) {W : BitVec 64 → Prop}
+    (hW : ∀ p, W p → x.InSlot p ∨ scratchRet x.m0 x.S p ∨ ∃ c ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)], InRange c.1 c.2 p) : x.rt.DataOk W d := by
+  obtain ⟨σ, hrtσ, -, hlive, hown, -⟩ := id hrt
+  refine .of_inv hrtσ.1 fun p hp ho ↦ ?_
+  rcases hW p hp with h | h | ⟨c, hc, h⟩
+  · exact (hown p ho).elim (hx.slotOff h).2.1.1 (hx.slotOff h).2.1.2.1
+  · exact (hown p ho).elim (hx.stackOff h).1 (hx.stackOff h).2.1
+  · obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h
+    exact hrtσ.2.1.1 c (by rw [hlive]; exact List.mem_append_left _ hc) j hj ho
+
 /-- **The first copy's start**: at `c382`, `copy0_spec`'s precondition. -/
 theorem Ok.z0Ok (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c382 true) (P62 x) g st (rtRel x.σ0.own)) :
@@ -247,7 +258,7 @@ theorem inFrameLim (hx : Ok x) {c : Cut2} (hrs : c.rs = rs) (hd : (6, 0, 1256) �
   · simp only; omega
 
 /-- **The copy into the slot's round `0`** by its contract. -/
-theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S') {b : BitVec 64}
+theorem c382_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.rt x.S') {b : BitVec 64}
     (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c382 true) (P62 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
@@ -261,7 +272,9 @@ theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (copy0_spec hp hcpy hz).mono fun st' ⟨hpc, h⟩ ↦ ?_
+  refine (copy0_spec hp hcpy hz (by have := hx.fr_toNat; omega) (hx.dataOk hrt fun p hp ↦ hp.elim
+    (fun h ↦ .inl (by obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h; exact hDin j hj)) fun h ↦ .inr (.inl (by
+      obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h; exact hx.belowFr (by omega))))).mono fun st' ⟨hpc, h⟩ ↦ ?_
   have hsub : ∀ p, Z0W x.S' x.fr (x.D 0) p → x.InSlot p ∨ scratchRet x.m0 x.S p := by
     rintro p (h | h)
     · obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange h
@@ -305,8 +318,8 @@ theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
       exact hw
 
 /-- **From the slice to the first `lanes` call's return**: the slot's round `0`, then segment `0`. -/
-theorem c372_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
-    (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
+theorem c372_step (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
+    (hcpy : x.tag = true → MemcpySpec x.rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c429 x.tag) (P429 x) g' st' (rtRel x.σ0.own)) st := by

@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.DecodeHint
 public import ProverX64V3Clmul.Shim.DecodeHint.NameKit
 import Elf.X64.Sym.Cfg.RtPost
@@ -270,7 +271,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       Nat.mod_eq_of_lt (by omega)]
     exact ht
   have hPc : Callees.FPre rt Ss σ0 [(.rdi, 24)] st1.data := by
-    refine ⟨hm.df.trans hdf, hRt, ?_, List.pairwise_singleton _ _⟩
+    refine ⟨by call_rule hm.df.trans hdf, hRt, ?_, List.pairwise_singleton _ _⟩
     intro o ho
     simp only [objAddrs, List.map_cons, List.map_nil, List.mem_singleton] at ho
     subst ho

@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Qs.PartFacts
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Qs.WalksP
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Med3H
 public import ProverAsm.Model.Sort.Drift
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `quicksort`: the loop's head and the pivot
@@ -261,7 +263,7 @@ theorem dr_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
   refine sort_call hb hS (by omega) hSd (Pc := DriftPre rt Sd σ true cur) (hdr σ cur) c_dr c_dc hA hm c0 hpc rfl
     okDrDc rfl hsl1 hl hrdi hrdx hrcx ?_ fun d2 M' hM' h2 => ⟨A ++ M' ++ B,
       ((hM'.append_left A).append_right B).trans hlc.perm, h2.all⟩
-  refine ⟨hrt, hdf1, by rw [hrdi]; exact hsl1.2.1, hrsi, by omega, by omega,
+  refine ⟨hrt, (by call_rule hdf1), by rw [hrdi]; exact hsl1.2.1, hrsi, by omega, by omega,
     by rw [hrdx, hrcx]; exact fun i hi => hk01 _ (hb.2.2.2.1 i hi), by rw [hrcx]; omega, by rw [hrcx]; omega,
     fun _ => by rw [hr8]; decide, ?_, by rw [hrdi, v_toNat hb (by omega)]; omega⟩
   rw [hrdi, hrdx, hrcx]

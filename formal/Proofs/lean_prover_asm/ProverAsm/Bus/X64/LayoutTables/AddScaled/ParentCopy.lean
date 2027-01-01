@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentSplit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Form::add_scaled`: the full parent's copies into its new node
@@ -68,10 +69,11 @@ theorem copy_call {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
       ¬scratchRet m0 S (c + BitVec.ofNat 64 x) := fun hc x hx => by
     have := worldM_byte hpre hS hk01 hWM1 (.inr ⟨_, hc, Clone.inRange_add hx⟩)
     exact ⟨this.1, this.2.2⟩
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
     obtain ⟨h1, h2⟩ := memcpy_pre hpre hS hSr hk01 hrsp hnwp hnwb hab (hwx hpb) (hwx hbb) (by omega) ho'
       ho1 ho1' hrdi hrsi hrdx
-    exact ⟨h1, h2, hdf1⟩
+    exact ⟨h1, h2, world_rule hpre hS hSr hWM1 hk01 hbb (by decide) hrsp hdf1 (by omega) hrdi hrdx (fun _ _ => rfl)
+        (W := fun _ => False) (fun _ h => h.elim)⟩
   have hrest : ∀ r, 6 ≤ r → ∀ b' sz, (A.envAt k g' st.data).regions[r]? = some (b', sz) → ∀ i < sz,
       ¬σ.own (b' + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b' + BitVec.ofNat 64 i) ∧ ¬False := by
     intro r h6 b' sz hr i hi

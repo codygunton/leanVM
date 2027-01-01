@@ -126,7 +126,7 @@ theorem wait_enter {T : Nat} {wp : BitVec 64} {slot priv : BitVec 64 → Prop}
       ⟨x, Kraken.label! drainLabel⟩)
     (hxm : rspOf x = rspOf mc ∧ reg x .rdi = reg mc .rdi) (hret : retOf x = retOf mc)
     {t' : Thr MachineState} (ht' : (r.s e₀).thr 0 = some t') (hr' : t'.mode = .run)
-    (hend : EndsAt x J' t' ((r.s e₀).view (arch lib Call Spawn) 0)) (hns : ¬ AtStop t'.st)
+    (hend : EndsAt x J' AtStop t' ((r.s e₀).view (arch lib Call Spawn) 0)) (hns : ¬ AtStop t'.st)
     (hslot : ∀ q, slot q → ((r.s e₀).view (arch lib Call Spawn) 0).get? q = mc.dmem.get? q)
     (hcnt : ∀ q, Counts (reg mc .rdi) q → (((r.s e₀).view (arch lib Call Spawn) 0).get? q).isSome)
     (hopen : ∃ k < entryClosed, WordAt ((r.s e₀).view (arch lib Call Spawn) 0)
@@ -376,13 +376,13 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     (hstk : ∀ g q, scratch mc rt.budget q → ¬ Call.own g q)
     (herr : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → ∀ q, InRange (t.tb + off) 4 q →
       ¬ OpenKeep Ss slot priv mc q ∧ ¬ InRange wp (workerBytes * T) q)
-    (hnE : ∀ n', n 0 ≤ n' → n' < e₀ → ¬ Ended r 0 (X 0) n')
+    (hnE : ∀ n', n 0 ≤ n' → n' < e₀ → ¬ Ended r 0 (X 0) AtStop n')
     {Rl : DataMem → DataMem → Prop} {J' : DataMem → Prop}
     (hx : ∃ t, (r.s (n 0)).thr 0 = some t ∧ Lift.At Rl t ((r.s (n 0)).view (arch lib Call Spawn) 0)
       ⟨X 0, Kraken.label! drainLabel⟩)
     (hxm : rspOf (X 0) = rspOf mc ∧ reg (X 0) .rdi = reg mc .rdi) (hret : retOf (X 0) = retOf mc)
     (hend : ∃ t', (r.s e₀).thr 0 = some t' ∧ t'.mode = .run ∧
-      EndsAt (X 0) J' t' ((r.s e₀).view (arch lib Call Spawn) 0) ∧ ¬ AtStop t'.st)
+      EndsAt (X 0) J' AtStop t' ((r.s e₀).view (arch lib Call Spawn) 0) ∧ ¬ AtStop t'.st)
     (hslot : ∀ q, slot q → ((r.s e₀).view (arch lib Call Spawn) 0).get? q = mc.dmem.get? q)
     (hcnt : ∀ q, Counts (reg mc .rdi) q → (((r.s e₀).view (arch lib Call Spawn) 0).get? q).isSome)
     (hopen : ∃ k < entryClosed, WordAt ((r.s e₀).view (arch lib Call Spawn) 0)
@@ -401,8 +401,8 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → Q 0 m →
+        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → Q 0 m →
         FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro 0 m) := by
   intro M hR m hmM hF hq
   rcases (hQ0 m).1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
@@ -424,7 +424,7 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     · exact (openPos_foot hsys hsp hQo (by omega) hpos fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlt ⟨t, ht, hl⟩⟩).mono
         (fun q h ↦ .inl (hWo m h1 h2 q h)) fun q h ↦ hRo m h1 h2 q h
   · -- the wait: thread 0's buffer at `e₀` from its last move in `drain`
-    have hin : InD r D n X b 0 (e₀ - 1) := ⟨hD0, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+    have hin : InD r D n X AtStop b 0 (e₀ - 1) := ⟨hD0, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
     have hfd : FootAt r 0 (e₀ - 1) (WrD r 0 (n 0) (X 0) W S (wk 0) (B 0) (e₀ - 1)) (fun _ ↦ True) :=
       (hF 0 (e₀ - 1) (by omega) (by omega)).mono
         (fun q h ↦ h.elim (fun h ↦ h.2) fun h ↦ absurd hin h.1) fun _ _ ↦ trivial

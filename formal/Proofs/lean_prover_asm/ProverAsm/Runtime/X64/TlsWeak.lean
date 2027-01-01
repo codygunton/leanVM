@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.TlsPair
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The contract of `__tls_get_addr` without the return address's slot
@@ -33,7 +34,7 @@ def TlsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec
 
 /-- What `TlsGetAddrSpec` asks. -/
 def TlsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ m.df = false
+  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ CallRule m
 
 /-- **`TlsGetAddrSpec` with any value in the return address's slot after the return.** -/
 def TlsGetAddrWeak [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=

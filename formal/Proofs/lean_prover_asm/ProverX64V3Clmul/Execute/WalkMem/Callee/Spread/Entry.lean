@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.HeadStep
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::spread` (x86-64): the entry
@@ -184,7 +186,7 @@ theorem entry_step (hP : c.Pre) (hp : Placed code k) (hmal : MallocSpec c.rt c.S
   have hrdi : (reg st1.data .rdi).toNat = 4 := by
     rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ hrdi0]; rfl
   refine callAt_leaf (env := env) hpc1 ht (hmal c.σ0)
-    ⟨I1.rtPre_frame hP hrsp1, by rw [hrdi]; decide, I1.df⟩
+    ⟨I1.rtPre_frame hP hrsp1, by rw [hrdi]; decide, (by call_rule I1.df)⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres⟩, hdf2⟩ ↦ ?_
   rw [hrdi] at hres
   have hsv := hpost.1.1

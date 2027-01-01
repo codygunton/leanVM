@@ -66,7 +66,7 @@ theorem cpu_prove_shared_mid_back {tr tr' : MachineState → (MachineState → P
     ⟨rtPre_seg hv hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (mem_view.mpr ⟨h4 b hb, hbl b hb⟩), h5, h6,
       ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
   refine CpuProve.cpu_prove_mid_back hp hρ hpre' (hC program) hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (fun h ↦ inv_untopoed h) hW0 hcall hW1 hW2 hW3 hcall' (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ hafter ↦ ?_) hmc hS
+    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (fun h ↦ inv_untopoed h) hW0 hcall hW1 hW2 hW3 hcall' (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ hafter ↦ ?_) (memcpyBy_run (tc := step1 Host.exe) hmc _ _ _ _ _ _) hS
   obtain ⟨r, H, hr1, hr2, hr3, hr4, hr5, hr6, hback⟩ := execution_unseg_back hu hg hm hk
   refine hpe i r H ebl kbl m hr1 hr2 hr3 hr4 hr5 ⟨hc.rsp, hc.rdi, hc.rdx, hc.rcx, hc.rsi, hc.r8, hc.r9, fun q hq ↦ ?_⟩ (fun c ⟨hcl, hcm⟩ ↦ ?_) fun u u1 u2 u3 ↦ (hafter u u1 u2 (hback C _ u3)).mono fun f ⟨a, b, s1, hr, d1, d2, bl', d3, d4⟩ ↦ ?_
   rotate_left 2

@@ -325,7 +325,7 @@ theorem cpu_prove_shared_mid_leg_at {tc tr tr' : MachineState → (MachineState 
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually tr' (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : CpuProve.MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : CpuProve.MemcpyBy rt tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
@@ -346,7 +346,7 @@ theorem cpu_prove_shared_mid_leg_at {tc tr tr' : MachineState → (MachineState 
     ⟨rtPre_seg hv hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (mem_view.mpr ⟨h4 b hb, hbl b hb⟩), h5, h6,
       ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
   refine Eventually.monoR (CpuProve.cpu_prove_mid_at hp hρ hpre' (hC program) hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (G := G) hW0 hcall hW1 hW2 hW3 hW4 hcall' (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ ↦ ?_) hmc hS) fun _ ↦ Or.imp_right fun ⟨i, ebl, kbl, j1, j2, j3⟩ ↦
+    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (G := G) hW0 hcall hW1 hW2 hW3 hW4 hcall' (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ ↦ ?_) (memcpyBy_run hmc _ _ _ _ _ _) hS) fun _ ↦ Or.imp_right fun ⟨i, ebl, kbl, j1, j2, j3⟩ ↦
       ⟨i, ebl, kbl, j1, j2, Eventually.monoR j3 fun _ ↦ Or.imp_left fun ⟨a, b, ⟨s1, hr, d1, d2, bl', d3, d4⟩, hG⟩ ↦ ?_⟩
   swap
   · obtain ⟨r1, rfl, hr, hs⟩ := rtPostW_unseg_at hv hu hZ hr
@@ -403,7 +403,7 @@ theorem cpu_prove_shared_mid_leg {tc tr tr' : MachineState → (MachineState →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually tr' (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : CpuProve.MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : CpuProve.MemcpyBy rt tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
@@ -482,7 +482,7 @@ theorem cpu_prove_shared_mid_on {tc tr tr' : MachineState → (MachineState → 
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually tr' (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : CpuProve.MemcpyBy tc Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : CpuProve.MemcpyBy rt tc Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually tr' (Stp' i ebl kbl) st)
@@ -516,7 +516,7 @@ theorem cpu_prove_err_fact {V' : ExecVocab} {Q : DataMem → Prop} (hQ : V.Keeps
     ⟨rtPre_seg hv hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (mem_view.mpr ⟨h4 b hb, hbl b hb⟩), h5, h6,
       ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
   refine (CpuProve.cpu_prove_err_at hp hρ hpre' hC (rt' := segRt (sharedRt rt V'.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-    (fun hI ⟨hE, _⟩ ↦ inv_fact hQ hV hI hE) (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg) hmc (freeSpec_seg (hfree.shared V'.Sh _ _)) hS).mono fun _ ↦ Or.imp_left fun ⟨a, b, ⟨s1, hr, d1, d2, bl', d3, d4⟩⟩ ↦ ?_
+    (fun hI ⟨hE, _⟩ ↦ inv_fact hQ hV hI hE) (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg) (memcpyBy_run (tc := step1 Host.exe) hmc _ _ _ _ _ _) (freeSpec_seg (hfree.shared V'.Sh _ _)) hS).mono fun _ ↦ Or.imp_left fun ⟨a, b, ⟨s1, hr, d1, d2, bl', d3, d4⟩⟩ ↦ ?_
   obtain ⟨r1, rfl, hr, hs⟩ := rtPostW_unseg_at hv hu hZ hr
   have d4 := owned_unseg hu d4 hs
   have hd2 : KeepsLivePos _ _ := fun b hb h0 ↦ mem_seg.mp (d2 b (mem_seg.mpr hb) h0)
