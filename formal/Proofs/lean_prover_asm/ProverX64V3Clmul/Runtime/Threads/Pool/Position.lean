@@ -410,15 +410,20 @@ theorem XAt.run {r : Run (arch lib Call Spawn)} {i : Nat} {cura cv : BitVec 64} 
     · exact h'.keep ((hs _ (by omega) (by omega)).2 hIS)
 
 /-- **At moment 0 the worker stands at a walked place of its loop** (a run's start has no history): running, in a
-segment of the loop on the way to a cut (`WPos.free`'s facts) or at a load of a pool word with `WRegs` (and `W64` at
-63; `WPos.load`'s facts). Every other place a worker may stand at moment 0 (before or inside its start, at its end at
-51, on the parking path) is on a path not walked (`OffFrom`'s first case). -/
+segment of the loop on the way to a cut (`WPos.free`'s facts), at a load of a pool word with `WRegs` (and `W64` at
+63; `WPos.load`'s facts), or at the join with RCX one more than RAX (`WPos.join`'s facts: a window re-based at a
+wait's end may start with a worker there, its join to fail on the closed entry word). Every other place a worker may
+stand at moment 0 (before or inside its start, at its end at 51, on the parking path) is on a path not walked
+(`OffFrom`'s first case). -/
 def Walked0 (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat) : Prop :=
   (∃ t s mid, (r.s 0).thr i = some t ∧ t.mode = .run ∧ At (RW sp) t ((r.s 0).view (arch lib Call Spawn) i) s ∧
     WA lib Call Spawn t.tb sp s mid ∧ ∀ s', mid s' → Eventually (WA lib Call Spawn t.tb sp) (CutF k sp p cura q56) s') ∨
-  ∃ t j, (r.s 0).thr i = some t ∧ t.mode = .run ∧ j ∈ [63, 191, 195, 207] ∧ WReg k sp p j t.st ∧
+  (∃ t j, (r.s 0).thr i = some t ∧ t.mode = .run ∧ j ∈ [63, 191, 195, 207] ∧ WReg k sp p j t.st ∧
     WRegs sp cura q56 t.st ((r.s 0).view (arch lib Call Spawn) i) ∧
-    (j = 63 → W64 sp t.st ((r.s 0).view (arch lib Call Spawn) i))
+    (j = 63 → W64 sp t.st ((r.s 0).view (arch lib Call Spawn) i))) ∨
+  ∃ t, (r.s 0).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 201 t.st ∧
+    (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1 ∧ (reg t.st.data .rax).toNat < 2 ^ 63 ∧
+    WRegs sp cura q56 t.st ((r.s 0).view (arch lib Call Spawn) i)
 
 /-- **Where a path not walked starts**: the run's start, the worker not at a walked place there (`Walked0`), or the
 parking (69), there with the loop's RSP `sp`, the pool `p` in R14, the loop's fixed registers and frame words
@@ -1029,9 +1034,11 @@ theorem wpos_zero (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo 
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i 0 := by
   by_cases hW0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i
   · have hx := hx0 hW0
-    rcases hW0 with ⟨t, s, mid, ht, hr, hat, hs, hrest⟩ | ⟨t, j, ht, hr, hj, hw, hR, h64⟩
+    rcases hW0 with ⟨t, s, mid, ht, hr, hat, hs, hrest⟩ | ⟨t, j, ht, hr, hj, hw, hR, h64⟩ |
+      ⟨t, ht, hr, hw, hrc, hra, hR⟩
     · exact .free t s mid ht hr hat hs hrest hb0 id hx
     · exact .load t j ht hr hj hw hR h64 hb0 id hx
+    · exact .join t ht hr hw hrc hra hR hb0 id hx
   · exact .off 0 (Nat.le_refl _) (.inl ⟨rfl, hW0⟩) (fun _ h1 h2 ↦ absurd h2 (by omega)) id
 
 include hsys hsp hp hlib hnw W in

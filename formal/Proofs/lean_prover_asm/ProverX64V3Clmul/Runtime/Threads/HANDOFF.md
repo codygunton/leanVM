@@ -1552,6 +1552,49 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, thirty-ninth part (worker `ThreadPool38`, branch `a-threads3`; the walked workers at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not
+`all`. No trusted change, no `sorry`. LibModel3's library-model commit is not on fork main yet: nothing merged.
+
+- **`Walked0` gains the join** (`Pool/Position.lean`): a window re-based at a wait's end may start with a worker at
+  its join (201, RCX = RAX + 1, its `lock cmpxchg` to fail on the closed entry word). `wpos_zero` puts it in
+  `WPos.join`. Only `wpos_zero` takes `Walked0` apart, so nothing else changed.
+- **`Pool/StartAt.lean`** (new): the workers' part of `WinStart` at `out` when each worker is at a walked place.
+  - `wpos_out`: with `CW` at `b` (no worker joined), a worker's `WPos` at `b` is `Walked0` on `r.after b` with its
+    words (`XAt`) and its buffer (frame and `Bo`), or a path not walked since `n₀ ≤ b`, not back since. `into`,
+    `drain` (`joinedH_quiet_run`) and `ret` are joined; `stop` is the stop branch.
+  - `ParkFeet.after` (with `ParkInv.after`, `noStopBefore_after`): `hPF0` at `b` from the horizon-0 `ParkFeet` and
+    the array word at `b`; `ParkFeet.arr` gives that word below a horizon.
+  - `winStart_of_walked`: `WinStart … (fun _ ↦ False) b` from `PoolAt`/`CW` at `b`, no stop before `b`, the
+    `ParkFeet`, the array word at `b`, `Bo` off the pool's words (`hBoW`, **a new setup premise**: `hb0e`'s
+    `¬ OffFs` form needs it, `bog` covers only the generation) and every worker walked at `b`.
+  - `Run.after_after`: `(r.after w).after d = r.after (w + d)` (the window's `WPos` is on `r.after w`).
+- **Open, the workers on a path not walked at `b`** (`wpos_out`'s second case). Findings:
+  1. *Parking path.* `ppos_run` gives `PPos … n₀ b`. It re-bases to `PPos (r.after b) … 0 0` (`ParkStart0`) but
+     for `PT.back195`, whose history (the generation's load at 103, some `l` in `[n₀, m)`) cannot lie before the
+     re-based `0`: a worker on the way back between 104 and 195 at `b`. Proposed: a `Prop` parameter `pre` of
+     `PT`/`PPos`, the history `pre ∨ ∃ l, …`; `pre := False` at the in-run parkings (`park_back`, `ParkBackAt`
+     keep their history), `pre := True` in `ParkStart0`, which then carries `¬ Back … 0` (known at `b`: no way back
+     since `n₀`) in place of "not at 66" (`ppos_not_back0` only at `pre := False`). About 55 lines of
+     `Pool/Off.lean` name `PT`/`PPos`.
+  2. *The count's room.* `ParkStart0` (and `ParkHyp.cnt0`) ask the count word `x'` with `x' + 2 < 2 ^ 63`. Holding
+     its clone (`h = true`, 86 to 177) the count is `x + 1` with only `x + 2 < 2 ^ 63` known. Either room 3 in
+     `XAt` and `ParkHyp.cnt0` (the start's `x0 + 4` becomes `x0 + 5`), or `OffHyp.start`'s parking case takes a
+     `ParkHyp` without `cnt0` (only `park_start`, at an in-run parking, reads it).
+  3. *`x0w` for such a worker*: it may satisfy `Walked0` at `b` (e.g. on the way back, its steps to 191 only the
+     frame's). `CURRENT` holds along the path (`ppos_run`); the count is item 2.
+  4. *A worker still in its start at `b`*: `St'` and `StartIn (r.after b)`, the start's statement from a moment
+     inside it (`Start.StartSafeAt` at `n_s = 0` on the re-based run from a `StartMid` at `b`: the start line's
+     `StartSafe` goes on from any `StartMid`; a re-basing lemma for it is the Start line's to give), and `hthr`,
+     `hfK`, `hlib`, `hD`, `hmap` by shifting.
+  5. `WPos`, `PoolAt` and the array word at `b` itself: item 2 below (one move past `site_feet`'s horizon
+     `· < b`; `pool_feet_at`'s part 3 is to take its horizon as `∀ m < M, Hz m` with `hDr`, `hgen` and no stop at
+     `M` given separately, so that `site_feet`, which proves `drain` safe up to each `M ≤ b`, can feed `M = b`).
+
+**Next**, in order: item 2 (the horizon, above); then items 1 to 4 of the open list; then the phase premises from
+the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+
 ## Step 2, thirty-eighth part (worker `ThreadPool37`, branch `a-threads3`; the adapter, condition 3, the start at `out`)
 
 Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm` and `Pool.WindowThm`; not `all`. No trusted
