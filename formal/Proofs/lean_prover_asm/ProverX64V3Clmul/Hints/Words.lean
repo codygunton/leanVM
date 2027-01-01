@@ -279,7 +279,7 @@ theorem ConstArea.of_stack [Host] {σ : RtState} {m m' : MachineData} {n n' : Na
   omega
 
 /-- A byte of the module's constants. -/
-@[expose] def ConstByte [Kraken.Labels] (p : BitVec 64) : Prop :=
+@[expose] def ConstByte [Host] (p : BitVec 64) : Prop :=
   (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p ∨ InRange errnoSlot 8 p
 
 /-- `n` bytes stay data memory where memory agrees on them. -/
@@ -288,7 +288,7 @@ theorem mapped_of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d
   fun i hi ↦ by rw [hag _ (inRange_off0 hi)]; exact h i hi
 
 /-- **The constants stay** where memory agrees on them, for a stack inside the one they were apart from. -/
-theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+theorem HintsConsts.of_agree [Host] {σ : RtState} {m m' : MachineData} {n n' : Nat}
     (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
     (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
@@ -325,7 +325,7 @@ theorem DlogTableAt.of_agree [Host] {σ : RtState} {d d' : DataMem} {tb : Option
 
 /-- A `Frame` whose gifts move to the writes `W'` (bytes the runtime does not own after it, still mapped:
 the `Frame` lets a gift go) or to the gifts `G'`. -/
-theorem frame_shift [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
+theorem frame_shift [Host] {rt : Runtime} {σ σ' : RtState}
     {W G W' G' : BitVec 64 → Prop} {m m' : MachineData} (h : KeccakGkr.Frame rt σ σ' W G m m')
     (hW : ∀ p, W p → W' p) (hG : ∀ p, G p → (¬ σ'.own p ∧ W' p ∧ ((m.dmem.get? p).isSome → (m'.dmem.get? p).isSome)) ∨ G' p) :
     KeccakGkr.Frame rt σ σ' W' G' m m' := by

@@ -85,7 +85,7 @@ theorem chk_32 : writesWithin w32.S0 [(4, 0, 1320)] = true ∧ w32.S0.reg .rsp =
   decide +kernel
 
 theorem chk_fence : writesWithin wF.S0 [] = true ∧ wF.S0.reg .rsp = some (.ptr 4 8) ∧
-    (stepAt code 37 wF.S0).map (·.2) = some .fall := by decide +kernel
+    (Cfg.stepAt code 37 wF.S0).map (·.2) = some .fall := by decide +kernel
 
 theorem chk_34 : writesWithin w34.S0 [(4, 0, 1320)] = true ∧ edgeOk2 σ34 c34 c846 9 w34.S0 [(4, 0, 1320)] = true ∧
     edgeOk2 σ34 c34 head 9 w34.S0 [(4, 0, 1320)] = true := by decide +kernel

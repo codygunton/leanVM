@@ -152,7 +152,7 @@ def GrowFits (size : Nat) (h : VecHdr) (m : MachineData) : Prop :=
 `len + additional` nor the new block's layout overflows. -/
 def Stop [Host] (size : Nat) (h : VecHdr) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = Kraken.label! rawVecHandleErrorLabel ∧ ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 →
-    GrowFits size h m0 → reg st.data .rdi ≠ 0)
+    GrowFits size h m0 → reg st.data .rdi ≠ 0 ∧ Host.refuses)
 
 /-- **The verifier's `do_reserve_and_handle` with its exact stop**, for elements of `size` bytes: with a valid layout of
 the new block (`GrowFits`) it returns grown, or stops at a failed allocation. -/
@@ -177,7 +177,7 @@ only when the layout of the new block is not valid; or the tag is `0` and the se
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧ 4 ≤ (g 20).toNat ∧
     (g 20).toNat ≤ max ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat) (max (2 * h.cap.toNat) 4) ∧
-    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)) ∨
       (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
@@ -449,7 +449,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size
     intro st' ⟨hm, hc, hpc⟩
     obtain ⟨-, -, -, hle, htag⟩ := hA.p
     refine .done _ (.inr ⟨hpc.1, fun _ hB => ?_⟩)
-    have hX : size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 := by
+    have hX : size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses := by
       rcases htag with h | ⟨h0, -⟩
       · exact h.2
       · exfalso
@@ -605,12 +605,12 @@ theorem reserve_verifier_alloc (hp : NativeRustcX64.Placed code k)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 8 ≤ size) : ReserveAllocSpec rt S size := fun σ h m hm =>
   (reserve_stop hp (FinishGrow.fg_spec_verifier hpf hmal hre (S := Sr + 80) (Nat.le_refl _)) (by omega) hsize hm.1).mono
-    fun _ hs => hs.imp_right fun hs => ⟨hs.atStop, fun _ => .inr ⟨hs.1, hs.2 (by
+    fun _ hs => hs.imp_right fun hs => ⟨hs.atStop, fun _ => (fun h => ⟨.inr ⟨hs.1, h.1⟩, h.2⟩) (hs.2 (by
       have h1 := hm.2
       unfold GrowFits at h1
       have h2 : ∀ x : Nat, x ≤ size * x := fun x => Nat.le_mul_of_pos_left x (by omega)
       have h3 := h2 (max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) 4))
-      omega) hm.2⟩⟩
+      omega) hm.2)⟩
 
 end
 

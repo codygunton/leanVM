@@ -310,7 +310,7 @@ private theorem rmw_gh (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
 private theorem linear_dmem [Kraken.Labels] [AddressSize] (m : MachineData) (d : DataMem) (a : AddrExpr) (p : Std.Rco Int64) :
     ({ m with dmem := d } : MachineData).linear a p = m.linear a p := rfl
 
-private theorem interpLowBytes_gh [Host] [AddressSize]
+private theorem interpLowBytes_gh [Kraken.Labels] [AddressSize]
     {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Nat) (p : Std.Rco Int64) (hb : bytes < 2 ^ 64) (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {ret₁ ret₂ : BitVec (8 * bytes) → MachineData → Effects} {P Q : MachineState → Prop}
     (hret : ∀ v m₁ d₂', MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m₁.dmem d₂' →
@@ -570,7 +570,7 @@ private theorem choice_gh {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {c : Prop} [D
     intro x
     exact hk x (h x)
 
-private theorem operation_interp_gh [Host] [AddressSize] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem} {w : Width}
+private theorem operation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem} {w : Width}
     (op : Operation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
@@ -1145,7 +1145,7 @@ private theorem storeMasked_gh {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d�
     ite_gh (fun h2 => store_gh hf1 _ _ (fun _ _ hf2 h3 => hg _ _ hf2 h3) h2)
       (fun h2 => hg _ _ hf1 h2) h1) _ _ hf h
 
-private theorem avxOperation_interp_gh [Host] [AddressSize] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem avxOperation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem} {w : AvxWidth}
     (op : AvxOperation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
@@ -1176,7 +1176,7 @@ private theorem avxOperation_interp_gh [Host] [AddressSize] {Rd₀ Wr₀ Rd Wr :
     | done
     | (have h2 := fun d hf₁ ↦ hnext _ d hf₁ h; exact h2 _ hf)
 
-private theorem directive_interp_gh [Host] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem}
+private theorem directive_interp_gh [Kraken.Labels] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem}
     (d : Directive) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
@@ -1244,7 +1244,7 @@ private theorem directive_interp_gh [Host] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Pr
       simp only [hn, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.AllAcc] at h ⊢
       exact hnext _ _ hf h
 
-private theorem directives_interp_gh [Host] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem}
+private theorem directives_interp_gh [Kraken.Labels] {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ : DataMem}
     (ds : List (Kraken.Sized Directive)) (pc : Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {ret₁ ret₂ : Int64 → MachineData → Effects} {P Q : MachineState → Prop}

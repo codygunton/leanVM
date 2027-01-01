@@ -96,7 +96,7 @@ theorem Ok.inputNotOut (hx : Ok x) {p : BitVec 64} (hp : x.y.inputs p) : ¬ x.Ou
 
 /-- **The input bytes are the entry's at every cut**: no step writes them, outside the frame, the
 outer memory and the unmapped bytes. -/
-theorem Ok.inputsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem Ok.inputsAt {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own))
     (hd : c.dirty = [(0, 0, fsz)]) (hr0 : c.rs[0]? = some (17, fsz + 8)) (hH : ∀ a, ¬ H g a) :
@@ -125,7 +125,7 @@ theorem Ok.inputsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → Bi
     cases hmap
 
 /-- **What the job reads holds at every cut.** -/
-theorem Ok.readsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem Ok.readsAt {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own))
     (hd : c.dirty = [(0, 0, fsz)]) (hr0 : c.rs[0]? = some (17, fsz + 8)) (hH : ∀ a, ¬ H g a) :

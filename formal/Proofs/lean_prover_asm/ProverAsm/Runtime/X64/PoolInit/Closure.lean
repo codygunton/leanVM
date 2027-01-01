@@ -364,14 +364,14 @@ theorem site8 (h : RtPre rt (Sc + 736) σ m) {d : MachineData} (hr : rspOf d = f
 theorem alloc_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {j j' : Nat} {lf : Leaf}
     (hw : run code jumpTargets [] j stopS = some [lf]) (hl : lf.stop = .call handleAllocErrorLabel j')
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hr : rspOf st.data = fb m + 8#64)
-    (hk : KeptOff σ.own m.dmem st.data.dmem) : Eventually (step1 Host.exe) AllocStop st :=
-  StopSite.stop_call_alloc hp hw hl hpc (site8 h hr hk)
+    (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st :=
+  StopSite.stop_call_alloc hp hw hl hpc (site8 h hr hk) href
 
 /-- **The call of `raw_vec::handle_error`** at `739`, its argument the alignment `8`: a failed allocation. -/
 theorem raw_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 739)) (hr : rspOf st.data = fb m + 8#64) (hk : KeptOff σ.own m.dmem st.data.dmem) :
+    (hpc : st.pc = Host.addrOf (k + 739)) (hr : rspOf st.data = fb m + 8#64) (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) :
     Eventually (step1 Host.exe) AllocStop st :=
-  (StopSite.stop_call_fail (d' := 743) hp s739 rfl s739_rdi hpc (site8 h hr hk) (show (8#64 : BitVec 64) ≠ 0 by decide)).mono fun _ h ↦ .inr h
+  (StopSite.stop_call_fail (d' := 743) hp s739 rfl s739_rdi hpc (site8 h hr hk) (show (8#64 : BitVec 64) ≠ 0 by decide)).mono fun _ h ↦ ⟨.inr h, href⟩
 
 /-- **The panic on an empty slot** at `664`. -/
 theorem empty_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hE : ClosureEnds T P E) (h0 : P = 0)
@@ -557,7 +557,7 @@ theorem frame_wf (h : RtPre rt (Sc + 736) σ m) {d : MachineData} (hk : KeptOff 
 /-- **`malloc` failed**: `raw_vec::handle_error`. -/
 theorem malloc_failed (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 35)) (hr : rspOf st.data = fb m + 8#64) (hax : reg st.data .rax = 0)
-    (hk : KeptOff σ.own m.dmem st.data.dmem) : Eventually (step1 Host.exe) AllocStop st := by
+    (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st := by
   refine walk_cases hp wF (frame_wf h hk (Host.addrOf (k + 743)).toBitVec) (by
     intro lf hlf
     simp only [List.mem_singleton] at hlf
@@ -566,7 +566,7 @@ theorem malloc_failed (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 73
     exact hr.trans (rsp8 rfl).symm
   · simp only [List.mem_singleton] at hlf
     subst hlf
-    refine .done _ (.inr ⟨hh.2.2.1, ?_⟩)
+    refine .done _ ⟨.inr ⟨hh.2.2.1, ?_⟩, href⟩
     rw [show reg st'.data .rdi = _ from hh.1.regs .rdi _ wF_rdi]
     exact (by decide : (8#64 : BitVec 64) ≠ 0)
 
@@ -699,7 +699,7 @@ theorem to_posix (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st 
 /-- **`posix_memalign` failed**: `handle_alloc_error`. -/
 theorem posix_failed (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 94)) (hr : rspOf st.data = fb m + 8#64)
-    (hax : (reg st.data .rax).setWidth 32 ≠ 0) (hk : KeptOff σ.own m.dmem st.data.dmem) :
+    (hax : (reg st.data .rax).setWidth 32 ≠ 0) (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) :
     Eventually (step1 Host.exe) AllocStop st := by
   have hwf := frame_wf h hk 0
   refine walk_cases hp wE hwf (by
@@ -711,7 +711,7 @@ theorem posix_failed (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl
     · exact alloc_at (j' := 674) hp h s670 rfl hh.2.2
-        ((hh.1.regs _ _ wE_rsp).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro hwf q (hk q ho hq)
+        ((hh.1.regs _ _ wE_rsp).trans (rsp8 rfl)) (fun q ho hq ↦ hh.1.kept_ro hwf q (hk q ho hq)) href
     · have hc : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval
           (Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ 0) 0) = false := hh.2.1.1
       rw [test32_eval] at hc
@@ -877,8 +877,8 @@ theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
   rw [hr] at hr2
   have hng : NoGift σ σ1 st.data := fun q hq ↦ (hpost.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
   have hi2 : Inv rt Sc σ c P n m σ1 st2.data := hi.call h hr hpost hng (fun _ h ↦ h.elim) hh hdf2
-  rcases halt with ⟨h0, -⟩ | ⟨-, hhd, -, hl⟩
-  · exact (malloc_failed hp h hpc2 hr2 h0 hi2.fr.off).mono fun _ h ↦ .inl (hA _ h)
+  rcases halt with ⟨h0, -, hr⟩ | ⟨-, hhd, -, hl⟩
+  · exact (malloc_failed hp h hpc2 hr2 h0 hi2.fr.off hr).mono fun _ h ↦ .inl (hA _ h)
   rw [hdn] at hhd hl
   exact .done _ (.inr ⟨hpc2, hr2, σ1, hi2, blk_of_handed hi.fr hhd, hl, hpost.1.1⟩)
 
@@ -914,10 +914,10 @@ theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
     exact fun l hl i hi' hq ↦ h.2.2.2.2.2 l hl i hi' (fb_sr h (by decide) (by decide) hq)
   rw [hret] at hpc4
   rw [hr] at hr4
-  rcases halt with ⟨-, p, hpost2, hng2, hout, hhd2, hal, hl2⟩ | ⟨hne, hpost2, -⟩
+  rcases halt with ⟨-, p, hpost2, hng2, hout, hhd2, hal, hl2⟩ | ⟨hne, hpost2, -, href⟩
   rotate_left
-  · exact (posix_failed hp h hpc4 hr4 hne fun q ho hq ↦ hpost2.1.2 q (fun h' ↦
-      h'.elim (frame_own hi.fr hq ho) id) (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact (posix_failed hp h hpc4 hr4 hne (fun q ho hq ↦ hpost2.1.2 q (fun h' ↦
+      h'.elim (frame_own hi.fr hq ho) id) (hi.fr.off q ho hq)) href).mono fun _ h ↦ .inl (hA _ h)
   rw [hdi] at hpost2 hout
   rw [hdx] at hhd2 hl2
   rw [hsi] at hal

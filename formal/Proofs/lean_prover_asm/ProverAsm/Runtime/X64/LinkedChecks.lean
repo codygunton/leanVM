@@ -305,7 +305,7 @@ private theorem pos_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (h
   split at h
   · next a ha =>
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
-    have e := labelAt_addr hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h2)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h2)
     rw [e]
     exact Nat.le_of_ble_eq_true h1
   · cases h
@@ -322,7 +322,7 @@ private theorem noWrap_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true)
   split at h
   · next a ha =>
     have h : a + p.2 < 2 ^ 64 := Nat.le_of_ble_eq_true h
-    have e := labelAt_addr hX (addrIn_at hs ha) (by omega)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (by omega)
     unfold NoWrap
     rw [e]
     exact Nat.le_of_lt h
@@ -337,8 +337,8 @@ private theorem apart_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) 
   · next a b ha hb =>
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    have e := labelAt_addr hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h1)
-    have e' := labelAt_addr hX (addrIn_at hs hb) (Nat.le_of_ble_eq_true h2)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h1)
+    have e' := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs hb) (Nat.le_of_ble_eq_true h2)
     unfold Apart
     rw [e, e']
     exact h3.imp Nat.le_of_ble_eq_true Nat.le_of_ble_eq_true
@@ -354,7 +354,7 @@ private theorem sec_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (h
   · next a ha =>
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
     have h1 : a < 2 ^ 64 := Nat.le_of_ble_eq_true h1
-    have e := labelAt_addr hX (addrIn_at hs ha) h1
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) h1
     obtain ⟨s, hm, h2⟩ := List.any_eq_true.mp h2
     obtain ⟨h2, h3⟩ := Bool.and_eq_true_iff.mp h2
     obtain rfl := Nat.eq_of_beq_eq_true h2
@@ -416,7 +416,7 @@ theorem objects_of_cover {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {T 
       (∀ r ∈ J.readOnly, ∀ l ∈ I.got ++ I.weak, Apart r.1 r.2 (gotAddr l) 8) ∧
       ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2 := by
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
-  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
+  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hs r h)
   have off : ∀ g ∈ roRg J, ∀ r ∈ ownRg I, 0 < r.2.2 → g.Off r := fun g hg r hr h0 ↦
     cover_off hX (hJ g hg) (hs r hr) (fun s hs ↦ hT s hs r hr) h0
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
@@ -501,10 +501,10 @@ theorem linkedFacts_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (h
       (fun s h ↦ h.elim (hT s) fun h r hr ↦ tls_head_ne N h hr) hTU h0
       (fun a ha ↦ align_of_ok hs (List.all_eq_true.mp c5 a ha)) fun g hg ↦ group_of_ok hs (List.all_eq_true.mp c7 g hg)
   · obtain ⟨v, hv, hlt, hm⟩ := align_of_ok hs (List.all_eq_true.mp c6 a ha)
-    rw [labelAt_addr hX hv hlt]
+    rw [labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv hlt]
     exact hm
   · obtain ⟨v, hv, hlt, hm⟩ := align_of_ok hs c10
-    have e := labelAt_addr hX hv hlt
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv hlt
     rw [e]
     exact hm
 

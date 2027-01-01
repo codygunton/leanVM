@@ -101,7 +101,7 @@ def Out [Host] (p : BitVec 64) : Prop :=
   InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p ∨ x.Mine p
 
 /-- **A byte that the claim reads**, but no GOT slot's. -/
-def Off [Kraken.Labels] (p : BitVec 64) : Prop := ¬ x.Oth p ∧ GotApart p 1
+def Off [Host] (p : BitVec 64) : Prop := ¬ x.Oth p ∧ GotApart p 1
 
 /-- The environment's words (`runWords`, no extent). -/
 def ws : List (BitVec 64 × Nat) :=

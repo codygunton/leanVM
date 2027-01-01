@@ -202,7 +202,7 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
     | calloc h pc pos k =>
       refine .calloc (hcall h) pc pos fun st' bs' ⟨h1, h2⟩ ↦ ?_
       rcases h2 with ⟨h2, rfl, hr⟩ | ⟨h2, h3, h4, rfl⟩
-      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs ⟨h1.callee hS, .inl ⟨h2, rfl⟩⟩)
+      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs ⟨h1.callee hS, .inl ⟨h2, rfl, hr⟩⟩)
       · exact go (_ :: cs) st' (hf1.back h.sub none h1 (Framed.off_cons hf1.off h2))
           (k st' _ ⟨h1.callee hS, .inr ⟨h2.callee hS, h3, h4, rfl⟩⟩)
     | memalign h pc al pos nw out k =>

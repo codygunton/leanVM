@@ -170,8 +170,8 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
     (hok : edgeOk2 [] A (stopC i j r) 1 Sy [] = true) {l : Label} {Sz : SState} {cs : List (SBool × Bool)}
     {jt : List (Nat × Nat)} {cuts : List Nat}
     (hw : run ProverX64V3Clmul.Whir.PcsOpen.code jt cuts (stopC i j r).i (stopC i j r).S = some [⟨cs, Sz, .call l j⟩])
-    (hl : l = handleAllocErrorLabel ∨ (l = rawVecHandleErrorLabel ∧ Sz.reg .rdi = some (.lit 8))) :
-    Eventually (step1 Host.exe) AllocStop st1 := by
+    (hl : l = handleAllocErrorLabel ∨ (l = rawVecHandleErrorLabel ∧ Sz.reg .rdi = some (.lit 8)))
+    (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st1 := by
   have hB : At2 k m0 336 (Out a m0) NoH (stopC i j r) (fun _ _ => True) (gOf [] (A.envAt k g st.data)) st1
       (rtRel (Out a m0)) := by
     refine hA.next_out (B := stopC i j r) (H' := NoH) (σ := []) (p := 1) (lim := []) hm hpc hok
@@ -186,8 +186,8 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
       (fun h => .inr (.inl (by rw [h]; rfl))) id⟩
   refine hB.walk hp hw ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ => .done _ ?_, trivial⟩
   rcases hl with rfl | ⟨rfl, hr⟩
-  · exact .inl hpc2.1
-  · refine .inr ⟨hpc2.1, ?_⟩
+  · exact ⟨.inl hpc2.1, href⟩
+  · refine ⟨.inr ⟨hpc2.1, ?_⟩, href⟩
     rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hr]
     exact (by decide : BitVec.ofNat 64 8 ≠ 0)
 

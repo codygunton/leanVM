@@ -271,7 +271,7 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     exact hpw.2.2.2
 
 /-- `finish`'s return, the direction flag clear, or its stop (`FinStop`). -/
-def FDone [Host] (rt : Runtime) (Full : Prop) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
+def FDone (rt : Runtime) (Full : Prop) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s : MachineState) : Prop :=
   (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPostCap rt S σ0 st np up ups fp m0 s.data ∧
     s.data.df = false) ∨ (AtStop s ∧ FinStop Full m0.dmem fp s)

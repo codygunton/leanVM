@@ -31,7 +31,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat wfro_of)
 /-- **The outer memory of the code that does not dispatch**: `Out` with a pool of no thread. The runtime's memory at the
 entry, the stack below the frame and, but the start's regions, the `ProverState`'s regions and what was not data memory.
 -/
-abbrev Quiet [Kraken.Labels] (σ0 : RtState) (S : Nat) (a : BalanceArgs) (m0 : MachineData) : BitVec 64 → Prop :=
+abbrev Quiet [Host] (σ0 : RtState) (S : Nat) (a : BalanceArgs) (m0 : MachineData) : BitVec 64 → Prop :=
   Out σ0 S 0#64 0#64 0 ⟨fun _ ↦ 0#64, 0, fun _ ↦ (0#64, 0)⟩ a m0
 
 /-- **The function left alone what it must** since the entry: the hole (`HoleKept`), and each new live block lies in

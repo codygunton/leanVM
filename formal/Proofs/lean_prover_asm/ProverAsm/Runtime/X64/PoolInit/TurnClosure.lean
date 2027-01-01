@@ -64,7 +64,7 @@ theorem alloc_stop (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) 
     (hw : run code jumpTargets [js] j failS = some [⟨[], Sf, .at js⟩]) (hrsp : Sf.reg .rsp = some (.ptr 0 8))
     (hs : run code jumpTargets [] js stopS = some [lf]) (hl : lf.stop = .call handleAllocErrorLabel j')
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hr : rspOf st.data = fb m + 8#64)
-    (hax : reg st.data .rax = 0) (hk : KeptOff σ.own m.dmem st.data.dmem) : Eventually (step1 Host.exe) AllocStop st := by
+    (hax : reg st.data .rax = 0) (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st := by
   have hwf := frame_wf h hk 0
   refine walk_cases hp hw hwf (by
     intro lf hlf
@@ -74,7 +74,7 @@ theorem alloc_stop (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) 
     exact hr.trans (rsp8 rfl).symm
   · simp only [List.mem_singleton] at hlf
     subst hlf
-    exact alloc_at hp h hs hl hh.2.2 ((hh.1.regs _ _ hrsp).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro hwf q (hk q ho hq)
+    exact alloc_at hp h hs hl hh.2.2 ((hh.1.regs _ _ hrsp).trans (rsp8 rfl)) (fun q ho hq ↦ hh.1.kept_ro hwf q (hk q ho hq)) href
 
 /-- **From the packet's block to the closure's block.** The `Thread` and std's statics are as they were. -/
 theorem to_closure (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m)

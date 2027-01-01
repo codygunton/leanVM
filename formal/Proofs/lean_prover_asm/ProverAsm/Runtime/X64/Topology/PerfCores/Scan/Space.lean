@@ -45,7 +45,7 @@ sym_walk wF := run code jumpTargets [1986, 2351, 2061, 1229] 2053
 def cl : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8]
 
 /-- The constants of the comparison of `16` bytes. -/
-def Consts [Kraken.Labels] (d : DataMem) : Prop :=
+def Consts [Host] (d : DataMem) : Prop :=
   Rd d (Kraken.label! ".LCPI584_6").toBitVec 16 ∧ Rd d (Kraken.label! ".LCPI584_7").toBitVec 16 ∧
     Rd d (Kraken.label! ".LCPI584_2").toBitVec 16
 
@@ -97,7 +97,7 @@ theorem Ctx.kp [Host] {b n : Nat} {m m' : MachineData} (h : Ctx b n m) (hk : Kp 
   have h2 := hk.regs .r15 rfl
   exact ⟨by rw [h1]; exact h.hb, by rw [h2]; exact h.hn, by rw [h1, hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs⟩
 
-theorem Ctx.lt [Kraken.Labels] {b n : Nat} {m : MachineData} (h : Ctx b n m) : n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
+theorem Ctx.lt [Host] {b n : Nat} {m : MachineData} (h : Ctx b n m) : n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
   have h1 := h.rd.2
   unfold NoWrap at h1
   rw [h.hb] at h1

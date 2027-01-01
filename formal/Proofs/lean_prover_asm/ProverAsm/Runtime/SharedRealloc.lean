@@ -24,7 +24,7 @@ theorem ReallocSpec.plain [Host] {rt : Runtime} {S : Nat} (h : ReallocSpec rt S)
   refine (h r n0 m ⟨hr, hb, hmap, hnw, hoff0, hn, hdf⟩).mono fun st ⟨a, b, ⟨r', hA, hh⟩, c⟩ ↦
     ⟨a, b, ⟨plainView r' H, ?_, hh⟩, c⟩
   rcases hA with ⟨e, hA, hl⟩ | ⟨e, hA, ⟨h1, h2, h3⟩, hal, hby, hl⟩
-  · exact .inl ⟨e, plain_post hs hA hst' (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl ▸ hb), by simp only [view, hl]⟩
+  · exact .inl ⟨e, plain_post hs hA hst' (fun b hb _ ↦ hl.1 ▸ hb) fun b hb ↦ .inl (hl.1 ▸ hb), by simp only [view, hl]⟩
   -- a byte of the new block is not held
   have hoff : ∀ i < (reg m .rsi).toNat, ¬ HeldMem r H (reg st.data .rax + BitVec.ofNat 64 i) := fun i hi hx ↦ by
     obtain ⟨o1, o2, -⟩ := heldMem_off hs hr.2.2.1 hr.2.2.2.2.1.2.1 hx

@@ -31,7 +31,7 @@ def elAt (E : Env) (r o : Nat) : Nat × Nat := ((E.load r o 8).toNat, (E.load r 
 /-- The element written at byte `o` of region `r` is the one at `src E` (a region, a byte offset of it). -/
 def CopyW (S : SState) (r o : Nat) (src : Env → Nat × Nat) : Prop :=
   ∀ w < 2, ∃ v : Sym, (∀ t < 8, findWrite r (o + 8 * w + t) S.mem = some (v, t)) ∧
-    ∀ [Kraken.Labels] (E : Env), v.eval E = E.load (src E).1 ((src E).2 + 8 * w) 8
+    ∀ [Host] (E : Env), v.eval E = E.load (src E).1 ((src E).2 + 8 * w) 8
 
 /-- The ghosts' value that the cut's aliases say. -/
 def AlIn [Host] (c : Cut2) (E : Env) : Prop :=
@@ -53,7 +53,7 @@ def c1E (E : Env) (i0 : Nat) : Bool := lt (elAt E 1 (16 * (i0 + 1))) (elAt E 1 (
 def c2E (E : Env) (i0 : Nat) : Bool := lt (elAt E 1 (16 * (i0 + 3))) (elAt E 1 (16 * (i0 + 2)))
 
 /-- The offsets of `a`, `b`, `c - 32`, `d` in the group: the first two comparisons'. -/
-def SigA [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) (i0 : Nat) : Prop :=
+def SigA [Host] (σ : List (Nat × Sym)) (E : Env) (i0 : Nat) : Prop :=
   gOf σ E 18 = BitVec.ofNat 64 (16 * (c1E lt E i0).toNat) ∧
     gOf σ E 19 = BitVec.ofNat 64 (16 * (!c1E lt E i0).toNat) ∧
     gOf σ E 20 = BitVec.ofNat 64 (16 * (c2E lt E i0).toNat) ∧
@@ -74,7 +74,7 @@ def c4E (E : Env) (i0 : Nat) : Bool :=
   lt (elAt E 1 (16 * i0 + (E.vars 21).toNat)) (elAt E 1 (16 * i0 + (E.vars 19).toNat))
 
 /-- The offsets in `v` of the minimum, the maximum, `unknown_left`, `unknown_right`. -/
-def SigB [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) (i0 : Nat) : Prop :=
+def SigB [Host] (σ : List (Nat × Sym)) (E : Env) (i0 : Nat) : Prop :=
   gOf σ E 22 = (if c3E lt E i0 then oC E i0 else oA E i0) ∧
     gOf σ E 23 = (if c4E lt E i0 then oB E i0 else oD E i0) ∧
     gOf σ E 24 = (if c3E lt E i0 then oA E i0 else if c4E lt E i0 then oC E i0 else oB E i0) ∧
@@ -125,7 +125,7 @@ def nLR (E : Env) : BitVec 64 := E.base 5 - BitVec.ofNat 64 (16 * (mB lt E).toNa
 def nRR (E : Env) : BitVec 64 := E.base 6 - BitVec.ofNat 64 (16 * (!mB lt E).toNat)
 
 /-- The pointers after a step from each end. -/
-def SigM [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) : Prop :=
+def SigM [Host] (σ : List (Nat × Sym)) (E : Env) : Prop :=
   gOf σ E 26 = nL lt E ∧ gOf σ E 27 = nR lt E ∧ gOf σ E 28 = nLR lt E ∧ gOf σ E 29 = nRR lt E
 
 /-- The front step's write at byte `o` of `dst` (region 1): `*right` if it is less, else `*left`. -/
@@ -142,7 +142,7 @@ contradict the ends' meeting. -/
 def LastSem {s : Shape} (lf : Leaf) : Prop :=
   (lf.stop = .ret (.var 16) ∧ exitOk 40 (cm s 3).toCut lf.S (.var 16) (frW ++ [(1, 48, 80)]) = true ∧
       UpW lt lf.S 48 ∧ DownW lt lf.S 64) ∨
-    (lf.stop = .at s.panic ∧ ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64),
+    (lf.stop = .at s.panic ∧ ∀ [Host] (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64),
       AlHyp (cm s 3) ((cm s 3).toCut.env g d ret) →
       CondsOk ((cm s 3).toCut.env g d ret) lf.conds → ¬MetE lt ((cm s 3).toCut.env g d ret))
 
@@ -155,21 +155,21 @@ structure Sem {s : Shape} (W : Walks s) where
   Le : Nat × Nat → Nat × Nat → Prop
   hlt : LtOf lt Le
   sigA0 : ∀ [Host] (E : Env), SigA lt (W.σA 0) E 0
-  sigA4 : ∀ [Kraken.Labels] (E : Env), SigA lt (W.σA 64) E 4
-  sigB0 : ∀ [Kraken.Labels] (E : Env), SigB lt (W.σB 0) E 0
-  sigB4 : ∀ [Kraken.Labels] (E : Env), SigB lt (W.σB 64) E 4
+  sigA4 : ∀ [Host] (E : Env), SigA lt (W.σA 64) E 4
+  sigB0 : ∀ [Host] (E : Env), SigB lt (W.σB 0) E 0
+  sigB4 : ∀ [Host] (E : Env), SigB lt (W.σB 64) E 4
   runB1 : CopyRun lt W.sB1 0
   runB2 : CopyRun lt W.sB2 64
   copyM1 : CopyM1 lt W.sB2
-  sigM1 : ∀ [Kraken.Labels] (E : Env), SigM1 lt W.σM1 E
-  alM1 : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+  sigM1 : ∀ [Host] (E : Env), SigM1 lt W.σM1 E
+  alM1 : ∀ [Host] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
     AlIn (cm s 1) ((cm s 1).toCut.env (gOf W.σM1 ((b2 s).toCut.env g d ret)) d' ret')
-  sigM12 : ∀ [Kraken.Labels] (E : Env), SigM lt W.σM12 E
-  sigM23 : ∀ [Kraken.Labels] (E : Env), SigM lt W.σM23 E
-  alM12 : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+  sigM12 : ∀ [Host] (E : Env), SigM lt W.σM12 E
+  sigM23 : ∀ [Host] (E : Env), SigM lt W.σM23 E
+  alM12 : ∀ [Host] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
     AlHyp (cm s 1) ((cm s 1).toCut.env g d ret) →
     AlIn (cm s 2) ((cm s 2).toCut.env (gOf W.σM12 ((cm s 1).toCut.env g d ret)) d' ret')
-  alM23 : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+  alM23 : ∀ [Host] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
     AlHyp (cm s 2) ((cm s 2).toCut.env g d ret) →
     AlIn (cm s 3) ((cm s 3).toCut.env (gOf W.σM23 ((cm s 2).toCut.env g d ret)) d' ret')
   copyM12 : UpW lt W.sM1 16 ∧ DownW lt W.sM1 96

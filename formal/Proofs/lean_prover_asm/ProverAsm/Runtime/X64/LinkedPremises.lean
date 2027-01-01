@@ -52,8 +52,8 @@ theorem execLink_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {
     (ht : headAddr (lay.rawSectionsExt spec X) t = some b) (hb : 0 < b) (h8 : b % 8 = 0) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf p ≠ 0 ∧ (addrOf t).toNat % 8 = 0 ∧ 0 < (addrOf t).toNat := by
-  have e1 := headAddr_addr hX hp
-  have e2 := headAddr_addr hX ht
+  have e1 := headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hp
+  have e2 := headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ht
   refine ⟨fun h ↦ ?_, by rw [e2]; exact h8, by rw [e2]; exact hb⟩
   rw [h] at e1
   exact absurd e1 (Nat.ne_of_lt ha)
@@ -72,8 +72,8 @@ theorem layoutSecs_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true)
   obtain ⟨p, p1, ⟨_, p2⟩, -⟩ := hp
   obtain ⟨q, q1, ⟨_, q2⟩, q3⟩ := hq
   obtain ⟨v, v1, ⟨_, v2⟩, v3⟩ := hv
-  have e1 := (section_addr hX p1 p2).symm.trans (headAddr_addr hX ha)
-  have e2 := (section_addr hX q1 q2).symm.trans (headAddr_addr hX hb)
+  have e1 := (section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX p1 p2).symm.trans (headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ha)
+  have e2 := (section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX q1 q2).symm.trans (headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hb)
   exact ⟨p, q, v, sections_ok hX, (mem_sortByVaddr _ _).mpr p1, (mem_sortByVaddr _ _).mpr q1,
     (mem_sortByVaddr _ _).mpr v1, X64ElfLayout.structuralOkExt_label hX p1 p2,
     X64ElfLayout.structuralOkExt_label hX q1 q2, X64ElfLayout.structuralOkExt_label hX v1 v2, by omega, by omega, q3, v3⟩
@@ -94,26 +94,26 @@ theorem objects_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {I
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   refine ⟨fun a h ↦ ?_, fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
   · obtain ⟨v, hv, hm⟩ := ha a h
-    rw [headAddr_addr hX hv]
+    rw [headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv]
     exact hm
   all_goals obtain ⟨g, hg, rfl⟩ := readOnly_at h
-  all_goals have fg := span_fits hX (hJ g hg)
+  all_goals have fg := span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hJ g hg)
   · exact Rg.at_noWrap fg
   · refine Rg.gotApart fg fun s hs ↦ ?_
     have hs' : Span spec lay X s.1 (s.2.1 + s.2.2) := by
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hs
       exact hr l hl
-    exact ⟨span_fits hX hs', span_off hX (hJ g hg) hs' (.inl (N.got g hg s hs))⟩
+    exact ⟨span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX hs', span_off hX (hJ g hg) hs' (.inl (N.got g hg s hs))⟩
   · obtain ⟨g', hg', rfl⟩ := writable_at hw
     have hs := hI g' (List.mem_append_right _ hg')
-    exact Rg.not_both fg (span_fits hX hs) (span_off hX (hJ g hg) hs (.inl (N.statics g hg g' hg'))) hq
+    exact Rg.not_both fg (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX hs) (span_off hX (hJ g hg) hs (.inl (N.statics g hg g' hg'))) hq
   · have hl' : (gotLabel l, 0, 8) ∈ gotRg (I.got ++ I.weak) := List.mem_map.mpr ⟨l, hl, rfl⟩
     have hs := hI _ (List.mem_append_left _ (List.mem_append_left _ hl'))
-    have := Rg.at_apart fg (span_fits hX hs) (span_off hX (hJ g hg) hs (.inl (N.gotOff g hg _ hl')))
+    have := Rg.at_apart fg (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX hs) (span_off hX (hJ g hg) hs (.inl (N.gotOff g hg _ hl')))
     rwa [Rg.at_zero (gotLabel l)] at this
   · have hl' : (l, 0, 16) ∈ tlsRg I := List.mem_map.mpr ⟨l, hl, rfl⟩
     have hs := hI _ (List.mem_append_left _ (List.mem_append_right _ hl'))
-    have := Rg.at_apart (span_fits hX hs) fg (span_off hX hs (hJ g hg) (.inl (N.tls _ hl' g hg)))
+    have := Rg.at_apart (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX hs) fg (span_off hX hs (hJ g hg) (.inl (N.tls _ hl' g hg)))
     rwa [Rg.at_zero l] at this
 
 /-! ## The bytes of an accepted file -/

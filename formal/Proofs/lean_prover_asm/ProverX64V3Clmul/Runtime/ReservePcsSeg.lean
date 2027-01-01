@@ -1120,29 +1120,29 @@ theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
   (err_old hk hkf hpc hsp hM hcap h0 hR hA).monoR fun _ h => h.1
 
 /-- **Each of the growth's calls ends the process when it fails.** -/
-theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h => by
+theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h hr => by
   simp only [growCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact .inr h
+  rcases hs with rfl | rfl <;> exact ⟨.inr h, hr⟩
 
 /-- The relation `C` with the machine's own confined steps only. -/
 private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => .single h }
 
 /-- A run of `C`'s own steps to `handle_error` with the alignment in RDI, from a refused request at directive `i`. -/
 private theorem null_of {i : Nat} (hi : i = 98 ∨ i = 66) {st : MachineState} (hpc : st.pc = Host.addrOf (kf + i))
-    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
+    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (href : Host.refuses)
     (h : Eventually (steps C).tr (fun s => AtHandleError s ∧ reg s.data .rdi = 64#64) st) :
     Eventually C.tr (ClaimNull (growCalls kf)) st :=
   Eventually.of_lift C.lift ((eventually_reachesAcc h).monoR fun _ ⟨⟨h1, h2⟩, hr⟩ =>
     ⟨⟨"posix_memalign", Host.addrOf (kf + i), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩, by
-      rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, h1, by rw [h2]; decide⟩)
+      rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, ⟨h1, by rw [h2]; decide⟩, href⟩)
 
 /-- **From the return of `posix_memalign` without a block, for the old capacity 0**, to the stop that names this call. -/
 theorem null_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
     (hpc : st.pc = Host.addrOf (kf + 98)) (hsp : rspOf st.data = x.base + 8#64)
     (hM : Mid x k nc 64#64 (x.sv .r12) st.data) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
-    (hR : Room x st.data.dmem) (hA : Acc C x) : Eventually C.tr (ClaimNull (growCalls kf)) st :=
-  null_of (.inl rfl) hpc h0 (err_new (C := steps C) hk hkf hpc hsp hM h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
+    (hR : Room x st.data.dmem) (hA : Acc C x) (href : Host.refuses) : Eventually C.tr (ClaimNull (growCalls kf)) st :=
+  null_of (.inl rfl) hpc h0 href (err_new (C := steps C) hk hkf hpc hsp hM h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
 
 /-- **From the return of `posix_memalign` without a block, for an old capacity that is not 0**, to the stop that names
 this call. -/
@@ -1150,9 +1150,9 @@ theorem null_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
     (hpc : st.pc = Host.addrOf (kf + 66)) (hsp : rspOf st.data = x.base + 8#64)
     (hM : Mid x k nc 64#64 64#64 st.data) (hcap : W8 st.data.dmem (x.base + 24#64) x.cap)
-    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (hR : Room x st.data.dmem) (hA : Acc C x) :
+    (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32) (hR : Room x st.data.dmem) (hA : Acc C x) (href : Host.refuses) :
     Eventually C.tr (ClaimNull (growCalls kf)) st :=
-  null_of (.inr rfl) hpc h0 (err_old (C := steps C) hk hkf hpc hsp hM hcap h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
+  null_of (.inr rfl) hpc h0 href (err_old (C := steps C) hk hkf hpc hsp hM hcap h0 hR ⟨hA.al, hA.frame, hA.cell, hA.got⟩)
 
 omit [Host] in
 /-- An address `o` bytes above `base` is not in the `S` bytes below it. -/

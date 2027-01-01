@@ -197,7 +197,7 @@ theorem cols_lt {i : Nat} (hi : i < 13) : cols.getD i 0 < 16 := by
 /-- **A word the check reads**: region `11 + i` of a loop cut is slot `cols[i]` of instruction
 `pc`, below `2^64`. -/
 theorem load_word {c : Cut2} {i : Nat} (hi : i < 13) (hrs : c.rs[11 + i]? = some (93 + i, 8))
-    {pc : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PLoop rt r pc g d) [Host] :
+    {pc : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PLoop rt r pc g d) :
     (c.envAt r.k g d).load (11 + i) 0 8 = BitVec.ofNat 64 (word r.prog (cols.getD i 0) pc) ∧
       word r.prog (cols.getD i 0) pc < 2 ^ 64 := by
   obtain ⟨⟨-, -, -, hw⟩, -, hn30, hpc, h80, -, hcol, hel, -⟩ := hP

@@ -216,7 +216,7 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
   have hW : Runs x (RunStepIn Host.exe rt.loose (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
       wordsW y.cols 1024 cells c q ∨
       scratchRet m S q) (fun q ↦ wordsW y.cols 1024 cells c q ∨ scratchRet m S q)) _ _ :=
-    ⟨fun _ _ h ↦ .inl (step1Acc_iff.mp h), fun m1 ⟨h1, h2, ⟨h3, _, _⟩, h4, h5⟩ ↦ memcpy_in le_rfl m1 ⟨h1, h2, h3, h4, h5⟩,
+    ⟨fun _ _ h ↦ .step1 (.inl (step1Acc_iff.mp h)), fun m1 ⟨h1, h2, ⟨h3, _, _⟩, h4, h5⟩ ↦ memcpy_in le_rfl m1 ⟨h1, h2, h3, h4, h5⟩,
       fun q hq ↦ ⟨.inr (.inr hq), .inr hq⟩, fun q hq ↦
         .inl (.inl hq),
       fun i hi ↦ .inl (.inr ⟨"memcpy", by simp, inRange_ofNat hi (by decide)⟩), fun q hq ↦ ⟨.inr (.inl hq), .inl hq⟩⟩
@@ -246,7 +246,7 @@ theorem memoryImage_call {rt : Runtime} (hp : Placed code k) {S S' : Nat} (hS : 
   have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdr.1.2, hg, hgo, by show 480 ≤ S; omega, hpz, hb, hdr.1.1⟩
   have hcs : x.cl.stop * 1024 ≤ x.cells := (Nat.le_div_iff_mul_le (by decide)).mp hcn
   have hW : Runs x (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) :=
-    ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h, fun m1 ⟨h1, h2, ⟨h3, h4, h5⟩, _⟩ ↦ hmc m1 ⟨h1, h2,
+    ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h, fun m1 ⟨h1, h2, ⟨h3, h4, h5⟩, _⟩ ↦ hmc m1 ⟨h1, h2,
         hdr.sub h3 (h4.mono fun q hq ↦ Or.elim hq (fun h ↦ .inr (by unfold scratch InRange at h; unfold scratchRet InRange; exact Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))) .inl)
           h5⟩,
       fun _ _ ↦ ⟨trivial, trivial⟩,

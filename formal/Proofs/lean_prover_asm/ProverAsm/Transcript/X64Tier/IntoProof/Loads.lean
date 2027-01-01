@@ -42,7 +42,7 @@ theorem add_off (a : BitVec 64) (o p : Nat) :
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
 /-- Region 1's base is ghost 4, for a cut whose regions begin with `rs0`. -/
-theorem base1 [Host] {c : Cut} (hc : c.rs.take 2 = [(17, 88), (4, 288)]) {k : Nat} [Host]
+theorem base1 {c : Cut} (hc : c.rs.take 2 = [(17, 88), (4, 288)]) {k : Nat} [Host]
     {g : Nat → BitVec 64} {d : MachineData} : (c.envAt k g d).base 1 = g 4 := by
   have : c.rs[1]? = some (4, 288) := by
     have := congrArg (·[1]?) hc

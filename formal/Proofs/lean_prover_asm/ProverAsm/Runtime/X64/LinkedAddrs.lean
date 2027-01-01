@@ -246,7 +246,7 @@ theorem headAddr_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : L
     · next e =>
       subst e
       cases hm
-      exact section_addr hX hs hp
+      exact section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
     · cases hm
   · cases hm
 
@@ -292,7 +292,7 @@ theorem span_noWrap {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : Lab
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     NoWrap (addrOf l) n := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
-  have := Rg.at_noWrap (span_fits hX (r := (l, 0, n)) (by simpa using h))
+  have := Rg.at_noWrap (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (r := (l, 0, n)) (by simpa using h))
   rwa [Rg.at_zero] at this
 
 private theorem pairwise_mem {α : Type _} {R : α → α → Prop} (hsym : ∀ {a b}, R a b → R b a) {l : List α}
@@ -338,7 +338,7 @@ theorem regions_pairwise {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {L 
   refine List.pairwise_map.mpr ((List.pairwise_map.mp hn).imp_of_mem fun {p p'} hp hp' hne ↦ ?_)
   have h : Span spec lay X p.1 (0 + p.2) := by simpa using hs p hp
   have h' : Span spec lay X p'.1 (0 + p'.2) := by simpa using hs p' hp'
-  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits hX h) (span_fits hX h')
+  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h')
     (span_off hX h h' (.inl hne))
   rwa [Rg.at_zero, Rg.at_zero] at this
 
@@ -354,7 +354,7 @@ theorem regions_apart {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {L L' 
   obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hv
   have h : Span spec lay X p.1 (0 + p.2) := by simpa using hs p hp
   have h' : Span spec lay X p'.1 (0 + p'.2) := by simpa using hs' p' hp'
-  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits hX h) (span_fits hX h')
+  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h')
     (span_off hX h h' (.inl (hn p hp p' hp')))
   rwa [Rg.at_zero, Rg.at_zero] at this
 
@@ -384,14 +384,14 @@ theorem linkOk_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {I 
     exact Rg.at_noWrap (fits hg)
   · obtain ⟨g, hg, rfl⟩ := all h
     exact Rg.gotApart (fits hg) fun s hs' ↦
-      ⟨span_fits hX (hrt s hs'), span_off hX (hs g hg) (hrt s hs') (.inl (N.got g hg s hs'))⟩
+      ⟨span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hrt s hs'), span_off hX (hs g hg) (hrt s hs') (.inl (N.got g hg s hs'))⟩
   · obtain ⟨g, hg, rfl⟩ := fixed_at h
     obtain ⟨g', hg', rfl⟩ := writable_at hw
     have m := List.mem_append_left (stRg I) hg
     have m' := List.mem_append_right (roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I) hg'
     exact Rg.not_both (fits m) (fits m') (span_off hX (hs g m) (hs g' m') (.inl (N.statics g hg g' hg'))) hq
   · obtain ⟨v, hv, hm⟩ := ha a h
-    rw [headAddr_addr hX hv]
+    rw [headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv]
     exact hm
   · have key : ∀ c ∈ I.statics, (c.1, 0, c.2) ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I := fun c hc ↦
       List.mem_append_right _ (List.mem_map.mpr ⟨c, hc, rfl⟩)
@@ -421,7 +421,7 @@ theorem linkOk_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {I 
   · refine .of_pairwise ?_
     rw [group_at]
     exact List.pairwise_map.mpr ((N.groups g h).imp_of_mem fun hr hr' hne ↦
-      Rg.at_apart (span_fits hX (hg g h _ hr)) (span_fits hX (hg g h _ hr'))
+      Rg.at_apart (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hg g h _ hr)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hg g h _ hr'))
         (span_off hX (hg g h _ hr) (hg g h _ hr') hne))
 
 end

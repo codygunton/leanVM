@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The facts at `ms`: `md`'s, RSI `sizes`' length. -/
-def PMs [Kraken.Labels] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len slen : Nat) (g : Nat → BitVec 64)
+def PMs [Host] (rt : Runtime) (σ : RtState) (c v : BitVec 64) (len slen : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PMd rt σ c v len g d ∧ g 33 = BitVec.ofNat 64 slen
 

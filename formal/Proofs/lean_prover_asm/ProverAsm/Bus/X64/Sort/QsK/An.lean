@@ -24,11 +24,11 @@ set_option Elab.async false
 
 /-- At a partition's start `pc s i0 r o`: the pivot `cur[i]` at `PosK r o i`; in the equal partition (`eq`) at most
 every element of `cur`. -/
-abbrev PPc [Kraken.Labels] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+abbrev PPc [Host] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
     (m0 : MachineData) (eq : Bool) (r : Nat) (o : Int) : (Nat → BitVec 64) → MachineData → Prop :=
   Piv PairAt 16 Le rt S L σ xs m0 fun _ cur i => PosK r o i ∧ (eq = true → ∀ y ∈ cur, Le (cur.getD i default) y)
 
-theorem edgeK_parts [Kraken.Labels] {A B : Cut2} {lf : Leaf} (h : edgeK A B lf = true) :
+theorem edgeK_parts [Host] {A B : Cut2} {lf : Leaf} (h : edgeK A B lf = true) :
     edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) = true ∧ sv (σOf B lf.S) 20 = .var 20 ∧
       sv (σOf B lf.S) 21 = .var 21 ∧ sv (σOf B lf.S) 22 = .var 22 ∧ sv (σOf B lf.S) 23 = .var 23 ∧
       sv (σOf B lf.S) 24 = .var 24 ∧ al29 B (σOf B lf.S) = true := by

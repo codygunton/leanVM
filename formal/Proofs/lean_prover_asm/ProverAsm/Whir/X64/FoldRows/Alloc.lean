@@ -231,7 +231,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
         · exact h.elim
       · rw [e25]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
-        · exact .inl ⟨h0, hl⟩
+        · exact .inl ⟨h0, hl.1⟩
         · rw [hrdi] at hl hH hal16
           refine .inr ⟨h0, hl, ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩,
             hal16 4 (by decide) (by omega)⟩

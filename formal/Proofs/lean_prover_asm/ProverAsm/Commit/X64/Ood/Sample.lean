@@ -65,6 +65,7 @@ def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     (∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q) ∧ HoleKept m0 d
 
 /-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
+omit [Host] in
 theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {a : BitVec 64}
     (h : InLim env [(0, 0, 8)] a) : InRange (Fragment.fragBase m0) 8 a := by
@@ -79,6 +80,7 @@ theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw :
   exact ⟨by simpa using h1, h2⟩
 
 /-- A byte of a frame slot `(o, n)` is in the range `(0, o + 8, o + 8 + n)` of the frame region. -/
+omit [Host] in
 theorem inLim_slot {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {o n : Nat} (hon : o + n ≤ 2888)
     {a : BitVec 64} (h : InRange (frameAt m0 o) n a) : InLim env [(0, o + 8, o + 8 + n)] a := by
@@ -89,6 +91,7 @@ theorem inLim_slot {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWra
   rw [inRange_iff (by rw [hfa]; omega), hfa] at h
   exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
 
+omit [Host] in
 theorem apart_symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
   unfold Apart at *
   omega

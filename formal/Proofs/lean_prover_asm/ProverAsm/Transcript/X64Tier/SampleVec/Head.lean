@@ -467,6 +467,9 @@ theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hfs, hFull⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
+  have href : g 21 = 0 → Host.refuses := fun h0 ↦ by
+    obtain ⟨-, -, _, _, _, -, -, -, -, ha, -⟩ := hmal
+    exact (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨?_, ?_⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
@@ -477,7 +480,7 @@ theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize
       BitVec.and_self, beq_iff_eq] at hc2
     exact hFull hc2
   · -- `handle_error` with the layout's alignment in RDI
-    refine ⟨hpc.1, ?_⟩
+    refine ⟨hpc.1, ?_, href ((by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1 : (mC.envAt k g st.data).vars 21 = 0#64))⟩
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ok_wM_rdi]
     show (8#64 : BitVec 64) ≠ 0
     decide

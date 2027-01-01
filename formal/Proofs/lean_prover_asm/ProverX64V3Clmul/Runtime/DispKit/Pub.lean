@@ -382,7 +382,7 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
 callees' stack below the frame. -/
-def DispW [Host] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
+def DispW (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
   q = c.X.it ∨ InRange c.base 16 q ∨ (∃ s ∈ K.slots, InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q) ∨
     (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨ InRange c.lo (c.S - 8) q
 

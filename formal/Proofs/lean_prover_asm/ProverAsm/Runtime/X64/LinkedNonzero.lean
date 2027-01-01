@@ -34,7 +34,7 @@ theorem gPowTables_ne_zero {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {
     (ha : headAddr (lay.rawSectionsExt spec X) gPowTablesLabel = some a) (h0 : 0 < a) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf gPowTablesLabel ≠ 0 := by
-  have e := headAddr_addr hX ha
+  have e := headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ha
   intro h
   rw [h] at e
   exact absurd e (Nat.ne_of_lt h0)
@@ -56,7 +56,7 @@ theorem ne_zero_of_header {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s
     · exact hpw i j hi hj hij
     · exact absurd rfl hne
     · exact (hpw j i hj hi hij).symm
-  have e := section_addr hX ht hp
+  have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ht hp
   intro h
   rw [h] at e
   have e : 0 = t.vaddr := e

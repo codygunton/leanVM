@@ -101,7 +101,7 @@ def Term.val [Host] (env : Env) (t : Term) : BitVec 64 :=
   if t.1 then ph (t.2.1.eval env) (t.2.2.eval env) else pl (t.2.1.eval env) (t.2.2.eval env)
 
 /-- The terms' XOR. -/
-def den [Kraken.Labels] (env : Env) (l : List Term) : BitVec 64 :=
+def den [Host] (env : Env) (l : List Term) : BitVec 64 :=
   l.foldr (fun t acc => t.val env ^^^ acc) 0#64
 
 end

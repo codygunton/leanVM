@@ -69,7 +69,7 @@ theorem post_abort (hp : NativeRustcX64.Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨ AllocAbort st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' h' ↦ ?_, trivial⟩
-  · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit)))
+  · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit).1 (post_rdi hA hm hc.1 hfit).2))
   · exact .done _ (.inl (post_ret hpre hS48 hsz hdvd hA h'))
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneAbortFor`**, given the contract of the

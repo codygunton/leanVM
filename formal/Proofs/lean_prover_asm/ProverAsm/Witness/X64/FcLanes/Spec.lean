@@ -179,7 +179,8 @@ theorem prologue_leaf {d : MachineData} (hm : Match (pEnv c) wP.S0 d) : c.WordIn
 
 /-! ## A word -/
 
-omit h [Kraken.Labels] in
+omit h [Host] in
+omit [Host] in
 theorem toNat_rows_le {l w : Nat} (hl : l < 25) (hw : w < 8) (hnw : NoWrap c.st 102400) :
     (c.rows l w).toNat = c.st.toNat + (4096 * l + 8 * w) := by
   unfold NoWrap at hnw

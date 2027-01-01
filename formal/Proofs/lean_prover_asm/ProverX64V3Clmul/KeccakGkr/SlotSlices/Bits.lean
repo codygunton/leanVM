@@ -274,7 +274,7 @@ theorem Wins.walk {code : List Directive} (hp : Placed code k) {cuts : List Nat}
     (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
     {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) :
-    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hw hpc hm hret cont
+    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .step1 (.inl (step1Acc_iff.mp h))) hp hw hpc hm hret cont
 
 /-- A walk changes only what it writes. -/
 theorem Wins.same {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (h : Wins x bs m.dmem rs ro) {S : SState}

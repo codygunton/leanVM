@@ -145,7 +145,7 @@ end Shape
 def gh (b m j h t : Nat) : Nat := b + 4 * (16 * m + 2 * j + h) + t
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The words `src`** of the entries `(m, j, h)` of `L`: lane `t` of half `h` of row `j` after `m`
 butterflies, lanes `c …` of group `r` below `lim` (a tail's lanes past `n` are padding). -/

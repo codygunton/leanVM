@@ -349,7 +349,7 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
         rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
-        decide⟩, href (by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1)⟩),
+        decide⟩, href ((by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1 : (mC.envAt k g st.data).vars 21 = 0#64))⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval

@@ -161,7 +161,7 @@ theorem imm_60 : ((Int64.toBitVec 60).take 8).toNat = 60 := rfl
 `pc`) end in the continuation with `rax` the `K` product of `rax` and `r11`, the other general
 registers, the flags, the memory and the vector registers other than the temporaries `xmm2`,
 `xmm3`, `xmm4` unchanged. -/
-theorem scalarMul_spec [Host] (n0 n1 n2 n3 n4 n5 n6 n7 n8 : Nat) (s : MachineData)
+theorem scalarMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 : Nat) (s : MachineData)
     (pc : Int64) (ret : Int64 → MachineData → Effects) (post : MachineState → Prop)
     (h0 : s.zmms.get (⸨reg| %xmm0 ⸩) = 0x1B#128)
     (h1 : s.zmms.get (⸨reg| %xmm1 ⸩) = Field.spillTable)
@@ -245,7 +245,7 @@ theorem lanesMul_value (a b : BitVec 256) :
 lane `i` of `ymm4` the `K` product of lanes `i` of `ymm4` and `ymm0`, the general registers, the
 flags, the memory and the vector registers other than `ymm4` and the temporaries `ymm1`, `ymm6`
 unchanged. -/
-theorem lanesMul_spec [Host] (n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 : Nat)
+theorem lanesMul_spec [Kraken.Labels] (n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 n11 : Nat)
     (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects)
     (post : MachineState → Prop)
     (h5 : s.zmms.get (⸨reg| %ymm5 ⸩) = gSpillTable .W256)

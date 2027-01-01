@@ -87,7 +87,7 @@ structure RsvPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitV
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat ≤ max (b.text.length + (reg m0 .rdx).toNat) (max (2 * b.cap) 8) ∧
-    (g 21 = 1#64 ∧ ((g 20).toNat < 2 ^ 63 → g 22 = 1#64) ∨ g 21 = 0#64 ∧ HoleKept m0 d ∧ g 22 ≠ 0 ∧ (g 20).toNat < 2 ^ 63 ∧ 0 < (g 20).toNat ∧
+    (g 21 = 1#64 ∧ ((g 20).toNat < 2 ^ 63 → g 22 = 1#64 ∧ Host.refuses) ∨ g 21 = 0#64 ∧ HoleKept m0 d ∧ g 22 ≠ 0 ∧ (g 20).toNat < 2 ^ 63 ∧ 0 < (g 20).toNat ∧
     b.text.length + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧
       ∃ σ1, Grown rt σ0 L b m0 (g 22) (g 20).toNat σ1 d.dmem)
 
@@ -346,11 +346,12 @@ theorem post_step {tr : Steps} [TakesV tr]
   obtain ⟨hw, hrdi, -, hrdx⟩ := hpre
   refine walkV hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun ⟨hs1, hs2⟩ ↦ .inr ⟨hpc.1, ?_⟩⟩)
+    refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun ⟨hs1, hs2⟩ ↦ ?_⟩)
     obtain ⟨-, hub, htag⟩ := hA.p
     rcases htag with ⟨-, h22⟩ | ⟨h0, -⟩
-    · rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) (by decide +kernel),
-        h22 (by rw [hrdx] at hub; omega)]
+    · have h1 := h22 (by rw [hrdx] at hub; omega)
+      refine ⟨.inr ⟨hpc.1, ?_⟩, h1.2⟩
+      rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) (by decide +kernel), h1.1]
       decide
     · have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval (post.envAt k g st.data) =
         true := hc.1

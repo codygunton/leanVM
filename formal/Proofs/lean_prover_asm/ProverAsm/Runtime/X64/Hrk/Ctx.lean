@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 abbrev fr (m0 : MachineData) : BitVec 64 := rspOf m0 - 112#64
 
 /-- The regions the walks write: the frame, the statics. -/
-def wrs [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def wrs [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(fr m0, 120), (la hrkAvail, 1), (la hrkInsecure, 1), (la hrkDevice, 8), (la hrkOsFunctions, 8)]
 
 /-- The regions they only read. -/
@@ -51,7 +51,7 @@ structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDat
   stat : RandomStatics m0.dmem
 
 /-- **A state of the body**, the runtime at `σ`. -/
-structure Body [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Body [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop where
   run : Run rt σ0 σ (Wr S m0) m0 m
   rsp : reg m .rsp = fr m0 + 8#64

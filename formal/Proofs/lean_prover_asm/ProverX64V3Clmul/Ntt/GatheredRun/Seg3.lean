@@ -341,11 +341,11 @@ theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code
       (fun q hq => ⟨(hff q (.inr (.inl hq))).2.1, (hff q (.inr (.inl hq))).2.2.2⟩) hbare.2.2.2.1 hbare.2.2.2.2
       fun q hq hq' => hO.cell_loc hco.2.2 hq (LocalJob.scratch_local S.stk hco hq')
     have hAc := acc_of (k := k) (line := line) (sv := sv) (γ := γ) (c := c) (y := y) h0 (by omega) S.pre.2.2.2.2.1
-    rcases h' with ⟨-, hax⟩ | ⟨q, ht, hax, htmp, hal⟩
+    rcases h' with ⟨-, hax, href⟩ | ⟨q, ht, hax, htmp, hal⟩
     · -- no block
       rcases Z.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-      · exact Eventually.monoR (ReservePcsSeg.null_new hka hkf hpc Z.rsp hM hax hR hAc) fun s hs => .inl (hstop s hs)
-      · exact Eventually.monoR (ReservePcsSeg.null_old hka hkf hpc Z.rsp hM hcap hax hR hAc) fun s hs =>
+      · exact Eventually.monoR (ReservePcsSeg.null_new hka hkf hpc Z.rsp hM hax hR hAc href) fun s hs => .inl (hstop s hs)
+      · exact Eventually.monoR (ReservePcsSeg.null_old hka hkf hpc Z.rsp hM hcap hax hR hAc href) fun s hs =>
           .inl (hstop s hs)
     · rcases Z.place with ⟨hz, hpc, hM⟩ | ⟨hz, hpc, hM, hcap⟩
       · -- a block, no old lines

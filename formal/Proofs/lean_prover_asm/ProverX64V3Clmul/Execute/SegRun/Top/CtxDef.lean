@@ -113,7 +113,7 @@ structure Ctx [Host] where
 
 namespace Ctx
 
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 
 /-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
 def R : BitVec 64 := rspOf c.m0 - 2440#64

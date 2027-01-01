@@ -172,7 +172,7 @@ theorem to_c49 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     obtain ⟨hc, h⟩ := hA.p
     refine hA.walk hp w47 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl)).mono fun _ h => .inr (hStp _ h)
+    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl) (h.elim (fun h => h.2.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel) (BornIn.nil rfl) hH
@@ -206,7 +206,7 @@ theorem to_c61 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     obtain ⟨hc, hal5, h⟩ := hA.p
     refine hA.walk hp w59 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl)).mono fun _ h => .inr (hStp _ h)
+    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl) (h.elim (fun h => h.2.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 26, 8), (g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel)

@@ -166,7 +166,7 @@ def SetRehashPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 6
 
 /-- **Its return**: the set at `a` is a table `t'` with the same strings and room for one more, its new block in place
 of the old one. -/
-def SetRehashPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
+def SetRehashPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
     (m m' : MachineData) : Prop :=
   ∃ σ' ctrl' t', Eff rt S σ σ' (InRange (reg m .rdi) 32) (setBlk ctrl t) (setBlk ctrl' t') m m' ∧
     SetAt m'.dmem (reg m .rdi) ctrl' t' ∧ SetOk t' ∧ 1 ≤ t'.growth ∧ (setStrs t').Perm (setStrs t)

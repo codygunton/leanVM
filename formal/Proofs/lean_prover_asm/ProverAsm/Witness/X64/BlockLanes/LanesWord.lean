@@ -63,7 +63,8 @@ namespace Call.Ok
 variable {c : Call} [Host] (h : c.Ok)
 include h
 
-omit h [Kraken.Labels] in
+omit h [Host] in
+omit [Host] in
 theorem toNat_rows {l w : Nat} (hl : l < 25) (hw : w < 8) (hnw : NoWrap c.st 102400) :
     (c.rows l w).toNat = c.st.toNat + (4096 * l + 8 * w) := by
   unfold NoWrap at hnw

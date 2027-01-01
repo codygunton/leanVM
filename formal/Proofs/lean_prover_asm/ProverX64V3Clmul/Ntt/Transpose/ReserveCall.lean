@@ -698,7 +698,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
     have hc : h.cap = 0#64 := hc
     refine (memalign_call I hpm hS (by omega) A).bind fun s2 ⟨hpc, hsp, G⟩ => ?_
     obtain ⟨σ1, w2, hr⟩ := G.res
-    rcases hr with hax | ⟨hax, q, htmp, N⟩
+    rcases hr with ⟨hax, href⟩ | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.null_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
         hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
     have hq0 := (w2.live.2.2 (q, 64 * nc.toNat) (by rw [N.live]; exact List.mem_cons_self)).2.2.1
@@ -717,7 +717,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
       have := G.high (24 + i) (by omega) (by omega)
       rw [← ProverAsm.Runtime.add_ofNat_add] at this
       exact this
-    rcases hr with hax | ⟨hax, q, htmp, N⟩
+    rcases hr with ⟨hax, href⟩ | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.null_old (C := Conf.all) (x := resCall m0 h) hk hkf hpc
         hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
     exact (regrow_call hk hkf I hcpy hfree hS hpc hsp (mid A.mid G) hcap2 hc0 w2 G.old hax htmp N n1 n2 n3 n4).mono

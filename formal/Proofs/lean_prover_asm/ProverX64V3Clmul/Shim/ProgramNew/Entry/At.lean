@@ -217,7 +217,7 @@ theorem tables_apart (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {r : 
     exact (apart_of_regions (by decide) (by decide) hnw hT.2.1.1 hap List.mem_cons_self).symm
 
 /-- An entry region, its size positive. -/
-theorem entryRs_pos {r : Nat} {b : BitVec 64} {n : Nat} [Host]
+theorem entryRs_pos {r : Nat} {b : BitVec 64} {n : Nat}
     (h : (entryRs m0)[r]? = some (b, n)) : 0 < n := by
   have hr11 : r < 11 := by
     by_contra h11

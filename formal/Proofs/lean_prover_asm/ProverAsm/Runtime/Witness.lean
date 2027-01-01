@@ -158,7 +158,7 @@ theorem gotAddr_add {l : Label} (h : l ∈ runtimeSyms) (i : Nat) :
 theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) :=
   gotPairwise_of (base := 0) fun l hl ↦ by
     have := (got_labels l hl).2
-    rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    rw [show gotAddr l = _ from gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
 
 /-- The GOT's 13 words, each `0x3000`. -/
@@ -180,7 +180,7 @@ theorem gotSlots_of {σ : RtState} {d : DataMem}
     · rw [gotAddr_add hl i, h _ (by omega), show (8 * runtimeSyms.idxOf l + i) % 8 = i by omega]
       rfl
     · unfold NoWrap
-      rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      rw [show gotAddr l = _ from gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega
     · rw [gotAddr_add hl i]
       exact hown _ (by omega)

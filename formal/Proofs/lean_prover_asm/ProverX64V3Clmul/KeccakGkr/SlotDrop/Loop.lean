@@ -132,7 +132,7 @@ structure Pre [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf
 
 /-- **The precondition of a `Vec`'s drop**: `Pre` for its header, the capacity `cap0`, the buffer
 `p` and the length `lenBV` at bytes 0, 8 and 16, the slots at the buffer's start. -/
-structure VecPre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure VecPre [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (bl : Nat → List Blk) (m : MachineData) : Prop
     extends Pre L rt S σ cap0 p p lenBV.toNat nOut bl m where
   wptr : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 8) p
@@ -140,7 +140,7 @@ structure VecPre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtStat
 
 /-- **The drop's postcondition**: the runtime's `RtPostFree` with the blocks the slots free and the
 buffer given back, and the live blocks without them. -/
-def Post [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf : BitVec 64)
+def Post [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf : BitVec 64)
     (len nOut : Nat) (bl : Nat → List Blk) (m m' : MachineData) : Prop :=
   let ds := upTo bl len ++ outl cap0 buf nOut
   ∃ σ', RtPostFree rt (S + L.P + 8) σ σ' (InBlocks ds) m m' ∧ σ'.live = eraseAll ds σ.live ∧ m'.df = false
@@ -251,7 +251,7 @@ theorem cap_test_and [Host] {env : Env} {o : Nat} {v : BitVec 64} (h : env.load 
   rfl
 
 /-- The frame's base, 8 bytes up, is RSP after the pushes. -/
-theorem frm8 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
+theorem frm8 [Host] {L : Lay} {m0 : MachineData} :
     stackBelow m0 (L.P + 8) + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 L.P := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 8 = 8#64 by decide, BitVec.ofNat_add]
@@ -259,7 +259,7 @@ theorem frm8 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
   bv_omega
 
 /-- The frame's base is a call's return address's slot after the pushes. -/
-theorem frm0 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
+theorem frm0 [Host] {L : Lay} {m0 : MachineData} :
     stackBelow m0 (L.P + 8) + BitVec.ofInt 64 0 = rspOf m0 - BitVec.ofNat 64 L.P - 8#64 := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.ofNat_add]

@@ -35,7 +35,7 @@ theorem mem_bytesOf {a q : BitVec 64} {n : Nat} (h : InRange a n q) : q ∈ byte
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
 /-- **What `drain`'s rely gives.** -/
-structure Rely [Kraken.Labels] (x : MachineData) (job : Job) (R : DataMem → DataMem → Prop) : Prop where
+structure Rely [Host] (x : MachineData) (job : Job) (R : DataMem → DataMem → Prop) : Prop where
   ag : ∀ d₁ d₂, R d₁ d₂ → Ag (Kd x job) (Kd x job) d₁ d₂
   wr : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ (InRange (frame x) 88) →
     SameOutside d₂ e₂ (InRange (frame x) 88) → Ag (Kd x job) (InRange (frame x) 88) e₁ e₂ → R e₁ e₂
@@ -210,7 +210,7 @@ theorem inv_tr {d d' : DataMem} (h : Inv x job d)
     · rw [he _ (fr_one (by omega) hi).1 (fr_one (by omega) hi).2]; exact h.fr i hi
   · exact ⟨wordAt_tr h.slot.1 fun i hi ↦ hs _ (in_lt hi (by decide)), h.slot.2⟩
 
-theorem inv_ag [Kraken.Labels] {d d' : DataMem} (h : Inv x job d) (hag : Ag (Kd x job) (Kd x job) d d') : Inv x job d' :=
+theorem inv_ag [Host] {d d' : DataMem} (h : Inv x job d) (hag : Ag (Kd x job) (Kd x job) d d') : Inv x job d' :=
   inv_tr h (fun q hq _ ↦ (hag q (.inl (.inl hq))).symm) (fun q hq ↦ (hag q (.inl (.inr (.inr (.inr hq))))).symm)
     fun i hi ↦ by rw [← hag _ (.inl (.inl (in_lt (n := 88) (by omega) (by decide))))]; exact h.fr i (by omega)
 
