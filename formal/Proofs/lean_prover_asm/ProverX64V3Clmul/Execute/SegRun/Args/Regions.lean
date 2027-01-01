@@ -111,7 +111,7 @@ abbrev WinKind (B : Cut2) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
   (Clean c b n ∧ Apart b n c.base (frameSize + 8) ∧ Apart b n c.out 32 ∧ r ∈ B.ro ∧ r ∉ B.born) ∨
     ((∀ i < n, Heapish c (b + BitVec.ofNat 64 i)) ∧ r ∈ B.born)
 
-omit he [Kraken.Labels] in
+omit he [Host] in
 /-- The base regions that are not read-only: the frame and the result. -/
 theorem base_rw {B : Cut2} (hro : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo) {r : Nat} (hr : r < 7)
     (hn : r ∉ B.ro) : r = 0 ∨ r = 1 := by

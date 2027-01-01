@@ -50,7 +50,7 @@ def Stop.σText (R : Rec) (s : Stop) : String :=
     program's file and the stacks, minus the live blocks; σ.tls i: the i-th thread's fs_base"
 
 /-- **`RtPre` at the stop, but the runtime's invariant**, for `S` bytes of stack, the ghost state `Stop.σ`. -/
-def rtPreB [Host] (R : Rec) (s : Stop) (S : Nat) : Bool :=
+def rtPreB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : Bool :=
   let L := (s.liveBV).getD []
   let own := s.ownRanges R
   let stk := [(s.reg .rsp - BitVec.ofNat 64 S, S + 8)]

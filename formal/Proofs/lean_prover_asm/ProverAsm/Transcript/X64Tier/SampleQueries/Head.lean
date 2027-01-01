@@ -380,10 +380,13 @@ theorem edgeM (h : CallPre rt N σ sp pf os ph D m0) (hN : frameSize ≤ N) (hp 
   have h2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
   have h3 : g 3 = BitVec.ofNat 64 (2 ^ D) := (hA.fixed.regs .rdx).trans h.len
   have hn1 := h.n1
+  have href : g 21 = 0 → Host.refuses := fun h0 ↦ by
+    obtain ⟨-, -, _, _, _, -, -, -, -, ha, -⟩ := hmal
+    exact (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) wM_rdi]
-      decide⟩)),
+      decide⟩, href ((by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1 : (mC.envAt k g st.data).vars 21 = 0#64))⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 := hc.1

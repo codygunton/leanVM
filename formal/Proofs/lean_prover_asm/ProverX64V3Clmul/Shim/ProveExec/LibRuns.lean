@@ -94,7 +94,7 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
   rcases h with h | h | ⟨hpc1, hr, hd1, h0, hn, hdi, _, hk, hs⟩
   · exact .done _ (.inl h)
   · exact .done _ (.inr (.inl h))
-  refine .step _ _ (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by rw [hr]; exact h16) (by omega) hspec) fun c ⟨_, _, _, h⟩ => ?_
+  refine NativeRustcX64.Eventually.bind (.one (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by rw [hr]; exact h16) (by omega) hspec)) fun c ⟨_, _, _, h⟩ => ?_
   refine h.mono fun s' ⟨h1, h2, h3, σ', h4⟩ => .inr (.inr ⟨h1, h2.trans hr, h3, h0, hn, σ', c.data, ?_⟩)
   rwa [hdi] at h4
 
@@ -131,7 +131,7 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     rwa [hr] at hx
   have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hr]; exact h16) (by rw [hdx]; decide)
   rw [hdi, hsi, hdx] at h
-  refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
+  refine NativeRustcX64.Eventually.bind (.one (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec)) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
   · rcases hq with hq | hq
     · exact ⟨fun hx => (hdst q hq).1 (hsr hx), (hdst q hq).2⟩
     · exact ⟨fun hx => (hoff q hq).1 (hsr hx), (hoff q hq).2⟩

@@ -1010,7 +1010,7 @@ theorem once_call_in (hcl : Once.ClosureSpecIn rt Sc) {σ : RtState} {n : Nat} {
 contract: `Once::call` one step (`once_call_in`) within `initialize`'s accesses, the closure's within them. -/
 theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) : OnceInitSpecIn rt Sc := by
   intro σ n fp m0 hσ h
-  refine once_init_run hp h (fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))) fun hfp st2 a hpc ↦ ?_
+  refine once_init_run hp h (fun _ _ h ↦ .single (.inl (.inl (step1Acc_iff.mp h)))) fun hfp st2 a hpc ↦ ?_
   subst hfp
   exact .step _ _ (.inr (once_call_in hcl hσ h a hpc)) fun _ h ↦ .done _ h
 

@@ -82,7 +82,7 @@ def res : BitVec 64 := reg c.m0 .rdi
 def pl : BitVec 64 := reg c.m0 .rsi
 
 /-- The machine at directive `i`. -/
-def At [Host] (i : Nat) (st : MachineState) : Prop :=
+def At (i : Nat) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (c.k + i) ∧ rspOf st.data = c.R
 
 /-- The model's run (`ExecOnce.SegRunPost`'s). -/
@@ -101,27 +101,27 @@ def savedRegs : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
 
 /-- **The frame's saved words**: the pushed registers (`savedRegs`, the entry's) and the return
 address, which the epilogue restores. -/
-def Saved [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
+def Saved [Host] (c : Ctx) (d : DataMem) : Prop :=
   (∀ i (hi : i < savedRegs.length), WordAt d (c.R + BitVec.ofNat 64 (2392 + 8 * i)) 8
     (reg c.m0 savedRegs[i]).toNat) ∧
   WordAt d (c.R + 2440#64) 8 (wordOf c.m0.dmem (rspOf c.m0) 8)
 
 /-- The caller's objects: the result, the `Mem`, the `Run`, the Keccak steps' `Vec`. -/
-def objRegions [Kraken.Labels] (c : Ctx) : List Region :=
+def objRegions [Host] (c : Ctx) : List Region :=
   [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)]
 
 /-- **The bytes the call writes itself**: its stack (`scratch`), the objects, the live blocks
 `lv`. -/
-def Wable [Kraken.Labels] (c : Ctx) (lv : List Region) (p : BitVec 64) : Prop :=
+def Wable [Host] (c : Ctx) (lv : List Region) (p : BitVec 64) : Prop :=
   scratch c.m0 (c.S + segRunFrame) p ∨ InRegions (objRegions c ++ lv) p
 
 /-- `p` is none of the runtime's GOT slots' bytes. -/
-def OffGot [Kraken.Labels] (p : BitVec 64) : Prop :=
+def OffGot [Host] (p : BitVec 64) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
 
 /-- The read-only regions whose bytes `segments::run`'s precondition keeps off what a dispatch writes: its
 constant pools, its other read-only objects, the workers' pools. -/
-def statRegions [Kraken.Labels] : List Region :=
+def statRegions [Host] : List Region :=
   ProverAsm.Statement.tableRegions runRoData ++ (segRunRoRegions ++ SegWalk.segPoolRegions)
 
 /-- A read-only byte: of the image, of the plan's shared reads or of the plan's first word. -/
@@ -130,7 +130,7 @@ def RoByte [Host] (c : Ctx) (q : BitVec 64) : Prop :=
 
 /-- **Static at the entry**: data memory, none of the runtime's, off the call's stack, none of what the call
 writes. -/
-def Static0 [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
+def Static0 [Host] (c : Ctx) (q : BitVec 64) : Prop :=
   ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
     ¬ WalkMem.WalkW c.m0 c.bl0 q
 
@@ -374,7 +374,7 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
 
 /-- **`frame1`'s buffer**: the byte at `R + 7` is `0` with the block's pointer at `R + 48` (`buf` the
 block), or not `0` and there is none. -/
-def BufAt [Kraken.Labels] (c : Ctx) (buf : List Region) (d : DataMem) : Prop :=
+def BufAt [Host] (c : Ctx) (buf : List Region) (d : DataMem) : Prop :=
   ∃ f, WordAt d (c.R + 7#64) 1 f ∧ ((f ≠ 0 ∧ buf = []) ∨
     (f = 0 ∧ ∃ b : Region, buf = [b] ∧ WordAt d (c.R + 48#64) 8 b.1.toNat))
 

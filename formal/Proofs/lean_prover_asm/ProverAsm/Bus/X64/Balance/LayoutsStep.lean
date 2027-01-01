@@ -35,7 +35,7 @@ def PLy [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArg
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, LysAt rt σ0 m0 a n l σ g d ∧ PsKept σ0 m0 a σ d
 
-theorem ply_of_p75 [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
+theorem ply_of_p75 [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 a n g d) : PLy rt σ0 m0 a n 0 g d := by
   obtain ⟨⟨hdf, hargs, h33, h16, σ1, hrt, hl, hnb, hpk⟩, h27, h40, htup⟩ := h
   exact ⟨σ1, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, by rw [hl]; exact List.mem_cons_self, hnb,
@@ -47,7 +47,7 @@ theorem gC_res [Host] (env : Env) (d : MachineData) {l i : Nat} (hl : l < 3) (hi
     gC [] [] (resL l) env d (42 + 4 * l + i) = word d.dmem (env.base 0 + BitVec.ofNat 64 (1304 + 32 * l + 8 * i)) := by
   interval_cases l <;> interval_cases i <;> rfl
 
-theorem gC_keep [Kraken.Labels] (env : Env) (d : MachineData) {l j : Nat} (hj : j < 42 + 4 * l ∨ 46 + 4 * l ≤ j) :
+theorem gC_keep [Host] (env : Env) (d : MachineData) {l j : Nat} (hj : j < 42 + 4 * l ∨ 46 + 4 * l ≤ j) :
     gC [] [] (resL l) env d j = env.vars j := by
   have hf : (resL l).find? (fun q => q.2.2 == j) = none := by
     refine List.find?_eq_none.mpr fun x hx => ?_

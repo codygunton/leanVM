@@ -136,7 +136,7 @@ theorem reduceLanes256_vec2 (d : BitVec 256) (h1 h2 h3 h4) :
 
 /-- **The two products**: element `i` of `ymm1` (qwords `2 i`, `2 i + 1`) and `ymm2` (qword
 `2 i`) is `E`'s product of the factors' elements `i`. -/
-theorem mulVec2_spec [Host] (n : Fin 37 → Nat) (s : MachineData) (pc : Int64)
+theorem mulVec2_spec [Kraken.Labels] (n : Fin 37 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 2 → F192)
     (h5 : s.zmms.get (⸨reg| %ymm5 ⸩) = pack2 fun i ↦ (a i).c0)
     (h7 : s.zmms.get (⸨reg| %ymm7 ⸩) = pack2 fun i ↦ (a i).c1)

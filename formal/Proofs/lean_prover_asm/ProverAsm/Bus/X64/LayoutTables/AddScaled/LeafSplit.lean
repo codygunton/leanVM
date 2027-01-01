@@ -229,7 +229,7 @@ def Full (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (T : Node) (cx
 
 /-- `ls1`, `ls2`: after `malloc(544)` (65) for the new leaf: null, or (`ls2`: always) a new block, the
 world's spare one. -/
-def PLs1 [Host] (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PLs1 (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   (g' 65 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
     (g' 65 ≠ 0 ∧ (g' 65).toNat % 16 = 0 ∧ ∃ t h k kb m c T cx a ks,
       Full rt σ0 m0 f g tf tg t h k kb m c T cx a ks [(g' 65, 544)] g' d)
@@ -335,7 +335,7 @@ theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   rw [hrdi, show (BitVec.ofNat 64 544).toNat = 544 from rfl] at hal
   obtain ⟨hs2, hcase⟩ := world_malloc hpre hSr hk01 hW1 hSp1 hrsp hal hdf2
   rcases hcase with h0 | ⟨hp0, hal16, hW2, hSp2⟩
-  · exact .inl ⟨by rw [g65]; exact h0, rfl⟩
+  · exact .inl ⟨by rw [g65]; exact h0.1, rfl, h0.2⟩
   refine .inr ⟨by rw [g65]; exact hp0, by rw [g65]; exact hal16 4 (by decide) (by decide), t, h, kk, kb, m, c,
     T, cx, a, ks, σ', xs, got_congr hG fun j h1 h2 => hg j (by omega), by rw [g65]; exact hW2, ?_,
     by rw [g65]; exact hSp2, hAr, hPS, by rw [hg 30 (by decide)]; exact h30,
@@ -436,7 +436,7 @@ theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hC := ctx hpre hS
   have hc : Std0 ls2 = true := by decide +kernel
   obtain ⟨h65, -, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
-    hA.p.resolve_left fun h => by cases h.2
+    hA.p.resolve_left fun h => by cases h.2.1
   have e6 : (ls2.envAt k g' st.data).regions[6]? = some (g' 65, 544) := rfl
   have e7 : (ls2.envAt k g' st.data).regions[7]? = some (g' 30, 544) := rfl
   have hb7 : (ls2.envAt k g' st.data).base 7 = a := (Env.base_eq e7).trans h30

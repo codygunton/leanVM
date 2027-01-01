@@ -131,7 +131,7 @@ variable [Host] {sh : Sh} {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {
 abbrev tObj (sh : Sh) (m0 : MachineData) : List Blk := [(reg m0 .rdi, sh.size)]
 
 /-- The environment of the value's blocks: the frame, the value and `free`'s GOT slot. -/
-abbrev tEnv [Host] (sh : Sh) (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (sh : Sh) (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, sh.size), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- Row `j`'s chunks' buffer. -/

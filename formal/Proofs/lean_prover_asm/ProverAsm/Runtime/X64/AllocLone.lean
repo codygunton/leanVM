@@ -268,7 +268,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     have hn := h.call hat e hl (.refl _) fun _ h ↦ h.elim
     rcases ha.2.1 with ⟨h1, -⟩ | ⟨h1, -, h2, -⟩
     · rw [ite_eq_left h1] at hn
-      exact ⟨_, hn, .inl ⟨h1, rfl⟩⟩
+      exact ⟨_, hn, .inl ⟨h1, rfl, ha.2.1.elim (·.2.2) fun e ↦ absurd h1 e.1⟩⟩
     · rw [ite_eq_right h1] at hn
       exact ⟨_, hn, .inr ⟨hn.block h0, h2, rfl⟩⟩
   have live : ∀ {b : Blk}, b ∈ bs → bs.Perm ([b] ++ bs.erase b) := fun hb ↦ List.perm_cons_erase hb
@@ -315,7 +315,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
           (.inr ⟨a1, q, a4, hs.block h0, a6, rfl⟩)⟩
       · have e := eff_quiet a2 a3 h5 h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-          hn st' bs (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h.elim) h1 h2) (.inl ⟨a1, rfl⟩)⟩
+          hn st' bs (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h.elim) h1 h2) (.inl ⟨a1, rfl, hr'⟩)⟩
   | @free S' hat hpc b hb harg hn =>
     have hlb := h.body.mem_live hb
     have hm := h.body.at_.2.1.2.2 b hlb
@@ -353,7 +353,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     · rcases hcs with ⟨a1, a2, a3, -⟩ | ⟨a1, a2, a3, a4, a5, a6⟩
       · have e := eff_quiet a2 a3 hh h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-          hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl⟩)⟩
+          hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl, hr'⟩)⟩
       · have e := Eff.of_realloc hh h4 (.inr ⟨a1, a2, a3, a6⟩)
         rw [ite_eq_right a1] at e
         have hs := h.call hat e (fun R hR ↦ by

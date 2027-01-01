@@ -791,7 +791,11 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
   obtain ⟨hsa0, hma0, hsa1, hax1, hbx1, hcx1, hdx1, hsi1, hma1, hsa2, hax2, hbx2, hma2⟩ := tA_S
   refine walk_then hp tA_eq hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2 ⟨?_, ?_, ?_, trivial⟩
   · -- A null block: `handle_error`.
-    rintro st3 ⟨hm3, -, hpc3⟩
+    rintro st3 ⟨hm3, hcn, hpc3⟩
+    have href : Host.refuses := by
+      have h0 : cNull.eval env2 = true := hcn.1
+      rw [c_null] at h0
+      exact hres.2.1.elim (·.2.2) fun e ↦ absurd (of_decide_eq_true h0) e.1
     have hrsp3 : reg st3.data .rsp = C.R := (hm3.regs .rsp _ hsa0).trans ((renv_rsp hrsp2').symm.trans hrsp2')
     let env3 : Env := renv C.R st3.data [] [] (fun _ ↦ 0) (Host.addrOf (k + 5178)).toBitVec
     have hwf3 : env3.WFRo := by
@@ -807,7 +811,7 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     refine walk_then hp tE_eq hwf3 (by walk_ret) hpc3 hm3' ⟨?_, trivial⟩
     rintro st4 ⟨hm4, -, hpc4, -⟩
     exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc4
-      (Eq.trans_ne (b := 8#64) (hm4.regs .rdi (.lit 8) tE_S) (by decide)))))
+      (Eq.trans_ne (b := 8#64) (hm4.regs .rdi (.lit 8) tE_S) (by decide)) href)))
   · -- Two outputs or more: the pairs.
     rintro st3 ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     rw [c_null] at hc2

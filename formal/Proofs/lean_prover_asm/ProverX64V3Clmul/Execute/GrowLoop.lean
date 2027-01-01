@@ -220,7 +220,7 @@ theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcallo
       (fun hp ↦ c1.mem_not_own hp (ho.resolve_right id)) fun hp ↦ (c1.stack_ok h hp).1 (ho.resolve_right id))
       (c1.locals h p hp), ?_⟩
   by_cases hp0 : reg st2.data .rax = 0
-  · exact .inl hp0
+  · exact .inl ⟨hp0, hal.2.1.elim (·.2.2) fun e ↦ absurd hp0 e.1⟩
   · rcases hal.2.1 with ⟨h0', -⟩ | ⟨-, hh, -, hl⟩
     · exact absurd h0' hp0
     · rw [hn] at hh hl
@@ -325,7 +325,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
       fun st1 ⟨hm, ⟨hc1, hc2, _⟩, hpc⟩ ↦ ?_, trivial⟩
   · -- RAX null: `handle_alloc_error`.
     have href : Host.refuses := by
-      have h0 := hc.1
+      have h0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval (postEnv k m0 st.data) = true := hc.1
       rw [zero_eval] at h0
       exact C.res.elim (·.2) fun ⟨_, h, _⟩ ↦ absurd (beq_iff_eq.mp h0) h
     have hk1 : Locals S m0 st1.data.dmem := fun p hp ↦ hm.kept_ro hwf p (C.kept p hp)

@@ -458,7 +458,7 @@ private theorem build_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) 
   intro r hr v hv
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hv
-  exact apart_of_ok hX hs (List.all_eq_true.mp (List.all_eq_true.mp h p hp) p' hp')
+  exact apart_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp (List.all_eq_true.mp h p hp) p' hp')
 
 /-- **The facts on linked addresses, from the check.** -/
 theorem linkedFacts_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {I J : Image}
@@ -492,9 +492,9 @@ theorem linkedFacts_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (h
   have p1 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.1
   have p2 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.1
   have p3 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.2
-  have w1 := noWrap_of_ok hX hs c11.1
-  have w2 := noWrap_of_ok hX hs c11.2
-  refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
+  have w1 := noWrap_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c11.1
+  have w2 := noWrap_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c11.2
+  refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
     ne_zero_of_pos p3⟩
   · exact linkOk_of_cover hX N (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c1 r hr))
       (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c1 r hr)) ht hsp
@@ -521,7 +521,7 @@ theorem layoutSecs_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs
   simp only [linkedOk, Bool.and_eq_true] at h
   obtain ⟨⟨-, c1⟩, c2⟩ := h
   have ps := fun l hl ↦ pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp c1 l hl)
-  have ss := fun p hp ↦ sec_of_ok hX hs (List.all_eq_true.mp c2 p hp)
+  have ss := fun p hp ↦ sec_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp c2 p hp)
   obtain ⟨p, p1, p2, p3, -⟩ := ss _ List.mem_cons_self
   obtain ⟨q, q1, q2, q3, q4⟩ := ss _ (List.mem_cons_of_mem _ List.mem_cons_self)
   obtain ⟨v, v1, v2, -, v4⟩ := ss _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))

@@ -439,7 +439,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a ha).elim
         .inl fun h => .inr (.inl h)
     · have h32 : gC σOk [(.rax, 32)] [] E st2.data 32 = reg st2.data .rax := rfl
-      refine ⟨⟨hdf2, hO.mf, hO.none, hn, hO.g30, h36⟩, hnz, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hO.mf, hO.none, hn, hO.g30, h36⟩, hnz, fun h0 => hcase.elim (·.2.2) fun e => absurd h0 e.1, fun hne => ?_⟩
       rw [h32] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
@@ -563,7 +563,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
         rcases hI1 with hI1 | ⟨h0, rfl, hzr⟩
         · exact .inl hI1
         · exact .inr ⟨h0, rfl, zeros_call he hrt1 hrsp1 hpost (List.mem_singleton_self _) hzr⟩
-      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, by omega, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, by omega, fun h0 => hcase.elim (·.2.2) fun e => absurd h0 e.1, fun hne => ?_⟩
       rw [h34] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne

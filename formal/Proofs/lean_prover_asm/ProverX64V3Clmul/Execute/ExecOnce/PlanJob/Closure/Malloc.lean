@@ -157,7 +157,7 @@ theorem go_hint1 (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) 
     · unfold cap1
       rw [g3, toNat_of_ofNat rfl (by omega)]
       omega
-  rcases hres with ⟨h0, rfl⟩ | ⟨hnew, -, rfl⟩
+  rcases hres with ⟨h0, rfl, hr'⟩ | ⟨hnew, -, rfl⟩
   · exact fin [] rfl (fun q ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (ite_eq_left h0).symm
   · rw [hdi] at hnew
     refine fin [(reg st2.data .rax, 4 * (K + 1))] (by rw [hdi]; rfl) (fun q ⟨b, hb, hq⟩ ↦ ?_) (fun b hb ↦ ?_) (List.pairwise_singleton _ _) (ite_eq_right hnew.ne).symm

@@ -316,7 +316,7 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     rwa [show (BitVec.ofNat 64 entryClosed).toNat = entryClosed by decide] at h
 
 /-- The locks' release's environment: the frame, `IN_TASK`, the `Pool`, `GLOBAL_PANIC_COUNT`. -/
-@[expose] def unEnv [Host] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) : Env :=
+@[expose] def unEnv (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(c.base, K.fsz), (c.X.it, 1), (p, poolBytes), (addrOf globalPanicCountLabel, 8)]
     with roRegions := [3] }
 

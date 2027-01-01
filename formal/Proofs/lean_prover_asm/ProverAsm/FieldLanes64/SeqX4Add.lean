@@ -44,7 +44,7 @@ def mixedAt (z : RegZmms) : Mixed4 :=
 
 /-- **The accumulators gain `c · k`**: `Mixed4.add`, lane `i` of which is the accumulator's plus
 `c[i] · k[i]` (`Mixed4.get_add`). -/
-theorem add_spec [Host] (n : Fin 12 → Nat) (s : MachineData) (pc : Int64)
+theorem add_spec [Kraken.Labels] (n : Fin 12 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (c : F192x4) (k : F64x4)
     (hc0 : s.zmms.get (⸨reg| %ymm14 ⸩) = c.regs 0) (hc1 : s.zmms.get (⸨reg| %ymm13 ⸩) = c.regs 1)
     (hc2 : s.zmms.get (⸨reg| %ymm12 ⸩) = c.regs 2) (hk : s.zmms.get (⸨reg| %ymm15 ⸩) = k.reg)

@@ -28,11 +28,11 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At `.L…_16`** (`c117`): the growth's facts at ghost `73`, and ghost `69` the same. -/
-def P117 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P117 [Host] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PG x 73 l g d ∧ g 69 = g 73
 
 /-- **After `memset`** (`c132`): the growth's facts at ghost `73`, ghost `72` the buffer. -/
-def P132 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P132 [Host] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PG x 73 l g d ∧ l.1 = g 72
 
 /-- **At the last new line** (`c138`): the tile's facts, the scratch borrowed at lines `l` enough for

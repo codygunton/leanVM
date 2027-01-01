@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Hints (lookupLabels)
 
 /-- **The walks' environment** at `m`: the frame from `R - 8` (2808 bytes), the lookup
 `.LCPI520_0` (read-only). -/
-def aEnv [Kraken.Labels] (R : BitVec 64) (m : MachineData) (ret : BitVec 64 := 0) : Env :=
+def aEnv [Host] (R : BitVec 64) (m : MachineData) (ret : BitVec 64 := 0) : Env :=
   LoopEnv.env m [(R - 8#64, 2808)] [(addrOf spillLabel, 16)] [1] ret
 
 /-- **What the walks read**, in `d`: the frame mapped, not wrapping; the lookup's 16 bytes,

@@ -41,7 +41,7 @@ def zv (h : BitVec 64) : BitVec 64 := (h + h) ^^^ h
 
 /-- **The product's coefficients**: the reductions of `c0, c1` (low words 64, 65, high words 62,
 63) and `c2` (60, 61) are `r·s`'s limbs. -/
-def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PL1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t + 1 ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧
@@ -49,7 +49,7 @@ def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows 
     red (g 60) (g 61) = lw2 (r * sOf rows w c t)
 
 /-- **`c0, c1` reduced but for `z`** (ghosts 66, 67). -/
-def PL2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PL2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t + 1 ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧
@@ -109,7 +109,7 @@ theorem nib_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
   omega
 
 /-- A 512-bit register's lanes are its low 128 bits'. -/
-theorem vecOk_setWidth [Kraken.Labels] {env : Env} {ls : List Sym} {x : BitVec 512} (h : VecOk env ls x) :
+theorem vecOk_setWidth [Host] {env : Env} {ls : List Sym} {x : BitVec 512} (h : VecOk env ls x) :
     VecOk env ls (x.setWidth 128) := fun j hj => by
   rw [← h j (by omega)]
   apply BitVec.eq_of_getLsbD_eq

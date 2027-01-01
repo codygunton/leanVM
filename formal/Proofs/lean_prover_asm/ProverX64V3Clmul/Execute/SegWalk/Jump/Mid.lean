@@ -95,7 +95,7 @@ structure Mid [Host] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
 /-- **At the row's entry** (directive 4868, after the third read): the words `c`, `d`, `f` at
 `24(%rsp)`, `160(%rsp)`, `32(%rsp)`, their counts at `64(%rsp)`, `112(%rsp)`, `144(%rsp)`, three
 counts pending (`nbump = 3`). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
+structure RowPre [Host] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c s m where
   cW : WordAt m.dmem (c.R + 24#64) 8 cv.lane.toNat
   dW : WordAt m.dmem (c.R + 160#64) 8 d.lane.toNat

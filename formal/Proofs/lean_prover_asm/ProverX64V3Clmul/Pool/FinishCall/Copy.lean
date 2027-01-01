@@ -882,7 +882,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
   · -- A null block: `handle_alloc_error`.
     rintro st1 ⟨hm', hcn, hpc1⟩
     have href : Host.refuses := hnull (by
-      have h0 := hcn.1
+      have h0 : cNull.eval env = true := hcn.1
       rw [c_null] at h0
       exact of_decide_eq_true h0)
     have hfm1 : Mapped st1.data.dmem (R - 8#64) 2456 := by rw [hm'.dmem_eq_ro hwf hm0]; exact hfm

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 variable {A : Type}
 
 /-- The run `ρ`, which may also stop at any allocation failure: what `RunCfg.Ok` asks of a run. -/
-abbrev orAlloc [Kraken.Labels] (ρ : RunCfg) : RunCfg := { ρ with Stp := fun st ↦ ρ.Stp st ∨ AtAllocFailure st }
+abbrev orAlloc [Host] (ρ : RunCfg) : RunCfg := { ρ with Stp := fun st ↦ ρ.Stp st ∨ AtAllocFailure st }
 
 /-- **The call `c` in the run `ρ`** (see the module's docstring). -/
 structure On [Host] (ρ : RunCfg) (c : Call A) : Prop where
@@ -85,7 +85,6 @@ theorem inLim_res {E : Env} (h0 : E.regions[0]? = some (c.base, frameSize + 8))
 
 omit he [Host] in
 /-- Memory changed only in `R` (the frame and the result), in heapish bytes, in outer memory or where the entry had no data memory. -/
-omit [Host] in
 theorem same_of {d : MachineData} {R : BitVec 64 → Prop} (hR : ∀ a, R a → scratch c.m0 (c.S + ownFrame) a ∨ InRange c.out 16 a)
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) : Same c d := fun p hp => hs p fun h => hp <| by
   rcases h with h | h | h | h

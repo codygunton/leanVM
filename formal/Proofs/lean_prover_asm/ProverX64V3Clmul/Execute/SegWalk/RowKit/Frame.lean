@@ -65,12 +65,12 @@ namespace RC
 abbrev ctx (r : RC) : HCtx := pctx r.c r.σ r.h r.s r.tb r.m
 
 /-- **The callees' outer memory**: `FrameAddress.Out` of the piece's context, the rows' blocks. -/
-def O [Kraken.Labels] (r : RC) (p : BitVec 64) : Prop :=
+def O [Host] (r : RC) (p : BitVec 64) : Prop :=
   FrameAddress.Out r.ctx p ∨ InRegions (rowBlocks r.c.rs) p
 
 /-- What the piece's callees and its born regions write: the outer memory, or what was not data
 memory at the entry. -/
-def OutU [Kraken.Labels] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+def OutU [Host] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   r.O p ∨ Unm r.m p
 
 /-- **The piece's own precondition** at its entry `m`, what the piece's walks need: the handler's
@@ -104,7 +104,7 @@ structure Pre [Host] (r : RC) : Prop extends Loc r where
   /-- The handler's entry, for chaining the piece's step (`SegStep.trans`). -/
   entry : rspOf r.c.m0 = r.c.R ∧ LiveApart r.c.σ r.c.m0.dmem ∧ BlocksLive r.c.σ r.c.m0.dmem r.c.h.blocks
 
-instance [Kraken.Labels] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
+instance [Host] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
 
 /-- **The ghosts every cut keeps**: the frame, the segment, `malloc`'s GOT slot, the pc. -/
 structure Gh [Host] (r : RC) (g : Nat → BitVec 64) : Prop where
@@ -114,7 +114,7 @@ structure Gh [Host] (r : RC) (g : Nat → BitVec 64) : Prop where
   pc : g 33 = BitVec.ofNat 64 r.c.pc
 
 /-- **The piece's facts at a cut**: the ghosts, the direction flag clear, the cut's own `Q`. -/
-def PF [Kraken.Labels] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def PF [Host] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ d.df = false ∧ Q g d
 
@@ -125,7 +125,7 @@ abbrev At [Host] (k : Nat) (r : RC) (B : Cut2) (Q : (Nat → BitVec 64) → Mach
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; the segment, the GOT slot, the
 pc, and the piece's own `x` from `18` on (its cell, its tag). -/
-def gE [Kraken.Labels] (r : RC) (x : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
+def gE [Host] (r : RC) (x : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG r.m 8 j
   else if j = 20 then r.c.sa else if j = 27 then gotAddr "malloc"
   else if j = 33 then BitVec.ofNat 64 r.c.pc else x j

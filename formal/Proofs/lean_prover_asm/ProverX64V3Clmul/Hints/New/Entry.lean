@@ -226,7 +226,7 @@ theorem entry_step (hp : Placed code k) (C : NCtx c)
       rw [hpc3, hp.label label_34_at, label_34_eq]
     have cr3 : NCarry c σ1 [] st3.data := by
       have := cr1.call (P := []) (O := []) (N := []) (Q := []) C ersp1 hpost1 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) rfl
-        (fun _ h ↦ absurd h List.not_mem_nil) (fun b ↦ by rw [h0.2]; simp)
+        (fun _ h ↦ absurd h List.not_mem_nil) (fun b ↦ by rw [h0.2.1]; simp)
         (.inl rfl) .nil (fun _ h ↦ absurd h List.not_mem_nil) hhk1
       exact this.write C (fun q h ↦ by rw [hd3]; exact h) (fun q _ ↦ by rw [hd3])
     refine run_blk C.ok.toOk (b32_in_code.trans hp.1 (List.cons_ne_nil _ _)) q32.run (frEnv_wf C cr3 _) (.cons C.frIn .nil)

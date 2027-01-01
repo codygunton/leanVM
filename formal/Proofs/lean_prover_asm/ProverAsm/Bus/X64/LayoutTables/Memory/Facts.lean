@@ -125,7 +125,7 @@ theorem lab_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∀ r ∈
     exact ⟨esAt_mapped hes, hoff, hown⟩
 
 /-- The regions 1 to 5 of every cut: the address, then the label regions. -/
-abbrev regs0 [Host] (m0 : MachineData) : List (BitVec 64 × Nat) := (reg m0 .rsi, 24) :: labRegs
+abbrev regs0 (m0 : MachineData) : List (BitVec 64 × Nat) := (reg m0 .rsi, 24) :: labRegs
 
 theorem regs0_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) : ∀ r ∈ regs0 m0, LabOk σ0 S m0 r := by
   intro r hr

@@ -427,9 +427,9 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   have hcell : ∀ i < 0, ∀ q, InRange (scratchCell ((fun _ ↦ (0 : BitVec 64)) i) 0) scratchCellBytes q →
       ¬ scratch m1 S q := fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   refine ⟨σ', hpost, ?_⟩
-  rcases hres with ⟨h0, hl, -⟩ | ⟨hne, hh, hal, hl⟩
+  rcases hres with ⟨h0, hl, hr'⟩ | ⟨hne, hh, hal, hl⟩
   · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hthr
-      hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]) hborn⟩
+      hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]) hborn, hr'⟩
   · refine .inr ⟨hne, hh, hal, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _)
       hown hthr hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb

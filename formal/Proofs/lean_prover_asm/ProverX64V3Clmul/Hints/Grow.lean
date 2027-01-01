@@ -203,7 +203,7 @@ open ProverAsm.Runtime.X64 in
 `handle_error`, which `Stp` holds. -/
 theorem grow_one_run (hC : C.OkW) {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k)
     (hpf : NativeRustcX64.Placed code kf) {Stp : MachineState → Prop}
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0 → Stp st)
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0 ∧ Host.refuses → Stp st)
     {S Sr : Nat} (hSb : C.rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn C Stp S := fun σ0 h m0 ⟨⟨hpre, hcap⟩, hown⟩ hstk ↦
   ProverX64V3Clmul.Runtime.GrowRun.grow_one_run hC.toOk hp rfl (GrowOneCopies.f64WE.trans (rfl : _ = some [GrowOne.callLeaf pcsFgSym 8 (some 8) 16]))
     (GrowOneCopies.f64WP.trans rfl) (fun σ m hm ↦ fg_run hC hpf hSb (Nat.le_refl _) σ m ⟨hm.1, hm.2.mine⟩) (by omega) (by decide) (by decide)

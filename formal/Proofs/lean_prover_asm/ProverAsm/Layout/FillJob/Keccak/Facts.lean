@@ -79,7 +79,7 @@ def toT : FillTramp.Ctx := ⟨x.m0, x.rt, x.S, x.Sb, x.Sb, x.cl, .keccak, x.y, x
 abbrev Wr (p : BitVec 64) : Prop := x.toT.Wr p
 
 /-- What the claim may read: what the fill's claims read, its rows and its stack. -/
-abbrev Rd [Kraken.Labels] (p : BitVec 64) : Prop := x.toT.Rd p
+abbrev Rd [Host] (p : BitVec 64) : Prop := x.toT.Rd p
 
 /-- **A step of the claim.** -/
 abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := x.toT.tr
@@ -91,7 +91,7 @@ theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**, and the stack the callees get. -/
 structure Ok (x : Ctx) : Prop where

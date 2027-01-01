@@ -44,7 +44,7 @@ def pctx (c : OpCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow) (tb' : Opt
 
 /-- **What the piece's callees write outside its cuts' regions**: `FrameAddress.Out` of the
 piece's context. -/
-abbrev Out [Kraken.Labels] (c : OpCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow)
+abbrev Out [Host] (c : OpCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow)
     (tb' : Option GPowHdr) (m : MachineData) : BitVec 64 → Prop :=
   FrameAddress.Out (pctx c σ' h' s tb' m)
 
@@ -53,7 +53,7 @@ def lkBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; the segment; `aa`, `ab`, `ac`,
 the tag; the lookup. -/
-def gE [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineData) (j : Nat) :
+def gE [Host] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineData) (j : Nat) :
     BitVec 64 :=
   if j < 18 then fixedG m 8 j
   else if j = 20 then c.sa else if j = 56 then BitVec.ofNat 64 aa

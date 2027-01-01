@@ -112,7 +112,7 @@ structure GrowPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (Bit
   same : SameOutside m.dmem m'.dmem fun p ↦
     σ.own p ∨ scratch m S p ∨ (InRange (reg m .rdi) 24 p ∨ b.In p) ∨ (m.dmem.get? p).isNone
   res : (WordAt m'.dmem (reg m .rdi) 8 1 ∧
-    ((reg m .rcx).toNat < 2 ^ 63 → WordAt m'.dmem (reg m .rdi + 8#64) 8 1)) ∨ (WordAt m'.dmem (reg m .rdi) 8 0 ∧ HoleKept m m' ∧
+    ((reg m .rcx).toNat < 2 ^ 63 → WordAt m'.dmem (reg m .rdi + 8#64) 8 1 ∧ Host.refuses)) ∨ (WordAt m'.dmem (reg m .rdi) 8 0 ∧ HoleKept m m' ∧
     (reg m .rcx).toNat < 2 ^ 63 ∧ ∃ σ' q, WordAt m'.dmem (reg m .rdi + 8#64) 8 q.toNat ∧ q ≠ 0 ∧
       Grown rt σ L b m q (reg m .rcx).toNat σ' m'.dmem)
 

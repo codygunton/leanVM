@@ -235,7 +235,7 @@ theorem RunCfg.hide_ok [Host] {C : RunCfg} (hC : C.Ok) {F : List (BitVec 64 × N
     refine (hC.free S hS (σ.up F) n m ⟨⟨H.up_pre h.1.1, List.mem_append_right _ h.1.2.1, h.1.2.2.1, h.1.2.2.2.1,
       fun q hq h' ↦ hoff q hq (hfr _ q h')⟩, h.2⟩).monoR fun st ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ?_, h5⟩
     rcases h3 with ⟨h0, hp, hl⟩ | ⟨h0, hp, hl⟩
-    · exact ⟨σ'.down F σ.live, .inl ⟨h0, (H.post h.1.1 hp (.inl hl) fun _ h ↦ h.elim).1, rfl, hl.2⟩, h4⟩
+    · exact ⟨σ'.down F σ.live, .inl ⟨h0, (H.post h.1.1 hp (.inl hl) fun _ h ↦ h.elim).1, rfl⟩, h4⟩
     · have e : (F ++ σ.live).erase (reg m .rdi, n) = F ++ σ.live.erase (reg m .rdi, n) :=
         List.erase_append_right _ (H.notMem h.1.1.2.1 h.1.1.2.2.1 h.1.2.1)
       exact ⟨σ'.down F (σ.live.erase (reg m .rdi, n)), .inr ⟨h0, (H.post h.1.1 hp (.inl (by rw [hl]; exact e)) hoff).1, rfl⟩, h4⟩

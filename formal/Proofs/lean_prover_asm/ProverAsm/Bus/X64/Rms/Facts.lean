@@ -330,7 +330,7 @@ theorem obj_apart {a : BitVec 64} {n : Nat}
 
 /-- **A cut's regions from `p` on are new** when each is a range of an object, read-only, the cut's
 other regions read-only but the frame and the message. -/
-theorem fresh_obj [Host] (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
+theorem fresh_obj (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {B : Cut2} {g : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hf : Fixed m0 728 g) (hB0 : B.rs[0]? = some (17, 736)) (hB1 : B.rs[1]? = some (5, 96))
     (hro : ∀ r < B.rs.length, p ≤ r → r ∈ B.ro)

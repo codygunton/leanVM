@@ -61,7 +61,7 @@ def ValRegs (m : MachineData) (v : E) : Prop :=
 
 /-- **At `put`'s entry** (directive 4669, `.LBB520_842`): the cell `c` below `MAX_CELLS` at
 `64(%rsp)`, the value in R13, R12, R14, R10 the segment, the pending counts drained. -/
-structure PutPre [Kraken.Labels] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (v : E)
+structure PutPre [Host] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (v : E)
     (m : MachineData) : Prop extends Mid c s m where
   acLt : ac < maxCells
   acW : WordAt m.dmem (c.R + 64#64) 8 ac
@@ -72,7 +72,7 @@ structure PutPre [Kraken.Labels] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (v : E
 
 /-- **At `row`'s entry** (directive 5390, `.LBB520_972`): the cell `c` at `64(%rsp)` and
 `48(%rsp)`, `c + 1` at `96(%rsp)` (`ensure`'s bound). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (m : MachineData) : Prop
+structure RowPre [Host] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (m : MachineData) : Prop
     extends Mid c s m where
   acLt : ac < maxCells
   acW : WordAt m.dmem (c.R + 64#64) 8 ac

@@ -46,7 +46,7 @@ theorem input_byte (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inp
   exact ⟨hmp, hno, hsc⟩
 
 /-- **The state's facts across a leaf** that writes `LimOk` ranges; the blocks' bytes outside them kept. -/
-theorem StateOk.leaf [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
+theorem StateOk.leaf {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel σ0.own))
     (hreg : RegOk σ0 S m0 A E g L) (hs : StateOk rt S σ0 m0 a X σ L g st.data)
@@ -79,7 +79,7 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
-    rcases hal with ⟨-, he⟩ | ⟨-, -, he⟩ <;> rw [he]
+    rcases hal with ⟨-, he, -⟩ | ⟨-, -, he⟩ <;> rw [he]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hown1 : ∀ q, σ1.own q → σ.own q ∨ d1.dmem.get? q = none := fun q hq => by

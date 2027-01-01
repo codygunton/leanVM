@@ -70,6 +70,22 @@ theorem eventually_of_traces (hlv : ∀ s : MachineState, Host.library.entry s.p
     | succ n ih => exact fun hn ↦ (hf (t n)).2 (ih (Nat.le_of_succ_le hn)) (hon n hn)
   exact bad j (Nat.le_refl j) (.done _ hj)
 
+/-- **`Eventually` from all executions of a thread.** A call of the library without an answer starts no execution, and `Eventually` holds there. -/
+theorem eventually_of_all_traces (h : ∀ t, Trace t → t 0 = s → ∃ j, P (t j)) : Eventually (step1 Host.exe) P s := by
+  classical
+  refine Classical.byContradiction fun hs ↦ ?_
+  have next : ∀ x : { st // ¬ Eventually (step1 Host.exe) P st }, ∃ y : { st // ¬ Eventually (step1 Host.exe) P st },
+      ((∃ Q, Host.step x.1 Q) ∧ StepTo Host.exe x.1 y.1) ∨ ((¬ ∃ Q, Host.step x.1 Q) ∧ y.1 = x.1) := fun x ↦ by
+    by_cases hq : ∃ Q, Host.step x.1 Q
+    rotate_left
+    · exact ⟨x, .inr ⟨hq, rfl⟩⟩
+    obtain ⟨Q, hQ⟩ := id hq
+    exact Classical.byContradiction fun hn ↦ x.2 (.step x.1 (StepTo Host.exe x.1) (fun _ ↦ stepOn_mono (fun _ h ↦ h.2.2) (stepOn_meet hQ))
+      fun t ht ↦ Classical.byContradiction fun h3 ↦ hn ⟨⟨t, h3⟩, .inl ⟨hq, ht⟩⟩)
+  let t : Nat → { st // ¬ Eventually (step1 Host.exe) P st } := fun n ↦ Nat.rec ⟨s, hs⟩ (fun _ x ↦ Classical.choose (next x)) n
+  obtain ⟨j, hj⟩ := h (fun n ↦ (t n).1) (fun n ↦ Classical.choose_spec (next (t n))) rfl
+  exact (t j).2 (.done _ hj)
+
 /-- **From each state there is an execution.** -/
 theorem trace_exists (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
   classical

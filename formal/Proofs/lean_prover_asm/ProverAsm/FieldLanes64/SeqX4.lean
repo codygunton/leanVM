@@ -115,7 +115,7 @@ memory `R`, the thirty-nine instructions (of any sizes `n i`, from any position 
 continuation with the three registers of `F192x4.mulSum ⟨a⟩ ⟨b⟩` stored in the slots, the general
 registers, the flags and the vector registers other than `ymm0` to `ymm5` and `ymm7` to `ymm13`
 unchanged. The stored `Sum4` reduces to `∑ i, a_i · b_i` in `E` (`Sum4.reduce_mulSum`). -/
-theorem mulSum_spec [Host] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
+theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop)
     (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)

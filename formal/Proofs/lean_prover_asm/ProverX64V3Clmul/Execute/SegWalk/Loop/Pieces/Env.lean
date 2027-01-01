@@ -52,7 +52,7 @@ def loopWords : List Write :=
     ⟨0, 1128, 8, .lit (2 ^ 64 - 1)⟩, ⟨0, 1816, 8, .lit (2 ^ 60 - 1)⟩]
 
 /-- **A piece's environment** at `m`: the loop's regions, then `ex`. -/
-def Ctx.env [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
+def Ctx.env [Host] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) : Env :=
   LoopEnv.env m c.loopRegs ex ro ret
 

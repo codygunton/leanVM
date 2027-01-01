@@ -112,7 +112,7 @@ def Rest3 [Host] (k ka kf : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Cl
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   Still D y c m0 st.data.dmem ∧ ∃ line len, (tk = lineTok line ∧ Ready k y m0 (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf y m0 (cellOf D c) line len sv nc st ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 

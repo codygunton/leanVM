@@ -178,7 +178,7 @@ theorem stk_match {E : BitVec 64} {m : MachineData} {ret : BitVec 64} (hr : rspO
 
 /-- A stop: the machine at `panic_bounds_check`. -/
 theorem panic_stop {st : MachineState} (h : st.pc = Kraken.label! panicLabel) : AtStop st :=
-  ⟨panicLabel, by decide, h⟩
+  ⟨panicLabel, by simp [stopEntries, panicLabel], h⟩
 
 end
 

@@ -254,18 +254,18 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W O Q g d' := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
-  obtain ⟨r, z, st, df, dm⟩ := d'
-  obtain ⟨r0, z0, st0, df0, dm0⟩ := d
+  obtain ⟨r, z, st, df, dm, fb⟩ := d'
+  obtain ⟨r0, z0, st0, df0, dm0, fb0⟩ := d
   simp only at hm hdf
   subst hm hdf
   exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
-    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
+    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm, fb0⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PDec rt S σ0 m0 a s g d' := by
   unfold PDec PSide at *
-  obtain ⟨r, z, st, df, dm⟩ := d'
+  obtain ⟨r, z, st, df, dm, fb⟩ := d'
   simp only at hm hdf
   subst hm hdf
   exact h

@@ -165,7 +165,7 @@ theorem reduceHalves256_asm' (e o : BitVec 256) (h1 h2 h3 h4) :
 
 /-- **The product's three registers**: `F192x4.mul ⟨a⟩ ⟨b⟩`, lane `i` of which is `E`'s product of
 lanes `i` (`F192x4.get_mul`). -/
-theorem mul_spec [Host] (n : Fin 70 → Nat) (s : MachineData) (pc : Int64)
+theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop)
     (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)

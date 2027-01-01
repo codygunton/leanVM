@@ -166,7 +166,11 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     (by decide +kernel) (by decide +kernel) (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
   · -- `malloc` failed: `handle_alloc_error`.
-    obtain ⟨hm, -, hpc1⟩ := hh
+    obtain ⟨hm, hcn, hpc1⟩ := hh
+    have href : Host.refuses := by
+      refine hr.elim (·.2.2) fun e ↦ absurd ?_ e.1.1
+      have h0 := hcn.1
+      simpa [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply] using h0
     have hf1 := hb.frm.next (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) hm hk hs (b := 8) rfl (by decide +kernel) (d' := 8) rfl
     refine goWalk hp w109 (F := 64) (Ws := []) (Rs := []) h.stack hS' hf1.stk (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) .nil
       (fun _ h ↦ nomatch h) hpc1 (j := 113) (by decide +kernel) rfl ⟨rfl, trivial⟩ ⟨hf1.fm.rsp, trivial⟩ trivial
@@ -174,7 +178,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
       fun lf hlf st2 hh _ _ _ ↦ goStop (hstop _ ?_)
     rw [List.mem_singleton] at hlf
     subst hlf
-    exact .of_alloc hh.2.2.1
+    exact .of_alloc hh.2.2.1 href
   · rw [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨hm, hc, hpc1⟩ := hh

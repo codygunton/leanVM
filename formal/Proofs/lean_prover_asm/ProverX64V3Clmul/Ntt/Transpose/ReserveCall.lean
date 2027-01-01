@@ -299,7 +299,7 @@ structure Got (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (m0 : Machine
   high : ∀ o, 24 ≤ o → o < 136 → m2.dmem.get? (rspOf m0 - 128#64 + BitVec.ofNat 64 o) =
     m1.dmem.get? (rspOf m0 - 128#64 + BitVec.ofNat 64 o)
   old : ∀ p, Bd h p → m2.dmem.get? p = m0.dmem.get? p
-  res : ∃ σ1, Way rt S σ m0 (Gd m0) (Bd h) σ1 m2.dmem ∧ ((reg m2 .rax).setWidth 32 ≠ 0#32 ∨
+  res : ∃ σ1, Way rt S σ m0 (Gd m0) (Bd h) σ1 m2.dmem ∧ ((reg m2 .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses ∨
     (reg m2 .rax).setWidth 32 = 0#32 ∧ ∃ q, W8 m2.dmem (rspOf m0 - 128#64 + 16#64) q ∧ NewLines σ σ1 m0 S n q)
 
 /-- **The call of `posix_memalign`.** -/
@@ -362,7 +362,7 @@ theorem memalign_call (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) 
   -- what the contract says of the memory and the runtime, with or without a block
   have fin : ∀ Gc : BitVec 64 → Prop, (∀ p, Gc p → InRange (reg s1.data .rdi) 8 p) →
       RtPost rt Sa σ σ1 Gc s1.data s2.data → (∀ p, σ1.own p → σ.own p ∨ (s1.data.dmem.get? p).isNone) →
-      ((reg s2.data .rax).setWidth 32 ≠ 0#32 ∨ (reg s2.data .rax).setWidth 32 = 0#32 ∧
+      ((reg s2.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses ∨ (reg s2.data .rax).setWidth 32 = 0#32 ∧
         ∃ q, W8 s2.data.dmem (rspOf m0 - 128#64 + 16#64) q ∧ NewLines σ σ1 m0 S (64 * nc.toNat) q) →
       Got rt S σ h m0 (64 * nc.toNat) s1.data s2.data := fun Gc hG hp hown hr => by
     have keep : ∀ p, (s1.data.dmem.get? p).isSome → ¬ σ.own p → ¬ scratch s1.data Sa p →
@@ -700,7 +700,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
     obtain ⟨σ1, w2, hr⟩ := G.res
     rcases hr with ⟨hax, href⟩ | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.null_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
+        hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I)) href) fun _ h => .inr (hnull _ h)
     have hq0 := (w2.live.2.2 (q, 64 * nc.toNat) (by rw [N.live]; exact List.mem_cons_self)).2.2.1
     have hblk : h.block lineBytes = [] := ite_eq_left hc
     refine Eventually.monoR (ReservePcsSeg.finish_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
@@ -719,7 +719,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
       exact this
     rcases hr with ⟨hax, href⟩ | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.null_old (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
+        hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I)) href) fun _ h => .inr (hnull _ h)
     exact (regrow_call hk hkf I hcpy hfree hS hpc hsp (mid A.mid G) hcap2 hc0 w2 G.old hax htmp N n1 n2 n3 n4).mono
       fun _ => .inl
 

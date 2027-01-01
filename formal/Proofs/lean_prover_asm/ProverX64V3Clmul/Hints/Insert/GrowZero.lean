@@ -43,14 +43,14 @@ structure ZI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t :
   zero : ∀ i < j, SlotAt d.dmem (g 29 + BitVec.ofNat 64 (16 * i)) (0, 0)
 
 /-- At `40`: `j` done, the window at slot `j`, `v38` slots left to the unrolled loop. -/
-def P13 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def P13 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ j, ZI rt S σ hc t m0 g d j ∧ g 30 = g 29 + BitVec.ofNat 64 (16 * j) ∧
     (g 38).toNat % 8 = 0 ∧ 8 ≤ (g 38).toNat ∧
     j + (g 38).toNat + (2 * t.slots.size - 1) % 8 + 1 = 2 * t.slots.size
 
 /-- At `61`: `j` done, the window at slot `j`, `v40` slots left before the last. -/
-def P14 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def P14 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ j, ZI rt S σ hc t m0 g d j ∧ g 31 = g 29 + BitVec.ofNat 64 (16 * j) ∧
     1 ≤ (g 40).toNat ∧ j + (g 40).toNat + 1 = 2 * t.slots.size

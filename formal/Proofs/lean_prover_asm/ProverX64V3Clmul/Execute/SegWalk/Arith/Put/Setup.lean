@@ -75,7 +75,7 @@ structure PPre [Host] (X : PCtx) : Prop where
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; the segment; the value's lanes,
 `ac`; the segment's own ranges, `used`, the page table and its length. -/
-def gE [Kraken.Labels] (X : PCtx) (j : Nat) : BitVec 64 :=
+def gE [Host] (X : PCtx) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG X.m 8 j
   else if j = 20 then X.c.sa
   else if j = 30 then X.v.c0.lane.toBitVec else if j = 31 then X.v.c1.lane.toBitVec
@@ -163,23 +163,23 @@ def SlotPlace (X : PCtx) (h2 : SegHdrs) (a : BitVec 64) : Prop :=
       h2.x.over.key i = X.t ∧ a = bucketAt h2.x.overCtrl i + 8#64)
 
 /-- At `entry` (9167): the entry's machine. -/
-def PE [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X X.s fun _ ↦ True
 
 /-- At `ens` (9178): `ensure` done. -/
-def PN [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PN [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X (s0 X) fun _ ↦ True
 
 /-- At `pgSlot` (9204): an own cell, its page one of the `n`; the page table's slot (ghost 21),
 the cell's offset in its page (ghost 36), the page's index (ghost 37); the not-own flag. -/
-def PP [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def PP [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   PF X (s0 X) (fun _ ↦ X.s.own X.t = true ∧ X.t / pageCells < X.c.n ∧
     g 21 = X.c.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
     g 36 = BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
     g 37 = BitVec.ofNat 64 (X.t / pageCells) ∧ Flag X g) g
 
 /-- At `cell` (9209): the slot's cell at ghost 22, where it lies; the not-own flag. -/
-def PC [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PC [Host] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF X (s1 X) (fun h2 ↦ CellAt d.dmem (g 22) (cx X) ∧ SlotPlace X h2 (g 22) ∧ Flag X g) g d
 
 /-- At `stored` (9232): the cell was not written; its old state (ghost 48); the flag. -/
@@ -209,7 +209,7 @@ def PL [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state)) g
 
 /-- At `afterSpread` (9553) and `exit` (9257): `put` done. -/
-def PX [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PX [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X (X.s.put X.t X.v) fun _ ↦ True
 
 /-- **At cut `B` under `P`**, for some ghosts. -/

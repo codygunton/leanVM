@@ -70,7 +70,6 @@ omit [Host] in
 theorem keeps_trans {M : BitVec 64 → Prop} {a b c : DataMem} (h₁ : Keeps M a b) (h₂ : Keeps M b c) : Keeps M a c :=
   fun q hq ↦ (h₂ q hq).trans (h₁ q hq)
 
-omit in
 /-- `heldStep` reads the caller's registers only. -/
 theorem heldStep_congr {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
     {H : List (BitVec 64 × Nat)} (h : { m₁ with dmem := d } = { m₂ with dmem := d }) :

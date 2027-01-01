@@ -128,7 +128,9 @@ set_option hygiene false in
 macro "null_cause " x:term ", " hc:term ", " hp:term : term => `(by
   have hz' : $x = 0 := by
     have hz'' := ($hc).1
-    simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
+    first
+      | simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
+      | (simp only [SBool.eval, Sym.eval, eq64, and64, decide_eq_true_eq, BitVec.and_self] at hz''; exact hz'')
   have hq' := $hp
   null_dig)
 

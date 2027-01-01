@@ -132,7 +132,7 @@ theorem gC_clmul [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : Machi
     show (45 == x) = false from beq_false_of_ne (Ne.symm h45)]
 
 /-- A cut's region `r`'s base, ghost `v`. -/
-theorem base_of [Host] [Host] {k : Nat} {c : Cut2} {r v n : Nat} (h : c.rs[r]? = some (v, n))
+theorem base_of [Host] {k : Nat} {c : Cut2} {r v n : Nat} (h : c.rs[r]? = some (v, n))
     (g : Nat → BitVec 64) (d : MachineData) : (c.envAt k g d).base r = g v := by
   show (((c.regions g)[r]?).map (·.1)).getD 0 = g v
   rw [Cut.regions_get, h]

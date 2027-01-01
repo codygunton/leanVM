@@ -117,7 +117,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {m0 mp : Ma
 abbrev wObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 40)]
 
 /-- The environment of the `Witness`'s blocks: the frame, the `Witness` and `free`'s GOT slot. -/
-abbrev tEnv [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, 40), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- The extents' buffer. -/

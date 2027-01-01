@@ -109,7 +109,7 @@ def Bd2 [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (c : Claim) (m0 : Machi
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   Nx k D t c m0 (u + 1) tk st ∨ (Still D t c m0 u st.data.dmem ∧ ∃ line len sv nc,
     Caller k D t c m0 u len sv st.data.dmem ∧ Asked k ka kf t m0 (cellAt D c) line len sv nc st ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gb m0 + 16#64) q ∧ q.toNat % 64 = 0))
 

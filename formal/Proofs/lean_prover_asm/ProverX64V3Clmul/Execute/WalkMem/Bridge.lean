@@ -206,7 +206,7 @@ theorem On.slot (h : On c s L m) {w : Nat × Nat × Nat} (hw : w ∈ slotWords c
 
 /-- **The machine at a handler's entry matches `handlerS`**, given the extra regions' sizes, the
 extra registers, words and aliases. -/
-theorem On.handler_match [Host] (h : On c s L m)
+theorem On.handler_match (h : On c s L m)
     {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
     {labs : List (Label × Nat)} {bd : List (Sym × Nat)}
@@ -318,7 +318,7 @@ theorem localRanges_le (hl : Bool) : ∀ r ∈ localRanges hl, r.1 + r.2 ≤ fra
 
 /-- **A handler keeps the locals** when the machine's memory changed only in its walks' write
 ranges `lim`, which miss them (`localsFree`), and in `X`, off the frame. -/
-theorem On.keepsLocals [Host] (h : On c s L m) {ex : List Region} {ro : List Nat}
+theorem On.keepsLocals (h : On c s L m) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {hl : Bool} {lim : List (Nat × Nat × Nat)}
     (hok : localsFree hl ro (ex.map (·.2)) lim = true) {X : BitVec 64 → Prop} {m' : MachineData}
     (hs : SameOutside m.dmem m'.dmem fun a ↦ (∃ q ∈ lim, ∃ b sz,

@@ -138,7 +138,7 @@ theorem eq_of_test [Host] {env : Env} {j : Nat}
 theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [49, 141, 147]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ Q st' ∨ reg st.data .rax = 0 ∧ FailStop st') st) :
     Eventually (x.tr bs) (fun st' ↦ Q st' ∨ ClaimNull (fcCalls k) st') st :=
-  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, ⟨hf.1, hf.2.1⟩, hf.2.2⟩)
+  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf, hf.2.2⟩)
 
 /-- **To the gather**: from `c49`, a failed allocation is the claim's stop, else the walk
 reaches `c52`. -/
@@ -153,7 +153,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
   have hws := hx.wordsAt hA rfl rfl f20 fun a h ↦ hx.exts_in h
   have hk0 := hA.kept.off
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49
     ⟨trivial, trivial, trivial⟩ ?_)
   let env := c49.envAt k g st.data
   have frm : ∀ i < 1416, (st.data.dmem.get? (x.fr - 8#64 + BitVec.ofNat 64 i)).isSome := fun i hi ↦

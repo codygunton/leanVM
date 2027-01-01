@@ -160,7 +160,7 @@ theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (g
     have := (got_labels l hl).2
     have h1 := congrArg BitVec.toNat (gotAddr_eq hl)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
-    simpa using h1
+    exact h1.trans (Nat.zero_add _).symm
 
 /-- The GOT's 13 words, each `0x3000`. -/
 def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0

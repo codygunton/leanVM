@@ -264,7 +264,7 @@ theorem back85 {tr : Steps} [Takes rt tr]
   have e := Eff.of_allocated ha h4
   have hB2 := hfr.back hB e hrsp hS (L' := [(q, n + 1)]) (List.Perm.refl _) fun _ h ↦ h.elim
   have reg2 : ∀ r, calleeSaved r = true → reg st2.data r = reg st'.data r := e.post.1.1
-  refine back90 hp hf hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ hal
+  refine back90 hp hf hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ (fun h0 ↦ ha.2.1.elim (·.2.2) fun e ↦ absurd h0 e.1) hal
     ((reg2 .r14 rfl).trans ((hm.regs .r14 (.reg .rax) rfl).trans hax))
     ((congrArg BitVec.toNat ((reg2 .r15 rfl).trans (hm.regs .r15 (.reg .rdx) rfl))).trans hdx)
   · exact h2.trans (by rw [hrsp])

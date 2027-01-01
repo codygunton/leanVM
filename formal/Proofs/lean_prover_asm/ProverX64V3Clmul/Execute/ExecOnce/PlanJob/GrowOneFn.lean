@@ -28,7 +28,7 @@ theorem growOneFn [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clm
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) {rt : Runtime} {S : Nat} (hS : rt.budget + 128 ≤ S)
     {tb : BitVec 64} {stop : MachineState → Prop} (hstp : ∀ st, Runtime.AllocAbort st → stop st) :
     GrowOneFn rt S tb stop := fun h R W cs m P ↦
-  (GrowOneCopies.drowVec_alloc hp hpf hS h fun _ hpc h0 ↦ hstp _ (.of_raw hpc (h0 P.fits))).mono
+  (GrowOneCopies.drowVec_alloc hp hpf hS h fun _ hpc h0 ↦ hstp _ (.of_raw hpc (h0 P.fits).1 (h0 P.fits).2)).mono
     (fun _ _ _ _ P ↦ ⟨(by call_rule P.fn.df), P.fn.stack, P.fn.got.growGot, ⟨P.cap, P.ptr⟩, P.noWrap, fun q hq ↦ ⟨P.wr q hq, (P.fn.own q (.inr (P.wr q hq))).2⟩,
       by have := P.fits; omega, P.block, fun q ⟨b, hb, hq⟩ ↦ (P.fn.held.each b hb).2.2.2.2.2 q hq⟩)
     (fun _ _ _ _ _ _ _ ⟨h1, h', h2, h3, _, h4, h5, h6, h7⟩ ↦ ⟨h1, h', h5, h3, h2.1, h2.2, h4, h6, h7⟩) R W cs m P

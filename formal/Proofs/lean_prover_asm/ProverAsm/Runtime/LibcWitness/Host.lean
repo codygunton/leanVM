@@ -126,6 +126,12 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
 /-- **The witness host.** -/
 @[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk 0
 
+/-- No function of the witness host is the library's: its C library is code. -/
+theorem host_noLib : ∀ a, ¬ Host.library.entry a := fun _ h ↦ h
+
+/-- The witness host's allocator may refuse. -/
+theorem host_refuses : Host.refuses := trivial
+
 theorem host_tp : Host.tp = 0 := by
   unfold host mkX64Host
   rfl

@@ -108,7 +108,7 @@ theorem leaf_site {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64
     exact hin i hi
 
 /-- **A leaf at a panic's cut**: the run is at a stop, by the steps of any `K` that has the frame's first 8 bytes. -/
-theorem stop_leaf (href : Host.refuses) (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+theorem stop_leaf (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     {b : BitVec 64} {n : Nat} (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n)

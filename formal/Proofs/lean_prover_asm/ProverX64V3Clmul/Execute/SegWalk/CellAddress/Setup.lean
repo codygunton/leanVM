@@ -259,7 +259,7 @@ theorem entry_match (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
     omega
 
 /-- The facts at the entry: the ghosts, the entry's memory, the direction flag. -/
-@[expose] def P0 [Host] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+@[expose] def P0 (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   Gh c ptr cell g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 

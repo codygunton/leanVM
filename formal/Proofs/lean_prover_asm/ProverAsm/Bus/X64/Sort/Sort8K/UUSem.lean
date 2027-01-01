@@ -76,7 +76,7 @@ def neR : Sym :=
 def condR : SBool := .not (.cmp .eq .W8 (.bin .and .W8 neR neR) (.lit 0))
 
 section
-variable [Host] {E : Env}
+variable [Kraken.Labels] {E : Env}
 
 /-! ## Comparisons -/
 
@@ -160,7 +160,7 @@ theorem sigM : SigM ltUU σM E := by
 
 /-! ## The writes' values -/
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **`sort4_stable`'s writes to the scratch.** -/
 theorem run_of {S : SState} {o : Nat} (h : wrOk 3 S (runW o) = true) : CopyRun ltUU S o := by
   refine ⟨copyW_of (v0 := wx 0 22) (v1 := wx 8 22) ?_ ?_ ?_ ?_,
@@ -169,7 +169,7 @@ theorem run_of {S : SState} {o : Nat} (h : wrOk 3 S (runW o) = true) : CopyRun l
     copyW_of (v0 := wx 0 23) (v1 := wx 8 23) ?_ ?_ ?_ ?_⟩
   all_goals first | sort8_wr h [runW] | sort8_val [wx, tst_eval c5_eval]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **The merge's first steps' writes.** -/
 theorem m1_of {S : SState} (h : wrOk 2 S (m1fW ++ m1bW) = true) : CopyM1 ltUU S := by
   refine ⟨copyW_of (v0 := .ite (tstz m0f) (.load 3 0 8) (wx 0 22)) (v1 := .ite (tstz m0f) (.load 3 8 8) (wx 8 22))
@@ -178,7 +178,7 @@ theorem m1_of {S : SState} (h : wrOk 2 S (m1fW ++ m1bW) = true) : CopyM1 ltUU S 
       ?_ ?_ ?_ ?_⟩
   all_goals first | sort8_wr h [m1fW, m1bW] | sort8_val [wx, tstz_eval m0f_eval, tst_eval m0b_eval]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **A merge step's writes.** -/
 theorem step_of {S : SState} {o o' : Nat} (h : wrOk 1 S (upW o ++ downW o') = true) :
     UpW ltUU S o ∧ DownW ltUU S o' := by

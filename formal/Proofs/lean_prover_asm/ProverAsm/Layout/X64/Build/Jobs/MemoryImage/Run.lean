@@ -216,7 +216,7 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
   have hW : Runs x (RunStepIn Host.exe rt.loose (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
       wordsW y.cols 1024 cells c q ∨
       scratchRet m S q) (fun q ↦ wordsW y.cols 1024 cells c q ∨ scratchRet m S q)) _ _ :=
-    ⟨fun _ _ h ↦ .step1 (.single (.inl (step1Acc_iff.mp h))), fun m1 ⟨h1, h2, ⟨h3, _, _⟩, h4, h5⟩ ↦ memcpy_in le_rfl m1 ⟨h1, h2, h3, h4, h5⟩,
+    ⟨fun _ _ h ↦ .single (Or.inl (step1Acc_iff.mp h)), fun m1 ⟨h1, h2, ⟨h3, _, _⟩, h4, h5⟩ ↦ memcpy_in le_rfl m1 ⟨h1, h2, h3, h4, h5⟩,
       fun q hq ↦ ⟨.inr (.inr hq), .inr hq⟩, fun q hq ↦
         .inl (.inl hq),
       fun i hi ↦ .inl (.inr ⟨"memcpy", by simp, inRange_ofNat hi (by decide)⟩), fun q hq ↦ ⟨.inr (.inl hq), .inl hq⟩⟩

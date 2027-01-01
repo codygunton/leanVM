@@ -96,7 +96,7 @@ structure Ok (S S' : Nat) : Prop where
 end
 
 /-- What a claim reads: the words, the committed column, the constants. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
+def Rd [Host] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
 
 /-- A claim's calls into the allocator: six for each of its tasks, three blocks allocated and given back. -/
 def calls (cl : Claim) : Nat := 6 * (cl.stop - cl.start)

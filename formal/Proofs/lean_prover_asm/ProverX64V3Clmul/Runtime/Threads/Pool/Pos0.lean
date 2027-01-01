@@ -63,7 +63,7 @@ theorem own_step {i m : Nat} {t : Thr MachineState} {Rd Wr : BitVec 64 → Prop}
 /-- **What thread 0 may have in its buffer or write in the opening, at the move `m`** of the window from `a`: the
 opening's stores to `exited` and to the entry word, and what it may write (`OpenWr`) at a move of the window up to
 `m`, at its view there. -/
-def OpenW [Host] (r : Run (arch lib Call Spawn)) (T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop)
+def OpenW (r : Run (arch lib Call Spawn)) (T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop)
     (mc : MachineData) (a m : Nat) (q : BitVec 64) : Prop :=
   InRange (reg mc .rdi + BitVec.ofNat 64 poolExited) 8 q ∨ InRange (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 q ∨
     ∃ m', a ≤ m' ∧ m' ≤ m ∧ OpenWr T wp priv mc ((r.s m').view (arch lib Call Spawn) 0) q
@@ -73,7 +73,7 @@ theorem OpenW.mono [Host] {T : Nat} {wp : BitVec 64} {priv : BitVec 64 → Prop}
   h.imp id (Or.imp id fun ⟨k, h1, h2, h3⟩ ↦ ⟨k, h1, Nat.le_trans h2 hm, h3⟩)
 
 /-- **Thread 0 in the opening at `m`**: running, its own state on its view in `J`, its buffer naming only `OpenW`. -/
-def OpenPos [Host] (r : Run (arch lib Call Spawn)) (T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop)
+def OpenPos (r : Run (arch lib Call Spawn)) (T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop)
     (mc : MachineData) (J : MachineState → Prop) (a m : Nat) : Prop :=
   ∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run ∧ J (view t.st ((r.s m).view (arch lib Call Spawn) 0)) ∧
     BufIn r 0 m (OpenW r T wp priv mc a m)

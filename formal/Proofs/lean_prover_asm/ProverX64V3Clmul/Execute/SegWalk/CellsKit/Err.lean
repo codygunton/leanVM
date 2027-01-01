@@ -40,7 +40,7 @@ def PQ [Host] (z : HCtx) (Q : (Nat → BitVec 64) → Prop) (t : Nat) (g : Nat �
   Q g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBody z t d
 
 /-- The facts after `ExecError::new` of `OutOfMemory`: the ghosts (`Gh`), `PQ`'s. -/
-def PE [Kraken.Labels] (z : HCtx) (x : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Host] (z : HCtx) (x : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   PQ z (Gh z x) outOfMemoryTag
 
 /-- **The registers an exit copies the error from**, at RSP `R`: RAX the error's word at

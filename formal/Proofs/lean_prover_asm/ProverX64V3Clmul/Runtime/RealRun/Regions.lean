@@ -40,7 +40,7 @@ def notOwnedB (R : Rec) (s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
   decide (n < 2 ^ 64) && (regionsApartB [(a, n)] (s.ownRanges R) || insideB a n (s.liveBV.getD []))
 
 /-- `GotApart a n`. -/
-def gotApartB [Host] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
+def gotApartB [Kraken.Labels] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
 
 /-- `Regions σ m S rs` at the stop, for the chosen `σ`. -/
 def regionsB [Host] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=

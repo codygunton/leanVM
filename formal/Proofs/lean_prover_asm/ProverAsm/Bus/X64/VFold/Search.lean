@@ -159,31 +159,31 @@ structure End (l : List (Nat × Nat)) (buf : BitVec 64) (s : Nat) (g : Nat → B
   run : g 44 = off buf (16 * (pp l s - 1) + 8)
 
 /-- At the probe `p1`: `Ph`, the search for `16 g`. -/
-structure Pp1 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pp1 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       Probe (vRuns inputs (task inputs i).1) (rbuf m0 (task inputs i).1) (16 * (g 31).toNat) g
 
 /-- At the last probe `f1`. -/
-structure Pf1 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pf1 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       Last (vRuns inputs (task inputs i).1) (rbuf m0 (task inputs i).1) (16 * (g 31).toNat) g
 
 /-- At the run's end `e1`. -/
-structure Pe1 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pe1 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       End (vRuns inputs (task inputs i).1) (rbuf m0 (task inputs i).1) (16 * (g 31).toNat) g
 
 /-- At `n9`: `Ph`, the group not covered. -/
-structure Pn9 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pn9 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   nc : Vertical.covered (vRuns inputs (task inputs i).1) (16 * (g 31).toNat) (16 * (g 31).toNat + 16) = false
 
 /-- At the exit `x0`: `Pl`, every group done. -/
-structure Px0 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Px0 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pl S inputs dst i m0 g d where
   done : (g 31).toNat = (g 32).toNat

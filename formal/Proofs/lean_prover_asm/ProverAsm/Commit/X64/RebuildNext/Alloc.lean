@@ -31,7 +31,7 @@ sym_walk w42 := run code (jumpTable code) cuts c42.i c42.S
 sym_walk w60 := run code (jumpTable code) cuts c60.i c60.S
 
 /-- The ghosts from `c60` on: the words written to the iterator and to the counter. -/
-def fixD [Kraken.Labels] (a : NextArgs) (r : Nat) : List (Nat × BitVec 64) :=
+def fixD [Host] (a : NextArgs) (r : Nat) : List (Nat × BitVec 64) :=
   fixR a r ++ [(35, a.p + BitVec.ofNat 64 (8 * r)), (36, BitVec.ofNat 64 (a.subs.length - r)),
     (38, BitVec.ofNat 64 (a.n0 + r))]
 
@@ -103,7 +103,7 @@ def Blk [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) 
     NewBlk σ0 m0 σ d q (8 * r) ∧ ∀ i < j, UsizeAt d.dmem (q + BitVec.ofNat 64 (8 * i)) (a.el i % 2 ^ a.g)
 
 /-- **At a copy loop of `w` elements**, `j` of them done. -/
-def PL [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r w j : Nat)
+def PL [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r w j : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IsRun a.g a.subs r ∧ (∀ p ∈ fixD a r, g p.1 = p.2) ∧ j % w = 0 ∧ j + w ≤ w * (r / w) ∧
     g 37 = BitVec.ofNat 64 (2 ^ a.g - 1) ∧ g 39 = BitVec.ofNat 64 j ∧ g 42 = BitVec.ofNat 64 (w * (r / w)) ∧
@@ -114,7 +114,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : NextA
   {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
 
 omit [Host] in
-theorem fixD_parts [Kraken.Labels] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.2) :
+theorem fixD_parts [Host] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.2) :
     (∀ p ∈ fixA a, g p.1 = p.2) ∧ g 29 = BitVec.ofNat 64 (a.el 0) ∧ g 32 = BitVec.ofNat 64 r ∧
       g 35 = a.p + BitVec.ofNat 64 (8 * r) ∧ g 36 = BitVec.ofNat 64 (a.subs.length - r) ∧
       g 38 = BitVec.ofNat 64 (a.n0 + r) := by
@@ -124,7 +124,7 @@ theorem fixD_parts [Kraken.Labels] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.
     hi 13 _ rfl, hi 14 _ rfl⟩
 
 omit [Host] in
-theorem fixD_of [Kraken.Labels] {r : Nat} (hx : ∀ p ∈ fixA a, g p.1 = p.2) (h1 : g 29 = BitVec.ofNat 64 (a.el 0))
+theorem fixD_of [Host] {r : Nat} (hx : ∀ p ∈ fixA a, g p.1 = p.2) (h1 : g 29 = BitVec.ofNat 64 (a.el 0))
     (h2 : g 32 = BitVec.ofNat 64 r) (h3 : g 35 = a.p + BitVec.ofNat 64 (8 * r))
     (h4 : g 36 = BitVec.ofNat 64 (a.subs.length - r)) (h5 : g 38 = BitVec.ofNat 64 (a.n0 + r)) :
     ∀ p ∈ fixD a r, g p.1 = p.2 := by

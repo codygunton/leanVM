@@ -69,7 +69,7 @@ theorem request_out {l : Label} (hl : l ∈ topoRequests) (hsys : l = "syscall" 
   by_cases hu : ∃ t, Trace t ∧ t 0 = st ∧ ∀ j, 0 < j → ¬ BackFrom st.data (t j)
   · obtain ⟨t, h1, h2, h3⟩ := hu
     exact .done _ (.inr (.request ⟨l, hl, hpc, hsys, t, h1, h2, .inl h3⟩))
-  · refine eventually_iff_traces.mpr fun t ht h0 ↦ ?_
+  · refine eventually_of_all_traces fun t ht h0 ↦ ?_
     rcases h t ht 0 h0 with ⟨j, -, hj⟩ | hn
     · exact ⟨j, .inl hj⟩
     · exact absurd ⟨t, ht, h0, hn⟩ hu
@@ -93,7 +93,7 @@ theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} {a : Int6
     (step : ∀ s, Inv s → Eventually (step1 Host.exe) (fun c ↦ Goal c ∨ (c.pc = Kraken.label! l ∧ retOf c.data = a ∧ rspOf c.data + 8#64 = sp ∧ ErrnoFrom c.data e ∧
       Eventually (step1 Host.exe) (fun r ↦ Goal r ∨ (r.pc = a ∧ rspOf r.data = sp ∧ Eventually (step1 Host.exe) (fun s' ↦ Goal s' ∨ (Asks e l r.data ∧ Inv s')) r)) c)) s)
     (hs : Inv st) (hn : l ≠ "syscall" := by decide) : Eventually (step1 Host.exe) Goal st := by
-  refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hg ↦ ?_
+  refine eventually_of_all_traces fun t ht h0 ↦ Classical.byContradiction fun hg ↦ ?_
   have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hg ⟨j, hj⟩
   -- One round: the request, its return, the head again.
   have round : ∀ i, Inv (t i) → ∃ c r s, i ≤ c ∧ c < r ∧ r ≤ s ∧ ((t c).pc = Kraken.label! l ∧ retOf (t c).data = a ∧ rspOf (t c).data + 8#64 = sp ∧ ErrnoFrom (t c).data e) ∧
@@ -136,7 +136,7 @@ theorem reads_end {Goal Cut : MachineState → Prop}
     Eventually (step1 Host.exe) (fun s ↦ Goal s ∨ (s = st ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ Cut (t j))) st := by
   by_cases hu : ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧ ∀ N, ∃ j, N ≤ j ∧ Cut (t j)
   · exact .done _ (.inr ⟨rfl, hu⟩)
-  refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hn ↦ hu ⟨t, ht, h0, fun N ↦ ?_⟩
+  refine eventually_of_all_traces fun t ht h0 ↦ Classical.byContradiction fun hn ↦ hu ⟨t, ht, h0, fun N ↦ ?_⟩
   have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hn ⟨j, .inl hj⟩
   have cuts : ∀ N, ∃ j, N ≤ j ∧ Cut (t j) := fun N ↦ by
     induction N with
