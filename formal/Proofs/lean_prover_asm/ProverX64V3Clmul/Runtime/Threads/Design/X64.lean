@@ -529,7 +529,9 @@ def heapR [Kraken.Labels] {G : Type} (A : AllocEntries) (B : G → BitVec 64 →
 `realloc` and of `free` (a `free` may write the freed block: glibc's writes tcache's `next` and `key` into it),
 `posix_memalign`'s out word, and the `errno` word at an allocation (`AllocPc`: `ENOMEM` on a failure, or left by a
 failed `brk` or `mmap` before a fallback succeeds, as `RtPost` lets these calls write it). Not at `free`: glibc's
-keeps `errno` since 2.33. -/
+`free` keeps `errno` since glibc 2.33 (bug 17924, "free preserves errno"), and the C library the prover's
+measurements ran on is glibc 2.44. Nothing in the repository pins the C library's version: linked with a glibc older
+than 2.33, a `free` may change `errno` and this clause is false of it. -/
 def heapW [Kraken.Labels] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → Prop) (g : G) (e : BitVec 64)
     (pc : Int64) (m : MachineData) (q : BitVec 64) : Prop :=
   ((pc = Kraken.label! A.realloc ∨ pc = Kraken.label! A.free) ∧ oldBlk B g m q) ∨
