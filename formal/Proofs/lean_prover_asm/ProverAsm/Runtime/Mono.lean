@@ -136,8 +136,8 @@ theorem Handed.up {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat} (hpre : RtP
       · exact not_scratchRet_of_fresh hpre (.inr ha)
       · exact hG _ ha⟩⟩
 
-theorem Allocated.up {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (hpre : RtPre rt S' σ m)
-    (hle : S ≤ S') (h : Allocated rt S σ σ' m m' p n al) : Allocated rt S' σ σ' m m' p n al :=
+theorem Allocated.up {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} {why : Prop} (hpre : RtPre rt S' σ m)
+    (hle : S ≤ S') (h : Allocated rt S σ σ' m m' p n al why) : Allocated rt S' σ σ' m m' p n al why :=
   ⟨RtPost.up hpre.1 hle h.1,
     h.2.1.imp id fun ⟨a, b, c, d⟩ => ⟨a, Handed.up hpre (fun _ h => h.elim) b, c, d⟩, h.2.2⟩
 

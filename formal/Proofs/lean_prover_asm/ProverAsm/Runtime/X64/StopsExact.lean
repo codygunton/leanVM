@@ -40,7 +40,7 @@ def StopsInjAll [Kraken.Labels] : Prop := ∀ s ∈ stopEntries, ∀ l ∈ stopE
 
 /-- **A failed allocation's entry, by its address**: one of the three entries that say only this, or `raw_vec::handle_error` with the size's error in RDI (`0` there is a capacity overflow); and the address of no other
 stop entry of the file itself, such as `capacity_overflow`, `resume_unwind` or a panic's. `AllocExact.all` has the two of the library too. -/
-structure AllocExact [Kraken.Labels] (st : MachineState) : Prop where
+structure AllocExact [Host] (st : MachineState) : Prop where
   entry : (∃ l ∈ allocFailureEntries, l ≠ rawVecHandleErrorLabel ∧ st.pc = Kraken.label! l) ∨ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0
   overflow : ¬ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 0)
   others : ∀ l ∈ stopEntries, l ∉ allocFailureEntries → l ∉ importedStops → st.pc ≠ Kraken.label! l
@@ -50,18 +50,18 @@ end
 public section
 
 section
-variable [Kraken.Labels] {st : MachineState}
+variable [Host] {st : MachineState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem alloc_stops : ∀ l ∈ allocFailureEntries, l ∈ stopEntries ∧ l ∉ importedStops := by decide +kernel
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem raw_alloc : rawVecHandleErrorLabel ∈ allocFailureEntries := by decide +kernel
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem raw_not_abort : ∀ l ∈ abortEntries, (l ∈ stopEntries ∧ l ∉ importedStops) ∧ l ≠ rawVecHandleErrorLabel := by decide +kernel
 
 /-- From the one form that all three stops have. -/
 theorem allocationStop_exact (hi : StopsInj) (h : AllocationStop st) : AllocExact st := by
-  obtain ⟨⟨l, hl, e⟩, h0⟩ := h
+  obtain ⟨⟨l, hl, e⟩, -, h0⟩ := h
   refine ⟨?_, fun ⟨e', h'⟩ ↦ h0 e' h', fun s hs hn hs' e' ↦ hn ?_⟩
   · by_cases hr : l = rawVecHandleErrorLabel
     · subst hr
@@ -76,7 +76,7 @@ theorem failStop_exact (hi : StopsInj) (h : ProverAsm.Runtime.FailStop st) : All
 
 /-- **`AllocAbort` is no overflow's entry and no panic's.** -/
 theorem allocAbort_exact (hi : StopsInj) (h : AllocAbort st) : AllocExact st :=
-  allocationStop_exact hi ⟨h.1, fun e ↦ h.2.elim (fun ⟨l, hl, e'⟩ ↦ absurd (hi l (raw_not_abort l hl).1.1 (raw_not_abort l hl).1.2 _ (alloc_stops _ raw_alloc).1 (alloc_stops _ raw_alloc).2 (e.symm.trans e')).symm (raw_not_abort l hl).2) (·.2)⟩
+  allocationStop_exact hi ⟨h.1, h.2.2, fun e ↦ h.2.1.elim (fun ⟨l, hl, e'⟩ ↦ absurd (hi l (raw_not_abort l hl).1.1 (raw_not_abort l hl).1.2 _ (alloc_stops _ raw_alloc).1 (alloc_stops _ raw_alloc).2 (e.symm.trans e')).symm (raw_not_abort l hl).2) (·.2)⟩
 
 /-- **At no entry of the library either**, where all 42 have different addresses. -/
 theorem AllocExact.all (h : AllocExact st) (hi : StopsInjAll) : ∀ l ∈ stopEntries, l ∉ allocFailureEntries → st.pc ≠ Kraken.label! l := by

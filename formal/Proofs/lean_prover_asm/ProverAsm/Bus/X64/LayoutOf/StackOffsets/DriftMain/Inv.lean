@@ -34,11 +34,11 @@ def PMa [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : 
 
 /-- After `malloc`: RAX (ghost 23) null with the live blocks as they were, or a block of `8 rN n`
 bytes handed out, now live. -/
-def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
+def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     UsizesAt d.dmem (reg m0 .rdi) xs ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
-      ((g 23 = 0 ∧ σ.live = σ0.live) ∨
+      ((g 23 = 0 ∧ σ.live = σ0.live ∧ Host.refuses) ∨
         (g 23 ≠ 0 ∧ σ.live = (g 23, 8 * rN xs.length) :: σ0.live ∧
           NewBlk σ0 m0 σ d (g 23) (8 * rN xs.length)))
 

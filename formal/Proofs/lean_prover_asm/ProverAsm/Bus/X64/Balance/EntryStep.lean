@@ -34,10 +34,10 @@ def P0 : (Nat → BitVec 64) → MachineData → Prop := fun _ d => d.df = false
 /-- **At `c46`**: the stack arguments' ghosts the start's (`ArgsG`); the remainder (ghost 35) zero, the block's
 bytes (36) `256`; the `ProverState` as at the entry; RAX (ghost 33) null with the live
 blocks as at the entry, or a new live block of 256 bytes, 16-aligned. -/
-def P46 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
+def P46 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ ArgsG g m0 ∧ g 35 = 0 ∧ (g 36).toNat = 256 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ PsKept σ0 m0 a σ1 d ∧
-    ((g 33 = 0 ∧ σ1.live = σ0.live) ∨
+    ((g 33 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 33 ≠ 0 ∧ σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256 ∧ (g 33).toNat % 16 = 0))
 
 /-- A logical shift right by 4. -/

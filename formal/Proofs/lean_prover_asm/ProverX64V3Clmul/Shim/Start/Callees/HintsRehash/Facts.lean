@@ -85,10 +85,10 @@ def Pb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Na
 def nbN (b : BitVec 64) : Nat := 33 * b.toNat + 16
 
 /-- After `malloc`: its result (ghost `21`) null, or a block of `33 · buckets + 16` bytes. -/
-def Ppm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
+def Ppm [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
-    ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
+    ((g 21 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 21 ≠ 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (nbN (g 20)) ∧
         MallocAligned (nbN (g 20)) (g 21) ∧ σ1.live = (g 21, nbN (g 20)) :: σ0.live))
 

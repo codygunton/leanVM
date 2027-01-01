@@ -44,10 +44,10 @@ def BufAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n :
     g 26 ≠ 0 ∧ (g 26).toNat % 8 = 0
 
 /-- After `malloc`: RAX (ghost 26) null with the live blocks as they were, or the order's buffer. -/
-def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ 0 < sizes.length ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
-    ((g 26 = 0 ∧ σ.live = σ0.live) ∨ (g 26 ≠ 0 ∧ BufAt rt σ0 m0 sizes.length σ g d))
+    ((g 26 = 0 ∧ σ.live = σ0.live ∧ Host.refuses) ∨ (g 26 ≠ 0 ∧ BufAt rt σ0 m0 sizes.length σ g d))
 
 /-- The fill's vector loop: `j` elements filled, a multiple of `16` below the `n / 16 · 16` it
 fills, RSI `8 j`, the next four in YMM0. -/
@@ -92,12 +92,12 @@ def PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes 
 
 /-- After `calloc`: RAX (ghost 32) null with the live blocks the order's buffer and the entry's, or
 the offsets' buffer of `8 n` zeros, live too. -/
-def PPc [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PPc [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ 0 < n ∧ UsizesAt d.dmem (g 26) (offsetsOrder sizes) ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ NewBlk σ0 m0 σ d (g 26) (8 * n) ∧ g 26 ≠ 0 ∧ (g 26).toNat % 8 = 0 ∧
-    ((g 32 = 0 ∧ σ.live = (g 26, 8 * n) :: σ0.live) ∨
+    ((g 32 = 0 ∧ σ.live = (g 26, 8 * n) :: σ0.live ∧ Host.refuses) ∨
       (g 32 ≠ 0 ∧ σ.live = (g 32, 8 * n) :: (g 26, 8 * n) :: σ0.live ∧
         NewBlk σ0 m0 σ d (g 32) (8 * n) ∧ (g 32).toNat % 8 = 0 ∧
         UsizesAt d.dmem (g 32) (List.replicate n 0)))

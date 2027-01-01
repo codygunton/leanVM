@@ -28,10 +28,10 @@ runs to the call's exit `st`. The call is named by its function and its return a
 **It does not say that the dispatch's run passed through `r`.** Other workers write between a claim's segments, and a call of the C library
 is a step of its contract there. So no run of the machine's code links the dispatch's opening to `r`. `PoolInitEnd.start` has the same limit. -/
 def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
-  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st
+  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st ∧ Host.refuses
 
 /-- **Each exit of `calls` is the stop of a failed allocation.** -/
-def AllocExits [Kraken.Labels] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → AllocStop st
+def AllocExits [Host] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → Host.refuses → AllocStop st
 
 end
 
@@ -40,16 +40,16 @@ public section
 /-! ## The stops end the process -/
 
 /-- A failed allocation ends the process. -/
-theorem AllocStop.abortStop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st := by
-  rcases h with h | h
+theorem AllocStop.abortStop [Host] {st : MachineState} (h : AllocStop st) : AbortStop st := by
+  rcases h.1 with h | h
   · exact .inl ⟨_, by simp [handleAllocErrorLabel, abortEntries], h⟩
   · exact .inr h
 
 variable [Host] {calls calls' : List LibSite} {st : MachineState}
 
 theorem ClaimNull.alloc (hc : AllocExits calls) (h : ClaimNull calls st) : AllocStop st :=
-  let ⟨s, hs, _, _, _, _, he⟩ := h
-  hc s hs st he
+  let ⟨s, hs, _, _, _, _, he, hr⟩ := h
+  hc s hs st he hr
 
 theorem ClaimNull.mono (hc : ∀ s ∈ calls, s ∈ calls') (h : ClaimNull calls st) : ClaimNull calls' st :=
   let ⟨s, hs, h⟩ := h

@@ -29,20 +29,20 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 @[expose] public section
 
 /-- **`Stp` has the entries of a failed allocation.** -/
-class TakesAlloc [Kraken.Labels] (Stp : MachineState → Prop) : Prop where
+class TakesAlloc [Host] (Stp : MachineState → Prop) : Prop where
   of_alloc : ∀ st, AllocStop st → Stp st
 
 /-- **`Stp` has every stop entry.** -/
-def Wide [Kraken.Labels] (Stp : MachineState → Prop) : Prop := ∀ st, AtStop st → Stp st
+def Wide [Host] (Stp : MachineState → Prop) : Prop := ∀ st, AtStop st → Stp st
 
 /-- `Wide Stp`, or fewer than `2 ^ 32` rows on each side. -/
-abbrev Few [Kraken.Labels] (Stp : MachineState → Prop) (lP lL : Nat) : Prop := Wide Stp ∨ lP < 2 ^ 32 ∧ lL < 2 ^ 32
+abbrev Few [Host] (Stp : MachineState → Prop) (lP lL : Nat) : Prop := Wide Stp ∨ lP < 2 ^ 32 ∧ lL < 2 ^ 32
 
-instance [Kraken.Labels] : TakesAlloc AllocStop := ⟨fun _ h ↦ h⟩
+instance [Host] : TakesAlloc AllocStop := ⟨fun _ h ↦ h⟩
 
-instance [Kraken.Labels] : TakesAlloc AtStop := ⟨fun _ h ↦ h.atStop⟩
+instance [Host] : TakesAlloc AtStop := ⟨fun _ h ↦ h.atStop⟩
 
-theorem wide_atStop [Kraken.Labels] : Wide AtStop := fun _ h ↦ h
+theorem wide_atStop [Host] : Wide AtStop := fun _ h ↦ h
 
 /-- **A leaf at a failed allocation's label**, by its label and RDI. -/
 def allocLeaf (l : Label) (S : SState) : Bool :=
@@ -50,7 +50,7 @@ def allocLeaf (l : Label) (S : SState) : Bool :=
     l == rawVecHandleErrorLabel && (S.reg .rdi == some (.lit 8) || S.reg .rdi == some (.lit 1))
 
 /-- **A leaf that calls `l` is a stop of `Stp`**: a failed allocation's label, or any stop entry for `Wide Stp`. -/
-abbrev StopLeaf [Kraken.Labels] (Stp : MachineState → Prop) (l : Label) (S : SState) : Prop :=
+abbrev StopLeaf [Host] (Stp : MachineState → Prop) (l : Label) (S : SState) : Prop :=
   allocLeaf l S = true ∨ Wide Stp ∧ l ∈ stopEntries
 
 section
@@ -99,8 +99,8 @@ public section
 
 theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
     {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
-    (hm : Match env S st.data) (h : allocLeaf l S = true) : Stp st := by
-  refine TakesAlloc.of_alloc st ?_
+    (hm : Match env S st.data) (h : allocLeaf l S = true) (href : Host.refuses) : Stp st := by
+  refine TakesAlloc.of_alloc st ⟨?_, href⟩
   simp only [allocLeaf, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
   rcases h with rfl | ⟨rfl, h | h⟩
   · exact .inl hpc.1

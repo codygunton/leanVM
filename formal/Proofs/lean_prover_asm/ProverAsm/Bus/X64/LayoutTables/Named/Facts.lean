@@ -373,7 +373,7 @@ variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cs :
 /-- After `malloc(24 · n)`: the runtime at some `σ1`, and RAX (ghost 20) null with the live blocks as they were,
 or the buffer, a new live block of `24 · n` bytes. -/
 def PPm : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 20 = 0 ∧ σ1.live = σ0.live) ∨
+  fun g d => d.df = false ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
     (g 20 ≠ 0 ∧ σ1.live = (g 20, 24 * cs.length) :: σ0.live ∧
       NewBlk σ0 m0 σ1 d (g 20) (24 * cs.length) ∧ (g 20).toNat % 8 = 0))
 

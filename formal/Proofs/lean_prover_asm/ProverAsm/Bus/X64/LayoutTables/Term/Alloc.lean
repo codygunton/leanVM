@@ -56,12 +56,12 @@ def Allocd (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 
 
 /-- **After a `malloc` of `n` bytes**, its result ghost `j`: as `Allocd`, and RAX null with the live blocks as
 they were, or one more block. -/
-def AllocdPost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
+def AllocdPost [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
     (bs : List (Nat × Nat)) (fix : List (Nat × BitVec 64)) (j n : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ KeptXs xs m0 d ∧ (∀ p ∈ fix, g p.1 = p.2) ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧
     (∀ b ∈ bs, g b.1 ≠ 0 ∧ (g b.1).toNat % 8 = 0 ∧ NewBlk σ0 m0 σ d (g b.1) b.2) ∧
-    ((g j = 0 ∧ σ.live = blkLive bs g ++ σ0.live) ∨
+    ((g j = 0 ∧ σ.live = blkLive bs g ++ σ0.live ∧ Host.refuses) ∨
       (g j ≠ 0 ∧ σ.live = (g j, n) :: (blkLive bs g ++ σ0.live) ∧ NewBlk σ0 m0 σ d (g j) n ∧
         (g j).toNat % 8 = 0))
 
@@ -308,8 +308,8 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
       simp only [gC, List.find?, beq_self_eq_true]
     rw [hj, blkLive_ghosts hgk]
-    rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-    · exact .inl ⟨h0, by rw [hl2, hl0]⟩
+    rcases hal2.2 with ⟨h0, hl2, hrf⟩ | ⟨h0, hH, hal8, hl2⟩
+    · exact .inl ⟨h0, by rw [hl2, hl0], hrf⟩
     · rw [hdi] at hl2 hH hal8
       exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed_rt hk0s hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
 

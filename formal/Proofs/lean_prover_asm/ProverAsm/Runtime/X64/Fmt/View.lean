@@ -56,7 +56,7 @@ structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (Bi
       0 < (reg m .rsi).toNat ∧ CallRule m) ∧ σ.live = (reg m .rdi, n0) :: L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ (∀ q, σ.own q → View.fr q) ∧ ∀ q, InRange (reg m .rdi) n0 q → View.fr q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)

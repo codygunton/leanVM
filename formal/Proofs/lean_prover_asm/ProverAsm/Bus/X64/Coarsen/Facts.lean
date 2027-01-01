@@ -367,10 +367,10 @@ def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones 
 
 /-- After `malloc`: the first run (ghosts 23, 24), and RAX (ghost 22) null with the live blocks as
 they were, or a new live block of 64 bytes. -/
-def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
-    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 22 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 22 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 22 ≠ 0 ∧ σ1.live = (g 22, 64) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 22) 64 ∧
         (g 22).toNat % 16 = 0))
 

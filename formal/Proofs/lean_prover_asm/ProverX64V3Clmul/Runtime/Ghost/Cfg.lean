@@ -78,7 +78,7 @@ structure Ok [Host] (E : RunCfg) : Prop where
     (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m ∧ ∀ q, InRange (reg m .rdi) n0 q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost E.rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost E.rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel E.rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)

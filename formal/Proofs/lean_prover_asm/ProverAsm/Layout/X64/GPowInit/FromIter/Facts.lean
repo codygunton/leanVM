@@ -263,7 +263,7 @@ def PC1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 bytes. -/
 def PPm (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Prod1 x s g ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
-    ((g 25 = 0 ∧ σ1.live = σ0.live) ∨ (g 25 ≠ 0 ∧ σ1.live = (g 25, 32) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) 32))
+    ((g 25 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨ (g 25 ≠ 0 ∧ σ1.live = (g 25, 32) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) 32))
 
 /-- At `blk`: the hole kept, the new block of 32 bytes at ghost 25. -/
 def PBlk (g : Nat → BitVec 64) (d : MachineData) : Prop :=

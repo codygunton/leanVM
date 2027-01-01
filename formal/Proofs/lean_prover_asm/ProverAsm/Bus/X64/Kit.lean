@@ -362,21 +362,21 @@ theorem LiveStep.handed_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} 
     · exact .inl (hL b hb)
 
 /-- An allocation (`Allocated`'s two outcomes). -/
-theorem LiveStep.allocated [Kraken.Labels] {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
+theorem LiveStep.allocated [Host] {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
     (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : Kept m0.dmem d.dmem)
-    (h : (p = 0 ∧ σ'.live = σ.live) ∨
+    (h : (p = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed S σ σ' (fun _ => False) d d' p n ∧ align ∧ σ'.live = (p, n) :: σ.live)) :
     LiveStep σ0 m0 T lines taken σ σ' :=
-  h.elim (fun h => .same h.2) fun h => .handed hrt hk h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
+  h.elim (fun h => .same h.2.1) fun h => .handed hrt hk h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
 
 /-- `LiveStep.allocated` in a function that states what it keeps with `rtRel`. -/
-theorem LiveStep.allocated_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
+theorem LiveStep.allocated_rt [Host] {Rel : BitVec 64 → Prop} {S : Nat} {p : BitVec 64} {n : Nat} {align : Prop}
     (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
     (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
-    (h : (p = 0 ∧ σ'.live = σ.live) ∨
+    (h : (p = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed S σ σ' (fun _ => False) d d' p n ∧ align ∧ σ'.live = (p, n) :: σ.live)) :
     LiveStep σ0 m0 T lines taken σ σ' :=
-  h.elim (fun h => .same h.2) fun h => .handed_rt hrt hk hRel h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
+  h.elim (fun h => .same h.2.1) fun h => .handed_rt hrt hk hRel h.2.1 (fun _ hf => hf.elim) h.2.2.2 fun _ hb => hb
 
 end
 

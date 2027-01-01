@@ -25,7 +25,7 @@ open ProverAsm.Statement.RawVec
 class AllocEnds [Kraken.Labels] (Stp : MachineState → Prop) : Prop where
   alloc : ∀ {st : MachineState}, AllocAbort st → Stp st
 
-instance [Kraken.Labels] : AllocEnds AllocAbort := ⟨id⟩
+instance [Host] : AllocEnds AllocAbort := ⟨id⟩
 
 instance [Kraken.Labels] : AllocEnds AtAllocFailure := ⟨(·.1)⟩
 

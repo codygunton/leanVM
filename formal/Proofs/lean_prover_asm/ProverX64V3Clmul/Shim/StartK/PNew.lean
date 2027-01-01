@@ -44,8 +44,8 @@ set_option Elab.async false
 /-! ## The stop of `Program::new` -/
 
 /-- **A failed allocation's stop is `AllocAbort`**: `handle_alloc_error`, or `raw_vec::handle_error` with RDI not `0`, so with no capacity overflow. -/
-theorem allocAbort_of_stop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : ProverX64V3Clmul.Runtime.AllocAbort st :=
-  h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+theorem allocAbort_of_stop [Host] {st : MachineState} (h : AllocStop st) : ProverX64V3Clmul.Runtime.AllocAbort st :=
+  h.1.elim (.of_alloc · h.2) fun h' ↦ .of_raw h'.1 h'.2 h.2
 
 /-! ## The walks past the checks -/
 

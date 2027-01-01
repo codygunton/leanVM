@@ -183,7 +183,7 @@ theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 65)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)), hG2,
     hiv.ghosts fun j hj => by interval_cases j <;> rfl, hX, ?_⟩
-  rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+  rcases hal.2.1 with ⟨h0, hl, hrf⟩ | ⟨h0, hH, -, hl⟩
   · exact .inl ⟨h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl hal.2.2⟩
   · rw [hN] at hH hl
     exact .inr ⟨h0, hdf2, σ2, (RtB.alloc hpre hS hB1 hk0 hrsp hpost hH

@@ -221,7 +221,7 @@ theorem ghost_realloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n0 : Na
     (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n0) ∈ σ.live ∧ 0 < (reg m₁ .rsi).toNat ∧ CallRule m₁) ∧
       (∀ q, scratchRet m₁ S' q → scratchRet m S q) ∧ (reg m₁ .rdi, n0) ∉ H)
     (fun m₁ m' ↦ let p := reg m₁ .rdi; let n := (reg m₁ .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (InRange p n0) (InRange p n0) m₁ m' ∧
           Handed S' σ σ' (InRange p n0) m₁ m' q n ∧ MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m₁.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) :=

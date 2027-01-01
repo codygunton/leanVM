@@ -34,7 +34,7 @@ out the block of `n` bytes at `p` or fails (`p = 0`); the old blocks' bytes kept
 theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hs : StateB rt σ0 m0 a σ L d1) {σ1 : RtState}
     (hpost : RtPost rt Sr σ σ1 (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat} (hn : 0 < n)
-    (hal : (p = 0 ∧ σ1.live = σ.live) ∨
+    (hal : (p = 0 ∧ σ1.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed Sr σ σ1 (fun _ ↦ False) d1 d2 p n ∧ σ1.live = (p, n) :: σ.live)) :
     StateB rt σ0 m0 a σ1 (got p n ++ L) d2 ∧ ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := by
   obtain ⟨hrt, hk0, hB, hin⟩ := hs

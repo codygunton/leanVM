@@ -33,8 +33,8 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 public section
 
 /-- **The stops that are failed allocations** may be a dispatch's, without `resume_unwind`. -/
-theorem allocAbort_ok [Kraken.Labels] : StopsOk AllocAbort :=
-  ⟨fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, .inl fun _ h ↦ h.2⟩
+theorem allocAbort_ok [Host] : StopsOk AllocAbort :=
+  ⟨fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, .inl fun _ h ↦ h.2.1⟩
 
 /-- **A failed allocation's stop is not `resume_unwind`**, where that entry is at none of the allocation failures' addresses. -/
 theorem allocAbort_not_resume [Kraken.Labels] (hne : ∀ l ∈ allocFailureEntries, Kraken.label! resumeUnwindLabel ≠ Kraken.label! l) {st : MachineState}

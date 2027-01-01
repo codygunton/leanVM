@@ -142,7 +142,8 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
 /-- **A failed allocation**: a leaf at one of its entries, `raw_vec::handle_error` with a nonzero RDI. -/
 theorem allocStop_of {l : Label} {i : Nat} {env : Env} (hm : Match env Sy st'.data)
     (hpc : Stop.Ok env k st' (.call l i))
-    (h : l = handleAllocErrorLabel ∨ l = rawVecHandleErrorLabel ∧ Sy.reg .rdi = some (.lit 8)) : AllocStop st' := by
+    (h : l = handleAllocErrorLabel ∨ l = rawVecHandleErrorLabel ∧ Sy.reg .rdi = some (.lit 8)) (href : Host.refuses) : AllocStop st' := by
+  refine ⟨?_, href⟩
   rcases h with rfl | ⟨rfl, hr⟩
   · exact .inl hpc.1
   · refine .inr ⟨hpc.1, ?_⟩

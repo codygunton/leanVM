@@ -578,7 +578,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
         · exact (hk0.isNoneRt h).elim (fun h => .inl h) .inr
         · exact h.elim
       · rw [e22]
-        rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
+        rcases hal.2.1 with ⟨h0, hl, hrf⟩ | ⟨h0, hH, hal16, hl⟩
         · exact .inl ⟨h0, hl⟩
         · have h64 : (reg st1.data .rdi).toNat = 64 := by rw [hrdi]; rfl
           rw [h64] at hl hH hal16

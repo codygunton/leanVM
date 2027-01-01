@@ -33,7 +33,7 @@ open NativeRustcX64
 @[expose] public section
 
 /-- **A state of the ghost run and the machine's** (see the module's docstring). -/
-structure Sim [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) (g st : MachineState)
+structure Sim [Host] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) (g st : MachineState)
     (bs : List (BitVec 64 × Nat)) : Prop where
   data : st.data = { g.data with dmem := st.data.dmem }
   pc : st.pc = g.pc
@@ -57,7 +57,7 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
       (pc : g.pc = Kraken.label! "realloc")
       (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ CallRule g.data) (own : (reg g.data .rdi, n0) ∉ H)
       (back : ∀ st', RetOf (fun m₁ m' ↦ let p := reg m₁ .rdi; let n := (reg m₁ .rsi).toNat; let q := reg m' .rax
-        (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live) ∨
+        (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
           (q ≠ 0 ∧ RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (InRange p n0) (InRange p n0) m₁ m' ∧
             Handed S' σ σ' (InRange p n0) m₁ m' q n ∧ MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m₁.dmem p (min n0 n)) ∧
             σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) g.data st' → mid st')

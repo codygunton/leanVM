@@ -78,7 +78,7 @@ def LibSite.through [Host] (callee : Label) (ret : Int64) (G : Stage) (exit : Ma
   ⟨callee, ret, (· = 0), exit, G.FailedIn⟩
 
 /-- **The exit of a failed allocation of a `Vec`**: `raw_vec::handle_error` with a layout in RDI (`FailStop`). -/
-abbrev VecExit [Kraken.Labels] : MachineState → Prop := FailStop
+abbrev VecExit [Host] : MachineState → Prop := FailStop
 
 /-- **The exit of a failed allocation of a `Box` or an `Arc`**: `alloc::handle_alloc_error`. -/
 def BoxExit [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleAllocErrorLabel

@@ -19,7 +19,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 @[expose] public section
 
 /-- **An allocation failure's entry that is an `AbortStop`.** -/
-def AllocAbort [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st
+def AllocAbort [Host] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st ∧ Host.refuses
 
 /-- **A contract whose run returns or reaches `AllocAbort`**: from `entry`, in any state `m` satisfying `P`, the machine inevitably returns as in `Spec`
 or reaches `AllocAbort`. -/
@@ -32,14 +32,14 @@ end
 public section
 
 /-- `handle_alloc_error`. -/
-theorem AllocAbort.of_alloc [Kraken.Labels] {st : MachineState}
-    (h : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error") : AllocAbort st :=
-  ⟨⟨_, by simp [allocFailureEntries], h⟩, .inl ⟨_, by simp [abortEntries], h⟩⟩
+theorem AllocAbort.of_alloc [Host] {st : MachineState}
+    (h : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error") (hr : Host.refuses) : AllocAbort st :=
+  ⟨⟨_, by simp [allocFailureEntries], h⟩, .inl ⟨_, by simp [abortEntries], h⟩, hr⟩
 
 /-- `raw_vec::handle_error` with RDI not `0`. -/
-theorem AllocAbort.of_raw [Kraken.Labels] {st : MachineState} (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h0 : reg st.data .rdi ≠ 0) :
+theorem AllocAbort.of_raw [Host] {st : MachineState} (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) :
     AllocAbort st :=
-  ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩⟩
+  ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩, hr⟩
 
 theorem SpecOrAbort.orAlloc [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : SpecOrAbort entry P Q) :
     Shim.SpecOrAlloc entry P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right (·.1)

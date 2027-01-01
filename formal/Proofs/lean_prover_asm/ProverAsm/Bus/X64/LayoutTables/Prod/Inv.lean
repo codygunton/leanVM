@@ -124,7 +124,7 @@ variable [Kraken.Labels]
 /-- After the first `malloc`: the runtime at some `σ1`, and RAX (ghost 21) null with the live blocks as
 they were, or the new live block of 16 bytes. -/
 def P1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
+  fun g d => d.df = false ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 21 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
     (g 21 ≠ 0 ∧ σ1.live = (g 21, 16) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 21) 16 ∧ (g 21).toNat % 8 = 0))
 
 /-- The key's buffer of 16 bytes at ghost 21, the new live block. -/
@@ -159,7 +159,7 @@ null with the live blocks as they were, or the new live block of 544 bytes. -/
 def P2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ KeyOk m0 g ∧ accOf g = gpowRs (expo m0) ∧
     ∃ σ2, RtOk rt σ0 m0 σ2 d ∧ NewBlk σ0 m0 σ2 d (g 21) 16 ∧
-      ((g 22 = 0 ∧ σ2.live = (g 21, 16) :: σ0.live) ∨
+      ((g 22 = 0 ∧ σ2.live = (g 21, 16) :: σ0.live ∧ Host.refuses) ∨
         (g 22 ≠ 0 ∧ σ2.live = (g 22, 544) :: (g 21, 16) :: σ0.live ∧ NewBlk σ0 m0 σ2 d (g 22) 544 ∧
           (g 22).toNat % 8 = 0))
 

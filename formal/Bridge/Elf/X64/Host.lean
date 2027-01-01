@@ -44,6 +44,8 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
+  /-- The library may refuse a request for memory. -/
+  refuses : Prop := True
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 

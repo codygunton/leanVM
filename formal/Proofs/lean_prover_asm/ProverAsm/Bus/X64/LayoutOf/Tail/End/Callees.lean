@@ -90,8 +90,8 @@ theorem resCapTo {n k kf : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ReserveCor
 
 omit [Host] in
 /-- A failed allocation's label is a stop of the trusted list `AbortStop`. -/
-theorem _root_.ProverAsm.Runtime.AllocStop.abort [Kraken.Labels] {st : MachineState} (h : AllocStop st) :
-    ProverX64V3Clmul.Runtime.AllocAbort st := h.elim .of_alloc fun ⟨h, h0⟩ ↦ .of_raw h h0
+theorem _root_.ProverAsm.Runtime.AllocStop.abort [Host] {st : MachineState} (h : AllocStop st) :
+    ProverX64V3Clmul.Runtime.AllocAbort st := h.1.elim (.of_alloc · h.2) fun h' ↦ .of_raw h'.1 h'.2 h.2
 
 /-- **`grow_one` for `Block`**: its only stop is a failed allocation. -/
 theorem growTo {n kf : Nat} (hp : Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code n)

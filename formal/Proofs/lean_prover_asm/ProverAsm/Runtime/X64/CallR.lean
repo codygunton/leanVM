@@ -80,7 +80,7 @@ def PosixMemalignR (rt : Runtime) (S : Nat) : Prop :=
           Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
           σ'.live = (q, n) :: σ.live) ∨
         ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-          σ'.live = σ.live)) ∧ HoleKept m m') ∧ m'.df = false)
+          σ'.live = σ.live ∧ Host.refuses)) ∧ HoleKept m m') ∧ m'.df = false)
 
 /-- `FreeSpec` under `C.tr`, its block the freed one. -/
 def FreeR (rt : Runtime) (S : Nat) : Prop :=

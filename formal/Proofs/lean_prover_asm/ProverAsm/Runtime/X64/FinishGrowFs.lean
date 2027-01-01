@@ -338,7 +338,7 @@ live blocks unchanged, or the new block. -/
 @[expose] def PostP (rt : Runtime) (Full : Prop) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 < 2 ^ 63 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
-    ((g 20 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
+    ((g 20 = 0 ∧ Full ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 20 ≠ 0 ∧ Handed S σ0 σ1 (InRegions (old size m0)) m0 d (g 20) (nbOf size m0) ∧
       BytesAt d.dmem (g 20)
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧

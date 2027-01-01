@@ -49,11 +49,11 @@ def PPow [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Na
 
 /-- After the second `malloc`: the runtime at some `σ2`, the key's buffer, and RAX (ghost 22) null
 with the live blocks as they were, or the new live block of 544 bytes. -/
-def P2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def P2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧
     ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat ∧
     ∃ σ2, RtOk rt σ0 m0 σ2 d ∧ NewBlk σ0 m0 σ2 d (g 21) 8 ∧
-      ((g 22 = 0 ∧ σ2.live = (g 21, 8) :: σ0.live) ∨
+      ((g 22 = 0 ∧ σ2.live = (g 21, 8) :: σ0.live ∧ Host.refuses) ∨
         (g 22 ≠ 0 ∧ σ2.live = (g 22, 544) :: (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ2 d (g 22) 544 ∧
           (g 22).toNat % 8 = 0))
 

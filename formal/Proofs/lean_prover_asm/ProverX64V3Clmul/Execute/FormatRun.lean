@@ -188,8 +188,8 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
 
 omit [Host] in
 /-- A stop of `format_inner` at a failed allocation ends the process. -/
-theorem abort_of_alloc [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st :=
-  h.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
+theorem abort_of_alloc [Host] {st : MachineState} (h : AllocStop st) : AbortStop st :=
+  h.1.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
 
 /-- **`format_inner` meets its contract under the run `E`** (`FormatInnerFn`). -/
 theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerFn E E.rt S :=
