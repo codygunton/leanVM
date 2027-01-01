@@ -36,6 +36,11 @@ def lean(*a, ok=(0,)):
     if p.returncode not in ok: die(f'realrun {" ".join(a)}: exit {p.returncode}\n{p.stdout[-2000:]}{p.stderr[-2000:]}')
     return p.stdout
 
+def fresh():
+    """Refuses a program that is older than its sources: a build of the modules alone does not link it again."""
+    p = subprocess.run([LAKE, 'build', '--no-build', 'realrun'], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'{EXE} is not of these sources (lake build realrun)\n{p.stdout[-600:]}{p.stderr[-600:]}')
+
 # the premises of a constant
 
 def places(const):
@@ -420,6 +425,7 @@ if __name__ == '__main__':
     ap.add_argument('do', choices='new-row complete record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
     for x in ('rows', 'own', 'id', 'work', 'stop'): ap.add_argument('--' + x)
     ap.add_argument('--roots'); ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
+    if a.do in ('record', 'check', 'complete', 'test'): fresh()
     if a.do in ('record', 'check'):
         names = a.names or STANDARD; folder = f'{R}/w/{a.own}' if a.own else R
         if any(n not in T for n in names): die(f'the traces are {", ".join(T)}')
