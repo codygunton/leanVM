@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Witness.Joint.Host
+import ProverX64V3Clmul.Runtime.Witness.Joint.JointC2
 import ProverX64V3Clmul.Runtime.HoleLib
 import ProverAsm.Witness.X64.Tramp.Run.PublicationTarget
 import ProverAsm.Layout.X64.Build.D3.CommittedWriterTarget
@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Runtime.Witness.Joint
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Witness
 open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.Place.Stand
+open ProverAsm.Witness.Place.All (cellsAt)
 
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
