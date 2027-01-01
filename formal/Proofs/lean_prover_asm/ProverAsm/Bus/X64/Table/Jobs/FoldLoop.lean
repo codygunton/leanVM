@@ -181,8 +181,8 @@ theorem eval_test [Kraken.Labels] {env : Env} {s : Sym} : (SBool.cmp .eq .W64 (.
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   rfl
 
-def foldL : List (Nat × Nat) := [(56, 216), (456, 680)]
-def foldCh : List Reg64 := [.rbx, .rbp, .r8, .r11, .r12, .r14]
+@[expose] def foldL : List (Nat × Nat) := [(56, 216), (456, 680)]
+@[expose] def foldCh : List Reg64 := [.rbx, .rbp, .r8, .r11, .r12, .r14]
 
 /-- The registers of the loop: the width, the four chunks' blocks, the challenge. -/
 structure FoldRegs (w : Nat) (lo hi lu hu r : BitVec 64) (st : MachineState) : Prop where
