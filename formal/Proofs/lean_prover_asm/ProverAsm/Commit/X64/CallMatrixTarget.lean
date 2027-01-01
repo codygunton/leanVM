@@ -224,13 +224,36 @@ theorem C208PlacedMatrix_holds [Host] : C208PlacedMatrix := fun row hr ↦ by
   rw [Bool.and_eq_true] at h
   exact row_ok h.1 (of_decide_eq_true h.2)
 
-set_option maxRecDepth 100000 in
+section
+-- One declaration at a time: the kernel check of each count takes about 8 GB.
+set_option Elab.async false
+set_option maxRecDepth 100000
+
+/-- The count for one label. -/
+private def CountOk (l : Kraken.Label) : Prop :=
+  ((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore).map fun f ↦
+    f.2.countP (callsLabel l)).sum = callRows.countP (·.label = l)
+
+private theorem count_keccakF : CountOk keccakFSym := by unfold CountOk; heavy_decide
+private theorem count_hashMany : CountOk hashManySym := by unfold CountOk; heavy_decide
+private theorem count_leafHash : CountOk leafHashSym := by unfold CountOk; heavy_decide
+private theorem count_firstNonce : CountOk firstNonceSym := by unfold CountOk; heavy_decide
+private theorem count_linear : CountOk linearSym := by unfold CountOk; heavy_decide
+end
+
 theorem C208NoOtherCall_holds : C208NoOtherCall := by
-  unfold C208NoOtherCall
-  decide +kernel
+  intro l hl
+  change CountOk l
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl
+  · exact count_keccakF
+  · exact count_hashMany
+  · exact count_leafHash
+  · exact count_firstNonce
+  · exact count_linear
 
 theorem C208GrindFnCall_holds [Host] : C208GrindFnCall := by
-  intro k kc ks x base T v u hk hkc _ hne g hf ha hq
+  intro k kc ks x base T v u hk hkc _ hne job g hf ha hq
   have hl : Kraken.label! grindClaimSym = Host.addrOf kc := hkc.label (j := 0) rfl
   refine ⟨fun hpc h13 hv h1 h2 ↦ (first_run hk g hf ha hq hpc h13 hv h1 h2).mono fun _ ⟨w, h, _⟩ ↦ ?_,
     fun hpc h13 hbp ↦ (next_run hk g hf ha hq hpc h13 hbp).mono fun _ ⟨w, h, _⟩ ↦ ?_⟩
@@ -257,7 +280,7 @@ theorem C208LeafHasherFrames_holds [Host] : C208LeafHasherFrames := by
       · rfl
       · exact absurd htag ht
     refine ⟨h1, h3, h7.trans leafStateAddr_false.symm, h8, ?_⟩
-    rw [if_neg Bool.false_ne_true, call_indices.1]
+    rw [ite_eq_right Bool.false_ne_true, Nat.add_assoc, call_indices.1]
     exact ⟨h2, h4, h5, h6.trans (by rw [hrb]), BitVec.eq_of_toNat_eq (by
       rw [h9, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (reg s.data .r9).isLt; rw [h9] at this; exact this)])⟩
   · obtain rfl : staged = true := by
@@ -267,7 +290,7 @@ theorem C208LeafHasherFrames_holds [Host] : C208LeafHasherFrames := by
     refine ⟨h1, h3, h5.trans (by simp [leafStateAddr]), ?_, ?_⟩
     · rw [h6, Nat.zero_mul, Nat.mul_zero]
       exact BitVec.add_zero _
-    · rw [if_pos rfl, call_indices.2]
+    · rw [ite_eq_left rfl, Nat.add_assoc, call_indices.2]
       exact ⟨h2, h4, by omega, by rw [h7]; exact Nat.mul_le_mul_left _ h9⟩
 
 theorem C208ConfinedFrames_holds [Host] : C208ConfinedFrames := fun _ _ _ _ _ h1 h2 h3 h4 ↦
