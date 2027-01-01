@@ -101,10 +101,6 @@ def termsBlocks (d : DataMem) (a : BitVec 64) (np nr : Nat) : List (BitVec 64 ×
 /-- The opening's own blocks at the cuts from 2532 to 3438: those of the terms at 5248, with `np` patterns and `nr` rings, and the one of the lanes' factors at 11864. -/
 def builtBlocks (m0 m : MachineData) (np nr : Nat) : List (BitVec 64 × Nat) := termsBlocks m.dmem (ofr m0 5248) np nr ++ vecBlock m.dmem (ofr m0 11864) 24
 
-/-- **The vectors that still grow are small**: the capacity of each is at most twice its length and 4, as `Vec` doubles it or takes 4. So no growth overflows its layout, which would be a panic. -/
-def Roomy (m0 m : MachineData) (T : Terms) (lanes : Nat) : Prop :=
-  ∀ w ∈ [(5248, T.gamma.size), (5272, T.ranges.length), (5296, T.patterns.length), (5320, T.rings.length), (11864, lanes)], wordOf m.dmem (ofr m0 w.1) 8 ≤ 2 * w.2 + 4
-
 /-! ## The cuts -/
 
 section
@@ -153,7 +149,6 @@ structure AtEmpty (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat
   mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m 0 0) (varWords a ++ midWords a pw)
   terms : TermsAt m.dmem (ofr m0 5248) (emptyTerms a)
   lanes : VecEOf m.dmem (ofr m0 11864) []
-  roomy : Roomy m0 m (emptyTerms a) 0
   r15 : reg m .r15 = a.stackVec
   rbx : (reg m .rbx).toNat = openLane a
   rcx : (reg m .rcx).toNat = 2 ^ 63
@@ -165,7 +160,6 @@ structure AtClaims (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Na
   mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m (claimsTerms a).patterns.length 0) (varWords a ++ (midWords a pw).drop 2)
   terms : TermsAt m.dmem (ofr m0 5248) (claimsTerms a)
   lanes : VecEOf m.dmem (ofr m0 11864) (openClaims a).2.1.toList
-  roomy : Roomy m0 m (claimsTerms a) (openClaims a).2.1.size
   r15 : reg m .r15 = a.stackVec
   rdi : WordAt m.dmem (ofr m0 5256) 8 (reg m .rdi).toNat
   rax : (reg m .rax).toNat = (openClaims a).1.size
@@ -176,7 +170,6 @@ structure AtActive (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Na
   mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m (activeTerms a).patterns.length 0) ((64, openLane a - lowVarsMax) :: varWords a ++ (midWords a pw).drop 2)
   terms : TermsAt m.dmem (ofr m0 5248) (activeTerms a)
   lanes : VecEOf m.dmem (ofr m0 11864) (openClaims a).2.1.toList
-  roomy : Roomy m0 m (activeTerms a) (openClaims a).2.1.size
   r15 : reg m .r15 = a.stackVec
 
 /-- **Directive 3438: the ring has its terms**, all terms are there. RDX counts the one ring. -/
