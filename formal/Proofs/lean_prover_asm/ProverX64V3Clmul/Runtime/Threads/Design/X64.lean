@@ -349,6 +349,74 @@ def ErrnoCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off :
       (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
+/-- The caller's bytes that a futex call of `syscall` reads: the seventh argument, the 8 bytes above the return
+address (on the caller's stack), which `syscall` loads whether the call has one or not. The futex word is not among
+them: glibc's wrapper does not read it, and the kernel reads it once, in the wait's step (`arch`'s `wait`). -/
+def futexRd (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (rspOf m + 8#64) 8 q
+
+/-- **A futex wake as the pinned code makes it** (`FUTEX_WAKE_PRIVATE`): RDI `202`, RDX `129`, the futex word's
+address (RSI) a multiple of `4`, and the seventh argument's 8 bytes data memory. Nothing of the word's memory. -/
+def FutexWakeArgs (m : MachineData) : Prop :=
+  (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 129 ∧ (reg m .rsi).toNat % 4 = 0 ∧
+    Mapped m.dmem (rspOf m + 8#64) 8
+
+/-- **A futex wait as the pinned code makes it** (`FUTEX_WAIT_BITSET_PRIVATE`, the parker's):
+`syscall(SYS_futex, addr, 137, val, NULL, 0, FUTEX_BITSET_MATCH_ANY)`: RDI `202`, the futex word's address (RSI) a
+multiple of `4`, RDX `137`, R8 `0` (no time limit), and the seventh argument's low 32 bits, in the 8 bytes above the
+return address (data memory), all ones. Nothing of the word's memory. -/
+def FutexWaitPre (m : MachineData) : Prop :=
+  (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 137 ∧ (reg m .rsi).toNat % 4 = 0 ∧ reg m .r8 = 0#64 ∧
+    Mapped m.dmem (rspOf m + 8#64) 8 ∧ ∀ j < 4, m.dmem.get? (rspOf m + 8#64 + BitVec.ofNat 64 j) = some 0xff
+
+/-- **A futex call's failure**: RAX `-1`, and the thread's `errno` word (the 4 bytes at `e`) data memory holding a
+value other than `0`. -/
+def FutexFailed (e : BitVec 64) (m' : MachineData) : Prop :=
+  reg m' .rax = BitVec.allOnes 64 ∧ (∀ j < 4, (m'.dmem.get? (e + BitVec.ofNat 64 j)).isSome) ∧
+    ¬ ∀ j < 4, m'.dmem.get? (e + BitVec.ofNat 64 j) = some 0
+
+/-- The 4 bytes at `e` of `m'` are those of `m`. -/
+def ErrnoKept (e : BitVec 64) (m m' : MachineData) : Prop :=
+  ∀ q, InRange e 4 q → m'.dmem.get? q = m.dmem.get? q
+
+/-- **A futex wake in the thread model, by its sequential contract** (`FutexWakeSpec`'s `NoEffectPost`, with the
+arguments `FutexWakeArgs`), one step of `LibCallAt` by the thread whose block is at `tb`, its `errno` word at
+`tb + off`: it reads `futexRd`, leaves the library's state as it was, and returns with the `errno` word as it was, RAX
+(the count of woken threads) not stated, or fails (`FutexFailed`: `EFAULT` at an unmapped word). -/
+def FutexWakeIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd (fun _ ↦ InRange (tb + off) 4) no FutexWakeArgs
+    (fun g' m m' ↦ g' = g ∧ (ErrnoKept (tb + off) m m' ∨ FutexFailed (tb + off) m')) g st P
+
+/-- **A futex wait's return in the thread model**, one step of `LibCallAt` by the thread whose block is at `tb`, its
+`errno` word at `tb + off`: it reads `futexRd`, leaves the library's state as it was, and returns RAX `0` (woken, or
+for no reason) with the `errno` word as it was, or fails (`FutexFailed`). A return says nothing of the futex word: the
+caller reads it again. -/
+def FutexWaitIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd (fun _ ↦ InRange (tb + off) 4) no FutexWaitPre
+    (fun g' m m' ↦ g' = g ∧ ((reg m' .rax = 0#64 ∧ ErrnoKept (tb + off) m m') ∨ FutexFailed (tb + off) m')) g st P
+
+/-- **The futex in the thread model** (trusted): at `syscall`'s entry, a call by any thread with a wake's arguments
+(`FutexWakeArgs`) is `FutexWakeIn`, with the pinned wait's (`FutexWaitPre`) `FutexWaitIn`; each reads `libRd` with
+`futexRd` and writes `libWr` with the thread's `errno` word (`off` from its block, as `ErrnoCalls`); a call whose
+contract's premises hold returns. Other calls of `syscall` are not constrained. `arch` takes a wait's comparison and
+sleep as one step on memory (`Step.sleep`, when the word holds RCX's low 32 bits); this contract is only the wait's
+return, taken by `Step.execD` when the word does not hold them (the kernel's `EAGAIN`) or by `Step.resume` after the
+thread was woken, so a call never both sleeps and returns, and returns from a sleep only once woken. -/
+def FutexCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∀ tb g st, st.pc = Kraken.label! "syscall" →
+    (FutexWakeArgs st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWakeIn rt C off tb g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')) ∧
+    (FutexWaitPre st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWaitIn rt C off tb g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st'))
+
 /-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
 def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
   (∀ p n, B g p n → B g' p n) ∧ ∀ n, K g n → ¬ D n → K g' n
@@ -497,14 +565,24 @@ def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C 
       Handed C B (fun _ ↦ False) g g' m' (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)) (reg m .rdx).toNat
         (reg m .rsi).toNat)) g st P
 
+/-- **The program's image, as the Host places it**: the bytes of each directive of `Host.exe` (its code and data),
+at the directive's address for its size. It is never larger than the image the loader maps, so `AllocCalls` with it
+cannot be false for that reason; every end statement and row instantiates `AllocCalls`' image with it, and the
+parameter stays only inside lemmas. (To become the checked layout's loaded segments, `.bss` included.) -/
+def HostImage [Host] (q : BitVec 64) : Prop :=
+  ∃ k x, Host.exe.program[k]? = some x ∧ InRange (Host.exe.addrOf k).toBitVec x.size q
+
 /-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
 are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
-a block's size is told by its address; at each of its entries (`HeapPc A`) a call by any thread is `AllocCallIn` on
-the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints `heapR` and
-`heapW`; and a call whose contract's premises hold returns. -/
+a block's size is told by its address; in a state in order the library owns no byte of a live block and none of the
+program's own image `Img` (`HostImage` in every end statement and row): glibc's use of a chunk's last word as the next
+chunk's `prev_size` applies only to a FREE chunk; at each of its entries (`HeapPc A`) a call by any thread is
+`AllocCallIn` on the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints
+`heapR` and `heapW`; and a call whose contract's premises hold returns. -/
 def AllocCalls [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G)
-    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop :=
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Img : BitVec 64 → Prop) : Prop :=
   (∀ g p n n', B g p n → B g p n' → n = n') ∧
+  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ ∀ q, Img q → ¬ C.own g q) ∧
   ∀ tb g st, HeapPc A st.pc →
     C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧ C.wr tb g st = libWr rt (heapW A B g st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C B K g st P) ∧
