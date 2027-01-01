@@ -8,9 +8,9 @@ import ProverAsm.Witness.ImageSplit
 import ProverAsm.Heavy
 
 /-!
-# The build's dispatches from 1856 on, in a code with another directive at the stretch's end (x86-64)
+# The build's dispatches from D2 on, in a code with another directive at the stretch's end (x86-64)
 
-The checks of the sites D3 (to 2009), D4 and D5 (to 2656) hold whatever the directive at the end is (`d`): the checkers do not read it. The kernel evaluates them with `d` a variable.
+The checks of the sites D2 (to 1856), D3 (to 2009), D4 and D5 (to 2656) hold whatever the directive at the end is (`d`): the checkers do not read it. The kernel evaluates them with `d` a variable.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Disp
@@ -20,6 +20,44 @@ open ProverAsm.Runtime ProverAsm.Runtime.X64.DispSite
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 public section
+
+private theorem site2_on_pub : (fun d ↦ ((site2At 1066).on (List.set code 1856 d)).pubOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_opn : (fun d ↦ Open.check (site2At 1066).cert ((site2At 1066).on (List.set code 1856 d)).fins (List.set code 1856 d) ((site2At 1066).on (List.set code 1856 d)).hd 60 (site2At 1066).openI (Open.openSt (site2At 1066).pR [] (site2At 1066).cert)) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_fixed : (fun d ↦ ((site2At 1066).on (List.set code 1856 d)).fins.fixed (site2At 1066).cert) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_fin : (fun d ↦ ((site2At 1066).on (List.set code 1856 d)).finOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_chk : (fun d ↦ Quiet.check (site2At 1066).pR (site2At 1066).slots ((site2At 1066).on (List.set code 1856 d)).wcode (site2At 1066).out (Quiet.start (site2At 1066).kn)) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_wait : (fun d ↦ ((site2At 1066).on (List.set code 1856 d)).waitOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_last : (fun d ↦ Quiet.isInstr ((site2At 1066).on (List.set code 1856 d)).wcode[(site2At 1066).out - 1]?) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2_on_rel : (fun d ↦ ((site2At 1066).on (List.set code 1856 d)).relOk) = fun _ ↦ true := by kernel_rfl
+
+theorem site2_on (d : Directive) : ((site2At 1066).on (List.set code 1856 d)).Ok :=
+  site2_ok.toOk.on (congrFun site2_on_pub d) (congrFun site2_on_opn d) (congrFun site2_on_fixed d) (congrFun site2_on_fin d) (congrFun site2_on_chk d) (congrFun site2_on_wait d) (congrFun site2_on_last d) (congrFun site2_on_rel d)
+
+private theorem site2c_on_pub : (fun d ↦ ((site2At 1069).on (List.set code 1856 d)).pubOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_opn : (fun d ↦ Open.check (site2At 1069).cert ((site2At 1069).on (List.set code 1856 d)).fins (List.set code 1856 d) ((site2At 1069).on (List.set code 1856 d)).hd 60 (site2At 1069).openI (Open.openSt (site2At 1069).pR [] (site2At 1069).cert)) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_fixed : (fun d ↦ ((site2At 1069).on (List.set code 1856 d)).fins.fixed (site2At 1069).cert) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_fin : (fun d ↦ ((site2At 1069).on (List.set code 1856 d)).finOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_chk : (fun d ↦ Quiet.check (site2At 1069).pR (site2At 1069).slots ((site2At 1069).on (List.set code 1856 d)).wcode (site2At 1069).out (Quiet.start (site2At 1069).kn)) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_wait : (fun d ↦ ((site2At 1069).on (List.set code 1856 d)).waitOk) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_last : (fun d ↦ Quiet.isInstr ((site2At 1069).on (List.set code 1856 d)).wcode[(site2At 1069).out - 1]?) = fun _ ↦ true := by kernel_rfl
+
+private theorem site2c_on_rel : (fun d ↦ ((site2At 1069).on (List.set code 1856 d)).relOk) = fun _ ↦ true := by kernel_rfl
+
+theorem site2c_on (d : Directive) : ((site2At 1069).on (List.set code 1856 d)).Ok :=
+  site2c_ok.toOk.on (congrFun site2c_on_pub d) (congrFun site2c_on_opn d) (congrFun site2c_on_fixed d) (congrFun site2c_on_fin d) (congrFun site2c_on_chk d) (congrFun site2c_on_wait d) (congrFun site2c_on_last d) (congrFun site2c_on_rel d)
 
 private theorem site3_on_pub : (fun d ↦ ((site3At 1892).on (List.set code 2010 d)).pubOk) = fun _ ↦ true := by kernel_rfl
 
@@ -101,6 +139,8 @@ end
 
 end ProverAsm.Layout.X64.Build.Disp
 
+#guard_axioms ProverAsm.Layout.X64.Build.Disp.site2_on
+#guard_axioms ProverAsm.Layout.X64.Build.Disp.site2c_on
 #guard_axioms ProverAsm.Layout.X64.Build.Disp.site3_on
 #guard_axioms ProverAsm.Layout.X64.Build.Disp.site3c_on
 #guard_axioms ProverAsm.Layout.X64.Build.Disp.site4_on

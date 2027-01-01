@@ -36,8 +36,12 @@ private theorem placed_intoLanes : ∃ k, Placed ProverX64V3Clmul.KeccakGkr.Clos
 private theorem lone_lib : LoneLib (wrt 64) EntryProve.tbP :=
   loneLib_of_contracts (stand_bcmp 64) (stand_contracts (Nat.le_refl 64) 0).1
 
-/-- **C9.03 on the joint host**: all code is placed and the library's contracts hold, so `block_lanes_into` meets its contract, and the second part has its premises on the host, `LoneLib`, `LanesSpec` and `LinearSpecIn`. -/
-example : ProverAsm.Contract.KeccakGkr.BlockLanesSpec (wrt 64) 42384 ∧
+/-- **C9.03 on the joint host**: all code is placed and the library's contracts hold, so `block_lanes_into` returns or stops after one of its allocations failed, and the second part has its premises on the host, `LoneLib`, `LanesSpec` and `LinearSpecIn`. -/
+example : (∀ σ depth slot m, ProverAsm.Contract.KeccakGkr.BlockLanesPre (wrt 64) 42384 σ depth slot m →
+      Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf m ∧ rspOf e.data = rspOf m + 8#64 ∧
+        ProverAsm.Contract.KeccakGkr.BlockLanesPost (wrt 64) 42384 σ depth slot m e.data) ∨
+          ∃ r, StageStop (blStage r) ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ e)
+        ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩) ∧
     (∃ k, Placed ProverAsm.Witness.X64.Tramp.runCode k) ∧ LoneLib (wrt 64) EntryProve.tbP ∧
     ProverAsm.Witness.X64.Lanes.LanesSpec (wrt 64) 40984 ∧ ProverAsm.Witness.X64.Linear.LinearSpecIn := by
   obtain ⟨k, hk⟩ := placed_blockLanes
@@ -59,8 +63,8 @@ theorem claim_two : ∃ k kLin tb x σ0 cs K, x.rt = wrt 64 ∧ x.S = 42384 ∧ 
   exact ⟨k, kx, _, WriterClaim.ctxC Place.All.slotOf (startOf cellsAt) 0, _, _, _, rfl, rfl, hk, hx, WriterClaim.okC factsS threadsS, ProverAsm.Witness.X64.Lanes.lanes_spec hR (by exact (by decide : 64 ≤ 39656)),
     ProverAsm.Witness.X64.Linear.linear_in hx, lone_lib, WriterClaim.loneC factsS threadsS, (WriterClaim.readyC factsS threadsS).1.1, (by decide : 0 < 1), (by decide : 1 < 2), (by decide : 12 < 24)⟩
 
-/-- **C9.03 applies there**: the claim returns to its caller, or stops. -/
-example : ∃ k x, TopologyAt 2 x.m0.dmem ∧ Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ e.pc = retOf x.m0 ∧ rspOf e.data = rspOf x.m0 + 8#64 ∧
+/-- **C9.03 applies there**: the claim returns to its caller, or stops after a `calloc` of its own failed. -/
+example : ∃ k x, TopologyAt 2 x.m0.dmem ∧ Eventually (step1 Host.exe) (fun s ↦ ClaimNull (ProverAsm.Witness.X64.Tramp.Run.runCalls k) s ∨ Eventually (step1 Host.exe) (fun e ↦ ClaimNull (ProverAsm.Witness.X64.Tramp.Run.runCalls k) e ∨ e.pc = retOf x.m0 ∧ rspOf e.data = rspOf x.m0 + 8#64 ∧
     ProverAsm.Witness.X64.Tramp.Run.RunPost x e.data) s) ⟨x.m0, Host.addrOf k⟩ := by
   obtain ⟨k, kLin, tb, x, σ0, cs, K, h1, h2, h3, h4, h5, h6, h7, h8, h9, hT, h10, h11, -⟩ := claim_two
   refine ⟨k, x, hT, ?_⟩

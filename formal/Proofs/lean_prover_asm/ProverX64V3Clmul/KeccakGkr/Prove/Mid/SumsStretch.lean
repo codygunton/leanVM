@@ -106,8 +106,8 @@ theorem sums_inlPre (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (O
   have hrsp : rspOf st.data = c.base + 8#64 := h.rsp
   have hinv0 := H.inv he hr
   have hbyte := fun {q} (hq : Bytes (layM c g tns sps) q) ↦ H.byte he hr hq
-  have hjm : ∀ {q}, (JobByte c lines σc st0.data q ∨ InRange (gotAddr "memset") 8 q) → st.data.dmem.get? q = st0.data.dmem.get? q := fun hq ↦
-    pub_job hI h.keep hq
+  have hjm : ∀ {q}, (JobByte kitK2 c lines σc st0.data q ∨ InRange (gotAddr "memset") 8 q) → st.data.dmem.get? q = st0.data.dmem.get? q := fun hq ↦
+    pub_job hI h.keep (by simp [runtimeSyms]) hq
   have hstk : ∀ {q}, scratchRet st.data Si q → kitK2.kit.Stk c q := fun {q} hq ↦ ProverX64V3Clmul.DispKit.scratchRet_stk hf h.rsp hSi hq
   have h8 : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   have hlow : ∀ {q}, scratchRet st.data Si q → q.toNat < c.base.toNat + 16 := fun {q} hq ↦ by
