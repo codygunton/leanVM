@@ -340,13 +340,13 @@ theorem key2_run {u : MachineState} (hu : TAt k fb 87 u) :
         simpa [not_eval, zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩), trivial⟩
     (tsOkB hp) (by decide)
 
-/-- **After `lazy_init`** (91, the key in RAX): to `pthread_setspecific` (93, RDI the key, RSI `1`). -/
+/-- **After `lazy_init`** (91, the key in RAX): to `pthread_setspecific` (93, RDI the key, RSI `1`), DF kept. -/
 theorem lazy_run {u : MachineState} (hu : TAt k fb 91 u) :
     Eventually (TAccB fb) (fun st ↦ TAt k fb 93 st ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rax ∧
-      reg st.data .rsi = 1#64) u :=
+      reg st.data .rsi = 1#64 ∧ st.data.df = u.data.df) u :=
   fwalkOk (ret := 0) hp wLazy hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
-      hs.regs .rdi _ rfl, hs.regs .rsi _ rfl⟩, trivial⟩
+      hs.regs .rdi _ rfl, hs.regs .rsi _ rfl, hs.df⟩, trivial⟩
     (tsOkB hp) (by decide)
 
 end

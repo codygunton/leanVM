@@ -275,18 +275,19 @@ theorem del2_run {u : MachineState} (hu : LAt k fb 34 u) :
     (lzOk hp) (by decide)
 
 /-- **The return** (42, RSP `fb + 40`): one step to the return address (the frame's word at `fb + 40`), RSP
-`fb + 48`, every other register and DF kept. -/
+`fb + 48`, every other register and DF kept, the frame still mapped. -/
 theorem lret_run {u : MachineState} (hpc : u.pc = Host.addrOf (k + 42)) (hrsp : rspOf u.data = fb + 40#64)
     (hf : Mapped u.data.dmem fb 48) :
     Eventually (LAcc fb) (fun st ↦
       st.pc = Int64.ofBitVec (BitVec.ofNat 64 (wordOf u.data.dmem (fb + BitVec.ofNat 64 40) 8)) ∧
       rspOf st.data = fb + BitVec.ofNat 64 48 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
-      st.data.df = u.data.df) u :=
+      st.data.df = u.data.df ∧ Mapped st.data.dmem fb 48) u :=
   fwalkOk (ret := 0) hp lRet42 hnw hpc hf
     (match_ofMachine ⟨rfl, trivial⟩ ⟨by show rspOf u.data = fb + BitVec.ofInt 64 40; rw [hrsp]; rfl, trivial⟩
       trivial trivial trivial) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨hq.trans (congrArg Int64.ofBitVec (load_frame hf (by omega))),
-      leaf_ptr hs rfl, fun r hr ↦ hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl hr), hs.df⟩, trivial⟩
+      leaf_ptr hs rfl, fun r hr ↦ hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl hr), hs.df,
+      leaf_mapped hnw hf hs⟩, trivial⟩
     (lzOk hp) (by decide)
 
 variable (hnw8 : (fb - 8#64).toNat + 56 ≤ 2 ^ 64)

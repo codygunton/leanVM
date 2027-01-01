@@ -88,6 +88,14 @@ def KeysHeld [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     (∃ j, n ≤ j ∧ j < k ∧ Lift.IS r i j ∧ ¬ K (r.s j).lib v ∧ ∀ j', j < j' → j' ≤ k → K (r.s j').lib v) →
     K (r.s (k + 1)).lib v
 
+/-- **The start's stack holds no byte of the runtime's GOT slots** (`runtimeSyms`): `pthread_key_create`'s out word,
+in `lazy_init`'s frame, is `GotApart` as its contract asks. An internal premise of `start_safe`, discharged at the
+pool's setup: the thread's stack is its own mapping (`L.stack i`, `StartStackIn`), apart from the image, which holds
+the GOT. No fact of the start's premises gives it: `StartStackApart` keeps apart the GOT slots of `StartImage` only.
+The row checks it (`+ StackGotApart`). -/
+def StackGotApart [Kraken.Labels] (rt : Runtime) (sp : BitVec 64) : Prop :=
+  GotApart (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)
+
 /-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
 `M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the
 box's 24 bytes at `box` are a block of `B` in the library's state, in the form of `between_jobs`' `LiveHeld` for the

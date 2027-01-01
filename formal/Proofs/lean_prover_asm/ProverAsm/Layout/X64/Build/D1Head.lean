@@ -283,7 +283,7 @@ theorem pinTopo {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState} (hA
   rw [setG_ne (by omega), setG_ne (by omega)]
 
 /-- **`IN_TASK` set, to `cD`.** -/
-theorem cT_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cT_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -304,7 +304,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   have hit : g' 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
-  refine At2.walk (cuts := cutsD) (jt := jt) hp hA' wT ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (cuts := cutsD) (jt := jt) hp hA' wT ⟨trivial, trivial, trivial⟩
     ⟨fun s hl => ?_, fun st1 hl => ?_, trivial⟩
   · -- `panic_fmt` (1296): `IN_TASK` set at `cT`
     obtain ⟨-, hc, -⟩ := hl
@@ -477,7 +477,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   exact .done _ ⟨_, e ▸ hD⟩
 
 /-- **To the two paths**: the inline path at task `0`, for at most `4096` words or fewer than two threads; else the publication. -/
-theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cD_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -511,7 +511,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c377) (rest' := []) rfl hg h87' _ q hq)
       (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim)) ⟨go hm (wr hok) hg, rfl⟩⟩
-  refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB (cuts := cutsD) (jt := jt) hp hA wD ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => ?_, trivial⟩
   -- the publication's start
   obtain ⟨hm, ⟨hc, hn, -⟩, hpc⟩ := hl

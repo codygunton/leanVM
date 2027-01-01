@@ -88,7 +88,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Na
 
 /-- **From `c940`**, `vbroadcasti128` to `c941`: the state `S941` describes the machine after it, in `c940`'s
 environment; `P'` there. -/
-theorem c940_step (hp : Placed code k)
+theorem c940_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H c940 P g st rel) (h87 : g 87 = addrOf ".LCPI325_0")
     (hP : ∀ st' : MachineState, Match (c940.envAt k g st.data) S941 st'.data → P' g st'.data) :
@@ -96,7 +96,7 @@ theorem c940_step (hp : Placed code k)
   rcases st with ⟨d, pc⟩
   have e : pc = Host.addrOf (k + 940) := hA.pc
   subst e
-  refine (step_bcast128 (placed_infix hp code940) hA.wf hA.m read940 write940).mono fun st' ⟨hpc, hm⟩ => ?_
+  refine (step_bcast128 (hp.infix (by decide) code940) hA.wf hA.m read940 write940).mono fun st' ⟨hpc, hm⟩ => ?_
   have hal := hA.m.aliases (.label ".LCPI325_1") (rD + 2) 0 rfl
   have hg : gOf [] (c940.envAt k g d) = g := rfl
   have h2 := At2.next (σ := []) (B := c941) (P' := P') (p := c940.rs.length) (lim := []) (H' := H) hA hm hpc edge940
