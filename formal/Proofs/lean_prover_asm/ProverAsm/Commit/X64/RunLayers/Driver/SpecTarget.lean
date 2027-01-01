@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 # C4.03: the corrected text against the landed one
 
 `Deployment.C4.Target.C403` is C4.03's corrected text: the statement of
-`ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs` under its file's opens, so that theorem proves it (`c403`). The text
+`ProverAsm.Commit.X64.RunLayers.Driver.run_layers_runs` under its file's opens, so that theorem proves it (`c403`). The text
 that was fixed first is `RunLayersSpec` with the precondition of `Statement/Commit/X64.lean` at `eb503720c4`
 (`drafts/wave1/C4.03.md`). Its port, word for word, and its derivation from the landed end are at commit 01e853b145.
 -/
@@ -29,7 +29,8 @@ contract of the C library.
 the stack arguments not wrapping, the stack arguments apart from the buffer, and the fixed bytes of `rt` (`DataRule`). It has the placed code of `run_layers`, its three closures
 and `twiddle`, `MemSpecs rt Sm` and `Sm + 1824 ≤ S` as premises.
 
-**Where it is stronger.** Nothing: the post (`RunLayersPost`) and the contract's form (`SpecOrStop`) are the first text's. -/
+**Where it is stronger.** `run_layers` returns (`Spec`): the first text's form (`SpecOrStop`) also allows a run that ends at a stop entry. The post
+(`RunLayersPost`) is the first text's. -/
 def C403 [Host] : Prop :=
   ∀ {rt : Runtime} {k kO kQ kL kT S : Nat},
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k →
@@ -37,11 +38,11 @@ def C403 [Host] : Prop :=
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ →
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL →
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT → ∀ {Sm : Nat}, MemSpecs rt Sm →
-    Sm + 1824 ≤ S → RunLayersSpec rt S
+    Sm + 1824 ≤ S → ∀ a, Spec (Kraken.label! runLayersLabel) (RunLayersPre rt S a) (RunLayersPost S a)
 
 /-- **`run_layers`' contract**, in the row's corrected text. -/
 theorem c403 [Host] : Deployment.C4.Target.C403 :=
-  fun hp hpO hpQ hpL hpT _ hM hS ↦ ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs hp hpO hpQ hpL hpT hM hS
+  fun hp hpO hpQ hpL hpT _ hM hS ↦ ProverAsm.Commit.X64.RunLayers.Driver.run_layers_runs hp hpO hpQ hpL hpT hM hS
 
 #guard_axioms c403
 

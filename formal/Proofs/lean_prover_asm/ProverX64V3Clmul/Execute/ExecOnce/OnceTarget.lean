@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
+import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
 import ProverX64V3Clmul.Execute.ExecOnce.OnceAll
 import ProverAsm.Heavy
 
@@ -29,11 +29,13 @@ open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 
 The row says: "Execute once with both interpreters supplied. This does not prove publication."
 
-The statement covers this: the contracts of `segments::run` and of `walk` are no premises. The call can also end at a stop of `Stp`.
+The statement covers this: the contracts of `segments::run` and of `walk` are no premises. The call can also end at a stop of `Stp`, any set that has the ends of the two setups, asked only if there is no pool
+yet (`SetupStops`), and `LimitStop x.adv`: a failed allocation (`AllocAbort`). Only where `eventsFit x.adv` is false, so where some instruction's hints look at more than `2 ^ 30 - 8` cells, `LimitStop` has also the
+other stops of a dispatch (`JoinStop`).
 
 `LibDf` asks only that `bcmp` and the two setups return with the direction flag clear. It is in the place of `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards. -/
 def once_closed : Prop :=
-  ∀ [Host] {Stp : MachineState → Prop} {rt : Runtime} {S : Nat} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input}
+  ∀ [Host] {rt : Runtime} {S : Nat} {Stp : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input}
     {program : ProverAsm.Model.Shim.Program} {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop}
     {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow},
     Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k → Placed SegmentsRun.code ks → Placed ExecuteMemMem.code km → OnceCode →
@@ -41,14 +43,14 @@ def once_closed : Prop :=
     ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off → ProverX64V3Clmul.Shim.StartProgram x program → ValidInput x →
     SerialRun x program m1 y es → RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off → DispKit.LibDf rt Sl tb off →
     EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off → Sl + 6128 ≤ Sc → Sc + SegRun.workerFrame ≤ Sw →
-    Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame → (∀ st, SegRun.Top.Prep.JoinStop st → Stp st) →
-    (∀ st, DispKit.ColdStop st → Stp st) →
+    Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame → (∀ st, SegRun.Top.LimitStop x.adv st → Stp st) →
+    (PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) →
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0
 
-theorem once_closed_eq : Deployment.P08.Target.once_closed = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_closed_libDf := rfl
+theorem once_closed_eq : Deployment.P08.Target.once_closed = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_closed_limit := rfl
 
-theorem once_closed_holds : Deployment.P08.Target.once_closed := @ProverX64V3Clmul.Execute.ExecOnce.once_closed_libDf
+theorem once_closed_holds : Deployment.P08.Target.once_closed := @ProverX64V3Clmul.Execute.ExecOnce.once_closed_limit
 
 end
 

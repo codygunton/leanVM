@@ -14,7 +14,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 
 The theorem (`Deployment.C3.Target.C306GrindSearch`) has no state premise: seven placements, `RuntimeContracts rt S0 Sw tb cell
 off`, three stack bounds, `Grind.StaticsGot` (the statics apart from the GOT slots: a fact of the host's labels) and `¬ ThreadRo
-(tb + addrOf inTaskDtpoffLabel)`. The two call sites and `GrindSpec` are its conclusion.
+(tb + addrOf inTaskDtpoffLabel)`. The two call sites and `GrindAllocSpec` are its conclusion.
 
 **One stop**, for `tb` only: `site`: directive 3209 of `recursive_prover_with_prepared_basis` (the first grind call), the first
 arrival. `tb` is the arriving thread's thread pointer (`fs_base`): the block of thread-local storage that `__tls_get_addr` gives

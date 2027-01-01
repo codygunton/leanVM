@@ -160,6 +160,11 @@ theorem SetupStopOf.named (h : SetupStopIn rt tb off s0 st) :
   have hr := h.runs
   h.imp_right fun ⟨_, _, _, _, _, h, _⟩ ↦ h.resolve_right fun hn ↦ hn hr
 
+/-- A named end of `POOL`'s setup is a `ColdStop`. -/
+theorem PoolEndIn.coldStop (h : PoolEndIn tb off s0 st) : ColdStop st :=
+  let ⟨_, _, _, _, m, _, _, hr, he⟩ := h
+  .inr (.inr ⟨m, hr.runTo, he⟩)
+
 /-- The tied stop is a `SetupStop`. -/
 theorem SetupStopOf.setupStop (h : SetupStopIn rt tb off s0 st) : SetupStop st := by
   rcases h.named with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, _, _, _, m, -, -, hr, he⟩

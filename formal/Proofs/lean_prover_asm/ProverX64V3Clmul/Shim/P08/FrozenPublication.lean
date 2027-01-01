@@ -107,7 +107,7 @@ import ProverX64V3Clmul.Shim.P08.FrozenDefs
 /-!
 # The publication of the execution: the fixed text (x86-64)
 
-**`Frozen.P08.P08ExecutionPublication`** is the fixed text of the publication, word for word, with each definition that it reads. The text of the append after a nonempty `finish`, `P08AppendCountFixup`, is on this tree without its premise `DfKept`, which its proof does not use, else in the same words, and it is proved
+**`Frozen.P08.P08ExecutionPublication`** is the fixed text of the publication, word for word, with each definition that it reads. The text of the append after a nonempty `finish`, `P08AppendCountFixup`, is on this tree without its premise `DfKept`, which its proof does not use, and for any stop set in the place of `AtStop`, else in the same words, and it is proved
 (`Wave0.p08AppendCountFixup`, `Deployment.P08.Target.p08AppendCountFixup_holds`): `append_holds` says it here.
 
 **Word for word**, but for these names, which this tree gives another meaning. The text here has the older meaning under the name on the right (`FrozenDefs.lean`):
@@ -146,7 +146,7 @@ open ProverX64V3Clmul.Pool.FinishCall
 open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage (proveImage)
 
-/-- The text of the append after a nonempty `finish` is on this tree without the premise `DfKept`, else in the same words, and it holds. -/
+/-- The text of the append after a nonempty `finish` is on this tree without the premise `DfKept` and for any stop set in the place of `AtStop`, else in the same words, and it holds. -/
 theorem append_holds [Host] : Deployment.P08.Target.p08AppendCountFixup := Deployment.P08.Target.p08AppendCountFixup_holds
 
 abbrev Program := ProverAsm.Model.Shim.Program

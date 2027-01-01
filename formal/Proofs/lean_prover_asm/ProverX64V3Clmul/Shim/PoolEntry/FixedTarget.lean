@@ -31,9 +31,14 @@ lacks facts on its state, on the stacks and on the placed code that the proof ne
 
 - `P05BuildProgressFixed`: `BuildPreHeld` in place of `BuildPre`, so the buffer of `bytecode_count` can be at a multiple of 4, and the read-only data can share bytes; and the premises that the proof does not use are gone, among them
   `P05TableFillReturn` and the contracts of three jobs that nobody has proved;
-- `P05DispatchDf`, `P05BuildEntryFrozen`, `P05BuildColdSetupFrozen` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
+- `P05DispatchDf`, `P05BuildEntryFrozen`, `BuildColdSetupTight` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
 - `P05ClaimLibDf` and `P05DispatchDf`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
-- `P05BuildNoPool` is new: the build that sets the pool up itself.
+- `P05BuildNoPool` is new: the build that sets the pool up itself;
+- the ends of a run that does not return, in place of any stop entry (`AtStop`, `ColdStop`, `SetupStop`). `P05TableFillReturnFixed`: a stop only where a row of the trace is not one of its table. `P05DispatchDf` and `BuildColdSetupTight`: the named ends of `POOL`'s setup
+  (`PoolInitEnd`), and in the dispatches the stops of the claims. `P05AppendReturnFixed`, `P05BuildProgressFixed` and the way of `finish` in `P05DispatchDf`: any set `Stp` that has the failed allocations and the stops of the callees; for the build also every stop entry unless
+  `StopFacts` refutes its panics. With `AtStop` for `Stp` they are the first ends.
+
+**The ends that are not narrowed.** `P05Setup` repeats the contracts of `POOL`'s and `TOPOLOGY`'s setups that are premises here (`RuntimeContracts`), with the ends that these contracts have.
 
 Neither text gives the other. The other clauses are those of the first text, word for word.
 
@@ -47,9 +52,9 @@ def p05 [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : P
   P05Setup rt S tb off ∧ P05Wait rt S Sw cell off ∧ P05HoleWait rt S Sw cell off ∧
   P05ClaimLibDf rt tb cell off ∧ P05DispatchDf rt S tb cell off ∧
   (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧
-  (∀ Si, S ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
+  (∀ Si, S ≤ Si → ProverX64V3Clmul.Shim.PoolEntry.BuildColdSetupTight rt Si tb off) ∧
   P05FreshPlacementFrozen rt S tb off ∧ P05PreservePlacement rt cell ∧
-  P05AppendReturn rt S Sw tb cell off ∧
+  P05AppendReturnFixed rt S Sw tb cell off ∧
   (∀ Sf Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) ∧
   (∀ Sbuild, S + 8 ≤ Sbuild → P05BuildProgressFixed rt S Sw Sbuild tb cell off) ∧
   P05BuildNoPool rt tb off

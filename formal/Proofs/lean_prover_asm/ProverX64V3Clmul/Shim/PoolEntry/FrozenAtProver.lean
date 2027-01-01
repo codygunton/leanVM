@@ -168,7 +168,7 @@ theorem BuildMet.run (h : BuildMet rt Sw Sbuild k tb cell off σ a m) (hc : ∀ 
     ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
       PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st) ⟨m, Host.addrOf (k + 118)⟩ := by
   obtain ⟨hb, hk, ⟨S, Sj, Sl, Sb, Sp, Sf, SdFill, Ss, Si, S2, Sm, c1, c2, ⟨c3, c4, c5⟩, c6, ⟨c7, c8, c9, c10, c11⟩, ⟨c12, c13, c14⟩, ⟨c15, c16, c17⟩, ⟨c18, c19, c20, c21⟩, c22, c23, c24, c25, c26⟩, T, p, wp, sc, h1, h2, h3, h4, h5⟩ := h
-  exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 σ T p wp sc a h1 h2 m ⟨h3, h4, h5⟩⟩
+  exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c24 c26 AtStop (.of_spec c23) (.of_spec c25) σ T p wp sc a h1 h2 inferInstance m ⟨h3, h4, h5⟩⟩
 
 open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 /-- **`NoPoolMet` is all that the clause asks**: with it the clause gives the run; and with the conditions of the two setups, for the runs from a state `s0` that comes to this start, the named ends. -/
@@ -186,7 +186,7 @@ theorem FillMet.run (h : FillMet rt Sw Sf cell tb off t s) (hc : ∀ S Sd, P05Ta
   obtain ⟨hb, ⟨S, Sd, c1, c2, c3, c4, c5, c6⟩, c7, v, hv, hpc, σ, T, p, wp, sc, x, h1, h2, h3, h4⟩ := h
   obtain ⟨d, pc⟩ := s
   obtain rfl : pc = _ := hpc
-  exact (hc S Sd hb c1 c2 c3 c4 c5 c6 c7 v _ hv σ T p wp sc x h1 h2 d ⟨h3, h4⟩).mono fun _ h ↦ h.imp_left fun ⟨a1, a2, σ', lines, _, a4, a5, _⟩ ↦ ⟨a1, a2, a5, σ', T, p, wp, _, a4⟩
+  exact (hc S Sd hb c1 c2 c3 c4 c5 c6 c7 v _ hv σ T p wp sc x h1 h2 d ⟨h3, h4⟩).mono fun _ h ↦ h.imp (fun ⟨a1, a2, σ', lines, _, a4, a5, _⟩ ↦ ⟨a1, a2, a5, σ', T, p, wp, _, a4⟩) And.left
 
 open ProverAsm.Contract.Prove.Handoff in
 /-- **The build's start in a call of the prover meets one of the two clauses on the build**: the one for a pool or one thread, or the one for no pool. -/

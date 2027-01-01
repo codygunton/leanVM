@@ -46,7 +46,7 @@ variable [Host] {Sw off : Nat} {tb : BitVec 64}
 theorem p05_fixed_library {rt : Runtime} {L : LibraryShape rt} (hl : ListPlaced) (C : LibraryContracts rt L Sw tb off) (ho : ScratchDtpoff off) :
     P05Setup rt rt.budget tb off ∧ P05Wait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧ P05HoleWait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧
       P05ClaimLibDf rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ P05DispatchDf rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
-      (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
+      (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → ProverX64V3Clmul.Shim.PoolEntry.BuildColdSetupTight rt Si tb off) ∧
       P05FreshPlacementFrozen rt rt.budget tb off ∧ P05PreservePlacement rt (tb + addrOf workerIdDtpoffLabel) ∧
       P05JoinedReturnFixed rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off :=
   p05_fixed C.worker rfl ho (C.runtime hl)

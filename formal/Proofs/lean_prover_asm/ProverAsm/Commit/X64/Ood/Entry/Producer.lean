@@ -216,6 +216,19 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
   ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ =>
     (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 pre).mono fun s hs => hs.imp_left (hQ s)
 
+/-- **`ood_entry`, with its stops**: from `add_root`'s contract for the committed root, whose stop is a failed allocation if `q` holds
+(`add_root_stop`), the run reaches 3677 with `OodPre`, or stops as `AllocStopIf q` says. -/
+theorem ood_entry_allocIf {q : Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hAR : ∀ σ, SpecOrAllocIf q (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym)
+      (AddRootPre rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))
+      (AddRootPost rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg)))
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf q s) ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ => (hAR σ1 m2 pre).mono fun s hs => hs.imp_left (hQ s)
+
 /-- The run is at the entry of the reserve that `add_root` (placed at `ka`) calls, RDX `32`. -/
 def AtRootReserve (kr ka : Nat) (s : MachineState) : Prop :=
   s.pc = Host.addrOf kr ∧ reg s.data .rdx = 32#64 ∧ retOf s.data = Host.addrOf (ka + 77)
@@ -380,6 +393,7 @@ end
 #guard_axioms ood_entryIn
 #guard_axioms ood_entry_gen
 #guard_axioms ood_entry
+#guard_axioms ood_entry_allocIf
 #guard_axioms ood_entry_stop
 #guard_axioms ood_entry_held
 #guard_axioms parFits_of

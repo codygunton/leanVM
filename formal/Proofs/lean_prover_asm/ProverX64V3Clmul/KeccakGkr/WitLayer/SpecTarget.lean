@@ -2,7 +2,7 @@ import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
 import ProverAsm.Heavy
 
 /-!
-# C9.05: the statement of `layer_spec`, written out
+# C9.05: the statement of `layer_runs`, written out
 
 Each `def` has the landed statement with its arguments in the text. It is that statement by definition (`…_eq`), so the landed theorem
 proves it (`…_holds`).
@@ -22,16 +22,19 @@ open NativeRustcX64.Sym.Cfg (stopS stop_call)
 
 The row says: "Witness::layer's placed body on an initialized extent. It does not prove the real writer or rebuild caller."
 
-The statement covers this: the result is the block `blocksOf V` in the extents or in the padding, or the run ends at a stop entry.
+The statement covers this: the result is the block `blocksOf V` in the extents or in the padding. The run ends at a stop entry only where the witness does not have the block (`¬ HasBlock`): no
+extent ends after `g`, or there is no padding, or its data is too short. `LayerPost` is `Skip.LayerSpec`'s postcondition.
 `Extent::round` is inlined in `Witness::layer`, and `offOf` is its index. The contract C9.05 asks more, which is not here: that the block's words
 are the input or the slice before χ, and the gather and the transpose. -/
 def layer_spec : Prop :=
   ∀ [Host] {k : Nat}, Placed code k → ∀ {S : Nat}, 16 ≤ S → ∀ (w : BitVec 64) (V : WitV) (bound : Nat),
-    Skip.LayerSpec S w (WitAt w V) (WitFp w V) bound (blocksOf V)
+    ∀ m, Skip.LayerPre S w (WitAt w V) (WitFp w V) bound m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Skip.LayerPost S (WitFp w V) (blocksOf V) m st.data) ∨
+        (AtStop st ∧ ¬ HasBlock V (reg m .rsi).toNat (reg m .rdx).toNat)) ⟨m, Kraken.label! Skip.layerLabel⟩
 
-theorem layer_spec_eq : Deployment.C9.Target.layer_spec = type_of% @ProverX64V3Clmul.KeccakGkr.WitLayer.layer_spec := rfl
+theorem layer_spec_eq : Deployment.C9.Target.layer_spec = type_of% @ProverX64V3Clmul.KeccakGkr.WitLayer.layer_runs := rfl
 
-theorem layer_spec_holds : Deployment.C9.Target.layer_spec := @ProverX64V3Clmul.KeccakGkr.WitLayer.layer_spec
+theorem layer_spec_holds : Deployment.C9.Target.layer_spec := @ProverX64V3Clmul.KeccakGkr.WitLayer.layer_runs
 
 end
 

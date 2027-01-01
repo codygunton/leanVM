@@ -49,14 +49,14 @@ def rowC5_05_finish : Row :=
       .notChecked "DropSpec" "a contract over all states",
       atStop s_f "lt" (fun _ ↦ decide (0 < tierLanes)) argsText "lanes = 4, the tier's batch width",
       atStop s_f "le#2" (fun _ ↦ decide (tierLanes ≤ 512)) argsText "lanes = 4, the tier's batch width",
-      rtPreK s_f "pre.FinishPre.RtPre",
-      callRuleK s_f "pre.FinishPre.CallRule",
-      builderAtK s_f "pre.FinishPre.BuilderAt" (·.reg .rsi),
-      atStop s_f "pre.FinishPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rsi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      atStop s_f "pre.FinishPre.Mapped#2" (fun s ↦ mappedAtB s ((s.reg .rdi)) (cutTreeBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.FinishPre.Regions" "open: Regions σ m S ((reg m rdi, cutTreeBytes) :: builderRegions (reg m rsi)",
-      builderLiveK s_f "pre.FinishPre.forall" (·.reg .rsi),
-      builderPK s_f "pre.FinishPre.exists" (·.reg .rsi) fun s v ↦ flagsAtB s v,
+      rtPreK s_f "FinishPre.RtPre",
+      callRuleK s_f "FinishPre.CallRule",
+      builderAtK s_f "FinishPre.BuilderAt" (·.reg .rsi),
+      atStop s_f "FinishPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rsi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
+      atStop s_f "FinishPre.Mapped#2" (fun s ↦ mappedAtB s ((s.reg .rdi)) (cutTreeBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
+      .notChecked "FinishPre.Regions" "open: Regions σ m S ((reg m rdi, cutTreeBytes) :: builderRegions (reg m rsi)",
+      builderLiveK s_f "FinishPre.forall" (·.reg .rsi),
+      builderPK s_f "FinishPre.exists" (·.reg .rsi) fun s v ↦ flagsAtB s v,
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderFinish.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

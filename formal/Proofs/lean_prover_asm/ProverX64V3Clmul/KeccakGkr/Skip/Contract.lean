@@ -49,6 +49,19 @@ def layerLabel : Label := "_RNvMs1_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witne
 /-- Words in a block `Witness::layer` returns: `5 · 5 · 64` positions of eight words. -/
 abbrev blockWords : Nat := 12800
 
+/-- What a call of `Witness::layer` finds (`LayerSpec`). -/
+def LayerPre [Kraken.Labels] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) (written : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ reg m .rdi = wit ∧ (reg m .rdx).toNat < written ∧ WitInv m.dmem ∧
+    (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false
+
+/-- What `Witness::layer` returns with (`LayerSpec`). -/
+def LayerPost [Kraken.Labels] (S : Nat) (WitFp : BitVec 64 → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) (m m' : MachineData) : Prop :=
+  let b := reg m' .rax
+  (∀ i < blockWords, WordAt m'.dmem (b + BitVec.ofNat 64 (8 * i)) 8
+    (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
+  NoWrap b (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (b + BitVec.ofNat 64 i)) ∧
+  NoEffectPost S m m' ∧ m'.df = false
+
 /-- **`Witness::layer`'s contract** (`witness.rs:497`), `layer(&self, round, g)` (RDI, RSI, RDX) on
 the witness at `wit`, from a memory in which the witness's invariant `WitInv` holds and a stack
 apart from its bytes `WitFp`: either a stop entry (`expect` on a missing block) or RAX points to
@@ -56,14 +69,7 @@ the `blockWords` words of block `g` of round `round`, `blocks round g`, inside `
 as it was but for the scratch stack; the callee-saved registers and the mapped bytes are kept. -/
 def LayerSpec [Host] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp : BitVec 64 → Prop) (written : Nat) (blocks : ℕ → ℕ → ℕ → BitVec 64) : Prop :=
-  SpecOrStop (Kraken.label! layerLabel)
-    (fun m ↦ StackOk m S ∧ reg m .rdi = wit ∧ (reg m .rdx).toNat < written ∧ WitInv m.dmem ∧
-      (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false)
-    (fun m m' ↦ let b := reg m' .rax
-      (∀ i < blockWords, WordAt m'.dmem (b + BitVec.ofNat 64 (8 * i)) 8
-        (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
-      NoWrap b (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (b + BitVec.ofNat 64 i)) ∧
-      NoEffectPost S m m' ∧ m'.df = false)
+  SpecOrStop (Kraken.label! layerLabel) (LayerPre S wit WitInv WitFp written) (LayerPost S WitFp blocks)
 
 /-- `WitInv` reads only `WitFp`. -/
 def WitFrame (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) : Prop :=

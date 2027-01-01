@@ -32,6 +32,14 @@ theorem allocStage_stop {calls : List (Label × Nat)} {s0 r st : MachineState} {
     (hpc : r.pc = Host.addrOf (k + (d + 1))) (h : NullFrom s0 l r) (hr : Reaches r st) (hf : FailStop st) : StageStop (allocStage k calls) s0 st :=
   h.stop (by rw [hpc]; exact List.mem_map_of_mem (f := fun c : Label × Nat ↦ LibSite.c c.1 (Host.addrOf (k + (c.2 + 1))) VecExit) hc) hr hf
 
+/-- A named stop of a stage that only allocates is a failed allocation. -/
+theorem allocStage_alloc {calls : List (Label × Nat)} {s0 st : MachineState} (h : StageStop (allocStage k calls) s0 st) : AllocStop st := by
+  cases h with
+  | lib mem at_ _ =>
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 mem
+    exact .inr at_
+  | sub mem => cases mem
+
 /-- **`MerkleBuilder::new`**: its return, or a null answer of one of its four allocations. -/
 theorem new_named (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code k) (hent : Kraken.label! newLabel = Host.addrOf k)
     (hS : 608 + ProverAsm.Commit.X64.Merkle.Sc Sr ≤ S) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr)
@@ -69,6 +77,14 @@ theorem standard_named (hp : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.
         · exact allocStage_stop (l := "malloc") (d := 292) (by decide) hpc hN hrs hf
       · exact absurd hr h
 
+/-- **`AdditiveNttF64::standard`** stops only at a failed allocation (`standard_named`). -/
+theorem standard_alloc (hp : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code k) (hSc : 6648 + Sr ≤ S) (hSi : invStack ≤ Sr)
+    (hmal : MallocSpec rt Sr) (hmc : MemcpySpec rt Sr) (hms : MemsetSpec rt Sr) (hinv : Spec (Kraken.label! Standard.invLabel) InvPre InvPost)
+    (hfree : FreeSpec rt S) (q : Prop) (σ : RtState) (dim : Nat) :
+    SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim) := fun m hm ↦
+  (standard_named hp hSc hSi hmal hmc hms hinv hfree m hm).mono fun _ h ↦
+    h.imp (fun ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h2, h3⟩) fun h ↦ (allocStage_alloc h).to_if
+
 /-- **`MerkleBuilder::finish`** at the batch width `4`, with every flag set: its return with the direction flag clear and the hole left
 alone, or a null answer of its `realloc`. -/
 theorem finish_named {kd : Nat} (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code k)
@@ -90,6 +106,7 @@ end
 
 #guard_axioms new_named
 #guard_axioms standard_named
+#guard_axioms standard_alloc
 #guard_axioms finish_named
 
 end ProverAsm.Commit.X64.Keep
