@@ -96,10 +96,10 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Machine
 
 /-- The entry's facts, from the exported contracts' precondition. -/
 theorem TwoPre.of (h : TwoPaths rt S σ m) : TwoPre S m := by
-  obtain ⟨⟨⟨⟨h1, -, -, -, h2, h3⟩, h4, -⟩, -, -⟩, hp, hq⟩ := h
+  obtain ⟨⟨⟨⟨h1, -, -, -, h2, h3⟩, h4, h5⟩, -, -⟩, hp, hq⟩ := h
   have hb : "bcmp" ∈ runtimeSyms := by decide
   obtain ⟨w1, w2, -⟩ := h2.1 _ hb
-  exact ⟨h1, (by call_rule h4), ⟨hp.1, hp.2.1, fun i hi ↦ (hp.2.2 i hi).2⟩, ⟨hq.1, hq.2.1, fun i hi ↦ (hq.2.2 i hi).2⟩,
+  exact ⟨h1, .of h5 h4, ⟨hp.1, hp.2.1, fun i hi ↦ (hp.2.2 i hi).2⟩, ⟨hq.1, hq.2.1, fun i hi ↦ (hq.2.2 i hi).2⟩,
     ⟨w1.1, w2, h3 _ hb⟩, w1⟩
 
 /-- The runtime's side of a function that writes nothing for its caller. -/

@@ -536,7 +536,7 @@ theorem seg_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = s
     · have := zoneR hs2 (hq.resolve_left hl)
       rw [hsame q hl]; exact (h.prot q (prot_low (by omega))).1
   have hpre := rtPre_at h (n := 64) hs2 (fun q hq ↦ hsame q fun hl ↦ hq (.inl hl)) hmz (by omega) (by omega) hscr
-  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, (by call_rule c4.trans d5), fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
+  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, .of (by rw [r1]; have := hO.mod; omega) (c4.trans d5), fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
   · obtain ⟨sd, spc⟩ := st
     dsimp only at d1 hrun hin ⊢
     subst d1

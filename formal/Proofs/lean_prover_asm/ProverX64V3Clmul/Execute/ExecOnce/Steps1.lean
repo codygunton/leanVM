@@ -421,7 +421,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     have hnn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 4 * nc := by
       rw [hdi, hsi, Nat.mul_one]
     refine (At2.call (B := calRet) (P' := PCal c nc) (H' := heap c) hA hm hpc (hcal c.σ)
-      ⟨hpre, by rw [hnn]; omega, (by call_rule hdf1)⟩ rfl (σ := σOk) (res := [(.rax, 32)]) (resM := [])
+      ⟨hpre, by rw [hnn]; omega, .of_sub he.align (n := frameSize) (hrsp1.trans rfl) (by decide) hdf1⟩ rfl (σ := σOk) (res := [(.rax, 32)]) (resM := [])
       (p := 10) (lim := lim0) (clim := []) (cp := [])
       (Rc := c.fr.rtFoot c.σ st1.data fun _ ↦ False) hk1 fun st2 hq => ?_).mono
       fun _ h => .inr ⟨_, h⟩
@@ -540,7 +540,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       show (st1.data.regs.get64 .rdi).toNat = _
       rw [hm.regs .rdi _ hrdi, h32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt he1.hintsLt]
     refine (At2.call (B := malRet) (P' := PMalRet c nc h) (H' := heap c) hA hm hpc (hmal σ')
-      ⟨hpre, by rw [hdi]; omega, (by call_rule hdf1)⟩ rfl (σ := []) (res := [(.rax, 34)]) (resM := [])
+      ⟨hpre, by rw [hdi]; omega, .of_sub he.align (n := frameSize) (hrsp1.trans rfl) (by decide) hdf1⟩ rfl (σ := []) (res := [(.rax, 34)]) (resM := [])
       (p := 10) (lim := lim0) (clim := []) (cp := [])
       (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) hk1 fun st2 hq => ?_).mono
       fun _ h => .inr ⟨_, h⟩

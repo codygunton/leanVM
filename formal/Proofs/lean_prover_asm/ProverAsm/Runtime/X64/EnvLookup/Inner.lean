@@ -1,11 +1,13 @@
 module
 
 public import ProverAsm.Runtime.X64.EnvLookup.Closure
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.EnvLookup.Walks
 import ProverAsm.Runtime.X64.Reserve
 import ProverAsm.Runtime.Bytes
 import ProverAsm.Runtime.BarFix
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `std::env::var::inner` at the key `DBG_PROF`
@@ -320,7 +322,10 @@ theorem envVar_dbg {k' : Nat} (hp : NativeRustcX64.Placed code k) (hp' : NativeR
           have h0 := hpre.1.2.1
           rw [scratchRet_nat hpre.1, toNat_add_ofNat _ _ (by omega)]
           omega) fun _ h h' ↦ h h'
-  refine Eventually.bind (rt_call (B := copied) (P' := KeyP rt σ m) hO hrt hA hreg hm hpc hS1 hsp hnow hmc ⟨hmp, hpre.1, hnow.df⟩
+  refine Eventually.bind (rt_call (B := copied) (P' := KeyP rt σ m) hO hrt hA hreg hm hpc hS1 hsp hnow hmc ⟨hmp, hpre.1, .of_rt (by call_rule hnow.df) hpre fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      have := (dstB.byte _ hq).2.1
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this⟩
     rfl (res := []) (lim := [(0, 0, 464)]) (clim := [(0, 16, 24)]) (p := 3) (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
     fun st2 ⟨hq, hdf2⟩ ↦ ?_)
     fun st2 ⟨g', hB⟩ ↦ key_ret hp h hS (Closure.closure_spec hp' hge (Nat.le_refl _)) hB

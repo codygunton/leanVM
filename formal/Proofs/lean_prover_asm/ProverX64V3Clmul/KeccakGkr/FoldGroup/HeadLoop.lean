@@ -227,7 +227,7 @@ theorem memset_leaf {env : Env} {k i S' : Nat} {st : MachineState}
     (hdst : reg st.data .rdi = B + BitVec.ofNat 64 o) (hlen : (reg st.data .rdx).toNat = len)
     (hsi : (reg st.data .rsi).toNat = 0) (h8 : 8 ≤ o) (hBN : B.toNat + o + len < 2 ^ 64)
     (hS' : S' ≤ B.toNat) (hM : Mapped st.data.dmem (B - BitVec.ofNat 64 S') (S' + o + len))
-    (hdf : st.data.df = false)
+    (hdf : CallRule st.data)
     (hfp : ∀ q : BitVec 64, B.toNat - S' ≤ q.toNat → q.toNat < B.toNat + o + len → Rd q ∧ Wr q)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B + 8#64 →
       (∀ j < len, st'.data.dmem.get? (B + BitVec.ofNat 64 (o + j)) = some 0) →
@@ -248,7 +248,7 @@ theorem memset_leaf {env : Env} {k i S' : Nat} {st : MachineState}
       omega] at this
   have hPc : MemsetPre st.data ∧ StackOk st.data S' ∧ CallRule st.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp]; omega, fun j hj ↦ ?_⟩, ?_, ?_, ?_⟩,
-      ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, by rw [hrsp]; exact fun j hj ↦ hM j (by omega)⟩, (by call_rule hdf)⟩
+      ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, by rw [hrsp]; exact fun j hj ↦ hM j (by omega)⟩, hdf⟩
     · rw [hrsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hMB j (by omega)
     · rw [hdst, hlen]

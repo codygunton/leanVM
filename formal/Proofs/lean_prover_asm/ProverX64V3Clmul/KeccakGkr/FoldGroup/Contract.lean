@@ -149,11 +149,15 @@ def FoldGroupPost (N S : Nat) (ws : List E) (cs : List K) (n : Nat) (slots : Lis
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out outBytes p ∨ scratch m S p) ∧
     Saved m m' ∧ m'.df = false
 
-/-- **`fold_group::<N>`'s contract**: from `FoldGroupPre`, it returns as `FoldGroupPost` or stops
-(a slot's words outside `committed`). -/
-def FoldGroupSpec [Host] (N S : Nat) : Prop :=
+/-- The bytes that the function may write: its stack with the arguments passed there, and the result. -/
+def FoldWr (S : Nat) (out : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
+  (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 24 ∨ InRange out outBytes q
+
+/-- **`fold_group::<N>`'s contract**: from `FoldGroupPre`, the C library's fixed bytes in place and off what it writes (it calls `memset`), it returns
+as `FoldGroupPost` or stops (a slot's words outside `committed`). -/
+def FoldGroupSpec [Host] (rt : Runtime) (N S : Nat) : Prop :=
   ∀ ws cs n slots start out, SpecOrStop (Kraken.label! (label N))
-    (FoldGroupPre N S ws cs n slots start out) (FoldGroupPost N S ws cs n slots start out)
+    (fun m ↦ FoldGroupPre N S ws cs n slots start out m ∧ rt.DataOk (FoldWr S out m) m.dmem) (FoldGroupPost N S ws cs n slots start out)
 
 /-- The instance's code is placed in the host at `k`. -/
 def PlacedN [Host] (N k : Nat) : Prop :=
@@ -167,7 +171,7 @@ def PlacedN [Host] (N k : Nat) : Prop :=
 `k`, with `memset`'s contract on `S'` bytes and
 `frame N + S' ≤ S`, it meets its contract. -/
 def FoldGroupStatement [Host] (rt : Runtime) (N k S S' : Nat) : Prop :=
-  N ∈ chunkCounts → PlacedN N k → frame N + S' ≤ S → MemsetSpec rt S' → FoldGroupSpec N S
+  N ∈ chunkCounts → PlacedN N k → frame N + S' ≤ S → MemsetSpec rt S' → FoldGroupSpec rt N S
 
 end
 

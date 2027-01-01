@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsSteps
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' sums buffer: `memset` (x86-64)
@@ -161,7 +163,11 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
       exact hdstS _ hin (he.frame_stack (by omega))
   have hdf1 : st1.data.df = false := hm.df.trans hp883.k.df
   have hg : ∀ d, gC [] [] [] env d = g := fun _ ↦ funext fun _ ↦ rfl
-  refine (At2.call hA hm hpc hset ⟨hpre, hst, hdf1⟩ rfl (σ := []) (res := []) (resM := [])
+  refine (At2.call hA hm hpc hset ⟨hpre, hst, .of_rt (by call_rule hdf1) (hr.rtPre he hr1) fun q hq ho ↦ by
+      rw [hrdi, hrdx] at hq
+      have := (hr.rtPre he hr1).2.2.1.1 _ (hr.blocks _ hbuf).1 _ (hdst q hq)
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      exact this ho⟩ rfl (σ := []) (res := []) (resM := [])
     (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) e919
     fun st2 hq ↦ ?_).mono fun st2 h ↦ by rwa [hg] at h
   obtain ⟨hpost, hdf2⟩ := hq

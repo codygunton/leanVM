@@ -46,16 +46,16 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
     (g : MachineState) (mid : MachineState → Prop) : Prop where
   | malloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "malloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat ∧ g.data.df = false)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat ∧ CallRule g.data)
       (back : ∀ st', RetOf (fun m₁ m' ↦ (∃ σ', Allocated (ghostRt rt S tb R W X m) S' σ σ' m₁ m' (reg m' .rax) (reg m₁ .rdi).toNat
         (MallocAligned (reg m₁ .rdi).toNat)) ∧ m'.df = false) g.data st' → mid st')
   | calloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "calloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat * (reg g.data .rsi).toNat ∧ g.data.df = false)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat * (reg g.data .rsi).toNat ∧ CallRule g.data)
       (back : ∀ st', RetOf (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) g.data st' → mid st')
   | realloc {S' : Nat} {σ : RtState} {n0 : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "realloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ g.data.df = false) (own : (reg g.data .rdi, n0) ∉ H)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ CallRule g.data) (own : (reg g.data .rdi, n0) ∉ H)
       (back : ∀ st', RetOf (fun m₁ m' ↦ let p := reg m₁ .rdi; let n := (reg m₁ .rsi).toNat; let q := reg m' .rax
         (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live) ∨
           (q ≠ 0 ∧ RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (InRange p n0) (InRange p n0) m₁ m' ∧
@@ -63,7 +63,7 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
             σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) g.data st' → mid st')
   | free {S' : Nat} {σ : RtState} {n : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "free")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n) ∈ σ.live ∧ g.data.df = false) (own : (reg g.data .rdi, n) ∉ H)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n) ∈ σ.live ∧ CallRule g.data) (own : (reg g.data .rdi, n) ∉ H)
       (back : ∀ st', RetOf (fun m₁ m' ↦ FreePost (ghostRt rt S tb R W X m) S' σ n m₁ m' ∧ m'.df = false) g.data st' → mid st')
 
 end
@@ -377,7 +377,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
   cases h with
   | @malloc S' σ budget sub pc pre back =>
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat) :: bs else bs,
-      .malloc (call budget sub pre.1 (by call_rule pre.2.2)) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
+      .malloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
@@ -388,7 +388,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
         (fun _ h ↦ .inl h) (new_shared hb) (hx _ List.mem_cons_self) hrel.2.2.1 (hl ▸ List.mem_cons_self), hal, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
   | @calloc S' σ budget sub pc pre back =>
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat * (reg gd .rsi).toNat) :: bs else bs,
-      .calloc (call budget sub pre.1 (by call_rule pre.2.2)) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
+      .calloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
     obtain ⟨hc, hcase⟩ := hcb
     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, hz, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
@@ -407,7 +407,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     have hb₀ : (reg gd .rdi, n0) ∈ bs := (List.mem_append.mp hb₁).resolve_right own
     have he₀ : (bs ++ H).erase (reg gd .rdi, n0) = bs.erase (reg gd .rdi, n0) ++ H := List.erase_append_left _ hb₀
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rsi).toNat) :: bs.erase (reg gd .rdi, n0) else bs,
-      .realloc (call budget sub pre.1 (by call_rule pre.2.2.2)) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
+      .realloc (call budget sub pre.1 pre.2.2.2) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
     rcases hcase with ⟨h0, hc, rfl⟩ | ⟨hc, hb, hal, hby, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
@@ -440,7 +440,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     have hp := perm pre.1
     have hb₀ : (reg gd .rdi, n) ∈ bs := (List.mem_append.mp (hp.mem_iff.mp pre.2.1)).resolve_right own
     have he₀ : (bs ++ H).erase (reg gd .rdi, n) = bs.erase (reg gd .rdi, n) ++ H := List.erase_append_left _ hb₀
-    refine ⟨fun _ _ ↦ bs.erase (reg gd .rdi, n), .free (call budget sub pre.1 (by call_rule pre.2.2)) pc hb₀ rfl fun st' hc ↦ ?_⟩
+    refine ⟨fun _ _ ↦ bs.erase (reg gd .rdi, n), .free (call budget sub pre.1 pre.2.2) pc hb₀ rfl fun st' hc ↦ ?_⟩
     refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
     obtain ⟨e1, e2, e3, e4⟩ := erase_facts pre.1.2.2.1 hp pre.2.1
     obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := ghost_ret (bs₀ := (bs ++ H).erase (reg gd .rdi, n)) (bs' := (bs ++ H).erase (reg gd .rdi, n))

@@ -403,7 +403,7 @@ theorem host_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = so
   obtain ⟨ho, m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_own h hr hl
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m1, Kraken.label! "malloc"⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
   rintro _ rfl
-  refine (host_malloc h h2 h3 h4 h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
+  refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
   exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩
@@ -417,7 +417,7 @@ theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = 
   obtain ⟨m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_value h hr hl ho
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m1, Kraken.label! "malloc"⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
   rintro _ rfl
-  refine (host_malloc h h2 h3 h4 h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
+  refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
   exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩

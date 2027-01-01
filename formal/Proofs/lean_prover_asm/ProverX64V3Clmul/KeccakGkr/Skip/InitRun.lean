@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.InitCall
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # An empty slot's weights, from `b7` to `b35` (x86-64)
@@ -143,7 +145,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
         · exact h3 h
         · exact h1 h
         · exact not_isNone_of_isSome h2 h
-  refine (alloc_copy hmal hc hcopy hpc hret hrsp hrdi hrbx hpre hdf hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN fun p hp ↦
+  refine (alloc_copy hmal hc hcopy hpc hret hrsp hrdi hrbx hpre (by call_rule hdf) hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN fun p hp ↦
       ⟨(hWst p hp).1, by rw [(hWst p hp).2]; exact (hW p hp).2.1,
         fun h ↦ (hW p hp).2.2 (hsc p h)⟩).mono
     fun st' h ↦ h.imp id

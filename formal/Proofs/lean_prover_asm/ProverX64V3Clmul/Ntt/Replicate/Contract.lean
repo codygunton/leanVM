@@ -149,9 +149,10 @@ def ReplPost (S : Nat) (c : Capture) (m m' : MachineData) : Prop :=
       InRange (c.copyDst t) (8 * c.len t) p) ∨ InRange (stackBelow m n) n p) ∧
     Saved m m' ∧ m'.df = m.df
 
-/-- **The closure's contract**, `memcpy`'s with `S` bytes of stack given. -/
-def ReplSpec [Host] (S : Nat) : Prop :=
-  ∀ c, Spec (Kraken.label! replLabel) (ReplPre S c) (ReplPost S c)
+/-- **The closure's contract**, `memcpy`'s with `S` bytes of stack given, the C library's fixed bytes in place and off the stack and the window. -/
+def ReplSpec [Host] (rt : ProverAsm.Runtime.Runtime) (S : Nat) : Prop :=
+  ∀ c, Spec (Kraken.label! replLabel) (fun m ↦ ReplPre S c m ∧ rt.DataOk (fun q ↦ InRange (stackBelow m (replStack S)) (replStack S + 8) q ∨
+    InRange c.dst c.winBytes q) m.dmem) (ReplPost S c)
 
 end
 

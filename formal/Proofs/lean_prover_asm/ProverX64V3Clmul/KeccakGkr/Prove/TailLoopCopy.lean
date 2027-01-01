@@ -113,8 +113,10 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A : Cut2} (hAc : D
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ DataRule c.rt (CopyMem c.S st1.data) st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp8, toNat_add_ofNat _ _ (by omega)]; omega, ?_⟩, ?_, ?_,
       ?_, ?_, ?_, ?_⟩, hpre.1, .of_rt (by call_rule hdf1) hpre fun q hq ho ↦ (he.born_off (hrun1.frame.2.2.2.2.1 q ho)).1 (by
-        rw [hdst, hn456, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hq
-        rw [he.stack_iff]; omega)⟩
+        rw [hdst, hn456] at hq
+        obtain ⟨i, hi, rfl⟩ : ∃ i < 456, q = fa c 1048 + BitVec.ofNat 64 i := ⟨_, hq, by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+        rw [add_add_ofNat]; exact he.frame_stack (by omega))⟩
     · rw [hrsp8, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact fa_mapped he hk01 (by norm_num)
     · rw [hdst, hn456]; exact fa_mapped he hk01 (by norm_num)

@@ -224,7 +224,7 @@ theorem entry_at (ret : Nat) (ro : List Nat) (hpre : FPre rt S σ0 objs m0)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2)
   exact At2.entry2 (labs := []) (lw := []) hwf (fun _ hw => by cases hw)
     (fun _ _ _ hr i hi => (regions_ent hpre hold hS (entry_regions fsz objs ret ro m0) hr).2 i hi
-      |>.2) hpre.1
+      |>.2) hpre.1.df
 
 /-! ## The runtime across the cuts -/
 

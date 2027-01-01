@@ -676,7 +676,7 @@ theorem mal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
   have hrdi : (reg d1 .rdi).toNat = X.cb := by
     have e : reg d1 .rdi = BitVec.ofNat 64 T.cb := hm1.regs .rdi (.lit T.cb) rfl
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hT.cb64, hx.cbT]
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hT.cbPos, (by call_rule hdf1)⟩)
+  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hT.cbPos, .of (by rw [hrsp1, hy.frame.fb]; have := hy.frame.al; have := hy.frame.lo; omega) hdf1⟩)
     fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
@@ -1650,7 +1650,7 @@ theorem rsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hT 
   have hsr : stackRegion d1 S = (X.F - 8#64 - BitVec.ofNat 64 S, S + 8) := by
     unfold stackRegion; rw [hrsp1]
   have hpre : ReservePreFor 24 8 true rt S X.σ0 X.hc0 d1 := by
-    refine ⟨(by call_rule hdf1), hi1.rs.rtPre hy hrsp1, by rw [hrdi1]; exact hi1.vec, by rw [hrsi1]; exact hi1.c0cap,
+    refine ⟨.of (by rw [hrsp1, hy.frame.fb]; have := hy.frame.al; have := hy.frame.lo; omega) hdf1, hi1.rs.rtPre hy hrsp1, by rw [hrdi1]; exact hi1.vec, by rw [hrsi1]; exact hi1.c0cap,
       hi1.live, fun _ ↦ ⟨by
         have e : reg d1 .rcx = BitVec.ofNat 64 8 := hm1.regs .rcx (.lit 8) rfl
         rw [e]; rfl, by

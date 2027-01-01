@@ -236,6 +236,12 @@ theorem stackOk {m : MachineData} (h : rspOf m = x.B) {n : Nat} (hn : 216 + n �
   obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
   exact ⟨by rw [h]; omega, by rw [h]; omega, fun i hi ↦ hm _ (hx.low h hn (inRange_ofNat hi (by omega))).1⟩
 
+/-- The calling rule at a call from the frame's base. -/
+theorem rule {m : MachineData} (h : rspOf m = x.B) (hd : m.df = false) : CallRule m := by
+  obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
+  have h4 := hx.align
+  exact .of (by rw [h]; omega) hd
+
 theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : CallRule st.data)
     (hm : ∀ q, scratchRet x.m0 x.S q → (st.data.dmem.get? q).isSome) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨-, -, -, h3⟩ := hx.B_toNat

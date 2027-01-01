@@ -41,7 +41,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
     (hcopy : CopyGoal c kT kE) {σ : RtState} {F W : BitVec 64} {st : MachineState}
     (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf kT)
     (hrsp : rspOf st.data = F - 8#64) (hrdi : reg st.data .rdi = 12800#64)
-    (hrbx : reg st.data .rbx = W) (hpre : RtPre rt S' σ st.data) (hdf : st.data.df = false)
+    (hrbx : reg st.data .rbx = W) (hpre : RtPre rt S' σ st.data) (hdf : CallRule st.data)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hfrO : ∀ p, InRange (F - 8#64) 33896 p → ¬ σ.own p) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
@@ -60,7 +60,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
   have hWM : Mapped st.data.dmem W 38400 := fun i hi ↦
     (hW _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)).2.1
   have hF8 : F - 8#64 + 8#64 = F := BitVec.sub_add_cancel _ _
-  refine malloc_call hmal hpc hpre (by rw [hrdi]; decide) (by call_rule hdf)
+  refine malloc_call hmal hpc hpre (by rw [hrdi]; decide) hdf
     fun st1 σ1 hpc1 hrsp1 hsv1 hdf1 hf1 ha ↦ ?_
   have hpc1' : st1.pc = Host.addrOf kT := hpc1.trans hret
   have hrsp1' : rspOf st1.data = F := by rw [hrsp1, hrsp, hF8]

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.HashTable
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A table's header as a function's object
@@ -30,7 +32,7 @@ theorem fpre_of_table [Host] {K V : Type} [DecidableEq K] {size : Nat} {E : Data
     (h : TablePre size E hash ps extra rt S σ ctrl t mp m) :
     ProverX64V3Clmul.Shim.Callees.FPre rt S σ [(.rdi, 32)] m := by
   obtain ⟨hdf, hrt, htab, -, -, -, hdisj, hown, hgot, -⟩ := h
-  refine ⟨hdf, hrt, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩
+  refine ⟨(by call_rule hdf), hrt, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩
   obtain rfl : o = (reg m .rdi, 32) := List.mem_singleton.1 ho
   refine ⟨fun i hi ↦ ?_, hdisj.1 _ List.mem_cons_self,
     (List.pairwise_cons.1 hdisj.2).1 _ List.mem_cons_self, fun i hi hx ↦ ?_, hgot⟩

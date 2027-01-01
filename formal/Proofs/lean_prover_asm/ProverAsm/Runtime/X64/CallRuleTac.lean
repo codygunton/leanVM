@@ -95,6 +95,13 @@ private def decideMod (mods : Array (Expr × Expr)) (n d : Expr) : MetaM Expr :=
 /-- Definitional equality that says no where Lean runs out of steps. -/
 private def same (a b : Expr) : MetaM Bool := tryCatchRuntimeEx (isDefEq a b) fun _ ↦ return false
 
+/-- `t` and what its head unfolds to. -/
+private partial def heads (t : Expr) (fuel : Nat := 6) : MetaM (Array Expr) := do
+  if fuel = 0 then return #[t]
+  match ← unfoldDefinition? t with
+  | some t' => return #[t] ++ (← heads (← whnfCore t') (fuel - 1))
+  | none => return #[t]
+
 private def nat? : MetaM Expr := mkFreshExprMVar (mkConst ``Nat)
 
 /-- `call_rule hdf` proves `CallRule m` from `hdf : m.df = false`, the alignment at an entry and the equation of RSP at `m`, both found in the hypotheses. -/
@@ -120,24 +127,25 @@ elab "call_rule " e:term : tactic => withMainContext do
       unless ← isDefEq m0 m do throwError ""
       mkAppM ``CallRule.of #[ha, hd]) then return
   let r ← mkAppM ``rspOf #[m]
-  for (l, t, p) in s.rsp do
+  for (l, t0, p) in s.rsp do
     unless ← same l r do continue
-    for (m0, ha) in s.align do
-      let r0 ← mkAppM ``rspOf #[m0]
-      let ofNat (n : Expr) : Expr := mkApp2 (mkConst ``BitVec.ofNat) (mkNatLit 64) n
-      if ← try? (do
-        let n ← nat?; let d ← nat?
-        unless ← isDefEq t (← mkAppM ``HAdd.hAdd #[← mkAppM ``HSub.hSub #[r0, ofNat n], ofNat d]) do throwError ""
-        let n ← instantiateMVars n; let d ← instantiateMVars d
-        mkAppOptM ``CallRule.of_frame #[m, m0, n, d, ha, p, ← decideMod s.mods n d, hd]) then return
-      if ← try? (do
-        let n ← nat?
-        unless ← isDefEq t (← mkAppM ``HSub.hSub #[r0, ofNat n]) do throwError ""
-        let n ← instantiateMVars n
-        mkAppOptM ``CallRule.of_sub #[m, m0, n, ha, p, ← decideMod s.mods n (mkNatLit 0), hd]) then return
-      if ← try? (do
-        unless ← isDefEq t r0 do throwError ""
-        mkAppOptM ``CallRule.of_same #[m, m0, ha, p, hd]) then return
+    for t in ← heads t0 do
+      for (m0, ha) in s.align do
+        let r0 ← mkAppM ``rspOf #[m0]
+        let ofNat (n : Expr) : Expr := mkApp2 (mkConst ``BitVec.ofNat) (mkNatLit 64) n
+        if ← try? (do
+          let n ← nat?; let d ← nat?
+          unless ← isDefEq t (← mkAppM ``HAdd.hAdd #[← mkAppM ``HSub.hSub #[r0, ofNat n], ofNat d]) do throwError ""
+          let n ← instantiateMVars n; let d ← instantiateMVars d
+          mkAppOptM ``CallRule.of_frame #[m, m0, n, d, ha, p, ← decideMod s.mods n d, hd]) then return
+        if ← try? (do
+          let n ← nat?
+          unless ← isDefEq t (← mkAppM ``HSub.hSub #[r0, ofNat n]) do throwError ""
+          let n ← instantiateMVars n
+          mkAppOptM ``CallRule.of_sub #[m, m0, n, ha, p, ← decideMod s.mods n (mkNatLit 0), hd]) then return
+        if ← try? (do
+          unless ← isDefEq t r0 do throwError ""
+          mkAppOptM ``CallRule.of_same #[m, m0, ha, p, hd]) then return
   let eqs ← s.rsp.filterMapM fun (l, t, _) ↦ do if ← same l r then return some t else return none
   throwError "call_rule: no way from the facts found\nalignment at: {s.align.map (·.1)}\nRSP at the call: {eqs}"
 

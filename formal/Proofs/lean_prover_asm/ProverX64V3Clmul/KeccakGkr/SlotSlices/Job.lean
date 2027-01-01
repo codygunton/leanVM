@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Go
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' dispatch: the claims of the job, and what they share
@@ -163,7 +165,7 @@ theorem JobIn.ok (hj : JobIn k x tbs ids job J e) {c : Claim} (hc : ClaimOf x.T 
     stack := p4
     room := hj.room
     budget := hj.budget
-    df := p10
+    df := (by call_rule p10)
     rdi := p1.trans hj.data
     rsi := p2
     rdx := p3

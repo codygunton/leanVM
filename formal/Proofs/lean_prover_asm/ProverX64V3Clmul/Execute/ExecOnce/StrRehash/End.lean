@@ -1,9 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StrRehash.State
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverX64V3Clmul.Execute.ExecOnce.StrRehash.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The names' `reserve_rehash`: the end
@@ -287,7 +289,7 @@ theorem end_free (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R 
   rw [pre_blk he h0]
   have her : [tabBlk nb b, tabBlk (oldAt ctrl t) (t.mask + 1)].erase (tabBlk (oldAt ctrl t) (t.mask + 1)) = [tabBlk nb b] := by
     rw [List.erase_cons_tail (by simpa using hne), List.erase_cons_head]
-  refine goFree (S' := rt.budget) hf1 he.stack (Nat.le_refl _) hS rfl hpc1 (List.mem_cons_of_mem _ (List.mem_singleton_self _)) hdi
+  refine goFree (S' := rt.budget) hf1 he.stack (Nat.le_refl _) hS (by call_rule hf1.fm.df) rfl hpc1 (List.mem_cons_of_mem _ (List.mem_singleton_self _)) hdi
     fun st2 hpc2 hf2 _ hsame ↦ ?_
   rw [her] at hsame ⊢
   have hd2 : Hdr N m0 nb b u st2.data.dmem := hd.agree

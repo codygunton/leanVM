@@ -2,11 +2,13 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
 public import ProverX64V3Clmul.Runtime.ReservePcsSeg
+public import ProverAsm.Runtime.X64.CallRule
 import ProverX64V3Clmul.Ntt.Transpose.Facts
 import ProverX64V3Clmul.Trace.Common
 import ProverAsm.Runtime.BarFix
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, as one call
@@ -261,8 +263,21 @@ theorem Way.room (w : Way rt S σ m0 (Gd m0) (Bd h) σ1 d) (I : ReservePreFor li
         exact BarFix.self _)
 
 /-- Every byte is the plain machine's. -/
-theorem acc_all {x : Res} : Acc Conf.all x :=
-  ⟨fun _ _ => ⟨trivial, trivial⟩, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial⟩
+theorem acc_all {x : Res} (h : x.base.toNat % 16 = 8) : Acc Conf.all x :=
+  ⟨h, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial⟩
+
+/-- RSP is aligned at the calls. -/
+theorem res_al (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) : (resCall m0 h).base.toNat % 16 = 8 := by
+  have := I.1.align
+  show (rspOf m0 - 128#64).toNat % 16 = 8
+  rw [BitVec.toNat_sub]
+  simp only [BitVec.toNat_ofNat]
+  omega
+
+/-- The run keeps the C library's fixed bytes: what it writes is not the runtime's. -/
+theorem acc_fix (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hS : Sa + 128 ≤ S) : Acc (Conf.fix rt) (resCall m0 h) :=
+  ⟨res_al I, fun _ hi => ⟨trivial, fun _ hb => (stack_ok I (frame_stack I hS hi)).2.1 (hb _ _ I.2.1.2.1).1⟩,
+    fun _ hi => ⟨trivial, fun _ hb => (cell_ok I (inRange_self hi)).2.1 (hb _ _ I.2.1.2.1).1⟩, fun _ _ _ _ => trivial⟩
 
 /-! ## The call of `posix_memalign` -/
 
@@ -332,7 +347,7 @@ theorem memalign_call (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) 
       omega
   have hrdx : (reg s1.data .rdx).toNat = 64 * nc.toNat := A.rdx
   have run := hpm σ s1.data ⟨⟨w1.pre I hS hrsp, ⟨6, by decide, by rw [A.rsi]; rfl⟩, fun i hi => ?_, hon,
-    fun i hi => ?_, fun l hl i hi hx => ?_, by rw [hrdx]; omega⟩, A.mid.df⟩
+    fun i hi => ?_, fun l hl i hi hx => ?_, by rw [hrdx]; omega⟩, (by call_rule A.mid.df)⟩
   rotate_left
   · rw [out i hi]
     obtain ⟨k1, k2, -, k4, -⟩ := stack_ok I (frame_stack I hS (o := 16 + i) (by omega))
@@ -539,11 +554,11 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
       rw [NativeRustcX64.Sym.inRange_iff (by rw [FinishGrow.rsp_sub h0]; omega), FinishGrow.rsp_sub h0,
         toNat_add_ofNat _ _ (by rw [hbe]; omega), hbe]
       omega
-  have hcopy : Copy Conf.all (resCall m0 h) Sa q s2.data.dmem := by
+  have hcopy : Copy (Conf.fix rt) (resCall m0 h) Sa q s2.data.dmem := by
     refine ⟨by show Sa ≤ (rspOf m0 - 128#64).toNat; omega, fun i hi => ?_, a4,
       fun i hi => b1 i (show i < 64 * nc.toNat from Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left _ n2)),
       (by show q.toNat + 64 * h.cap.toNat ≤ _; omega), a1, a2, ?_, ?_, ?_, fun a ha => ?_, fun _ _ => trivial,
-      fun _ _ => trivial⟩
+      fun a ha b hb => absurd (hb _ _ w2.inv).1 ?_⟩
     · obtain ⟨k1, k2, -, k4, -⟩ := stack_ok I (high i (by omega))
       exact w2.some k1 k2 k4
     · show Apart q (64 * h.cap.toNat) h.ptr (64 * h.cap.toNat)
@@ -561,8 +576,13 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
         intro l hl i hi hx
         exact w2.got.2.1 _ hlq l hl i hi (by rw [BarFix.one hx]; exact inRange_self hj)
       · exact (stack_ok I (low (by omega) ha)).2.2.2.2
-  refine Eventually.bindR (ReservePcsSeg.regrow (C := Conf.all) (x := resCall m0 h) hkf hcpy.toCallR hpc
-    hsp hM hcap htmp hax b3 hcopy hR2 acc_all) fun s3 F => ?_
+    · rcases ha with ha | ha
+      · obtain ⟨j, hj, rfl⟩ := qi _ ha
+        exact w2.live.1 _ hlq j hj
+      · obtain ⟨k1, k2, -, k4, -⟩ := stack_ok I (low (by omega) ha)
+        exact w2.free k1 k2 k4
+  refine Eventually.bindR (Conf.fix_run (ReservePcsSeg.regrow (C := Conf.fix rt) (x := resCall m0 h) hkf hcpy.toCallR hpc
+    hsp hM hcap htmp hax b3 hcopy hR2 (acc_fix I hS)) (.of_inv w2.inv fun _ h => h.elim)) fun s3 ⟨F, _⟩ => ?_
   have hsame3 : SameOutside s2.data.dmem s3.data.dmem fun a =>
       InRange (rspOf m0 - 128#64 - BitVec.ofNat 64 Sa) (Sa + 8) a ∨ InRange q (64 * h.cap.toNat) a := F.same
   have w3 : Way rt S σ m0 (Gd m0) (Bd h) σ1 s3.data.dmem := w2.write hsame3 F.kept fun p hp => by
@@ -580,7 +600,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
   have run := hfree σ1 (64 * h.cap.toNat) s3.data ⟨⟨w3.pre I hS hr3, .inr ⟨by rw [hdi3]; exact hlo1,
     by rw [hdi3]; exact c1, by rw [hdi3]; exact c2, fun i hi hx => by
       rw [hdi3] at hx
-      exact (stack_ok I (low3 _ hx)).2.2.2.1 (hB _ (inRange_self hi))⟩⟩, F.mid.df⟩
+      exact (stack_ok I (low3 _ hx)).2.2.2.1 (hB _ (inRange_self hi))⟩⟩, (by call_rule F.mid.df)⟩
   rw [← show s3 = ⟨s3.data, Kraken.label! "free"⟩ by rw [← F.pc]] at run
   refine run.bind fun s4 ⟨hpc4, hsp4, ⟨σ2, hcase, hhk⟩, hdf4⟩ => ?_
   rw [hdi3] at hcase
@@ -603,7 +623,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
     have : (resCall m0 h).base.toNat = (rspOf m0).toNat - 128 := hb
     omega
   refine Eventually.monoR (ReservePcsSeg.finish_old (C := Conf.all) (x := resCall m0 h) hk hkf
-    (hpc4.trans F.ret) (by rw [hsp4, hr3]; rfl) hM4 (w4.room I hS) acc_all) fun s5 R =>
+    (hpc4.trans F.ret) (by rw [hsp4, hr3]; rfl) hM4 (w4.room I hS) (acc_all (res_al I))) fun s5 R =>
     post_of_done I hS w4 ?_ N.from_ N.align (fun i hi => ?_) n1 n2 n3 n4 R
   · rw [hl2, N.live, hblk, List.erase_cons_tail]
     · rfl
@@ -647,7 +667,7 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
   have hR := hw0.room I hS
   have e128 : rspOf m0 - 128#64 + 128#64 = rspOf m0 := BitVec.sub_add_cancel _ _
   have hs : Start (resCall m0 h) (reg m0 .rsi) (reg m0 .rdx) m0 := by
-    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, I.1, ?_,
+    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, I.1.df, ?_,
       ?_, ?_⟩
     · have := W8.of_wordAt I.2.2.1.1
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
@@ -660,7 +680,7 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
         rwa [← ProverAsm.Runtime.add_ofNat_add, show (BitVec.ofNat 64 128) = 128#64 from rfl, e128] at this)).1
   rw [show Kraken.label! pcsReserveSym = Host.addrOf (k + 0) from hk.label (by decide +kernel)]
   refine Eventually.bindR (ReservePcsSeg.to_memalign_or (C := Conf.all) (x := resCall m0 h)
-    (st := ⟨m0, Host.addrOf (k + 0)⟩) hk hkf rfl hs hsum (Nat.lt_trans hcap (by decide)) hR acc_all) fun s1 h1 => ?_
+    (st := ⟨m0, Host.addrOf (k + 0)⟩) hk hkf rfl hs hsum (Nat.lt_trans hcap (by decide)) hR (acc_all (res_al I))) fun s1 h1 => ?_
   rcases h1 with h1 | ⟨nc, n1, n2, n3, n4, h1⟩
   · exact .done _ (.inr h1.atStop)
   have mid : ∀ {v s2}, Mid (resCall m0 h) k nc 64#64 v s1.data → Got rt S σ h m0 (64 * nc.toNat) s1.data s2 →
@@ -672,11 +692,11 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
     obtain ⟨σ1, w2, hr⟩ := G.res
     rcases hr with hax | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.fail_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hax (w2.room I hS) acc_all) fun _ h => .inr h.atStop
+        hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr h.atStop
     have hq0 := (w2.live.2.2 (q, 64 * nc.toNat) (by rw [N.live]; exact List.mem_cons_self)).2.2.1
     have hblk : h.block lineBytes = [] := ite_eq_left hc
     refine Eventually.monoR (ReservePcsSeg.finish_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-      hsp (mid A.mid G) htmp hax hq0 (w2.room I hS) acc_all) fun s3 R =>
+      hsp (mid A.mid G) htmp hax hq0 (w2.room I hS) (acc_all (res_al I))) fun s3 R =>
       .inl (post_of_done I hS w2 (by rw [hblk]; exact N.live) N.from_ N.align (fun i hi => ?_) n1 n2 n3 n4 R)
     simp [NativeRustcX64.bytesOf, hc] at hi
   · -- a block to copy and to free
@@ -691,7 +711,7 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
       exact this
     rcases hr with hax | ⟨hax, q, htmp, N⟩
     · exact Eventually.monoR (ReservePcsSeg.fail_old (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hcap2 hax (w2.room I hS) acc_all) fun _ h => .inr h.atStop
+        hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr h.atStop
     exact (regrow_call hk hkf I hcpy hfree hS hpc hsp (mid A.mid G) hcap2 hc0 w2 G.old hax htmp N n1 n2 n3 n4).mono
       fun _ => .inl
 
