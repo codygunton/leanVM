@@ -78,6 +78,12 @@ def swParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaDB R s S' (addrOf spill16) 16),
     ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s S'), ("there", fun _ ↦ thereB R s)]
 
+omit [Kraken.Labels] in
+/-- `SwFits` of the shape, the claim, `first` and `count` at the entry. -/
+def swFitsB (s : Stop) : Bool :=
+  let sh := swShape s; let c := swClaim s; let count := (s.reg .r9).toNat
+  decide (4 ≤ sh.nLog ∧ sh.packVars ≤ c.point.length ∧ count ≤ nOf sh c ∧ 1600 ≤ c.weights.length ∧ 1600 * ((s.reg .r8).toNat + count) ≤ 64 * 2 ^ sh.slotLog)
+
 /-- For the ghosts and for a failure. -/
 def swText (R : Rec) (s : Stop) : String :=
   s!"S = {buildStack s - frameBytes}, Sc = {swSc}, sh = ({(s.reg .rsi).toNat}, {(s.reg .rdx).toNat}), first = {(s.reg .r8).toNat}, count = {(s.reg .r9).toNat}, {swLen s 0} scalars of the point, {swLen s 24} weights; {s.poolText R}"
@@ -127,6 +133,10 @@ theorem pairsApart_of {rs : List (BitVec 64 × Nat)} (h : pairsApartB rs = true)
   refine h.imp fun h ↦ ?_
   simp only [apartOrB, Bool.or_eq_true, beq_iff_eq] at h
   exact h.elim (fun h ↦ h.elim (fun h ↦ .inl (apart_of h)) fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
+
+omit [Kraken.Labels] in
+theorem swFits_of (h : swFitsB s = true) : SwFits (swShape s) (swClaim s) (s.reg .r8).toNat (s.reg .r9).toNat := by
+  unfold SwFits; simpa only [swFitsB, decide_eq_true_eq] using h
 
 /-- **The parts give `SwPre`**, for a runtime whose invariant holds. -/
 theorem swPre_of {rt : Runtime} (h : (swParts R s S).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) :

@@ -92,9 +92,9 @@ def rowD9_09 : Row where
     provePremise "c1:Entry.vt" "entry" "vt",
     provePremise "c1:Entry.vtS" "entry" "vtS",
     provePremise "c1:Entry.vtV" "entry" "vtV",
-    contract "c1:ScanH.MallocSpec",
-    contract "c1:ScanH.ReallocSpec",
-    contract "c1:ScanH.GrowOneSpecFor",
+    contract "c1:MallocSpec",
+    contract "c1:ReallocSpec",
+    contract "c1:GrowOneStopFor",
     at267Pc "c1:At2.pc" "entry" "cut267",
     at267Premise "c1:At2.fixed" "entry" "cut267" "fixed",
     at267Premise "c1:At2.wf" "entry" "cut267" "wf",
@@ -124,6 +124,7 @@ def rowD9_09 : Row where
         match placeOf ProverX64V3Clmul.KeccakGkr.OpenSlotWeights.code with
         | none => (.fails "not placed", "")
         | some k => (verdictOf (pcB s k) s!"pc {s.pc}", s!"k = {k}") },
+    atStop "b3" "c3:SwFits" swFitsB fun s ↦ s!"rsi {s.reg .rsi}, r8 {s.reg .r8}, r9 {s.reg .r9}",
     swPremise "c3:SwPre.rt" "b3" "rt",
     swPremise "c3:SwPre.df" "b3" "df",
     swPremise "c3:SwPre.rsp16" "b3" "rsp16",
