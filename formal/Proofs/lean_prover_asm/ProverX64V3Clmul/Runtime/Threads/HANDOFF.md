@@ -1408,5 +1408,36 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 - the invariant that ties the sequential `σ.live` (the caller's live blocks) to `Held` along the run (about 500);
 - for each site, its reads in `Mine` and its writes off `IdleW` from `SharedApart` / `WorkerMem` (20 to 50 lines
   each, 71 sites; generator-friendly).
-- The positive example (a fair run with `T = 2`, a late worker writing its record while thread 0 mallocs, writes and
-  frees; all of `Between`'s premises) on the library witness (`Start/Witness.lean`).
+- The positive example: done (below).
+
+**The positive example and what it changed** (worker `BetweenExample`, branch `prover-fv/worker/a/a-between2`):
+- `Threads/Example/`: the thread model's first concrete `Host` and fair `Run (arch …)` (`Host`, `Walks`, `Lib`, `Steps`,
+  `Run`, `BetweenRun`). Thread 0 runs `call malloc; movq $0, (%rax); call free`, worker 1 stores to its record; the
+  library is the contracts' witness (`Start/Witness.lean`, `malloc` at `0x10000`). Explicit states to a stuttering
+  tail, `run_fair`, each premise of `Between` at every moment, `runs0` (`RunsMine`, `Held` following malloc and free),
+  and `between_example` (`between_jobs` applied, no stop on the run). Reusable: `exec_nolib`, `exec_lib`,
+  `moves_instr`, `moves_lib`, `call_stepS`, `changed_store8`, `pop_single`, `no_step_stop`; the toy host places every
+  stop label at one address (`stops_pc`).
+- Finding: with the library's states taken only as owning no byte of thread 0's, a `free` of a held block had no
+  `StepMine` step (`free` asks its block live, and a state with no live block qualified). `StepMine` now takes the
+  library's states in `LibIn`: no byte of `Mine L H` nor of `IdleW L` its own, in order, and `LiveHeld B H` (the held
+  blocks live in `B`, `LibContracts`' live blocks). `Between.own` asks `LibIn` of every state of the stretch.
+- The keep window stops at the first stop (ThreadPool20's `326bddd194`): `Between.keep` takes no stop since `n`, and
+  `between_jobs` ends at the next opening or with a thread at a stop at some `j ≤ k` (`Pool.StopBefore r n (k + 1)`).
+- Obligations of `Between.own` (of the end theorem, from `LibModel`):
+  - `LiveHeld`: from `AllocCalls` (`malloc`/`calloc`/`realloc`/`posix_memalign` make `B g' p n` by `Handed`, `free`
+    needs and removes it), and no other thread frees thread 0's blocks (their `free`s name their own blocks);
+  - `NoOwn (IdleW L)`: the pool's leaked blocks (the `Pool`, the workers' array, each record) live in `B` (a
+    `LivePool L` fact of the same shape as `LiveHeld`), `OwnApart (ThreadsOwn L)` for the workers' stacks,
+    thread-locals and `errno`, and `L.statics` in the image (`AllocCalls`' image clause);
+  - `ok`: at the run's start, kept by every call (`LibCalls.ok_keep`).
+- The other clauses, by what the sequential side cannot know of the library's state:
+  - `pthread_setspecific`, `pthread_key_delete` (`Design/X64.lean`, `StartCallIn`, lines 496-497) ask `K g (keyOf m)`,
+    the key live: if thread 0 calls them between two dispatches, `LibIn` needs a `LiveKeys` clause (the keys its
+    sequential state names are live in `K`), proved as `LiveHeld` from `pthread_key_create`'s post;
+  - `realloc` (line 595) asks its block live: `LiveHeld` covers it;
+  - the memory functions (`MemCalls rt.loose`), `__tls_get_addr`, `__errno_location`, `malloc`, `calloc`,
+    `posix_memalign`, `__cxa_thread_atexit_impl`, `pthread_self`, `pthread_setname_np`, `pthread_key_create` ask of
+    the state only `ok` and that the caller's stack and footprint are not its own: `LibIn` covers them;
+  - the futex and `pthread_create` have no `StepMine` step at all (`Lift.StepAt`, `Lift.lean` lines 166-167: not at
+    `syscall`, no spawn): a stretch of thread 0 that makes either is outside `between_jobs`.

@@ -35,8 +35,19 @@ def code : List Directive :=
   [callTo "malloc", Pool.storeZero .rax 0, callTo "free", .label "stop0", .nops 1, Pool.storeZero .rbx 0,
     .label "stop1", .nops 1]
 
-/-- The program: each entry a label and one byte, then the code (from directive 36). -/
-def prog : List Directive := libNames.flatMap (fun l ↦ [.label l, .nops 1]) ++ code
+/-- The stop entries and the refused start's places (`AtStop`, `AbortStop`, `Spawn.StartRefused`), all at one
+address after the code, at which no thread of the examples stands. -/
+def stopLabels : List String :=
+  stopEntries ++ [Spawn.keyFailLabel, Spawn.stderrFmtLabel]
+
+/-- The program: each entry a label and one byte, then the code (from directive 36), then the stop labels (from
+directive 44) and one byte. -/
+def prog : List Directive :=
+  (libNames.flatMap (fun l ↦ [.label l, .nops 1]) ++ code) ++ (stopLabels.map .label ++ [.nops 1])
+
+theorem pre_length : (libNames.flatMap (fun l ↦ [.label l, .nops 1]) ++ code : List Directive).length = 44 := rfl
+
+theorem prog_length : prog.length = 89 := rfl
 
 /-- The layout: at `0x100000`, each instruction 4 bytes. -/
 instance layout : Kraken.Layout prog where
@@ -54,9 +65,9 @@ theorem sum_take_le {α : Type} (l : List α) (f : α → Nat) (j : Nat) :
     | zero => simp
     | succ j => simpa using ih j
 
-theorem total : (((layout.apply prog).program).map (·.size)).sum = 36 := by decide +kernel
+theorem total : (((layout.apply prog).program).map (·.size)).sum = 37 := by decide +kernel
 
-theorem sizeBefore_le (j : Nat) : (layout.apply prog).sizeBefore j ≤ 36 :=
+theorem sizeBefore_le (j : Nat) : (layout.apply prog).sizeBefore j ≤ 37 :=
   total ▸ sum_take_le _ _ j
 
 /-- **The toy host.** -/
@@ -214,13 +225,21 @@ theorem instr_at {k : Nat} {i : Instr} {sz : Nat} (h : Host.exe.program[k]? = so
   cases he
   have hk : k < 44 := by
     by_contra hk
-    rw [List.getElem?_eq_none (by simp [prog, code, libNames]; omega)] at hd
-    cases hd
+    unfold prog at hd
+    rw [List.getElem?_append_right (by rw [pre_length]; omega)] at hd
+    rcases List.mem_append.1 (List.mem_of_getElem? hd) with h | h
+    · obtain ⟨l, -, h⟩ := List.mem_map.1 h
+      cases h
+    · simp only [List.mem_singleton] at h; cases h
   have : ∀ k < 44, ∀ d, prog[k]? = some d → ∀ i, d = .instr i →
       (k = 36 ∧ d = callTo "malloc") ∨ (k = 37 ∧ d = Pool.storeZero .rax 0) ∨ (k = 38 ∧ d = callTo "free") ∨
         (k = 41 ∧ d = Pool.storeZero .rbx 0) := by
-    intro k hk
-    interval_cases k <;> simp [prog, code, libNames, callTo, Pool.storeZero]
+    intro k hk d hd' i hi
+    subst hi
+    unfold prog at hd'
+    rw [List.getElem?_append_left (by rw [pre_length]; exact hk)] at hd'
+    revert hd'
+    interval_cases k <;> simp [code, libNames, callTo, Pool.storeZero] <;> exact fun h ↦ h.symm
   exact this k hk _ hd i rfl
 
 theorem not_flushAt (st : MachineState) : ¬ FlushAt Host.exe st := by
@@ -245,22 +264,54 @@ theorem sfAt_false (pc : Int64) : sfAt pc = false := by
 
 /-! ## The image -/
 
-theorem image_bounds : ∀ k < 44, 0x100000 ≤ (Host.addrOf k).toBitVec.toNat ∧
-    (Host.addrOf k).toBitVec.toNat + layout.size k ≤ 0x100024 := by decide +kernel
+theorem image_bounds : ∀ k < 89, 0x100000 ≤ (Host.addrOf k).toBitVec.toNat ∧
+    (Host.addrOf k).toBitVec.toNat + layout.size k ≤ 0x100025 := by decide +kernel
 
-/-- **The program's image lies in `[0x100000, 0x100024)`.** -/
-theorem image_lt {q : BitVec 64} (h : HostImage q) : 0x100000 ≤ q.toNat ∧ q.toNat < 0x100024 := by
+/-- **The program's image lies in `[0x100000, 0x100025)`.** -/
+theorem image_lt {q : BitVec 64} (h : HostImage q) : 0x100000 ≤ q.toNat ∧ q.toNat < 0x100025 := by
   obtain ⟨k, x, hk, hq⟩ := h
   rw [exe_prog] at hk
   obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.1 hk
-  have hk' : k < 44 := by
+  have hk' : k < 89 := by
     by_contra hk'
-    rw [List.getElem?_eq_none (by simp [prog, code, libNames]; omega)] at hd
+    rw [List.getElem?_eq_none (by rw [prog_length]; omega)] at hd
     cases hd
   obtain ⟨h1, h2⟩ := image_bounds k hk'
   unfold InRange at hq
   change (q - (Host.addrOf k).toBitVec).toNat < layout.size k at hq
   generalize (Host.addrOf k).toBitVec = a at h1 h2 hq
   constructor <;> bv_omega
+
+/-! ## The stop places -/
+
+theorem stop_idx : ∀ l ∈ stopLabels,
+    (prog.findIdx? (· = .label l)).any (fun k ↦ decide (44 ≤ k ∧ k < 88)) = true := by decide +kernel
+
+theorem stop_addr : ∀ k < 44, Host.addrOf (44 + k) = A 0x100024 := by decide +kernel
+
+/-- **Every stop label is at `0x100024`.** -/
+theorem label_stop {l : String} (h : l ∈ stopLabels) : Kraken.label! l = A 0x100024 := by
+  have hi := stop_idx l h
+  cases hk : prog.findIdx? (· = .label l) with
+  | none => rw [hk] at hi; cases hi
+  | some k =>
+    rw [hk] at hi
+    have hb : 44 ≤ k ∧ k < 88 := by simpa using hi
+    rw [label_eq_addrOf hk, show k = 44 + (k - 44) by omega]
+    exact stop_addr _ (by omega)
+
+theorem abort_sub : ∀ l ∈ abortEntries, l ∈ stopLabels := by decide +kernel
+theorem rawVec_mem : rawVecHandleErrorLabel ∈ stopLabels := by decide +kernel
+theorem keyFail_mem : Spawn.keyFailLabel ∈ stopLabels := by decide +kernel
+theorem stderr_mem : Spawn.stderrFmtLabel ∈ stopLabels := by decide +kernel
+
+/-- **A thread at a stop of `DrainEnds` stands at `0x100024`.** -/
+theorem stops_pc {st : MachineState} (h : Stops st) : st.pc = A 0x100024 := by
+  rcases h with (((⟨l, hl, e⟩ | ⟨e, -⟩) | (e | ⟨e, -⟩)) | ⟨⟨l, hl, e⟩, -⟩)
+  · exact e.trans (label_stop (abort_sub l hl))
+  · exact e.trans (label_stop rawVec_mem)
+  · exact e.trans (label_stop keyFail_mem)
+  · exact e.trans (label_stop stderr_mem)
+  · exact e.trans (label_stop (List.mem_append_left _ hl))
 
 end ProverAsm.Threads.Example

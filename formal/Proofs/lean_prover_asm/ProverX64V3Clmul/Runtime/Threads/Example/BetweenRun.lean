@@ -5,12 +5,14 @@ import ProverX64V3Clmul.Runtime.Threads.Example.Run
 
 The run of `Run.lean`, its dispatch taken as ended at the moment `0` with thread 0 holding no block: each premise of
 `Between` holds at every moment, thread 0's stretch is `runs0`, and `between_jobs` applies (`between_example`).
-This is the check that the premises are not vacuous together: on a run in which a worker writes its record while
+`between_jobs` ends at the next opening or at a stop; the run has no stop (`nostop_run`), so its conclusion is the
+first. This is the check that the premises are not vacuous together: on a run in which a worker writes its record while
 thread 0 allocates, writes into and frees a block, with the library that meets the allocator's contract.
 
 - `held_run`: the blocks thread 0 holds along the run: the block from moment 2 to moment 8, none before or after;
 - `keep_run`: the worker keeps off thread 0's bytes (`KeepMine`), whatever blocks thread 0 holds;
 - `closed_run`: the pool never opens; `own_run`: the library is in `LibIn` for the held blocks at every moment;
+- `nostop_run`: no thread stands at a stop of `DrainEnds` at any moment (so `between_jobs`' stop case does not arise);
 - `between_run`: `Between`; `between_example`: `between_jobs` on this run.
 -/
 
@@ -237,7 +239,63 @@ theorem own_run (k : Nat) : LibIn C blk L (Held exLib C Sp run [] 0 (k - 0)) (ru
 
 /-- **`Between` holds on the run**, the dispatch taken as ended at `0` with no block held. -/
 theorem between_run : Between exLib C Sp blk run L [] 0 :=
-  ⟨run_fair, bufs_run, fun k _ _ ↦ keep_run k, fun k _ _ ↦ closed_run k, fun k _ ↦ own_run k⟩
+  ⟨run_fair, bufs_run, fun k _ _ _ ↦ keep_run k, fun k _ _ ↦ closed_run k, fun k _ ↦ own_run k⟩
+
+/-! ## No thread stands at a stop -/
+
+theorem thr_run1 : ∀ k, (k ≤ 4 ∧ (run.s k).thr 1 = some tw) ∨ (5 ≤ k ∧ (run.s k).thr 1 = some { tw with st := lW })
+  | 0 => .inl ⟨by omega, rfl⟩
+  | 1 => .inl ⟨by omega, by simp [run_s, sts, S1, S0, Sys.set]⟩
+  | 2 => .inl ⟨by omega, by simp [run_s, sts, S2, S1, S0, Sys.set]⟩
+  | 3 => .inl ⟨by omega, by rw [run_s, sts, S3_eq]; simp [S2, S1, S0, Sys.set]⟩
+  | 4 => .inl ⟨by omega, thr4_1⟩
+  | 5 => .inr ⟨le_rfl, by simp [run_s, sts, S5, Sys.set]⟩
+  | 6 => .inr ⟨by omega, by rw [run_s, sts, S6_eq]; simp [S5, Sys.set]⟩
+  | 7 => .inr ⟨by omega, by rw [run_s, sts, S7_eq, S6_eq]; simp [S5, Sys.set]⟩
+  | 8 => .inr ⟨by omega, by
+      show (S7.set 0 _ _ _ _).thr 1 = _
+      simp only [Sys.set]; rw [ifn (by decide), S7_eq, S6_eq]; simp [S5, Sys.set]⟩
+  | 9 => .inr ⟨by omega, by
+      show (S8.set 0 _ _ _ _).thr 1 = _
+      simp only [Sys.set]; rw [ifn (by decide)]
+      show (S7.set 0 _ _ _ _).thr 1 = _
+      simp only [Sys.set]; rw [ifn (by decide), S7_eq, S6_eq]; simp [S5, Sys.set]⟩
+  | n + 10 => .inr ⟨by omega, by rw [run_s, sts_ge, thr10]; rfl⟩
+
+theorem thr_run_none (k j : Nat) (h0 : j ≠ 0) (h1 : j ≠ 1) : (run.s k).thr j = none := by
+  match k with
+  | 0 => simp [run_s, sts, S0, h0, h1]
+  | 1 => simp [run_s, sts, S1, S0, Sys.set, h0, h1]
+  | 2 => simp [run_s, sts, S2, S1, S0, Sys.set, h0, h1]
+  | 3 => rw [run_s, sts, S3_eq]; simp [S2, S1, S0, Sys.set, h0, h1]
+  | 4 => simp [run_s, sts, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | 5 => simp [run_s, sts, S5, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | 6 => rw [run_s, sts, S6_eq]; simp [S5, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | 7 => rw [run_s, sts, S7_eq, S6_eq]; simp [S5, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | 8 => simp [run_s, sts, S8, S7_eq, S6_eq, S5, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | 9 => simp [run_s, sts, S9, S8, S7_eq, S6_eq, S5, S4, S3_eq, S2, S1, S0, Sys.set, h0, h1]
+  | n + 10 => rw [run_s, sts_ge, thr10]; simp [h0, h1]
+
+/-- **No thread stands at a stop at any moment of the run.** -/
+theorem nostop_run (k : Nat) : NoStop Stops (run.s k) := by
+  intro i t ht hs
+  have hp := stops_pc hs
+  by_cases h0 : i = 0
+  · subst h0
+    rcases thr_run0 k with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ <;> rw [h] at ht <;> cases ht
+    · exact A_false ((a36.symm.trans hp))
+    · exact A_false ((l_malloc.symm.trans hp))
+    · exact A_false ((a37.symm.trans (pc_l2.symm.trans hp)))
+    · exact A_false ((a38.symm.trans hp))
+    · exact A_false ((l_free.symm.trans hp))
+    · exact A_false ((pc_l5.symm.trans hp))
+  · by_cases h1 : i = 1
+    · subst h1
+      rcases thr_run1 k with ⟨-, h⟩ | ⟨-, h⟩ <;> rw [h] at ht <;> cases ht
+      · exact A_false ((a41.symm.trans hp))
+      · exact A_false ((pc_lW.symm.trans hp))
+    · rw [thr_run_none k i h0 h1] at ht
+      cases ht
 
 /-- **`between_jobs` on the concrete run**: thread 0 reaches the end of its stretch (`Q0`: after `free`, or at a
 `malloc` whose block the code could not use) before any opening, having written no idle byte, holding the blocks the
@@ -245,9 +303,11 @@ run says, its real view agreeing with the sequential end on its bytes. -/
 theorem between_example : ∃ k, (∀ j, j ≤ k → ¬ Opens L (run.s j)) ∧ Quiet run 0 (IdleW L) 0 k ∧
     ∃ t' s', (run.s k).thr 0 = some t' ∧ t'.tb = tb0 ∧ t'.mode = .run ∧ Q0 s' (Held exLib C Sp run [] 0 k) ∧
       At (Keeps (Mine L (Held exLib C Sp run [] 0 k))) t' ((run.s k).view M 0) s' := by
-  obtain ⟨k, -, hno, hq, t', s', ht, htb, hr, hQ, hat⟩ :=
+  obtain ⟨k, -, hno, hq, rest⟩ :=
     between_jobs lib_syscall (fun _ _ _ _ _ _ h ↦ h.elim) between_run (t := t0) rfl rfl (s := s0)
       ⟨rfl, fun _ _ ↦ rfl⟩ runs0
+  rcases rest with ⟨j, -, -, hj⟩ | ⟨t', s', ht, htb, hr, hQ, hat⟩
+  · exact absurd (nostop_run j) hj
   rw [Nat.sub_zero] at hQ hat
   exact ⟨k, fun j hj ↦ hno j (Nat.zero_le _) hj, hq, t', s', ht, htb, hr, hQ, hat⟩
 
