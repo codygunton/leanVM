@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Rows.DedupWalks
+public import ProverAsm.Commit.X64.Rows.DedupCuts
 public import ProverAsm.Commit.X64.Rows.SubsRun
 public import ProverAsm.Commit.X64.Rows.PartsRun
 public import ProverAsm.Model.Ntt.Drivers.Rebuild
@@ -111,13 +111,13 @@ theorem Kept.push (h : Kept T w a cnt F) (ha : a < cnt) (hne : T a ≠ F (w - 1)
     exact h.rest j (by omega)
 
 /-- In the scan every number is kept, in its place. -/
-theorem Kept.scan {i : Nat} (h : Kept T i i cnt T) (hi : i < cnt) (hne : T i ≠ T (i - 1)) : Kept T (i + 1) (i + 1) cnt T := by
+theorem Kept.scan {i : Nat} (h : Kept T i i cnt F) (hi : i < cnt) (hne : T i ≠ F (i - 1)) : Kept T (i + 1) (i + 1) cnt F := by
   have h1 := h.push hi hne
-  have he : setAt T i (T i) = T := by
+  have he : setAt F i (T i) = F := by
     funext j
     unfold setAt
     split
-    · rename_i h; rw [h]
+    · rename_i h'; rw [h', h.rest i (Nat.le_refl i)]
     · rfl
   rwa [he] at h1
 
