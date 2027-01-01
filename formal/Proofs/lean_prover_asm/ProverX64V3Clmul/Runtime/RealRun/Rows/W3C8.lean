@@ -69,15 +69,24 @@ def tableRo : Areas := fun h _ ↦ letI : Host := h
   tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata ++
     vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
+/-- The number of columns of each of the six `TableInput`s at RSI, as the memory holds it. -/
+def tableColCounts (s : Stop) : List (BitVec 64 × Nat) :=
+  (List.range 6).map fun i ↦ let a := s.reg .rsi + BitVec.ofNat 64 (tableInputBytes * i + 80); (a, wordVal s a 8)
+
+/-- `TablePre`'s clause on the tables' columns: each table has one, and fewer than `2 ^ 52`. -/
+def tableColsPremise : Premise :=
+  atHost "entry" "TablePre.forall#3" (fun _ s ↦ (tableColCounts s).all fun c ↦ mappedAtB s c.1 8 && decide (0 < c.2 ∧ c.2 < 2 ^ 52))
+    fun _ s ↦ s!"the tables' columns: {(tableColCounts s).map (·.2)}"
+
 /-- **The clauses of `TablePre` that keep the pool, the statics and the read-only data off the call's writes**, at
-`table_sumcheck::prove`'s entry, `S = 2048` (as `RtPre`'s check), on the ghost `tableGhost s`. -/
+`table_sumcheck::prove`'s entry, `S = 2048` (as `RtPre`'s check), on the ghost `tableGhost s`; and the columns' count. -/
 def tableShared : List Premise :=
-  [rodataPremise "TablePre.RodataSafe" "entry" (fun h _ ↦ letI : Host := h
+  [tableColsPremise, rodataPremise "TablePre.RodataSafe" "entry" (fun h _ ↦ letI : Host := h
       tableRegions tableRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
         vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))),
     regionsRoPremise "TablePre.RegionsRo" "entry" 2048 tableRw tableRo,
     scratchPremise "TablePre.ScratchPre" "entry" (fun h s ↦ tableRw h s ++ tableRo h s),
-    scratchStackPremise "TablePre.forall#3" "entry" 2048,
+    scratchStackPremise "TablePre.forall#4" "entry" 2048,
     sharedPremise "TablePre.SharedApart" "entry" 2048 (fun h s ↦ tableRw h s ++ tableRo h s) tableRo,
     onIndex "TablePre.TlsIndexAt" "entry" inTaskTlsIndexLabel fun h s ↦ letI : Host := h
       tlsIndexAtB s (addrOf inTaskTlsIndexLabel),
