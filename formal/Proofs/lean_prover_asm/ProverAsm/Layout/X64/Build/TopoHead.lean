@@ -9,7 +9,7 @@ The build's part before `TOPOLOGY`'s test reads neither its counts nor its `Once
 has them or not (`BuildPreCore`, `PoolCore`).
 
 - `front_cT`: from the start (118) to `__tls_get_addr`'s return (209, `cT`), or a stop of `Stp`, for `BuildPreCore`;
-- `cT_stepU`: with `TOPOLOGY`'s `Once` word `3` at the start (not set), `IN_TASK` set, to `TOPOLOGY`'s test (215) at `cU`:
+- `cT_stepU`: with `TOPOLOGY`'s `Once` word `3` at the start (not set), `IN_TASK` set, to `TOPOLOGY`'s test (215) at `cTopoU`:
   `cD`'s facts but `TOPOLOGY`'s counts, with its `Once` word `3`.
 -/
 
@@ -31,10 +31,10 @@ def wStaticsU : List Write :=
     ⟨rLcpi0, 8, 8, .lit 0x9982afb4f5eec3d8⟩]
 
 /-- **`TOPOLOGY`'s test (215) with `TOPOLOGY` not set**: `cD`'s facts but `TOPOLOGY`'s counts, its `Once` word `3`. -/
-def cU : Cut2 := { cDb with words := cDb.words ++ wStaticsU }
+def cTopoU : Cut2 := { cDb with words := cDb.words ++ wStaticsU }
 
-/-- **The facts at `cU`**: `PT`'s, `.LCPI325_0`'s base (87) its label. -/
-def PU [Host] (rt : Runtime) (S : Nat) (σs : RtState) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
+/-- **The facts at `cTopoU`**: `PT`'s, `.LCPI325_0`'s base (87) its label. -/
+def PTopoU [Host] (rt : Runtime) (S : Nat) (σs : RtState) (k : Nat) (tb it : BitVec 64) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT rt S σs k tb it m0 g d ∧ g 87 = addrOf ".LCPI325_0"
 
@@ -63,13 +63,13 @@ theorem front_cT {G : Stage} [StopOkC G Stp a]
   · exact (cZ_stepCore hp h hSr htls hplt hA).mono fun e ⟨g, hA⟩ ↦ .inl ⟨g, hA⟩
   · exact .done _ (.inr hs)
 
-/-- **`IN_TASK` set, to `TOPOLOGY`'s test (215) with `TOPOLOGY` not set**: its `Once` word `3` (`cU`). -/
+/-- **`IN_TASK` set, to `TOPOLOGY`'s test (215) with `TOPOLOGY` not set**: its `Once` word `3` (`cTopoU`). -/
 theorem cT_stepU (hp : Placed code k) (h : BuildPreCore cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hU : WordAt m0.dmem (addrOf topologyLabel + 16#64) 4 3)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cU (PU rt S σs k tb
+      ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cTopoU (PTopoU rt S σs k tb
           (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   have hnp : WordAt m0.dmem (addrOf globalPanicCountLabel) 8 0 := h.2.2.2.2.1.noPanic
   have hA' := hA
@@ -201,7 +201,7 @@ theorem cT_stepU (hp : Placed code k) (h : BuildPreCore cold rt S σs T pool wp 
       exact e
   have hbd : ∀ q ∈ cDb.bounds, (q.1.eval (cDb.envAt k g'' st1.data)).toNat < q.2 :=
     boundsD_atCore h hA (B := cDb) rfl rfl rfl (hlo 17 (by decide)) h87 _
-  have hP : PU rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0 g'' st1.data := by
+  have hP : PTopoU rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0 g'' st1.data := by
     refine ⟨⟨⟨⟨hm.df.trans hB.1, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ, hrb1, ?_⟩, ?_⟩, h87⟩
     · rw [hg2 18 (by decide)]; exact hB.2.1
     · rw [hg2 19 (by decide)]; exact hB.2.2.1
@@ -214,7 +214,7 @@ theorem cT_stepU (hp : Placed code k) (h : BuildPreCore cold rt S σs T pool wp 
       · exact .inr (freshK_step hf hf.1 fun i hi => hm.kept_ro hA'.wf _ (hf.2.2.1 i hi))
     · rw [hg2 23 (by decide)]; exact h23
   have hB1 := At2.next (B := cDb) (σ := σTD) (p := rLcpi0) (lim := limT) (H' := fun _ _ => False)
-    (P' := PU rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) hA' hm hpc hok hfresh hal hbd
+    (P' := PTopoU rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) hA' hm hpc hok hfresh hal hbd
     (fun x hx => .inl (hx.elim (fun hx => covered_all (fun _ _ => rfl) wT_d_ok.2 hx) False.elim)) hP
   -- the statics' words, kept since the start
   have hbase : ∀ r < 19, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
