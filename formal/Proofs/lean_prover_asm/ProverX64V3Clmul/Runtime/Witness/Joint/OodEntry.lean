@@ -39,6 +39,18 @@ theorem addRoot_joint : AddRootSpec (wrt 64) 144 := by
   obtain ⟨_, _, _, _, _, _, _, _, _, h⟩ := mle_premises
   exact ProverAsm.Transcript.X64Tier.AddRoot.add_root_spec_placed ha hx hg hh h.malloc h.realloc (by decide)
 
+/-- `add_root`'s contract on the host, whose stop for a short proof is a failed allocation. -/
+theorem addRootStop_joint : ∀ σ sponge proof openings h root, SpecOrAllocIf (proof.length < 2 ^ 61)
+    (Kraken.label! ProverAsm.Statement.TranscriptTier.addRootSym)
+    (ProverAsm.Statement.TranscriptTier.AddRootPre (wrt 64) 144 σ sponge proof openings h root)
+    (ProverAsm.Statement.TranscriptTier.AddRootPost (wrt 64) 144 σ sponge proof openings h root) := by
+  obtain ⟨_, ha⟩ := placedS_Transcript_ProverStateAddRoot
+  obtain ⟨_, hx⟩ := placedS_Transcript_FiatShamirStateDuplex
+  obtain ⟨_, hg⟩ := placedS_Runtime_ReserveFiatShamir
+  obtain ⟨_, hh⟩ := placedS_Runtime_FinishGrowFiatShamir
+  obtain ⟨_, _, _, _, _, _, _, _, _, h⟩ := mle_premises
+  exact ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_placed ha hx hg hh h.malloc h.realloc (by decide)
+
 /-- **The premises on the two states.** -/
 structure EntryPremises (S : Nat) (m0 m1 : MachineData) : Prop where
   pre : CommitPre (wrt 64) S sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ proveCommitLoc (Commit.zs 1024) m0
@@ -66,7 +78,7 @@ theorem c107_entry_joint : ∃ (k : Nat) (m0 m1 : MachineData), Placed ProverX64
 theorem c107_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat) (m0 m1 : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv ∧
     Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx ∧ Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg ∧
-    Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh ∧ AddRootSpec (wrt 64) 144 ∧ EntryPremises 65536 m0 m1 ∧
+    Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh ∧ EntryPremises 65536 m0 m1 ∧
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre (wrt 64) 65536 σ' 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW { scJ with lines := lines } proveOodLoc
         (ProverAsm.Statement.TranscriptTier.rootObserved spongeZ (commitRoot m0 (Commit.zs 1024)))
@@ -74,7 +86,10 @@ theorem c107_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat) (m0 m1
       OodPost (wrt 64) 65536 σ' 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW { scJ with lines := lines } proveOodLoc
         (ProverAsm.Statement.TranscriptTier.rootObserved spongeZ (commitRoot m0 (Commit.zs 1024)))
         ([] ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 (Commit.zs 1024))) buf cap (Commit.zs 1024) m s.data) ∨
-      AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
+      StopIf (ProverAsm.Commit.X64.Ood.rootStage (failStage (ProverX64V3Clmul.Mle.EvalPar.evalParCalls km ke kp kf)))
+        (([] : List UInt8).length + 32 < 2 ^ 61 ∧ FewThreads 2 ∧
+          ProverAsm.Contract.Commit.MleEvalPar.ParFits (Commit.zs 1024).length (proveCommitLoc.logN m0))
+        ⟨m1, Host.addrOf (k + 3673)⟩ s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
   obtain ⟨kv, hv⟩ := placedS_Transcript_ProverStateSampleVec
@@ -82,10 +97,10 @@ theorem c107_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat) (m0 m1
   obtain ⟨kg, hg⟩ := placedS_Runtime_ReserveFiatShamir
   obtain ⟨kh, hh⟩ := placedS_Runtime_FinishGrowFiatShamir
   obtain ⟨m0, m1, P⟩ := entry_premises
-  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, k, kv, kx, kg, kh, m0, m1, h, hk, hv, hx, hg, hh, addRoot_joint, P,
+  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, k, kv, kx, kg, kh, m0, m1, h, hk, hv, hx, hg, hh, P,
     entry_ood (Sr := 65528) hk hv hx hg hh h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc h.realloc
       h.memalign h.free h.tls h.plt h.drain (by rw [(ProverX64V3Clmul.Mle.EvalPar.closed_budget 64).2.2.2.2.2.2.2]; decide) (by decide) (by decide)
-      WarmProve.tb_eq.symm rfl addRoot_joint (by decide) P.pre P.entry P.post P.df⟩
+      WarmProve.tb_eq.symm rfl (fun σ => addRootStop_joint σ _ _ _ _ _) (by decide) P.pre P.entry P.post P.df⟩
 
 #guard_axioms c107_entry_joint
 #guard_axioms c107_joint

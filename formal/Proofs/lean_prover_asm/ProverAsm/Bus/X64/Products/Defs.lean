@@ -11,6 +11,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.Elf.X64.Spec.Got
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.JobSpecTo
 
 /-!
 # The contracts of `prove_products_with`'s callees
@@ -130,6 +131,11 @@ def TaskPre [Kraken.Labels] (S : Nat) (inputs : BitVec 64 → Prop) (P : DataMem
     outs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
     ∀ p, inputs p → ¬ scratchRet m S p ∧ ¬ InRegions outs p
 
+/-- `memcpy` and `memset` may be called in the closure (`DataRule`): RSP `8` modulo `16`, the direction flag clear, the
+fixed bytes of the library's data in place, none of them in the closure's stack or `outs`. -/
+def TaskData [Kraken.Labels] (rt : Runtime) (S : Nat) (outs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  DataRule rt (fun p ↦ scratchRet m S p ∨ InRegions outs p) m
+
 /-- A closure's return: the direction flag clear, the callee-saved registers and mapped memory kept,
 memory changed only in `outs` and the stack, `Q` of the memory after. -/
 def TaskPost (S : Nat) (outs : List (BitVec 64 × Nat)) (Q : DataMem → Prop) (m m' : MachineData) :
@@ -177,6 +183,11 @@ def SplitEq8At (inp : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (eq : Sp
     NoWrap p (192 * (eq.lo.size / 8)) ∧ p.toNat % 32 = 0 ∧ Within inp p (192 * (eq.lo.size / 8)) ∧
     ∀ i < eq.lo.size / 8, X8At d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
+/-- The `SplitEq` has a factor of each table for every pair below `n`: the scalar closures read `lo[p % 2^loBits]` and
+`hi[p / 2^loBits]`, else `panic_bounds_check`. `SplitEq::new` has `2^loBits` entries in `lo`. -/
+def EqCovers (eq : SplitEq) (n : Nat) : Prop :=
+  ∀ p < n, p % 2 ^ eq.loBits < eq.lo.size ∧ p / 2 ^ eq.loBits < eq.hi.size
+
 /-! ## `round_message_scalar`'s window -/
 
 /-- The window's message: the identity's runs skipped, `eq`'s sum of the pairs' quartic summands
@@ -202,17 +213,17 @@ def RmsEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (R fullP
 identity's runs sorted (`runs` finds the first by `partition_point`); `eq`'s low bits below `64`
 (`SplitEq::sum` shifts by `loBits & 63`, `shlx`/`shrx`, the model by `loBits`); the full pairs
 within the rows (`SplitEq::sum`'s block end `((p >> loBits) + 1) << loBits` is a 64-bit word, which
-wraps to a loop without end at a pair of `2 ^ 63`). -/
+wraps to a loop without end at a pair of `2 ^ 63`); a factor of `eq` for each pair (`EqCovers`). -/
 def RmsPre [Kraken.Labels] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
     (values : Array E) (index : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ RmsEnvAt inputs d (reg m .rsi) R fullPairs identity eq values)
       [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = index ∧ 0 < R ∧ R ≤ 2 ^ 10 ∧ index * R ≤ fullPairs ∧ 24 * values.size < 2 ^ 63 ∧
-    Sorted identity ∧ eq.loBits < 64 ∧ 8 * fullPairs ≤ values.size
+    Sorted identity ∧ eq.loBits < 64 ∧ 8 * fullPairs ≤ values.size ∧ EqCovers eq fullPairs
 
-/-- **`round_message_scalar`'s window's contract**: its message at RDI. -/
+/-- **`round_message_scalar`'s window's contract**: its message at RDI. No panic. -/
 def RmsSpec [Host] (S : Nat) : Prop :=
-  ∀ R fullPairs identity eq values index inputs, SpecOrStop (Kraken.label! rmsLabel)
+  ∀ R fullPairs identity eq values index inputs, Spec (Kraken.label! rmsLabel)
     (RmsPre S R fullPairs identity eq values index inputs)
     (fun m m' ↦ TaskPost S [(reg m .rdi, 96)]
       (fun d ↦ MsgAt d (reg m .rdi) (rmsWindow R fullPairs identity eq values index)) m m')
@@ -242,20 +253,25 @@ def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pa
 
 /-- The task's entry state: the task `index` in RDX, its first pair below the pairs; both runs
 sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed blocks as
-`rest & 56`); `eq`'s low bits below `64` (`SplitEq::sum` shifts by `loBits & 63`); the pairs at
-most the scalars (`SplitEq::sum`'s 64-bit block end wraps at a pair of `2 ^ 63`). -/
-def FamsPre [Kraken.Labels] (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
+`rest & 56`); `eq`'s low bits below `64` (`SplitEq::sum` shifts by `loBits & 63`); the pairs half the
+rows and the rows half the scalars' rows of four, each rounded up (else the code takes a slice past
+its end); a factor of `eq` for each pair
+(`EqCovers`); `memcpy` may be called (`TaskData`). -/
+def FamsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FamsEnvAt inputs d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
       [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m ∧
     (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63 ∧ Sorted identity ∧
-    Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs ≤ values.size
+    Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs = (rows + 1) / 2 ∧
+    rows = (values.size / 4 + 1) / 2 ∧ EqCovers eq pairs ∧
+    TaskData rt S [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m
 
-/-- **`fold_and_message_scalar`'s task's contract**: its rows at the output, its message at RDI. -/
-def FamsSpec [Host] (S : Nat) : Prop :=
-  ∀ pairs rows identity values r identityPairs eq dst index inputs, SpecOrStop (Kraken.label! famsLabel)
-    (FamsPre S pairs rows identity values r identityPairs eq dst index inputs)
+/-- **`fold_and_message_scalar`'s task's contract**: its rows at the output, its message at RDI.
+No panic. -/
+def FamsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ pairs rows identity values r identityPairs eq dst index inputs, Spec (Kraken.label! famsLabel)
+    (FamsPre rt S pairs rows identity values r identityPairs eq dst index inputs)
     (fun m m' ↦
       let res := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs index
       TaskPost S [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index]
@@ -281,18 +297,24 @@ def VMessageEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
 def EqFits (eq : SplitEq) (groups : Nat) : Prop :=
   3 ≤ eq.loBits ∧ eq.loBits < 67 ∧ (groups - 1) / 2 ^ (eq.loBits - 3) < eq.hi.size
 
-/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups; the
-identity's runs sorted (the code finds a group's run by binary search, `partition_point`). -/
-def VMessagePre [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat))
+/-- `lo8` covers the groups' low indices: the kernels read `lo8[j & (2^(loBits - 3) - 1)]` for each group `j` (`bzhi`), else
+`panic_bounds_check`. `SplitEq::new` has `2^loBits` entries in `lo`. -/
+def LoFits (eq : SplitEq) (groups : Nat) : Prop := min groups (2 ^ (eq.loBits - 3)) ≤ eq.lo.size / 8
+
+/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups, its `lo8` covering their low
+indices; the identity's runs sorted (the code finds a group's run by binary search, `partition_point`); `memcpy` may be
+called (`TaskData`). -/
+def VMessagePre [Kraken.Labels] (rt : Runtime) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ VMessageEnvAt inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
-    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones
+    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones ∧
+    LoFits eq ((values.size + 63) / 64) ∧ TaskData rt S [(reg m .rdi, 96)] m
 
-/-- **`vertical::message`'s task's contract**: its message at RDI. -/
-def VMessageSpec [Host] (S : Nat) : Prop :=
-  ∀ values ones eq task inputs, SpecOrStop (Kraken.label! vMessageLabel)
-    (VMessagePre S values ones eq task inputs)
+/-- **`vertical::message`'s task's contract**: its message at RDI. No panic. -/
+def VMessageSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ values ones eq task inputs, Spec (Kraken.label! vMessageLabel)
+    (VMessagePre rt S values ones eq task inputs)
     (fun m m' ↦ TaskPost S [(reg m .rdi, 96)]
       (fun d ↦ MsgAt d (reg m .rdi) (Vertical.messageTask values ones eq task)) m m')
 
@@ -354,19 +376,21 @@ def vfoldGroups (inputs : Fin 3 → Vertical.Input) (i : Nat) : List (Fin 3 × N
 def vfoldOut (dst : Fin 3 → BitVec 64) (j : Fin 3 × Nat) : BitVec 64 × Nat := (off (dst j.1) (1536 * j.2), 1536)
 
 /-- The task's entry state: the task in RDX, below the tasks; the outputs 32-aligned (the groups'
-`vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`); each input as the code reads it (`VInputOk`). -/
-def VFoldPre [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
+`vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`), its `lo8` covering their low indices (`LoFits`); each
+input as the code reads it (`VInputOk`); `memcpy` and `memset` may be called (`TaskData`). -/
+def VFoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat) (inp : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
   TaskPre S inp (fun d ↦ VFoldEnvAt inp d (reg m .rsi) inputs r eq dst)
       ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m ∧
-    (reg m .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧ ∀ t, (dst t).toNat % 32 = 0 ∧
-      EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t)
+    (reg m .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧ (∀ t, (dst t).toNat % 32 = 0 ∧
+      EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t) ∧ LoFits eq (Vertical.nOutOf inputs t)) ∧
+      TaskData rt S ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m
 
 /-- **`vertical::fold`'s task's contract**: each group it folds written (`Vertical.foldGroup`, its
-bytes `enc`), its three messages at RDI (`vfoldValue`), tree by tree. -/
-def VFoldSpec [Host] (enc : GroupEnc) (S : Nat) : Prop :=
-  ∀ inputs r eq dst i inp, SpecOrStop (Kraken.label! vFoldLabel) (VFoldPre S inputs r eq dst i inp)
+bytes `enc`), its three messages at RDI (`vfoldValue`), tree by tree. No panic. -/
+def VFoldSpec [Host] (enc : GroupEnc) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ inputs r eq dst i inp, Spec (Kraken.label! vFoldLabel) (VFoldPre rt S inputs r eq dst i inp)
     (fun m m' ↦ TaskPost S ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst))
       (fun d ↦ EsAt d (reg m .rdi) ((List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t)) ∧
         ∀ j ∈ vfoldGroups inputs i,
@@ -395,9 +419,9 @@ def FoldWindowPre [Kraken.Labels] (rt : Runtime) (S : Nat) (identity : List (Nat
     24 * values.size < 2 ^ 63 ∧ Sorted identity ∧ (reg m .rdx).toNat % 8 = 0 ∧
     DataRule rt (fun p ↦ scratchRet m S p ∨ InRange (reg m .rdx) (24 * (4 * n)) p) m
 
-/-- **`fold_scalar`'s window's contract**: the folded rows `base .. base + n` at the output. -/
+/-- **`fold_scalar`'s window's contract**: the folded rows `base .. base + n` at the output. No panic. -/
 def FoldWindowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ identity values r base n inputs, SpecOrStop (Kraken.label! foldWindowLabel)
+  ∀ identity values r base n inputs, Spec (Kraken.label! foldWindowLabel)
     (FoldWindowPre rt S identity values r base n inputs)
     (fun m m' ↦ TaskPost S [(reg m .rdx, 24 * (4 * n))]
       (fun d ↦ EsAt d (reg m .rdx) (LayerState.foldedRows values r identity base n).toList) m m')
@@ -489,16 +513,16 @@ def J [Kraken.Labels] (y : SlotView) (cell : BitVec 64) (p : BitVec 64) : Prop :
 end SlotView
 
 /-- **A `drain_into_slots` job's contract**, trampoline `i`, `tasks` tasks on the `y.T` workers'
-slots: from the map closure's environment `P`, read from the bytes `inputs` apart from the slots, a
+slots, its claims with the stops `Stp`: from the map closure's environment `P`, read from the bytes `inputs` apart from the slots, a
 claim writes each of its tasks' outputs (`out`, its bytes `W`, apart from the rest) and folds their
 values `val` into its worker's slot. The outputs miss the slots: the trampoline writes its slot back
 after the tasks, the model reads the slot after their outputs. Every byte of `inputs` and `W` is
 mapped: the closures' `TaskPre` needs their outputs mapped, and `__tls_get_addr`'s `RtPost` may change
 unmapped bytes. -/
-def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView)
+def SlotJobSpec [Host] (Stp : MachineState → Prop) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView)
     (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop) (inputs : BitVec 64 → Prop)
     (val : Nat → List E) (out : Nat → DataMem → DataMem) (W : BitVec 64 → Prop) : Prop :=
-  ∀ tbs, JobSpec rt S y.T tbs dtp ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell
+  ∀ tbs, JobSpecTo Stp rt S y.T tbs dtp ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell
     (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧
       (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧ (∀ p, W p → ¬ y.Slots p) ∧
       ∀ p, inputs p ∨ W p → (d.get? p).isSome)
@@ -506,12 +530,12 @@ def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 
     (fun c d ↦ y.slotEff val c (loopEff out c d)) Eq (fun _ ↦ [])
 
 /-- **`round_message_scalar`'s job** (trampoline `1`): windows of `R` pairs, slots of 128 bytes
-holding an `Option<[F192; 4]>`. -/
+holding an `Option<[F192; 4]>`. No claim stops. -/
 def RmsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt R fullPairs identity eq values inputs, y.stride = 128 → y.k = 4 →
     Sorted identity → eq.loBits < 64 → 8 * fullPairs ≤ values.size → 0 < R →
-    R ≤ 2 ^ 10 → 24 * values.size < 2 ^ 63 →
-    SlotJobSpec rt S dtp cell 1 y vt ((fullPairs + R - 1) / R)
+    R ≤ 2 ^ 10 → 24 * values.size < 2 ^ 63 → EqCovers eq fullPairs →
+    SlotJobSpec (fun _ ↦ False) rt S dtp cell 1 y vt ((fullPairs + R - 1) / R)
       (fun d ↦ RmsEnvAt inputs d y.env R fullPairs identity eq values) inputs
       (fun i ↦ List.ofFn (rmsWindow R fullPairs identity eq values i)) (fun _ d ↦ d) (fun _ ↦ False)
 
@@ -519,24 +543,24 @@ def RmsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
 def famsRows (dst : BitVec 64) (rows : Nat) (p : BitVec 64) : Prop := InRange dst (24 * (4 * rows)) p
 
 /-- **`fold_and_message_scalar`'s job** (trampoline `2`): tasks of sixteen pairs, each publishing
-its rows into the output and adding its message to its slot (128 bytes, an `Option<[F192; 4]>`). -/
+its rows into the output and adding its message to its slot (128 bytes, an `Option<[F192; 4]>`). No claim stops. -/
 def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt pairs rows identity values r identityPairs eq dst inputs, y.stride = 128 → y.k = 4 →
     Sorted identity → Sorted identityPairs → dst.toNat % 8 = 0 → eq.loBits < 64 →
     pairs = (rows + 1) / 2 → rows = (values.size / 4 + 1) / 2 → 24 * values.size < 2 ^ 63 →
-    NoWrap dst (24 * (4 * rows)) →
+    NoWrap dst (24 * (4 * rows)) → EqCovers eq pairs →
     let task := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
-    SlotJobSpec rt S dtp cell 2 y vt ((pairs + 15) / 16)
+    SlotJobSpec (fun _ ↦ False) rt S dtp cell 2 y vt ((pairs + 15) / 16)
       (fun d ↦ FamsEnvAt inputs d y.env pairs rows identity values r identityPairs eq dst) inputs
       (fun i ↦ List.ofFn (task i).2)
       (fun i d ↦ putBytes d (off dst (3072 * i)) ((task i).1.toList.flatMap E.toBytes)) (famsRows dst rows)
 
 /-- **`vertical::message`'s job** (trampoline `3`): tasks of `TASK` groups, slots of 128 bytes
-holding an `Option<[F192; 4]>`. -/
+holding an `Option<[F192; 4]>`. No claim stops. -/
 def VMessageJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt values ones eq inputs, y.stride = 128 → y.k = 4 → 24 * values.size < 2 ^ 63 →
-    EqFits eq ((values.size + 63) / 64) → Sorted ones →
-    SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
+    EqFits eq ((values.size + 63) / 64) → Sorted ones → LoFits eq ((values.size + 63) / 64) →
+    SlotJobSpec (fun _ ↦ False) rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
       (fun d ↦ VMessageEnvAt inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ d ↦ d) (fun _ ↦ False)
 
@@ -545,13 +569,14 @@ def vfoldW (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (p : 
   ∃ t : Fin 3, InRange (dst t) (1536 * Vertical.nOutOf inputs t) p
 
 /-- **`vertical::fold`'s job** (trampoline `0`): its tasks (`vfoldTasks`), each writing the groups
-it folds (`enc`) and adding its three messages to its slot (384 bytes, an `Option<[[F192; 4]; 3]>`). -/
+it folds (`enc`) and adding its three messages to its slot (384 bytes, an `Option<[[F192; 4]; 3]>`). No claim stops. -/
 def VFoldJobSpec [Host] (enc : GroupEnc) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) :
     Prop :=
   ∀ (y : SlotView) vt inputs r eq dst inp, y.stride = 384 → y.k = 12 →
     (∀ t : Fin 3, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t)) → (∀ t, (dst t).toNat % 32 = 0) →
     (∀ t, EqFits eq (Vertical.nOutOf inputs t)) → (∀ t, VInputOk (inputs t)) →
-    SlotJobSpec rt S dtp cell 0 y vt (vfoldTasks (vNOut inputs)).length
+    (∀ t, LoFits eq (Vertical.nOutOf inputs t)) →
+    SlotJobSpec (fun _ ↦ False) rt S dtp cell 0 y vt (vfoldTasks (vNOut inputs)).length
       (fun d ↦ VFoldEnvAt inp d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
       (fun i d ↦ (vfoldGroups inputs i).foldl (fun d j ↦
@@ -608,10 +633,10 @@ end ChunksView
 
 /-- **A `for_each_chunks_mut` job's contract**, trampoline `i` on `T` workers: from the closure's
 environment `P`, read from the bytes `inputs` apart from the destination, task `t` writes `vals t`
-at its chunk. -/
+at its chunk. No claim stops. -/
 def ChunksJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : ChunksView)
     (vt : BitVec 64) (P : DataMem → Prop) (inputs : BitVec 64 → Prop) (vals : Nat → List E) : Prop :=
-  ∀ T tbs, JobSpec rt S T tbs dtp ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell
+  ∀ T tbs, JobSpecTo (fun _ ↦ False) rt S T tbs dtp ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell
     (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧ ∀ p, inputs p ∨ RodataBytes p → ¬ y.Dst p)
     (fun p ↦ y.J p ∨ RodataBytes p ∨ inputs p) (fun _ _ ↦ True) (y.eff vals) Eq (fun _ ↦ [])
 
@@ -722,9 +747,9 @@ groups' bytes `enc`, on the runtime `rt`, the dispatch's shared memory
 structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : ProverX64V3Clmul.Mle.FillTab.Disp)
     (cell : BitVec 64) (dtp : Nat) : Prop where
   rms : RmsSpec F.task
-  fams : FamsSpec F.task
-  vMessage : VMessageSpec F.task
-  vFold : VFoldSpec enc F.task
+  fams : FamsSpec rt F.task
+  vMessage : VMessageSpec rt F.task
+  vFold : VFoldSpec enc rt F.task
   foldWindow : FoldWindowSpec rt F.task
   flush : FlushSpec F.flush
   leaveGroups : LeaveGroupsSpec rt F.leaveGroups

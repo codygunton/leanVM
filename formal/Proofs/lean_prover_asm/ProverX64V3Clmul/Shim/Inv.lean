@@ -34,6 +34,19 @@ def Fresh (c : Ctx) (a : BitVec 64) : Prop := c.σ₀.own a ∨ Unm c.m0 a
 the output's buffer. -/
 def Out (c : Ctx) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a ∨ InRange c.buf c.cap a
 
+/-- `Out` without the output's buffer: for the code that leaves the buffer alone. -/
+def NoBuf (c : Ctx) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a
+
+/-- **An outer memory `O` of the entry's cuts**: the runtime's memory, the callees' stack, and at most the output's buffer. The lemmas of the walk are for each such `O`. -/
+class OutOk (c : Ctx) (O : BitVec 64 → Prop) : Prop where
+  own : ∀ {a}, c.σ₀.own a → O a
+  below : ∀ {a}, c.Below a → O a
+  le : ∀ {a}, O a → c.Out a
+
+instance (c : Ctx) : OutOk c c.Out := ⟨.inl, fun h ↦ .inr (.inl h), id⟩
+
+instance (c : Ctx) : OutOk c c.NoBuf := ⟨.inl, .inr, fun h ↦ h.imp_right .inl⟩
+
 /-- **Bytes no callee claims**: data memory at the entry, not the runtime's, not the callees'
 stack, no GOT slot's. -/
 def Steady [Kraken.Labels] (c : Ctx) (a : BitVec 64) : Prop :=

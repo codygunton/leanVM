@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2BCuts
 public import Elf.X64.Sym.Cfg.At2
+public import ProverAsm.Layout.X64.Build.FencesS2
 
 /-!
 # A walk whose every leaf passes a compiled check
@@ -25,7 +26,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
 
 /-- **A walk whose leaves pass `chk`**: each leaf that passes it continues to `R`, a call leaf returning where the
 cut's environment says. -/
-theorem At2.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
+theorem At2.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : WalkFrom code k jt cuts A.i)
     (hA : At2 k m0 fsz Out H A P g st rel) {chk : Leaf → Bool}
     (hw : (match run code jt cuts A.i A.S with
       | some lv => lv.all chk
@@ -36,8 +37,7 @@ theorem At2.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List
   split at hw
   · rename_i lv hr
     have hall := List.all_eq_true.mp hw
-    exact At2.walk hp hA hr (allOf_of_forall fun lf hl => hret lf (hall lf hl))
-      (allOf_of_forall fun lf hl => cont lf (hall lf hl))
+    exact hp hr hA.wf (fun lf hl => hret lf (hall lf hl)) hA.pc hA.m fun lf hl => cont lf (hall lf hl)
   · cases hw
 
 end

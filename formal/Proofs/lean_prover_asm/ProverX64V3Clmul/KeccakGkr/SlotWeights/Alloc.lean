@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Div
+public import ProverAsm.Runtime.X64.Reach
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
 
@@ -151,7 +152,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     (hL : sh.slotLog ≤ 10) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
-        (PM rt S σ X lines D m0 sh c) g' st2 (rtRel (SwRel σ X lines)))
+        (PM rt S σ X lines D m0 sh c) g' st2 (rtRel (SwRel σ X lines)) ∧ CallAnswered "malloc" st1 st2 (g' 25))
       st1 := by
   have hT := hpre.rt.1.1
   have hT' : frameBytes ≤ (rspOf m0).toNat := by omega
@@ -184,9 +185,17 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     show 0 < (BitVec.ofNat 64 (24 * (64 * 2 ^ sh.slotLog))).toNat
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
-  refine Eventually.mono (At2.call hA hm hpc (hmal σc) hPc rfl hok
+  refine Eventually.mono (eventually_reaches (At2.call hA hm hpc (hmal σc) hPc rfl hok
     (Rc := fun a ↦ σc.own a ∨ scratch st1.data S a ∨ (st1.data.dmem.get? a).isNone)
-    fun st2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
+    fun st2 ⟨⟨σ2, hal⟩, hdf2⟩ ↦ ?_)) fun st2 ⟨h, hr2⟩ ↦ ⟨_, h, st1, .refl _, hpc.1, hpc.2.trans h.pc.symm, hr2, by
+      rw [hrsp1, show rspOf st2.data = _ from h.m.regs .rsp (.ptr 0 8) rfl]
+      show (mC.envAt k _ st2.data).base 0 + BitVec.ofInt 64 8 = _
+      rw [Env.base_eq (n := 136) (b := rspOf m0 - BitVec.ofNat 64 frameBytes) (by
+        show (mC.regions _)[0]? = _
+        rw [Cut.regions_get]
+        show some (_, 136) = _
+        rw [h.fixed.base_eq])]
+      rfl, h.m.regs .rax (.var 25) rfl⟩
   have hpost := hal.1
   have hkeep : ∀ j, j ≠ 24 → j ≠ 25 →
       gC σs [(.rax, 25)] [] (A.envAt k g st.data) st2.data j = g j := fun j h1 h2 ↦ by
@@ -337,15 +346,15 @@ theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hma
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)) ∧ CallAnswered "malloc" st st' (g' 25)) st := by
   have hE := hA.p
   have hvars : (eC.envAt k g st.data).vars = g := rfl
   have h3 : g 3 = BitVec.ofNat 64 sh.depth := (hA.fixed.regs .rdx).trans hpre.depth
   have hdl := hpre.depthLt
   have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
-  refine At2.walk hp hA wE ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine walk_thenReach hp wE hA.wf ⟨trivial, rfl, trivial⟩ hA.pc hA.m
+    ⟨fun st' ⟨hm, hc, hpc⟩ _ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_, trivial⟩
   · -- `depth ≤ 24`: the division's cut.
     have hc1 : ((SBool.cmp .ult .W64 (.var 3) (.lit 24)).or (SBool.cmp .eq .W64 (.var 3) (.lit 24))).eval
         (eC.envAt k g st.data) = true := hc.1
@@ -382,7 +391,7 @@ theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hma
       omega
     have hL := slotLog_deep hd
     refine Eventually.mono (call_malloc hpre hmal (A := eC) rfl rfl hA hE hm hpc ok_wE_malloc.1
-      ok_wE_malloc.2.1 ok_wE_malloc.2.2.1 ok_args.2.1 ?_ (by simp [σS0]) ?_ (by omega)) fun _ h ↦ .inr h
+      ok_wE_malloc.2.1 ok_wE_malloc.2.2.1 ok_args.2.1 ?_ (by simp [σS0]) ?_ (by omega)) fun _ ⟨g', h, ha⟩ ↦ .inr ⟨g', h, ha.pre r⟩
     · rw [hm.regs .rdi _ ok_args.1, lenOf, hL]; rfl
     · rw [hL]
       show (regOf wE.S1 .r14).eval _ = _
@@ -394,7 +403,7 @@ theorem edgeD1 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hm
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
-        (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
+        (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)) ∧ CallAnswered "malloc" st st' (g' 25)) st := by
   obtain ⟨hE, hd24, hq⟩ := hA.p
   have hd0 := hpre.depth0
   set q := 24 / sh.depth with hqdef
@@ -416,9 +425,9 @@ theorem edgeD1 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hm
   have hL : sh.slotLog ≤ 10 := by
     rw [show sh.slotLog = LeanVM.log2Ceil (25 * q) from rfl]
     exact (slotF_table q hq25 hq1).2
-  refine At2.walk hp hA wD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  refine call_malloc hpre hmal (A := d1C) rfl rfl hA hE hm hpc ok_wD.1 ok_wD.2.1 ok_wD.2.2.1
-    ok_args.2.2 ?_ (by simp [σS]) ?_ hL
+  refine walk_thenReach hp wD hA.wf ⟨rfl, trivial⟩ hA.pc hA.m ⟨fun st1 ⟨hm, _, hpc⟩ r ↦ ?_, trivial⟩
+  refine Eventually.mono (call_malloc hpre hmal (A := d1C) rfl rfl hA hE hm hpc ok_wD.1 ok_wD.2.1 ok_wD.2.2.1
+    ok_args.2.2 ?_ (by simp [σS]) ?_ hL) fun _ ⟨g', h, ha⟩ ↦ ⟨g', h, ha.pre r⟩
   · rw [hm.regs .rdi _ ok_wD.2.2.2.2]
     simp only [Sym.eval, hslot]
     exact (shl_table _ hL).2

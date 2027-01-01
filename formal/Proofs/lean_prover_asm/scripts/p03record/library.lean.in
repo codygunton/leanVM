@@ -202,17 +202,17 @@ theorem apart_label {x y : Kraken.Label} (h : apartB x y = true) :
     cases h
   · cases h
 
-theorem apart_ok : (["memcpy", "bcmp", "memset", "__tls_get_addr@PLT", "syscall"].Pairwise fun x y ↦ apartB x y = true) ∧
-    ["bcmp", "memset", "__tls_get_addr@PLT", "syscall"].all (apartB "memmove") = true := by
+theorem apart_ok : (["memcpy", "bcmp", "memset", "__tls_get_addr", "syscall"].Pairwise fun x y ↦ apartB x y = true) ∧
+    ["bcmp", "memset", "__tls_get_addr", "syscall"].all (apartB "memmove") = true := by
   decide +kernel
 
-/-- **`LibApart` holds in this host**: `memcpy`, `bcmp`, `memset`, the stub of `__tls_get_addr` and `syscall` are at five addresses, and `memmove` is at none of the last four. -/
+/-- **`LibApart` holds in this host**: `memcpy`, `bcmp`, `memset`, glibc's `__tls_get_addr` and `syscall` are at five addresses, and `memmove` is at none of the last four. -/
 theorem lib_apart :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ProverAsm.Threads.LibApart := by
   let host : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
-  change (["memcpy", "bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l).Nodup ∧
-    Kraken.label! "memmove" ∉ ["bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l
+  change (["memcpy", "bcmp", "memset", "__tls_get_addr", "syscall"].map fun l ↦ Kraken.label! l).Nodup ∧
+    Kraken.label! "memmove" ∉ ["bcmp", "memset", "__tls_get_addr", "syscall"].map fun l ↦ Kraken.label! l
   refine ⟨List.pairwise_map.mpr (apart_ok.1.imp fun h ↦ apart_label h), fun h ↦ ?_⟩
   obtain ⟨l, hl, e⟩ := List.mem_map.mp h
   exact apart_label (List.all_eq_true.mp apart_ok.2 l hl) e.symm
@@ -223,12 +223,12 @@ def startEntries : List Kraken.Label :=
     "free", "malloc", "calloc", "realloc", "posix_memalign"]
 
 /-- The functions that they must be apart from. -/
-def memEntries : List Kraken.Label := ["memcpy", "memmove", "memset", "bcmp", "__tls_get_addr@PLT", "syscall"]
+def memEntries : List Kraken.Label := ["memcpy", "memmove", "memset", "bcmp", "__tls_get_addr", "syscall"]
 
 theorem start_ok : (startEntries.Pairwise fun x y ↦ apartB x y = true) ∧ startEntries.all (fun x ↦ memEntries.all (apartB x)) = true := by
   decide +kernel
 
-/-- **`StartApart` holds in this host for glibc's allocator**: the entries that a worker's start calls and the allocator's are at twelve addresses, none of them that of a memory function, of the stub of
+/-- **`StartApart` holds in this host for glibc's allocator**: the entries that a worker's start calls and the allocator's are at twelve addresses, none of them that of a memory function, of glibc's
 `__tls_get_addr` or of `syscall`. -/
 theorem start_apart :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout

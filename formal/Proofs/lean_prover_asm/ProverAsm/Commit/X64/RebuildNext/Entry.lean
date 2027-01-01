@@ -188,7 +188,7 @@ theorem c0_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m
       regions8 hpre hA.fixed hx (by decide) (i := 1) (by decide)
     have hno : NoWrap a.out 48 := hA.wf.noWrap 1 _ _ hr1
     unfold NoWrap at hno
-    refine .done _ (.inl ⟨e1, e2, hdf, .inl ⟨List.eq_nil_of_length_eq_zero h0,
+    refine .done _ (.inl ⟨e1, e2, hdf, hrt0.hole, .inl ⟨List.eq_nil_of_length_eq_zero h0,
       ⟨⟨rtPost_saved e3 fun _ h => h, hrt0.rtAt.1, hrt0.rtAt.2.1, ?_, fun x h => .inl h, hrt0.rtAt.2.2,
         hrt0.threads⟩, ?_⟩⟩⟩)
     · refine e4.mono fun x h => ?_

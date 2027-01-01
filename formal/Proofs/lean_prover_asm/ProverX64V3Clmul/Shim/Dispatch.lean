@@ -142,12 +142,13 @@ theorem dispatch_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   | 3, _, hpc' => exact t174_ended H (edge 174 3 hj hpc' (by heavy_decide) (by heavy_decide))
   | 4, _, hpc' => exact t168_ended H (edge 168 4 hj hpc' (by heavy_decide) (by heavy_decide))
 
-/-- **Past `cpu::prove`**: its result a proof (`KO`), or an error to the dispatch, whose end is `Ended` (`KE`). `E`: any end that both have. -/
-theorem afterProve_final {E : MachineState → Prop} (KE : ∀ st, Ended C c x r st → E st) (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
-    (KO : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own) →
+/-- **Past `cpu::prove`**: its result a proof (`KO`), or an error to the dispatch (`KD`). `E`: any end that both have. -/
+theorem afterProve_cases {O : BitVec 64 → Prop} [Ctx.OutOk c O] {E : MachineState → Prop} (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    (KO : ∀ g s, At2 c.k c.m0 frameSize O NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) E s)
+    (KD : ∀ g s, At2 c.k c.m0 frameSize O NoH dispatch (QDispatch C c x r dp rb) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
+    (hA : At2 c.k c.m0 frameSize O NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) E s := by
   have hp := hA.p
   have h70 := (g 70).isLt
@@ -221,7 +222,16 @@ theorem afterProve_final {E : MachineState → Prop} (KE : ∀ st, Ended C c x r
         rw [h47, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := errIdx_lt (r.cpu C x); omega)]
         exact errIdx_lt _)
       (P' := QDispatch C c x r dp rb) fun hp' ↦ ⟨hp', hnok, h47, h48⟩
-    exact (dispatch_ended H h).mono KE
+    exact KD _ _ h
+
+/-- **Past `cpu::prove`**: its result a proof (`KO`), or an error to the dispatch, whose end is `Ended` (`KE`). `E`: any end that both have. -/
+theorem afterProve_final {E : MachineState → Prop} (KE : ∀ st, Ended C c x r st → E st) (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    (KO : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own) →
+      Eventually (step1 Host.exe) E s)
+    {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) E s :=
+  afterProve_cases H KO (fun _ _ h ↦ (dispatch_ended H h).mono KE) hA
 
 /-- **Past `cpu::prove` with an error**: the return, with the runtime's state there. -/
 theorem afterProve_ended (H : Hyp PR c x R r) (hne : ∀ bs, r.cpu C x ≠ .ok bs) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}

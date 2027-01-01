@@ -133,7 +133,7 @@ theorem OpenKeeps.step (h : OpenKeeps rt S σ0 T pool wp cell sc m0 d bs os σ l
     exact inRange_self h0
   · obtain ⟨⟨hoff, hcell⟩, ⟨hsome, hown, hlv⟩, he⟩ := h.slots q hq
     have hline : ∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun i hi hx =>
-      hlv _ ((h.ready.1.2.2.2.1 i hi).2.1 (line_pos hx)) hx
+      hlv _ ((h.ready.1.2.2.2.1 i hi).2.1 (Keep.line_pos hx)) hx
     have hfr : ¬ InRegions freed q := fun ⟨b, hb, hx⟩ => hlv b (hf b hb (hpos hx)).2 hx
     have hget := h.get hstk hs hoff hcell hline hown hsome fun hx => (hW q hx).2 hq
     refine ⟨⟨hoff, hcell⟩, ⟨by rw [hget]; exact hsome, fun ho => ?_, fun b hb hx => ?_⟩, hget.trans he⟩

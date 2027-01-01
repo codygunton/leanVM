@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.KeccakGkr.PolyEval.Contract
 /-!
 # C9.07 draft on a record: `PolyEval::new` at its entry
 
-`ProverFv.Draft.C9.PolyEvalSetup` (draft `C9Kernels.lean`, text only). `PolyEval::new`, with `powers` and the allocation contracts, meets its pre/post. The row checks `PolyEvalPre` at the first arrival at the entry:
+`Deployment.C9.Target.PolyEvalSetup`. `PolyEval::new`, with `powers` and the allocation contracts, meets its pre/post. The row checks `PolyEvalPre` at the first arrival at the entry:
 `out` at RDI, `&s` at RSI, `n_bytes` at RDX.
 
 The variables, and how each is read from the record:
@@ -31,7 +31,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.PolyEval Prover
 
 def rowD9_07 : Row where
   id := "C9.07d"
-  thm := "ProverFv.Draft.C9.PolyEvalSetup"
+  thm := "Deployment.C9.Target.PolyEvalSetup"
   work := ["C9.07d"]
   stops := [entryStop ProverX64V3Clmul.KeccakGkr.PolyEvalNew.code]
   premises := [

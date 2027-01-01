@@ -25,13 +25,12 @@ length and `products_into`'s, `32` the stage (`512` scalars, the three probed pa
 - `wE`: the prologue (six pushes, the three-page probe, `stop` at `8`), to `L2` or, `start ≥ stop`,
   `L20`;
 - `wH`: the task's head (the view's width, zero to `L8`, the 64- or 32-bit `div`); `wA`, `wB`: after
-  the `div`, the count, the chunk, the slice's bounds (`L23`, `L21` the panics), the call of
+  the `div`, the count, the chunk, the slice's bounds (`L23`, `L21` the panics, which no run reaches), the call of
   `products_into` into the stage;
-- `wP`: after it, the assertion (`L14`), `memcpy` of the `h` bytes to the chunk's next 64-byte
+- `wP`: after it, the assertion (else `L14`, which no run reaches), `memcpy` of the `h` bytes to the chunk's next 64-byte
   boundary; `wM`: the loop's bound, to `L18` or, none, `L19`; `wL`: an iteration of the loop of
   streaming stores; `wX` (`L19`): the next task, `memcpy` of the rest; `wN`: `sfence`, the claim's
-  end or `L2`; `wR` (`L20`): the epilogue;
-- `wS23`, `wS21`, `wS14`: the panics' calls.
+  end or `L2`; `wR` (`L20`): the epilogue.
 
 The calls through the GOT read `memcpy`'s slot, region `1` of `pT` and `xT`.
 -/
@@ -128,12 +127,6 @@ sym_walk wN := run code (jumpTable code) [label_2Offset, label_20Offset] 31 nT.S
 
 sym_walk wR := run code (jumpTable code) [] label_20Offset nT.S
 
-sym_walk wS23 := run code (jumpTable code) [] label_23Offset nT.S
-
-sym_walk wS21 := run code (jumpTable code) [] label_21Offset nT.S
-
-sym_walk wS14 := run code (jumpTable code) [] label_14Offset nT.S
-
 end
 
 
@@ -181,11 +174,19 @@ def hS : Sym := .ite (.cmp .ult .W64 l24S toBS) l24S toBS
 def bS : Sym := .bin .and .W64 (.var 44) (.lit 18446744073709551552)
 def bhS : Sym := .bin .or .W64 (.var 47) (.var 45)
 
-/-- A leaf of `wA` or `wB`: a panic's block (`L23`, `L21`) with RSP at `8`, `t` past the count
-(`bad`), or the call of `products_into`. -/
+/-- The slice's scalars `4 n`; the three checks before the call: `n` above 512, the slice's end past
+`2 ^ 64`, the slice's end past the level's length. -/
+def x4S : Sym := .bin .mul .W64 nS (.lit 4)
+def largeC : SBool := .not (.cmp .ult .W64 nS (.lit 513))
+def overC : SBool := .cmp .addC .W64 t11S x4S
+def pastC : SBool :=
+  .and (.not (.cmp .ult .W64 (.bin .add .W64 t11S x4S) (.load 4 8 8)))
+    (.not (.cmp .eq .W64 (.bin .add .W64 t11S x4S) (.load 4 8 8)))
+
+/-- A leaf of `wA` or `wB`: it has a condition that fails at a task (`t` past the count, `bad`, or one
+of the three checks), or is the call of `products_into`. -/
 def ACase (bad : SBool × Bool) (lf : Leaf) : Prop :=
-  ((lf.stop = .at label_23Offset ∨ lf.stop = .at label_21Offset) ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
-    bad ∈ lf.conds ∨
+  (∃ b ∈ [bad, (largeC, true), (overC, true), (pastC, true)], b ∈ lf.conds) ∨
     (lf.S = wA.S6 ∧ lf.stop = .call productsIntoLabel 96)
 
 instance (bad : SBool × Bool) (lf : Leaf) : Decidable (ACase bad lf) := by
@@ -252,8 +253,6 @@ theorem wA_S6 : wA.S6.reg .rdi = some curS ∧ wA.S6.reg .rsi = some (.bin .mul 
     wA.S6.reg .r13 = some dstS ∧ wA.S6.reg .rsp = some (.ptr 0 0) ∧ wA.S6.reg .rbx = some (.ptr 1 0) ∧
     wA.S6.reg .r14 = some (.reg .r14) ∧ wA.S6.mem = [⟨0, 0, 8, .retAddr⟩] := by
   decide +kernel
-
-theorem wP_S0 : wP.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem wP_S1 : wP.S1.reg .rdi = some (.var 41) ∧ wP.S1.reg .rsi = some (.ptr 0 32) ∧
     wP.S1.reg .rdx = some hS ∧ wP.S1.reg .r15 = some hS ∧
@@ -323,10 +322,6 @@ theorem wN_S0 : wN.S0.reg .rsp = some (.ptr 0 8) ∧ wN.S0.reg .rbx = some (.reg
 theorem wR_S0 : wR.S0.reg .rsp = some (.ptr 0 12376) ∧
     (∀ j ∈ saveOffs, wR.S0.reg j.2 = some (.load 0 j.1 8)) ∧ wR.S0.mem = [] := by
   decide +kernel
-
-theorem stops : "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail" ∈ ProverAsm.Runtime.stopEntries ∧
-    "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedjjEB4_" ∈ ProverAsm.Runtime.stopEntries := by
-  refine ⟨?_, ?_⟩ <;> simp [ProverAsm.Runtime.stopEntries]
 
 end
 

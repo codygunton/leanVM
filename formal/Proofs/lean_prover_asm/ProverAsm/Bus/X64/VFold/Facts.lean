@@ -40,11 +40,11 @@ def Hv (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
   fun _ => InRegions (outs inputs dst i m0)
 
 section
-variable [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- The entry state, unpacked. -/
-theorem pre_parts (hpre : VFoldPre S inputs r eq dst i inp m0) :
+theorem pre_parts (hpre : VFoldPre rt S inputs r eq dst i inp m0) :
     m0.df = false ∧ StackOk m0 S ∧ (rspOf m0).toNat % 16 = 8 ∧
       RodataPre S productsRodata (outs inputs dst i m0) m0 ∧
       GotAt m0 S (outs inputs dst i m0) ["memcpy", "memset"] ∧
@@ -53,26 +53,27 @@ theorem pre_parts (hpre : VFoldPre S inputs r eq dst i inp m0) :
       (outs inputs dst i m0).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
       (∀ p, inp p → ¬scratchRet m0 S p ∧ ¬InRegions (outs inputs dst i m0) p) ∧
       (reg m0 .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧
-      ∀ t, (dst t).toNat % 32 = 0 ∧ EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t) := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, h10, h11, h12⟩ := hpre
+      ∀ t, (dst t).toNat % 32 = 0 ∧ EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t) ∧
+        LoFits eq (Vertical.nOutOf inputs t) := by
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, h10, h11, h12, -⟩ := hpre
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
 
-theorem stack_facts (hpre : VFoldPre S inputs r eq dst i inp m0) :
+theorem stack_facts (hpre : VFoldPre rt S inputs r eq dst i inp m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨(pre_parts hpre).2.1.1, (pre_parts hpre).2.1.2.1⟩
 
-theorem rsp_sub_toNat (hpre : VFoldPre S inputs r eq dst i inp m0) {n : Nat} (hn : n ≤ S) :
+theorem rsp_sub_toNat (hpre : VFoldPre rt S inputs r eq dst i inp m0) {n : Nat} (hn : n ≤ S) :
     (rspOf m0 - BitVec.ofNat 64 n).toNat = (rspOf m0).toNat - n :=
   ProverAsm.Commit.X64.toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)
 
-theorem Out_iff (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64} :
+theorem Out_iff (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64} :
     Out S m0 a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 48 := by
   have := stack_facts hpre
   unfold Out
   rw [inRange_iff (by rw [rsp_sub_toNat hpre le_rfl]; omega), rsp_sub_toNat hpre le_rfl]
   omega
 
-theorem scratchRet_iff (hpre : VFoldPre S inputs r eq dst i inp m0) {a : BitVec 64} :
+theorem scratchRet_iff (hpre : VFoldPre rt S inputs r eq dst i inp m0) {a : BitVec 64} :
     scratchRet m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
   have := stack_facts hpre
   unfold scratchRet
@@ -80,13 +81,13 @@ theorem scratchRet_iff (hpre : VFoldPre S inputs r eq dst i inp m0) {a : BitVec 
   omega
 
 /-- **The environment at the entry.** -/
-theorem env_m0 (hpre : VFoldPre S inputs r eq dst i inp m0) :
+theorem env_m0 (hpre : VFoldPre rt S inputs r eq dst i inp m0) :
     VFoldEnvAt inp m0.dmem (reg m0 .rsi) inputs r eq dst :=
   (pre_parts hpre).2.2.2.2.2.1 _ fun _ _ => rfl
 
 /-- A byte the task reads: not on the stack (its frame included), not outer memory, in no region
 the task writes. -/
-theorem inp_off (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {p : BitVec 64}
+theorem inp_off (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) {p : BitVec 64}
     (h : inp p) : ¬scratchRet m0 S p ∧ ¬Out S m0 p ∧ ¬InRegions (outs inputs dst i m0) p := by
   obtain ⟨h1, h2⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.1 p h
   refine ⟨h1, fun ho => h1 ?_, h2⟩
@@ -96,7 +97,7 @@ theorem inp_off (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {p 
 
 /-- **An object within the bytes the task reads**: apart from the stack (the frame and the
 callees' stack included) and from each region the task writes, not outer memory. -/
-theorem within_off (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64}
+theorem within_off (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) {a : BitVec 64}
     {n : Nat} (hw : Within inp a n) (hnw : NoWrap a n) (hn : 0 < n) :
     Apart a n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       (∀ q ∈ outs inputs dst i m0, NoWrap q.1 q.2 → 0 < q.2 → Apart a n q.1 q.2) ∧
