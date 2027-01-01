@@ -113,6 +113,19 @@ structure DWD (T : DT) where
   mTag : tag0.mem = tagMem T ∧ tag1.mem = tagMem T
   mBody : body.mem = bodyMem T
 
+/-- **The row's push to a cut `B` after it** (`endCut`, or a place before the pc's step): its walk, its leaf's checks. -/
+structure RowTo (T : DT) (B : Cut2) where
+  jt : List (Nat × Nat)
+  row : SState
+  wRow : run code jt [B.i] T.row (rowCut T).S = some [⟨[], row, .at B.i⟩]
+  rs : B.rs = rs0
+  noAl : B.aliases = [] ∧ B.bounds = []
+  ok : edgeOk2 [] (rowCut T) B 3 row (limRow T) = true
+  cov : (low ((rowCut T).dirty ++ limRow T)).all (covered [] [] (rowCut T) B) = true
+  born : highBorn (rowCut T) ((rowCut T).dirty ++ limRow T) = true
+  mRow : rowMemOk T row
+  mFld : rowFldOk T row = true
+
 /-- **Table `T`'s row's walks**, from `hdrCut` to `endCut`, their checks and their leaves'
 writes. -/
 structure DWR (T : DT) where
@@ -212,6 +225,14 @@ theorem hb_hdr : highBorn (hdrCut T) ((hdrCut T).dirty ++ []) = true := by
   simpa using List.all_eq_true.1 W.born _ (by simp [bornRList])
 theorem hb_row : highBorn (rowCut T) ((rowCut T).dirty ++ limRow T) = true := by
   simpa using List.all_eq_true.1 W.born _ (by simp [bornRList])
+
+/-- The row's push to the row's end. -/
+def toRow : RowTo T (endCut T) :=
+  have h := W.ok
+  have h : edgeOk2 [] (rowCut T) (endCut T) 3 W.row (limRow T) = true ∧ (low ((rowCut T).dirty ++ limRow T)).all (covered [] [] (rowCut T) (endCut T)) = true := by
+    simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true, Bool.and_eq_true] at h
+    exact h.2
+  ⟨W.jt, W.row, W.wRow, rfl, ⟨rfl, rfl⟩, h.1, h.2, W.hb_row, W.mRow, W.mFld⟩
 
 end DWR
 
