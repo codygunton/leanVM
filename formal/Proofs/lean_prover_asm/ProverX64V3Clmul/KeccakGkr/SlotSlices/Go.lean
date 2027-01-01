@@ -44,10 +44,8 @@ end
 sym_walk w0 := run code [] [] 0 headS
 sym_walk w16 := run code jt cutsE 16 slotS
 sym_walk w509 := run code jt [517, 518] 509 newS
-sym_walk x517 := run code jt [] 517 frS
 sym_walk w518 := run code jt cutsE 518 (gotS "malloc@GOTPCREL")
 sym_walk w526F := run code jt cutsE 526 frS
-sym_walk x600 := run code jt [] 600 frS
 sym_walk x605 := run code jt [] 605 frS
 
 public section
@@ -137,7 +135,7 @@ theorem slotMatch {m : MachineData} {ret : BitVec 64} (h1 : rspOf m = x.B + 8#64
   have a3 := h6.trans (b3.symm.trans (ptr0 _).symm)
   exact match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨frame_known h1, k1, k2, trivial⟩ trivial trivial ⟨a1, a2, a3, trivial⟩
 
-/-- **From the return of `__tls_get_addr` to the slot**: initialized (35), or not (509), or a stop. -/
+/-- **From the return of `__tls_get_addr` to the slot**: initialized (35), or not (509). -/
 theorem seg16 (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {st : MachineState} (h : Pre x k 16 st) (hrax : reg st.data .rax = x.tb)
     (hrbx : reg st.data .rbx = x.data) (hr15 : reg st.data .r15 = x.sv) :
     Seg x bs (fun st1 ↦ ∃ i, Pre x k i st1 ∧ reg st1.data .r12 = x.sl ∧ WordAt st1.data.dmem (x.B + BitVec.ofNat 64 40) 8 x.c2.toNat ∧
@@ -201,14 +199,26 @@ theorem seg16 (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {st : M
     subst hE; exact fun h1 hl ↦ hr.ran hx h1 hl rfl
   refine hr.walk hx hp w16 (ret := 0) h.pc (hE ▸ hm) ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   rw [hE]
-  refine ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ .done _ (.inr ⟨ran h1 (by decide +kernel), 509, back h1 (by decide +kernel) (by decide +kernel)
+  refine ⟨fun st1 ⟨_, c1, _⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ .done _ (.inr ⟨ran h1 (by decide +kernel), 509, back h1 (by decide +kernel) (by decide +kernel)
       (by decide +kernel) h3, (h1.regs .r12 slotTerm (by decide +kernel)).trans Lsl, c2 h1 (by decide +kernel),
       .inl ⟨rfl, (h1.regs .rcx (.load 5 8 8) (by decide +kernel)).trans L58, (none_iff _ c1.1).1 rfl⟩⟩),
     fun st1 ⟨h1, c1, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ .done _ (.inr ⟨ran h1 (by decide +kernel), 35, back h1 (by decide +kernel) (by decide +kernel)
       (by decide +kernel) h3, (h1.regs .r12 slotTerm (by decide +kernel)).trans Lsl, c2 h1 (by decide +kernel), .inr ⟨rfl, fun hn ↦ ?_⟩⟩), trivial⟩
-  · have hq : Mapped st1.data.dmem x.B 5384 := by subst hE; exact fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi)
-    have hrsp : rspOf st1.data = x.B + 8#64 := by subst hE; exact h1.regs .rsp (.ptr 0 8) (by decide +kernel)
-    exact Eventually.monoR (hx.panic hp x600 (by simp [stopEntries]) h3 hrsp hq) fun _ h ↦ .inl h
+  · -- the worker has a slot
+    exfalso
+    have hz := test_zero c1.1
+    have l1 : E.load 1 16 8 = BitVec.ofNat 64 x.T := by subst hE; exact ld rfl (W x.sv 16 _ 24 (by simp [Ctx.ws]) (by simp [Ctx.objs]) (by decide))
+    have l2 : E.load 2 0 8 = BitVec.ofNat 64 x.w := L20
+    have l3 : E.load 1 8 8 = 1#64 := L18
+    have hT : x.T < 2 ^ 64 := LibcWitness.WordAt.lt64 (hx.words (x.sv, 16, x.T) (by simp [Ctx.ws]))
+    have hw := hx.worker
+    have key : BitVec.ofNat 64 x.T - BitVec.ofNat 64 x.w * 1#64 ≠ 0#64 := fun e ↦ by
+      have := ofNat_inj hT (by omega) (show BitVec.ofNat 64 x.T = BitVec.ofNat 64 x.w by rw [BitVec.mul_one] at e; bv_omega)
+      omega
+    simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, l1, l2, l3] at hz
+    split at hz
+    · exact absurd hz (by decide)
+    · exact key hz
   · exfalso
     have e2 : (Sym.load 0 24 8).eval E = BitVec.ofNat 64 x.stop := by subst hE; exact ld rfl h.mem.stop
     have e1 : (Sym.reg .r14).eval E = BitVec.ofNat 64 x.start := by subst hE; exact h.r14
@@ -228,21 +238,28 @@ theorem seg16 (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {st : M
 /-- The regions of the walk to the count of slots. -/
 abbrev Ctx.newRs (x : Ctx) : List (BitVec 64 × Nat) := [(x.cl, 24), (x.p1, 8), (x.p2, 8), (x.p3, 8)]
 
-/-- **`malloc` failed**: the claim stops. -/
-theorem fail526 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) x.stp st := by
+/-- **`malloc` failed**: the claim's stop, which names the call. -/
+theorem fail526 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) (ClaimNull (sliceCalls k)) st := by
   have hr := h.frame (bs := bs)
   have ne : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval (x.env st.data [] [] 0) = false → False := fun hc ↦ by
     have e : (x.env st.data [] [] 0).regs .rax = 0#64 := hrax
     simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at hc
     exact hc e
-  refine hr.walk hx hp w526F (ret := 0) h.pc h.frMatch ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim,
-    fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim, trivial⟩
-  exact hx.panic hp x605 (by simp [stopEntries]) h3 (h1.regs .rsp (.ptr 0 8) (by decide +kernel)) fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi)
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 526)) VecExit) (by simp [sliceCalls]) h.pc hrax
+    (hr.walkR (fun _ _ h ↦ h) hx hp w526F (ret := 0) h.pc h.frMatch ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim,
+    fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+  have hr1 : Regs x bs st1.data.dmem [] [] := ⟨fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi), fun _ h ↦ absurd h List.not_mem_nil, List.not_mem_nil,
+    fun i r h ↦ by simp at h⟩
+  refine hr1.walkR (fun _ _ h ↦ h) hx hp x605 (ret := (Host.addrOf (k + 609)).toBitVec) h3
+    (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known (h1.regs .rsp (.ptr 0 8) (by decide +kernel)), trivial⟩ trivial trivial trivial) ⟨rfl, trivial⟩
+    ⟨fun st2 ⟨h2, _, h4⟩ ↦ .done _ ⟨h4.1, ?_⟩, trivial⟩
+  rw [show reg st2.data .rdi = _ from h2.regs .rdi (.lit 8) (by decide +kernel)]
+  exact (by decide : 8#64 ≠ 0#64)
 
-/-- **To the count of the slots**, or a stop if the vector is too large. -/
+/-- **To the count of the slots**, past the check of the vector's size. -/
 theorem seg509 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Pre x k 509 st) (hrcx : reg st.data .rcx = x.cl)
     (hr12 : reg st.data .r12 = x.sl) (hc2 : WordAt st.data.dmem (x.B + BitVec.ofNat 64 40) 8 x.c2.toNat) :
-    Seg x bs (fun st1 ↦ x.slots < 3002399751580331 ∧ Pre x k 518 st1 ∧ reg st1.data .r12 = x.sl ∧ reg st1.data .r13 = BitVec.ofNat 64 x.slots ∧
+    Seg x bs (fun st1 ↦ Pre x k 518 st1 ∧ reg st1.data .r12 = x.sl ∧ reg st1.data .r13 = BitVec.ofNat 64 x.slots ∧
       WordAt st1.data.dmem (x.B + BitVec.ofNat 64 40) 8 x.c2.toNat) st := by
   have hf := h.mem.fix
   have m : ∀ {r : BitVec 64 × Nat}, r ∈ x.objs → RegOk x bs st.data.dmem r := fun hr ↦ hx.objR hf hr
@@ -265,24 +282,22 @@ theorem seg509 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Pre x k
     have a2 := L2.trans (b3.symm.trans (ptr0 _).symm)
     have a3 := L3.trans (b4.symm.trans (ptr0 _).symm)
     exact match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨frame_known h.rsp, k1, trivial⟩ trivial trivial ⟨a1, a2, a3, trivial⟩
-  have over : ∀ {st1 : MachineState} {S : SState}, Match (x.env st.data x.newRs [1, 2, 3, 4] 0) S st1.data → S.reg .rsp = some (.ptr 0 8) →
-      st1.pc = Host.addrOf (k + 517) → Eventually (x.tr bs) x.stp st1 := fun h1 hS h3 ↦
-    hx.panic hp x517 (by simp [stopEntries]) h3 (h1.regs .rsp _ hS) fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi)
+  have small : (SBool.cmp .ult .W64 (.load 4 0 8) (.lit 3002399751580331)).eval (x.env st.data x.newRs [1, 2, 3, 4] 0) = true :=
+    (ult_lit (a := .load 4 0 8) hx.slots_lt (by decide) L4).trans (decide_eq_true hx.small)
   have fin : ∀ {st1 : MachineState} {S : SState}, Match (x.env st.data x.newRs [1, 2, 3, 4] 0) S st1.data → writesWithin S [] = true →
       S.reg .rsp = some (.ptr 0 8) → S.reg .r12 = some (.reg .r12) → S.reg .r14 = some (.reg .r14) → S.reg .r13 = some (.load 4 0 8) →
-      (SBool.cmp .ult .W64 (.load 4 0 8) (.lit 3002399751580331)).eval (x.env st.data x.newRs [1, 2, 3, 4] 0) = true →
-      st1.pc = Host.addrOf (k + 518) → x.Ran bs st.data.dmem st1.data.dmem ∧ x.slots < 3002399751580331 ∧ Pre x k 518 st1 ∧ reg st1.data .r12 = x.sl ∧
+      st1.pc = Host.addrOf (k + 518) → x.Ran bs st.data.dmem st1.data.dmem ∧ Pre x k 518 st1 ∧ reg st1.data .r12 = x.sl ∧
         reg st1.data .r13 = BitVec.ofNat 64 x.slots ∧ WordAt st1.data.dmem (x.B + BitVec.ofNat 64 40) 8 x.c2.toNat :=
-    fun h1 hl a1 a2 a3 a4 c h3 ↦ ⟨hr.ran hx h1 hl rfl, of_decide_eq_true ((ult_lit (a := .load 4 0 8) hx.small (by decide) L4).symm.trans c),
+    fun h1 hl a1 a2 a3 a4 h3 ↦ ⟨hr.ran hx h1 hl rfl,
       ⟨⟨h3, h1.regs _ _ a1, h1.df.trans h.df, hr.keep hx h.mem h1 hl rfl rfl⟩, (h1.regs _ _ a3).trans h.r14,
         fun q hq ↦ (hr.same hx h1 hl fun _ h ↦ absurd h List.not_mem_nil).trans (h.own q hq)⟩, (h1.regs _ _ a2).trans hr12, (h1.regs _ _ a4).trans L4,
       hr.word hx h1 hl (by decide) rfl hc2⟩
   refine hr.walk hx hp w509 (ret := 0) h.pc hm ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, c1, h3⟩ ↦ ?_, fun st1 ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩ <;> first
-    | exact .done _ (.inr (fin h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) c1.1 h3))
-    | exact Eventually.monoR (over h1 (by decide +kernel) h3) fun _ h ↦ .inl h
+    | exact .done _ (.inr (fin h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) h3))
+    | exact absurd (small.symm.trans c1.1) Bool.noConfusion
 
 /-- **To the call of `malloc`**, with the vector's size. -/
-theorem seg518 (hx : x.Ok) (hp : Placed code k) (hsm : x.slots < 3002399751580331) {st : MachineState} (h : Pre x k 518 st)
+theorem seg518 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Pre x k 518 st)
     (hr12 : reg st.data .r12 = x.sl) (hr13 : reg st.data .r13 = BitVec.ofNat 64 x.slots)
     (hc2 : WordAt st.data.dmem (x.B + BitVec.ofNat 64 40) 8 x.c2.toNat) {P : MachineState → Prop}
     (hP : ∀ st1, x.Ran bs st.data.dmem st1.data.dmem → st1.pc = Kraken.label! "malloc" → retOf st1.data = Host.addrOf (k + 526) →
@@ -302,6 +317,7 @@ theorem seg518 (hx : x.Ok) (hp : Placed code k) (hsm : x.slots < 300239975158033
     simp only [sizeTerm, Sym.eval, BinOp.apply, low_W64, ext_W64, l]
     exact len_eq x.slots
   have hpos := hx.pos
+  have hsm := hx.small
   have hle : x.len = 3072 * x.slots := rfl
   have nz : sizeTerm.eval (x.env st.data [(gotAddr "malloc", 8)] [1] (Host.addrOf (k + 526)).toBitVec) = 0 → False := fun h0 ↦ by
     have := congrArg BitVec.toNat (Lr.symm.trans h0)
@@ -318,7 +334,7 @@ theorem seg518 (hx : x.Ok) (hp : Placed code k) (hsm : x.slots < 300239975158033
   rw [L5]; exact Int64.ofBitVec_toBitVec _
 
 /-- **The claim's walk**: at most two segment ends, then the return with `Done`. -/
-theorem claim_go (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (task : TaskOk x k δ) (hstop : x.stop < 2 ^ 64) (hslot : SlotIn x)
+theorem claim_go (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (sliceCalls k) s → x.stp s) {δ : Nat → Nat → UInt8} (task : TaskOk x k δ) (hstop : x.stop < 2 ^ 64) (hslot : SlotIn x)
     {Mid : List (BitVec 64 × Nat) → DataMem → Prop} {End : List (BitVec 64 × Nat) → MachineState → Prop}
     (hMid : ∀ bs d, (∀ q, InRange x.sl 24 q → d.get? q = x.m0.dmem.get? q) → Mid bs d)
     (hEnd : ∀ bs p a st, From x bs p a → Done x p (runs δ (x.stop - x.start) x.start a) st → End bs st) :
@@ -342,9 +358,10 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (
     h.imp_right (And.imp_right ?_))
   rintro ⟨i, P3, r12, c2, ⟨rfl, rcx, hn⟩ | ⟨rfl, hn⟩⟩
   · refine AllocGo.run (Eventually.monoR (seg509 hx hp P3 rcx r12 c2) fun st3' h ↦ h.imp_right (And.imp_right ?_))
-    rintro ⟨hsm, P3', r12a, r13a, c2a⟩
+    rintro ⟨P3', r12a, r13a, c2a⟩
+    have hsm := hx.small
     rw [AllocGo]
-    refine seg518 hx hp hsm P3' r12a r13a c2a fun st4 hran4 hpc4 hret4 hrsp4 hdf4 hmem4 hown4 rdi4 r12' r13' r14' r15' c2' ↦ .inr ⟨hran4, ?_⟩
+    refine seg518 hx hp P3' r12a r13a c2a fun st4 hran4 hpc4 hret4 hrsp4 hdf4 hmem4 hown4 rdi4 r12' r13' r14' r15' c2' ↦ .inr ⟨hran4, ?_⟩
     have hpos := hx.pos
     have hle : x.len = 3072 * x.slots := rfl
     have elen : (reg st4.data .rdi).toNat = x.len := by rw [rdi4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -355,7 +372,7 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (
     have B5 : Body x k 526 st5 := ⟨hc5.pc.trans hret4, by rw [hc5.rsp, hrsp4], hc5.df, m5⟩
     rw [AllocGo]
     rcases hres with ⟨h0, rfl⟩ | ⟨nb, -, rfl⟩
-    · exact Eventually.monoR (fail526 hx hp B5 h0) fun _ h ↦ .inl h
+    · exact Eventually.monoR (fail526 hx hp B5 h0) fun _ h ↦ .inl (hst _ h)
     · rw [elen] at nb ⊢
       have hb : Blk x (reg st5.data .rax) [(reg st5.data .rax, x.len)] := ⟨nb.noWrap, fun i hi ↦ by
         have hin := inRange_ofNat (a := reg st5.data .rax) hi (by omega)

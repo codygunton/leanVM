@@ -193,9 +193,12 @@ theorem lay_in : (layA wt).In readA (memA wt) where
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
     rw [ent0A]
     exact read_mappedA wt (ent_inA.2 i hi)
-  ne t ht := by
+  count t ht := by
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
-    exact Nat.one_pos
+    exact List.mem_cons_self
+  one t ht := by
+    obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
+    rfl
   slots t ht := by
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
     refine ⟨slot_inA.1, fun c hc ↦ ?_⟩
@@ -214,7 +217,7 @@ section
 attribute [local instance] hostA
 
 theorem job_inA (rt : Runtime) (k : Nat) {job : Job} (hd : job.data = 0x2000000#64) (he : job.entry = Host.addrOf (k + 0)) (ht : job.tasks = 1) :
-    JobIn k (layA wt) rt (216 + newStack rt.budget) rt.budget readA AtStop job (fun q ↦ readA q ∨ InRange (0x3000000#64) 56 q) (memA wt) := by
+    JobIn k (layA wt) rt (216 + newStack rt.budget) rt.budget readA job (fun q ↦ readA q ∨ InRange (0x3000000#64) 56 q) (memA wt) := by
   have t0 : ∀ {t : Nat}, t < (layA wt).gs.length → t = 0 := fun h ↦ Nat.lt_one_iff.1 h
   have e0 : (layA wt).outA 0 = 0x3000000#64 := by show 0x3000000#64 + BitVec.ofNat 64 (56 * 0) = _; decide
   exact {
@@ -234,12 +237,11 @@ theorem job_inA (rt : Runtime) (k : Nat) {job : Job} (hd : job.data = 0x2000000#
       have h4 := (Sym.inRange_iff (by decide)).1 hs
       rw [e'] at h3
       have e0 : (0x3000000#64).toNat = 0x3000000 := rfl
-      omega
-    stops := fun _ h ↦ h }
+      omega }
 
 /-- **The premises of `folds_dispatch` on the job hold together**, for every runtime and all weights of one slot, on a host that has the code. -/
 theorem folds_premises_sat (rt : Runtime) : ∃ (h : Host) (k kn : Nat) (y : Lay) (S S' : Nat) (R : BitVec 64 → Prop) (job : Job) (J : BitVec 64 → Prop) (e : DataMem),
-    @NativeRustcX64.Placed h OpenStepSumsClosure0.code k ∧ @NativeRustcX64.Placed h Field.BitFoldNew.code kn ∧ @JobIn h k y rt S S' R (@AtStop (@instLabelsOfHost h)) job J e ∧
+    @NativeRustcX64.Placed h OpenStepSumsClosure0.code k ∧ @NativeRustcX64.Placed h Field.BitFoldNew.code kn ∧ @JobIn h k y rt S S' R job J e ∧
       y.wt = Array.ofFn wt ∧ job.tasks = 1 := by
   obtain ⟨k, hk⟩ := place_placed bytesA countA ownA apartA (f := fnA) List.mem_cons_self
   obtain ⟨kn, hkn⟩ := place_placed bytesA countA ownA apartA (f := fnB) (List.mem_cons_of_mem _ List.mem_cons_self)

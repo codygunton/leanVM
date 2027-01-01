@@ -5,8 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Skip.Init
 /-!
 # An empty slot's weights: the length check and the calls of `malloc` (x86-64)
 
-- `slice_fail_call`: `b158`, the call of `slice_index_fail`, a stop entry.
-- `weights_call`: `b7` and `b8`: fewer than `1600` weights panic (`b158`); else RBX the weights and
+- `weights_call`: `b7` and `b8`: at least `1600` weights, so no panic: RBX the weights and
   the call of `malloc(12800)`, returning to `b9`.
 - `hdr_call`: `b17` and `b26`: the previous copy's vector header (capacity `1600`, the block, length
   `1600`) in the frame and the call of `malloc(12800)`.
@@ -23,31 +22,6 @@ open NativeRustcX64.Sym (findWrite)
 
 public section
 variable [Host] {k : Nat}
-
-theorem label_5_eq (hp : Placed code k) :
-    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_5" = Host.addrOf (k + b158Offset) :=
-  hp.label (j := b158Offset) (by decide +kernel)
-
-/-- **`slice_index_fail`** (`b158`): from `b158`, the frame at RSP, the call of a stop entry. -/
-theorem slice_fail_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + b158Offset)) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
-  let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
-    (Host.addrOf (k + b158Offset + b158.length)).toBitVec
-  have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
-    trivial⟩ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
-  have hm : Match env fS st.data := by
-    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
-    rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
-    exact hrsp
-  obtain ⟨hx, -⟩ := p158_out
-  refine exec_at (b158_in_code.trans hp.1 (by decide)) p158.run hwf (fun _ _ ↦ rfl) hpc hm
-    fun st2 _ hpc2 ↦ .done _ ⟨"_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail",
-      by simp [stopEntries], ?_⟩
-  rw [hx] at hpc2
-  exact hpc2.1
 
 omit [Host] in
 /-- A C function's GOT slot's bytes, from the word `GotSlots` gives. -/
@@ -114,8 +88,7 @@ theorem sameOutside_of_match [Kraken.Labels] {env : Env} {S : SState} {m m' : Ma
       exact ⟨h1, h2⟩⟩, hd]
 
 /-- **The weights' length and the first `malloc`** (`b7`, `b8`): from `b7`, RSP `F`, RCX `run`
-whose word `0` is the closure `initS` holding the weights `W` and their count `n`: fewer than `1600`
-panic; else at `malloc`'s entry with RDI `12800`, RBX `W`, RSP `F - 8` and the return to `b9`;
+whose word `0` is the closure `initS` holding the weights `W` and their count `n`, at least `1600`: at `malloc`'s entry with RDI `12800`, RBX `W`, RSP `F - 8` and the return to `b9`;
 memory changed only in the return address. -/
 theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hrsp : rspOf st.data = F)
@@ -124,11 +97,11 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
     (hrunM : Mapped st.data.dmem run 24) (hrunN : NoWrap run 24)
     (hiM : Mapped st.data.dmem initS 16) (hiN : NoWrap initS 16)
     (hrun : WordAt st.data.dmem run 8 initS.toNat) (hW : WordAt st.data.dmem initS 8 W.toNat)
-    (hn : WordAt st.data.dmem (initS + 8#64) 8 n)
+    (hn : WordAt st.data.dmem (initS + 8#64) 8 n) (hn16 : 1600 ≤ n)
     (hapR : Apart (F - 8#64) 33896 run 24) (hapI : Apart (F - 8#64) 33896 initS 16)
     (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
     (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (1600 ≤ n ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (
       st'.pc = Kraken.label! "malloc" ∧ retOf st'.data = Host.addrOf (k + b9Offset) ∧
       rspOf st'.data = F - 8#64 ∧ reg st'.data .rdi = 12800#64 ∧ reg st'.data .rbx = W ∧
       (∀ r, r ≠ .rax → r ≠ .rbx → r ≠ .rcx → r ≠ .rdx → r ≠ .rdi → r ≠ .rsp →
@@ -199,12 +172,7 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
           show (1599#64 : BitVec 64).toNat = 1599 from rfl] at this
         omega
       simp [show ¬ n < 1599 by omega, hne, show ¬ n < 1600 by omega]
-  by_cases hlt : n < 1600
-  · -- Fewer than `1600` weights: the panic.
-    have hpc1 : st1.pc = Host.addrOf (k + b158Offset) := by
-      rw [← label_5_eq hp]
-      exact pc_cond_true hpc1 (by rw [hc7]; simp [hlt])
-    exact (slice_fail_call hp hpc1 hrsp1 (by rw [hd1]; exact hfrM) hfrN).mono fun _ h ↦ .inl h
+  have hlt : ¬ n < 1600 := by omega
   have hpc1 : st1.pc = Host.addrOf (k + b8Offset) :=
     (pc_cond_false hpc1 (by rw [hc7]; simp [hlt])).trans (by rw [Nat.add_assoc, b7_next])
   have hrax1 : reg st1.data .rax = initS := by
@@ -255,7 +223,7 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
       exact hrsp1
   obtain ⟨hx8, hmem8, hrbx8, hrdi8, hrsp8, hrax8, hk8⟩ := i8_out
   refine exec_at_ro (b8_in_code.trans hp.1 (by decide)) i8.run hwf8 (fun _ _ ↦ rfl)
-    hpc1 hm8 fun st2 hm2 hpc2 ↦ .done _ (.inr ⟨by omega, ?_⟩)
+    hpc1 hm8 fun st2 hm2 hpc2 ↦ .done _ ?_
   rw [hx8] at hpc2
   have hk2 : Kept st1.data.dmem st2.data.dmem := hm2.kept_ro hwf8
   have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (F - 8#64) 8) := by

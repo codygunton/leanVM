@@ -14,7 +14,7 @@ the five rows, their sixteen slice groups staged (`kernels::embed`), each throug
 - `SkipConsts`: the function's read-only constants in memory, `.LCPI236_1` to `.LCPI236_15` and the
   jump tables (`JtAt`).
 - `StageIn`: the state at `b51`.
-- `StageSpec k`: from `b51` at `StageIn`, a stop or `b127` with the box's sums `SkipBlock.run`'s
+- `StageSpec k`: from `b51` at `StageIn` to `b127` with the box's sums `SkipBlock.run`'s
   (`AccAt`), memory kept but for the box's first `30016` bytes and the frame's scratch words.
 -/
 
@@ -84,7 +84,7 @@ structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb 
   constFr : ∀ p, SkipConstFp p → ¬ InRange (F - 8#64) 33896 p ∧ ¬ InRange box 30112 p
   df : m.df = false
 
-/-- **`SkipBlock::run` from `b51` to `b127`**, placed at `k`: from `StageIn`, a stop, or `b127` with
+/-- **`SkipBlock::run` from `b51` to `b127`**, placed at `k`: from `StageIn`, to `b127` with
 RSP, RBP and R15 kept, the direction flag clear, the box's sums those of `SkipBlock::run` on the
 block from `sb` (`embedR`, `avx2::embed`), memory mapped as it was and kept but for the box's first
 `30016` bytes and the frame's bytes outside `StageKeep`. -/
@@ -92,7 +92,7 @@ def StageSpec [Host] (k : Nat) : Prop :=
   ∀ (st : MachineState) (F box blk : BitVec 64) (wb : ℕ → BitVec 64) (sb : SkipBlock)
     (block : ℕ → BitVec 64), st.pc = Host.addrOf (k + b51Offset) →
     StageIn st.data F box blk wb sb block →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Host.addrOf (k + b127Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
       reg st'.data .rbp = reg st.data .rbp ∧ st'.data.df = false ∧
       AccAt st'.data.dmem box (sb.run embedR block) ∧ Kept st.data.dmem st'.data.dmem ∧
