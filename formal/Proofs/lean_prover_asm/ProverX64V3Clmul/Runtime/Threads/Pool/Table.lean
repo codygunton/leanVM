@@ -313,10 +313,9 @@ theorem wpos_at (hsys : lib (Kraken.label! "syscall"))
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp j) (cura j) (q56 j) (cv j) (Bo j) j M := by
   intro j hj hjT
   have hpool : ∀ m' ≤ M, PoolAt r p T m' := fun m' hm' ↦
-    poolInv_run_gen hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW
-      (fun i h1 h2 ↦ (H i h1 h2).x0w) hT32
+    poolInv_run_gen hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hT32
       (fun i h1 h2 ↦ parkBack_of_off (H i h1 h2)) hgen h0 hsite m' (fun x hx ↦ hN x (by omega)) hm'
-  exact wpos_upto hsys hsp hp hlib hnw (hW j hj hjT) (off_foot (H j hj hjT)) (H j hj hjT).buf0 (H j hj hjT).x0w
+  exact wpos_upto hsys hsp hp hlib hnw (hW j hj hjT) (off_foot (H j hj hjT)) (H j hj hjT).buf0
     hl201 hl205 hmapE hmapX hj hjT hpool hN (Nat.le_refl _) M (Nat.le_refl _)
 
 omit [Host] in

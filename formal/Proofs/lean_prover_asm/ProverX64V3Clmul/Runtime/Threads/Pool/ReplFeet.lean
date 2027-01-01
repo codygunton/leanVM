@@ -115,8 +115,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
+      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
@@ -127,9 +127,6 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
       Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
       (L.tls j).1 L.errnoOff q → Bo j q)
-    (x0w : ∀ j, 1 ≤ j → j < L.T →
-      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → XAtL r L j 0)
     (xF : ∀ j, 1 ≤ j → j < L.T →
       ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
         ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
@@ -257,13 +254,17 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
         (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
         (Bo j) j b) ∧
-    ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j b) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat :=
+    (∀ j, 1 ≤ j → j < L.T →
+      ParkFeet Call k r L rt j (num j) b (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0)) ∧
+    ∀ j, 1 ≤ j → j < L.T →
+      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T b :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
     eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 PS hone hb0g h0Q hmem0 hW0g
     hsiteQ hPF0 hPS0 mapF refused
-    hb0e hpk hBo x0w
-    xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDP hDC hDU hlib hD hmap hl hctr hz0 hJs
+    hb0e hpk hBo xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDP hDC hDU hlib hD hmap hl
+    hctr hz0 hJs
     hDT hDs hnD hwin hab (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs))
     E hAC hok hTh
     hlive hbuf ha0 hrunK hQ hAq hBq hCo hCr hB0 hBc hCc hent hmX h0o hFw hXsp hS200 hOwnS hcw hWw

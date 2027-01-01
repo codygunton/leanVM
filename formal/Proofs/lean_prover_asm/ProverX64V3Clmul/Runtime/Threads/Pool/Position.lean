@@ -412,9 +412,10 @@ theorem XAt.run {r : Run (arch lib Call Spawn)} {i : Nat} {cura cv : BitVec 64} 
 /-- **At moment 0 the worker stands at a walked place of its loop** (a run's start has no history): running, in a
 segment of the loop on the way to a cut (`WPos.free`'s facts), at a load of a pool word with `WRegs` (and `W64` at
 63; `WPos.load`'s facts), or at the join with RCX one more than RAX (`WPos.join`'s facts: a window re-based at a
-wait's end may start with a worker there, its join to fail on the closed entry word). Every other place a worker may
-stand at moment 0 (before or inside its start, at its end at 51, on the parking path) is on a path not walked
-(`OffFrom`'s first case). -/
+wait's end may start with a worker there, its join to fail on the closed entry word). A worker that stands at moment
+0 at such a place with its words (`XAt`) is walked from there; every other one (before or inside its start, at its end
+at 51, on the parking path, even at a place of this shape without the words: a parking path holding its clone, re-based
+at a window's start) is on a path not walked (`OffFrom`'s first case). -/
 def Walked0 (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat) : Prop :=
   (∃ t s mid, (r.s 0).thr i = some t ∧ t.mode = .run ∧ At (RW sp) t ((r.s 0).view (arch lib Call Spawn) i) s ∧
     WA lib Call Spawn t.tb sp s mid ∧ ∀ s', mid s' → Eventually (WA lib Call Spawn t.tb sp) (CutF k sp p cura q56) s') ∨
@@ -425,13 +426,13 @@ def Walked0 (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64
     (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1 ∧ (reg t.st.data .rax).toNat < 2 ^ 63 ∧
     WRegs sp cura q56 t.st ((r.s 0).view (arch lib Call Spawn) i)
 
-/-- **Where a path not walked starts**: the run's start, the worker not at a walked place there (`Walked0`), or the
-parking (69), there with the loop's RSP `sp`, the pool `p` in R14, the loop's fixed registers and frame words
-(`WRegs`) and the word at `sp + 64` R13 on its view (what PoolOff's `ParkAt` asks, `parkAt_of`), its buffer naming
-only its loop frame and `Bo`, and the words (`XAt`, `CURRENT` holding `cv`). -/
+/-- **Where a path not walked starts**: the run's start, the worker not at a walked place with its words there
+(`Walked0`, `XAt`), or the parking (69), there with the loop's RSP `sp`, the pool `p` in R14, the loop's fixed
+registers and frame words (`WRegs`) and the word at `sp + 64` R13 on its view (what PoolOff's `ParkAt` asks,
+`parkAt_of`), its buffer naming only its loop frame and `Bo`, and the words (`XAt`, `CURRENT` holding `cv`). -/
 def OffFrom (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (Bo : BitVec 64 → Prop)
     (i n : Nat) : Prop :=
-  (n = 0 ∧ ¬ Walked0 k r p sp cura q56 i) ∨ ∃ t, (r.s n).thr i = some t ∧ WReg k sp p 69 t.st ∧
+  (n = 0 ∧ ¬ (Walked0 k r p sp cura q56 i ∧ XAt r i cura cv 0)) ∨ ∃ t, (r.s n).thr i = some t ∧ WReg k sp p 69 t.st ∧
     WRegs sp cura q56 t.st ((r.s n).view (arch lib Call Spawn) i) ∧
     W64 sp t.st ((r.s n).view (arch lib Call Spawn) i) ∧ BufIn r i n (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q) ∧
     XAt r i cura cv n
@@ -1027,13 +1028,12 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
         hN hmN)
       (by rw [joinedH_next W.lw hq]; exact hn)⟩
 
-/-- **Where the worker stands at moment 0**: at a walked place (`Walked0`), its buffer naming only its loop frame and
-`Bo`, or on a path not walked from there (`OffFrom`'s first case); not joined (no history). -/
-theorem wpos_zero (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
-    (hx0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i → XAt r i cura cv 0) :
+/-- **Where the worker stands at moment 0**: at a walked place with its words (`Walked0`, `XAt`), its buffer naming
+only its loop frame and `Bo`, or on a path not walked from there (`OffFrom`'s first case); not joined (no history). -/
+theorem wpos_zero (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q)) :
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i 0 := by
-  by_cases hW0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i
-  · have hx := hx0 hW0
+  by_cases hW0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i ∧ XAt r i cura cv 0
+  · obtain ⟨hW0, hx⟩ := hW0
     rcases hW0 with ⟨t, s, mid, ht, hr, hat, hs, hrest⟩ | ⟨t, j, ht, hr, hj, hw, hR, h64⟩ |
       ⟨t, ht, hr, hw, hrc, hra, hR⟩
     · exact .free t s mid ht hr hat hs hrest hb0 id hx
@@ -1044,10 +1044,9 @@ theorem wpos_zero (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo 
 include hsys hsp hp hlib hnw W in
 /-- **Where the worker stands, at every moment up to `M`** up to which the pool's invariant holds and before which no
 worker has stood at a stop entry (`hN`), up to the horizon (`M ≤ N`), from where it stands at moment 0 (`wpos_zero`,
-its buffer there `hb0`, the words there if it is at a walked place `hx0`). -/
+its buffer there `hb0`). -/
 theorem wpos_upto (hob : OffBuf k r p sp cura q56 cv i Bo T N)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
-    (hx0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i → XAt r i cura cv 0)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) {M : Nat} (hpool : ∀ m' ≤ M, PoolAt r p T m') (hN : NoStopBefore r T M)
@@ -1055,7 +1054,7 @@ theorem wpos_upto (hob : OffBuf k r p sp cura q56 cv i Bo T N)
     ∀ m ≤ M, WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i m := by
   intro m
   induction m with
-  | zero => exact fun _ ↦ wpos_zero hb0 hx0
+  | zero => exact fun _ ↦ wpos_zero hb0
   | succ m ih =>
     intro hm
     exact (wpos_step hsys hsp hp hlib hnw W hob hl201 hl205 hmapE hmapX hi hT (fun m' h ↦ hpool m' (by omega))
@@ -1073,15 +1072,12 @@ theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
-    (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hx0 : ∀ i, 1 ≤ i → i < T →
-      Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0) :
+    (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N) :
     ∀ m, (∀ m' ≤ m, PoolAt r p T m') → NoStopBefore r T (m + 1) → m < N → 1 ≤ r.who m →
       Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m :=
   fun m hpool hN hmN hi hs ↦
   (wpos_step hsys hsp hp hlib hnw (hW _ hi (hT m hs)) offBuf_all hl201 hl205 hmapE hmapX hi (hT m hs) hpool hN hmN
-    (wpos_upto hsys hsp hp hlib hnw (hW _ hi (hT m hs)) offBuf_all (fun _ _ _ _ ↦ .inr trivial)
-      (hx0 _ hi (hT m hs)) hl201 hl205 hmapE
+    (wpos_upto hsys hsp hp hlib hnw (hW _ hi (hT m hs)) offBuf_all (fun _ _ _ _ ↦ .inr trivial) hl201 hl205 hmapE
       hmapX hi (hT m hs) hpool (fun m' h ↦ hN m' (by omega)) hmN.le m (Nat.le_refl _))).1 ⟨rfl, hs⟩
     fun n₀ hn ↦ hN n₀ (by omega) _ hi (hT m hs)
 
@@ -1102,13 +1098,11 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
         WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (sp cura q56 cv : Nat → BitVec 64)
-    (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hx0 : ∀ i, 1 ≤ i → i < T →
-      Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0) :
+    (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N) :
     ∀ M, NoStopBefore r T M → M ≤ N → PoolAt r p T M := fun M hM hMN ↦
   poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT (fun i h1 h2 ↦ (hW i h1 h2).lw) hMN
     (fun m hm ↦ hsite m (by omega))
-    (fun m hm hpool hi hs ↦ worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 m hpool
+    (fun m hm hpool hi hs ↦ worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW m hpool
       (fun n₀ hn ↦ hM n₀ (by omega)) (by omega) hi hs) (fun m hm j h1 h2 ↦ hM m hm j h1 h2) M (Nat.le_refl _)
 
 end

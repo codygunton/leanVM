@@ -1552,6 +1552,33 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, forty-first part (worker `ThreadPool40`, branch `a-threads3`; the workers' part of `WinStart` at `out`)
+
+Every Threads module of `/tmp/tp39-mods` built; not `all`. No trusted change, no `sorry`.
+
+- **`x0w` is gone** (open item: "the worker holds no clone at a walked pc"). Instead of proving that, the selector
+  changed: `OffFrom`'s first case, `OffHyp.start`, `OffStartL`, `site_feet`'s and `WinStart`'s `hPS0` now read "not
+  at a walked place WITH ITS WORDS" (`¬ (Walked0 ∧ XAt)`), and `wpos_zero` walks a worker only with its words. A
+  worker at a place of the loop's shape without its words (e.g. at 191 on the way back holding its clone: count
+  `x + 1`) is on its parking path, which carries it (`PPos`). `x0w` is dropped from `wpos_zero`, `wpos_upto`,
+  `worker_wstep`, `poolInv_run_loop`, `Joins`' section (`gen_moves_between` … `poolInv_run_gen`), `joinsUpTo_of`,
+  `OffHyp`, `offHyp_of`, `offHyp_poolBo`, `offHyp_at`, `pool_feet_at`, `site_feet`, `repl_site_feet`, `WinStart`.
+- **`pool_feet_at`, `site_feet`, `repl_site_feet` export at `b`** each worker's `ParkFeet` at the horizon `b` and its
+  `OffBuf` up to `b` (the array word export is `ParkFeet.arr` of it).
+- **`Pool/StartAt.lean`**: `ParkFeet.after` from any horizon; `PPos.cnt`; `parkStart0_after` (a worker on its
+  parking path since `n₀`, not back since, is there at `b` re-based: `ppos_run`, `PPos.after`, the count its base
+  plus the clone, room 2 left), `parkStart0_of_park` (from a parking: `XAtL` there gives the base's room 3),
+  `parkStart0_of_start` (from `ParkStart0` at the window's start); `StOut` (a worker still in its start since the
+  window's start); **`winStart_out`**: `WinStart … (StOut …) b` from `PoolAt`/`CW` at `b`, no stop entry before `b`
+  nor at `b` (`hNb`), `WordsOff` (`hlw`), `site_feet`'s exports (`WPos`, `ParkFeet`, `OffBuf` at `b`), `hpk`,
+  `hBoW`, the window's start's `hPS0` and its starts' facts. `winStart_of_walked` is deleted (subsumed).
+- Left in `winStart_out`: `hS'` (`StartIn` on `r.after b` for `StOut`) and `hlib'` (the library owning none of the
+  start's kept bytes on `r.after b`, at `Kb i m`: note `WinStart` keeps one `Kb` across windows), the start line's
+  (ThreadStart29); `hNb`: `WinEnd`'s stop branch is `StopBefore r w b`, which does not cover a worker at a stop entry
+  at `b` itself (the window theorem's proof has to exclude it or the branch to reach `b + 1`).
+- **Next**: `StartIn` re-based (ThreadStart29); the phase premises from the lifted `QuietOpen`/`QuietWait`, the
+  layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+
 ## Step 2, fortieth part (worker `ThreadPool39`, branch `a-threads3`; `site_feet` at `out`)
 
 Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not

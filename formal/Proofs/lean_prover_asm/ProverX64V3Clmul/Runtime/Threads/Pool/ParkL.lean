@@ -448,13 +448,14 @@ abbrev ParkStart0 (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt
     (∃ x', WordAt (Vw r i 0) (L.record i) 8 x' ∧ 2 ≤ x' ∧ x' + 2 < 2 ^ 63) ∧
     WordAt (Vw r i 0) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat
 
-/-- **Where worker `i` of `L` is at the run's start if not at a walked place** (`OffHyp.start` at `L`): on its start
-(its statement up to `Ns`, `StartOffTo` keeping `OffFs`, its loop RSP, `CURRENT` in its block, `q56` three times its
-number, its `Thread` `L.record i`, room `x0 + 5 < 2 ^ 63`) or on the parking path (`ParkStart0`). -/
+/-- **Where worker `i` of `L` is at the run's start if not at a walked place with its words** (`OffHyp.start` at
+`L`): on its start (its statement up to `Ns`, `StartOffTo` keeping `OffFs`, its loop RSP, `CURRENT` in its block,
+`q56` three times its number, its `Thread` `L.record i`, room `x0 + 5 < 2 ^ 63`) or on the parking path
+(`ParkStart0`). -/
 def OffStartL (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (i num : Nat)
     (sp0 : BitVec 64) (Bo : BitVec 64 → Prop) (Ns : Nat) : Prop :=
-  ¬ Walked0 k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * num)) i →
+  ¬ (Walked0 k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num)) i ∧ XAtL r L i 0) →
     (∃ sp0' tb wp t x0 num' n_s, StartOffTo r (OffFs L.p (sp0 - 376#64) Bo) L.p i sp0' tb wp t x0 num' n_s Ns ∧
       n_s ≤ Ns ∧
       sp0' - 376#64 = sp0 - 376#64 ∧
@@ -466,15 +467,14 @@ def OffStartL (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : R
 paths not walked from the run's start): `OffHyp` at `OffFs` for worker `i` of the pool's layout `L`, with
 - the loop frame its own below `N` (`ParkFeet.frame`), apart from the pool and not wrapping (`ParkLayAt`);
 - the frame and the generation mapped (`mapF`, `mapG`);
-- at the run's start, the worker not at a walked place: on its start (its statement up to `Ns ≥ N`, `StartOffTo`)
-  or on the parking path (`PPos`,
-  with the count's base and `CURRENT`'s value at moment 0, so `ParkFeet.pool` there);
+- at the run's start, the worker not at a walked place with its words: on its start (its statement up to `Ns ≥ N`,
+  `StartOffTo`) or on the parking path (`PPos`, with the count's base and `CURRENT`'s value at moment 0, so
+  `ParkFeet.pool` there);
 - a refused start (`refused`), its buffer at the run's start naming only its frame and `Bo` (`hb0`);
 - at each parking, as `offPark_at` (`hpk`), the path's writes in `Bo`;
 - the words `XAtL` (`CURRENT` holding `L.record i + 16`): a start's `Thread` is `L.record i` and its `x0` leaves room
-  (`x0 + 5 < 2 ^ 63`), the words hold at a walked place at moment 0 (`x0w`), their bytes are off the frame and the
-  pool's two words (`xF`, layout); the others keep them (`ParkFeet.kx`) and no library state owns them
-  (`ParkFeet.xown`). -/
+  (`x0 + 5 < 2 ^ 63`), their bytes are off the frame and the pool's two words (`xF`, layout); the others keep them
+  (`ParkFeet.kx`) and no library state owns them (`ParkFeet.xown`). -/
 theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {sp0 : BitVec 64}
     {Bo : BitVec 64 → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf)
     (mapF : ∀ m, Mapped (Vw r i m) (wframe (sp0 - 376#64)) 80)
@@ -489,8 +489,6 @@ theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {
     (hBo : ∀ q, ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
       BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff q → Bo q)
     (hNs : N ≤ Ns)
-    (x0w : Walked0 k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * num)) i → XAtL r L i 0)
     (xF : ∀ q, XB (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (L.record i + 16#64) q →
       ¬ InRange (wframe (sp0 - 376#64)) 80 q ∧ ¬ WordByte L.p q) :
     OffHyp (Call := Call) k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
@@ -505,7 +503,7 @@ theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {
       obtain ⟨hr, htb⟩ := hpk n₀ t₀ ht hpark
       obtain ⟨hcnt, hc0⟩ := XAtL.park hX
       rw [htb]
-      exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, P.pool _ hcnt hc0, fun q h ↦ hBo q h⟩) hNs x0w xF P.xown P.kx
+      exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, P.pool _ hcnt hc0, fun q h ↦ hBo q h⟩) hNs xF P.xown P.kx
 
 end
 

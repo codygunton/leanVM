@@ -272,10 +272,8 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
   (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-  (hx0 : ∀ i, 1 ≤ i → i < T →
-    Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0)
 
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **`JoinsUpTo` up to the horizon `N`**, where the pool's invariant holds and no worker stands at a stop entry up
 to `N`: a worker's step that changes the entry word is a `WStep` (`worker_wstep`), so its join at 201 from an open
 word (`join_step`); and `worker_joins_le`. -/
@@ -283,12 +281,12 @@ theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i)
     (hgen : GenSite r p N) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
     JoinsUpTo r p T N where
   four j hj1 hjT _ M hMN hopen :=
-    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen hj1 hjT hopen
+    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hpark hgen hj1 hjT hopen
       (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega) j hj1 hjT) (fun m' h ↦ hN m' (by omega)) hMN
   opn j s hj1 hjT hs hjs := by
     obtain ⟨⟨hwho, hst⟩, hne⟩ := hjs
     subst hwho
-    rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 s
+    rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW s
         (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega)) (by omega) hj1 hst with
       hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
     · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1))).1).elim

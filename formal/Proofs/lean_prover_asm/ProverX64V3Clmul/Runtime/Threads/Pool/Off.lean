@@ -2502,8 +2502,8 @@ theorem start_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p : Bi
 frame words `cura` and `q56`, what those paths may leave buffered `Bo`:
 - the loop and the library (`hp`, `hlib`, `hsys`, `hsp`, `stops`), the pool and the loop frame not wrapping, the frame
   its own and mapped, the generation mapped (`nwP`, `nwF`, `frame`, `mapF`, `mapG`);
-- the run's start (`start`), the worker not at a walked place there (`Walked0`): on its start, its statement up to
-  `Ns ≥ N` (`StartOffTo`, `hNs`) keeping
+- the run's start (`start`), the worker not at a walked place with its words there (`Walked0`, `XAt`): on its start,
+  its statement up to `Ns ≥ N` (`StartOffTo`, `hNs`) keeping
   bytes `F`, which hold the pool's two words (`fWords`), no byte of the frame (`fFrame`) and every byte outside the
   frame and `Bo` (`fBo`), its loop RSP, `cura` `CURRENT`'s address in its block and `q56` three times its number
   (before or inside its start, or at its end: `startOff_end`); or on the parking path (`PPos … 0 0`, not at the way
@@ -2518,10 +2518,10 @@ up to the move whose rely is known (`StartIn`).
 
 The words (`XAt`, `CURRENT` holding `cv`, the `Thread` plus 16): a start's `Thread` is `cv - 16` and its `x0` leaves
 room (`x0 + 5 < 2 ^ 63`: the count `c + 2` at the start's end, `c ≤ x0`, and the words' room 3, `XAt`, which a
-parking path holding its clone at a window's start still leaves 2); a parking path
-at moment 0 is at `cv - 16`'s; at a walked place at moment 0 the words hold (`x0w`); at each parking they hold
-(`OffFrom`) and `park` may take them; their bytes are apart from the loop frame and the pool's two words (`xF`), no
-library state's (`xown`) and kept by the others' moves before the first stop and below `N` (`kx`). -/
+parking path holding its clone at a window's start still leaves 2); a parking path at moment 0 is at `cv - 16`'s; a
+worker at a walked place at moment 0 with the words is walked from there (`OffFrom`, `wpos_zero`); at each parking
+they hold (`OffFrom`) and `park` may take them; their bytes are apart from the loop frame and the pool's two words
+(`xF`), no library state's (`xown`) and kept by the others' moves before the first stop and below `N` (`kx`). -/
 structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (i : Nat)
     (Bo F : BitVec 64 → Prop) (T N Ns : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
@@ -2538,7 +2538,7 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : B
   fWords : ∀ q, WordByte p q → F q
   fBo : ∀ q, ¬ F q → InRange (wframe sp) 80 q ∨ Bo q
   hNs : N ≤ Ns
-  start : ¬ Walked0 k r p sp cura q56 i →
+  start : ¬ (Walked0 k r p sp cura q56 i ∧ XAt r i cura cv 0) →
     (∃ sp0 tb wp t x0 num n_s, StartOffTo r F p i sp0 tb wp t x0 num n_s Ns ∧ n_s ≤ Ns ∧ sp0 - 376#64 = sp ∧
       cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ t + 16#64 = cv ∧
       x0 + 5 < 2 ^ 63) ∨
@@ -2552,7 +2552,6 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : B
     t₀.mode = .run ∧
     ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
-  x0w : Walked0 k r p sp cura q56 i → XAt r i cura cv 0
   xF : ∀ q, XB cura cv q → ¬ InRange (wframe sp) 80 q ∧ ¬ WordByte p q
   xown : ∀ m q, XB cura cv q → ¬ Call.own (r.s m).lib q
   kx : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m →

@@ -121,7 +121,7 @@ structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
 /-- **A window's start at the moment `w`** (`site_feet`'s window-start premises, none naming a site), stated on the
 run re-based at `w`: buffers well formed, the entry word closed (`gs`, `CW`), the pool's invariant, each worker's
 buffer naming only its frame and `Bo`, each worker's parking premises at horizon `0` (where no footprint is asked:
-`ParkFeet.up`), each worker at a walked place, on the parking path, or starting (`St`), with its words. Given by the
+`ParkFeet.up`), each worker at a walked place with its words, on the parking path, or starting (`St`). Given by the
 previous window's `WinEnd`, and at the first site by POOL's setup. -/
 structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (St : Nat → Prop)
@@ -133,11 +133,8 @@ structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn (r.after w) j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q
   hPF0 : ∀ j, 1 ≤ j → j < L.T → ∀ Wf, ParkFeet Call k (r.after w) L rt j (num j) 0 (sp0 j) Wf
   hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-    ¬ Walked0 k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k (r.after w) L rt j (num j) (sp0 j)
-  x0w : ∀ j, 1 ≤ j → j < L.T →
-    Walked0 k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * num j)) j → XAtL (r.after w) L j 0
+    ¬ (Walked0 k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL (r.after w) L j 0) → ParkStart0 k (r.after w) L rt j (num j) (sp0 j)
   hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T
   hthr : ∀ j, St j → (((r.after w).s 0).thr j).isSome
   hS : ∀ j, St j → StartIn k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))

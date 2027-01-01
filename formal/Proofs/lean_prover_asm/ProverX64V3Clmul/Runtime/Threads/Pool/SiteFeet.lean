@@ -248,7 +248,7 @@ theorem ctr_not_z {p q : BitVec 64} (hnw : NoWrap p poolBytes) (hc : InRange (p 
 previous window, can show). The window's run starts at moment `0`: the real run re-based (`Run.after`) at the moment
 `w` the previous site's wait reached `out` after its close, or at the setup's end for the first site; the workers
 may stand at any `WorkerAt` place there (ThreadPool18's re-basing at moment 0: `Walked0`, `ParkStart0`, `StartIn`,
-`site_feet`'s `hPF0`, `hPS0`, `x0w`, `hS`), their buffers naming only their frame and `Bo` (`hb0e`). `s` is the
+`site_feet`'s `hPF0`, `hPS0`, `hS`), their buffers naming only their frame and `Bo` (`hb0e`). `s` is the
 moment after this site's opening stores `0` to the entry word:
 - `gs`: the entry word closed or `0` at moment `0`;
 - `P0`: `PoolAt` at moment `0`. At the first window the setup's pool (`PoolThere`); at a later one the previous
@@ -340,7 +340,9 @@ pool (`hDP`), whose bytes are none of the library's (`hlive`, which gives the wo
 which the table gives (`hBq`).
 The table's pieces are named by their equations (`eDw`, `eW0`, `eRt`, `eR0`, `eEx`, `eWo`, `eRo`). Every thread is
 within the table at every move with `Ex`, the counter does not fall or wrap in the window (`CtrUp`), each thread of
-the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. -/
+the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. At `b`: the
+pool's invariant up to it, where each worker stands (`WPos`), its parking premises at the horizon `b` (`ParkFeet`)
+and what its paths not walked leave buffered up to `b` (`OffBuf`): the next window's start. -/
 theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} {rt : Runtime} {a b : Nat}
     (hNS : NoStopBefore r L.T b)
     (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
@@ -411,8 +413,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
+      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
@@ -423,9 +425,6 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
       Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
       (L.tls j).1 L.errnoOff q → Bo j q)
-    (x0w : ∀ j, 1 ≤ j → j < L.T →
-      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → XAtL r L j 0)
     (xF : ∀ j, 1 ≤ j → j < L.T →
       ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
         ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
@@ -546,7 +545,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
         (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
         (Bo j) j b) ∧
-    ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j b) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat := by
+    (∀ j, 1 ≤ j → j < L.T →
+      ParkFeet Call k r L rt j (num j) b (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0)) ∧
+    ∀ j, 1 ≤ j → j < L.T →
+      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T b := by
   obtain ⟨hgs, h0P, hBog, hCW, htail⟩ := PS
   -- the generation's history before the window: none, the window starting at moment `0`
   have hpre : GenSite r L.p 0 :=
@@ -914,7 +917,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       · exact tail_keep hsys hsp hp hl201 hnw hmapEm hT (fun m q h ↦ hlF m q (.inl h)) hCW htail (Nat.zero_le m) hms
           hpool hwk ⟨hw, hs⟩
       · exact ((h0Q m hms hmb ⟨hw, hs⟩).elim hq fun h ↦ hd h).elim)
-    (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (x0w := x0w) (xF := xF)
+    (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (xF := xF)
     (hSt := hSt) (hthr := hthr) (hS := hS) (hfK := hfK)
     (hRs := fun j m hs hm hIS t ht q h ↦ by subst eRt; exact .inr (hRs j m hs hm hIS t ht q h))
     (hRw := fun j m hj hjT hm q h ↦ by subst eRt; exact .inr (hRw j m hj hjT hm q h))
@@ -974,7 +977,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         subst hu
         exact hRl u m hg (hFJ hIn.2.2.1) (hInKp u m hIn) hn hmv, fun hq ↦
         hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hmv hw)⟩)
-  -- the pool's invariant, each worker's place and the array word at `b`, one move past the horizon
+  -- the pool's invariant, each worker's place and parking premises at `b`, one move past the horizon
   have hgb : FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex b := fun j m _ ↦ hF j m
   refine ⟨hF, ?_, fun u M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) (fun m hm ↦ hFJb m (by omega)) u hD h1,
     fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m),
