@@ -126,7 +126,7 @@ theorem runSeg_zero (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx 
   have e1 : reg ({ m with dmem := st.data.dmem } : MachineData) .rdi = frameAt m0 296 := hJ.call.2.1
   have e2 : NativeRustcX64.word st.data.dmem (reg ({ m with dmem := st.data.dmem } : MachineData) .rdi) =
       frameAt m0 1344 := (hJ.lead hs.pre hs.stack hs.image hps hs.ctx hs.place).1
-  refine (run_seg0 (rt' := rt) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  refine (run_seg0 (rt' := rt.loose) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 0 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 0 γ st.data.dmem (reg st.data .rax) s s)
     h0 hs.pre hs.stack hs.image hps hs.ctx hs.place hK.pc hK.pa hs.frame (fun q hq ↦ ?_) hsh
@@ -154,7 +154,7 @@ theorem runSeg_one (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a
     (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q) :
     RunSegAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 1 γ on st s s tb oR oW held Sh := by
   have hJ : RunJob rt Ss σ0 T sc 4 m0 msg pin cx a w c i m st.data.dmem γ s := hlow.job
-  exact (run_seg1 (rt' := rt) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  exact (run_seg1 (rt' := rt.loose) (rt₁ := rt.at γ.rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 1 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 1 γ st.data.dmem (reg st.data .rax) s s)
     hlow hs hK.pa hK.pi (fun _ hq ↦ hq) hsh
@@ -177,7 +177,7 @@ theorem runSeg_two (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a
   have hJ : RunJob rt Ss σ0 T sc 4 m0 msg pin cx a w c i m st.data.dmem γ s :=
     Or.elim hlow (·.job) (·.1)
   have hrep := hJ.rep
-  refine (run_seg2 (rt' := rt) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
+  refine (run_seg2 (rt' := rt.loose) (tb := tb) (oR := oR) (oW := oW) (held := held) (Sh := Sh)
     (Rd := runRd Ss σ0 m0 msg pin cx w c i m 2 s)
     (G := RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m 2 γ st.data.dmem (reg st.data .rax) s
       (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s))

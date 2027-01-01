@@ -491,7 +491,7 @@ theorem end_seg (hp : NativeRustcX64.Placed code k)
     have hc : ¬ InRange (cellAt D c) scratchCellBytes p := b5 _ w.claim.2.2
     exact (unflag_off fun h' => hc (flag_cell h')).trans (R.same p fun h' => h'.elim (fun h' =>
       b1 (LocalJob.scratch_local S.stk w.claim h')) hc)
-  have run := run_writes (rt := D.rt) (reserved_out hp h r S.lo S.hi rfl hA)
+  have run := run_writes (rt := D.rt.loose) (reserved_out hp h r S.lo S.hi rfl hA)
   refine Eventually.monoR run fun s' ⟨ho, hs⟩ => ?_
   have hs0 : SameOutside (unflag s.data.dmem (cellAt D c)) s'.data.dmem (jWr D True t.ClaimW c m0 γ) := fun p hp =>
     (hs p hp).trans (unflag_off fun h' => hp (hjw p (.inr (flag_cell h')))).symm

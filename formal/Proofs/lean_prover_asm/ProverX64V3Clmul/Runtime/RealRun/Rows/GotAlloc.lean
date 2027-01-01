@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rt
 public import ProverX64V3Clmul.Shim.C12.GotAllocStatement
 public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # C12.02: a call of `malloc` through its GOT slot
@@ -25,7 +26,7 @@ def mallocRow : Row :=
         (verdictOf (rtPreB c.rcd a 2048) (argsText a), s!"S = 2048; {a.σText c.rcd}") },
     .notChecked "c2:RtPre.Inv" "the runtime's invariant is a free predicate",
     atStop e "c2:lt" (fun a ↦ decide (0 < (a.reg .rdi).toNat)) argsText,
-    atStop e "c2:df" dfB argsText]
+    atStop e "c2:CallRule" callRuleB argsText]
 
 end
 

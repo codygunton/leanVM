@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubNarrow
 public import ProverAsm.Runtime.SegRun
+public import ProverAsm.Runtime.RunData
 public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Commit.X64.LeafHash.Outer
 import ProverAsm.Heavy
@@ -63,8 +64,8 @@ theorem sinkAt2_segR {ka kq : Nat}
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st := by
   intro segs s'
-  exact Eventually.of_imp (fun _ _ h ↦ hl _ _ (segStepIn_run h))
-    (sinkAt2_segSets (pr := fun _ ↦ False) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0)
+  exact Eventually.of_imp (fun _ _ h ↦ hl _ _ h) (run_loose (Eventually.of_imp (fun _ _ h ↦ segStepIn_run h)
+    (sinkAt2_segSets (pr := fun _ ↦ False) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0)) (Nat.le_refl _))
 
 /-- **The segment at each boundary from `3` on** (`sinkAtX_segSets`), for each step relation `tr` that has the machine's
 steps. -/
@@ -92,8 +93,8 @@ theorem sinkAtX_segR {ka kq b : Nat} (hb3 : 3 ≤ b)
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
   intro segs s'
-  exact Eventually.of_imp (fun _ _ h ↦ hl _ _ (segStepIn_run h))
-    (sinkAtX_segSets (pr := fun _ ↦ False) hb3 hpa hpq h hS hRI hps hcx hfa hx hsees hSc hb hHM hS0)
+  exact Eventually.of_imp (fun _ _ h ↦ hl _ _ h) (run_loose (Eventually.of_imp (fun _ _ h ↦ segStepIn_run h)
+    (sinkAtX_segSets (pr := fun _ ↦ False) hb3 hpa hpq h hS hRI hps hcx hfa hx hsees hSc hb hHM hS0)) (Nat.le_refl _))
 
 end
 

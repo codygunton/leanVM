@@ -476,13 +476,13 @@ theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.pro
   have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell hst ⟨0, n, 0⟩ hclaim m1 hpre hgot
   rw [hent] at hrun
   -- the library's fixed bytes are the runtime's, and no byte of the claim is
-  have offU : ∀ {q}, c.Usable q → ¬ σ1.own q := fun u ho ↦ (N1.own _ ho).elim u.off.1 fun h ↦
+  have offU : ∀ {q}, c.Usable q → ¬ σc.own q := fun u ho ↦ (N1.own _ ho).elim u.off.1 fun h ↦
     h.elim (not_none u.mapped) fun ⟨i, hi, h⟩ ↦ u.off.2.2 i hi (.inr h)
-  have offS : ∀ {q}, scratchRet m1 Sd q → ¬ σ1.own q := fun hq ↦ (N1.stack he (ret (hstk1' hq))).2.1
-  have offW : ∀ {q}, fillW c.kind c.a ⟨0, n, 0⟩ q → ¬ σ1.own q := fun hq ↦ offU (he.wsUse _ (win_ws (col_win he (fillW_windows hq)))).1
-  have offR : ∀ {q}, FillReads c.kind y c.a q ∨ InRegions (gPowBlocks c.m0.dmem) q → ¬ σ1.own q := fun hq ↦ (rd_cases he E1 hq).elim
+  have offS : ∀ {q}, scratchRet m1 Sd q → ¬ σc.own q := fun hq ↦ (N1.stack he (ret (hstk1' hq))).2.1
+  have offW : ∀ {q}, fillW c.kind c.a ⟨0, n, 0⟩ q → ¬ σc.own q := fun hq ↦ offU (he.wsUse _ (win_ws (col_win he (fillW_windows hq)))).1
+  have offR : ∀ {q}, FillReads c.kind y c.a q ∨ InRegions (gPowBlocks c.m0.dmem) q → ¬ σc.own q := fun hq ↦ (rd_cases he E1 hq).elim
     (fun h ↦ (N1.stack he (H.frame_stk h.2.1)).2.1) fun h ↦ offU (he.src _ h).1
-  have offG : ∀ {q}, CallGot q → ¬ σ1.own q := fun {q} ⟨l, hl, hq⟩ ↦ by
+  have offG : ∀ {q}, CallGot q → ¬ σc.own q := fun {q} ⟨l, hl, hq⟩ ↦ by
     have hl' : l ∈ runtimeSyms := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl | rfl | rfl <;> decide
