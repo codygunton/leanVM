@@ -61,8 +61,9 @@ def atL0 : Cut2 := tmpl 3065 [(.rax, .var 18), (.rcx, .lit 0), (.rsi, .var 20), 
 def atP : Cut2 := tmpl 3080 [(.r15, .var 18), (.rsi, .var 19), (.rbx, .var 20), (.rbp, .var 21), (.r12, .var 22)] [fw 5272 (.var 23), fw 5288 (.var 24)] [] 3091
 
 /-- **The range is written**, in region 1. -/
-def atW : Cut2 := tmpl 3016 [(.r14, .var 18), (.r12, .var 19), (.r15, .var 20), (.rbx, .var 21), (.rbp, .var 22)]
-  [fw 5280 (.var 23), fw 32 (.var 25), fw 128 (.var 26), fw 24 (.var 27), fw 56 (.var 28), fw 16 (.var 29)] [(24, 16)]
+def atW : Cut2 := { tmpl 3016 [(.r14, .var 18), (.r12, .var 19), (.r15, .var 20), (.rbx, .var 21), (.rbp, .var 22)]
+  [fw 5280 (.var 23), fw 32 (.var 25), fw 128 (.var 26), fw 24 (.var 27), fw 56 (.var 28), fw 16 (.var 29)] [(24, 16)] with
+  aliases := [(.bin .add .W64 (.var 23) (.bin .shl .W64 (.var 18) (.lit 4)), 1, 0)] }
 
 /-- Back from `grow_one`. -/
 def atX : Cut2 := tmpl 3091 [(.r14, .var 18), (.r12, .var 19), (.r15, .var 20), (.rbx, .var 21), (.rbp, .var 22)] []
@@ -87,6 +88,16 @@ def atC : Cut2 := { tmpl 3144 [(.rsi, .var 20), (.r9, .var 21), (.rcx, .var 22),
 /-- No claim is left. -/
 def atC0 : Cut2 := tmpl 3144 [(.rsi, .var 20), (.r9, .var 20), (.rcx, .var 22), (.rbp, .var 23), (.r14, .var 24), (.r8, .var 25), (.rbx, .var 26), (.rdi, .var 27), (.r12, .var 28), (.r11, .var 29), (.r10, .var 30), (.r15, .var 31)] []
 
+/-- **The block's byte**, in region 1. -/
+def atB : Cut2 := { tmpl 3128 [(.rax, .var 19), (.rbx, .var 20), (.rdi, .var 21), (.r12, .var 22), (.r11, .var 23), (.r10, .var 24), (.rbp, .var 25), (.r14, .var 26), (.r15, .var 27)] [fw 24 (.var 28)] [(18, 1)] with
+  aliases := [(.bin .add .W64 (.var 20) (.var 21), 1, 0)] }
+
+/-- **The pattern's bytes are done**: region 1 is the pattern, its old ones at 96; they are freed where there are any. -/
+def atE : Cut2 := tmpl 3165 [(.rbx, .var 20), (.r12, .ptr 1 0), (.r11, .ptr 1 120), (.rbp, .var 21), (.r14, .var 22), (.r15, .var 23)]
+  [fw 24 (.var 24), fw 56 (.var 25), ⟨1, 96, 8, .var 26⟩, ⟨1, 104, 8, .var 27⟩, ⟨2, 0, 8, .label "free"⟩] [(18, 120), (19, 8)] 3170 [(gotLabel "free", 2)] [2]
+/-- Back from `free`. -/
+def atD : Cut2 := tmpl 3170 [(.rbx, .var 20), (.r12, .ptr 1 0), (.rbp, .var 21), (.r14, .var 22), (.r15, .var 23)] [fw 24 (.var 24), fw 56 (.var 25)] [(18, 120)]
+
 /-- The jumps of this stretch. -/
 def jt : List (Nat × Nat) := [(2996, 3007), (3000, 3172), (3002, 3092), (3006, 3456), (3014, 3033), (3032, 2997), (3042, 3055), (3044, 3051), (3046, 3051), (3050, 3039), (3053, 3057), (3068, 3078), (3070, 3080), (3072, 3080), (3075, 3065), (3076, 3080), (3087, 3016), (3091, 3016), (3100, 3110), (3109, 3172), (3115, 4458), (3121, 3134), (3125, 4389), (3133, 3165), (3138, 3123), (3146, 3126), (3150, 3468), (3152, 3430), (3156, 3128), (3159, 3128), (3162, 3144), (3163, 3128), (3167, 3102), (3171, 3102), (3434, 3471), (3453, 3476), (3460, 4490), (3467, 4490)]
 
@@ -106,7 +117,11 @@ sym_walk wQ := run code jt cuts atQ.i atQ.S
 sym_walk wM := run code jt cuts atM.i atM.S
 sym_walk wN := run code jt cuts atN.i atN.S
 sym_walk wH := run code jt cuts atH.i atH.S
+sym_walk wC := run code jt cuts atC.i atC.S
 sym_walk wC0 := run code jt cuts atC0.i atC0.S
+sym_walk wB := run code jt cuts atB.i atB.S
+sym_walk wE := run code jt cuts atE.i atE.S
+sym_walk wD := run code jt cuts atD.i atD.S
 
 end
 
