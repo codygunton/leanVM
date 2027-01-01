@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S2Call
+public import ProverAsm.Layout.X64.Build.Named
 
 /-!
 # `split_stack` (S2), its allocations: the steps' kit (x86-64)
@@ -316,6 +317,42 @@ theorem edgeS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     (fun _ hq => absurd hq List.not_mem_nil) hX
 
 /-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
+ghost `res`: null, or a block of `n` bytes handed out along the fragment, and not live before; with the run from the
+call to its return, RSP 8 above. -/
+theorem mallocS2R (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr)
+    {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
+    (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
+    (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) {res : Nat} (hres : 93 ≤ res)
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data) {lf : Leaf}
+    (hm : Match (A.envAt k g st.data) lf.S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
+    {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n)
+    (hok : callOk2 (σOfX [res] B lf.S) [(.rax, res)] [] A B (pOf A B) lf.S (limS2 A) [] [] = true)
+    (hcov : (A.dirty ++ limS2 A).all (covered (σOfX [res] B lf.S) [res] A B) = true)
+    (hX : ∀ σ σ' (st2 : MachineState), rspOf st2.data = rspOf st1.data + 8#64 →
+      ProverX64V3Clmul.DispKit.Runs Host.exe ⟨st1.data, Kraken.label! "malloc"⟩ ⟨st2.data, retOf st1.data⟩ →
+      X g σ st.data →
+      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
+          st2.data →
+      LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
+      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
+          n) ∉ σ.live)) →
+      X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+  have hS8 : 8 ≤ S := by omega
+  exact allocPR h hSr (outA_ok h (by omega)) (fun σ => Spec.runs (hmal σ)) (by rw [hAr]; exact rsS2_eq _ _) hAl
+      (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) hBb
+    (hBa.trans (List.append_nil _).symm) hBi hres (σOfX_ge _ _ _) (fun _ _ hq => absurd hq List.not_mem_nil) hA
+    (fun σ hx _ hq => limS2_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
+    (fun σ hP hx => extraS2 h hS8 hAr hP.rt.1.2.1 (hb σ hx)) hm hpc hrsp (fun σ hp hdf => ⟨hp, by rw [hrdi]; exact hn,
+        hdf⟩) hrdi hn
+    (fun p hal => al8_malloc (by rwa [hrdi] at hal)) (by unfold pOf; omega) hok
+    (fun d2 q hq => .inl (covered_all (gC_gok _ _ _ _ d2) hcov (inLim_append.mpr (.inl hq))))
+    fun σ σ' st2 ⟨hr8, hruns⟩ hx _ hR hkb hla hkl _ _ _ _ hr => hX σ σ' st2 hr8 hruns hx hR hkb hla hkl hr
+
+/-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
 ghost `res`: null, or a block of `n` bytes handed out along the fragment, and not live before. -/
 theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr)
@@ -336,17 +373,9 @@ theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuil
       (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
           n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
-  have hS8 : 8 ≤ S := by omega
-  exact allocP h hSr (outA_ok h (by omega)) hmal (by rw [hAr]; exact rsS2_eq _ _) hAl (by rw [hAa]; rfl)
-      (by rw [hBr]; exact rsS2_eq _ _) hBb
-    (hBa.trans (List.append_nil _).symm) hBi hres (σOfX_ge _ _ _) (fun _ _ hq => absurd hq List.not_mem_nil) hA
-    (fun σ hx _ hq => limS2_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
-    (fun σ hP hx => extraS2 h hS8 hAr hP.rt.1.2.1 (hb σ hx)) hm hpc hrsp (fun σ hp hdf => ⟨hp, by rw [hrdi]; exact hn,
-        hdf⟩) hrdi hn
-    (fun p hal => al8_malloc (by rwa [hrdi] at hal)) (by unfold pOf; omega) hok
-    (fun d2 q hq => .inl (covered_all (gC_gok _ _ _ _ d2) hcov (inLim_append.mpr (.inl hq))))
-    fun σ σ' st2 hx _ hR hkb hla hkl _ _ _ _ hr => hX σ σ' st2 hx hR hkb hla hkl hr
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 :=
+  mallocS2R h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hA hb hm hpc hrsp hrdi hn hok hcov
+    fun σ σ' st2 _ _ => hX σ σ' st2
 
 end
 
