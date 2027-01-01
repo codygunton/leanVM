@@ -7,10 +7,10 @@ public import ProverAsm.Runtime.X64.CallRule
 /-!
 # `fold_scalar`'s trampoline meets its job's contract (x86-64)
 
-- `loop`: from task `t`'s head, each task (`task_step`) to the epilogue (`EpiAt`), or a stop entry.
+- `loop`: from task `t`'s head, each task (`task_step`) to the epilogue (`EpiAt`).
 - `claim_run`: a claim's run, the prologue, the task loop from the claim's first task and the
   epilogue: back at the return address with the claim's tasks done (`ChunksView.Done`) but on the
-  trampoline's stack, the callee-saved registers and mapped memory kept, or a stop entry.
+  trampoline's stack, the callee-saved registers and mapped memory kept.
 - `foldScalarJob_spec`: with the window placed (`foldWindowSpec`: `FoldWindowSpec rt S'` from
   `memcpy`'s contract on `Sm`, `Sm + 448 ≤ S'`) and `S' + 32 ≤ S`, the trampoline placed at `k`
   meets `FoldScalarJobSpec`; the claim's end is `JobSpec`'s postcondition by `ChunksView.Done.post`.

@@ -253,8 +253,9 @@ def famsOut (dst : BitVec 64) (r : E) (eq : SplitEq) (values : Array E) (rows pa
 
 /-- The task's entry state: the task `index` in RDX, its first pair below the pairs; both runs
 sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed blocks as
-`rest & 56`); `eq`'s low bits below `64` (`SplitEq::sum` shifts by `loBits & 63`); the pairs at
-most the scalars (`SplitEq::sum`'s 64-bit block end wraps at a pair of `2 ^ 63`); a factor of `eq` for each pair
+`rest & 56`); `eq`'s low bits below `64` (`SplitEq::sum` shifts by `loBits & 63`); the pairs half the
+rows and the rows half the scalars' rows of four, each rounded up (else the code takes a slice past
+its end); a factor of `eq` for each pair
 (`EqCovers`); `memcpy` may be called (`TaskData`). -/
 def FamsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
@@ -262,7 +263,8 @@ def FamsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (pairs rows : Nat) (identit
   TaskPre S inputs (fun d ↦ FamsEnvAt inputs d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
       [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m ∧
     (reg m .rdx).toNat = index ∧ 16 * index < pairs ∧ 24 * values.size < 2 ^ 63 ∧ Sorted identity ∧
-    Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs ≤ values.size ∧ EqCovers eq pairs ∧
+    Sorted identityPairs ∧ dst.toNat % 8 = 0 ∧ eq.loBits < 64 ∧ pairs = (rows + 1) / 2 ∧
+    rows = (values.size / 4 + 1) / 2 ∧ EqCovers eq pairs ∧
     TaskData rt S [(reg m .rdi, 96), famsOut dst r eq values rows pairs identity identityPairs index] m
 
 /-- **`fold_and_message_scalar`'s task's contract**: its rows at the output, its message at RDI.

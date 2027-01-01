@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Slots.Tramp.RmsJob
+public import ProverAsm.Bus.X64.Products.VMessage.Spec
+public import ProverAsm.Bus.X64.Flush.Spec
 public import ProverAsm.Bus.X64.Products.Slots.VMsgCode
 
 /-!
@@ -8,7 +10,7 @@ public import ProverAsm.Bus.X64.Products.Slots.VMsgCode
 
 `vmsg_taskSpec`: the task's contract (`VMessageSpec`) on the job's tasks, in the trampoline's terms
 (`SlotTaskSpec`): task `i` below the job's tasks starts below the groups. `vmsg_jobSpec`: the
-trampoline (`vmsgCode`) meets `VMessageJobSpec` (`slot_jobSpec`); its tasks write nothing else
+trampoline (`vmsgCode`) meets `VMessageJobSpec` (`slot_jobSpec`), the task and `flush` placed (`vmessage_spec`, `flush_spec`); its tasks write nothing else
 (`outsOk_none`).
 -/
 
@@ -41,15 +43,19 @@ theorem vmsg_taskSpec {rt : Runtime} {S' : Nat} (h : VMessageSpec rt S') {y : Sl
     rw [hk]
     exact ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2, trivial⟩
 
-/-- **`vertical::message`'s job** (`VMessageJobSpec`): as `rms_jobSpec`, the task's contract with
-`S'` bytes of stack. -/
-theorem vmsg_jobSpec {k : Nat} (hp : Placed VMsgCode.vmsgCode.code k) {rt : Runtime}
+/-- **`vertical::message`'s job** (`VMessageJobSpec`): as `rms_jobSpec`, the task placed at `kv` and `flush` at
+`kl`, `memcpy`'s contract for `Sm` bytes of stack and `Sm + 5816` bytes for the task. -/
+theorem vmsg_jobSpec {k kv kl Sm : Nat} (hp : Placed VMsgCode.vmsgCode.code k) {rt : Runtime}
     {S S' dtp : Nat} {cell tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr") (hcell : tb + addrOf dtpoff = cell)
-    (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 3 ≤ S) (hv : VMessageSpec rt S') :
+    (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 3 ≤ S)
+    (hpv : Placed ProverX64V3Clmul.Bus.MessageClosure0.code kv) (hpl : Placed ProverX64V3Clmul.Bus.MessageFlush.code kl)
+    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 5816 ≤ S') :
     VMessageJobSpec rt S dtp cell := by
+  have hv : VMessageSpec rt S' :=
+    VMessage.vmessage_spec hpv hcpy hSm (Flush.flush_spec hpl 0) (by omega)
   intro y vt values ones eq inputs hst hk hsz hfit hsort hlo
-  have hcl := vmsg_taskSpec (inputs := inputs) hv hk hsz hfit hsort hlo
+  have hcl := vmsg_taskSpec (Stp := fun _ ↦ False) (inputs := inputs) hv hk hsz hfit hsort hlo
   rw [← VMsgCode.vmsgCode_cl] at hcl
   exact slot_jobSpec (tc := VMsgCode.vmsgCode) hp VMsgCode.vmsgCode_entry htls hplt hcell hcellNW
     (by rw [VMsgCode.vmsgCode_m3]; exact hS) (by rw [hst, VMsgCode.vmsgCode_stride])

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Slots.Tramp.RmsJob
+public import ProverAsm.Bus.X64.Fams.Spec
 public import ProverAsm.Bus.X64.Products.Slots.FamsCode
 public import ProverAsm.Bus.X64.Products.Slots.Outs
 
@@ -10,7 +11,7 @@ public import ProverAsm.Bus.X64.Products.Slots.Outs
 `size_famsTask`: task `i` publishes `4` scalars per folded row of its pairs, `famsTask_inRows`: inside
 the output's rows (`famsRows`). `fams_outsOk`: the tasks' rows as `OutsOk` asks, `fams_taskSpec`: the
 task's contract (`FamsSpec`) in the trampoline's terms. `fams_jobSpec`: the trampoline (`famsCode`)
-meets `FamsJobSpec` (`slot_jobSpec`).
+meets `FamsJobSpec` (`slot_jobSpec`), the task placed (`fams_spec`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.Tramp
@@ -109,20 +110,22 @@ theorem fams_taskSpec {rt : Runtime} {S' : Nat} (h : FamsSpec rt S') {y : SlotVi
     unfold FamsPre
     rw [hrsi]
     have := mul_le_of_lt_ceil (R := 16) (by decide) hi
-    exact ⟨hpre, hrdx, by omega, hsz, hsort, hsortP, hdst, hlo, by omega, hcov, hdr⟩
+    exact ⟨hpre, hrdx, by omega, hsz, hsort, hsortP, hdst, hlo, hp, hr, hcov, hdr⟩
   · unfold TaskPost at hq ⊢
     rw [hk]
     exact ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2.1, hq.2.2.2.2⟩
 
-/-- **`fold_and_message_scalar`'s job** (`FamsJobSpec`): as `rms_jobSpec`, the task's contract with
-`S'` bytes of stack. -/
-theorem fams_jobSpec {k : Nat} (hp : Placed FamsCode.famsCode.code k) {rt : Runtime} {S S' dtp : Nat}
+/-- **`fold_and_message_scalar`'s job** (`FamsJobSpec`): as `rms_jobSpec`, the task placed at `kf`,
+`memcpy`'s contract for `Sm` bytes of stack and `Sm + 3840` bytes for the task. -/
+theorem fams_jobSpec {k kf Sm : Nat} (hp : Placed FamsCode.famsCode.code k) {rt : Runtime} {S S' dtp : Nat}
     {cell tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
     (hcell : tb + addrOf dtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 3 ≤ S)
-    (hf : FamsSpec rt S') : FamsJobSpec rt S dtp cell := by
+    (hpf : Placed ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0.code kf) (hcpy : MemcpySpec rt Sm)
+    (hSm : Sm + 3840 ≤ S') : FamsJobSpec rt S dtp cell := by
+  have hf : FamsSpec rt S' := Fams.fams_spec hpf hcpy hSm
   intro y vt pairs rows identity values r identityPairs eq dst inputs hst hk hsort hsortP hdst hlo hpr hr
     hsz hnw hcov
-  have hcl := fams_taskSpec (inputs := inputs) (r := r) hf hk hsz hsort hsortP hdst hlo hpr hr hcov
+  have hcl := fams_taskSpec (Stp := fun _ ↦ False) (inputs := inputs) (r := r) hf hk hsz hsort hsortP hdst hlo hpr hr hcov
   rw [← FamsCode.famsCode_cl] at hcl
   exact slot_jobSpec (tc := FamsCode.famsCode) hp FamsCode.famsCode_entry htls hplt hcell hcellNW
     (by rw [FamsCode.famsCode_m3]; exact hS) (by rw [hst, FamsCode.famsCode_stride])

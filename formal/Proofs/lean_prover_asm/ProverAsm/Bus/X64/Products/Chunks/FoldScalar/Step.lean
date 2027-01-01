@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.X64.CallRule
 # `fold_scalar`'s trampoline: a task's run (x86-64)
 
 `task_step`: from the task loop's head (`LoopAt`) at task `t`, the next task's head or the
-epilogue (`Next`), or a stop entry (the window's).
+epilogue (`Next`).
 
 - The head's environment (`headEnv`): its regions, read-only list, base and memory as lemmas
   (`headEnv_regions` …), never unfolded; it is well formed (`head_wf`) and matches the head's

@@ -11,7 +11,7 @@ public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.CopyRun
   epilogue; the chunk holds task `t`'s values (`ChunksView.Done.step`), the saved registers' and
   `stop`'s words kept.
 - `task_step`: from the task loop's head, the head (`head_call`), `products_into` (`pi_call`), the
-  copy (`copy1`, `copy_mid`, `copy_tail`) and `next_step`; or a stop entry.
+  copy (`copy1`, `copy_mid`, `copy_tail`) and `next_step`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.NextLevelTramp
