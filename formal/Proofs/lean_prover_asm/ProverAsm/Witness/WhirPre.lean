@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Contract.Whir.X64
 public import ProverAsm.Contract.Whir.PcsOpen
+public import ProverAsm.Contract.Whir.RecEntry
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Contract.Layout.ArgsUnique
 
 /-!
 # The opening's entry hypotheses hold together
@@ -108,8 +110,22 @@ def layout0 : Verifier.Layout :=
 /-- The model's terms with no claim and no ring, lanes of `2^10` words. -/
 def terms0 : Model.Whir.StackOpen.Terms := ⟨10, 10, #[], [], [], [], #[]⟩
 
-/-- The basis of those terms. -/
-def basis0 : Model.Whir.StackOpen.InitialBasis := ⟨#[], terms0⟩
+/-- The recursive prover's ring weight: `Φ = 0`, at the empty point (`q_keccak` at the default placement is one cell). -/
+def rw0 : Model.Whir.StackOpen.RingWeight := ⟨Array.replicate 192 0, []⟩
+
+/-- The recursive prover's basis: the opening's (`BasisOf`) for that ring and no point claim. -/
+def basis0 : Model.Whir.StackOpen.InitialBasis :=
+  Model.Whir.StackOpen.initialBasis stackW.toArray 16 10 [] [] (Model.Whir.StackOpen.ringOffset 16 layout0) [rw0]
+
+/-- The factors of the ring's point at its block. -/
+def ringFactors : List Model.Whir.StackOpen.Factor := Model.Whir.StackOpen.pointFactors [] 0 16
+
+/-- The tables of its low factors, and of its block factors, of which there are none. -/
+def low0 : Array E := Model.Whir.StackOpen.table (ringFactors.take 10)
+def high0 : Array E := Model.Whir.StackOpen.table []
+
+/-- The basis's terms: one ring, no claim, and one block of the stack. -/
+def ring0 : Model.Whir.StackOpen.Ring := ⟨low0, high0, [], 0, 0⟩
 
 /-- The lane rounds over the stack and those terms, no round run. -/
 def lr0 : Model.Whir.Induce.LaneRounds := ⟨stackW.toArray, 1024, 0, #[], #[], []⟩
@@ -146,6 +162,12 @@ abbrev aStackBuf : BitVec 64 := 0x100000
 abbrev aEv : BitVec 64 := 0x200000
 abbrev aTb : BitVec 64 := 0x300000
 abbrev aNodes : BitVec 64 := 0x400000
+abbrev aA : BitVec 64 := 0x500000
+abbrev aLook : BitVec 64 := 0x600000
+abbrev aNib : BitVec 64 := 0x700000
+abbrev aHigh : BitVec 64 := 0x740000
+abbrev aRings : BitVec 64 := 0x750000
+abbrev aRep : BitVec 64 := 0x760000
 /-- The entry stacks: `open_batch_mixed_whir_stacked`'s and the recursive prover's,
 RSP `8` mod `16`. -/
 abbrev rspO : BitVec 64 := 0x1000008
@@ -158,8 +180,11 @@ abbrev rspP : BitVec 64 := 0x1300008
 /-- The thread's block of thread-local storage, `IN_TASK` at its offset `0`; the `tls_index`. -/
 abbrev tbW : BitVec 64 := 0x6400
 abbrev tlsW : BitVec 64 := 0x6300
-/-- The stack the entries are given: `openStack 0`. -/
-abbrev S0 : Nat := openStack 0
+/-- The opening's stack where the library needs none (`openNeed`). -/
+abbrev S0 : Nat := openStack 46040
+
+/-- The recursive prover's stack, which its jobs and `transform` need (`recStack`) where the library needs none. -/
+abbrev SR : Nat := 46040
 
 /-- `pcs::open`'s stack. -/
 abbrev Sp : Nat := pcsOpenStack S0
@@ -180,6 +205,14 @@ def termsEnts (t : BitVec 64) : List Ent :=
   emptyVec t ++ emptyVec (off t 24) ++ emptyVec (off t 48) ++ emptyVec (off t 72) ++ emptyVec (off t 96) ++
     [(off t 120, 8, w 10), (off t 128, 8, w 10)]
 
+
+/-- A `Vec` header at `a`, its buffer at `p`, `n` elements in a capacity of `n`. -/
+def vecEnts (a p : BitVec 64) (n : Nat) : List Ent := [(a, 8, w n), (off a 8, 8, w p.toNat), (off a 16, 8, w n)]
+
+/-- The `Terms` of `basis0` at `t`. -/
+def basisEnts (t : BitVec 64) : List Ent :=
+  emptyVec t ++ emptyVec (off t 24) ++ emptyVec (off t 48) ++ vecEnts (off t 72) aRings 1 ++ vecEnts (off t 96) aRep 1 ++
+    [(off t 120, 8, w 10), (off t 128, 8, w 10)]
 
 /-- The runtime's GOT slots: each holds its function's address, `0x1000`. -/
 def gotBytes : List UInt8 := (List.replicate 13 (w 0x1000)).flatten
@@ -236,7 +269,7 @@ def groups : List (List Ent) := [
   -- 8: the slices.
   [(aSlices, 1536, slices0.flatMap E.toBytes)],
   -- 9: the basis's `a`, and the target `0`.
-  emptyVec aBasis ++ [(aTarget, 24, (0 : E).toBytes)],
+  vecEnts aBasis aA 12288 ++ [(aTarget, 24, (0 : E).toBytes)],
   -- 10: the lane rounds (but their terms), and the results' bytes.
   [(aLanes, 8, w 1024), (off aLanes 8, 8, w aStackBuf.toNat), (off aLanes 16, 8, w 1024)] ++
     emptyVec (off aLanes 160) ++ emptyVec (off aLanes 184) ++ emptyVec (off aLanes 208) ++
@@ -244,7 +277,7 @@ def groups : List (List Ent) := [
   -- 11: the stacks and their stack words: the claims' count `0` and the `RingSwitchOpen`; the
   -- `ProverState`.
   [(rspO - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspO 8, 16, w 0 ++ w aRing.toNat),
-    (rspR - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspR 8, 8, w aPs.toNat),
+    (rspR - BitVec.ofNat 64 SR, SR + 8, z (SR + 8)), (off rspR 8, 8, w aPs.toNat),
     (rspF - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)),
     -- the ring switch's frame above `rspF`: the claims' buffer at `104`, the `ProverState` at `280`, the
     -- `RingSwitchOpen` at `18072`.
@@ -255,7 +288,7 @@ def groups : List (List Ent) := [
     (aTb, 67584, (nttTables 11).flatMap K.toBytes),
     (aNodes, 131040, (cutNodes 11 (cutOf 11) word0).flatMap digestBytes)],
   -- 13, 14: the terms of the basis and of the lane rounds.
-  termsEnts (off aBasis 24),
+  basisEnts (off aBasis 24),
   termsEnts (off aLanes 24),
   -- 15: the read-only data.
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
@@ -284,7 +317,12 @@ def groups : List (List Ent) := [
   -- 20: `WHIR_QUERIES`, and `pcs::open`'s stack.
   [(addrOf queriesTableLabel, 960, queriesBytes), (rspP - BitVec.ofNat 64 Sp, Sp + 8, z (Sp + 8))],
   -- 21: the vtables' first words.
-  vtHeads 0xE0000 vtW.length]
+  vtHeads 0xE0000 vtW.length,
+  -- 22: the basis's buffers: `A`, its one `Ring`, the ring's tables, and the tag of the stack's one block.
+  vecEnts aRings aLook 128 ++ vecEnts (off aRings 24) aNib 3072 ++ [(off aRings 48, 8, w 128)] ++ vecEnts (off aRings 56) aHigh 1 ++
+    emptyVec (off aRings 80) ++ [(off aRings 104, 8, w 0), (off aRings 112, 8, w 0), (aA, 294912, basis0.a.toList.flatMap E.toBytes),
+      (aLook, 795648, (ProverAsm.Contract.Whir.lookupTables low0).flatMap E.toBytes), (aNib, 196608, ProverAsm.Contract.Whir.nibbleTables low0),
+      (aHigh, 24, high0.toList.flatMap E.toBytes), (aRep, 1, [0])]]
 
 /-- An empty `Vec`'s regions. -/
 def emptyLay (a : BitVec 64) : List (BitVec 64 × Nat) := [(a, 8), (off a 8, 8), (off a 16, 8)]
@@ -293,6 +331,10 @@ def emptyLay (a : BitVec 64) : List (BitVec 64 × Nat) := [(a, 8), (off a 8, 8),
 def termsLay (t : BitVec 64) : List (BitVec 64 × Nat) :=
   emptyLay t ++ emptyLay (off t 24) ++ emptyLay (off t 48) ++ emptyLay (off t 72) ++ emptyLay (off t 96) ++
     [(off t 120, 8), (off t 128, 8)]
+
+/-- The regions of `basisEnts`. -/
+def basisLay (t : BitVec 64) : List (BitVec 64 × Nat) :=
+  emptyLay t ++ emptyLay (off t 24) ++ emptyLay (off t 48) ++ emptyLay (off t 72) ++ emptyLay (off t 96) ++ [(off t 120, 8), (off t 128, 8)]
 
 /-- The regions' addresses and byte counts, group by group. -/
 def layGroups : List (List (BitVec 64 × Nat)) := [
@@ -320,11 +362,11 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   [(aLanes, 8), (off aLanes 8, 8), (off aLanes 16, 8)] ++ emptyLay (off aLanes 160) ++
     emptyLay (off aLanes 184) ++ emptyLay (off aLanes 208) ++
     [(off aLanes 232, 8), (off aLanes 240, 8), (aP, 24), (aW, 24)],
-  [(rspO - BitVec.ofNat 64 S0, S0 + 8), (off rspO 8, 16), (rspR - BitVec.ofNat 64 S0, S0 + 8), (off rspR 8, 8),
+  [(rspO - BitVec.ofNat 64 S0, S0 + 8), (off rspO 8, 16), (rspR - BitVec.ofNat 64 SR, SR + 8), (off rspR 8, 8),
     (rspF - BitVec.ofNat 64 S0, S0 + 8), (off rspF 8, 96), (off rspF 104, 8), (off rspF 112, 168),
     (off rspF 280, 8), (off rspF 288, 17784), (off rspF 18072, 8)],
   [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)],
-  termsLay (off aBasis 24),
+  basisLay (off aBasis 24),
   termsLay (off aLanes 24),
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)] ++ vtLay 0xE0000 vtW.length,
@@ -334,7 +376,9 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
     (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
   [(addrOf queriesTableLabel, 960), (rspP - BitVec.ofNat 64 Sp, Sp + 8)],
-  vtHeadLay 0xE0000 vtW.length]
+  vtHeadLay 0xE0000 vtW.length,
+  emptyLay aRings ++ emptyLay (off aRings 24) ++ [(off aRings 48, 8)] ++ emptyLay (off aRings 56) ++ emptyLay (off aRings 80) ++
+    [(off aRings 104, 8), (off aRings 112, 8), (aA, 294912), (aLook, 795648), (aNib, 196608), (aHigh, 24), (aRep, 1)]]
 
 /-- The regions. -/
 def ents : List Ent := groups.flatten
@@ -362,6 +406,25 @@ theorem length_flatMap_digest : ∀ xs : List Digest256, (xs.flatMap digestBytes
       Vector.length_toList]
     omega
 
+theorem low0_size : low0.size = 1024 := by rw [low0, Model.Whir.StackOpen.size_table]; decide
+
+theorem high0_size : high0.size = 1 := Model.Whir.StackOpen.size_table []
+
+theorem basis0_size : basis0.a.size = 12288 :=
+  (Model.Whir.StackOpen.initialBasis_shape stackW.toArray 16 10 [] [] _ [rw0] (by decide) rfl).2.2
+
+theorem length_flatMap_const {α β : Type} (f : α → List β) (n : Nat) (h : ∀ x, (f x).length = n) : ∀ xs : List α, (xs.flatMap f).length = xs.length * n
+  | [] => by simp
+  | x :: xs => by rw [List.flatMap_cons, List.length_append, h, length_flatMap_const f n h xs, List.length_cons, Nat.succ_mul, Nat.add_comm]
+
+theorem length_lookup (t : Array E) : (ProverAsm.Contract.Whir.lookupTables t).length = t.size / 8 * 259 := by
+  rw [ProverAsm.Contract.Whir.lookupTables, length_flatMap_const _ 259 (fun c ↦ by simp), List.length_range]
+
+theorem length_nibble (t : Array E) : (ProverAsm.Contract.Whir.nibbleTables t).length = t.size / 8 * 1536 := by
+  rw [ProverAsm.Contract.Whir.nibbleTables, length_flatMap_const _ 1536 (fun c ↦ ?_), List.length_range]
+  rw [length_flatMap_const _ 64 (fun o ↦ ?_), List.length_range]
+  rw [length_flatMap_const _ 32 (fun h ↦ by simp), List.length_range]
+
 theorem length_queriesBytes : queriesBytes.length = 960 := by decide +kernel
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
@@ -369,23 +432,23 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   obtain ⟨g, hg, he⟩ := List.mem_flatten.mp he
   simp only [groups, List.mem_cons, List.not_mem_nil, or_false] at hg
   rcases hg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      | rfl | rfl | rfl | rfl | rfl
+      | rfl | rfl | rfl | rfl | rfl | rfl
   case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
     obtain ⟨_, -, rfl⟩ := List.mem_map.mp he
     rfl
   case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
     obtain ⟨_, -, rfl⟩ := List.mem_map.mp he
     rfl
-  case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr =>
+  case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
     exact vtHeads_len _ _ _ he
   all_goals
-    simp only [emptyVec, termsEnts, List.cons_append, List.nil_append, List.mem_cons,
+    simp only [emptyVec, vecEnts, termsEnts, basisEnts, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at he
     repeat' rcases he with rfl | he
   all_goals try exact vtEnts_len _ _ _ ‹_›
   all_goals simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_flatMap_E,
     length_flatMap_digest, length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, length_gotBytes,
-        length_queriesBytes, stackW_len, slices0, zW, ProverAsm.Statement.Commit.X64.reduceShuffleBytes,
+        length_queriesBytes, length_lookup, length_nibble, low0_size, high0_size, basis0_size, Array.length_toList, stackW_len, slices0, zW, ProverAsm.Statement.Commit.X64.reduceShuffleBytes,
     List.length_append, List.length_replicate, List.length_cons, List.length_nil, E.toBytes, K.toBytes]
 
 theorem lay_eq : groups.map (·.map fun e ↦ (e.1, e.2.1)) = layGroups := rfl
@@ -472,9 +535,12 @@ theorem termsAt_of (t : BitVec 64) (h : ∀ e ∈ termsEnts t, HoldsAt dm e.1 e.
 /-- The runtime state: it owns nothing; the stack's and the `ProverData`'s buffers are live. -/
 def owned0 : List (BitVec 64 × Nat) := [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)]
 
+/-- The basis's buffers. -/
+def ownedBasis : List (BitVec 64 × Nat) := [(aA, 294912), (aRings, 120), (aLook, 795648), (aNib, 196608), (aHigh, 24), (aRep, 1)]
+
 /-- The live blocks: the stack's, the `ProverData`'s and the basis's buffers, the `Pool` at `0x4000`, its workers' array
 at `0x5000`, and the out-of-domain point's. -/
-def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ [(0x4000, 640), (0x5000, 24), (aZ, 384)],
+def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ ([(0x4000, 640), (0x5000, 24), (aZ, 384)] ++ ownedBasis),
   ProverAsm.Runtime.Witness.oneTls tbW, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- A runtime whose invariant fixes only the threads' blocks: the one thread's at `tbW`. -/
@@ -577,21 +643,40 @@ theorem gotSlots : GotSlots σ0 dm :=
       (by decide +kernel))
     (by decide) (fun _ h ↦ h) (by decide)
 
+/-- The basis's `Ring` is data memory: fifteen words. -/
+theorem mapped_ring : Mapped dm aRings 120 := by
+  have h : ∀ i < 15, groups[22][i]?.map (fun e ↦ (e.1, e.2.1)) = some (off aRings (8 * i), 8) := by
+    intro i hi
+    interval_cases i <;> rfl
+  intro j hj
+  have hi : j / 8 < 15 := by omega
+  obtain ⟨e, he, hq⟩ := Option.map_eq_some_iff.mp (h _ hi)
+  obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp he
+  have hm := mapped_ent 22 (by decide) (j / 8) hlt (j % 8) (by rw [show groups[22][j / 8].2.1 = 8 from congrArg Prod.snd hq]; omega)
+  rw [show groups[22][j / 8].1 = off aRings (8 * (j / 8)) from congrArg Prod.fst hq, add_ofNat_add, Nat.div_add_mod] at hm
+  exact hm
+
 theorem rtPre_at {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S) (hs : StackOk m S) :
     RtPre rt S σ0 m := by
-  refine ⟨hs, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, by simp only [LiveDisjoint, σ0, owned0, Apart]; decide, ?_⟩,
+  refine ⟨hs, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, by simp only [LiveDisjoint, σ0, owned0, ownedBasis, Apart]; decide, ?_⟩,
     fun _ _ h ↦ h, hd ▸ gotSlots, hg⟩
   intro b hb
   rw [hd]
-  simp only [σ0, owned0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  simp only [σ0, owned0, ownedBasis, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   exacts [⟨mapped_ent 12 (by decide) 0 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 5 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 6 (by decide), noWrap_of (by decide), by decide⟩,
-    ⟨mapped_ent 18 (by decide) 7 (by decide), noWrap_of (by decide), by decide⟩]
+    ⟨mapped_ent 18 (by decide) 7 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 15 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ring, noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 16 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 17 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 18 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 19 (by decide), noWrap_of (by decide), by decide⟩]
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m S0) (hs : StackOk m S0) :
     RtPre rt S0 σ0 m := rtPre_at m hd hg hs
@@ -711,7 +796,7 @@ def mO : MachineData :=
     dmem := dm }
 
 theorem stackOkO : StackOk mO S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 theorem taken_eq : oa.taken dm = owned0 := by
   have h1 : wordOf dm oa.stackVec 8 = 1024 := (wordOf_hold 3 (by decide) 0 (by decide) (by decide)).trans (by decide)
@@ -743,8 +828,8 @@ theorem mem_tbl {t : Label × List UInt8} (ht : t ∈ allTables) : ∃ i < 113, 
   exact ⟨i, allTables_len ▸ hi, by simp [tbl, hi]⟩
 
 /-- The tables of `ts`, all among `allTables`, at their labels below the stack. -/
-theorem tablesAt_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (stackOf m S0).toNat)
-    (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts, t ∈ allTables) : TablesAt m S0 ts := by
+theorem tablesAt_of {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (stackOf m S).toNat)
+    (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts, t ∈ allTables) : TablesAt m S ts := by
   intro t ht
   obtain ⟨i, hi, rfl⟩ := mem_tbl (hts t ht)
   obtain ⟨hl, -, hb, hal⟩ := table_facts i hi
@@ -920,19 +1005,19 @@ theorem calleesPre_at {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hs : 0x100
     exact ⟨⟨ProverAsm.Witness.Commit.mapped_at hv vtableCall 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at hv vtableCall 8 (by decide)).trans (by decide)⟩, noWrap_of (by decide)⟩
 
-/-- **The callees' needs** on a state of `dm` with `S0` bytes of stack above the tables, for the
+/-- **The callees' needs** on a state of `dm` with `S` bytes of stack above the tables, for the
 read-only data `ts` and the written regions `rs`. -/
-theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (stackOf m S0).toNat)
+theorem calleesPre_of {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (stackOf m S).toNat)
     (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts ++ calleeTables, t ∈ allTables) (rs : List (BitVec 64 × Nat))
     (hrs : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6200 ∨ (0x10000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
-    (hgr : ∀ r ∈ Statement.TranscriptTier.stackRegion m S0 :: tableRegions (ts ++ calleeTables) ++ rs,
+    (hgr : ∀ r ∈ Statement.TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs,
       r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
     (hro : ∀ r ∈ tableRegions (ts ++ calleeTables) ++ [(Statement.TranscriptTier.panicCountAddr, 8),
         (Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize),
         (addrOf Statement.TranscriptTier.grindVtableLabel, 48)],
       r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
         (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) :
-    CalleesPre S0 σ0 1 0x4000 0x5000 tbW 0x6000 ts rs m :=
+    CalleesPre S σ0 1 0x4000 0x5000 tbW 0x6000 ts rs m :=
   calleesPre_at m hd hs ts (tablesAt_of m hd hs _ hts) rs (apartTables_of _ hts rs hrs) hrs hgr hro
 
 /-- `RegionsRo` of written regions `rs` and read-only ones `ro`, off the stack and the GOT, `rs` pairwise apart and
@@ -957,13 +1042,13 @@ theorem tlsIndexW (l : Label) (hl : addrOf l = tlsW) : ProverAsm.Statement.TlsIn
       (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩⟩
 
 /-- The jobs' constants at `0x6800`, merged. -/
-theorem jobTablesAt (m : MachineData) (hd : m.dmem = dm) (hs : 0x6810 ≤ (stackOf m S0).toNat) :
-    TablesAt m S0 openJobTables := by
+theorem jobTablesAt {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hs : 0x6810 ≤ (stackOf m S).toNat) :
+    TablesAt m S openJobTables := by
   have h : HoldsAt dm 0x6800 ProverAsm.Statement.Commit.X64.reduceShuffleBytes := hold 17 (by decide) 6 (by decide)
   have hl : ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length = 16 := rfl
   have h1 : (0x6800 : BitVec 64).toNat = 26624 := rfl
   have hs' : (0x6800 : BitVec 64).toNat + ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length ≤
-      (stackOf m S0).toNat := by rw [h1, hl]; exact hs
+      (stackOf m S).toNat := by rw [h1, hl]; exact hs
   intro t ht
   simp only [openJobTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl <;> exact tableAt_of hd h (by decide) (by decide) hs' (by decide)
@@ -1078,7 +1163,7 @@ def ra : RecArgs where
   proof := []
   openings := []
   psBufs := ⟨(1, 0), (8, 0), []⟩
-  owned := owned0
+  owned := owned0 ++ ownedBasis
 
 /-- The entry state. -/
 def mR : MachineData :=
@@ -1087,14 +1172,76 @@ def mR : MachineData :=
               r9 := UInt64.ofBitVec aData },
     dmem := dm }
 
-theorem stackOkR : StackOk mR S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (S0 + 8) (by decide)⟩
+theorem stackOkR : StackOk mR SR :=
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
-theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 :=
-  ⟨⟨8, emptyVecOf 24 8 _ (usz 9 (by decide) 0 (by decide) rfl rfl (by decide))
-      (usz 9 (by decide) 1 (by decide) rfl rfl (by decide)) (usz 9 (by decide) 2 (by decide) rfl rfl (by decide))
-      (by decide)⟩,
-    termsAt_of _ fun e he ↦ hold_mem 13 (by decide) e he⟩
+/-- A `Vec` header of `vecEnts`. -/
+theorem vecOf_ents {α : Type} {a p : BitVec 64} {n size align : Nat} {elem : BitVec 64 → α → Prop} {xs : List α} (h : ∀ e ∈ vecEnts a p n, HoldsAt dm e.1 e.2.2) (hl : xs.length = n) (hn : n < 2 ^ 63)
+    (hp : p ≠ 0) (ha : p.toNat % align = 0) (hw : p.toNat + size * n ≤ 2 ^ 64) (he : ∀ i (h : i < xs.length), elem (off p (size * i)) xs[i]) :
+    ProverAsm.Contract.Whir.VecOfAt dm a p size align elem xs := by
+  subst hl
+  exact ⟨⟨_, usz_of (h _ (List.mem_cons_self ..)) rfl rfl (by omega), le_rfl, hn⟩, usz_of (h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) rfl rfl p.isLt,
+    usz_of (h _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) rfl rfl (by omega), hp, ha, noWrap_of hw, he⟩
+
+theorem terms_eq : basis0.terms = ⟨10, 10, #[], [], [], [ring0], #[false]⟩ := rfl
+
+/-- An element of a held list of `E`s. -/
+theorem eAt_of {a : BitVec 64} {xs : List E} (h : HoldsAt dm a (xs.flatMap E.toBytes)) (i : Nat) (hi : i < xs.length) : ProverAsm.Contract.Whir.EAt dm (off a (24 * i)) xs[i] := by
+  have hs : xs.flatMap E.toBytes = (xs.take i).flatMap E.toBytes ++ xs[i].toBytes ++ (xs.drop (i + 1)).flatMap E.toBytes := by
+    conv_lhs => rw [← List.take_append_drop i xs, List.drop_eq_getElem_cons hi, List.flatMap_append, List.flatMap_cons, ← List.append_assoc]
+  rw [hs] at h
+  have := ProverAsm.Contract.Layout.bytes_mid h
+  rw [length_flatMap_E, List.length_take, Nat.min_eq_left hi.le] at this
+  exact this
+
+-- The tables' values are not needed below: only where their bytes lie.
+attribute [local irreducible] low0 high0
+
+/-- The basis's `Ring`, held. -/
+theorem ringAt0 : ProverAsm.Contract.Whir.RingAt dm aRings ring0 := by
+  have g : ∀ e ∈ groups[22], HoldsAt dm e.1 e.2.2 := fun e he ↦ hold_mem 22 (by decide) e he
+  have hlow : low0.size / 8 = 128 := by rw [low0_size]
+  have v1 : ∀ e ∈ vecEnts aRings aLook 128, HoldsAt dm e.1 e.2.2 := fun e he ↦ g e (by
+    simp only [groups, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_append]; tauto)
+  have v2 : ∀ e ∈ vecEnts (off aRings 24) aNib 3072, HoldsAt dm e.1 e.2.2 := fun e he ↦ g e (by
+    simp only [groups, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_append]; tauto)
+  have v3 : ∀ e ∈ vecEnts (off aRings 56) aHigh 1, HoldsAt dm e.1 e.2.2 := fun e he ↦ g e (by
+    simp only [groups, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_append]; tauto)
+  have b1 : HoldsAt dm aLook ((ProverAsm.Contract.Whir.lookupTables low0).flatMap E.toBytes) := hold 22 (by decide) 16 (by decide)
+  have b2 : HoldsAt dm aNib (ProverAsm.Contract.Whir.nibbleTables low0) := hold 22 (by decide) 17 (by decide)
+  have b3 : HoldsAt dm aHigh (high0.toList.flatMap E.toBytes) := hold 22 (by decide) 18 (by decide)
+  have f1 : UsizeAt dm (off aRings 48) (low0.size / 8) := by rw [hlow]; exact usz 22 (by decide) 6 (by decide) rfl rfl (by decide)
+  refine ⟨⟨⟨aLook, ?_, b1⟩, ⟨aNib, ?_, b2⟩, f1⟩, ⟨aHigh, ?_⟩, ⟨8, ?_⟩, ?_, ?_⟩
+  · exact vecOf_ents v1 (by rw [List.length_replicate]; exact hlow) (by decide) (by decide) (by decide) (by decide) fun _ _ ↦ trivial
+  · exact vecOf_ents v2 (by rw [List.length_replicate]; exact congrArg (24 * ·) hlow) (by decide) (by decide) (by decide) (by decide) fun _ _ ↦ trivial
+  · exact vecOf_ents v3 (by rw [Array.length_toList]; exact high0_size) (by decide) (by decide) (by decide) (by decide) fun i hi ↦ eAt_of b3 i hi
+  · exact emptyVecOf 24 8 _ (usz 22 (by decide) 10 (by decide) rfl rfl (by decide)) (usz 22 (by decide) 11 (by decide) rfl rfl (by decide))
+      (usz 22 (by decide) 12 (by decide) rfl rfl (by decide)) (by decide)
+  · exact usz 22 (by decide) 13 (by decide) rfl rfl (by decide)
+  · exact usz 22 (by decide) 14 (by decide) rfl rfl (by decide)
+
+theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 := by
+  have g9 : ∀ e ∈ vecEnts aBasis aA 12288, HoldsAt dm e.1 e.2.2 := fun e he ↦ hold_mem 9 (by decide) e (List.mem_append_left _ he)
+  have g13 : ∀ e ∈ basisEnts (off aBasis 24), HoldsAt dm e.1 e.2.2 := fun e he ↦ hold_mem 13 (by decide) e he
+  have u : ∀ i (hi : i < (basisEnts (off aBasis 24)).length) {a : BitVec 64} {n : Nat}, ((basisEnts (off aBasis 24))[i]).1 = a →
+      ((basisEnts (off aBasis 24))[i]).2.2 = w n → n < 2 ^ 64 → UsizeAt dm a n :=
+    fun i hi _ _ ha hb hn ↦ usz_of (g13 _ (List.getElem_mem hi)) ha hb hn
+  have bA : HoldsAt dm aA (basis0.a.toList.flatMap E.toBytes) := hold 22 (by decide) 15 (by decide)
+  have bR : HoldsAt dm aRep [0] := hold 22 (by decide) 19 (by decide)
+  refine ⟨⟨aA, vecOf_ents g9 (by rw [Array.length_toList, basis0_size]) (by decide) (by decide) (by decide) (by decide) fun i hi ↦ eAt_of bA i hi⟩, ?_⟩
+  rw [terms_eq]
+  refine ⟨⟨8, emptyVecOf 24 8 _ (u 0 (by decide) rfl rfl (by decide)) (u 1 (by decide) rfl rfl (by decide)) (u 2 (by decide) rfl rfl (by decide)) (by decide)⟩,
+    ⟨8, emptyVecOf 16 8 _ (u 3 (by decide) rfl rfl (by decide)) (u 4 (by decide) rfl rfl (by decide)) (u 5 (by decide) rfl rfl (by decide)) (by decide)⟩,
+    ⟨8, emptyVecOf 120 8 _ (u 6 (by decide) rfl rfl (by decide)) (u 7 (by decide) rfl rfl (by decide)) (u 8 (by decide) rfl rfl (by decide)) (by decide)⟩,
+    ⟨aRings, vecOf_ents (n := 1) (fun e he ↦ g13 e ?_) rfl (by decide) (by decide) (by decide) (by decide) fun i hi ↦ ?_⟩,
+    ⟨aRep, vecOf_ents (n := 1) (fun e he ↦ g13 e ?_) rfl (by decide) (by decide) (by decide) (by decide) fun i hi ↦ ?_⟩,
+    u 15 (by decide) rfl rfl (by decide), u 16 (by decide) rfl rfl (by decide)⟩
+  · simp only [basisEnts, List.mem_append]; exact .inl (.inl (.inr he))
+  · obtain rfl : i = 0 := by simpa using hi
+    exact ringAt0
+  · simp only [basisEnts, List.mem_append]; exact .inl (.inr he)
+  · obtain rfl : i = 0 := by simpa using hi
+    exact bR
 
 /-- `recTables`' and the callees' read-only data are among `allTables`. -/
 theorem rec_tables : ∀ t ∈ recTables ++ calleeTables, t ∈ allTables := by
@@ -1105,17 +1252,94 @@ theorem rec_tables : ∀ t ∈ recTables ++ calleeTables, t ∈ allTables := by
 
 set_option maxHeartbeats 1000000 in
 /-- **`recursive_prover_with_prepared_basis`'s entry hypotheses hold together.** -/
-theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW ra mR := by
-  refine ⟨rtPre mR rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkR, poolReady, by decide, rfl,
+theorem rec_pre : RecPre rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra mR := by
+  refine ⟨rtPre_at mR rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkR, poolReady, by decide, rfl,
     calleesPre_of mR rfl (by decide) _ rec_tables _ (by decide +kernel) (by decide +kernel)
       (by decide +kernel), rfl, configAt, ladder_eq, by decide, rfl,
     stackVecAt, by decide, by decide, by decide, rfl, basisAt0, rfl, hold 9 (by decide) 3 (by decide), rfl, dataAt,
     (wordOf_hold 11 (by decide) 3 (by decide) (by decide)).trans (by decide), psAt,
-    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ List.mem_append_left _ h, by decide,
+    mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun b h ↦ by simp only [σ0, List.mem_append]; exact (List.mem_append.mp h).imp id .inr, by decide,
     ?_, ?_,
-    sharedApart_w S0 mR rfl _ (by decide +kernel) (by decide +kernel)⟩
-  · exact regions_of mR S0 _ (by decide) (by decide) (by decide)
+    sharedApart_w SR mR rfl _ (by decide +kernel) (by decide +kernel)⟩
+  · exact regions_of mR SR _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
+
+/-- The ring weight is the zero map. -/
+theorem rw0_apply (v : E) : rw0.apply v = 0 := by
+  rw [Model.Whir.StackOpen.apply_eq_sum]
+  refine Finset.sum_eq_zero fun i _ ↦ ?_
+  have : rw0.weights.getD i 0 = 0 := by
+    show (Array.replicate 192 (0 : E)).getD i 0 = 0
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+    split <;> rfl
+  rw [this]; split <;> rfl
+
+/-- So the basis is the zero weight. -/
+theorem basis0_represents : basis0.Represents 16 (Array.replicate (2 ^ 16) 0) := by
+  refine ⟨(Model.Whir.StackOpen.initialBasis_shape stackW.toArray 16 10 [] [] _ [rw0] (by decide) rfl).1, fun l hl x hx ↦ ?_⟩
+  rw [basis0, Model.Whir.StackOpen.initialBasis_weight _ _ _ _ _ _ _ (by decide) rfl (by simp) (by simp [rw0]) (by decide) l x hl hx]
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  simp only [List.length_nil, Finset.range_zero, Finset.sum_empty, zero_add, List.length_singleton, Finset.sum_range_one, List.getD_cons_zero, rw0_apply]
+  split <;> rfl
+
+/-- What the recursive prover's jobs read is among what the opening's read. -/
+theorem recRo_sub : ∀ r ∈ recRo, r ∈ openRo := by
+  intro r hr
+  simp only [recRo, openRo, ProverAsm.Statement.vtableRegions, ProverAsm.Statement.dispatchVtables, List.map_append, List.mem_append] at hr ⊢
+  tauto
+
+set_option maxHeartbeats 1000000 in
+/-- The word of the stack argument, at `0x1100010`, is off all that the call writes. -/
+theorem arg_off : NoWrap (off rspR 8) 8 ∧ GotApart (off rspR 8) 8 ∧ ∀ q, InRange (off rspR 8) 8 q → ¬ σ0.own q ∧
+    ¬ InRegions (scW.regions 1 ++ ra.regions ++ ra.owned ++ ra.psBufs.blocks) q ∧ ¬ (DispatchReads 0x4000 0x5000 1 0x6000 dm q ∨ WorkerMem σ0 0x5000 1 scW.tbs dm q) ∧
+    q ≠ tbW + addrOf inTaskDtpoffLabel := by
+  have hc0 : scW.tbs 0 + addrOf workerIdDtpoffLabel = (0x6000 : BitVec 64) := by decide
+  have hr : ∀ r ∈ scW.regions 1 ++ ra.regions ++ ra.owned ++ ra.psBufs.blocks, r.1.toNat + r.2 ≤ 0x1100010 ∨ 0x1100018 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by decide +kernel
+  refine ⟨by unfold NoWrap; decide, ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide) (by decide), fun q hq ↦ ?_⟩
+  have h1 : 0x1100010 ≤ q.toNat ∧ q.toNat < 0x1100018 := by
+    have e : (off rspR 8) = (0x1100010 : BitVec 64) := by decide
+    rw [e] at hq; unfold InRange at hq; bv_omega
+  refine ⟨fun h ↦ h, fun ⟨r, hm, hi⟩ ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
+  · have h2 := hr r hm
+    unfold InRange at hi
+    bv_omega
+  · have hlt : q.toNat < 0x6500 := h.elim reads_lt fun h ↦ inRange_lt (ProverAsm.Witness.Commit.workerMem_one hc0 h) (by decide)
+    omega
+  · have e : tbW + addrOf inTaskDtpoffLabel = (0x2000 + 0 : BitVec 64) ∨ (tbW + addrOf inTaskDtpoffLabel).toNat < 0x1100010 := by right; decide
+    subst h; rcases e with e | e <;> [skip; omega]
+    rw [e] at h1; exact absurd h1.1 (by decide)
+
+/-- The stack's codeword keeps nothing: its tag is `2`. -/
+theorem rec_tag : wordOf mR.dmem ra.data 8 = 2 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
+
+theorem rec_taken : ra.taken mR.dmem = owned0 := by
+  have h1 : wordOf mR.dmem ra.stackVec 8 = 1024 := (wordOf_hold 3 (by decide) 0 (by decide) (by decide)).trans (by decide)
+  have h2 : wordOf mR.dmem (off ra.data 72) 8 = 66 := (wordOf_hold 4 (by decide) 7 (by decide) (by decide)).trans (by decide)
+  have h3 : wordOf mR.dmem (off ra.data 96) 8 = 11 := (wordOf_hold 4 (by decide) 10 (by decide) (by decide)).trans (by decide)
+  have h4 : wordOf mR.dmem (off ra.data 120) 8 = 4095 := (wordOf_hold 4 (by decide) 13 (by decide) (by decide)).trans (by decide)
+  unfold RecArgs.taken
+  rw [h1, h2, h3, h4, rec_tag]
+  decide
+
+/-- **The entry of the recursive prover's rows holds of a state**: the precondition, what its jobs read, and a basis that `initial_basis` builds for one ring claim. -/
+theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.replicate (2 ^ 16) 0) mR where
+  pre := rec_pre
+  jobs := ⟨regionsRo_of mR SR _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), rodataSafe_of _ (by decide +kernel) fun r hr ↦ openRo_mapped r (recRo_sub r hr),
+    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
+    ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+      by unfold scratchRet InRange; decide⟩,
+    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  weight := ⟨Array.size_replicate, basis0_represents⟩
+  basis := ⟨layout0, [], [], ⟨[], [rw0], rfl, rfl, by simp, by simp [rw0]⟩, by decide, by decide⟩
+  queries := by decide
+  taken := fun b hb ↦ List.mem_append_left _ (rec_taken ▸ hb)
+  arg := arg_off
+  sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans rec_tag) (by decide)
+  few := ⟨by decide, by decide, by unfold FewThreads; decide⟩
+  takenApart := by rw [rec_taken]; decide
+
+/-- The states' stacks are enough for the rows. -/
+theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide
 
 /-! ## Level 0's rounds -/
 
@@ -1142,7 +1366,7 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
 def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
 
 theorem stackOkF : StackOk mF S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 set_option maxHeartbeats 1000000 in
 /-- **Level 0's rounds' entry hypotheses hold together.** -/
@@ -1185,22 +1409,24 @@ theorem fragPre (rs : List (BitVec 64 × Nat))
 theorem esNil (a : BitVec 64) (h : a.toNat ≤ 2 ^ 64) : EsAt dm a [] :=
   ⟨noWrap_of (by simpa using h), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
 
-/-- `Terms::project` on the basis's terms and the stack, its result at `aOut`. -/
-def projectLoc : ProjectLoc := ⟨fun _ ↦ off aBasis 24, fun _ ↦ aStackBuf, fun _ ↦ 1024, fun _ ↦ aOut, fun _ ↦ [], []⟩
+/-- `Terms::project` on the lane rounds' terms and the stack, its result at `aOut`. -/
+def projectLoc : ProjectLoc := ⟨fun _ ↦ off aLanes 24, fun _ ↦ aStackBuf, fun _ ↦ 1024, fun _ ↦ aOut, fun _ ↦ [], []⟩
 
+set_option maxHeartbeats 1000000 in
 /-- **`Terms::project`'s entry hypotheses hold together.** -/
 theorem project_pre : ProjectPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW projectLoc terms0 stackW mF :=
   ⟨fragPre _ (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide +kernel),
-    termsAt_of _ fun e he ↦ hold_mem 13 (by decide) e he, ⟨noWrap_of (by decide), hold 12 (by decide) 0 (by decide)⟩,
+    termsAt_of _ fun e he ↦ hold_mem 14 (by decide) e he, ⟨noWrap_of (by decide), hold 12 (by decide) 0 (by decide)⟩,
     stackW_len.symm, by decide, mapped_of (hold 17 (by decide) 0 (by decide)) 24 (by decide)⟩
 
-/-- `Terms::lift` on the basis's terms and an empty row, its result at `aOut`. -/
-def liftLoc : LiftLoc := ⟨fun _ ↦ off aBasis 24, fun _ ↦ aQ, fun _ ↦ 0, fun _ ↦ aOut, fun _ ↦ [], []⟩
+/-- `Terms::lift` on the lane rounds' terms and an empty row, its result at `aOut`. -/
+def liftLoc : LiftLoc := ⟨fun _ ↦ off aLanes 24, fun _ ↦ aQ, fun _ ↦ 0, fun _ ↦ aOut, fun _ ↦ [], []⟩
 
+set_option maxHeartbeats 1000000 in
 /-- **`Terms::lift`'s entry hypotheses hold together.** -/
 theorem lift_pre : LiftPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW liftLoc terms0 [] mF :=
   ⟨fragPre _ (by decide +kernel) (by decide +kernel) (by decide) (by decide) (by decide +kernel),
-    termsAt_of _ fun e he ↦ hold_mem 13 (by decide) e he, esNil _ (by decide), rfl, by decide, by decide,
+    termsAt_of _ fun e he ↦ hold_mem 14 (by decide) e he, esNil _ (by decide), rfl, by decide, by decide,
     by decide, mapped_of (hold 17 (by decide) 0 (by decide)) 24 (by decide)⟩
 
 /-- `induce_basis_auto` on one query `0` of weight `0`, `mu = rate = 1`, its result at `aOut`. -/
@@ -1252,7 +1478,7 @@ holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `28
 def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
 
 theorem stackOkG : StackOk mG S0 :=
-  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 /-- The frame's words at `mG`, from their entries. -/
 theorem frameWord_G (k i v : Nat) (hi : i < groups[11].length) (ha : groups[11][i].1 = off rspF k)
@@ -1271,7 +1497,7 @@ theorem ring_G : openRingLoc.ring mG = aRing := by
 theorem frameMapped : Mapped dm rspF 18072 := by
   have h0 : Mapped dm rspF 8 := by
     have h4 : Mapped dm (rspF - BitVec.ofNat 64 S0) (S0 + 8) := mapped_of (hold 11 (by decide) 4 (by decide)) _
-      (by decide)
+      (List.length_replicate (a := (0 : UInt8))).ge
     have := h4.shift (o := S0) (n' := 8) (by omega)
     rwa [show rspF - BitVec.ofNat 64 S0 + BitVec.ofNat 64 S0 = rspF from BitVec.sub_add_cancel _ _] at this
   have e := fun i (hi : i < groups[11].length) ↦ mapped_ent 11 (by decide) i hi
@@ -1301,11 +1527,11 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     rfl
   have hfm : Mapped dm rspF 18008 := fun i hi ↦ frameMapped i (by omega)
   refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt,
-    tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
+    tablesAt_of (S := S0) mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
     rodataSafe_of _ (by rw [ringRodata_eq]; decide +kernel)
       (ProverAsm.Witness.Commit.mapped_regions_append
         (ProverAsm.Witness.Commit.mapped_tables
-          (tablesAt_of mG rfl (by decide) openTables fun _ ht ↦ List.mem_append_left _ ht))
+          (tablesAt_of (S := S0) mG rfl (by decide) openTables fun _ ht ↦ List.mem_append_left _ ht))
         fun r hr ↦ by
           rw [List.mem_singleton] at hr
           subst hr
@@ -1352,14 +1578,14 @@ def mFR : MachineData :=
     dmem := dm }
 
 /-- **`fold_rows`' entry hypotheses hold**, its table `.LCPI693_0` among the callees' at its label. -/
-theorem foldRows_pre : FoldRowsPre rt S0 σ0 [] 1 0 mFR := by
+theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
   have hts : ∀ t ∈ foldRowsTables, t ∈ allTables := by decide +kernel
-  refine ⟨rtPre mFR rfl (by unfold GotOffStack scratchRet InRange; decide)
-      ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (S0 + 8) (by decide)⟩,
+  refine ⟨rtPre_at mFR rfl (by unfold GotOffStack scratchRet InRange; decide)
+      ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩,
     by decide, rfl, tablesAt_of mFR rfl (by decide) _ hts, fun _ _ _ _ h ↦ h,
     apartTables_of _ hts [(aOut, 24)] (by decide) _ (List.mem_singleton_self _),
     mapped_of (hold 17 (by decide) 0 (by decide)) 24 (by decide), esNil _ (by decide), rfl, rfl, by decide,
-    by decide, hold 9 (by decide) 3 (by decide), regions_of mFR S0 _ (by decide) (by decide) (by decide)⟩
+    by decide, hold 9 (by decide) 3 (by decide), regions_of mFR SR _ (by decide) (by decide) (by decide)⟩
 
 /-- `fold_rows` on two zero rows at `aOut`, width `1`, the challenge `0` at `aTarget`, its result at `aStates`. -/
 def mFR2 : MachineData :=
@@ -1373,15 +1599,15 @@ theorem holdsAt_prefix {d : DataMem} {a : BitVec 64} {bs bs' : List UInt8} (h : 
   fun i hi ↦ (h i (Nat.lt_of_lt_of_le hi hp.length_le)).trans (by rw [hp.getElem hi])
 
 /-- **`fold_rows`' entry hypotheses hold on two rows**, a non-empty rows region among the regions. -/
-theorem foldRows_pre_two : FoldRowsPre rt S0 σ0 [0, 0] 1 0 mFR2 := by
+theorem foldRows_pre_two : FoldRowsPre rt SR σ0 [0, 0] 1 0 mFR2 := by
   have hts : ∀ t ∈ foldRowsTables, t ∈ allTables := by decide +kernel
-  refine ⟨rtPre mFR2 rfl (by unfold GotOffStack scratchRet InRange; decide)
-      ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (S0 + 8) (by decide)⟩,
+  refine ⟨rtPre_at mFR2 rfl (by unfold GotOffStack scratchRet InRange; decide)
+      ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩,
     by decide, rfl, tablesAt_of mFR2 rfl (by decide) _ hts, fun _ _ _ _ h ↦ h,
     apartTables_of _ hts [(aStates, 24)] (by decide) _ (List.mem_singleton_self _),
     mapped_of (hold 17 (by decide) 2 (by decide)) 24 (by decide),
     ⟨noWrap_of (by decide), holdsAt_prefix (hold 17 (by decide) 0 (by decide)) (by decide)⟩, rfl, rfl, by decide,
-    by decide, hold 9 (by decide) 3 (by decide), regions_of mFR2 S0 _ (by decide) (by decide) (by decide)⟩
+    by decide, hold 9 (by decide) 3 (by decide), regions_of mFR2 SR _ (by decide) (by decide) (by decide)⟩
 
 #guard_axioms poolReady
 
