@@ -20,8 +20,9 @@ public import ProverX64V3Clmul.BitFold.Spec
 
 - `c1`: `Witness::prove` at its entry (`c.m0`, the stop `entry`): the scan's precondition `Entry c`, by `provePremise` (lemma `provePre_of`), the call record `c` read from the memory there (`proveCall`).
   The cut at directive 267 (`At2 … c267`, the stop `cut267`), by `at267Premise` and `p267Premise` (lemma `at267_of`): the ghosts `g` are the words that the cut's own text places in the frame and the registers,
-  the segment's challenges, the first claim, the `eq` table and the committed weights are computed by the model and compared with the memory. The statement is then about the stop with the bytes that the kernel
-  writes as at the entry (`Stop.keepRseq`), and with the other threads' stacks as the runtime's (`Stop.quiet`).
+  the segment's challenges, the first claim, the `eq` table and the committed weights are computed by the model and compared with the memory. The other threads' stacks count as the
+  runtime's (`Stop.quiet`). Each field is checked of the recorded stop. Where only the `rseq` bytes that the kernel wrote since the entry make a field fail, the answer is `not checked: holds of the masked state`
+  (`Stop.offRseq`): `at267_of` then speaks of the stop with these bytes as at the entry.
 - `c2`: `BitFold::new` at its entry (`b2`): `NewPre`, by `bitFoldPremise` (lemma `bitFoldPre_of`); `ws` is the words at RSI.
 - `c3`: `slot_weights` at its entry (`b3`): `SwPre`, by `swPremise` (lemma `swPre_of`); the shape's `nLog` and `depth` are RSI and RDX, `first` and `count` R8 and R9, the claim is read at RCX, `X` and `lines` are
   the record's dispatch, `D` its written bytes.

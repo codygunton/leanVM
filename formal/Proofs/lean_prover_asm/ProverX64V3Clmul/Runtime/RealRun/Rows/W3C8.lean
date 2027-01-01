@@ -670,8 +670,8 @@ def w3C810 : Row := Row.gid {
       match @placeOf h proveCode with
       | some k => wordAtB s (s.reg .rsp) 8 (Host.addrOf (k + callIdx proveCode tableProveSym 0 + 1)).toBitVec.toNat
       | none => false) (fun _ s ↦ s!"rsp = {regNat s "rsp"}"),
-    ⟨"eq_hAdd", ["caller", "entry"], fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
-      (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "")⟩,
+    { name := "eq_hAdd", stops := ["caller", "entry"], check := fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
+      (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "") },
     .notChecked "Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (frameAt caller 2192) 224",
     .notChecked "KsAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap (stack caller) (8 * stack.length)",
     .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack caller) (flatMap toBytes stack)"] }

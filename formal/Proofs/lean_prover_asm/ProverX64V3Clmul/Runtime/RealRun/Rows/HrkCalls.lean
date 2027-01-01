@@ -24,7 +24,7 @@ the call (`call`, an anchor), the entry of the library's function after it, on t
 a lemma `check = true → part` (`ioPostWith_of`, `errnoPost_of`, `getrandomPre_of`, `syscallPre_of`, `readPre_of`, `open64Pre_of`, `countOk_of`).
 `PathMaskAt` is `pathMaskB`, with `pathMask_of`.
 
-**The kernel's writes.** The checks of a pair read the return `b` as `b.keepRseq a` (`Rseq.lean`): the bytes of the thread's `rseq` block (28 bytes at `fs_base - 352`) are as at the entry, for the kernel writes them on a migration, not the call. Every other byte is the record's (`byteAt_keepRseq`); what a check shows holds of `b.keepRseq a`.
+**The kernel's writes.** The checks of a pair read the return `b` by `b.offRseq a` (`Rseq.lean`): the bytes of the thread's `rseq` block (28 bytes at `fs_base - 352`) are as at the entry, for the kernel writes them on a migration, not the call. Every other byte is the record's (`byteAt_keepRseq`); what a check shows holds of `b.keepRseq a`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -459,7 +459,7 @@ def HrkSite.preP (x : HrkSite) : Premise :=
 def HrkSite.atPair (x : HrkSite) (name : String) (f : (_ : Host) → Rec → Stop → Stop → Bool) : Premise :=
   { name := s!"+ HrkCallsOn.{x.label}: {name}", stops := [x.entry, x.ret]
     check := fun c ↦ c.at x.entry fun a ↦ c.at x.ret fun b0 ↦ c.onHost fun h ↦
-      let b := b0.keepRseq a
+      b0.offRseq a fun b ↦
       (if !x.expect && !x.preB h c.rcd a then vacuousAt a
         else verdictOf (f h c.rcd a b) s!"entry: {hrkRegs a}; return: rax {b.reg .rax} rsp {b.reg .rsp} pc {b.pc}", hrkGhosts c a) }
 

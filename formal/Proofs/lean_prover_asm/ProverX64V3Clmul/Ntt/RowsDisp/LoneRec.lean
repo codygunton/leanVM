@@ -25,7 +25,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {S : Nat} {X : PubSite} {c : Call} {O : BitVec 64 → Prop} {σ : RtState}
+variable [Host] {stop : MachineState → Prop} {S : Nat} {X : PubSite} {c : Call} {O : BitVec 64 → Prop} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {e : MachineData} {q : BitVec 64}
 
 /-- There is a thread. -/
@@ -74,8 +74,8 @@ theorem Call.Core.lone_byte {job : Job} (L : c.Core O σ ls e.dmem) (hp : Pre X 
     (hsp : rspOf e = c.fbase) (h1 : ¬ LoneStk S e q ∨ (rspOf e).toNat + 8 ≤ q.toNat)
     (h2 : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) (h3 : GotApart q 1) (h4 : ¬ c.Gone q)
     (h5 : ¬ InRegions (c.sc.regions c.T) q) :
-    ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e).Local q ∧ (e.dmem.get? q).isSome ∧
-      ¬ RtMem σ 1 ls e.dmem q ∧ ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e).Barred q ∧
+    ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e stop).Local q ∧ (e.dmem.get? q).isSome ∧
+      ¬ RtMem σ 1 ls e.dmem q ∧ ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e stop).Barred q ∧
       ∀ w < 1, ¬ InRange (scratchCell (c.sc.tbs w) c.sc.off) scratchCellBytes q := by
   have H := L.loneRoom hp hS hsp
   have hm := L.kept q h4 (gone_some h4)
@@ -87,7 +87,7 @@ theorem Call.Core.lone_byte {job : Job} (L : c.Core O σ ls e.dmem) (hp : Pre X 
 /-- **A claim's change of memory in this thread**: the output, its stack and what the runtime and the scratches hold. -/
 theorem Call.Core.lone_write {job : Job} {W : Claim → BitVec 64 → Prop} {n : Nat} (L : c.Core O σ ls e.dmem)
     (hp : Pre X c) (hS : S + 608 ≤ c.S) (hsp : rspOf e = c.fbase) (hW : ∀ q, W ⟨0, n, 0⟩ q → O q)
-    (h : LoneW (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) W ⟨0, n, 0⟩ e q) :
+    (h : LoneW (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e stop) W ⟨0, n, 0⟩ e q) :
     O q ∨ (scratchRet c.m0 c.S q ∧ q.toNat < c.fbase.toNat + 8) ∨ InRegions (c.sc.regions c.T) q ∨ c.Gone q := by
   have h0 := hp.T_pos
   rcases h with h | h | h | h
@@ -103,7 +103,7 @@ theorem Call.Core.lone_write {job : Job} {W : Claim → BitVec 64 → Prop} {n :
 theorem Call.Rec.lone {job : Job} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop}
     {n : Nat} {st : MachineState} (L : c.Rec O σ ls e.dmem) (hp : Pre X c) (hO : OutOk c O) (hS : S + 608 ≤ c.S)
     (hsp : rspOf e = c.fbase) (hW : ∀ q, W ⟨0, n, 0⟩ q → O q) (hQ : ∀ bs d, Q ⟨0, n, 0⟩ bs d → bs = [])
-    (F : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q ⟨0, n, 0⟩ e st) :
+    (F : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e stop) c.T W Q ⟨0, n, 0⟩ e st) :
     ∃ σ' ls', c.Rec O σ' ls' st.data.dmem := by
   obtain ⟨bs, σ', ls', hq, hs, hn, hh, hk⟩ := F.run
   obtain rfl := hQ bs _ hq

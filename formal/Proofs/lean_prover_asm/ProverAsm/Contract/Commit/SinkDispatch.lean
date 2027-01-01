@@ -80,11 +80,12 @@ variable [Host] {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem
 
 /-- **The job is safe on the machine**, for each placement `D` of the claims' stacks: from the sink's code, the model's
 steps, the blocks ready at the start, and the caller's own code (`tramp`). -/
-theorem sink_safe {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
+theorem sink_safe {StpS : MachineState → Prop} {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {Ss first k : Nat} {blk : Nat → List K}
     {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {Pre : DataMem → Prop}
-    (hreal : SinkStepsRealizedOnce Bad Ro Host.exe D.rt Ss sink j J H D.T D.job.tasks first k blk L W steps l0 Pre
+    (hreal : SinkStepsRealizedOnceTo StpS Bad Ro Host.exe D.rt Ss sink j J H D.T D.job.tasks first k blk L W steps l0 Pre
       j.Same)
+    (hstp : ∀ st, StpS st → D.stop st)
     (hready : ReadySteps Pre j.Inv l0 (fun c d ↦ ∀ i, c.start ≤ i → i < c.stop → BlockReady j first k blk i d) steps
       D.job.tasks)
     (hpre : Pre D.mem) (hblk : ∀ i < D.job.tasks, BlockReady j first k blk i D.mem)
@@ -96,7 +97,7 @@ theorem sink_safe {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : Si
       (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
       (At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop),
       (∀ c i, 0 < (segs c i).length) →
-      SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (H D.mem) Host.exe D.rt Ss sink j J H D.T D.job.tasks first k
+      SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (H D.mem) Host.exe D.rt Ss sink j J H D.T D.job.tasks first k
         blk L W steps bsteps l0 Op Pre j.Same Rep Bl Rd Wr Priv segs At →
       ∀ Q, ∃ X : SinkTramp Loc,
         let P : SinkParts Loc :=
@@ -108,7 +109,7 @@ theorem sink_safe {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : Si
   obtain ⟨Q, q0, qi, qs, qr⟩ := id hready
   obtain ⟨X, t⟩ := tramp bsteps Op Rep Bl Rd Wr Priv segs At hlen hc Q
   have C := codeSteps_of_sink
-    (P := ⟨Ss, sink, j, J, Ro, H, first, k, blk, L, W, bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At⟩) hc t hu hpre
+    (P := ⟨Ss, sink, j, J, Ro, H, first, k, blk, L, W, bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At⟩) hc t hstp hu hpre
     (q0 _ hpre) qi qs fun c c' a b ap f hf s hs hl ↦
     qr c c' a b ap f hf s hs hl
   obtain ⟨_, _, _, h⟩ := C.safe hready hpre (fun c hcl _ i _ hi ↦ hblk i (Nat.lt_of_lt_of_le hi hcl.2.1)) hrest

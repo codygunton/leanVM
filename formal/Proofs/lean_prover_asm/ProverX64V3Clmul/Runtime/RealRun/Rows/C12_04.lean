@@ -37,7 +37,10 @@ def atStops (ids : List String) (name : String) (f : Stop → Bool) (values : St
     let rs := ids.map fun id ↦ c.at id fun s ↦ (verdictOf (f s) (values s), "")
     match rs.find? fun r ↦ match r.1 with | .fails _ => true | _ => false with
     | some r => r
-    | none => if rs.any (fun r ↦ r.1 == .holds) then (.holds, "") else (.notReached ids, "") }
+    | none =>
+      let held := (ids.zip rs).filterMap fun (id, r) ↦ if r.1 == .holds then some id else none
+      if held.isEmpty then (.notReached ids, "")
+      else (.holds, s!"the theorem's st is any of the stops; holds at {held}; the others of {ids.filter fun i ↦ !held.contains i} are not checked (not reached)") }
 
 def wp := symOf ProverX64V3Clmul.KeccakGkr.WitnessProve.code
 def wh := symOf ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code
@@ -71,6 +74,8 @@ def rowC12_04 : Row where
      pcAt "wh7525" "c2:c1:c3:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 7525,
      .notChecked "c2:c2:StandardSpec" "a contract over all states",
      .notChecked "c2:c2:Trace" "a contract over all states",
+     .notChecked "+ hypothesis of the seventh way: WhirRun rt S k (t i).data t p σ₀ n σ" "no value on a record: it says that the function's own steps from the end of the prologue p to n write none of the runtime's memory, GOT slots or tables of standard and that each callee returns with CallOk; a record has states, not the steps between them",
+     .notChecked "+ hypothesis of the seventh way: (t n).pc = addrOf (k + 4636) and 2 ≤ R10 at n" "a place n of the run that the conclusion's ∀ binds: the record has no state at 4636 that follows the entry, and R10 is read there",
      pcAt "whEntry" "c2:c2:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 0,
      atEntry "c2:c2:WhirEntry.df" dfB "df is set",
      atEntry "c2:c2:WhirEntry.align" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) "rsp is not 8 mod 16",

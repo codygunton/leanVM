@@ -350,7 +350,7 @@ theorem idx_eval [Kraken.Labels] {env : Env} {sl nn st0 : Nat}
 theorem stepL1 {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {i : Nat} {st : MachineState}
     (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (h : AtHead k S ws cs n slots start out m0 i st) :
     Eventually tr
-      (fun st' ↦ AtStop st' ∨ AtLoad k S ws cs n slots start out m0 i st') st := by
+      (fun st' ↦ FoldStop cs n slots start st' ∨ AtLoad k S ws cs n slots start out m0 i st') st := by
   obtain ⟨hL, hpc⟩ := h
   have hpre' := hL.pre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -421,17 +421,17 @@ theorem stepL1 {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start :
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   obtain ⟨hA, hB⟩ := wL1_states
+  have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
   · obtain ⟨-, hrsp1, -⟩ := hA
     exact Eventually.monoR (stopAt hcf.lift hfi hp wP15 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+      fun _ h ↦ .inl (foldStop_of (env := env) (a := .reg .rsi) (b := idxS) hil hL.rsi hidxE hcsLt h (.inl hc.1))
   · obtain ⟨-, hrsp1, -⟩ := hB
     exact Eventually.monoR (stopAt hcf.lift hfi hp wP18 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
-      fun _ h ↦ .inl h
+      fun _ h ↦ .inl (foldStop_of (env := env) (a := .reg .rsi) (b := idxS) hil hL.rsi hidxE hcsLt h (.inr hc.1))
   · obtain ⟨hmem1, hrsp1, hrdi1, hkeep1⟩ := hB
-    have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
     have hfits := fits_of_conds (a := .reg .rsi) (b := idxS) (env := env) hL.rsi hidxE hcsLt
       hidxLt hc
     have hsame : ∀ a, st1.data.dmem.get? a = st.data.dmem.get? a := fun a ↦

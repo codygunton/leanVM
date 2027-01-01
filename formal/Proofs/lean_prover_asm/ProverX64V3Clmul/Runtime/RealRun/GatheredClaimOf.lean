@@ -301,7 +301,7 @@ theorem site_of {y : GJob} (he : y.ev = vecPtr s0 y.ntt) (htb : y.tb = vecPtr s0
     rw [hr]
     decide
 
-theorem growOk_of {y : GJob} {msg : Array K} (hr : rt.budget = claimBudget) (h1 : cellsGotB s0 = true) (h2 : y.gp.g ≤ 18) (h3 : y.need ≤ 2 ^ 61) :
+theorem growOk_of {y : GJob} {msg : Array K} (hr : rt.budget = claimBudget) (h1 : cellsGotB s0 = true) (h2 : y.gp.g ≤ 18) (h3 : y.need ≤ 2 ^ 58) :
     GrowOk (gdisp R s0 rt stop) (withMsg y msg) where
   room := by
     show rt.budget + 640 ≤ claimS

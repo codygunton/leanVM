@@ -143,10 +143,10 @@ theorem lateMem_worker {d : DataMem} {q : BitVec 64} (hT : 2 ≤ T) (h : LateMem
 
 /-- **`transform`'s precondition for a sink with a split initializer**, from the trusted one at some stack `Ss'` of the
 sink, what it does not say, and the sink's code at the real stack. -/
-theorem TransformPreOnce.of_more (hP : TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m)
+theorem TransformPreOnce.of_more {StpS : MachineState → Prop} (hP : TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m)
     (h : TransformMore Bad S σ T pool wp cell sc a j J H m)
-    (hsink : SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H) :
-    TransformPreOnce Bad exe rt S Ss σ T pool wp cell sc a j J H m := by
+    (hsink : SinkAdmissibleOnceTo StpS Bad (dispatchRo T) exe rt Ss T a j J H) :
+    TransformPreOnceTo StpS Bad exe rt S Ss σ T pool wp cell sc a j J H m := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hvt, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     harg, -, -, -, -, -, -, -, -, -, -, -, -, -, hfr⟩ := id hP
   have ro : ∀ r ∈ callerRo, ∀ q, InRange r.1 r.2 q →

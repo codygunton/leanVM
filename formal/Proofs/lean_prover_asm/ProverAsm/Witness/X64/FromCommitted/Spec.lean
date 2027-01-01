@@ -25,19 +25,19 @@ open ProverAsm.Witness.X64.Tramp.Fc (FcEnv)
 
 @[expose] public section
 
-/-- **The interface of the job's trampoline**: its claims, with `S1` bytes of stack, `S2` of them for the callees. -/
-def FcClaims [Host] (rt : Runtime) (S1 S2 : Nat) : Prop :=
-  ∀ (e : FcEnv) (T : Nat) (tbs : Nat → BitVec 64) (vt cell : BitVec 64) (stop : MachineState → Prop), e.Ok S1 S2 →
-    (∀ p, e.J p → GotApart p 1) → (∀ st, AtStop st → stop st) → e.Claims rt S1 T tbs vt cell stop
+/-- **The interface of the job's trampoline**: its claims, with the stops `Stp`, with `S1` bytes of stack, `S2` of them for the callees. -/
+def FcClaims [Host] (Stp : MachineState → Prop) (rt : Runtime) (S1 S2 : Nat) : Prop :=
+  ∀ (e : FcEnv) (T : Nat) (tbs : Nat → BitVec 64) (vt cell : BitVec 64), e.Ok S1 S2 → (∀ p, e.J p → GotApart p 1) →
+    e.Claims rt S1 T tbs vt cell Stp
 
 /-- **The interface of the pool's dispatch**, inlined between directives `213` and `331` of the function placed at `k`: from a state before the
-tasks, with two blocks and two threads or more, the run stops or reaches `331`, the tasks done, with `S1` bytes of stack used. The runtime `rt`,
-`WORKER_ID`'s address `cell` and the scratches' offset `off` are those of the contract of `drain`. -/
-def DispatchSite [Host] (k : Nat) (rt : Runtime) (cell : BitVec 64) (off S1 : Nat) : Prop :=
+tasks, with two blocks and two threads or more, the run stops in `Stp` or reaches `331`, the tasks done, with `S1` bytes of stack used. The
+runtime `rt`, `WORKER_ID`'s address `cell` and the scratches' offset `off` are those of the contract of `drain`. -/
+def DispatchSite [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (cell : BitVec 64) (off S1 : Nat) : Prop :=
   ∀ (c : Fn) (σ1 : RtState) (ext sv : BitVec 64) (st : MachineState), c.rt = rt → c.cell = cell → c.sc.off = off →
     c.Pre → S1 + 224 ≤ c.S → 2 ≤ c.w → 2 ≤ c.T →
     st.pc = Host.addrOf (k + 213) → AtTasks c σ1 ext sv st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ st'.pc = Host.addrOf (k + 331) ∧
         ∃ σ2 l2, Ran c σ1 σ2 l2 S1 ext st.data st'.data) st
 
 end
@@ -55,11 +55,11 @@ theorem AtTasks.none {ext sv : BitVec 64} {s e : MachineData} (h : AtTasks c σ1
     fun p _ ↦ by rw [hd], fun _ h0 _ ↦ by omega, hsp, h15, hdf⟩
 
 /-- **Directives `323` to `331`**: the function runs the tasks itself. -/
-theorem tasks_lone (hp : Placed code k) (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (h1 : S2 + 1500 ≤ S1) (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2)
-    (hcl : FcClaims c.rt S1 S2) (L : LoneLib c.rt (c.sc.tbs 0))
+theorem tasks_lone {Stp : MachineState → Prop} (hp : Placed code k) (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (h1 : S2 + 1500 ≤ S1) (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2)
+    (hcl : FcClaims Stp c.rt S1 S2) (L : LoneLib c.rt (c.sc.tbs 0))
     (hA : At2 k c.m 224 c.head.x.Out (Head.Hx c.head) Head.h323 (Head.PEnd c.head) g st (rtRel c.head.x.own))
     (h : AtTasks c σ1 (g 33) (g 34) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ st'.pc = Host.addrOf (k + 331) ∧
       ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) (g 33) st.data st'.data) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, -⟩, -⟩, h42⟩ := hA.p
   obtain ⟨-, a1, a2, b0, b1, b2, b3, b4⟩ := Head.chk_323
@@ -107,8 +107,8 @@ theorem tasks_lone (hp : Placed code k) (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (h1
         simp only at h1 h2
         omega
     have hok := h.env_ok hc (by omega) hw h1 h2 h3
-    have hrun := hcl _ 1 c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell AtStop hok
-      (fun p hp ↦ (h.job_byte hc (by omega) hw hp).2.2.1.2.1) fun _ h ↦ h
+    have hrun := hcl _ 1 c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell hok
+      (fun p hp ↦ (h.job_byte hc (by omega) hw hp).2.2.1.2.1)
     have hpc1 : st1 = ⟨st1.data, (forEachJob fromCommittedTrampoline (c.env (g 33) (g 34)).data (addrOf fromCommittedVtableLabel) c.w).entry⟩ := by
       obtain ⟨d, pc⟩ := st1
       exact congrArg _ hpc.1
@@ -116,12 +116,12 @@ theorem tasks_lone (hp : Placed code k) (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (h1
     rw [hpc1]
     refine (h.lone_run hc hw hS h1 h2 h3 E hrun L).mono fun _ hr ↦ hr.imp_right fun hr ↦ ⟨hr.1.trans hret, hr.2⟩
 
-/-- **`from_committed` meets its contract**, with `S'` bytes of stack for a callee, `S1` for the tasks. -/
-theorem fromCommitted_spec (hp : Placed code k) (hl : Kraken.label! fromCommittedLabel = Host.addrOf k) {rt : Runtime} {S S' Sd : Nat}
+/-- **`from_committed` meets its contract**, with `S'` bytes of stack for a callee, `S1` for the tasks, whose claims stop in `Stp`. -/
+theorem fromCommitted_spec {Stp : MachineState → Prop} (hStp : ∀ st, Stp st → AtStop st) (hp : Placed code k) (hl : Kraken.label! fromCommittedLabel = Host.addrOf k) {rt : Runtime} {S S' Sd : Nat}
     {cell tb : BitVec 64} {off : Nat} (hS' : S' + 224 ≤ S) (hSd : Sd + 224 ≤ S) (hS : S1 + 984 ≤ S) (h1 : S2 + 1500 ≤ S1)
     (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hms : MallocSpec rt S') (hfs : FreeSpec rt S') (htls : TlsGetAddrSpec rt S' tb)
-    (hplt : PltJmp "__tls_get_addr") (hbl : BlockLanesSpec rt S') (L : LoneLib rt tb) (hcl : FcClaims rt S1 S2)
-    (hd : DispatchSite k rt cell off Sd) : FromCommittedSpec rt S cell tb off := by
+    (hplt : PltJmp "__tls_get_addr") (hbl : BlockLanesSpec rt S') (L : LoneLib rt tb) (hcl : FcClaims Stp rt S1 S2)
+    (hd : DispatchSite Stp k rt cell off Sd) : FromCommittedSpec rt S cell tb off := by
   rintro σ T pool wp sc sh instances col rfl rfl m hpre
   let c : Fn := ⟨rt, S, S', σ, T, pool, wp, cell, sc, sh, instances, col, m⟩
   have hc : c.Pre := hpre
@@ -144,13 +144,13 @@ theorem fromCommitted_spec (hp : Placed code k) (hl : Kraken.label! fromCommitte
   · obtain ⟨σ1, ha⟩ := head_tasks hc hy hA
     refine (tasks_lone hp hc hS h1 h2 h3 hcl L hA ha).bind fun st'' h ↦ ?_
     rcases h with h | ⟨hpc, hr⟩
-    · exact .done _ (.inr h)
+    · exact .done _ (.inr (hStp _ h))
     · exact fin (by omega) ha hpc hr
   · obtain ⟨σ1, ha⟩ := head_tasks (i := 213) (ret := 0) hc hy
       ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
     refine (hd c σ1 _ _ st' rfl rfl rfl hc hSd hA.p.2.1 hA.p.2.2 hA.pc ha).bind fun st'' h ↦ ?_
     rcases h with h | ⟨hpc, hr⟩
-    · exact .done _ (.inr h)
+    · exact .done _ (.inr (hStp _ h))
     · exact fin hSd ha hpc hr
 
 #guard_axioms fromCommitted_spec

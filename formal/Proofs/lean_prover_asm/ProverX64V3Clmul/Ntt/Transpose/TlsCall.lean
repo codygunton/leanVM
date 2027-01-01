@@ -82,7 +82,8 @@ theorem to_c15 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hi : Idx x) {tb 
       rw [Env.base_eq (env := env) (b := g0 x 17) (n := 184) rfl, g0_17,
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       rfl)
-  have hrdi : reg st1.data .rdi = tlsIndex := hm.regs .rdi _ wEntry_1_regs.2
+  have hrdi : reg st1.data .rdi = tlsIndex :=
+      (hm.regs .rdi _ wEntry_1_regs.2).trans tlsIndex_operand
   have hpush : SameOutside x.m0.dmem st1.data.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 176) 176) :=
     hW.mono fun a h ↦ by
       obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
