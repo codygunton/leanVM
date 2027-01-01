@@ -367,7 +367,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       · exact .inr (.inr hq)
       · exact .inr (.inl hq)
       · exact .inl (.inr (.inr (.inl hq))))
-    hfrRt (fun b hb => hnl b (hsubl b hb)) (fun b hb hor => by
+    hfrRt (fun b hb => .inl (hnl b (hsubl b hb))) (fun b hb hor => by
       obtain ⟨h1, h2, h3⟩ := (hmem b).mp hb
       rcases hs.new b h3 hor with h | h
       · rcases List.mem_cons.mp h with h | h
@@ -397,7 +397,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       · exact hne.2.2 (he.trans (List.mem_singleton.mp hb))
     · exact not_none_of_some ((hla.2.2 _ holive).1 i hi) h
   refine hS'.post (fun q hq => hq.elim (hWr q) .inl) hR.saved.regs hR.df hsz (hla.2.2 _ holive).2.2.1 h8
-    (hnf (fun hf => ?_) holive) (hnl _ hoIn) (hline _ hoIn)
+    (hnf (fun hf => ?_) holive) (.inl (hnl _ hoIn)) (hline _ hoIn)
     (fun i hi => ⟨(hnew _ hoIn i hi).imp id .inl, fun hq => hstkNo _ hq (inRange_ofNat hi (by omega))⟩)
     ⟨hrows.1, fun j hj => ?_⟩ hR.cap hR.ptr hR.len
   · rcases List.mem_cons.mp hf with h | h

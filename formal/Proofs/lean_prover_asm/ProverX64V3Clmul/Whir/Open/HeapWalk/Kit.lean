@@ -536,6 +536,36 @@ theorem HAt.edge (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     · exact .inr (.inr (.inl (hx.out h.hp (h.limW h3 hq))))
   · exact hq.elim
 
+/-- **What a leaf leaves of the caller's memory.** -/
+theorem HAt.outside (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S ((0, 0, x.F) :: lim) = true) (hl : ∀ q ∈ lim, q.1 ∈ A.born ∧ q.2.2 ≤ sizeAt A.toCut q.1) :
+    SameOutside x.m0.dmem st'.data.dmem (fun q ↦ x.σ0.own q ∨ scratch x.m0 x.S q ∨ x.Wr q ∨ (x.m0.dmem.get? q).isNone ∨ InRegions x.gv q) := by
+  have hp := (h.leaf hx hm hw hl).1
+  have h4 := h.at2.frame.trans (hm.sameOutside_within h.at2.wf hw)
+  refine fun q hq ↦ ?_
+  by_cases hb : HeapBase x.σ0 x.m0 x.gv q
+  · exact absurd (hb.imp_right fun hb ↦ .inr (.inr hb)) hq
+  by_cases hst : x.St q
+  · have hwr : ¬ x.Wr q := fun h' ↦ hq (.inr (.inr (.inl h')))
+    have hsr := hst.resolve_right hwr
+    have hns : ¬ scratch x.m0 x.S q := fun h' ↦ hq (.inr (.inl h'))
+    -- a byte of the return address
+    have hfr : x.Fr q := by
+      have h1 := (hx.scrR q).1 hsr
+      have h2 := mt (hx.scr q).2 hns
+      unfold Fx.Fr; omega
+    have hF : ¬ InLim (A.envAt k g st.data) [(0, 0, x.F)] q := fun h' ↦ hns (h.limF hx h').1
+    refine h4 q fun h' ↦ ?_
+    rcases h' with (h' | h' | h' | h') | h'
+    · exact hF (h.regs.dirty ▸ h')
+    · exact h'.elim
+    · exact h' (.inl hfr)
+    · exact hb (.inr (.inl h'))
+    · rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, x.F)] ++ lim) q from h') with h' | h'
+      · exact hF h'
+      · exact hx.out h.hp (h.limW hl h') (.inl hfr)
+  · exact hp.1.choose_spec.mem hb hst
+
 /-- **The return**: the caller's registers, and the heap as at the last cut. -/
 theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)} (hok : exitOk x.F A.toCut S a ((0, 0, x.F) :: lim) = true)
@@ -550,31 +580,7 @@ theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Matc
     exact this.2
   obtain ⟨e1, e2, e3⟩ := h.at2.fixed.exit hm hpc hok
   obtain ⟨hp, hs⟩ := h.leaf hx hm hw hl
-  obtain ⟨-, -, -, h4⟩ := h.at2.exit hm hpc hok
-  refine ⟨e1, e2, e3, hp, hs, fun q hq ↦ ?_⟩
-  by_cases hb : HeapBase x.σ0 x.m0 x.gv q
-  · exact absurd (hb.imp_right fun hb ↦ .inr (.inr hb)) hq
-  by_cases hst : x.St q
-  · have hwr : ¬ x.Wr q := fun h' ↦ hq (.inr (.inr (.inl h')))
-    have hsr := hst.resolve_right hwr
-    have hns : ¬ scratch x.m0 x.S q := fun h' ↦ hq (.inr (.inl h'))
-    -- a byte of the return address
-    have hfr : x.Fr q := by
-      have h1 := (hx.scrR q).1 hsr
-      have h2 := mt (hx.scr q).2 hns
-      unfold Fx.Fr; omega
-    refine h4 q fun h' ↦ ?_
-    rcases h' with h' | h' | h' | h'
-    · rw [h.regs.dirty] at h'
-      rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, x.F), (0, 0, x.F)] ++ lim) q from h') with h' | h'
-      · obtain ⟨r, hr, h'⟩ := h'
-        have : r = (0, 0, x.F) := by simpa using hr
-        exact hns (h.limF hx ⟨r, by rw [this]; exact List.mem_singleton_self _, h'⟩).1
-      · exact hx.out h.hp (h.limW hl h') (.inl hfr)
-    · exact h'.elim
-    · exact h' (.inl hfr)
-    · exact hb (.inr (.inl h'))
-  · exact hp.1.choose_spec.mem hb hst
+  exact ⟨e1, e2, e3, hp, hs, h.outside hx hm hw hl⟩
 
 end
 
