@@ -157,7 +157,8 @@ def HeadSpec [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd
       (∃ nib, ColsAt N k S ws cs n slots start out nib m0 st) ∨ FoldStop cs n slots start st)
       ⟨m0, Kraken.label! (label N)⟩
 
-/-- **`fold_group::<N>`'s contract under `tr`**: `FoldGroupSpec` for a run within `Conf`'s bytes, its stop with its cause (`FoldStop`). -/
+/-- **`fold_group::<N>`'s contract under `tr`**: `FoldGroupSpec` for a run within `Conf`'s bytes, for slots anywhere: its one stop has its
+cause (`FoldStop`), a slot's words outside `committed`. -/
 def FoldGroupSpecR [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N S : Nat) : Prop :=
   ∀ ws cs n slots start out m0, Conf tr Rd Wr N S cs.length out m0 → FoldGroupPre N S ws cs n slots start out m0 →
     Eventually tr (fun st' ↦
@@ -186,13 +187,13 @@ theorem foldGroupSpecR_of (hh : HeadSpec tr Rd Wr N k S) (ht : TailSpec tr Rd Wr
   · exact ht ws cs n slots start out nib m0 st hcf hc
   · exact .done _ (.inr hstop)
 
-/-- The plain contract from the one under any `tr`. -/
+/-- The plain contract from the one under any `tr`: with each slot's words inside `committed` there is no stop. -/
 theorem foldGroupSpec_of {rt : Runtime} (h : FoldGroupSpecR (ProverAsm.Runtime.X64.Conf.fix rt).tr (fun _ ↦ True) (ProverAsm.Runtime.X64.Conf.fix rt).Wr N S) :
-    FoldGroupSpec rt N S := fun ws cs n slots start out m0 hpre ↦
+    FoldGroupSpec rt N S := fun ws cs n slots start out m0 hpre hin hfix ↦
   (ProverAsm.Runtime.X64.Conf.fix_run (h ws cs n slots start out m0
-    ⟨.fix fun _ h ↦ h, fun _ _ _ _ ↦ trivial, fun q h1 h2 ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inl ⟨h1, h2⟩)⟩,
-      fun q hq ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inr hq)⟩⟩ hpre.1)
-    fun p b hp ↦ ⟨(hpre.2 p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1.imp_right And.left
+    ⟨.fix fun _ h ↦ h, fun _ _ _ _ ↦ trivial, fun q h1 h2 ↦ ⟨trivial, fun b hb ↦ (hfix q b hb).2 (.inl ⟨h1, h2⟩)⟩,
+      fun q hq ↦ ⟨trivial, fun b hb ↦ (hfix q b hb).2 (.inr hq)⟩⟩ hpre)
+    fun p b hp ↦ ⟨(hfix p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1.resolve_right fun ⟨_, s, hs, h⟩ ↦ absurd (hin s hs) (Nat.not_le.2 h)
 
 end
 
