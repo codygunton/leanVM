@@ -673,7 +673,8 @@ then at `48`
 
 - `Whole` (`0`): a `Vec<F64>` of the codeword's rows;
 - `BeforeDeep` (`1`): a `Vec<F64>` whose words, repeated, are the codeword's rows before the layers from
-  `deep_start` on (the whole buffer, or one replica of the message when every layer is deep);
+  `deep_start` on (the whole buffer, or one replica of the message when every layer is deep): a power of two of rows,
+  no fewer than the `2^(N - deep)` of a deep sub-block;
 - `Nothing` (`2`): the lane count `nLanes` of the lane-major message `msg`, whose lanes are `lane`. -/
 def CodewordAt (d : DataMem) (p : BitVec 64) (N start numNtts : Nat) (lane : Nat → Array K)
     (msg : List K) : Prop :=
@@ -682,6 +683,7 @@ def CodewordAt (d : DataMem) (p : BitVec 64) (N start numNtts : Nat) (lane : Nat
     ((UsizeAt d p 0 ∧ ∃ w, VecKAt d (off p 48) w
         (List.ofFn (n := 2 ^ N * numNtts) fun i ↦ codewordAt N start lane (i.val / numNtts) (i.val % numNtts))) ∨
       (UsizeAt d p 1 ∧ ∃ w xs, VecKAt d (off p 48) w xs ∧ 0 < xs.length ∧
+        (∃ e, N - deep ≤ e ∧ xs.length = numNtts * 2 ^ e) ∧
         ∀ r < 2 ^ N, ∀ l < numNtts,
           xs.getD ((r * numNtts + l) % xs.length) 0 = beforeDeepAt N start deep lane r l) ∨
       (UsizeAt d p 2 ∧ ∃ nLanes, UsizeAt d (off p 48) nLanes ∧
@@ -1376,6 +1378,8 @@ by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as t
 `logN = 7`, `ρ = 57` and `row_words = 64` give `2^58 · 64 = 2^64`. The count wraps to `0`, no `malloc` runs, and
 `transform` is called on a 0-word window with no stop.
 
+The GOT slot of `__errno_location`, which a claim's `Once::call` loads, is data memory off the stack (`OnceErrnoSlot`, as in `OpenPre`).
+
 The fragment starts inside its function, with its frame set up, so RSP is `0` modulo `16` there and not `8` as at a function's entry (`CallRule`). This
 precondition also has `RtPre`. So `RtPre` must not ask for `CallRule`: no state would meet this precondition. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -1398,7 +1402,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
-    HoleUnmapped m.dmem
+    HoleUnmapped m.dmem ∧ OnceErrnoSlot S m
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
