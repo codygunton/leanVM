@@ -62,7 +62,7 @@ open ProverX64V3Clmul.Ntt.GatheredRun
 example : ∃ k, Placed ProverX64V3Clmul.Ntt.RunClosure0.code k ∧ LoopCalls k 2384 ∧
     ∀ {D : Disp} {y : GJob} {c : Claim} {m0 : MachineData} {γ : Ghost} {line : BitVec 64 × Nat} {len : Nat}
       {st : MachineState}, Site D y → GrowOk D y → LaneOk y → D.job.tasks = y.gp.step / 8 →
-      D.rt.budget + 2384 ≤ D.S → (∀ st, AtStop st → D.stop st) → ClaimOf D.T D.job.tasks c →
+      D.rt.budget + 2384 ≤ D.S → ClaimOf D.T D.job.tasks c →
       Still D y c m0 st.data.dmem → y.need ≤ 8 * len → AtOctet k y m0 (cellOf D c) line len 0 st →
       γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem → Solid D γ st.data.dmem →
       (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
@@ -76,8 +76,8 @@ example : ∃ k, Placed ProverX64V3Clmul.Ntt.RunClosure0.code k ∧ LoopCalls k 
   obtain ⟨_, h2⟩ := placedS_Ntt_RunLayersClosure4
   obtain ⟨_, ht⟩ := placedS_Ntt_AdditiveNttF64Twiddle
   have hC : LoopCalls k 2384 := NumPlaced.loopCalls ⟨hf, hl, h0, h1, h2, ht⟩ hk (Nat.le_refl _)
-  exact ⟨k, hk, hC, fun h hG hL htk hN hstop hco S hen O ht hg hpl hh =>
-    loop_run hk hC h hG hL htk hN hstop hco S hen O ht hg hpl hh⟩
+  exact ⟨k, hk, hC, fun h hG hL htk hN hco S hen O ht hg hpl hh =>
+    loop_run hk hC h hG hL htk hN hco S hen O ht hg hpl hh⟩
 
 end
 

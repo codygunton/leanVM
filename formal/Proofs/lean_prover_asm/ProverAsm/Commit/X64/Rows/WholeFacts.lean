@@ -7,6 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Term.Alloc
 public import ProverAsm.Commit.X64.RunLayers.Layout
 public import ProverAsm.Commit.X64.Twiddle
 public import ProverAsm.Commit.X64.RegionsRo
+public import ProverX64V3Clmul.Runtime.StopIn
 
 /-!
 # `rows` of a codeword that holds words: the entry and the regions of the cuts
@@ -61,6 +62,7 @@ structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps
   arg : OffStack m0 S (off (rspOf m0) 8) 8 ∧ (∀ i < 8, ¬ σ0.own (off (off (rspOf m0) 8) i)) ∧
     Apart (off (rspOf m0) 8) 8 (reg m0 .rdi) 24
   size : 8 * (n * ps.length) < 2 ^ 63
+  few : ps.length < 2 ^ 51
 
 /-- **The codeword keeps words**: `xs`, at `w`. -/
 structure WordsPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
@@ -90,6 +92,7 @@ structure Before [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep n
   dim0 : 0 < N
   fits : n * 2 ^ N ≤ 2 ^ 61
   sub : ∃ e, N - deep ≤ e ∧ xs.length = n * 2 ^ e
+  small : n * 2 ^ (N - deep) ≤ 2 ^ 55
 
 /-- Words back to back, from the first. -/
 theorem mapped_words {d : DataMem} {a : BitVec 64} : ∀ c : Nat,
@@ -180,7 +183,7 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
   exact {
     rtPre := hrt, df := hdf, al := hal, dim := hdim, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
     cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt, n0 := hn0, ps0 := hps0, mapped := hmapped
-    apart := hapart, res := fun r hr => hres1 r (hsub r hr), arg := hm.arg, size := hsize }
+    apart := hapart, res := fun r hr => hres1 r (hsub r hr), arg := hm.arg, size := hsize, few := hm.few }
 
 /-- **The facts of the arm for a codeword kept whole.** -/
 theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
@@ -205,8 +208,8 @@ theorem Before.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lan
   rcases harm with ⟨h0, -⟩ | ⟨-, w, xs, hv, hxs0, hrows⟩ | ⟨h0, -⟩
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
   · have hA := WordsPre.of_pre h hm h1 (by decide) hv
-    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, hm.fits, ?_⟩
-    have := hm.subBlocks h1 deep hdeep
+    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, hm.fits, ?_, (hm.subBlocks h1 deep hdeep).1⟩
+    have := (hm.subBlocks h1 deep hdeep).2
     rwa [(ProverAsm.Bus.X64.wordAt_of_usizeAt hA.cwLen).2] at this
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
 

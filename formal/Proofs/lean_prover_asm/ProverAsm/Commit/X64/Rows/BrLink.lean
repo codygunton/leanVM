@@ -17,6 +17,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.RawVec
+open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
@@ -466,7 +467,11 @@ theorem brJob {kb ka kf kr N0 : Nat} (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
         rw [← BitVec.ofNat_add]
         exact inRange_ofNat (by show 8 + j < 16; omega) (by show 16 ≤ 2 ^ 64; decide)
       dtp := h.more.dtpoff
-      cxa := h.more.cxa }
+      cxa := h.more.cxa
+      small := by
+        have h1 : n * 2 ^ (N - deep) ≤ 2 ^ 55 := h.bef.small
+        show (n * 2 ^ (N - deep) + 7) / 8 < 2 ^ 55
+        omega }
 
 /-- **The end of the dispatch is `JobDone`.** -/
 theorem done (hd : Br1At h.call (h.job ev tb) k 1528 0 st1.data st) :
@@ -557,14 +562,14 @@ structure RowsEnv (rt : Runtime) (S : Nat) (cell tb0 : BitVec 64) (off ka kf kr 
 /-- **`rows` of a codeword kept before its deep layers**, from the entry to the return or a stop. `kb` is the place
 of the job's closure. -/
 theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hres : ReserveSpecFor pcsReserveSym 48 8 true rt Sr) (hSr : Sr + 608 ≤ S)
+    (hfree : FreeSpec rt Sr) (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
     (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
     (hkb : NativeRustcX64.Placed (ProverX64V3Clmul.Ntt.BuiltRows.Arm.stage).code kb)
     (hent : Kraken.label! br1Site.tramp = Host.addrOf (kb + 0))
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h1 : UsizeAt m0.dmem (reg m0 .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, xs, w, hW⟩ := Before.of_pre hpre hmore h1
   obtain ⟨ev, tb, hN⟩ : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre
@@ -582,7 +587,8 @@ theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed 
     (hs.headOk hpre hmore fun _ hq => .inl hq)
     (h.brJob hN hkb hE.reserve hE.grow hE.register hE.layers hent) h.outOk h.outRo h.argOk hpos hE.tlsStack
     hE.claimStack hE.budget hE.layersStack hE.tls hE.lib hE.drain hA.pc rfl ?_ hR.arm.df ?_ h.br1Pre).mono
-      fun st hst => hst.imp id h.done
+      fun st hst => hst.imp (fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
+      .of_alloc fun h => .of_raw h.1 h.2) h.done
   · refine (hA.m.regs .rsp (.ptr 0 8) rfl).trans ?_
     show (dq.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
     rw [Env.base_eq (show (dq.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 hA]

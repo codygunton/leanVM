@@ -279,22 +279,22 @@ theorem Armed.reads {d : MachineData} (R : Armed X c O σ ls d) (hX : X.Ok) (hp 
 theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : NativeRustcX64.Placed code k) (hX : X.Ok)
     (hp : Pre X c) (hi : TaskOk c) (hO : OutOk c O) (hr : OutRo c X O) (hT : 2 ≤ c.T) (hS : S + drainFrame + 608 ≤ c.S)
     (hbud : c.rt.budget ≤ S) (hpc : st.pc = Host.addrOf (k + X.start))
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
     {B : Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
     (hW : ∀ c' q, ClaimOf c.T c.n c' → W c' q → O q) (hQ : ∀ c' bs d, Q c' bs d → bs = [])
     (hG : ∀ d cs, Tiles c.T 0 c.n cs → (∀ c' ∈ cs, ∃ bs, Q c' bs d) → G d)
     (hGs : ∀ d d', G d → (∀ q, O q → d'.get? q = d.get? q) → G d')
     (hJ : PoolSite X c ls σ st.data → ∀ o m, DrainEntry X c k S ls σ st.data o m → ∀ slot : BitVec 64 → Prop,
-      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem → EntryAt D →
+      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem Stp → EntryAt D →
       BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False Rs W Q n (B D))
     {P : MachineState → Prop} (join : ∀ s2, Joined X c k O Q st.data s2 →
       Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => Stp s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp
     R.df R.tasks
-  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hW hQ (hJ hS0)).bind fun s2 h2 => ?_
+  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hStp hW hQ (hJ hS0)).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2
   · exact .done _ (.inl h2)
   refine (join s2 h2).mono fun s ⟨hrel, hP⟩ => .inr ⟨hP, ?_⟩
@@ -316,7 +316,7 @@ theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : Nativ
     good := hGs _ _ (hG _ cs hcs hq) fun q hx => hfar q (hO.pool q hx) }
 
 /-- **The job in this thread**, from its entry `s` on, `d1` the state before the inline path. -/
-theorem lone_end {d1 : MachineData} {s : MachineState} (R : Armed X c O σ ls d1) (hX : X.Ok) (hp : Pre X c)
+theorem lone_end {Stp : MachineState → Prop} {d1 : MachineData} {s : MachineState} (R : Armed X c O σ ls d1) (hX : X.Ok) (hp : Pre X c)
     (hi : TaskOk c)
     (hO : OutOk c O) (hS : S + 608 ≤ c.S) (hn0 : 1 ≤ c.n) (hrsp : rspOf s.data = c.fbase)
     (hdi : reg s.data .rdi = c.fr X.env) (hsi : reg s.data .rsi = 0) (hdx : reg s.data .rdx = reg d1 X.nR)
@@ -326,9 +326,9 @@ theorem lone_end {d1 : MachineData} {s : MachineState} (R : Armed X c O σ ls d1
     (hG : ∀ d bs, Q ⟨0, c.n, 0⟩ bs d → G d)
     (claim : c.Rec O σ ls s.data.dmem → (∀ q, c.Reads X O q → s.data.dmem.get? q = c.m0.dmem.get? q) →
       ClaimPre S (X.job c) c.cell (fun _ => True) (fun _ => False) (fun _ _ => True) ⟨0, c.n, 0⟩ s.data →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ
-        ls s.data) c.T W Q ⟨0, c.n, 0⟩ s.data st) s) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ
+        ls s.data Stp) c.T W Q ⟨0, c.n, 0⟩ s.data st) s) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
       st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg s.data r) ∧
       Ended X c O G 1 st.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → st.data.dmem.get? (c.fr i) = d1.dmem.get? (c.fr i))) s := by
