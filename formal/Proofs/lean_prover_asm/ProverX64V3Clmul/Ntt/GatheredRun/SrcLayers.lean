@@ -46,8 +46,8 @@ structure AtCallW [Host] (k back : Nat) {κ : SrcKind} (y : GJob κ) (m0 : Machi
   args : ∀ w ∈ [(8, y.gp.numNtts), (16, y.gp.layer), (24, y.gp.layer), (32, bl), (40, 0)],
     WordAt s.data.dmem (fr m0 0 - 48#64 + BitVec.ofNat 64 w.1) 8 w.2
 
-/-- **A call for a source in place**: the registers that the copy reads, and what the way to the call writes. -/
-structure AtLayersCall [Host] (k back : Nat) (y : GJob .inPlace) (m0 : MachineData) (buf src : BitVec 64) (n bl : Nat)
+/-- **A call for a source that is copied**: the registers that the copy reads, and what the way to the call writes. -/
+structure AtLayersCall [Host] (k back : Nat) {e : Bool} (y : GJob (.copy e)) (m0 : MachineData) (buf src : BitVec 64) (n bl : Nat)
     (st s : MachineState) : Prop extends AtCallW k back y m0 buf src n bl s where
   r12 : reg s.data .r12 = reg st.data .r12
   r13 : reg s.data .r13 = reg st.data .r13
@@ -141,7 +141,7 @@ theorem envOW_load [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : MachineData
     exact h)
 
 /-- **What both calls share**, from the walk's leaf. -/
-theorem layers_leaf {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl i back : Nat}
+theorem layers_leaf {e : Bool} {y : GJob (.copy e)} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl i back : Nat}
     {st s : MachineState} {S : SState} {buf src : BitVec 64} {n : Nat} {esi edx ecx : Sym} (h0 : StackOk m0 N)
     (hN : 560 ≤ N) (hst : ∀ q, scratchRet m0 N q → (st.data.dmem.get? q).isSome) (hI : y.Inv st.data.dmem)
     (E : WinReads y m0 N st.data.dmem Rd) (hbl : bl < 2 ^ 64) (A : AtLayersW k i y m0 cell line len t bl st)
@@ -168,7 +168,7 @@ theorem layers_leaf {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × 
   have wg := w 5 88 y.gp.g rfl
   have wn := w 6 96 y.gp.numNtts rfl
   have wp := w 11 136 y.gp.step rfl
-  have ww := w 12 144 y.gp.numNtts rfl
+  have ww := w 12 144 y.gp.numNtts (by cases e <;> rfl)
   have hwf := envOW_wf (ro := [1]) (ret := (Host.addrOf (k + back)).toBitVec) List.mem_cons_self h0 hN hst E
   have hb0 : (envOW y m0 st.data [1] (Host.addrOf (k + back)).toBitVec).regions[0]? =
     some (fr m0 0 - 48#64, 568) := rfl
@@ -204,7 +204,7 @@ theorem layers_leaf {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × 
       exact hin hin'
 
 /-- The state of the walks to a call. -/
-theorem envOW_match {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl i : Nat}
+theorem envOW_match {e : Bool} {y : GJob (.copy e)} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl i : Nat}
     {st : MachineState} {ret : BitVec 64} (A : AtLayersW k i y m0 cell line len t bl st) :
     Match (envOW y m0 st.data [1] ret) sOther st.data := by
   refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
@@ -214,7 +214,7 @@ theorem envOW_match {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × 
   · show reg st.data .r15 = y.pass + BitVec.ofInt 64 0
     rw [A.r15, ProverX64V3Clmul.Trace.add_ofInt_zero]
 
-variable {y : GJob .inPlace} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl : Nat} {st : MachineState}
+variable {e : Bool} {y : GJob (.copy e)} {cell : BitVec 64} {line : BitVec 64 × Nat} {len t bl : Nat} {st : MachineState}
 
 /-- **To the call for the window's first block**: on the stage, with no source. -/
 theorem first_layers (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (h0 : StackOk m0 N)

@@ -109,12 +109,14 @@ lanes (`3`). -/
 inductive GSrc where
   | replicas
   | inPlace
+  | rows (msg : BitVec 64) (len n : Nat)
   | lanes (msg : BitVec 64) (len nLanes : Nat)
 
 /-- The source's tag. -/
 def GSrc.tag : GSrc → Nat
   | .replicas => 0
   | .inPlace => 1
+  | .rows .. => 2
   | .lanes .. => 3
 
 /-- Whether the pass stages a lane-major message. -/
@@ -130,7 +132,7 @@ the scratch's words, the drain's pieces, and whether it streams. -/
 def gpassWords (gp : Gathered) (src : GSrc) (stream : Bool) : List (Nat × Nat) :=
   let width := if src.staged then 64 else gp.numNtts
   let batch := if src.staged then 8 else 1
-  let usesStage := src.staged || src matches .inPlace
+  let usesStage := src.staged || src matches .inPlace | .rows ..
   let group := 2 ^ gp.g * width
   let nBlocks := gp.held / gp.B
   [(0, src.tag), (56, gp.logStep), (64, gp.B), (72, gp.numNtts), (80, gp.layer), (88, gp.g),
@@ -141,6 +143,7 @@ def gpassWords (gp : Gathered) (src : GSrc) (stream : Bool) : List (Nat × Nat) 
     (184, if src.staged then gp.numNtts else if stream then 8 else gp.numNtts)] ++
   match src with
   | .lanes msg len nLanes => [(8, msg.toNat), (16, len), (24, nLanes), (32, msg.toNat), (40, len), (48, nLanes)]
+  | .rows msg len _ => [(32, 0), (8, msg.toNat), (16, len)]
   | _ => [(32, 0)]
 
 /-- **A gathered pass's environment** at `env`: the pass at `pass` (`gpassWords`, the stream byte at
@@ -158,6 +161,7 @@ def GSrc.model (src : GSrc) (msg : Array K) : Source :=
   match src with
   | .replicas => .replicas
   | .inPlace => .inPlace
+  | .rows _ _ n => .rows fun r l => msg.getD (r * n + l) 0
   | .lanes _ _ nLanes => .lanes msg nLanes
 
 /-- A gathered task's layers on the source's replicas (`gathered_deterministic`'s `G`). -/

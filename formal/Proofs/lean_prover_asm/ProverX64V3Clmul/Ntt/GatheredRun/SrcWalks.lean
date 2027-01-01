@@ -17,7 +17,8 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s task closure, for a source in the window: the walks of its loops over tasks and blocks
 
 A pass with no stage tag (`cmpq $0, 32(pass)`) reads its rows from the window. The code has a second set of loops for
-it, from 134. The jump table `.LJTI627_0` takes the source's tag: 461 for a source in place, 178 for replicas. These
+it, from 134. The jump table `.LJTI627_0` takes the source's tag: 461 for a source in place, 459 for a row-major message (which
+loads the address of its record and goes on at 461), 178 for replicas. These
 are the walks for a source in place.
 
 - `wWin`: from 87 to the head of the first task (166). `wWNext`: from a task's end (160) to the next task, or to the end
@@ -82,6 +83,9 @@ sym_walk wWNext := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 160 sLoop
 sym_walk wWTask := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 166 sTaskW
 
 sym_walk wWStage := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 461 sStageW
+
+-- From 459, the row-major message's arm: RAX takes the address of the source's record.
+sym_walk wWArm := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW (461 :: cutsW) 459 sHeadC
 
 sym_walk wWQuot := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 482 sQuotW
 
@@ -202,6 +206,13 @@ theorem wWNext_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 
     slotsOk 520 [] [(64, nextW)] S = true ∧
     regsOk [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r12, .reg .r12)] S = true :=
   ⟨_, wWNext, by decide +kernel⟩
+
+theorem wWArm_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW (461 :: cutsW) 459 sHeadC =
+      some [⟨[], S, .at 461⟩] ∧
+    slotsOk 520 [] [] S = true ∧
+    regsOk [(.rsp, .ptr 0 8), (.r15, .reg .r15), (.r12, .reg .r12), (.rax, .load 0 176 8), (.rcx, .reg .rcx),
+      (.r10, .reg .r10), (.rdi, .reg .rdi)] S = true :=
+  ⟨_, wWArm, by decide +kernel⟩
 
 theorem wWTask_run : ∃ S, run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 166 sTaskW =
       some [⟨[], S, .jmpAt srcTarget⟩] ∧

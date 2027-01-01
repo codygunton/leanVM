@@ -34,7 +34,7 @@ structure AtBorder [Host] {κ : SrcKind} (X : SrcCx κ) (k i t u : Nat) (s : Mac
   pc : s.pc = Host.addrOf (k + i)
   at' : SrcAt X t u s
   r15 : reg s.data .r15 = X.y.pass
-  r12 : κ = .inPlace → reg s.data .r12 = X.y.ntt
+  r12 : κ ≠ .replicas → reg s.data .r12 = X.y.ntt
 
 /-- **At the return of the claim**, from the memory `d` at the end of its loop: the ABI's registers, the scratch at rest
 with the same block, and no change of memory but the worker's cell. -/
@@ -59,7 +59,7 @@ public section
 variable [Host] {κ : SrcKind} {N0 k t : Nat} {st : MachineState}
 
 section
-variable {X : SrcCx .inPlace}
+variable {e : Bool} {X : SrcCx (.copy e)}
 
 /-! ## The blocks of a task -/
 
@@ -80,7 +80,7 @@ theorem src_blocks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosu
     obtain ⟨h0, h560⟩ := E.at'.mem.stack T
     refine Eventually.monoR (toRun (block_next hk h0 (by omega) (fun q hq => E.at'.mem.stk_map hq)
       (E.at'.mem.cell_frame T) (E.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2)
-      E.pc E.at'.task (E.r12 rfl) E.first E.cur E.idx)) fun s' ⟨hF, _, h⟩ => .inr ?_
+      E.pc E.at'.task (E.r12 fun h => by cases h) E.first E.cur E.idx)) fun s' ⟨hF, _, h⟩ => .inr ?_
     obtain ⟨hpc, hT, h15, h12⟩ := h (Nat.le_refl _)
     exact ⟨hpc, E.at'.frame T hF hT, h15, fun _ => h12⟩
   | succ n ih =>
@@ -92,19 +92,19 @@ theorem src_blocks_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosu
     obtain ⟨h0, h560⟩ := E.at'.mem.stack T
     refine (toRun (block_next hk h0 (by omega) (fun q hq => E.at'.mem.stk_map hq)
       (E.at'.mem.cell_frame T) (E.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2)
-      E.pc E.at'.task (E.r12 rfl) E.first E.cur E.idx)).bindR fun s' ⟨hF, h, _⟩ => ?_
+      E.pc E.at'.task (E.r12 fun h => by cases h) E.first E.cur E.idx)).bindR fun s' ⟨hF, h, _⟩ => ?_
     have W' := h hlt
     obtain ⟨g1, -⟩ := E.at'.mem.groups T
     exact ih s' (by omega) (E.at'.frame T hF W'.task) W' ((hS' hlt).move hF.same fun q hq h =>
       E.at'.mem.off T (.inr (g1 q hq)) (frame_in h0 (by omega) h))
 
-/-- **A task**, from its head (166) to its end (160), for a pass in place. -/
+/-- **A task**, from its head (166) to its end (160), for a pass whose source is copied. -/
 theorem src_task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hL : RunLayersWide N0)
     (T : SrcOk X N0) : TaskRun X k := by
   intro t st h1 h2 B
   have hb : 0 < X.y.nBlocks :=
     Nat.div_pos (Nat.le_of_dvd T.held T.site.gpOk.held) (block_pos (gp := X.y.gp))
-  refine (gather_task hk T h1 h2 hb B.at' B.pc B.r15 (B.r12 rfl)).bindR fun s1 F => ?_
+  refine (gather_task hk T h1 h2 hb B.at' B.pc B.r15 (B.r12 fun h => by cases h)).bindR fun s1 F => ?_
   obtain ⟨h0, h560⟩ := F.at'.mem.stack T
   refine (toRun (blocks_start hk h0 (by omega) (fun q hq => F.at'.mem.stk_map hq) (F.at'.mem.cell_frame T)
     F.at'.mem.inv (F.at'.mem.reads T) (fun q hq => (SrcCx.stk_acc hq).1) (fun q hq => (SrcCx.stk_acc hq).2) hb F.pc

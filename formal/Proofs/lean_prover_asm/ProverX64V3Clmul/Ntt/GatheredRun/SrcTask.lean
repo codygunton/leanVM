@@ -1,10 +1,12 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcCall
+import all ProverX64V3Clmul.Ntt.GatheredRun.SrcWalks
+import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
 import ProverAsm.Heavy
 
 /-!
-# `GatheredPass::run`'s task closure, for a source in place: a task's rows gathered into the stage
+# `GatheredPass::run`'s task closure, for a source that is copied: a task's rows gathered into the stage
 
 - `SrcAt t u`: in the task `t`, its blocks from `u` on done. `SrcAt.move` and `SrcAt.frame` keep it over changes of the
   claim's lines and stack.
@@ -45,6 +47,13 @@ end
 
 public section
 
+/-- A part of a region does not wrap around. -/
+theorem nowrap_part {a : BitVec 64} {A W N : Nat} (h : NoWrap a N) (hA : A + W ≤ N) (hW : 0 < W) :
+    NoWrap (a + BitVec.ofNat 64 A) W := by
+  unfold NoWrap at h ⊢
+  rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
+  omega
+
 variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 k t u : Nat} {st s : MachineState}
 
 /-- The claim's registers and frame, as the parts of the loop take them. -/
@@ -82,10 +91,11 @@ theorem SrcIn.widths [h : κ.Win] {d : DataMem} (H : SrcIn X d) :
     WordAt d (X.y.pass + BitVec.ofNat 64 144) 8 X.y.gp.numNtts ∧
       WordAt d (X.y.pass + BitVec.ofNat 64 176) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) ∧
       WordAt d (X.y.pass + BitVec.ofNat 64 184) 8 (if X.y.stream = true then 8 else X.y.gp.numNtts) := by
-  cases κ with
-  | lanes => exact absurd rfl h.ne
-  | inPlace => exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
-  | replicas => exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
+  rcases κ with _ | (_ | _) | _
+  · exact absurd rfl h.ne
+  · exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
+  · exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
+  · exact ⟨H.pword 12 144 _ rfl, H.pword 16 176 _ rfl, H.pword 17 184 _ rfl⟩
 
 /-- **The regions of the way to the gathering.** -/
 theorem SrcIn.stageEnv [κ.Win] {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) :
@@ -145,6 +155,65 @@ theorem SrcIn.row [κ.Win] {d : DataMem} {bl i : Nat} (T : SrcOk X N0) (H : SrcI
   omega
 
 omit [Host] in
+/-- The source's rows are the window's, for a source whose words start at the window's. -/
+theorem GJob.srcAt_win (y : GJob κ) (h : y.srcW = y.w) (r : Nat) : y.srcAt r = y.rowAt r := by
+  unfold GJob.srcAt GJob.rowAt
+  rw [h]
+
+omit [Host] in
+/-- **Where a row of the source is**: in the window, or in the bytes that every claim reads. -/
+theorem RowIx.src [Kraken.Labels] [h : κ.Win] {y : GJob κ} {d : DataMem} {b i : Nat} (hok : y.gp.Ok)
+    (hn : 0 < y.gp.numNtts) (hS : y.SrcInv d) (hx : RowIx y b t i) (hb : b = y.srcBlk b) : y.srcW = y.w ∨
+      (∀ q, InRange (y.srcAt (y.wrow b t i)) (8 * y.gp.numNtts) q → y.R q) ∧
+        NoWrap (y.srcAt (y.wrow b t i)) (8 * y.gp.numNtts) := by
+  rcases κ with _ | (_ | _) | _
+  · exact absurd rfl h.ne
+  · exact .inl rfl
+  · obtain ⟨-, hK, hs, hl⟩ := hS
+    have hb : b = y.gp.firstBlock := hb
+    subst hb
+    obtain ⟨e0, hlt⟩ := hx.first hok
+    have hle : (t + i * y.gp.step + 1) * y.gp.numNtts ≤ y.gp.B * y.gp.numNtts := Nat.mul_le_mul_right _ hlt
+    rw [Nat.succ_mul, ← hl] at hle
+    have hnw : y.msgPtr.toNat + 8 * y.len ≤ 2 ^ 64 := by
+      have h := hK.1
+      unfold NoWrap at h
+      rwa [Array.length_toList, hs] at h
+    rw [e0]
+    refine .inr ⟨fun q hq => .inl ⟨(y.msgPtr, 8 * y.len),
+      List.mem_append_left _ (List.mem_of_getElem? (i := 6) rfl), inRange_part (by omega) hq⟩, ?_⟩
+    show NoWrap (y.msgPtr + BitVec.ofNat 64 (8 * ((t + i * y.gp.step) * y.gp.numNtts))) (8 * y.gp.numNtts)
+    unfold NoWrap
+    rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
+    omega
+  · exact .inl rfl
+
+/-- **A row of the source** does not wrap around, is data memory, and is read only: off the claim's stack and lines. -/
+theorem SrcIn.srcRow [κ.Win] {d : DataMem} {b i : Nat} (T : SrcOk X N0) (H : SrcIn X d) (hx : RowIx X.y b t i)
+    (hb : b = X.y.srcBlk b) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) :
+    NoWrap (X.y.srcAt (X.y.wrow b t i)) (8 * X.y.gp.numNtts) ∧
+      Mapped d (X.y.srcAt (X.y.wrow b t i)) (8 * X.y.gp.numNtts) ∧
+      ∀ q, InRange (X.y.srcAt (X.y.wrow b t i)) (8 * X.y.gp.numNtts) q →
+        X.Rd q ∧ ¬ scratchRet X.m0 X.D.S q ∧ ¬ InWords (X.γ.tok X.c.worker) q := by
+  rcases hx.src T.site.gpOk T.win.pos H.inv.2.2.2 hb with e | ⟨h, hnw⟩
+  · rw [X.y.srcAt_win e]
+    obtain ⟨r1, r2, r3⟩ := H.row T hx h1 h2
+    exact ⟨r1, r2, fun q hq => ⟨SrcCx.own_rd (.inl (r3 q hq)), H.off T (.inl (r3 q hq)), H.rows_lines T (r3 q hq)⟩⟩
+  · refine ⟨hnw, fun j hj => (H.shared T (h _ (ProverAsm.Runtime.inRange_ofLt hj))).1, fun q hq => ?_⟩
+    obtain ⟨-, s2, s3⟩ := H.shared T (h q hq)
+    exact ⟨s2, fun h => s3 (.inr (.inr h)), fun h => s3 (.inr (.inl h))⟩
+
+/-- **The source's rows are as at the dispatch**, until the task writes their block. -/
+theorem SrcAt.source [κ.Win] {b i : Nat} (T : SrcOk X N0) (A : SrcAt X t u st) (hu : b < u) (hx : RowIx X.y b t i)
+    (hb : b = X.y.srcBlk b) (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) {j : Nat} (hj : j < 8 * X.y.gp.numNtts) :
+    st.data.dmem.get? (X.y.srcAt (X.y.wrow b t i) + BitVec.ofNat 64 j) =
+      X.D.mem.get? (X.y.srcAt (X.y.wrow b t i) + BitVec.ofNat 64 j) := by
+  rcases hx.src T.site.gpOk T.win.pos A.mem.inv.2.2.2 hb with e | ⟨h, -⟩
+  · rw [X.y.srcAt_win e]
+    exact A.win.source hu T.site.gpOk hx h1 h2 hj
+  · exact A.mem.read _ (h _ (ProverAsm.Runtime.inRange_ofLt hj))
+
+omit [Host] in
 /-- The words of a group, by rows of bytes. -/
 theorem group_bytes (X : SrcCx κ) : 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * X.y.winGroup := by
   show 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * (2 ^ X.y.gp.g * X.y.gp.numNtts)
@@ -153,20 +222,20 @@ theorem group_bytes (X : SrcCx κ) : 2 ^ X.y.gp.g * (8 * X.y.gp.numNtts) = 8 * X
 omit [Host] in
 /-- Where the code reads row `i` of the task `t` in the block `b`. -/
 theorem srcRow_eq (y : GJob κ) (b t i : Nat) :
-    y.w + BitVec.ofNat 64 (y.gp.numNtts * (t + b * y.gp.B - y.gp.firstRow) * 8) +
-      BitVec.ofNat 64 (i * (y.gp.step * y.gp.numNtts * 8)) = y.rowAt (y.wrow b t i) := by
-  unfold GJob.rowAt GJob.wrow
+    y.srcW + BitVec.ofNat 64 (y.gp.numNtts * (t + b * y.gp.B - y.gp.firstRow) * 8) +
+      BitVec.ofNat 64 (i * (y.gp.step * y.gp.numNtts * 8)) = y.srcAt (y.wrow b t i) := by
+  unfold GJob.srcAt GJob.wrow
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_comm b]
-  refine congrArg (fun n => y.w + BitVec.ofNat 64 n) ?_
+  refine congrArg (fun n => y.srcW + BitVec.ofNat 64 n) ?_
   generalize t + y.gp.B * b - y.gp.firstRow = p
   simp only [Nat.mul_add, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
 
 /-- **Where a gathering works**: from the rows of the block `b`, into the group at `buf`. -/
 theorem SrcIn.gatherEnv [κ.Win] {d : DataMem} {b : Nat} {buf : BitVec 64} (T : SrcOk X N0) (H : SrcIn X d)
-    (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hb : X.y.gp.firstBlock ≤ b) (hb' : b < X.top)
+    (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hb : X.y.gp.firstBlock ≤ b) (hb' : b < X.top) (hs : b = X.y.srcBlk b)
     (g1 : ∀ q, InRange buf (8 * X.y.winGroup) q → InWords (X.γ.tok X.c.worker) q)
     (g2 : buf.toNat + 8 * X.y.winGroup ≤ 2 ^ 64) : GatherEnv d
-      (X.y.w + BitVec.ofNat 64 (X.y.gp.numNtts * (t + b * X.y.gp.B - X.y.gp.firstRow) * 8)) buf
+      (X.y.srcW + BitVec.ofNat 64 (X.y.gp.numNtts * (t + b * X.y.gp.B - X.y.gp.firstRow) * 8)) buf
       (fr X.m0 0) (2 ^ X.y.gp.g) X.y.gp.numNtts (X.y.gp.step * X.y.gp.numNtts * 8) X.D.rt.budget
       (scratchRet X.m0 X.D.S) X.Rd X.Wr := by
   obtain ⟨c1, c2, c3, c4⟩ := H.callee T
@@ -182,12 +251,12 @@ theorem SrcIn.gatherEnv [κ.Win] {d : DataMem} {b : Nat} {buf : BitVec 64} (T : 
     fun q hq => ⟨SrcCx.own_wr (.inr (.inl (hg q hq))), H.off T (.inr (hg q hq))⟩, fun i hi => ?_, fun i hi => ?_,
     fun i hi q hq => ?_, c1, c2, fr_al H.pre.2.2.2.2.1, c3, c4, fun q hq => SrcCx.stk_acc hq⟩
   · rw [srcRow_eq]
-    exact (H.row T (hx i hi) h1 h2).1
+    exact (H.srcRow T (hx i hi) hs h1 h2).1
   · rw [srcRow_eq]
-    exact (H.row T (hx i hi) h1 h2).2.1
+    exact (H.srcRow T (hx i hi) hs h1 h2).2.1
   · rw [srcRow_eq] at hq
-    have hW := (H.row T (hx i hi) h1 h2).2.2 q hq
-    exact ⟨SrcCx.own_rd (.inl hW), H.off T (.inl hW), fun h => H.rows_lines T hW (hg q h)⟩
+    obtain ⟨r1, r2, r3⟩ := (H.srcRow T (hx i hi) hs h1 h2).2.2 q hq
+    exact ⟨r1, r2, fun h => r3 (hg q h)⟩
 
 /-- The frame's offset `o` is not in the slot at `w`, if it is not one of its eight. -/
 theorem SrcIn.slot_off {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) {o w : Nat} (ho : o < 520) (hw : w + 8 ≤ 520)
@@ -204,13 +273,92 @@ theorem SrcIn.slot_stk {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) {w : Nat} 
 /-! ## The gathering -/
 
 /-- **A task's stage is filled** (511). -/
-structure AtFilledW (X : SrcCx .inPlace) (k t : Nat) (s : MachineState) : Prop where
+structure AtFilledW {e : Bool} (X : SrcCx (.copy e)) (k t : Nat) (s : MachineState) : Prop where
   pc : s.pc = Host.addrOf (k + 511)
   at' : SrcAt X t X.top s
   stage : SrcStageAt X.y X.D.mem s.data.dmem X.line.1 X.y.gp.firstBlock t
 
+/-- **At the way to the gathering** (461), from the state `st` at the head of the task: the address of the source's words
+is in memory at `ap`, which is in RAX. -/
+structure AtArm {κ : SrcKind} (X : SrcCx κ) (k : Nat) (ap : BitVec 64) (st s : MachineState) : Prop where
+  pc : s.pc = Host.addrOf (k + 461)
+  rsp : rspOf s.data = fr X.m0 8
+  df : s.data.df = false
+  r15 : reg s.data .r15 = X.y.pass
+  rax : reg s.data .rax = ap
+  rcx : reg s.data .rcx = BitVec.ofNat 64 X.y.gp.numNtts
+  r10 : reg s.data .r10 = BitVec.ofNat 64 X.y.gp.firstRow
+  rdi : reg s.data .rdi = BitVec.ofNat 64 (X.y.gp.firstBlock * X.y.gp.B)
+  mem : ∀ q, s.data.dmem.get? q = st.data.dmem.get? q
+
+/-- **From the source's arm to the way to the gathering.** -/
+theorem src_arm_run {e : Bool} {X : SrcCx (.copy e)} {s : MachineState}
+    (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0) (A : SrcAt X t u st)
+    (J : AtSource k X.y X.m0 st s) : X.Run (fun s' => ∃ ap, StageEnv s'.data.dmem (fr X.m0 0) X.y.pass X.y.win ap X.Rd X.Wr ∧
+      WordAt s'.data.dmem ap 8 X.y.srcW.toNat ∧ AtArm X k ap st s') s := by
+  have move : ∀ {s' : MachineState}, (∀ q, s'.data.dmem.get? q = st.data.dmem.get? q) → SrcIn X s'.data.dmem :=
+    fun h => A.mem.move T (fun q hq => by rw [h q]; exact hq) fun q _ => h q
+  obtain ⟨h0, h560⟩ := A.mem.stack T
+  cases e with
+  | false =>
+    have H := move J.mem
+    exact .done _ ⟨X.y.basep, H.stageEnv T, ProverAsm.Bus.X64.wordAt_of_usizeAt H.inv.1.2.2.2.2.1,
+      J.pc, J.rsp, J.df, J.r15, J.rax, J.rcx, J.r10, J.rdi, J.mem⟩
+  | true =>
+    obtain ⟨S, hw, hs, hr⟩ := wWArm_run
+    obtain ⟨-, gw, gm⟩ := slots_get hs
+    simp only [regsOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at hr
+    obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := hr
+    have hF : ∀ i < 520, scratchRet X.m0 X.D.S (fr X.m0 0 + BitVec.ofNat 64 i) := fun i hi =>
+      frame_in h0 (by omega) (ProverAsm.Runtime.inRange_ofLt hi)
+    have hwf : (envGW (fr X.m0 0) s.data 0#64).WFRo := envGW_wf (fun i hi => by
+      rw [J.mem]
+      exact A.mem.stk_map (hF i hi)) (frame_nw h0 (by omega))
+    have hm0 : Match (envGW (fr X.m0 0) s.data 0#64) sHeadC s.data :=
+      match_ofMachine_ro ⟨rfl, trivial⟩ ⟨J.rsp.trans (fr_base X.m0 8).symm, trivial⟩ trivial trivial trivial
+    have v176 : (envGW (fr X.m0 0) s.data 0#64).load 0 176 8 = X.y.pass + 8#64 :=
+      (ProverX64V3Clmul.Trace.eval_load (by
+        show WordAt s.data.dmem (fr X.m0 0 + BitVec.ofNat 64 176) 8 _
+        rw [fr_base]
+        exact (A.loop.words (176, X.y.pass + 8#64) (by simp [winWords])).of_agree fun i _ => J.mem _)).trans
+        (ProverX64V3Clmul.Trace.ofNat_toNat' _)
+    refine toRun (walk_thenAcc hk hw hwf ⟨trivial, trivial⟩ (fun r a m hb i hi => ?_) (fun r a m hb hr i hi => ?_) J.pc hm0
+      ⟨fun s' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩)
+    · rcases r with _ | r
+      · cases hb
+        exact (SrcCx.stk_acc (hF i hi)).1
+      · simp [envGW, Env.ofMachine] at hb
+    · rcases r with _ | r
+      · cases hb
+        exact (SrcCx.stk_acc (hF i hi)).2
+      · simp [envGW, Env.ofMachine] at hb
+    · have hmem : ∀ q, s'.data.dmem.get? q = st.data.dmem.get? q := fun q => by
+        refine Eq.trans ?_ (J.mem q)
+        by_cases hin : InRange (fr X.m0 0) 520 q
+        · rw [← BarFix.at_off (fr X.m0 0) q]
+          exact keep_byte hm (r := 0) (b := fr X.m0 0) (n := 520) rfl (ws := []) gm hin fun ab hab =>
+            absurd hab List.not_mem_nil
+        · refine ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf gw fun r hr b n hb hin' => ?_
+          obtain rfl := List.mem_singleton.mp hr
+          cases hb
+          exact hin hin'
+      have H := move hmem
+      have E := H.stageEnv T
+      have part : ∀ {q}, InRange (X.y.pass + 8#64) 8 q → InRange X.y.pass 193 q := fun h =>
+        inRange_part (A := 8) (by decide) h
+      refine ⟨X.y.pass + 8#64, ⟨E.fram, E.pas, E.recd, ⟨fun i hi => ?_, nowrap_part (A := 8) E.pas.2.1 (by decide) (by decide),
+        ?_⟩, E.got, E.facc, E.pacc, E.racc, fun i hi => ?_, E.gacc⟩, H.pword 19 8 _ rfl, hpc,
+        (hm.regs .rsp _ r1).trans (fr_base X.m0 8), hm.df.trans J.df, (hm.regs .r15 _ r2).trans J.r15,
+        (hm.regs .rax _ r4).trans v176, (hm.regs .rcx _ r5).trans J.rcx, (hm.regs .r10 _ r6).trans J.r10,
+        (hm.regs .rdi _ r7).trans J.rdi, hmem⟩
+      · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact E.pas.1 _ (by omega)
+      · exact frame_apart h0 (by omega) (by decide) fun q hq => ((H.reads T).off q (.inl (part hq))).1
+      · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact E.pacc _ (by omega)
+
 /-- **From the head of a task to its stage filled.** -/
-theorem gather_task {X : SrcCx .inPlace}
+theorem gather_task {e : Bool} {X : SrcCx (.copy e)}
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (T : SrcOk X N0)
     (h1 : X.c.start ≤ t) (h2 : t < X.c.stop) (hb : 0 < X.y.nBlocks) (A : SrcAt X t X.top st)
     (hpc : st.pc = Host.addrOf (k + 166)) (h15 : reg st.data .r15 = X.y.pass) (h12 : reg st.data .r12 = X.y.ntt) :
@@ -229,12 +377,13 @@ theorem gather_task {X : SrcCx .inPlace}
   -- the jump through the table
   refine (toRun (task_jump hk (fun h => by cases h) h0 hN hst A.mem.inv (A.mem.reads T)
     ⟨hpc, A.rsp, A.df, h15, h12, A.loop, A.mem.scr⟩ (fun q hq => (SrcCx.stk_acc hq).1)
-    fun q hq => (SrcCx.stk_acc hq).2)).bindR fun s1 J => ?_
+    fun q hq => (SrcCx.stk_acc hq).2)).bindR fun s0 J0 => ?_
+  -- a row-major message takes the address of its record
+  refine (src_arm_run hk T A J0).bindR fun s1 ⟨ap, E1, hw, J⟩ => ?_
   have hk1 : Kept st.data.dmem s1.data.dmem := fun q hq => by
     rw [J.mem q]
     exact hq
   have H1 : SrcIn X s1.data.dmem := A.mem.move T hk1 fun q _ => J.mem q
-  have E1 := H1.stageEnv T
   have hsp1 : reg s1.data .rsp = fr X.m0 0 + 8#64 := J.rsp.trans (fr_base X.m0 8).symm
   -- the frame's words
   have word : ∀ {o v : Nat}, WordAt st.data.dmem (fr X.m0 o) 8 v →
@@ -248,7 +397,6 @@ theorem gather_task {X : SrcCx .inPlace}
     rw [Nat.mul_comm]
     exact h
   have hnR : X.y.gp.numNtts * 2 ^ X.y.gp.g < 2 ^ 64 := ProverX64V3Clmul.Trace.lt_of_wordAt w80
-  have hw : WordAt s1.data.dmem X.y.basep 8 X.y.w.toNat := ProverAsm.Bus.X64.wordAt_of_usizeAt H1.inv.1.2.2.2.2.1
   -- the division of the stage's words
   refine (toRun (stage_div hk E1 hn0 (word w80) (H1.pword 6 96 _ rfl) (H1.pword 11 136 _ rfl) hw J.pc hsp1 J.rax J.r15
     J.df)).bindR fun s2 Q => ?_
@@ -279,7 +427,7 @@ theorem gather_task {X : SrcCx .inPlace}
     exact h.elim (H1.slot_off T ho (by decide) (by omega)) (H1.slot_off T ho (by decide) (by omega))
   -- the rows
   obtain ⟨g1, g2, -, -, -, -⟩ := A3.mem.groups T
-  have E := A3.mem.gatherEnv T h1 h2 (Nat.le_refl _) (Nat.lt_add_of_pos_right hb) g1 g2
+  have E := A3.mem.gatherEnv T h1 h2 (Nat.le_refl _) (Nat.lt_add_of_pos_right hb) rfl g1 g2
   refine Eventually.monoR (gather_rows (f := s3.data.dmem) (Nat.le_refl _) hk E G.row G.stride (2 ^ X.y.gp.g - 1) 0 s3
     (by omega) G.pc ⟨G.rsp, ?_, ?_, ?_, G.r12, G.df, fun _ _ _ => rfl, fun _ h => absurd h (Nat.not_lt_zero _),
       fun _ _ => rfl, fun _ h => h⟩) fun s4 ⟨hpc4, B⟩ => ?_
@@ -296,7 +444,7 @@ theorem gather_task {X : SrcCx .inPlace}
       rwa [fr_base] at h
     · refine (B.mem.done i hi j hj).trans ?_
       rw [srcRow_eq]
-      exact A3.win.source (Nat.lt_add_of_pos_right hb) hok ⟨hx0.lo, hx0.hi, hx0.task, hi⟩ h1 h2 hj
+      exact A3.source T (Nat.lt_add_of_pos_right hb) ⟨hx0.lo, hx0.hi, hx0.task, hi⟩ rfl h1 h2 hj
 
 end
 

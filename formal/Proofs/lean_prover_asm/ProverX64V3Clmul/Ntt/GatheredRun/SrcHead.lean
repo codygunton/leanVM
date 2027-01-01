@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s task closure, for a source in the window: to its loop over tasks, and through the jump table
 
 - `win_head`: from directive 87 (`Sized`) to the head of the claim's first task (`AtTaskW`, 166).
-- `task_jump`: from the head of a task to 461 for a source in place, to 178 for replicas. The code
+- `task_jump`: from the head of a task to 461 for a source in place, 459 for a row-major message, 178 for replicas. The code
   jumps through the table `.LJTI627_0` on
   the source's tag.
 
@@ -45,13 +45,13 @@ def GJob.winGroup {κ : SrcKind} (y : GJob κ) : Nat := 2 ^ y.gp.g * y.gp.numNtt
 /-- The stage's words, for a source in the window. -/
 def GJob.stageLen {κ : SrcKind} (y : GJob κ) : Nat :=
   match κ with
-  | .inPlace => y.winGroup
+  | .copy _ => y.winGroup
   | _ => 0
 
 /-- The scratch's words, for a source in the window. -/
 def GJob.scrLen {κ : SrcKind} (y : GJob κ) : Nat :=
   match κ with
-  | .inPlace => if decide (1 < y.gp.held / y.gp.B) then y.winGroup else 0
+  | .copy _ => if decide (1 < y.gp.held / y.gp.B) then y.winGroup else 0
   | _ => y.winGroup
 
 /-- The frame's words after the borrow but the claim's start, by offset. -/
@@ -89,10 +89,12 @@ structure AtTaskW [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineDat
   loop : WLoop y m0 cell line t st.data.dmem
   scr : ScratchF st.data.dmem cell line (2 ^ 64 - 1) len
 
-/-- The directive to which the jump on the source's tag goes: 461 for a source in place, 178 for replicas. -/
+/-- The directive to which the jump on the source's tag goes: 461 for a source in place, 459 for a row-major message, 178
+for replicas. -/
 def GJob.armDir {κ : SrcKind} (_y : GJob κ) : Nat :=
   match κ with
   | .inPlace => 461
+  | .rows => 459
   | _ => 178
 
 /-- **After the jump on the source's tag**, from the state `st` at the head of the task: memory is `st`'s. -/
@@ -135,7 +137,7 @@ variable {κ : SrcKind} {y : GJob κ}
 theorem GJob.need_parts (hκ : κ ≠ .lanes) : y.need = y.stageLen + y.scrLen := by
   cases κ with
   | lanes => exact absurd rfl hκ
-  | inPlace => rfl
+  | copy _ => rfl
   | replicas =>
     show srcNeed y.gp false = 0 + 2 ^ y.gp.g * y.gp.numNtts
     unfold srcNeed
@@ -148,7 +150,7 @@ theorem GJob.parts_mod (h : y.gp.numNtts % 8 = 0) : y.stageLen % 8 = 0 ∧ y.scr
     rw [Nat.mul_mod, h, Nat.mul_zero, Nat.zero_mod]
   cases κ with
   | lanes => exact ⟨rfl, e⟩
-  | inPlace =>
+  | copy _ =>
     refine ⟨e, ?_⟩
     show (if decide (1 < y.gp.held / y.gp.B) then y.winGroup else 0) % 8 = 0
     split
@@ -166,10 +168,11 @@ theorem GJob.Inv.whead [Kraken.Labels] {d : DataMem} (h : y.Inv d) (hκ : κ ≠
     ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (o, v) (List.mem_of_getElem? hi))
   have e := hs 0 (by simp)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at e
-  cases κ with
-  | lanes => exact absurd rfl hκ
-  | inPlace => exact ⟨w 14 160 _ rfl, w 18 32 _ rfl, e⟩
-  | replicas => exact ⟨w 14 160 _ rfl, w 18 32 _ rfl, e⟩
+  rcases κ with _ | (_ | _) | _
+  · exact absurd rfl hκ
+  · exact ⟨w 14 160 _ rfl, w 18 32 _ rfl, e⟩
+  · exact ⟨w 14 160 _ rfl, w 18 32 _ rfl, e⟩
+  · exact ⟨w 14 160 _ rfl, w 18 32 _ rfl, e⟩
 
 /-- **The words that a task's head reads**: the first block and a block's rows in the pass, the window's row width and
 its first row in the window's record. -/
@@ -194,17 +197,18 @@ theorem alignS_eight [Kraken.Labels] {env : Env} {len addr : Sym} (hl : (len.eva
   rw [e, and_low_zero (by decide) ha]
   decide
 
-/-- The labels of the two arms, by the source's tag. -/
+/-- The labels of the arms, by the source's tag. -/
 theorem src_arm (hκ : κ ≠ .lanes) : y.src.tag < 4 ∧
     ProverX64V3Clmul.Ntt.RunClosure0.code[y.armDir]? = some (.label (srcArm y.src.tag)) := by
-  cases κ with
-  | lanes => exact absurd rfl hκ
-  | inPlace =>
-    refine ⟨show 1 < 4 by decide, ?_⟩
+  rcases κ with _ | (_ | _) | _
+  · exact absurd rfl hκ
+  · refine ⟨show 1 < 4 by decide, ?_⟩
     show ProverX64V3Clmul.Ntt.RunClosure0.code[461]? = some (.label ".LRunClosure0_56")
     decide +kernel
-  | replicas =>
-    refine ⟨show 0 < 4 by decide, ?_⟩
+  · refine ⟨show 2 < 4 by decide, ?_⟩
+    show ProverX64V3Clmul.Ntt.RunClosure0.code[459]? = some (.label ".LRunClosure0_55")
+    decide +kernel
+  · refine ⟨show 0 < 4 by decide, ?_⟩
     show ProverX64V3Clmul.Ntt.RunClosure0.code[178]? = some (.label ".LRunClosure0_20")
     decide +kernel
 

@@ -38,9 +38,9 @@ structure OutAt [Host] {κ : SrcKind} (X : SrcCx κ) (t bl : Nat) (buf : BitVec 
   bufNw : buf.toNat + 8 * X.y.winGroup ≤ 2 ^ 64
   rows : GroupOut X.y X.D.mem st.data.dmem buf bl t
 
-/-- **The registers before a copy, for a source in place**: the rows' stride, the table, a block's rows, the block's
+/-- **The registers before a copy, for a source that is copied**: the rows' stride, the table, a block's rows, the block's
 place, and the window's address in the frame. -/
-structure OutRegs [Host] (X : SrcCx .inPlace) (t bl : Nat) (st : MachineState) : Prop where
+structure OutRegs [Host] {e : Bool} (X : SrcCx (.copy e)) (t bl : Nat) (st : MachineState) : Prop where
   rbx : reg st.data .rbx = BitVec.ofNat 64 (X.y.gp.step * X.y.gp.numNtts)
   r12 : reg st.data .r12 = X.y.ntt
   r13 : reg st.data .r13 = BitVec.ofNat 64 X.y.gp.B
@@ -51,7 +51,7 @@ structure OutRegs [Host] (X : SrcCx .inPlace) (t bl : Nat) (st : MachineState) :
 structure EndAt [Host] {κ : SrcKind} (X : SrcCx κ) (k e t bl : Nat) (d : DataMem) (s : MachineState) : Prop where
   pc : s.pc = Host.addrOf (k + e)
   at' : SrcAt X t bl s
-  r12 : κ = .inPlace → reg s.data .r12 = X.y.ntt
+  r12 : κ ≠ .replicas → reg s.data .r12 = X.y.ntt
   first : WordAt s.data.dmem (fr X.m0 160) 8 X.y.gp.firstBlock
   idx : WordAt s.data.dmem (fr X.m0 88) 8 bl
   cur : WordAt s.data.dmem (fr X.m0 112) 8 bl
@@ -65,19 +65,12 @@ end
 
 public section
 
-/-- A part of a region does not wrap around. -/
-theorem nowrap_part {a : BitVec 64} {A W N : Nat} (h : NoWrap a N) (hA : A + W ≤ N) (hW : 0 < W) :
-    NoWrap (a + BitVec.ofNat 64 A) W := by
-  unfold NoWrap at h ⊢
-  rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
-  omega
-
 variable [Host] {κ : SrcKind} {X : SrcCx κ} {N0 k t bl : Nat} {buf : BitVec 64} {st s : MachineState}
 
 /-- **After a copy**: the block's rows in the window are its rows in the group, and nothing else changed but the slots
 of a copy and the callee's stack. -/
 theorem OutAt.done [κ.Win] {e : Nat} (T : SrcOk X N0) (O : OutAt X t bl buf st) (hpc : s.pc = Host.addrOf (k + e))
-    (hsp : reg s.data .rsp = fr X.m0 0 + 8#64) (h12 : κ = .inPlace → reg s.data .r12 = X.y.ntt)
+    (hsp : reg s.data .rsp = fr X.m0 0 + 8#64) (h12 : κ ≠ .replicas → reg s.data .r12 = X.y.ntt)
     (hdf : s.data.df = false)
     (hM : Spread st.data.dmem s.data.dmem (X.y.outX bl t) buf (8 * X.y.gp.numNtts) (X.y.gp.step * X.y.gp.numNtts)
       (2 ^ X.y.gp.g) (CopyMem (fr X.m0 0) X.D.rt.budget)) : EndAt X k e t bl st.data.dmem s := by
@@ -180,7 +173,7 @@ theorem copy_plain [κ.Win] {c : PlainOut} {v13 : BitVec 64}
     (hx : ∀ d : MachineData, (∀ q, d.dmem.get? q = st.data.dmem.get? q) → reg d .r13 = v13 →
       c.dst.eval (envU (fr X.m0 0) X.y.pass d) = X.y.outX bl t)
     (hs : ∀ e ∈ c.saved, WordAt st.data.dmem (fr X.m0 e.2) 8 X.y.ntt.toNat)
-    (h12 : κ = .inPlace → ∃ o, (.r12, o) ∈ c.saved) : X.Run (EndAt X k c.done t bl st.data.dmem) st := by
+    (h12 : κ ≠ .replicas → ∃ o, (.r12, o) ∈ c.saved) : X.Run (EndAt X k c.done t bl st.data.dmem) st := by
   have A := O.at'
   have E := A.mem.reads T
   have word : ∀ {o v : Nat}, WordAt st.data.dmem (fr X.m0 o) 8 v →
@@ -288,7 +281,7 @@ theorem copy_streamed [κ.Win] {c : StreamOut} {L i0 : Nat}
     (hdx : reg st.data .rdx = 0#64) (hcx : reg st.data .rcx = BitVec.ofNat 64 L)
     (hI : reg st.data c.rI = BitVec.ofNat 64 (X.y.gp.step * X.y.gp.numNtts))
     (hx : c.dest.eval (envR (fr X.m0 0) st.data) = X.y.outX bl t)
-    (h12 : κ = .inPlace → c.rK = .r12 ∧ reg st.data .r12 = X.y.ntt) :
+    (h12 : κ ≠ .replicas → c.rK = .r12 ∧ reg st.data .r12 = X.y.ntt) :
     X.Run (EndAt X k c.done t bl st.data.dmem) st := by
   have A := O.at'
   have E := O.lines T hy hL
@@ -340,10 +333,10 @@ theorem copy_streamed [κ.Win] {c : StreamOut} {L i0 : Nat}
     rw [l3] at h
     exact inRange_part (by omega) h
 
-/-! ## The copies for a source in place -/
+/-! ## The copies for a source that is copied -/
 
 section
-variable {X : SrcCx .inPlace}
+variable {e : Bool} {X : SrcCx (.copy e)}
 
 /-- **A copy with `memcpy`**, from a group in place. -/
 theorem plain_run {c : PlainOut} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)

@@ -31,8 +31,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **A source in the window.** -/
-def InWindow (src : Source) : Prop := src = .replicas ∨ src = .inPlace
+/-- **A source in the window, or a row-major message.** -/
+def InWindow (src : Source) : Prop := src = .replicas ∨ src = .inPlace ∨ ∃ m, src = .rows m
 
 /-- The task that owns the window's byte `b`, in batches of `batch` residues. -/
 def byteTask (gp : Gathered) (batch b : Nat) : Nat := (gp.firstRow + b / 8 / gp.numNtts) % gp.step / batch
@@ -106,7 +106,7 @@ theorem gatheredG_reads (hgp : gp.Ok) {src : Source} (hsrc : InWindow src) {f f'
   have hb : q / gp.B = p / gp.B := hb
   have hr : q % gp.step = p % gp.step := hr
   refine funext fun _ => ?_
-  rcases hsrc with rfl | rfl
+  rcases hsrc with rfl | rfl | ⟨m, rfl⟩
   · obtain ⟨h3, h4⟩ := window_block hgp h1 h2 hb
     exact h q h3 h4 hr
   · -- the first block's row of the same residue
@@ -117,6 +117,7 @@ theorem gatheredG_reads (hgp : gp.Ok) {src : Source} (hsrc : InWindow src) {f f'
     obtain ⟨u, hu⟩ := Nat.dvd_trans step_dvd hgp.first
     rw [hu, Nat.mul_add_mod, Nat.mod_mod_of_dvd _ step_dvd]
     exact hr
+  · rfl
 
 /-! ## The tasks of a claim -/
 

@@ -41,7 +41,7 @@ window. -/
 def GJob.need {κ : SrcKind} (y : GJob κ) : Nat :=
   match κ with
   | .lanes => 2 ^ y.gp.g * 64 + if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0
-  | .inPlace => srcNeed y.gp true
+  | .copy _ => srcNeed y.gp true
   | .replicas => srcNeed y.gp false
 
 /-- **The frame's words after the borrow**, by offset: the prologue's, the pass, the cell's address, the table. -/
@@ -123,7 +123,7 @@ theorem GJob.need_window {κ : SrcKind} {y : GJob κ} (hκ : κ ≠ .lanes) (hg 
     split <;> omega
   cases κ with
   | lanes => exact absurd rfl hκ
-  | inPlace => exact h1 true
+  | copy _ => exact h1 true
   | replicas => exact h1 false
 
 /-- **R13 after the prologue** is the need. -/
@@ -136,15 +136,14 @@ theorem GJob.Inv.need [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : DataMem}
         BitVec.ofNat 64 y.need := fun a b ha hb e => by
     rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (160, a) ha)).2,
       (ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (168, b) hb)).2, ← BitVec.ofNat_add, e]
-  cases κ with
-  | lanes =>
-    exact key (2 ^ y.gp.g * 64) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0)
+  rcases κ with _ | (_ | _) | _
+  · exact key (2 ^ y.gp.g * 64) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0)
       (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl) rfl
-  | inPlace =>
-    exact key (2 ^ y.gp.g * y.gp.numNtts) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * y.gp.numNtts else 0)
+  · exact key (2 ^ y.gp.g * y.gp.numNtts) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * y.gp.numNtts else 0)
       (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl) rfl
-  | replicas =>
-    exact key 0 (2 ^ y.gp.g * y.gp.numNtts) (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl)
+  · exact key (2 ^ y.gp.g * y.gp.numNtts) (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * y.gp.numNtts else 0)
+      (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl) rfl
+  · exact key 0 (2 ^ y.gp.g * y.gp.numNtts) (List.mem_of_getElem? (i := 14) rfl) (List.mem_of_getElem? (i := 15) rfl)
       (by
         show 0 + 2 ^ y.gp.g * y.gp.numNtts = srcNeed y.gp false
         unfold srcNeed

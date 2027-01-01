@@ -43,16 +43,22 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **Where a gathered pass's rows come from**: a lane-major message, the window's first block, or the window's own
-rows. -/
+/-- **Where a gathered pass's rows come from**: a lane-major message; copies of one block of rows, which is a row-major
+message (`apart`) or the window's first block; or the window's own rows. -/
 inductive SrcKind where
   | lanes
-  | inPlace
+  | copy (apart : Bool)
   | replicas
+
+/-- Copies of the window's first block. -/
+@[match_pattern] abbrev SrcKind.inPlace : SrcKind := .copy false
+
+/-- Copies of a row-major message apart from the window. -/
+@[match_pattern] abbrev SrcKind.rows : SrcKind := .copy true
 
 /-- A gathered pass of the source `κ`: the geometry, the message and its place, the lanes, whether it streams, and the
 addresses of the environment, the pass, the window's record, the table, the word with the window's address, the window's
-words, and the table's buffers. The message counts only for `SrcKind.lanes`. -/
+words, and the table's buffers. The message counts only for `SrcKind.lanes` and `SrcKind.rows`. -/
 structure GJob (κ : SrcKind := .lanes) where
   gp : Gathered
   msg : Array K
@@ -90,6 +96,7 @@ variable {κ : SrcKind}
   match κ with
   | .lanes => .lanes y.msgPtr y.len y.nLanes
   | .inPlace => .inPlace
+  | .rows => .rows y.msgPtr y.len y.gp.numNtts
   | .replicas => .replicas
 
 /-- The residues that a task takes. -/
@@ -134,16 +141,20 @@ def reads (y : GJob κ) : List (BitVec 64 × Nat) :=
   match κ with
   | .lanes => [(y.env, 32), (y.pass, 193), (y.win, windowBytes), (y.basep, 8), (y.msgPtr, 8 * y.len),
       (addrOf scratchTlsIndexLabel, 16)] ++ (nttRegions y.ntt y.ev y.tb y.gp.D ++ tableRegions transformTables)
+  | .rows => [(y.env, 32), (y.pass, 193), (y.win, windowBytes), (y.basep, 8), (addrOf srcTable, 16),
+      (addrOf scratchTlsIndexLabel, 16), (y.msgPtr, 8 * y.len)] ++
+        (nttRegions y.ntt y.ev y.tb y.gp.D ++ tableRegions transformTables)
   | _ => [(y.env, 32), (y.pass, 193), (y.win, windowBytes), (y.basep, 8), (addrOf srcTable, 16),
       (addrOf scratchTlsIndexLabel, 16)] ++ (nttRegions y.ntt y.ev y.tb y.gp.D ++ tableRegions transformTables)
 
 /-- **The bytes that every claim reads and none writes.** -/
 def R (y : GJob κ) (q : BitVec 64) : Prop := InRegions y.reads q ∨ ∃ l ∈ gotSyms, InRange (gotAddr l) 8 q
 
-/-- What the source needs of memory: the message, or the jump table. -/
+/-- What the source needs of memory: the lane-major message, or the jump table. A row-major message is one block. -/
 @[reducible] def SrcInv (y : GJob κ) (d : DataMem) : Prop :=
   match κ with
   | .lanes => KsAt d y.msgPtr y.msg.toList ∧ y.msg.size = y.len
+  | .rows => SrcTableAt d ∧ KsAt d y.msgPtr y.msg.toList ∧ y.msg.size = y.len ∧ y.len = y.gp.B * y.gp.numNtts
   | _ => SrcTableAt d
 
 /-- **What the closure needs of memory**: the environment, the pass and the window's record (`GEnvAt`), the table, the
@@ -168,26 +179,26 @@ section
 variable [Kraken.Labels]
 
 theorem GJob.env_reads (y : GJob κ) : (y.env, 32) ∈ y.reads := by
-  cases κ <;> exact List.mem_append_left _ List.mem_cons_self
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_left _ List.mem_cons_self
 
 theorem GJob.pass_reads (y : GJob κ) : (y.pass, 193) ∈ y.reads := by
-  cases κ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
 theorem GJob.win_reads (y : GJob κ) : (y.win, windowBytes) ∈ y.reads := by
-  cases κ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 theorem GJob.basep_reads (y : GJob κ) : (y.basep, 8) ∈ y.reads := by
-  cases κ <;> exact List.mem_append_left _
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_left _
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
 
 theorem GJob.tls_reads (y : GJob κ) : (addrOf scratchTlsIndexLabel, 16) ∈ y.reads := by
-  cases κ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
 
 /-- The table's regions, and those of the read-only tables. -/
 theorem GJob.rest_reads (y : GJob κ) {r : BitVec 64 × Nat}
     (h : r ∈ nttRegions y.ntt y.ev y.tb y.gp.D ++ tableRegions transformTables) : r ∈ y.reads := by
-  cases κ <;> exact List.mem_append_right _ h
+  rcases κ with _ | (_ | _) | _ <;> exact List.mem_append_right _ h
 
 end
 
@@ -247,19 +258,20 @@ theorem GJob.Inv.agree [Kraken.Labels] {d d' : DataMem} (h : y.Inv d)
     hN.agree fun r hr => ?_, fun t ht => ?_, ?_⟩
   · -- the pass's words are in its record
     have hall : ∀ o ∈ (gpassWords y.gp y.src y.stream).map (·.1), o + 8 ≤ 193 := by
-      cases κ with
-      | lanes =>
-        have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
+      rcases κ with _ | (_ | _) | _
+      · have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
             144, 152, 160, 168, 176, 184, 8, 16, 24, 32, 40, 48] := rfl
         rw [e]
         decide
-      | inPlace =>
-        have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
+      · have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
             144, 152, 160, 168, 176, 184, 32] := rfl
         rw [e]
         decide
-      | replicas =>
-        have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
+      · have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
+            144, 152, 160, 168, 176, 184, 32, 8, 16] := rfl
+        rw [e]
+        decide
+      · have e : (gpassWords y.gp y.src y.stream).map (·.1) = [0, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136,
             144, 152, 160, 168, 176, 184, 32] := rfl
         rw [e]
         decide
@@ -292,15 +304,16 @@ theorem GJob.Inv.agree [Kraken.Labels] {d d' : DataMem} (h : y.Inv d)
       List.mem_append_left _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
-    cases κ with
-    | lanes =>
-      obtain ⟨hK, hl⟩ := hS
-      have mM : (y.msgPtr, 8 * y.len) ∈ y.reads := m4
-      refine ⟨⟨hK.1, hK.2.agree ?_⟩, hl⟩
+    have words : (y.msgPtr, 8 * y.len) ∈ y.reads → KsAt d y.msgPtr y.msg.toList → y.msg.size = y.len →
+        KsAt d' y.msgPtr y.msg.toList := fun hr hK hl => by
+      refine ⟨hK.1, hK.2.agree ?_⟩
       rw [ProverAsm.Commit.X64.RunLayers.length_flatMap_toBytes, show y.msg.toList.length = y.len from hl]
-      exact reg mM
-    | inPlace => exact table m4 hS
-    | replicas => exact table m4 hS
+      exact reg hr
+    rcases κ with _ | (_ | _) | _
+    · exact ⟨words m4 hS.1 hS.2, hS.2⟩
+    · exact table m4 hS
+    · exact ⟨table m4 hS.1, words (List.mem_append_left _ (List.mem_of_getElem? (i := 6) rfl)) hS.2.1 hS.2.2.1, hS.2.2⟩
+    · exact table m4 hS
 
 /-! ## The effect of a claim, byte by byte -/
 
@@ -388,12 +401,12 @@ theorem GJob.eff_in {y : GJob} (hgp : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) {c : C
 theorem GJob.eff_local (hgp : y.gp.Ok) (hn : y.winLen ≤ 2 ^ 64) {c : Claim} {d d' : DataMem}
     (h : ∀ q, y.W c q → d'.get? q = d.get? q) {q : BitVec 64} (hq : y.W c q) :
     (y.eff c d').get? q = (y.eff c d).get? q := by
-  cases κ with
-  | lanes =>
-    obtain ⟨v, hv⟩ := GJob.eff_in hgp hn hq
+  rcases κ with _ | (_ | _) | _
+  · obtain ⟨v, hv⟩ := GJob.eff_in hgp hn hq
     exact (hv d').trans (hv d).symm
-  | inPlace => exact gatheredEff_local (src := .inPlace) (batch := 1) hgp (.inr rfl) hn h hq
-  | replicas => exact gatheredEff_local (src := .replicas) (batch := 1) hgp (.inl rfl) hn h hq
+  · exact gatheredEff_local (src := .inPlace) (batch := 1) hgp (.inr (.inl rfl)) hn h hq
+  · exact gatheredEff_local (batch := 1) hgp (.inr (.inr ⟨_, rfl⟩)) hn h hq
+  · exact gatheredEff_local (src := .replicas) (batch := 1) hgp (.inl rfl) hn h hq
 
 /-- A byte of the window after the effect, for each source. -/
 theorem GJob.eff_at (hn : y.winLen ≤ 2 ^ 64) (c : Claim) (d : DataMem) {b : Nat} (hb : b < y.winLen) :

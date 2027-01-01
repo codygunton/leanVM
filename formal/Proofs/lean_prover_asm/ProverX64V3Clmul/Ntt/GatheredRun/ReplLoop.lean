@@ -7,7 +7,7 @@ import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import ProverAsm.Heavy
 
 /-!
-# `GatheredPass::run`'s job, for a source in the window: the replicas' tasks, and each source's dispatch
+# `GatheredPass::run`'s job, for a source that is not staged lanes: the replicas' tasks, and each source's dispatch
 
 - `repl_block_run`: a block, from its head (196) to its end (189).
 - `repl_task_run`: a task, from its head (166) to its end (160).
@@ -45,7 +45,7 @@ theorem repl_plain_run {buf : BitVec 64} (hk : NativeRustcX64.Placed ProverX64V3
   have A := O.at'
   have hf := ((O.ix 0 (Nat.two_pow_pos _)).at' T.site.gpOk).1
   refine copy_plain (c := plainR) hk code_plainR T O hy hon hos hpc ?_ G.r14 G.r13 (fun d hd h13 => ?_)
-    (fun e he => absurd he List.not_mem_nil) fun h => by cases h
+    (fun e he => absurd he List.not_mem_nil) fun h => absurd rfl h
   · refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨A.rsp.trans (fr_base X.m0 8).symm, ?_, trivial⟩ trivial trivial
       trivial
     show reg st.data .r15 = X.y.pass + BitVec.ofInt 64 0
@@ -74,7 +74,7 @@ theorem repl_streamed_run {buf : BitVec 64} {L i0 : Nat}
     (hcx : reg st.data .rcx = BitVec.ofNat 64 L) : X.Run (EndAt X k 189 t bl st.data.dmem) st := by
   have A := O.at'
   have hf := ((O.ix 0 (Nat.two_pow_pos _)).at' T.site.gpOk).1
-  refine copy_streamed (c := outR) hk code_outR T O hy hL hos hi0 hpc hsi hdx hcx G.r14 ?_ fun h => by cases h
+  refine copy_streamed (c := outR) hk code_outR T O hy hL hos hi0 hpc hsi hdx hcx G.r14 ?_ fun h => absurd rfl h
   have load : ∀ {o v : Nat}, WordAt st.data.dmem (fr X.m0 o) 8 v →
       (envR (fr X.m0 0) st.data).load 0 o 8 = BitVec.ofNat 64 v := fun h => envR_load (by
     rw [fr_base]
@@ -119,7 +119,7 @@ theorem repl_group_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosu
     A.mem.off T (.inr (g3 q hq)) (h.elim (fun h => low q (A.mem.push_low T h)) (p112 q))
   have ht : t < X.y.gp.step := (hx 0 hR0).task
   have hxl := srcWords_length X.y X.D.mem bl t
-  have hxs := hS1.words hok T.win_map (hx 0 hR0).lo (hx 0 hR0).hi ht g4
+  have hxs := hS1.words (fun i hi => T.src_map (hx i hi) rfl) g4
   refine (srcLayers_run (xs := X.y.srcWords X.D.mem bl t) (src := none) hL T H1 (hx 0 hR0) C.toAtCallW hxl hxs
     (fun q hq => g3 q (by rwa [hxl] at hq)) rfl g7 fun i hi l => srcWords_lanes hi).bindR fun s2 h => ?_
   rcases h with h | R
@@ -262,7 +262,7 @@ theorem task_runs [Host] {κ : SrcKind} [h : κ.Win] {N0 k : Nat}
     (T : SrcOk X N0) : TaskRun X k := by
   cases κ with
   | lanes => exact absurd rfl h.ne
-  | inPlace => exact src_task_run hk hL T
+  | copy _ => exact src_task_run hk hL T
   | replicas => exact repl_task_run hk hL T
 
 section

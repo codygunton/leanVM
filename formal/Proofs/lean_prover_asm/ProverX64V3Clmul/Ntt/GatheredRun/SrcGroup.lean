@@ -28,7 +28,7 @@ def SrcCx.Low {κ : SrcKind} (X : SrcCx κ) (q : BitVec 64) : Prop :=
 
 /-- **After a block**, at its end (522), from the memory `d`: its rows are in the window, and memory changed only there,
 in the group at `buf` and on the stack. -/
-def BlockEnd [Host] (X : SrcCx .inPlace) (k t bl : Nat) (buf : BitVec 64) (d : DataMem) (s : MachineState) : Prop :=
+def BlockEnd [Host] {e : Bool} (X : SrcCx (.copy e)) (k t bl : Nat) (buf : BitVec 64) (d : DataMem) (s : MachineState) : Prop :=
   ∃ d', EndAt X k 522 t bl d' s ∧ SameOutside d d' fun q => InRange buf (8 * X.y.stageLen) q ∨ X.Low q
 
 end
@@ -65,6 +65,14 @@ theorem SrcStageAt.move {y : GJob κ} {d0 d d' : DataMem} {s : BitVec 64} {b : N
     row_group hi hj
   rwa [show 2 ^ y.gp.g * (8 * y.gp.numNtts) = 8 * y.winGroup from Nat.mul_left_comm _ _ _] at h1
 
+/-- **A row of the source is data memory at the dispatch.** -/
+theorem SrcOk.src_map [κ.Win] (T : SrcOk X N0) {b i : Nat} (hx : RowIx X.y b t i) (hb : b = X.y.srcBlk b) :
+    Mapped X.D.mem (X.y.srcAt (X.y.wrow b t i)) (8 * X.y.gp.numNtts) := fun j hj => by
+  rcases hx.src T.site.gpOk T.win.pos T.site.inv.2.2.2 hb with e | ⟨h, -⟩
+  · rw [X.y.srcAt_win e, rowAt_add]
+    exact (T.site.bytes _ (.inr (ProverAsm.Runtime.inRange_ofLt (row_byte_lt (hx.at' T.site.gpOk).2.2 hj)))).2.1
+  · exact (T.site.bytes _ (.inl (h _ (ProverAsm.Runtime.inRange_ofLt hj)))).2.1
+
 /-- The window is data memory at the dispatch. -/
 theorem SrcOk.win_map (T : SrcOk X N0) : Mapped X.D.mem X.y.w X.y.winLen := fun _ hi =>
   (T.site.bytes _ (.inr (ProverAsm.Runtime.inRange_ofLt hi))).2.1
@@ -82,7 +90,7 @@ theorem SrcAt.word {u : Nat} {st : MachineState} (A : SrcAt X t u st) (o : Nat) 
 end
 
 section
-variable [Host] {X : SrcCx .inPlace} {N0 k t bl : Nat} {st s1 s2 : MachineState}
+variable [Host] {e : Bool} {X : SrcCx (.copy e)} {N0 k t bl : Nat} {st s1 s2 : MachineState}
 
 /-- **From a call of `run_layers` to the end of the block**: the frame at the call is that of the state `s1` at the
 block's layers. The group is at `buf`, with its address at `cs.os`, its words at `cp.on` and its lines at `on`. -/
@@ -96,7 +104,7 @@ theorem group_run {i back oa on e0 d64 d32 : Nat} {cs : StreamOut} {cp : PlainOu
     (hxs : KsAt s2.data.dmem buf xs) (hsrc : SrcArg X s2.data buf srcp xs.length src)
     (hin : ∀ i < 2 ^ X.y.gp.g, ∀ l, (src.map fun s => lanesOf X.y.gp.numNtts s.2).getD
       (lanesOf X.y.gp.numNtts xs) i l = if l < X.y.gp.numNtts then
-        ProverAsm.Contract.Commit.TransformJobs.winBuf X.D.mem X.y.w X.y.gp.numNtts X.y.gp.firstRow
+        ProverAsm.Contract.Commit.TransformJobs.winBuf X.D.mem X.y.srcW X.y.gp.numNtts X.y.gp.firstRow
           (X.y.gp.firstRow + X.y.wrow X.y.gp.firstBlock t i) l else 0)
     (hw : BackWalk back oa on e0 d64 d32) (hdv : ProverX64V3Clmul.Ntt.RunClosure0.code[d64]? = some (divDir .W64 .rcx) ∧
       ProverX64V3Clmul.Ntt.RunClosure0.code[d32]? = some (divDir .W32 .rcx)) (Cs : StreamOutCode cs ∧ cs.Win)
@@ -175,7 +183,7 @@ theorem group_run {i back oa on e0 d64 d32 : Nat} {cs : StreamOut} {cp : PlainOu
     hw hdv h0 h560 (fun q hq => H3.stk_map hq) (H3.reads T) (fun q hq => (SrcCx.stk_acc hq).1)
     (fun q hq => (SrcCx.stk_acc hq).2) ((frm 23 (by decide) (by decide)).trans A1.loop.strm)
     (slot3 ⟨by decide, by decide⟩ (A1.loop.words (32, X.y.pass) (by simp [winWords, keptWords])))
-    (H3.pword 12 144 _ rfl) hal B.pc B.rsp ((B.regs .rbx rfl).trans C.rbx) ((B.regs .r15 rfl).trans C.r15) B.df)).bindR
+    H3.widths.1 hal B.pc B.rsp ((B.regs .rbx rfl).trans C.rbx) ((B.regs .r15 rfl).trans C.r15) B.df)).bindR
     fun s4 ⟨F, f1, f2⟩ => ?_
   -- the block's rows, in the group
   have hk34 : Kept s3.data.dmem s4.data.dmem := fun q hq => by
@@ -241,7 +249,7 @@ theorem src_block_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosur
         KsAt s2.data.dmem X.line.1 (X.y.srcWords X.D.mem X.y.gp.firstBlock t) := by
     intro s2 hs
     have h := hS1.move hs fun q hq h => A1.mem.off T (.inr (g1 q hq)) (low q (A1.mem.push_low T h))
-    exact ⟨h, h.words hok T.win_map (Nat.le_refl _) (Nat.lt_of_le_of_lt hlo hhi) ht (by rw [← hstage]; exact g2)⟩
+    exact ⟨h, h.words (fun i hi => T.src_map ⟨Nat.le_refl _, Nat.lt_of_le_of_lt hlo hhi, ht, hi⟩ rfl) (by rw [← hstage]; exact g2)⟩
   have off64 : ∀ {a : Nat}, a < 2 ^ 64 → (BitVec.ofNat 64 a).toNat = a := fun h => by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
   -- the end

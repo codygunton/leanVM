@@ -191,7 +191,7 @@ theorem repl_next {d : DataMem} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
     obtain ⟨f1, f2, -, -, -⟩ := fin s hm
     have h : (!decide (X.y.gp.firstBlock < bl)) = true := hcond.symm.trans hcs.1
     rw [Bool.not_eq_true', decide_eq_false_iff_not] at h
-    exact .done _ ⟨fun h' => absurd h' h, fun _ => ⟨hpc', f1, f2, fun h => by cases h⟩⟩
+    exact .done _ ⟨fun h' => absurd h' h, fun _ => ⟨hpc', f1, f2, fun h => absurd rfl h⟩⟩
   · rintro s ⟨hm, hcs, hpc'⟩
     obtain ⟨f1, f2, f3, f4, f5⟩ := fin s hm
     have h : (!decide (X.y.gp.firstBlock < bl)) = false := hcond.symm.trans hcs.1
@@ -500,7 +500,7 @@ theorem repl_gather (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
     omega
   obtain ⟨-, -, g3, g4, -, -, -⟩ := A.mem.groups T
   have hw0 : 0 < X.y.winGroup := Nat.mul_pos (Nat.two_pow_pos _) T.win.pos
-  have E := A.mem.gatherEnv (buf := X.scr) T h1 h2 hlo hhi g3 (g4 hw0)
+  have E := A.mem.gatherEnv (buf := X.scr) T h1 h2 hlo hhi rfl g3 (g4 hw0)
   obtain ⟨c1, c2, c3, c4⟩ := A.mem.callee T
   have hgR : ∀ q, InRange (gotAddr "memcpy") 8 q → X.y.R q := fun q hq => .inr ⟨"memcpy", by decide, hq⟩
   have hbuf : ∀ q, InRange X.scr (2 ^ X.y.gp.g * (8 * X.y.gp.numNtts)) q → InWords (X.γ.tok X.c.worker) q :=
@@ -561,9 +561,8 @@ theorem repl_gather (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
         slot (by decide) (by decide) B.words.idx, slot (by decide) (by decide) B.words.first,
         slot (by decide) (by decide) B.words.cur⟩, p2, p4, p3, p5, fun i' hi' j hj => ?_⟩
       refine (F2.done i' hi' j hj).trans ?_
-      unfold GJob.rowsX
-      rw [srcRow_eq]
-      exact A.win.source (Nat.lt_succ_self bl) hok ⟨hlo, hhi, ht, hi'⟩ h1 h2 hj
+      refine (congrArg (fun a => st.data.dmem.get? (a + BitVec.ofNat 64 j)) (srcRow_eq X.y bl t i')).trans ?_
+      exact A.source T (Nat.lt_succ_self bl) ⟨hlo, hhi, ht, hi'⟩ rfl h1 h2 hj
     | succ r ih =>
       intro i s hr hpc C
       refine (repl_row (Nat.le_refl _) hk E A.mem.got.1 A.mem.got.2 hgo (by omega) hpc C).bindR

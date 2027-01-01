@@ -6,7 +6,7 @@ public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
-# `GatheredPass::run`'s task closure, for a source in place: a claim's frame, and its calls of `run_layers`
+# `GatheredPass::run`'s task closure, for a source that is not staged lanes: a claim's frame, and its calls of `run_layers`
 
 - `SrcCx`: a claim of the pass, with its dispatch, its ghost state and its lines.
 - `SrcSite`, `SrcOk`: what the pass and the claim need of their site. `SrcIn`: what holds at each point of the loop
@@ -176,16 +176,17 @@ omit [Host] in
 theorem GJob.table_reads [Kraken.Labels] [h : κ.Win] (y : GJob κ) : (addrOf srcTable, 16) ∈ y.reads := by
   cases κ with
   | lanes => exact absurd rfl h.ne
-  | inPlace => simp [GJob.reads]
+  | copy e => cases e <;> simp [GJob.reads]
   | replicas => simp [GJob.reads]
 
 omit [Host] in
 /-- The jump table is in memory. -/
 theorem GJob.Inv.table [Kraken.Labels] [h : κ.Win] {y : GJob κ} (hI : y.Inv d) : SrcTableAt d := by
-  cases κ with
-  | lanes => exact absurd rfl h.ne
-  | inPlace => exact hI.2.2.2
-  | replicas => exact hI.2.2.2
+  rcases κ with _ | (_ | _) | _
+  · exact absurd rfl h.ne
+  · exact hI.2.2.2
+  · exact hI.2.2.2.1
+  · exact hI.2.2.2
 
 omit [Host] in
 /-- The stage and the scratch have a word. -/
@@ -193,7 +194,7 @@ theorem GJob.parts_pos [h : κ.Win] (y : GJob κ) (hn : 0 < y.gp.numNtts) : 0 < 
   have hp : 0 < y.winGroup := Nat.mul_pos (Nat.two_pow_pos _) hn
   cases κ with
   | lanes => exact absurd rfl h.ne
-  | inPlace => exact Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
+  | copy _ => exact Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
   | replicas => exact Nat.lt_of_lt_of_le hp (Nat.le_add_left _ _)
 
 /-- **The regions that the closure reads in the loop.** -/
@@ -282,7 +283,7 @@ theorem srcLayers_run [κ.Win] {k back bl t : Nat} {buf srcp : BitVec 64} {xs : 
     (hsrc : SrcArg X st.data buf srcp xs.length src) (hsm : 2 ^ X.y.gp.g * X.y.gp.numNtts < 2 ^ 61)
     (hin : ∀ i < 2 ^ X.y.gp.g, ∀ l, (src.map fun s => lanesOf X.y.gp.numNtts s.2).getD
       (lanesOf X.y.gp.numNtts xs) i l = if l < X.y.gp.numNtts then
-        ProverAsm.Contract.Commit.TransformJobs.winBuf X.D.mem X.y.w X.y.gp.numNtts X.y.gp.firstRow
+        ProverAsm.Contract.Commit.TransformJobs.winBuf X.D.mem X.y.srcW X.y.gp.numNtts X.y.gp.firstRow
           (X.y.gp.firstRow + X.y.wrow (X.y.srcBlk bl) t i) l else 0) :
     X.Run (fun s => X.D.stop s ∨ SrcBack X k back buf bl t st s) st := by
   obtain ⟨S, eS⟩ : ∃ S, S = X.D.rt.budget + N0 := ⟨_, rfl⟩
@@ -431,7 +432,7 @@ theorem srcLayers_run [κ.Win] {k back bl t : Nat} {buf srcp : BitVec 64} {xs : 
     exact (shr (hmc q hq)).2 (hw q hq')
   have hval : ∀ r < 2 ^ X.y.gp.g, ∀ l < X.y.gp.numNtts,
       layersWide X.y.gp.D a r l = X.y.outV X.D.mem bl t r l := fun r hr l hl =>
-    layersW_eq (d0 := X.D.mem) hok ⟨hx.lo, hx.hi, hx.task, hr⟩ (buf := lanesOf X.y.gp.numNtts xs)
+    layersW_eq (d0 := X.D.mem) hok T.site.inv.2.2.2 ⟨hx.lo, hx.hi, hx.task, hr⟩ (buf := lanesOf X.y.gp.numNtts xs)
       (src := src.map fun s : BitVec 64 × List K => lanesOf X.y.gp.numNtts s.2) hin hl
   subst eS
   have R := hL X.y.gp.D X.y.ev X.y.tb a X.D.rt X.Rd X.Wr st.data hP ?rd ?wr
