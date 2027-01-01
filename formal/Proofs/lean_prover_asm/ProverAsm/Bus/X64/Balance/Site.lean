@@ -19,7 +19,6 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus ProverAsm.Contract.Bus.
 open ProverAsm.Contract.AddScalarSite (Site SiteAt)
 open ProverAsm.Contract.Whir (CallKept)
 open ProverAsm.Statement.TranscriptTier (VecHdr LiveSwap)
-open ProverAsm.Contract.Bus.BalanceCallees (SendPost)
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Open
 open LeanVM.Protocol.Compile (Sponge)
 
@@ -208,14 +207,13 @@ theorem Body.site (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 0 
     · have hl := own_live hk (hsub r hr)
       exact Fragment.apart_of_disjoint hp0 hl.2.2.2.2.1 hpw hl.2.1 fun q hq hq' ↦ hk.own_ps H (hsub r hr) hq' hq
 
-/-- **After a `send` of `bs`**, called from the body with the blocks `R` held beside the `ProverState`'s: the proof is longer by `bs`, in a buffer that may be new. The frame and the blocks `R` are the same. -/
-theorem Body.sentBack (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 8 m) (hS : 2512 ≤ c.S) (hdi : reg m .rdi = balancePs c.m0) (hg : sp.ground = none)
-    (hp : SendPost c.rt (c.S - 2464) σ' sp (c.a.ps.proof ++ bytes) c.a.ps.openings { c.a.ps.heap with proof := pv } bs m m') (hh : HoleKept m m') (hsp : rspOf m' = rspOf m + 8#64) :
+/-- **After a `send` or an `add_scalar` of `bs`**, called from the body with the blocks `R` held beside the `ProverState`'s: the proof is longer by `bs`, in a buffer that may be new, and the sponge is `sp`. The frame and the blocks `R` are the same. -/
+theorem Body.sentBack {Sr : Nat} (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 8 m) (hS : 2512 ≤ c.S) (hSr : Sr + (2456 + 8) ≤ c.S) (hdi : reg m .rdi = balancePs c.m0) (hg : sp.ground = none)
+    (hp : ProverAsm.Statement.TranscriptTier.ProofGrown c.rt Sr σ' (reg m .rdi) { c.a.ps.heap with proof := pv } (fun _ ↦ False) sp (c.a.ps.proof ++ bytes ++ bs) c.a.ps.openings m m') (hh : HoleKept m m') (hsp : rspOf m' = rspOf m + 8#64) :
     ∃ pv' σ'', Body c σ'' lines (psBlocks c pv' ++ R) 0 m' ∧ Sent c pv' sp (bytes ++ bs) σ'' m' ∧ Stay c [] R m m' ∧ ∀ r, calleeSaved r = true → reg m' r = reg m r := by
   have H := hE.home
   have hA := hE.args
   have hk := h.call
-  have hSr : c.S - 2464 + (2456 + 8) ≤ c.S := by omega
   obtain ⟨σ'', pv', hr, hps, hl, hmv, hno, -, hdf⟩ := hp
   rw [hdi] at hr hps hno
   have hps' := hps
