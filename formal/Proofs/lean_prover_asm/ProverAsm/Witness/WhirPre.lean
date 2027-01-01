@@ -1241,18 +1241,18 @@ theorem ringAt0 : ProverAsm.Contract.Whir.RingAt dm aRings ring0 := by
     simp only [groups, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_append]; tauto)
   have v3 : ∀ e ∈ vecEnts (off aRings 56) aHigh 1, HoldsAt dm e.1 e.2.2 := fun e he ↦ g e (by
     simp only [groups, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_append]; tauto)
-  have b1 : HoldsAt dm aLook ((ProverAsm.Contract.Whir.lookupTables low0).flatMap E.toBytes) := hold 22 (by decide) 16 (by decide)
-  have b2 : HoldsAt dm aNib (ProverAsm.Contract.Whir.nibbleTables low0) := hold 22 (by decide) 17 (by decide)
-  have b3 : HoldsAt dm aHigh (high0.toList.flatMap E.toBytes) := hold 22 (by decide) 18 (by decide)
-  have f1 : UsizeAt dm (off aRings 48) (low0.size / 8) := by rw [hlow]; exact usz 22 (by decide) 6 (by decide) rfl rfl (by decide)
+  have b1 : HoldsAt dm aLook ((ProverAsm.Contract.Whir.lookupTables low0).flatMap E.toBytes) := hold 23 (by decide) 16 (by decide)
+  have b2 : HoldsAt dm aNib (ProverAsm.Contract.Whir.nibbleTables low0) := hold 23 (by decide) 17 (by decide)
+  have b3 : HoldsAt dm aHigh (high0.toList.flatMap E.toBytes) := hold 23 (by decide) 18 (by decide)
+  have f1 : UsizeAt dm (off aRings 48) (low0.size / 8) := by rw [hlow]; exact usz 23 (by decide) 6 (by decide) rfl rfl (by decide)
   refine ⟨⟨⟨aLook, ?_, b1⟩, ⟨aNib, ?_, b2⟩, f1⟩, ⟨aHigh, ?_⟩, ⟨8, ?_⟩, ?_, ?_⟩
   · exact vecOf_ents v1 (by rw [List.length_replicate]; exact hlow) (by decide) (by decide) (by decide) (by decide) fun _ _ ↦ trivial
   · exact vecOf_ents v2 (by rw [List.length_replicate]; exact congrArg (24 * ·) hlow) (by decide) (by decide) (by decide) (by decide) fun _ _ ↦ trivial
   · exact vecOf_ents v3 (by rw [Array.length_toList]; exact high0_size) (by decide) (by decide) (by decide) (by decide) fun i hi ↦ eAt_of b3 i hi
-  · exact emptyVecOf 24 8 _ (usz 22 (by decide) 10 (by decide) rfl rfl (by decide)) (usz 22 (by decide) 11 (by decide) rfl rfl (by decide))
-      (usz 22 (by decide) 12 (by decide) rfl rfl (by decide)) (by decide)
-  · exact usz 22 (by decide) 13 (by decide) rfl rfl (by decide)
-  · exact usz 22 (by decide) 14 (by decide) rfl rfl (by decide)
+  · exact emptyVecOf 24 8 _ (usz 23 (by decide) 10 (by decide) rfl rfl (by decide)) (usz 23 (by decide) 11 (by decide) rfl rfl (by decide))
+      (usz 23 (by decide) 12 (by decide) rfl rfl (by decide)) (by decide)
+  · exact usz 23 (by decide) 13 (by decide) rfl rfl (by decide)
+  · exact usz 23 (by decide) 14 (by decide) rfl rfl (by decide)
 
 theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 := by
   have g9 : ∀ e ∈ vecEnts aBasis aA 12288, HoldsAt dm e.1 e.2.2 := fun e he ↦ hold_mem 9 (by decide) e (List.mem_append_left _ he)
@@ -1260,8 +1260,8 @@ theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 := by
   have u : ∀ i (hi : i < (basisEnts (off aBasis 24)).length) {a : BitVec 64} {n : Nat}, ((basisEnts (off aBasis 24))[i]).1 = a →
       ((basisEnts (off aBasis 24))[i]).2.2 = w n → n < 2 ^ 64 → UsizeAt dm a n :=
     fun i hi _ _ ha hb hn ↦ usz_of (g13 _ (List.getElem_mem hi)) ha hb hn
-  have bA : HoldsAt dm aA (basis0.a.toList.flatMap E.toBytes) := hold 22 (by decide) 15 (by decide)
-  have bR : HoldsAt dm aRep [0] := hold 22 (by decide) 19 (by decide)
+  have bA : HoldsAt dm aA (basis0.a.toList.flatMap E.toBytes) := hold 23 (by decide) 15 (by decide)
+  have bR : HoldsAt dm aRep [0] := hold 23 (by decide) 19 (by decide)
   refine ⟨⟨aA, vecOf_ents g9 (by rw [Array.length_toList, basis0_size]) (by decide) (by decide) (by decide) (by decide) fun i hi ↦ eAt_of bA i hi⟩, ?_⟩
   rw [terms_eq]
   refine ⟨⟨8, emptyVecOf 24 8 _ (u 0 (by decide) rfl rfl (by decide)) (u 1 (by decide) rfl rfl (by decide)) (u 2 (by decide) rfl rfl (by decide)) (by decide)⟩,
