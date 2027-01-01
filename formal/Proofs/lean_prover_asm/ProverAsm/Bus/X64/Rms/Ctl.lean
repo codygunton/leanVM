@@ -39,8 +39,8 @@ The loops' cuts (`mkL`, `mkR`) have the loops' regions (`loopRs`):
   count in RSI and the run flag in R9 (as at `c834` and `c875`);
 - `f923` (923): the totals, the message's address at 104 (the entry's regions only).
 
-The panics' cuts (`pnc`, with the call's return slot): `p937`, `p942`, `p948` from the pair loop's
-bounds checks, `p953` from the block's `hi` check.
+The code's panics are at 937, 942 and 948 (the pair loop's bounds checks) and 953 (the block's `hi`
+check); no run reaches them.
 
 `σE` is an edge's `σ`: each region new at the target, its base ghost the value its pointer (a
 register, a word or an alias) has in the leaf (`σNew`), then `σAt`'s ghosts.
@@ -168,26 +168,6 @@ def f923 : Cut2 where
   ro := [2, 3]
   dirty := dirtyB
 
-/-- A panic's call: the block before the call at directive `i`, returning at `r`; the call's
-return slot below the frame (region 4, ghost 106, born). -/
-def pnc (i r : Nat) : Cut2 where
-  i := i
-  rs := baseRs ++ [(106, 8)]
-  regs := [(.rsp, .ptr 0 0)]
-  words := []
-  labels := labs
-  aliases := [(.ptr 0 (-8), 4, 0)]
-  ro := [2, 3]
-  born := [4]
-  dirty := dirtyB ++ [(4, 0, 8)]
-  ret := r
-
-/-- The pair loop's bounds checks' panics, and `hi`'s. -/
-def p937 : Cut2 := pnc 937 942
-def p942 : Cut2 := pnc 942 948
-def p948 : Cut2 := pnc 948 953
-def p953 : Cut2 := pnc 953 958
-
 /-- `s` with the ghosts `σ` gives replaced. -/
 def substS (σ : List (Nat × Sym)) : Sym → Sym
   | .var j => (σ.lookup j).getD (.var j)
@@ -235,13 +215,13 @@ def advS (x c cur : Sym) : Sym :=
     (.bin .merge .W8 (orS x c) (.un .not .W8 (orS x c)))) (.lit 1)) (.lit 4)) cur
 
 /-- The run `next()` gives at the runs' head: the peeked one if the peek's flag is set, else the
-cursor's unless it is at the runs' end (`0`). -/
-def peekS : Sym :=
+cursor's unless it is at the runs' end (ghost `e`, `0`). -/
+def peekS (e : Nat) : Sym :=
   .ite (.not (.cmp .eq .W8 (.bin .and .W8 (.var 101) (.lit 1)) (.lit 0))) (.var 103)
-    (.ite (.not (.cmp .eq .W64 (.var 100) (.var 30))) (.var 100) (.lit 0))
+    (.ite (.not (.cmp .eq .W64 (.var 100) (.var e))) (.var 100) (.lit 0))
 
-/-- The cursor at the runs' end. -/
-def doneS : Sym := .ite (.cmp .eq .W64 (.var 100) (.var 30)) (.lit 1) (.lit 0)
+/-- The cursor at the runs' end (ghost `e`). -/
+def doneS (e : Nat) : Sym := .ite (.cmp .eq .W64 (.var 100) (.var e)) (.lit 1) (.lit 0)
 
 /-- The peek's flag set (R8's high bytes arbitrary). -/
 def flag1S : Sym := .un .trunc .W32 (.bin .merge .W8 (.reg .r8) (.lit 1))

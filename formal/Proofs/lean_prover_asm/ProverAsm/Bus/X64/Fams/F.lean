@@ -70,7 +70,7 @@ structure Bs [Kraken.Labels] (S : Nat) (outs : List (BitVec 64 × Nat)) (m0 : Ma
   lb : g 31 = off (objA m0 6) 72
 
 section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
@@ -84,7 +84,7 @@ def EnvObj (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (j : Nat) 
   PtrAt d (off env (8 * j)) a ∧ Mapped d a n ∧ NoWrap a n ∧ Within inp a n
 
 /-- The environment's first seven objects, the `SplitEq`'s two `Vec`s as one, and its `loBits`. -/
-theorem env_objs (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem env_objs (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     ∃ a b c v x ip e : BitVec 64, EnvObj inp m0.dmem (reg m0 .rsi) 0 a 8 ∧
       EnvObj inp m0.dmem (reg m0 .rsi) 1 b 8 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 2 c 24 ∧
       EnvObj inp m0.dmem (reg m0 .rsi) 3 v 24 ∧ EnvObj inp m0.dmem (reg m0 .rsi) 4 x 24 ∧
@@ -116,7 +116,7 @@ theorem obj_ghost {env : Env} (hb : env.base 2 = reg m0 .rsi) (h0 : env.mem0 = m
   simp
 
 /-- A range below the frame and a range apart from the stack are apart. -/
-theorem apart_below (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem apart_below (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {b c : BitVec 64} {n m : Nat} (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat + 8)
     (hc : Apart c m (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) : Apart b n c m := by
   have := TaskPre.rsp_sub_toNat hpre.1 (le_refl S)
@@ -126,7 +126,7 @@ theorem apart_below (hpre : FamsPre S pairs rows identity values r identityPairs
 
 /-- **From the entry to `f`.** -/
 theorem entry_step (hp : Placed code k)
-    (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S) :
+    (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0)
         f (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st)
