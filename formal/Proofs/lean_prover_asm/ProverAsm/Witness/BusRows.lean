@@ -18,7 +18,7 @@ the layout and the columns of their witnesses. That is a comparison by a program
 
 namespace ProverAsm.Witness.BusRows
 
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.Balance ProverAsm.Witness.BusEntry ProverAsm.Witness.Commit
 
 attribute [local instance high] labelsE
