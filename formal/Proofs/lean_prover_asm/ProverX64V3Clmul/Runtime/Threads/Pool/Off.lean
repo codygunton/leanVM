@@ -3,6 +3,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Park
 import ProverX64V3Clmul.Runtime.Threads.Start.Statement
 import ProverX64V3Clmul.Runtime.Threads.Start.LibCall
 import ProverX64V3Clmul.Runtime.Threads.Pool.Joins
+import ProverX64V3Clmul.Runtime.Threads.Pool.Foot
 
 /-!
 # A worker off its loop: its start and its parking (threads, step 2, POOL-SPLIT part 6)
@@ -179,6 +180,34 @@ theorem ret_pat {pc : Int64} {j : Nat} {s l : MachineState} {X : BitVec 64 → P
 
 end
 
+
+/-! ## The pool's loads on the parking path, as steps within equality -/
+
+/-- **A load of a pool word at place `j`** (`tWord o`, into `g`): a step within equality on the view to `j + 1`, the
+word in `g`, the other registers and memory as they were, what the path keeps kept. -/
+theorem load_cut {k : Nat} {f : PF} (hp : Placed Closure0Closure1Closure12.code k)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hnw : NoWrap f.p poolBytes)
+    {tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop} {j o : Nat} (ho : o + 8 ≤ poolBytes)
+    (hz : BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int)) = 0#64) {g : Reg64} {S' S'' : Sym.SState}
+    (hj : DrainWalk.oneStep Closure0Closure1Closure12.code j (tWord o) S' = true)
+    (hjR : DrainWalk.oneStep Closure0Closure1Closure12.code j (tWordRo o) S'' = true)
+    (hg : S'.reg g = some (.load 0 0 8)) (hmem : S'.mem = []) (hrest : ∀ r, r ≠ g → S'.reg r = (tWord o).reg r)
+    (hgs : g ≠ .rsp ∧ g ≠ .r14 ∧ g ≠ .rbx ∧ g ≠ .rbp)
+    {st : MachineState} (hu : PAt k f j st) (hmap : Mapped st.data.dmem (f.p + BitVec.ofNat 64 o) 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st (fun st' ↦ PAt k f (j + 1) st' ∧
+      reg st'.data g = BitVec.ofNat 64 (wordOf st.data.dmem (f.p + BitVec.ofNat 64 o) 8) ∧
+      (∀ r, r ≠ g → reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) := by
+  have hst : st = ⟨st.data, Host.addrOf (k + j)⟩ := by rw [← hu.pc]
+  have hb : reg st.data .r14 = f.p := hu.pk.r14
+  have h1 := word_load hp ho hz hj hg hmem hrest hb hnw hmap
+  have h2 := word_nowr hp ho hz hjR hb hnw hmap
+  have h3 := Kraken.Effects.AllAcc.mono (fun _ h ↦ h) (fun _ h ↦ h.2) (DrainWalk.allAcc_and h1 h2)
+  rw [← hst] at h3
+  refine stepAt_eq (Wr := fun _ ↦ False) (wl := []) (fun _ h ↦ h.elim) (fun _ _ h ↦ h)
+    (fun hl ↦ nolib_of_oneStep hp hlib hj (hu.pc ▸ hl)) (Kraken.Effects.AllAcc.post ?_ h3)
+  rintro st' ⟨⟨hpc, hm, hdf, hgv, hr⟩, -⟩
+  exact ⟨⟨hpc, (hr .rsp (Ne.symm hgs.1)).trans hu.rsp, pk_of_same hu.pk (hr .r14 (Ne.symm hgs.2.1))
+    (hr .rbx (Ne.symm hgs.2.2.1)) (hr .rbp (Ne.symm hgs.2.2.2)) hdf fun j _ ↦ by rw [hm]⟩, hgv, hr, hm⟩
 
 /-! ## The errno call -/
 

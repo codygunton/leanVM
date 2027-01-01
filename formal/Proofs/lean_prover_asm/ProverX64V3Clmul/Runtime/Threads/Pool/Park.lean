@@ -86,6 +86,10 @@ sym_walk gen76 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.j
 sym_walk gen95 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [96] 95 (tWord 584)
 sym_walk gen98 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [99] 98 (tWord 576)
 sym_walk gen103 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWord 0)
+sym_walk gen69R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [70] 69 (tWordRo 584)
+sym_walk gen72R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [73] 72 (tWordRo 576)
+sym_walk gen95R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [96] 95 (tWordRo 584)
+sym_walk gen98R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [99] 98 (tWordRo 576)
 sym_walk gen76R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [77] 76 (tWordRo 0)
 sym_walk gen103R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWordRo 0)
 
@@ -117,6 +121,14 @@ theorem ok76 : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWord 0) gen
 theorem ok95 : DrainWalk.oneStep Closure0Closure1Closure12.code 95 (tWord 584) gen95.S0 = true := by decide +kernel
 theorem ok98 : DrainWalk.oneStep Closure0Closure1Closure12.code 98 (tWord 576) gen98.S0 = true := by decide +kernel
 theorem ok103 : DrainWalk.oneStep Closure0Closure1Closure12.code 103 (tWord 0) gen103.S0 = true := by
+  decide +kernel
+theorem ok69R : DrainWalk.oneStep Closure0Closure1Closure12.code 69 (tWordRo 584) gen69R.S0 = true := by
+  decide +kernel
+theorem ok72R : DrainWalk.oneStep Closure0Closure1Closure12.code 72 (tWordRo 576) gen72R.S0 = true := by
+  decide +kernel
+theorem ok95R : DrainWalk.oneStep Closure0Closure1Closure12.code 95 (tWordRo 584) gen95R.S0 = true := by
+  decide +kernel
+theorem ok98R : DrainWalk.oneStep Closure0Closure1Closure12.code 98 (tWordRo 576) gen98R.S0 = true := by
   decide +kernel
 theorem ok76R : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWordRo 0) gen76R.S0 = true := by
   decide +kernel
