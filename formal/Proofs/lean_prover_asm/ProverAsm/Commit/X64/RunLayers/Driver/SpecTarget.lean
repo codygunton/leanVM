@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 `Deployment.C4.Target.C403` is C4.03's corrected text: the statement of
 `ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs` under its file's opens, so that theorem proves it (`c403`). The text
 that was fixed first is `RunLayersSpec` with the precondition of `Statement/Commit/X64.lean` at `eb503720c4`
-(`drafts/wave1/C4.03.md`), ported word for word as `ProverAsm.Commit.X64.RunLayers.Frozen.RunLayersSpec` (`Driver/SpecFrozen.lean`).
+(`drafts/wave1/C4.03.md`). Its port, word for word, and its derivation from the landed end are at commit 01e853b145.
 -/
 
 namespace Deployment.C4.Target
@@ -20,9 +20,10 @@ functions with `Sm` bytes of stack and `Sm + 1824 ≤ S`. The text was corrected
 
 **The reason.** The text that was fixed first, `RunLayersSpec S` under the frozen `RunLayersPre`, can not be proved: its precondition does not
 say that `memcpy`'s GOT slot is off the buffer and the source, that the stack arguments do not wrap around from the return address on, or
-that they are apart from the buffer, or that the C library's fixed bytes are in place, and the pinned code calls `memcpy` through that slot and reads those arguments while it writes the
-buffer. `run_layers_spec_frozen` derives the fixed text from the landed end with exactly these four as hypotheses (`hGot`, `hArgsWrap`,
-`hArgsApart`, `hData`). It also named no placed code and no contract of the C library.
+that they are apart from the buffer, or that the C library's fixed bytes are in place, and the pinned code calls `memcpy` through that slot
+and reads those arguments while it writes the buffer. At commit 01e853b145, where the contracts did not yet ask for the fixed bytes, a
+theorem derives the fixed text from the landed end with exactly the first three as hypotheses. It also named no placed code and no
+contract of the C library.
 
 **Where it is weaker than the first text.** Its precondition (today's `RunLayersPre`) asks the four clauses more: `memcpy`'s slot (`GotAt`),
 the stack arguments not wrapping, the stack arguments apart from the buffer, and the fixed bytes of `rt` (`DataRule`). It has the placed code of `run_layers`, its three closures

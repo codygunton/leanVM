@@ -181,7 +181,7 @@ def RoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, FrameAndBelow m roundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    CallRule m
+    m.df = false
 
 /-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s
 tables and the round
