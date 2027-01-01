@@ -269,6 +269,8 @@ structure PassIn [Kraken.Labels] (E : PassEnv) (L : PassLay) (M : PassModel) (R 
   mapped : ∀ p, PassRd E R WRd p → (d.get? p).isSome
   slotsMapped : Mapped d L.slots (slotStride * M.T)
   dstMapped : Mapped d L.dst (dstBytes M)
+  /-- The table is a slice of words: the copy rounds its address up to a multiple of `64` by adding `56`. -/
+  dstAl : L.dst.toNat % 8 = 0
   slotsApart : ∀ p, InRange L.slots (slotStride * M.T) p →
     ¬ PassRd E R WRd p ∧ ¬ InRange L.dst (dstBytes M) p
   dstApart : ∀ p, InRange L.dst (dstBytes M) p → ¬ PassRd E R WRd p
