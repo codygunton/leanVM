@@ -48,37 +48,22 @@ theorem isInstr_some {d : Option Directive} (h : Quiet.isInstr d = true) : ∃ i
   · exact ⟨_, rfl⟩
   · cases h
 
-/-- **A directive of positive size holds its address**, so that address is no place of the library. -/
-theorem not_lib_pos {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    {n : Nat} {d : Directive} (hd : Host.prog[n]? = some d) (hz : 0 < Host.layout.size n) :
-    ¬ lib (Host.addrOf n) := fun hl ↦ by
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd hz
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
-
-/-- **A place of placed code followed, within `t` directives, by an instruction is no place of the library**: each
-directive before the instruction either takes bytes there, or none, and the next one is at the same address. -/
-theorem not_lib_chain {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+/-- **A place of placed code followed, within `t` directives, by an instruction is no place of the library**: the
+place is one of the code's directives (`LibOffProg`). -/
+theorem not_lib_chain {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k : Nat} (hp : Placed code k) :
     ∀ t j, Quiet.isInstr code[j + t]? = true → (∀ u < t, code[j + u]?.isSome) → ¬ lib (Host.addrOf (k + j))
-  | 0, j, h, _ => let ⟨_, hc⟩ := isInstr_some h; Start.not_lib_at hlib hp hc
-  | t + 1, j, h, hs => by
+  | 0, j, h, _ => let ⟨_, hc⟩ := isInstr_some h; hlib _ k j hp (List.getElem?_eq_some_iff.mp hc).1
+  | t + 1, j, _, hs => by
     obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (hs 0 (Nat.succ_pos t))
-    have hd' : Host.prog[k + j]? = some d := hp.1.getElem?_of hd rfl
-    by_cases hz : Host.layout.size (k + j) = 0
-    · have e : Host.addrOf (k + j + 1) = Host.addrOf (k + j) := by
-        rw [Host.addrOf_succ hd', hz]; exact Int64.add_zero _
-      rw [← e]
-      exact not_lib_chain hlib hp t (j + 1) (by rw [show j + 1 + t = j + (t + 1) by omega]; exact h)
-        fun u hu ↦ by rw [show j + 1 + u = j + (u + 1) by omega]; exact hs (u + 1) (by omega)
-    · exact not_lib_pos hlib hd' (Nat.pos_of_ne_zero hz)
+    exact hlib _ k j hp (List.getElem?_eq_some_iff.mp hd).1
 
 /-- Within two directives from `j`, an instruction (the check of `not_lib_chain` for `t ≤ 2`). -/
 def instrNear (code : List Directive) (j : Nat) : Bool :=
   Quiet.isInstr code[j]? || code[j]?.isSome && Quiet.isInstr code[j + 1]? ||
     code[j]?.isSome && code[j + 1]?.isSome && Quiet.isInstr code[j + 2]?
 
-theorem not_lib_near {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem not_lib_near {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) (h : instrNear code j = true) :
     ¬ lib (Host.addrOf (k + j)) := by
   simp only [instrNear, Bool.or_eq_true, Bool.and_eq_true] at h
@@ -101,7 +86,7 @@ theorem repl_noSlot (p : BitVec 64) (m : MachineData) (q : BitVec 64) :
 
 /-- **`replicate`'s wait is at no place of the library** (`site0_q`'s `hIl`): a state of its invariant stands at a
 directive of `waitTable`, each followed within two directives by an instruction of the placed code. -/
-theorem repl_wait_notLib {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem repl_wait_notLib {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {k : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.code k) (p : BitVec 64) (m : MachineData) :
     ∀ st, Quiet.Inv (ProverX64V3Clmul.Ntt.ReplicateFn.waitCtx p m) (k + 109)
       ProverX64V3Clmul.Ntt.ReplicateFn.waitTable st → ¬ lib st.pc := by
@@ -145,5 +130,34 @@ theorem fword_not_pool {sp p q : BitVec 64} (ha : Apart (wframe sp) 80 p poolByt
     ¬ InRange (p + BitVec.ofNat 64 o) 8 q := by
   simp only [FWordByte, InRange, Apart, NoWrap, wframe, poolBytes] at *
   bv_omega
+
+/-- **The loop frame's two words are in the worker's stack**: its start's stack (`StartStackIn`, `startDepth` bytes
+below the start's RSP `sp0`) holds the loop frame at `sp0 − 376`. -/
+theorem fword_stack [Kraken.Labels] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp0 sp q : BitVec 64}
+    (hS : Start.StartStackIn L i rt sp0) (hsp : sp0 - 376#64 = sp) (hd : 376 ≤ Start.startDepth rt)
+    (hd' : Start.startDepth rt + 8 < 2 ^ 64) (hq : FWordByte sp q) : InRange (L.stack i).1 (L.stack i).2 q := by
+  refine hS q ?_
+  have hD : (BitVec.ofNat 64 (Start.startDepth rt)).toNat = Start.startDepth rt := by
+    rw [BitVec.toNat_ofNat]; omega
+  subst hsp
+  generalize BitVec.ofNat 64 (Start.startDepth rt) = c at *
+  generalize Start.startDepth rt = D at *
+  simp only [FWordByte, InRange] at *
+  bv_omega
+
+/-- **`repl_worker_drain_disp`'s `hKl` at the loop frame's words** (`OwnApart`): they are the worker's stack's. -/
+theorem fword_hKl {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat} {sp : BitVec 64}
+    (hown : OwnApart Call (ThreadsOwn L)) (hi : i < L.T)
+    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
+    ∀ (g : G) q, FWordByte sp q → ¬ Call.own g q :=
+  fun g q hq ↦ hown g q ⟨i, hi, .inl (hfr q hq)⟩
+
+/-- **`repl_worker_drain_disp`'s `hKw` at the loop frame's words**: the claims write no byte of the threads' own
+(`hWT`, the job's layout), and the words are the worker's stack's. -/
+theorem fword_hKw {L : PoolLayout} {i : Nat} {sp : BitVec 64} {W : Claim → BitVec 64 → Prop}
+    (hWT : ∀ cl q, W cl q → ¬ ThreadsOwn L q) (hi : i < L.T)
+    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
+    ∀ cl q, FWordByte sp q → ¬ W cl q :=
+  fun cl q hq hw ↦ hWT cl q hw ⟨i, hi, .inl (hfr q hq)⟩
 
 end ProverAsm.Threads.Pool

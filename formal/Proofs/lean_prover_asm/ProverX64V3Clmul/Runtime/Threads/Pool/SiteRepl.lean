@@ -40,10 +40,12 @@ variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → U
 
 /-- **A worker's `drain` at `replicate`'s site, from one entry, up to `M`**: the clause of `WorkerHyp.drain`, from
 `repl_drain_safe`, with `hkeep` from `worker_keepOn`. -/
-theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winBytes (cl + BitVec.ofNat 64 i)) →
+      SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cl (ReplInv env c B) (replJ env c)
+        (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) {p sp : BitVec 64}
@@ -86,7 +88,7 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
     · rw [hV]
       exact ⟨fun _ _ ↦ rfl, hmc, Nat.le_refl _, fun _ _ ↦ id⟩
   rw [hxd]
-  exact ⟨_, repl_drain_safe hpr hbud hC0 hA hlibM hsp hp hlib g hT0 hT4 hroom ha hsc hx hal hs
+  exact ⟨_, repl_drain_safe (hoff cell (repl_cell hs)) hC0 hA hlibM hsp hp hlib g hT0 hT4 hroom ha hsc hx hal hs
     (fun _ hq ↦ words_not_frame g (by rw [hrdi]; exact hq)) (fun _ hq ↦ words_not_ctr g (by rw [hrdi]; exact hq))
     hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     (worker_keepOn hi hTi hpool hlw hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
@@ -115,10 +117,12 @@ entering `drain` at `n i` with `Xs i`, joined there, its `F` the pool's two word
 (`site_dispatch`, whose premises are the window's, with `repl_shape` and `repl_run` for each thread). The window ends
 at `b`, where the site's wait has ended with the pool's invariant (`exited` the entry word's joins), so `drain` has
 ended before (`ended_before`). -/
-theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem repl_worker_drain_disp (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winBytes (cl + BitVec.ofNat 64 i)) →
+      SeqOffLib.Claims lib rt (replStack Smc) T (replJob env c) cl (ReplInv env c B) (replJ env c)
+        (regionsEff (task c B) (ntask c)) (regionsW (taskReg c) (ntask c)) (fun _ ↦ replR env c) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
@@ -188,7 +192,7 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
       ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q :=
   have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
     (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
-    (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hAC hok hTh hlive hbuf ha
+    (fun j hD ↦ hoff (cells j) (repl_cell (E j hD).hs)) E hAC hok hTh hlive hbuf ha
     hrunK hQ hAq hBq (site_hC h0C hW) hCo hCr hB0 hBc hCc h0
   have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n' :=
     ended_before hlw hnb hjn (hFi ▸ hd.2.1 i b hDi hnb (Nat.le_refl _))

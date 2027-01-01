@@ -53,13 +53,13 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {F : BitVec 64 → Prop} {k : Nat} {x : MachineData} {job : Job} {R : DataMem → DataMem → Prop} {Lg : G → Prop}
 
 /-- **A segment is a run within `R`**, reading only `Kd`. -/
-theorem seg (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hR : Rely x job R)
+theorem seg (hlib : LibOffProg lib) (hR : Rely x job R)
     (hF : ∀ q, F q → ¬ InRange (frame x) 88 q) {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Acc x job) Q s) :
     Eventually (StepA lib Call Spawn tb F (fun _ ↦ False) (DRd x job) R Lg) Q s :=
   Lift.eventually_rel (fun _ _ h ↦ ⟨h.1, h.2.mono (fun _ h ↦ h) fun _ h ↦ .inl h⟩)
-    (eventually_stepA (Rd := Kd x job) (Wr := InRange (frame x) 88) hlib
+    (eventually_stepA (Rd := Kd x job) (Wr := InRange (frame x) 88)
       (fun _ _ h q hq ↦ hR.ag _ _ h q (.inl (hq.elim id fun h ↦ .inl h))) hR.wr
-      (fun _ h ↦ mem_bytesOf h) hF h)
+      (fun _ h ↦ mem_bytesOf h) hF (Eventually.offLib hlib h))
 
 /-- **A step that reads one whole span of bytes of `A` reads in one piece, only bytes of `A`.** -/
 theorem one_reads {A : BitVec 64 → Prop} {s : MachineState} {d : DataMem} (hl : ¬ lib s.pc)
@@ -72,13 +72,10 @@ theorem one_reads {A : BitVec 64 → Prop} {s : MachineState} {d : DataMem} (hl 
         hq (stepS.mono (fun _ _ _ h sp hs ha ↦ hn ((h.2 sp hs).2 _ ha)) h)⟩
 
 /-- No place of the library holds an instruction that `oneStep` checks. -/
-theorem not_lib (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem not_lib (hlib : LibOffProg lib)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) {j : Nat} {S S' : SState}
-    (h : oneStep ParallelDrain.code j S S' = true) : ¬ lib (Host.addrOf (k + j)) := fun hl ↦ by
-  obtain ⟨d, hd, hz⟩ := oneStep_placed hp h
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
+    (h : oneStep ParallelDrain.code j S S' = true) : ¬ lib (Host.addrOf (k + j)) :=
+  hlib _ k j hp (oneStep_lt h)
 
 /-- **An access of the counter is a step within `R`**, from whatever view, when the step writes only the counter
 and leaves its word data, and reads in one piece. -/
@@ -275,7 +272,7 @@ structure Hyp [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Rdc : Nat → Nat → BitVec 64 → Prop) (J : DataMem → Prop)
     (stop : MachineState → Prop) (Lg : G → Prop) : Prop where
   hp : NativeRustcX64.Placed ParallelDrain.code k
-  hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []
+  hlib : LibOffProg lib
   g : Geo x
   hT : 0 < T
   hT4 : 4 * T < 2 ^ 64

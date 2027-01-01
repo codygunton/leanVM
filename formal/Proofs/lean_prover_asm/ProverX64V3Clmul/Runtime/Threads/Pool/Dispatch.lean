@@ -56,12 +56,12 @@ structure SiteEntry (r : Run (arch lib Call Spawn)) (j n : Nat) (x : MachineData
 each move from its entry up to `M` that is not its step (`site_drain_rd`). -/
 theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {j n : Nat} {x : MachineData} {cell : BitVec 64} {wk : Nat} {F : BitVec 64 → Prop}
-    (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (E : SiteEntry r j n x job Inv J R cell S wk T F) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) {M : Nat}
     (hnM : n ≤ M)
     (hk : ∀ m, n ≤ m → m < M → ¬ IS r j m →
@@ -126,7 +126,7 @@ the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to ever
 thread in `Q` has its rely, and every thread is within its footprint at every move of the window. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 * (T + 2) ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
@@ -135,7 +135,7 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     {D : Nat → Prop} {n : Nat → Nat} {F B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     (hDT : ∀ j, D j → j < T)
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
-    (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
+    (hrun : ∀ j, D j → SeqOffLib.Claims lib rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
     {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧

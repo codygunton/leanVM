@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Walks
 public import ProverAsm.Runtime.X64.Drain.Steps
 public import Elf.X64.Sym.WalkAcc
+public import ProverX64V3Clmul.Runtime.Threads.WalkLib
 import all ProverX64V3Clmul.Runtime.Threads.Pool.Walks
 
 /-!
@@ -40,7 +41,7 @@ abbrev wframe (sp : BitVec 64) : BitVec 64 := sp - 8#64
 
 /-- A step of the worker's loop that reads and writes only its frame. -/
 abbrev WAcc [Host] (sp : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
-  step1Acc (InRange (wframe sp) 80) (InRange (wframe sp) 80) Host.exe
+  step1AccP (InRange (wframe sp) 80) (InRange (wframe sp) 80)
 
 /-- The walks' environment: the worker's frame alone. -/
 abbrev envW (sp : BitVec 64) (u : MachineData) (ret : BitVec 64) : Env :=
@@ -95,7 +96,7 @@ theorem wwalk (hp : Placed Closure0Closure1Closure12.code k) {cuts : List Nat} {
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envW sp u.data ret) k) lv) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envW sp u.data ret) k st → Eventually (WAcc sp) Q st) lv) :
     Eventually (WAcc sp) Q u :=
-  walk_thenAcc hp hw (envW_wf hu.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
+  walk_thenP hp hw (envW_wf hu.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
     (envW_match hu.rsp ret) cont
 
 /-- **A leaf of a walk is a place**: RSP and R14 as at the start, the frame data. -/
