@@ -205,7 +205,7 @@ theorem null_cB0 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
   refine hB.reshape (ws := (cB 0).words) (al := spA) (fun w hw i hi => ?_) (spA_ok rfl) hB.p
   rw [show (cB 0).words = blkW 0 0 from rfl, blkW00, List.mem_append] at hw
   rcases hw with hw | hw
-  · exact spans_words h rfl ((hne 29 (by decide)).trans h29) hs.2.2.2.2 w hw i hi
+  · exact spans_words h rfl ((hne 29 (by decide)).trans h29) hs.2.2.2.2.1 w hw i hi
   · exact hB.m.known w hw i hi
 
 /-- **Side 0's null test**: from `cM 0`, a panic's stop or `cB 0` with `PB 0`. -/

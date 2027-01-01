@@ -164,11 +164,11 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     rw [Env.base_eq (region0 hB hB0)]
     rfl
   intro st2 hq
-  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ _ hq
+  obtain ⟨⟨σ1, hpost, hres, hhole⟩, hdf2⟩ := hQ _ hq
   have hv := gC_gok σv [(.rax, j)] [] (A.envAt k g st.data) st2.data
   have hX := gC_x (res := [(.rax, j)]) hσv (fun q hq => by rw [List.mem_singleton.mp hq]; exact hj)
     (A.envAt k g st.data) st2.data
-  obtain ⟨hs2, hkeep⟩ := StateOk.alloc h hSr hrsp1 hs1 hpost hn
+  obtain ⟨hs2, hkeep⟩ := StateOk.alloc h hSr hrsp1 hs1 hpost hhole hn
     (hres.imp id fun ⟨h1, h2, _, h4⟩ => ⟨h1, h2, h4⟩) hX
   refine ⟨rt_call_eff h.toBalanceEntry hSr hA h0 hrsp1 hk1 hs1.1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
       (fun r b n hr i hi => RegOk.bytes h hS hreg hs1.1 hs1.2.2.2.1 hr hi),

@@ -56,8 +56,8 @@ theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz �
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cS (PS rt σ0 m0 a X) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 0)
       (PM rt S σ0 m0 a X 0) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st := by
-  obtain ⟨hdf, hin, h29, σ, hrt, hX⟩ := hA.p
-  have hs : StateOk rt S σ0 m0 a X σ [] g st.data := ⟨hrt, hA.kept, Snap.init hX, Blocks.nil, hin⟩
+  obtain ⟨hdf, hin, h29, σ, hrt, hX, hfh⟩ := hA.p
+  have hs : StateOk rt S σ0 m0 a X σ [] g st.data := ⟨hrt, hA.kept, Snap.init hX, Blocks.nil, hin, hfh⟩
   have hreg : RegOk σ0 S m0 cS entryRs g [] :=
     regOk_of h hA (ext := []) rfl rfl (fun _ hx => by cases hx) (no_blk (by decide))
   refine At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wS ⟨rfl, trivial⟩
@@ -72,7 +72,7 @@ theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz �
     fun _ ⟨h, ha⟩ => ⟨_, h, ha.pre r⟩
   intro st2 σ1 hs2 hX2 _ hal hdf2
   refine ⟨hdf2, ArgsG.keepX h29 hX2, σ1, got (reg st2.data .rax) 432, [], hs2,
-    fun _ h => absurd h (Nat.not_lt_zero _), by rw [gC_res], by rw [gC_res]; exact malloc_align16 hal⟩
+    SidesOk.zero, by rw [gC_res], by rw [gC_res]; exact malloc_align16 hal⟩
 
 end
 

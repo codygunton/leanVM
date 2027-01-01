@@ -51,17 +51,6 @@ theorem formOk_of_words [Kraken.Labels] {env : Env} {d : DataMem} {b : BitVec 64
   · exact hv (72 * t + 56) 0 (by simp [formW]) (by omega)
   · exact hv (72 * t + 64) 0 (by simp [formW]) (by omega)
 
-/-- The finished sides, among more blocks. -/
-theorem SidesOk.mono {d : DataMem} {L L' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {s : Nat}
-    (h : SidesOk d L g s) (hL : ∀ x ∈ L, x ∈ L') : SidesOk d L' g s := fun s' hs' =>
-  let ⟨hb, hal, ht⟩ := h s' hs'
-  ⟨hL _ hb, hal, fun t' ht' => let ⟨p, hc, hf⟩ := ht t' ht'; ⟨p, ⟨hL _ hc.1, hc.2⟩, hf⟩⟩
-
-/-- The current side's finished tables, among more blocks. -/
-theorem CurOk.mono {d : DataMem} {L L' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {t : Nat}
-    (h : CurOk d L g t) (hL : ∀ x ∈ L, x ∈ L') : CurOk d L' g t := fun t' ht' =>
-  ⟨hL _ (h t' ht').1, (h t' ht').2⟩
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {X : XFacts}
 
@@ -122,13 +111,28 @@ theorem side_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
     refine word_after hm hc (hin w hw) (by rw [hr]; exact hb8) (by omega) (fun hk i hi => ?_) i (by omega)
     have := hA.m.known w (hkw hk w hw) i hi
     rwa [hr, Env.base_eq hb8] at this
-  intro s' hs'
+  obtain ⟨p, hpL, hpO⟩ := hLo
+  refine ⟨fun s' => if s' = s then fun t' => if t' = 5 then g 200 else g (210 + t') else p s', ?_, fun s' hs' => ?_⟩
+  · rw [sidesL_succ, sidesL_congr (g := g) (p := p) (fun _ _ => rfl) fun s' hs' => ite_eq_right (by omega)]
+    refine List.perm_append_comm.trans (List.Perm.append hpL ?_)
+    refine (List.perm_append_singleton blk (cb :: Lt)).trans (List.Perm.cons blk ?_)
+    rw [ite_eq_left rfl, coefL_succ]
+    refine (List.Perm.cons _ hLt.1).trans (List.perm_append_singleton _ _).symm |>.trans (.of_eq ?_)
+    rw [ite_eq_left rfl]
+    exact congrArg (· ++ _) (coefL_congr fun t' ht' => ite_eq_right (by omega)).symm
   rcases Nat.lt_or_ge s' s with hlt | hge
-  · exact (hLo.mono fun x hx => by simp [hx]) s' hlt
+  · obtain ⟨h1, h2, h3⟩ := hpO s' hlt
+    dsimp only
+    rw [ite_eq_right (by omega)]
+    exact ⟨by simp [h1], h2, fun t' ht' => ⟨⟨List.mem_append_right _ (h3 t' ht').1.1, (h3 t' ht').1.2⟩, (h3 t' ht').2⟩⟩
   rw [show s' = s by omega]
+  dsimp only
+  rw [ite_eq_left rfl]
   refine ⟨by simp [blk], hb16, fun t' ht' => ?_⟩
   rcases Nat.lt_or_ge t' 5 with hlt | hge
-  · refine ⟨g (210 + t'), (hLt.mono fun x hx => by simp [hx]) t' hlt, ?_⟩
+  · dsimp only
+    rw [ite_eq_right (by omega)]
+    refine ⟨⟨List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ (hLt.2 t' hlt).1)), (hLt.2 t' hlt).2⟩, ?_⟩
     have := formOk_of_words (env := env) (by omega) (cv := .var (210 + t'))
       (hword true (blockW 5) hf.1 t' (by omega) _
         (fun w hw => List.mem_flatMap.mpr ⟨t', List.mem_range.mpr hlt, hw⟩)
@@ -140,7 +144,9 @@ theorem side_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
     have hp : (Sym.ptr 9 0).eval env = g 200 := by
       show env.base 9 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq hb9, BitVec.ofInt_ofNat, BitVec.add_zero]
-    refine ⟨g 200, ⟨by simp [cb], hnz, hal8, zero_bytes hm hb9 le_rfl hby hz⟩, ?_⟩
+    dsimp only
+    rw [ite_eq_left rfl]
+    refine ⟨⟨by simp [cb], hnz, hal8, zero_bytes hm hb9 le_rfl hby hz⟩, ?_⟩
     have := formOk_of_words (env := env) (by omega) (cv := .ptr 9 0)
       (hword false _ hf.2 5 (by omega) _ (fun w hw => hw) fun hk => absurd hk (by decide))
     rwa [hp] at this

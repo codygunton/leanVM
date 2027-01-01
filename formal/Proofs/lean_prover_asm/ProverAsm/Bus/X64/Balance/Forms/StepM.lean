@@ -125,7 +125,7 @@ theorem null_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} {
   have hB := hs.2.2.2.1
   rw [hLc, hgot] at hB hs'
   have hmem : (g 201, 432) ∈ [(g 201, 432)] ++ Lo := List.mem_append_left _ List.mem_cons_self
-  refine hA.next hm hpc he2 (hfr σ (hs'.2.2.2.1.2 _ hmem).2.1 hs'.2.2.2.2) hal (fun q hq => by rw [hbd] at hq; cases hq)
+  refine hA.next hm hpc he2 (hfr σ (hs'.2.2.2.1.2 _ hmem).2.1 hs'.2.2.2.2.1) hal (fun q hq => by rw [hbd] at hq; cases hq)
     (fun x hx => cov_blk (fun _ _ => rfl) (hreg _) (fun q hq => (blk_byte hB hq).1) hcov x hx)
     ⟨hm.df.trans hdf, ArgsG.keepX hargs hgx, σ, [(gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data) (78 + s), 432)],
       Lo,

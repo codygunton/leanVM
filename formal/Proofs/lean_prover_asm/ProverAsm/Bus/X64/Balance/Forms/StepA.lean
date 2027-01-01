@@ -207,7 +207,7 @@ theorem alloc_cB (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
     (regOk_blk h hA hrs rfl h29 List.mem_cons_self fun _ hx => by cases hx) hs.2.2.2.1 hm hw hlo
   exact (alloc_cA hral hSr h hs3 (t := 0) (by decide) (Lt := []) hA rfl hdf hargs
     (regOk_blk h hA hrs rfl h29 (by simp) fun _ hx => by cases hx) hs hside hb16 hm hpc hl hi hok
-    (fun _ hq => by cases hq) hLo fun _ _ _ _ ht' => absurd ht' (Nat.not_lt_zero _)).mono fun _ ⟨h, ha⟩ => ⟨_, h, ha⟩
+    (fun _ hq => by cases hq) hLo fun _ _ _ => ⟨.nil, fun _ ht' => absurd ht' (Nat.not_lt_zero _)⟩).mono fun _ ⟨h, ha⟩ => ⟨_, h, ha⟩
 
 /-- **From a table's `memset` to the next table's `__rust_alloc`**: `cZ s t` with `PZ s t` (`t < 5`), the leaf
 zeroing the coefficients' last element (`hz`), to `cA s (t + 1)` with `PA s (t + 1)`. -/
@@ -240,20 +240,24 @@ theorem alloc_cZ (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
     show ((cZ s t).regions g)[9]? = _
     rw [Cut.regions_get, hrs, List.getElem?_append_right (by rw [rsBlk_length]), rsBlk_length]
     rfl
+  have hp9 : (Sym.ptr 9 0).eval ((cZ s t).envAt k g st.data) = g 200 := by
+    show ((cZ s t).envAt k g st.data).base 9 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq hb9, BitVec.ofInt_ofNat, BitVec.add_zero]
   refine (alloc_cA hral hSr h hs3 (t := t + 1) (by omega) (Lt := (g 200, 24 * wd t) :: Lt) hA rfl hdf hargs
     (regOk_blk h hA hrs rfl h29 (by simp) (by simp)) hs hside hb16 hm hpc hl hi hok
     (fun q hq => by rw [List.mem_singleton.mp hq]; exact Nat.le_add_right _ _)
-    (fun q hq => hK q (InBlk.of_append_right hq)) fun d' d2 hag t' ht' => ?_).mono fun _ ⟨h, ha⟩ => ⟨_, h, ha⟩
+    (fun q hq => hK q (InBlk.of_append_right hq)) fun d' d2 hag => ⟨?_, fun t' ht' => ?_⟩).mono fun _ ⟨h, ha⟩ => ⟨_, h, ha⟩
+  · refine (List.Perm.cons _ hcur.1).trans (List.perm_append_singleton _ _).symm |>.trans (.of_eq ?_)
+    rw [coefL_succ, gC_set (by omega) (v := .ptr 9 0) (by simp [List.lookup]), hp9]
+    refine congrArg (· ++ _) (coefL_congr fun t' ht' => ?_).symm
+    exact gC_keep (by omega) (fun q hq he => by rw [List.mem_singleton.mp hq] at he; simp only at he; omega) _ _
   rcases Nat.lt_or_ge t' t with hlt | hge
   · rw [gC_keep (by omega) (fun q hq he => by rw [List.mem_singleton.mp hq] at he; simp only at he; omega)]
-    refine (CoefOk.keep (L := Lt) (fun x hx => hnw x (by simp [hx])) (fun q hq => ?_) (hcur t' hlt)).cons _
+    refine (CoefOk.keep (L := Lt) (fun x hx => hnw x (by simp [hx])) (fun q hq => ?_) (hcur.2 t' hlt)).cons _
     exact (hag q (hq.mono fun y hy => by simp [hy])).trans (hK q (InBlk.of_append_left hq))
   · rw [show t' = t by omega]
     rw [gC_set (by omega) (v := .ptr 9 0) (by simp [List.lookup])]
-    have hp : (Sym.ptr 9 0).eval ((cZ s t).envAt k g st.data) = g 200 := by
-      show ((cZ s t).envAt k g st.data).base 9 + BitVec.ofInt 64 0 = _
-      rw [Env.base_eq hb9, BitVec.ofInt_ofNat, BitVec.add_zero]
-    rw [hp]
+    rw [hp9]
     exact ⟨List.mem_cons_self, hnz, hal8, bytes_keep (b := g 200) (n := 24 * wd t) hag (by simp)
       (hnw (g 200, 24 * wd t) (by simp)) (o := 0) (by simp) (by simp)
       (zero_bytes hm hb9 le_rfl hby hz)⟩
