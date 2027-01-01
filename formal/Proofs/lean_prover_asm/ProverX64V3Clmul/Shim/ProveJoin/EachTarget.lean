@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 - Which request failed, where the end is inside a dispatch of `execute_with` (`FrontEnd.task`): it can be another thread's, and `r` is the states of one thread. The open piece is `CauseOfExecute`.
 - That the failed call of a stage is a call of `r`: it is one of a possible run to the very state of `r`.
 
-`waits_refused`, `wrong_packet_refused`: what the two texts refuse. `ProverEnd.packetCall_runs`: a legal call and an execution of it exist on a model host, so the premises of `PacketReturn` do not exclude each other.
+`waits_refused`, `wrong_packet_refused`: what the two texts refuse. `ProverEnd.packetCall_runs`, `ProverEnd.packetCall_runs_warm`: on a model host a legal first call and a legal later call, with a pool of two threads, have an execution, so the premises of `PacketReturn` do not exclude each other.
 -/
 
 namespace Deployment.C5.Target
