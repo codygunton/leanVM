@@ -49,12 +49,20 @@ theorem wA10_ok : callChk [] [] (cA 1 0) (cZ 1 0) 9 wA10.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 336)] = true ∧ stopChk wA10.S1 = true := by
   decide +kernel
 
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA10_r15 : wA10.S1.reg .r15 = some (.lit 8) := by
+  decide +kernel
+
 theorem wZ10_ok : callChk [(210, .ptr 9 0)] [(.rax, 200)] (cZ 1 0) (cA 1 1) 9 wZ10.S0 (limZ 0)
     [(.rdi, .lit 360), (.rsi, .lit 8)] = true := by
   decide +kernel
 
 theorem wA11_ok : callChk [] [] (cA 1 1) (cZ 1 1) 9 wA11.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 336)] = true ∧ stopChk wA11.S1 = true := by
+  decide +kernel
+
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA11_r15 : wA11.S1.reg .r15 = some (.lit 8) := by
   decide +kernel
 
 theorem wZ11_ok : callChk [(211, .ptr 9 0)] [(.rax, 200)] (cZ 1 1) (cA 1 2) 9 wZ11.S0 (limZ 1)
@@ -65,12 +73,20 @@ theorem wA12_ok : callChk [] [] (cA 1 2) (cZ 1 2) 9 wA12.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 168)] = true ∧ stopChk wA12.S1 = true := by
   decide +kernel
 
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA12_r15 : wA12.S1.reg .r15 = some (.lit 8) := by
+  decide +kernel
+
 theorem wZ12_ok : callChk [(212, .ptr 9 0)] [(.rax, 200)] (cZ 1 2) (cA 1 3) 9 wZ12.S0 (limZ 2)
     [(.rdi, .lit 360), (.rsi, .lit 8)] = true := by
   decide +kernel
 
 theorem wA13_ok : callChk [] [] (cA 1 3) (cZ 1 3) 9 wA13.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 336)] = true ∧ stopChk wA13.S1 = true := by
+  decide +kernel
+
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA13_r15 : wA13.S1.reg .r15 = some (.lit 8) := by
   decide +kernel
 
 theorem wZ13_ok : callChk [(213, .ptr 9 0)] [(.rax, 200)] (cZ 1 3) (cA 1 4) 9 wZ13.S0 (limZ 3)
@@ -81,12 +97,20 @@ theorem wA14_ok : callChk [] [] (cA 1 4) (cZ 1 4) 9 wA14.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 312)] = true ∧ stopChk wA14.S1 = true := by
   decide +kernel
 
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA14_r15 : wA14.S1.reg .r15 = some (.lit 8) := by
+  decide +kernel
+
 theorem wZ14_ok : callChk [(214, .ptr 9 0)] [(.rax, 200)] (cZ 1 4) (cA 1 5) 9 wZ14.S0 (limZ 4)
     [(.rdi, .lit 3288), (.rsi, .lit 8)] = true := by
   decide +kernel
 
 theorem wA15_ok : callChk [] [] (cA 1 5) (cZ 1 5) 9 wA15.S0 limB
     [(.rdi, .var 200), (.rsi, .lit 0), (.rdx, .lit 3264)] = true ∧ stopChk wA15.S1 = true := by
+  decide +kernel
+
+/-- The refused allocation's block passes R15 (`8`) as the layout. -/
+theorem wA15_r15 : wA15.S1.reg .r15 = some (.lit 8) := by
   decide +kernel
 
 theorem wZ15_ok : callChk [(79, .ptr 8 0)] [(.rax, 201)] (cZ 1 5) (cM 2) 8 wZ15.S0 (limZ 5)

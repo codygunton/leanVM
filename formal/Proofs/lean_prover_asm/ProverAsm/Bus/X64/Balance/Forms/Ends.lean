@@ -84,19 +84,19 @@ theorem refused_block (hp : Placed code k) {d : Nat} (hd : d = 3818 ∨ d = 4747
   · exact stop_frameQ hp wStop3818 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩)
       (fun lf hlf st' hm hok => by
         obtain rfl := List.mem_singleton.1 hlf
-        exact refused_of_call hok hm (v := .reg .r15) (by decide +kernel) (by simpa [Sym.eval, Env.ofMachine] using h15 rfl)) hpc hnw hmap hr
+        exact refused_of_call hok hm (v := .reg .r15) wStop3818_rdi (by simpa [Sym.eval, Env.ofMachine] using h15 rfl)) hpc hnw hmap hr
   · exact stop_frameQ hp wStop4747 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩)
       (fun lf hlf st' hm hok => by
         obtain rfl := List.mem_singleton.1 hlf
-        exact refused_of_call hok hm (v := .lit 8) (by decide +kernel) (by simp [Sym.eval])) hpc hnw hmap hr
+        exact refused_of_call hok hm (v := .lit 8) wStop4747_rdi (by simp [Sym.eval])) hpc hnw hmap hr
   · exact stop_frameQ hp wStop4749 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩)
       (fun lf hlf st' hm hok => by
         obtain rfl := List.mem_singleton.1 hlf
-        exact refused_of_call hok hm (v := .lit 8) (by decide +kernel) (by simp [Sym.eval])) hpc hnw hmap hr
+        exact refused_of_call hok hm (v := .lit 8) wStop4749_rdi (by simp [Sym.eval])) hpc hnw hmap hr
   · exact stop_frameQ hp wStop4751 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩)
       (fun lf hlf st' hm hok => by
         obtain rfl := List.mem_singleton.1 hlf
-        exact refused_of_call hok hm (v := .lit 8) (by decide +kernel) (by simp [Sym.eval])) hpc hnw hmap hr
+        exact refused_of_call hok hm (v := .lit 8) wStop4751_rdi (by simp [Sym.eval])) hpc hnw hmap hr
 
 /-- **A leaf at a refused allocation's block** (RSP 8 into region 0, the frame): the run comes to the exit. -/
 theorem refused_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
