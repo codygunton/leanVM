@@ -16,7 +16,8 @@ is the boundary at the start of the next one, and `LocalJob`'s segments make one
 
 - `LoneLib`: the contracts of the C library's functions that a segment or its end can call.
 - `LoneLib.quiet`: a segment as a run of the program. `LoneLib.segEnd`: the call that ends it.
-- `LocalJob.lone`: the claim from its entry to its return, or to a stop (`LoneEnd`).
+- `OneClaim`: what such a run takes of a job: one claim's bytes and boundaries. A job's claims may share their worker's slot (`SlotJob`): one claim alone meets no other.
+- `OneClaim.lone`: the claim from its entry to its return, or to a stop (`LoneEnd`). `LocalJob.lone`, `SlotJob.lone`: for a claim of a job.
 
 The job's `Disp` has one worker here (`D.T = 1`). No machine of the pool is there. The runtime's step is stated for the
 caller's `T` workers: the others are at rest and nobody writes their scratches (`Lone.up`).
@@ -73,6 +74,31 @@ structure LoneEnd [Kraken.Labels] (D : Disp) (T : Nat) (W : Claim → BitVec 64 
   run : ∃ bs σ' lines', Q c bs st.data.dmem ∧
     RtStep D.rt T D.tbs D.off D.σ D.lines σ' lines' m0 st.data ∧ NewLiveIn D.σ σ' T D.lines lines' bs ∧
       HoleKept m0 st.data ∧ KeptOff (RtMem D.σ T D.lines m0.dmem) m0.dmem st.data.dmem
+
+/-- **One claim `c`, entered at `m0`**, by its boundaries `B`, as in `LocalJob`. -/
+structure OneClaim [Host] (D : Disp) (A : Prop) (R W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat)
+    (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData) : Prop where
+  pos : 0 < n c
+  bytes : ∀ q, R c q ∨ W c q → ¬ RtMem D.σ D.T D.lines D.mem q
+  start : B c m0 0 (lineTok (D.lines c.worker)) ⟨m0, D.job.entry⟩
+  walk : ∀ i γ st, i < n c → B c m0 i (γ.tok c.worker) st →
+    GhostOk D.rt D.T γ st.data.dmem → rspOf m0 = D.stk c.worker →
+    (∀ q, (D.mem.get? q).isSome → ¬ RtMem D.σ D.T D.lines D.mem q →
+      (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q) →
+    (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
+    (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) → SameThreads D.σ γ.rt →
+    (∀ p, InHole p → (D.mem.get? p).isNone → (st.data.dmem.get? p).isNone) →
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True R W c m0 γ) (jWr D True W c m0 γ))
+      (fun st₁ ↦ D.stop st₁ ∨ SegPost D True A W Q n B c m0 i γ st (fun _ ↦ False) st₁ ∨
+        FreeIn (D.rt.at γ.rt) (jRd D True R W c m0 γ) (jWr D True W c m0 γ) st₁ (SegPost D True A W Q n B c m0 i γ st) ∨
+        ReallocIn (D.rt.at γ.rt) (jRd D True R W c m0 γ) (jWr D True W c m0 γ) st₁ (SegPost D True A W Q n B c m0 i γ st) ∨
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True R W c m0 γ) (jWr D True W c m0 γ) st₁
+          (SegPost D True A W Q n B c m0 i γ st fun _ ↦ False)) st
+  done : ∀ tk st, B c m0 (n c) tk st →
+    st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ st.data.df = false ∧
+      ∃ line, ScratchAt st.data.dmem (scratchCell (D.tbs c.worker) D.off) line ∧ tk = lineTok line
 
 end
 
@@ -171,28 +197,28 @@ theorem Lone.step (h : Lone D W c m0 [] γ d) (hw : c.worker < D.T) {i : Nat} {s
       cases hy
 
 /-- What the claim may write is none of the runtime's memory. -/
-theorem Lone.unown (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
-    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+theorem Lone.unown (h : Lone D W c m0 K γ d) (J : ∀ q, R c q ∨ W c q → ¬ RtMem D.σ D.T D.lines D.mem q)
+    (E : LocalJob.EntryOk D) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
     (hq : jWr D True W c m0 γ q) : ¬ γ.rt.own q := fun ho => by
   have hs := h.since.own q ho
   rcases LocalJob.jWr_cases hq with hq | hq | ⟨-, hq⟩ | ⟨b, hb, hq⟩
-  · exact (J.bytes c q hc (.inr hq)).2.2.1 (src_iff.1 hs)
+  · exact J q (.inr hq) (src_iff.1 hs)
   · exact E.loc_src (LocalJob.scratch_local hsp hc hq) hs
   · exact E.cell_src hc.2.2 hq hs
   · exact (SlotJob.live_plain h.ghost (h.ghost.2.1 _ hc.2.2 b hb) hq).2.1 ho
 
 /-- The claim's footprint is none of the runtime's memory. -/
-theorem Lone.unread (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
-    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+theorem Lone.unread (h : Lone D W c m0 K γ d) (J : ∀ q, R c q ∨ W c q → ¬ RtMem D.σ D.T D.lines D.mem q)
+    (E : LocalJob.EntryOk D) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
     (hq : jRd D True R W c m0 γ q ∨ jWr D True W c m0 γ q) : ¬ γ.rt.own q := by
   rcases hq with (hq | hq | hq) | hq
-  · exact fun ho => (J.bytes c q hc (.inl hq)).2.2.1 (src_iff.1 (h.since.own q ho))
+  · exact fun ho => J q (.inl hq) (src_iff.1 (h.since.own q ho))
   · exact fun ho => E.loc_src (.inr (.inl (.inr ⟨hq.1, c.worker, hc.2.2, hq.2⟩))) (h.since.own q ho)
   · exact h.unown J E hc hsp hq
   · exact h.unown J E hc hsp hq
 
 /-- The run from boundary `i`, by the segments left. -/
-theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B)
+theorem OneClaim.lone_from {Stp : MachineState → Prop} (J : OneClaim D A R W Q n B c m0)
     (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D)
     (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState), i + j + 1 = n c → B c m0 i (γ.tok c.worker) st →
@@ -210,10 +236,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_left hi] at h3
       rw [hi] at h1
       exact .done _ (.inr ⟨γ', bs, h1, h2, h3⟩)
-    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk i γ st (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
+      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J.bytes E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -230,10 +256,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_right (by omega)] at h3
       subst h3
       exact ih (i + 1) γ' s (by omega) h1 h2
-    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk i γ st (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
+      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J.bytes E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -343,12 +369,11 @@ theorem Lone.up (h : Lone D W c m0 K γ d) (hT : D.T = 1) (hw : c.worker = 0) {T
       · rw [hT] at hx
         exact cell_off (g := fun _ => False) ht hwT hq (src q (src_iff.2 hx))
 
-/-- **A claim of a `LocalJob` alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
+/-- **One claim alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
 is the dispatch's, to a stop or to the claim's return. The caller has `T` workers. -/
-theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
+theorem OneClaim.lone {Stp : MachineState → Prop} (J : OneClaim D A R W Q n B c m0) (hT : D.T = 1)
     (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
-    (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
-    (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
+    (hsp : rspOf m0 = D.stk c.worker)
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ W c q ∧ ¬ scratchRet m0 D.S q) :
@@ -360,10 +385,8 @@ theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q
     refine ⟨E.rt, fun w hw b hb => ?_, fun w hw w' hw' hne => absurd (show w = w' by omega) hne, fun _ hq => hq.elim⟩
     obtain ⟨rfl, hpos⟩ := mem_lineTok.1 hb
     exact (E.tls w hw).2.1 hpos
-  have hB := J.start c m0 (lineTok (D.lines c.worker)) hc hpre hsp hid (fun _ _ => by rw [hm])
-    (fun _ _ hq => by rw [hm]; exact hq) ⟨D.lines c.worker, by rw [hm]; exact (E.tls _ hc.2.2).1, rfl⟩
-  have hn := J.pos c
-  refine (J.lone_from L E hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) hB ⟨by
+  have hn := J.pos
+  refine (J.lone_from L E hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) J.start ⟨by
     show GhostOk D.rt D.T (loneGhost D) m0.dmem
     rw [hm]
     exact g0, by
@@ -372,12 +395,69 @@ theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q
     exact Since.refl _ _ _, fun _ hq => hq.elim, fun _ _ => by
       show m0.dmem.get? _ = _
       rw [hm]⟩).monoR fun st h => h.imp_right fun ⟨γ, bs, h1, h2, h3⟩ => ?_
-  obtain ⟨r1, r2, r3, r4, line, r5, r6⟩ := J.done c m0 _ st hc h1
+  obtain ⟨r1, r2, r3, r4, line, r5, r6⟩ := J.done _ st h1
   rw [hw] at r5 r6
   obtain ⟨hs, hg, hr⟩ := h2.up hT hw h0 ht ⟨line, r5, r6⟩ hoff
   rw [← hm] at hs ht
   obtain ⟨lines', -, e1, e2, e3, e4⟩ := end_runtime (m := m0) ht hs hg hr
   exact ⟨r1, r2, r3, r4, by rw [hm]; exact h2.same, bs, γ.rt, lines', h3, e1, e2, e3, e4⟩
+
+/-- A claim of a `LocalJob`, at its entry. -/
+theorem LocalJob.one (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D) (hc : ClaimOf D.T D.job.tasks c)
+    (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
+    (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
+    (hm : m0.dmem = D.mem) : OneClaim D A R W Q n B c m0 where
+  pos := J.pos c
+  bytes q hq := (J.bytes c q hc hq).2.2.1
+  start := J.start c m0 _ hc hpre hsp hid (fun _ _ => by rw [hm])
+    (fun _ _ hq => by rw [hm]; exact hq) ⟨D.lines c.worker, by rw [hm]; exact (E.tls _ hc.2.2).1, rfl⟩
+  walk i γ st hi hB hg hs h1 h2 h3 h4 h5 := J.walk c m0 i γ st hc hi hB hg hs h1 h2 h3 h4 (fun hn => absurd trivial hn) h5
+  done tk st := J.done c m0 tk st hc
+
+/-- **A claim of a `LocalJob` alone** (`OneClaim.lone`). -/
+theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
+    (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
+    (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
+    (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
+    (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
+      ¬ W c q ∧ ¬ scratchRet m0 D.S q) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd D T W Q c m0 st) ⟨m0, D.job.entry⟩ :=
+  (J.one E hc hpre hsp hid hm).lone hT L E hstop hc hsp hm h0 ht hoff
+
+variable {K' : Slots}
+
+/-- A claim of a `SlotJob`, at its entry, if its worker's slot holds no block there. -/
+theorem SlotJob.one (J : SlotJob D True A K' R W Q n B) (E : LocalJob.EntryOk D) (hc : ClaimOf D.T D.job.tasks c)
+    (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
+    (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
+    (hm : m0.dmem = D.mem) : OneClaim D A R (K'.Wr W m0) (K'.Done Q m0) n B c m0 := by
+  have hi := J.init c.worker hc.2.2
+  have hH : K'.H c.worker m0.dmem = [] := by rw [hm]; exact hi.1
+  refine ⟨J.pos c, fun q hq => ?_, ?_, fun i γ st hi hB hg hs h1 h2 h3 h4 h5 =>
+    J.walk c m0 i γ st hc hi hB hg hs h1 h2 h3 h4 (fun hn => absurd trivial hn) (fun b hb => by rw [hH] at hb; cases hb) h5, fun tk st => J.done c m0 tk st hc⟩
+  · refine (J.bytes c q hc (hq.imp_right fun hq => hq.resolve_right fun hq => ?_)).2.2.1
+    rw [hH] at hq
+    obtain ⟨b, hb, -⟩ := hq
+    cases hb
+  · exact J.start c m0 _ hc hpre hsp hid (fun _ _ => by rw [hm]) (fun _ _ hq => by rw [hm]; exact hq)
+      ⟨D.lines c.worker, by rw [hm]; exact (E.tls _ hc.2.2).1, rfl⟩ ⟨[], by rw [hm]; exact hi.2⟩
+
+/-- **A claim of a `SlotJob` alone** (`OneClaim.lone`). -/
+theorem SlotJob.lone {Stp : MachineState → Prop} (J : SlotJob D True A K' R W Q n B) (hT : D.T = 1)
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
+    (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
+    (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
+    (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
+    (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
+      ¬ W c q ∧ ¬ scratchRet m0 D.S q) :
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd D T (K'.Wr W m0) (K'.Done Q m0) c m0 st) ⟨m0, D.job.entry⟩ := by
+  refine (J.one E hc hpre hsp hid hm).lone hT L E hstop hc hsp hm h0 ht fun w hw hn q hq => ?_
+  obtain ⟨h1, h2⟩ := hoff w hw hn q hq
+  refine ⟨fun hx => hx.elim h1 fun hx => ?_, h2⟩
+  rw [hm, (J.init c.worker hc.2.2).1] at hx
+  obtain ⟨b, hb, -⟩ := hx
+  cases hb
 
 end
 
@@ -386,5 +466,6 @@ end
 #guard_axioms LoneLib.segEnd
 #guard_axioms Lone.up
 #guard_axioms LocalJob.lone
+#guard_axioms SlotJob.lone
 
 end ProverAsm.Runtime

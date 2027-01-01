@@ -25,9 +25,10 @@ structure Eff [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d'
   keep : ∀ c ∈ kp, c ∈ new'
   same : ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.dmem.get? q = d.dmem.get? q
 
-/-- **The check of a call**: the walk before it writes the frame and `lim`; the callee writes the ranges `clim` of the cut. -/
-def callC (F : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 σ res [] A B B.rs.length S ((0, 0, F) :: lim) clim [] && covered σ (exOf res []) A B (0, 0, F) &&
+/-- **The check of a call**: the walk before it writes the frame and `lim`; the callee writes the ranges `clim` of the cut, and leaves the words
+`resM` there. -/
+def callC (F : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim clim : List (Nat × Nat × Nat)) (resM : List (Nat × Nat × Nat) := []) : Bool :=
+  callOk2 σ res resM A B B.rs.length S ((0, 0, F) :: lim) clim [] && covered σ (exOf res resM) A B (0, 0, F) &&
     (lim.all fun q ↦ A.born.contains q.1 && Nat.ble q.2.2 (sizeAt A.toCut q.1)) &&
     clim.all fun q ↦ (Nat.beq q.1 0 && Nat.ble q.2.2 F) || (A.born.contains q.1 && Nat.ble q.2.2 (sizeAt A.toCut q.1))
 
@@ -38,15 +39,15 @@ public section
 section
 variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new kp : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
 
-theorem gC_low {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (h : σ.all (fun q ↦ decide (18 ≤ q.1)) = true)
-    (hr : (exOf res []).all (fun j ↦ decide (18 ≤ j)) = true) (E : Env) (d : MachineData) {j : Nat} (hj : j < 18) : gC σ res [] E d j = E.vars j := by
-  have hn : (exOf res []).contains j = false := by
+theorem gC_low {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} (h : σ.all (fun q ↦ decide (18 ≤ q.1)) = true)
+    (hr : (exOf res resM).all (fun j ↦ decide (18 ≤ j)) = true) (E : Env) (d : MachineData) {j : Nat} (hj : j < 18) : gC σ res resM E d j = E.vars j := by
+  have hn : (exOf res resM).contains j = false := by
     rw [List.contains_eq_mem, decide_eq_false_iff_not]
     intro hm
     have := List.all_eq_true.mp hr j hm
     simp only [decide_eq_true_eq] at this
     omega
-  rw [gC_gok σ res [] E d j hn]
+  rw [gC_gok σ res resM E d j hn]
   exact ChunkWalk.gOf_low (N := 18) (by simpa only [Nat.ble_eq, List.all_eq_true, decide_eq_true_eq] using h) E hj
 
 /-- **A walk's leaf at a call, and the next cut at its return.** The callee's contract is `hspec`; `hB` gives its effect, in which the cut's regions are parts of the blocks `kp` that it keeps, and
@@ -54,14 +55,14 @@ what it writes of them is in the ranges `clim`. -/
 theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Stp : MachineState → Prop} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, Kraken.Labels.label! l⟩)
-    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)} (hok : callC x.F σ res A B S lim clim = true)
+    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim resM : List (Nat × Nat × Nat)} (hok : callC x.F σ res A B S lim clim resM = true)
     (hkp : ∀ c ∈ kp, c ∈ new) (hRk : Regs x A kp g) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → InLim (A.envAt k g st.data) clim q ∨ (¬ x.Fr q ∧ ¬ x.Rd q ∧ ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → ¬ InRange b n q))
     {P' : List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hB : ∀ d2 : MachineData, Qc st1.data d2 → ∃ new', Eff x kp new' st1.data d2 W ∧ Regs x B new' (gC σ res [] (A.envAt k g st.data) d2) ∧
-      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) d2) d2) = (B.envAt k (gC σ res [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
-      (Same x kp st.data.dmem d2.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨ W q) → P' new' (gC σ res [] (A.envAt k g st.data) d2) d2)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ new', HAt x k B new' (P' new') (gC σ res [] (A.envAt k g st.data) st2.data) st2) ∨ Stp st2) st1 := by
+    (hB : ∀ d2 : MachineData, Qc st1.data d2 → ∃ new', Eff x kp new' st1.data d2 W ∧ Regs x B new' (gC σ res resM (A.envAt k g st.data) d2) ∧
+      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2) = (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
+      (Same x kp st.data.dmem d2.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨ W q) → P' new' (gC σ res resM (A.envAt k g st.data) d2) d2)) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ new', HAt x k B new' (P' new') (gC σ res resM (A.envAt k g st.data) st2.data) st2) ∨ Stp st2) st1 := by
   simp only [callC, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq, Nat.beq_eq] at hok
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hok
   have h1' := h1
@@ -77,7 +78,7 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     (Rc := fun q ↦ ¬ (x.Fr q ∨ Live x kp q) ∨ (W q ∧ ¬ x.Fr q ∧ ¬ x.Rd q ∧ ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → ¬ InRange b n q))
     (fun st2 hq ↦ ?_)).mono fun st2 hst ↦ hst.imp_left fun h2 ↦ ?_
   · obtain ⟨new', hE, hR', hal, hP⟩ := hB _ hq
-    have hf : Fixed x.m0 x.F (gC σ res [] (A.envAt k g st.data) st2.data) := h.at2.fixed.of_low fun j hj ↦ gC_low hlow hlow' _ _ hj
+    have hf : Fixed x.m0 x.F (gC σ res resM (A.envAt k g st.data) st2.data) := h.at2.fixed.of_low fun j hj ↦ gC_low hlow hlow' _ _ hj
     refine ⟨⟨fun q hq ↦ ?_, fun q hq ↦ .inl ?_, fun r b n hb i hi hc ↦ ?_, fun q hq hm ↦ ?_, hE.saved⟩, fun _ hc ↦ absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _), hal,
       hR'.bounds hx hf, fun q hq ↦ ?_, new', hE.hp, hR', hP fun q hl hn ↦ ?_⟩
     · have h1 := fun h' ↦ hq (.inl h')
@@ -99,8 +100,8 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
       rcases hq' with hq' | hq'
       · exact (hE.hp.mapped (hx.st q (.inl (hx.fr hq'))).1).2
       · exact hE.hp.live hx (hq'.imp_right (Or.imp_right fun ⟨c, hc, h⟩ ↦ ⟨c, hE.keep c hc, h⟩))
-    · have hcov : ∀ {q}, InLim (A.envAt k g st.data) [(0, 0, x.F)] q → InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty q := fun hq ↦
-        covered_all (gC_gok σ res [] _ st2.data) (by simp [h2]) hq
+    · have hcov : ∀ {q}, InLim (A.envAt k g st.data) [(0, 0, x.F)] q → InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty q := fun hq ↦
+        covered_all (gC_gok σ res resM _ st2.data) (by simp [h2]) hq
       rcases hq with hq | hq
       · rw [h.regs.dirty] at hq
         rcases inLim_append.mp hq with hq | hq

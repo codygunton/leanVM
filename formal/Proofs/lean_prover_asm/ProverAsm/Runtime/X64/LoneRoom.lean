@@ -164,11 +164,11 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
     intro i γ st r hi hB h hI hr
     refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread (fun q hq => (J.bytes c q hc hq).2.2.1) E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>
-      hso q fun hq => h.unown J E hc hsp hq ho
+      hso q fun hq => h.unown (R := R) (fun q hq => (J.bytes c q hc hq).2.2.1) E hc hsp hq ho
     refine (L.segEnd hI' (a := a) (by omega) hs).monoR fun s' ⟨fr, σ', hs', hr'⟩ => ?_
     obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs'
     have hi : i + 1 = n c := hi
@@ -179,11 +179,11 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
     intro i γ st r hi hB h hI hr
     refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread (fun q hq => (J.bytes c q hc hq).2.2.1) E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>
-      hso q fun hq => h.unown J E hc hsp hq ho
+      hso q fun hq => h.unown (R := R) (fun q hq => (J.bytes c q hc hq).2.2.1) E hc hsp hq ho
     refine (L.segEnd hI' (a := (j + 1) * alignedRoom C + a) (by rw [Nat.succ_mul] at hr; omega) hs).bindR
       fun s' ⟨fr, σ', hs', hr'⟩ => ?_
     obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs'
