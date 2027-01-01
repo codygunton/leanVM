@@ -1766,6 +1766,19 @@ theorem startOff_end {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p
   ⟨hpre, fun _ hM ↦ .inr ⟨n, Nat.le_refl _, hM, fun _ h1 h2 ↦ absurd h2 (by omega),
     fun _ h1 h2 ↦ absurd h2 (by omega), h⟩⟩
 
+/-- **`StartOff` at the run's start from the start's statement** (`StartSafe`'s conclusion from `0`, for every `M`):
+nothing comes before moment 0. -/
+theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
+    {sp0 tb wp t : BitVec 64} {x0 num : Nat} (h : ∀ M, Start.StartSafeAt r i 0 F sp0 tb p wp t x0 num M) :
+    StartOff r F p i sp0 tb wp t x0 num 0 :=
+  ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ ↦ h M⟩
+
+/-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/
+theorem startOff_end0 {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
+    {sp0 tb wp t : BitVec 64} {x0 num : Nat} (h : StartEndAt r i sp0 tb p wp t x0 num 0) :
+    StartOff r F p i sp0 tb wp t x0 num 0 :=
+  startOff_end (fun m hm ↦ absurd hm (Nat.not_lt_zero m)) h
+
 /-- **Before its start's first end the worker is at no place of the way back.** -/
 def StartPcOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n_s : Nat) :
     Prop :=

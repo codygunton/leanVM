@@ -244,6 +244,47 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
     obtain ⟨hr, rt, cur, wp, off, P, hBo⟩ := park n₀ t₀ ht hpk
     exact ⟨hr, rt, cur, wp, off, _, parkHyp_of P hBo, fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h), offFp_out⟩
 
+/-- **`OffHyp` with the worker's `Bo := PoolBo`** (its start's writes and its parking path's accesses): the layout
+`L` gives the worker's block `(L.tls i).1`, the array `L.wp` and the `errno` offset; `rt` and its `Thread` `cur` are
+the same at every parking. The parking path's accesses are in `PoolBo` at any generation `w64` (`ParkBo` does not
+read it), so `offHyp_of`'s premises that `Bo` holds them are discharged here. What is left: at the run's start, the
+worker not at a walked place, `StartOff` (from `StartSafe` at `0`: `startOff_zero`; at its start's end at 51:
+`startOff_end0`) or the parking path (`PPos … 0 0`, not at the way back, `ParkPool`); at each parking, the worker
+running with its block `L`'s and `ParkPool`. -/
+theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i : Nat}
+    {L : PoolLayout} {box tp : BitVec 64} {num : Nat} {rt : Runtime} {cur : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k)
+    (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
+    (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)
+    (frame : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (start : ¬ Walked0 k r p sp cura q56 i →
+      (∃ sp0 tb wp t x0 num' n_s, StartOff r (OffFs p sp
+          (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff))
+          p i sp0 tb wp t x0 num' n_s ∧
+        sp0 - 376#64 = sp ∧ cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num') ∨
+      (¬ Back k r i 0 ∧ ∃ w64, PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff
+          (OffFp p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) 0 0 ∧
+        ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff))
+    (refused : RefusedOff k r i
+      (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)))
+    (hb0 : (r.s 0).buf i = [])
+    (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
+      t₀.tb = (L.tls i).1 ∧
+      ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur L.wp (L.tls i).1 L.errnoOff) :
+    OffHyp (Call := Call) k r p sp cura q56 i
+      (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)
+      (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) :=
+  offHyp_of hp hlib hsys hsp stops nwP nwF apart frame mapF mapG
+    (fun hW0 ↦ (start hW0).imp id fun ⟨hb, w64, h0, P⟩ ↦
+      ⟨hb, w64, rt, cur, L.wp, (L.tls i).1, L.errnoOff, h0, P, fun _ h ↦ .inr h⟩)
+    refused hb0 fun n₀ t₀ ht hpk ↦ by
+      obtain ⟨hr, htb, P⟩ := park n₀ t₀ ht hpk
+      rw [htb]
+      exact ⟨hr, rt, cur, L.wp, L.errnoOff, P, fun _ h ↦ .inr h⟩
+
 /-- **PoolJoins' `ParkBack` from `OffHyp`**: its parking premise is `parkBack_of`'s. -/
 theorem parkBack_of_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i : Nat}
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 i Bo F) :
