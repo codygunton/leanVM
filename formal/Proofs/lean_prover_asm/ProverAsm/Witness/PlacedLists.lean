@@ -114,7 +114,7 @@ theorem list_of : ListPlaced := fun f h ↦ by
 theorem more_of : MorePlaced := by
   unfold MorePlaced proverFunctionsMain
   simp only [List.forall_mem_cons]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
   · exact hP Place.Verifier2.fMapBTreeMap (by unfold functions; simp [Place.Verifier2.fns])
   · exact hP Place.Verifier2.fPairDriftsortMain (by unfold functions; simp [Place.Verifier2.fns])
   · exact hP Place.Verifier2.fSortByClosure0 (by unfold functions; simp [Place.Verifier2.fns])
@@ -135,6 +135,7 @@ theorem more_of : MorePlaced := by
   · exact hP Place.Runtime1.fSpanDrop (by unfold functions; simp [Place.Runtime1.fns])
   · exact hP Place.Runtime1.fEnteredSpanDrop (by unfold functions; simp [Place.Runtime1.fns])
   · exact hP Place.Runtime1.fThreadCellInitClosure (by unfold functions; simp [Place.Runtime1.fns])
+  · exact hP Place.Runtime1.fAbortInternal (by unfold functions; simp [Place.Runtime1.fns])
 
 end
 
