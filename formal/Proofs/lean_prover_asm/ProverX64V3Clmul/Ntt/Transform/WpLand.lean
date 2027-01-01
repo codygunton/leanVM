@@ -104,11 +104,13 @@ theorem Call.PassEnv.transpose_land {kt S' Sc : Nat} (H : c.PassEnv Stp it k S)
       Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
     h1.elim (fun h1 => .done _ (.inl h1)) fun h1 => H.land (.inl h1)
   rcases h with ⟨g, hA⟩ | ⟨g, hA⟩ | h
-  · exact (Call.InlT.toEnd H.code hkt hcal (fun _ => Call.tcap_need H.pre.num_pos H.lanes) H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool
+  · exact (Call.InlT.toEnd H.code hkt hcal (fun _ => Call.tcap_need H.pre.num_pos H.lanes) H.pre H.itOk H.arg hSc
+      H.offShared H.pub H.inl H.tls H.caller H.callerPool
       H.inTask hS' htls H.lib.plt H.addr hA).bind fin
   · exact (Call.PoolT.toEnd H.code H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.caller H.callerPool H.inTask H.pool
       htls H.lib.plt H.addr (Call.PoolT.transposedStop H.ok hnull
-        (fun h => absurd (Nat.le_trans h (Call.tcap_need H.pre.num_pos H.lanes)) (by decide)) H.code hkt hkr hka hkf H.pre hSc H.offShared H.pub hv H.inl H.tls
+        (fun h => absurd (Nat.le_trans h (Call.tcap_need H.pre.num_pos H.lanes)) (by decide)) H.code hkt hkr hka hkf H.pre hSc
+        H.offShared H.pub hv H.inl H.tls
         H.pool (by omega) H.drain hA) hA).bind fin
   · exact H.land (.inr h)
 

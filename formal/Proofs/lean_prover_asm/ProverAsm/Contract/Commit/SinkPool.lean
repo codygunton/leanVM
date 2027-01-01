@@ -437,7 +437,8 @@ abbrev MoveTo (D : Disp) (P : SinkParts Loc) (X : SinkTramp Loc) (Q : DataMem ×
       st'.data.dmem.get? q = st.data.dmem.get? q
 
 section
-variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
     D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
 include h
 
@@ -495,7 +496,8 @@ theorem other_later (hr : ∀ c c', c.stop ≤ D.job.tasks → c'.stop ≤ D.job
 end
 
 section
-variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
     D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
   (t : TrampOk D P X Q Bad steps l0 Same Post)
 include h t
@@ -795,9 +797,11 @@ end
 one call, its writes off `P.Ro` (`SinkWrites`) and the premises on the claim's own code (`TrampOk`), the fields of
 `CodeSteps` for the whole claim. `hq` and `hr` are what `ReadySteps` says of the model's run invariant `Q`. -/
 theorem codeSteps_of_sink
-    {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+    {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
       D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
-    (t : TrampOk D P X Q Bad steps l0 Same Post) (hstp : ∀ st, StpS st → D.stop st) (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
+    (t : TrampOk D P X Q Bad steps l0 Same Post) (hstp : ∀ st, StpS st → D.stop st)
+    (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
     (hQ0 : Q (D.mem, l0))
     (hinv : ∀ s, Q s → P.j.Inv s.1)
     (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀ s, Q s → Q (liftStep c f s))

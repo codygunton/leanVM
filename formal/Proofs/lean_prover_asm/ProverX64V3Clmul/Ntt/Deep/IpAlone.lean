@@ -149,7 +149,8 @@ end
 public section
 
 section
-variable [Host] {Stp : MachineState → Prop} {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
+variable [Host] {Stp : MachineState → Prop} {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat}
+  {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
   {c : Claim} {m0 m1 : MachineData} {i e : Nat} {γ γ' : Ghost} {M M' B : DataMem} {st st' : MachineState}
 
 theorem IpAt.alone (o : IpAt D x k ka kf kr N0 P Bad) : IpAt D x k ka kf kr N0 (aloneParts D P) Bad := by

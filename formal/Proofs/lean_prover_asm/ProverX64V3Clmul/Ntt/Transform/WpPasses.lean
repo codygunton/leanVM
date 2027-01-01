@@ -32,7 +32,8 @@ section
 variable [Host]
 
 /-- **What the code from 438 to 820 needs**: the placed code of `transform`, of the closure and of the closure's
-callees, the stops `Stp` of a refused `posix_memalign`, the entry's facts, the caller's memory, `S` bytes of stack for a claim, the C library's contracts on the
+callees, the stops `Stp` of a refused `posix_memalign`, the entry's facts,
+the caller's memory, `S` bytes of stack for a claim, the C library's contracts on the
 thread's block, and the pool's contract. -/
 structure Call.PassEnv (c : Call) (Stp : MachineState → Prop) (it : BitVec 64) (k S : Nat) : Prop where
   code : NativeRustcX64.Placed AdditiveNttF64Transform.code k

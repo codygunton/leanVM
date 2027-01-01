@@ -235,6 +235,9 @@ def TransformOnceTo (StpS Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S
         (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin) d s.data ∧ HoleKept d s.data) ∨ Stp s)
       ⟨d, Kraken.label! transformLabel⟩
 
+/-- `TransformOnceTo` for a sink with each stop entry as a stop. -/
+abbrev TransformTo (Stp : MachineState → Prop) := TransformOnceTo AtStop Stp
+
 /-- **The run from the commitment's start to its first call of `transform`** (3567, its return address 3568): the state
 at the entry of `transform` has all premises of the contract `TransformSpecOnce`, with the Merkle sink
 (`TransformCall`), or the run stops (`KeepStop`). The callees on the path are `new`, `standard` and `malloc`, from the
