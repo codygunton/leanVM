@@ -179,7 +179,7 @@ What the theorem claims besides (not premises; the states are not checked):
 
 - Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
 
-Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). Open: the start with `TOPOLOGY` not set (lane B's `TopologyInitEnd`).
+Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`, the third route (`Bundles.ColdBuildPreU`, `TOPOLOGY` set or not) from the same (`ColdBuildPreU.set`) and, with `TOPOLOGY`'s `Once` word `3`, from main's `first_powers_cold_atU` (through `TOPOLOGY`'s setup, `topo_call`, and the start moved past it, `topo_moved`); the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). `StartAt118.Or` is one premise, checked by its first route (`BuildPre`, which holds on the three traces: at 118 the pool is ready). The third route's `front` is `BuildPreCore`, which the caller states as the first route's caller states `BuildPre` (`FAULTFIX.md`, C7.02 with `TOPOLOGY` not set).
 -/
 
 def w3C702 : Row := Row.gid {
@@ -197,7 +197,7 @@ def w3C702 : Row := Row.gid {
     onPool "StartAt118.FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
     buildPremise "StartAt118.Or" "build",
-    .notChecked "le" "free: Si, the stack of POOL's setup, chosen rt.budget + 8 (main's entry)",
+    .notChecked "le" "free: Si, the stack of the setups of POOL and TOPOLOGY, chosen rt.budget + 8 (main's entry)",
     W3C7R.stackK "le#2" "build" (W3C7R.budget + 8 + 8) "Si + 8, Si := rt.budget + 8"] ++
     W3C7R.buildCallsLoneK "BuildCalls" "build" ++ W3C7R.buildStackK "build" ++ W3C7R.stopFactsK "build" }
 
