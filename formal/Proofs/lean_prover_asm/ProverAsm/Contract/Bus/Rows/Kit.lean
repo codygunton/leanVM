@@ -71,18 +71,20 @@ structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   mem : SameOutside m0.dmem m.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions W p
   own : OwnOk S m0 σ' own
 
-/-- **The function returned to its caller**: the registers it keeps; the runtime and the pool, which lost no block but those of `freed`; what may have changed; the result's blocks `own`. A block that the
-function does not free is not excluded. -/
+/-- **The function returned to its caller**: the registers it keeps; the runtime and the pool, which lost no block but those of `freed`; what may have changed; the result's blocks `own`. What was data memory still is, but for
+the runtime's and the freed blocks (`kept`). No block of the result is one that the caller keeps (`old`), and none is a worker's scratch line. A block that the function does not free is not excluded. -/
 structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
     (own : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
   df : st.data.df = false
   saved : ∀ r, calleeSaved r = true → reg st.data r = reg m0 r
-  run : ∃ lines, DispatchRt rt σ σ' pool wp cell T sc freed lines m0 st.data
+  run : ∃ lines, DispatchRt rt σ σ' pool wp cell T sc freed lines m0 st.data ∧ ∀ b ∈ own, b ∉ ({ sc with lines := lines } : Scratches).blocks T
   inTask : WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   hole : HoleKept m0 st.data
   mem : SameOutside m0.dmem st.data.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions W p
+  kept : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions freed q) m0.dmem st.data.dmem
+  old : ∀ b ∈ own, b ∈ σ.live → b ∈ freed ∨ b ∈ sc.blocks T
   own : OwnOk S m0 σ' own
 
 /-- The registers that `prove_products_with` and `table_sumcheck::prove` push, below the return address at `RSP`, and RBP their frame pointer. -/
