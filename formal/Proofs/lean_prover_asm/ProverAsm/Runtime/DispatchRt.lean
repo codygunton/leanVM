@@ -502,6 +502,23 @@ theorem PoolReady.tlsByte {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc :
     (h : PoolReady σ T p wp cell sc d) {i : Nat} (hi : i < T) {q : BitVec 64} (hq : TlsByte sc i q) :
     (d.get? q).isSome ∧ ¬ σ.own q := PoolReadyCore.tlsByte h.1 hi hq
 
+/-- **A worker's `WORKER_ID` word is none of the pool's memory**: that is in live blocks, a thread's words in none. -/
+theorem PoolReady.idMem_off {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
+    (h : PoolReady σ T p wp cell sc d) (hla : LiveApart σ d) {q : BitVec 64} (hq : IdMem T sc.tbs q) :
+    ¬ PoolMem p wp T d q := by
+  obtain ⟨i, -, hi, hin⟩ := hq
+  have hnl := (h.1.2.2.2.1 i hi).2.2.2.2.2.2 q (.inr (.inl hin))
+  rintro ⟨hT, hq | hq | ⟨j, hj, hz, hq⟩⟩
+  · exact hnl _ (h.1.2.2.2.2.2.2.1 hT).1 hq
+  · exact hnl _ (h.1.2.2.2.2.2.2.1 hT).2.1 hq
+  · -- a parker word is in its thread's record, a live block
+    have hb := ((h.1.2.2.2.2.2.2.1 hT).2.2.1 j hj hz).1
+    have hnw := (hla.2.2 _ hb).2.2.2.2.2
+    refine hnl _ hb ?_
+    simp only [threadOf, parkerOf] at hq hnw ⊢
+    unfold InRange threadParker threadBytes at *
+    bv_omega
+
 /-- What the pool's threads may write at any time depends on the threads only. -/
 theorem lateMem_threads {σ σ' : RtState} (h : SameThreads σ σ') {T : Nat} {tbs : Nat → BitVec 64} {q : BitVec 64}
     (hq : LateMem σ' T tbs q) : LateMem σ T tbs q := by

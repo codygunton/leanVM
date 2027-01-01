@@ -309,6 +309,12 @@ theorem ro_off {q : BitVec 64} (h : GrindRo q) : ¬InRange c.stk.1 c.stk.2 q ∧
   let ⟨hreg, hown⟩ := he.ro q h
   ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
 
+/-- A worker's `WORKER_ID` word (`WorkerMem`) is no byte of the stack and none of the runtime's. -/
+theorem id_off {q : BitVec 64} (h : IdMem c.T c.sc.tbs q) : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
+  let ⟨i, _, hi, hin⟩ := h
+  let ⟨hreg, hown⟩ := he.workers q (.inl ⟨i, hi, .inr hin⟩)
+  ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
+
 /-- A `SCRATCH` cell is no byte of the stack and none of the runtime's. -/
 theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) :
@@ -535,7 +541,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
       rw [keep2 q ho (fun h => hs (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
         (by rw [off1 q hs]; exact hmap), off1 q hs]
     · refine DispatchRt.of_agree hrt.rtAt he.ready hrt.threads hk2.off (fun q hq hq0 => ?_) hkl
-        (fun q hq => ?_)
+        (fun q hq => ?_) fun q hq => ?_
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
           rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
           · exact shared_off he (.inl (.inl h))
@@ -557,6 +563,10 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
               rw [h] at this
               exact absurd this (by decide))
         · exact h.elim
+      · have hoff := id_off he hq
+        obtain ⟨i, -, hi, hin⟩ := hq
+        rw [keep2 q hoff.2 (fun h => hoff.1 (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
+          (by rw [off1 q hoff.1]; exact (PoolReady.tlsByte he.ready hi (.inr (.inl hin))).1), off1 q hoff.1]
 
 /-- **From `join0`**: the lane's bound holds (`4 p < 22`), the zero nonce is stored at lane `4 p`,
 counted, copied to the template; then `__tls_get_addr` (`tls_call`) and `afterTls`. -/
@@ -855,8 +865,8 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
       (by decide +kernel) (by omega) (by omega)
   · rw [hg' 30 (by decide) (by decide) (by decide)]
     exact hpos
-  · refine hrt.keep hk1 hsame (fun q h => stk_rt he (hfr0 (hlim h)) hrt ?_) fun l hl i hi h =>
-      he.gotOff l hl i hi (hfr0 (hlim h))
+  · refine hrt.keep hk1 hsame (fun q h => stk_rt he (hfr0 (hlim h)) hrt ?_) (fun l hl i hi h =>
+      he.gotOff l hl i hi (hfr0 (hlim h))) fun q hq h => (id_off he hq).1 (hfr0 (hlim h))
     have h' := hlim h
     obtain ⟨j, hj, rfl⟩ := InRange.exists h'
     rw [hg17]

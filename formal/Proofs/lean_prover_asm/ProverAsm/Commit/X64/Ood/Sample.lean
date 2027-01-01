@@ -370,6 +370,9 @@ theorem sv_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
     Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
       (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hready hsp hq
+  have hidOff := fun q (hq : IdMem T sc.tbs q) =>
+    Fragment.idMem_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+      (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hq
   have hretS : ∀ a, InRange (Fragment.fragBase m0) 8 a → scratchRet m0 S a := fun a ha => by
     have hsub := Fragment.sub_toNat hstk.1
     have hfb := Fragment.fragBase_toNat hF.1
@@ -384,7 +387,8 @@ theorem sv_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
     hs1 q fun hr => (hrdOff q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).2.1 (hretS q hr)
   have hD1 : DispatchRt rt' σ0 σ0 pool wp cell T sc [] sc.lines m0 st1.data :=
     DispatchRt.of_agree ⟨hrt1.1, hrt1.2.1, hrt1.2.2.1⟩ hready ⟨rfl, rfl⟩ (Kept.off hk1)
-      (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl fun _ h => .inl h
+      (fun q hq _ => hs1 q fun hr => (hrdOff q hq).2.1 (hretS q hr)) rfl (fun _ h => .inl h)
+      fun q hq => hs1 q fun hr => (hidOff q hq).2.1 (hretS q hr)
   have hG : ∀ a, (InRange (reg st1.data .rdi) 24 a ∨ InRange (reg st1.data .rsi) psSize a) →
       InLim (c0.envAt k (startG m0) m0) [(0, 328, 352), (0, 968, 1256)] a := by
     rintro a (ha | ha)
@@ -470,7 +474,16 @@ theorem sv_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
         rcases List.mem_cons.mp hb with rfl | hb
         · exact (hbytes' q hq).elim .inl fun h => .inr (.inl h)
         · exact absurd hb hnb)
-      fun q hq => (hown' q hq).elim .inl fun h => .inr (.inl h)
+      (fun q hq => (hown' q hq).elim .inl fun h => .inr (.inl h))
+      fun q hq hw => by
+        have ho := hidOff q hq
+        rcases hw with hw | hw | hw
+        · exact ho.2.1 (ProverAsm.Transcript.X64Tier.InRange.mono
+            (Fragment.callee_scratch hstk hSr hrsp hw).1 (by omega))
+        · rw [hrdi] at hw
+          exact ho.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hw⟩
+        · rw [hrsi] at hw
+          exact ho.2.2 ⟨_, List.mem_append_left _ hpsM, hw⟩
   exact hD1.trans_live hD2 (Kept.off hk1) fun b hb _ _ => hkl b hb
 
 end
