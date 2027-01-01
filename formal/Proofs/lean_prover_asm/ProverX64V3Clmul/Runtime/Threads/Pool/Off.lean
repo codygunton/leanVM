@@ -398,11 +398,12 @@ end
 
 /-! ## The futex wait -/
 
-/-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
+/-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it or find it off
+the queue (it runs again at its wait); and its buffer. -/
 theorem others_keep_any {S S' : Sys MachineState DataMem Ent G} {i j : Nat} {t : Thr MachineState}
     (hs : Step (arch lib Call Spawn) j S S') (hji : j ≠ i) (ht : S.thr i = some t) :
-    (S'.thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .woken })) ∧
-      S'.buf i = S.buf i := by
+    (S'.thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .woken }) ∨
+      ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .run })) ∧ S'.buf i = S.buf i := by
   have hij : i ≠ j := fun h => hji h.symm
   cases hs with
   | exec => simp [Sys.set, hij, ht]
@@ -410,12 +411,16 @@ theorem others_keep_any {S S' : Sys MachineState DataMem Ent G} {i j : Nat} {t :
   | sleep => simp [Sys.set, hij, ht]
   | spurious => simp [Sys.set, hij, ht]
   | resume => simp [Sys.set, hij, ht]
-  | wake W _ _ _ _ _ _ hW _ =>
+  | wake W R _ _ _ _ _ _ hW hR _ =>
     by_cases hw : W i
     · obtain ⟨t', ht', hm⟩ := hW i hw
       rw [ht] at ht'; cases ht'
-      exact ⟨.inr ⟨⟨_, hm⟩, by simp [hij, hw, ht]⟩, rfl⟩
-    · simp [hij, hw, ht]
+      exact ⟨.inr (.inl ⟨⟨_, hm⟩, by simp [hij, hw, ht]⟩), rfl⟩
+    · by_cases hrr : R i
+      · obtain ⟨⟨t', ht', hm⟩, -⟩ := hR i hrr
+        rw [ht] at ht'; cases ht'
+        exact ⟨.inr (.inr ⟨⟨_, hm⟩, by simp [hij, hw, hrr, ht]⟩), rfl⟩
+      · simp [hij, hw, hrr, ht]
   | spawn jj _ _ _ hj _ =>
     have hi : i ≠ jj := by intro e; subst e; rw [ht] at hj; cases hj
     simp [hij, hi, ht]
@@ -474,7 +479,7 @@ theorem futex_step {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "
   | sleep ht' hr hb _ _ =>
     rw [ht] at ht'; cases ht'
     exact .inl ⟨_, hr, hb, rfl⟩
-  | wake W ht' _ _ hw =>
+  | wake W R ht' _ _ hw =>
     rw [ht] at ht'; cases ht'; rw [hwake] at hw; cases hw
   | spurious ht' hm =>
     rw [ht] at ht'; cases ht'
@@ -1225,10 +1230,11 @@ theorem view_nil {S : Sys MachineState DataMem Ent G} (hb : S.buf i = []) :
   simp [Sys.view, Arch.view, hb]
 
 omit H in
-/-- **A move that is not a step of thread `i`** leaves it as it is, but that a wake may wake it, and does not grow
-its buffer. -/
+/-- **A move that is not a step of thread `i`** leaves it as it is, but that a wake may wake it or find it off the
+queue, and does not grow its buffer. -/
 theorem idle_keeps {m : Nat} (hn : ¬ Lift.IS r i m) {t : Thr MachineState} (ht : (r.s m).thr i = some t) :
-    ((r.s (m + 1)).thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .woken })) ∧
+    ((r.s (m + 1)).thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .woken }) ∨
+      ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .run })) ∧
       ((r.s m).buf i = [] → (r.s (m + 1)).buf i = []) := by
   refine ⟨?_, fun hb ↦ Lift.size_eq_zero (Nat.le_zero.1 (by
     have := (Lift.not_step_keeps r hn).1; rw [hb] at this; exact this))⟩
@@ -1504,7 +1510,7 @@ theorem no_step_at283 (hp : Placed Closure0Closure1Closure12.code k) (hlib : Lib
   | exec ht' _ _ _ _ _ hm => rw [ht] at ht'; cases ht'; exact hstep hm.1
   | execD ht' _ _ _ _ _ hm => rw [ht] at ht'; cases ht'; exact hstep hm.1
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-  | wake W ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwk] at hw; cases hw
+  | wake W R ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwk] at hw; cases hw
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hsp' => rw [ht] at ht'; cases ht'; exact hl (by have := hsp _ _ _ _ _ _ hsp'.1; exact this)
@@ -1564,9 +1570,11 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
           waitArgs_move (st := view t.st (Vw r i m)) H.nwF hcl.2.2.1 hfr hw, z24_move hfr hz⟩
       have hc' := cnt_keep hc (H.kc m hm hN hmN hIS)
       refine ⟨fun h ↦ absurd h hIS, ?_⟩
-      rcases hk with hk | ⟨-, hk⟩
+      rcases hk with hk | ⟨-, hk⟩ | ⟨-, hk⟩
       · exact .wait t hk hmode htb (hbk' hb) hfa' hc'
       · exact .wait _ hk (.inl rfl) htb (hbk' hb) hfa' hc'
+      · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hfa'
+        exact .here true _ hk rfl htb (.fut a1 a2 a3 a4 a5 a6 rfl) hc'
 
 /-- **A step of the worker from where it stands is quiet on `F`**, no stop entry and no way back at `m`, before the
 first stop entry of any worker, up to the horizon (`m ≤ N`: a step of the worker's own needs no move of the others at

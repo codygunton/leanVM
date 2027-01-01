@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
@@ -22,7 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessProve
 open ProverAsm.Witness.X64.Lanes (Tpl)
-open ProverAsm.Runtime (AtStop stopEntries)
+open ProverAsm.Runtime (AtStop stopEntries FailStop)
 
 @[expose] public section
 
@@ -137,12 +138,12 @@ theorem stop_walk : ∀ i ∈ stopSites, ∃ l S' j, l ∈ stopEntries ∧
 section
 variable [Host] {k : Nat}
 
-/-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
-does not wrap around, the machine reaches the stop entry. -/
-public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
-    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
+/-- **A call at a site of the code**, with the 8 bytes below RSP data memory that does not wrap around: the run comes to the called entry, as the
+walk from the site (`hw`) says. -/
+theorem site_call (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState} (hw : run code jt [] i stT.S = some [⟨[], S', .call l j⟩])
+    {m : MachineData} (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) {R : MachineState → Prop}
+    (hR : ∀ st, Match (stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec) S' st.data → st.pc = Kraken.label! l → R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i)⟩ := by
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
@@ -158,8 +159,26 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
     subst hp
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
-  refine walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  exact .done _ ⟨l, hl, hl'.2.2.1⟩
+  exact walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ .done _ (hR st hl'.1 hl'.2.2.1), trivial⟩
+
+/-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
+does not wrap around, the machine reaches the stop entry. -/
+public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
+  obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
+  exact site_call hp hw hmap hnw fun _ _ h ↦ ⟨l, hl, h⟩
+
+/-- **The two sites of the slot scans' failed allocations** (646 after `realloc`, 2580 after `malloc`), with an alignment in RDI: the run comes to
+`raw_vec::handle_error` with it (`FailStop`). -/
+public theorem fail_at (hp : Placed code k) {i : Nat} (hi : i = 646 ∨ i = 2580) {m : MachineData}
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) (hrdi : reg m .rdi ≠ 0) :
+    Eventually (step1 Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
+  rcases hi with rfl | rfl
+  · exact site_call hp wS646 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2580 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
 
 end
 

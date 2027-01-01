@@ -21,7 +21,6 @@ open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Bu
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutOf.Body (Blk blks Al8 inRegions_one inRegions_nil inRegions_append inRegions_perm off_off)
 open ProverAsm.Bus.X64.LayoutOf.Fn
-open ProverAsm.Runtime.X64.ReserveVerifier (ReserveAllocSpec)
 
 set_option linter.unusedSectionVars false
 
@@ -340,9 +339,7 @@ theorem step726 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j 
 
 /-- What the loop calls. -/
 structure CalE (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : Prop where
-  mal : MallocSpec rt Sc
-  cal : CallocSpec rt Sc
-  res : ReserveAllocSpec rt Sc 8
+  res : ResVTo Stp rt Sc
   cpy : MemcpySpec rt Sc
   free : FreeSpec rt Sc
   tab : TabTo Stp rt Sc
@@ -358,7 +355,7 @@ theorem sizes_step (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalE Stp rt Sc) (hP :
         (fun g d ↦ HdE rows lb lm P hT q cT p c (j + 1) g d ∧ g 123 = off q (104 * (j + 1))) g' st1) ∨
       (j = 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e741 (fun _ ↦ hdB hT q cT p c bl)
         (HdE rows lb lm P hT q cT p c 6) g' st1)) ∨ Stp st1) st := by
-  refine Eventually.bind (fill_run e C.mal C.cal hP htau hj hA) fun st1 h1 ↦ ?_
+  refine Eventually.bind (fill_run e hP htau hj hA) fun st1 h1 ↦ ?_
   rcases h1 with ⟨pv, g1, h1⟩ | h1
   swap
   · exact .done _ (.inr h1)

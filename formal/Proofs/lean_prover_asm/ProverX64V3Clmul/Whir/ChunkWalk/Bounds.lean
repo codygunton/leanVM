@@ -41,7 +41,7 @@ def leafAt (lv : Option (List Leaf)) (ok : Leaf → Bool) : Bool :=
 
 /-- **What the code of a chunk's bounds is**, from `H` to `C`: the divisions' cuts `D` and `Q` of 64 and 32 bits, the divisor's register. The cuts may
 have regions `ws` of the claim's stack besides the frame. -/
-structure BoundsCode (L : Lay) (code : List Directive) (ws : List (Nat × Nat) := []) where
+structure BoundsCode (L : Lay) (code : List Directive) (ws : List (Nat × Nat) := []) (cut32 : Bool := true) where
   cuts : List Nat
   H : Cut2
   D : Bool → Cut2
@@ -68,7 +68,7 @@ structure BoundsCode (L : Lay) (code : List Directive) (ws : List (Nat × Nat) :
   /-- The division. -/
   div : ∀ b, code[(D b).i]? = some (divDir (if b then .W32 else .W64) r) ∧ edgeB L [] (D b) (Q b) (afterDiv 60 61 (D b).S) = true ∧
     stFree (some 60) (D b).S = true ∧ stFree (some 61) (D b).S = true ∧ (D b).S.reg .rdx = some (.lit 0) ∧
-    (D b).S.reg .rax = some (if b then .un .trunc .W32 (.var 25) else .var 25) ∧ (D b).S.reg r = some (.var 24)
+    (D b).S.reg .rax = some (if cut32 && b then .un .trunc .W32 (.var 25) else .var 25) ∧ (D b).S.reg r = some (.var 24)
   ro : ∀ p ∈ L.ro, p.1 < 50
   N : 26 ≤ L.N ∧ L.N ≤ 50
   wsN : ∀ p ∈ ws, 18 ≤ p.1 ∧ p.1 < L.N := by simp
@@ -292,18 +292,19 @@ theorem cnt_lt {n w : Nat} (hw : 0 < w) (hn : n < 2 ^ 64) : (n + w - 1) / w < 2 
 
 section
 variable [Host] {x : Ctx} {L : Lay} {k : Nat} {G : Nat → BitVec 64} {dT : DataMem} {a b : Nat} {Q : (Nat → BitVec 64) → Prop}
-  {g : Nat → BitVec 64} {st : MachineState} {tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive} {ws : List (Nat × Nat)}
+  {g : Nat → BitVec 64} {st : MachineState} {tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive} {ws : List (Nat × Nat)} {cut32 : Bool}
 
-/-- **A division** of the ghost `iN` by the ghost `iD`, in 64 or 32 bits, from the cut `A` to the cut `B` just after it. -/
-theorem divStepL {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G)
+/-- **A division** of the ghost `iN` by the ghost `iD`, in 64 or 32 bits, from the cut `A` to the cut `B` just after it: the quotient is the ghost `60`, the remainder the
+ghost `61`, and what is known must not speak of these two. -/
+theorem divStepG {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G)
     (hsA : ShapeL L [] ws A) (hsB : ShapeL L [] ws B) (hws : StOwn L.F x ws g) (hwN : ∀ p ∈ ws, p.1 < 60) (hro : ∀ p ∈ L.ro, p.1 < 50) (hLN : L.N ≤ 50)
     (hBa : B.aliases = []) (hBb : B.bounds = [])
-    (hi : B.i = A.i + 1) {r : Reg64} {iN iD N D : Nat} (hiN : iN < 60) (hiD : iD < 60) {b32 : Bool}
+    (hi : B.i = A.i + 1) {r : Reg64} {iN iD N D : Nat} (hiN : iN ≠ 60 ∧ iN ≠ 61) (hiD : iD ≠ 60 ∧ iD ≠ 61) {b32 : Bool}
     (hdiv : code[A.i]? = some (divDir (if b32 then .W32 else .W64) r) ∧ edgeB L [] A B (afterDiv 60 61 A.S) = true ∧
       stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧ A.S.reg .rdx = some (.lit 0) ∧
       (A.S.reg .rax = some (if b32 then .un .trunc .W32 (.var iN) else .var iN) ∨ A.S.reg .rax = some (.var iN)) ∧ A.S.reg r = some (.var iD))
     (hD : 0 < D) (hD' : D < 2 ^ 64) (hN : N < 2 ^ 64) (h32 : b32 = true → D < 2 ^ 32 ∧ N < 2 ^ 32)
-    (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) (gN : g iN = BitVec.ofNat 64 N) (gD : g iD = BitVec.ofNat 64 D)
+    (Qset : ∀ g j v, j = 60 ∨ j = 61 → Q g → Q (setG g j v)) (gN : g iN = BitVec.ofNat 64 N) (gD : g iD = BitVec.ofNat 64 D)
     (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st) :
     Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 L.F (x.Out L.F) noH B (PB x L.N G dT a b fun g ↦ Q g ∧
       g 60 = BitVec.ofNat 64 (N / D) ∧ g 61 = BitVec.ofNat 64 (N % D)) g' st') st := by
@@ -315,18 +316,18 @@ theorem divStepL {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd 
     · simp only; omega
     · have := hro p hp; omega
     · have := hwN p hp; omega
-  have hset : ∀ {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {v : BitVec 64}, 60 ≤ j → PB x L.N G dT a b Q g d →
-      PB x L.N G dT a b Q (setG g j v) d := fun {g d j v} hj hP ↦
-    { hP with con := fun i h1 h2 ↦ (setG_ne (by omega)).trans (hP.con i h1 h2), q := Qset _ _ _ hj hP.q }
+  have hset : ∀ {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {v : BitVec 64}, 60 ≤ j → (j = 60 ∨ j = 61) → PB x L.N G dT a b Q g d →
+      PB x L.N G dT a b Q (setG g j v) d := fun {g d j v} hj hj' hP ↦
+    { hP with con := fun i h1 h2 ↦ (setG_ne (by omega)).trans (hP.con i h1 h2), q := Qset _ _ _ hj' hP.q }
   have h1 := hA.update (P := PB x L.N G dT a b Q) (j := 60) (x := BitVec.ofNat 64 (N / D)) (by decide) (hrs 60 (by decide)) f60 (fun _ ↦ Iff.rfl)
-    (hset (by decide) hA.p)
+    (hset (by decide) (.inl rfl) hA.p)
   have h2 := h1.update (P := PB x L.N G dT a b Q) (j := 61) (x := BitVec.ofNat 64 (N % D)) (by decide) (hrs 61 (by decide)) f61 (fun _ ↦ Iff.rfl)
-    (hset (by decide) h1.p)
+    (hset (by decide) (.inr rfl) h1.p)
   have g60 : setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) 60 = BitVec.ofNat 64 (N / D) :=
     (setG_ne (show (60 : Nat) ≠ 61 by decide)).trans setG_eq
   have g61 : setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) 61 = BitVec.ofNat 64 (N % D) := setG_eq
-  have keep : ∀ j < 60, setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) j = g j := fun j hj ↦
-    (setG_ne (by omega)).trans (setG_ne (by omega))
+  have keep : ∀ j, j ≠ 60 ∧ j ≠ 61 → setG (setG g 60 (BitVec.ofNat 64 (N / D))) 61 (BitVec.ofNat 64 (N % D)) j = g j := fun j hj ↦
+    (setG_ne hj.2).trans (setG_ne hj.1)
   have e24 := (keep iD hiD).trans gD
   have e25 := (keep iN hiN).trans gN
   obtain ⟨d, pc⟩ := st
@@ -361,10 +362,25 @@ theorem divStepL {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd 
     (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
   · rw [udivW, vax, vlow]; exact g60
   · rw [umodW, vax, vlow]; exact g61
-  · have hw2 := hws.congr fun p hp ↦ keep p.1 (hwN p hp)
+  · have hw2 := hws.congr fun p hp ↦ keep p.1 (by have := hwN p hp; omega)
     have hB := stepS (rx := []) (Q' := fun g ↦ Q g ∧ g 60 = BitVec.ofNat 64 (N / D) ∧ g 61 = BitVec.ofNat 64 (N % D)) (M := fun _ _ ↦ True) h hC h2 h2.p
       hsA hsB hm1 (by rw [hpc1, hi, Nat.add_assoc]) (edgeS_of hok) hw2.1 (by simp) hw2.own (by simp [hBa]) (by simp [hBb]) ⟨h2.p.q, g60, g61⟩ trivial
     exact .done _ ⟨_, forget hB hB.p.1⟩
+
+/-- **A division** of the ghost `iN` by the ghost `iD`, both below `60`, in 64 or 32 bits, from the cut `A` to the cut `B` just after it. -/
+theorem divStepL {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G)
+    (hsA : ShapeL L [] ws A) (hsB : ShapeL L [] ws B) (hws : StOwn L.F x ws g) (hwN : ∀ p ∈ ws, p.1 < 60) (hro : ∀ p ∈ L.ro, p.1 < 50) (hLN : L.N ≤ 50)
+    (hBa : B.aliases = []) (hBb : B.bounds = [])
+    (hi : B.i = A.i + 1) {r : Reg64} {iN iD N D : Nat} (hiN : iN < 60) (hiD : iD < 60) {b32 : Bool}
+    (hdiv : code[A.i]? = some (divDir (if b32 then .W32 else .W64) r) ∧ edgeB L [] A B (afterDiv 60 61 A.S) = true ∧
+      stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧ A.S.reg .rdx = some (.lit 0) ∧
+      (A.S.reg .rax = some (if b32 then .un .trunc .W32 (.var iN) else .var iN) ∨ A.S.reg .rax = some (.var iN)) ∧ A.S.reg r = some (.var iD))
+    (hD : 0 < D) (hD' : D < 2 ^ 64) (hN : N < 2 ^ 64) (h32 : b32 = true → D < 2 ^ 32 ∧ N < 2 ^ 32)
+    (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) (gN : g iN = BitVec.ofNat 64 N) (gD : g iD = BitVec.ofNat 64 D)
+    (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st) :
+    Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 L.F (x.Out L.F) noH B (PB x L.N G dT a b fun g ↦ Q g ∧
+      g 60 = BitVec.ofNat 64 (N / D) ∧ g 61 = BitVec.ofNat 64 (N % D)) g' st') st := 
+  divStepG hp hl h hC hsA hsB hws hwN hro hLN hBa hBb hi (by omega) (by omega) hdiv hD hD' hN h32 (fun g j v hj ↦ Qset g j v (by omega)) gN gD hA
 
 /-- The same between cuts without other regions. -/
 theorem divStep {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G)
@@ -381,7 +397,7 @@ theorem divStep {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x
   divStepL (ws := []) hp hl h hC hsA hsB ⟨by simp, by simp⟩ (by simp) hro hLN hBa hBb hi hiN hiD hdiv hD hD' hN h32 Qset gN gD hA
 
 /-- **The division** of the length by the width. -/
-theorem BoundsCode.divide (C : BoundsCode L code ws) (hws : StOwn L.F x ws G) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)
+theorem BoundsCode.divide (C : BoundsCode L code ws cut32) (hws : StOwn L.F x ws G) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)
     (hC : ConOk x L G) (hw : 0 < x.J.w) (hw' : x.J.w < 2 ^ 64) (hn : x.J.n < 2 ^ 64) (g24 : G 24 = BitVec.ofNat 64 x.J.w) (g25 : G 25 = BitVec.ofNat 64 x.J.n)
     (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) {b32 : Bool} (h32 : b32 = true → x.J.w < 2 ^ 32 ∧ x.J.n < 2 ^ 32)
     (hA : At2 k x.m0 L.F (x.Out L.F) noH (C.D b32) (PB x L.N G dT a b Q) g st) :
@@ -390,11 +406,14 @@ theorem BoundsCode.divide (C : BoundsCode L code ws) (hws : StOwn L.F x ws G) (h
   have hN := C.N
   obtain ⟨d1, d2, d3, d4, d5, d6, d7⟩ := C.div b32
   exact divStepL hp hl h hC (C.sD b32) (C.sQ b32) (hws.congr fun p hp ↦ hA.p.con _ (C.wsN p hp).1 (C.wsN p hp).2)
-    (fun p hp ↦ by have := C.wsN p hp; omega) C.ro hN.2 (C.free b32).2.2.1 (C.free b32).2.2.2.1 (C.free b32).2.2.2.2 (by decide) (by decide) ⟨d1, d2, d3, d4, d5, .inl d6, d7⟩ hw hw' hn
+    (fun p hp ↦ by have := C.wsN p hp; omega) C.ro hN.2 (C.free b32).2.2.1 (C.free b32).2.2.2.1 (C.free b32).2.2.2.2 (by decide) (by decide) ⟨d1, d2, d3, d4, d5, by
+      cases cut32
+      · exact .inr d6
+      · exact .inl d6, d7⟩ hw hw' hn
     h32 Qset ((hA.p.con 25 (by decide) (by omega)).trans g25) ((hA.p.con 24 (by decide) (by omega)).trans g24) hA
 
 /-- **From a chunk's start to its bounds**: the count is not zero and the chunk is below it. -/
-theorem BoundsCode.boundsL (C : BoundsCode L code ws) (hws : StOwn L.F x ws G) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)
+theorem BoundsCode.boundsL (C : BoundsCode L code ws cut32) (hws : StOwn L.F x ws G) (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x)
     (hC : ConOk x L G) (hw : 0 < x.J.w) (hw' : x.J.w < 2 ^ 64) (hn : x.J.n < 2 ^ 64) (g24 : G 24 = BitVec.ofNat 64 x.J.w) (g25 : G 25 = BitVec.ofNat 64 x.J.n)
     (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) {t : Nat} (ht : t < (x.J.n + x.J.w - 1) / x.J.w) (Qt : ∀ g, Q g → g 50 = BitVec.ofNat 64 t)
     (hA : At2 k x.m0 L.F (x.Out L.F) noH C.H (PB x L.N G dT a b Q) g st) :
@@ -526,7 +545,7 @@ theorem chunksRun_at {rt : Runtime} {J : ChunkJob} {S T : Nat} {vt cell : BitVec
     J.ChunksRun rt S T vt cell (Host.addrOf k) Stp := by
   refine ChunkJob.ChunksRun.of_turns ok fun c m hc hpre _ ↦ ?_
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, -, h10⟩ := hpre
-  have h : Ok L.F ⟨J, c, m, S⟩ := ⟨hc.1, hc.2.1, h1, h2, h3, h4, hF, ⟨h5, h10⟩, h6, h8, ok, mapped⟩
+  have h : Ok L.F ⟨J, c, m, S⟩ := ok_of_rule ⟨h5, h10⟩ hc.1 hc.2.1 h1 h2 h3 h4 hF h6 h8 ok mapped
   have l := run c m h (RunStepIn Host.exe rt.loose (Ctx.Rd ⟨J, c, m, S⟩) (Ctx.Wr ⟨J, c, m, S⟩)) (fun s P hs ↦ .inl (step1Acc_iff.mp hs)) fun s P hs ↦ .inr hs
   refine ⟨⟨fun t st ↦ ∃ g dT a b, (t < c.stop ∧ b = J.lo t ∧ At2 k m L.F (Ctx.Out L.F ⟨J, c, m, S⟩) noH A (PB ⟨J, c, m, S⟩ L.N (G m) dT a b (Q t)) g st) ∨
     (t = c.stop ∧ At2 k m L.F (Ctx.Out L.F ⟨J, c, m, S⟩) noH X (PB ⟨J, c, m, S⟩ L.N (G m) dT a b QX) g st), ?_, fun t st hst ht hA _ ↦ ?_, fun st hA ↦ ?_⟩⟩

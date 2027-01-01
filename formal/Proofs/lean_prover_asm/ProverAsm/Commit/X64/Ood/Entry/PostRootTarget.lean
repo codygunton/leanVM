@@ -134,7 +134,7 @@ end
 theorem PostRootToMle_holds [Host] : PostRootToMle := by
   intro rt S Sx Sr σ T pool wp cell sc msg sponge proof pv p m0 m1 k _ hp _ hAR hSx hsv hSr h hsz e hq hdf
   refine (ood_entry_msgIn hp .rfl (hAR.toIn _ _) hSx h e hq hdf).mono fun pre hs => ?_
-  rcases hs with ⟨hpc, ⟨hat, hmsg⟩, -⟩ | hs
+  rcases hs with ⟨hpc, ⟨hat, hmsg, -⟩, -⟩ | hs
   swap
   · exact .inl hs
   refine .inr ⟨hpc, hat, ?_⟩

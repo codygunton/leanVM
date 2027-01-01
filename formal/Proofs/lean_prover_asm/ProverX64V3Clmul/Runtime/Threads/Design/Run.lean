@@ -13,7 +13,7 @@ everything is proved over it, and nothing rests on a reduction to sequential con
   Its step (`Arch.step`) runs on its view and gives the entries it wrote. A plain step appends them to the buffer as
   one group (`Step.exec`), but the entries that land at once (`Arch.now`: on x86 those on bytes that belong to the C
   library after its call) reach memory in the step; a draining step (`Arch.direct`: on x86 a locked instruction,
-  `xchg` with memory, `mfence`, the `syscall`) is taken only on an EMPTY buffer and writes memory at once
+  `xchg` with memory, `mfence`, the futex `syscall`) is taken only on an EMPTY buffer and writes memory at once
   (`Step.execD`). `Arch.ready` can hold a step back (unused on x86).
 - The library's private state (`Sys.lib`, one per process) is a component of the state of its own, not bytes: a
   step of the library reads and changes it, one step after another.
@@ -21,8 +21,12 @@ everything is proved over it, and nothing rests on a reduction to sequential con
   every entry of every OLDER group lets it pass (`Arch.pass a e`: on x86 when one of them is a streaming store and
   neither is a fence marker). The entries of one group land in any order among themselves.
 - The futex is the only blocking call (`Arch.wait`, `Arch.wake`), taken on an empty buffer. A wait compares and
-  sleeps in one step; a wake of a word on which a thread sleeps wakes at least one of them; a sleeper may wake at any
-  time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its own buffer empty.
+  sleeps in one step. A sleeper can be off the futex's queue for a moment (Linux, `kernel/futex/waitwake.c`,
+  `__futex_wait`: after a wake-up that was not a wake it leaves the queue, reads the word again, and sleeps again or
+  returns). A wake does not have to reach a sleeper that is off the queue. If one sleeper is on the queue, the wake
+  reaches at least one sleeper. A sleeper that the wake finds off the queue runs again at its wait, which reads the
+  word again. A sleeper may wake at any time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its
+  own buffer empty.
 - A run (`Run`) is infinite; when no thread can move and every buffer is empty it stands still, so a deadlock is a
   run too. `Run.Fair` is the model's two named assumptions: weak fairness of the threads' steps (the scheduler), and
   that each buffer's oldest entry reaches memory in finite time (the processor drains its store buffers).
@@ -118,8 +122,10 @@ def Sys.Asleep (S : Sys L M B G) (a : BitVec 64) (j : Nat) : Prop :=
 - `execD`: a running thread at a draining step, its buffer empty, steps on memory and writes it at once; at a futex
   wait whose word does not hold the value it returns at once;
 - `sleep`: at a futex wait whose word holds the value, the thread sleeps: the comparison and the sleep are one step;
-- `wake`: at a futex wake the thread steps, and wakes the threads `W`, which sleep on the word: at least one, if
-  one does;
+- `wake`: at a futex wake the thread steps. It wakes the threads `W`, which sleep on the word. The sleepers `R`, not
+  in `W`, are those it finds off the queue: each runs again at its wait, whose next step reads the word again
+  (`sleep` if it still holds the value, `execD`'s return if not). If a sleeper on the word is not in `R`, `W` holds
+  at least one thread. So a wake can reach nobody, when it finds every sleeper off the queue;
 - `spurious`: a sleeper wakes, for no reason; `resume`: a woken thread returns from its wait;
 - `spawn`: `pthread_create` makes the thread `o` with the free number `j`, its buffer empty. -/
 inductive Step (A : Arch L M B G) (i : Nat) : Sys L M B G → Sys L M B G → Prop
@@ -134,11 +140,13 @@ inductive Step (A : Arch L M B G) (i : Nat) : Sys L M B G → Sys L M B G → Pr
       Step A i S (S.set i { t with st := l } m [] g)
   | sleep {S t a v} : S.thr i = some t → t.mode = .run → S.buf i = [] → A.wait t.st = some (a, v) →
       A.word S.mem a = v → Step A i S (S.set i { t with mode := .asleep a } S.mem [] S.lib)
-  | wake {S t a g l es m} (W : Nat → Prop) [DecidablePred W] : S.thr i = some t → t.mode = .run → S.buf i = [] →
+  | wake {S t a g l es m} (W R : Nat → Prop) [DecidablePred W] [DecidablePred R] : S.thr i = some t →
+      t.mode = .run → S.buf i = [] →
       A.wake t.st = some a → Moves A t.tb S.lib (t.st, S.mem) g (l, es) → A.view S.mem es = m →
-      (∀ j, W j → S.Asleep a j) → ((∃ j, S.Asleep a j) → ∃ j, W j) →
+      (∀ j, W j → S.Asleep a j) → (∀ j, R j → S.Asleep a j ∧ ¬ W j) → ((∃ j, S.Asleep a j ∧ ¬ R j) → ∃ j, W j) →
       Step A i S ⟨m, fun j ↦ if j = i then some { t with st := l } else
-        if W j then (S.thr j).map ({ · with mode := .woken }) else S.thr j, S.buf, g⟩
+        if W j then (S.thr j).map ({ · with mode := .woken }) else
+        if R j then (S.thr j).map ({ · with mode := .run }) else S.thr j, S.buf, g⟩
   | spurious {S t a} : S.thr i = some t → t.mode = .asleep a →
       Step A i S (S.set i { t with mode := .woken } S.mem (S.buf i) S.lib)
   | resume {S t g l es m} : S.thr i = some t → t.mode = .woken → S.buf i = [] →

@@ -59,10 +59,10 @@ theorem g17_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
   simp only [Ctx.fb, Ctx.rsp0]
   rw [← this, BitVec.add_sub_cancel]
 
-/-- What a task's head reaches: the task's end, its first chunk, or a stop entry. -/
+/-- What a task's head reaches: the task's end, its first chunk, or a refused allocation. -/
 @[expose] def HeadEnd (x : Ctx) (t : Nat) (st : MachineState) : Prop :=
   (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨
-    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨ AtStop st
+    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨ AllocStop st
 
 /-- **The task loop's head.** -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
@@ -96,10 +96,12 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     · by_cases h' : (task x.y t).2.2 = (task x.y t).2.1 <;> simp [h, h']; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · -- a task past the tasks' `Vec`: a panic
-    exact (hx.stopLeaf hp hA rfl hm (by
-      have := stops_rsp; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.1.1.1.1.1.1.1)
-      (by decide) hpc).mono fun _ h ↦ .inr (.inr h)
+  · -- a task past the tasks' `Vec`: none
+    have h1 : (!CmpOp.apply .ult .W64 (g 22) ((Sym.load 5 8 8).eval env)) = true := hc.1
+    have hn : (Sym.load 5 8 8).eval env = BitVec.ofNat 64 x.y.tasks.length :=
+      load_usize (by rw [show env.base 5 = off x.y.tv 8 from (base_of rfl).trans f81]; show UsizeAt _ (off (off _ _) 8) _; rw [off_off]; exact R.tlen hr)
+    rw [hn, f22, ult_ofNat' (by omega) hlen, decide_eq_true htl] at h1
+    cases h1
   · -- an empty task: its end
     have he : (task x.y t).2.2 ≤ (task x.y t).2.1 := by
       have h1 : SBool.eval env _ = true := hc.1
