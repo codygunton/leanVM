@@ -27,10 +27,6 @@ public section
 
 theorem few_one : FewThreads 1 := by unfold FewThreads; decide
 
-/-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
-theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
-  ⟨products_pre, rfl, rfl, few_one, by decide⟩
-
 /-- **The entry of `table_sumcheck::prove` holds** of six small tables. -/
 theorem table_call : TableCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aT sT :=
   ⟨table_pre, rfl, few_one, by decide⟩
@@ -44,6 +40,10 @@ theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 
     exact ⟨r, List.mem_append_right _ hr, hin⟩
   · rw [he]
     simp [InRange]
+
+/-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
+theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
+  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx)⟩
 
 /-- **The hole is unmapped**: every region ends below `2 ^ 62`. -/
 theorem holeE : HoleUnmapped dmE := fun q hq ↦ by
