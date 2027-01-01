@@ -1,11 +1,11 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 
 /-!
 # Wave 3, C7 on a record: the layout and the build
 
-The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.03 to C7.07 (their drafts import modules that are not on main), C7.01:stackLog (it imports `ProverEnd.Complete`) are in `W3Blocked.lean`.
+The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.02:at339 and C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -168,7 +168,8 @@ def w3C702 : Row := Row.gid {
     .notChecked "RtPre.Inv" "a free predicate",
     onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
-    buildPremise "Or" "build"] }
+    buildPremise "Or" "build"] ++
+    W3C7R.buildCallsK "BuildCalls" "build" ++ W3C7R.buildStackK "build" }
 
 /-!
 # C7.09
@@ -184,6 +185,9 @@ The variables, and how each is read from the record:
 - `virtIn : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
 - `L : Layout`: a ghost: read from the record where a premise names its words, else chosen.
 - `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `rt`: the model's runtime: `rt.budget` = 2048 where a bound names it (`W3C7R.budget`), `rt.Inv` free; `Sw`: the workers' stack, free.
+- `S`: all of the thread's stack below RSP at `site` (`buildStack`).
+- `σ`: `Stop.σ` at `site`; `tb`: the thread's `tbs 0`; `cell`: `tbs 0 + addrOf workerIdDtpoffLabel`; `offS`: `SCRATCH`'s `@DTPOFF`.
 - `m : MachineData`: the state at the stop (the one that the checks read).
 
 What the theorem claims besides (not premises; the states are not checked):
@@ -198,7 +202,22 @@ def w3C709 : Row := Row.gid {
   stops := [atD "site" proveCode 3748]
   premises := [
     placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site",
+    codeAt (symOf proveCode) "site"] ++ (W3C7R.buildCallsK "BuildCalls" "site").filter (!·.name.startsWith "BuildCalls.lone.") ++ [
+    .notChecked "BuildCalls.lone" "a contract over all states (LoneLib: the C library on a lone claim's thread)",
+    W3C7R.stackK "ViewStack.tables" "site" (2 * max W3C7R.budget 176 + 4704 + 8) "2 * max rt.budget 176 + 4712",
+    W3C7R.stackK "ViewStack.callees" "site" (W3C7R.budget + 240 + 8) "rt.budget + 248",
+    onPool "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "site" false
+      (fun h R s ↦ letI : Host := h; rtPreB R s (buildStack s)) fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {buildStack s}", false)],
+    .notChecked "RtPre.Inv" "a free predicate",
+    keyed (dfAt "site" "") "df",
+    .notChecked "ImageRead.link" "needs an ImageRead check (none yet): LinkOk layoutImage",
+    .notChecked "ImageRead.file" "needs an ImageRead check (none yet): layoutImage's bytes in memory (FileAt)",
+    .notChecked "ImageRead.map" "needs an ImageRead check (none yet): layoutImage's regions mapped",
+    .notChecked "ImageRead.off" "needs an ImageRead check (none yet): layoutImage's regions off σ's own, the scratches and the frame (rspOf m, 2888)",
+    .notChecked "ImageRead#2.link" "needs an ImageRead check (none yet): LinkOk formatImage",
+    .notChecked "ImageRead#2.file" "needs an ImageRead check (none yet): formatImage's bytes in memory (FileAt)",
+    .notChecked "ImageRead#2.map" "needs an ImageRead check (none yet): formatImage's regions mapped",
+    .notChecked "ImageRead#2.off" "needs an ImageRead check (none yet): formatImage's regions off σ's own, the scratches and the frame (rspOf m, 2888)",
     .notChecked "layout" "needs the ghosts' values (read by their At-checks): a.layout = layoutOf logBytecode logMemory a.layout.rows",
     .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory a.layout.rows.toList = some L",
     .notChecked "stack" "needs a check of this clause: stack m = q",

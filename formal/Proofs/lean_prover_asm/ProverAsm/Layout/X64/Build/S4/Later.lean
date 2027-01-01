@@ -66,7 +66,7 @@ theorem pool_back (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf in
 theorem shared_later (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) :
-    SharedApart σ Sf pool wp T cell { sc with lines := l } [] d1 := by
+    SharedApart σ Sf pool wp T cell { sc with lines := l } [] d1 [] := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, hnt, hnp, hsh, hwi, -⟩ := h.frame.sharedApart
   have on : ∀ {q}, scratchRet d1 Sf q → scratchRet m0 S q := fun hx ↦ Fragment.callee_scratchRet h.rtPre.1 hSf hrsp hx

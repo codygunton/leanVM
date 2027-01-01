@@ -45,16 +45,16 @@ def rowC307Bound : Row :=
       .notChecked "MallocSpec" "a contract over all states",
       .notChecked "ReallocSpec" "a contract over all states",
       .notChecked "le" "Sr is a stack size of the model: chosen by the row",
-      dfK s_r "ReservePreFor.df",
+      dfK s_r "ReservePreFor.CallRule",
       rtPreK s_r "ReservePreFor.RtPre",
-      .notChecked "ReservePreFor.RawVecAt" "open: RawVecAt m.dmem (reg m rdi) h",
-      .notChecked "ReservePreFor.le" "open: (reg m rsi).toNat ≤ h.cap.toNat",
-      .notChecked "ReservePreFor.BlocksLive" "open: BlocksLive σ m.dmem (h.block 1)",
+      rawVecK s_r "ReservePreFor.RawVecAt",
+      rawVecLeK s_r "ReservePreFor.le",
+      rawVecBlocksK s_r "ReservePreFor.BlocksLive" 1,
       .notChecked "ReservePreFor.forall" "vacuous: the layout arguments are not asked (layoutArgs = false)",
-      .notChecked "ReservePreFor.Disjoint" "open: Disjoint ((reg m rdi, 16) :: stackRegion m S :: h.block 1)",
+      rawVecDisjointK s_r "ReservePreFor.Disjoint" libStackW2 1,
       notOwnedK s_r "ReservePreFor.NotOwned" (fun s ↦ s.reg .rdi) 16,
       gotApartK s_r "ReservePreFor.GotApart" (fun s ↦ s.reg .rdi) 16,
-      .notChecked "lt" "open: max 8 (max (2 * h.cap.toNat) ((reg m rsi).toNat + (reg m rdx).toNat)) ",
+      reserveLtK s_r "lt",
 codeAt c_r s_r] }
 
 end

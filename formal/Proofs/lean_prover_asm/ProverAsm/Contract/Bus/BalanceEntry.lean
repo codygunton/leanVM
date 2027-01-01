@@ -73,7 +73,7 @@ Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) h
 structure BalancePool [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BalanceArgs) (m : MachineData) : Prop where
   ready : PoolReady σ T pool wp cell sc m.dmem
-  shared : SharedApart σ S pool wp T cell sc (preRs m a) m
+  shared : SharedApart σ S pool wp T cell sc (preRs m a) m []  -- ro = []: the result, the stack arguments and the `ProverState`, all written
   scratch : ScratchPre T sc (preRs m a)
   offStack : ∀ p, InRegions (sc.regions T) p → ¬scratchRet m S p
 
