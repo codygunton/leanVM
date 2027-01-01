@@ -98,6 +98,9 @@ sym_walk gen95R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.
 sym_walk gen98R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [99] 98 (tWordRo 576)
 sym_walk gen76R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [77] 76 (tWordRo 0)
 sym_walk gen103R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWordRo 0)
+sym_walk gen51 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [52] 51 (tWord 0)
+sym_walk gen51R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [52] 51 (tWordRo 0)
+sym_walk w52 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 52 tW
 
 public section
 
@@ -137,6 +140,11 @@ theorem ok95R : DrainWalk.oneStep Closure0Closure1Closure12.code 95 (tWordRo 584
 theorem ok98R : DrainWalk.oneStep Closure0Closure1Closure12.code 98 (tWordRo 576) gen98R.S0 = true := by
   decide +kernel
 theorem ok76R : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWordRo 0) gen76R.S0 = true := by
+  decide +kernel
+
+/-- The start's first generation load (51). -/
+theorem ok51 : DrainWalk.oneStep Closure0Closure1Closure12.code 51 (tWord 0) gen51.S0 = true := by decide +kernel
+theorem ok51R : DrainWalk.oneStep Closure0Closure1Closure12.code 51 (tWordRo 0) gen51R.S0 = true := by
   decide +kernel
 theorem ok103R : DrainWalk.oneStep Closure0Closure1Closure12.code 103 (tWordRo 0) gen103R.S0 = true := by
   decide +kernel

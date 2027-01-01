@@ -1464,6 +1464,140 @@ theorem park_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
     exact bufIn_next (ih (by omega) (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst m' h1 (by omega)))
       fun hIS e he ↦ ((hq hIS).2 e he).imp id fun h y hy ↦ hFB _ (h y hy)
 
+/-! ## The worker's start, from its end at the first generation load (51) back to the loop -/
+
+section StartTail
+variable {k : Nat} {sp p : BitVec 64}
+
+/-- **A walk of the loop's frame from a place that is no cut of the parking path**, each step from such a place. -/
+theorem wwalkPc (hp : Placed Closure0Closure1Closure12.code k) (hnw : (wframe sp).toNat + 80 ≤ 2 ^ 64) {i : Nat}
+    {lv : List Sym.Leaf}
+    (hw : Sym.run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts i tW = some lv)
+    (hi : i ∉ pCuts) {u : MachineState} (hu : WAt k sp p i u) {ret : BitVec 64}
+    (hret : Sym.AllOf (fun lf ↦ lf.stop.RetOk (envW sp u.data ret) k) lv) {Q : MachineState → Prop}
+    (cont : Sym.AllOf (fun lf ↦ ∀ st, lf.Holds (envW sp u.data ret) k st → Eventually (PAcc k sp) Q st) lv) :
+    Eventually (PAcc k sp) Q u :=
+  walk_thenPc hp hi hw (envW_wf hu.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
+    (envW_match hu.rsp ret) cont
+
+/-- **After the start's generation load** (52): to the spin's head (55) or the entry word's load (195). -/
+theorem prun52 (hp : Placed Closure0Closure1Closure12.code k) (hnw : (wframe sp).toNat + 80 ≤ 2 ^ 64)
+    {u : MachineState} (hu : WAt k sp p 52 u) :
+    Eventually (PAcc k sp) (fun st ↦ WAt k sp p 55 st ∨ WAt k sp p 195 st) u :=
+  wwalkPc (ret := 0) hp hnw w52 (by decide) hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **The start's generation load** (51), from the worker's state on its view: a step within equality to 52. -/
+theorem load51_at (hp : Placed Closure0Closure1Closure12.code k)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hnw : NoWrap p poolBytes) {tb : BitVec 64}
+    {F : BitVec 64 → Prop} {Lg : G → Prop} {st : MachineState} {d : DataMem} (hw : WReg k sp p 51 st)
+    (hmG : Mapped d (p + BitVec.ofNat 64 0) 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg (view st d)
+      (fun st' ↦ WReg k sp p 52 st' ∧ st'.data.dmem = d) := by
+  have hpc : view st d = ⟨(view st d).data, Host.addrOf (k + 51)⟩ := by
+    show (⟨_, st.pc⟩ : MachineState) = _; rw [hw.1]; rfl
+  have hb : reg (view st d).data .r14 = p := hw.2.2
+  have h1 := word_load (g := .r12) hp (by decide) (by decide) ok51 rfl rfl
+    (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) hb hnw hmG
+  have h2 := word_nowr hp (by decide) (by decide) ok51R hb hnw hmG
+  have h3 := Kraken.Effects.AllAcc.mono (fun _ h ↦ h) (fun _ h ↦ h.2) (DrainWalk.allAcc_and h1 h2)
+  rw [← hpc] at h3
+  refine stepAt_eq (Wr := fun _ ↦ False) (wl := []) (fun _ h ↦ h.elim) (fun _ _ h ↦ h)
+    (fun hl ↦ nolib_of_oneStep hp hlib ok51 (hw.1 ▸ hl)) (Kraken.Effects.AllAcc.post ?_ h3)
+  rintro st' ⟨⟨h1, hm, -, -, hr⟩, -⟩
+  exact ⟨⟨h1, (hr .rsp (by decide)).trans hw.2.1, (hr .r14 (by decide)).trans hw.2.2⟩, hm⟩
+
+/-- **Where the worker stands after its start's end at 51**: at 51, on the way back to the loop, or back at 55 or
+195 with the loop's RSP and the pool in R14. -/
+inductive SPos (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp p : BitVec 64) (m : Nat) : Prop
+  | l51 (t : Thr MachineState) : (r.s m).thr i = some t → t.mode = .run → WReg k sp p 51 t.st → SPos k r i sp p m
+  | seg (t : Thr MachineState) (s : MachineState) (mid : MachineState → Prop) :
+      (r.s m).thr i = some t → t.mode = .run → Lift.At (RW sp) t (Vw r i m) s →
+      PStep lib Call Spawn k t.tb (WordByte p) sp (fun _ ↦ True) s mid →
+      (∀ s', mid s' → Eventually (PStep lib Call Spawn k t.tb (WordByte p) sp (fun _ ↦ True))
+        (fun st ↦ WAt k sp p 55 st ∨ WAt k sp p 195 st) s') → SPos k r i sp p m
+  | back (t : Thr MachineState) : (r.s m).thr i = some t → t.mode = .run →
+      (WReg k sp p 55 t.st ∨ WReg k sp p 195 t.st) → SPos k r i sp p m
+
+variable {r : Run (arch lib Call Spawn)} {i : Nat}
+  (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+  (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+  (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) (hap : Apart (wframe sp) 80 p poolBytes)
+  (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+  (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+include hp hlib hsys hsp hnw hnf hap hframe hmapF hmapG
+
+omit hp hlib hsys hsp hnw hnf hap hframe hmapF hmapG in
+theorem sready {m : Nat} {t : Thr MachineState} {u : MachineState} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+    (hat : Lift.At (RW sp) t (Vw r i m) u)
+    (he : Eventually (PStep lib Call Spawn k t.tb (WordByte p) sp (fun _ ↦ True))
+      (fun st ↦ WAt k sp p 55 st ∨ WAt k sp p 195 st) u) : SPos k r i sp p m := by
+  cases he with
+  | step _ mid hs hrest => exact .seg t u mid ht hr hat hs hrest
+  | done _ hq => exact .back t ht hr (hq.elim (fun h ↦ .inl (wreg_of_wat hat h)) fun h ↦ .inr (wreg_of_wat hat h))
+
+/-- **A step of the worker after its start's end**, not back yet: quiet on the pool's two words, and it stands
+somewhere after it. -/
+theorem spos_step {m : Nat} (hbk : ¬ Back k r i m) (h : SPos k r i sp p m) :
+    (Lift.IS r i m → Lift.QuietAt r i (WordByte p) m) ∧ SPos k r i sp p (m + 1) := by
+  have hF : ∀ q, WordByte p q → ¬ InRange (wframe sp) 80 q := fun q hq ↦ words_not_wframe hap hnw hnf hq
+  cases h with
+  | l51 t ht hr hw =>
+    by_cases hIS : Lift.IS r i m
+    · have hs := load51_at (Call := Call) (Spawn := Spawn) (Lg := fun _ ↦ True) (tb := t.tb) (F := WordByte p) (d := Vw r i m) hp hlib hnw hw (hmapG m)
+      obtain ⟨hq, l, m₁, hl, ⟨hw', hm⟩, hat, -⟩ := stepAt_runL (s := view t.st (Vw r i m))
+        (R := fun d₁ d₂ ↦ d₂ = d₁) hsys hsp ht hr ⟨rfl, rfl⟩ hs hIS trivial trivial
+      refine ⟨fun _ ↦ hq, sready hl hr ⟨hat.1, fun q _ ↦ (congrArg (fun d ↦ d.get? q) hat.2).symm⟩
+        (wsegL hlib hF (prun52 hp hnf ⟨hw'.1, hw'.2.1, hw'.2.2, ?_⟩))⟩
+      show Mapped m₁.dmem (wframe sp) 80
+      rw [← hat.2]; exact hmapF (m + 1)
+    · exact ⟨fun h ↦ absurd h hIS, .l51 t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw⟩
+  | seg t s mid ht hr hat hs hrest =>
+    by_cases hIS : Lift.IS r i m
+    · obtain ⟨hq, l, m₁, hl, hmid, hat', -⟩ := stepAt_runL hsys hsp ht hr hat hs.1 hIS trivial trivial
+      exact ⟨fun _ ↦ hq, sready hl hr hat' (hrest _ hmid)⟩
+    · exact ⟨fun h ↦ absurd h hIS, .seg t s mid ((Lift.not_step_keeps r hIS).2 t ht hr) hr
+        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (hframe m hIS)) hs hrest⟩
+  | back t ht _ hw =>
+    exact absurd ⟨t, ht, hw.elim (fun h ↦ .inl h.1) fun h ↦ .inr (.inr h.1)⟩ hbk
+
+omit hlib hsys hsp hnw hnf hap hframe hmapF hmapG in
+/-- **Back at the way back** after the start's end: only as `SPos.back`, with the loop's RSP and the pool. -/
+theorem spos_back {m : Nat} (h : SPos k r i sp p m) (hB : Back k r i m) :
+    ∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧ reg t.st.data .r14 = p := by
+  obtain ⟨t', ht', hbp⟩ := hB
+  have hbp : BackPc k t'.st.pc := hbp
+  cases h with
+  | l51 t ht hr hw =>
+    rw [ht] at ht'; cases ht'
+    rw [hw.1] at hbp
+    exact absurd hbp (not_back_of_size hp (size_of_instr hp (by decide +kernel)) (by decide))
+  | seg t s mid ht hr hat hs _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd ((at_regs hat).1 ▸ hbp) (not_back_nb hp hs.2)
+  | back t ht hr hw =>
+    rw [ht] at ht'; cases ht'
+    exact hw.elim (fun h ↦ ⟨t', ht, hr, h.2.1, h.2.2⟩) fun h ↦ ⟨t', ht, hr, h.2.1, h.2.2⟩
+
+/-- **Along the way back from the start's end at `n₁`** (at 51): up to every `m` with no way back in `[n₁, m]`, its
+steps keep the two words and it stands somewhere at `m + 1`. -/
+theorem spos_run {n₁ : Nat} (h0 : SPos k r i sp p n₁) : ∀ d, (∀ m', n₁ ≤ m' → m' < n₁ + d → ¬ Back k r i m') →
+    SPos k r i sp p (n₁ + d) ∧ ∀ m', n₁ ≤ m' → m' < n₁ + d → Lift.IS r i m' → Lift.QuietAt r i (WordByte p) m' := by
+  intro d
+  induction d with
+  | zero => exact fun _ ↦ ⟨h0, fun m' h1 h2 ↦ absurd h2 (by omega)⟩
+  | succ d ih =>
+    intro hno
+    obtain ⟨hp', hq⟩ := ih fun m' h1 h2 ↦ hno m' h1 (by omega)
+    obtain ⟨hq', hp''⟩ := spos_step hp hlib hsys hsp hnw hnf hap hframe hmapF hmapG (hno (n₁ + d) (by omega) (by omega)) hp'
+    refine ⟨hp'', fun m' h1 h2 ↦ ?_⟩
+    rcases Nat.lt_or_ge m' (n₁ + d) with h | h
+    · exact hq m' h1 h
+    · rw [show m' = n₁ + d by omega]; exact hq'
+
+end StartTail
+
 end
 
 end ProverAsm.Threads.Pool
