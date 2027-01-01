@@ -23,11 +23,12 @@ public section
 
 variable [Host]
 
-/-- **The trampoline's claims**, from its placement and its callees'. -/
+/-- **The trampoline's claims**, from its placement and its callees': they stop only where one of their `calloc`s failed. -/
 theorem fcClaims {kT kL kLin : Nat} (hpT : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code kT)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code kL) (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
-    {rt : Runtime} {S1 B : Nat} (hB : rt.budget ≤ B) : FcClaims rt S1 B := fun _ _ _ _ _ _ he hg hs ↦
-  Tramp.Fc.fc_claim hpT hpL hpLin he hB hg hs
+    {rt : Runtime} {S1 B : Nat} (hB : rt.budget ≤ B) :
+    FcClaims (ClaimNull (Tramp.Fc.fcCalls kT)) rt S1 B := fun _ _ _ _ _ he hg ↦
+  Tramp.Fc.fc_claim hpT hpL hpLin he hB hg fun _ h ↦ h
 
 /-- **`from_committed` meets its contract**, with `B` bytes of stack for a leaf callee, from the contracts of the C library and of the pool's
 `drain`. -/
@@ -39,11 +40,12 @@ theorem fromCommitted_spec_placed {k kT kL kB kBL kLin : Nat} (hp : Placed Prove
     (hS : B + 2484 ≤ S) (hd : DrainSpecMachine rt (B + 1500) cell off) : FromCommittedSpec rt S cell tb off := by
   have h744 : 744 ≤ B := Nat.le_trans (by decide) hBl
   have hB' : rt.budget ≤ B + 1400 := by omega
-  exact fromCommitted_spec (S' := B + 1400) (S1 := B + 1500) (S2 := B) (Sd := B + 1636) hp hl (by omega) (by omega) (by omega) (Nat.le_refl _) hBl (by omega)
+  have hStp := claimNull_ok (Tramp.Fc.fcCalls_exits (k := kT))
+  exact fromCommitted_spec hStp.1 (S' := B + 1400) (S1 := B + 1500) (S2 := B) (Sd := B + 1636) hp hl (by omega) (by omega) (by omega) (Nat.le_refl _) hBl (by omega)
     (L.malloc.up hB') (L.free.up hB') (L.tls.up hB') L.plt
     (BlockLanes.Into.blockLanes_spec_placed hpB hpBL hpLin (L.malloc.up hB) (L.calloc.up hB) (L.free.up hB) (L.mem.copy.up hB) (Nat.le_refl _) hBl h744)
     L (fcClaims hpT hpL hpLin hB)
-    (Pooled.dispatchSite hp hd (fcClaims hpT hpL hpLin hB) (Nat.le_refl _) hBl (by omega) (by omega))
+    (Pooled.dispatchSite hStp hp hd (fcClaims hpT hpL hpLin hB) (Nat.le_refl _) hBl (by omega) (by omega))
 
 #guard_axioms fromCommitted_spec_placed
 

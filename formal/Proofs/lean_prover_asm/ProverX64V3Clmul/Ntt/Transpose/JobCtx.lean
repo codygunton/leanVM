@@ -44,6 +44,9 @@ def slotSyms : List Label := ["memcpy", "memset", "posix_memalign", "free", "__c
 def Shared [Kraken.Labels] (t : TCapture) (a q : BitVec 64) : Prop :=
   t.ClaimR a q ∨ ∃ l ∈ slotSyms, InRange (gotAddr l) 8 q
 
+/-- The lines that a tile needs. -/
+def TCapture.need (t : TCapture) : Nat := (t.chunk + 7) / 8
+
 /-- **What the job of the captures `t` needs of its dispatch `D`.** -/
 structure Site [Kraken.Labels] (D : Disp) (t : TCapture) : Prop where
   ok : LocalJob.EntryOk D
@@ -63,7 +66,9 @@ structure Site [Kraken.Labels] (D : Disp) (t : TCapture) : Prop where
   cells : CellsGot D.T D.tbs D.off
   cxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
   room : D.rt.budget + 304 ≤ D.S
-  stop : ∀ st : MachineState, st.pc = Kraken.label! ProverAsm.Runtime.X64.Reserve.handleErrorSym → D.stop st
+  /-- The stop at `handle_error` of a tile that needs too many lines. For a tile of fewer there is no such stop. -/
+  stop : 2 ^ 55 ≤ t.need → ∀ st : MachineState,
+    st.pc = Kraken.label! ProverAsm.Runtime.X64.Reserve.handleErrorSym → D.stop st
 
 /-- The runtime's state with the claim's thread as the only one. -/
 def pinSt (σ : RtState) (tb : BitVec 64) : RtState := { σ with tls := fun i => if i = 0 then tb else 0 }

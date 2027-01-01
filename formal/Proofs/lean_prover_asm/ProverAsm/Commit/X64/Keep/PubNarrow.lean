@@ -80,7 +80,7 @@ theorem laterSets_congr [Host] {Ss : Nat} {m0 : MachineData} {msg : List K} {pin
     exact ⟨fun hq ↦ e1.mpr hq, fun hq ↦ e2.mpr hq⟩
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The field `seg` at boundary `2`** for these sets and the words `sinkL` (`sinkAt2_segXN`), for each
@@ -103,7 +103,7 @@ theorem sinkAt2_segSets {ka kq : Nat}
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
     Eventually (SegStepIn Host.exe { rt with pre := pr } (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m 2 s))
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st :=
@@ -130,7 +130,7 @@ theorem sinkAtX_segSets {ka kq b : Nat} (hb3 : 3 ≤ b)
     let s' := runSteps ((segs.getD b []).map (liftStep c)) s
     Eventually (SegStepIn Host.exe { rt with pre := pr } (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s))
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by

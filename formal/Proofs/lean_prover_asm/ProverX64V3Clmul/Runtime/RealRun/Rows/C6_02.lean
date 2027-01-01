@@ -11,15 +11,13 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure0
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure02
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure03
 public import Bridge.ProverX64V3Clmul.Code.Execute.RowSetAppend
-public import ProverX64V3Clmul.Execute.SegRun.Top.FinDrops
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.RunEntry
 
 /-!
-# C6.02: `segments::finish`'s entry, at the join
+# C6.02: `segments::finish`'s entry, from the segments' join
 
-`Deployment.Executor.RealFinishEntry`. One stop: directive 3625 of `segments::run` (the join, `AtRan`), the first arrival.
-
-**The premises on the context `c`, the walk's ghosts and the runtime's states** (`SegRunPre`, `AtFin`, `AtSite`, `FinG`'s fields) have no check written yet: each is a `not checked` premise with this reason, so the row is not complete.
-What is checked: the placements of the functions (on the record's host, and their bytes in memory at the stop), and the registers at the stop. The stacks of the model (`Sd`, `Sf`, the budget) are free: chosen by the row.
+`Deployment.Executor.RealFinishEntry`. Three stops of one call of `segments::run`: its entry (the state `c.m0`), directive 2028 (after a setup of the pool) and directive 2131 (`AtRan`: the segments have run). `RunEntry.lean` reads them. The stacks of the model are free: chosen by the row.
+What the walk's model state and the decoded plan decide is open: the model's run of the segments, the steps, the links. The run with one thread has no segments and does not reach the second stop.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -29,31 +27,23 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC6_02 : Row :=
-  { id := "C6.02", thm := "Deployment.Executor.RealFinishEntry", work := ["C6.02"], stops := [{ id := "s", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625 }]
+  let e : StopReq := { id := "segments_run@0", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 0 }
+  let w : StopReq := { id := RunE.setupId, sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2028, after := some e.id, sameThread := true }
+  let a : StopReq := { id := "segments_run@2131", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2131, after := some e.id, sameThread := true }
+  { id := "C6.02", thm := "Deployment.Executor.RealFinishEntry", work := ["C6.02"], stops := [e, w, a]
     premises := List.flatten [
-      [.notChecked "MergeLib.alloc" "a contract over all states"],
-      [.notChecked "MergeLib.free" "a contract over all states"],
-      [.notChecked "MergeLib.bcmp" "a contract over all states"],
-      [.notChecked "MergeLib.memcpy" "a contract over all states"],
-      [.notChecked "MergeLib.bcmpDf" "a contract over all states"],
-      [.notChecked "MergeLib.args" "a contract over all states"],
-      [.notChecked "MergeLib.grow" "a contract over all states"],
-      [.notChecked "MergeLib.link" "a contract over all states"],
-      [.notChecked "MergeLib.conflict" "a contract over all states"],
-      [.notChecked "MergeLib.spread" "a contract over all states"],
-      [.notChecked "MergeLib.outDrop" "a contract over all states"],
-      [.notChecked "MergeLib.errDrop" "a contract over all states"],
-      [.notChecked "MergeLib.rehash" "a contract over all states"],
-      [.notChecked "MergeLib.reserve" "a contract over all states"],
-      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" "s" ProverX64V3Clmul.Execute.SegmentsRun.code],
-      [.notChecked "EntryFacts.layout" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "EntryFacts.kit" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "EntryFacts.held" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "LinksBy" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "SegRunPre.rt" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.df" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.align" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.shared" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.planWF" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.ins" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.readsOk" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.readsGot" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.counts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.cnts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.empty" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.emptyLive" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.objs" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.live" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.disj" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.res" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.jt" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.wconsts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.roTable" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.constsTable" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.ro" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.objsMapped" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.countsLen" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.streamsLen" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.fpLt" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.pos" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.consts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.table" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.wOk" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.wGot" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.errConsts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.roReads" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.noPrint" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.marks" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.pool" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.poolReads" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.poolNeeds" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.stackLive" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.planHead" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.runRo" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.segRo" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.segPools" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.rowsAligned" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "SegRunPre.hole" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "AtSite.toPoolSite" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "AtSite.inTask" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "AtSite.clear" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "Fit.sr" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "Fit.sm" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "Fit.sa" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "Fit.sap" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "Fit.sw" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "Fit.sd" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "AtRan.ran" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "AtRan.rbx" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "AtRan.outs" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states", .notChecked "AtRan.counts" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "le" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"],
-      [.notChecked "exists" "no check written: a predicate on the context c, the walk's ghosts and the runtime's states"] ] }
+      ["MergeLib.alloc", "MergeLib.free", "MergeLib.bcmp", "MergeLib.memcpy", "MergeLib.bcmpDf", "MergeLib.args", "MergeLib.grow", "MergeLib.link", "MergeLib.conflict", "MergeLib.spread", "MergeLib.outDrop", "MergeLib.errDrop", "MergeLib.rehash", "MergeLib.reserve"].map fun k ↦ .notChecked k "a contract over all states",
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Execute.SegmentsRun.code,
+        RunE.layoutAll e.id a.id "EntryFacts.layout", RunE.openP "EntryFacts.kit" "the workers' kit's reads are read-only bytes: the kit is not decoded", RunE.heldP e.id a.id "EntryFacts.held",
+        RunE.openP "LinksBy" "a statement on the walk's model state: its links are within its steps"],
+      RunE.atSite e.id a.id false,
+      [RunE.runP e.id a.id "forall" "" fun h R s w t ↦ letI : Host := h; RunE.sitePool R s w t],
+      ["Fit.sr", "Fit.sm", "Fit.sa", "Fit.sap", "Fit.sw", "Fit.sd"].map fun k ↦ .notChecked k "free: z, the stacks of the model, chosen by the row",
+      [RunE.runP e.id a.id "AtRan.ran" "Sofar's clauses swap.live, handed, fresh, image, dispOff, wOk, tabReads, tabSrc; the model's pass and steps; the outputs' blocks; TABLE's values; what c.K reads" fun h R s w t ↦ letI : Host := h; RunE.baseParts R s w t false ++ RunE.slotsParts s t,
+        RunE.runP e.id a.id "AtRan.rbx" "that the number is segmentCount n c.threads" fun _ _ _ _ t ↦ [("RBX is the outputs' bytes", fun _ ↦ let n := (t.reg .rbx).toNat; decide (n % 584 = 0 ∧ 0 < n ∧ n / 584 ≤ 4096))],
+        RunE.openP "AtRan.outs" "the outputs against the model's segments", RunE.openP "AtRan.counts" "a statement on the walk's model state",
+        RunE.runP e.id a.id "le" "that the number is segmentCount n c.threads" fun _ _ _ _ t ↦ [("at least two segments, by RBX", fun _ ↦ decide (2 * 584 ≤ (t.reg .rbx).toNat))],
+        RunE.openP "exists" "the model's run of the segments and their merge"] ] }
 
 end
 

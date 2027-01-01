@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Threads.ReadFrame
 import Elf.X64.Sym.AccFrame
 import ProverX64V3Clmul.Runtime.Threads.Spans
+import ProverX64V3Clmul.Runtime.Threads.WalkLib
 
 /-!
 # A thread's confined run, inside the relation with store buffers (threads, step 1b)
@@ -256,21 +257,14 @@ theorem ag_resp {K Rd Wr : BitVec 64 → Prop} {d₁ d₂ e₁ e₂ : DataMem}
   · have hw : ¬ Wr q := fun h => hq' (.inr h)
     exact (h₁ q hw).trans ((hd q hq).trans (h₂ q hw).symm)
 
-/-- **Each step of a confined run is a step within `R`**, the C library's places holding none of the program's
-code: a step there is no step. -/
-theorem eventually_stepAt (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+/-- **Each step of a confined run off the library's places is a step within `R`.** -/
+theorem eventually_stepAt
     {Rd Wr F : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepAt lib Call Spawn tb F R Lg) Q s := by
-  induction h with
-  | done s hq => exact .done s hq
-  | step s mid hs _ ih =>
-    by_cases hl : lib s.pc
-    · unfold Sym.step1Acc Executable.step at hs
-      rw [hlib _ hl] at hs
-      exact ih s hs
-    · exact .step s mid (stepAt_of_acc hA hW hwl hF hl hs) ih
+    (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ ¬ lib s.pc) Q s) :
+    Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
+  Eventually.of_imp (fun _ _ hs ↦ stepAt_of_acc hA hW hwl hF hs.2 hs.1) h
 
 /-- **A step proved from every view that `R` reaches is a step within `R`**, its end being its own. -/
 theorem stepAt_any {tb : BitVec 64} {F : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop}
@@ -920,20 +914,15 @@ theorem stepA_of_acc {Rd Wr F W : BitVec 64 → Prop} {wl : List (BitVec 64)} {t
     (hl : ¬ lib s.pc) (h : Sym.step1Acc Rd Wr Host.exe s P) : StepA lib Call Spawn tb F W Rd R Lg s P :=
   ⟨stepAt_of_acc hA hW hwl hF hl h, atomAt_of_acc hA hl h⟩
 
-/-- **Each step of a confined run is a step within `R` that reads atomically** (`eventually_stepAt`). -/
-theorem eventually_stepA (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+/-- **Each step of a confined run off the library's places is a step within `R` that reads atomically**
+(`eventually_stepAt`). -/
+theorem eventually_stepA
     {Rd Wr F W : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepA lib Call Spawn tb F W Rd R Lg) Q s := by
-  induction h with
-  | done s hq => exact .done s hq
-  | step s mid hs _ ih =>
-    by_cases hl : lib s.pc
-    · unfold Sym.step1Acc Executable.step at hs
-      rw [hlib _ hl] at hs
-      exact ih s hs
-    · exact .step s mid (stepA_of_acc hA hW hwl hF hl hs) ih
+    (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ ¬ lib s.pc) Q s) :
+    Eventually (StepA lib Call Spawn tb F W Rd R Lg) Q s :=
+  Eventually.of_imp (fun _ _ hs ↦ stepA_of_acc hA hW hwl hF hs.2 hs.1) h
 
 /-- **A step proved from every view that `R` reaches, in one piece, reading only `Rd`, is a step within `R` that
 reads atomically** (`stepAt_any`). -/
