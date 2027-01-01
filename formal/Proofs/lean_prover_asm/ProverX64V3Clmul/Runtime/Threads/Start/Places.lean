@@ -46,6 +46,17 @@ def HeadPath (j : Nat) : Prop := j < 51 ∨ (240 ≤ j ∧ j ≤ 282)
 abbrev CodePc [Host] (pc : Int64) : Prop :=
   ∃ c ∈ startCodes, ∃ k j, Placed c k ∧ j < c.length ∧ pc = Host.addrOf (k + j)
 
+/-- **A directive of `thread_start` before its box is freed**, placed: up to 66 (the box's `free`) or from 83 to 97
+(the id's store and the path that registers `DTORS`). These are the directives of `BoxLive`'s second case. -/
+abbrev TsBox [Host] (pc : Int64) : Prop :=
+  ∃ k j, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧ j < ProverX64V3Clmul.Runtime.ThreadStart.code.length ∧
+    (j ≤ 66 ∨ (83 ≤ j ∧ j ≤ 97)) ∧ pc = Host.addrOf (k + j)
+
 end
+
+/-- A directive of `thread_start` before the box's `free` is a directive of the start's functions. -/
+public theorem TsBox.code [Host] {pc : Int64} (h : TsBox pc) : CodePc pc :=
+  let ⟨k, j, hp, hj, _, he⟩ := h
+  ⟨_, by simp [startCodes], k, j, hp, hj, he⟩
 
 end ProverAsm.Threads.Start
