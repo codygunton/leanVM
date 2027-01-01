@@ -45,7 +45,9 @@ overflows; and three clauses that the precondition does not have:
 - `inputsOff`: the inputs are off the pool's memory and the threads' words. The caller gives it: the inputs lie in its live blocks and in its own frame, and the pool, its statics and the threads'
   storage are in neither;
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
-- `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is. -/
+- `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is.
+
+Conditions not shown together: no example state is a whole honest run, and the example of the parts (`Witness/BusRows.lean`) has one thread. -/
 structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
