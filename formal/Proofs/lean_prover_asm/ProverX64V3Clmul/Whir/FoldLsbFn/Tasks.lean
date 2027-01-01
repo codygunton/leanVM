@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Whir.FoldLsbFn.Head
 public import ProverX64V3Clmul.Whir.FoldLsbFn.Site
 public import ProverX64V3Clmul.Whir.FnDisp.Alone
 public import ProverX64V3Clmul.Whir.FoldLsb.Run
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
 
 /-!
