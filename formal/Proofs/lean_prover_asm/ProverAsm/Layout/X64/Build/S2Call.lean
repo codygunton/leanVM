@@ -52,7 +52,7 @@ theorem allocP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     (hxo : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       ExtraOff S m0 (A.envAt k g st.data) σ)
     (hm : Match (A.envAt k g st.data) lf.S st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret))
-    (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hpre : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pre σ st1.data)
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hpre : ∀ σ, RtPre rt Sr σ st1.data → CallRule st1.data → Pre σ st1.data)
     {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) (hal8 : ∀ p, al st1.data p → Al8 (p, n))
     {p : Nat} (hp : B.rs.length ≤ p) (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)
     (hc : ∀ (d2 : MachineData) q, InLim (A.envAt k g st.data) A.dirty q →
@@ -88,7 +88,7 @@ theorem allocP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => Out q ∨ Unm m0 q)
       (P' := PA X' cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0)
-      hA hm hpc (hspec σ) (hpre σ hpre1 (hm.df.trans hB.1)) hBi hok fun st2 hq => ?_).mono fun _ h2 => ⟨_, atP_of h2⟩
+      hA hm hpc (hspec σ) (hpre σ hpre1 (call_rule_frag h hrsp1 (hm.df.trans hB.1))) hBi hok fun st2 hq => ?_).mono fun _ h2 => ⟨_, atP_of h2⟩
   obtain ⟨⟨σ', hpost, hres', hh⟩, hdf2⟩ := hq
   have hkl : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb => by
     rcases hres' with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
@@ -199,7 +199,7 @@ theorem freeP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLo
   have hPc : FreePre rt Sr σ y.2 st1.data ∧ CallRule st1.data :=
     ⟨⟨hpre1, .inr (hrdi ▸ ⟨hy1.1.1.1, hy1.1.1.2.2.1, hy1.1.1.2.2.2.1,
       fun i hi hs => (fresh_byte h hS8 hy1.1.1 (inR _ hi)).1 (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp1 hs)⟩)⟩,
-          .of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans hB.1)⟩
+          call_rule_frag h hrsp1 (hm.df.trans hB.1)⟩
   refine (At2.call (B := B) (σ := σl) (res := []) (resM := []) (p := p) (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => Out q ∨ Unm m0 q)
