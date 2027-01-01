@@ -75,6 +75,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmWhirRingX64",
   "ProverAsmWhirPcsOpenX64",
+  "ProverAsmWhirOpen",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
@@ -94,6 +95,7 @@ defaultTargets = [
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
   "ProverAsmWhirRecDrain",
+  "ProverAsmWhirRec",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
@@ -381,6 +383,12 @@ globs = ["ProverAsm.Whir.X64.FoldRows.+"]
 name = "ProverAsmWhirRecDrain"
 roots = []
 globs = ["ProverAsm.Whir.X64.RecDrain.+"]
+
+# The body of `recursive_prover_with_prepared_basis`, cut to cut (`ProverAsm/Whir/Rec*`): `Kit` has the steps that the stretches share.
+[[lean_lib]]
+name = "ProverAsmWhirRec"
+roots = []
+globs = ["ProverAsm.Whir.Rec.+"]
 
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
@@ -846,6 +854,12 @@ globs = ["ProverAsm.Whir.X64.Ring.+"]
 name = "ProverAsmWhirPcsOpenX64"
 roots = []
 globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
+
+# `open_batch_mixed_whir_stacked` outside the ring switch: its stretches, cut to cut (`Contract/Whir/OpenCut.lean`).
+[[lean_lib]]
+name = "ProverAsmWhirOpen"
+roots = []
+globs = ["ProverAsm.Whir.Open.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractBus"

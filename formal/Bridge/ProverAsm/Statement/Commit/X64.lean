@@ -1376,6 +1376,8 @@ by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as t
 `logN = 7`, `ρ = 57` and `row_words = 64` give `2^58 · 64 = 2^64`. The count wraps to `0`, no `malloc` runs, and
 `transform` is called on a 0-word window with no stop.
 
+The GOT slot of `__errno_location`, which a claim's `Once::call` loads, is data memory off the stack (`OnceErrnoSlot`, as in `OpenPre`).
+
 The fragment starts inside its function, with its frame set up, so RSP is `0` modulo `16` there and not `8` as at a function's entry (`CallRule`). This
 precondition also has `RtPre`. So `RtPre` must not ask for `CallRule`: no state would meet this precondition. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -1398,7 +1400,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
-    HoleUnmapped m.dmem
+    HoleUnmapped m.dmem ∧ OnceErrnoSlot S m
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

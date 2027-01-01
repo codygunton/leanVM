@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.BuildFrame
+public import ProverAsm.Contract.Prove.RegOk
 public import ProverAsm.Contract.Prove.LateImage
 public import ProverAsm.Contract.Prove.CommitSizes
 import ProverAsm.Heavy
@@ -34,39 +35,10 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-- What a dispatch reads and what the pool's threads use. -/
-abbrev Shared [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem)
-    (q : BitVec 64) : Prop :=
-  DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q
-
-/-- **A region that the commitment's facts may speak of.** -/
-structure RegOk [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (m : MachineData) (r : BitVec 64 × Nat) : Prop where
-  pos : 0 < r.2
-  noWrap : NoWrap r.1 r.2
-  got : GotApart r.1 r.2
-  some : ∀ q, InRange r.1 r.2 q → (m.dmem.get? q).isSome
-  own : ∀ q, InRange r.1 r.2 q → ¬ σ.own q
-  stack : ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q
-  shared : ∀ q, InRange r.1 r.2 q → ¬ Shared σ T pool wp cell sc m.dmem q
-  scratch : ∀ q, InRange r.1 r.2 q → ¬ InRegions (sc.regions T) q
-
 section
 variable {cold : Option Nat}
 variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {me m : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {r r' : BitVec 64 × Nat}
-
-theorem RegOk.offStack (h : RegOk S σ T pool wp cell sc m r) (hstk : StackOk m S) : OffStack m S r.1 r.2 := by
-  refine ⟨h.noWrap, Fragment.apart_of_disjoint h.pos (Nat.succ_pos _) h.noWrap ?_ h.stack⟩
-  have h0 := hstk.1
-  have h1 := hstk.2.1
-  unfold NoWrap
-  rw [Fragment.sub_toNat h0]
-  omega
-
-theorem RegOk.apart (h : RegOk S σ T pool wp cell sc m r) (h' : RegOk S σ T pool wp cell sc m r')
-    (hd : ∀ q, InRange r.1 r.2 q → ¬ InRange r'.1 r'.2 q) : Apart r.1 r.2 r'.1 r'.2 :=
-  Fragment.apart_of_disjoint h.pos h'.pos h.noWrap h'.noWrap hd
 
 /-! ## The image's bytes -/
 
@@ -551,12 +523,13 @@ theorem LateState.commitPre (H : LateState rt me S σ T pool wp cell sc msg cp m
     H.frame.isSome H.rt.1 H.eight (H.frm_in hr (inRange_offset hi))
   have hrm : ∀ r ∈ startLoc.results m, Mapped m.dmem r.1 r.2 := fun r hr i hi ↦
     (H.commit_ok h (List.mem_append_left _ (List.mem_cons_of_mem _ hr))).some _ (inRange_offset hi)
+  have herr := H.fixed h (got_fixed errno_mem) (show 0 < 8 by decide)
   have hcl := (H.file h).slot (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) claim_mem
   have hrc := ((H.file h).table _ rc_mem).1
   rw [← e] at hF hpan hfa hscr
   exact ⟨H.df, H.align, hF, H.rt, H.ready, ⟨H.live, z6⟩, H.tables h (fun t ht ↦ commitTables_mem ht) commitTables_pos,
     H.vtables h commitSlots commitVtables_sub, ⟨hcl, hw⟩, hrc, H.ks, z1, z2, z3, z4, z5, hreg, hrm, hfm, hfa, hscr,
-    hpan, H.safe h, H.hole⟩
+    hpan, H.safe h, H.hole, ⟨fun i hi ↦ herr.some _ (inRange_offset hi), herr.noWrap, fun i hi ↦ herr.stack _ (inRange_offset hi)⟩⟩
 
 /-- The `IN_TASK` byte is none that the image fixes. -/
 theorem it_fixed (h : CallImage proveImageAll σe tb off n unit R buf cap me) (ht : sc.tbs 0 = tb) {q : BitVec 64}
@@ -629,7 +602,8 @@ theorem LateState.oodStart (H : LateState rt me S σ T pool wp cell sc msg cp m)
         (H.image.stack q ⟨r, commitRo_fixed hr', hq⟩).2 (hfrI q hx)
     claim := fun q hq ↦ by
       have hk := H.fixed h (slot_fixed claim_mem) (show 0 < 8 by decide)
-      exact ⟨hk.own q hq, hk.stack q hq, (H.image.stack q ⟨_, slot_fixed claim_mem, hq⟩).2⟩ }
+      exact ⟨hk.own q hq, hk.stack q hq, (H.image.stack q ⟨_, slot_fixed claim_mem, hq⟩).2⟩
+    errno := fun q hq ↦ (H.fixed h (got_fixed errno_mem) (show 0 < 8 by decide)).own q hq }
 
 end
 

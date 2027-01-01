@@ -339,6 +339,7 @@ def openP (key : String) : Premise :=
   | "OpenPre.le" => g fun s ↦ decide (1 ≤ oLanes s)
   | "OpenPre.le#2" => g fun s ↦ decide (oLanes s ≤ 64)
   | "OpenPre.WhirConfigAt" => g fun s ↦ configAtR s (s.reg .r8)
+  | "OpenPre.le#4" => g fun s ↦ decide (openCount s + 1 ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
   | "OpenPre.stackArg" => chosen key "a.rest.length := stackArg 1 (a.rest: the claims at r9)"
   | "OpenPre.stackArg#2" => chosen key "a.ring := stackArg 2"
   | "OpenPre.StackClaimsAt" => atStop "entry" key (fun s ↦ stackClaimsAtR s (s.reg .r9) (openCount s)) (fun s ↦ claimsText s (s.reg .r9) (openCount s))
@@ -1417,6 +1418,7 @@ def w3C1012 : Row := Row.gid {
     openP "OpenPre.OnceErrnoSlot",
     openP "OpenPre.ScratchDtpoff",
     openP "OpenPre.CxaThreadAtexitLinked",
+    openP "OpenPre.le#4",
     openDataPart] }
 
 end

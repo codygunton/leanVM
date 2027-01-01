@@ -412,6 +412,15 @@ def productsRo : Areas := fun h _ ↦ letI : Host := h
   tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
     tableRegions productsRodata
 
+/-- What only the jobs of `prove_products_with` read: the `tls_index` of `WORKER_ID` and the vtables (`ProductsPre`'s `jobs`). -/
+def productsJobs : Areas := fun h _ ↦ letI : Host := h
+  tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
+
+/-- What the call writes, which the jobs' read-only data is apart from: its regions and the thread's `IN_TASK`. -/
+def productsWritten : Areas := fun h s ↦ letI : Host := h
+  let a := productsGhost s
+  ([(s.reg .rdi, productsBytes), (s.reg .rsi, 3 * leavesBytes)] ++ a.ps.regions (s.reg .rdx) ++ a.taken) ++ [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+
 /-- **The check of `ProductsPre`'s `SharedApart`** at the stop, `S = 2048` (as `RtPre`'s check), the ghost
 `productsGhost s`: its regions and `ro` as `ProductsPre` states them. -/
 theorem productsShared_of [h : Host] {R : Rec} {s : Stop} (hf : fits s.dataRegions = true)
@@ -487,7 +496,11 @@ def w3C805 : Row := Row.gid {
     sharedPremise "pre.ProductsPre.SharedApart" "entry" 2048 productsAreas productsRo,
     .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
     .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
-    .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0"] }
+    .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0",
+    atHost "entry" "pre.ProductsPre.TlsIndexAt" (fun h s ↦ letI : Host := h; tlsIndexAtB s (addrOf workerIdTlsIndexLabel)) fun _ _ ↦ "WORKER_ID's tls_index",
+    rodataPremise "pre.ProductsPre.RodataSafe#2" "entry" productsJobs,
+    regionsRoPremise "pre.ProductsPre.RegionsRo" "entry" 2048 productsWritten productsJobs,
+    scratchPremise "pre.ProductsPre.ScratchPre#2" "entry" productsJobs] }
 
 /-!
 # C8.08
