@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Inv
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Walks
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `segments::run`'s dispatch's preparation (x86-64): `__rust_alloc` and `memcpy` from part (b)
@@ -140,8 +142,8 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
     subst hq
     exact hx
   have hpre : RtPre c.rt (c.S + WalkMem.walkFrame) σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
-      PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
-    ⟨hM1.sofar.rtPre_callee hrsp1, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, hM1.df⟩
+      PowTwo (reg st1.data .rsi).toNat ∧ CallRule st1.data :=
+    ⟨hM1.sofar.rtPre_callee hrsp1, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, (by call_rule hM1.df)⟩
   refine (pc_call hL hAe hBe hM.ghosts.base hM.ghosts.got hA hM.sofar (hM.env hL hr) hm hrsp hw
     hlim.1 hpc (spec_orAlloc (hRA σ')) hpre hσ45 hr45 hok hcv
     (G := fun _ ↦ False) (Gx := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
