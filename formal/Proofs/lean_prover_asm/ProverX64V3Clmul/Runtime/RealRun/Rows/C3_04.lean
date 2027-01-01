@@ -43,7 +43,8 @@ def rowC3_04 : Row :=
       placedPremise "Placed" (ProverX64V3Clmul.Transcript.ProverStateAddScalar.code),
       .notChecked "DuplexSpec" "a contract over all states",
       .notChecked "ReserveSpec" "a contract over all states",
-      .notChecked "pre.AddScalarPre.PsCallPre" "open: PsCallPre rt (addScalarStack S) σ (reg m rdi) sponge proof openings h ",
+      psCallPreK s_f "pre.AddScalarPre.PsCallPre" (addScalarStack libStackW2) (·.reg .rdi)
+        (fun h s ↦ letI : Host := h; [(TranscriptTier.rcAddr, TranscriptTier.rcSize), (s.reg .rsi, scalarSize)]),
       rcAtK s_f "pre.AddScalarPre.RcAt",
       noGroundK s_f "pre.AddScalarPre.ground" (·.reg .rdi),
       scalarK s_f "pre.AddScalarPre.BytesAt" (·.reg .rsi),
