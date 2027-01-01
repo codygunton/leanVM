@@ -604,7 +604,7 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
 /-- **From the tables' fills' end (2126) to the bytecode counters' start (2382)**, for a memory of `2^κ` cells and every
 thread count, or to a stop in `Stp`.
 -/
-theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+theorem d4_run {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
