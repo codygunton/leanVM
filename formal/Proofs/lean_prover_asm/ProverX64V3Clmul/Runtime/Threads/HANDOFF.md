@@ -430,6 +430,20 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   `prover-fv/worker/a/ingest-drop` 414031583d (after merging: `builds/fix-place-index`, `inventory.py`). It IS
   reached (`hkVec0` goes from 35 to the call at 72 with RSI, the length, `0`), so it needs its walk from a length `0`
   (its loop not entered).
+- **Part 3's lemmas** (`Start/LibCall.lean`, worker `ThreadStart6`, on ThreadPool9's `StepAt` of c17fc09ac1: a
+  library call's ends keep `F` outside the library's bytes): `stepAt_lib`, a call whose contract cut to its label is
+  one `LibCallAt` with pieces that may name the library's state (`LibPre` its premises on the view, `LibRet` a
+  return), is a `StepAt` when `R` is reflexive and ignores the library's bytes and the contract's `Post` keeps the
+  library's bytes. Its instances by entry: `stepAt_start` (any of `startLabels`, with the disjunct lemmas
+  `startIn_atexit`, `startIn_self`, `startIn_setname`, `startIn_setspecific`, `startIn_keyDelete`,
+  `startIn_keyCreate`; `startKeep` gives `hown` as `.2`), `stepAt_errno`, `stepAt_free` (`AllocCalls`), and
+  `stepAt_tls` (`TlsCalls`, not a `LibCallAt`: its return built by `Site.retWith`); `memcpy` is `Site.stepAt_mem`.
+  The sites map to them: ts 14, hooks 13, loop head 11 → `stepAt_tls`; ts 29, 93 and `lazy_init`'s
+  `pthread_setspecific` → `startIn_setspecific`; ts 49 → `stepAt_mem`; ts 53 → `startIn_self`; ts 56 →
+  `startIn_setname`; ts 66 → `stepAt_free`; `lazy_init`'s `pthread_key_create`/`pthread_key_delete` →
+  `startIn_keyCreate`/`startIn_keyDelete`; `register`'s tail call → `startIn_atexit`. What each site supplies
+  (`hpre`: stack, alignment, a live key through `Lg`; `hP`: the walk's state after the return) comes from the walks
+  and is stated where `start_safe` composes them.
 - **The callees' walks** (`Start/Callees.lean`, worker `ThreadStart6`): `register` is `Runtime/Register.lean`'s
   `head`/`tail` (a tail call of `__cxa_thread_atexit_impl`, the slot not `0`: one `StartCalls` call); `SpawnHooks::drop`
   from a `0` word is `ProverAsm.Runtime.Spawn.HooksDrop.wEntry`; `OnceLock<Thread>::initialize` is walked there
