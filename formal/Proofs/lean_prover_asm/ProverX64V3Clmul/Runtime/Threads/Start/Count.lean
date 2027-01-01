@@ -99,15 +99,17 @@ private theorem load8 {m : MachineData} {tp : BitVec 64} {x : Nat} (hx : WordAt 
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hx.2] at h
   exact h
 
-/-- **The count after the `lock incq` from `x`** (9): `x + 1`, and below `2 ^ 63 - 1` no overflow (SF = OF) and not
-zero (ZF clear), so `inc_run` goes on to `CURRENT`'s address (14). -/
+/-- **The count after a `lock incq` from `x`** (`thread_start` 9, the loop head's 27; `f` the step's flags): `x + 1`,
+and below `2 ^ 63 - 1` no overflow (SF = OF) and not zero (ZF clear), so `inc_run` goes on to `CURRENT`'s address
+(14) and `sInc_run` to the `Once` word, not to the overflow's `ud2`. -/
 theorem cnt_inc {m : MachineData} {tp : BitVec 64} {x : Nat} (hx : WordAt m.dmem tp 8 x) (hlt : x + 1 < 2 ^ 63)
-    {st : StatusFlags} (hfl : FlagsOk (envF tp 8 m 0) (ThreadStart.tNext 9 ThreadStart.tCnt).flags st) :
+    {f : SFlags} (hz : f.zf = some (.cmp .eq .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1)) (.lit 0)))
+    (hs : f.sf = some (.msb .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1))))
+    (ho : f.of = some (.cmp .incV .W64 (.load 0 0 8) (.load 0 0 8)))
+    {st : StatusFlags} (hfl : FlagsOk (envF tp 8 m 0) f st) :
     ((Sym.bin .add .W64 (.load 0 0 8) (.lit 1)).eval (envF tp 8 m 0)).toNat = x + 1 ∧ st.sf = st.of ∧
       st.zf = false := by
-  rw [hfl.2.2.1 (.msb .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1))) rfl,
-    hfl.2.2.2 (.cmp .incV .W64 (.load 0 0 8) (.load 0 0 8)) rfl,
-    hfl.2.1 (.cmp .eq .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1)) (.lit 0)) rfl]
+  rw [hfl.2.2.1 _ hs, hfl.2.2.2 _ ho, hfl.2.1 _ hz]
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, load8 hx, low, ext, Width.bits, BitVec.setWidth_eq]
   have hx64 : (BitVec.ofNat 64 x).toNat = x := by rw [BitVec.toNat_ofNat]; omega
   generalize BitVec.ofNat 64 x = b at hx64 ⊢
@@ -124,12 +126,13 @@ theorem cnt_inc {m : MachineData} {tp : BitVec 64} {x : Nat} (hx : WordAt m.dmem
     have := congrArg BitVec.toNat h
     simp [h1] at this
 
-/-- **The count after the `lock decq` from `x`** (60): `x - 1`, and from `2` or more not zero (ZF clear), so
-`drop_run` goes on to `free` of the box (66), not to `drop_slow`. -/
+/-- **The count after a `lock decq` from `x`** (`thread_start` 60, the loop head's 39; `f` the step's flags): `x - 1`,
+and from `2` or more not zero (ZF clear), so `drop_run` goes on to `free` of the box (66), not to `drop_slow`. -/
 theorem cnt_dec {m : MachineData} {tp : BitVec 64} {x : Nat} (hx : WordAt m.dmem tp 8 x) (h2 : 2 ≤ x)
-    {st : StatusFlags} (hfl : FlagsOk (envF tp 8 m 0) (ThreadStart.tNext 60 ThreadStart.tCnt).flags st) :
+    {f : SFlags} (hz : f.zf = some (.cmp .eq .W64 (.bin .sub .W64 (.load 0 0 8) (.lit 1)) (.lit 0)))
+    {st : StatusFlags} (hfl : FlagsOk (envF tp 8 m 0) f st) :
     ((Sym.bin .sub .W64 (.load 0 0 8) (.lit 1)).eval (envF tp 8 m 0)).toNat = x - 1 ∧ st.zf = false := by
-  rw [hfl.2.1 (.cmp .eq .W64 (.bin .sub .W64 (.load 0 0 8) (.lit 1)) (.lit 0)) rfl]
+  rw [hfl.2.1 _ hz]
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, load8 hx, low, ext, Width.bits, BitVec.setWidth_eq]
   have hxl : x < 2 ^ 64 := hx.2 ▸ wordOf_lt8 m.dmem tp
   have hx64 : (BitVec.ofNat 64 x).toNat = x := by rw [BitVec.toNat_ofNat]; omega
@@ -225,47 +228,87 @@ theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host
   have h2 := h1.symm.trans (hlib _ hl)
   simp at h2
 
+/-- The state after the instruction of `code` at `j` from `S`, as `stepD` gives it (what `oneStep` checks). -/
+def nextOf (code : List Directive) (j : Nat) (S : SState) : SState :=
+  match code[j]? with
+  | some d => match stepD d S with
+    | some (S', _) => S'
+    | none => S
+  | none => S
+
+/-- At a read-modify-write of the 8 bytes at `rb` plus `po`: those bytes alone. -/
+def rmwAt (rb : Reg64) (po : Int) : SState := init [8] [(rb, .ptr 0 po)]
+
+/-- **A read-modify-write of one word, checked by `oneStep`** (`code` at `j`, its state after `S'`): the word at `a`,
+which `rb` holds less `po`, is written `v`, its value on the memory before; so it reads in one step from any memory
+`m` where the word is mapped, writes only the word, keeps the registers and the direction flag, and its flags are
+`S'`'s on `m`. -/
+structure RmwStep (code : List Directive) (j : Nat) (rb : Reg64) (po : Int) (v : Sym) : Prop where
+  one : DrainWalk.oneStep code j (rmwAt rb po) (nextOf code j (rmwAt rb po)) = true
+  mem : (nextOf code j (rmwAt rb po)).mem = [⟨0, 0, 8, v⟩]
+  base : (nextOf code j (rmwAt rb po)).reg rb = some (.ptr 0 po)
+  rest : ∀ r, r ≠ rb → (nextOf code j (rmwAt rb po)).reg r = some (.reg r)
+
+/-- **A read-modify-write of one word as ONE step from any memory** `m` where the word at `a` (`rb` less `po`) is
+mapped: the word is `v`'s value, no other byte changed, the registers and the direction flag kept, the flags as
+the step's state gives them. -/
+theorem rmw_step [Host] {code : List Directive} {k j : Nat} {rb : Reg64} {po : Int} {v : Sym} (hp : Placed code k)
+    (hs : RmwStep code j rb po v) {m : MachineData} {a : BitVec 64} (hb : reg m rb = a + BitVec.ofInt 64 po)
+    (hf : Mapped m.dmem a 8) (hnw : NoWrap a 8) :
+    step1Acc (fun _ ↦ True) (InRange a 8) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun st ↦
+      st.pc = Host.addrOf (k + j + 1) ∧ WordAt st.data.dmem a 8 (v.eval (envF a 8 m 0)).toNat ∧
+      SameOutside m.dmem st.data.dmem (InRange a 8) ∧ (∀ r, reg st.data r = reg m r) ∧ st.data.df = m.df ∧
+      FlagsOk (envF a 8 m 0) (nextOf code j (rmwAt rb po)).flags st.data.status := by
+  have hn : (8 : Nat) ≤ 2 ^ 64 := by decide
+  have hm : Match (envF a 8 m 0) (rmwAt rb po) m := match_ofMachine ⟨rfl, trivial⟩ ⟨hb, trivial⟩ trivial trivial trivial
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial)
+    (Env.wr_sub (env := envF a 8 m 0) (Wr := InRange a 8) fun r b n h _ ↦ envF_in hn r b n h)
+    (Kraken.Effects.AllAcc.post (fun st ⟨hs', hpc⟩ ↦ ?_)
+      (DrainWalk.oneStep_sound hp hs.one (envF_wf hf hnw 0).toWFRo hm))
+  refine ⟨hpc, word_of_wrv hs.mem hs', fun q hq ↦ ?_, fun r ↦ ?_, hs'.df, hs'.flags⟩
+  · exact hs'.outside q fun r b n hb ↦ by
+      match r, hb with
+      | 0, hb => cases hb; exact outside_one hq
+      | _ + 1, hb => simp at hb
+  · by_cases hr : r = rb
+    · subst hr; exact (hs'.regs _ _ hs.base).trans hb.symm
+    · exact hs'.regs r (.reg r) (hs.rest r hr)
+
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
-/-- **The count's `lock incq`/`lock decq` in the run** (`thread_start` 9, 60; R15 the handle `tp`): thread `i`'s step
-finds its buffer empty and leaves it so, so its view is memory before and after; the count goes to `v`'s value on
-memory (the word `x` to `x ± 1`: `cnt_inc`, `cnt_dec`), no other byte of memory changes, the thread's registers stay,
-its flags are the step's, and it stands at the next directive. -/
-theorem cnt_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {k j : Nat} {v : Sym}
-    (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
-    (hj : (j = 9 ∧ v = .bin .add .W64 (.load 0 0 8) (.lit 1)) ∨ (j = 60 ∧ v = .bin .sub .W64 (.load 0 0 8) (.lit 1)))
-    {tp : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
+/-- **A `lock`-prefixed read-modify-write of one word in the run** (`RmwStep`; the word at `a`, `rb` less `po`):
+thread `i`'s step finds its buffer empty and leaves it so, so its view is memory before and after; the word goes to
+`v`'s value on memory, no other byte of memory changes, the thread's registers stay, its flags are the step's, and
+it stands at the next directive. -/
+theorem rmw_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {code : List Directive} {k j : Nat} {rb : Reg64}
+    {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
+    (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : RmwStep code j rb po v)
+    {a : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
     (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t) (hr : t.mode = .run)
-    (hpc : t.st.pc = Host.addrOf (k + j)) (h15 : reg t.st.data .r15 = tp)
-    (hmap : Mapped (S.view (arch lib Call Spawn) i) tp 8) (hnw : NoWrap tp 8) :
+    (hpc : t.st.pc = Host.addrOf (k + j)) (hb : reg t.st.data rb = a + BitVec.ofInt 64 po)
+    (hmap : Mapped (S.view (arch lib Call Spawn) i) a 8) (hnw : NoWrap a 8) :
     S.buf i = [] ∧ S'.buf i = [] ∧ ∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + j + 1) ∧
       (∀ r, reg l.data r = reg t.st.data r) ∧
-      Sym.FlagsOk (envF tp 8 { t.st.data with dmem := S.mem } 0) (ThreadStart.tNext j ThreadStart.tCnt).flags
+      Sym.FlagsOk (envF a 8 { t.st.data with dmem := S.mem } 0) (nextOf code j (rmwAt rb po)).flags
         l.data.status ∧
-      WordAt S'.mem tp 8 (v.eval (envF tp 8 { t.st.data with dmem := S.mem } 0)).toNat ∧
-      SameOutside S.mem S'.mem (InRange tp 8) := by
-  have hcode : ∃ as ow op e, ProverX64V3Clmul.Runtime.ThreadStart.code[j]? =
-      some (.instr (.regular as ow (.lock op e))) := by
-    rcases hj with ⟨rfl, -⟩ | ⟨rfl, -⟩
-    · exact ⟨_, _, _, _, ThreadStart.code9⟩
-    · exact ⟨_, _, _, _, ThreadStart.code60⟩
-  obtain ⟨as, ow, op, e, hc⟩ := hcode
+      WordAt S'.mem a 8 (v.eval (envF a 8 { t.st.data with dmem := S.mem } 0)).toNat ∧
+      SameOutside S.mem S'.mem (InRange a 8) := by
   have hl : ¬ lib t.st.pc := hpc ▸ not_lib_at hlib hp hc
   obtain ⟨hb0, hb1⟩ := DrainWalk.step_drains hsys hsp h ht hr hl (flush_lock_at hp hc hpc)
   have hv0 : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb0]
   have hv1 : S'.view (arch lib Call Spawn) i = S'.mem := by simp [Sys.view, Arch.view, hb1]
   rw [hv0] at hmap
-  let E := envF tp 8 { t.st.data with dmem := S.mem } 0
+  let E := envF a 8 { t.st.data with dmem := S.mem } 0
   let P : MachineState → Prop := fun st ↦ st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg t.st.data r) ∧
-    Sym.FlagsOk E (ThreadStart.tNext j ThreadStart.tCnt).flags st.data.status ∧
-    WordAt st.data.dmem tp 8 (v.eval E).toNat ∧ SameOutside S.mem st.data.dmem (InRange tp 8)
+    Sym.FlagsOk E (nextOf code j (rmwAt rb po)).flags st.data.status ∧
+    WordAt st.data.dmem a 8 (v.eval E).toNat ∧ SameOutside S.mem st.data.dmem (InRange a 8)
   have hs : Lift.StepAt lib Call Spawn t.tb (fun _ ↦ False) (· = ·) (fun _ ↦ True) (X64.view t.st S.mem) P := by
     refine Lift.stepAt_any hl fun d hd ↦ ?_
     subst hd
-    have hacc := ThreadStart.cnt_step hp hj (m := { t.st.data with dmem := S.mem }) h15 hmap hnw
+    have hacc := rmw_step hp hrs (m := { t.st.data with dmem := S.mem }) hb hmap hnw
     rw [← hpc] at hacc
     exact stepS.mono (fun st _ _ ⟨⟨h1, h2, h3, h4, _, h6⟩, _⟩ ↦ ⟨⟨⟨h1, h4, h6, h2, h3⟩, rfl, fun _ h ↦ h.elim,
       fun _ _ _ _ h ↦ h⟩, changed_of _ fun a _ hne ↦
@@ -283,6 +326,37 @@ theorem cnt_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st'
     simp only at this
     rw [this]
     exact hfl₁
+
+end
+
+/-! ## The instances: `thread_start` 9, 60 and the loop head's 27, 39 -/
+
+section
+open ProverX64V3Clmul.Pool
+
+theorem code27 : Closure0Closure1Closure12.code[27]? = some ⸨dir| lock incq -16(%rax) ⸩ := by decide +kernel
+theorem code39 : Closure0Closure1Closure12.code[39]? = some ⸨dir| lock decq (%rdi) ⸩ := by decide +kernel
+
+/-- The `lock incq` of the handle's count: its value one more, its flags those `cnt_inc` reads. -/
+abbrev IncStep (code : List Directive) (j : Nat) (rb : Reg64) (po : Int) : Prop :=
+  RmwStep code j rb po (.bin .add .W64 (.load 0 0 8) (.lit 1)) ∧
+    (nextOf code j (rmwAt rb po)).flags.zf = some (.cmp .eq .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1)) (.lit 0)) ∧
+    (nextOf code j (rmwAt rb po)).flags.sf = some (.msb .W64 (.bin .add .W64 (.load 0 0 8) (.lit 1))) ∧
+    (nextOf code j (rmwAt rb po)).flags.of = some (.cmp .incV .W64 (.load 0 0 8) (.load 0 0 8))
+
+/-- The `lock decq` of the handle's count: its value one less, its ZF the one `cnt_dec` reads. -/
+abbrev DecStep (code : List Directive) (j : Nat) (rb : Reg64) (po : Int) : Prop :=
+  RmwStep code j rb po (.bin .sub .W64 (.load 0 0 8) (.lit 1)) ∧
+    (nextOf code j (rmwAt rb po)).flags.zf = some (.cmp .eq .W64 (.bin .sub .W64 (.load 0 0 8) (.lit 1)) (.lit 0))
+
+theorem incStep9 : IncStep ThreadStart.code 9 .r15 0 :=
+  ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl, rfl, rfl⟩
+theorem decStep60 : DecStep ThreadStart.code 60 .r15 0 :=
+  ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl⟩
+theorem incStep27 : IncStep Closure0Closure1Closure12.code 27 .rax 16 :=
+  ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl, rfl, rfl⟩
+theorem decStep39 : DecStep Closure0Closure1Closure12.code 39 .rdi 0 :=
+  ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl⟩
 
 end
 
