@@ -28,7 +28,8 @@ of its first page. The byte at `a` of a region is `mem[4096 * j + a % 4096]` wit
 
 ## A request for stops
 
-One JSON object a line, `{"id", "sym", "directive" or "off" (bytes: an int, or hexadecimal text), "nth", "after", "same_thread", "ret"}`; all but `id` can be left out (`nth` is 1, `same_thread` and `ret` are `false`).
+One JSON object a line, `{"id", "sym", "directive" or "off" (bytes: an int, or hexadecimal text), "nth", "after", "same_thread", "ret", "alone"}`; all but `id` can be left out (`nth` is 1, `same_thread`, `ret` and `alone` are `false`).
+`alone`: from the stop `after` to this one the other threads stand still, as a scheduler may let them. The code between the two must not wait for another thread or for a lock: the run would not go on.
 
 ## `image.json`: the linked program, the same for each record of one binary
 

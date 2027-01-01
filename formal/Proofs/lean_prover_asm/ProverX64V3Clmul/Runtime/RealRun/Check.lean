@@ -39,7 +39,8 @@ inductive Verdict where
   deriving Inhabited, BEq
 
 /-- **A stop that a row needs**: before the directive (or at the offset) of `sym`, at the `nth` arrival after the stop
-`after`, of all threads or of that stop's thread; or (`ret`) the return of the call entered at `after`. -/
+`after`, of all threads or of that stop's thread; or (`ret`) the return of the call entered at `after`. `alone`: the other
+threads stand still from `after` to this stop, for a check that no other byte changed between them. -/
 structure StopReq where
   id : String
   sym : Option String := none
@@ -49,6 +50,7 @@ structure StopReq where
   after : Option String := none
   sameThread : Bool := false
   ret : Bool := false
+  alone : Bool := false
   deriving Inhabited
 
 /-- What a check sees: the record, its host, its stops by id. -/
@@ -130,7 +132,7 @@ def StopReq.json (q : StopReq) : String :=
     | none, some o => s!",\"off\":{o}"
     | none, none => ""
   s!"\{\"id\":{str q.id},\"sym\":{opt q.sym}{place},\"nth\":{q.nth},\"after\":{opt q.after}," ++
-    s!"\"same_thread\":{q.sameThread},\"ret\":{q.ret}}"
+    s!"\"same_thread\":{q.sameThread},\"ret\":{q.ret}" ++ (if q.alone then ",\"alone\":true}" else "}")
 
 /-! ## The checks of the kinds of premise -/
 
