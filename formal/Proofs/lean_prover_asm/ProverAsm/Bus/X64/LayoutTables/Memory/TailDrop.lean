@@ -30,7 +30,7 @@ def SliceIn (F : Nat) (m0 : MachineData) (Bl : List (BitVec 64 × Nat)) (p : Bit
 
 /-- **`drop_glue::<[Form]>`'s precondition** at a callee entered at the frame's base: the slice on the frame or in a
 block `Bl` that the function allocated, the trees' blocks others that it allocated. -/
-theorem drop_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (hrsp : rspOf d1 = frB F m0)
+theorem drop_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) (hrsp : rspOf d1 = frB F m0)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
     {fs : List FormRs} {ns : List (Option Node)} {p : BitVec 64} {Bl : List (BitVec 64 × Nat)}
     (hN : ∀ x ∈ ns.flatMap formBlocks ++ Bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2)
@@ -45,7 +45,7 @@ theorem drop_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (hrsp : rspOf d1 
   have hNpg := (List.pairwise_append.mp hNp).1
   unfold DropFormsPre
   rw [hrdi]
-  refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt, hdf, hrsi, hf.1, hf.2, fun x hx =>
+  refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt, .of_sub h16.1 hrsp h16.2 hdf, hrsi, hf.1, hf.2, fun x hx =>
     ⟨(hNg x hx).1, (hNg x hx).2.1.1, (hNg x hx).2.1.2.1⟩, ?_⟩
   rcases hp with ⟨o, h8, ho, rfl⟩ | ⟨x, hx, rfl, hle⟩
   · obtain ⟨-, hno, -, hD⟩ := callee_env hC hSr hrsp hrt hk0 (ws := [(o, 24 * fs.length)])
@@ -89,7 +89,7 @@ variable {Bl Bl' : List (BitVec 64 × Nat)} {X X' : MachineData → Prop}
 
 /-- **`drop_glue::<[Form]>(p, n)`**, from a cut `A` of the tail to `B`: the forms `fs`, their trees `ns`, whose blocks
 are the method's; it then owns `Bl'`. -/
-theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {q : Nat} (hBp : B.rs.length ≤ q)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtTail k F S σ0 m0 R A (TailP rt σ0 m0 R Bl X) g st) {Sy : SState} {st1 : MachineState}
@@ -107,13 +107,13 @@ theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F
   tail_call hO hC hSr hAc hBc hBp hA hm hpc hok hcv hrsp hBl (X1 := fun d => FormSliceAt d.dmem p fs ns ∧ Xr d) hX1
     (fun σ hl hpw hrt _ hk0 hrsp1 hdf hX m hm' => by
       subst hm'
-      exact hdrop σ fs ns _ (drop_pre (hO.ctx0 hC) hSr hrsp1 hk0 hrt hdf (Bl := Bl')
+      exact hdrop σ fs ns _ (drop_pre (hO.ctx0 hC) hSr h16 hrsp1 hk0 hrt hdf (Bl := Bl')
         (fun x hx => hl x (hBl.mem_iff.mpr hx)) ((hBl.pairwise_iff fun {_ _} h => Tables.apart_symm h).mp hpw) hX.1 hn
         hp hrdi hrsi))
     fun d2 hX => hX' d2 hX.2
 
 /-- **`free(p)`**, from a cut `A` of the tail to `B`: `p` the block `x` that the method owns; it then owns `Bl'`. -/
-theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {q : Nat} (hBp : B.rs.length ≤ q)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtTail k F S σ0 m0 R A (TailP rt σ0 m0 R Bl X) g st) {Sy : SState} {st1 : MachineState}
@@ -133,7 +133,7 @@ theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S []
   obtain ⟨hlx, hnb⟩ := hl x (hBl.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _)))
   have hr : (reg st1.data .rdi, x.2) = x := by rw [hrdi]
   refine Eventually.mono (hfree σ x.2 _ ⟨freePre_live hR (by show (reg st1.data .rdi, x.2) ∈ _; rw [hr]; exact hlx)
-    fun i hi h => ?_, hdf⟩) fun st2 ⟨h1, h2, ⟨σ', hpost⟩, hdf2⟩ => ⟨h1, h2, ?_⟩
+    fun i hi h => ?_, .of_sub h16.1 hrsp1 h16.2 hdf⟩) fun st2 ⟨h1, h2, ⟨σ', hpost⟩, hdf2⟩ => ⟨h1, h2, ?_⟩
   · have h' : scratchRet st1.data Sr (x.1 + BitVec.ofNat 64 i) := by rw [← hrdi]; exact h
     exact newBlk_not_stack hC0 hnb hi (callee_stack hC0 hSr hrsp1 h').1
   · obtain ⟨hpost, hhk⟩ := hpost

@@ -50,7 +50,7 @@ theorem c3_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 208 
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4⟩ := c3_regs
   exact mem_pair (A := c3) (B := c4) (oP := 104) (oL := 152) (op := 32) (f0 := constant eGen) hpair hfew
-    (memArgs h) (rwM_ok h) rfl (ctxM h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
+    (memArgs h) (rwM_ok h) rfl (ctxM h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide)
     (by decide) hA hm hpc c3_call
     (by decide +kernel) (by decide) (by decide) (by decide) hr1 ((hm.regs .rdi _ hr2).trans (hA.fixed.regs .rdi)) hr3
     hr4 (by decide) (by decide) c3_writes c3_addr
@@ -66,7 +66,7 @@ theorem c4_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC4 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3⟩ := c4_regs
-  exact slice_drop (A := c4) (B := c5) (op := 32) hdrop (rwM_ok h) (ctxM h (by omega)) hSr ⟨.inl rfl, rfl, rfl, rfl⟩
+  exact slice_drop (A := c4) (B := c5) (op := 32) hdrop (rwM_ok h) (ctxM h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ ⟨.inl rfl, rfl, rfl, rfl⟩
     ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide) hA hm hpc c4_call (by decide +kernel) (by decide) (by simp) (by simp) hr1 hr2
     (by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]; rfl)
     (List.all_eq_true.mp c4_writes (32, 48) (List.mem_singleton_self _))

@@ -56,7 +56,7 @@ variable [Host] {rt : Runtime} {S F Sc k nb : Nat} {σ : RtState} {gv : List Blk
 
 omit [Host] in
 /-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
-theorem base_align {rt : Runtime} {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
+theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
     (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by
   have := h.1
   rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]

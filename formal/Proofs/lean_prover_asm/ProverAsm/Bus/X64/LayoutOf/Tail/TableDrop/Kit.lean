@@ -70,7 +70,7 @@ theorem freeBlkTo (hfree : FreeSpec rt S) (b : Blk) :
   obtain ⟨r0, hl⟩ := hc.live
   have hb : b ∈ σ.live := hl.mem_iff.mpr List.mem_cons_self
   obtain ⟨hmap, hnw, hne, -, -, -⟩ := hc.pre.2.2.1.2.2 b hb
-  refine (hfree σ b.2 m ⟨⟨hc.pre, .inr ⟨hrdi ▸ hb, hrdi ▸ hmap, hrdi ▸ hnw, fun i hi ↦ ?_⟩⟩, hc.df⟩).mono
+  refine (hfree σ b.2 m ⟨⟨hc.pre, .inr ⟨hrdi ▸ hb, hrdi ▸ hmap, hrdi ▸ hnw, fun i hi ↦ ?_⟩⟩, .of hc.al hc.df⟩).mono
     fun st ⟨a1, a2, ⟨σ2, h, hhole⟩, hdf⟩ ↦ .inl ⟨a1, a2, ?_⟩
   · rw [hrdi]
     exact (hc.off _ (inRegions_one.mpr (inRange_base hi))).1

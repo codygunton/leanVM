@@ -199,17 +199,17 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
       hdr.sub (.of (by rw [ersp]; have := hI.rsp8; omega) ((hm.df).trans hB.df)) (fun a ha => ?_) fun a ha => ?_⟩
     rotate_left
     · refine (hso1 a fun h => ha (.inl ?_)).trans (hB.mem a fun h => ha ?_)
-      · rw [scratchRet_iff hI.stack]
+      · rw [Products.scratchRet_iff hI.stack]
         have := hlimC a h
         unfold FrameW at this
         omega
-      · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [scratchRet_iff hI.stack]; omega) id
+      · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [Products.scratchRet_iff hI.stack]; omega) id
     · rcases ha with h | h
       · rw [hdi, hdx] at h
-        exact (hdr' h).imp (fun h => by rw [scratchRet_iff hI.stack]; omega) id
+        exact (hdr' h).imp (fun h => by rw [Products.scratchRet_iff hI.stack]; omega) id
       · refine .inl ?_
-        rw [scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
-        rw [scratchRet_iff hI.stack]
+        rw [Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
+        rw [Products.scratchRet_iff hI.stack]
         omega
     unfold MemcpyPre
     dsimp only

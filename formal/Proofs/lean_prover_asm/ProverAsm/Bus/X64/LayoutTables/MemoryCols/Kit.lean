@@ -247,7 +247,7 @@ theorem free_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 
   have hstd := regsK h hS hA hAs hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine own_free (N := 8) (q := 8) (A := A) (B := B) (x := (y, 544)) (Xr := XN m0 r s l b c) hfree (ctxK h hS) hSr hAl
+  refine own_free (N := 8) (q := 8) (A := A) (B := B) (x := (y, 544)) (Xr := XN m0 r s l b c) hfree (ctxK h hS) hSr ⟨h.1.2.2.1, by decide⟩ hAl
     hAb hBl hBal hBb hA hstd hm hpc hok hcv hr.1 (.refl _) ((hm.regs .rdi _ hr.2).trans hA.p.2.1.2.1)
     (fun hX hag => hX.move (hag.mono fun x hx => List.mem_append_right _ hx) fun q hq =>
       untouched_same hm (hstd.frame' (k := k) (d := st.data)) (hrec q hq) (List.all_eq_true.mp hun q hq))

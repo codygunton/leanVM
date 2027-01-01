@@ -376,7 +376,7 @@ omit [TakesAlloc Stp] in
 `oP` and `oL`, become the `Flushes`' last ones. The method then owns `Br`, the other blocks it allocated, and `gA`. -/
 theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.Ok σ0 S m0)
-    (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat}
+    (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat}
     (hBp : B.rs.length ≤ p)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out F [] σA S m0) (Hp σA m0) A P0 g st (rtRel σA.own)) {Sy : SState} {st1 : MachineState}
@@ -394,15 +394,14 @@ theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     (hfP : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oP) R.push sP)
     (hfL : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oL) R.pull sL) (hkm : KeptMine σA S m0 st1.data)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem (Br ++ gA) →
-      Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) (h16 : (rspOf m0).toNat % 16 = 8)
-    (hF16 : F % 16 = 0 := by decide) :
+      Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
     Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R (Br ++ gA) X') g' st2) st1 := by
   have hAx := at_tail hP hO hC hAc hA
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hkA : KeptRel (rtRel σA.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hpre := pair_pre hP hO hC hSr hrsp hkA hrt hkm (fun x hx => hperm.mem_iff.mpr (List.mem_append_right _ hx)) hdf
-    hw hwp hrdi hrsi hrdx h16 hF16
+    hw hwp hrdi hrsi hrdx h16.1 h16.2
   refine Eventually.mono (At2.callS (Stp := Stp) hAx hm hpc (hpair σ1 R.bP R.bL R.lP R.lL hfew) hpre rfl
       (σ := [])
     (res := []) (resM := []) (p := p) (lim := [(0, 0, F)]) (clim := []) (cp := []) (H' := Hp (R.X σ0) m0)

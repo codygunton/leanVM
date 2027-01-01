@@ -58,10 +58,11 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
   have hBm : bof y t % 64 = 0 := by unfold bof; omega
   have hkd : Kept m.dmem st.dmem := hk5.trans hs.kept
   -- `memcpy`'s GOT slot: off the claim's stack and the destination.
-  have hgot := hx.got_word (d := st.dmem) fun q h1 h2 ↦ by
+  have hso5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st.dmem.get? q = m.dmem.get? q := fun q h1 h2 ↦ by
     rw [hs.so q fun hq ↦ hq.elim (fun hc ↦ h2 (hx.chunk_dst (t := t) (by unfold InRange at hc ⊢; omega)))
       fun hw ↦ h1 (hx.wc_scratch hw)]
     exact hd5 q h1 h2
+  have hgot := hx.got_word (d := st.dmem) hso5
   set env := xT.env st [(fb m, 12376), (gotAddr "memcpy", 8)] (xVars m y t)
     (Host.addrOf (k + 31)).toBitVec with henv
   have hwf : env.WFRo := frame_wf (by intro r h0 hr'; simp [xT] at hr' ⊢; omega)
@@ -137,7 +138,7 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       simp only at h1 h2
       omega
   refine copy_call hmc hx ht (c := hof y t + bof y t) (n := tof y t) (by omega) hpc1 hk1 hsp1 hdi1
-    hsi1 hdx1 (hm1.df.trans hs.df) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
+    hsi1 hdx1 (hm1.df.trans hs.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hso5 q h1 h2)) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
   have c12' : Copied st.dmem st2.data.dmem (dOf y t + BitVec.ofNat 64 (hof y t + bof y t))
       (sg m + BitVec.ofNat 64 (hof y t + bof y t)) (tof y t) :=
     Copied.pre s01 c12 fun i hi ↦ by

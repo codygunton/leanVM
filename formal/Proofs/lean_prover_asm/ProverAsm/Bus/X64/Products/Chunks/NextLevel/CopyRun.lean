@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.Copy
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `next_level`'s trampoline: the copy's head and its loop (x86-64)
@@ -55,7 +56,8 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
     (hpc : Stop.Ok env k st (.call "memcpy" i)) (hk : Kept m.dmem st.data.dmem)
     (hsp : rspOf st.data = fb m) (hdi : reg st.data .rdi = dOf y t + BitVec.ofNat 64 c)
     (hsi : reg st.data .rsi = sg m + BitVec.ofNat 64 c) (hdx : (reg st.data .rdx).toNat = n)
-    (hdf : st.data.df = false) {R : MachineState → Prop}
+    (hdf : st.data.df = false) (hso : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st.data.dmem.get? q = m.dmem.get? q)
+    {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = fb m + 8#64 →
       Copied st.data.dmem st'.data.dmem (dOf y t + BitVec.ofNat 64 c) (sg m + BitVec.ofNat 64 c) n →
       SameOutside st.data.dmem st'.data.dmem
@@ -93,7 +95,22 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
     · unfold NoWrap; rw [hsc]; omega
     · unfold Apart; rw [hdc, hsc]; omega
     · unfold Apart; rw [hdc]; omega
-  refine call_leaf hpc hmc ⟨hpre, hstS, hdf⟩ fun st' hpc' hrsp' ⟨hut, hdf'⟩ ↦ ?_
+  have hoS : ∀ q, scratchRet m S q → ¬ σ.own q := fun q hq ↦ (hx.offrt q (.inr hq)).1
+  have hoD : ∀ q, y.Dst q → ¬ σ.own q := fun q hq ↦ (hx.offrt q (.inl (.inl (.inl hq)))).1
+  have hrule : DataRule rt (CopyMem Sm st.data) st.data := by
+    refine .of_inv (.of (by rw [hsp]; have := hx.al; omega) hdf) (rt.inv_frame σ _ _ hx.rtat.1 fun q ho ↦
+      hso q (fun h ↦ hoS q (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega) ho)
+        fun h ↦ hoD q h ho) fun q hq ↦ hq.elim (fun h ↦ hoD q (hx.chunk_dst (t := t) ?_)) fun h ↦ hoS q ?_
+    · rw [hdi, hdx] at h
+      unfold InRange at h ⊢
+      rw [BitVec.toNat_sub] at h ⊢
+      rw [hdc] at h
+      have := (dOf y t + BitVec.ofNat 64 c).isLt
+      omega
+    · rw [scratchRet_iff hstS, hsp] at h
+      rw [scratchRet_iff hx.st]
+      omega
+  refine call_leaf hpc hmc ⟨hpre, hstS, hrule⟩ fun st' hpc' hrsp' ⟨hut, hdf'⟩ ↦ ?_
   obtain ⟨c12, s12, k12, sv12⟩ := Copied.of_memcpy hut (by rw [hsi, hdx]; exact hSm)
     fun j hj hs ↦ by
       rw [hdx] at hj
@@ -188,7 +205,7 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       unfold Wc
       rcases ho with rfl | rfl <;> simp only at h1 h2 <;> omega
   refine copy_call hmc hx ht (c := 0) (n := hof y t) (by omega) hpc1 hk1 hsp1 hdi1 hsi1 hdx1
-    (hm1.df.trans hr.df) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ (.inr ⟨hpc2, ?_⟩)
+    (hm1.df.trans hr.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hd5 q h1 h2)) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ (.inr ⟨hpc2, ?_⟩)
   simp only [BitVec.add_zero] at c12 s12
   have r2 : ∀ {r : Reg64} {e : Sym}, calleeSaved r = true → wP.S1.reg r = some e →
       reg st2.data r = e.eval env := fun hc he ↦ (sv12 _ hc).trans (r1 he)
