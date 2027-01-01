@@ -64,6 +64,33 @@ theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64
     (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ .inl (hst q h)) (hK q)) fun h ↦ .inl (hst q h))
     (fun q hq ↦ .inl (hst q hq)) hwl hF h
 
+/-- **A confined run on kept bytes is a run within `R` that reads atomically** (`eventually_stepAt_start` with
+`AtomAt`): it reads only `Rd ∪ Wr`'s kept bytes, on which memories that `R` relates agree; any `W'`. -/
+theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
+    (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
+    {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) :
+    Eventually (Lift.StepA lib Call Spawn tb F W' Rd R Lg) Q s :=
+  Lift.eventually_stepA hlib (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
+    (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
+    hwl hF h
+
+/-- **A frame segment that may read kept bytes is a run within `R` that reads atomically** (`frame_stepAt`,
+`frameRo_stepAt` with `AtomAt`): it reads the frame and the `m` bytes at `a` (kept), and writes the frame alone. -/
+theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
+    {n m : Nat} {wl : List (BitVec 64)} {W' : BitVec 64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
+    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
+    {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (Sym.step1Acc (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n) Host.exe) Q s) :
+    Eventually (Lift.StepA lib Call Spawn tb F W' (fun q ↦ InRange b n q ∨ InRange a m q) R Lg) Q s :=
+  eventually_stepA_start hlib hy
+    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ .inl (hst q h)) (hK q)) fun h ↦ .inl (hst q h))
+    (fun q hq ↦ .inl (hst q hq)) hwl hF h
+
 /-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,
 and writes none (the box's reads, the vtable's). -/
 theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])

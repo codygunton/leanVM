@@ -305,11 +305,11 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
     have hb := n_lt (x := nS) (u := .lit 9223372036854775800) (v := .load 1 272 8) hov
     have hn0 := n_zero (x := nS) hz hb
     obtain ⟨hok, hcov⟩ := w0_z_ok
-    have hw : writesWithin w0.S1 dirtyB = true := by
+    have hw : writesWithin w0.S1 dirtyF = true := by
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2
     have hrt := Along.walk h hS8 hA hrs (Along.start h.rtPre) hm (by decide) hw
-    refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyB)
+    refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyF)
       (H' := fun _ _ => False) (P' := PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
       (fresh2_none (by decide)) (fun q hq => by simp [cZ] at hq)
       (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
@@ -338,7 +338,7 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
       rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
       exact size_eq hb
     have hpre : RtPre rt Sr σs st1.data := hrb.pre hRt hSr hrsp
-    refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
+    refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyF) (clim := [])
       (cp := []) (Rc := fun q => σs.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ _ => False) (P' := PMC Stp rt S σs k (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm ⟨hpc, hret⟩ (Spec.runs (hmal σs)) ⟨hpre, by rw [hrdi]; exact Nat.mul_pos (by decide) hnp, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
@@ -544,7 +544,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
       exact inR _ (by omega))).2
   have hpre : RtPre rt Sr σ st1.data := hrb1.pre h.rtPre hSr hrsp
-  refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
+  refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 19) (lim := dirtyF) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0)
     hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)

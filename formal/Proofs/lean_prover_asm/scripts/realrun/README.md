@@ -22,7 +22,7 @@ the linked test programs (`wave0.elf`, and `twice.elf` of `guests/twice.c`). `FO
 **Several workers at once.** `RECORDS/TRACE` is shared: all stops of all rows on the main branch, and only its owner writes it (`record --shared`). For a new stop, `record --own NAME --rows A,B` writes
 `RECORDS/w/NAME/TRACE` with the stops of these rows, and `check --own NAME --rows A,B` reads it. A row whose stops the shared record has needs no record of its own. `check` reads each record with the image for the checkout's own function lists, so a list that changed since the run makes no record old; a record of another program is refused. The answers of all go to one pair of files,
 `RECORDS/results.tsv` (a line for each premise, with the time) and `RECORDS/rows.tsv` (row, work IDs, theorem, `passed` | `partly` | `failed` | `nothing to run` | `not yet run`, score, traces that fail, traces not
-reached, number of premises not checked, time, keys, theorems of `by theorem`, check_hash). `check_hash`, also the last field of `results.tsv`, is over the definitions that the row's checks reach and the statements of their lemmas (`cli/CheckHash.lean`): a review of the checks holds as long as it stays.
+reached, number of premises not checked, time, keys, theorems of `by theorem`, check_hash, the commit whose check ran, with a `+` if its code had changes, and the row's file). `check_hash`, also the last field of `results.tsv`, is over the definitions that the row's checks reach and the statements of their lemmas (`cli/CheckHash.lean`): a review of the checks holds as long as it stays.
 `complete` notes the hash of the file with the theorem's statement. If the draft in `RECORDS/drafts`, the file here or the one on the main branch is another one later, the row is `stale text` until `complete` has compared it again. A row has not `passed` if its keys are not `ok`, or if a check that saw the record answered `not checked`.
 
 ## A new row
@@ -65,8 +65,9 @@ the thread moves to another processor, some of these bytes change, and no code o
 A premise that no other byte changed since the stop `s1` is about what code writes. Its check reads `s.keepRseq s1` (`RealRun/Rseq.lean`) in place of `s`: the same stop with the blocks' bytes as at `s1`. Use this one mask in every
 row, and do not leave out a whole stack for these bytes.
 
-**The other threads' writes** are not the kernel's: between two stops another worker may run and write its own memory. A premise about one thread's steps does not allow that. Give the later stop `alone := true`: the other threads
-then stand still from `after` to it (FORMAT.md), so the record is of a run in which this thread alone made the steps.
+**The other threads' writes** are not the kernel's: an idle pool may still write a few words after a dispatch's end. The texts on one thread's steps are about a view in which these writes happen at the next dispatch. `Idle.lean` has the one set that
+a check may leave out for it, the thread model's `IdleBytes`, and `offIdle` does it: the recorded state is checked first, then the one without the kernel's writes (`holds of the masked state`), then the view (`holds of the view`). These two are
+`not checked`, never `holds`. A difference outside the set is `FAILS`. `alone := true` holds the other threads still from `after` to the stop (FORMAT.md); use it only where another worker works on a job of its own, and say so in the ghosts.
 
 ## What a record makes true by construction
 

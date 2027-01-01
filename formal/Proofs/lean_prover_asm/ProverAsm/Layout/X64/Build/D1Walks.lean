@@ -32,7 +32,7 @@ sym_walk wD := run code jt cutsD cD.i cD.S
 def σTD : List (Nat × Sym) := [(87, .label ".LCPI325_0")]
 
 /-- `cT`'s walk's writes: the frame, `IN_TASK`. -/
-def limT : List (Nat × Nat × Nat) := dirtyB ++ [(4, 0, 1)]
+def limT : List (Nat × Nat × Nat) := dirtyF ++ [(4, 0, 1)]
 
 /-- The stop call's leaf (`panic_fmt` at 1296): RSP as at the start. -/
 theorem stopsD_rsp : wT.S0.reg .rsp = some (.ptr 0 8) := by
@@ -48,12 +48,12 @@ def σDI : List (Nat × Sym) := [(93, .lit 0)]
 
 /-- **The inline path**: fewer than `4097` words, or fewer than two threads, to the tasks' loop at task `0`; it writes
 only the frame. -/
-theorem wD_i_ok : edgeOk2 σDI cD c377 rD wD.S0 dirtyB = true ∧ (dirtyD ++ dirtyB).all (covered σDI [] cD c377) = true :=
+theorem wD_i_ok : edgeOk2 σDI cD c377 rD wD.S0 dirtyF = true ∧ (dirtyFD ++ dirtyF).all (covered σDI [] cD c377) = true :=
     by
   decide +kernel
 
 /-- **The publication's start**: it writes only the frame. -/
-theorem wD_p_ok : edgeOk2 [] cD cP rD wD.S1 dirtyB = true ∧ (dirtyD ++ dirtyB).all (covered [] [] cD cP) = true := by
+theorem wD_p_ok : edgeOk2 [] cD cP rD wD.S1 dirtyF = true ∧ (dirtyFD ++ dirtyF).all (covered [] [] cD cP) = true := by
   decide +kernel
 
 end
