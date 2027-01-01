@@ -16,7 +16,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverA
 open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Pool.FinishCall (FinG)
 
-/-- **C6.04: the PC counts.** From the head of the count pass (3847) the run reaches its end (4567), on the pooled path or inline, or stops. Then, for each PC, the word of part `i` holds the count before this part: the total
+/-- **C6.04: the PC counts.** From the head of the count pass (3847) the run reaches its end (4567), on the pooled path or inline, or an allocation failed (`AllocAbort`). Then, for each PC, the word of part `i` holds the count before this part: the total
 at the start and the counts of the parts before `i`. The total holds the sum of all. Repeated PCs, zero counts and a short last task are included.
 
 The sums are below `2 ^ 32` by premise: the code adds 32-bit words. -/
@@ -30,7 +30,7 @@ def FinishPcCounts [Host] (F : FinG) (rt : Runtime) (k kc : Nat)
   let before := fun pc n ↦ initial pc +
     ((List.range n).map fun i ↦ wordOf F.d (F.seg i + BitVec.ofNat 64 (4 * pc)) 4).sum
   (∀ pc < F.P, before pc F.L < 2 ^ 32) →
-  Eventually (step1 Host.exe) (fun out ↦ AtStop out ∨
+  Eventually (step1 Host.exe) (fun out ↦ AllocAbort out ∨
     (out.pc = Host.addrOf (k + 4567) ∧ reg out.data .rsp = F.R ∧ reg out.data .rax = F.it ∧
       out.data.df = false ∧ (∃ σ l b, F.CntOut rt F.σ F.lines F.d σ l out.data.dmem b) ∧
       ∀ pc < F.P, WordAt out.data.dmem (F.tot + BitVec.ofNat 64 (4 * pc)) 4 (before pc F.L) ∧
@@ -38,7 +38,7 @@ def FinishPcCounts [Host] (F : FinG) (rt : Runtime) (k kc : Nat)
 
 theorem FinishPcCounts_holds [Host] {F rt k kc rs st} : FinishPcCounts F rt k kc rs st := by
   intro hp hc ha hd h56 hb hx hi hpc hr hdf hm
-  have h := ProverX64V3Clmul.Pool.FinishCall.FinG.count_pass (Stp := AtStop) hp hc ha hd h56 hb hx hi hpc hr hdf hm
+  have h := ProverX64V3Clmul.Pool.FinishCall.FinG.count_pass (Stp := AllocAbort) hp hc ha hd h56 hb hx hi hpc hr hdf hm
   intro initial before hlt
   refine h.mono fun out h ↦ h.imp_right fun ⟨h1, h2, h3, h4, σ, l, b, h5, _⟩ ↦ ⟨h1, h2, h3, h4, ⟨σ, l, b, h5⟩, ?_⟩
   have hbe : ∀ pc n, before pc n = ProverX64V3Clmul.Pool.FinishCounts.pre F.tot F.seg pc F.d n := fun pc n ↦ by

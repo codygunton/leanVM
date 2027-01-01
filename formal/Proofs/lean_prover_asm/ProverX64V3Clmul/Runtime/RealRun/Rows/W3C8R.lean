@@ -4,10 +4,10 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3BalKit
 
 /-!
-# Wave 3, C8.06 and C8.07 on a record: `prove_balance`'s sides loop and the bytecode's share
+# C8.06 and C8.07 on a record: `prove_balance`'s sides loop and the bytecode's share
 
-The rows of `drafts/targets/C8.06.lean` and `C8.07.lean` as re-targeted to main's split entry (`BalanceInputs`, `BalancePool`,
-`Contract/Bus/BalanceEntry.lean`) with the ported `Decompose` modules (`PDec`, `cD`, `cJc`, `zSp`) and `C8Dec.lean` (`DecFits`), one definition
+The rows of the drafts `C8.06.lean` and `C8.07.lean`, on the entry of `prove_balance` (`BalanceInputs`, `BalancePool`,
+`Contract/Bus/BalanceEntry.lean`), the `Decompose` modules (`PDec`, `cD`, `cJc`, `zSp`) and `C8Dec.lean` (`DecFits`), one definition
 each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts compile by `run.py draft`, with `Bundles.lean`).
 
 Each statement has `prove_balance`'s entry `m₀` (stop `entry`), the prover's code and the runtime's contracts (`BusCalls`), and the state at a cut
@@ -42,7 +42,7 @@ namespace W3C8R
 `MorePlaced`), `cell` the thread's `WORKER_ID`; the library's contracts are over all states; `RuntimeFits rt S0` is on the model's stack. -/
 def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts" ++ [
   .notChecked "BusCalls.contracts.Contracts.RuntimeFits" "free: rt and S0, the C library's stack (RuntimeFits rt S0)",
-  W3C7R.eqCellK "BusCalls.contracts.Contracts.eq_cell",
+  eqCellK "BusCalls.contracts.Contracts.eq_cell",
   atHost stop "BusCalls.code" (fun h _ ↦ letI : Host := h;
       ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
     (fun h _ ↦ letI : Host := h;

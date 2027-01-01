@@ -605,7 +605,7 @@ theorem build_runs : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code
     WordAt st.data.dmem (tbP + addrOf inTaskDtpoffLabel) 1 0 ∧ ∃ σ T p wp sc, Wave0.Runtime.PoolPlacement σ T p wp cellJ sc st.data.dmem) ∨ AtStop st) ⟨buildJ, Host.addrOf (k + 118)⟩ := by
   obtain ⟨_, _, k, h⟩ := build_together
   obtain ⟨T, p, wp, sc, hr⟩ := h.run fun _ ↦ p05_buildProgress_fixed
-  exact ⟨k, h.2.1, hr.mono fun _ h ↦ h.imp_left fun ⟨a1, σ', lines, _, a3, a4⟩ ↦ ⟨a1, a4, σ', T, p, wp, _, a3⟩⟩
+  exact ⟨k, h.2.1, hr.mono fun _ h ↦ h.imp (fun ⟨a1, σ', lines, _, a3, a4⟩ ↦ ⟨a1, a4, σ', T, p, wp, _, a3⟩) fun h ↦ h.elim (·.atStop) And.left⟩
 
 end
 

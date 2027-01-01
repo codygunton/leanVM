@@ -17,7 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime Kraken.X64
 
 @[expose] public section
 
-/-- The text as fixed (draft C12.05). -/
+/-- What `getenv` does at `"RUST_MIN_STACK"` where the variable is not set, as a statement with no condition on the library. -/
 def RustMinStackAbsent [Host] (S : Nat) : Prop :=
   Spec (Kraken.label! "getenv")
     (fun m ↦ StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
@@ -85,7 +85,7 @@ theorem m0_pre : StackOk m0 0 ∧ (rspOf m0).toNat % 16 = 8 ∧ m0.df = false �
     rw [this, m0_get (v := key[i])]
     exact List.mem_append_right _ (List.mem_mapIdx.2 ⟨i, hi, rfl⟩)
 
-/-- No theorem proves the fixed text for every host. -/
+/-- No theorem proves `RustMinStackAbsent` for every host. -/
 theorem rustMinStackAbsent_not_provable : ¬ ∀ (h : Host) (S : Nat), @RustMinStackAbsent h S := by
   intro H
   have h := H emptyHost 0 m0 m0_pre

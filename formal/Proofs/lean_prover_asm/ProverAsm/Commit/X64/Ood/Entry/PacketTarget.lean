@@ -17,7 +17,9 @@ open ProverAsm.Contract.Commit.MleEvalPar
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 
 /-- **C5.07, from the rooted state to the packet.** `m0` is the state at the commitment's start (3267), `m` the state at 3677, after the root was added
-to the transcript (`AtOodHeld`). The run reaches 3748 or a stop entry.
+to the transcript (`AtOodHeld`). The run reaches 3748 or stops as `AllocStopIf q` says: if `q` holds, an allocation failed. `q` is any condition under which the proof is short and the callees
+`mle_eval_par` and `do_reserve_and_handle` stop only so; `MleEvalParSpecAlloc.toIn` and `reserve_grow_spec` prove their contracts for a short proof, few threads and a stack that fits. At
+`q = False` the contracts have any stop entry, and so has the end.
 
 At 3748 `OodStop` holds: the claim at offset zero with its point in a new block, the proof with one more scalar, and the `ProverData` with its live
 blocks. The committed message has its words at its address, and the 168 bytes of the `ProverData` at 2720 are copied to 2192. The premises are the placed
@@ -25,16 +27,16 @@ code, the contracts of the callees, and the facts at 3267 and at 3677. -/
 def OodPacketAt3748 [Host] : Prop :=
   ∀ (rt : Runtime) (S Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
       (msg : List K) (sponge : Sponge) (proof : List UInt8) (pv : ProverAsm.Statement.TranscriptTier.VecHdr)
-      (p : BitVec 64) (m0 m : MachineData) (k : Nat),
+      (p : BitVec 64) (m0 m : MachineData) (k : Nat) (q : Prop), (q → proof.length + 32 < 2 ^ 61) →
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     Sr + 8 ≤ S → ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S →
     ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr →
-    MleEvalParSpec rt Sr cell (sc.tbs 0) sc.off →
-    ProverAsm.Statement.TranscriptTier.DuplexSpec → ProverAsm.Statement.TranscriptTier.ReserveSpec rt Sr →
+    MleEvalParSpecIn (AllocStopIf q) rt rt Sr cell (sc.tbs 0) sc.off T msg.length (proveCommitLoc.logN m0) →
+    ProverAsm.Statement.TranscriptTier.DuplexSpec → ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt Sr →
     CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ T pool wp cell sc msg sponge proof pv p m0 →
     ProverAsm.Commit.X64.Ood.Entry.AtOodHeld rt S σ T pool wp cell sc msg sponge proof pv m0 m →
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun st => AllocStopIf q st ∨ st.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ T pool wp cell sc msg sponge proof m0 st.data ∧
       KsAt st.data.dmem (proveCommitLoc.msg m0) msg ∧
       ∀ i < 168, st.data.dmem.get? (frameAt m 2192 + BitVec.ofNat 64 i) =
@@ -91,11 +93,14 @@ theorem message_to_end (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc 
 end
 
 theorem OodPacketAt3748_holds [Host] : OodPacketAt3748 := by
-  rintro rt S Sr σ T pool wp cell sc msg sponge proof pv p m0 m k hp hSr hDS hsv hmle hDup hRS h e ⟨σ', lines, buf, cap, hpre, ha, hho, hw, hdat⟩
+  rintro rt S Sr σ T pool wp cell sc msg sponge proof pv p m0 m k q hlen hp hSr hDS hsv hmle hDup hRS h e ⟨σ', lines, buf, cap, hpre, ha, hho, hw, hdat⟩
   have hS : 8 ≤ S := by omega
-  refine (ood_runIn (sc := { sc with lines := lines }) (Stp := AtStop) (B := fun _ => True) hp .rfl .rfl .rfl hS hSr hDS hDup ((hsv.toIn _).mono fun _ hs => hs.atStop)
-    (fun σ pool wp sc table point h1 h2 _ _ => hmle σ T pool wp sc table point h1 h2)
-    (fun σ h _ _ => ProverAsm.Runtime.X64.ReserveFs.reserveIn_of hRS σ h _ _) hpre).mono fun _ hs => ?_
+  refine (ood_runIn (sc := { sc with lines := lines }) (Stp := AllocStopIf q) (B := fun _ => True) hp .rfl .rfl .rfl hS hSr hDS hDup ((hsv.toIn _).mono fun _ hs => hs.to_if)
+    (by rw [show proveOodLoc.logN m = proveCommitLoc.logN m0 from hw.1]; exact hmle)
+    (fun σ h hc hlt => ProverAsm.Runtime.X64.ReserveFs.reserveIn_grow hRS σ h fun hq => ⟨by rw [hc]; exact hlt, by
+      have := hlen hq
+      rw [List.length_append, ProverAsm.Commit.X64.Finish.length_digestBytes]
+      omega⟩) hpre).mono fun _ hs => ?_
   rcases hs with ⟨hpc, hend⟩ | hs
   · obtain ⟨_, hpost, hmore, -⟩ := id hend
     exact .inr ⟨hpc, ood_stop hS h e hpre ha hho hw hdat hend, message_to_end hS h e ha hpost, hmore.data⟩

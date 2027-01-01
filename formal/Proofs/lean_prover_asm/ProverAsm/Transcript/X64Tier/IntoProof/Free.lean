@@ -112,7 +112,7 @@ theorem hdrAt_succ (h : PsHeap) (c : Nat) :
   rw [show 24 * (c + 1) = 24 * c + 24 by omega, BitVec.ofNat_add, BitVec.add_assoc]
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {q : Prop} {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
@@ -255,18 +255,18 @@ theorem Ctx.hdr_mapped {d : MachineData} (hra : RdA h m0 d) {c : Nat} (hcN : c <
   | none => exact absurd (.inr (.inl (by rw [h0]; rfl))) this
   | some _ => rfl
 
-/-- Where the function ends: it returns as its contract says, or stops. -/
-abbrev Done (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
+/-- Where the function ends: it returns as its contract says, or stops as `AllocStopIf q` says. -/
+abbrev Done (q : Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
     (h : PsHeap) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ IntoProofPost rt S σ0 proof O h m0 st.data) ∨
-    AtStop st
+    AllocStopIf q st
 
 /-- **From `c10`**: the proof moved to `out`, to the free loop's head, or, with no opening, the
 end. -/
 theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done q rt S σ0 proof O h m0 st' ∨ ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 6 g st.data) st := by
   obtain ⟨hbase, hrd, σ', hpv, hH⟩ := hA.p
@@ -424,7 +424,7 @@ theorem Ctx.end_ret_leaf {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → Machi
     {σ' : RtState} {hp : VecHdr}
     (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
       σ' hp)
-    (hcap : h.openings.cap = 0) (hdf : st.data.df = false) : Done rt S σ0 proof O h m0 st' := by
+    (hcap : h.openings.cap = 0) (hdf : st.data.df = false) : Done q rt S σ0 proof O h m0 st' := by
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc hex
   have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
@@ -444,7 +444,7 @@ theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
     (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
       σ' hp)
     (hcap : h.openings.cap ≠ 0) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) st' := by
+    Eventually (step1 Host.exe) (Done q rt S σ0 proof O h m0) st' := by
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨hrsp', hsv', hso'⟩ := At2.tail hA hm htl
   have hso2 := hc.post_frame hrs h17 h4 h5 hl hso'
@@ -650,7 +650,7 @@ the next opening or the end. -/
 theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done q rt S σ0 proof O h m0 st' ∨ ∃ g',
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 7 g st.data) ∨
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
@@ -754,7 +754,7 @@ theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
 theorem Ctx.from12r (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done q rt S σ0 proof O h m0 st' ∨ ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 8 g st.data) st := by
   obtain ⟨hbase, hra, i, hi, h23, h28, σ', hpv, hH⟩ := hA.p

@@ -74,9 +74,9 @@ def oodLibc (e : String) : List Premise :=
       atStop e "le#2 & le#3 & le#4" (fun _ ↦ decide (1744 + (max 2048 24 + 152 + drainFrame) ≤ 4096 ∧ ProverAsm.Statement.TranscriptTier.duplexStack + 112 ≤ 4096 ∧ 4096 + 8 ≤ oodStack)) (fun _ ↦ "") "S0 = 2048, Sr = 4096, S = 40000",
       atStop e "tbs & off" (fun _ ↦ true) (fun _ ↦ "") "tb and off are chosen as sc.tbs 0 and sc.off" ]
 
-/-- `AddRootSpec` and its stack. -/
-def addRoot (e key : String) : List Premise :=
-  [ .notChecked "AddRootSpec" "a contract over all states",
+/-- `add_root`'s contract and its stack; `c`: the contract's key. -/
+def addRoot (e key : String) (c : String := "AddRootSpec") : List Premise :=
+  [ .notChecked c "a contract over all states",
     atStop e key (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.addRootStack 2048 + 8 ≤ oodStack)) (fun _ ↦ "") "Sx = 2048, S = 40000" ]
 
 /-- The premises on the two states around `commit_keeping`. -/
@@ -101,7 +101,7 @@ def rowC1_07 : Row :=
 def rowC1_07Entry : Row :=
   let a := proveAt 3267; let b := proveAt 3673 (some a.id)
   { id := "C1.07:entry", thm := "Deployment.C1.Target.ood_entry_holds", work := ["C1.07"], stops := [a, b]
-    premises := ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code :: addRoot b.id "le" ++ commitStates a.id b.id }
+    premises := ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code :: addRoot b.id "le" "forall" ++ commitStates a.id b.id }
 
 def rowC1_07Sample : Row :=
   let e := proveAt 3677

@@ -9,7 +9,7 @@ public import Elf.X64.Sym.WalkIn
 
 The first part of the claim segment, before any call and any atomic access: the closure's tail jump
 (`Sink.closure_tailR`), `absorb`'s entry (`Absorb.aentry_stepR`) and its checks of the rows' count (`Absorb.c4_stepR`),
-to the input cut of `Absorb.c8_step`, or a stop. Every step is one of `SegStepIn`.
+to the input cut of `Absorb.c8_callR`, or a stop. Every step is one of `SegStepIn`.
 
 - `prefixRd`: what it reads: the call's stack and return address, the closure's environment word, the builder's
   header and `memcpy`'s GOT slot. It writes the call's stack only (`scratchRet`).

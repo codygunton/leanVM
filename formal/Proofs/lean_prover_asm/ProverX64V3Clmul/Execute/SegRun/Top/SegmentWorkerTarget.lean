@@ -31,6 +31,7 @@ The join is of the call `c'` that goes on: `c`, or, where this dispatch set the 
 later pass of such a call.
 The stops: a failed allocation; and, only where the call may set the pool up, a stop inside that setup, in the run from this launch. Each segment has room for its lists and the program
 has no long text: without that a claim could also panic, and `resume_unwind` would be an end.
+The premises on the host are shown to hold together (`c618_host_joint`), but no state at the launch is: no cheap one is known. The recorded runs of the keccak and the recursion program come to this place.
 **Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that. -/
 def SegmentWorker [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (cell : BitVec 64) (off S Sd : Nat) : Prop :=
   (∀ (kw : Nat) (w : SegRun.Worker.Call GPow) (E : RunCfg), Placed ExecuteRunClosure0.code kw → w.Entry → SegRun.WorkerRoom w.plan w.s w.p w.bs w.m0 →

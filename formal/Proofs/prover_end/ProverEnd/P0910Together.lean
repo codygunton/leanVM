@@ -4,9 +4,9 @@ import ProverX64V3Clmul.Runtime.TraceExists
 import ProverEnd.BuildOnLoaded
 
 /-!
-# The premises of P.09 and P.10 (form B) hold together on one host
+# The premises of P.09 and P.10 hold together on one host
 
-`prove_build_each` is the run of form B of P.09 and P.10 with `start`'s contract in the place of the contracts of the single calls for random bytes
+`prove_build_each` is the run of P.09 and P.10 with `start`'s contract in the place of the contracts of the single calls for random bytes
 (the landed P.09 and P.10 are `prove_build_on`'s text). One execution from Prove's entry comes to the build's start, and
 from there to the window at 1856 (P.09) and to the join at 2009 and the packet at 2656 and 2658 (P.10), each or a stop of
 the build after the cuts that it passed and before the next; or it is at no state at 118 with `BuildStart` (`BuildOrEnd`). `start`'s contract
@@ -47,7 +47,7 @@ open ProverX64V3Clmul.Runtime.Witness.Joint (cold_keys)
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
-/-- **P.09 and P.10 (form B) on `host2`, by `prove_build_each`**: all its premises hold together, the random keys among
+/-- **P.09 and P.10 on `host2`, by `prove_build_each`**: all its premises hold together, the random keys among
 them, so one execution from Prove's entry comes to the build's window and packet, or to a stop after the cuts it passed and before the next,
 or to an end of `BuildOrEnd`. -/
 example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : ProverX64V3Clmul.Shim.Ctx)
@@ -66,7 +66,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
     W.once W.segments W.walk P.link E P.exec P.objects B P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate
     (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0⟩
 
-/-- **P.09 and P.10 (form B) on `host2`, by `prove_build_of_call`**: the call on a file (`CallOnFile`), the library's
+/-- **P.09 and P.10 on `host2`, by `prove_build_of_call`**: the call on a file (`CallOnFile`), the library's
 contracts, the stacks and the random keys hold together, so the same run follows. -/
 example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : ProverX64V3Clmul.Shim.Ctx)
     (M : BitVec 64 → Prop) (cd : Nat) (ex : Execution wInput.prog)

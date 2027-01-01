@@ -63,14 +63,14 @@ theorem BlockLanesS.of_sub [StopOkC G Stp a] (hd : blockLanesSub ∈ G.subs) (h 
   fun σ depth => StopOkC.spec (a := a) hd (h σ depth)
 
 /-- The reserve is a callee of the build's stage. -/
-theorem reserveSub_mem {cd ka : Nat} : reserveSub ∈ (buildStage cd ka).subs := List.mem_cons_self
+theorem reserveSub_mem {calls : List LibSite} {cd ka : Nat} : reserveSub ∈ (buildStage calls cd ka).subs := List.mem_cons_self
 
 /-- The sort is a callee of the build's stage. -/
-theorem sortSub_mem {cd ka : Nat} : sortSub ∈ (buildStage cd ka).subs :=
+theorem sortSub_mem {calls : List LibSite} {cd ka : Nat} : sortSub ∈ (buildStage calls cd ka).subs :=
   List.mem_cons_of_mem _ List.mem_cons_self
 
 /-- `block_lanes_into` is a callee of the build's stage. -/
-theorem blockLanesSub_mem {cd ka : Nat} : blockLanesSub ∈ (buildStage cd ka).subs :=
+theorem blockLanesSub_mem {calls : List LibSite} {cd ka : Nat} : blockLanesSub ∈ (buildStage calls cd ka).subs :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
 end

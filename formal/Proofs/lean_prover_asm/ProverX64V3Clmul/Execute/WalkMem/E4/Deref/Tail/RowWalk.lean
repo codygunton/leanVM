@@ -23,10 +23,16 @@ open ProverX64V3Clmul.Execute.WalkMem.E3
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m y : MachineData}
 
+/-- **The row that a copy `D` of the push writes**: table `D.j` had `n` rows at `m`; at `st` it counts `n + 1`, and row `n` has the step `e`'s fields, with the counts of the steps before it. -/
+def RowOut (c : Ctx) (D : PushCode) (s0 : LS) (m : MachineData) (e : ProverAsm.Model.Trace.Emit) (rh : List RowsHdr) (st : MachineData) : Prop :=
+  ∀ n, WordAt m.dmem (c.rows + BitVec.ofNat 64 (32 * D.j) + 24#64) 8 n → WordAt st.dmem (c.rows + BitVec.ofNat 64 (32 * D.j) + 24#64) 8 (n + 1) ∧
+    ∀ f ∈ rowFields e (ProverAsm.Model.Trace.rowCounts e (ProverAsm.Model.Trace.esCnt s0.es)) (ProverAsm.Model.Trace.esBc s0.es e.pc.toNat),
+      WordAt st.dmem (rowAddr (tableHdr rh D.j) (rowBytes.getD D.j 0) n + BitVec.ofNat 64 f.1) f.2.1 f.2.2
+
 /-- **Past a copy `D` of the push**, at its end `D.iE`, from the push's start `m`: the fixed locals
 kept since the entry `m0`, the frame above `R` as at `m` off table `D.j`, `D.rK` as at `m`; the
 loop at `s'` with the `Mem` `x`, a step from the entry, the run, the Keccak states and the hints the
-entry's, the step `e` appended; EDI the pc, the step count's slot. -/
+entry's, the step `e` appended; EDI the pc, the step count's slot; the row (`RowOut`). -/
 def PushOut (c : Ctx) (k : Nat) (D : PushCode) (s0 : LS) (L : Nat) (m0 m : MachineData)
     (e : ProverAsm.Model.Trace.Emit) (x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow)
     (st : MachineState) : Prop :=
@@ -34,13 +40,14 @@ def PushOut (c : Ctx) (k : Nat) (D : PushCode) (s0 : LS) (L : Nat) (m0 m : Machi
     reg st.data D.rK = reg m D.rK ∧
     ∃ s' : LS, On c s' L st.data ∧ Step c s0 s' [] m0 st.data ∧ s'.mem = x ∧ s'.r = s0.r ∧
       s'.ks = s0.ks ∧ s'.es = s0.es ++ [e] ∧ s'.hk = s0.hk ∧
-      reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps
+      reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps ∧
+      RowOut c D s0 m e s'.rh st.data
 
 /-- **`PushOut` at the back edge is `PushPost`**, the run's pc one more. -/
 theorem PushOut.post {D : PushCode} (hE : D.iE = 5720) {s0 : LS} {m0 : MachineData}
     {e : ProverAsm.Model.Trace.Emit} {x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
     {st : MachineState} (h : PushOut c k D s0 L m0 m e x st) : PushPost c k s0 L m0 e x st := by
-  obtain ⟨hpc, hks, -, -, s', hon, hst, hx, hr, hkk, hes, -, hrdi, hsteps⟩ := h
+  obtain ⟨hpc, hks, -, -, s', hon, hst, hx, hr, hkk, hes, -, hrdi, hsteps, -⟩ := h
   exact ⟨hE ▸ hpc, hks, { s' with r := { s'.r with pc := s0.r.pc + 1 } }, hon.withPc _,
     hst.withR _, hx, by rw [hr], hkk, hes, hrdi, hsteps⟩
 

@@ -28,3 +28,8 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "ProverEnd"
 globs = ["ProverEnd.+"]
+
+# One call of Prove on the host of the linked test file. Not a default target: it needs the certificate of the file, which `lean_prover_asm/scripts/p02cert/build.sh` generates.
+[[lean_lib]]
+name = "ProverEndCert"
+globs = ["ProverEndCert.+"]
