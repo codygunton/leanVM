@@ -2,13 +2,17 @@ import ProverX64V3Clmul.Shim.ProveJoin.EachCommitTarget
 import ProverAsm.Contract.Prove.Handoff.RetainedNamed
 import ProverX64V3Clmul.Runtime.FirstArrival
 import ProverX64V3Clmul.Shim.ExecuteJoin.FirstReturn
+import ProverX64V3Clmul.Execute.ExecOnce.CallBuffer
+import ProverX64V3Clmul.Execute.ExecOnce.PublicationEnds
+import ProverAsm.Contract.Prove.Handoff.BufferBuild
 import ProverAsm.Heavy
 
 /-!
 # C5.08 from the entry to the end of the build, on each execution (x86-64)
 
-- **`start_to_buildEnd`**: an execution of a legal call that is at the start of the build (118) inside the call, with a pool that is ready or with one thread, comes to the end of the build (2656), or to a named stop of the build (`FrontEnd.build`).
-- **`packetReturn_of_open`**: `PacketReturn`, that is C5.08, from the four pieces that have no proof (`PacketOpen`). With `buildEnd_to_packet` nothing else is open.
+- **`start_to_buildEnd`**: an execution of a legal call that is at the start of the build (118) inside the call, with a pool that is ready or with one thread, comes to the end of the build (2656), or to a named stop of the build (`FrontEnd.build`);
+- **`BuildEntry.buffer`**: at the end of the build the caller's buffer is as at the entry, and no stage from there on writes it.
+- **`packetReturn_of_open`**: `PacketReturn`, that is C5.08, from the three pieces that have no proof (`PacketOpen`). With `buildEnd_to_packet` nothing else is open.
 
 The runs are taken at the host with data at the return address of the call (`exitOf`), as in `EachCommitTarget.lean`. The execution there is `r` up to the place where it leaves the call, and it stands still from there on (`haltAt`).
 -/
@@ -26,6 +30,8 @@ open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Witness.X64.Tramp.Run (runCalls)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
+open ProverAsm.Model.End (HeapBlock ReplayFacts)
+open ProverAsm.Model.Orch (Blocks)
 open ProverX64V3Clmul.DispKit (Trace PoolOwn TopoOwn Runs haltAt haltAt_places haltAt_zero Halted)
 open ProverX64V3Clmul.Mle.EvalPar (evalParCalls)
 
@@ -120,17 +126,44 @@ end
 section
 variable [H : Host]
 
-/-- **The place `s` of `r` is the start of the build (118)**, after the entry of `prove_execution` at the place `q`, both inside the call, with the facts of `BuildStart`. They are at the host with data at the return address. -/
-def StartPlace (c : PacketCall) (r : Nat → MachineState) (q s : Nat) (σ : RtState) (M : BitVec 64 → Prop) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) : Prop :=
-  NotLeft r q ∧ NotLeft r s ∧ @BuildStart (exitOf c.b) c.b (sharedMem c.tb c.M c.t) c.tb c.off c.cd c.x _ c.ex.memory c.Rp.steps (r q) (r s) σ M hold a
+/-- **The start of the build (118) in a call of Prove from `b`**, in the state `st`, for the execution `ex` of the input: what the build asks there (`Entry`, `BuildRest`, the program's powers), with the runtime at `σ`, the ready state's memory `M'` and the arguments `a`;
+what is known at the call of `cpu::prove` before it (`CallKnown`), where the output's buffer is as at the entry; and what the run from that call has kept (`BuildStartFrom`). -/
+def BuildEntry (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (tb : BitVec 64) (off cd : Nat) (ex : Execution x.prog) (σ : RtState) (M' : BitVec 64 → Prop) (a : BuildArgs) (st : MachineState) : Prop :=
+  ∃ (pi : BitVec 64) (Rp : ReplayFacts x.prog x.input ex) (hold : List (BitVec 64 × Nat)) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData),
+    st.pc = Host.addrOf (cd + 118) ∧ ProverAsm.Contract.Prove.Handoff.Entry b.rt (execStack b + 8) σ tb off x pi ex.memory Rp.steps hold a st.data ∧ BuildRest (execStack b + 8) σ tb off a st.data ∧ ProgramPowersAt σ st.data.dmem ∧
+    CallKnown b tb off x R M t σ0 program bl ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧ b.SameBuf b.m0 m ∧
+    ∃ (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit)) (ks : Blocks) (ebl kbl : List HeapBlock) (σL : RtState) (d : MachineData) (HL : BitVec 64 → Prop),
+      BuildStartFrom b tb off program bl e ks ebl kbl x.rho σ0 (callMem tb M t m.dmem) m σL d σ HL a M' st.data
 
-/-- The end of the build at a place of `r`, with its names in being. -/
+/-- **The output's buffer at the end of the build** (`built`), from its start at `st`. -/
+theorem BuildEntry.buffer {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M M' : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {tb cell : BitVec 64} {off cd k : Nat} {ex : Execution x.prog} {σ : RtState} {a : BuildArgs} {st : MachineState}
+    (h : BuildEntry b x R M t tb off cd ex σ M' a st) (I : LegalCall b x R tb cell off M t) {σ' : RtState} {T : Nat} {pool wp p w : BitVec 64} {sc : Scratches} {msg : List K} {W : LeanVM.Prover.Witness} {len : Nat} {built : MachineState}
+    (hE : AtBuildEnd k b.rt (execStack b + 8) σ' T pool wp tb off sc msg x W p len w built) (hK : KeptTo (execStack b + 8) σ M' tb off a st.data σ' T pool wp sc built.data) :
+    ∀ q, InRange b.buf b.cap q → built.data.dmem.get? q = b.m0.dmem.get? q ∧ Untouched (execStack b + 8) σ' T pool wp sc (ProverAsm.Contract.Layout.traceBlocks built.data.dmem (frameAt built.data 536)) built.data q := by
+  intro q hq
+  obtain ⟨_, _, _, σ0, _, _, m, -, F, -, -, hC, hsame, _, _, _, _, _, _, _, hfrom⟩ := h
+  obtain ⟨_, h1, h2, h3⟩ := hfrom.memory
+  obtain ⟨c1, c2, c3, c4⟩ := hC.buffer hq
+  have hcap : b.cap ≠ 0 := fun h0 ↦ by rw [h0] at hq; exact Nat.not_lt_zero _ hq
+  have hmap : (m.dmem.get? q).isSome := by
+    rw [hsame q hq]
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.range_offset hq
+    exact (I.hyp.output.2.2.2.2 hcap).2.2.1 i (by rw [Nat.one_mul]; exact hi)
+  have hbs := hE.start.lend.live
+  obtain ⟨e1, e2⟩ := untouched_build h1 h2 h3 hmap c1 c2 c3 c4 (fun p hp ↦ .inl (.inr hp)) F.frame F.stackOffLive (Nat.le_add_left _ _) F.runtime.1.1 hK.retained hK.stays hK.rsp fun b hb ↦ ⟨hK.freed b hb, hbs b hb⟩
+  exact ⟨e1.trans (hsame q hq), e2⟩
+
+/-- **The place `s` of `r` is the start of the build (118)**, inside the call, with the facts of `BuildEntry`. They are at the host with data at the return address. -/
+def StartPlace (c : PacketCall) (r : Nat → MachineState) (s : Nat) (σ : RtState) (M : BitVec 64 → Prop) (a : BuildArgs) : Prop :=
+  NotLeft r s ∧ @BuildEntry (exitOf c.b) c.b c.x c.R c.M c.t c.tb c.off c.cd c.ex σ M a (r s)
+
+/-- The end of the build at a place of `r`, with its names in being; the caller's buffer there is as at the entry, and no stage from there on writes it. -/
 def EndPlace (c : PacketCall) (r : Nat → MachineState) (b : Nat) : Prop :=
-  ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)
+  ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ BufferKept c σ T pool wp sc (r b).data
 
-/-- **The end of the build with the pool against the entry**: one choice of the names for both. -/
+/-- **The end of the build with the pool against the entry**: one choice of the names for all. -/
 def EndPool (c : PacketCall) (r : Nat → MachineState) (b : Nat) : Prop :=
-  ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ PoolOf c σ T pool wp (r b)
+  ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ BufferKept c σ T pool wp sc (r b).data ∧ PoolOf c σ T pool wp (r b)
 
 /-- **`r` up to the place where it leaves the call**, and it stands still from there on. -/
 noncomputable abbrev inCall (c : PacketCall) (r : Nat → MachineState) : Nat → MachineState := haltAt (· ∈ [retOf c.b.m0]) r
@@ -138,21 +171,24 @@ noncomputable abbrev inCall (c : PacketCall) (r : Nat → MachineState) : Nat �
 /-- An end of the front, at or after the place `i` and inside the call. -/
 def EndFromPlace (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) (i : Nat) : Prop := ∃ j, i ≤ j ∧ NotLeft r j ∧ FrontEnd c.b c.cd c.ka c.kR c.kl e r j
 
+/-- **What an execution `u` of the call `c` came to before the start of the build**, at the host with data at the return address (`PublicationEnds`), or it asks for random bytes for ever. -/
+def FrontWay (c : PacketCall) (kp : Nat) (e : BitVec 64) (u : Nat → MachineState) : Prop :=
+  letI : Host := exitOf c.b
+  PublicationEnds u Unit PagesOf (ProverX64V3Clmul.DispKit.TopoOwn u c.b.rt c.tb) (PoolOwn u c.b.rt c.tb c.off) (LayoutStop u c.b.rt (execStack c.b) c.cd) kp c.cd c.b c.tb c.off c.R c.M c.t (PoolStartAt u c.b c.cd c.tb c.off c.x) c.x ∨
+    ∃ k, ProverX64V3Clmul.Shim.StartK.StartEndlessAt c.b e u k
+
 /-- **What is open of C5.08, for an execution `r` of the call `c`.**
 
-- `front`: if `r` comes to no start of the build, then it has an end with no call named (`EarlierEnd`: a return of Prove before, a failed allocation or a stop of a setup at some place, or random bytes that are asked for again for ever), and from this it must have a named end. A refused request and one with no answer are named already (`random_end`). Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
+- `front`: if `r` comes to no start of the build, then it has an end before it (`FrontWay`: a return of Prove, a failed allocation or a stop of a setup at its place, or random bytes that are asked for again for ever), and from this it must have a named end. A refused request and one with no answer are named already (`random_end`). Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
   `layout_of`;
 - `cold`: for a build that finds no pool and has two threads or more, and a stop with no call named: `r` comes from the start to a named stop, or to the end of the build;
-- `pool`: from the start of the build, if `r` comes to its end, then it comes to an end with the pool against the entry (`PoolOf`);
-- `buffer`: the caller's buffer at 3748 is as at the entry. -/
+- `pool`: from the start of the build, if `r` comes to its end, then it comes to an end with the pool against the entry (`PoolOf`). -/
 structure PacketOpen (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop where
-  front : ∀ (Block : Type) (C₀ : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)), (∀ q s σ M hold a, ¬ StartPlace c r q s σ M hold a) →
-    @EarlierEnd (exitOf c.b) .alloc Block C₀ c.b c.tb c.off c.cd c.M c.t c.x anyAnswer e (inCall c r) →
+  front : ∀ kp, (∀ s σ M a, ¬ StartPlace c r s σ M a) → FrontWay c kp e (inCall c r) →
     (∀ i, ¬ @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∧ ¬ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i) → EndFromPlace c e r 0
-  cold : ∀ q s σ M hold a j, StartPlace c r q s σ M hold a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
+  cold : ∀ s σ M a j, StartPlace c r s σ M a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
     @BuildStopOf (exitOf c.b) (@PoolOwn (exitOf c.b) (inCall c r) c.b.rt c.tb c.off) c.b.rt c.cd c.tb c.off (r s).data (r j) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r)
-  pool : ∀ q s σ M hold a, StartPlace c r q s σ M hold a → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPool c r)
-  buffer : BufferAt3748 c r
+  pool : ∀ s σ M a, StartPlace c r s σ M a → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPool c r)
 
 /-- The facts at the end of the build, back at the first host. -/
 theorem atBuildEnd_unmask {b : ProverX64V3Clmul.Shim.Ctx} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb : BitVec 64} {off : Nat} {sc : Scratches} {msg : List K} {x : ProverAsm.Statement.Input} {W : LeanVM.Prover.Witness} {p w : BitVec 64} {len : Nat}
@@ -165,31 +201,6 @@ variable {c : PacketCall} {e : BitVec 64} {r : Nat → MachineState} {km ke kp k
 
 private theorem placed_exit (hr : c.Runs e r) {f : String × Program} (hf : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain) {k : Nat} (h : Placed f.2 k) : @Placed (exitOf c.b) f.2 k :=
   h.mask fun i hi _ hb ↦ hr.outside f hf k h i hi (List.mem_singleton.1 hb).symm
-
-/-- **From the start of the build to its end, with a pool that is ready or with one thread**: each stop is a named one of the build. -/
-theorem start_to_buildEnd (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {q s : Nat} {σ : RtState} {M : BitVec 64 → Prop} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} (h : StartPlace c r q s σ M hold a)
-    (hu : ¬ (PoolUninit (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem)) : Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) := by
-  obtain ⟨-, hs, h⟩ := h
-  obtain ⟨-, h118, F, hR, hpow, _, _, _, _, _, _, _, _, _, _, -, -, -, hfrom, -, -⟩ := h
-  obtain ⟨a1, a2, a3, -, -⟩ := code_exit L hr hq
-  have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
-  have B := hr.library
-  have hka := placed_exit hr (f := (ProverX64V3Clmul.Isa.RustcRustAlloc.entryLabel, _)) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 42) rfl⟩)) L.alloc
-  have hkR := placed_exit hr (f := (ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.entryLabel, _)) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 6) rfl, List.mem_of_getElem? (i := 43) rfl⟩)) L.blocks
-  have hclaim : @NoWrap (@addrOf (@instLabelsOfHost (exitOf c.b)) claimOnceVtableLabel) (vtableCallMut + 8) := by rw [mask_inst]; exact L.link.claim
-  have hu' : ¬ (@PoolUninit (@instLabelsOfHost (exitOf c.b)) (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ @TopologyAt (@instLabelsOfHost (exitOf c.b)) T (r s).data.dmem) := by rw [mask_inst]; exact hu
-  have hW := L.witness
-  have hst : r s = ⟨(r s).data, @Host.addrOf (exitOf c.b) (c.cd + 118)⟩ := by rw [← h118]
-  have run := letI : Host := exitOf c.b
-    packets_retained_named (runCode a1 a2 a3) hka hkR F (ColdLibsDf.of_contracts B.contracts B.df (by have := B.build; show c.b.rt.budget + 124488 ≤ c.b.S - 3968 + 8; omega) B.worker) hpow hR hfrom.ready hfrom.safe hu'
-  rw [← hst] at run
-  obtain ⟨j, h1, h2, h3⟩ := next_of_eventually (E := fun _ ↦ False) hr.trace hs (by rw [h0]; exact run)
-  refine ⟨j, h1, h2, (h3.resolve_left id).imp (fun hj ↦ .build h1 (h118.trans (mask_addrOf _)) (buildStop_unmask hj)) fun ⟨hpc, cut, hcut⟩ ↦ ?_⟩
-  obtain ⟨σ', T, pool, wp, sc, msg, p, len, hE⟩ := letI : Host := exitOf c.b
-    RetainedCut.atBuildEnd hcut hpc F hR (Nat.le_add_left _ _) hclaim hW
-  exact ⟨σ', T, pool, wp, sc, msg, p, len, _, atBuildEnd_unmask hE⟩
-
-/-! ## The join -/
 
 private theorem content_exit {b : ProverX64V3Clmul.Shim.Ctx} {σ : RtState} {d : DataMem} (h : ProverX64V3Clmul.Shim.StaticsContent σ d) : @ProverX64V3Clmul.Shim.StaticsContent (exitOf b) σ d := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
@@ -244,16 +255,71 @@ theorem legalCall_exit {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.
   refine @LegalCall.mk (exitOf b) _ _ _ _ _ _ _ _ (@ProverX64V3Clmul.Shim.EntryHyp.mk (exitOf b) _ _ _ (entryBase_exit a1) ?_ (statics_exit a3)) ?_ i3 ?_ ?_ i6 ?_ i8 ?_ ?_ i11 i12
   all_goals rwa [mask_inst]
 
-/-- **Each execution comes to the start of the build, or has an end before it with no call named.** -/
-theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {Block : Type} (C₀ : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)) :
-    (∃ q s σ M hold a, StartPlace c r q s σ M hold a) ∨ @EarlierEnd (exitOf c.b) .alloc Block C₀ c.b c.tb c.off c.cd c.M c.t c.x anyAnswer e (inCall c r) := by
+/-- The end of the build back at the first host, with the buffer. -/
+private theorem endPlace_of {s j : Nat} {σ σ' : RtState} {M : BitVec 64 → Prop} {a : BuildArgs} {T : Nat} {pool wp p w : BitVec 64} {sc : Scratches} {msg : List K} {len : Nat} (hB : @BuildEntry (exitOf c.b) c.b c.x c.R c.M c.t c.tb c.off c.cd c.ex σ M a (r s))
+    (I : @LegalCall (exitOf c.b) c.b c.x c.R c.tb (c.tb + addrOf workerIdDtpoffLabel) c.off c.M c.t) (hE : @AtBuildEnd (exitOf c.b) c.cd c.b.rt (execStack c.b + 8) σ' T pool wp c.tb c.off sc msg c.x c.W p len w (r j))
+    (hK : @KeptTo (exitOf c.b) (execStack c.b + 8) σ M c.tb c.off a (r s).data σ' T pool wp sc (r j).data) : EndPlace c r j := by
+  have hU := letI : Host := exitOf c.b
+    hB.buffer I hE hK
+  rw [mask_inst] at hU
+  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, atBuildEnd_unmask hE, hU⟩
+
+/-- **From the start of the build to its end, with a pool that is ready or with one thread**: each stop is a named one of the build. -/
+theorem start_to_buildEnd (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {s : Nat} {σ : RtState} {M : BitVec 64 → Prop} {a : BuildArgs} (h : StartPlace c r s σ M a)
+    (hu : ¬ (PoolUninit (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem)) : Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) := by
+  obtain ⟨hs, hB⟩ := h
+  have hB' := hB
+  obtain ⟨_, _, _, _, _, _, _, h118, F, hR, hpow, -, -, _, _, _, _, _, _, _, hfrom⟩ := hB'
+  obtain ⟨_, hfrom, -, -⟩ := letI : Host := exitOf c.b
+    hfrom.memory
+  have I := legalCall_exit L.call
+  obtain ⟨a1, a2, a3, -, -⟩ := code_exit L hr hq
+  have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
+  have B := hr.library
+  have hka := placed_exit hr (f := (ProverX64V3Clmul.Isa.RustcRustAlloc.entryLabel, _)) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 42) rfl⟩)) L.alloc
+  have hkR := placed_exit hr (f := (ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.entryLabel, _)) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 6) rfl, List.mem_of_getElem? (i := 43) rfl⟩)) L.blocks
+  have hclaim : @NoWrap (@addrOf (@instLabelsOfHost (exitOf c.b)) claimOnceVtableLabel) (vtableCallMut + 8) := by rw [mask_inst]; exact L.link.claim
+  have hu' : ¬ (@PoolUninit (@instLabelsOfHost (exitOf c.b)) (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ @TopologyAt (@instLabelsOfHost (exitOf c.b)) T (r s).data.dmem) := by rw [mask_inst]; exact hu
+  have hW := L.witness
+  have hst : r s = ⟨(r s).data, @Host.addrOf (exitOf c.b) (c.cd + 118)⟩ := by rw [← h118]
+  have run := letI : Host := exitOf c.b
+    packets_retained_named (runCode a1 a2 a3) hka hkR F (ColdLibsDf.of_contracts B.contracts B.df (by have := B.build; show c.b.rt.budget + 124488 ≤ c.b.S - 3968 + 8; omega) B.worker) hpow hR hfrom.ready hfrom.safe hu'
+  rw [← hst] at run
+  obtain ⟨j, h1, h2, h3⟩ := next_of_eventually (E := fun _ ↦ False) hr.trace hs (by rw [h0]; exact run)
+  refine ⟨j, h1, h2, (h3.resolve_left id).imp (fun hj ↦ .build h1 (h118.trans (mask_addrOf _)) (buildStop_unmask hj)) fun ⟨hpc, cut, hcut⟩ ↦ ?_⟩
+  obtain ⟨σ', T, pool, wp, sc, msg, p, len, hE, hK⟩ := letI : Host := exitOf c.b
+    RetainedCut.atBuildEnd hcut hpc F hR (Nat.le_add_left _ _) hclaim hW
+  exact endPlace_of hB I hE hK
+
+/-! ## The join -/
+
+/-- **The start of the build that `call_ends` names is a `StartPlace`**: so in `FrontWay` the case of a published run at 118 is no case of an execution with no start of the build. -/
+theorem startPlace_of_built (L : c.Legal) (hr : c.Runs e r) {i k d z P : Nat} {σ0 σL σB : RtState} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m : MachineData} {y : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit}
+    {HL M : BitVec 64 → Prop} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs}
+    (at_ : @CallPlace (exitOf c.b) (inCall c r) c.b c.tb c.off c.R c.M c.t c.x i k σ0 program bl m) (pc : (inCall c r z).pc = @Host.addrOf (exitOf c.b) (c.cd + 118))
+    (args : @BuildStartFrom _ (exitOf c.b) Unit c.b c.tb c.off program bl (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ ebl kbl c.x.rho σ0 (@callMem (@instLabelsOfHost (exitOf c.b)) c.tb c.M c.t m.dmem) m σL (inCall c r d).data σB HL a M (inCall c r z).data)
+    (known : @BuildKnown (exitOf c.b) c.b c.tb c.off c.x σB pi hold a (inCall c r z).data) : ∃ s, StartPlace c r s σB M a := by
+  have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
+  obtain ⟨φ, Q⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
+  refine ⟨φ z, fun l hl hx ↦ Q.off z l hl (by rw [hx, h0]; exact List.mem_singleton_self _), ?_⟩
+  obtain ⟨ex, Rp, hx, F, R, hpow⟩ := known
+  obtain rfl : c.ex = ex := Except.ok.inj (L.halts.symm.trans hx)
+  rw [show inCall c r z = r (φ z) from Q.at_ z] at pc args F R hpow
+  have hC := letI : Host := exitOf c.b
+    at_.known
+  have hU := letI : Host := exitOf c.b
+    at_.buffer
+  exact ⟨pi, Rp, hold, σ0, program, bl, m, pc, F, R, hpow, hC, hU, _, _, ebl, kbl, σL, _, HL, args⟩
+
+/-- **Each execution comes to the start of the build, or has an end before it with no call named, or gets no random bytes.** -/
+theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) :
+    (∃ s σ M a, StartPlace c r s σ M a) ∨ (∃ kp, FrontWay c kp e (inCall c r)) ∨
+      ∃ i, @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∨ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i := by
   have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
   obtain ⟨a1, a2, a3, -, -⟩ := code_exit L hr hq
   have pick : ∀ {f : String × Program} {k : Nat}, f ∈ ProverAsm.Statement.X64.proverFunctions → Placed f.2 k → @Placed (exitOf c.b) f.2 k := fun hf ↦ placed_exit hr (List.mem_append_left _ hf)
   have hp := pick (f := (ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel, _)) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) rfl, List.mem_of_getElem? (i := 10) rfl⟩) L.shim
-  have hpl := pick (f := (ExecuteExecuteOnce.entryLabel, _)) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 2) rfl, List.mem_of_getElem? (i := 8) rfl⟩) L.once
-  have hks := pick (f := (SegmentsRun.entryLabel, _)) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 2) rfl, List.mem_of_getElem? (i := 67) rfl⟩) L.run
-  have hke := pick (f := (ExecuteMem.entryLabel, _)) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 2) rfl, List.mem_of_getElem? (i := 16) rfl⟩) L.walk
+  obtain ⟨kp, hkp⟩ := a1 (ProverX64V3Clmul.Prove.CpuProve.entryLabel, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) rfl, List.mem_of_getElem? (i := 0) rfl⟩)
   obtain ⟨szs, secs, sp, sq, sv, hsec⟩ := L.secs
   have lk : @BuildRunLink (@instLabelsOfHost (exitOf c.b)) := by rw [mask_inst]; exact L.link.toBuildRunLink
   have E : @LayoutSecs (@instLabelsOfHost (exitOf c.b)) szs secs sp sq sv := by rw [mask_inst]; exact hsec
@@ -271,8 +337,6 @@ theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r)
   have hH : @ProverAsm.Runtime.Hrk.HrkCallsOn (exitOf c.b) (inCall c r) c.b.rt c.b.rt.budget e anyAnswer := by
     obtain ⟨R0, R1, R2, R3, R4⟩ := hr.random
     exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (exitOf c.b) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
-  obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
-  have left : ∀ i, NotLeft r (φ i) := fun i l hl hx ↦ P.off i l hl (by rw [hx, h0]; exact List.mem_singleton_self _)
   have hB := hr.library
   have hge := hr.profile
   have f1 := L.fits
@@ -283,17 +347,19 @@ theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r)
   have f6 := L.rate
   have f7 := L.halts
   have f8 := L.replay
+  have hrep : ∀ ex, c.x.execution = .ok ex → ∃ Rp : ReplayFacts c.x.prog c.x.input ex, ReplayParts c.x.prog c.x.input c.x.adv ex Rp.steps := fun ex hx ↦ by
+    obtain rfl : c.ex = ex := Except.ok.inj (f7.symm.trans hx)
+    exact ⟨c.Rp, f8⟩
   have run := letI : Host := exitOf c.b
-    prove_build_on (C₀ := C₀) (md := .alloc) f1 a1 a2 hp a3 hpl hks hke lk E hlk hxo hT0 hB hge f2 f3 f4 I hoff f5 f6 f7 c.Rp f8 hu hu0 hH hmask
-  rcases run with
-    (⟨i0, i1, σ, M', hold, a, -, h, -⟩ | ⟨-, ⟨i, h⟩ | ⟨i, program, m1, y, es, h1, h2, h⟩ | ⟨i, h, -⟩⟩) | ⟨-, i, h⟩
-  · rw [show inCall c r i0 = r (φ i0) from P.at_ i0, show inCall c r i1 = r (φ i1) from P.at_ i1] at h
-    rw [mask_inst] at h
-    exact .inl ⟨φ i0, φ i1, σ, M', hold, a, left _, left _, h⟩
-  · exact .inr (letI : Host := exitOf c.b; .early h)
-  · exact .inr (letI : Host := exitOf c.b; .late h1 h2 h)
-  · exact .inr (letI : Host := exitOf c.b; .listed h)
-  · exact .inr (letI : Host := exitOf c.b; .random h)
+    publication_ends_run (Block := Unit) f1 a1 a2 hp a3 hkp lk E hlk hxo hB hge f2 f3 f4 ⟨I.hyp.align, I.hyp.df⟩ I hoff f5 (Nat.lt_of_le_of_lt f6.2 (by decide)) hu hu0 hH hmask hT0 hrep
+  rcases run with run | ⟨i, h | h | h⟩
+  rotate_left
+  · exact .inr (.inr ⟨i, .inl h⟩)
+  · exact .inr (.inl ⟨kp, .inr ⟨i, h⟩⟩)
+  · exact .inr (.inr ⟨i, .inr h⟩)
+  by_cases hs : ∃ s σ M a, StartPlace c r s σ M a
+  · exact .inl hs
+  exact .inr (.inl ⟨kp, .inl run⟩)
 
 /-- **Random bytes that `start` does not get are a named end**, if the system refused the request or does not answer it. -/
 theorem random_end (hr : c.Runs e r) {i : Nat}
@@ -312,21 +378,25 @@ theorem random_end (hr : c.Runs e r) {i : Nat}
   · have h5 : @ProverAsm.Statement.Closed.RandomRequest (exitOf c.b) (inCall c r) h i l := ⟨kh, ko, k1, k2, k4, by rw [k3], by rw [k7], by rw [k7]; exact k5, by rw [k3, k7]; exact k6⟩
     exact .silent (ProverX64V3Clmul.Shim.ExecuteJoin.request_back P (ProverX64V3Clmul.Shim.ExecuteJoin.request_unmask h5)) (ProverX64V3Clmul.Shim.ExecuteJoin.silent_back P fun j hj _ ↦ by rw [k7]; exact k8 j hj)
 
-/-- **C5.08 from its four open pieces** (`PacketOpen`). -/
+/-- **C5.08 from its three open pieces** (`PacketOpen`). -/
 theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c.Runs e r → PacketOpen c e r) : PacketReturn := by
   intro c L km ke kp kf hq e r hr
   have O := open_ c L e r hr
   have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
-  by_cases hs : ∃ q s σ M hold a, StartPlace c r q s σ M hold a
+  by_cases hs : ∃ s σ M a, StartPlace c r s σ M a
   swap
-  · have none : ∀ q s σ M hold a, ¬ StartPlace c r q s σ M hold a := fun q s σ M hold a h ↦ hs ⟨q, s, σ, M, hold, a, h⟩
-    obtain ⟨j, h1, h2, h3⟩ : EndFromPlace c e r 0 := by
+  · obtain ⟨j, h1, h2, h3⟩ : EndFromPlace c e r 0 := by
       by_cases hx : ∃ i, @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∨ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i
       · exact random_end hr hx.choose_spec
-      · exact O.front Unit noRun none ((front_each L hq hr noRun).resolve_left hs) fun i ↦ not_or.1 fun h ↦ hx ⟨i, h⟩
+      · obtain ⟨kp, h⟩ := ((front_each L hq hr).resolve_left hs).resolve_right hx
+        exact O.front kp (fun s σ M a h ↦ hs ⟨s, σ, M, a, h⟩) h fun i ↦ not_or.1 fun h ↦ hx ⟨i, h⟩
     exact ⟨j, h1, h2, .inl ⟨trivial, h3⟩⟩
-  obtain ⟨q, s, σ, M, hold, a, hS⟩ := hs
-  refine ⟨s, Nat.zero_le _, hS.2.1, .inr ⟨hS.2.2.2.1.trans (mask_addrOf _), ?_⟩⟩
+  obtain ⟨s, σ, M, a, hS⟩ := hs
+  have hS' := hS.2
+  obtain ⟨_, _, _, _, _, _, _, h118, F, hR, hpow, -, -, _, _, _, _, _, _, _, hfrom⟩ := hS'
+  obtain ⟨_, hfrom, -, -⟩ := letI : Host := exitOf c.b
+    hfrom.memory
+  refine ⟨s, Nat.zero_le _, hS.1, .inr ⟨h118.trans (mask_addrOf _), ?_⟩⟩
   have build : Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) := by
     by_cases hu : PoolUninit (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem
     swap
@@ -336,27 +406,28 @@ theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c
     obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
     have left : ∀ i, NotLeft r (φ i) := fun i l hl hx ↦ P.off i l hl (by rw [hx, h0]; exact List.mem_singleton_self _)
     have own : ∀ {i}, NotLeft r i → φ i = i := fun hi ↦ P.own_off fun l hl hx ↦ hi l hl (by rw [h0]; exact List.mem_singleton.1 hx)
-    have at_ : ∀ {i}, NotLeft r i → inCall c r i = r i := fun hi ↦ by rw [show inCall c r _ = r (φ _) from P.at_ _, own hi]
-    have h := hS.2.2
-    rw [← at_ hS.1, ← at_ hS.2.1] at h
+    have at_ : inCall c r s = r s := by rw [show inCall c r _ = r (φ _) from P.at_ _, own hS.1]
     have B := hr.library
     have hW := L.witness
     have ht : @Trace (exitOf c.b) (inCall c r) := hr.trace.haltAt
+    rw [← at_] at h118 F hR hpow hfrom
     obtain ⟨i, h1, h2⟩ := letI : Host := exitOf c.b
-      BuildStart.to_buildEnd h ht a1 a2 a3 B hclaim hW
-    have hle : s ≤ φ i := own hS.2.1 ▸ P.mono h1
-    rw [show inCall c r i = r (φ i) from P.at_ i, at_ hS.1, at_ hS.2.1] at h2
-    rcases h2 with h2 | ⟨σ', T, pool, wp, sc, msg, p, len, hE⟩
-    · exact O.cold q s σ M hold a (φ i) hS hu hle (left i) h2
-    · exact ⟨φ i, hle, left i, .inr ⟨σ', T, pool, wp, sc, msg, p, len, _, atBuildEnd_unmask hE⟩⟩
-  refine (O.pool q s σ M hold a hS build).imp (fun _ _ _ h ↦ ⟨trivial, h⟩) fun b _ hb h ↦ ?_
-  obtain ⟨σ', T, pool, wp, sc, msg, p, len, w, hA, hP⟩ := h
-  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, trivial, hA, hP, buildEnd_to_packet L hq hr O.buffer hb hA⟩
+      start_to_end h118 F hR hpow hfrom.ready hfrom.safe ht a1 a2 a3 B hclaim hW
+    have hle : s ≤ φ i := own hS.1 ▸ P.mono h1
+    rw [show inCall c r i = r (φ i) from P.at_ i, at_] at h2
+    rcases h2 with h2 | ⟨σ', T, pool, wp, sc, msg, p, len, hE, hK⟩
+    · exact O.cold s σ M a (φ i) hS hu hle (left i) h2
+    · exact ⟨φ i, hle, left i, .inr (endPlace_of hS.2 (legalCall_exit L.call) hE hK)⟩
+  refine (O.pool s σ M a hS build).imp (fun _ _ _ h ↦ ⟨trivial, h⟩) fun b _ hb h ↦ ?_
+  obtain ⟨σ', T, pool, wp, sc, msg, p, len, w, hA, hU, hP⟩ := h
+  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, trivial, hA, hP, buildEnd_to_packet L hq hr hb hA hU⟩
 
 end
 
 #guard_axioms buildStop_unmask
+#guard_axioms BuildEntry.buffer
 #guard_axioms start_to_buildEnd
+#guard_axioms startPlace_of_built
 #guard_axioms random_end
 #guard_axioms packetReturn_of_open
 
