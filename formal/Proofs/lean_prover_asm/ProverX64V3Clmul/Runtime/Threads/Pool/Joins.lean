@@ -561,7 +561,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         fun hj ↦ absurd hj (not_joins W fun _ ↦ quietW hq)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨_, .free f t s mid ht' hr
-        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hIS)) hs hrest
+        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hN hmN hIS)) hs hrest
         (bufG_next hb fun h ↦ absurd h hIS), Nat.le_refl _, fun hj ↦ absurd hj.1 hIS⟩
   | load f t j ht hr hj hw hR h64 h13 hb =>
     by_cases hIS : IS r i m
@@ -587,7 +587,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       · exact fun hu ↦ cutJ192 hp W.nwF hu hR' e12 fun hf ↦ e13.trans (h13 hf)
       · exact fun hu ↦ cutJ208 hp W.nwF hu hR' e12 fun hf ↦ e13.trans (h13 hf)
     · exact ⟨_, .load f t j ((Lift.not_step_keeps r hIS).2 t ht hr) hr hj hw
-        (wregs_move (W.frame m hIS) rfl rfl rfl hR) (fun h ↦ w64_move (W.frame m hIS) rfl (h64 h)) h13
+        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) (fun h ↦ w64_move (W.frame m hN hmN hIS) rfl (h64 h)) h13
         (bufG_next hb fun h ↦ absurd h hIS), Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
   | entry t ht hr hw hR h12 hne hb =>
     by_cases hIS : IS r i m
@@ -609,7 +609,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         (bufG_next hb fun _ ↦ hq),
         Nat.le_refl _, fun hj' ↦ absurd hj' (not_joins W fun _ ↦ quietW hq)⟩
     · exact ⟨_, .entry t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
-        (wregs_move (W.frame m hIS) rfl rfl rfl hR) h12 hne
+        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) h12 hne
         (bufG_next hb fun h ↦ absurd h hIS), Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
   | join t ht hr hw hcx hR h12 hne =>
     by_cases hIS : IS r i m
@@ -644,7 +644,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
           fun h ↦ hne ((hrg .r12 (by decide)).symm.trans (h.trans (hrg .r13 (by decide))))) hb, Nat.le_refl _,
           fun h ↦ absurd h hnj⟩
     · exact ⟨_, .join t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw hcx
-        (wregs_move (W.frame m hIS) rfl rfl rfl hR) h12 hne, Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
+        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) h12 hne, Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
   | into d t s mid ht hr hat hs hrest hb hj =>
     by_cases hIS : IS r i m
     · obtain ⟨hqf, l, m₁, hl, hm₁, hat', -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
@@ -657,11 +657,11 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       exact ⟨ph', hJ, hle, fun hj' ↦ absurd hj' (not_joins W fun _ ↦ hq)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨_, .into d t s mid ht' hr
-        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hIS)) hs hrest
+        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hN hmN hIS)) hs hrest
         (bufIn_next hb fun h ↦ absurd h hIS) (by rw [joinedH_other hIS]; exact hj), Nat.le_refl _,
         fun hj' ↦ absurd hj'.1 hIS⟩
   | drain d n t₀ hnm ht₀ hr₀ hd h12 hjn hbn hq hne hR₀ hW =>
-    obtain ⟨J, hsafe⟩ := W.drain n t₀ ht₀ hr₀ hd hjn hbn (m + 1) (by omega) (fun m' h ↦ hpool m' (by omega))
+    obtain ⟨J, hsafe⟩ := W.drain n t₀ ht₀ hr₀ hd hjn hbn (m + 1) (by omega) hmN hN (fun m' h ↦ hpool m' (by omega))
       fun n' h1 h2 ↦ hne n' h1 (by omega)
     have hq' : Lift.Quiet r i (WordByte p) n (m + 1) := by
       rcases hsafe with ⟨hq', -⟩ | ⟨n', h1, h2, hq', -, t', ht', hr', hend⟩
@@ -672,7 +672,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
     have hW' : FWords sp cura q56 ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
       by_cases hIS : IS r i m
       · exact fwords_move (W.drainW n t₀ ht₀ hr₀ hd hjn hbn m hnm hne hIS) hW
-      · exact fwords_move (fun q hq ↦ (W.frame m hIS q (.inl (fw_in hq))).symm) hW
+      · exact fwords_move (fun q hq ↦ (W.frame m hN hmN hIS q (.inl (fw_in hq))).symm) hW
     obtain ⟨ph', hJ, hle⟩ := ready_drainJ W.lw (by omega) ht₀ hr₀ hd h12 hjn hbn hq'
       (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW'
     exact ⟨ph', hJ, hle, fun hj ↦ absurd hj (not_joins W fun hIS ↦ hq' m hnm (Nat.lt_succ_self m) hIS)⟩
@@ -694,7 +694,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         (fun hu ↦ cutJ206 (f := d) hp W.nwF hu hR' fun hd ↦ (hrg .r12).trans (h12 hd)) hb,
         by cases d <;> decide, fun hj' ↦ absurd he hj'.2⟩
     · exact ⟨_, .ret d t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
-        (wregs_move (W.frame m hIS) rfl rfl rfl hR) (by rw [joinedH_other hIS]; exact hj) h12,
+        (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) (by rw [joinedH_other hIS]; exact hj) h12,
         Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
   | stop n₀ hle hst => exact absurd hst (hns n₀ hle)
   | off f n₀ t₀ han hle ht₀ hw₀ hR₀ h64₀ h13 hnb hbl =>

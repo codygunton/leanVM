@@ -326,7 +326,7 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
     (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)
-    (frame : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (frame : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (start : ¬ Walked0 k r p sp cura q56 i →
       (∃ sp0 tb wp t x0 num n_s, StartOff r (OffFs p sp Bo) p i sp0 tb wp t x0 num n_s ∧
@@ -378,7 +378,7 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
     (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)
-    (frame : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (frame : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (start : ¬ Walked0 k r p sp cura q56 i →
       (∃ sp0 tb wp t x0 num' n_s, StartOff r (OffFs p sp
@@ -421,7 +421,8 @@ theorem workerHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : 
     (mapE : ∀ m, Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
     (drain : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
       AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-      BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → (∀ m, m < M → PoolAt r p T m) →
+      BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → M ≤ N → NoStopBefore r T M →
+      (∀ m, m < M → PoolAt r p T m) →
       (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
       ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M)
     (drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
@@ -450,7 +451,7 @@ theorem off_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : Bit
   · rcases H.start hW0 with ⟨sp0, tb, wp, t, x0, num, n_s, hso, hsp0, hcura, hq56⟩ |
       ⟨hb0, w64, rt, cur, wp, tb, off, Fp, x, hx, hx63, h0, HP, -, hB⟩
     · have h := worker_off_start H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso
-        hsp0 H.refused hcura hq56 m hbk fun m' h ↦ hst m' (Nat.zero_le _) h
+        hsp0 H.refused hcura hq56 m hbk (fun m' h ↦ hst m' (Nat.zero_le _) h) (fun x hx ↦ hN x (by omega)) hmN
       exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (H.fBo q h')) (h.1 hIS)
     · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
         (ppos_quiet_run HP hx hx63 h0 hb0 m hm hbk hst hN hmN hIS)
