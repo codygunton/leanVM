@@ -55,7 +55,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr Ss Sd S2
   {cd kt kj kR kL kLin : Nat} {m0 : MachineData}
 
 /-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`, or a failed allocation. -/
-theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed code cd)
+theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : PlacedBut 2010 code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc

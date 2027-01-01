@@ -53,7 +53,7 @@ structure FillsCode [Host] : Prop where
     ∃ k, Placed ProverX64V3Clmul.Witness.TableNCommittedColumns4.code k
 
 /-- **The fragment's tables' fills** (2009 to 2126) for the placed code. -/
-theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (Stp : MachineState → Prop) {rt : Runtime}
+theorem fills_run_of [Host] {cd : Nat} (hp : NativeRustcX64.Sym.PlacedBut 2656 code cd) (hc : FillsCode) (Stp : MachineState → Prop) {rt : Runtime}
     {S Sr Sc Sd Sf T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     (hSr : Sr + 72464 ≤ Sf) (hSc : Sc + 520 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ Sf) (hSf : Sf + 8 ≤ S)
     (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)
@@ -73,7 +73,7 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (S
 
 /-- **The tables' fills from the placed code, the padding functions' stops in `Stp`** (`PaddingS`, in the place of
 their placed code, whose failed allocation is `FailStop`): `FillsRunP`. The fills' claims have no stop. -/
-theorem fills_run_ofP [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (Stp : MachineState → Prop)
+theorem fills_run_ofP [Host] {cd : Nat} (hp : NativeRustcX64.Sym.PlacedBut 2656 code cd) (hc : FillsCode) (Stp : MachineState → Prop)
     {rt : Runtime} {S Sr Sp Sd Sf T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     (hSr : Sr + 72464 ≤ Sf) (hSp : Sp + 8 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ Sf) (hSf : Sf + 8 ≤ S)
     (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)

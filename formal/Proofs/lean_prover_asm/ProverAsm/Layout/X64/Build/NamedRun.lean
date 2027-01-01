@@ -52,7 +52,7 @@ variable [Host] {rt₀ rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ0 σw : RtState} {
   {s st : MachineState} {Stp : MachineState → Prop}
 
 /-- **D3's site with its stops in `Stp`, for `StopOk`**: a failed allocation inside a claim is a stop. -/
-theorem site_named [StopOk Stp a] (hp : Placed code cd)
+theorem site_named [StopOk Stp a] (hp : PlacedBut 2010 code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
@@ -64,7 +64,7 @@ theorem site_named [StopOk Stp a] (hp : Placed code cd)
 
 /-- **2009 to 2656, with the cut at 2624 kept**, the fills' stops in `Stp` (`FillsRunP`), the back part's only its
 panics. -/
-theorem run_2009P [PanicOk Stp a] {Q : BitVec 64 × BitVec 64} (hp : Placed code cd)
+theorem run_2009P [PanicOk Stp a] {Q : BitVec 64 × BitVec 64} (hp : PlacedBut 2656 code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
