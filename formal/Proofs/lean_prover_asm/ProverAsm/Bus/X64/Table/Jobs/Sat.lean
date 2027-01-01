@@ -107,7 +107,7 @@ def y1 : ExpandJob where
   colP _ := 0x2001500#64
   slots := 0x2002000#64
   base := 0x2003000#64
-  T := 1
+  T := 2
   s := s1
   cols := [col]
   half := 8
@@ -128,7 +128,7 @@ def y2 : FoldJob where
   atOneA := 0x2004a00#64
   slots := 0x2005000#64
   base := 0x2003000#64
-  T := 1
+  T := 2
   s := s1
   state _ := zero8
   r := 0
@@ -167,8 +167,8 @@ def consts : List Ent :=
 
 /-- The zero data, the slots, the state and the output. -/
 def datas : List Ent :=
-  [(0x2000400, 64, z 64), (0x2001000, 192, z 192), (0x2001200, 256, z 256), (0x2001500, 128, z 128), (0x2002000, 1280, w (2 ^ 64 - 1) ++ z 1272),
-    (0x2003000, 768, z 768), (0x2004800, 192, z 192), (0x2004900, 192, z 192), (0x2004a00, 1, [0]), (0x2005000, 896, z 896), (0x2006400, 24, z 24),
+  [(0x2000400, 64, z 64), (0x2001000, 192, z 192), (0x2001200, 256, z 256), (0x2001500, 128, z 128), (0x2002000, 2560, w (2 ^ 64 - 1) ++ z 1272 ++ w (2 ^ 64 - 1) ++ z 1272),
+    (0x2003000, 768, z 768), (0x2004800, 192, z 192), (0x2004900, 192, z 192), (0x2004a00, 1, [0]), (0x2005000, 1792, z 1792), (0x2006400, 24, z 24),
     (0x2006600, 96, z 96)]
 
 def ents : List Ent := consts ++ datas ++ chainEnts y1.chain ++ chainEnts y2.chain ++ chainEnts y3.chain
@@ -363,11 +363,11 @@ theorem in1 : y1.In mem where
   stateAlign := by decide
   slotsEnd := by unfold NoWrap; decide
   slotsAlign := by decide
-  empty w hw := by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    have := ProverAsm.Witness.TranscriptTier.wordAt8 (sub (a := 0x2002000#64) (n := 1280) (bs := w (2 ^ 64 - 1) ++ z 1272) (by decide +kernel) 0 (w (2 ^ 64 - 1))
-      (by decide +kernel) (by decide +kernel))
-    exact this
+  empty v hv := by
+    have hv : v < 2 := hv
+    interval_cases v
+    · exact ProverAsm.Witness.TranscriptTier.wordAt8 (sub (a := 0x2002000#64) (n := 2560) (bs := w (2 ^ 64 - 1) ++ z 1272 ++ w (2 ^ 64 - 1) ++ z 1272) (by decide +kernel) 0 (w (2 ^ 64 - 1)) (by decide +kernel) (by decide +kernel))
+    · exact ProverAsm.Witness.TranscriptTier.wordAt8 (sub (a := 0x2002000#64) (n := 2560) (bs := w (2 ^ 64 - 1) ++ z 1272 ++ w (2 ^ 64 - 1) ++ z 1272) (by decide +kernel) 1280 (w (2 ^ 64 - 1)) (by decide +kernel) (by decide +kernel))
 
 theorem in2 : y2.In mem where
   large := by decide
@@ -387,9 +387,9 @@ theorem in2 : y2.In mem where
   idx := idx_at
   slotsEnd := by unfold NoWrap; decide
   slotsAlign := by decide
-  empty w hw := by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    exact sub (a := 0x2005000#64) (n := 896) (bs := z 896) (by decide +kernel) 0 _ (by decide +kernel) (by decide +kernel)
+  empty v hv := by
+    have hv : v < 2 := hv
+    interval_cases v <;> exact sub (a := 0x2005000#64) (n := 1792) (bs := z 1792) (by decide +kernel) _ _ (by decide +kernel) (by decide +kernel)
 
 theorem in3 : y3.In mem where
   words := chain_at (by decide +kernel)
@@ -441,10 +441,11 @@ theorem one_region {a : BitVec 64} {n o m : Nat} {q : BitVec 64} (h : InRange (o
     have h' : (q - off a o).toNat < m := h
     exact inRange_ofNat (by omega) hn⟩
 
-theorem places1 : Places 1 1 (InRegions (o1 ++ [(0x2002000, 1280)] ++ [(0x2003000, 384)])) y1.objs y1.slotV y1.own :=
+theorem places1 : Places 2 1 (InRegions (o1 ++ [(0x2002000, 2560)] ++ [(0x2003000, 384)])) y1.objs y1.slotV y1.own :=
   places_of objs1 (by decide +kernel) (fun w hw q hq ↦ by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    exact one_region (a := 0x2002000) (o := 0) hq (by decide) (by decide))
+    interval_cases w
+    · exact one_region (a := 0x2002000) (o := 0) hq (by decide) (by decide)
+    · exact one_region (a := 0x2002000) (o := 1280) hq (by decide) (by decide))
     (fun c hc q ⟨t, ht, v, hv, hq⟩ ↦ by
       obtain rfl := task_zero hc ht
       have hv : v ∈ [0, 1] := hv
@@ -453,10 +454,11 @@ theorem places1 : Places 1 1 (InRegions (o1 ++ [(0x2002000, 1280)] ++ [(0x200300
       · exact one_region (a := 0x2003000) (o := 0) hq (by decide) (by decide)
       · exact one_region (a := 0x2003000) (o := 192) hq (by decide) (by decide)) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-theorem places2 : Places 1 1 (InRegions (o2 ++ [(0x2005000, 896)] ++ [(0x2003000, 384)])) y2.objs y2.slotV y2.own :=
+theorem places2 : Places 2 1 (InRegions (o2 ++ [(0x2005000, 1792)] ++ [(0x2003000, 384)])) y2.objs y2.slotV y2.own :=
   places_of objs2 (by decide +kernel) (fun w hw q hq ↦ by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    exact one_region (a := 0x2005000) (o := 0) hq (by decide) (by decide))
+    interval_cases w
+    · exact one_region (a := 0x2005000) (o := 0) hq (by decide) (by decide)
+    · exact one_region (a := 0x2005000) (o := 896) hq (by decide) (by decide))
     (fun c hc q ⟨t, ht, v, hv, hq⟩ ↦ by
       obtain rfl := task_zero hc ht
       have hv : v ∈ [0, 1] := hv
@@ -477,15 +479,15 @@ theorem entered (rt : Runtime) (k : Nat) {data : BitVec 64} {n frame : Nat} (hn 
 
 end
 
-/-- **The premises of the three jobs hold together**, for every runtime: one host with the code, one memory `e`. -/
+/-- **The premises of the three jobs hold together**, for every runtime: one host with the code, one memory `e`, two workers. -/
 theorem jobs_sat (rt : Runtime) : ∃ (h : Host) (e : DataMem) (k : Fin 9 → Nat) (y1 : ExpandJob) (y2 : FoldJob) (y3 : EvalsJob) (S : Nat) (j1 j2 j3 : Job)
     (J1 J2 J3 : BitVec 64 → Prop), (∀ i : Fin 9, @NativeRustcX64.Placed h (fns.getD i fnA).code (k i)) ∧
       (40 ≤ S ∧ @Entered h rt (k 0) j1 y1.data (taskCount y1.blocks taskBlocks) expandFrame (expandFrame + S) S ∧ @ExpandJob.In (@instLabelsOfHost h) y1 e ∧
-        @Places (@instLabelsOfHost h) y1.T j1.tasks J1 (@ExpandJob.objs (@instLabelsOfHost h) y1) y1.slotV y1.own ∧ j1.tasks = 1) ∧
+        @Places (@instLabelsOfHost h) y1.T j1.tasks J1 (@ExpandJob.objs (@instLabelsOfHost h) y1) y1.slotV y1.own ∧ y1.T = 2 ∧ j1.tasks = 1) ∧
       (@Entered h rt (k 2) j2 y2.data (taskCount y2.blocks foldBlocks) foldFrame (foldFrame + S) S ∧ @FoldJob.In (@instLabelsOfHost h) y2 e ∧
-        @Places (@instLabelsOfHost h) y2.T j2.tasks J2 (@FoldJob.objs (@instLabelsOfHost h) y2) y2.slotV y2.own ∧ j2.tasks = 1) ∧
+        @Places (@instLabelsOfHost h) y2.T j2.tasks J2 (@FoldJob.objs (@instLabelsOfHost h) y2) y2.slotV y2.own ∧ y2.T = 2 ∧ j2.tasks = 1) ∧
       (@Entered h rt (k 3) j3 y3.data y3.cols.length (evalsFrame + mleFrame) (evalsFrame + mleFrame + S) S ∧ @EvalsJob.In (@instLabelsOfHost h) y3 e ∧
-        @Places (@instLabelsOfHost h) 1 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧ j3.tasks = 1) := by
+        @Places (@instLabelsOfHost h) 2 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧ j3.tasks = 1) := by
   have hp : ∀ i : Fin 9, ∃ k, @NativeRustcX64.Placed host (fns.getD i fnA).code k := fun i ↦ by
     have hi : (i : Nat) < fns.length := i.isLt
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
@@ -493,8 +495,8 @@ theorem jobs_sat (rt : Runtime) : ∃ (h : Host) (e : DataMem) (k : Fin 9 → Na
   let k : Fin 9 → Nat := fun i ↦ (hp i).choose
   let job : Nat → BitVec 64 → Job := fun i d ↦ { data := d, vtable := 0, entry := @Host.addrOf host (i + 0), tasks := 1 }
   refine ⟨host, mem, k, y1, y2, y3, max 40 rt.budget, job (k 0) y1.data, job (k 2) y2.data, job (k 3) y3.data, _, _, _, fun i ↦ (hp i).choose_spec,
-    ⟨Nat.le_max_left _ _, entered rt _ (by decide +kernel), in1, places1, rfl⟩, ⟨entered rt _ (by decide +kernel), in2, places2, rfl⟩,
-    ⟨entered rt _ (by decide +kernel), in3, places3 1, rfl⟩⟩
+    ⟨Nat.le_max_left _ _, entered rt _ (by decide +kernel), in1, places1, rfl, rfl⟩, ⟨entered rt _ (by decide +kernel), in2, places2, rfl, rfl⟩,
+    ⟨entered rt _ (by decide +kernel), in3, places3 2, rfl⟩⟩
 
 #guard_axioms jobs_sat
 
