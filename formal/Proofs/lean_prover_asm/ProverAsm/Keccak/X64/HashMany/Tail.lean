@@ -185,7 +185,7 @@ theorem group_tail {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
 
 /-- **From a group's head**: to its first whole block, or to the tail's head when `len < 136`; the
 slice bounds checks hold (`pre_arith`). -/
-theorem group_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem group_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -257,7 +257,7 @@ theorem group_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Mach
 
 /-- **From after the 4-way Keccak-f**: to the next whole block, or to the tail's head after the
 last. -/
-theorem back_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem back_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

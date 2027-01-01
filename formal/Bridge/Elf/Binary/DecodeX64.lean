@@ -1107,11 +1107,12 @@ def constMatches (w : Width) (pc nextPc : Nat) (lookupLabel : Label → Option N
   | none, some _ => x64ConstIsExternal allowExt e1
   | _, _ => false
 
-/-- Check whether two x86-64 `AddrExpr`s match (handling RIP-relative displacements against labels/GOT). -/
+/-- Check whether two x86-64 `AddrExpr`s match (handling RIP-relative displacements against labels/GOT). The operands are taken by
+pattern: if `AddrExpr` gets a field, Lean refuses this definition until the field is compared too. -/
 def addrMatches (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
     (allowExt : Label → Bool) (a1 a2 : AddrExpr) : Bool :=
-  a1.base == a2.base && a1.idx == a2.idx &&
-  constMatches .W64 pc nextPc lookupLabel allowExt a1.disp a2.disp
+  match a1, a2 with
+  | ⟨b1, i1, d1⟩, ⟨b2, i2, d2⟩ => b1 == b2 && i1 == i2 && constMatches .W64 pc nextPc lookupLabel allowExt d1 d2
 
 /-- Check whether two `RegOrMem w` operands match. -/
 def rmMatches {w : Width} (pc nextPc : Nat) (lookupLabel : Label → Option Nat)

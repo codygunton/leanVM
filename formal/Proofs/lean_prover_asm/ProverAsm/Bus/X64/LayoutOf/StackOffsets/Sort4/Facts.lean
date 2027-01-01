@@ -126,7 +126,7 @@ theorem entry_at (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
     At2 k m0 56 NoOut NoH entry (PE rt σ) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
   At2.entry2 (fsz := 56) (rest := [(5, 32), (4, 32)]) (labs := []) (lw := []) (ret := 0) (ro := [])
     (entry_wf hpre hS) (fun w hw => by cases hw) (fun _ _ _ _ _ _ h => h)
-    ⟨hpre.2.2.2.2.2.2.2.2, hpre.1.2.1⟩
+    ⟨hpre.2.2.2.2.2.2.2.2.df, hpre.1.2.1⟩
 
 /-- A cut whose frame is its first region, 64 bytes, and whose dirty ranges are the frame's 56 bytes
 below the return address. -/

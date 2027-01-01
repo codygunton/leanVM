@@ -320,17 +320,18 @@ block's climb (`blockSet`). -/
 theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (hrt : RtPre rt S σ0 m0) {Sc S0 : Nat} (hSc : Sc + Absorb.fsz ≤ S) (hb : rt'.budget ≤ S0)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     (hNd : ∀ q, blockSet st np first xs q → Nd q)
     (hRd : ∀ q, segRdN S m0 st np up ups first xs Nd q → Rd q) (hWr : ∀ q, segWrN S m0 Nd q → Wr q)
-    {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree Sc 4 m0 st np up ups first xs Ret s) :
+    {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree rt Sc 4 m0 st np up ups first xs Ret s) :
     Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦
       (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
       AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
   obtain ⟨m, pc⟩ := s
   obtain ⟨hpc, hrsp, hrdi, hkeep, fp1, hP, hK⟩ := hs
   replace hpc : pc = Kraken.label! completeLabel := hpc
-  let c : Complete.Call := ⟨Sc, S0, m, Absorb.hashedSt st first xs, np, up, ups, fp1, st.cut, first >>> st.cut,
+  let c : Complete.Call := ⟨Sc, S0, rt, m, Absorb.hashedSt st first xs, np, up, ups, fp1, st.cut, first >>> st.cut,
     (rowsOf st.leaves.rowBytes xs).length >>> st.cut, (· = Absorb.hashedSt st first xs)⟩
   have hp : Complete.Pre c := Complete.Pre.of hP hS0 rfl
   -- the accesses of `complete`
@@ -349,7 +350,7 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))
   have hW' : ∀ q, Complete.nodeWr c Nd q → Wr q := fun q hq ↦ hWr q (hW q hq)
   have hHMN : Complete.HashManyN rt c Nd (step0In Host.exe rt' Rd Wr) :=
-    HashManySpecIn.toN hR hW' hb (show HashManySpecIn c.S0 from hHM)
+    HashManySpecIn.toN hfix hR hW' hb (show HashManySpecIn c.S0 from hHM)
   -- the nodes of the one climb
   obtain ⟨-, hin, hn0⟩ := hp.level_le
   have hset : ∀ H, H ≤ (if c.n = c.N >>> c.level then Nat.log2 c.n else Builder.climbHeight 4 c.n) →

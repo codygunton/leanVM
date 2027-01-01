@@ -6,6 +6,7 @@ import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Finish.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressProgress
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `drop_in_place::<Progress>`: the entry and the flags' buffer
@@ -123,7 +124,7 @@ theorem dentry_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) :
   exact At2.entry2 (dentry_wf hpre hS)
     (entryGot_words (rest := [(5, 36)]) (syms := ["free"]) (ret := 17)
       (fun _ hl _ hi => hgot.byte hl hi))
-    (fun r b sz hr i hi => ((dentry_regOk (k := k) (d := m0) hpre hr).facts (dpre_rt hpre) hS hX hi).2) hpre.2.1
+    (fun r b sz hr i hi => ((dentry_regOk (k := k) (d := m0) hpre hr).facts (dpre_rt hpre) hS hX hi).2) (ProverAsm.Runtime.CallRule.df hpre.2.1)
 
 /-- The runtime at the entry. -/
 theorem rtIn0 (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
@@ -170,7 +171,7 @@ theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hS
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨hm.df.trans hdf, σ0, rtIn_leaf hrt hS hX hA hreg hm (lim := [(0, 0, 48)]) (by decide +kernel)
+      ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hdf), σ0, rtIn_leaf hrt hS hX hA hreg hm (lim := [(0, 0, 48)]) (by decide +kernel)
         (by decide +kernel) (got_not_frame hrt hS hA rfl (by decide)) (rtIn0 hpre), LiveIn.same (LiveIn.nil σ0) rfl ⟨rfl, rfl⟩ (fp, n)⟩⟩
   · -- `free` of the flags' buffer
     have hn : n ≠ 0 := by
@@ -201,7 +202,7 @@ theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hS
     have hXf : ∀ a, InRange fp n a → Xd ups cnt fp n a := fun a h => ⟨(fp, n), hmemI, h⟩
     refine Eventually.mono (At2.call hA hm hpc (hfree σ0 n)
       ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ hmap.of_kept hk1,
-        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, hm.df.trans hdf⟩ rfl
+        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, ProverAsm.Runtime.CallRule.sub hdf hrsp (by decide) (hm.df.trans hdf.df)⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ InRange fp n a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

@@ -138,7 +138,7 @@ theorem e_gsort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {lo hi 
     have hlen := toNat_ofNat_lt (n := (refs ks i ks.length).length) (by omega)
     refine ⟨_, offKey st1.data.dmem, ⟨hpre, by rw [hrdi, h32]; exact hel, by rw [hrsi, h31, hlen, ptrs_length],
       by rw [ptrs_length]; omega, by rw [hrdi, h32, ptrs_length]; omega, by rw [ptrs_length]; omega,
-      by rw [hrdi, h32]; exact slice_regions h hSr hrsp1 hs1.2.2.1 hpre hmem (by rw [ptrs_length]; omega), hdf, ?_⟩,
+      by rw [hrdi, h32]; exact slice_regions h hSr hrsp1 hs1.2.2.1 hpre hmem (by rw [ptrs_length]; omega), hdf.df, ?_⟩,
       ptrs_lt hnwA (Nat.le_refl _) ks i,
       fun q hq => ⟨offKey_of hs1.2.2.1 ⟨x, hxL, hx1, hx2⟩ hnwA (Nat.le_refl _) ks i q hq, ?_⟩⟩
     · obtain ⟨hS0, -⟩ := stack_facts h.toBalanceEntry

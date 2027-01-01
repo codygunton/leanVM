@@ -190,9 +190,14 @@ theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (h
   have hhap := hpre.apOH
   unfold Apart at hhap
   have hh24 : (c.h + BitVec.ofNat 64 24).toNat = c.h.toNat + 24 := toNat_add_ofNat _ _ (by omega)
+  have hWr1 : ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q := fun q h =>
+    h.elim (hpre.callee_wr hrsp hpre.callee_le) fun h => by
+      rw [hr8, hr9N] at h
+      exact wr_of_out h (by rw [hoN]; omega) (by rw [hoN]; omega)
   -- The callee's precondition.
   have hpre1 : HashManyPre rt c.S st1.data := by
-    refine ⟨hm.df.trans hmem.df, callee_stackOk hpre.stack hpre.callee_le hrsp hk0,
+    refine ⟨hr.rule_at (ProverAsm.Runtime.CallRule.sub hpre.df hrsp (by decide) (hm.df.trans hmem.df))
+        hFr1.wr hWr1, callee_stackOk hpre.stack hpre.callee_le hrsp hk0,
       hpre.tablesAt_callee hk0 hsame hrsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (reg st1.data .r9).toNat % 32 = 0
       rw [hr9N]; omega
@@ -232,10 +237,6 @@ theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (h
       rw [hoN]; omega
   -- The callee's accesses: its stack, the tile's digests, the tile, the state, the tables, its GOT
   -- slot.
-  have hWr1 : ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q := fun q h =>
-    h.elim (hpre.callee_wr hrsp hpre.callee_le) fun h => by
-      rw [hr8, hr9N] at h
-      exact wr_of_out h (by rw [hoN]; omega) (by rw [hoN]; omega)
   have hRd1 : ∀ q, ProverAsm.Keccak.X64.hashManyRd c.S st1.data q → c.Rd q := fun q h => by
     rcases h with h | h | h | h | h
     · exact .inl (hWr1 q h)
@@ -470,17 +471,18 @@ theorem leaf_hash_run {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : R
     by simpa [stageTileBytes] using hT, hpre.rowsLt, hpre.outLt⟩
 
 /-- The callees' contracts make `step1` a relation the run goes under. -/
-theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) : Run rt c (step1 Host.exe) :=
+theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) (hd : DataRule rt c.Wr c.m0) :
+    Run rt c (step1 Host.exe) :=
   let ⟨hHM, hMS, hMC⟩ := hc
   ⟨fun _ _ h => Kraken.Effects.AllAcc.all h, fun m h => hHM m h.1,
-    fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩⟩
+    fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩, hd⟩
 
 /-- `hash_many_from_state_uninit`'s confined contract makes `step0In` within `c.Rd` and `c.Wr` a
 relation the run goes under, `memset` and `memcpy` one step each. -/
-theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S) :
-    Run rt c (step0In Host.exe rt c.Rd c.Wr) :=
+theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S)
+    (hd : DataRule rt c.Wr c.m0) : Run rt c (step0In Host.exe rt c.Rd c.Wr) :=
   ⟨fun _ _ h => .inl (step1Acc_iff.mp h), hHM.specR hb, ProverAsm.Keccak.X64.memcpy_specR hb,
-    ProverAsm.Keccak.X64.memset_specR hb⟩
+    ProverAsm.Keccak.X64.memset_specR hb, hd⟩
 
 end
 
@@ -496,12 +498,12 @@ def LeafHashSpecIn [Host] (S : Nat) : Prop :=
 /-- **`LeafHasher::hash` meets its confined contract**, given `hash_many_from_state_uninit`'s. -/
 theorem leaf_hash_specIn [Host] {k : Nat} (hp : Placed code k) {S : Nat}
     (hHM : ProverAsm.Keccak.X64.HashManySpecIn S) : LeafHashSpecIn S := fun rt hb m0 hpre =>
-  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofIn hHM rt hb)
+  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofIn hHM rt hb hpre.1)
 
 /-- **`LeafHasher::hash` meets its contract**, given its callees'. -/
 theorem leaf_hash_correct [Host] {rt : Runtime} {k : Nat} (hp : Placed code k) {S : Nat} (hc : LeafHashCallees rt S) :
     LeafHashSpec rt S := fun m0 hpre =>
-  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofCallees hc)
+  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofCallees hc hpre.1)
 
 end
 

@@ -210,7 +210,7 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
       · unfold NoWrap; rw [eo o (by omega)]; omega
       · unfold Apart; rw [eo o (by omega), e]; omega
   have hPc : KPre Sk a b c d st1.data := by
-    refine ⟨(hm.df).trans hB.df, stackOk_below hpre hk0 (n := Sk) (by rw [hrsp, l8]; omega)
+    refine ⟨ProverAsm.Runtime.CallRule.of (by rw [hrsp, l8]; omega) ((hm.df).trans hB.df), stackOk_below hpre hk0 (n := Sk) (by rw [hrsp, l8]; omega)
       (by rw [hrsp, l8]; omega), by rw [hrsp, l8]; omega,
       ktbl_at hpre hM1 hk0 (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega),
       hrsi ▸ hops.1, hrdx ▸ hops.2.1, hrcx ▸ hops.2.2.1, hr8 ▸ hops.2.2.2,

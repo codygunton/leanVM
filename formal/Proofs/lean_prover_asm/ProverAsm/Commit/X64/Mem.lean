@@ -161,6 +161,15 @@ theorem callee_apart {x : BitVec 64} {len : Nat} (hap : Apart x len (rspOf m0 - 
   rw [toNat_sub_ofNat hs1] at hap
   omega
 
+/-- The callee's stack and its return address are the caller's. -/
+theorem callee_scratchRet {a : BitVec 64} (ha : ProverAsm.Runtime.scratchRet d n a) : ProverAsm.Runtime.scratchRet m0 S a := by
+  obtain ⟨hs1, hs2, -⟩ := hs
+  have hd : (rspOf d).toNat = (rspOf m0).toNat - fsz := by rw [hrsp, toNat_sub_ofNat (by omega)]
+  unfold ProverAsm.Runtime.scratchRet at ha ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat (by omega), hd]; omega), toNat_sub_ofNat (by omega), hd] at ha
+  rw [inRange_iff (by rw [toNat_sub_ofNat hs1]; omega), toNat_sub_ofNat hs1]
+  omega
+
 /-- The callee's stack is the caller's, below the frame. -/
 theorem callee_in {a : BitVec 64} (ha : InRange (stackOf d n) n a) :
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) a := by
