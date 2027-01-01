@@ -197,14 +197,14 @@ theorem folds_inlPre (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (
     have h1 := (hbyte hq).stack ((stk_iff he).mp (hstk hs))
     have := hlow hs
     omega
-  have hcellS : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q → c.X.Shared lines st0.data.dmem q := fun i hi q hq ↦
-    .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
+  have hcellS : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q → Used c.X lines st0.data.dmem q := fun i hi q hq ↦
+    .inr (.inr (.inl ⟨i, hi, hq⟩))
   refine ⟨fun q hq ↦ pub_job hI h.keep (l := "malloc") (by simp [runtimeSyms]) (.inl (hbyte (.inl hq))), h.keep.kept,
     fun q hq ↦ ⟨h.keep.kept q (hbyte hq).map, (hbyte hq).own, (hbyte hq).got, hnst hq⟩,
     fun q hq ↦ ⟨hI.stkOwn q (hstk hq), fun l hl i hi hin ↦ hI.stkGot l hl i hi (ProverX64V3Clmul.Runtime.eq_of_inRange_one hin ▸ hstk hq)⟩, h.keep.rtAt hI,
     ProverX64V3Clmul.DispKit.tls_of_same hI.tls h.keep.kept h.keep.same fun i hi q hq hx ↦ ?_,
-    fun i hi q hq ↦ ⟨fun hj ↦ (hbyte hj).shared (hcellS i hi q hq), fun hs ↦ hr.stackX q (.inl ((stk_iff he).mp (hstk hs))) (hcellS i hi q hq)⟩⟩
-  have hs := hcellS i hi q hq
+    fun i hi q hq ↦ ⟨fun hj ↦ (hbyte hj).shared (hcellS i hi q hq), fun hs ↦ hr.stackX q (.inl ((stk_iff he).mp (hstk hs))) (used_shared (hcellS i hi q hq))⟩⟩
+  have hs := used_shared (hcellS i hi q hq)
   rcases hx with hx | hx | hx | hx
   · exact (hdisp.apart q (.inr (.inl (by rw [hx]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))).2.2.2.1 i hi hq
   · exact hr.stackX q (.inl (frame_scratch he hx)) hs

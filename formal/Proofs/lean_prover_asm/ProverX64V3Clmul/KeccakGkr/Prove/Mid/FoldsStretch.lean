@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Compose
 
 - `folds_746_883`: the dispatch from its head, by either path, a claim's refused allocation named by its call;
 - `FoldsNeed`: what the stretch needs of the host and of its callees; `folds_702_883`: the stretch `Folds883Stmt`.
+
+`Runtime/Witness/Joint/KeccakStretch.lean` shows `FoldsNeed` for a call with two threads. **The conditions are not shown together**: it does not show `Entry` of that call.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove

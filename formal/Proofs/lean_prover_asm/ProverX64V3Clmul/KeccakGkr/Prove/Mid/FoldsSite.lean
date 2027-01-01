@@ -286,8 +286,10 @@ theorem folds_pool (hp : Placed WitnessProve.code k) (he : Entry c) {st0 : Machi
       exact he.block_not_stack hr hb hin hst
   · have hb := fun b (hb : b ∈ foldBl (rowM c ((groupsM c).getD t (0, []))) (tn t)) i (hi : i < b.2) ↦
       hjoin (hnbF b (List.mem_flatMap.2 ⟨t, List.mem_range.2 ht, hb⟩) _ (inRange_of_lt _ hi))
-    refine OpenFolds.foldAt_move (hN.fold t ht) (fun i hi ↦ hjoin (hFS (hbyte (.inr ?_)).shared)) (hb _ List.mem_cons_self)
-      (hb _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    refine OpenFolds.foldAt_move (hN.fold t ht) (fun i hi ↦ ?_) (hb _ List.mem_cons_self) (hb _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    suffices hq : InRange (g 108) (56 * nG c) _ from E.join _
+      (fun h ↦ (hbyte (.inr hq)).shared (.inl (.inr (.inl (by rw [h]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))))
+      fun h ↦ (hbyte (.inr hq)).shared (.inl (.inl ⟨hT, .inl ⟨hT, .inl h⟩⟩))
     rw [add_add_ofNat]
     exact inRange_of_lt _ (by omega)
 
