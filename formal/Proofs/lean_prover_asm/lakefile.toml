@@ -354,6 +354,12 @@ name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 
+# `LeafBlock::fill`'s machine code (`ProverAsm/Bus/X64/LeafFill*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLeafFill"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeafFill.+"]
+
 # `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
 # symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
 [[lean_lib]]

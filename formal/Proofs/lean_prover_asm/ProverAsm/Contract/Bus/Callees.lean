@@ -330,6 +330,12 @@ def SlotsAt (d : DataMem) (a : BitVec 64) (xs : Array (Option E)) : Prop :=
 def leafFillRodata : List (Label × List UInt8) :=
   [(".LCPI382_0", reduceNibbles64), (".LCPI382_1", reduceNibbles ++ reduceNibbles), (".LCPI382_2", reduceNibbles), (oneLabel, wordsLE [1, 0, 0])]
 
+/-- The columns that a source reads. -/
+def srcCols : ProverAsm.Model.Bus.Leaves.Source → List Nat
+  | .col i => [i]
+  | .prod i j => [i, j]
+  | .index => []
+
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
 bytes `inputs`, apart from the output. The constants `leafFillRodata` are in memory, aligned, and among `inputs` too, so off the stack, the output and the runtime. The caller follows the calling convention (`CallRule`). -/
