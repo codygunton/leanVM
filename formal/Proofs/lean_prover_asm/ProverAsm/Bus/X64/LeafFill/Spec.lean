@@ -92,4 +92,6 @@ theorem fill_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hmem : Posix
 
 end
 
+#guard_axioms fill_spec
+
 end ProverAsm.Bus.X64.LeafFill
