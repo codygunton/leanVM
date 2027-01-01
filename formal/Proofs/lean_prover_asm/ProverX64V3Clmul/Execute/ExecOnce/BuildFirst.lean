@@ -18,6 +18,8 @@ Each stretch is taken at a host of its own, with data at its end (`cutHost`), wh
 
 **Premises at the three hosts.** The code of the functions that the build calls is there too: none has an instruction at a cut (`calleesAt`; by their labels). The library's contracts are premises (`hB`): a call of the library does not come to the cut before it ends. They do not follow from those of the first host. For the setup of `POOL` the
 ends are those of `r` itself, for its whole future (`poolInit_own_mask`).
+
+**Conditions not shown together**: no state is shown to have the premises of `build_first` at once.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

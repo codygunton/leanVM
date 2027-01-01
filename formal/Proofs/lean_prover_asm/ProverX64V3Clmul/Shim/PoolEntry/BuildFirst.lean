@@ -21,6 +21,8 @@ import ProverAsm.Heavy
 
 **The premises**: those of `P05BuildProgressFixed`, but its contracts are asked at the three hosts with data at a cut (`BuildContracts`), not at the first host: a call of the library, of `__rust_alloc`, of `reserve`, of `block_lanes_into` or of `n_committed_columns` does not come to the cut before it ends. The code of the other functions is placed at these hosts too, which is proved.
 
+**Conditions not shown together**: no state is shown to have these premises at once, with one thread or with more. For `P05BuildProgressFixed` itself one is shown with one thread (`build_together`).
+
 **Not here**: the build with no pool (`P05BuildNoPool`). For its run to 2656 `build_first` says the same, with `RetainedCut` at 2656; its calls of the six fills are not in it.
 -/
 
