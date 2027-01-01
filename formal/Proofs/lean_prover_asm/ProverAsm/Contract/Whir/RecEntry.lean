@@ -58,7 +58,8 @@ def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
 
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
 bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
-writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. -/
+writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. `few`: the vectors of openings
+and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -71,6 +72,7 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     ¬ InRegions (sc.regions T ++ a.regions ++ a.owned ++ a.psBufs.blocks) q ∧ ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q) ∧
     q ≠ tb + addrOf inTaskDtpoffLabel
   sub : SubBlocks m.dmem a.data (a.μ - 6 + a.ρ) (ProverAsm.Model.Merkle.rowWordsOf a.nLanes)
+  few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60
 
 end ProverAsm.Contract.Whir
 
