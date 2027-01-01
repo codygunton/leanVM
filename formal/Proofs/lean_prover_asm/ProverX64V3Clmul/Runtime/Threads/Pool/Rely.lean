@@ -154,17 +154,24 @@ theorem bufIn_next {j m : Nat} {B : BitVec 64 → Prop} (h : BufIn r j m B)
   · rw [hs] at he; exact h e he y hy
 
 /-- **A thread's buffer during `drain`**: it names only what it named at the entry `n` or what `drain` may write at
-one of the thread's steps since (`drain_safe_foot`'s `FootOn`). -/
+one of the thread's steps since (`drain_safe_foot`'s `FootOn`), and no byte of the counter: `drain` writes the
+counter only by its `lock xadd`s (`hc`), which drain the buffer (`XaddAt.post`). -/
 theorem bufIn_foot {j n : Nat} {x : MachineData} {Wc : Nat → Nat → BitVec 64 → Prop} {B : BitVec 64 → Prop}
+    (hc : ∀ m' q, DrainWalk.WrAt r j n x Wc m' q → InRange (DrainWalk.ctrAt x) 8 q →
+      ∃ v b, DrainWalk.XaddAt r j m' (DrainWalk.ctrAt x) v b)
     (h0 : BufIn r j n B) :
     ∀ e, DrainWalk.FootOn r j n x Wc n (n + e) →
-      BufIn r j (n + e) fun q ↦ B q ∨ ∃ m', n ≤ m' ∧ m' < n + e ∧ DrainWalk.WrAt r j n x Wc m' q
+      BufIn r j (n + e) fun q ↦ B q ∨
+        ∃ m', n ≤ m' ∧ m' < n + e ∧ DrainWalk.WrAt r j n x Wc m' q ∧ ¬ InRange (DrainWalk.ctrAt x) 8 q
   | 0, _ => h0.mono fun _ h ↦ .inl h
   | e + 1, hf => by
-    have ih := bufIn_foot h0 e fun k h1 h2 hk ↦ hf k h1 (by omega) hk
+    have ih := bufIn_foot hc h0 e fun k h1 h2 hk ↦ hf k h1 (by omega) hk
     refine bufIn_next (ih.mono fun q h ↦ h.imp id fun ⟨m', h1, h2, h3⟩ ↦ ⟨m', h1, by omega, h3⟩) fun hIS e' he' ↦ ?_
     refine ((hf (n + e) (by omega) (by omega) hIS).2 e' he').imp id fun h y hy ↦ .inr ⟨n + e, by omega, by omega, ?_⟩
-    exact Classical.byContradiction (h y hy)
+    have hw : DrainWalk.WrAt r j n x Wc (n + e) y.1 := Classical.byContradiction (h y hy)
+    refine ⟨hw, fun hcy ↦ ?_⟩
+    obtain ⟨v, b, hx⟩ := hc _ _ hw hcy
+    simp [hx.post] at he'
 
 end
 

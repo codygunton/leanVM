@@ -285,6 +285,7 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
     {wl : List (BitVec 64)} (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
     (h : MemCallIn rt Rd Wr s P) : StepAt lib Call Spawn tb F R Lg s P := by
@@ -300,14 +301,14 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
   have hv2 := memCallIn_frame ((hiff' _).1 hv)
   have hwv : ∀ q, Call.wr tb g (view s d) q → Wr q := fun q hq ↦ hwr q (by rw [hcw'] at hq; exact hq)
   refine ⟨fun g' st' o hs ↦ hsp _ _ _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwv q hq),
-    fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩,
+    fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ hv2)⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
     exact ⟨g, st', fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
   rintro st' ⟨⟨s₁, ⟨hP, hso1⟩, hpc', hdata, hag1⟩, hso2⟩
-  refine hQ g st' (fun _ ↦ Iff.rfl) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
+  refine hQ g st' (fun _ h ↦ h) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
     (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q hw)) (fun q hq ↦ hso2 q fun hw ↦ hq (hwr q hw)) fun q hq ↦ ?_, hdata⟩
-    fun q hq ↦ hso2 q fun hw ↦ hq.elim (fun h ↦ hF q h (hwr q hw)) fun h ↦ hM g hg q (hwr q hw) h
+    fun q hq ↦ hso2 q fun hw ↦ hq.elim (fun h ↦ hF q h (hwr q hw)) fun h ↦ hM g hg q (hwr q hw) h.1
   by_cases hc : memRd rt s q ∨ memWr rt s q
   · exact hag1 q (by rw [hcr, hcw]; exact hc)
   · have h1 : s₁.data.dmem.get? q = s.data.dmem.get? q := hso1 q fun h' ↦ hc (.inr h')
@@ -350,6 +351,7 @@ theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApa
     (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
     (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
@@ -362,7 +364,7 @@ theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApa
         rw [hlib _ hl] at hs
         exact ih s hs
       · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
-    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hM hW (fun q _ ↦ mem_allAddrs q) hF hs,
+    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hM hRo hW (fun q _ ↦ mem_allAddrs q) hF hs,
         atomAt_mem hC hA hlibM hAg hs⟩ ih
 
 end

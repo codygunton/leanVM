@@ -207,6 +207,44 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
 2. `WordsOff` from the pool's block never owned by the library (static `OnceLock<Pool>`, never dropped).
 3. `JoinsBounded`, 4. the walks 0-54 and 69-188 (`WorkerHyp.off`/`.stop`): as in the seventh part.
 
+## Step 2, ninth part (worker `ThreadPool8`, branch `a-threads3`; all of `Runtime/Threads` built together, not `all`)
+
+**Done:**
+- **`CtrUp` discharged** (`95f618501f`): `site_keeps`/`site_dispatch` prove it, it is no premise any more.
+  - `XaddAt` gains `pre`/`post` (a `lock xadd` drains: empty buffer before and after) and `batch` (1 to 4096);
+    `XaddAt.not_quiet`: a step keeping the counter is no `lock xadd`.
+  - `Hyp.wcCtr` (a claim writes no counter byte; `site_hyp` proves it from `Shape.wJ` and `SiteLay`); `SafeRd`
+    gains `XOn` (`drain_safe_rd`: of a thread's `lock xadd`s only the last may start past the tasks; `NoX`, `XU`).
+  - `bufIn_foot`/`foot_in_drain` take `hc` (the counter written only at a `lock xadd`): no buffer names the counter;
+    `WrD` is exact on the counter at the current step (`wrAt_ctr`).
+  - `Pool/Counter.lean`: `CtrUp` (moved), `ctr_move`, `overAt`, `ctr_bound`, `ctrUp_of`: the counter stays below
+    `tasks + 4096 (1 + k)`, `k` the threads that ran it past the tasks (at most `T`).
+  - `Joint.lean`: `feet_upto` (the induction with a fact `Gm` of the moves before each moment; `joint`/`feet_all`
+    gone); `site_keeps` derives `CtrUp` inside it.
+  - New internal premises: `hc0` (the counter at most `job.tasks` at the window's start; thread 0's site code stores
+    0 before the opening), `hroom : job.tasks + 4096 (T + 2) ≤ 2^64` (replaces `job.tasks + 4096 ≤ 2^64`; true of
+    the real sites: `T` is the topology's thread count and the tasks are far below `2^63`, to be checked against
+    `replicate`'s `ntask` bound when the row is stated), `hDT` (dispatch threads below `T`), `hBc` (entry buffers
+    apart from the counter), `hCc` (writes out of `drain` apart from the counter).
+- **`hlib` discharged** (`c3182b291c`): `site_dispatch` takes one premise `hlo` (the library owns no byte of
+  `DispB`: job, claims, counter, each thread's `KR`) instead of `hg`, `hlb`, `hlc`.
+- **The library may take bytes** (Main's decision, commit below): `Lift.StepAt`'s library clause drops the own-iff;
+  the call keeps `F ∨ (own g ∧ own g')` and takes nothing from the library (`own g ⊆ own g'`: `free` and the start's
+  calls; an allocation, which gives bytes out, is NOT covered yet: `Step.exec`'s `gives` would need the other
+  buffers off those bytes, a premise of `run_step` to be designed); `R` does not look at the library's bytes after
+  the call (a new conjunct, `Lg g'`). `can_step_buf`/`can_step`/`run_step`/`prefix_step`/`step_upto` conclude the
+  end with the view as memory (`EndIn` on `⟨{l.data with dmem := view}, l.pc⟩`; the view is the end's memory at an
+  instruction, `split_get`), given `Lg` of the state after. `siteLg` now covers `J`, `KR` and the counter;
+  `stepAt_mem`/`eventually_runStepIn` take `hRo`, `site_claim` proves it for `relyC`.
+
+**Left, in order** (all internal premises):
+1. At `replicate`'s site: `RelyRest` (counter part: from `CtrUp` and no buffer naming the counter, needs the mover's
+   footprint at the same move, so inside `feet_upto`'s `hB`; mapping part: no entry unmaps `J`/`Own`, which needs a
+   fact on entries' `none` bytes), `hB0`/`hBc` (a worker's buffer at `drain`'s entry: its loop frame, from
+   `WPos.into`), then the instance (`repl_shape`, `repl_run` per thread) feeding `WorkerHyp.drain`.
+2. `hC`/`hCo`/`hCr`/`hCc`; 3. `WordsOff` (from `hlo`-like premise on the pool block); 4. `JoinsBounded`; 5. the walks
+   0-54 and 69-188.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):

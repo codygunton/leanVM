@@ -78,7 +78,7 @@ theorem sums_hyp1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.OpenSt
       (relyC x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) (regionsW y.reg y.tasks) cell S wk)
       (siteW x (regionsW y.reg y.tasks) S wk) (siteRd x (RdG y) (regionsW y.reg y.tasks) S wk)
       (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) AtStop
-      (siteLg Call x (Bytes y) S) :=
+      (siteLg Call x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) :=
   site_hyp (sums_shape y (sums_cell hs))
     (ProverX64V3Clmul.KeccakGkr.StepSums.claimRun1 hpc hFo rt hS y hK htr cell) hC0 hA hlibM hsp hp hlib g hT hT4
     hroom ha hsc hx hal hs fFr fCtr
@@ -109,7 +109,7 @@ theorem sums_drain_safe1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr
       (ProverX64V3Clmul.KeccakGkr.StepSums.job y).entry)
     (hJ : SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (Bytes y) S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →
