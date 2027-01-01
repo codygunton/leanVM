@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At an owned block `b` of side `s`, its first `b` passes done**: the blocks loop's facts, `b` within the
 layout's offsets, its owner a `Some`. -/
@@ -45,7 +45,7 @@ def OwnFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L 
 
 /-- **At an owned block** (`cOw s`). -/
 def POw (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s jobsW (OwnFacts m0 a s b)
+  PSide rt S σ0 m0 a o s jobsW (OwnFacts m0 a s b)
 
 /-- **At an owned block's offset**: `OwnFacts`, ghost 98 the owner's table. -/
 def OfFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -55,7 +55,7 @@ def OfFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L :
 
 /-- **At an owned block's offset** (`cOf s`). -/
 def POf (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s jobsW (OfFacts m0 a s b)
+  PSide rt S σ0 m0 a o s jobsW (OfFacts m0 a s b)
 
 end
 
@@ -82,18 +82,17 @@ theorem cOf_regions (s : Nat) (g : Nat → BitVec 64) : (cOf s).regions g =
       (g 85, 40), (g 133, 8), (g 97, 8)] := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **An owned block**: from `cBk s` to `cOw s` under `σW`, the owner entry's tag nonzero and the index (ghost 81)
 below the offsets' length; `PBk s b` to `POw s b`. -/
 theorem cOw_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cOw s).i))
     (hok : quietChk σW (cBk s) (cOw s) 9 Sy = true) (htag : tagZ.eval ((cBk s).envAt k g st.data) = false)
     (hoff : (g 81).toNat < (g (44 + 4 * s)).toNat) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b)
       (gOf σW ((cBk s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by
   simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
@@ -114,13 +113,13 @@ theorem cOw_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
   have hoffb : b < (sideLay a s).offsets.length := by
     show b < ((lays a).getD s ⟨0, []⟩).offsets.length
     omega
-  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
+  have hP1 : PBk rt S σ0 m0 a o s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
     obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
     unfold BlkFacts
     rw [hd]
     exact ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩) hA.p hdm hm.df
   have hP2 := blk_ghosts h hs hP1 (g' := g') fun j hj => gne j (by omega)
-  have hP' : POw rt S σ0 m0 a s b g' st'.data :=
+  have hP' : POw rt S σ0 m0 a o s b g' st'.data :=
     PSide.keep h (by omega) hP2 hP2.1 hP2.2.1 (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun _ hne => absurd rfl hne)
       (fun _ _ => rfl) rfl fun _ _ _ _ _ _ _ hq' =>
         ⟨hq', hoffb, (t, c), by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbo, Option.getD_some, hq]⟩
@@ -197,11 +196,11 @@ theorem cOw_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
 `POf s b`. -/
 theorem cOf_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cOw s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cOf s).i))
     (hok : edgeOk2 (σF s) (cOw s) (cOf s) 9 Sy limO = true)
     (hcv : ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s)) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a s b)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a o s b)
       (gOf (σF s) ((cOw s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by
   have hw : writesWithin Sy limO = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -271,7 +270,7 @@ theorem cOf_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
   have hk' : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hnb8 := (hnb.sub (o := 8 * b) (n' := 8) (by show 8 * b + 8 ≤ K; have := hK; unfold sideLay at hoffb; omega)
     (by decide)).kept hk'
-  have hP' : POf rt S σ0 m0 a s b g' st'.data :=
+  have hP' : POf rt S σ0 m0 a o s b g' st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (c := cOw s) rfl (base17 hA)) hA.p hm hw (fun j hj => hlt j (by omega))
       (jobsW_ghosts (hlt 82 (by decide)) (hlt 84 (by decide))) fun σ r cs L hDS hB hLk hq' => by
         have hnw := hB.nw
@@ -376,7 +375,7 @@ theorem cOwChk_parts {s : Nat} {S1 : SState} (h : cOwChk s S1 = true) :
 (`kappa_le_lay`) and `μ ≤ 64` (`push_mu_le`), far below the bound past which its bytes overflow `isize`. -/
 theorem cOw_sel_ok (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own))
     (hc : ((SBool.cmp .ult .W64 selN (.lit 384307168202282325)).not.and
       (SBool.cmp .eq .W64 selN (.lit 384307168202282325)).not).eval ((cOw s).envAt k g st.data) = true) : False := by
   have hg := cond_gt hc
@@ -413,9 +412,9 @@ theorem cOw_sel_ok (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g
 /-- **`cOw s`'s walk**: `cOf s` (`POf s b`). Its panic is never reached (`cOw_sel_ok`). -/
 theorem cOw_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) st := by
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw0 ⟨trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,

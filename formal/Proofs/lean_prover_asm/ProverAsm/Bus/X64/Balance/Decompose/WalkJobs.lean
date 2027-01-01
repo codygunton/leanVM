@@ -154,11 +154,11 @@ sym_walk w_cJw1 := run code jumpTargets cutsB (cJw 1).i (cJw 1).S
 
 sym_walk w_cJw2 := run code jumpTargets cutsB (cJw 2).i (cJw 2).S
 
-sym_walk w_cS0 := run code jumpTargets cutsB (cS 0).i (cS 0).S
+sym_walk w_cS0 := run code jumpTargets cutsB (cEnd 0).i (cEnd 0).S
 
-sym_walk w_cS1 := run code jumpTargets cutsB (cS 1).i (cS 1).S
+sym_walk w_cS1 := run code jumpTargets cutsB (cEnd 1).i (cEnd 1).S
 
-sym_walk w_cS2 := run code jumpTargets cutsB (cS 2).i (cS 2).S
+sym_walk w_cS2 := run code jumpTargets cutsB (cEnd 2).i (cEnd 2).S
 
 /-- The point's copy's bytes, `24 κ` (ghost 141). -/
 abbrev ptBytes : Sym := addS (mulS (.var 141) (.lit 8)) (mulS (mulS (.var 141) (.lit 8)) (.lit 2))
@@ -214,12 +214,12 @@ def claimWs : List Write :=
 
 /-- The call of `free` on the jobs' buffer at 5313, after the last job's claim, the leaf writing the claim. -/
 def cbFw (s : Nat) : CallB :=
-  { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))],
+  { B := cEnd s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))],
     ws := some (⟨0, 0, 8, .retAddr⟩ :: claimWs), args := [(.rdi, .var 82)] }
 
 /-- `cJw s`'s walk: the side's end with no jobs' buffer (`S0`), `free` of it (`S1`), the next job (`S2`). -/
 def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
-  leafOk (cJw s) (.edge (cS s) 7 (some [(36, addS (.var 36) (.lit 1))]) (some claimWs)) ⟨[], S0, .at 5314⟩ &&
+  leafOk (cJw s) (.edge (cEnd s) 7 (some [(36, addS (.var 36) (.lit 1))]) (some claimWs)) ⟨[], S0, .at 5314⟩ &&
     leafOk (cJw s) (.callTo (cbFw s)) ⟨[], S1, .call "free" 5314⟩ &&
     leafOk (cJw s) (.edge (cJb s) 7 (some [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))])
       (some claimWs)) ⟨[], S2, .at 5257⟩

@@ -43,13 +43,12 @@ theorem off_ne {x : BitVec 64} {i j : Nat} (hi : 0 < i) (hij : i < j) (hj : j �
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The blocks' end**: the next block's address (`40` past ghost 85) the blocks' end makes `b + 1` the blocks'
 count. -/
 theorem blocks_done (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3)
-    {g : Nat → BitVec 64} {d : MachineData} (hP : PH rt S σ0 m0 a s b g d)
+    {g : Nat → BitVec 64} {d : MachineData} (hP : PH rt S σ0 m0 a o s b g d)
     (hend : BitVec.ofNat 64 40 + g 85 =
       g (57 + 7 * s) + (g (58 + 7 * s) + g (58 + 7 * s) * BitVec.ofNat 64 4) * BitVec.ofNat 64 8) :
     b + 1 = (sideBlks a s).length := by
@@ -69,7 +68,7 @@ theorem blocks_done (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3)
 /-- **The blocks' end at the last block**: `b + 1` the blocks' count makes the next block's address the blocks' end
 (the converse of `blocks_done`). -/
 theorem blocks_end (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3)
-    {g : Nat → BitVec 64} {d : MachineData} (hP : PH rt S σ0 m0 a s b g d) (hlen : b + 1 = (sideBlks a s).length) :
+    {g : Nat → BitVec 64} {d : MachineData} (hP : PH rt S σ0 m0 a o s b g d) (hlen : b + 1 = (sideBlks a s).length) :
     BitVec.ofNat 64 40 + g 85 =
       g (57 + 7 * s) + (g (58 + 7 * s) + g (58 + 7 * s) * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 := by
   obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
@@ -83,8 +82,8 @@ theorem blocks_end (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3)
 zero) and no block written, give `PDec (s + 1)`. -/
 theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).length)
     {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h83 : g 83 = 0)
-    (hW : W g = []) (hP : PSide rt S σ0 m0 a s W (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1)) g d) :
-    PDec rt S σ0 m0 a (s + 1) g d := by
+    (hW : W g = []) (hP : PSide rt S σ0 m0 a o s W (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1)) g d) :
+    PDec rt S σ0 m0 a o (s + 1) g d := by
   obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun, hT, hWf,
     hB, hC, hF, ⟨hO, hX⟩, hQ⟩ := hP
   rw [hW] at hT hB hWf
@@ -108,14 +107,13 @@ theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).l
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The side's end with no jobs**: from `cH s` at the blocks' end, no jobs (ghost 83) and none allocated, to `cEnd s`,
 `PH s b` to `PDec (s + 1)`. -/
 theorem cEnd_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cH s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cEnd s).i))
     (hok : cHSChk s Sy = true)
     (h83 : (SBool.cmp .eq .W64 (.var 83) (.lit 0)).eval ((cH s).envAt k g st.data) = true)
@@ -123,7 +121,7 @@ theorem cEnd_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat}
     (hend : (SBool.cmp .eq .W64 (addS (.lit 40) (.var 85))
       (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
         ((cH s).envAt k g st.data) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a (s + 1)) g st' (rtRel (widen a σ0).own) := by
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st' (rtRel (widen a σ0).own) := by
   simp only [cHSChk, Bool.and_eq_true] at hok
   obtain ⟨he, hcv⟩ := hok
   have hw : writesWithin Sy limO = true := by

@@ -42,8 +42,7 @@ theorem tag_byte {d : DataMem} {x : BitVec 64} {o : Option (Nat × Nat)} (h : Op
     rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 omit [Host] in
 theorem cBk_rs (s : Nat) : (cBk s).rs = c0.rs ++ [(140, 16), (85, 40), (90, 8)] := rfl
@@ -137,10 +136,10 @@ theorem coords_nil (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g
 /-- **A `None` block with no coordinates**: from `cBk s` back to the blocks loop's head, `PBk s b` to `PH s b`. -/
 theorem cH_skip (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cH s).i))
     (hok : cBkHChk s Sy = true) (h92 : g 92 = 0) (htag : tagZ.eval ((cBk s).envAt k g st.data) = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st' (rtRel (widen a σ0).own) := by
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st' (rtRel (widen a σ0).own) := by
   simp only [cBkHChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
@@ -156,7 +155,7 @@ theorem cH_skip (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (
     have hal := hA.m.aliases (.label ".LCPI332_6") 7 0 rfl
     rw [cBk_base (r := 7) (j := 140) (n := 16) rfl, BitVec.ofInt_ofNat, BitVec.add_zero] at hal
     exact hal.symm
-  have hP' : PH rt S σ0 m0 a s b g st.data :=
+  have hP' : PH rt S σ0 m0 a o s b g st.data :=
     PSide.keep h (by omega) hA.p hA.p.1 hin (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun _ hne => absurd rfl hne)
       (fun _ _ => rfl) rfl fun _ r cs _ _ _ _ hq => by
         obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq

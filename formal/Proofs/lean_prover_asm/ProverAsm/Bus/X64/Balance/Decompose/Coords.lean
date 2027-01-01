@@ -66,7 +66,7 @@ theorem _root_.ProverAsm.Contract.Bus.Balance.CoordAt.usize {d : DataMem} {x : B
   | _ => exact h.1
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At coordinate `i` of a framework block `b` of side `s`.** -/
 def KFacts (s b i j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -80,7 +80,7 @@ def KFacts (s b i j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (
 
 /-- **At a framework block's coordinate** (`cK s`). -/
 def PK (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s jobsW (KFacts m0 a s b i i)
+  PSide rt S σ0 m0 a o s jobsW (KFacts m0 a s b i i)
 
 end
 
@@ -89,8 +89,7 @@ theorem cK_regions (s : Nat) (g : Nat → BitVec 64) : (cK s).regions g =
       (g 94, 8)] := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **A block's word** at `cBk s` (region 8, the block at `x`): ghost `j` holds the `usize` there. -/
 theorem blk_word {s : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -107,11 +106,11 @@ theorem blk_word {s : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat
 coordinates' count (ghost 92) nonzero and `κ ≤ μ`; `PBk s b` to `PK s b 0`. -/
 theorem cK_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cBk s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cK s).i))
     (hok : quietChk σBK (cBk s) (cK s) 8 Sy = true) (htag : tagZ.eval ((cBk s).envAt k g st.data) = true)
     (h92 : g 92 ≠ 0) (hmu : (SBool.cmp .ult .W64 (.var 56) (.var 93)).eval ((cBk s).envAt k g st.data) = false) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a s b 0)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a o s b 0)
       (gOf σBK ((cBk s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by
   simp only [quietChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
@@ -166,12 +165,12 @@ theorem cK_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (
     rw [(blk_word hA h85' (j := 91) (o := 8) (by simp [blkWs]) hq8).trans
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])]
     exact hc
-  have hP1 : PBk rt S σ0 m0 a s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
+  have hP1 : PBk rt S σ0 m0 a o s b g st'.data := PSideG.same (fun _ _ _ _ _ _ hd hq => by
     obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
     unfold BlkFacts
     rw [hd]
     exact ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩) hA.p hdm hm.df
-  have hP' : PK rt S σ0 m0 a s b 0 g' st'.data :=
+  have hP' : PK rt S σ0 m0 a o s b 0 g' st'.data :=
     PSide.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun _ hne => absurd rfl hne)
       (fun j hj => hlt j (by omega)) (jobsW_ghosts (hlt 82 (by decide)) (hlt 84 (by decide)))
       fun σ r cs L hDS hB hLk hq => by
@@ -268,7 +267,7 @@ theorem cond_lt [Kraken.Labels] {env : Env} {x y : Sym}
 /-- **`cBk s`'s panic is never reached**: block `b` is within the layout's offsets, one per block. -/
 theorem cBk_off_ok {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own))
     (hc : (SBool.cmp .ult .W64 (.var 81) (.var (44 + 4 * s))).not.eval ((cBk s).envAt k g st.data) = true) :
     False := by
   obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hbf⟩ := hA.p
@@ -285,11 +284,11 @@ theorem cBk_off_ok {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
 (`cBk_off_ok`). -/
 theorem cBk_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) ∨
-      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a s b 0) g st (rtRel (widen a σ0).own)) ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) st := by
+      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) ∨
+      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a o s b 0) g st (rtRel (widen a σ0).own)) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) st := by
   have go : ∀ {S0 S1 S2 S3 : SState}, run code jumpTargets cutsB (cBk s).i (cBk s).S = some
       [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 92) (.var 92)) (.lit 0), true), (tagZ, true)], S0, .at 4871⟩,
        ⟨[(.cmp .ult .W64 (.var 56) (.var 93), true),
@@ -300,9 +299,9 @@ theorem cBk_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
        ⟨[((SBool.cmp .ult .W64 (.var 81) (.var (44 + 4 * s))).not, false), (tagZ, false)], S3, .at 4892⟩] →
       cBkHChk s S0 = true → quietChk σBK (cBk s) (cK s) 8 S2 = true →
       quietChk σW (cBk s) (cOw s) 9 S3 = true → Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) ∨
-      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a s b 0) g st (rtRel (widen a σ0).own)) ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) st :=
+      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) ∨
+      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a o s b 0) g st (rtRel (widen a σ0).own)) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) st :=
     fun hw cH0 cK0 cW =>
       At2.walk hp hA hw ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
         ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cH_skip h hS hs hA hm hpc cH0 (cond_zero hc.1) hc.2.1⟩),

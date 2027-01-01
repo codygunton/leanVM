@@ -16,7 +16,7 @@ public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 The walks from the blocks loop's cuts through an owned block (`Decompose.Block`), one per side, and their leaves'
 checks: the head's walk (`w_cD s`) is its label, an edge to `cO s` that writes nothing (`w_cD_ok`); `cO s`'s
 (`w_cO_ok`) panics when `ζ`'s length is not the layout's `μ` or `owners[s]` is empty, ends the side when it has no
-blocks (an edge to `cS s`), and reaches the first block (an edge to `cBk0 s` under `σO s`).
+blocks (an edge to `cEnd s`), and reaches the first block (an edge to `cBk0 s` under `σO s`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -58,7 +58,7 @@ def σO (s : Nat) : List (Nat × Sym) :=
 
 /-- `cO s`'s walk: the side's end (`S1`), the first block (`S3`); its two panics are never reached. -/
 def cOChk (s : Nat) (S1 S3 : SState) : Bool :=
-  edgeOk2 [] (cO s) (cS s) 7 S1 limO && ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) &&
+  edgeOk2 [] (cO s) (cEnd s) 7 S1 limO && ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cEnd s)) &&
   edgeOk2 (σO s) (cO s) (cBk0 s) 7 S3 limO && ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s))
 
 theorem w_cO0_ok : cOChk 0 w_cO0.S1 w_cO0.S3 = true := by decide +kernel
@@ -136,7 +136,7 @@ theorem w_cH2_N : cHNChk 2 w_cH2.S4 = true := by decide +kernel
 /-- `cH s`'s walk's leaf at the blocks' end with no jobs and none allocated (`S0`): the side's end, an edge that
 drops region 7. -/
 def cHSChk (s : Nat) (S : SState) : Bool :=
-  edgeOk2 [] (cH s) (cS s) 7 S limO && ((cH s).dirty ++ limO).all (covered [] [] (cH s) (cS s))
+  edgeOk2 [] (cH s) (cEnd s) 7 S limO && ((cH s).dirty ++ limO).all (covered [] [] (cH s) (cEnd s))
 
 theorem w_cH0_S : cHSChk 0 w_cH0.S0 = true := by decide +kernel
 
@@ -145,7 +145,7 @@ theorem w_cH1_S : cHSChk 1 w_cH1.S0 = true := by decide +kernel
 theorem w_cH2_S : cHSChk 2 w_cH2.S0 = true := by decide +kernel
 
 /-- The call of `free` on the jobs' buffer (ghost 82) at the blocks' end with no jobs, returning to the side's end. -/
-def cbF (s : Nat) : CallB := { B := cS s, p := 7, res := [], σ := some [], args := [(.rdi, .var 82)] }
+def cbF (s : Nat) : CallB := { B := cEnd s, p := 7, res := [], σ := some [], args := [(.rdi, .var 82)] }
 
 /-- `cH s`'s walk's leaf at the blocks' end with no jobs and a buffer (`S1`): `free` of the buffer, the leaf
 writing the frame below the pushes. -/

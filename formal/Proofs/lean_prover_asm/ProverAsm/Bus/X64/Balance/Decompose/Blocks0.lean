@@ -33,8 +33,7 @@ theorem cO_rs0 (s : Nat) : (cO s).rs[0]? = some (17, fsz + 72) := rfl
 theorem cEnd_rs0 (s : Nat) : (cEnd s).rs[0]? = some (17, fsz + 72) := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **Side `s`'s blocks' count** is its blocks', the inputs'. -/
 theorem sideBlocks_len (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) :
@@ -47,7 +46,7 @@ theorem sideBlocks_len (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) 
 
 /-- **A side with no blocks**: the sides loop's pass done, side `s`'s forms `BusForm::new`'s. -/
 theorem pdec_succ_empty {s : Nat} (hs : s < 3) (he : sideBlks a s = []) {g : Nat → BitVec 64} {d : MachineData}
-    (hP : PDec rt S σ0 m0 a s g d) : PDec rt S σ0 m0 a (s + 1) g d := by
+    (hP : PDec rt S σ0 m0 a o s g d) : PDec rt S σ0 m0 a o (s + 1) g d := by
   obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun, hT, hWf,
     hB, hC, hF, ⟨hO, hX⟩, hQ⟩ := hP
   have hlen := sidesRun_length hrun
@@ -66,8 +65,7 @@ theorem pdec_succ_empty {s : Nat} (hs : s < 3) (he : sideBlks a s = []) {g : Nat
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **A byte a leaf from `cO s` writes** (`limO`, the frame below the pushes) is the entry's stack. -/
 theorem limO_stack (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {env : Env}
@@ -97,14 +95,14 @@ theorem psideW_leaf (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s ≤ 3)
     {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g g' : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own))
-    (hP : PSide rt S σ0 m0 a s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hP : PSide rt S σ0 m0 a o s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hlim : ∀ p, InLim (A.envAt k g st.data) lim p → scratchRet m0 S p ∨ InBlk (W g) p)
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks (widen a σ0) m0 σ st.data (W g ++ L) →
       (∀ q, InBlk L q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
         Q' r cs L g' st'.data) :
-    PSide rt S σ0 m0 a s W' Q' g' st'.data := by
+    PSide rt S σ0 m0 a o s W' Q' g' st'.data := by
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
   have hchg : ∀ p, st'.data.dmem.get? p ≠ st.data.dmem.get? p → scratchRet m0 S p ∨ InBlk (W g) p := fun p hne =>
@@ -135,12 +133,12 @@ theorem psideO_leaf (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
     {g g' : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own))
     (h0 : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
-    (hP : PSide rt S σ0 m0 a s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hP : PSide rt S σ0 m0 a o s W Q g st.data) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy limO = true) (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g st.data → Blocks (widen a σ0) m0 σ st.data (W g ++ L) →
       (∀ q, InBlk (W g ++ L) q → st'.data.dmem.get? q = st.data.dmem.get? q) → Q r cs L g st.data →
         Q' r cs L g' st'.data) :
-    PSide rt S σ0 m0 a s W' Q' g' st'.data :=
+    PSide rt S σ0 m0 a o s W' Q' g' st'.data :=
   psideW_leaf h hs hA hP hm hw (fun _ hp => .inl (limO_stack h hS h0 hp)) hg hW fun σ r cs L hDS hB _ hq =>
     hQ σ r cs L hDS hB (blk_kept h hB fun p hne => limO_stack h hS h0
       (Classical.byContradiction fun hn => hne (hm.sameOutside_within hA.wf hw p hn))) hq
@@ -155,11 +153,11 @@ theorem region0 {c : Cut2} (h0 : c.rs[0]? = some (17, fsz + 72)) {g : Nat → Bi
 /-- **The side's end, a side with no blocks** (`cEnd s`, its count `g (58 + 7 s)` zero): the sides loop's pass done. -/
 theorem cEnd_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cO s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cEnd s).i))
     (hok : edgeOk2 [] (cO s) (cEnd s) 7 Sy limO = true)
     (hcv : ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cEnd s)) = true) (h58 : g (58 + 7 * s) = 0) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a (s + 1)) g st' (rtRel (widen a σ0).own) := by
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st' (rtRel (widen a σ0).own) := by
   have hw : writesWithin Sy limO = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2

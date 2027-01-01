@@ -43,8 +43,7 @@ theorem cD_dirty (s : Nat) : (cD s).dirty = (cO s).dirty := rfl
 theorem c0_ro_got : ∀ r < 7, 2 ≤ r → r ∈ c0.ro := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 omit [Kraken.Labels] in
 /-- **Bytes every memory that agrees on the inputs holds a `usize` at are inputs.** -/
@@ -131,8 +130,7 @@ theorem inputs_apart_res (h : BalanceInputs rt S σ0 a m0) {x : BitVec 64} {n : 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The owners' region is new at the edge to `cO s`** (`Fresh2` from 7): data memory (an input, kept), not
 wrapping, apart from the frame and the result (the other regions, the GOT slots, are read-only, as it), not outer
@@ -200,10 +198,10 @@ theorem alignD_ok (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {c : Cut2} 
 /-- **From the sides loop's head to `cO s`**: the label, then the owners as region 7; the facts kept. -/
 theorem cO_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64}
     {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cD s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cO s).i))
     (hok : cDChk s Sy = true) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' (rtRel (widen a σ0).own) := by
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st' (rtRel (widen a σ0).own) := by
   simp only [cDChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
@@ -236,9 +234,9 @@ theorem cO_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} {g 
 theorem cO_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe)
-      (fun st' => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' (rtRel (widen a σ0).own)) st := by
+      (fun st' => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st' (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD0 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩

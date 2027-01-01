@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Decompose.Facts
 public import ProverAsm.Bus.X64.Balance.Forms.Bytes
 public import ProverAsm.Bus.X64.Balance.LayoutsPre
+import ProverAsm.Whir.Rec.Kit.Kept
 
 /-!
 # `prove_balance`'s decomposition: the entry's runtime widened by its proof block
@@ -28,8 +29,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- The `ProverState`'s address, the eighth stack argument. -/
 abbrev psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
@@ -154,7 +154,7 @@ theorem Since.old (h : BalanceInputs rt S σ0 a m0) {σ : RtState} {d : MachineD
   have hin : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 0) := inRange_off hpos
   rcases (hn.2.2 0 hpos).1 with (ho | ⟨x, hx, hq⟩) | hu
   · exact hla.1 b hb 0 hpos ho
-  · refine hpb (ProverAsm.Whir.Rec.Kit.live_eq hla hb (h.ps.1.2.1.1 x ?_) hin hq ▸ hx)
+  · refine hpb (ProverAsm.Whir.Rec.Kit.live_eq hla hb (ProverAsm.Transcript.X64Tier.ProverStateAt.live h.ps.1 x ?_) hin hq ▸ hx)
     simp only [PsHeap.blocks, List.mem_append]
     exact .inl (.inl hx)
   · have := hm 0 hpos
@@ -263,7 +263,7 @@ theorem callee_rtPreW (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
 end
 
 section
-variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {a : BalanceArgs}
+variable [Host] {k : Nat} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin}
   {m0 : MachineData}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
@@ -282,15 +282,15 @@ theorem rtAt_leafW {rt : Runtime} (h : BalanceInputs rt S σ0 a m0) (hS : fsz �
 
 /-- **A call into the runtime from a cut whose gift is partly outside the cut's regions**, the runtime counted from
 the widened entry: `rt_call_eff_mix`, the gift's part `Gx` outside the cut's regions outer memory or not data memory
-at the entry. -/
+at the entry; the bytes `Gr` that the call may release are among them. -/
 theorem rt_call_eff_out {rt : Runtime} {Sr : Nat} (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel (widen a σ0).own))
     (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
     (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
     {σ σ' : RtState} (hrt : RtAt rt (widen a σ0) m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
-    (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
+    {Gr : BitVec 64 → Prop} (hpost : RtPostGive rt Sr σ σ' G Gr st1.data d2) {clim : List (Nat × Nat × Nat)}
     (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p)
-    (hGx : ∀ p, Gx p → Quiet σ0 S a m0 p ∨ Unm m0 p)
+    (hGx : ∀ p, Gx p → Quiet σ0 S a m0 p ∨ Unm m0 p) (hGr' : ∀ p, Gr p → Gx p ∧ ((widen a σ0).own p ∨ Unm m0 p))
     (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
@@ -302,8 +302,8 @@ theorem rt_call_eff_out {rt : Runtime} {Sr : Nat} (h : BalanceInputs rt S σ0 a 
   have hk0 : KeptRel (rtRel (widen a σ0).own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hsrc : ∀ q, (widen a σ0).own q ∨ Unm m0 q → Quiet σ0 S a m0 q ∨ Unm m0 q := fun q hq =>
     hq.imp_left fun ho => ho.elim .inl (pb_out h hS)
-  refine CallEff.of_rt_mix hpost hk0 hrt.2.2 (fun q hq => hsrc q (.inl hq))
-    (fun q hq => .inl (callee_out h.toBalanceEntry hSr hd hq)) hG hGx
+  refine CallEff.of_rt_give hpost hk0 hrt.2.2 (fun q hq => hsrc q (.inl hq))
+    (fun q hq => .inl (callee_out h.toBalanceEntry hSr hd hq)) hG hGx hGr'
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi hc => ?_
   obtain ⟨hno, hst⟩ := hreg r b n hr i hi
   rcases hc with hc | hc | hc
@@ -325,9 +325,9 @@ theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} (h : BalanceInputs rt S σ0 a
     (h0 : c.rs[0]? = some (17, fsz + 72)) {st1 : MachineState}
     (hd : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz) (hk1 : Kept st.data.dmem st1.data.dmem)
     {σ σ' : RtState} (hrt : RtAt rt (widen a σ0) m0 σ st1.data) {G Gx : BitVec 64 → Prop} {d2 : MachineData}
-    (hpost : RtPost rt Sr σ σ' G st1.data d2) {clim : List (Nat × Nat × Nat)}
+    {Gr : BitVec 64 → Prop} (hpost : RtPostGive rt Sr σ σ' G Gr st1.data d2) {clim : List (Nat × Nat × Nat)}
     (hG : ∀ p, G p → InLim (c.envAt k g st.data) clim p ∨ Gx p)
-    (hGx : ∀ p, Gx p → (widen a σ0).own p ∨ Unm m0 p)
+    (hGx : ∀ p, Gx p → (widen a σ0).own p ∨ Unm m0 p) (hGr' : ∀ p, Gr p → Gx p)
     (hGr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬Gx (b + BitVec.ofNat 64 i))
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
@@ -336,7 +336,7 @@ theorem rt_call_eff_mixW {rt : Runtime} {Sr : Nat} (h : BalanceInputs rt S σ0 a
     CallEff (c.envAt k g st.data) (Quiet σ0 S a m0) m0 B g' p clim
       (fun q => σ.own q ∨ scratch st1.data Sr q ∨ Gx q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 (rtRel (widen a σ0).own) :=
   rt_call_eff_out h hSr hA h0 hd hk1 hrt hpost hG
-    (fun q hq => (hGx q hq).imp_left fun ho => ho.elim .inl (pb_out h (by omega))) hGr hreg
+    (fun q hq => (hGx q hq).imp_left fun ho => ho.elim .inl (pb_out h (by omega))) (fun q hq => ⟨hGr' q hq, hGx q (hGr' q hq)⟩) hGr hreg
 
 end
 

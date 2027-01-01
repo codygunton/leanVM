@@ -146,8 +146,7 @@ theorem sideLay_mu {a : BalanceArgs} (hL : LayoutBounded a.L) {s : Nat} (hs : s 
   · rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **A range of inputs as a new region**: data memory where the inputs are kept, not wrapping, apart from the frame
 and the result, not outer memory. -/
@@ -215,8 +214,8 @@ theorem fresh_bk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hlen : B.
 /-- **The blocks loop's facts on other ghosts** that agree below 91. -/
 theorem blk_ghosts (h : BalanceInputs rt S σ0 a m0) {s b : Nat}
     {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)} (hs : s < 3)
-    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b acc) g d)
-    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b acc) g' d :=
+    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a o s jobsW (BlkFacts m0 a s b acc) g d)
+    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a o s jobsW (BlkFacts m0 a s b acc) g' d :=
   PSide.keep h (by omega) hP hP.1 hP.2.1 (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun _ hne => absurd rfl hne)
     (fun j hj => hg j (by omega)) (jobsW_ghosts (hg 82 (by omega)) (hg 84 (by omega))) fun _ _ _ _ _ _ _ hq => by
       simp only [BlkFacts, JobsAt, hg 81 (by omega), hg 85 (by omega), hg (57 + 7 * s) (by omega),
@@ -227,8 +226,7 @@ theorem blk_ghosts (h : BalanceInputs rt S σ0 a m0) {s b : Nat}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **`cBk0 s`'s aliases**: `.LCPI332_6` at its label, the owner entry at `owners[s]`' buffer at index ghost 81. -/
 theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g 140 = nibAt)
@@ -248,7 +246,7 @@ theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g
 /-- **`owners[s]`' length** at `cO s`: region 7's word at `24 s + 16`. -/
 theorem cO_owners (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) :
     ((cO s).envAt k g st.data).load 7 (24 * s + 16) 8 = BitVec.ofNat 64 (sideOwners a s).length ∧
       (sideOwners a s).length < 2 ^ 64 := by
   have h28 : g 28 = ownersAt m0 := args_ofNat h hA.p.2.2.1 (k := 5) (by decide)
@@ -266,7 +264,7 @@ theorem cO_owners (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g : 
 /-- **`cO s`'s first panic is never reached**: `ζ`'s length is side `s`'s `μ`. -/
 theorem cO_mu_ok (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own))
     (hc : (SBool.cmp .eq .W64 (.var 56) (.var (45 + 4 * s))).not.eval ((cO s).envAt k g st.data) = true) : False := by
   obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -⟩ := hA.p
   obtain ⟨-, -, h56, -, hzl, -, -, -, hsd, -⟩ := hDS
@@ -279,7 +277,7 @@ theorem cO_mu_ok (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g : N
 /-- **`cO s`'s second panic is never reached**: a side with blocks has as many owners. -/
 theorem cO_owners_ok (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own))
     (h0 : (SBool.cmp .eq .W64 (.lit 0) (.load 7 (24 * s + 16) 8)).eval ((cO s).envAt k g st.data) = true)
     (h58 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var (58 + 7 * s)) (.var (58 + 7 * s))) (.lit 0)).eval
       ((cO s).envAt k g st.data) = false) : False := by
@@ -302,13 +300,13 @@ theorem cO_owners_ok (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) {g
 the layout's `μ`, `owners[s]` nonempty: `PBk s 0`. -/
 theorem cBk_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cO s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cBk0 s).i))
     (hok : edgeOk2 (σO s) (cO s) (cBk0 s) 7 Sy limO = true)
     (hcv : ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s)) = true)
     (h56 : g 56 = g (45 + 4 * s)) (h58 : g (58 + 7 * s) ≠ 0)
     (hown : ((cO s).envAt k g st.data).load 7 (24 * s + 16) 8 ≠ 0) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0)
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a o s 0)
       (gOf (σO s) ((cO s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by
   have hP := hA.p
   have hw : writesWithin Sy limO = true := by
@@ -342,7 +340,7 @@ theorem cBk_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} (h
   have hb0 : 0 < (sideBlks a s).length := by
     rw [← sideBlocks_len h hs, ← hX2]
     exact Nat.pos_of_ne_zero fun h0 => h58 (BitVec.eq_of_toNat_eq h0)
-  have hP' : PBk rt S σ0 m0 a s 0 (gOf (σO s) ((cO s).envAt k g st.data)) st'.data :=
+  have hP' : PBk rt S σ0 m0 a o s 0 (gOf (σO s) ((cO s).envAt k g st.data)) st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (cO_rs0 s) (base17 hA)) hA.p hm hw hlt
       (by simp only [jobsW, noW]; rfl)
       fun σ r cs L hDS hB hLk hq => by
@@ -419,8 +417,8 @@ theorem cBk_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} (h
 `cBk s`. -/
 theorem cBk_of (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hB : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) :
-    ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g' st (rtRel (widen a σ0).own) := by
+    (hB : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) :
+    ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g' st (rtRel (widen a σ0).own) := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
     hbf⟩ := hB.p
   obtain ⟨hlen, -, h85, -⟩ := hbf
@@ -456,10 +454,10 @@ theorem cBk_of (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : N
 `PBk s 0`). Its two panics are never reached (`cO_mu_ok`, `cO_owners_ok`). -/
 theorem cO_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st (rtRel (widen a σ0).own)) :
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a (s + 1)) g st (rtRel (widen a σ0).own)) ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g st (rtRel (widen a σ0).own)) st := by
+      (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st (rtRel (widen a σ0).own)) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s 0) g st (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO0 ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,

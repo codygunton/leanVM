@@ -48,8 +48,7 @@ theorem OptPairAt.tag {d : DataMem} {x : BitVec 64} {o : Option (Nat × Nat)} (h
   | some q => exact ⟨1, h.1⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 omit [Kraken.Labels] in
 /-- **`n` words from `x` that every memory agreeing on the inputs holds `usize`s at** are inputs. -/

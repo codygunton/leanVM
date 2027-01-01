@@ -66,8 +66,7 @@ end
 theorem cH_rs0 (s : Nat) : (cH s).rs[0]? = some (17, fsz + 72) := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- `.LCPI332_6` at `cH s`'s ghost 140. -/
 theorem cH_nib {s : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -85,7 +84,7 @@ theorem cH_nib {s : Nat} {g : Nat → BitVec 64} {st : MachineState} {P : (Nat �
 length (89) and the next block not the blocks' end; `PH s b` to `PBk s (b + 1)`. -/
 theorem cBk_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) {Sy : SState}
     (hm : Match ((cH s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cBk0 s).i))
     (hok : edgeOk2 σN (cH s) (cBk0 s) 8 Sy limO = true)
     (hcv : ((cH s).dirty ++ limO).all (covered σN [] (cH s) (cBk0 s)) = true)
@@ -93,7 +92,7 @@ theorem cBk_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
     (hend : (SBool.cmp .eq .W64 (addS (.lit 40) (.var 85))
       (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
         ((cH s).envAt k g st.data) = false) :
-    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s (b + 1))
+    At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a o s (b + 1))
       (gOf σN ((cH s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by
   have hw : writesWithin Sy limO = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -138,7 +137,7 @@ theorem cBk_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
     rw [off40 (hX2.trans (sideBlocks_len h hs)), h85, off_succ40, he]
   have h85' : g' 85 = off (sideBlocks m0 s).1 (40 * (b + 1)) := by rw [g85, h85, off_succ40, hX]
   have h90' : g' 90 = off (g 88) (24 * (b + 1)) := by rw [g90, off24 t81]
-  have hP' : PBk rt S σ0 m0 a s (b + 1) g' st'.data :=
+  have hP' : PBk rt S σ0 m0 a o s (b + 1) g' st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hA.p hm hw hlt
       (jobsW_ghosts (gN_of (by decide) (by decide) (by decide)) (gN_of (by decide) (by decide) (by decide)))
       fun σ r cs L hDS hB hLk hq => by

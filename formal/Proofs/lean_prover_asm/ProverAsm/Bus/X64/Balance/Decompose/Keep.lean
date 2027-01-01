@@ -144,25 +144,25 @@ theorem SideOk.keep {b : BitVec 64} (h : SideOk d L b) : SideOk d' L b :=
 
 end
 
+/-- A `Vec`'s first two words within `InBlks L p n`. -/
+theorem HdrAt.keep {d d' : DataMem} {L : List (BitVec 64 × Nat)} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hag : ∀ q, InBlk L q → d'.get? q = d.get? q) {p : BitVec 64} {n o : Nat} {b : BitVec 64 × Nat}
+    (hp : InBlks L p n) (hl : o + 16 ≤ n) (h : HdrAt d (off p o) b) : HdrAt d' (off p o) b := by
+  have := inBlks_lt hnw hp (by omega)
+  exact ⟨usize_in hnw hag hp (toNat_off (by omega)) (by omega) h.1,
+    usize_in hnw hag hp (o := o + 8) (by rw [toNat_off (by rw [toNat_off (by omega)]; omega), toNat_off (by omega)]; omega) (by omega) h.2⟩
+
 /-- **The exact blocks** in a memory that agrees on `L` and on the claims' buffer, with the same claims' buffer and forms' blocks. -/
 theorem Exact.keep {d d' : DataMem} {L C : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {cs : List ColumnClaim}
     (hnw : ∀ x ∈ C ++ L, NoWrap x.1 x.2) (hag : ∀ q, InBlk (C ++ L) q → d'.get? q = d.get? q)
     (hF : ∀ l < 3, (g (78 + l), 432) ∈ L) (hC : InBlks (C ++ L) (g 35) (56 * cs.length)) (hg : ∀ l < 3, g' (78 + l) = g (78 + l))
     (h35 : g' 35 = g 35) (h : Exact d L g cs) : Exact d' L g' cs := by
   obtain ⟨Fs, pts, h1, h2, h3⟩ := h
-  have hdr : ∀ {p a : BitVec 64} {n o : Nat} {b : BitVec 64 × Nat}, InBlks (C ++ L) p n → a.toNat = p.toNat + o → o + 16 ≤ n →
-      HdrAt d a b → HdrAt d' a b := fun {p a n o b} hp ha hl hh => by
-    have := inBlks_lt hnw hp (by omega)
-    exact ⟨usize_in hnw hag hp ha (by omega) hh.1, usize_in hnw hag hp (o := o + 8) (by rw [toNat_off (by omega), ha]; omega) (by omega) hh.2⟩
   refine ⟨Fs, pts, h1, fun l hl => ?_, fun i hi => ?_⟩
   · rw [hg l hl]
     have hB : InBlks (C ++ L) (g (78 + l)) 432 := .inr ⟨_, List.mem_append_right _ (hF l hl), le_rfl, le_rfl⟩
-    have := inBlks_lt hnw hB (by decide)
-    exact ⟨(h2 l hl).1, fun t ht => ⟨hdr hB (toNat_off (by omega)) (by omega) ((h2 l hl).2 t ht).1,
-      hdr hB (toNat_off (by omega)) (by omega) ((h2 l hl).2 t ht).2⟩⟩
+    exact ⟨(h2 l hl).1, fun t ht => ⟨((h2 l hl).2 t ht).1.keep hnw hag hB (by omega), ((h2 l hl).2 t ht).2.keep hnw hag hB (by omega)⟩⟩
   · rw [h35]
-    have := inBlks_lt hnw hC (by omega)
-    exact hdr hC (toNat_off (by omega)) (by omega) (h3 i hi)
+    exact (h3 i hi).keep hnw hag hC (by omega)
 
 /-- The forms' blocks are in the exact list. -/
 theorem Exact.form {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim} (h : Exact d L g cs) :
@@ -195,8 +195,7 @@ theorem _root_.ProverAsm.Bus.X64.Balance.Forms.InBlk.left {W L : List (BitVec 64
   h.imp fun _ hx => ⟨List.mem_append_left _ hx.1, hx.2⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The blocks `L` are kept** by a step that writes only the entry's stack. -/
 theorem blk_kept (h : BalanceInputs rt S σ0 a m0) {σ : RtState} {d d' : MachineData}
@@ -234,7 +233,7 @@ theorem PSideG.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     {C C' W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {O : TrMod}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSideG rt S σ0 m0 a s R C W O Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSideG rt S σ0 m0 a o s R C W O Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem)
     (hrt : ∀ σ L, RtAt rt (widen a σ0) m0 σ d → Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) → RtAt rt (widen a σ0) m0 σ d')
     (hk : Kept d.dmem d'.dmem)
@@ -242,7 +241,7 @@ theorem PSideG.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g) (hC' : C' g' = C g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d → Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) →
       (∀ q, InBlk (C g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
-    PSideG rt S σ0 m0 a s R C' W' O Q' g' d' := by
+    PSideG rt S σ0 m0 a o s R C' W' O Q' g' d' := by
   obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun,
     ⟨pv, hps, hgr, hpb, hpr⟩, hWf, hB, hC, hF, ⟨hO, hX⟩, hq⟩ := hP
   have hB' : Blocks (widen a σ0) m0 σ d (W g ++ (C g ++ L)) := by rw [← List.append_assoc]; exact hB
@@ -298,7 +297,7 @@ theorem PSideG.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
 theorem PSide.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s W Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a o s W Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem)
     (hrt : ∀ σ L, RtAt rt (widen a σ0) m0 σ d → Blocks (widen a σ0) m0 σ d (W g ++ L) → RtAt rt (widen a σ0) m0 σ d')
     (hk : Kept d.dmem d'.dmem)
@@ -306,7 +305,7 @@ theorem PSide.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d → Blocks (widen a σ0) m0 σ d (W g ++ L) →
       (∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
-    PSide rt S σ0 m0 a s W' Q' g' d' :=
+    PSide rt S σ0 m0 a o s W' Q' g' d' :=
   PSideG.keepW h hs hP hdf hin (fun σ _ hr hB => hrt σ _ hr hB.drop_mid) hk hh hchg hg hW
     (claimsW_ghosts (hg 34 (by decide)) (hg 35 (by decide)))
     fun σ r cs L hDS hB hk hq => hQ σ r cs L hDS hB.drop_mid (fun q hq => hk q hq.right) hq
@@ -317,13 +316,13 @@ theorem PSideG.keep (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     {C C' W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {O : TrMod}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSideG rt S σ0 m0 a s R C W O Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSideG rt S σ0 m0 a o s R C W O Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt (widen a σ0) m0 σ d → RtAt rt (widen a σ0) m0 σ d')
     (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g) (hC' : C' g' = C g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d → Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) →
       (∀ q, InBlk (W g ++ C g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
-    PSideG rt S σ0 m0 a s R C' W' O Q' g' d' :=
+    PSideG rt S σ0 m0 a o s R C' W' O Q' g' d' :=
   PSideG.keepW h hs hP hdf hin (fun σ _ hr _ => hrt σ hr) hk hh (fun p hne => .inl (hchg p hne)) hg hW hC'
     fun σ r cs L hDS hB _ hq => hQ σ r cs L hDS hB (blk_kept h hB hchg) hq
 
@@ -331,13 +330,13 @@ theorem PSideG.keep (h : BalanceInputs rt S σ0 a m0) {s : Nat}
 theorem PSide.keep (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s W Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a o s W Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt (widen a σ0) m0 σ d → RtAt rt (widen a σ0) m0 σ d')
     (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
     (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
     (hQ : ∀ σ r cs L, DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d → Blocks (widen a σ0) m0 σ d (W g ++ L) →
       (∀ q, InBlk (W g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
-    PSide rt S σ0 m0 a s W' Q' g' d' :=
+    PSide rt S σ0 m0 a o s W' Q' g' d' :=
   PSideG.keep h hs hP hdf hin hrt hk hh hchg hg hW (claimsW_ghosts (hg 34 (by decide)) (hg 35 (by decide)))
     fun σ r cs L hDS hB hk hq => hQ σ r cs L hDS hB.drop_mid
       (fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, (List.mem_append.mp hx).elim (fun hx => List.mem_append_left _

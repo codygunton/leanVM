@@ -69,14 +69,13 @@ theorem count_owned {a : BalanceArgs} {b : Nat} (hb : b < (sideOwners a 2).lengt
   exact Option.some_ne_none _
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **No block with no owner past `ζ`**: at `cBk s` a `None` block (its tag's byte zero) has `κ ≤ μ`, so the walk's
 leaf to `cKc s` (`μ < κ`) is never taken. -/
 theorem cKc_none (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st (rtRel (widen a σ0).own))
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own))
     (hmu : (SBool.cmp .ult .W64 (.var 56) (.var 93)).eval ((cBk s).envAt k g st.data) = true)
     (htag : tagZ.eval ((cBk s).envAt k g st.data) = true) : False := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
