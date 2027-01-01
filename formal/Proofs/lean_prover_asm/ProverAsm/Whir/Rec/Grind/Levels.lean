@@ -7,8 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The variables left at a level
 
-`roundsAt_mu`, `commitAt_mu`: after the folds of level `l` the model's state has the variables that the ladder gives, `muAfter`. `commitAt_sizes`: what the code's `grind` and its sampler ask of a level
-that is not the last.
+`roundsAt_mu`, `commitAt_mu`: after the folds of level `l` the model's state has the variables that the ladder gives, `muAfter`. `roundsAt_sizes`, `commitAt_sizes`: what the code's `grind` and its sampler ask of a level.
 -/
 
 namespace ProverAsm.Whir.Rec.Grind
@@ -52,14 +51,23 @@ theorem commitAt_mu {l : Nat} (h : commitAt π levels start l = some (s, z)) : s
   obtain ⟨next, -, h⟩ := Option.bind_eq_some_iff.mp h
   exact (commit_facts h).1.trans (roundsAt_mu h1)
 
+/-- **The sizes of a level after its rounds.** -/
+theorem roundsAt_sizes {ρ l : Nat} (h : roundsAt π levels start l = some s) (hl : Whir.ladder start.mu ρ = some levels) (hv : levels[l]? = some level) :
+    0 < s.mu ∧ s.mu < 31 ∧ 0 < level.fold ∧ 0 < level.queries ∧ level.queries ≤ 1000 ∧ 1 ≤ level.logInvRate ∧ level.logInvRate ≤ 24 := by
+  obtain ⟨h1, h0, h2, h3, h4, h5⟩ := ladder_sizes hl hv
+  obtain ⟨h6, h7, -⟩ := ladder_range hl
+  rw [roundsAt_mu h]
+  have : muAfter start.mu levels l ≤ start.mu := by rw [muAfter_eq]; exact Nat.sub_le _ _
+  omega
+
 /-- **The sizes of a level where the code calls `grind`.** -/
 theorem commitAt_sizes {ρ l : Nat} (h : commitAt π levels start l = some (s, z)) (hl : Whir.ladder start.mu ρ = some levels) (hv : levels[l]? = some level) :
     0 < s.mu ∧ s.mu < 31 ∧ 0 < level.queries ∧ level.queries ≤ 1000 ∧ 1 ≤ level.logInvRate ∧ level.logInvRate ≤ 24 := by
-  obtain ⟨h1, -, h2, h3, h4, h5⟩ := ladder_sizes hl hv
-  obtain ⟨h6, h7, -⟩ := ladder_range hl
-  rw [commitAt_mu h]
-  have : muAfter start.mu levels l ≤ start.mu := by rw [muAfter_eq]; exact Nat.sub_le _ _
-  omega
+  obtain ⟨s0, h1, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨next, -, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨a1, a2, -, a3⟩ := roundsAt_sizes h1 hl hv
+  rw [(commit_facts h).1]
+  exact ⟨a1, a2, a3⟩
 
 end
 

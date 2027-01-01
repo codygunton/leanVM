@@ -39,10 +39,10 @@ def Queried : Prop :=
   st.pc = Host.addrOf (k + 3244) ∧ ∃ σ' own s' qs lam, queriesAt keccakF1600 a.levels (recStart a W) i = some (s', z, qs, lam) ∧
     AtQueried rt S σ T pool wp tb cell sc a m0 σ' own i level next before s' z qs lam st.data
 
-/-- **Level `i` finds no nonce**: the model has no state, and the machine is at the no-nonce return, with all that the level holds. -/
+/-- **Level `i` finds no nonce**: the model has no state, and the machine is at the no-nonce return, with all that the level holds and the model's transcript `s.ps` where it calls `grind`. -/
 def NoNonceAt : Prop :=
-  st.pc = Host.addrOf (k + 7890) ∧ queriesAt keccakF1600 a.levels (recStart a W) i = none ∧ ∃ σ' own sp, Holds s.ps.fs sp ∧
-    Piece rt S σ T pool wp tb cell sc a m0 i level next before s z σ' own [] sp s.ps.proof st.data
+  st.pc = Host.addrOf (k + 7890) ∧ queriesAt keccakF1600 a.levels (recStart a W) i = none ∧ s.ps.grind keccakF1600 Whir.queryGrindingBits = none ∧ ∃ σ' own,
+    RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 i st.data ++ freshBufs m0 st.data) i s st.data ∧ Carry a m0 own i level next before s z st.data
 
 end
 
@@ -51,7 +51,7 @@ public section
 variable [Host] {rt : Runtime} {S Sg Ns Np : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 : MachineData}
   {own : List (BitVec 64 × Nat)} {k i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {s0 st : MachineState}
 
-/-- **From the grind of a level that is not the last to its queries.** -/
+/-- **From the grind of a level that is not the last to its queries.** Conditions not shown together: no example state is given here. -/
 theorem grind_queried (hp : Placed recCode k) (hG : GrindAllocOffSpec rt Sg tb cell sc.off) (hSa : CallSpec rt Ns) (hDu : DuplexSpec) (hPo : PowersSpec rt Np) (hnG : grindStack Sg + (recFrame + 8) ≤ S)
     (hnS : Ns + (recFrame + 8) ≤ S) (hnD : duplexStack + (recFrame + 8) ≤ S) (hnP : Np + (recFrame + 8) ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0)
     (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hv : a.levels[i]? = some level) (hnx : a.levels[i + 1]? = some next)
@@ -66,8 +66,10 @@ theorem grind_queried (hp : Placed recCode k) (hG : GrindAllocOffSpec rt Sg tb c
   refine edge_grind hp hG hnG hE hI htb r1 r3 hlen (commitAt_ground hc m1) h hpc hr (fun st1 σ1 own1 sp hsp hpc1 hr14 hr1 hres ↦ ?_) fun st' hs ↦ .inr (.inr hs)
   rcases hres with ⟨hf, hal, hP⟩ | ⟨x, hf, hal, hP⟩
   · -- no nonce
-    exact edge_exit hp (by omega) hE hI htb hv hnx (by omega) (by omega) (by omega) hP.carry.sizes.domain hP hpc1 r1 r3 hal hr1 fun st2 hpc2 _ hP2 _ ↦
-      .done _ (.inr (.inl ⟨hpc2, queriesAt_none hv hc hsp hf, σ1, own1, sp, hsp, hP2⟩))
+    exact edge_exit hp (by omega) hE hI htb hv hnx (by omega) (by omega) (by omega) hP.carry.sizes.domain hP hpc1 r1 r3 hal hr1 fun st2 hpc2 _ hP2 _ ↦ by
+      have hB := hP2.base.base (ps := s.ps) hsp rfl rfl
+      rw [List.append_nil] at hB
+      exact .done _ (.inr (.inl ⟨hpc2, queriesAt_none hv hc hsp hf, grind_none hsp hf, σ1, own1, hB, hP2.carry⟩))
   refine edge_sample hp hSa hnS hE hI htb hv hnx q0 (by omega) (by omega) (by omega) (by omega) hP.carry.sizes.domain hP hpc1 r1 r3 hal hr1 (fun st2 σ2 own2 qs sp1 ptr hd hql hpc2 h14 hP2 hvq hhq hr2 ↦ ?_)
     fun st' hs ↦ .inr (.inr hs)
   refine edge_lambda hp hDu hnD hE hI htb r1 r3 hP2 (sampled_after q0 hd) hvq hhq hpc2 hr2 (fun st3 hpc3 h14' h2568 hlam hP3 hvq3 hr3 ↦ ?_) fun st' hs ↦ .inr (.inr hs)
