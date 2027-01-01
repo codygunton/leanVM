@@ -143,7 +143,7 @@ structure RecPre (S : Nat) (σv : RtState) (m : MachineData) (a : BitVec 64) (gg
   pos : ∀ x ∈ cs, 0 < x.r ∧ x.r < 2 ^ 64
 
 /-- The live blocks after the first `j` frees. -/
-def liveAt (l : List (BitVec 64 × Nat)) (bl : List (BitVec 64 × Nat)) (j : Nat) : List (BitVec 64 × Nat) :=
+@[expose] def liveAt (l : List (BitVec 64 × Nat)) (bl : List (BitVec 64 × Nat)) (j : Nat) : List (BitVec 64 × Nat) :=
   (bl.take j).foldl List.erase l
 
 omit [Host] in

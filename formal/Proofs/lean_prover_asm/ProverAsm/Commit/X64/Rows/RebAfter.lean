@@ -116,6 +116,141 @@ theorem got_same {σ σ' : RtState} {d d' : DataMem} (h : GotSlots σ d) (h' : G
     d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i) :=
   (GotSlots.byte h' hl hi).trans (GotSlots.byte h hl hi).symm
 
+/-- The first seven regions at a cut of the frees. -/
+theorem free7 {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g1 : Nat → BitVec 64}
+    {l : List (BitVec 64 × Nat)} (hrs : c.rs = rs1 ++ [(57, 8)]) (hG : GotG { m0 with dmem := d } g1)
+    (hF : FreeG rt σv { m0 with dmem := d } g1 l g st.data)
+    (hA : At2 k { m0 with dmem := d } 608 (Out 608 [] σv S { m0 with dmem := d }) (Hp σv { m0 with dmem := d }) c P g st
+      (rtRel σv.own)) :
+    ∀ i < 7, (c.regions g)[i]? = [(rspOf m0 - BitVec.ofNat 64 608, 616), (reg m0 .rdi, 24),
+      (reg m0 .rsi, 48), (reg m0 .rdx, 72), (gotAddr "malloc", 8), (gotAddr "memcpy", 8), (off (rspOf m0) 8, 8)][i]? := by
+  have hg := hF.got hG
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 608 := base17 (m0 := { m0 with dmem := d }) hA
+  have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
+  have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
+  have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
+  have h18 := hg.g18
+  have h19 := hg.g19
+  have h20 : g 20 = off (rspOf m0) 8 := hg.g20
+  have hr : c.regions g = (rs1 ++ [(57, 8)]).map fun p : Nat × Nat => (g p.1, p.2) := by
+    show c.rs.map _ = _
+    rw [hrs]
+  intro i hi
+  rw [hr, ← h17, ← h5, ← h4, ← h3, ← h18, ← h19, ← h20]
+  match i, hi with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ => rfl
+
+/-- **The site at the end of the frees**: the blocks `L'` are left, with their bytes. -/
+theorem frees_site {L : List (BitVec 64 × Nat)} {ls : Nat → BitVec 64 × Nat} {bs bl L' : List (BitVec 64 × Nat)}
+    {W : BitVec 64 → Prop} (h : AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L σ ls bs W d)
+    (hW : ArmPre rt S σ0 N n ps msg (reg m0 .rcx) m0) (hsub : ∀ b ∈ bl, b ∈ L) (hn : bl.Nodup) {c : Cut2}
+    {g1 : Nat → BitVec 64} {l : List (BitVec 64 × Nat)} (hrs : c.rs = rs1 ++ [(57, 8)])
+    (hG : GotG { m0 with dmem := d } g1)
+    (hA : At2 k { m0 with dmem := d } 608 (Out 608 [] (own2 σ bl) S { m0 with dmem := d })
+      (Hp (own2 σ bl) { m0 with dmem := d }) c (FreeG rt (own2 σ bl) { m0 with dmem := d } g1 l) g st
+      (rtRel (own2 σ bl).own)) (hc : DirtyOk 608 c = true) (hx : ExOk 608 [1] c [] = true)
+    (hl : ∀ b, b ∈ l ↔ b ∉ bl ∧ b ∈ σ.live) (hL : ∀ b ∈ L', b ∈ L ∧ b ∉ bl) (hbs : ∀ b ∈ bs, b ∉ bl → b ∈ L') :
+    ∃ σ3, σ3.live = l ∧ AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L' σ3 ls L'
+        (fun q => W q ∨ InRange (reg m0 .rdi) 24 q) st.data.dmem ∧
+      ∀ b ∈ L', ∀ i < b.2, st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) := by
+  have hF := h.freePre hW hsub hn
+  obtain ⟨σ3, hrt, hl3⟩ := hA.p.rt
+  have hstd := free_std hF (ex := []) hrs (hA.p.got hG) hA fun i b z hb => by simp at hb
+  have hR := h.freed hW hsub hn hA hstd hx (free7 hrs hG hA.p hA 1 (by decide)) hrt fun b => by rw [hl3]; exact hl b
+  refine ⟨σ3, hl3, h.next hsub hR hbs (fun _ hb => by cases hb) fun b hb => .inl (hL b hb), fun b hb i hi => ?_⟩
+  exact mine_kept hF.ctx hA hc ((h.blockMine hW (hL b hb).1 hsub (hL b hb).2).2.1 i hi)
+
+/-- **The walk starts again at the same directive**, with another state `σ'` of the runtime: `B` has the first regions
+of `c`, and its registers, words and labels. -/
+theorem again_same {c B : Cut2} {g1 : Nat → BitVec 64} {l : List (BitVec 64 × Nat)} {σ' : RtState} {len : Nat}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} (hrs : c.rs = rs1 ++ [(57, 8)]) (hG : GotG { m0 with dmem := d } g1)
+    (hA : At2 k { m0 with dmem := d } 608 (Out 608 [] σv S { m0 with dmem := d }) (Hp σv { m0 with dmem := d }) c
+      (FreeG rt σv { m0 with dmem := d } g1 l) g st (rtRel σv.own))
+    (hC0 : Ctx 608 S [] σv { m0 with dmem := d }) (hC : Ctx 608 S [] σ' { m0 with dmem := st.data.dmem })
+    (hgr : ∀ r ∈ gl ps len m0, NoWrap r.1 r.2 ∧ ∀ i < r.2, Mine [] σ' S { m0 with dmem := st.data.dmem } (off r.1 i))
+    (hres : GotApart (reg m0 .rdi) 24) (hro7 : ∀ r < 7, r ∈ c.ro → r ∈ B.ro)
+    (hB : B.rs = rs1 ∨ B.rs = rs1 ++ [(57, 8)] ∧ B.ro = [2, 3, 4, 5, 6, 7]) (hi : B.i = c.i) (hbn : B.born = [])
+    (hv : B.vregs = []) (hbd : B.bounds = []) (hal : ∀ q ∈ B.aliases, q = (.ptr 0 616, 6, 0))
+    (hr : ∀ p ∈ B.regs, c.S.reg p.1 = some p.2 ∧ symOk [] p.2 = true)
+    (hw : ∀ w ∈ B.words, w ∈ c.words ∧ w.r < B.rs.length ∧ symOk [] w.v = true)
+    (hlb : ∀ p ∈ B.labels, c.S.labels.lookup p.1 = some p.2 ∧ p.2 < B.rs.length)
+    (h608 : (⟨0, 608, 8, .var 16⟩ : Write) ∈ c.words) (hq : Q g st.data) :
+    At2 k { m0 with dmem := st.data.dmem } 608 (Out 608 [] σ' S { m0 with dmem := st.data.dmem })
+      (Hp σ' { m0 with dmem := st.data.dmem }) B Q g st (rtRel σ'.own) := by
+  have hc7 : c.rs.take 7 = rs1 := by rw [hrs]; rfl
+  have hB7 : B.rs.take 7 = rs1 := by rcases hB with h | ⟨h, -⟩ <;> rw [h] <;> rfl
+  have hrg := free7 hrs hG hA.p hA
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 608 := base17 (m0 := { m0 with dmem := d }) hA
+  have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
+  have h57 : g 57 = gotAddr "free" := (hA.p.got hG).g57
+  have hb : ∀ r < B.rs.length, (B.envAt k g st.data).base r = (c.envAt k g st.data).base r := fun r hr => by
+    rcases Nat.lt_or_ge r 7 with h7 | h7
+    · exact base7 hc7 hB7 (fun _ _ => rfl) h7
+    · rcases hB with h | ⟨h, -⟩
+      · rw [h] at hr
+        exact absurd hr (by simp [rs1, rs0]; omega)
+      · have e : B.rs = c.rs := h.trans hrs.symm
+        have e' : (B.envAt k g st.data).regions = (c.envAt k g st.data).regions := by
+          show B.rs.map _ = c.rs.map _
+          rw [e]
+        have hlt : r < (c.envAt k g st.data).regions.length := by
+          show r < (c.rs.map _).length
+          rw [List.length_map, ← e]
+          exact hr
+        have h1 := List.getElem?_eq_getElem hlt
+        exact (Env.base_eq (by rw [e']; exact h1)).trans (Env.base_eq h1).symm
+  have hb7 : ∀ r < 7, (B.envAt k g st.data).base r = (c.envAt k g st.data).base r := fun r hr =>
+    base7 hc7 hB7 (fun _ _ => rfl) hr
+  have b0 : (c.envAt k g st.data).base 0 = rspOf m0 - BitVec.ofNat 64 608 := Env.base_eq (n := 616) (by
+    show (c.regions g)[0]? = _
+    rw [hrg 0 (by decide)]; rfl)
+  have b6 : (c.envAt k g st.data).base 6 = off (rspOf m0) 8 := Env.base_eq (n := 8) (by
+    show (c.regions g)[6]? = _
+    rw [hrg 6 (by decide)]; rfl)
+  have hev : ∀ y, symOk [] y = true → y.eval (B.envAt k g st.data) = y.eval (c.envAt k g st.data) := fun y hy =>
+    symOk_eval hy (fun _ _ => rfl) hb7
+  refine again (m0 := { m0 with dmem := d }) (d := st.data.dmem) hA hc7 rfl (by rw [hi]; exact hA.pc) hB7 hbn hro7
+    (fun _ _ => rfl) (fun i hi => ?_) (held7 hC hgr hrg) (fun r h7 b z hz => ?_)
+    (Cut2.match_of (fun p hp => ?_) (fun w hw' i hi => ?_) (fun p hp => ?_) (fun p hp => ?_)
+      (fun p hp => by rw [hv] at hp; cases hp) (fun p hp => by rw [hbd] at hp; cases hp)) hq
+  · have hk := hA.m.known ⟨0, 608, 8, .var 16⟩ h608 i hi
+    have hk : st.data.dmem.get? ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 (608 + i)) =
+      some (NativeRustcX64.Sym.byteOf (g 16) i) := hk
+    rw [b0, ← addr_add, BitVec.sub_add_cancel, hA.fixed.ret] at hk
+    refine Eq.trans hk (get?_of_word (d := d) (a := rspOf m0) (fun j hj => ?_) hi).symm
+    refine (stack_ok (m0 := { m0 with dmem := d }) hC0 (a := rspOf m0 + BitVec.ofNat 64 j) ?_).1
+    obtain ⟨hS0, hS1⟩ := hC.stack
+    have hS0 : S ≤ (rspOf m0).toNat := hS0
+    have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hS1
+    have hlo := rsp_sub (x := rspOf m0) hS0
+    have hat := Sym.toNat_add_ofNat (rspOf m0) j (by omega)
+    show InRange (rspOf m0 - BitVec.ofNat 64 S) (S + 8) _
+    rw [inRange_iff (by omega)]
+    omega
+  · rcases hB with h | ⟨h, hro⟩
+    · have := (List.getElem?_eq_some_iff.mp hz).1
+      have : r < (B.rs.map fun p : Nat × Nat => (g p.1, p.2)).length := this
+      rw [h] at this
+      exact absurd this (by simp [rs1, rs0]; omega)
+    · exact slot7 hC hgr hres h hro h17 h5 h57 r h7 b z hz
+  · obtain ⟨h1, h2⟩ := hr p hp
+    exact (hA.m.regs p.1 p.2 h1).trans (hev _ h2).symm
+  · obtain ⟨h1, h2, h3⟩ := hw w hw'
+    have := hA.m.known w h1 i hi
+    have e1 := hb w.r h2
+    have e2 := hev _ h3
+    show st.data.dmem.get? ((B.envAt k g st.data).base w.r + _) = some (NativeRustcX64.Sym.byteOf (w.v.eval (B.envAt k g st.data)) i)
+    rw [e1, e2]
+    exact this
+  · obtain ⟨h1, h2⟩ := hlb p hp
+    exact (hb _ h2).trans (hA.m.labels _ _ h1)
+  · obtain rfl := hal p hp
+    show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 616 = (B.envAt k g st.data).base 6 + BitVec.ofInt 64 0
+    rw [hb7 0 (by decide), hb7 6 (by decide), b0, b6,
+      show BitVec.ofInt 64 616 = BitVec.ofNat 64 608 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc,
+      BitVec.sub_add_cancel]
+    exact (BitVec.add_zero _).symm
+
 namespace RbSite
 variable (h : RbSite k rt S σ0 T pool wp cell sc N start deep maxG nl n lane msg ps m0 L cap cs g st1 σ)
 include h
@@ -258,12 +393,132 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
     exact free_arg (m := { m0 with dmem := st.data.dmem }) (ex := []) rfl ((hg 17 (by decide)).trans h17)
       ((hg 20 (by decide)).trans h.got.2.2)
 
+/-- **From 729 to 756.** -/
+theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ S)
+    (hnt : 2 ^ (N - deep) / 8 ≤ 2 ^ 62)
+    (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep maxG nl n msg ps m0 cs ev tb g) k st1.data st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ σ4 ls2 W2 g',
+      AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0
+        [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] σ4 ls2
+        [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] W2 st'.data.dmem ∧
+      At2 k { m0 with dmem := st'.data.dmem } 608 (Out 608 [] σ4 S { m0 with dmem := st'.data.dmem })
+        (Hp σ4 { m0 with dmem := st'.data.dmem }) zA (fun g' d => d.df = false ∧ ∀ j < 57, j ≠ 33 → g' j = g j) g' st'
+        (rtRel σ4.own) ∧
+      ∀ i < 8 * totOf (subsOf ps (N - deep)).length n (N - deep),
+        st'.data.dmem.get? (g 54 + BitVec.ofNat 64 i) = st.data.dmem.get? (g 54 + BitVec.ofNat 64 i)) st := by
+  have hW := h.reb.toArmPre
+  have hO : ∀ q, (rbX N start deep maxG nl n msg ps m0 cs ev tb g).Out q →
+      ∃ b ∈ rbL ps N deep n L g, InRange b.1 b.2 q := out_mem
+  obtain ⟨σ2, ls2, h2, hk2⟩ := h.site.ended hnt (X := runSite) (by decide) hO (fun i h1 h2 => by
+    have : ∀ i < 8, offRun (608 + i) = true := by decide
+    have h3 := List.all_eq_true.mp (this (i - 608) (by omega))
+    rw [show 608 + (i - 608) = i by omega] at h3
+    exact ⟨fun w hw => by simpa using h3 w (List.mem_append_left _ hw),
+      fun w hw => by simpa using h3 w (List.mem_append_right _ hw)⟩) R.ended
+  have hnd := h.nodup
+  have hperm : (rbL ps N deep n L g).Perm ((g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)) ::
+      (g 41, 48 * cap) :: (g 24, 8 * ps.length) :: cs.map Coset.blk) := h.rebT.perm.cons _
+  have hnd' := hperm.nodup_iff.mp hnd
+  simp only [List.nodup_cons, List.mem_cons, not_or] at hnd'
+  obtain ⟨⟨n1, n2, n3⟩, ⟨n4, n5⟩, n6, n7⟩ := hnd'
+  have mem : ∀ {b}, b ∈ (g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)) ::
+      (g 41, 48 * cap) :: (g 24, 8 * ps.length) :: cs.map Coset.blk → b ∈ rbL ps N deep n L g := fun hb =>
+    hperm.mem_iff.mpr hb
+  have mB := mem List.mem_cons_self
+  have mR := mem (List.mem_cons_of_mem _ List.mem_cons_self)
+  have mS := mem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have mC : ∀ b ∈ cs.map Coset.blk, b ∈ rbL ps N deep n L g := fun b hb =>
+    mem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
+  -- the blocks of the sub-blocks' rows
+  have F1 := h2.freePre hW mC n7
+  have hGg : GotG { m0 with dmem := st.data.dmem } (gF g) := ⟨h.got.1, h.got.2.1, h.got.2.2, rfl⟩
+  have A1 := h.at729 R h2 F1
+  have hla2 := h2.since.disp.1.2.1
+  obtain ⟨r1, r2, r3⟩ := h2.blockMine hW mR mC n5
+  have r1 : NoWrap (g 41) (48 * cap) := r1
+  have r3 : Apart (g 41) (48 * cap) (reg m0 .rdi) 24 := r3
+  have hcap := h.rebT.len
+  have hle : 48 * cs.length ≤ 48 * cap := Nat.mul_le_mul_left _ hcap
+  have RP : RecPre S (own2 σ2 (cs.map Coset.blk)) { m0 with dmem := st.data.dmem } (g 41) (deep - start)
+      (subsOf ps (N - deep)) cs :=
+    { nw := by unfold NoWrap at r1 ⊢; omega
+      mine := fun i hi => r2 i (by omega)
+      res := by
+        show Apart (g 41) (48 * cs.length) (reg m0 .rdi) 24
+        unfold Apart at r3 ⊢
+        omega
+      recs := fun j hj u hu => ProverAsm.Bus.X64.UsizeAt.of_eq (h.rebT.recs j hj u hu) fun i hi => by
+        have hin : InRange (g 41) (48 * cap) (off (off (g 41) (48 * j)) (8 * u) + BitVec.ofNat 64 i) := by
+          simp only [off, addr_add]
+          exact inRange_ofNat (by omega) (by unfold NoWrap at r1; omega)
+        refine hk2 _ ⟨_, mR, hin⟩ fun ho => ?_
+        exact live_not_both hla2 (h2.live _ mR) (h2.live _ mB) (fun he => n1 he.symm) hin (out_in _ ho)
+      pos := fun x hx => by
+        have hm := hla2.2.2 x.blk (h2.live _ (mC _ (List.mem_map_of_mem hx)))
+        have h1 : 0 < 8 * x.r := hm.2.2.2.2.1
+        have h2 : 8 * x.r < 2 ^ 64 := by
+          have : 8 * x.r < 2 ^ 63 := hm.2.2.2.1
+          omega
+        omega }
+  refine (frees_run F1 RP rfl hp hfree hSr hGg rfl (h.rebT.g52) A1).bind fun st2 ⟨g2, A2⟩ => ?_
+  have hnl := live_nodup hla2
+  have hlen : (cs.map Coset.blk).take cs.length = cs.map Coset.blk := by
+    rw [← List.length_map (f := Coset.blk), List.take_length]
+  obtain ⟨σ3, hl3, h3, hk3⟩ := frees_site h2 hW mC n7 (L' := [(g 41, 48 * cap),
+      (g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)]) rfl hGg A2
+    (by decide +kernel) (by decide +kernel) (fun b => by
+      unfold liveAt
+      rw [hlen]
+      exact mem_eraseAll _ hnl) (fun b hb => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl
+      · exact ⟨mR, n5⟩
+      · exact ⟨mB, n3⟩
+      · exact ⟨mS, n6⟩) (fun b hb hnb => by
+      have := hperm.mem_iff.mp hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at this ⊢
+      tauto)
+  -- the block of the records
+  have mR3 : ∀ b ∈ [(g 41, 48 * cap)], b ∈ [(g 41, 48 * cap),
+      (g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] := fun b hb => by
+    rw [List.mem_singleton.mp hb]; exact List.mem_cons_self
+  have n1' := List.nodup_singleton (g 41, 48 * cap)
+  have F2 := h3.freePre hW mR3 n1'
+  have hres := (hW.apart (reg m0 .rdi, 24) List.mem_cons_self).2.2
+  have hg2 := A2.p.got hGg
+  have A2' := again_same (B := fE) (Q := FreeG rt (own2 σ3 [(g 41, 48 * cap)]) { m0 with dmem := st2.data.dmem } (gF g) σ3.live)
+    rfl hGg A2 F1.ctx F2.ctx F2.ground hres (by decide) (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl
+    (fun q hq => List.mem_singleton.mp hq) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
+    ⟨A2.p.df, A2.p.same, σ3, ⟨h3.since.disp.1, fun a ha => .inl (.inl ha), fun _ _ hn => hn, rfl, rfl⟩, rfl⟩
+  have hGg3 : GotG { m0 with dmem := st2.data.dmem } (gF g) := ⟨hGg.g18, hGg.g19, hGg.g20, hGg.g57⟩
+  have hm3 := h3.since.disp.1.2.1.2.2 _ (h3.live _ List.mem_cons_self)
+  refine (recs_run F2 hp hfree hSr hGg3 rfl h.rebT.g42 h.rebT.cap0 (by
+    have h1 : 48 * cap < 2 ^ 64 := by have : 48 * cap < 2 ^ 63 := hm3.2.2.2.1; omega
+    omega) A2').mono fun st3 ⟨g3, A3⟩ => ?_
+  obtain ⟨σ4, hl4, h4, hk4⟩ := frees_site h3 hW mR3 n1' (L' := [
+      (g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)]) rfl hGg3 A3
+    (by decide +kernel) (by decide +kernel) (fun b => mem_eraseAll [_] (live_nodup h3.since.disp.1.2.1)) (fun b hb => by
+      refine ⟨List.mem_cons_of_mem _ hb, fun hb' => ?_⟩
+      rw [List.mem_singleton.mp hb'] at hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      exact hb.elim (fun h => n1 h.symm) n4) (fun b hb hnb => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb hnb ⊢
+      tauto)
+  have hW4 := h4.armPre hW
+  have hC4 := h4.ctxLater (σv := σ4) fun _ => .inl
+  have hG4 := h4.ground (σv := σ4) hW fun _ => .inl
+  refine ⟨σ4, ls2, _, g3, h4, again_same (B := zA) rfl hGg3 A3 F2.ctx hC4 hG4 hres (by decide) (.inl rfl) rfl rfl rfl
+    rfl (fun q hq => List.mem_singleton.mp hq) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
+    ⟨A3.p.df, fun j h1 h2 => (A3.p.same j (by omega) h2).trans (ite_eq_right (by omega))⟩, fun i hi => ?_⟩
+  exact (hk4 _ List.mem_cons_self i hi).trans (hk3 _ (List.mem_cons_of_mem _ List.mem_cons_self) i hi)
+
 end RbSite
 
 end
 
 #guard_axioms held7
 #guard_axioms slot7
+#guard_axioms RbSite.after
 
 end
 

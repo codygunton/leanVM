@@ -119,16 +119,17 @@ theorem AtSite.later (h : AtSite rt S σ0 T pool wp cell sc N start n lane msg p
 
 /-- **The site after the stretch**, with the blocks `L'` that are left. -/
 theorem AtSite.next (h : AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L σ ls bs W d)
-    (hsub : ∀ b ∈ fr, b ∈ L) (hR : Stretch rt S m0 fr nb σ σ' d d') {L' : List (BitVec 64 × Nat)}
+    (hsub : ∀ b ∈ fr, b ∈ L) (hR : Stretch rt S m0 fr nb σ σ' d d') (hbs : ∀ b ∈ bs, b ∉ fr → b ∈ bs')
+    (hnb : ∀ b ∈ nb, b ∈ bs') {L' : List (BitVec 64 × Nat)}
     (hL : ∀ b ∈ L', (b ∈ L ∧ b ∉ fr) ∨ b ∈ σ'.live ∧ b ∉ σ.live ∧ (∀ j < b.2, σ0.own (b.1 + BitVec.ofNat 64 j) ∨
       Unm m0 (b.1 + BitVec.ofNat 64 j))) :
-    AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L' σ' ls (bs ++ nb)
+    AtSite rt S σ0 T pool wp cell sc N start n lane msg ps m0 L' σ' ls bs'
       (fun q => W q ∨ InRange (reg m0 .rdi) 24 q) d' where
   pre := h.pre
   more := h.more
   stack := h.stack
   ctx := h.ctx
-  since := h.later hsub hR (fun _ hb _ => List.mem_append_left _ hb) fun _ hb => List.mem_append_right _ hb
+  since := h.later hsub hR hbs hnb
   wr := fun q hq => hq.elim (h.wr q) .inl
   live := fun b hb => (hL b hb).elim (fun ⟨h1, h2⟩ => hR.still b (h.live b h1) h2) And.left
   new := fun b hb => (hL b hb).elim (fun ⟨h1, _⟩ => h.new b h1) fun h' => h'.2.2
