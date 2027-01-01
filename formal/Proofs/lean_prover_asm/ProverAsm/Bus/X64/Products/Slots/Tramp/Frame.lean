@@ -86,6 +86,10 @@ structure MemOk (n S : Nat) (σ : RtState) (m : MachineData) (d : DataMem) : Pro
 def Low (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
   InRange (rspOf m - BitVec.ofNat 64 S) (S - 48) p
 
+/-- The bytes a claim may write: its stack, the slots, the tasks' outputs `W`. -/
+def ClaimW (y : SlotView) (S : Nat) (W : BitVec 64 → Prop) (m : MachineData) (p : BitVec 64) : Prop :=
+  scratchRet m S p ∨ y.Slots p ∨ W p
+
 /-- Memory along the claim: the expected memory `e` but in `Low` and the worker's slot, `e`'s
 mapped memory kept. -/
 def Mid (S : Nat) (y : SlotView) (w : Nat) (m : MachineData) (e d : DataMem) : Prop :=
