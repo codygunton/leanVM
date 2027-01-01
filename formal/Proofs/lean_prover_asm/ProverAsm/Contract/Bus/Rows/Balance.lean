@@ -163,12 +163,13 @@ def BalanceBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
   ∃ σ' own s sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) m0 σ' own st ∧
     transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
     ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧
-    ∀ l < 3, FormsHeld own st.data.dmem (off (reg m0 .rdi) (48 + 24 * l)) (sideForms a s l)
+    (∀ l < 3, FormsHeld own st.data.dmem (off (reg m0 .rdi) (48 + 24 * l)) (sideForms a s l)) ∧
+    Named own (proofFree st.data.dmem (balancePs m0) ++ busFree st.data.dmem (reg m0 .rdi))
 
 /-- **C8.07, the bytecode's share and the bus's return**: the whole run of `leaf::prove_balance`.
 
 At the return the transcript is the specification's after the whole bus phase (`busAt … 3`, which is `busFast`): the share, the four rounds over the slots, the program's last value. The result holds the five
-claims, the point and the three sides' forms (`busProofOf`). The program's last value is in the proof's bytes and no claim of the result: it is public.
+claims, the point and the three sides' forms (`busProofOf`), each in a block of its own, which the caller can free (`busFree`). The program's last value is in the proof's bytes and no claim of the result: it is public.
 
 The one other end is a refused allocation. The cut is the return, so the run comes to it once. -/
 def BytecodeShareReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
