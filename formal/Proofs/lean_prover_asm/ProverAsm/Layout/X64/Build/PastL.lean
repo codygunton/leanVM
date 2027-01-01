@@ -382,9 +382,10 @@ theorem PastLAt.step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prove
       pb hq (pool_mapped h hT hq)
   have L : 2 ≤ T → CallSince T pool wp a.taken σ0 sc.lines m0.dmem σ2 l d2.dmem := fun hT ↦
     CallSince.at_end (CallSince.step_to (P.since hT) hkA
-      (h.2.2.2.2.1.pre hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
+      (h.2.2.2.2.1.pre hT).pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
           (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦
-              .inr (.inl hq)⟩)))
+              .inr (.inl hq)⟩))) fun q ⟨i, _, hi, hx⟩ ↦ pm hT (.inr (.inl ⟨i, hi, .inr (by
+                rw [← (h.2.2.2.2.1.tls i hi).2.2.2.2.1]; exact hx)⟩)))
       (fun q hq ↦ ta (hown q hq)) (fun w hw q hq ↦ ta (up (P.lines w hw q hq))) hth0
   have htls : TlsScratch σ2 T sc.tbs sc.off l d2.dmem := fun i hi ↦ by
     obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := P.tls i hi

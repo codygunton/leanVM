@@ -208,7 +208,8 @@ theorem PoolNames.step {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : Poo
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hx ↦
     hMs q (hin q (.inl ⟨h2, .inr (.inl hx)⟩))
   refine ⟨htb, hoff, PoolReady.of_agree_lines hp hq.threads hq.live (fun i hi q hx ↦ ?_)
-    (fun q hx _ ↦ ?_) (fun i hi h0 hb ↦ ?_) (fun b hb hx ↦ ?_) (fun q hx ho ↦ ?_) (fun b hb ↦ ?_),
+    (fun q hx _ ↦ ?_) (fun i hi h0 hb ↦ ?_) (fun b hb hx ↦ ?_) (fun q hx ho ↦ ?_) (fun b hb ↦ ?_)
+    (fun q ⟨i, _, hi, hx⟩ ↦ hMs q (hbyte i hi q (.inr (.inl hx)))),
     fun h2 ↦ (hpl h2).of_mem hq.threads fun p ↦ (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx ↦ hin2 p ?_⟩
   · rw [hMs q (hbyte i hi q (.inr hx))]
     exact ((hp.1.2.2.2.1 i hi).2.2.2.2.2.1 q hx).1

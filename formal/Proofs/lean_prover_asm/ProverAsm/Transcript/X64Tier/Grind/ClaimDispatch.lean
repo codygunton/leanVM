@@ -35,15 +35,17 @@ theorem tiles_one {T : Nat} : ∀ {cs : List Claim}, Tiles T 0 512 cs → (∀ c
 /-- **What the window's dispatch leaves**, from the job's end in the real memory. -/
 theorem grindEnd {D : Disp} {γ : Ghost} {d : DataMem} (hjob : D.job.tasks = 512) (h0 : D.first = 0)
     (hbest : WordAt D.m.dmem e.best 8 usizeMax) (hdf : D.m.df = false)
-    (h : LocalReal D False (fun _ ↦ InRange e.best 8) (GQ (windowPred tmpl pos bits w) e.best) γ d) :
+    (h : LocalReal D False (fun _ ↦ InRange e.best 8) (GQ (windowPred tmpl pos bits w) e.best) γ d)
+    (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat) :
     ∃ lines', DrainEnd D.S D.T D.job D.first (grindEff (windowPred tmpl pos bits w) e.best) (LateFree D.σ D.wp D.T D.tbs) D.rt D.σ D.tbs
       D.off D.lines D.m { D.m with dmem := d } γ.rt lines' := by
-  obtain ⟨⟨cs, gs, lines', h1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -⟩ := h
+  obtain ⟨⟨cs, gs, lines', h1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -, hid⟩ := h
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc ↦ (h2 c hc).1.1
   rw [hgs] at h4
-  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨fun _ _ ↦ rfl, h6⟩, hdf⟩
+  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨fun _ _ ↦ rfl, h6⟩, hdf,
+    DrainEnd.ids_of hwp hid⟩
   rw [h0, hjob] at h1
   obtain ⟨c, rfl, -⟩ := tiles_one h1 fun c hc ↦ (h2 c hc).1.2.1
   have hw := (h2 c List.mem_cons_self).1.2.2
@@ -126,7 +128,7 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
     exact hr
   · rcases h with h | ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     · exact h.elim
-    · exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, grindEnd rfl rfl hbest hA.pre.2.2.2.2.2.2.2.2 hγ⟩, hγ.2⟩
+    · exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, grindEnd rfl rfl hbest hA.pre.2.2.2.2.2.2.2.2 hγ hA.there.array.1⟩, hγ.2.1⟩
 
 end
 

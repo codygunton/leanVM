@@ -37,6 +37,7 @@ structure TlmEnd [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVe
     (scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q ∨
       LateFree σ wp T tbs q) ∨ RtMem σ T lines m.dmem q ∨
     (∃ w < T, InRange (scratchCell (tbs w) off) scratchCellBytes q) ∨ InRange t.out (8 * t.outLen) q
+  ids : WorkerIdsSet T wp tbs m.dmem → WorkerIdsSet T wp tbs d
 
 end
 
@@ -51,13 +52,13 @@ theorem tlmEnd_of {D : Disp} {γ : Ghost} {d : DataMem} (hf : D.first = 0) (hn :
     (hg : t.Geometry) (hnw : NoWrap t.out (8 * t.outLen))
     (h : LocalReal D True t.ClaimW (t.ClaimQ d0) γ d) :
     ∃ lines', TlmEnd D.rt D.S D.T D.tbs D.off D.wp D.σ D.lines D.m t d0 γ.rt lines' d := by
-  obtain ⟨⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, -⟩ := h
+  obtain ⟨⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, -, hid⟩ := h
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc => (h2 c hc).1.1
   rw [hgs] at h4
   rw [hf, hn] at h1
-  refine ⟨lines', TCapture.claims_done h1 fun c hc => (h2 c hc).1, h3, h4, h5, h6, h7.mono fun q hq => ?_⟩
+  refine ⟨lines', TCapture.claims_done h1 fun c hc => (h2 c hc).1, h3, h4, h5, h6, h7.mono fun q hq => ?_, hid⟩
   exact hq.imp_right fun hq => hq.imp_right fun hq => hq.imp_right fun ⟨c, hc, hw⟩ =>
     TCapture.claim_out hg hnw (h1.claimOf c hc) hw
 
@@ -85,7 +86,7 @@ theorem tlm_dispatch (hd : DrainSpecMachine rt S cell off)
   · exact LocalJob.dispatch (hA.entry stk mem) P (tlm_local hp hkr hka hkf (hS stk mem P).1 (hS stk mem P).2)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, tlmEnd_of
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) rfl hn hg hnw hγ⟩, hγ.2⟩
+      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) rfl hn hg hnw hγ⟩, hγ.2.1⟩
 
 end
 

@@ -308,14 +308,21 @@ theorem Heap.dispatchRt (h : Heap rt σb mb St old new txt σ d) {T : Nat} {pool
     (hlines : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∉ old)
     (hcells : ∀ i < T, ∀ q, TlsByte sc i q → ¬InRegions old q)
     (hpool : ∀ q, PoolMem pool wp T mb.dmem q → ¬InRegions old q)
-    (hrec : ∀ i, 0 < i → i < T → (σb.thr i, threadBytes) ∉ old) :
+    (hrec : ∀ i, 0 < i → i < T → (σb.thr i, threadBytes) ∉ old)
+    (hid : ∀ q, IdMem T sc.tbs q → ¬σb.own q ∧ ¬St q ∧ ¬InRegions old q) :
     DispatchRt rt σb σ pool wp cell T sc old sc.lines mb d :=
   DispatchRt.of_swap h.rtAt hr h.thr h.kept (fun q hq hs => h.mem (fun hb => by
       rcases hb with hb | hb | hb
       · exact (hrd q hq).1 hb
       · exact not_none_of_some hs hb
       · exact (hrd q hq).2.2 hb) (hrd q hq).2.1)
-    h.live (fun b hb _ q hq => h.base b hb q hq) h.own hlines hcells hpool hrec
+    h.live (fun b hb _ q hq => h.base b hb q hq) h.own hlines hcells hpool hrec fun q hq => h.mem (fun hb => by
+      have hq0 := hq
+      obtain ⟨i, -, hi, hq'⟩ := hq
+      rcases hb with hb | hb | hb
+      · exact (hid q hq0).1 hb
+      · exact not_none_of_some (PoolReady.tlsByte hr hi (.inr (.inl hq'))).1 hb
+      · exact (hid q hq0).2.2 hb) (hid q hq).2.1
 
 end
 

@@ -587,7 +587,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
         refine h0.of_agree (fun hT q hq hm => ?_) fun hT q hq => ?_
         · exact Call.kept_at hA.kept (not_R0_off (he.pool_off (.of_late hrt ⟨hT, .inl hq⟩)) hm) hm
         · have h := he.threadRo hT q hq
-          have hn := (he.ready.2.2.2 hT).2.2 q hq
+          have hn := (he.ready.2.2.2.1 hT).2.2 q hq
           exact shared_keep hA hdirty ⟨h.1, h.2.1⟩ (fun h => hro (eq_of_inRange1 h ▸ hq)) (fun hb => hb.elim hn.1 fun hl => hn.2 hl.2)
             ((he.start hT).1 q (.inr hq))
       off := fun q hq => by

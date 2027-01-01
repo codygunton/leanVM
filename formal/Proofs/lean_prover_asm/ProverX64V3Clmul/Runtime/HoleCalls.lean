@@ -347,11 +347,11 @@ theorem poolInitPre_unhole {m : MachineData} {σ : RtState} {T off : Nat} {tb : 
 /-- **The postcondition of `POOL`'s setup with the hole owned**: the pool, the threads' records, words and scratches it makes are data memory at its return. -/
 theorem poolInitPost_hole {m m' : MachineData} {σ0 σ1 : RtState} {T off : Nat} {p wp : BitVec 64} (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) (h : PoolInitPost rt S off σ0 T m m' σ1 p wp) :
     PoolInitPost (holeRt rt d0) S off (withHole σ0 d0) T m m' (withHole σ1 d0) p wp := by
-  obtain ⟨hrt, tl', hng, hkl, hp, al, cl, su, hmem, hl, hw, hs, hk, hnew⟩ := h
+  obtain ⟨hrt, tl', hng, hkl, hp, al, cl, su, hmem, hl, hw, hs, hk, hnew, hids⟩ := h
   have hn' : ∀ q, HoleFree d0 q → (m'.dmem.get? q).isNone := fun q hq ↦ hk q hq.1 (hn q hq)
   have hlm : LiveMapped σ1 m'.dmem := hrt.2.2.1.2.2
   refine ⟨rtPost_hole (σ0 := { σ0 with tls := σ1.tls, thr := σ1.thr }) hrt hn hk, tl', noGift_hole hng, hkl, hp, al, cl, su,
-    fun q hq ↦ ?_, hl, fun i h0 hi ↦ ?_, hs, hk, newFromRt_hole hnew⟩
+    fun q hq ↦ ?_, hl, fun i h0 hi ↦ ?_, hs, hk, newFromRt_hole hnew, hids⟩
   · obtain ⟨x, y, z⟩ := hmem q hq
     refine ⟨x.imp_left .inl, not_own_withHole hn' ?_ y, z⟩
     rcases hq with hq | ⟨i, h0, hi, hq⟩
@@ -363,9 +363,11 @@ theorem poolInitPost_hole {m m' : MachineData} {σ0 σ1 : RtState} {T off : Nat}
       fun q hq ↦ let ⟨x, xm, y, z⟩ := h3 q hq; ⟨x.imp_left .inl, xm, not_own_withHole hn' xm y, z⟩, h4⟩
 
 /-- **`POOL`'s setup with the hole owned.** -/
-theorem pool_init_hole (h : PoolInitSpec rt S tb off) : PoolInitSpec (holeRt rt d0) S tb off := fun σ T m hm ↦ by
-  obtain ⟨σ0, rfl, h0, hn⟩ := poolInitPre_unhole hm
-  exact (h σ0 T m h0).mono fun _ h ↦ h.imp_left fun ⟨hpc, hrsp, σ1, p, wp, h⟩ ↦ ⟨hpc, hrsp, _, p, wp, poolInitPost_hole hn h⟩
+theorem pool_init_hole (h : PoolInitSpec rt S tb off) : PoolInitSpec (holeRt rt d0) S tb off :=
+  poolInitSpec_iff.2 fun σ T m hm ↦ by
+    obtain ⟨σ0, rfl, h0, hn⟩ := poolInitPre_unhole hm
+    exact (poolInitSpec_iff.1 h σ0 T m h0).mono fun _ h ↦ h.imp_left fun ⟨hpc, hrsp, σ1, p, wp, h⟩ ↦
+      ⟨hpc, hrsp, _, p, wp, poolInitPost_hole hn h⟩
 
 /-- **All the runtime's contracts with the hole owned**, from the ones at `rt` and `drain`'s at `holeRt rt d0`. -/
 theorem contracts_hole {cell : BitVec 64} (h : Contracts rt S tb cell off) (hd : DrainSpec (holeRt rt d0) S cell off) :

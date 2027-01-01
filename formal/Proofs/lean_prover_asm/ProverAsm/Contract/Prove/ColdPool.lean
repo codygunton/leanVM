@@ -560,9 +560,9 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
     SetUp I rt S σ σ' tb off line T p wp m m' := by
   obtain rfl := h.main
   have hc := coldPool_of h hl hs hI ht
-  obtain ⟨hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨hsta, hthr⟩, hh, hn⟩ := hq
+  obtain ⟨hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨hsta, hthr⟩, hh, hn, hids⟩ := hq
   have su : PoolSetUp rt S σ σ' T (σ.tls 0) p wp off m m' :=
-    ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr⟩
+    ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr, hids⟩
   have hready := poolReady_of_init hc su
   have hsub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupObjs := by decide +kernel
   have k : SetupKept S σ σ' (σ.tls 0) (.static (poolLabel, 16) :: spawnObjs) m m' :=
@@ -715,7 +715,7 @@ theorem pool_setup (hspec : PoolInitSpec rt S tb off) (hl : ImageLink I tb) (hI 
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, SetUp I rt S σ σ' tb off line T p wp m st.data) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
       ⟨m, Kraken.label! poolInitLabel⟩ := by
   rintro m ⟨h, hs, ht⟩
-  refine (hspec σ T m (poolPre_of_cold h hl hs hI ht hT)).mono fun st hst =>
+  refine (poolInitSpec_iff.mp hspec σ T m (poolPre_of_cold h hl hs hI ht hT)).mono fun st hst =>
     hst.imp_left fun ⟨h1, h2', σ', p, wp, hq⟩ => ⟨h1, h2', σ', p, wp, .of_post h hl hs hI h2 ht hq⟩
 
 end

@@ -309,7 +309,7 @@ theorem pub_fixed (hS8 : 8 ≤ S) (hr : Along rt S σ0 (tb + addrOf inTaskDtpoff
   rcases hq with hq | hq | hq | hq | hq
   · exact statP (.inl hq)
   · have hx := ro_byte h hT hq
-    exact fx ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩ hx.2.2.2.2 fun hp ↦ ((h.2.2.2.2.1.2.2.2 hT).2.2 q hq).1 ⟨hT, .inl hp⟩
+    exact fx ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩ hx.2.2.2.2 fun hp ↦ ((h.2.2.2.2.1.2.2.2.1 hT).2.2 q hq).1 ⟨hT, .inl hp⟩
   · have hvm : (addrOf gPowersVtableLabel, vtableCall + 8) ∈ ProverAsm.Statement.vtableRegions buildVtables :=
       List.mem_map_of_mem (f := fun v : Label × Nat ↦ (addrOf v.1, v.2)) (jobVtable_mem (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self)
     have hb := back_byte h hS8 (r := (addrOf gPowersVtableLabel, vtableCall + 8)) (List.mem_append_left _ (List.mem_append_left _ hvm)) hq
@@ -323,13 +323,17 @@ theorem pub_fixed (hS8 : 8 ≤ S) (hr : Along rt S σ0 (tb + addrOf inTaskDtpoff
 theorem pub_since (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) :
     CallSince T pool wp a.taken σ0 sc.lines m0.dmem σ' sc.lines o.data.dmem := by
   have PP := h.2.2.2.2.1.1.2.1 hT
-  refine (hr.since h hT).trans (CallSince.write R.kept PP.pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ ?_)
-  rcases hq with hq | hq
-  · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
-    rw [add_ofNat_add]
-    exact R.words _ (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
-  · exact pub_off h R (fun hx ↦ Fragment.not_apart PP.pool.2.2.2.1 PP.pool.2.2.2.2.2.2.2.2.2.2.1 hx hq PP.workers)
-      (pool_byte h (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).2.2.1
+  refine (hr.since h hT).trans (CallSince.write R.kept PP.pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦ ?_) fun q ⟨i, h0, hi, hx⟩ ↦ ?_)
+  · rcases hq with hq | hq
+    · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
+      rw [add_ofNat_add]
+      exact R.words _ (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
+    · exact pub_off h R (fun hx ↦ Fragment.not_apart PP.pool.2.2.2.1 PP.pool.2.2.2.2.2.2.2.2.2.2.1 hx hq PP.workers)
+        (pool_byte h (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).2.2.1
+  · -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the frame
+    rw [(hr.since h hT).threads.1, (h.2.2.2.2.1.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    exact pub_off h R (h.2.2.2.2.1.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1
+      (pool_byte h (.inr (.inl ⟨i, hi, .inr hx⟩))).2.2.1
 
 theorem pub_rt (hS8 : 8 ≤ S) (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) :
     RtAt rt σ' o.data.dmem ∧ TlsScratch σ' T sc.tbs sc.off sc.lines o.data.dmem := by

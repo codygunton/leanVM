@@ -67,7 +67,9 @@ def runParts (R : Rec) (s0 s : Stop) (S : Nat) (v : PsView) (bl : List (BitVec 6
   [("the runtime at the cut", fun _ ↦ rtPreB R s 8), ("the threads are the same", fun _ ↦ threadsSameB s0 s && fits s.dataRegions), ("kept", fun _ ↦ keptOutB R s0 s (lineRanges s0)),
     ("same", fun _ ↦ sameOutB R s0 s ([stk, ps] ++ outW R s0)), ("own", fun _ ↦ (s.ownRanges R).all (runtimeOrFreshB R s0) && s0.tlsRanges.all s.tlsRanges.contains),
     ("blocks", fun _ ↦ bl.all fun b ↦ live.contains b && looseB R s0 [] b), ("blOff", fun _ ↦ regionsApartB bl (dSh R s) && regionsApartB bl (ps :: v.heap.blocks)), ("disp", fun _ ↦ dispAtB R s),
-    ("lines", fun _ ↦ (lineRanges s).all fun r ↦ r.2 == 0 || looseB R s0 [] r), ("stackX", fun _ ↦ regionsApartB (stk :: ps :: v.heap.blocks) (dSh R s)), ("ps", fun _ ↦ psAtB R s a v), ("sponge", fun _ ↦ spongeIsB s a sp)]
+    ("lines", fun _ ↦ (lineRanges s).all fun r ↦ r.2 == 0 || looseB R s0 [] r), ("stackX", fun _ ↦ regionsApartB (stk :: ps :: v.heap.blocks) (dSh R s)), ("ps", fun _ ↦ psAtB R s a v), ("sponge", fun _ ↦ spongeIsB s a sp),
+    ("ids", fun _ ↦ (List.range s0.threadCount).all fun i ↦ let w := s0.tbs i + addrOf workerIdDtpoffLabel
+      i == 0 || !s0.started i || wordVal s0 w 8 != i || wordAtB s w 8 i)]
 
 /-! ## The model's values -/
 

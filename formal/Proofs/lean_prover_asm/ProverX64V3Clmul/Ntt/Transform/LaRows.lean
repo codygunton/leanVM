@@ -115,7 +115,8 @@ theorem Call.MemAt.lateP (h : c.MemAt Sc it g d) (hp : Pre c) (hSc : Sc + 624 �
   refine ⟨⟨hat, hls, hown, fun i hi q hq => .inr (.inr ⟨i, hi, hq⟩), hth, fun b hb _ => by rw [hlive]; exact hb,
     fun b hb hn => absurd (hlive ▸ hb) hn, fun q h1 h2 => hk q (fun ho => h1 (.inl ho)) h2,
     fun p hp0 hu => hh p hp0 hu, fun q hq => h.mem q fun hx => hq ?_,
-    fun hT => Woken.of_kept fun q hq => h.pool_same hp hSc hsh ⟨hT, .inr (.inl hq)⟩⟩,
+    fun hT => Woken.of_kept fun q hq => h.pool_same hp hSc hsh ⟨hT, .inr (.inl hq)⟩,
+    hPR.2.2.2.2.of_same (fun hT q hq => h.pool_same hp hSc hsh ⟨hT, .inr (.inl hq)⟩) fun q hq => h.id_same hp hSc hsh hq⟩,
     fun hT => (hPR.1.2.1 hT).words.keep fun q hq => h.pool_same hp hSc hsh ⟨hT, .inl hq⟩, fun b hb hx => ?_⟩
   · rcases hx with hx | hx | hx | hx
     · exact .inl hx

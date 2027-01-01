@@ -248,7 +248,23 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
         refine .of_agree (fun x hn hm ↦ hkept x (fun h ↦ hn (h.imp (fun h ↦ .inl h) fun h ↦ ⟨_, List.mem_singleton.mpr rfl, h⟩)) hm)
           (fun x hx ↦ (hown x hx).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr (.inl h)))
             fun h ↦ .inr ⟨_, List.mem_singleton.mpr rfl, h⟩)
-          (fun w hw x hx ↦ .inl (.inr (.inr ⟨w, hw, hx⟩))) hthr p0.2.2.2.2.2.2.2.2.2.2.1 fun x hx ↦ ?_
+          (fun w hw x hx ↦ .inl (.inr (.inr ⟨w, hw, hx⟩))) hthr p0.2.2.2.2.2.2.2.2.2.2.1 (fun x hx ↦ ?_) fun x ⟨i, h0, hi, hx⟩ ↦ ?_
+        rotate_left
+        · -- a worker's `WORKER_ID`: the caller's byte, off the groups' block, kept by the start, the dispatch and the tail
+          rw [(S0.head.tls i hi).2.2.2.2.1] at hx
+          have hw : ThreadWord c.X.tbs i x := .inl hx
+          have hX := S0.wordX i hi x hw
+          obtain ⟨hne, hnp⟩ := S0.idOff x ⟨i, h0, hi, hx⟩
+          have harr1 : 2 ≤ c.X.T → ∀ y, InRange c.X.wp (workerBytes * c.X.T) y → s1.data.dmem.get? y = st.data.dmem.get? y :=
+            fun hT y hy ↦ (S.ls.keep y (S0.shX y (.inl (.inl ⟨hT, hT, .inr (.inl hy)⟩)))).1
+          have hnl : ∀ j < c.X.T, ¬ InRange (lineBlock (lines' j)).1 (lineBlock (lines' j)).2 x := fun j hj hin ↦ by
+            by_cases hpos : 0 < (lines' j).2
+            · exact (S0.head.tls i hi).2.2.2.2.2.2 x (.inr hw) _ ((S0.head.tls j hj).2.1 hpos) hin
+            · unfold InRange lineBlock at hin
+              simp only [show (lines' j).2 = 0 by omega, Nat.mul_zero] at hin
+              omega
+          exact (T.ls.keep x ⟨hX, fun h ↦ ((H.gOff x h).2.1 i hi).2 hw⟩).1.trans
+            ((N.same x hX hne (fun h ↦ hnp ((poolMem_congr_of harr1 x).mp h)) hnl).trans (S.ls.keep x hX).1)
         rcases hx with hx | hx
         · obtain ⟨j, hj, rfl⟩ := Skip.eq_add_of_inRange hx
           exact (WordAt.byte p3.2.2.2.2.2.2.2.1 hj).trans (WordAt.byte p0.2.2.2.2.2.2.2.1 hj).symm

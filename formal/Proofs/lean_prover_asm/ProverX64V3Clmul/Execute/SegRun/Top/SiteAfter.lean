@@ -42,7 +42,8 @@ theorem reach_it (h : F.PassCtx rt) (hk : Kept F.d e) (hs : SameOutside F.d e (I
   threads := ⟨rfl, rfl⟩
   pool hT := by
     have off : ∀ {q}, PoolMem F.p F.wp F.T F.d q → e.get? q = F.d.get? q := fun hq ↦ hs _ (h.pool_clean hT hq).2.2
-    refine ⟨.write hk (PoolAt.array (h.poolPre hT).pool).2 fun q hq ↦ off ⟨hT, hq.elim (fun hq ↦ .inl ?_) fun hq ↦ .inr (.inl hq)⟩,
+    refine ⟨.write hk (PoolAt.array (h.poolPre hT).pool).2 (fun q hq ↦ off ⟨hT, hq.elim (fun hq ↦ .inl ?_) fun hq ↦ .inr (.inl hq)⟩)
+        fun q ⟨i, h0, hi, hx⟩ ↦ hs q (h.id_clean ⟨i, h0, hi, by rwa [(h.tls i hi).2.2.2.2.1] at hx⟩).2.2,
       (PoolIdle.of_pre (h.poolPre hT)).of_agree fun i hi ↦ off ⟨hT, .inl (inRange_ofLt hi)⟩⟩
     exact BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)
 
