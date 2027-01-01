@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolItemAtRun
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverX64V3Clmul.Execute.ExecOnce.CallEnds
 import ProverAsm.Contract.Prove.Handoff.LateError

@@ -75,7 +75,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 /-- What the function's run reaches. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
-    Eff rt S σ0 σ' IoG [] [] m0 st.data ∧ (reg st.data .rax).toNat ≤ 1) ∨ TopoStop st
+    Eff rt S σ0 σ' IoG [] [] m0 st.data ∧ (reg st.data .rax).toNat ≤ 1) ∨ TopoOut st
 
 /-- A flag as `setcc` leaves it in a cleared register. -/
 def flagS (c : SBool) : Sym := .bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0))
@@ -200,7 +200,7 @@ theorem from36 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
   obtain ⟨hm, -, hpc'⟩ := hh
   dsimp only at hm hpc'
   have hM1 : M rt S σ0 m0 0 σ st'.data := leaf hf hM hm hB hs lim8 rfl rfl rfl (by decide +kernel)
-  refine Eventually.bind (Spec.apply (hls σ) hpc'.1 (hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1)
+  refine CallSpec.go (hls σ) hpc'.1 (hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1 (fun _ ↦ .inr)
     fun st2 ⟨h1, h2, h3⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once h3
   have hM2 : M rt S σ0 m0 8 σ1 st2.data := hM1.call hf ef h2 hS (L' := []) (.refl _) (fun _ h ↦ h.elim)
@@ -246,8 +246,8 @@ theorem from12 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     have hsi : reg st'.data .rsi = frm 208 m0 + BitVec.ofNat 64 8 := (hm.regs .rsi (.ptr 0 8) rfl).trans (ptr_frm 8)
     have hbuf := (hf.frm_out hM1.body (hM1.rsp.trans (BitVec.add_zero _)) hS (o := 8) (n := 144) (by decide)
       (by decide)).1
-    refine Eventually.bind (Spec.apply (hfs σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1,
-      by rw [hsi]; exact hbuf.1, by rw [hsi]; exact hbuf.2⟩) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
+    refine CallSpec.go (hfs σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1,
+      by rw [hsi]; exact hbuf.1, by rw [hsi]; exact hbuf.2⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
     obtain ⟨σ1, ef⟩ := of_once h3
     rw [hsi] at ef
     obtain ⟨g1, g2⟩ := frm_g0 (L := []) (b := 184) (o := 8) (n := 144) hf (by decide) (by decide)
@@ -289,7 +289,7 @@ theorem buffer_capacity_spec (hp : NativeRustcX64.Placed code k) (hts : TryStatx
     (by decide +kernel) ⟨(hm.regs .rbp (.ptr 0 200) rfl).trans (ptr_frm 200), trivial⟩
   have hdi : reg st'.data .rdi = frm 208 m0 + BitVec.ofNat 64 8 := (hm.regs .rdi (.ptr 0 8) rfl).trans (ptr_frm 8)
   have hdx : reg st'.data .rdx = (Kraken.label! emptyPath).toBitVec := hm.regs .rdx (.label emptyPath) rfl
-  refine Eventually.bind (TopoOrStop.call (hts σ0) hpc'.1
+  refine Eventually.bind (TopoOrOut.call (hts σ0) hpc'.1
     ⟨hM1.io h (fun _ hp ↦ wsF_named (S := S) (σ0 := σ0) (m0 := m0) no_out hp) hf hS (by decide),
       by rw [hdi]; exact frm_outN h hf hM1 hS (by decide) (by decide), by rw [hdx]; exact empty_ok h hf hM1 hS⟩)
     fun st2 hc ↦ ?_

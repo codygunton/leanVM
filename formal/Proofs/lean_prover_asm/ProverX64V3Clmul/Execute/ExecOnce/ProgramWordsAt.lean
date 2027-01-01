@@ -78,7 +78,7 @@ theorem program_words_at_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl : N
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
-    -- They are stop entries, the setup's own entry, or for `POOL` the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
+    -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es := by
   have h := program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ (I.down hSl) hM hrep hcomp hr h0 hN ht hp
@@ -104,7 +104,7 @@ theorem program_words_at {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow}
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
-    -- They are stop entries, the setup's own entry, or for `POOL` the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
+    -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es :=
   program_words_at_on hSl hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp

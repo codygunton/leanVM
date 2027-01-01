@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Hrk.Calls
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.CallThen
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StdioEprint
 

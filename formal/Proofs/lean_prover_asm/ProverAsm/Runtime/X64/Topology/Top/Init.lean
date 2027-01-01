@@ -411,7 +411,7 @@ theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) 
 theorem closure (hp : NativeRustcX64.Placed codeC k') (hcore : PerfCoresIn Stp rt Sc tb) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m)
     (hcb : OnceCallback rt (Sc + 16) σ m m1) (ht0 : addrOf topologyLabel ≠ 0) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
-      OnceReturn σ m m1 st.data ∧ ClosPost rt Sc σ tb m0 st.data) ∨ AtStop st ∧ Stp st) ⟨m1, Host.addrOf (k' + 0)⟩ := by
+      OnceReturn σ m m1 st.data ∧ ClosPost rt Sc σ tb m0 st.data) ∨ Stp st) ⟨m1, Host.addrOf (k' + 0)⟩ := by
   obtain ⟨⟨j, hj, hrj⟩, hal, hdi, hdf, hk1, hs1, hrt1⟩ := hcb
   have hr := h.r0
   have hj' : j ≤ 112 := hj
@@ -712,7 +712,7 @@ def Goal (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 : Machine
     RtPost rt (Sc + 176) σ σ' (fun p ↦ InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics tb) p) m0 st.data ∧
     NoGift σ σ' m0 ∧ KeepsLive σ σ' ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ HoleKept m0 st.data ∧ NewFromRt σ σ' m0 ∧
     (StdUsable tb m0.dmem → StdUsable tb st.data.dmem) ∧ (RandomStatics m0.dmem → RandomStatics st.data.dmem) ∧ st.data.df = false) ∨
-    AtStop st ∧ Stp st
+    Stp st
 
 /-- **From `Once::call`'s return** to the setup's. -/
 theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m) {st : MachineState}
@@ -789,13 +789,13 @@ theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a 
     exact hp.elim (fun hp ↦ .inr (word_part h hp).1) fun hp ↦ .inl (h.scr_ret (h.once_scr a hp))
 
 /-- **The setup with `TOPOLOGY` fresh.** -/
-theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
+theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallOr rt (Sc + 16) Stp)
     (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) (h : Entry rt Sc σ tb m0) :
     Eventually (step1 Host.exe) (Goal rt Sc σ tb m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine Eventually.bind (to_once hp h) fun st1 ⟨hpc1, hret1, a⟩ ↦ ?_
   have hr := h.r0
   have hm : (rspOf st1.data).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, h.ib_toNat]
-  have hclos : ∀ m, m = st1.data → SpecOrStopIn Stp (Kraken.label! topoOnceClosureLabel) (OnceCallback rt (Sc + 16) σ m)
+  have hclos : ∀ m, m = st1.data → SpecOr Stp (Kraken.label! topoOnceClosureLabel) (OnceCallback rt (Sc + 16) σ m)
       (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ ClosPost rt Sc σ tb m0 m2) := by
     rintro m rfl m1 hcb
     rw [show Kraken.label! topoOnceClosureLabel = Host.addrOf (k' + 0) from hp'.label (j := 0) rfl]
@@ -818,7 +818,7 @@ theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Pl
     exact toNat_add_of_lt (by omega)
   have hrt1 : RtPre rt (Sc + 16 + onceFrame) σ st1.data := (h.body1 a).rtPre h.pre no_take (j := 48) a.rsp
     (by unfold onceFrame; omega)
-  refine run_at hpc1 (Eventually.bind (honce Stp σ (Kraken.label! topoOnceClosureLabel) (fun m ↦ m = st1.data)
+  refine run_at hpc1 (Eventually.bind (honce σ (Kraken.label! topoOnceClosureLabel) (fun m ↦ m = st1.data)
     (fun _ _ m2 ↦ ClosPost rt Sc σ tb m0 m2)
     hclos st1.data ⟨rfl, hrt1, a.df, ?_, .inl hw3, ?_, fun p hp ↦ ?_,
       fun l hl i hi hq ↦ ?_, hvt, by rw [a.rdx]; exact h.vnw, fun p hp ↦ ?_,
@@ -893,7 +893,7 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
 
 /-- **`TOPOLOGY`'s setup meets its contract with each stop set `Stp`** that `perf_cores` keeps to, and returns with the direction flag clear, with 176 bytes of stack besides its `Sc`,
 from `Once::call`'s contract. The setup's own stop, its captures taken twice, is not reached. `ht0`: the linker does not place `TOPOLOGY` at `0`, which the code takes for "taken". -/
-theorem topologyInit_df (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
+theorem topologyInit_df (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallOr rt (Sc + 16) Stp)
     (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn Stp rt (Sc + 176) tb := by
   rintro σ m0 ⟨pre, rfl, map, nw, off, got, rdy, srdy, kept, us, ⟨vt, vnw, voff⟩, rnd, im, err, errOff, df, al⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
@@ -912,7 +912,7 @@ theorem topologyInit_df (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX
 
 /-- `topologyInit_df` without the flag. -/
 theorem topologyInit_in (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
-    (honce : OnceCallSpec rt (Sc + 16)) (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) :
+    (honce : OnceCallOr rt (Sc + 16) Stp) (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) :
     TopologyInitIn Stp rt (Sc + 176) tb :=
   (topologyInit_df hp hp' honce hcore ht0).init
 

@@ -49,7 +49,7 @@ def OrOff (E : MachineState → Prop) (t : Nat → MachineState) (q : MachineSta
 def TopoOwn [Host] (t : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) : MachineState → Prop :=
   let P := fun (g : { S : Nat // rt.budget ≤ S } × RtState) ↦ TopoInitPre rt g.1.1 (fun σ m ↦ TopoSetupIn g.1.1 σ tb m) g.2
   let Q := fun (g : { S : Nat // rt.budget ≤ S } × RtState) m m' ↦ (∃ σ' T, TopoInitPost rt g.1.1 (InStatics (topoStatics tb)) g.2 m m' σ' T) ∧ m'.df = false
-  OwnEnd t (Kraken.label! topologyInitLabel) P Q (NoReturn t Q fun _ ↦ AtStop) fun _ ↦ AtStop
+  OwnEnd t (Kraken.label! topologyInitLabel) P Q (NoReturn t Q fun _ ↦ TopologyInitEnd AtStop) fun _ ↦ TopologyInitEnd AtStop
 
 /-- **An end of a call of `POOL`'s setup that `t` makes**, one of the six of `PoolInitEnd` for the state at which `t` entered the setup. The ghosts: the stack, at least the library's, the runtime's state and the number of threads. -/
 def PoolOwn [Host] (t : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) (off : Nat) : MachineState → Prop :=
@@ -95,15 +95,15 @@ theorem noReturn_of (ht : Trace t) (h : ∀ g, CallOrEnd E e (P g) (Q g)) {p : N
 
 /-- **`TOPOLOGY`'s contract with the flag gives the slow path's contract**, for a premise `Rd` that gives what it asks
 (`TopoSetupIn`) and bytes `G` that hold the statics it writes besides `TOPOLOGY`. -/
-theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.TopologyInitDfIn AtStop rt S tb)
+theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb)
     {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
     (hG : ∀ q, InStatics (topoStatics tb) q → G q) :
-    TopoInitIn AtStop rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
+    TopoInitIn (TopologyInitEnd AtStop) rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
   have hI := hRd σ m hR
   have hw : ∀ q, (InRange (addrOf topologyLabel) 24 q ∨ InStatics (topoStatics (σ.tls 0)) q) →
       InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)
   refine (h σ m ⟨h1, hI.tls0, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics,
-    hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ And.left
+    hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ id
   rintro ⟨hpc, hsp, σ', T, ⟨hsv, hinv, hla, hso, hown, hgot⟩, p1, p2, p3, p4, p5, p6, p7, p8, hd⟩
   exact ⟨hpc, hsp, ⟨σ', T, ⟨hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
       hx.imp_right fun hx ↦ hx.imp_left (hw q)),
@@ -113,7 +113,7 @@ theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.Top
 theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hdk : LibDf rt rt.budget tb off) :
     SetupsEnd (OrOff (TopoOwn t rt tb) t) (OrOff (PoolOwn t rt tb off) t) rt tb off where
   topo {S Rd} hS hRd _ _ := by
-    have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState, CallOrEnd (fun _ ↦ AtStop) (Kraken.label! topologyInitLabel) (TopoInitPre rt g.1.1 (fun σ m ↦ TopoSetupIn g.1.1 σ tb m) g.2)
+    have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState, CallOrEnd (fun _ ↦ TopologyInitEnd AtStop) (Kraken.label! topologyInitLabel) (TopoInitPre rt g.1.1 (fun σ m ↦ TopoSetupIn g.1.1 σ tb m) g.2)
         (fun m m' ↦ (∃ σ' T, TopoInitPost rt g.1.1 (InStatics (topoStatics tb)) g.2 m m' σ' T) ∧ m'.df = false) := fun g ↦ TopoInitIn.of_df (hdk.topology.up g.1.2) (fun _ _ h ↦ h) (fun _ h ↦ h) g.2
     exact fun σ m hm ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht h h1 h2) (⟨S, hS⟩, σ) m
       ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩

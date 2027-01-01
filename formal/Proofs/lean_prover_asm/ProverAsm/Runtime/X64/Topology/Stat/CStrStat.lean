@@ -92,7 +92,7 @@ abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- What the function's run reaches. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoOut st
 
 end
 
@@ -316,9 +316,9 @@ theorem from28 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     have hsi : reg st'.data .rsi = frm 256 m0 + BitVec.ofNat 64 8 := (hm.regs .rsi (.ptr 0 8) rfl).trans (ptr_frm 8)
     have hbuf := (hf.frm_out hM1.body (hM1.rsp.trans (BitVec.add_zero _)) hS (o := 8) (n := 144) (by decide)
       (by decide)).1
-    refine Eventually.bind (Spec.apply (hst σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := blk m0 q)
+    refine CallSpec.go (hst σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := blk m0 q)
       (.refl _)).1, by rw [hdi]; exact cstr_ok hf hM1 hS hz1, by rw [hsi]; exact hbuf.1,
-      by rw [hsi]; exact hbuf.2⟩) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
+      by rw [hsi]; exact hbuf.2⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
     obtain ⟨σ1, ef⟩ := of_once h3
     rw [hsi] at ef
     obtain ⟨g1, g2⟩ := frm_g0 (L := blk m0 q) (b := 224) (o := 8) (n := 144) hf (by decide) (by decide)
@@ -378,7 +378,7 @@ theorem from10 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     have hz1 := zb_walk (win := none) hf hM.body hbig wins_nil (fun _ hw ↦ nomatch hw) hs ⟨⟨_, rfl, rfl⟩, trivial⟩ hz
     have hdi : reg st'.data .rdi = frm 256 m0 + BitVec.ofNat 64 8 := (hm.regs .rdi (.ptr 0 8) rfl).trans (ptr_frm 8)
     have hdx : reg st'.data .rdx = q := hm.regs .rdx (.var 1) rfl
-    refine Eventually.bind (TopoOrStop.call (hts σ) hpc'.1
+    refine Eventually.bind (TopoOrOut.call (hts σ) hpc'.1
       ⟨hM1.io h.1 (fun _ hp ↦ wsF_named (outs h) hp) hf hS (by decide),
         by rw [hdi]; exact frm_outN h.1 hf hM1 hS (by decide) (by decide),
         by rw [hdx]; exact cstr_ok hf hM1 hS hz1⟩) fun st2 hc ↦ ?_
