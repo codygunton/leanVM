@@ -19,7 +19,7 @@ def rowC5_04L : Row :=
   let a := proveAt 3267
   { id := "C5.04L", thm := "Deployment.C5.Target.RealSinkEntryAtLoop", work := ["C5.04"], stops := [a]
     premises := List.flatten [
-      [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
       [.notChecked "RuntimeContracts.Contracts.RuntimeFits" "free: rt and its budget, a model choice"],
       [atStop a.id "RuntimeContracts.Contracts.eq_cell" (fun _ ↦ true) (fun _ ↦ "") "cell := sc.tbs 0 + dtpoff(WORKER_ID): Stop.workerIdCell, by construction"],

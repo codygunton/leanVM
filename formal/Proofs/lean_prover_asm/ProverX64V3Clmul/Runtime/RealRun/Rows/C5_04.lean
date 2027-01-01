@@ -21,7 +21,7 @@ def rowC5_04 : Row :=
   let a := proveAt 3267
   { id := "C5.04", thm := "Deployment.C5.Target.RealSinkEntry", work := ["C5.04"], stops := [a]
     premises := List.flatten [
-      [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
       commitPrePremises "CommitPre." a.id oodStack,
       Start.keepTls a.id,

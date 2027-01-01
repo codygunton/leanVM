@@ -22,7 +22,7 @@ def rowC5_01 : Row :=
   let a := proveAt 2656
   { id := "C5.01", thm := "Deployment.C5.Target.PreCommitPacket", work := ["C5.01"], stops := [a]
     premises := List.flatten [
-      [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
       [.notChecked "RuntimeContracts.Contracts.RuntimeFits" "free: rt and its budget, a model choice"],
       [atStop a.id "RuntimeContracts.Contracts.eq_cell" (fun _ ↦ true) (fun _ ↦ "") "cell := sc.tbs 0 + dtpoff(WORKER_ID): Stop.workerIdCell, by construction"],

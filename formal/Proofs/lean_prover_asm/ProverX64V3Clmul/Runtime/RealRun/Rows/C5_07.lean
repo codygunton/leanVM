@@ -25,7 +25,7 @@ def rowC5_07 : Row :=
     ({ name, stops := [a.id, c.id], check := fun r ↦ r.at a.id fun s ↦ r.at c.id fun u ↦ (verdictOf (f s u) (t s u), "") } : Premise)
   { id := "C5.07", thm := "Deployment.C5.Target.OodPacketAt3748", work := ["C5.07"], stops := [a, c]
     premises :=
-      [ placedAt "Placed" c.id ProverX64V3Clmul.Prove.CpuProveExecution.code,
+      [ ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" c.id ProverX64V3Clmul.Prove.CpuProveExecution.code,
         atStop c.id "le" (fun _ ↦ decide (4096 + 8 ≤ oodStack)) (fun _ ↦ "") "Sr = 4096, S = 40000",
         atStop c.id "le#2" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ oodStack)) (fun _ ↦ "") "S = 40000",
         .notChecked "CallSpec" "a contract over all states",
@@ -33,7 +33,7 @@ def rowC5_07 : Row :=
         .notChecked "DuplexSpec" "a contract over all states",
         .notChecked "ReserveSpec" "a contract over all states" ] ++
       commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack ++
-      [ .notChecked "AtOodHeld" "After and DataAt are over a runtime state and lines that the walk chooses (ghosts), and the data blocks it made: not decided by a run; OodPre, the slots and the hole are the + checks" ] ++
+      [ End.atOodHeld a.id c.id oodStack (oodPrePremises "AtOodHeld.OodPre." c.id oodStack) ] ++
       oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack ++
       [ two "+ AtOodHeld: the slots of log_n and the rate" (fun s u ↦ decide (u.frameWord 120 = s.frameWord 1992 ∧ u.frameWord 136 = s.frameWord 136)) fun s u ↦
           s!"{u.frameWord 120} and {s.frameWord 1992}, {u.frameWord 136} and {s.frameWord 136}",

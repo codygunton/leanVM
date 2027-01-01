@@ -13,7 +13,7 @@ start (directive 3267 of `prove_execution`), `m1` at its end (3673). The premise
 - `σ`, `T`, `pool`, `wp`, `cell`, `sc`: of `Pool.lean`; `msg`, `sponge`, `proof`, `pv`, `p`: read off the frame (`Commit.lean`)
 - `m0`, `m1`: the states at 3267 and 3673
 
-`CommitEnd` is `commit_keeping`'s claim and a premise here, not decided by a run: the checks of what its two states decide are the `+ CommitPost` ones.
+`CommitEnd` is `commit_keeping`'s claim and a premise here: `EndState.lean` compares the two states.
 The claim (`Eventually … AtOodHeld … MleEvalParPre`) is the conclusion.
 -/
 
@@ -27,8 +27,8 @@ def rowC5_06 : Row :=
   let a := proveAt 3267; let b := proveAt 3673 (some a.id)
   { id := "C5.06", thm := "Deployment.C5.Target.PostRootToMle", work := ["C5.06"], stops := [a, b]
     premises :=
-      [ placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code,
-        placedAt "Placed#2" b.id ProverX64V3Clmul.Field.MultilinearMleEvalPar.code,
+      [ ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code,
+        ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" b.id ProverX64V3Clmul.Field.MultilinearMleEvalPar.code,
         .notChecked "AddRootSpecH" "a contract over all states",
         atStop b.id "le" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.addRootStack 2048 + 8 ≤ oodStack)) (fun _ ↦ "") "Sx = 2048, S = 40000",
         .notChecked "CallSpec" "a contract over all states",
