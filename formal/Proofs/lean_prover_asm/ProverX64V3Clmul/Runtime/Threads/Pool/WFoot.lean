@@ -38,13 +38,13 @@ theorem bufIn_still {j e : Nat} {B : BitVec 64 → Prop} (h : BufIn r j e B) :
 
 /-- **A worker not at a walked place of its loop**: in `drain` since an entry at `n`, not ended; at its exit; past a
 stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `.ret`, `.stop`, `.off`). -/
-def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (Bo : BitVec 64 → Prop)
+def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (Bo : BitVec 64 → Prop)
     (i m : Nat) : Prop :=
   (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧ AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
     ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
   (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st) ∨
   (∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) ∨
-  (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
+  (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 cv Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
 
 variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
 
@@ -56,30 +56,30 @@ stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked)
 entry word mapped at `m` (`hmG`, `hmE`). -/
 theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {i : Nat}
+    {p sp cura q56 cv : BitVec 64} (hnw : NoWrap p poolBytes) {i : Nat}
     {Bo : BitVec 64 → Prop} {m : Nat}
     (hmG : Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 0) 8)
     (hmE : Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
-    (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) :
+    (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i m) :
     FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q)
       (fun q ↦ InRange (wframe sp) 80 q ∨ InRange (p + BitVec.ofNat 64 0) 8 q ∨
-        InRange (p + BitVec.ofNat 64 256) 8 q) ∨ WLater k r p sp cura q56 Bo i m := by
+        InRange (p + BitVec.ofNat 64 256) 8 q) ∨ WLater k r p sp cura q56 cv Bo i m := by
   cases h with
-  | free t s mid ht hr hat hs _ hb _ =>
+  | free t s mid ht hr hat hs _ hb _ _ =>
     exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h))
       fun q h ↦ .inl h).mono (fun _ h ↦ h) fun _ h ↦ .inl h)
-  | load t j ht hr hj hw _ _ hb _ =>
+  | load t j ht hr hj hw _ _ hb _ _ =>
     exact .inl ((foot_load hsys hsp hp hlib hnw ht hr hj hw hmG hmE hb
       fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)).mono (fun _ h ↦ h) fun _ h ↦ .inr h)
-  | join t ht hr hw _ _ _ hb _ =>
+  | join t ht hr hw _ _ _ hb _ _ =>
     exact .inl ((foot_join hsys hsp hp hl201 hnw ht hr hw hmE hb
       (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)) fun q h ↦ .inr (.inr h)).mono (fun _ h ↦ h)
       fun _ h ↦ .inr (.inr h))
-  | into t s mid ht hr hat hs _ hb _ =>
+  | into t s mid ht hr hat hs _ hb _ _ =>
     exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ .inl h) fun q h ↦ .inl h).mono (fun _ h ↦ h)
       fun _ h ↦ .inl h)
-  | drain n t₀ hnm ht₀ _ hd _ _ _ hne _ _ => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, hne⟩)
-  | ret t ht hr hw _ _ => exact .inr (.inr (.inl ⟨t, ht, hr, hw⟩))
+  | drain n t₀ hnm ht₀ _ hd _ _ _ hne _ _ _ => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, hne⟩)
+  | ret t ht hr hw _ _ _ => exact .inr (.inr (.inl ⟨t, ht, hr, hw⟩))
   | stop n₀ hle hst => exact .inr (.inr (.inr (.inl ⟨n₀, hle, hst⟩)))
   | off n₀ hle hfrom hnb _ => exact .inr (.inr (.inr (.inr ⟨n₀, hle, hfrom, hnb⟩)))
 
