@@ -349,6 +349,60 @@ def ErrnoCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off :
       (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
+/-- The caller's bytes that a futex call of `syscall` reads: the futex word (4 bytes at RSI) and the seventh
+argument (the 8 bytes above the return address, which `syscall` loads whether the call has one or not). -/
+def futexRd (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (reg m .rsi) 4 q ∨ InRange (rspOf m + 8#64) 8 q
+
+/-- **A futex wait as the pinned code makes it** (`FUTEX_WAIT_BITSET_PRIVATE`, the parker's):
+`syscall(SYS_futex, addr, 137, val, NULL, 0, FUTEX_BITSET_MATCH_ANY)`: RDI `202`, the word at RSI data memory at a
+multiple of `4`, RDX `137`, R8 `0` (no time limit), and the seventh argument's low 32 bits, in the 8 bytes above the
+return address (data memory), all ones. -/
+def FutexWaitPre (m : MachineData) : Prop :=
+  (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 137 ∧ reg m .r8 = 0#64 ∧
+    Mapped m.dmem (reg m .rsi) 4 ∧ (reg m .rsi).toNat % 4 = 0 ∧ Mapped m.dmem (rspOf m + 8#64) 8 ∧
+    ∀ j < 4, m.dmem.get? (rspOf m + 8#64 + BitVec.ofNat 64 j) = some 0xff
+
+/-- **A futex wake in the thread model, by its sequential contract** (`FutexWakeSpec`: `FutexWakePre`,
+`NoEffectPost`), one step of `LibCallAt`: it reads `futexRd`, writes none of the caller's bytes, and leaves the
+library's state as it was; RAX (the count of woken threads) is not stated. -/
+def FutexWakeIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (g : G) (st : MachineState)
+    (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd no no (FutexWakePre rt.budget) (fun g' _ _ ↦ g' = g) g st P
+
+/-- **A futex wait's return in the thread model**, one step of `LibCallAt` by the thread whose block is at `tb`, its
+`errno` word at `tb + off`: it reads `futexRd`, leaves the library's state as it was, and returns RAX `0` (woken, or
+for no reason), the `errno` word as it was, or RAX `-1` with the `errno` word written, data memory holding a value
+other than `0`. A return says nothing of the futex word: the caller reads it again. -/
+def FutexWaitIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "syscall" futexRd (fun _ ↦ InRange (tb + off) 4) no FutexWaitPre
+    (fun g' m m' ↦ g' = g ∧
+      ((reg m' .rax = 0#64 ∧ ∀ q, InRange (tb + off) 4 q → m'.dmem.get? q = m.dmem.get? q) ∨
+        (reg m' .rax = BitVec.allOnes 64 ∧ (∀ j < 4, (m'.dmem.get? (tb + off + BitVec.ofNat 64 j)).isSome) ∧
+          ¬ ∀ j < 4, m'.dmem.get? (tb + off + BitVec.ofNat 64 j) = some 0))) g st P
+
+/-- **The futex in the thread model** (trusted): at `syscall`'s entry, a call by any thread with a wake's arguments
+(`FutexWakePre`) is `FutexWakeIn`, reading `libRd` with `futexRd` and writing `libWr` with no footprint of the
+caller's; a call with the pinned wait's arguments (`FutexWaitPre`) is `FutexWaitIn`, reading the same and writing
+`libWr` with the thread's `errno` word (`off` from its block, as `ErrnoCalls`); a call whose contract's premises hold
+returns. Other calls of `syscall` are not constrained. `arch` takes a wait's comparison and sleep as one step on
+memory (`Step.sleep`, when the word holds RCX's low 32 bits); this contract is only the wait's return, taken by
+`Step.execD` when the word does not hold them (the kernel's `EAGAIN`) or by `Step.resume` after the thread was woken,
+so a call never both sleeps and returns, and returns from a sleep only once woken. -/
+def FutexCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∀ tb g st, st.pc = Kraken.label! "syscall" →
+    (FutexWakePre rt.budget st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ _ ↦ False) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWakeIn rt C g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')) ∧
+    (FutexWaitPre st.data →
+      C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
+        (∀ P, C.call tb g st P ↔ FutexWaitIn rt C off tb g st P) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st'))
+
 /-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
 def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
   (∀ p n, B g p n → B g' p n) ∧ ∀ n, K g n → ¬ D n → K g' n
