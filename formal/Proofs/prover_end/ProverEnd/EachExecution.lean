@@ -49,7 +49,8 @@ section
 variable [Host] {e : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd kp : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {V : Seen} {eno : BitVec 64}
 
-/-- **Where each execution of a call of Prove stands**, for any valid input within `eventsFit`. -/
+/-- **Where each execution of a call of Prove stands**, for any valid input within `eventsFit`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem prove_each_execution
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -66,6 +67,7 @@ theorem prove_each_execution
     -- The 16 bytes of the constant `.LCPI1124_0` at the entry.
     (hmask : PathMaskAt b.m0.dmem)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `e` is one execution from Prove's entry.
@@ -74,9 +76,10 @@ theorem prove_each_execution
       ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   replace B := B.toDf
-  exact publication_ends_run (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate ht h0 hL hmask hT0 fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
+  exact publication_ends_run (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate ht h0 hL hmask hT0 fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
-/-- **A later call, with `POOL` set up at Prove's entry** (`hwarm`), on each execution: as `prove_each_execution`, and no end is inside a setup. -/
+/-- **A later call, with `POOL` set up at Prove's entry** (`hwarm`), on each execution: as `prove_each_execution`, and no end is inside a setup.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem prove_warm_at
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -93,6 +96,7 @@ theorem prove_warm_at
     -- The 16 bytes of the constant `.LCPI1124_0` at the entry.
     (hmask : PathMaskAt b.m0.dmem)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call. `hwarm`: `POOL` is set up.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
     (hwarm : ¬ PoolUninit b.m0.dmem)
@@ -102,11 +106,12 @@ theorem prove_warm_at
       ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   replace B := B.toDf
-  exact publication_ends (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) (fun hu ↦ absurd hu hwarm)
+  exact publication_ends (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) (fun hu ↦ absurd hu hwarm)
     fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
-/-- **The same for a call as one premise** (`CallOnFile`). -/
-theorem prove_each_execution_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
+/-- **The same for a call as one premise** (`CallOnFile`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
+theorem prove_each_execution_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hL : HrkCallsOn e b.rt b.rt.budget eno V)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
@@ -116,10 +121,11 @@ theorem prove_each_execution_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k 
         ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   obtain ⟨kp, hkp⟩ := (runCode F.list F.more W.execution).cpuProve
-  exact ⟨kp, hkp, prove_each_execution hf F.list F.more W.prove W.execution hkp F.link E F.exec F.objects F.tables hRC hdk hge hL hmask hS hSw F.legal F.apart hv hrate ht h0⟩
+  exact ⟨kp, hkp, prove_each_execution hf F.list F.more W.prove W.execution hkp F.link E F.exec F.objects F.tables hRC hdk hge hL hmask hS hSw hrule F.legal F.apart hv hrate ht h0⟩
 
-/-- **The same for a later call with `POOL` set up**, as one premise (`CallOnFile`). -/
-theorem prove_warm_at_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
+/-- **The same for a later call with `POOL` set up**, as one premise (`CallOnFile`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
+theorem prove_warm_at_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hL : HrkCallsOn e b.rt b.rt.budget eno V)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) (hwarm : ¬ PoolUninit b.m0.dmem)
@@ -129,11 +135,12 @@ theorem prove_warm_at_of_call {cd k ks ke : Nat} (W : RunPlaces b.k cd k ks ke) 
         ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   obtain ⟨kp, hkp⟩ := (runCode F.list F.more W.execution).cpuProve
-  exact ⟨kp, hkp, prove_warm_at hf F.list F.more W.prove W.execution hkp F.link E F.exec F.objects F.tables hRC hdk hge hL hmask hS hSw F.legal F.apart hv hrate hwarm ht h0⟩
+  exact ⟨kp, hkp, prove_warm_at hf F.list F.more W.prove W.execution hkp F.link E F.exec F.objects F.tables hRC hdk hge hL hmask hS hSw hrule F.legal F.apart hv hrate hwarm ht h0⟩
 
 end
 
-/-- **Where each execution of a call of Prove stands, in a process that loaded a checked file.** -/
+/-- **Where each execution of a call of Prove stands, in a process that loaded a checked file.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -144,6 +151,7 @@ theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} 
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -160,10 +168,11 @@ theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t V eno e hk hld P C hMx hRC hdk hge hL hS hSw hf hv hrate ht h0
-  exact prove_each_execution_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate ht h0
+  intro b x R tb cell off Sw M t V eno e hk hld hrule P C hMx hRC hdk hge hL hS hSw hf hv hrate ht h0
+  exact prove_each_execution_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate ht h0
 
-/-- **The same for the first call of a process.** -/
+/-- **The same for the first call of a process.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -176,6 +185,7 @@ theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLa
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process at its first call, and the call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hrule : CallRule b.m0)
       (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
       -- The library's contracts and the stacks. `hL`: the calls on `e` that ask for random bytes. They may refuse, ask again for ever, or have no return.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget) (_hL : HrkCallsOn e b.rt b.rt.budget eno V)
@@ -190,11 +200,12 @@ theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLa
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw V eno e hk hld P hF hP I hRC hdk hge hL hS hSw hf hv hrate ht h0
-  exact prove_each_execution_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate ht h0
+  intro b x R tb off Sw V eno e hk hld P hF hrule hP I hRC hdk hge hL hS hSw hf hv hrate ht h0
+  exact prove_each_execution_of_call (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate ht h0
 
 /-- **A later call of Prove with `POOL` set up, in a process that loaded a checked file**: on each execution, a case of `PublicationEnds` with no end inside a setup, or a place where the random
-bytes were refused, are asked for again for ever, or a request has no return. -/
+bytes were refused, are asked for again for ever, or a request has no return.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_warm_at_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -205,6 +216,7 @@ theorem prove_warm_at_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call. `hwarm`: `POOL` is set up.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hwarm : ¬ PoolUninit b.m0.dmem)
@@ -221,8 +233,8 @@ theorem prove_warm_at_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t V eno e hk hld P C hMx hwarm hRC hdk hge hL hS hSw hf hv hrate ht h0
-  exact prove_warm_at_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate hwarm ht h0
+  intro b x R tb cell off Sw M t V eno e hk hld hrule P C hMx hwarm hRC hdk hge hL hS hSw hf hv hrate ht h0
+  exact prove_warm_at_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hf hv hrate hwarm ht h0
 
 end
 

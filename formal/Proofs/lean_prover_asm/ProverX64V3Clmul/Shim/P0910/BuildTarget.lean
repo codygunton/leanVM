@@ -52,7 +52,9 @@ conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 26
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `LegalCall` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p09 [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -69,6 +71,7 @@ def p09 [Host] : Prop :=
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts, with the facts on its replay.
@@ -96,7 +99,9 @@ and the comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `LegalCall` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p10 [Host] : Prop := Deployment.P09.Target.p09
 
 theorem p10_eq [Host] : Deployment.P10.Target.p10 = ProverAsm.Wave0.Build.P10 := rfl
