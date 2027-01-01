@@ -27,6 +27,7 @@ def openReadOnly : List (BitVec 64 × Nat) := tableRegions (openTables ++ callee
 
 /-- **What the callees ask of the loaded image and the threads, and `OpenPre` does not say**, at the call's entry `m0`. The fields are those of `RecImage`, with the opening's data and regions.
 
+- `live`: the call's stack is off every live heap block.
 - `arg`: the two stack arguments, in the caller's frame, are off all that the runtime, a dispatch, the pool's threads and the call itself write, off the GOT slots, and off the call's other arguments. The code loads them
   through its whole body. -/
 structure OpenImage (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) : Prop where
@@ -37,6 +38,7 @@ structure OpenImage (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec
   inTaskGot : GotApart (inTaskAt tb) 1
   inTaskOff : ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem (inTaskAt tb)
   inTaskRo : ¬ ThreadRo (inTaskAt tb)
+  live : StackOffLive σ (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
   arg : (rspOf m0).toNat + 24 ≤ 2 ^ 64 ∧ ∀ q, InRange (off (rspOf m0) 8) 16 q → ¬ σ.own q ∧ ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ wp T sc.tbs m0.dmem q) ∧
     ¬ InRegions (sc.regions T ++ (a.regions ++ a.owned ++ a.psBufs.blocks)) q ∧ q ≠ inTaskAt tb ∧ GotApart q 1
 

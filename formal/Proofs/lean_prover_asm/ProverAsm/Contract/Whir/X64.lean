@@ -340,7 +340,7 @@ def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
     (Regions σ m S (loc.regions b point sHat m) ∧
       ∀ r ∈ ringRodata, OffStack m S r.1 r.2 ∧ ∀ r' ∈ loc.regions b point sHat m, Apart r.1 r.2 r'.1 r'.2) ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m [] ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ringRodata ∧
     RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ ∀ i < 16, ¬ σ.own (tlsIndex + BitVec.ofNat 64 i)
 

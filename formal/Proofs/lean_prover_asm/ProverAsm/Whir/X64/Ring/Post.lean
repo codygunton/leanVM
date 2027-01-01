@@ -53,10 +53,10 @@ omit [Host] in
 theorem wZ (i : Nat) {w : Write} (h : cZ.words[i]? = some w) : w ∈ cZ.words := List.mem_of_getElem? h
 
 omit [Host] in
-/-- `RingPost` with the runtime's state `σ'` after the fragment. -/
+/-- `RingPost` with the runtime's state `σ'` after the fragment, and the two blocks apart. -/
 @[expose] def RingPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (loc : RingLoc) (sponge : Sponge) (point sHat : List E) (m m' : MachineData) : Prop :=
   let ch := (sampledN sponge 16).1
-  ∃ sp pp cap pcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ m'.df = false ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧
+  ∃ sp pp cap pcap, (0 < pcap → Apart sp (proveStateBytes * cap) pp (24 * pcap)) ∧ rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ m'.df = false ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧
     KeptOff σ.own m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone ∨
       InRegions [(loc.ps m, Statement.Transcript.stateSize), (loc.states m, 24), (loc.weights m, coordinateWeightsBytes)] p ∨ InRegions (loc.frame m) p) ∧
@@ -101,9 +101,13 @@ theorem cZ_post (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
       exact ⟨hn0, hma 3 (by decide) (len_pos8 this), hes⟩
   have hsfr : Fresh S σ0 σ1 m0 st.data (g 26) 1560 := FreshF.fresh hRt hfresh hrt.2.1
   have hnw26 : (g 26).toNat + 1560 ≤ 2 ^ 64 := hfresh.2.2.2.1
-  refine ⟨σ1, hgr, hrt.2.2.2.1, g 26, g 27, 1, point.length, ?_, fun _ h => absurd h List.not_mem_nil, hdf, hrt.1, hrt.2.1,
+  refine ⟨σ1, hgr, hrt.2.2.2.1, g 26, g 27, 1, point.length, fun hpos => ?_, ?_, fun _ h => absurd h List.not_mem_nil, hdf, hrt.1, hrt.2.1,
     hrt.2.2.1, fun b hb => hrt.2.2.2.2 b hb (by simp [Scratches.blocks]), hA.kept.off, ?_, hfs, ?_, ?_, hsfr,
     ⟨⟨point.length, ?_, ?_, ?_, le_rfl, len_lt63 hp24, hp27.1, hp27.2.1⟩, hp27.2.2⟩, ?_, fun hpos => ?_, ?_, ?_⟩
+  · -- the two blocks
+    rcases hcp with ⟨rfl, -⟩ | ⟨-, -, -, hap, -⟩
+    · exact absurd hpos (by simp)
+    · exact hap
   · -- RSP
     have := hA.m.regs .rsp (.ptr 0 8) rfl
     simp only [Sym.eval] at this

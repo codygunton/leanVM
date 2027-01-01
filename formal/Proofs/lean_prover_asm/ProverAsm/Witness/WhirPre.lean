@@ -1547,7 +1547,8 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     have h := (List.pairwise_append.mp hall.2).2.2 r' hr' r hr
     unfold Apart at h ⊢
     omega
-  · rw [hregs, ringRodata_eq]
+  · refine FragmentFrame.of_none ?_
+    rw [hregs, ringRodata_eq]
     refine ⟨by decide, (by show rspF.toNat + 18008 ≤ 2 ^ 64; decide), hfm,
       fun j hj ↦ ⟨fun h ↦ h, regionsApart_of [(rspOf mG - BitVec.ofNat 64 8, 18016)] (scW.regions 1) (by decide) _
         ⟨_, List.mem_singleton_self _, ?_⟩⟩,

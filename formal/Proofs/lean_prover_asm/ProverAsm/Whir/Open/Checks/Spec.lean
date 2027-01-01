@@ -140,7 +140,7 @@ theorem seen_of (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage
     (hI.arg.2 _ (inRange_lt' hi)).2.2.1 ⟨r, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)), hq⟩⟩
 
 /-- The regions that the entry's template reads: the stack's `Vec`, the `RingSwitchOpen`, the ring claim. -/
-theorem entry_regs (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) :
+public theorem entry_regs (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) :
     (∀ r ∈ [(a.stackVec, 24), (a.ring, 32), (a.ringBufs.claims, 48)], Seen S m0 16 m0.dmem r) ∧
       [(a.stackVec, 24), (a.ring, 32), (a.ringBufs.claims, 48)].Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
   have hE' := hE
@@ -215,6 +215,11 @@ theorem ring_bounds (hE : OpenPre rt S σ T pool wp tb cell sc a m0) : 16 ≤ a.
   obtain ⟨-, -, -, -, -, -, -, -, -, hl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpt, hv, -⟩ := hE
   obtain ⟨h1, h2⟩ := ladder_mu hl
   exact ⟨h1, h2, hpt, hv.trans h2, block_fits _ _ _ hv, Nat.pow_le_pow_right (by decide) h2, Model.Whir.StackOpen.blockOff_dvd _ _ _⟩
+
+/-- The ring claim's point has at most 30 coordinates. -/
+public theorem ring_width (hE : OpenPre rt S σ T pool wp tb cell sc a m0) : a.point.length = (a.layout.placement qkeccak).variableCount ∧ (a.layout.placement qkeccak).variableCount ≤ 30 :=
+  let ⟨_, _, h1, h2, _⟩ := ring_bounds hE
+  ⟨h1, h2⟩
 
 /-- The stack's buffer ends before `2^64`: it is a live block. -/
 theorem buf_end (hE : OpenPre rt S σ T pool wp tb cell sc a m0) : a.stackBuf.toNat + 8 * a.stack.length < 2 ^ 64 := by

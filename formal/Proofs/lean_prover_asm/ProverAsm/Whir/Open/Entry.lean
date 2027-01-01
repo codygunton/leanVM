@@ -111,6 +111,22 @@ theorem args_of (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage
     · obtain ⟨r, hr, hq⟩ := cell_region hj h
       exact h4 ⟨r, List.mem_append_left _ hr, hq⟩
 
+/-- **The read-only data**: nothing that the call runs writes it. -/
+theorem ro_of (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) : RoAt S σ T pool wp tb cell sc taken a.ps m0 openReadOnly := by
+  obtain ⟨hrt, -, -, -, ⟨-, -, htab, hap, -, -, -, -, -, -, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hro, hrr⟩, -⟩ := hE
+  have hoff : ∀ r ∈ openReadOnly, ∀ b ∈ (a.ps, proverStateBytes) :: taken, ∀ q, InRange r.1 r.2 q → ¬ InRange b.1 b.2 q := fun r hr b hb q hq hq' ↦ by
+    have hb' := region_of hb
+    have hw := (hreg.1 b hb').1.1
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+        exact not_both_of_apart (hap b (List.mem_append_left _ hb') t ht) hw (htab t ht).2.2.1 hq' hq
+      · exact not_both_of_apart (hrr r hr b hb') (hro r hr).1.1 hw hq hq'
+    · exact hI.vtable q ⟨r, hr, hq⟩ ⟨b, hb, hq'⟩
+  refine ⟨fun r hr i hi ↦ (hI.ro.1 r hr).some _ (inRange_lt' hi), fun r hr ↦ ⟨(hI.ro.1 r hr).offStack hrt.1, (hI.ro.1 r hr).got⟩, fun q ⟨r, hr, hq⟩ ↦ ?_⟩
+  have h := hI.ro.1 r hr
+  refine ⟨h.own q hq, fun hx ↦ (inRegions_append.mp hx).elim (h.scratch q hq) fun ⟨b, hb, hq'⟩ ↦ hoff r hr b hb q hq hq', h.shared q hq, fun e ↦ hI.ro.2 r hr (e ▸ hq)⟩
+
 /-- The stack arguments are off the GOT slots. -/
 theorem args_got (hI : OpenImage S σ T pool wp tb cell sc a m0) : ∀ i < 16, GotApart (off (off (rspOf m0) 8) i) 1 := fun _ hi ↦ (hI.arg.2 _ (inRange_lt' hi)).2.2.2.2
 

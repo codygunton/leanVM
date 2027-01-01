@@ -53,7 +53,7 @@ theorem ring_spec (hp : Placed code k) {Sr : Nat} {tb : BitVec 64} {off : Nat} (
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) :
     RingSpec rt S cell tlsIndex (Host.addrOf (k + 86)) (Host.addrOf (k + 1627)) openRingLoc :=
   fun _ _ _ _ _ _ _ _ _ _ _ h => (ring_run hp hc hSr hDS hDup hidx h).mono fun _ h =>
-    h.imp (fun ⟨h1, σ', _, _, h2⟩ => ⟨h1, σ', h2⟩) fun h => h.elim RingEnd.atStop And.right
+    h.imp (fun ⟨h1, σ', _, _, sp, pp, cap, pcap, _, h2⟩ => ⟨h1, σ', sp, pp, cap, pcap, h2⟩) fun h => h.elim RingEnd.atStop And.right
 
 end
 
