@@ -24,22 +24,13 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr
 
 @[expose] public section
 
-/-- The segment ends of task `t`: `malloc`, a `realloc` for each doubling of the vector, `BitFold::new`'s two calls of `malloc`, and `free`. -/
-def Lay.segs (y : Lay) (t : Nat) : Nat := Nat.clog 2 (y.m t) + 4
-
-/-- **The head of the loop on the tasks**, task `t` next. -/
-structure AtHead [Host] (x : Ctx) (k t : Nat) (st : MachineState) : Prop extends At x k 17 [] st where
-  r15 : reg st.data .r15 = BitVec.ofNat 64 t
-  rdi : reg st.data .rdi = x.y.clo
-  r12 : reg st.data .r12 = third
-
 /-- After `malloc`'s return. -/
-structure AtVec [Host] (x : Ctx) (k t : Nat) (V : BitVec 64) (st : MachineState) : Prop extends At x k 51 (taskL x t) st where
+structure AtVec [Host] (x : Ctx 1) (k t : Nat) (V : BitVec 64) (st : MachineState) : Prop extends At x k 51 (taskL x t) st where
   rax : reg st.data .rax = V
   rbx : reg st.data .rbx = BitVec.ofNat 64 (x.y.m t)
   r14 : reg st.data .r14 = x.y.sp t
   rbp : reg st.data .rbp = BitVec.ofNat 64 (64 * x.y.slot t 0)
-  r15 : reg st.data .r15 = x.y.wp
+  r15 : reg st.data .r15 = x.y.wp (x.y.win t)
   r12 : reg st.data .r12 = third
 
 /-- The first element's place, as the code computes it. -/
@@ -53,7 +44,7 @@ sym_walk w57 := run code jt [84] 57 s57
 
 public section
 
-variable [Host] {k kn : Nat} {x : Ctx} {bs0 : List (BitVec 64 × Nat)} {t : Nat} {V : BitVec 64}
+variable [Host] {k kn : Nat} {x : Ctx 1} {bs0 : List (BitVec 64 × Nat)} {t : Nat} {V : BitVec 64}
   {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat}
 
 /-- **`malloc` failed**: the claim's stop, which names the call. -/
@@ -97,7 +88,7 @@ theorem first_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {d0 :
   have sp1 : rspOf s.data = x.B + 8#64 := h1.regs .rsp (.ptr 0 8) (by decide +kernel)
   have df1 : s.data.df = false := h1.df.trans h.df
   have bp1 : reg s.data .rbp = BitVec.ofNat 64 (64 * x.y.slot t 0) := (h1.regs .rbp (.reg .rbp) (by decide +kernel)).trans h.rbp
-  have r15 : reg s.data .r15 = x.y.wp := (h1.regs .r15 (.reg .r15) (by decide +kernel)).trans h.r15
+  have r15 : reg s.data .r15 = x.y.wp (x.y.win t) := (h1.regs .r15 (.reg .r15) (by decide +kernel)).trans h.r15
   have r12 : reg s.data .r12 = third := (h1.regs .r12 (.reg .r12) (by decide +kernel)).trans h.r12
   have r13 : reg s.data .r13 = V := (h1.regs .r13 (.reg .rax) (by decide +kernel)).trans h.rax
   clear h1 c1 ea e14 ebx r14 W h
@@ -112,7 +103,7 @@ theorem first_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {d0 :
     obtain ⟨o, ho, e⟩ := addr_of_range ((Sym.inRange_iff R2.noWrap).1 hq).1 ((Sym.inRange_iff R2.noWrap).1 hq).2
     refine v1.off u (by omega) (.inl ?_)
     rw [e, Lay.elA, add_off]
-    exact (hx.lay.wt.2 _ (by have := hx.lay.fit t ht 0 hm1; show 64 * x.y.slot t 0 + 0 < _; omega) o ho).2) R2.noWrap
+    exact ((hx.lay.wt _ (hx.lay.win t ht)).2 _ (by have := hx.lay.fit t ht 0 hm1; show 64 * x.y.slot t 0 + 0 < _; omega) o ho).2) R2.noWrap
   have W : Wins x.w ((V, 24 * (64 * 2 ^ 0)) :: bs0) s.data.dmem [(x.B, 216), (V, 24), (x.y.elA t 0, 24)] [2] := by
     refine wins hx m1 (by simpa using ⟨R1, R2⟩) fun u r hu ↦ ?_
     match u, hu with
@@ -126,7 +117,7 @@ theorem first_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {d0 :
     | 1, _ => exact .inl (by simp)
     | u + 2, hu => cases hu
   have ebp : (wenv s.data [(x.B, 216), (V, 24), (x.y.elA t 0, 24)] [2] 0).regs .rbp = BitVec.ofNat 64 (64 * x.y.slot t 0) := bp1
-  have e15 : (wenv s.data [(x.B, 216), (V, 24), (x.y.elA t 0, 24)] [2] 0).regs .r15 = x.y.wp := r15
+  have e15 : (wenv s.data [(x.B, 216), (V, 24), (x.y.elA t 0, 24)] [2] 0).regs .r15 = x.y.wp (x.y.win t) := r15
   have ev : el0T.eval (wenv s.data [(x.B, 216), (V, 24), (x.y.elA t 0, 24)] [2] 0) = x.y.elA t 0 := by
     simp only [el0T, add64, mulL, tri, Sym.eval, BinOp.apply, low_W64, ext_W64, ebp, e15]
     rw [tri8]; rfl
@@ -168,13 +159,13 @@ theorem first_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {d0 :
     show x.y.elA t 0 + BitVec.ofNat 64 1536 = _
     unfold Lay.elA Lay.chA
     rw [add_off]
-    exact congrArg (x.y.wp + BitVec.ofNat 64 ·) (show 24 * (64 * x.y.slot t 0 + 0) + 1536 = 24 * (64 * x.y.slot t 0 + 64) by omega)
+    exact congrArg (x.y.wp (x.y.win t) + BitVec.ofNat 64 ·) (show 24 * (64 * x.y.slot t 0 + 0) + 1536 = 24 * (64 * x.y.slot t 0 + 64) by omega)
   · refine (h1.regs .r14 (.bin .add .W64 el0T (.lit 24)) (by decide +kernel)).trans ?_
     rw [Sym.eval, ev]
     show x.y.elA t 0 + BitVec.ofNat 64 24 = _
     unfold Lay.elA Lay.chA
     rw [add_off]
-    exact congrArg (x.y.wp + BitVec.ofNat 64 ·) (show 24 * (64 * x.y.slot t 0 + 0) + 24 = 24 * (64 * x.y.slot t 0 + 1) by omega)
+    exact congrArg (x.y.wp (x.y.win t) + BitVec.ofNat 64 ·) (show 24 * (64 * x.y.slot t 0 + 0) + 24 = 24 * (64 * x.y.slot t 0 + 1) by omega)
 
 /-- **From the head to the vector's `malloc`**: one segment end. -/
 theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : MachineState} (h : AtHead x k t st)
@@ -190,12 +181,14 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
   have rent : RegOk x.w bs0 st.data.dmem (x.y.ent t, 24) := hx.fixR hF (by decide) (hx.lay.entMap t ht) n4 fun u hu ↦ .inl (n5 u hu)
   have rsl : RegOk x.w bs0 st.data.dmem (x.y.sp t, 8) := hx.fixR hF (by decide) s3.1 (by unfold NoWrap at s1 ⊢; omega) fun u hu ↦ .inl (s4 u hu)
   obtain ⟨rg, g1⟩ := hx.gotR (bs := bs0) hF (g := "malloc") (by decide) (by decide)
+  obtain ⟨rsa, sa0, sa8⟩ := hx.saR (bs := bs0) hF ht
+  have hw0 : x.y.win t = 0 := by have := hx.lay.win t ht; omega
   have hl : gotLabel "malloc" = "malloc@GOTPCREL" := by decide
   have ob : ∀ {r : BitVec 64 × Nat}, r ∈ x.y.objs → RegOk x.w bs0 st.data.dmem r := fun hr ↦ hx.objR hF hr
-  have W : Wins x.w bs0 st.data.dmem [(x.B, 216), (x.y.clo, 16), (x.y.bp, 8), (x.y.f, 16), (x.y.gv, 24), (x.y.ent t, 24), (x.y.sp t, 8), (x.y.wa, 16), (gotAddr "malloc", 8)]
+  have W : Wins x.w bs0 st.data.dmem [(x.B, 216), (x.y.clo, 16), (x.y.bp, 8), (x.y.f, 16), (x.y.gv, 24), (x.y.ent t, 24), (x.y.sp t, 8), (x.y.sa t, 16), (gotAddr "malloc", 8)]
       [1, 2, 3, 4, 5, 6, 7, 8] :=
-    winsRo hx hF (by simpa using ⟨ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), rent, rsl, ob (by simp [Lay.objs]), rg⟩) rfl
-  generalize hE : wenv st.data [(x.B, 216), (x.y.clo, 16), (x.y.bp, 8), (x.y.f, 16), (x.y.gv, 24), (x.y.ent t, 24), (x.y.sp t, 8), (x.y.wa, 16), (gotAddr "malloc", 8)]
+    winsRo hx hF (by simpa using ⟨ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), ob (by simp [Lay.objs]), rent, rsl, rsa, rg⟩) rfl
+  generalize hE : wenv st.data [(x.B, 216), (x.y.clo, 16), (x.y.bp, 8), (x.y.f, 16), (x.y.gv, 24), (x.y.ent t, 24), (x.y.sp t, 8), (x.y.sa t, 16), (gotAddr "malloc", 8)]
     [1, 2, 3, 4, 5, 6, 7, 8] (Host.addrOf (k + 51)).toBitVec = E
   have wd : ∀ (a : BitVec 64) (o v n : Nat), (a, o, v) ∈ x.y.ws → (a, n) ∈ x.y.objs → o + 8 ≤ n → WordAt st.data.dmem (a + BitVec.ofNat 64 o) 8 v := fun a o v n h1 h2 h3 ↦ hx.word hF h1 h2 h3
   have en : ∀ {o v : Nat}, o + 8 ≤ 24 → WordAt x.m0.dmem (x.y.ent t + BitVec.ofNat 64 o) 8 v → WordAt st.data.dmem (x.y.ent t + BitVec.ofNat 64 o) 8 v := fun {o v} ho hw ↦
@@ -204,13 +197,15 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
   have l18 : (Sym.load 1 8 8).eval E = x.y.f := by subst hE; exact ldW (b := x.y.clo) rfl (wd _ 8 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
   have l20 : (Sym.load 2 0 8).eval E = x.y.buf := by subst hE; exact ldW (b := x.y.bp) rfl (wd _ 0 _ 8 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
   have l30 : (Sym.load 3 0 8).eval E = x.y.gv := by subst hE; exact ldW (b := x.y.f) rfl (wd _ 0 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
-  have l38 : (Sym.load 3 8 8).eval E = x.y.wa := by subst hE; exact ldW (b := x.y.f) rfl (wd _ 8 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
+  have l38 : (Sym.load 3 8 8).eval E = x.y.sa t := by
+    have e : x.y.sa t = x.y.wa := by unfold Lay.sa; rw [hw0]; exact BitVec.add_zero _
+    rw [e]; subst hE; exact ldW (b := x.y.f) rfl (wd _ 8 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
   have l48 : (Sym.load 4 8 8).eval E = x.y.gp := by subst hE; exact ldW (b := x.y.gv) rfl (wd _ 8 _ 24 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
   have l58 : (Sym.load 5 8 8).eval E = x.y.sp t := by subst hE; exact ldW (b := x.y.ent t) rfl (en (by decide) n2)
   have l516 : (Sym.load 5 16 8).eval E = BitVec.ofNat 64 (x.y.m t) := by subst hE; exact ld (b := x.y.ent t) rfl (en (by decide) n3)
   have l60 : (Sym.load 6 0 8).eval E = BitVec.ofNat 64 (x.y.slot t 0) := by
     subst hE; exact ld (b := x.y.sp t) rfl (at0 (s3.of_agree fun u hu ↦ hF.fix _ (.inl (s4 u hu))))
-  have l70 : (Sym.load 7 0 8).eval E = x.y.wp := by subst hE; exact ldW (b := x.y.wa) rfl (wd _ 0 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
+  have l70 : (Sym.load 7 0 8).eval E = x.y.wp (x.y.win t) := by subst hE; exact ldW (b := x.y.sa t) rfl sa0
   have eG : (Sym.load 8 0 8).eval E = (Kraken.label! "malloc").toBitVec := by subst hE; exact ldW (b := gotAddr "malloc") rfl g1
   have e15 : E.regs .r15 = BitVec.ofNat 64 t := by subst hE; exact h.r15
   have eent : entT.eval E = x.y.ent t := by
@@ -231,10 +226,10 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
   have l416 : (Sym.load 4 16 8).eval E = BitVec.ofNat 64 x.y.gs.length := by
     subst hE; exact ld (b := x.y.gv) rfl (wd _ 16 _ 24 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
   have l50 : (Sym.load 5 0 8).eval E = BitVec.ofNat 64 0 := by
-    subst hE; exact ld (b := x.y.ent t) rfl (en (by decide) (by have h := n1; rw [hx.lay.one t ht] at h; exact h))
-  have l78 : (Sym.load 7 8 8).eval E = BitVec.ofNat 64 x.y.wt.size := by
-    subst hE; exact ld (b := x.y.wa) rfl (wd _ 8 _ 16 (by simp [Lay.ws]) (by simp [Lay.objs]) (by decide))
-  obtain ⟨ck3, ck4⟩ := chunk_ok l78 l60 (hx.lay.fit t ht 0 hm1) (wt_lt hx)
+    subst hE; exact ld (b := x.y.ent t) rfl (en (by decide) (hw0 ▸ n1))
+  have l78 : (Sym.load 7 8 8).eval E = BitVec.ofNat 64 (x.y.wt (x.y.win t)).size := by
+    subst hE; exact ld (b := x.y.sa t) rfl sa8
+  obtain ⟨ck3, ck4⟩ := chunk_ok l78 l60 (hx.lay.fit t ht 0 hm1) (wt_lt hx ht)
   have hlen : x.y.gs.length < 2 ^ 64 := by have := hx.outNw; unfold NoWrap at this; omega
   have ck0 : (SBool.not (.cmp .ult .W64 (.reg .r15) (.load 4 16 8))).eval E = false := by
     show (!(CmpOp.apply .ult .W64 (E.regs .r15) ((Sym.load 4 16 8).eval E))) = false
@@ -264,7 +259,7 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
   have hsz : (reg s.data .rdi).toNat = 1536 := by rw [hrdi]; rfl
   have hbx : reg s.data .rbx = BitVec.ofNat 64 (x.y.m t) := (h1.regs .rbx (.load 5 16 8) (by decide +kernel)).trans l516
   have h14 : reg s.data .r14 = x.y.sp t := (h1.regs .r14 (.load 5 8 8) (by decide +kernel)).trans l58
-  have h15 : reg s.data .r15 = x.y.wp := (h1.regs .r15 (.load 7 0 8) (by decide +kernel)).trans l70
+  have h15 : reg s.data .r15 = x.y.wp (x.y.win t) := (h1.regs .r15 (.load 7 0 8) (by decide +kernel)).trans l70
   have h12 : reg s.data .r12 = third := (h1.regs .r12 (.reg .r12) (by decide +kernel)).trans (by subst hE; exact h.r12)
   have hbp : reg s.data .rbp = BitVec.ofNat 64 (64 * x.y.slot t 0) := by
     refine (h1.regs .rbp (.bin .shl .W64 (.load 6 0 8) (.lit 6)) (by decide +kernel)).trans ?_

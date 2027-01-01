@@ -143,18 +143,18 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **A block that calls a stop entry** (none with few threads), reached from the frame (RSP `F`), memory mapped as at a
 state of the run. -/
 theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
-    (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
+    (hp : Placed code k) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st) {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩]) (hl : l ∈ stopEntries)
     (hmid : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
     (hk : Kept m.dmem st.data.dmem) (hdead : FewThreads X.T → False) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -163,7 +163,7 @@ theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machine
     EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid.fb_mapped hpre i hi)) le_rfl (by omega)
       (by rw [hfb]; omega)
   rw [← hr] at hmap
-  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr (.dead h hdead)
+  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr (hfew hdead st h)
 
 end
 
@@ -187,18 +187,19 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, a stop or
 `AtTask`. -/
-theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
+theorem rows_spec (hp : Placed code k) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st)
+    (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : PltJmp "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
     (cont : ∀ st σc linesc R, AtTask k rt S σ X lines r m0 σc linesc lo hi R st →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+      Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -290,7 +291,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have tlsLeaf : ∀ S' ∈ [wTlsAA.S0, wTlsAB.S0], ∀ st' : MachineState, Match env S' st'.data →
       st'.pc = Kraken.label! "__tls_get_addr@PLT" → retOf st'.data = Host.addrOf (k + 145) →
       reg st'.data .r15 = BitVec.ofNat 64 ((N + W - 1) / W) → 0 < Tp →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st' := by
+      Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st' := by
     intro S' hS' st' hm hpc hret hr15 hT0
     obtain ⟨hmem, hrsp0, hrdi, -, -, -, -, h13, h14⟩ :=
       tlsFacts S' (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hS' ⊢; tauto)
@@ -416,7 +417,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have after1 : ∀ (i : Nat) (S0 : SState), run code (jumpTable code) cuts i S0 =
       run code (jumpTable code) cuts 91 (divS 0 1 wRows.S3) → 0 < Tp → ∀ st' : MachineState,
       st'.pc = Host.addrOf (k + i) → Match env S0 st'.data →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st' := by
+      Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st' := by
     intro i S0 hw hT0 st' hpc hm
     obtain ⟨hax2, hcx2, hdx2, hax1, hcx1, hdx1, hsp0, -⟩ := rowsABFacts
     refine walk_then hp (hw.trans wRowsA) hwf (by simp [AllOf, Stop.RetOk]) hpc hm
@@ -496,7 +497,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     rw [hL16] at hc1
     exact absurd hc1 (by decide)
   · -- With few threads `32 * T` is not zero: there is a thread, and the product does not overflow.
-    refine stop_at hp wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf) fun hfew ↦ ?_
+    refine stop_at hp hfew wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf) fun hfew ↦ ?_
     obtain ⟨hc1, -⟩ := hc
     change CmpOp.apply .eq .W64 (topoTS.eval env) (BitVec.ofNat 64 0) = true at hc1
     rw [htS, eq0_apply hTp64] at hc1
