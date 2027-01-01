@@ -87,7 +87,7 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold :
     : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop} [PanicOk Stp a]
 
 /-- **After the windows' walk**: the loop at slot `k`, its end, or a stop. -/
 @[expose] def AfterW (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
