@@ -108,14 +108,16 @@ def Args.reads [Kraken.Labels] (A : Args) : List (BitVec 64 × Nat) :=
     (A.tbp, 8 * 3 * 256 * 24), (A.rows, 64), (A.tp 0, 8 * 3 * width), (A.tp 1, 8 * 3 * width),
     (A.tp 2, 8 * 3 * width), (A.tp 3, 8 * 3 * width), (A.ep, 24)]
 
-/-- **`Round::add`'s precondition**, with `S` bytes of stack for `memset`: the runtime's stack and
-GOT slot of `memset`, the direction flag clear, RSP 8 modulo 16; the sums none of the runtime's
-blocks' bytes (`σ`); the arguments in their registers and their words;
-the sources' constants; the sums' 576 bytes and the regions read data memory, off the stack, the sums
-apart from each region read. -/
-def AddPre [Kraken.Labels] (S : Nat) (σ : RtState) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ)
+/-- **`Round::add`'s precondition**, with `S` bytes of stack for `memset`: the runtime's precondition
+with the function's frame and the `S` bytes (`RtPre rt (S + addFrame) σ`), the calling rule, the GOT slot
+of `memset`, and the bytes of the C library's data that `memset` reads in place, none of them where the
+function writes (the sums, the frame); the sums none of the runtime's blocks' bytes (`σ`); the arguments in
+their registers and their words; the sources' constants; the sums' 576 bytes and the regions read data
+memory, off the stack, the sums apart from each region read. -/
+def AddPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ)
     (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData) : Prop :=
-  StackOk m (S + addFrame) ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  RtPre rt (S + addFrame) σ m ∧ CallRule m ∧
+    rt.DataOk (fun p ↦ InRange A.sp 576 p ∨ scratchRet m (S + addFrame) p) m.dmem ∧
     GotAt m (S + addFrame) [] ["memset"] ∧
     reg m .rdi = A.rd ∧ reg m .rsi = A.sp ∧ reg m .rdx = A.rows ∧ reg m .rcx = A.ep ∧
     UsizeAt m.dmem (A.rd + 32#64) A.wp.toNat ∧ UsizeAt m.dmem (A.rd + 40#64) (9 * width) ∧
@@ -144,15 +146,16 @@ def AddPost (S : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (
     SameOutside m.dmem m'.dmem (fun p ↦ InRange A.sp 576 p ∨ scratch m (S + addFrame) p) ∧
     Saved m m' ∧ m'.df = false
 
-/-- **`Round::add`'s contract**: it returns as `AddPost`, or stops. -/
-def AddSpec [Host] (S : Nat) : Prop :=
-  ∀ σ A F tb a c t sums eq, SpecOrStop (Kraken.label! roundAddLabel)
-    (AddPre S σ A F tb a c t sums eq) (AddPost S A F tb a c t sums eq)
+/-- **`Round::add`'s contract**: it returns as `AddPost`. Its panics (a short row, a slice past its end)
+are unreachable from the precondition, so it has no stop. -/
+def AddSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ A F tb a c t sums eq, Spec (Kraken.label! roundAddLabel)
+    (AddPre rt S σ A F tb a c t sums eq) (AddPost S A F tb a c t sums eq)
 
 /-- **What is to be proved of `Round::add`**: placed, `memset`'s contract gives its own. -/
 def AddCorrect : Prop :=
   ∀ [Host] {k : Nat} (_hPlaced : Placed ProverX64V3Clmul.KeccakGkr.RoundAdd.code k) (_hdk : DfKept)
-    (S : Nat) (_hset : MemsetSpec S), AddSpec S
+    (rt : Runtime) (S : Nat) (_hset : MemsetSpec rt S), AddSpec rt S
 
 end
 
