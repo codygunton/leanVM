@@ -50,7 +50,7 @@ theorem reg_small {n : Nat} (hn : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
 /-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
 theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hN : 640 ≤ D.S)
-    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
+    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) (h16 : (rspOf m0).toNat % 16 = 8) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
     (A : AtReserve k y m0 (cellOf D c) line len st)
     (hR : ReservePcsSeg.Room (resOf k m0 (cellOf D c) line (reg st.data)) st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
@@ -87,7 +87,7 @@ theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGloba
     (hka.label reserve_at)) hS (by rw [e1, e2]; omega) (by
       show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
       rw [e3]
-      omega) hR (acc_of (γ := γ) h0 hN)
+      omega) hR (acc_of (γ := γ) h0 hN h16)
   refine Eventually.monoR hrun fun s h => ?_
   rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
   · exact .inl h
@@ -249,7 +249,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
         fun l hl i hi => hsame _ fun h' => (hff _ (hW _ h')).2.2.2 l hl i hi (BarFix.self _)
     have hR := room_of (k := k) (line := line) (sv := reg s.data) hgs.1.2.2 hs0 (by omega) hj
       (fun i hi => hkept _ (hline.2.2.2.2.2.2.2.2.1 i hi)) hcn hap
-    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 R hR) fun s1 hrun => ?_
+    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 r.pre.2.2.2.2.1 R hR) fun s1 hrun => ?_
     rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
     · exact .inl (hstop s1 (X64.Reserve.AtHandleError.atStop hrun))
     refine .inr (.inr ?_)

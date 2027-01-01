@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A tile**: from the head at tile `x.t` to the closure's return, a stop, or the head at tile
 `x.t + 1`. -/
-theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
+theorem tile_step (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec x.rt x.S) (hset : MemsetSpec x.rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
@@ -51,7 +51,7 @@ theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf 
         ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st' := fun h ↦
     Eventually.bind (c98_lane hp hx h16 hres hset h) fun _ h ↦ h.elim
       (fun ⟨_, h⟩ ↦ Eventually.bind (lane_loop hp hx _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦
-        Eventually.bind (copy_out hp hx hcpy h) fun _ ⟨_, h⟩ ↦
+        Eventually.bind (copy_out hp hx h16 hcpy h) fun _ ⟨_, h⟩ ↦
           (c30_step (C := X64.Conf.all) hp hx .all h).mono fun _ h ↦ h.imp .inl id)
       fun h ↦ .done _ (.inl (.inr h))
   exact head_step (C := X64.Conf.all) hp hx .all hA
@@ -61,7 +61,7 @@ theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf 
 
 /-- **The tile loop**, by the tiles left: from the head at tile `t` to the closure's return or a
 stop. -/
-theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
+theorem tile_loop (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec x.rt x.S) (hset : MemsetSpec x.rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :

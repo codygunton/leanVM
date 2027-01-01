@@ -411,7 +411,7 @@ theorem run_seg1 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q)
     (hG : ∀ s', RunAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on s' s →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
-    Eventually (RunStepIn Host.exe rt.loose' Rd (scratchRet m Ss))
+    Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   obtain ⟨v, hv, hv0, hL⟩ := h1.load
   obtain ⟨d, pc⟩ := st
