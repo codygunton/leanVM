@@ -1357,8 +1357,13 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `StartImage` (not in `threadSyms` now).
   - **Merge** of fork main 6c1dcf93c8 (2c01b415da): LibContracts keeps `lib`, mem at `rt.loose`; Pool/Off's
     `startEnd_ends` has the fatal end. No calling-rule port was needed in `Start/*`.
-  - **Left, in order**: stage 4 (85 → 29 or 90): the id's store (`id85_run`, `word_upto`; the facts after it drop
-    `ID = 0`: a `StartAt` field for SPAWN_HOOKS' two words only), `DTORS`' load at 86 (`dtors_stepA`: a run-level
+  - **Stage 4 and `r.Fair`** (the commit after b5972fab73): `StartAt.at86` (`HooksTls`: SPAWN_HOOKS' two words),
+    `startStages` 6; `Stage4.lean`'s `adv_at85` (the id's store), `factsOff_tls` (a TLS word off every other block's
+    region), `id_apart`. `FactsOff` no longer has the TLS words (`common_trX`'s `htm`, `fresh_trX`'s `hXt`).
+    `StartSafe` drops `r.Fair` (Main's ruling: no stage uses it), the row's `Fair.*` keys with it.
+  - **Do not touch `StartHyp`**: ThreadPool20 changes `StartHyp.wr` (only over an `X` holding all or none of
+    `DTORS`' 8 bytes) in a-threads3 after a-thstart lands; merge it. No Start callsite splits the word.
+  - **Left, in order**: `DTORS`' load at 86 (`dtors_stepA`: a run-level
     `dtors_upto` like `rmw_upto`, the word read on the view; at29 must carry the key read, nonzero, held by `DTORS` at
     some moment, for `DtorsLive`), `key2_run`; then 29 (`pthread_setspecific`, `got_lib` + `start_cut` +
     `call_upto`), 30 `spec_run` (97 refused), 35 `cur35_run` (needs `std`), …, 90 `lazy_init`; then the shim, hooks,

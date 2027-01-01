@@ -86,11 +86,11 @@ theorem ko_np {q : BitVec 64} (h : InRange np (nameCopy nl) q) : KO L i box tp d
 
 /-- **The regions of a stage's facts off bytes `X`** (the start's thread-local words, the box, the closure's data,
 the workers' array and its length, the record's words, the handle's words at `tp + 16`, the name's copied bytes and
-the image's words): where a step may change bytes of `X` too (a library call's `errno` word), the facts are carried
-if none of their regions meets `X` (`factsOff_none`: nothing to avoid). -/
-structure FactsOff (L : PoolLayout) (i : Nat) (tb box tp dp p wp np : BitVec 64) (nl num : Nat)
+the image's words; the thread-local words are taken word by word, `common_trX`'s `htm` and `fresh_trX`'s `hXt`):
+where a step may change bytes of `X` too (a library call's `errno` word, a thread-local word's store), the facts are
+carried if none of their regions meets `X` (`factsOff_none`: nothing to avoid). -/
+structure FactsOff (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (X : BitVec 64 → Prop) : Prop where
-  tls : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ X q
   box : ∀ q, InRange box 24 q → ¬ X q
   dp : ∀ q, InRange dp 56 q → ¬ X q
   workers : ∀ q, InRange (p + BitVec.ofNat 64 poolWorkers) 16 q → ¬ X q
@@ -100,19 +100,20 @@ structure FactsOff (L : PoolLayout) (i : Nat) (tb box tp dp p wp np : BitVec 64)
   name : ∀ q, InRange np (nameCopy nl) q → ¬ X q
   image : ∀ q, StartImage q → ¬ X q
 
-theorem factsOff_none : FactsOff L i tb box tp dp p wp np nl num fun _ ↦ False :=
-  ⟨fun _ _ _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h,
+theorem factsOff_none : FactsOff L i box tp dp p wp np nl num fun _ ↦ False :=
+  ⟨fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h,
     fun _ _ h ↦ h, fun _ _ h ↦ h⟩
 
 section
-variable {X : BitVec 64 → Prop} (hX : FactsOff L i tb box tp dp p wp np nl num X)
+variable {X : BitVec 64 → Prop} (hX : FactsOff L i box tp dp p wp np nl num X)
   (hoff : ∀ q, KO L i box tp dp p wp np nl num q → ¬ X q → d'.get? q = d.get? q)
 include hX hoff
 
 /-- The facts of every place carried to `d'`, which keeps the kept bytes off the stack and off `X` (`hoff`), holds
-the stack mapped (`hmap`) and the count's word mapped (`hcnt`: it is not kept). -/
+the stack mapped (`hmap`), the count's word mapped (`hcnt`: it is not kept) and the thread-local words mapped
+(`htm`). -/
 theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p wp np nl d)
-    (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
+    (htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf tb (addrOf w.1)) w.2) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
     (hcnt : Mapped d' tp 8) :
     StartCommon rt sp tb tp p wp np nl d' where
   image := ⟨fun l hl ↦ wa_tr (h.image.1 l hl) (by decide) fun q hq ↦
@@ -128,8 +129,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       hoff q (ko_img hi) (hX.image q hi)⟩
   sys := wa_tr h.sys (by decide) fun q hq ↦ hoff q (ko_img (.inr (.inl hq))) (hX.image q (.inr (.inl hq)))
   stack := ⟨hmap, h.stack.noWrap, h.stack.align⟩
-  tlsMap := fun w hw ↦ ⟨mp_tr (h.tlsMap w hw).1 (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega)
-    fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hX.tls w hw q hq), (h.tlsMap w hw).2⟩
+  tlsMap := fun w hw ↦ ⟨htm w hw, (h.tlsMap w hw).2⟩
   handle :=
     { cnt := hcnt
       words := mp_tr h.handle.words (by decide) fun q hq ↦ hoff q (ko_words hq) (hX.words q hq)
@@ -168,9 +168,12 @@ theorem box_trX (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num w
     have hb := in_sub (o := 40) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
   noWrap := h.noWrap
 
-theorem fresh_trX (htls : StartTlsIn L i tb) (h : FreshTls d tb) : FreshTls d' tb := by
+omit hX in
+theorem fresh_trX (htls : StartTlsIn L i tb)
+    (hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ X q) (h : FreshTls d tb) :
+    FreshTls d' tb := by
   have hin : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → d'.get? q = d.get? q :=
-    fun w hw q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hX.tls w hw q hq)
+    fun w hw q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   have h0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
   have h1 : (startIdDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_of_mem _ List.mem_cons_self
   have h2 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
@@ -200,16 +203,19 @@ theorem common_tr {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p
     (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
     (hcnt : Mapped d' tp 8) :
     StartCommon rt sp tb tp p wp np nl d' :=
-  common_trX factsOff_none (fun q hq _ ↦ hoff q hq) h htls hmap hcnt
+  common_trX factsOff_none (fun q hq _ ↦ hoff q hq) h (fun w hw ↦ mp_tr (h.tlsMap w hw).1
+    (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega) fun q hq ↦ hoff q (ko_tls (htls w hw q hq)))
+    hmap hcnt
 
 theorem box_tr (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num :=
-  box_trX (tb := 0) factsOff_none (fun q hq _ ↦ hoff q hq) h
+  box_trX factsOff_none (fun q hq _ ↦ hoff q hq) h
 
 theorem fresh_tr (htls : StartTlsIn L i tb) (h : FreshTls d tb) : FreshTls d' tb :=
-  fresh_trX factsOff_none (fun q hq _ ↦ hoff q hq) htls h
+  fresh_trX (X := fun _ ↦ False) (box := box) (tp := tp) (dp := dp) (p := p) (wp := wp) (np := np) (nl := nl)
+    (num := num) (fun q hq _ ↦ hoff q hq) htls (fun _ _ _ _ h ↦ h) h
 
 theorem record_tr (h : StartRecord d p wp num) : StartRecord d' p wp num :=
-  record_trX (tb := 0) factsOff_none (fun q hq _ ↦ hoff q hq) h
+  record_trX factsOff_none (fun q hq _ ↦ hoff q hq) h
 end
 
 /-! ## The prologue -/

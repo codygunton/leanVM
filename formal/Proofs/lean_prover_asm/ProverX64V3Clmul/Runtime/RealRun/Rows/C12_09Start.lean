@@ -302,8 +302,6 @@ def rowC12_09Start : Row where
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
       .notChecked "s" "a statement on the model: the run's first state",
-      .notChecked "Fair.threads" "a statement on the model: the scheduler over the run",
-      .notChecked "Fair.drains" "a statement on the model: the store buffers over the run",
       .notChecked "forall" "free: Lg",
       .notChecked "le" "a statement on the model: the moments n and M",
       .notChecked "StartHyp.refl" "free: R (the rely), discharged at the pool's setup",
