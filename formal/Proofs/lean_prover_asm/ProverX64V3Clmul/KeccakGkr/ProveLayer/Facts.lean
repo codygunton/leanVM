@@ -1,23 +1,17 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Cuts
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
+public import Bridge.ProverAsm.Statement.Tables
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `prove_layer`'s call and its entry facts (x86-64)
 
-A call of `prove_layer` (`LCall`): the runtime, the stack `N`, the runtime's state, the dispatch's
-parameters and lines, the read bytes `Rd`, the model's witness and claim, the claim's, the
-scratch's blocks, the transcript, the entry state. `LEntry` is `ProveLayerPre` for it (the
-witness's 88 bytes read bytes among its facts, `WitObj`, amendment A8).
+A call of `prove_layer` (`LCall`): the runtime, the stack `N`, the runtime's state, the dispatch's parameters and lines, the read bytes `Rd`, the model's witness and claim, the blocks of the claim and of
+the scratch, the transcript, the entry state.
 
-- `Out`, the outer memory of `At2`: the runtime's, the stack below the frame's `48` bytes (the local
-  area and the callees' stacks), and the bytes the dispatches may write (`X.W` of the entry's
-  lines, in the entry's memory).
-- `Hl`, the frame's heap part: what `ProveLayerPost`'s `RtPost` lets the call write besides the
-  stack: the result, the scratch's blocks, the transcript, its proof's block, `X.W`.
-- `LocOk`, the local area's base: `16`-aligned, its offset `16` `32`-aligned, between `74536` and
-  `74552` bytes below the entry's RSP.
+- `LEntry`: `ProveLayerPre` and `LayerImage` for it, and the room on the stack; its lemmas give each fact by name;
+- `Out`, the outer memory: the runtime's, the stack below the frame, and the bytes that the dispatches may write.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer
@@ -25,7 +19,6 @@ namespace ProverX64V3Clmul.KeccakGkr.ProveLayer
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (PsHeap psSize InRegions Region ProverStateAt)
-open ProverAsm.Statement (TablesAt tableRegions)
 open ProverX64V3Clmul.KeccakGkr.Prove
 open LeanVM.Parameters LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (KeccakClaim)
@@ -81,34 +74,16 @@ abbrev lo (c : LCall) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.N
 
 end LCall
 
-/-- **The witness's 88 bytes** (amendment A8, `ProveLayerPre`'s third fact): read bytes, data
-memory, not wrapping. -/
-def WitObj (c : LCall) : Prop :=
-  NoWrap c.wit 88 ∧ ∀ i < 88, c.Rd (c.wit + BitVec.ofNat 64 i) ∧
-    (c.m0.dmem.get? (c.wit + BitVec.ofNat 64 i)).isSome
-
-/-- **The entry's facts**: `ProveLayerPre`. -/
-abbrev LEntry [Kraken.Labels] (c : LCall) : Prop :=
-  ProveLayerPre c.rt c.N c.σ c.X c.lines c.Rd c.w c.cl c.pb c.wb c.tb c.pdb c.sp c.pf c.os c.h c.m0
+/-- **The entry's facts**: the precondition, the linked file, and the stack for the frame and the callees. -/
+structure LEntry [Kraken.Labels] (c : LCall) : Prop where
+  pre : ProveLayerPre c.rt c.N c.σ c.X c.lines c.Rd c.w c.cl c.pb c.wb c.tb c.pdb c.sp c.pf c.os c.h c.m0
+  image : LayerImage c.σ c.X c.lines c.N c.pb c.wb c.tb c.pdb c.h c.m0
+  room : 74552 + 32768 ≤ c.N
 
 /-- **The outer memory**: the runtime's, the `N - 48` bytes of stack below the frame's region, the
 bytes the dispatches may write. -/
 def Out [Kraken.Labels] (c : LCall) (a : BitVec 64) : Prop :=
   c.σ.own a ∨ InRange c.lo (c.N - 48) a ∨ c.X.W c.lines c.m0.dmem a
-
-/-- **The frame's heap part**: `ProveLayerPost`'s writes besides the stack. -/
-def Hl [Kraken.Labels] (c : LCall) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ p ↦
-  InRange c.out 456 p ∨ InRegions (scratchBlocks c.tb c.pdb) p ∨ InRange c.ps psSize p ∨
-    InRegions (c.h.proof.block 1) p ∨ c.X.W c.lines c.m0.dmem p
-
-/-- **The local area's base** `l`: `16`-aligned, `l + 16` `32`-aligned, its `74480` bytes below
-the frame's `56` with at most `16` bytes between. -/
-def LocOk (c : LCall) (l : BitVec 64) : Prop :=
-  l.toNat % 16 = 0 ∧ (l.toNat + 16) % 32 = 0 ∧ l.toNat + 74536 ≤ (rspOf c.m0).toNat ∧
-    (rspOf c.m0).toNat ≤ l.toNat + 74552
-
-/-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : LCall) : Nat → BitVec 64 := entryG c.m0 48 elabs
 
 end
 
@@ -123,80 +98,61 @@ namespace LEntry
 variable (he : LEntry c)
 include he
 
-theorem tc : TCallPre c.rt c.N c.σ c.X c.lines c.ps c.sp c.pf c.os c.h c.rs c.m0 := he.1
+theorem tc : TCallPre c.rt c.N c.σ c.X c.lines c.ps c.sp c.pf c.os c.h c.rs c.m0 := he.pre.1
 
-theorem rt : RtPre c.rt c.N c.σ c.m0 := he.1.1
+theorem rt : RtPre c.rt c.N c.σ c.m0 := he.pre.1.1
 
-theorem df : c.m0.df = false := he.1.2.1
+theorem df : c.m0.df = false := he.pre.1.2.1
 
-theorem rsp16 : (rspOf c.m0).toNat % 16 = 8 := he.1.2.2.1
+theorem rsp16 : (rspOf c.m0).toNat % 16 = 8 := he.pre.1.2.2.1
 
-theorem psAt : ProverStateAt c.σ c.m0.dmem c.ps c.sp c.pf c.os c.h := he.1.2.2.2.1
+theorem psAt : ProverStateAt c.σ c.m0.dmem c.ps c.sp c.pf c.os c.h := he.pre.1.2.2.2.1
 
-theorem rsOk : ∀ r ∈ c.rs, NoWrap r.1 r.2 ∧ Mapped c.m0.dmem r.1 r.2 := he.1.2.2.2.2.2.1
+theorem rsOk : ∀ r ∈ c.rs, NoWrap r.1 r.2 ∧ Mapped c.m0.dmem r.1 r.2 := he.pre.1.2.2.2.2.2.1
 
-theorem rsApart : c.rs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) := he.1.2.2.2.2.2.2.1
+theorem rsApart : c.rs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) := he.pre.1.2.2.2.2.2.2.1
 
 theorem rsOff : ∀ p, InRegions c.rs p → ¬scratchRet c.m0 c.N p ∧
     ¬InRange ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize p ∧
     ¬InRange c.ps psSize p ∧ ¬InRegions c.h.blocks p ∧ ¬c.σ.own p ∧ GotApart p 1 :=
-  he.1.2.2.2.2.2.2.2.1
+  he.pre.1.2.2.2.2.2.2.2.1
 
 theorem psOff : ∀ p, InRange c.ps psSize p ∨ InRegions c.h.blocks p → ¬scratchRet c.m0 c.N p ∧
     ¬InRange ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize p :=
-  he.1.2.2.2.2.2.2.2.2.1
+  he.pre.1.2.2.2.2.2.2.2.2.1
 
-theorem psNoWrap : NoWrap c.ps psSize := he.1.2.2.2.2.2.2.2.2.2.2.1
+theorem psNoWrap : NoWrap c.ps psSize := he.pre.1.2.2.2.2.2.2.2.2.2.2.1
 
 theorem rcPsOff : ∀ p, InRange ProverAsm.Statement.TranscriptTier.rcAddr
     ProverAsm.Statement.TranscriptTier.rcSize p ∨ InRange c.ps psSize p →
-    ¬scratchRet c.m0 c.N p ∧ ¬c.σ.own p := he.1.2.2.2.2.2.2.2.2.2.2.2.1
+    ¬scratchRet c.m0 c.N p ∧ ¬c.σ.own p := he.pre.1.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem psGot : GotApart c.ps psSize := he.1.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem psGot : GotApart c.ps psSize := he.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem disp : ProverX64V3Clmul.Mle.FillTab.DispAt c.X c.σ c.lines c.m0.dmem :=
-  he.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  he.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem shared : ∀ q, scratchRet c.m0 c.N q ∨
     InRange ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize q ∨
     InRange c.ps psSize q ∨ InRegions c.rs q ∨ InRegions c.h.blocks q →
-    ¬c.X.Shared c.lines c.m0.dmem q := he.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    ¬c.X.Shared c.lines c.m0.dmem q := he.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem witAt : WitnessMAt c.Rd c.m0.dmem c.wit c.w := he.2.1
+theorem there : 2 ≤ c.X.T → c.X.There c.σ c.lines c.m0.dmem := he.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+theorem witAt : WitnessMAt c.Rd c.m0.dmem c.wit c.w := he.pre.2.1
 
 theorem rd : ∀ p, c.Rd p → ¬c.σ.own p ∧ ¬scratchRet c.m0 c.N p ∧ ¬InRegions c.rs p ∧
     ¬InRange c.ps psSize p ∧ ¬InRegions c.h.blocks p ∧ ¬c.X.Shared c.lines c.m0.dmem p ∧
-    GotApart p 1 := he.2.2.2.1
+    GotApart p 1 := he.pre.2.2.1
 
-theorem step : (reg c.m0 .r8).toNat < c.w.shape.depth := he.2.2.2.2.1
+theorem step : (reg c.m0 .r8).toNat < c.w.shape.depth := he.pre.2.2.2.1
 
-theorem scratchAt : ScratchAt c.m0.dmem c.scr c.tb c.pdb := he.2.2.2.2.2.2.1
+theorem scratchAt : ScratchAt c.m0.dmem c.scr c.tb c.pdb := he.pre.2.2.2.2.2.1
 
-theorem claimAt : ClaimAt (fun _ ↦ True) c.m0.dmem c.ca c.pb c.wb c.cl := he.2.2.2.2.2.2.2.1
+theorem claimAt : ClaimAt (fun _ ↦ True) c.m0.dmem c.ca c.pb c.wb c.cl := he.pre.2.2.2.2.2.2.1
 
 theorem live : ∀ b ∈ scratchBlocks c.tb c.pdb ++ claimBlocks c.pb c.wb, b ∈ c.σ.live :=
-  he.2.2.2.2.2.2.2.2.1
-
-theorem valid : c.w.shape.Valid := he.2.2.2.2.2.2.2.2.2.1
-
-theorem sized : ScratchSized c.w.shape c.tb c.pdb := he.2.2.2.2.2.2.2.2.2.2.1
-
-theorem pads : PadsOk c.m0.dmem c.w c.pdb := he.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem claimShape : ClaimShape c.w.shape c.cl := he.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem tables : TablesAt c.m0 c.N ProverAsm.Statement.KeccakGkr.proveLayerTables :=
-  he.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem tablesRd : ∀ p, InRegions (tableRegions ProverAsm.Statement.KeccakGkr.proveLayerTables) p →
-    c.Rd p := he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem vts : ∀ v ∈ ProverAsm.Statement.KeccakGkr.proveLayerVtables, ProveVt c.Rd c.m0.dmem v.1 v.2 :=
-  he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem frame : proveLayerFrame ≤ c.N := he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-
-theorem witObj : WitObj c := he.2.2.1
+  he.pre.2.2.2.2.2.2.2
 
 /-- The stack: `N` bytes below RSP, mapped, apart from the runtime's memory. -/
 theorem stack : StackOk c.m0 c.N := he.rt.1
@@ -207,8 +163,7 @@ theorem rsp_toNat : c.N ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 
     74552 + 32768 ≤ c.N := by
   have h1 := he.stack.1
   have h2 := he.stack.2.1
-  have hN := he.frame
-  have hP : proveLayerFrame = 74552 + 32768 := rfl
+  have hN := he.room
   refine ⟨h1, h2, ?_, ?_, by omega⟩
   · show (rspOf c.m0 - BitVec.ofNat 64 c.N).toNat = _
     rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
