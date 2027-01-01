@@ -182,7 +182,7 @@ theorem Call.AtM.overAt (hp : Pre c) {s : MachineState} (h : c.AtM k it c1160m c
   obtain ⟨r1, r2, r3, r4⟩ : c1160m.S.reg .rsp = some (.ptr 0 8) ∧ c1160m.S.reg .rdx = some (.var 26) ∧
       c1160m.S.reg .r13 = some (.var 87) ∧ c1160m.S.reg .rbp = some (.var 84) := by decide +kernel
   refine ⟨σ, ls, Call.midRsp rfl r1 hA, hT.df, (congrArg BitVec.toNat (hA.m.regs .rdx _ r2)).trans hT.deepStart,
-    hQ.full, (hA.m.regs .r13 _ r3).trans hQ.vtable, ?_, w5, L0, hrows.codeword hp hQ.full, w6, w7, w1, w2, w3, _, ?_,
+    hQ.full, (hA.m.regs .r13 _ r3).trans hQ.vtable, ?_, w5, L0, hrows.codeword hp hQ.full, w6, w7, w1, w2, w3, ?_,
     w4⟩
   · exact (congrArg (fun x : BitVec 64 => x.toNat % 256) (hA.m.regs .rbp _ r4)).trans hQ.defer
   · rw [← hT.maxG]
@@ -258,11 +258,10 @@ theorem Call.AtM.deepSet (hk : NativeRustcX64.Placed AdditiveNttF64Transform.cod
   have rows : c.RowsD s3.data.dmem := hrows.keep fun q hq => by
     obtain ⟨a1, a2⟩ := hp.window_quiet hin hq
     exact far _ a2 a1 fun e => (hp.regs_free hit hin hs hc (.inr e)).1 hq
-  have hds := hp.ds_pos
   refine ⟨f1, f5.trans hdf2, (congrArg BitVec.toNat f3).trans ht14, ?_, f4, f8, L3,
     hE.keep fun i h40 hi _ => fr i (by omega) hi, hD.lt, rows,
-    ⟨fun _ => rfl, fun q hq => ?_, fun y hy => word ?_ (w2 y hy), word (by decide) w3, c.ds, _, ?_, hds.2, ?_,
-      fun _ => ⟨hds.1, hD.lt⟩, fun y hy => word ?_ (w4 y hy), rows⟩, fun q hq => L3.job_byte hp hP hso hC hq⟩
+    ⟨fun _ => rfl, fun q hq => ?_, fun y hy => word ?_ (w2 y hy), word (by decide) w3, ?_,
+      ⟨fun _ => hD.lt, fun _ => rfl⟩, fun y hy => word ?_ (w4 y hy), rows⟩, fun q hq => L3.job_byte hp hP hso hC hq⟩
   · rw [f2, sv2 .rbp rfl]
     exact (congrArg (fun x : BitVec 64 => x.toNat % 256) (q5.trans hbp)).trans hD.defer
   · refine Eq.trans ?_ (w1 q hq)
@@ -272,7 +271,6 @@ theorem Call.AtM.deepSet (hk : NativeRustcX64.Placed AdditiveNttF64Transform.cod
     exact fr _ (by omega) (by omega)
   · revert y
     decide
-  · exact Nat.le_max_right _ _
   · rw [← hT.maxG]
     exact BitVec.isLt _
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy

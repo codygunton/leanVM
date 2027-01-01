@@ -23,8 +23,8 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`hand_over`'s setup is over**, the runtime at `σ`, the workers' lines `ls`: the task count in R14, `IN_TASK`'s
-address at `(%rsp)`, and the frame's words for the return, too. No deep pass was deferred, so the window is the whole
-domain. -/
+address at `(%rsp)`, and the frame's words for the return, too. No layer is left for a deep pass (`over`), so the
+window is the whole domain. -/
 structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
@@ -39,8 +39,10 @@ structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (l
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
     WordAt m.dmem (c.fr y.2) 8 (reg c.m0 y.1).toNat
   res : WordAt m.dmem (c.fr 528) 8 (reg c.m0 .rdi).toNat
-  plan : ∃ deep maxG, c.a.start ≤ deep ∧ deep ≤ c.a.N ∧ maxG < 2 ^ 64 ∧
-    ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, deep), (168, maxG)], WordAt m.dmem (c.fr y.1) 8 y.2
+  over : c.a.N ≤ c.ds
+  plan : planFit (2 ^ 17) c.a.numNtts < 2 ^ 64 ∧
+    ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, c.ds), (168, planFit (2 ^ 17) c.a.numNtts)],
+      WordAt m.dmem (c.fr y.1) 8 y.2
 
 /-- **At directive 1246**: the setup is over, and the pool is ready for the dispatch. -/
 structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
@@ -55,11 +57,15 @@ section
 variable [Host] {k kh S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {s : MachineData}
 
+omit [Host] in
+/-- No pass was deferred. -/
+theorem Call.HandSet.noDefer [Kraken.Labels] (h : c.HandSet Ss it ls σ s) : false = true ↔ c.ds < c.a.N :=
+  ⟨fun e => absurd e Bool.false_ne_true, fun hlt => absurd h.over (Nat.not_le.mpr hlt)⟩
+
 /-- The words of the frame for the return: no pass was deferred. -/
 theorem Call.HandSet.endWords (h : c.HandSet Ss it ls σ s) : c.EndWords false s.dmem := by
-  obtain ⟨deep, maxG, g1, g2, g3, g4⟩ := h.plan
-  exact ⟨fun hlt => absurd h.whole (Nat.ne_of_lt hlt), h.ret, h.saved, h.res, deep, maxG, g1, g2, g3,
-    fun e => absurd e Bool.false_ne_true, g4, h.win.rows⟩
+  obtain ⟨g3, g4⟩ := h.plan
+  exact ⟨fun hlt => absurd h.whole (Nat.ne_of_lt hlt), h.ret, h.saved, h.res, g3, h.noDefer, g4, h.win.rows⟩
 
 /-- Directive 1246 is a site whose job calls the sink. -/
 theorem Call.HandAt.sinkAt (h : c.HandAt Ss it ls σ s) : c.SinkAt handSite it ls σ s :=

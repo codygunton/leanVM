@@ -104,10 +104,11 @@ theorem Call.PassEnv.transpose_land {kt S' Sc : Nat} (H : c.PassEnv it k S)
       Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
     h1.elim (fun h1 => .done _ (.inl h1)) fun h1 => H.land (.inl h1)
   rcases h with ⟨g, hA⟩ | ⟨g, hA⟩ | h
-  · exact (Call.InlT.toEnd H.code hkt hcal H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool
+  · exact (Call.InlT.toEnd H.code hkt hcal.to (fun _ => by omega) H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool
       H.inTask hS' htls H.lib.plt H.addr hA).bind fin
-  · exact (Call.PoolT.toEnd H.code hkt hkr hka hkf H.pre H.itOk H.arg hSc H.offShared H.pub hv H.inl H.tls H.caller
-      H.callerPool H.inTask H.pool (by omega) H.drain htls H.lib.plt H.addr hA).bind fin
+  · exact (Call.PoolT.toEnd H.code H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.caller H.callerPool H.inTask H.pool
+      htls H.lib.plt H.addr (Call.PoolT.transposed H.code hkt hkr hka hkf H.pre hSc H.offShared H.pub hv H.inl H.tls
+        H.pool (by omega) H.drain hA) hA).bind fin
   · exact H.land (.inr h)
 
 end
