@@ -61,7 +61,7 @@ counter. -/
 
 theorem NullFrom.failed {l : Label} {r : MachineState} (h : NullFrom s0 l r) (hl : l ≠ "posix_memalign") : FailedFrom s0 l r := by
   obtain ⟨c, h1, h2, h3, h4⟩ := h
-  exact ⟨c, h1, h2, h3, by unfold allocFails; rwa [if_neg hl]⟩
+  exact ⟨c, h1, h2, h3, by unfold allocFails; rwa [ite_eq_right hl]⟩
 
 theorem FailNames.stop {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {calls : List (Label × Int64)} (h : FailNames G Stp calls)
     {l : Label} {e p : Int64} (hc : (l, e) ∈ calls) {r st : MachineState} (hpc : r.pc = e) (hp : p = e) (hG : G l ⟨r.data, p⟩)

@@ -52,7 +52,7 @@ theorem posixMemalignVia_from (h : PosixMemalignSpec rt S) (align n : Nat) :
     · refine (eventually_reaches (posixMemalignTo_of h align n σ m hm)).mono fun s ⟨⟨h1, h2, ⟨h3, _⟩, h4⟩, hrs⟩ ↦
         .inl ⟨h1, h2, ⟨h3, fun h0 ↦ ⟨⟨m, Kraken.label! "posix_memalign"⟩, ⟨hr, rfl, rfl⟩, ?_, h2, ?_⟩⟩, h4⟩
       · rw [← h1]; exact hrs
-      · unfold allocFails; rwa [if_pos rfl]
+      · unfold allocFails; rwa [ite_eq_left rfl]
     · exact .done _ (.inr hr)
 
 /-- **The C library's allocations, each failure with its call.** -/
