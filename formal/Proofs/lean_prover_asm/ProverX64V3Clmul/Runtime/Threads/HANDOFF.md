@@ -607,6 +607,31 @@ on Lucy):
    `worker_off_park`, `worker_off_start` land.
 4. The row: `ReplOpen`, `ReplPost` to define; the assembly (groups A-E of the draft).
 
+## Step 2, seventeenth part (worker `ThreadPool16`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done** (merged fork main `d617a7d06e` (pool part 6), `ffe1da1f12`, `5aeb92e013`):
+- **`OffHyp` from the pool's side** (`24cfed1969`, `Pool/OffPool.lean`): `OffFs`/`OffFp` (what the start and a parking
+  keep: the pool's words, the generation, every byte outside the frame and `Bo`), `PoolBo` (a worker's `Bo`: the
+  start's writes `StartWr` and the parking's accesses `ParkBo` = `ParkWr` and `CURRENT`'s 8 bytes); `parkHyp_of`
+  (`ParkHyp` at `OffFp` from `ParkPool`: `fF` and the five `AccOk` from `Bo` and the layout `AccLay`, `stkLay`);
+  `offHyp_of` (`buf0` from an empty buffer); `startWr_offFs` (`StartSafe`'s `F` premise, given `StartWr` off the
+  two words); `parkBack_of_off` (`parkBack_of` now takes `OffHyp.park`'s shape and uses `park_back`);
+  `workerHyp_of` (`off := worker_off`); `off_quiet`, `off_footAt`, `workers_hoff` (`workers_hC`'s `hoff`; the reads
+  on those paths stay a premise `hrd`: the walks drop `step1Acc`'s `Rd`).
+- **hw0** (`fdaeb87f2e`, `Pool/Pos0.lean`): `WaitPos` names only `E`: `wait_next`'s atomic step is locked
+  (`locked_of_form` → `FlushAt` → `direct_empty`) or a `mov` load (`load_in`, by `allIn_read`: a read's check does not
+  look at `Wr`). `wordEnts_nil`/`wait_words` give `hent_of_pool`'s `hw0`; `site0_q`'s `hRq` also gets thread 0's
+  buffer within `WrE` in the wait.
+- **drainW's hKw/hKl** (`fdaeb87f2e`, `Pool/ReplSite.lean`): `fword_stack` (the loop frame's words in `L.stack i`,
+  from `StartStackIn` at the start's RSP, `376 ≤ startDepth rt`), `fword_hKl` (`OwnApart`), `fword_hKw` (the claims
+  off `ThreadsOwn L`).
+- **The row draft** (Lucy, `docs/ai/prover-fv/drafts/live/C12-POOL-ROW-DRAFT.lean`): `WorkerStartAt`,
+  `WorkerLoopAt`, `WorkerParkedAt`, `ReplOut`, `ReplPost` defined; open list A-F current. Main: `ReplPost`'s frame
+  to use BetweenJobs' `Mine` (Keep turned round) instead of `ReplFree`.
+
+**Left:** `hwk` when `Start.once_mem`/`once_buf` land; `OffHyp`'s per-worker pieces (`StartOff` at `OffFs`,
+`RefusedOff`, `ParkPool`, `hrd`); the rest of the draft's list.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
