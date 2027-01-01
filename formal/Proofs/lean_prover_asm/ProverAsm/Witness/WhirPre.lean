@@ -805,7 +805,7 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
     (hst : ∀ r ∈ [Statement.TranscriptTier.stackRegion m S],
       r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
     (hrs : ∀ r ∈ scW.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
-    SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m := by
+    SharedApart σ0 S 0x4000 0x5000 1 0x6000 scW rs m [] := by
   rw [SharedApart, hd]
   have hc0 : scW.tbs 0 + addrOf workerIdDtpoffLabel = (0x6000 : BitVec 64) := by decide
   refine ⟨fun _ ↦ pool_not_statics, by rw [addr_topology]; unfold NoWrap; decide,

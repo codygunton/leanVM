@@ -2,7 +2,7 @@ module
 
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
-public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
+public import ProverEnd.PathMaskOnFile
 
 /-!
 # P.09 and P.10 in a process that loaded a checked file, the statements (form B)
@@ -15,18 +15,18 @@ P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658
 that it passed (`StopAt`), with no place from the last cut up to the stop at the next cut with its claim (`CutOrStop`).
 
 **Premises left.**
-- *Linked file:* the two checks `structuralOkExt` and `proverFileOk` (that the real file passes them is not shown) and the loader's rule
-  (`BytesLoaded`).
+- *Linked file:* the three checks `structuralOkExt`, `proverFileOk` and `pathMaskFileOk` (the path's constant; that the real file passes them is
+  not shown) and the loader's rule (`BytesLoaded`).
 - *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `LibDf` (only `bcmp` and the two setups
   return with the direction flag clear), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
-  `budget + 51888 ≤ Sw`, and the random keys for memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a
-  contract of the library that no proof discharges), which have no end for a refused request for random bytes. `RandomStateSpec`, which asks
-  the keys also from memory without those bytes, is not a premise: there the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
+  `budget + 51888 ≤ Sw`, and the contracts of the five functions that `start` asks for random bytes, on the execution (`HrkCallsOn`: what holds
+  if a call returns; not that it returns, nor that it succeeds). No contract of `start` is a premise.
 - *Earlier ends and the caller:* the rest of the call (`CallRest`), the memory of an earlier call off the executor's read-only objects (`hMx`),
   a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
   `md = .alloc`).
 
-**Ends that the frozen text has not.** In the case that the execution is at no state at 118 with `BuildStart`: Prove's return before
+**Ends that the frozen text has not.** In the case that the execution is at no state at 118 with `BuildStart` (`BuildOrStartEnd`): `start` got
+no random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`); Prove's return before
 `cpu::prove`'s call (`EarlyBack`; status 4 where the callees have no run), its return with status 18 (`LateBack`), and the stops that `RunStop`
 lists (`start`, `execute_once`, `segments::run`, `layout_of`, `TOPOLOGY`'s setup). That case does not exclude a state at 118 with `Entry` alone.
 
@@ -47,16 +47,15 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 open ProverEnd
 
 @[expose] public section
 
-/-- The text of `prove_build_on_loaded`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
+/-- The text of `prove_build_on_loaded_on`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
 def BuildOnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
-    -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true),
+    -- Checks on the layout and the file. `_hmask`: the value of the path's constant.
+    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true) (_hmask : pathMaskFileOk spec lay X bs = true),
     letI : Host := mkX64HostExt spec lay X hX
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
@@ -73,12 +72,12 @@ def BuildOnLoaded : Prop :=
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
-      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
-      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
+      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+      -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
+      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r
 
 /-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`). -/
 def P09OnLoaded : Prop := BuildOnLoaded
