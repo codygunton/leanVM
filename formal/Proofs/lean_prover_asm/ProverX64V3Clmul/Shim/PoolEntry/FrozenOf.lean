@@ -196,12 +196,13 @@ variable [Host] {rt : Runtime} {S Sw Sbuild Sf Sd Si : Nat} {tb cell : BitVec 64
 
 /-! ## The clauses that need no more -/
 
-/-- **The two types of `ColdProgressWith` are those of today**, up to `ColdSite`. -/
-theorem coldProgressWith_today : ColdProgressWith ProverX64V3Clmul.Execute.SegRun.Top.ColdSite rt S tb off = Wave0.Runtime.P05ColdProgress rt S tb off := rfl
+theorem claimLib : P05ClaimLib rt tb cell off := fun hk h ↦
+  have L := ProverX64V3Clmul.Runtime.loneLib_of_contracts (.of_kept hk h.2.2.2.2.2.1) h
+  ⟨L, fun _ ↦ ProverX64V3Clmul.Runtime.loneLib_hole L⟩
 
 theorem coldProgress : P05ColdProgress rt S tb off := fun c hc ↦ by
-  have h := coldProgressWith_today.mpr (ProverX64V3Clmul.Shim.PoolEntry.p05_coldProgress (rt := rt) (S := S) (tb := tb) (off := off)) c hc
-  exact ⟨fun I σ _ _ _ _ h1 h2 h3 h4 ↦ h.1 I σ h1 h2 h3 h4.today, fun σ Sd line tbl lv d I k n h1 h2 h3 h4 h5 ↦ h.2 σ Sd line tbl lv d I k n h1 h2 h3 h4 h5.today⟩
+  have h := ProverX64V3Clmul.Shim.PoolEntry.p05_coldProgress (rt := rt) (S := S) (tb := tb) (off := off) c hc
+  exact ⟨fun I σ _ _ _ _ h1 h2 h3 h4 ↦ h.1 I σ h1 (.of_spec h2 h3) h4.today, fun σ Sd line tbl lv d I k n h1 h2 h3 h4 h5 ↦ h.2 σ Sd line tbl lv d I k n h1 (.of_spec h2 h3) h4 h5.today⟩
 
 theorem buildEntry : P05BuildEntry rt S tb off := fun k σ M hold rs st hk hpc hl hr a1 a2 a3 a4 a5 a6 ↦
   buildDispatchAt_of (p05_buildEntry_pairwise k σ M hold rs st hk hpc hl.pairwise hr.frozen a1 a2 a3 a4 a5 a6)
@@ -375,8 +376,8 @@ theorem frozen_p05_iff : P05 rt S Sw tb cell off ↔ (S ≤ Sw → cell = tb + a
   refine ⟨fun h a b c d ↦ ?_, fun h a b c d ↦ ?_⟩
   · obtain ⟨-, -, -, -, -, -, -, -, -, -, h1, h2⟩ := h a b c d
     exact ⟨h1, h2⟩
-  · obtain ⟨h1, h2, h3, h4, h5, -, -, -, h9, h10⟩ := p05Rest a b c d
-    exact ⟨h1, h2, h3, h4, fun hb ↦ ⟨coldProgress, (h5 hb).2⟩, fun _ ↦ buildEntry, fun _ _ ↦ buildColdSetup, freshPlacement, h9, h10, h a b c d⟩
+  · obtain ⟨h1, h2, h3, -, h5, -, -, -, h9, h10⟩ := p05Rest a b c d
+    exact ⟨h1, h2, h3, claimLib, fun hb ↦ ⟨coldProgress, (h5 hb).2⟩, fun _ ↦ buildEntry, fun _ _ ↦ buildColdSetup, freshPlacement, h9, h10, h a b c d⟩
 
 /-- **The frozen P.05 from the proofs of today.** The two premises are frozen clauses, word for word:
 

@@ -48,13 +48,13 @@ structure CodeSide [Host] (G C : Label → Nat) : Prop where
   exec : ProverX64V3Clmul.Execute.ExecOnce.ExecLink
   tables : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0
   runtime : ∀ Sw off, RuntimeContracts (pooled (wrt 64)) 64 Sw tbP (tbP + addrOf workerIdDtpoffLabel) off
-  df : DfKept
+  df : ∀ off, ProverX64V3Clmul.DispKit.LibDf (pooled (wrt 64)) 64 tbP off
   getenv : GetenvDbgProfSpec (pooled (wrt 64)) 64
   host : HostFacts G C
   threads : ThreadFacts C
   windows : CallWindows
 
-/-- The part of `CodeSide` that does not speak of the runtime's budget. -/
+/-- The part that does not speak of the runtime's budget, on the model host. `df` is a fact of that host, whose library has no `std`: no end theorem takes it. -/
 structure HostSide [Host] (G C : Label → Nat) : Prop where
   list : ListPlaced
   more : MorePlaced
@@ -72,6 +72,7 @@ structure HostSide [Host] (G C : Label → Nat) : Prop where
 /-- **The premises of `CodeSide`, with `B` bytes of stack for the runtime** (`CodeSide` has 64). -/
 structure CodeSideAt [Host] (B : Nat) (G C : Label → Nat) : Prop extends HostSide G C where
   runtime : ∀ Sw off, RuntimeContracts (pooled (wrt B)) B Sw tbP (tbP + addrOf workerIdDtpoffLabel) off
+  libDf : ∀ off, ProverX64V3Clmul.DispKit.LibDf (pooled (wrt B)) B tbP off
   getenv : GetenvDbgProfSpec (pooled (wrt B)) B
 
 attribute [local instance] Place.All.host
@@ -100,6 +101,7 @@ theorem code_side_at {B : Nat} (hB : 1088 ≤ B) :
     CodeSideAt B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) :=
   { host_side with
     runtime := host_runtime_at (Nat.le_refl B) hB
+    libDf := fun off ↦ .of_contracts host_side.df (host_runtime_at (Nat.le_refl B) hB 0 off)
     getenv := Place.All.host_getenv _ _ }
 
 /-- **Conditional**: if the contract of `TOPOLOGY`'s setup holds at 64 bytes of stack (`hT`), these premises hold on the
@@ -108,6 +110,7 @@ theorem code_side (hT : TopologyInitSpec (wrt 64) 64 tbP) :
     CodeSide Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) :=
   { host_side with
     runtime := host_runtime (Nat.le_refl 64) hT
+    df := fun off ↦ .of_contracts host_side.df (host_runtime (Nat.le_refl 64) hT 0 off)
     getenv := Place.All.host_getenv _ _ }
 
 /-- **The premises on the input hold**: it is valid, the rate is one of the four, and the statement's executor halts. -/

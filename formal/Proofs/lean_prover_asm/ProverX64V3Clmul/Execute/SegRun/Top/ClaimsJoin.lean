@@ -222,46 +222,6 @@ def ClaimsJoin (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (lib
   RuntimeContracts rt libcStack workerStack tls cell off →
   (addrOf ".LCPI195_0").toNat % 32 = 0 →
   (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
-  PinnedCalleePlacement fns workerCode → extraCode ⊆ fns.map Prod.snd → DfKept →
-  ∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
-    (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
-    (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut),
-    c.rt = rt → σ.tls 0 = tls → libcStack + 3344 ≤ c.S →
-    Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw →
-    Kraken.label! ExecuteRunClosure0.entryLabel = Host.addrOf kw →
-    NoWrap c.pl 48 → SeedDispatchEnv c → (∀ q, c.KSreads q → c.K.reads q) →
-    ExecOnce.SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 →
-    LaunchSeed c s t yp p n es bl own σ tb ob st →
-    RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-    (let joined := fun (c' : SegRun.Top.Ctx) (st' : MachineState) ↦ JoinStop st' ∨
-       ∃ bl' own' σ' tb', JoinedEvents c' s t yp p n es bl' own' σ' tb' ob gs st'
-     (∀ P l, PoolSite c P σ l tb (bl ++ own) st.data.dmem →
-       P.tbs 0 = tls → P.cell = cell → P.off = off →
-       WarmDispatchFrame c P σ l st.data.dmem →
-       WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 →
-       ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
-         (site c P σ l st.data.dmem).Still →
-       ClaimRoom' libcStack workerStack P.Sd (c.S + WalkMem.walkFrame) →
-       Eventually (step1 Host.exe) (joined c) st) ∧
-     (∀ I line Sd, ColdSite I c σ tls off line st.data.dmem →
-       ColdHeld c σ tls line tb (bl ++ own) st.data.dmem →
-       ClaimReadsHeld c st.data.dmem (Plain c σ tls line st.data.dmem)
-         (Plain c σ tls line st.data.dmem) →
-       WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 →
-       (∀ q, ColdSetupWrites tls c.threads q →
-         c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
-         ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
-       (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) →
-       ClaimRoom' libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
-       Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
-         ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-           Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st))
-
-/-- **`ClaimsJoin` with `LibDf` in the place of `DfKept`**: `bcmp` and the two setups return with the direction flag clear. -/
-def ClaimsJoinLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off →
-  (addrOf ".LCPI195_0").toNat % 32 = 0 →
-  (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
   PinnedCalleePlacement fns workerCode → extraCode ⊆ fns.map Prod.snd → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
   ∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
@@ -297,9 +257,9 @@ def ClaimsJoinLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime)
          ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
            Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st))
 
-/-- **`ClaimsJoinLibDf` holds**, from its own premises only. -/
-theorem claimsJoin_libDf {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
-    ClaimsJoinLibDf fns rt libcStack workerStack tls cell off := by
+/-- **`ClaimsJoin` holds**, from its own premises only. -/
+theorem claimsJoin {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
+    ClaimsJoin fns rt libcStack workerStack tls cell off := by
   intro hRC hal' hal hpin hin hdk c kw s t yp p n es bl own σ tb st ob s' gs hrt htls _ hp hps _ hpl hEnv hks h0 hS hrun
   have hx : ExtraPlaced := .of_inventory hin hpin.2
   obtain ⟨W, hE⟩ : ∃ W, c.E = ExecOnce.topoEnv W := by
@@ -313,11 +273,6 @@ theorem claimsJoin_libDf {fns : List (Kraken.Label × List Directive)} {rt : Run
       (fun {σ1 pn _} _ ↦ claimCallees_of (c := c.rebase σ1 pn) hRC (by rw [← hrt]; rfl) hpin hal' hx hroom)).mono fun _ h ↦ h.imp_right fun ⟨σ1, pn, h1, h2⟩ ↦
         ⟨σ1, pn, h1, h2.mono fun _ h ↦ h.imp_right fun ⟨bl', own', σ', tb', h, _⟩ ↦ ⟨bl', own', σ', tb', h⟩⟩
 
-/-- **It holds**, from its own premises only: `claimsJoin_libDf`, with `LibDf` from the contracts and `DfKept`. -/
-theorem claimsJoin {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
-    ClaimsJoin fns rt libcStack workerStack tls cell off :=
-  fun hRC hal' hal hpin hin hdk ↦ claimsJoin_libDf hRC hal' hal hpin hin (.of_contracts hdk hRC)
-
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
@@ -327,4 +282,3 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.claimCallees_of
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.not_readsOff
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.claimsJoin
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.claimsJoin_libDf

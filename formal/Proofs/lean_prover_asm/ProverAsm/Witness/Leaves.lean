@@ -10,8 +10,8 @@ public import ProverAsm.Witness.Commit
 `leaves_filled`: the job meets `LeavesFilled`. The job has one task, rows `0 .. 16` of its one group, which holds one
 block (height `2^4`, sixteen real rows, no terms, not `onto`), no columns, sixteen leaves per side; its level buffers
 are nine zeroed regions from `0x20000`. The inputs are the regions `inEnts` (their bytes alone, `reads_of`), the labels
-`ProverAsm.Witness.Commit`'s (`F192::ONE` at `0x80370`; `products_into`'s two constants, which that table does not
-place, both at `0`, where their bytes, the same, are). The memory is the bytes of a list of apart regions
+`ProverAsm.Witness.Commit`'s (`F192::ONE` at `0x80370`), but for `fill`'s three pools, from `0x80400` (`labels`); `products_into`'s two constants, which that table does not
+place, are both at `0`, where their bytes, the same, are. The memory is the bytes of a list of apart regions
 (`storeAll`), whose layout is checked once (`layOk`).
 -/
 
@@ -22,7 +22,10 @@ namespace ProverAsm.Witness.Leaves
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Model.Bus.Leaves ProverAsm.Witness.Commit XmssAsm.Witness
 
-attribute [local instance] ProverAsm.Witness.Commit.labels
+/-- `ProverAsm.Witness.Commit`'s labels, and `fill`'s three pools from `0x80400`. -/
+@[instance_reducible, local instance] def labels : Kraken.Labels where
+  label? l := if l = ".LCPI382_0" then some 0x80400 else if l = ".LCPI382_1" then some 0x80420 else if l = ".LCPI382_2" then some 0x80440
+    else ProverAsm.Witness.Commit.labels.label? l
 
 /-- The block: side `0` at offset `0`, height `2^4`, sixteen real rows, no terms, not `onto`. -/
 def lb : LeafBlock := ⟨0, 0, 4, 16, 0, #[], false⟩
@@ -31,7 +34,7 @@ def lb : LeafBlock := ⟨0, 0, 4, 16, 0, #[], false⟩
 def base (l s : Nat) : BitVec 64 := BitVec.ofNat 64 (0x20000 + 0x1000 * (3 * l + s))
 
 /-- The inputs: the environment, the captures, the tasks' and groups' `Vec`s and buffers, the block, the columns'
-slice (empty), the level pointers, `F192::ONE`, `products_into`'s constants. -/
+slice (empty), the level pointers, `F192::ONE`, the constants of `products_into` and `fill`. -/
 def inEnts : List Ent := [
   (0x10000, 8, w 0x10100),
   (0x10100, 8, w 0x10200), (0x10108, 8, w 0x10300), (0x10110, 8, w 0x10400), (0x10118, 8, w 0x10500),
@@ -45,7 +48,8 @@ def inEnts : List Ent := [
   (0x10500, 8, w 0x20000), (0x10508, 8, w 0x21000), (0x10510, 8, w 0x22000),
   (0x10518, 8, w 0x23000), (0x10520, 8, w 0x24000), (0x10528, 8, w 0x25000),
   (0x10530, 8, w 0x26000), (0x10538, 8, w 0x27000), (0x10540, 8, w 0x28000),
-  (0x80370, 24, (1 : E).toBytes), (0, 32, Statement.Bus.reduceNibbles ++ Statement.Bus.reduceNibbles)]
+  (0x80370, 24, (1 : E).toBytes), (0, 32, Statement.Bus.reduceNibbles ++ Statement.Bus.reduceNibbles),
+  (0x80400, 16, Statement.Bus.reduceNibbles64), (0x80420, 32, Statement.Bus.reduceNibbles ++ Statement.Bus.reduceNibbles), (0x80440, 16, Statement.Bus.reduceNibbles)]
 
 /-- The level buffers: sixteen leaves, four products of four, one of sixteen, per side. -/
 def outRegs : List (BitVec 64 × Nat) := [
@@ -91,7 +95,8 @@ theorem hold {e : Ent} (h : e ∈ inEnts ++ outEnts) : HoldsAt dm e.1 e.2.2 :=
 
 theorem addr_one : addrOf oneLabel = (0x80370 : BitVec 64) := by decide
 
-theorem addr_tables : ∀ t ∈ Statement.Bus.productsIntoRodata, addrOf t.1 = (0 : BitVec 64) ∧ t.2 = Statement.Bus.reduceNibbles ++ Statement.Bus.reduceNibbles := by
+/-- Each constant of the job's callees is an input region, at its label. -/
+theorem addr_tables : ∀ t ∈ leavesRodata, (addrOf t.1, t.2.length, t.2) ∈ inEnts ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 := by
   decide
 
 section
@@ -129,8 +134,7 @@ theorem reads_of : wy.ReadsAt d := by
       bytesMem hI (by decide +revert)⟩
   · interval_cases l <;> interval_cases s <;> exact usizeMem hI (by decide +revert) (by decide +revert)
   · rw [addr_one]; exact bytesMem hI (by decide +revert)
-  · obtain ⟨ha, hb⟩ := addr_tables t ht
-    rw [ha, hb]; exact bytesMem hI (by decide +revert)
+  · exact bytesMem hI (addr_tables t ht).1
 
 end
 
@@ -167,15 +171,12 @@ theorem inputs_mapped : ∀ r ∈ inRegs, Mapped dm r.1 r.2 ∧ NoWrap r.1 r.2 :
   exact ⟨mapped_of (hold (List.mem_append_left _ he)) e.2.1 (ents_len e (List.mem_append_left _ he)).ge,
     layOk.1 (e.1, e.2.1) (List.mem_map.mpr ⟨e, List.mem_append_left _ he, rfl⟩)⟩
 
-/-- `products_into`'s constants: not wrapping around, aligned, inputs. -/
-theorem tables_ok : ∀ t ∈ Statement.Bus.productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+/-- The constants: not wrapping around, aligned, inputs. -/
+theorem tables_ok : ∀ t ∈ leavesRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
     ∀ i < t.2.length, InRegions inRegs (addrOf t.1 + BitVec.ofNat 64 i) := by
   intro t ht
-  obtain ⟨ha, hb⟩ := addr_tables t ht
-  refine ⟨by rw [ha, hb]; unfold NoWrap; decide, by rw [ha]; rfl, fun i hi ↦ ?_⟩
-  rw [ha]
-  rw [hb] at hi
-  exact inputs_of (e := (0, 32, Statement.Bus.reduceNibbles ++ Statement.Bus.reduceNibbles)) (by simp [inEnts]) hi
+  obtain ⟨h, ha⟩ := addr_tables t ht
+  exact ⟨layOk.1 (addrOf t.1, t.2.length) (List.mem_map.mpr ⟨_, List.mem_append_left _ h, rfl⟩), ha, fun i hi ↦ inputs_of h hi⟩
 
 /-- The job's one task copies its one chunk, rows `0 .. 16`, into the sixteen leaves of side `0`. -/
 theorem tasks_fit : TasksFit wy.tasks wy.groups wy.lens := by

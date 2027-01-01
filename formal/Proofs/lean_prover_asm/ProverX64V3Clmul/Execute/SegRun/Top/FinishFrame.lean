@@ -46,7 +46,7 @@ structure MergeLib [Host] (rt : Runtime) (S : Nat) : Prop where
   free : FreeSpec rt S
   bcmp : BcmpSpec S
   memcpy : MemcpySpec rt S
-  /-- `bcmp` with the direction flag: what the merge calls. With `DfKept` it follows from `bcmp`. -/
+  /-- `bcmp` with the direction flag: what the merge calls. `bcmp` does not give it. -/
   bcmpDf : BcmpSpecDf S
   args : ArgsSpec rt (S - argsFrame)
   grow : MemGrowHoleSpec rt S

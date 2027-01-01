@@ -13,7 +13,7 @@ that host (the cold state at Prove's call `mP`, the fill's state `dC`), not at a
 
 - `w_code`: `RunCode` at a place of `prove_execution` (`code`);
 - `w_buildLink`, `w_imageLink`: `BuildLink`, `ImageLink proveImageAll` (`buildLink`, `imageLink`);
-- `w_stacks`: the build's `ColdLibs` with all its stacks, from the runtime's contracts (`setupMin`, `worker`, `fill*`);
+- `w_stacks`: the build's `ColdLibsDf` with all its stacks, from the runtime's contracts (`setupMin`, `worker`, `fill*`);
 - `w_powers`: `ProgramPowersAt` at the fill's state (`powers`);
 - `w_image`, `w_file`: the whole image mapped off the runtime, and its bytes, at the cold state (`imageMapped`, `imageFile`).
 
@@ -40,7 +40,7 @@ open ProverX64V3Clmul
 open ProverAsm.Wave0.Build.Frozen
 open ProverAsm.Contract.Prove.Handoff (Entry WindowAt PacketAt AllocationStop ProgramPowersAt PowersKept shape stateBase stackBase
   PacketCuts packets_run BuildStopOf)
-open ProverAsm.Contract.Prove.EntryImage (BuildRest WideImage BuildLink ColdLibs imageList warmList callerObjs PoolStopIn proveImageAll)
+open ProverAsm.Contract.Prove.EntryImage (BuildRest WideImage BuildLink ColdLibsDf imageList warmList callerObjs PoolStopIn proveImageAll)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 
 section W
@@ -52,9 +52,10 @@ theorem w_code : ∃ k, RunCode k :=
   ProverAsm.Contract.Prove.PlacedCode.exists_runCode CallPremises.host_side.list CallPremises.host_side.more
 theorem w_buildLink : BuildLink := EntryProve.build_link CallPremises.host_side.host
 theorem w_imageLink : ImageLink proveImageAll EntryProve.tbP := (EntryProve.cold_premises CallPremises.host_side.host (S := 0) (by decide)).2.1
-theorem w_stacks : ColdLibs (pooled (ProverAsm.Runtime.LibcWitness.wrt 1088)) (1088 + 124488) 1088 (1088 + 51888) (max 1088 39656) 1088 (1088 + 8) EntryProve.tbP
+theorem w_stacks : ColdLibsDf (pooled (ProverAsm.Runtime.LibcWitness.wrt 1088)) (1088 + 124488) 1088 (1088 + 51888) (max 1088 39656) 1088 (1088 + 8) EntryProve.tbP
     (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) :=
-  ColdLibs.of_contracts ((CallPremises.code_side_at (B := 1088) le_rfl).runtime (1088 + 51888) _) CallPremises.host_side.df le_rfl le_rfl
+  have R := (CallPremises.code_side_at (B := 1088) le_rfl).runtime (1088 + 51888) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
+  ColdLibsDf.of_contracts R (.of_contracts CallPremises.host_side.df R) le_rfl le_rfl
 theorem w_powers : ProgramPowersAt ColdFill.σC (ColdFill.dC Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) := by
   obtain ⟨h1, h2, -⟩ := ColdFill.tables_at CallPremises.host_side.host
   refine ⟨h1, ?_⟩

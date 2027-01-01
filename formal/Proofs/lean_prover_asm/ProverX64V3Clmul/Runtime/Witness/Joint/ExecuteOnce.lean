@@ -85,7 +85,7 @@ theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm
     valid := P.valid
     serial := hser
     runtime := P.runtime
-    df := .of_contracts P.df P.runtime
+    df := P.df
     env := .of_getenv hvar hget P.getenv P.runtime.1.2.2.1 (by decide) hnw
     worker := by
       show 7440 + 2096 ≤ Sw
@@ -173,7 +173,7 @@ theorem p08_closed_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (
         (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H q) σ m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P,
-    once_closed_libDf P.once P.seg P.spread P.code P.segCode P.extra P.start P.loaded P.made P.valid P.serial P.runtime P.df P.env (Nat.le_refl _) P.worker (by decide)
+    once_closed P.once P.seg P.spread P.code P.segCode P.extra P.start P.loaded P.made P.valid P.serial P.runtime P.df P.env (Nat.le_refl _) P.worker (by decide)
       join_onceStop fun _ ↦ .inl⟩
 
 /-- **P.08 (`once_in`) on the host**, with the contracts of the two interpreters (`hseg`, `hwalk` of the theorem) proved there. -/
@@ -192,7 +192,7 @@ theorem p08_in_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id P.runtime.withBudget.1
   obtain ⟨_, hkr⟩ := P.segCode.merge.rowSetDrop
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, P.segRun, hw,
-    once_in_libDf (St := 1312) (Sp := 1312) (Sd := 7440 + SegRun.workerFrame) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) P.once P.start P.loaded.image P.made P.valid P.serial
+    once_in (St := 1312) (Sp := 1312) (Sd := 7440 + SegRun.workerFrame) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) P.once P.start P.loaded.image P.made P.valid P.serial
       (ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl) (fun _ h ↦ .inl (.inl h.1)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
       (by decide) (by decide) topo pool (by decide) (by decide) (P.runtime.withBudget.2.1 _ (by decide) P.worker) (ProverX64V3Clmul.Execute.loneLib_of_contracts P.runtime P.df.bcmp) P.df.bcmp P.code
       (by decide) P.env P.loaded.key ⟨P.df.topology, P.df.pool⟩ hkr P.spread P.segRun hw⟩

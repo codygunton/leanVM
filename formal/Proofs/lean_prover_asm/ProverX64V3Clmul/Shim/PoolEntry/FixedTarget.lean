@@ -31,8 +31,8 @@ lacks facts on its state, on the stacks and on the placed code that the proof ne
 
 - `P05BuildProgressFixed`: `BuildPreHeld` in place of `BuildPre`, so the buffer of `bytecode_count` can be at a multiple of 4, and the read-only data can share bytes; and the premises that the proof does not use are gone, among them
   `P05TableFillReturn` and the contracts of three jobs that nobody has proved;
-- `P05DispatchDf`, `P05BuildEntryFrozen`, `P05BuildColdSetupFrozen` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
-- `P05ClaimLibDf` and `P05DispatchDf`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
+- `Wave0.Runtime.P05Dispatch`, `P05BuildEntryFrozen`, `P05BuildColdSetupFrozen` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
+- `Wave0.Runtime.P05ClaimLib` and `Wave0.Runtime.P05Dispatch`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
 - `P05BuildNoPool` is new: the build that sets the pool up itself.
 
 Neither text gives the other. The other clauses are those of the first text, word for word.
@@ -45,7 +45,7 @@ def p05 [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : P
   S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off →
   RuntimeContracts rt S Sw tb cell off →
   P05Setup rt S tb off ∧ P05Wait rt S Sw cell off ∧ P05HoleWait rt S Sw cell off ∧
-  P05ClaimLibDf rt tb cell off ∧ P05DispatchDf rt S tb cell off ∧
+  Wave0.Runtime.P05ClaimLib rt tb cell off ∧ Wave0.Runtime.P05Dispatch rt S tb cell off ∧
   (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧
   (∀ Si, S ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
   P05FreshPlacementFrozen rt S tb off ∧ P05PreservePlacement rt cell ∧

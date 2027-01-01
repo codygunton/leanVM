@@ -25,7 +25,7 @@ are `prove_to_execution_k` and `prove_execution_to_ood_shared`; no walk is done 
 | `ListPlaced`, `MorePlaced`, `Placed` | the functions are in the text, Prove at `b.k` | the check of the linked file |
 | `ProveLink`, `LayoutSecs` | facts on the linked file that `LinkOk` does not have | the check of the linked file |
 | `LoadedImage`, `ProcessStart` | the file in memory, the statics' first values | the loader, the process's start |
-| `ProveLibrary` | the contracts of the library, at one stack | the runtime's contracts |
+| `ProveLibraryDf` | the contracts of the library, at one stack | the runtime's contracts |
 | `ProveInput` | the arguments, the stack, the heap | the caller |
 | `LegalCall` | the last two groups in one, for a later call | the end of the call before (open), the caller |
 | `StartSpecK`, `ExecuteOnceShared` | the contracts of `start` and of `execute_once` | their proofs |
@@ -71,22 +71,6 @@ around. -/
 structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
-
-/-- **The library**, with `S` bytes of stack below Prove's frame and `Sw` for a worker: its contracts at the budget
-`rt.budget`, each function's return with the direction flag kept, and the stacks. `once`: the stack `So` of
-`execute_once`. -/
-structure ProveLibrary [Host] (rt : Runtime) (S Sw So : Nat) (tb cell : BitVec 64) (off : Nat) : Prop where
-  contracts : RuntimeContracts rt rt.budget Sw tb cell off
-  df : DfKept
-  build : rt.budget + 128448 ≤ S
-  layout : 2 * rt.budget + 9936 ≤ S
-  once : So + 1696 ≤ S
-  worker : rt.budget + 51888 ≤ Sw
-
-/-- **`ProveLibrary` gives the library without `DfKept`**, on a host where every step keeps the direction flag. -/
-theorem ProveLibrary.toDf [Host] {rt : Runtime} {S Sw So off : Nat} {tb cell : BitVec 64} (B : ProveLibrary rt S Sw So tb cell off) :
-    ProveLibraryDf rt S Sw So tb cell off :=
-  ⟨B.contracts, .of_contracts B.df B.contracts, B.build, B.layout, B.once, B.worker⟩
 
 /-- **What the executor's model gives** for the input `x`: each run of `execute_with` is one of `execute_once`'s
 (`OnceRuns`), and a run that it returns has the rows and the counters of a run of the machine, with fewer than `2^60`
