@@ -22,7 +22,7 @@ namespace ProverAsm.Contract.Whir
 open NativeRustcX64 Kraken.X64
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open LeanVM.Protocol.Verifier
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
 open ProverAsm.Model.Whir.Recursive (LevelState)
 
 /-- The bytes of the frame: six pushes and 7768 bytes. In the body RSP is this much below the entry's. -/
@@ -45,8 +45,21 @@ def RecJobs [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec
     (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
 
+/-- The heap blocks that the stack and the `ProverData` hold at `d`, each with its capacity in bytes, those of a positive capacity: `OpenArgs.taken`, for the arguments of this call. -/
+def RecArgs.taken (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
+  ([(a.stackBuf, 8 * wordOf d a.stackVec 8), (a.dataBufs.ev, 8 * wordOf d (off a.data 72) 8), (a.dataBufs.tb, tableBytes * wordOf d (off a.data 96) 8),
+    (a.dataBufs.nodes, 32 * wordOf d (off a.data 120) 8)] ++
+    (if wordOf d a.data 8 = 2 then [] else [(BitVec.ofNat 64 (wordOf d (off a.data 56) 8), 8 * wordOf d (off a.data 48) 8)])).filter fun b ↦ 0 < b.2
+
+/-- **A codeword that keeps its words before the deep layers (tag 1) keeps a whole number of sub-blocks**: the `Codeword` at `p`, of `2 ^ N` rows of `words` words. Without this a claim's slice may end inside a
+sub-block, and the code panics. -/
+def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
+  UsizeAt d p 1 → ∀ deep, UsizeAt d (off p 32) deep → words * 2 ^ (N - deep) ≤ 2 ^ 55 ∧ ∃ e, N - deep ≤ e ∧ wordOf d (off p 64) 8 = words * 2 ^ e
+
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
-bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. -/
+bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
+writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. `few`: the vectors of openings
+and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -54,6 +67,12 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   basis : ∃ (layout : Layout) (point : List E) (rest : List ClaimDesc), ProverAsm.Model.Whir.StackOpen.BasisOf a.stack.toArray a.μ layout point rest a.B ∧
     point.length = (layout.placement qkeccak).variableCount ∧ point.length ≤ a.μ
   queries : ∀ level ∈ a.levels, 0 < level.queries
+  taken : ∀ b ∈ a.taken m.dmem, b ∈ a.owned
+  arg : NoWrap (off (rspOf m) 8) 8 ∧ GotApart (off (rspOf m) 8) 8 ∧ ∀ q, InRange (off (rspOf m) 8) 8 q → ¬ σ.own q ∧
+    ¬ InRegions (sc.regions T ++ a.regions ++ a.owned ++ a.psBufs.blocks) q ∧ ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q) ∧
+    q ≠ tb + addrOf inTaskDtpoffLabel
+  sub : SubBlocks m.dmem a.data (a.μ - 6 + a.ρ) (ProverAsm.Model.Merkle.rowWordsOf a.nLanes)
+  few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60
 
 end ProverAsm.Contract.Whir
 
