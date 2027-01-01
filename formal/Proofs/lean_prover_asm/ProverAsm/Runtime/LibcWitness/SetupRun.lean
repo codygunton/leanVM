@@ -373,8 +373,8 @@ theorem setup_returns : PoolInitPre (wrt 64) 64 (BitVec.ofNat 64 tlsBase) σ0 2 
   rwa [host_counter]
 
 /-- One step of a program that does not fail has a next state. -/
-theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : step1 e st Q) : ∃ st', Q st' := by
-  unfold step1 at h
+theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : _root_.step1 e st Q) : ∃ st', Q st' := by
+  unfold _root_.step1 at h
   generalize Executable.step e st .done = E at h
   induction E with
   | done a => exact ⟨a, h⟩
@@ -384,8 +384,11 @@ theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Pr
   | require_exec_access _ _ ih => exact ih () h
   | _ => exact h.elim
 
-/-- A run that must reach `Q` reaches a state of it. -/
-theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
+/-- A run that must reach `Q` reaches a state of it, if it starts with the thread's base. -/
+theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
+  obtain h := eventually_of_step1At h hb
+  clear hb
+  suffices h : ∃ st', Q st' ∧ st'.data.fsBase = Host.tp from h.imp fun _ h ↦ h.1
   induction h with
   | done s hs => exact ⟨s, hs⟩
   | step s Q' hs _ ih =>
@@ -396,7 +399,7 @@ theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop}
 at `2`. -/
 theorem setup_end : ∃ (m' : MachineData) (σ' : RtState) (p wp : BitVec 64), WordAt m'.dmem (addrOf threadCounterLabel) 8 2 ∧
     p.toNat % 128 = 0 ∧ PoolPost (wrt 64) 64 0 σ0 2 mS m' σ' p wp ∧ ∀ q, WorkerMem σ' wp 2 σ'.tls m'.dmem q → ¬ σ'.own q := by
-  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached setup_returns.2.2
+  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached rfl setup_returns.2.2
   exact ⟨st.data, σ', p, wp, h1, h0, h2, h3⟩
 
 #guard_axioms setup_returns

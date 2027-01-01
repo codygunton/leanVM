@@ -33,10 +33,18 @@ theorem all_mono {p q : MachineState → Prop} (h : ∀ s, p s → q s) {e : Eff
   | require_exec_access _ _ ih => exact ih ()
   | _ => exact id
 
+/-- A step relation of `exe`: Kraken's `step1`, or the one of a thread (`step1At`). The facts on one instruction hold for both. -/
+class StepRel (exe : outParam Executable) (R : MachineState → (MachineState → Prop) → Prop) : Prop where
+  lift : ∀ {s P}, _root_.step1 exe s P → R s P
+  mono : ∀ {s P Q}, R s P → (∀ s, P s → Q s) → R s Q
+
+instance (exe : Executable) : StepRel exe (_root_.step1 exe) := ⟨id, fun h hi ↦ all_mono hi h⟩
+instance (tp : UInt64) (exe : Executable) : StepRel exe (step1At tp exe) := ⟨fun h _ ↦ h, fun h hi ht ↦ all_mono hi (h ht)⟩
+
 /-- A step's postcondition weakens. -/
-theorem step1_mono {s : MachineState} {p q : MachineState → Prop} (hs : step1 Host.exe s p)
-    (h : ∀ s, p s → q s) : step1 Host.exe s q :=
-  fun ht ↦ all_mono h (hs ht)
+theorem step1_mono {R : MachineState → (MachineState → Prop) → Prop} {exe : Executable} [StepRel exe R] {s : MachineState} {p q : MachineState → Prop} (hs : R s p)
+    (h : ∀ s, p s → q s) : R s q :=
+  StepRel.mono hs h
 
 /-- An instruction has a positive size. -/
 theorem instr_size_pos {k : Nat} {i : Instr} (hd : Host.prog[k]? = some (.instr i)) : 0 < Host.layout.size k := by
@@ -45,15 +53,15 @@ theorem instr_size_pos {k : Nat} {i : Instr} (hd : Host.prog[k]? = some (.instr 
 
 /-- **An instruction of the program, run from its address, is one machine step** to what its semantics
 leads to. -/
-theorem step1_of_interp {k : Nat} {i : Instr} {p : Program}
+theorem step1_of_interp {R : MachineState → (MachineState → Prop) → Prop} [StepRel Host.exe R] {k : Nat} {i : Instr} {p : Program}
     (hdp : (.instr i :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData}
     (h : (Directive.interp (.instr i) s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post) :
-    step1 Host.exe ⟨s, Host.addrOf k⟩ post := by
+    R ⟨s, Host.addrOf k⟩ post := by
   have hd := hdp.cons.1
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
-  intro _
+  refine StepRel.lift ?_
   unfold _root_.step1 Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl,
@@ -64,11 +72,11 @@ theorem step1_of_interp {k : Nat} {i : Instr} {p : Program}
   exact h
 
 /-- **An instruction the symbolic executor steps is one machine step** to a state its result describes. -/
-theorem stepOp_step1 {env : Env} {w : Width} {op : Operation w} {p : Program} {k : Nat}
+theorem stepOp_step1 {R : MachineState → (MachineState → Prop) → Prop} [StepRel Host.exe R] {env : Env} {w : Width} {op : Operation w} {p : Program} {k : Nat}
     (hdp : (.instr (.regular .W64 w op) :: p).IsInfixAt Host.prog k) {S S' : SState} {x : Exit}
     {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (h : stepOp op S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + 1)).toBitVec) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) :=
+    R ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) :=
   step1_of_interp hdp (stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ hwf hm h hret).all
 
 end
@@ -87,12 +95,12 @@ variable [Host]
 /-- **The instruction at a cut is one machine step**: at cut `A` of code placed at `k`, the instruction
 `A.i` that the symbolic executor steps from `A.S` to `S'`, falling through, takes the machine in one step to
 a state `S'` describes, at the next directive. -/
-theorem At2.step1_op {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
+theorem At2.step1_op {R : MachineState → (MachineState → Prop) → Prop} [StepRel Host.exe R] {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {w : Width} {op : Operation w}
     (hi : code[A.i]? = some (.instr (.regular .W64 w op))) {S' : SState} (hs : stepOp op A.S = some (S', .fall)) :
-    step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
+    R st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   have hdp : [Kraken.Directive.instr (.regular .W64 w op)].IsInfixAt Host.prog (k + A.i) :=
     List.isInfixAt_iff_getElem?.mpr fun j hj => by
       obtain rfl : j = 0 := by simpa using hj
@@ -113,11 +121,11 @@ falling through. -/
   | _ => none
 
 /-- **The instruction at a cut is one machine step** (`At2.step1_op`), the step computed (`stepAt`). -/
-theorem At2.step1_at {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
+theorem At2.step1_at {R : MachineState → (MachineState → Prop) → Prop} [StepRel Host.exe R] {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {S' : SState} (hs : stepAt code A.i A.S = some S') :
-    step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
+    R st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   unfold stepAt at hs
   split at hs
   · rename_i op hi

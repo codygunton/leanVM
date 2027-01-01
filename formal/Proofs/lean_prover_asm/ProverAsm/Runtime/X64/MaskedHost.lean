@@ -107,6 +107,7 @@ end
 @[instance_reducible] def _root_.Host.mask (H : Host) (M : Nat → Prop) [DecidablePred M] : Host where
   prog := maskProg M
   layout := maskLayout M
+  tp := H.tp
   addr_determines_offset j k h := by
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h

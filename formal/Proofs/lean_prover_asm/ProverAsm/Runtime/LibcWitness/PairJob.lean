@@ -18,14 +18,14 @@ namespace ProverAsm.Runtime.LibcWitness
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
 /-- The address of a task's word. -/
-theorem index_addr [Kraken.Labels] (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) :
+theorem index_addr [Kraken.Labels] (regs : Reg64s) {fs : UInt64} (p : Std.Rco Int64) :
     operandAddr .W64 ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0, none⟩ regs fs p = regs.get64 .rdi + regs.get64 .rsi * 8#64 := by
   simp [operandAddr, MachineData.linear, MachineData.linearAt, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take, Width.bytes]
   rw [BitVec.ofInt_add, BitVec.ofInt_toInt, BitVec.ofInt_mul, BitVec.ofInt_toInt]
   rfl
 
 /-- The address `d(b)`. -/
-theorem disp_addr [Kraken.Labels] {regs : Reg64s} {b : Reg64} {d : Int64} {a v : BitVec 64} (hb : regs.get64 b = v)
+theorem disp_addr [Kraken.Labels] {regs : Reg64s} {fs : UInt64} {b : Reg64} {d : Int64} {a v : BitVec 64} (hb : regs.get64 b = v)
     (h : v + d.toBitVec = a) (p : Std.Rco Int64) : operandAddr .W64 ⟨some (.reg b), none, .int64 d, none⟩ regs fs p = a := by
   rw [base_addr, hb, h]
 

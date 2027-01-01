@@ -283,8 +283,8 @@ theorem atomOp_ok [Kraken.Labels] {ins : Instr} {e : AddrExpr} {n : Nat} (h : at
     memOp ins = some e ∧ ∀ (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64), AtomicForm ins regs fs p (operandAddr .W64 e regs fs p) n := by
   unfold atomOp at h
   split at h
-  · cases h; exact ⟨rfl, fun _ _ ↦ ⟨rfl, rfl⟩⟩
-  · cases h; exact ⟨rfl, fun _ _ ↦ ⟨rfl, rfl⟩⟩
+  · cases h; exact ⟨rfl, fun _ _ _ ↦ ⟨rfl, rfl⟩⟩
+  · cases h; exact ⟨rfl, fun _ _ _ ↦ ⟨rfl, rfl⟩⟩
   · cases h
 
 omit [Host] in
@@ -424,7 +424,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
           obtain ⟨he', hform⟩ := atomOp_ok hao
           rw [he] at he'
           cases he'
-          have := hform d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
+          have := hform d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
           rw [haddr, hn] at this
           exact this
     by_cases hx : x = .once
