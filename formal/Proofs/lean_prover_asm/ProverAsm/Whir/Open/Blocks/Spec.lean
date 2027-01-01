@@ -133,9 +133,10 @@ structure AtMal (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
 
 /-- **From 2316**: a null answer ends the process; else `__tls_get_addr` is called. -/
 theorem from_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hsub : ∀ b ∈ own1, b ∈ own) (h : AtMal rt S σ T pool wp tb cell sc a m0 own1 m1 σ' own p st.data)
-    (hpc : st.pc = Host.addrOf (k + 2316)) : Eventually (step1 Host.exe) (fun e ↦ (p = 0 ∧ FailStop e) ∨
+    (hpc : st.pc = Host.addrOf (k + 2316)) (hit : st.data.dmem.get? (itAt tb) = some 0) : Eventually (step1 Host.exe) (fun e ↦ (p = 0 ∧ FailStop e) ∨
       (p ≠ 0 ∧ e.pc = Kraken.label! "__tls_get_addr@PLT" ∧ retOf e.data = Host.addrOf (k + 2340) ∧ reg e.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg e.data .rbp = BitVec.ofNat 64 (nb a) ∧
-        reg e.data .r14 = BitVec.ofNat 64 a.stack.length ∧ St rt S σ T pool wp tb cell sc a m0 own1 m1 (openFrame + 8) σ' sc.lines own (wordsC a m0 p) e.data)) st := by
+        reg e.data .r14 = BitVec.ofNat 64 a.stack.length ∧ St rt S σ T pool wp tb cell sc a m0 own1 m1 (openFrame + 8) σ' sc.lines own (wordsC a m0 p) e.data ∧
+        e.data.dmem.get? (itAt tb) = some 0)) st := by
   have hrs : atB.regions (ghosts m0 openFrame [p, BitVec.ofNat 64 (nb a), reg st.data .rbx, BitVec.ofNat 64 a.stack.length]) = frameReg m0 openFrame 16 :: [] := rfl
   have hz : ∀ {b : Bool}, (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0))).eval (atB.envAt k (ghosts m0 openFrame [p, BitVec.ofNat 64 (nb a), reg st.data .rbx, BitVec.ofNat 64 a.stack.length]) st.data) = b →
       b = !decide (p = 0) := fun h ↦ by
@@ -153,7 +154,7 @@ theorem from_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hsub : �
     · rfl
     · exact h.r14
   · have h0 : p ≠ 0 := by have := hz hl.2.1.1; simpa using this
-    obtain ⟨hb, hs, -⟩ := hk (o := 0) (f' := openFrame + 8) [(0, 0, 8), (0, 40, 48), (0, 272, 280), (0, 392, 408), (0, 440, 448)] (by decide +kernel) (by omega) (by decide +kernel) fun p hp ↦ by
+    obtain ⟨hb, hs, hq⟩ := hk (o := 0) (f' := openFrame + 8) [(0, 0, 8), (0, 40, 48), (0, 272, 280), (0, 392, 408), (0, 440, 448)] (by decide +kernel) (by omega) (by decide +kernel) fun p hp ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> exact .inl ⟨rfl, by decide⟩
     have word : ∀ (o : Nat) (v : Sym) {x : BitVec 64}, hasWord atB wB.S0 0 (o + 8) v = true → v.eval (atB.envAt k (ghosts m0 openFrame [p, BitVec.ofNat 64 (nb a), reg st.data .rbx, BitVec.ofNat 64 a.stack.length]) st.data) = x →
@@ -162,7 +163,9 @@ theorem from_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hsub : �
       rwa [hx] at this
     have rg : ∀ (r : Reg64) (v : Sym) {x : BitVec 64}, wB.S0.reg r = some v → v.eval (atB.envAt k (ghosts m0 openFrame [p, BitVec.ofNat 64 (nb a), reg st.data .rbx, BitVec.ofNat 64 a.stack.length]) st.data) = x → reg e.data r = x :=
       fun _ _ _ h hx ↦ (tmpl_reg (st := st) hl h).trans hx
-    refine .done _ (.inr ⟨h0, hl.2.2.1, hl.2.2.2, rg .rdi (.label inTaskTlsIndexLabel) (by decide +kernel) rfl, rg .rbp (.var 19) (by decide +kernel) rfl, rg .r14 (.var 21) (by decide +kernel) rfl, ?_⟩)
+    refine .done _ (.inr ⟨h0, hl.2.2.1, hl.2.2.2, rg .rdi (.label inTaskTlsIndexLabel) (by decide +kernel) rfl, rg .rbp (.var 19) (by decide +kernel) rfl, rg .r14 (.var 21) (by decide +kernel) rfl, ?_, (hq _ E.home.taskOff.1 fun p hp h0 ↦ by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> exact absurd rfl h0).trans hit⟩)
     refine (h.st.step hb (hs.weaken (L' := frOf [(0, 0, 8), (0, 40, 48), (0, 272, 280), (0, 392, 408), (0, 440, 448)]) (fun b hb ↦ List.mem_filter.mpr ⟨hsub b hb, decide_eq_true List.not_mem_nil⟩) (by decide +kernel))
       (by decide +kernel) rfl).more fun w hw ↦ ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
@@ -189,7 +192,8 @@ theorem to_tls (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : MallocS
     (h : AtRings rt S σ T pool wp tb cell sc a m0 σ' own1 st.data e pt pw ct cw) (hpc : st.pc = Host.addrOf (k + 2271)) (hr0 : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun e ↦ StageStop (openStage k calls) s0 e ∨ ∃ p σ2, (p, nb a) ∉ own1 ∧ p ≠ 0 ∧
       e.pc = Kraken.label! "__tls_get_addr@PLT" ∧ retOf e.data = Host.addrOf (k + 2340) ∧ reg e.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg e.data .rbp = BitVec.ofNat 64 (nb a) ∧
-        reg e.data .r14 = BitVec.ofNat 64 a.stack.length ∧ St rt S σ T pool wp tb cell sc a m0 own1 st.data (openFrame + 8) σ2 sc.lines ((p, nb a) :: own1) (wordsC a m0 p) e.data) st := by
+        reg e.data .r14 = BitVec.ofNat 64 a.stack.length ∧ St rt S σ T pool wp tb cell sc a m0 own1 st.data (openFrame + 8) σ2 sc.lines ((p, nb a) :: own1) (wordsC a m0 p) e.data ∧
+        e.data.dmem.get? (itAt tb) = some 0) st := by
   have H := E.home
   have hF : openFrame = 18056 := rfl
   have hS := E.stack
@@ -310,13 +314,13 @@ theorem to_tls (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : MallocS
     have hsame2 : Same m0 a.ps [] own1 e.data.dmem r.data.dmem := ⟨hstay.2.1, hstay.2.2.1, hstay.2.2.2⟩
     rcases hx with ⟨h0, hk2⟩ | ⟨h0, -, hnew, hk2⟩
     · have hM : AtMal rt S σ T pool wp tb cell sc a m0 own1 st.data σ2 own1 0 r.data := ⟨S1.step (kept_clr H (by omega) hk2) hsame2 (by decide +kernel) rfl, h0, (hstay.1 .rbp rfl).trans rbp, (hstay.1 .r14 rfl).trans r14⟩
-      refine (eventually_reaches (from_malloc E (fun _ h ↦ h) hM (hpc2.trans hl.2.2.2))).mono fun z ⟨hz, hrz⟩ ↦ ?_
+      refine (eventually_reaches (from_malloc E (fun _ h ↦ h) hM (hpc2.trans hl.2.2.2) (task_zero hk2.inTask))).mono fun z ⟨hz, hrz⟩ ↦ ?_
       rcases hz with ⟨-, hz⟩ | ⟨hz, -⟩
       · exact .inl (malloc_refused (by decide +kernel) hre hl.2.2.1 hl.2.2.2 her hpc2 hsp2 h0 hrz hz)
       · exact absurd rfl hz
     · have hM : AtMal rt S σ T pool wp tb cell sc a m0 own1 st.data σ2 ((reg r.data .rax, nb a) :: own1) (reg r.data .rax) r.data :=
         ⟨S1.step (kept_clr H (by omega) hk2) hsame2 (by decide +kernel) rfl, rfl, (hstay.1 .rbp rfl).trans rbp, (hstay.1 .r14 rfl).trans r14⟩
-      refine (from_malloc E (fun _ h ↦ List.mem_cons_of_mem _ h) hM (hpc2.trans hl.2.2.2)).mono fun z hz ↦ ?_
+      refine (from_malloc E (fun _ h ↦ List.mem_cons_of_mem _ h) hM (hpc2.trans hl.2.2.2) (task_zero hk2.inTask)).mono fun z hz ↦ ?_
       rcases hz with ⟨hz, -⟩ | ⟨-, hz⟩
       · exact absurd hz h0
       · exact .inr ⟨_, σ2, hnew, h0, hz⟩
@@ -458,7 +462,7 @@ theorem pool_tags {ke : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (
   have hJ : BodyJob site rt T cell m0 openFrame Sd ((p, nb a) :: own1) _ _ _ _ _ _ _ st.data := body_job (ke := ke) H h.body.kept hke (by omega) E.img.inTaskGot hbud L (chain_of h.words hks) (by rw [rbp, nat64 (by omega)])
     (hmem _ ho) (by show 8 * a.stack.toArray.size ≤ 8 * cap; rw [List.size_toArray]; omega) List.mem_cons_self fun e ↦ hnew (e ▸ ho)
   refine (disp_step H h.body.kept E.args site_ok E.placed (siteRo E.pre E.img hgp) L (by decide) (by decide) (by omega) hT (by decide) (by decide) (fun _ hx ↦ (nomatch hx)) (by omega) hd hJ hpc).mono
-    fun e ⟨hpc', -, D⟩ ↦ ?_
+    fun e ⟨hpc', _, D⟩ ↦ ?_
   obtain ⟨σ2, l2, hkept⟩ := D.kept
   have hout : ∀ {b q}, b ∈ own1 → InRange b.1 b.2 q → ¬ (blocksAt m0 a.stackBuf p).Out a.stack.toArray q := fun {b q} hb hq hx ↦
     hnew (own_eq h.body.kept (hmem b hb) List.mem_cons_self hq hx ▸ hb)
@@ -479,6 +483,7 @@ theorem pool_tags {ke : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (
 
 /-! ## The loop -/
 
+omit [Host] in
 /-- The stack's words are still there. -/
 theorem ks_now {own' : List (BitVec 64 × Nat)} {d d' : DataMem} {L : List (Nat × Nat)} (hs : Same m0 a.ps L own' d d') {cap : Nat} (ho : (a.stackBuf, 8 * cap) ∈ own') (hcap : a.stack.length ≤ cap)
     (hks : KsAt d a.stackBuf a.stack) : KsAt d' a.stackBuf a.stack :=
@@ -513,7 +518,7 @@ theorem tag_off (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Body rt S
   h.kept.own_stk E.home hp (inRange_lt' hi)
 
 /-- **A tag is written**, in region 1 of a leaf, at `p + i`. -/
-theorem tag_lim {A : Cut2} {g : Nat → BitVec 64} {i : Nat} (hr : (A.regions g)[1]? = some (p + BitVec.ofNat 64 i, 1)) (hi : i < nb a) (hlt : nb a < 2 ^ 64) : LimOk A g tb [(p, nb a)] [(1, 0, 1)] := fun x hx ↦ by
+theorem tag_lim {A : Cut2} {g : Nat → BitVec 64} {i : Nat} (hr : (A.regions g)[1]? = some (p + BitVec.ofNat 64 i, 1)) (hi : i < nb a) : LimOk A g tb [(p, nb a)] [(1, 0, 1)] := fun x hx ↦ by
   rw [List.mem_singleton.mp hx]
   refine .inr ⟨Nat.one_ne_zero, fun b n hb ↦ ?_⟩
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hr.symm.trans hb))
@@ -539,14 +544,14 @@ theorem to_loop (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hnew : (p, nb
       St rt S σ T pool wp tb cell sc a m0 own1 m1 openFrame σ' lines ((p, nb a) :: own1) (wordsD a m0 tb p) e.data ∧ Tags a p 1 e.data.dmem := fun {lf e} hlf hl hk ↦ by
     have hck : ∀ {P : SState → Prop}, P wS.S1 → P wS.S2 → P lf.S := fun h0 h1 ↦ hlf.elim (fun h ↦ h ▸ h0) fun h ↦ h ▸ h1
     obtain ⟨hb, hs, -⟩ := hk (o := 8) (f' := openFrame) [(1, 0, 1)] (hck (P := fun s ↦ s.reg .rsp = _) (by decide +kernel) (by decide +kernel)) (by omega)
-      (hck (P := fun s ↦ writesWithin s _ = true) (by decide +kernel) (by decide +kernel)) (tag_lim hr1 (by omega) (by omega))
+      (hck (P := fun s ↦ writesWithin s _ = true) (by decide +kernel) (by decide +kernel)) (tag_lim hr1 (by omega))
     refine ⟨h.step hb (hs.weaken (L' := []) (fun b hb ↦ List.mem_filter.mpr ⟨List.mem_cons_of_mem _ hb, decide_eq_true fun hx ↦ hnew (List.mem_singleton.mp hx ▸ hb)⟩) (by decide +kernel)) (by decide +kernel) rfl, fun i hi ↦ ?_⟩
     obtain rfl : i = 0 := by omega
     have := hl.1.mem 1 p 1 rfl 0 (by decide)
     rw [this, ProverX64V3Clmul.Whir.EqualBlocks.bit_zero]
     unfold memByte
     rw [hck (P := fun s ↦ findWrite 1 0 s.mem = some (.lit 0, 0)) (by decide +kernel) (by decide +kernel)]
-    rfl
+    exact congrArg some (show Sym.byteOf (BitVec.ofNat 64 0) 0 = 0 by decide)
   have w := fun (o v : Nat) (hm : (o, v) ∈ wordsD a m0 tb p) ↦ (h.words (o, v) hm : OfrWord m0 o v st.data)
   have hand : BinOp.and.apply .W64 (BitVec.ofNat 64 (nb a)) (BitVec.ofNat 64 (nb a)) = BitVec.ofNat 64 (nb a) := by
     show ext .W64 (low .W64 _ &&& low .W64 _) = _
@@ -564,8 +569,8 @@ theorem to_loop (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hnew : (p, nb
     rcases hw with rfl | rfl | rfl | rfl
     · exact word_in (n := 16) (w 264 _ (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ofr_ptr 384))
     · exact word_in (n := 16) (w 384 _ (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ofr_ptr 432))
-    · exact word_in (n := 16) (w 432 _ (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ptr0 p))
-    · exact word_in (n := 16) (w 24 _ (by simp [wordsD])) (nat64 (by omega))
+    · exact word_in (n := 16) (w 432 p.toNat (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ptr0 p))
+    · exact word_in (n := 16) (w 24 (nb a) (by simp [wordsD])) (nat64 (by omega))
   · exfalso
     have hz : CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (BitVec.ofNat 64 (nb a)) (BitVec.ofNat 64 (nb a))) (BitVec.ofNat 64 0) = true := hl.2.1.1
     rw [hand, eq_lit (by omega) (by decide), decide_eq_true_iff] at hz
@@ -611,9 +616,9 @@ theorem loop_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hcmp : Bcmp
       exact hgot.2
     · exact word_in (n := 16) (w 384 _ (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ofr_ptr 432))
     · exact word_in (n := 16) (w 392 _ (by simp [wordsD, wordsC])) (congrArg BitVec.toNat (ofr_ptr 368))
-    · exact word_in (n := 16) (w 368 _ (by simp [wordsD, wordsC, wordsB])) rfl
-    · exact word_in (n := 16) (w 376 _ (by simp [wordsD, wordsC, wordsB])) (nat64 (by omega))
-    · exact word_in (n := 16) (w 432 _ (by simp [wordsD, wordsC])) rfl
+    · exact word_in (n := 16) (w 368 a.stackBuf.toNat (by simp [wordsD, wordsC, wordsB])) rfl
+    · exact word_in (n := 16) (w 376 (nb a) (by simp [wordsD, wordsC, wordsB])) (nat64 (by omega))
+    · exact word_in (n := 16) (w 432 p.toNat (by simp [wordsD, wordsC])) rfl
   · rw [List.mem_singleton.mp hx]
     rfl
   · exfalso
@@ -651,7 +656,7 @@ theorem loop_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hcmp : Bcmp
           Body rt S σ T pool wp tb cell sc a m0 f' σ' lines ((p, nb a) :: own1) z.data ∧ Same m0 a.ps (frOf lim) (((p, nb a) :: own1).filter (· ∉ [(p, nb a)])) r.data.dmem z.data.dmem ∧
             ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (atM.regions g2)[p.1]? = some (b, n) → ¬ InRange b n q) → z.data.dmem.get? q = r.data.dmem.get? q) →
         AtLoop rt S σ T pool wp tb cell sc a m0 own1 m1 σ' lines ((p, nb a) :: own1) p (i + 1) z.data := fun {lf z} hlf hl hk ↦ by
-      obtain ⟨hb, hs, hq⟩ := hk (o := 8) (f' := openFrame) [(1, 0, 1)] (by rw [hlf]; decide +kernel) (by omega) (by rw [hlf]; decide +kernel) (tag_lim rfl hi (by omega))
+      obtain ⟨hb, hs, hq⟩ := hk (o := 8) (f' := openFrame) [(1, 0, 1)] (by rw [hlf]; decide +kernel) (by omega) (by rw [hlf]; decide +kernel) (tag_lim rfl hi)
       refine ⟨S2.step hb (hs.weaken (L' := []) (fun b hb ↦ List.mem_filter.mpr ⟨List.mem_cons_of_mem _ hb, decide_eq_true fun hx ↦ hnew (List.mem_singleton.mp hx ▸ hb)⟩) (by decide +kernel)) (by decide +kernel) rfl,
         fun j hj ↦ ?_, (tmpl_reg (st := r) hl (r := .r12) (v := .ptr 0 392) (by rw [hlf]; decide +kernel)).trans (ofr_ptr 384), tmpl_reg (st := r) hl (r := .r14) (v := .var 21) (by rw [hlf]; decide +kernel),
         (tmpl_reg (st := r) hl (r := .rbp) (v := .bin .add .W64 (.lit 8192) (.var 22)) (by rw [hlf]; decide +kernel)).trans ((add_lit _ _).trans (by rw [show 8192 + 8192 * (i - 1) = 8192 * (i + 1 - 1) by omega]))⟩
@@ -726,7 +731,7 @@ omit [Host] in
 theorem vec_nil {α : Type} {elem : BitVec 64 → α → Prop} {d : DataMem} {o size : Nat} (h0 : WordAt d (ofr m0 o) 8 0) (h1 : WordAt d (ofr m0 (o + 8)) 8 8) (h2 : WordAt d (ofr m0 (o + 16)) 8 0) :
     VecOfAt d (ofr m0 o) 8 size 8 elem [] ∧ vecBlock d (ofr m0 o) size = [] := by
   have us : ∀ {b : BitVec 64} {v : Nat}, WordAt d b 8 v → v < 2 ^ 64 → UsizeAt d b v := ProverAsm.Bus.X64.usizeAt_of_wordAt
-  refine ⟨⟨⟨0, us h0 (by decide), Nat.le_refl _, by decide⟩, by rw [off_ofr]; exact us h1 (by decide), by rw [off_ofr]; exact us h2 (by decide), by decide, by decide, ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ?_⟩
+  refine ⟨⟨⟨0, us h0 (by decide), Nat.le_refl _, by decide⟩, by rw [off_ofr]; exact us h1 (by decide), by rw [off_ofr]; exact us h2 (Nat.two_pow_pos 64), by decide, by decide, ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ?_⟩
   · show (8 : BitVec 64).toNat + size * 0 ≤ 2 ^ 64
     rw [Nat.mul_zero]
     decide
@@ -755,13 +760,13 @@ theorem to_empty (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {e pt pw : Bi
     exact h2.body.kept.rsp.trans (body_rsp openFrame)
   · simp only [atE, tmpl, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact word_in (n := 16) (w 56 _ (by simp [wordsD])) (congrArg BitVec.toNat (ptr0 (itAt tb)))
+    · exact word_in (n := 16) (w 56 (itAt tb).toNat (by simp [wordsD])) (congrArg BitVec.toNat (ptr0 (itAt tb)))
     · exact word_in (n := 16) w16 rfl
     · exact word_in (n := 16) w72 (nat64 (by omega))
     · exact word_in (n := 16) (w 120 _ (by simp [wordsD, wordsC, wordsB])) (nat64 (by omega))
     · exact word_in (n := 16) (x := BitVec.ofNat 64 10) (w 96 _ (by simp [wordsD, wordsC, wordsB])) rfl
-    · exact word_in (n := 16) (w 24 _ (by simp [wordsD])) (nat64 (by omega))
-    · exact word_in (n := 16) (w 32 _ (by simp [wordsD, wordsC])) rfl
+    · exact word_in (n := 16) (w 24 (nb a) (by simp [wordsD])) (nat64 (by omega))
+    · exact word_in (n := 16) (w 32 p.toNat (by simp [wordsD, wordsC])) rfl
     · exact word_in (n := 16) (x := BitVec.ofNat 64 0) (w 10280 _ (by simp [wordsD, wordsC, wordsB])) rfl
     · exact word_in (n := 16) (x := BitVec.ofNat 64 8) (w 10288 _ (by simp [wordsD, wordsC, wordsB])) rfl
     · exact word_in (n := 16) (x := BitVec.ofNat 64 0) (w 10296 _ (by simp [wordsD, wordsC, wordsB])) rfl
@@ -783,7 +788,7 @@ theorem to_empty (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {e pt pw : Bi
       rw [this]
       unfold memByte
       rw [show findWrite 1 0 wE.S0.mem = some (.lit 0, 0) by decide +kernel]
-      rfl
+      exact congrArg some (show Sym.byteOf (BitVec.ofNat 64 0) 0 = 0 by decide)
     have hkept := kept_of_clr H (by omega) hb h0
     have word : ∀ (o : Nat) (v : Sym) {x : BitVec 64} {n : Nat}, hasWord atE wE.S0 0 (o + 8) v = true → v.eval (atE.envAt k g st.data) = x → x.toNat = n → OfrWord m0 o n z.data := fun o v x n h hx hn ↦ by
       have := tmpl_word (st := st) hrs hl h
@@ -842,12 +847,12 @@ theorem to_empty (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {e pt pw : Bi
           · exact S3.words (120, a.μ - 6) (by simp [wordsD, wordsC, wordsB])
         · exact S3.same.words (ws := midWords a pw) rfl (fun x hx ↦ h.mid.more x (List.mem_cons_of_mem _ hx)) x hx
     refine .done _ ⟨hl.2.2, σ2, lns, hmid, ⟨⟨_, (v1 _).1⟩, ⟨_, by rw [off_ofr]; exact (v2 _).1⟩, ⟨_, by rw [off_ofr]; exact (v3 _).1⟩, ⟨_, by rw [off_ofr]; exact (v4 _).1⟩, ⟨p, by rw [off_ofr]; exact hv5⟩,
-      by rw [off_ofr]; exact us c4 (by omega), by rw [off_ofr]; exact us c5 (by decide)⟩, ⟨_, (v6 _).1⟩, rg .r15 (.var 19) (by decide +kernel) rfl, ?_, ?_, ?_, ?_⟩
-    · rw [rg .rbx (.var 21) (by decide +kernel) rfl, nat64 (by omega)]
+      by rw [off_ofr]; exact us c4 (show a.μ - 6 < 2 ^ 64 by omega), by rw [off_ofr]; exact us c5 (show 10 < 2 ^ 64 by decide)⟩, ⟨_, (v6 _).1⟩, rg .r15 (.var 19) (by decide +kernel) rfl, ?_, ?_, ?_, ?_, eight 5256 (by decide +kernel)⟩
+    · rw [rg .rbx (.var 21) (x := BitVec.ofNat 64 (a.μ - 6)) (by decide +kernel) rfl, nat64 (by omega)]
       rfl
     · rw [rg .rcx (.lit 9223372036854775808) (by decide +kernel) rfl]
       rfl
-    · rw [rg .rdx (.var 20) (by decide +kernel) rfl, nat64 (by omega)]
+    · rw [rg .rdx (.var 20) (x := BitVec.ofNat 64 a.μ) (by decide +kernel) rfl, nat64 (by omega)]
     · rw [rg .rsi (.var 22) (by decide +kernel) rfl]
       rfl
 
@@ -867,12 +872,17 @@ public theorem blocks_open {ke : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc 
   have hks1 : KsAt st.data.dmem a.stackBuf a.stack := Eqs.ks (fun i hi ↦ h.mid.same _ ho _ (inRange_lt' (show i < 8 * cap by omega))) hks
   have ho1 := h.mid.owned _ ho
   refine (to_tls (calls := calls) E hmal hSr h hpc hr0).bind fun x hx ↦ ?_
-  rcases hx with hx | ⟨p, σ1, hnew, hp, x1, x2, x3, x4, x5, x6⟩
+  rcases hx with hx | ⟨p, σ1, hnew, hp, x1, x2, x3, x4, x5, x6, hit⟩
   · exact .done _ (.inl hx)
   have hmem : ∀ b ∈ own1, b ∈ (p, nb a) :: own1 := fun _ h ↦ List.mem_cons_of_mem _ h
-  have hit : x.data.dmem.get? (itAt tb) = some 0 := sorry
+  have hR := ro_of E.pre E.img
+  have hti : (addrOf inTaskTlsIndexLabel, 16) ∈ openReadOnly :=
+    List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))))
+  have htx : TlsIndexAt m0.dmem (addrOf inTaskTlsIndexLabel) := by
+    obtain ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, t1, t2, -⟩, -⟩ := E.pre
+    exact ⟨t1, (hR.off _ hti).1.1, t2⟩
   have hk1 := kept_of_clr H (by omega) x6.body hit
-  refine tls_step (ts := openReadOnly) H E.args htls hplt hSr (by decide) (by decide) hk1 x1 (ro_of E.pre E.img) (t := addrOf inTaskTlsIndexLabel) sorry sorry x3 fun y σ2 y1 y2 y3 y4 y5 y6 y7 ↦ ?_
+  refine tls_step (ts := openReadOnly) H E.args htls hplt hSr (by decide) (by decide) hk1 x1 hR (t := addrOf inTaskTlsIndexLabel) hti htx x3 fun y σ2 y1 y2 y3 y4 y5 y6 y7 ↦ ?_
   have S2 := x6.step (kept_clr H (by omega) y3) ⟨y5, y6.sub hmem, y7⟩ (by decide +kernel) rfl
   refine (from_tls E S2 hmem (task_zero y3.inTask) (y1.trans x2) y2 ((y4 .rbp rfl).trans x4) ((y4 .r14 rfl).trans x5)).bind fun z ⟨z1, z2, z3⟩ ↦ ?_
   have fin : Eventually (step1 Host.exe) (fun e ↦ e.pc = Host.addrOf (k + 2499) ∧ AtFin rt S σ T pool wp tb cell sc a m0 own1 st.data ((p, nb a) :: own1) p e.data) z := by

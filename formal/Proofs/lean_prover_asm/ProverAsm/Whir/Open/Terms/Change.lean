@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # A step that changes one part of the terms
 
 - `Built.edit`: the step in general: the blocks `old` of the part go and `new` come, and the others, `R`, stay.
-- `Built.set_ranges`, `Built.set_patterns`, `Built.set_rings`, `Built.set_lanes`: the step for one `Vec`.
+- `Built.set_gamma`, `Built.set_ranges`, `Built.set_patterns`, `Built.set_rings`, `Built.set_lanes`: the step for one `Vec`.
 - `vec_grown`: a `Vec` after `grow_one`: the same elements in another buffer.
 -/
 
@@ -30,7 +30,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData}
   {lines lines' : Nat → BitVec 64 × Nat} {own own' x x' old new R : List (BitVec 64 × Nat)} {e pt pw : BitVec 64 × Nat} {ct cw : Nat} {Te Te' : Model.Whir.StackOpen.Terms} {F F' : List E}
   {more more' : List (Nat × Nat)} {L : List (Nat × Nat)}
 
@@ -85,7 +85,7 @@ theorem Built.edit (h : Built' σ' own x Te F more m) (hk : CallKept rt S σ T p
 section
 variable {lo hi : Nat}
 
-theorem terms_hole {ps : BitVec 64} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (hs : Same m0 ps L bs d d') (hL : keepsBut L lo hi = true) (hh : hi ≤ 136) : Hole d d' (ofr m0 5248) 136 lo hi := fun i hi' hn ↦ by
+theorem terms_hole {ps : BitVec 64} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (hs : Same m0 ps L bs d d') (hL : keepsBut L lo hi = true) (hl : lo ≤ 136) (hh : hi ≤ 136) : Hole d d' (ofr m0 5248) 136 lo hi := fun i hi' hn ↦ by
   simp only [keepsBut, Bool.and_eq_true] at hL
   by_cases h : i < lo
   · exact (Eqs.ofFrame (o := 5248) (n := lo) hs.frame hL.1.1.2 (by have : openFrame = 18056 := rfl; omega)) i h
@@ -110,13 +110,32 @@ theorem lanes_same (hs : Same m0 a.ps L (own.filter (· ∉ x ++ old)) m.dmem m'
 
 end
 
+/-- **Another `gamma`.** -/
+theorem Built.set_gamma (h : Built' σ' own x Te F more m) (hk : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ'' lines own' m')
+    (hs : Same m0 a.ps L (own.filter (· ∉ x ++ vecBlock m.dmem (ofr m0 5248) 24)) m.dmem m'.dmem) (hL : keepsBut L 0 24 = true)
+    (hw : Swaps own own' x x' (vecBlock m.dmem (ofr m0 5248) 24) (vecBlock m'.dmem (ofr m0 5248) 24)) {g : Array E}
+    (hr : VecEOf m'.dmem (ofr m0 5248) g.toList) (hm : ∀ w ∈ more', OfrWord m0 w.1 w.2 m') :
+    Built' σ'' own' x' { Te with gamma := g } F more' m' := by
+  have ht := terms_hole hs hL (by decide) (by decide)
+  have hv := lanes_same hs hL
+  have hp : (Blocks m Te).Perm (vecBlock m.dmem (ofr m0 5248) 24 ++ (gammaRest m.dmem (ofr m0 5248) Te.patterns.length Te.rings.length ++ vecBlock m.dmem (ofr m0 11864) 24)) := by
+    rw [← List.append_assoc]
+    exact (gamma_perm _ _ _ _).append_right _
+  have hR := ownSame_append.mp (rest_same h hp hs)
+  obtain ⟨t1, t2⟩ := h.terms.set_gamma ht hR.1 hr
+  refine h.edit hk hp ?_ t1 (h.lanes.keep hv hR.2) hs (by simp only [keepsBut, Bool.and_eq_true] at hL; exact hL.1.1.1) hw hm
+  rw [← List.append_assoc]
+  show (termsBlocks m'.dmem (ofr m0 5248) Te.patterns.length Te.rings.length ++ vecBlock m'.dmem (ofr m0 11864) 24).Perm _
+  rw [← t2, ← vecBlock_same hv]
+  exact (gamma_perm _ _ _ _).append_right _
+
 /-- **Other ranges.** -/
 theorem Built.set_ranges (h : Built' σ' own x Te F more m) (hk : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ'' lines own' m')
     (hs : Same m0 a.ps L (own.filter (· ∉ x ++ vecBlock m.dmem (ofr m0 5272) 16)) m.dmem m'.dmem) (hL : keepsBut L 24 48 = true)
     (hw : Swaps own own' x x' (vecBlock m.dmem (ofr m0 5272) 16) (vecBlock m'.dmem (ofr m0 5272) 16)) {rs : List (Nat × Nat)}
     (hr : ∃ ptr, VecOfAt m'.dmem (ofr m0 5272) ptr 16 8 (fun p r ↦ UsizeAt m'.dmem p r.1 ∧ UsizeAt m'.dmem (off p 8) r.2) rs) (hm : ∀ w ∈ more', OfrWord m0 w.1 w.2 m') :
     Built' σ'' own' x' { Te with ranges := rs } F more' m' := by
-  have ht := terms_hole hs hL (by decide)
+  have ht := terms_hole hs hL (by decide) (by decide)
   have hv := lanes_same hs hL
   have e : ofr m0 5272 = off (ofr m0 5248) 24 := (ofr_off m0 5248 24).symm
   rw [e] at hs hw hr
@@ -136,7 +155,7 @@ theorem Built.set_patterns {Q : List (BitVec 64 × Nat)} {ps : List Pattern} (h 
     (hs : Same m0 a.ps L (own.filter (· ∉ x ++ old)) m.dmem m'.dmem) (hL : keepsBut L 48 72 = true) (hw : Swaps own own' x x' old new)
     (ho : (patternsBlocks m.dmem (ofr m0 5296) Te.patterns.length).Perm (old ++ Q)) (hn : (patternsBlocks m'.dmem (ofr m0 5296) ps.length).Perm (new ++ Q))
     (hr : ∃ ptr, VecOfAt m'.dmem (ofr m0 5296) ptr 120 8 (PatternAt m'.dmem) ps) (hm : ∀ w ∈ more', OfrWord m0 w.1 w.2 m') : Built' σ'' own' x' { Te with patterns := ps } F more' m' := by
-  have ht := terms_hole hs hL (by decide)
+  have ht := terms_hole hs hL (by decide) (by decide)
   have hv := lanes_same hs hL
   have e : ofr m0 5296 = off (ofr m0 5248) 48 := (ofr_off m0 5248 48).symm
   rw [e] at ho hn hr
@@ -158,7 +177,7 @@ theorem Built.set_rings {Q : List (BitVec 64 × Nat)} {rs : List Ring} (h : Buil
     (hs : Same m0 a.ps L (own.filter (· ∉ x ++ old)) m.dmem m'.dmem) (hL : keepsBut L 72 96 = true) (hw : Swaps own own' x x' old new)
     (ho : (ringsBlocks m.dmem (ofr m0 5320) Te.rings.length).Perm (old ++ Q)) (hn : (ringsBlocks m'.dmem (ofr m0 5320) rs.length).Perm (new ++ Q))
     (hr : ∃ ptr, VecOfAt m'.dmem (ofr m0 5320) ptr 120 8 (RingAt m'.dmem) rs) (hm : ∀ w ∈ more', OfrWord m0 w.1 w.2 m') : Built' σ'' own' x' { Te with rings := rs } F more' m' := by
-  have ht := terms_hole hs hL (by decide)
+  have ht := terms_hole hs hL (by decide) (by decide)
   have hv := lanes_same hs hL
   have e : ofr m0 5320 = off (ofr m0 5248) 72 := (ofr_off m0 5248 72).symm
   rw [e] at ho hn hr
@@ -192,7 +211,7 @@ theorem Built.set_lanes (h : Built' σ' own x Te F more m) (hk : CallKept rt S �
 /-- **The elements in another buffer.** -/
 theorem vec_grown {α : Type} {d d' : DataMem} {v p p' : BitVec 64} {size cap : Nat} {elem elem' : BitVec 64 → α → Prop} {xs : List α} (h : VecOfAt d v p size 8 elem xs) (hc : UsizeAt d' v cap)
     (hl : xs.length ≤ cap) (hc' : cap < 2 ^ 63) (hp : UsizeAt d' (off v 8) p'.toNat) (h16 : Eqs d d' (off v 16) 8) (h0 : p' ≠ 0) (ha : p'.toNat % 8 = 0) (hw : NoWrap p' (size * cap))
-    (hb : BytesAt d' p' (bytesOf d p (size * xs.length))) (hx : ∀ i (hi : i < xs.length), Moves d d' (off p (size * i)) (off p' (size * i)) size → elem (off p (size * i)) xs[i] → elem' (off p' (size * i)) xs[i])
+    (hb : BytesAt d' p' (NativeRustcX64.bytesOf d p (size * xs.length))) (hx : ∀ i (hi : i < xs.length), Moves d d' (off p (size * i)) (off p' (size * i)) size → elem (off p (size * i)) xs[i] → elem' (off p' (size * i)) xs[i])
     (hm : Mapped d p (size * xs.length)) : VecOfAt d' v p' size 8 elem' xs := by
   have hle := Nat.mul_le_mul_left size hl
   refine ⟨⟨cap, hc, hl, hc'⟩, hp, h16.usize h.2.2.1, h0, ha, by unfold NoWrap at *; omega, fun i hi ↦ hx i hi (fun j hj ↦ ?_) (h.2.2.2.2.2.2 i hi)⟩
@@ -200,8 +219,8 @@ theorem vec_grown {α : Type} {d d' : DataMem} {v p p' : BitVec 64} {size cap : 
     have := Nat.mul_le_mul_left size hi
     rw [Nat.mul_succ] at this
     omega
-  have := hb (size * i + j) (by simp only [bytesOf, List.length_map, List.length_range]; exact hij)
-  simp only [bytesOf, List.getElem_map, List.getElem_range] at this
+  have := hb (size * i + j) (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]; exact hij)
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range] at this
   have e : ∀ q : BitVec 64, off q (size * i) + BitVec.ofNat 64 j = q + BitVec.ofNat 64 (size * i + j) := fun q ↦ by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
   rw [e, e, this]
   have hs := hm _ hij
@@ -209,6 +228,7 @@ theorem vec_grown {α : Type} {d d' : DataMem} {v p p' : BitVec 64} {size cap : 
   rw [hz]
   rfl
 
+#guard_axioms Built.set_gamma
 #guard_axioms Built.set_ranges
 #guard_axioms Built.set_patterns
 #guard_axioms Built.set_rings

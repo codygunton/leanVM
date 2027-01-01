@@ -133,7 +133,7 @@ theorem frame_writes {A : Cut2} {g : Nat → BitVec 64} {wr : List (BitVec 64 ×
 theorem Built.leaf (h : Built' σ' own x Te F more m) {A : Cut2} {g : Nat → BitVec 64} {wr : List (BitVec 64 × Nat)} {lf : Leaf} (hK : LeafKeeps rt S σ T pool wp tb cell sc a m0 lines σ' own wr A g lf m m')
     (hx : ∀ b ∈ wr, b ∈ x) (lim : List (Nat × Nat × Nat)) (hsp : lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int))) (hw : writesWithin lf.S lim = true) (hl : WritesIn A g wr lim) (hL : keepsAll (frOf lim) = true)
     (hm : keepsWords (frOf lim) more' = true) (hs : ∀ w ∈ more', w ∈ more) : Built' σ' own x Te F more' m' := by
-  obtain ⟨k1, k2, -⟩ := hK lim hsp (by omega) hw hl
+  obtain ⟨k1, k2, -⟩ := hK (o := 8) (f' := openFrame) lim hsp (Nat.add_comm _ _) hw hl
   refine h.quiet k1 ⟨k2.frame, k2.held.sub fun b hb ↦ ?_, k2.state⟩ hL (fun _ hb _ ↦ hb) (fun b hb ↦ h.mid.held b (List.mem_append_left _ hb))
     (List.nodup_append.mp h.busy_nodup).1 (fun _ hb ↦ .inl hb) (k2.words hm fun w hw ↦ h.mid.more w (hs w hw))
   obtain ⟨h1, h2⟩ := List.mem_filter.mp hb
@@ -143,7 +143,7 @@ theorem Built.leaf (h : Built' σ' own x Te F more m) {A : Cut2} {g : Nat → Bi
 theorem leaf_call {A : Cut2} {g : Nat → BitVec 64} {lf : Leaf} (hK : LeafKeeps rt S σ T pool wp tb cell sc a m0 lines σ' own [] A g lf m m') (lim : List (Nat × Nat × Nat))
     (hsp : lf.S.reg .rsp = some (.ptr 0 ((0 : Nat) : Int))) (hw : writesWithin lf.S lim = true) (hl : frameOnly lim = true) :
     CallKept rt S σ T pool wp tb cell sc (openFrame + 8) taken a.ps m0 σ' lines own m' ∧ Same m0 a.ps (frOf lim) own m.dmem m'.dmem := by
-  obtain ⟨k1, k2, -⟩ := hK lim hsp (by omega) hw (frame_writes hl)
+  obtain ⟨k1, k2, -⟩ := hK (o := 0) (f' := openFrame + 8) lim hsp (Nat.zero_add _) hw (frame_writes hl)
   exact ⟨k1, k2.frame, k2.held.sub fun b hb ↦ List.mem_filter.mpr ⟨hb, rfl⟩, k2.state⟩
 
 /-- **A walk** from such a state, that writes the frame and the held blocks `wr`. -/

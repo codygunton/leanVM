@@ -206,6 +206,7 @@ theorem body_job (hp : Placed ProverX64V3Clmul.Whir.EqualBlocksClosure0Closure0.
       rw [BarFix.at_off] at e1 e2
       exact e1.trans e2.symm
 
+omit H h in
 /-- **After the claims each block has its tag.** -/
 theorem run_tags {A : EqualBlocksAt} (hf : A.out.toNat + blocks stack < 2 ^ 64) {q : BitVec 64} (hq : A.Out stack q) : ∀ (cs : List Claim) (a : Nat) (d : DataMem), Tiles T a (blocks stack) cs →
     (a ≤ (q - A.out).toNat ∨ d.get? q = some (bit stack (q - A.out).toNat)) → (runClaims (A.eff stack) cs d).get? q = some (bit stack (q - A.out).toNat)
