@@ -46,9 +46,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 /-! ## The shim -/
 
 /-- At the shim's entry: region 0 the 168 bytes below RSP and the return address, its base 16-byte aligned; region 1
-the closure's 64 bytes at RDI, read only. -/
+the closure's 56 bytes at RDI, read only. -/
 def shEntry : SState :=
-  { init [176, 64] [(.rsp, .ptr 0 168), (.rdi, .ptr 1 0)] [] [alignFact 0 16] with roRegions := [1] }
+  { init [176, 56] [(.rsp, .ptr 0 168), (.rdi, .ptr 1 0)] [] [alignFact 0 16] with roRegions := [1] }
 
 /-- After the hooks: the frame alone, RSP at its base. -/
 def shFr : SState := init [176] [(.rsp, .ptr 0 0)] [] [alignFact 0 16]
