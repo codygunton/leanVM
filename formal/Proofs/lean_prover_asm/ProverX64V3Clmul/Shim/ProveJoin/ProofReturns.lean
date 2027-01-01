@@ -48,19 +48,16 @@ def ProofWritten (b : Ctx) (bytes : List UInt8) (d : MachineData) : Prop :=
     if b.cap < bytes.length then status d = 3 ∧ ∀ q, InRange b.buf b.cap q → d.dmem.get? q = b.m0.dmem.get? q
     else status d = 0 ∧ BytesAt d.dmem b.buf bytes
 
-/-- **Prove's return with the proof `bytes`**, in the state `st`:
+/-- **Prove's return with the proof `bytes`**, in the state `st`, by its parts in this order:
 
-- `back`, `saved`, `df`: the return address, RSP, the caller's registers and the direction flag;
-- `written`: the output and its buffer;
-- `frame`: what else can have changed is the stack, the runtime's memory, memory that was not mapped, the memory that the calls share, and the statics that `start` writes;
-- `kept`: the process is in the state that a later call needs, the caller's blocks are kept, and a later call is legal. -/
-structure ProofReturned [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (bytes : List UInt8) (st : MachineState) : Prop where
-  back : BackFrom b.m0 st
-  saved : SavedOff (LateByte b tb M t) b.m0 st.data
-  df : st.data.df = false
-  written : ProofWritten b bytes st.data
-  frame : SameOutside b.m0.dmem st.data.dmem fun a ↦ (OutRegion b.outp b.buf b.cap 1 a ∨ b.Stack a ∨ LateByte b tb M t a) ∨ InRegions (startWrites tb) a
-  kept : ∃ σ M' t', LateKept b tb off M t σ M' t' st.data ∧ LaterCalls b tb off σ M' t' st.data
+- the return address and RSP; the caller's registers; the direction flag;
+- the output and its buffer (`ProofWritten`);
+- what else can have changed: the stack, the runtime's memory, memory that was not mapped, the memory that the calls share, and the statics that `start` writes;
+- the process is in the state that a later call needs, the caller's blocks are kept, and a later call is legal. -/
+def ProofReturned [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (bytes : List UInt8) (st : MachineState) : Prop :=
+  BackFrom b.m0 st ∧ SavedOff (LateByte b tb M t) b.m0 st.data ∧ st.data.df = false ∧ ProofWritten b bytes st.data ∧
+    (SameOutside b.m0.dmem st.data.dmem fun a ↦ (OutRegion b.outp b.buf b.cap 1 a ∨ b.Stack a ∨ LateByte b tb M t a) ∨ InRegions (startWrites tb) a) ∧
+    ∃ σ M' t', LateKept b tb off M t σ M' t' st.data ∧ LaterCalls b tb off σ M' t' st.data
 
 /-- **C11.04: from `cpu::prove`'s return with a proof to Prove's return.**
 
