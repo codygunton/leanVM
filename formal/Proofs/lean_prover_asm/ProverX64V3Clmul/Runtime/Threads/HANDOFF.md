@@ -761,6 +761,35 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - Then the calls (3), the composition (4), `Runtime.DropBoxFnOnceSlice` from length 0, and the walks of futex
     `Once::call` and its closure `Runtime.ThreadCellInitClosure` (lane B landed it, a1176c4778: every function on
     the start's path is ingested now), which also fix `startFrames`.
+- **Worker `ThreadStart9`** (each module built alone; `run.py complete` not re-run):
+  - `Start/Count.lean` (`61d8e37d95`, `a0f1c65589`): `one_cnt`/`one_dtors` (one aligned 8-byte span, so
+    `OnePiece`), `cnt_stepA`/`dtors_stepA` (the count's and `DTORS`' steps as `StepA` for `AtomOn`, reading only
+    their word); `cnt_inc`/`cnt_dec` (the count `x` to `x + 1` with SF = OF, ZF clear below `2 ^ 63 - 1`; to `x - 1`
+    with ZF clear from `2`: the branches of `inc_run`, `drop_run`, `sInc_run`, `sDec_run`); `RmwStep`, `rmw_step`,
+    `rmw_mem` (a `lock` read-modify-write of one word in the run: it drains, the view is memory before and after, the
+    word goes `x ± 1`, nothing else changes; the run-level form to combine with `CountOn` at `step_upto`'s `m'`, as
+    `Drain/Run.lean`'s `xadd_mem`/`xlift_of`), instances `incStep9`, `decStep60`, `incStep27`, `decStep39`;
+    `flush_lock_at`, `not_lib_at` (any placed code).
+  - Alignment (`c562764cd6`, Main's word): `StartHandle.align` (`tp` 8-aligned) and a `StartSafe` premise `DTORS`
+    8-aligned (the Host does not fix the label; it is `LinkOk.align` of `(dtorsKeyLabel, 8) ∈ setupImage.aligns`,
+    `ColdPool.lean:113`, at the pool's setup). The row checks both (`StartHandle`, `eq_hMod`).
+  - `Start/HeadAccess.lean` (`a0f1c65589`): `tls12_run`, `tls13_run`, `tls24_run`, `once31_run`, `got_run` (48, 49;
+    the slot word a hypothesis). Lifts: `word_stepAt` (thread-locals, the `Once` word), `ro_stepAt` (GOT slots).
+  - **`syscall`'s GOT slot** (`4ed23bd0a9`): the loop head's 48 reads it but `threadSyms` lacks it. Main's ruling: a
+    `StartSafe` premise `WordAt view (gotAddr "syscall") 8 …` and `StartImage` keeps the slot (the row checks it,
+    key `WordAt`; the count's and `wp`'s are now `WordAt#2`, `WordAt#3`) UNTIL lane B's Bridge rebuild with the fs
+    base adds `"syscall"` to `threadSyms`; then replace the premise by `ThreadImage`'s slot.
+  - `Start/OnceWalks.lean` (`4ed23bd0a9`): futex `Once::call` walked (`oHead`, `oJmp`, `oReload`, `oLoop`,
+    `oWait`, `oAfter`, `oWake`; frame 112, the `Once` word; cuts at the GOT loads 14/15, the wait 62, `errno` 65,
+    the closure's call 76, the wake 86, the return 95, the loop heads 18/20/48), the `call_once_force` closure
+    (`cWalk`, to its return; the `unwrap_failed` calls cut), `drop_glue` of the hooks' slice from length `0`
+    (`dHead`, to its return 42). No run lemmas on them yet (as `TSegs.lean`'s over `fwalk`).
+  - **`startFrames`**: the frames reach `sp - 552` (the closure under `Once::call` under `initialize` under the loop
+    head); the deepest library call is `Once::call`'s futex `syscall` at RSP `sp - 536`. `2048` stays (a bound).
+  - **Left, in order:** the run lemmas of `OnceWalks` (leaf facts: the `lock cmpxchgl` from `3` to RUNNING, the
+    closure's store of the handle, the `xchgl` of COMPLETE `0`, no waiter queued so no wake); the hooks' and the
+    shim's accesses; the calls (part 3 instances); the composition `start_safe` (`Atom.step_upto`/`run_upto` with
+    `StepA` runs, `rmw_mem` at the count's steps with `CountOn`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight
