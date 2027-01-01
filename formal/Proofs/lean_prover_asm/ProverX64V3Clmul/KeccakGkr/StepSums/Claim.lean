@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement16
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement32
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement64
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Contract.Commit.Room
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
@@ -77,23 +78,20 @@ theorem blocks (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : 
     {t G : Nat} : ∀ (n b : Nat), b + n = 8 → 0 < n → ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 (fsz L) (x.Out L) noH (c115 L) (P115 x t G b) g st → Eventually tr (fun st' ↦
         (G + 1 < x.y.gs.length ∧ ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c98 L) (P98 x t (G + 1)) g' st') ∨
-          (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c15 L) (P15 x t) g' st') ∨ AtStop st') st
+          ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c15 L) (P15 x t) g' st') st
   | 0, _, _, h0, _, _, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, b, hb, _, g, st, hA => by
-    refine Eventually.bindR (s115 C hp h hl hF hA) fun st1 h1 ↦ ?_
-    rcases h1 with ⟨g1, h1⟩ | hs
-    · refine Eventually.bindR (s164 C hp h hl h1) fun st2 ⟨g2, h2⟩ ↦ Eventually.bindR (s170 C hp h hl h2) fun st3 h3 ↦ ?_
-      rcases h3 with ⟨h7, g3, h3⟩ | h3 | h3
-      · exact blocks hp h hl hF n (b + 1) (by omega) (by omega) g3 st3 h3
-      · exact .done _ (.inl h3)
-      · exact .done _ (.inr (.inl h3))
-    · exact .done _ (.inr (.inr hs))
+    refine Eventually.bindR (s115 C hp h hl hF hA) fun st1 ⟨g1, h1⟩ ↦ Eventually.bindR (s164 C hp h hl h1) fun st2 ⟨g2, h2⟩ ↦
+      Eventually.bindR (s170 C hp h hl h2) fun st3 h3 ↦ ?_
+    rcases h3 with ⟨h7, g3, h3⟩ | h3
+    · exact blocks hp h hl hF n (b + 1) (by omega) (by omega) g3 st3 h3
+    · exact .done _ h3
 
 /-- A task's groups. -/
 theorem groups (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR tr x.Rd x.Wr N x.Sf)
     {t : Nat} : ∀ (n G : Nat), x.y.gs.length - G ≤ n → ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 (fsz L) (x.Out L) noH (c98 L) (P98 x t G) g st → Eventually tr (fun st' ↦
-        (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c15 L) (P15 x t) g' st') ∨ AtStop st') st
+        ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c15 L) (P15 x t) g' st') st
   | 0, G, hn, g, st, hA => by have := hA.p.1.hG; omega
   | n + 1, G, hn, g, st, hA => by
     refine Eventually.bindR (s98 C hp h hl hA) fun st1 ⟨g1, h1⟩ ↦ Eventually.bindR (blocks C hp h hl hF 8 0 rfl (by decide) g1 st1 h1) fun st2 h2 ↦ ?_
@@ -105,44 +103,39 @@ theorem groups (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : 
 theorem tasks (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR tr x.Rd x.Wr N x.Sf)
     (hms : MemsetR tr x.Rd x.Wr x.Sf) : ∀ (n t : Nat), x.c.stop - t ≤ n → ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 (fsz L) (x.Out L) noH (c21 L) (P21 x t) g st → Eventually tr (fun st' ↦
-        (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c192 L) (P192 x) g' st') ∨ AtStop st') st
+        ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c192 L) (P192 x) g' st') st
   | 0, t, hn, g, st, hA => by have := hA.p.1.t2; omega
   | n + 1, t, hn, g, st, hA => by
     have next : ∀ g1 st1, At2 k x.m0 (fsz L) (x.Out L) noH (c15 L) (P15 x t) g1 st1 → Eventually tr (fun st' ↦
-        (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c192 L) (P192 x) g' st') ∨ AtStop st') st1 := fun g1 st1 h1 ↦ by
+        ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c192 L) (P192 x) g' st') st1 := fun g1 st1 h1 ↦ by
       refine Eventually.bindR (s15 C hp h hl h1) fun st2 h2 ↦ ?_
       rcases h2 with h2 | ⟨ht, g2, h2⟩
-      · exact .done _ (.inl h2)
+      · exact .done _ h2
       · exact tasks hp h hl hF hms n (t + 1) (by omega) g2 st2 h2
     refine Eventually.bindR (s21 C hp h hl hA) fun st1 ⟨g1, h1⟩ ↦ Eventually.bindR (s41 C hp h hl hms h1) fun st2 ⟨g2, h2⟩ ↦
       Eventually.bindR (s69 C hp h hl h2) fun st3 h3 ↦ ?_
     rcases h3 with ⟨g3, h3⟩ | ⟨-, g3, h3⟩
     · exact next g3 st3 h3
-    · refine Eventually.bindR (groups C hp h hl hF _ 0 (Nat.le_refl _) g3 st3 h3) fun st4 h4 ↦ ?_
-      rcases h4 with ⟨g4, h4⟩ | hs
-      · exact next g4 st4 h4
-      · exact .done _ (.inr hs)
+    · exact Eventually.bindR (groups C hp h hl hF _ 0 (Nat.le_refl _) g3 st3 h3) fun st4 ⟨g4, h4⟩ ↦ next g4 st4 h4
 
-/-- **The trampoline from its entry**, under any step relation that takes its confined steps: it returns with the claim's effect, or stops. -/
+/-- **The trampoline from its entry**, under any step relation that takes its confined steps: it returns with the claim's effect. -/
 theorem trampoline (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR tr x.Rd x.Wr N x.Sf)
-    (hms : MemsetR tr x.Rd x.Wr x.Sf) : Eventually tr (fun st ↦
-      RetOf (fun m m' ↦ SameOutside (x.y.eff x.c m.dmem) m'.dmem (scratch m x.S) ∧ Saved m m' ∧ m'.df = false) x.m0 st ∨ AtStop st)
+    (hms : MemsetR tr x.Rd x.Wr x.Sf) : Eventually tr
+      (RetOf (fun m m' ↦ SameOutside (x.y.eff x.c m.dmem) m'.dmem (scratch m x.S) ∧ Saved m m' ∧ m'.df = false) x.m0)
         ⟨x.m0, Host.addrOf k⟩ := by
   refine Eventually.bindR (sE (x := x) C hp h hl) fun st1 ⟨g1, h1⟩ ↦
-    Eventually.bindR (tasks C hp h hl hF hms _ _ (Nat.le_refl _) g1 st1 h1) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨g2, h2⟩ | hs
-  · refine Eventually.monoR (s192 C hp h hl h2) fun st3 ⟨e1, e2, e3, e4, e5, e6⟩ ↦ .inl ⟨e1, e2, fun q hq ↦ ?_, e3, e4⟩
-    -- the buffer is the claim's effect; the rest is as at the entry
-    have hcell : ∀ i < 8, ¬ InRange x.y.buf (24 * x.y.N) (rspOf x.m0 + BitVec.ofNat 64 i) := fun i hi hb ↦
-      (h.off _ ((h.scrR _).2 (by
-        have hr := h.rsp
-        rw [toNat_off (n := 8) (by unfold NoWrap; exact hr.2) hi]; omega))).2 hb
-    have hTR := x.y.el_taskRegions h.bufN hcell
-    by_cases hb : x.Buf q
-    · exact x.y.bufAt_end hTR h.env.nLog9 h.env.n_pos h.bufM e6 hb
-    · refine (e5 q fun hn ↦ hn.elim hq hb).trans ?_
-      exact ((regions_confined (x.y.taskRegions h.bufN hcell x.y.tasks)).1 x.c x.m0.dmem q fun hw ↦ hb (x.y.regionsW_buf hw)).symm
-  · exact .done _ (.inr hs)
+    Eventually.bindR (tasks C hp h hl hF hms _ _ (Nat.le_refl _) g1 st1 h1) fun st2 ⟨g2, h2⟩ ↦ ?_
+  refine Eventually.monoR (s192 C hp h hl h2) fun st3 ⟨e1, e2, e3, e4, e5, e6⟩ ↦ ⟨e1, e2, fun q hq ↦ ?_, e3, e4⟩
+  -- the buffer is the claim's effect; the rest is as at the entry
+  have hcell : ∀ i < 8, ¬ InRange x.y.buf (24 * x.y.N) (rspOf x.m0 + BitVec.ofNat 64 i) := fun i hi hb ↦
+    (h.off _ ((h.scrR _).2 (by
+      have hr := h.rsp
+      rw [toNat_off (n := 8) (by unfold NoWrap; exact hr.2) hi]; omega))).2 hb
+  have hTR := x.y.el_taskRegions h.bufN hcell
+  by_cases hb : x.Buf q
+  · exact x.y.bufAt_end hTR h.env.nLog9 h.env.n_pos h.bufM e6 hb
+  · refine (e5 q fun hn ↦ hn.elim hq hb).trans ?_
+    exact ((regions_confined (x.y.taskRegions h.bufN hcell x.y.tasks)).1 x.c x.m0.dmem q fun hw ↦ hb (x.y.regionsW_buf hw)).symm
 
 omit C in
 /-- What a claim finds at the trampoline's entry. -/
@@ -161,22 +154,25 @@ theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat}
     bufM := fun i hi ↦ hinv.mapped _ (.inr (inRange_ofNat hi (by have := hinv.bufN; unfold NoWrap at this; omega)))
     bufN := hinv.bufN, sep := hinv.sep, off := fun q hq ↦ ⟨hG q hq, fun hb ↦ hJ q hq (.inr hb)⟩, got := (hgot.1 _ hms).1, gotN := (hgot.1 _ hms).2 }
 
-/-- **A claim's confined walk through the trampoline.** -/
+/-- **A claim's confined walk through the trampoline**: it does not stop, so it meets the contract for any set of stops. -/
 theorem claimRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (rt : Runtime) {S T : Nat} (hS : stackRoom L rt.budget S)
-    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) (cell : BitVec 64) :
-    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop := by
+    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) (cell : BitVec 64) {stop : MachineState → Prop} :
+    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) stop := by
   intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, h16, hJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨y, c, m, S, FoldGroup.frame 64 + rt.budget⟩
   have hentry : (job y).entry = Host.addrOf (k + 0) := hp.label htr
   show Eventually (RunStepIn Host.exe rt.loose x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
   rw [hentry, Nat.add_zero]
-  exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv (.of h16 hdf) hgot) (liftIn rt x.Rd x.Wr)
-    (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget))) (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))
+  exact (trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv (.of h16 hdf) hgot) (liftIn rt x.Rd x.Wr)
+    (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget)))
+    (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))).monoR fun _ h ↦ .inl h
 
-/-- **The trampoline called by the site itself**, on all the tasks: the machine's own steps, `memset` by its contract. -/
-theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
-    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) :
-    SpecOrStop (Kraken.label! y.tramp) (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
+/-- **The trampoline called by the site itself**, on all the tasks: the machine's own steps, `memset` by its contract. It does not stop, so it
+meets the contract for any set of stops `Stp`. -/
+theorem inlineRunTo {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
+    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) (Stp : MachineState → Prop) :
+    ProverAsm.Contract.Commit.Room.SpecVia Stp (Kraken.label! y.tramp)
+      (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
         (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ DataRule rt (fun q ↦ regionsW y.reg y.tasks ⟨0, y.tasks, 0⟩ q ∨ scratchRet m S q) m ∧ GotSeen m S)
       (fun m m' ↦ SameOutside (tasksRun y.task y.tasks m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) := by
   intro m ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hgot⟩
@@ -227,14 +223,22 @@ theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (
     rw [KeccakGkr.scratch_iff hst1.1]
     omega
   refine Eventually.monoR (ProverAsm.Runtime.X64.Conf.fix_run (trampoline (x := x) C hp h (Lift.fix hw) hfold hset)
-    fun p b hp ↦ ⟨(hdf.2 p b hp).1, fun h ↦ h⟩) fun st hst ↦ hst.1.imp_left fun ⟨e1, e2, e3, e4⟩ ↦ ⟨e1, e2, ?_, e4⟩
+    fun p b hp ↦ ⟨(hdf.2 p b hp).1, fun h ↦ h⟩) fun st ⟨⟨e1, e2, e3, e4⟩, _⟩ ↦ .inl ⟨e1, e2, ?_, e4⟩
   have := regionsEff_whole y.task y.tasks 0 m.dmem
   rw [← this]
   exact e3
 
+/-- `inlineRunTo` with each stop entry as a stop. -/
+theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
+    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) :
+    SpecOrStop (Kraken.label! y.tramp) (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
+        (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ DataRule rt (fun q ↦ regionsW y.reg y.tasks ⟨0, y.tasks, 0⟩ q ∨ scratchRet m S q) m ∧ GotSeen m S)
+      (fun m m' ↦ SameOutside (tasksRun y.task y.tasks m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) :=
+  inlineRunTo C hp hL hF hms hS y hK htr AtStop
+
 end
 
 #guard_axioms claimRun
-#guard_axioms inlineRun
+#guard_axioms inlineRunTo
 
 end ProverX64V3Clmul.KeccakGkr.StepSums

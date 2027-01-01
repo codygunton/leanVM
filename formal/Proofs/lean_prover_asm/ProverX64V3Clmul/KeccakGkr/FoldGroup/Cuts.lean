@@ -138,27 +138,31 @@ structure Conf [Host] (tr : MachineState → (MachineState → Prop) → Prop) (
   stk : ∀ p, (rspOf m0).toNat - S ≤ p.toNat → p.toNat < (rspOf m0).toNat + 24 → Rd p ∧ Wr p
   out : ∀ p, InRange out outBytes p → Rd p ∧ Wr p
 
+/-- **`fold_group`'s one stop**: a slot's 64 words do not end inside `committed`. -/
+def FoldStop [Kraken.Labels] (cs : List K) (n : Nat) (slots : List Nat) (start : Nat) (st : MachineState) : Prop :=
+  AtStop st ∧ ∃ s ∈ slots, cs.length < s * n + start + 64
+
 /-- **The tail's statement** (FoldCols) under `tr`: from the cut, the machine returns as the contract asks, or
 stops. -/
 def TailSpec [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N k S : Nat) : Prop :=
   ∀ ws cs n slots start out nib m0 st, Conf tr Rd Wr N S cs.length out m0 → ColsAt N k S ws cs n slots start out nib m0 st →
     Eventually tr (fun st' ↦
       (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ AtStop st') st
+        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ FoldStop cs n slots start st') st
 
 /-- **The head's statement** under `tr`: from the entry, the machine reaches the cut, or stops. -/
 def HeadSpec [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N k S : Nat) : Prop :=
   ∀ ws cs n slots start out m0, Conf tr Rd Wr N S cs.length out m0 → FoldGroupPre N S ws cs n slots start out m0 →
     Eventually tr (fun st ↦
-      (∃ nib, ColsAt N k S ws cs n slots start out nib m0 st) ∨ AtStop st)
+      (∃ nib, ColsAt N k S ws cs n slots start out nib m0 st) ∨ FoldStop cs n slots start st)
       ⟨m0, Kraken.label! (label N)⟩
 
-/-- **`fold_group::<N>`'s contract under `tr`**: `FoldGroupSpec` for a run within `Conf`'s bytes. -/
+/-- **`fold_group::<N>`'s contract under `tr`**: `FoldGroupSpec` for a run within `Conf`'s bytes, its stop with its cause (`FoldStop`). -/
 def FoldGroupSpecR [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (N S : Nat) : Prop :=
   ∀ ws cs n slots start out m0, Conf tr Rd Wr N S cs.length out m0 → FoldGroupPre N S ws cs n slots start out m0 →
     Eventually tr (fun st' ↦
       (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ AtStop st') ⟨m0, Kraken.label! (label N)⟩
+        FoldGroupPost N S ws cs n slots start out m0 st'.data) ∨ FoldStop cs n slots start st') ⟨m0, Kraken.label! (label N)⟩
 
 end
 
@@ -188,7 +192,7 @@ theorem foldGroupSpec_of {rt : Runtime} (h : FoldGroupSpecR (ProverAsm.Runtime.X
   (ProverAsm.Runtime.X64.Conf.fix_run (h ws cs n slots start out m0
     ⟨.fix fun _ h ↦ h, fun _ _ _ _ ↦ trivial, fun q h1 h2 ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inl ⟨h1, h2⟩)⟩,
       fun q hq ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inr hq)⟩⟩ hpre.1)
-    fun p b hp ↦ ⟨(hpre.2 p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1
+    fun p b hp ↦ ⟨(hpre.2 p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1.imp_right And.left
 
 end
 

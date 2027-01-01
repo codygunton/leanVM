@@ -40,7 +40,7 @@ public section
 /-! ## The stops end the process -/
 
 /-- A failed allocation ends the process. -/
-theorem AllocStop.abort [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st := by
+theorem AllocStop.abortStop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st := by
   rcases h with h | h
   · exact .inl ⟨_, by simp [handleAllocErrorLabel, abortEntries], h⟩
   · exact .inr h
@@ -57,7 +57,7 @@ theorem ClaimNull.mono (hc : ∀ s ∈ calls, s ∈ calls') (h : ClaimNull calls
 
 /-- **A dispatch's claims may have these stops**, and none is the entry of `resume_unwind`'s case of `StopsOk`. -/
 theorem claimNull_ok (hc : AllocExits calls) : StopsOk (ClaimNull calls) :=
-  ⟨fun _ h ↦ (h.alloc hc).atStop, .inl fun _ h ↦ (h.alloc hc).abort⟩
+  ⟨fun _ h ↦ (h.alloc hc).atStop, .inl fun _ h ↦ (h.alloc hc).abortStop⟩
 
 /-! ## The run from the failed call's return -/
 
