@@ -274,9 +274,9 @@ registers, the direction flag clear and the stack mapped): the start runs at `M`
 at `j + 1`, where the kept bytes off the stack and the `errno` word, and the stack's bytes outside the call's stack and
 `Wn`, are as at `s1`, the stack, the count and `DTORS` mapped, the count as at `m2` and `DTORS` still set if it was set
 at `m2`. The call's contract may ask `Lw` of the library's state where it starts (`call_upto_w`: a live key, `hw`
-while the thread waits at the call); the thread stood at the call, a state of `Inv`, from `m2` to `m3`, its step at
-`m3`, and a guarantee `Q` of the call's contract holds of the run's library states around it and of the thread's state
-after it, which is `s3` on the view. -/
+while the thread waits at the call); the thread stood at the call, a state of `Inv`, from `m2` to `m3`, not stepping
+before its step at `m3`, and a guarantee `Q` of the call's contract holds of the run's library states around it and
+of the thread's state after it, which is `s3` on the view. -/
 theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
@@ -323,8 +323,8 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
-        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ Lift.IS r i m3 ∧
-        ∀ Q : G → G → MachineState → Prop,
+        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
+        Lift.IS r i m3 ∧ ∀ Q : G → G → MachineState → Prop,
           (∀ g d, (Lg g ∧ Kx g) → Lw g → R s2.data.dmem d → Call.call (L.tls i).1 g (view s2 d) (Q g)) →
           ∃ l, Q (r.s m3).lib (r.s (m3 + 1)).lib l ∧
             view l ((r.s (m3 + 1)).view (arch lib Call Spawn) i) =
@@ -350,7 +350,7 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
       (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
       hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hKx k' hk)
       (hnr.mono hp2.1.1.1 (Nat.le_refl _)) hw with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3, hIS3, hlp3⟩
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3, hno3, hIS3, hlp3⟩
   · exact .inl hrun
   have hnm2 : n ≤ m2 := hp2.1.1.1
   have hq3n := hp3.1.1.2.1
@@ -400,7 +400,7 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
     refine hy.mapped _ _ hR2 _ (.inl hq) ?_
     rw [hce.2.2.2.2.2.1 _ fun hf ↦ hap _ (off_dtors hq) (hfr _ hf)]
     exact hD1 j hj
-  exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3, hIS3, hlp3 hl2⟩
+  exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3, hno3, hIS3, hlp3 hl2⟩
 
 /-- **A library call at a frame of the start before the box's free, from the callee's entry to the view after its
 return** (`lcall_upto_w` asking nothing more of the library's state). -/
@@ -450,7 +450,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
   (lcall_upto_w hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl hlf hfr hnwf ho8 hon he hal hrsp hdeep hstack hdf
     hD1 hce hp2 hm2M hc2 hKx hWn hQp (Lw := fun _ ↦ True)
     (fun hs ↦ ⟨stepAt_true (hstep hs).1, (hstep hs).2⟩) fun _ _ _ _ ↦ trivial).imp_right
-    fun ⟨m3, s3, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, _⟩ ↦ ⟨m3, s3, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+    fun ⟨m3, s3, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, _, _⟩ ↦ ⟨m3, s3, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
 
 /-- **A library call through the GOT at `thread_start`'s frame, to the view after its return** (`tgot_upto`, then
 `lcall_upto`). At `j`, the call of `l` (one of `threadSyms` or `startRtSyms`, a place of the library other than

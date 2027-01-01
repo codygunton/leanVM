@@ -2086,6 +2086,26 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
        stack and `Wn`); `lazy_run` 91 → 93; 93: `tcall_upto` (`tsSpec93`) with the key live by `DtorsLive` from the
        cas's moment (installed: `DTORS` = the key on the view; lost: the view's word, nonzero), to `StartAt.at94` as
        `adv_at87` builds `at30`.
+- **Worker `ThreadStart25`** (the gate list = ThreadStart24's plus `Start.LzRun` and `Start.Stage17`, built before
+  each commit; `run.py complete --rows C12_09Start` ok, 37 keys; no statement changed, `realrun` not rebuilt; `all`
+  not run):
+  - **`adv_at90`** (`Start/Stage17.lean`, stage 7 → `at94` or the refused end): the call at 90 (`plt_callOk`,
+    `tsLazy90`) by `fr_upto`, `lz_run`, `lazy_run` (now also DF), `tgot_upto` + `lcall_upto` at 93 as `adv_at87`'s 29,
+    the key live by `lz_run`'s result, to `StartAt.at94`. Premises beyond `adv_at87`'s: `∀ M', DtorsLive`,
+    `KeysHeld r i K n M`, `StackGotApart rt sp`, `DTORS` 8-aligned, `Placed LazyKeyLazyInit.code kl`.
+  - **`Start/LzRun.lean`**: `lazy_init` in the run. `LzFacts` (at90's memory facts, R14, R15, DF; `tr`, `same`,
+    `frame`), `LzFrame` (saved RBX/RBP and the return word at `fb + 24..48`), `KeysKept` (the thread's own steps keep
+    a key: `of_lib`, `of_wait`, `snoc`, `trans`, `le`), `made_live` (by `keys_span`). Pieces: `lz_walk` (a frame walk
+    at `Guard.prog`'s states: every key kept), `lz_fn` (5, 14), `lz_call` (`got_upto_st` + `lcall_upto_w` at frame
+    `sp - 128`, `e = 120`), `lz_create` (8, 17: `StackGotApart` gives `GotApart` by `gotApart_sub`), `lz_delete`
+    (22, 33: the key live by `made_live`), `lz_cas` (30: `cas_upto`, `DtorsLive` gives the installed or the other
+    thread's key live from then on), `lz_ret` (42 → 91), `lz_end` (47, 55, 60: `StartEnd.refused`), `lz_30`
+    (30 → 91), `lz_run` (entry → 91).
+  - Changed: `cas_upto` also gives `R` from the view at `m` to the view at `m'` (the wait); `call_upto_w`,
+    `lcall_upto_w` also give "no step of thread `i` before `m'`"; `lret_run` also gives the frame mapped;
+    `Frame.wordOf_lt4`.
+  - **Left**: item 2 (the hooks from `atHooks`, the loop head, `initialize`, `Once::call`, `start_safe`,
+    `#print axioms`, `once_mem`, `once_buf`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
