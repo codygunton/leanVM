@@ -34,7 +34,7 @@ structure ChunkPre [Kraken.Labels] (S : Nat) (y : ChunksView) (P : DataMem → P
   ap : ∀ q, inputs q ∨ RodataBytes q → ¬ y.Dst q
   got : ∀ l ∈ ["memcpy", "memset"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8
   gotSep : ["memcpy", "memset"].Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8
-  gotOff : ∀ q, scratchRet m S q ∨ y.Dst q → GotApart q 1
+  gotOff : ∀ q, scratchRet m S q ∨ y.Bytes inputs q → GotApart q 1
 
 /-- **A claim's return**: its tasks done, but on its stack. -/
 def ChunkPost (S : Nat) (y : ChunksView) (vals : Nat → List E) (c : Claim) (m : MachineData) (st : MachineState) : Prop :=

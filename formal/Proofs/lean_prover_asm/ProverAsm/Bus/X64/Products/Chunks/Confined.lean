@@ -38,7 +38,7 @@ end ChunksView
 /-- **A `for_each_chunks_mut` job's claims, confined** (`ChunksJobSpec`'s parameters), for any set of stops. -/
 def ChunksRunIn [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (i : Fin 6) (y : ChunksView) (vt : BitVec 64) (P : DataMem → Prop)
     (inputs : BitVec 64 → Prop) (vals : Nat → List E) : Prop :=
-  GotOff y.Dst → ∀ T stop, ClaimRunIn rt S T ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell (y.Good P inputs) (y.Bytes inputs) (y.eff vals) y.W
+  GotOff (y.Bytes inputs) → ∀ T stop, ClaimRunIn rt S T ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell (y.Good P inputs) (y.Bytes inputs) (y.eff vals) y.W
     (fun _ ↦ y.Rd inputs) stop
 
 /-- **`fold_scalar`'s job, confined** (`FoldScalarJobSpec`). -/

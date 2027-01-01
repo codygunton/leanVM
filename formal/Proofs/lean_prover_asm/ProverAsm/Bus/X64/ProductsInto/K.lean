@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.ProductsInto.In
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Facts
@@ -50,7 +50,7 @@ theorem wK1_keep :
   decide +kernel
 
 section
-variable [Host] {k S Sk : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S Sk : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 /-- A walk's copy of four `F192x8`s in the local area from `src` to the operands at 448. -/
 theorem copy_x8 {c : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
@@ -98,15 +98,6 @@ theorem X8At.keep {d d' : DataMem} {a : BitVec 64} {v : Fin 8 → E} (hx : X8At 
   rw [x8Bytes_length] at hq
   rw [h q hq]; exact hx q (by rw [x8Bytes_length]; exact hq)
 
-/-- The GOT slot's base ghost, at a cut that places it. -/
-theorem g18_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {fsz : Nat} (hA : At2 k m0 fsz Out' H c P g st) (hc : c.rs.take 5 = baseRs)
-    (hlab : c.S.labels.lookup (gotLabel "memcpy") = some 1) : g 18 = gotAddr "memcpy" := by
-  obtain ⟨-, h1, -, -, -⟩ := regions_base (k := k) hc g st.data
-  rw [← Env.base_eq h1]
-  exact hA.m.labels _ _ hlab
-
 /-- A callee's scratch stack, entered from the local area, misses the regions of a cut from `f`
 on. -/
 theorem below_apart {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs = baseRs)
@@ -146,8 +137,8 @@ theorem below_apart {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 37
 
 /-- **A call of the kernel** from a cut from `f` on to `B`: operands at local 448, 640, 832 and
 1024, the result at `ro`. -/
-theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSpec Sk)
-    (hSk : Sk + 3704 ≤ S) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+theorem kcall (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsFn ρ Sk)
+    (hSk : Sk + 3704 ≤ S) (hS4 : 4096 ≤ S) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState} {i : Nat}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) A P g st) (hB : Base S cur m0 g st.data)
     (hc : A.rs = baseRs) (hlab : A.S.labels.lookup (gotLabel "memcpy") = some 1)
@@ -181,7 +172,7 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually ρ.tr
       (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) B P' g' st2 ∧ g' 22 = g 22) st1 := by
   obtain ⟨-, -, -, h3, -⟩ := regions_base (k := k) (c := A) (by rw [hc]; rfl) g st.data
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -232,7 +223,20 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
       · rw [hrcx, eo ro (by omega), eo 832 (by omega)]; omega
       · rw [hr8, eo ro (by omega), eo 1024 (by omega)]; omega
     · rw [hrdi]; change Apart _ 192 ktblAddr 32; unfold Apart; rw [eo ro (by omega)]; omega
-  refine Eventually.mono (At2.call hA hm hpc (hk a b c d) hPc hi (B := B) (H' := Hout cur m0)
+  have hl2 : ∀ o, o + 192 ≤ 3584 → ∀ i < 192, ρ.Rd st1.data.dmem (g 20 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+      ρ.Wr st1.data.dmem (g 20 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho =>
+    stk_in hE hpre hI _ (by rw [eo o (by omega)]; omega) (by rw [eo o (by omega)]; omega)
+  have hkin : KIn st1.data (ρ.Rd st1.data.dmem) (ρ.Wr st1.data.dmem) := by
+    have e392 : (rspOf st1.data - BitVec.ofNat 64 392).toNat = (g 20).toNat - 8 - 392 := by
+      rw [hrsp, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [l8]; omega), l8]
+    refine ⟨stk_in hE hpre hI _ (by rw [e392]; omega) (by rw [e392]; omega), by rw [hrdi]; exact hl2 ro (by omega), fun r hr i hi => ?_, hI.ktbl _⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    · rw [hrsi]; exact (hl2 448 (by decide) i hi).1
+    · rw [hrdx]; exact (hl2 640 (by decide) i hi).1
+    · rw [hrcx]; exact (hl2 832 (by decide) i hi).1
+    · rw [hr8]; exact (hl2 1024 (by decide) i hi).1
+  refine Eventually.monoR (At2.callR hA hm hpc (hk a b c d) ⟨hPc, hkin⟩ hi (B := B) (H' := Hout cur m0)
     (P' := P') (σ := σ) (res := []) (resM := []) (p := 5) (lim := dirtyB)
     (clim := [(3, ro, ro + 192)]) (cp := []) (Rc := scratch st1.data Sk) hok
     fun st2 hq => ?_) fun st2 h => ⟨_, h, hg22 _⟩
@@ -274,14 +278,15 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
     · exact .inr (.inl h)
 
 /-- **After `memcpy`**: groups 0 to 3 to the operands, the kernel's first call, to `k1`. -/
-theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
-    (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+theorem mc_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S)
+    (hk : VerticalProductsFn ρ Sk) (hSk : Sk + 3704 ≤ S) (hS4 : 4096 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually ρ.tr
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g' st' ∧ g' 22 = g 22)
       st := by
   have hP := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMc ⟨rfl, trivial⟩ ?_
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hP.toBase (rs := []) rfl (by decide) (by decide) rfl rfl trivial)
+    (cuts := cuts) (jt := jumpTable code) wMc ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨-, -, -, h3, h4⟩ := regions_base (k := k) (c := mc) rfl g st.data
   have hreg : ∀ (r : Reg64) (o : Nat), wMc.S0.reg r = some (.ptr 3 (o : Int)) →
@@ -298,7 +303,7 @@ theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
     copy_x8 h3 hm wMc_cp (v := grp cur (g 22).toNat)
       (fun κ hκ => hP.tr κ (by omega)) hκ
   have hgC : ∀ d2, gC [] [] [] (mc.envAt k g st.data) d2 = g := fun _ => funext fun _ => rfl
-  refine kcall hpre hS hk hSk hA hP.toBase rfl rfl rfl hm hpc rfl (ro := 64) (by decide) (by decide)
+  refine kcall hE hI hpre hS hk hSk hS4 hA hP.toBase rfl rfl rfl hm hpc rfl (ro := 64) (by decide) (by decide)
     (hreg .rdi 64 rfl) (hreg .rsi 448 rfl) (hreg .rdx 640 rfl) (hreg .rcx 832 rfl)
     (hreg .r8 1024 rfl) hrsp ⟨hops 0 (by decide), hops 1 (by decide), hops 2 (by decide),
       hops 3 (by decide)⟩ (by decide +kernel) (σ := []) (by decide +kernel) (by decide +kernel) rfl rfl
@@ -322,14 +327,15 @@ theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
 
 /-- **After the kernel's first call**: groups 4 to 7 to the operands, the kernel's second call, to
 `k2`. -/
-theorem k1_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
-    (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+theorem k1_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S)
+    (hk : VerticalProductsFn ρ Sk) (hSk : Sk + 3704 ≤ S) (hS4 : 4096 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually ρ.tr
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g' st' ∧ g' 22 = g 22)
       st := by
   have hP := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK1 ⟨rfl, trivial⟩ ?_
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hP.toBase (rs := []) rfl (by decide) (by decide) rfl rfl trivial)
+    (cuts := cuts) (jt := jumpTable code) wK1 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨-, -, -, h3, h4⟩ := regions_base (k := k) (c := k1) rfl g st.data
   have hreg : ∀ (r : Reg64) (o : Nat), wK1.S0.reg r = some (.ptr 3 (o : Int)) →
@@ -363,7 +369,7 @@ theorem k1_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
   unfold NoWrap at hnw
   unfold Apart at hap
   rw [rsp_sub_toNat hpre le_rfl] at hap
-  refine kcall hpre hS hk hSk hA hP.toBase rfl rfl rfl hm hpc rfl (ro := 256) (by decide) (by decide)
+  refine kcall hE hI hpre hS hk hSk hS4 hA hP.toBase rfl rfl rfl hm hpc rfl (ro := 256) (by decide) (by decide)
     (hreg .rdi 256 rfl) (hreg .rsi 448 rfl) (hreg .rdx 640 rfl) (hreg .rcx 832 rfl)
     (hreg .r8 1024 rfl) hrsp ⟨hops 0 (by decide), hops 1 (by decide), hops 2 (by decide),
       hops 3 (by decide)⟩ (by decide +kernel) (σ := [(26, outAt)]) (by decide +kernel)

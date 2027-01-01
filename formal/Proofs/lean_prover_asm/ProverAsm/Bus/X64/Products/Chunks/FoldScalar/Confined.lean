@@ -27,7 +27,7 @@ theorem foldScalar_runIn [Host] {k kw S S' : Nat} {rt : Runtime} {cell : BitVec 
   have hx : Hyp rt.loose S S' y a b p c e R fullRows identity values r inputs cl m :=
     { hS := hS, st := h.st, al := h.al, rdi := h.rdi, rsi := h.rsi, rdx := h.rdx, lt := hlt, le := hle, inv := h.inv, J := h.J, df := h.df
       chain := hch, hw := hw, R0 := hR, hl := hl, dst8 := hd8, sorted := hsrt, vrows := hvr, vsz := hvs, nwb := hnwb, ro := h.ro
-      reads := h.reads, ap := h.ap, got := h.got, gotSep := h.gotSep, gotOff := h.gotOff
+      reads := h.reads, ap := h.ap, got := h.got, gotSep := h.gotSep, gotOff := fun q hq ↦ h.gotOff q (hq.imp_right fun h ↦ .inl (.inl h))
       data := fun _ _ hf ↦ absurd hf (Runtime.loose_fixes m.dmem) }
   rw [show Kraken.label! (trampoline 4) = Host.addrOf (k + b0Offset) from hp.label entry_at]
   exact claim_run (C := .claim rt Wr) hp (FoldWindow.foldWindowSpecW hpw (memcpyW_claim (Nat.le_refl _)) hb) hx

@@ -166,7 +166,7 @@ theorem slot_runIn (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = 
         · exact hJ p hp (.inr (.inl (.inr (.inr (.inr h)))))
         · exact hJ p hp (.inr (.inr (hWoW p h)))
       offRt := fun _ _ h ↦ h
-      offGot := fun p hp ↦ hp.elim (fun h ↦ hgo.2 p (h.imp_right (hWoW p))) (hgs.2 p)
+      offGot := fun p hp ↦ hp.elim (fun h ↦ hgo.2 p (h.imp_right fun h ↦ .inr (hWoW p h))) (hgs.2 p)
       rdi := hrdi, rsi := hrsi, rdx := hrdx, df := hdf }
   have hgi : GotIn (fun _ ↦ False) g := ⟨fun l hl ↦ by
     obtain ⟨h1, h2⟩ := hgs.1 l ((show ["memcpy", "memset"].Sublist runtimeSyms by decide).subset hl)

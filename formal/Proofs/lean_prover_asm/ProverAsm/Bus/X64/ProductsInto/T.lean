@@ -36,7 +36,7 @@ def lastRow : SBool := .cmp .eq .W64 (.var 28) (.var 29)
 def rowIn : SBool := .not (.cmp .ult .W64 (.bin .mul .W64 (.var 27) (.lit 4)) (.var 4))
 
 section
-variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 omit [Host] in
 /-- Two offsets into a range that ends at most at `2 ^ 64` and starts above 0 or ends below it. -/
@@ -68,9 +68,9 @@ theorem out_end_beq {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {i : Nat
       omega)
 
 /-- **The tail's head**: the return, or the row's body. -/
-theorem t_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem t_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually ρ.tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st' ∧ g' 27 = g 27) ∨
         Done S cur m0 st') st := by
   have hP := hA.p
@@ -95,7 +95,8 @@ theorem t_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
     rw [bult, bmul, h4, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show 4 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (show (g 27).toNat * 4 < 2 ^ 64 by omega),
       Nat.mod_eq_of_lt (show cur.length < 2 ^ 64 by omega), Nat.mul_comm]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wT ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB (rs := []) rfl (by decide) (by decide) rfl rfl trivial)
+    (cuts := cuts) (jt := jumpTable code) wT ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the return: every row written
     have c1 : lastRow.eval (t.envAt k g st.data) = true := hc.1

@@ -23,9 +23,9 @@ structure JobPlace [Kraken.Labels] (D : Disp) (J Wr : BitVec 64 → Prop) : Prop
   off : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   free : ∀ q, Wr q → J q ∧ ¬ D.Fixed q
 
-/-- **The runtime's GOT slots are apart**, from each other and from the bytes `Wr` that the claims write. -/
-def GotOff [Kraken.Labels] (Wr : BitVec 64 → Prop) : Prop :=
-  runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) ∧ ∀ q, Wr q → GotApart q 1
+/-- **The runtime's GOT slots are apart**, from each other and from the job's bytes `J`. -/
+def GotOff [Kraken.Labels] (J : BitVec 64 → Prop) : Prop :=
+  runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) ∧ ∀ q, J q → GotApart q 1
 
 end
 
@@ -37,9 +37,9 @@ theorem JobPlace.ok (h : JobPlace D J Wr) {R W : Claim → BitVec 64 → Prop} (
     (hW : ∀ c q, ClaimOf D.T D.job.tasks c → W c q → Wr q) : JobOk D J R W :=
   ⟨h.mapped, h.off, fun c q _ hq ↦ hR c q hq, fun c q hc hq ↦ h.free q (hW c q hc hq)⟩
 
-/-- **No claim writes a GOT slot**: the pool's code reads them. -/
-theorem JobPlace.gotOff (h : JobPlace D J Wr) {σ : RtState} {d : DataMem} (hg : GotSlots σ d) : GotOff Wr :=
-  ⟨hg.2.2, fun q hq ↦ Classical.byContradiction fun hn ↦ (h.free q hq).2 (.inr (.inr (.inr (.inr (.inr (.inl hn))))))⟩
+/-- **No byte of the job is in a GOT slot.** -/
+theorem JobPlace.gotOff (h : JobPlace D J Wr) {σ : RtState} {d : DataMem} (hg : GotSlots σ d) : GotOff J :=
+  ⟨hg.2.2, fun q hq ↦ (h.off q hq).2.2.2.2.1⟩
 
 /-- The running thread's number is none of the job's bytes. -/
 theorem JobPlace.cell (h : JobPlace D J Wr) {i : Nat} (hi : i < 8) : ¬ J (D.cell + BitVec.ofNat 64 i) :=

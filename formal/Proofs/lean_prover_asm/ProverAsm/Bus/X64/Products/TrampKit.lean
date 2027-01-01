@@ -9,12 +9,13 @@ import ProverAsm.Heavy
 # What the jobs' trampolines share
 
 `gotAt_of_words`: the GOT slots of `memcpy` and `memset` at a call, from the words in them. `ChunksView.InvAt`, `ChW`: what one claim of a
-`for_each_chunks_mut` job has of the job's invariant, and what it may write. `step_divW`: a division, under any run that bounds its writes.
+`for_each_chunks_mut` job has of the job's invariant, and what it may write. `ProductsIntoW`: `products_into`'s contract under a run. `step_divW`: a division, under any run that bounds its writes.
 -/
 
 namespace ProverAsm.Bus.X64.Products
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Bus.X64
 
 @[expose] public section
 
@@ -27,6 +28,11 @@ def ChunksView.InvAt (y : ChunksView) (c : Claim) (d : DataMem) : Prop :=
 class ChW [Host] (C : WConf) (S : Nat) (y : ChunksView) (c : Claim) (m : MachineData) : Prop where
   stk : ∀ q, scratchRet m S q → C.Wr q
   out : ∀ q, y.W c q → C.Wr q
+
+/-- `products_into`'s contract under `C`: it returns, and writes its output and its stack. -/
+def ProductsIntoW [Host] (C : WConf) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ cur, SpecW C (Kraken.label! productsIntoLabel) (ProductsIntoPre rt S cur) (ProductsIntoPost S cur)
+    fun m ↦ TaskW S [(reg m .rdx, 24 * (cur.length / 4))] m
 
 end
 
