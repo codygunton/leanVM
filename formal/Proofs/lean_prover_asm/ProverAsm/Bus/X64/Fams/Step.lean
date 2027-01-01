@@ -42,13 +42,13 @@ def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
 end
 
 public section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-! ## The entry's facts -/
 
 /-- The environment's objects and `loBits`, at the words the entry's environment holds. -/
-theorem objs_pre (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem objs_pre (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     (∀ j < 7, EnvObj inp m0.dmem (reg m0 .rsi) j (objA m0 j) (objN.getD j 0)) ∧
       Mapped m0.dmem (off (objA m0 6) 72) 8 ∧ NoWrap (off (objA m0 6) 72) 8 ∧
       Within inp (off (objA m0 6) 72) 8 := by
@@ -66,7 +66,7 @@ theorem objs_pre (hpre : FamsPre S pairs rows identity values r identityPairs eq
 
 /-- The label regions: data memory, not wrapping, apart from the stack and from what the task
 writes. -/
-theorem labs_ok (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem labs_ok (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     LabsOk S (outs pairs rows identity values r identityPairs eq dst index m0) m0 labRs := by
   intro x hx
   simp only [labRs, List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -88,7 +88,7 @@ theorem labs_ok (hpre : FamsPre S pairs rows identity values r identityPairs eq 
   · exact hc (onesL, wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]) (by simp [consts])
   · exact hc (oneL, wordsLE [1, 0, 0]) (by simp [consts])
 
-theorem scratch_iff (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem scratch_iff (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {a : BitVec 64} : scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
   have := TaskPre.stack hpre.1
   unfold scratch
@@ -96,7 +96,7 @@ theorem scratch_iff (hpre : FamsPre S pairs rows identity values r identityPairs
   omega
 
 /-- An input byte is in no range the task may change. -/
-theorem inp_not_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem inp_not_wr (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {a : BitVec 64} (h : inp a) : ¬Wr S (outs pairs rows identity values r identityPairs eq dst index m0) m0 a := by
   obtain ⟨h1, -, h3⟩ := TaskPre.inp_off hpre.1 hS h
   rintro (h' | h')
@@ -108,7 +108,7 @@ theorem inp_not_wr (hpre : FamsPre S pairs rows identity values r identityPairs 
 /-! ## The ghosts -/
 
 /-- The local area's and the return slot's bases. -/
-theorem g22_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem g22_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784) :
     (g 22).toNat = (rspOf m0).toNat - 3832 := by
   have hst := TaskPre.stack hpre.1
@@ -118,12 +118,12 @@ theorem g22_toNat (hpre : FamsPre S pairs rows identity values r identityPairs e
   rw [h22, h17, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h48]; omega), h48]
   omega
 
-theorem g17_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem g17_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) : (g 17).toNat = (rspOf m0).toNat - 48 := by
   rw [show g 17 = rspOf m0 - BitVec.ofNat 64 48 by rw [← hf.base, BitVec.add_sub_cancel]]
   exact TaskPre.rsp_sub_toNat hpre.1 hS
 
-theorem g23_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem g23_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784)
     (h23 : g 23 = g 22 - BitVec.ofNat 64 8) : (g 23).toNat = (rspOf m0).toNat - 3840 := by
   have hst := TaskPre.stack hpre.1
@@ -156,7 +156,7 @@ theorem base_of {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) {g : Nat
   exact Env.base_eq (env := c.envAt k g d) h
 
 /-- **The base regions are of their kinds** (`ksB`). -/
-theorem base_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem base_inK (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d)
     (hf : Fixed m0 48 g) {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) (hloc : 0 < loc ∧ loc ≤ 3784) :
     ∀ j < 17, ∀ b len, (c.regions g)[j]? = some (b, len) →
@@ -246,7 +246,7 @@ theorem bytesAt_keep {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
     BytesAt d' a bs := fun i hi => by rw [hk i hi]; exact h i hi
 
 /-- **A word of an input, loaded at a cut**: the entry's, while `Bs` holds. -/
-theorem load_inp (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem load_inp (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
     {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n : Nat}
     (hu : UsizeAt m0.dmem a n) : env.load rr o 8 = BitVec.ofNat 64 n := by
@@ -261,7 +261,7 @@ theorem load_inp (hpre : FamsPre S pairs rows identity values r identityPairs eq
   rfl
 
 /-- A leaf's writes, in the ranges `lim` (`limOk`), are in `Wr`. -/
-theorem lim_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem lim_wr (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {lim : List (Nat × Nat × Nat)} (hlim : limOk lim = true)
@@ -295,7 +295,7 @@ theorem lim_wr (hpre : FamsPre S pairs rows identity values r identityPairs eq d
     exact .inr ⟨_, List.mem_cons_self .., (inRange_iff hnw).mpr ⟨by omega, by omega⟩⟩
 
 /-- **The environment's word `j`**, loaded at a cut from `f` on: its object's address. -/
-theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem env_word (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {j : Nat} (hj : j < 7) : (Sym.load 2 (8 * j) 8).eval (A.envAt k g d) = objA m0 j := by
@@ -315,7 +315,7 @@ theorem env_word (hpre : FamsPre S pairs rows identity values r identityPairs eq
 /-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 31 kept, the leaf's writes in `Wr`,
 the new regions (from 17 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
 (`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
-theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+theorem fstep (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {locA locB : Nat}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A P g st)

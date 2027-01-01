@@ -63,29 +63,26 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
-/-- **The task loop**: from task `t`'s head, `j` tasks before the claim's end, the epilogue or a
-stop entry. -/
+/-- **The task loop**: from task `t`'s head, `j` tasks before the claim's end, the epilogue. -/
 theorem loop (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
     ∀ j t (st : MachineState), t + j = cl.stop →
       LoopAt k S y (vals values r identity R fullRows) cl m t st →
-      Eventually (step1 Host.exe)
-        (fun st' ↦ AtStop st' ∨ EpiAt k S y (vals values r identity R fullRows) cl m st') st
+      Eventually (step1 Host.exe) (EpiAt k S y (vals values r identity R fullRows) cl m) st
   | 0, _, _, hj, h => absurd h.ht.2 (by omega)
   | j + 1, t, st, hj, h => (task_step hp hfw hx h).bind fun st' h' ↦ by
-    rcases h' with hs | ⟨-, hl⟩ | ⟨-, he⟩
-    · exact .done _ (.inl hs)
+    rcases h' with ⟨-, hl⟩ | ⟨-, he⟩
     · exact loop hp hfw hx j (t + 1) st' (by omega) hl
-    · exact .done _ (.inr he)
+    · exact .done _ he
 
 /-- **A claim's run**: the prologue, the task loop, the epilogue: back at the return address, the
 claim's tasks done but on the trampoline's stack, the callee-saved registers and mapped memory
-kept, the direction flag clear; or a stop entry. -/
+kept, the direction flag clear. -/
 theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) cl.stop st.data.dmem ∧
-      Saved m st.data ∧ st.data.df = false) ∨ AtStop st) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Saved m st.data ∧ st.data.df = false) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   have hst := hx.stack24
   have hS0 := hx.st.1
   have hS1 := hx.st.2.1
@@ -109,9 +106,7 @@ theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     · rw [hkp1 .rsi (by simp), ← hx.rsi, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [hrbx1, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine (loop hp hfw hx (cl.stop - cl.start) cl.start st1 (by have := hx.lt; omega) hL).bind
-    fun st2 h2 ↦ ?_
-  rcases h2 with hstop | he
-  · exact .done _ (.inr hstop)
+    fun st2 he ↦ ?_
   -- The epilogue.
   have hret : ∀ j < 8, st2.data.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 j) := fun j hj ↦ by
@@ -123,7 +118,7 @@ theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     omega
   have hmap : Mapped st2.data.dmem (stackBelow m 24) 32 := fun i hi ↦ he.done.2 _ (hst.2.2 i hi)
   refine (epilogue hp hst he.pc he.sp he.sv hmap hret).mono
-    fun st3 ⟨hpc3, hrsp3, hd3, hk3, hk3', hdf3⟩ ↦ .inl ⟨hpc3, hrsp3, ?_, ⟨fun r hr ↦ ?_, ?_⟩, hdf3.trans he.df⟩
+    fun st3 ⟨hpc3, hrsp3, hd3, hk3, hk3', hdf3⟩ ↦ ⟨hpc3, hrsp3, ?_, ⟨fun r hr ↦ ?_, ?_⟩, hdf3.trans he.df⟩
   · rw [hd3]
     exact he.done
   · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
@@ -156,11 +151,9 @@ theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
   have hentry : Kraken.label! (trampoline 4) = Host.addrOf (k + b0Offset) := hp.label entry_at
   show Eventually (step1 Host.exe) _ ⟨m, Kraken.label! (trampoline 4)⟩
   rw [hentry]
-  refine (claim_run hp hfw hx).mono fun st h ↦ ?_
-  rcases h with ⟨hpc, hrsp, hD, hsv, hdf'⟩ | hstop
-  · exact .inl ⟨hpc, hrsp, ChunksView.Done.post hx.valsFit hx.inv.2.2.1 (J := JF y inputs)
+  refine (claim_run hp hfw hx).mono fun st ⟨hpc, hrsp, hD, hsv, hdf'⟩ ↦
+    .inl ⟨hpc, hrsp, ChunksView.Done.post hx.valsFit hx.inv.2.2.1 (J := JF y inputs)
       (fun _ hp ↦ .inl (.inl hp)) hx.inv.2.1 hst hrt hts hoff hD hsv hdf'⟩
-  · exact .inr hstop
 
 end
 

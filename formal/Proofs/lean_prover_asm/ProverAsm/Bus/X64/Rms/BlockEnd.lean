@@ -8,8 +8,8 @@ public meta import ProverAsm.Bus.X64.Rms.Block
 /-!
 # `round_message_scalar`'s window: a block's end
 
-At the block's end (`e715`) the code checks the block's index against `hi`'s length (a panic
-otherwise), reduces the block's sums and reads `hi[block]` (`x802`, region 5), then multiplies the
+At the block's end (`e715`) the code checks the block's index against `hi`'s length (it is
+below, `pair_bounds`), reduces the block's sums and reads `hi[block]` (`x802`, region 5), then multiplies the
 sums by it (`c834`, `c875`). `QX`: the run's invariant with its totals `T` and run's sums `Sr` named
 (`RunCore`), and the facts over `endArith` of `hi[block]`, the block's sums, `Sr` and `T`.
 -/
@@ -95,28 +95,26 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 /-- Where the block's end goes. -/
 @[expose] def BEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 : Nat) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g j' T Sr, AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 (g0 33).toNat j' T Sr Fx802) g st ∧
+  ∃ g j' T Sr, AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 (g0 33).toNat j' T Sr Fx802) g st ∧
     g 42 = g0 42
 
 /-- **The block's end**: `hi`'s length checked, the block's sums reduced, `hi[block]` read. -/
-theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
+theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st) :
     Eventually (step1 Host.exe) (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
-  have hS' : 728 ≤ S := by omega
   obtain ⟨hR, hW, hacc⟩ := hA.p.2
   obtain ⟨j', T, Sr, hC, hT, hSr⟩ := hR.core
   have hB := hC.lb
   have hAd : ∀ q ∈ e715.dirty, q = (0, 0, 728) := fun q hq => by simpa [e715, mkL, dirtyB] using hq
-  refine At2.walk hp hA (cuts := [x802.i, p953.i]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (p953_step hp (to_pnc hI hS hA rfl hAd rfl hm hpc e715_953 rfl)).mono fun _ h => .inl h
-  · have c := hc.1
-    beta_reduce at c
-    change (!CmpOp.apply .ult .W64 (g 45) (g 31)) = false at c
-    rw [ult64, hB.hiN, hW.blk] at c
-    simp only [Bool.not_eq_false', decide_eq_true_eq] at c
-    have ht := t715_802
+  have c := (pair_bounds hI (lt_of_lt_of_le hR.pe hR.eW)).2.2
+  refine At2.walk hp hA (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · have c' : (!CmpOp.apply .ult .W64 (g 45) (g 31)) = true := hc.1
+    rw [ult64, hB.hiN, hW.blk] at c'
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c'
+    exact absurd c c'
+  · have ht := t715_802
     simp only [Bool.and_eq_true] at ht
     obtain ⟨hl, hkp⟩ := ht
     set σ := σE w715.S1 x802 5 37
@@ -129,9 +127,9 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hdrop : x802.rs.drop 5 = [(105, 24)] := rfl
     have hred := redOk_lanes (env := env) hacc red715
-    refine .done _ (.inr ⟨_, j', T, Sr, rstep (B := x802) hI hS' hA rfl rfl hAd (List.mem_singleton_self _) rfl rfl rfl
+    refine .done _ ⟨_, j', T, Sr, rstep (B := x802) hI hS hA rfl rfl hAd (List.mem_singleton_self _) rfl rfl rfl
       hm hpc e715_802
-      (fresh_obj hI hS' hk hf rfl rfl (by decide) (by decide) rfl (by
+      (fresh_obj hI hS hk hf rfl rfl (by decide) (by decide) rfl (by
         rw [hdrop]; intro q hq; simp only [List.mem_singleton] at hq; subst hq
         refine ⟨?_, by decide⟩
         rw [g105]
@@ -145,7 +143,7 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         exact hiAt_val (by show gOf σ env 40 = _; rw [kv 40 (by decide)]; exact hB.hiP)
           (by show (gOf σ env 45).toNat = _; rw [kv 45 (by decide)]; exact hW.blk))
       ⟨hC.congr fun j hj => kv j (invG_allG j hj), hW.congr kv, by rw [kv 33 (by decide)], c, g105, ?_⟩,
-      kv 42 (by decide)⟩)
+      kv 42 (by decide)⟩
     -- the facts: the block's sums reduced, the run's sums, the totals
     intro q hq
     simp only [Fx802, List.mem_append, List.mem_map] at hq

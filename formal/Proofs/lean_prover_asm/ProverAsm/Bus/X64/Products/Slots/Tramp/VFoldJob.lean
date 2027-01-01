@@ -18,6 +18,7 @@ namespace ProverAsm.Bus.X64.Products.Tramp
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Callees
 open ProverAsm.Model.Gkr LeanVM.Parameters
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 public section
 
@@ -112,22 +113,23 @@ theorem vfold_outsOk (enc : GroupEnc) {y : SlotView} (hk : y.k = 12)
 variable [Host]
 
 /-- **The task's contract on the job's tasks.** -/
-theorem vfold_taskSpec {enc : GroupEnc} {S' : Nat} (h : VFoldSpec enc S') {y : SlotView}
+theorem vfold_taskSpec {enc : GroupEnc} {rt : Runtime} {S' : Nat} (h : VFoldSpec enc rt S') {y : SlotView}
     (hk : y.k = 12) {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {dst : Fin 3 → BitVec 64}
     {inp : BitVec 64 → Prop} (hdst : ∀ t, (dst t).toNat % 32 = 0)
-    (hfit : ∀ t, EqFits eq (Vertical.nOutOf inputs t)) (hok : ∀ t, VInputOk (inputs t)) :
-    SlotTaskSpec S' vFoldLabel y (vfoldTasks (vNOut inputs)).length
+    (hfit : ∀ t, EqFits eq (Vertical.nOutOf inputs t)) (hok : ∀ t, VInputOk (inputs t))
+    (hlo : ∀ t, LoFits eq (Vertical.nOutOf inputs t)) {Stp : MachineState → Prop} :
+    SlotTaskSpec Stp rt S' vFoldLabel y (vfoldTasks (vNOut inputs)).length
       (fun d ↦ VFoldEnvAt inp d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
       (fun i ↦ (vfoldGroups inputs i).map (vfoldOut dst))
       (fun i d ↦ ∀ j ∈ vfoldGroups inputs i,
         BytesAt d (vfoldOut dst j).1 (enc.enc (Vertical.foldGroup inputs (Vertical.splat r) j.1 j.2))) := by
   intro i hi
-  refine specOrStop_mono (h inputs r eq dst i inp) (fun m ⟨hpre, hrsi, hrdx⟩ ↦ ?_) fun m m' _ hq ↦ ?_
-  · rw [hk] at hpre
+  refine SpecVia.of_spec (h inputs r eq dst i inp) (fun m ⟨hpre, hrsi, hrdx, hdr⟩ ↦ ?_) fun m m' _ hq ↦ ?_
+  · rw [hk] at hpre hdr
     unfold VFoldPre
     rw [hrsi]
-    exact ⟨hpre, hrdx, hi, fun t ↦ ⟨hdst t, hfit t, hok t⟩⟩
+    exact ⟨hpre, hrdx, hi, fun t ↦ ⟨hdst t, hfit t, hok t, hlo t⟩, hdr⟩
   · unfold TaskPost at hq ⊢
     rw [hk]
     exact hq
@@ -137,10 +139,10 @@ with `S'` bytes of stack. -/
 theorem vfold_jobSpec {enc : GroupEnc} {k : Nat} (hp : Placed VFoldCode.vfoldCode.code k)
     {rt : Runtime} {S S' dtp : Nat} {cell tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr") (hcell : tb + addrOf dtpoff = cell)
-    (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 9 ≤ S) (hv : VFoldSpec enc S') :
+    (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 9 ≤ S) (hv : VFoldSpec enc rt S') :
     VFoldJobSpec enc rt S dtp cell := by
-  intro y vt inputs r eq dst inp hst hk hnw hdst hfit hok
-  have hcl := vfold_taskSpec (inp := inp) (r := r) hv hk hdst hfit hok
+  intro y vt inputs r eq dst inp hst hk hnw hdst hfit hok hlo
+  have hcl := vfold_taskSpec (inp := inp) (r := r) hv hk hdst hfit hok hlo
   rw [← VFoldCode.vfoldCode_cl] at hcl
   exact slot_jobSpec (tc := VFoldCode.vfoldCode) hp VFoldCode.vfoldCode_entry htls hplt hcell hcellNW
     (by rw [VFoldCode.vfoldCode_m3]; exact hS) (by rw [hst, VFoldCode.vfoldCode_stride])

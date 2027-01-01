@@ -224,26 +224,21 @@ theorem next_step (hp : Placed code k)
     rw [offsets.1]
     exact hpc'
 
-/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue, or a
-stop entry. -/
-theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
+/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue. -/
+theorem task_step (hp : Placed code k) 
+    (hpi : ∀ c, Spec (Kraken.label! productsIntoLabel) (ProductsIntoPre rt Spi c) (ProductsIntoPost Spi c))
+    (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Next k S y (vals cur y) cl m t st') st := by
+    Eventually (step1 Host.exe) (Next k S y (vals cur y) cl m t) st := by
   have ht := hl.ht.2
-  refine (head_call hp hx hl).bind fun st4 h4 ↦ ?_
-  rcases h4 with hs | hc
-  · exact .done _ (.inl hs)
-  refine (pi_call hpi hx hl hc).bind fun st5 h5 ↦ ?_
-  rcases h5 with hs | hr
-  · exact .done _ (.inl hs)
+  refine (head_call hp hx hl).bind fun st4 hc ↦ ?_
+  refine (pi_call hpi hx hl hc).bind fun st5 hr ↦ ?_
   have hk5 : Kept m.dmem st5.data.dmem := fun q hq ↦ hr.mid.2 q (hl.done.2 q hq)
   have hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st5.data.dmem.get? q = m.dmem.get? q :=
     fun q h1 h2 ↦ (hr.mid.1 q fun hq ↦ hq.elim (fun hL ↦ h1 (hx.low_scratch hL))
       fun hc ↦ h2 (hx.chunk_dst hc)).trans (hl.done.get? (fits hx.len4) hx.inv.2.2.1 h1 h2)
-  refine (copy1 hp hmc hx ht hr hk5 hd5).bind fun st6 h6 ↦ ?_
-  rcases h6 with hs | ⟨hpc6, hs6⟩
-  · exact .done _ (.inl hs)
+  refine (copy1 hp hmc hx ht hr hk5 hd5).bind fun st6 ⟨hpc6, hs6⟩ ↦ ?_
   obtain ⟨d6, pc6⟩ := st6
   simp only at hpc6
   subst hpc6
@@ -255,7 +250,7 @@ theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : Me
   obtain ⟨d8, pc8⟩ := st8
   simp only at hpc8
   subst hpc8
-  exact (next_step hp hx hl hr.mid hr.stage he8).mono fun _ h ↦ .inr h
+  exact next_step hp hx hl hr.mid hr.stage he8
 
 end
 

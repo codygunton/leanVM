@@ -157,7 +157,7 @@ end
 /-! ## The environment -/
 
 public section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
@@ -167,7 +167,7 @@ theorem within_sub {a : BitVec 64} {n o m : Nat} (h : Within inp a n) (h2 : o + 
     rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- The environment's first three objects: the pairs' and rows' words, the identity's runs. -/
-theorem env_parts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem env_parts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     UsizeAt m0.dmem (objA m0 0) pairs ∧ Within inp (objA m0 0) 8 ∧
       UsizeAt m0.dmem (objA m0 1) rows ∧ Within inp (objA m0 1) 8 ∧
       VecAt m0.dmem (objA m0 2) (runsP m0) identity.length ∧ RangesAt m0.dmem (runsP m0) identity ∧
@@ -183,7 +183,7 @@ theorem env_parts (hpre : FamsPre S pairs rows identity values r identityPairs e
   exact ⟨ha, hwa, hb, hwb, hc, hr, hcw, hpw⟩
 
 /-- **The loads of the task's words and the runs' `Vec`** at a cut from `f` on. -/
-theorem env_loads (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem env_loads (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) {A : Cut2} {loc : Nat} (hA : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) :
     (A.envAt k g d).load 9 0 8 = BitVec.ofNat 64 pairs ∧ (A.envAt k g d).load 10 0 8 = BitVec.ofNat 64 rows ∧
@@ -200,7 +200,7 @@ theorem env_loads (hpre : FamsPre S pairs rows identity values r identityPairs e
     BitVec.setWidth_eq]
 
 /-- Run `j`'s end, loaded at offset 8 of a region at run `j`. -/
-theorem end_load (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem end_load (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {env : Env}
     (h0 : env.mem0 = d.dmem) {rr j : Nat} (hj : j < identity.length)
@@ -212,7 +212,7 @@ theorem end_load (hpre : FamsPre S pairs rows identity values r identityPairs eq
   rw [hb, off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- Run `j` of the identity's: read-only data. -/
-theorem run_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) {j : Nat}
+theorem run_inK (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) {j : Nat}
     (hj : j < identity.length) :
     InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 .rd
       (runsP m0 + BitVec.ofNat 64 (16 * j)) 16 := by
@@ -225,12 +225,12 @@ theorem run_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq 
   have := hm (16 * j + i) (by omega)
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-theorem g3_index (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem g3_index (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) : (g 3).toNat = index := by
   rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hf.regs]; exact hpre.2.1
 
 /-- The bounds the arithmetic needs. -/
-theorem sizes (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem sizes (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     16 * index < pairs ∧ pairs < 2 ^ 59 ∧ rows < 2 ^ 64 ∧ 16 * identity.length ≤ 2 ^ 64 := by
   obtain ⟨hp, -, hr, -, -, hrr, -, -⟩ := env_parts hpre
   have h1 := hpre.2.2.1
@@ -241,7 +241,7 @@ theorem sizes (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
   exact ⟨h1, by omega, hr.1, by omega⟩
 
 /-- `stop` and the rows' end, as the code computes them. -/
-theorem stop_end_eval (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem stop_end_eval (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {env : Env} (h9 : env.load 9 0 8 = BitVec.ofNat 64 pairs) (h10 : env.load 10 0 8 = BitVec.ofNat 64 rows)
     (h3 : (env.vars 3).toNat = index) :
     (stopS.eval env).toNat = min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs ∧
@@ -267,7 +267,7 @@ end
 /-! ## The steps -/
 
 public section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
@@ -310,7 +310,7 @@ theorem probe_alias {B : Cut2} (hBr : B.rs.take 17 = baseRs 3784) (hB17 : B.rs[1
   rw [add64, hb, h39, h62, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- The task's ghosts at `f`'s edges. -/
-theorem tq_f (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem tq_f (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) (hf : Fixed m0 48 g)
     {σ : List (Nat × Sym)} (hl : ∀ j ∈ [32, 33, 60, 61, 62], σ.lookup j = σT.lookup j) :
@@ -329,7 +329,7 @@ theorem tq_f (hpre : FamsPre S pairs rows identity values r identityPairs eq dst
 
 /-- **From `f` to the search**: done at once with no run, the last step with one, a step with
 more. -/
-theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f
       (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st) :
@@ -467,7 +467,7 @@ theorem fin_toNat (x s e : BitVec 64) (hx : x.toNat + 1 < 2 ^ 64) :
     simp [h2]
 
 /-- The probe's end, at a cut whose region 17 is run `j`. -/
-theorem probe_end (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem probe_end (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {B : Cut2} (hB17 : B.rs[17]? = some (39, 16)) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d) {j : Nat}
     (hj : j < identity.length) (h39 : g 39 = runsP m0 + BitVec.ofNat 64 (16 * j)) :
@@ -478,7 +478,7 @@ theorem probe_end (hpre : FamsPre S pairs rows identity values r identityPairs e
   rw [Env.base_eq (env := B.envAt k g d) this, h39]
 
 /-- **A step of the search**: another step, its size smaller, or the last step. -/
-theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
@@ -589,7 +589,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
 
 /-- **The search's last step**: done, ghost 36 the count of the runs that end at or before
 `2 first`. -/
-theorem f1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧

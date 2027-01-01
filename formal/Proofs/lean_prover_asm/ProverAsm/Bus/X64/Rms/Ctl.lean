@@ -39,8 +39,8 @@ The loops' cuts (`mkL`, `mkR`) have the loops' regions (`loopRs`):
   count in RSI and the run flag in R9 (as at `c834` and `c875`);
 - `f923` (923): the totals, the message's address at 104 (the entry's regions only).
 
-The panics' cuts (`pnc`, with the call's return slot): `p937`, `p942`, `p948` from the pair loop's
-bounds checks, `p953` from the block's `hi` check.
+The code's panics are at 937, 942 and 948 (the pair loop's bounds checks) and 953 (the block's `hi`
+check); no run reaches them.
 
 `σE` is an edge's `σ`: each region new at the target, its base ghost the value its pointer (a
 register, a word or an alias) has in the leaf (`σNew`), then `σAt`'s ghosts.
@@ -167,26 +167,6 @@ def f923 : Cut2 where
   bounds := alignB
   ro := [2, 3]
   dirty := dirtyB
-
-/-- A panic's call: the block before the call at directive `i`, returning at `r`; the call's
-return slot below the frame (region 4, ghost 106, born). -/
-def pnc (i r : Nat) : Cut2 where
-  i := i
-  rs := baseRs ++ [(106, 8)]
-  regs := [(.rsp, .ptr 0 0)]
-  words := []
-  labels := labs
-  aliases := [(.ptr 0 (-8), 4, 0)]
-  ro := [2, 3]
-  born := [4]
-  dirty := dirtyB ++ [(4, 0, 8)]
-  ret := r
-
-/-- The pair loop's bounds checks' panics, and `hi`'s. -/
-def p937 : Cut2 := pnc 937 942
-def p942 : Cut2 := pnc 942 948
-def p948 : Cut2 := pnc 948 953
-def p953 : Cut2 := pnc 953 958
 
 /-- `s` with the ghosts `σ` gives replaced. -/
 def substS (σ : List (Nat × Sym)) : Sym → Sym

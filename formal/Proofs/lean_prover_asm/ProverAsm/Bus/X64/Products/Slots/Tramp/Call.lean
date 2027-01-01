@@ -18,6 +18,7 @@ namespace ProverAsm.Bus.X64.Products.Tramp
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 @[expose] public section
 
@@ -91,16 +92,17 @@ end
 
 section
 variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop}
 
 /-- **A call of the closure** on task `i`, its buffer at `fb + buf`: at a stop entry, or back at
 the return address with RSP `fb + 8`, the callee-saved registers kept, task `i`'s value at the
 buffer, memory `Mid` of `eT (i + 1)`, the frame from `fb + 8` kept but for the buffer. -/
-theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val outs Q)
+theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y tasks P inputs val outs Q)
     (hok : OutsOk y tasks W val out outs Q) (hx : Ctx n S S' y cell tasks P inputs W σ c m)
-    {rt : Runtime} (hrt : RtAt rt σ m.dmem) {dT : DataMem} (hT : MemOk n S σ m dT)
+    (hrt : RtAt rt σ m.dmem) {dT : DataMem} (hT : MemOk n S σ m dT)
+    (hdd : rt.DataOk (ClaimW y S W m) dT)
     {st : MachineState} (hpc : st.pc = Kraken.label! cl) (hrsp : rspOf st.data = fb n m)
     {buf : Nat} (hb1 : 8 ≤ buf) (hb2 : buf + 32 * n + 48 ≤ fr n)
     (hrdi : reg st.data .rdi = fb n m + BitVec.ofNat 64 buf) (hrsi : reg st.data .rsi = y.env)
@@ -113,7 +115,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
       Mid S y c.worker m (eT out c dT (i + 1)) st'.data.dmem ∧
       (∀ o, 8 ≤ o → o < fr n + 8 → (o < buf ∨ buf + 32 * n ≤ o) →
         st'.data.dmem.get? (fb n m + BitVec.ofNat 64 o) = st.data.dmem.get? (fb n m + BitVec.ofNat 64 o)) ∧
-      st'.data.df = false) ∨ AtStop st') st := by
+      st'.data.df = false) ∨ Stp st') st := by
   have hS := hx.hS
   have h1 := hx.rsp_ge
   have h2 := hx.rsp_lt
@@ -257,9 +259,26 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
       · rw [hrdi] at hpr
         exact hbufJS p hpr (.inr (.inr (.inl hp)))
       · exact (hx.ap p (.inl hp)).2 (hok.inW i hiT p ⟨r, hr, hpr⟩)
-  have hP : TaskPre S' inputs P outs' st.data ∧ reg st.data .rsi = y.env ∧ (reg st.data .rdx).toNat = i :=
-    ⟨hpre, hrsi, by rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi64]⟩
-  refine Eventually.bind (SpecOrStop.apply' (hcl i hiT) hpc hP) fun st' h ↦ h.elim (fun ⟨hpc', hrsp', hpost⟩ ↦ ?_)
+  have hlowR : ∀ p, Low m S p → scratchRet m S p := fun p h ↦ by
+    have := (low_iff hx).mp h
+    rw [scratchRet_iff hx.st]
+    omega
+  have hdr : TaskData rt S' outs' st.data := ⟨⟨hpre.2.2.1, hdf⟩, fun p b hp ↦ by
+    obtain ⟨h1, h2⟩ := hdd p b hp
+    refine ⟨?_, fun h ↦ h2 ?_⟩
+    · rw [hmid.1 p fun h ↦ h2 (h.elim (fun h ↦ .inl (hlowR p h)) fun h ↦ .inr (.inl (hx.slotB_slots h))),
+        eT_same hloc fun j _ hj hw ↦ h2 (.inr (.inr (hok.inW j (by omega) p hw)))]
+      exact h1
+    · rcases h with h | ⟨r, hr, hpr⟩
+      · exact .inl (hretRet p h)
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · rw [hrdi] at hpr
+          exact .inl (hlowR p (hbufLow p hpr))
+        · exact .inr (.inr (hok.inW i hiT p ⟨r, hr, hpr⟩))⟩
+  have hP : TaskPre S' inputs P outs' st.data ∧ reg st.data .rsi = y.env ∧ (reg st.data .rdx).toNat = i ∧
+      TaskData rt S' outs' st.data :=
+    ⟨hpre, hrsi, by rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi64], hdr⟩
+  refine Eventually.bind (SpecVia.apply (hcl i hiT) hpc hP) fun st' h ↦ h.elim (fun ⟨hpc', hrsp', hpost⟩ ↦ ?_)
     fun hs ↦ .done _ (.inr hs)
   obtain ⟨hdf', hsv, hso, ⟨hes, hq⟩⟩ := hpost
   have hscrLow : ∀ p, scratch st.data S' p → Low m S p := fun p h ↦ by

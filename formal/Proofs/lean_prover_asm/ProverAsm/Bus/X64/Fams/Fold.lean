@@ -128,11 +128,11 @@ theorem writesWithin_of {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SS
 end
 
 section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The stage's bytes: from the local area's byte 712 to its end, below the frame. -/
-theorem stg_toNat (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem stg_toNat (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784) :
     (stg g).toNat = (rspOf m0).toNat - 3120 ∧ (g 22).toNat = (rspOf m0).toNat - 3832 := by
   have hst := TaskPre.stack hpre.1
@@ -152,7 +152,7 @@ theorem stage_keep {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d
     rw [hs _ (hout e he i hi')]; exact (h e he).2 i hi⟩
 
 /-- **The stage zero** at a cut whose words are `stageZ`'s, its local area region 7 at ghost 22. -/
-theorem stage_zero (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem stage_zero (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {c : Cut2} (hc : c.rs.take 17 = baseRs 3784) (hw : ∀ w ∈ stageZ, w ∈ c.words)
     {g : Nat → BitVec 64} {d : MachineData} (hm : Match (c.envAt k g d) c.S d) (hf : Fixed m0 48 g)
     (h22 : g 22 = g 17 - BitVec.ofNat 64 3784) (val : Nat → E) : StageAt d.dmem (stg g) 0 val := by
@@ -177,7 +177,7 @@ theorem stage_zero (hpre : FamsPre S pairs rows identity values r identityPairs 
   exact this.trans (by simp [Sym.eval, Sym.byteOf])
 
 /-- A byte of the stage is past the local area's first 712 bytes. -/
-theorem stage_not_limF (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem stage_not_limF (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) {g : Nat → BitVec 64}
     {d : MachineData} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784) :
     ∀ e < 128, ∀ i < 24, ¬InLim (c.envAt k g d) limF (stg g + BitVec.ofNat 64 (24 * e) + BitVec.ofNat 64 i) := by
@@ -237,7 +237,7 @@ theorem takeWhile_end {l : List (Nat × Nat)} {s i : Nat}
 end
 
 section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The fold's aliases: the rows' word's, the rows' `Vec`'s, the challenge's. -/
@@ -259,7 +259,7 @@ theorem fold_alias {B : Cut2} {loc : Nat} (hBr : B.rs.take 17 = baseRs loc) {g :
 
 /-- **From the search's end**: to the message part with no row, or to the fold's head at its first
 row, the stage zero. -/
-theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem e1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
