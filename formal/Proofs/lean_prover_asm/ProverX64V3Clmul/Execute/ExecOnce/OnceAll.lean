@@ -232,6 +232,24 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
       (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_in_on hpl hs hl hsp hv hser hset hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm hseg hwalk
 
+/-- **`once_in` with the flag at the calls that need it**: `bcmp` and the two setups return with the direction flag clear (`BcmpSpecDf`, `SetupsDf`, the parts of `LibDf`), in the place of `BcmpSpec` and `DfKept`. -/
+theorem once_in_libDf {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
+    (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
+    (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+    (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
+    (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
+    (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (lone : LoneLib rt tb) (hbc : BcmpSpecDf rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+    (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hseg : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0)
+    (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
+    ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
+      (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
+  once_in_tight hpl hs hl hsp hv hser (fun _ ↦ hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm hseg.tight hwalk
+
 end
 
 end
@@ -242,5 +260,6 @@ end
 #guard_axioms once_in_tight_pages
 #guard_axioms once_in_tight
 #guard_axioms once_in
+#guard_axioms once_in_libDf
 
 end ProverX64V3Clmul.Execute.ExecOnce

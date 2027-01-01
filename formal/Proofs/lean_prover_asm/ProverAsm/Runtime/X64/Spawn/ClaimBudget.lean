@@ -71,11 +71,11 @@ theorem buildLeaves_sufficient {B Sw : Nat} (h : max 68736 (68472 + B) ≤ Sw) :
 /-- The start closure's shim, the pool's loop and `drain`: `384` bytes. -/
 theorem workerChain_frames : chainTable.lookup workerShim = some 384 := by decide +kernel
 
-/-- **A worker's room**: the claims of a run to `ood_sample` fit the stack that `ProveLibrary` gives a worker, and the stack to ask
+/-- **A worker's room**: the claims of a run to `ood_sample` fit the stack that `ProveLibraryDf` gives a worker, and the stack to ask
 of the host for it is the claim's `Sw` with `thread_start`'s `80`, the chain's `384`, the return address and the host's costs
 (`stackHost_of_nominal`). -/
 theorem worker_room [Host] {rt : ProverAsm.Runtime.Runtime} {S Sw So : Nat} {tb cell : BitVec 64} {off : Nat}
-    (L : ProverAsm.Contract.Prove.EntryImage.ProveLibrary rt S Sw So tb cell off)
+    (L : ProverAsm.Contract.Prove.EntryImage.ProveLibraryDf rt S Sw So tb cell off)
     {nominal guard tls desc align tramp : Nat}
     (hn : Sw + 80 + 384 + tramp + 8 + guard + tls + desc + align ≤ nominal) :
     (∀ c ∈ dispatchedClaims, ∃ n, claimNeed c rt.budget = some n ∧ n ≤ Sw) ∧
