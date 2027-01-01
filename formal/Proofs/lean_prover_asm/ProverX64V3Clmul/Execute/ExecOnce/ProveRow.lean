@@ -35,7 +35,6 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 
 /-- **For any ends of the setups** that their contracts allow (`hN`): each call of `cpu::prove` that Prove makes on `r` from its C entry, at a rate that is taken, with the executor's path and the pools from one 23. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
 theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {i : Nat}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw)
@@ -57,7 +56,7 @@ theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : O
     CallRow r Block Et Ep (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S (callMem tb M t) (ProveBack r b tb off M t x) (PoolStartRow Ep r b ke tb off x) x σ program bl m c := by
   obtain rfl := I.cellEq
   have C := Q.known
-  refine call_row hf (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1.pre.2.1 C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
+  refine call_row (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1.pre.2.1 C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
     hrep fun _ hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN) |>.row
   · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
@@ -76,7 +75,6 @@ theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : O
 
 /-- **Each call of `cpu::prove` that Prove makes on `r` from its C entry**, at a rate that is taken. A stop in a setup has its call on `r`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
 theorem prove_call_row {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {i : Nat}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw)
@@ -94,7 +92,7 @@ theorem prove_call_row {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option
     -- A call of `cpu::prove` on `r`, at a rate that is taken.
     (Q : CallPlace r b tb off R M t x i c σ program bl m) (hρ : x.RateOk) :
     CallRow r Block (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S (callMem tb M t) (ProveBack r b tb off M t x) (PoolStartRow (PoolOwn r b.rt tb off) r b ke tb off x) x σ program bl m c :=
-  prove_call_row_ends hf hl hm hp hke hkp hk hks hkw L E hxo B hge h1 h2 h3 I hv hr h0 hrep (by obtain rfl := I.cellEq; exact setupsEnd_run hr B) Q hρ
+  prove_call_row_ends hl hm hp hke hkp hk hks hkw L E hxo B hge h1 h2 h3 I hv hr h0 hrep (by obtain rfl := I.cellEq; exact setupsEnd_run hr B) Q hρ
 
 end
 

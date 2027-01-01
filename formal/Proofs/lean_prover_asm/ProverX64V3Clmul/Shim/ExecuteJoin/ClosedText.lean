@@ -1,7 +1,6 @@
 import ProverAsm.Contract.Prove.ImageListsAll
 import ProverAsm.Contract.Prove.LayoutPlaced
 import ProverAsm.Contract.Prove.ReadyShared
-import ProverAsm.Model.Segments.EventsFit
 import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 import ProverX64V3Clmul.Runtime.DispKit.LibDf
 import ProverAsm.Runtime.X64.EnvLookup.Env
@@ -40,7 +39,6 @@ namespace ProverAsm.Statement.Closed
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Model.Segments (eventsFit)
 open Frozen.P08 (exitHost)
 open ProverAsm.Runtime.Hrk (Asks EntropyAt HrkCallsWith LeafSite OwnRsp Seen hashmapRandomKeysLabel)
 open ProverAsm.Statement.TranscriptTier (InRegions)
@@ -118,7 +116,7 @@ structure Args where
 
 /-- **A proper call of `leanvm_prover_execute`** from the state `m`, where the prover keeps the bytes `K`:
 
-- `valid`, `hints`, `input`: a valid input in memory; no instruction's hints look at more than `2 ^ 30 - 8` cells;
+- `valid`, `input`: a valid input in memory;
 - `output`, `width`, `wrap`: the output's struct, which names a buffer of fewer than `2 ^ 32` words;
 - `align`, `flag`: the x86-64 calling convention;
 - `outside`: the return address is not in the prover's own code;
@@ -127,7 +125,6 @@ structure Args where
 - `own`, `heap`: none of them is the C library's or kept by the prover, and no heap block is on the stack. -/
 structure Proper (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : MachineData) : Prop where
   valid : ValidInput a.x
-  hints : eventsFit a.x.adv = true
   input : InputAt a.R m.dmem (reg m .rdi) a.x
   output : OutputAt m.dmem (reg m .rsi) a.buf a.cap 8
   width : a.cap < 2 ^ 32

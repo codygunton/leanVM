@@ -70,7 +70,7 @@ theorem setupStop_on_run {q : MachineState} (hq : ∃ i, r i = q) (h : SetupStop
   exact h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩
 
 /-- **The executor in one given execution from its call of `cpu::prove`**, for a valid input. `A`: the state at the call. -/
-theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool}
     -- The ends of the two setups on `r`, as far as this run can call them, for a run that halts and for one that fails. For `tp = true`, `TOPOLOGY` is set at the call.
     (hN : SetupsFrom tp m.dmem (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : SetupsFrom tp m.dmem (OrOff Ef r) (OrOff Ep r) b.rt tb off) (hT : tp = true → TopologySet m.dmem)
     -- The placed code.
@@ -92,7 +92,7 @@ theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : Prove
   have b2 := B.once
   have on : ∀ {L : List MachineState}, (∀ q ∈ L, ∃ i, r (c + i) = q) → ∀ q ∈ L, ∃ i, r i = q := fun h q hq ↦ let ⟨i, h⟩ := h q hq; ⟨c + i, h⟩
   refine ⟨fun {_ y es} hser tpr ↦ ?_, fun {_ e} hf tpr ↦ ?_⟩
-  · have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_in (Block := Block) (μ := .each) (md := .alloc) (C := []) hr0 hfit hN hT hl hm hcd hcp hpl hks hke B hge h1 h2 h3 A hs hld hb hv hser
+  · have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_in (Block := Block) (μ := .each) (md := .alloc) (C := []) hr0 hN hT hl hm hcd hcp hpl hks hke B hge h1 h2 h3 A hs hld hb hv hser
     rw [← hc] at h
     obtain ⟨n, h⟩ := h.each.met_from hr rfl
     have h1 := met_le (P' := fun L ↦ RunCallsIn namedLeg (WayStopOf .alloc Et Ep b tb off) (MidOfAt tpr PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks ke (Hm m.dmem) x program y es bl σ m L [⟨m, Kraken.label! cpuProveLabel⟩]) h fun L hL h ↦ by
@@ -100,7 +100,7 @@ theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : Prove
       exact (h.stops fun q hq ↦ .imp_right (setupStop_on_run (on (fun q hq ↦ (hL q hq).imp fun _ h ↦ h.2) q hq))).ends fun _ h ↦ h.le tpr
     exact (chain_end ⟨n, h1⟩ fun L hL h ↦ h.stops hL).mono fun _ h ↦ h.first
   · have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := faultCalls_full (Block := Block) (μ := .each) (C := []) hr0 hcp hcw hpl hkm hks hke c1 c2 c3 A hs hld hb hv hf B.contracts B.df
-      (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 (by omega) (by omega) hNf hT hfit
+      (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 (by omega) (by omega) hNf hT
     rw [← hc] at h
     obtain ⟨n, h⟩ := h.each.met_from hr rfl
     have h1 := met_le (P' := fun L ↦ FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (WayStopOf .alloc Ef Ep b tb off) off (End L) L c D) (WayStopOf .alloc Ef Ep b tb off) (FaultAt23 Block kp ((publishVocab tb off σ m m.dmem).topoIf tpr) b.rt b.S σ (Hm m.dmem) x program e m) Block b tb off S k ks ke Hm x program e bl σ m L [⟨m, Kraken.label! cpuProveLabel⟩]) h fun L hL h ↦ by

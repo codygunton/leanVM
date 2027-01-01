@@ -44,7 +44,6 @@ open ProverAsm.Model.End.Repr (callRepr shimRepr)
 open ProverAsm.Model.Execute (ExecError WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Orch (Blocks Callees)
-open ProverAsm.Model.Segments (eventsFit)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 open ProverAsm.Runtime.Spawn (StartRefused)
@@ -120,7 +119,7 @@ structure Room (c : Call) : Prop where
 - What the process has: `run` to `pool`. An earlier call leaves these (`Kept`).
 - What the host and the linked file give: `contracts` to `fits`.
 
-`profile`: `DBG_PROF` is not set, an approved limit of the statement. `fits`: no instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. `outside`: the return address is not in the prover's own code. -/
+`profile`: `DBG_PROF` is not set, an approved limit of the statement. `outside`: the return address is not in the prover's own code. -/
 structure Legal [Host] (c : Call) : Prop where
   valid : ValidInput c.x
   input : InputAt c.R c.m.dmem (reg c.m .rdi) c.x
@@ -150,7 +149,6 @@ structure Legal [Host] (c : Call) : Prop where
   execLink : ExecLink
   tables : addrOf Build.X64.gPowTablesLabel ≠ 0
   mask : PathMaskAt c.m.dmem
-  fits : eventsFit c.x.adv = true
   outside : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf c.m ≠ Host.addrOf (k + i)
 
 end Call

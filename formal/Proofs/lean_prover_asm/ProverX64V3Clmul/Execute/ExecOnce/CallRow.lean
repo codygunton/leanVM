@@ -70,7 +70,7 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 
 /-- **One given execution from its call of `cpu::prove` at the place `c`**, with the executor's path and the pools from one 23, for a valid input and a rate of 1 to 4. `A`: the state at the call. The premises are those of `call_path`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+theorem call_row
     -- The ends of the two setups on `r`.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The placed code, and the linked file.
@@ -101,14 +101,14 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M :=
     fun h1 h2 h3 h4 hb ↦ start hb h1 h2 h3 h4
   rcases hx : x.execution with e | ex
-  · exact .other ⟨e, hx⟩ (CallPath.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (call_path (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hfit (fun hu ↦ hN (A.uninit hu)) (fun hu ↦ hN (A.uninit hu)) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start0))
+  · exact .other ⟨e, hx⟩ (CallPath.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (call_path (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hu ↦ hN (A.uninit hu)) (fun hu ↦ hN (A.uninit hu)) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start0))
   obtain ⟨m1, y, es, hser, hread⟩ := serialRun_of_execute hv A.made hx
   obtain ⟨Rp, hparts⟩ := hrep ex hx
   -- the executor's states, with the pool at 23
   have runs : ∀ tpr : Bool, ChainEnd (fun i ↦ r (c + i)) (WayStopOf .alloc Et Ep b tb off) (HaltChain namedLeg (fun _ ↦ False) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es)
       (HaltChain firstLeg (WayStopOf .alloc Et Ep b tb off) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es) := fun tpr ↦ by
     have hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c) := hs c (Nat.le_refl c)
-    have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 hfit (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
+    have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
       (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hk hks hkw B hge h1 h2 h3 A hst hld hb hv hser
     rw [← hc] at h
     obtain ⟨n, h⟩ := h.each.met_from hr rfl

@@ -64,7 +64,6 @@ def rowC11_03 : Row where
     atHost execIn "Legal.execLink" (fun h _ ↦ letI : Host := h; linksB) fun _ _ ↦ "linksB",
     atHost execIn "Legal.tables" (fun h _ ↦ letI : Host := h; decide (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)) fun _ _ ↦ "the label is at 0",
     pathMaskPremise execIn "Legal.mask",
-    onExecInput "Legal.fits" fun _ D ↦ ProverAsm.Model.Segments.eventsFit D.x.adv,
     .notChecked "Legal.areas" "open: no check has the runtime's memory for this entry's stack and a buffer of words",
     .notChecked "Legal.out" "open: no check has the runtime's memory for this entry's stack and a buffer of words",
     .notChecked "Legal.buffer" "open: no check has the runtime's memory for this entry's stack and a buffer of words",

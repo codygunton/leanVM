@@ -140,8 +140,6 @@ theorem callWords_of_ends [ProverAsm.Model.End.Repr.CallShape] {N : Execution (E
 
 /-- **A Rust caller's call of `cpu::prove` on every path**, for one given execution. `T`: the stack below the call.  For the program in the layout `shape`. -/
 theorem program_call_words_on [shape : ProverAsm.Model.End.Repr.CallShape]
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -157,12 +155,10 @@ theorem program_call_words_on [shape : ProverAsm.Model.End.Repr.CallShape]
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallWords r PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 false :=
-  callWords_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hv hM I.pre (program_ends_on (Block := Unit) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
+  callWords_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hv hM I.pre (program_ends_on (Block := Unit) hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
 
 /-- **A Rust caller's call of `cpu::prove` on every path**, for one given execution. `T`: the stack below the call.  The C entry's layout (`shimShape`): `program_call_words_on`. -/
 theorem program_call_words
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -178,7 +174,7 @@ theorem program_call_words
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallWords r PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 false :=
-  program_call_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_call_words_on hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
 
 
 end

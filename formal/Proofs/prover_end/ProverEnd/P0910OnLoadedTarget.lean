@@ -49,8 +49,7 @@ def p09OnLoaded : Prop :=
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
       {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv)
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
       -- The loader's rule.

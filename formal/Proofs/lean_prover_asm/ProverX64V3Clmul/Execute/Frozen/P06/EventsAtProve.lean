@@ -215,7 +215,6 @@ private theorem namedEnds (hC : SetupConditions b.rt tb off kl StartRefused ⟨b
 
 /-- **From a call of `execute_once` with segments in one execution of the prover, each clause of `P06EventsFixed` applies**, at the call of `segments::run` and at each of its passes. -/
 theorem events_at_own
-    -- An approved limit: each segment has room for its events.
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set, an approved limit.

@@ -128,7 +128,7 @@ private theorem first_of {T Q : Nat → Prop} {n : Nat} (hc : c ≤ n) (h : Q n)
   · exact .inl ⟨f, f1, f0, f2, fun i g1 g2 g3 ↦ hs ⟨i, g1, g2, g3⟩⟩
 
 /-- **One given execution from its call of `cpu::prove` at the place `c`**, for a valid input and a rate of 1 to 4, for the program in the layout of `[CallShape]`. `A`: the state at the call. -/
-theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+theorem call_path_on [CallShape]
     -- The ends of the two setups on `r`, for a run that halts and for one that fails, where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) b.rt tb off)
     -- The placed code, and the linked file.
@@ -153,7 +153,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c := by
-  have R : CallRuns r Block Et Ef Ep b tb off S kp k ks kw Hm x σ program bl m c := call_runs (tp := false) hfit (.of_setups hN) (.of_setups hNf) nofun hl hm hke hkp hk hks hkw B hge h1 h2 h3 hr hc (hs c (Nat.le_refl c)) A hst hld hb hv
+  have R : CallRuns r Block Et Ef Ep b tb off S kp k ks kw Hm x σ program bl m c := call_runs (tp := false) (.of_setups hN) (.of_setups hNf) nofun hl hm hke hkp hk hks hkw B hge h1 h2 h3 hr hc (hs c (Nat.le_refl c)) A hst hld hb hv
   -- a run that halts
   have halt : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       (y.1.unwrittenReads ≠ #[] ∧ x.ReadsUnwritten ∧ ∃ pc ft, x.execution = .error (pc, ft)) ∨ (y.1.unwrittenReads = #[] ∧ ∃ ex, x.execution = .ok ex) → CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c := fun {m1 y es} hser hrd ↦ by
@@ -186,7 +186,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
     have b2 := B.once
     have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
     obtain ⟨_, hkx⟩ := (runCode hl hm hke).executeWith
-    obtain ⟨f, hcf, h⟩ := (publish_fault hkp hkx A hst (once_fault (Sc := Sc) (Block := Block) hfit hl hm B hge h1 h2 h3 hv A.made hst hld hNf (.inr ⟨hlarge, rfl⟩)) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hc
+    obtain ⟨f, hcf, h⟩ := (publish_fault hkp hkx A hst (once_fault (Sc := Sc) (Block := Block) hl hm B hge h1 h2 h3 hv A.made hst hld hNf (.inr ⟨hlarge, rfl⟩)) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hc
     have listed : ∀ {i}, c ≤ i → ListedStop (OrOff Ef r) (OrOff Ep r) b tb off (r i) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r i) → ListedStop Ef Ep b tb off (r i) := fun {i} hi h ↦ (h.resolve_right fun h ↦ h (hs i hi)).imp_right (setupStop_on_run ⟨i, rfl⟩)
     -- the first of the returns and of the listed stops
     obtain ⟨g, hcg, -, hg, hmin⟩ := first_from (T := fun i ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program ⟨0, .outOfMemory⟩ m (r i) ∨ ListedStop Ef Ep b tb off (r i)) hcf (h.imp_right (listed hcf))
@@ -225,7 +225,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
 
 
 /-- **One given execution from its call of `cpu::prove` at the place `c`**, for a valid input and a rate of 1 to 4: `call_path_on` for the C entry's program. `A`: the state at the call. -/
-theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+theorem call_path
     -- The ends of the two setups on `r`, for a run that halts and for one that fails, where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) b.rt tb off)
     -- The placed code, and the linked file.
@@ -250,7 +250,7 @@ theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c :=
-  call_path_on hfit hN hNf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start
+  call_path_on hN hNf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start
 
 end
 

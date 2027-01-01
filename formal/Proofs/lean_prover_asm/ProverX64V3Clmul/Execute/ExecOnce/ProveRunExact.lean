@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverAsm.Runtime.X64.StopsExact
-public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunLimit
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunAlloc
 import ProverAsm.Heavy
 
 /-!
@@ -71,8 +71,6 @@ theorem RunStop.allocOnly_exact {Et Ep At : MachineState → Prop} {st : Machine
 theorem prove_run_allocOnly_exact
     -- The stop entries have different addresses (`stops_inj_of_layout`).
     (hi : StopsInj)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -90,14 +88,12 @@ theorem prove_run_allocOnly_exact
         Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf (TopologyInitEnd AtStop) (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
         (∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ ProverAsm.Contract.Prove.EntryImage.PoolStopInOf (PoolStops b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_allocOnly hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h, _⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.allocOnly_exact hi⟩
+  (prove_run_allocOnly hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h, _⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.allocOnly_exact hi⟩
 
 /-- **`prove_run_fit` with the same.** A stop inside `layout_of` has its own case here (`LayoutCause`). `hstart` excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_run_fit_exact
     -- The stop entries have different addresses (`stops_inj_of_layout`).
     (hi : StopsInj)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -116,7 +112,7 @@ theorem prove_run_fit_exact
       ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf (TopologyInitEnd AtStop) (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
         (∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ ProverAsm.Contract.Prove.EntryImage.PoolStopInOf (PoolStops b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ∨
         ∃ d, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf LayoutCause b.rt (execStack b) cd d q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_fit hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.exact hi⟩
+  (prove_run_fit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.exact hi⟩
 
 end
 

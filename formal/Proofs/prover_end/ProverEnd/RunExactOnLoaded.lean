@@ -11,10 +11,10 @@ import ProverAsm.Heavy
 /-!
 # One call of Prove in a process that loaded a checked file, with each stop outside the two setups at a failed allocation's entry (x86-64)
 
-**`prove_run_allocOnly_on_loaded`**: `prove_run_on_loaded` for hints that look at few cells (`eventsFit`), with fewer stops. Each stop that `RunStop` lists is at the entry of a failed allocation and at the address of no overflow's and no panic's entry (`AllocExact`), or it is
+**`prove_run_allocOnly_on_loaded`**: `prove_run_on_loaded` with fewer stops. Each stop that `RunStop` lists is at the entry of a failed allocation and at the address of no overflow's and no panic's entry (`AllocExact`), or it is
 inside a call of the setup of `TOPOLOGY` or `POOL`.
 
-**The premises are those of `prove_run_on_loaded`, and two more**: `eventsFit`, and `stopsApart`, a check on the layout. `AllocExact` speaks of the 40 stop entries that the file has itself; where the layout has `abort` and `_Unwind_Resume` too, `AllocExact.all` adds them.
+**The premises are those of `prove_run_on_loaded`, and one more**: `stopsApart`, a check on the layout. `AllocExact` speaks of the 40 stop entries that the file has itself; where the layout has `abort` and `_Unwind_Resume` too, `AllocExact.all` adds them.
 
 **Not said**: that a file passes `proverFileOk` or `stopsApart`; why the run came to a stop. What is open in `prove_run_on_loaded` is open here.
 -/
@@ -61,9 +61,7 @@ theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The random keys, for memory with the path's constant.
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
-      -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-      (_hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
-      -- The input, and the statement's executor halts on it.
+        -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) AllocCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
@@ -72,12 +70,12 @@ theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   have W := hk ▸ hW
   have F := callOnFile_of_loaded hX hok hld P C hMx
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact (prove_run_allocOnly_exact_or (E' := fun _ ↦ False) (stops_inj_of_layout hX hap) hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3
+  exact (prove_run_allocOnly_exact_or (E' := fun _ ↦ False) (stops_inj_of_layout hX hap) F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3
     F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦
     ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 

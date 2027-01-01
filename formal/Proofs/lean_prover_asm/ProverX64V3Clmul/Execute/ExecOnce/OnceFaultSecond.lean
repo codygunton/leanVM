@@ -29,7 +29,7 @@ open ProverAsm.Model.End
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (WalkState Plan ExecError planNew)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (run0 startMem eventsFit)
+open ProverAsm.Model.Segments (run0 startMem)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkW lanesBytes LanesOnErr WalkMemPre)
 open LeanVM.Semantics (LeanIsaProgram)

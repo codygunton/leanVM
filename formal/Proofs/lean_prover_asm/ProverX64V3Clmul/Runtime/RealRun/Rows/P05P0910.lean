@@ -4,7 +4,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05Conclusion
-public import ProverAsm.Model.Segments.EventsFit
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
@@ -16,7 +15,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
 `pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10: the statement of
 `prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
-`execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
+`execute_once`, `segments::run` and `execute`'s memory walk, and the execution `r` itself.
 
 **One stop**: `call`, the first arrival at the entry of `leanvm_prover_prove`: the first call of the process. A later call has a pool, a `TABLE` and an `M` from the calls before it:
 its checks are not written, and `call` is never one.
@@ -26,7 +25,7 @@ its checks are not written, and `call` is never one.
 - `b.S`: the mapped bytes below the frame, 8 kept back. `b.rt.budget`: `callBudget`. `Sc`, `Sw`, `S`: the least that the inequalities allow. `b.σ₀`: `Stop.σC`.
 - `b.buf`, `b.cap`: the output's buffer, read from the struct at RSI. `x`: the input, decoded from RDI's 192 bytes; `R`: the input's areas, as far as they are data memory (`InMem`).
 - `tb`: the thread's FS base; `cell`: its `WORKER_ID`; `off`: `SCRATCH`'s `@DTPOFF`; `M`: the dispatcher's own thread-locals (`OwnThread`); `t = none`.
-- `szs`, `secs`, `sp`, `sq`, `sv`: three sections at the labels that the premise names (`callSecs`). `md`: `.alloc`, which asks `eventsFit x.adv`. `ex`: the statement's executor's run of `x`. `r 0`: the state at `call`.
+- `szs`, `secs`, `sp`, `sq`, `sv`: three sections at the labels that the premise names (`callSecs`). `md`: `.alloc`. `ex`: the statement's executor's run of `x`. `r 0`: the state at `call`.
 
 `LegalCall`, `ExecOnlyAt` and `hMx` have the checks of the image, the statics' first values and the caller's part (`callParts`), from which `CallImageOf.lean` proves them.
 
@@ -148,7 +147,6 @@ def p0910 : Row where
     placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
     placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",
-    onInput "Ok" fun _ D ↦ ProverAsm.Model.Segments.eventsFit D.x.adv,
     .notChecked "Trace" "a contract over all steps: the record has stops, not each step",
     atHost "call" "eq_r" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.Prove.LeanvmProverProve.code).any (pcB s)) (fun _ s ↦ s!"pc {s.pc}") "r 0 := the state at the stop"] ++ hrkPremises
 

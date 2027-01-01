@@ -76,7 +76,6 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 
 /-- **For any ends of the setups** that their contracts allow (`hN`): one given execution of a call of Prove from its C entry, on one path; or, where no call of `cpu::prove` with a rate that is taken is on it, the random bytes were refused, asked for again for ever, or a request did not return. -/
 theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {V : Hrk.Seen} {eno : BitVec 64}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw)
@@ -101,7 +100,7 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
   swap
   · -- no call of `cpu::prove` with a rate that is taken
     have none : ∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk := fun i c σ program bl m Q hρ ↦ hcall ⟨i, c, σ, program, bl, m, Q, hρ⟩
-    refine (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
+    refine (publication_ends (Block := Block) hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
     cases h with
     | early order started back status => exact .early none order started back status
     | startup stop first before => exact .startup none stop first before
@@ -123,7 +122,7 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
     rw [hc] at C htab hret hO
     exact absurd ⟨i, j, σ', program', bl', m', ⟨hij, Q.started, hc, hret, C, htab⟩, hO⟩ h
   have C := Q.known
-  refine .inl (.called Q hρ hown (call_path hf (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
+  refine .inl (.called Q hρ hown (call_path (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
     hrep fun hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN)))
   · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
@@ -143,7 +142,6 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
 /-- **One given execution of a call of Prove from its C entry, on one path**; or, where no call of `cpu::prove` with a rate that is taken is on it, the random bytes were refused, asked for again for ever, or a request did not return.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_execution_path {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {V : Hrk.Seen} {eno : BitVec 64}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw)
@@ -163,7 +161,7 @@ theorem prove_execution_path {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : 
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ProvePath r Block (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) kp ke k ks kw b tb off S R M t (PoolSetupStartAt (PoolOwn r b.rt tb off) r b ke tb off x) x ∨
       (∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk) ∧ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  prove_execution_path_ends hf hl hm hp hke hkp hk hks hkw L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep (setupsEnd_run hr B)
+  prove_execution_path_ends hl hm hp hke hkp hk hks hkw L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep (setupsEnd_run hr B)
 
 end
 

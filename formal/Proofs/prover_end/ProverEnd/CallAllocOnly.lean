@@ -8,14 +8,14 @@ import ProverEnd.ReplayParts
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
-# A call of `leanvm_prover_prove` with any valid input whose hints look at few cells: which stops are left (x86-64)
+# A call of `leanvm_prover_prove` with any valid input: which stops are left (x86-64)
 
-**`prove_any_call_closed_allocOnly`**: `prove_any_call_closed` with a premise more, `eventsFit x.adv = true`, and with fewer stops (`CallEndAlloc`). At any rate below `2 ^ 32`, each path ends in a return with a status that the statement allows, at 2658, or at a stop: at the entry of a
+**`prove_any_call_closed_allocOnly`**: `prove_any_call_closed` with fewer stops (`CallEndAlloc`), under the same premises. It rests on the system's bound on one block (`LiveMapped`). At any rate below `2 ^ 32`, each path ends in a return with a status that the statement allows, at 2658, or at a stop: at the entry of a
 failed allocation (`AllocAbort`), or inside a call of a setup. So it is for an input on which the statement's executor fails too.
 
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 
-**Open**: the premises of `prove_any_call_closed`, among them `RandomStateMasked`, which excludes a refused request for random bytes; and `eventsFit x.adv = true`, which no premise of the statement gives. Coverage of a real process is not established.
+**Open**: the premises of `prove_any_call_closed`, among them `RandomStateMasked`, which excludes a refused request for random bytes. Coverage of a real process is not established.
 -/
 
 namespace ProverEnd
@@ -34,14 +34,12 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **`prove_any_call_closed` with fewer stops**, for hints that look at few cells (`hfit`): a stop is at the entry of a failed allocation, or inside a call of the setup of `TOPOLOGY` or `POOL`.
+/-- **`prove_any_call_closed` with fewer stops**: a stop is at the entry of a failed allocation, or inside a call of the setup of `TOPOLOGY` or `POOL`.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 Limit: `RandomStateMasked` is a premise. It excludes a refused request for random bytes; coverage of a real process is not established.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_allocOnly
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -58,7 +56,7 @@ theorem prove_any_call_closed_allocOnly
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       CallEndAlloc Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
-  exact (prove_call_allocOnly_or (E' := fun _ ↦ False) hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startEnds_of_keys_or hl B hT0 hrk I.image)
+  exact (prove_call_allocOnly_or (E' := fun _ ↦ False) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate (startEnds_of_keys_or hl B hT0 hrk I.image)
     fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end

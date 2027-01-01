@@ -1063,8 +1063,7 @@ word's address) but not the `Thread` `L.record i`; either a parameter (ripples t
   - no proof at all: `OpenStepSumsClosure02`, `OpenAtInstanceClosure1`, `ProverPartClosure1`, `ProverSumsClosure1`,
     `ProverSumsClosure12`;
   - under way (`ClaimsEnds`): `mle_eval_par`'s and `absorb`'s jobs;
-  - not yet listed: WHIR, Bus, `table_sumcheck`, `build_leaves`/fill, the executor's claims (within `eventsFit`;
-    outside it `LimitStop`'s panic is not refuted);
+  - not yet listed: WHIR, Bus, `table_sumcheck`, `build_leaves`/fill, the executor's claims;
   - the sites with no `DispatchAt` (35) or with `PoolThere` as a premise with no producer (4), `SITES-71.md`, have
     no sequential site proof yet, so no no-panic proof either: WitnessProve 788/1057/1447; OpenOpen
     165/599/1008/1451/2142; ProverProveLayer 647/2597/5233/7140; LeafProveBalance 2499; TableSumcheckProve

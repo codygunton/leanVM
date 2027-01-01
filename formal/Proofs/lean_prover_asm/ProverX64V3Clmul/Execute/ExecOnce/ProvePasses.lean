@@ -8,7 +8,7 @@ public import ProverAsm.Contract.Prove.StartedEnds
 import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughSecond
 import ProverX64V3Clmul.Execute.ExecOnce.SecondThrough
 import ProverX64V3Clmul.Execute.ExecOnce.OncePasses
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.SeedStops
 import ProverX64V3Clmul.Execute.ExecOnce.RestartOwned
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
@@ -151,7 +151,6 @@ theorem ProvePassesOf.first [CallShape] {ws : Bool} {md : ProverX64V3Clmul.Execu
 /-- **The chain of `prove_passes_causes` from `start`'s return `r`**: each path that has Prove's entry and then `r` goes on to it. No premise is on `start`. The other premises are those of `prove_passes_causes`. -/
 theorem passes_of_started_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -211,7 +210,7 @@ theorem passes_of_started_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul
   have hN0 : PoolUninit m0.dmem → SetupsEnd Et Ep b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun hn ↦ by
     obtain ⟨_, _, h, -⟩ := vocab_iff.1 a3'.shared.1
     exact (h.thr.2 hn).2 hu)
-  have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld a1 hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN0
+  have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld a1 hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN0
   -- the stops of `execute_once`'s way, in the run from Prove's entry
   let G (st : MachineState) : Prop := WayStopOf md Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st
   have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStopOf md Et Ep b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
@@ -286,7 +285,7 @@ theorem passes_of_started_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul
     refine .next (w5 e he.1 he.2.1 he.2.2) fun r2 hr2 _ _ ↦ ?_
     exact (enter (g3 r2 hr2.1 hr2.2.1 hr2.2.2)).mono fun _ hL h ↦ ⟨r2, hL, ⟨hr2.1, hr2.2.1, hr2.2.2.pagesTo hPg⟩, h⟩
   have way := once_passes_in (μ := μ) (ws := ws) (md := md) (Block := Block) (Stp := G) (Sp := WayStopOf md Et Ep b tb off) (b0 := ⟨b.m0, Host.addrOf b.k⟩) (Cs := AllocAbort) (ks := ks) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) hpl hkm c1 c2' c3 hks hs hld a1 hv hser B.contracts B.df
-    key h1 h2 h3 (fun _ h ↦ .inl (.inl (md.ofAbort (fun _ h ↦ .inl h.1) h))) (fun _ h ↦ h) allocAbort_ok hset (fun _ h hr ↦ gone h hr) hmd (fun _ h ↦ .inl (.inl h)) p1
+    key h1 h2 h3 (fun _ h ↦ .inl (.inl (md.ofAbort (fun _ h ↦ .inl h.1) h))) (fun _ h ↦ h) allocAbort_ok hset (fun _ h hr ↦ gone h hr) (fun _ h ↦ .inl (.inl h)) p1
   refine .next way fun q hq k0 k1 ↦ ?_
   rcases hq with hq | ⟨c, hcall, hqe, hthr⟩
   · exact .pure fun _ hL ↦ ⟨q, hL, .inl (gone hq (k0.trans k1))⟩
@@ -297,7 +296,6 @@ theorem passes_of_started_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul
 /-- `passes_of_started_in` for some path (`Can`). -/
 theorem passes_of_started {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -323,12 +321,11 @@ theorem passes_of_started {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
     Can ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r
       (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) :=
-  passes_of_started_in (μ := .path) hLc hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hXr hX hr
+  passes_of_started_in (μ := .path) hLc hPg hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hXr hX hr
 
 /-- **`prove_passes_can` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_passes_causes_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -357,13 +354,12 @@ theorem prove_passes_causes_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clm
   refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
   rcases hr with hr | hr
-  · exact passes_of_started_in hLc hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hXr hX hr
+  · exact passes_of_started_in hLc hPg hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hXr hX hr
   · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
 
 /-- `prove_passes_causes_in` for some path (`Can`). -/
 theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -389,14 +385,13 @@ theorem prove_passes_causes {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.To
       Can ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩]))) :
     Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩
       (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) :=
-  prove_passes_causes_in (μ := .path) hLc hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
+  prove_passes_causes_in (μ := .path) hLc hPg hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
 
 /-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`), and with `X` on the same path. The premises are those of `prove_steps_of`, and `hX`: from
 `cpu::prove`'s call, with what is known there (`CallRestart` too), each path goes on to one with `X`. `hXr`: what follows from an early return that keeps the process (`ReturnKept`). The two setups end in `Et` and `Ep` only (`hN`); `W`: any set with the stop entries and these ends. `N`: page counts
 that have `PagesOf`. `md`: how much is said of a stop in `segments::run`. -/
 theorem prove_passes_can_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -422,12 +417,11 @@ theorem prove_passes_can_in {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul.
       CanIn μ ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩]))) :
     CanIn μ ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩
       (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep LayoutCause N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) :=
-  prove_passes_causes_in hasAlloc_cause hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
+  prove_passes_causes_in hasAlloc_cause hPg hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
 
 /-- `prove_passes_can_in` for some path (`Can`). -/
 theorem prove_passes_can {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Sp : MachineState → Prop} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop} {W Et Ep Xr : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -453,7 +447,7 @@ theorem prove_passes_can {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.S
       Can ⟨b.m0, Host.addrOf b.k⟩ D ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ X m0 program y es L (D ++ [⟨m0, Kraken.label! cpuProveLabel⟩]))) :
     Can ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩
       (fun L ↦ ProvePassesWith namedLeg ws md W Et Ep LayoutCause N Xr X Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) :=
-  prove_passes_can_in (μ := .path) hPg hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
+  prove_passes_can_in (μ := .path) hPg hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hXr hX
 
 /-- **`prove_steps_of`, with every pass of `segments::run`** (`CallsOn`). The premises are those of `prove_steps_of`. -/
 theorem prove_passes_of {Sp : MachineState → Prop}

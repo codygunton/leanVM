@@ -15,9 +15,9 @@ import all ProverX64V3Clmul.Execute.ExecOnce.FaultProve
 import ProverAsm.Heavy
 
 /-!
-# One call of Prove, for any valid input whose hints look at few cells: which stops are left (x86-64)
+# One call of Prove, for any valid input: which stops are left (x86-64)
 
-**`prove_call_allocOnly`**: `prove_call_closed` with a premise more, `eventsFit x.adv = true`: no instruction's hints look at more than `2 ^ 30 - 8` cells. It is a fact of the advice, so it makes sense for an input that fails too. Each path ends in (`CallEndAlloc`):
+**`prove_call_allocOnly`**: `prove_call_closed` with fewer stops, under the same premises. It rests on the system's bound on one block (`LiveMapped`). Each path ends in (`CallEndAlloc`):
 
 - a return with a status that the statement allows (`returned`, `refused`);
 - all ordered steps to 2658 (`built`);
@@ -123,8 +123,6 @@ theorem CallEndAlloc.outcome {L : List MachineState} (h : CallEndAlloc Block b t
 
 /-- **`prove_fault_allocOnly` from `cpu::prove`'s call on**, or from an end before it, on a run from Prove's entry. It has no premise on `start`. -/
 theorem fault_allocOnly_of_known {pc : Nat} {f : Exec.Fault}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -161,7 +159,7 @@ theorem fault_allocOnly_of_known {pc : Nat} {f : Exec.Fault}
   -- a run that fails
   have closed (err : ExecError) (hf : RunFails x program err) (hal : x.FaultsWith err.fault.code err.pc) (hex : ¬ x.ReadsUnwritten → faultStatus f = some err.fault.code ∧ err.pc = pc) :
       Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
-    have once := once_tied_fault_narrow (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 hfit ⟨b.m0, Host.addrOf b.k⟩
+    have once := once_tied_fault_narrow (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩
     have hcpu := publish_fault hcp hcw A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
@@ -180,7 +178,7 @@ theorem fault_allocOnly_of_known {pc : Nat} {f : Exec.Fault}
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
     have once := once_inside_of (W := StopFrom b tb off) (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
       (fun _ h ↦ h.elim (fun h ↦ .inl (.stop (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1))) (·.ends))
-      (once_tied_narrow (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 hfit ⟨b.m0, Host.addrOf b.k⟩)
+      (once_tied_narrow (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
     have hcpu := publish_unwritten K.head B hcp hcw A hs once hlib.1 (by omega) hu
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
@@ -201,10 +199,8 @@ theorem fault_allocOnly_of_known {pc : Nat} {f : Exec.Fault}
   · -- the run fails
     exact closed err (.inl ⟨m1, hf⟩) hal hex
 
-/-- **`prove_fault_closed` for hints that look at few cells** (`hfit`): Prove returns with the error, or before `cpu::prove`'s call; or the run is at the entry of a failed allocation, or inside a setup. -/
+/-- **`prove_fault_closed` with fewer stops**: Prove returns with the error, or before `cpu::prove`'s call; or the run is at the entry of a failed allocation, or inside a setup. -/
 theorem prove_fault_allocOnly {pc : Nat} {f : Exec.Fault}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -220,14 +216,12 @@ theorem prove_fault_allocOnly {pc : Nat} {f : Exec.Fault}
     (hx' : x.execution = .error (pc, f)) :
     Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq
-  exact (prove_to_call (C₀ := C₀) hl hp L.path hlk hxo B I hMx hstart).bind fun _ ⟨h, hr⟩ ↦ fault_allocOnly_of_known hfit hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx' h hr
+  exact (prove_to_call (C₀ := C₀) hl hp L.path hlk hxo B I hMx hstart).bind fun _ ⟨h, hr⟩ ↦ fault_allocOnly_of_known hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx' h hr
 
-/-- **`prove_call_closed` for hints that look at few cells** (`hfit`), with the ends `CallEndAlloc`.
+/-- **`prove_call_closed` with the ends `CallEndAlloc`.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 Limit: `hstart` excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_call_allocOnly
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -257,7 +251,7 @@ theorem prove_call_allocOnly
   · exact path (prove_rate (C₀ := noRun) hl hm hp hcd L.path hlk hxo B I hMx hstart hρ) fun st l hm h ↦ h.elim (.returned hm) fun h ↦ h.elim (early hm) fun h ↦ .stopped hm (.inl h)
   rcases hx : x.execution with ⟨pc, f⟩ | ex
   · -- the statement's executor fails
-    refine path (prove_fault_allocOnly (C₀ := noRun (Block := Block)) hfit hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx) fun st l hm h ↦ ?_
+    refine path (prove_fault_allocOnly (C₀ := noRun (Block := Block)) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx) fun st l hm h ↦ ?_
     rcases h with h | h | h | h
     · exact .returned hm h
     · exact early hm h
@@ -265,7 +259,7 @@ theorem prove_call_allocOnly
     · exact .stopped hm (.inr (.inl h))
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩))) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
+    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩))) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     have last : ∀ {l' L' : List MachineState} {q : MachineState}, l' ++ [q] <+ L' → q ∈ L' := fun h ↦ h.subset (List.mem_append_right _ (List.mem_singleton_self _))
     cases h with
     | refused path _ back => exact early (last path) back

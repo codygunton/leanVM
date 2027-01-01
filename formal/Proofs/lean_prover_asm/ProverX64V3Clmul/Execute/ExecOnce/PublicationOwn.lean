@@ -73,8 +73,6 @@ theorem pool_stays {Hm : DataMem → BitVec 64 → Prop} {σ : RtState} {program
 
 /-- **The way to the published run and on in one given execution of Prove**, for any ends `Et`, `Ep` of the two setups. -/
 theorem publication_own_ends
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -95,7 +93,7 @@ theorem publication_own_ends
     PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := by
   obtain rfl := I.cellEq
   have called : ∀ {i c σ program bl m}, ProveCall r b tb off M t x i c σ program bl m → PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := fun {i c σ program bl m} h ↦
-    .called h (call_publication hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) h.call h.apart h.loaded h.tables h.entry fun hu ↦ hN (Classical.byContradiction fun h0 ↦ pool_stays h.call h0 hu))
+    .called h (call_publication hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) h.call h.apart h.loaded h.tables h.entry fun hu ↦ hN (Classical.byContradiction fun h0 ↦ pool_stays h.call h0 hu))
   have startup : ∀ {i}, AllocAbort (r i) → PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := fun {i} h ↦ by
     classical
     have hx : ∃ j, AllocAbort (r j) := ⟨i, h⟩
@@ -122,8 +120,6 @@ theorem publication_own_ends
 
 /-- **The published run in one given execution of Prove.** `TOPOLOGY`'s setup may end at any end of its contract (`TopologyInitEnd`), in the call that `r` makes (`TopoOwn`); `POOL`'s only at the named ends of `SetupEndOn`. -/
 theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : PthreadKeys} {W : MachineState → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -145,12 +141,10 @@ theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : Pth
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=
-  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun _ ↦ setupsEnd_known hr B hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hstart hex
+  publication_own_ends hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun _ ↦ setupsEnd_known hr B hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hstart hex
 
 /-- **The published run in one given execution of a later call of Prove**, where the pool is set up at the entry. No end inside a setup is listed: a listed stop is a failed allocation (`listedStop_none`). -/
 theorem publication_own_later
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -169,7 +163,7 @@ theorem publication_own_later
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=
-  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun h ↦ absurd h hpool) hstart hex
+  publication_own_ends hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun h ↦ absurd h hpool) hstart hex
 
 /-- With no allowed end of a setup, a listed stop is a failed allocation. -/
 theorem listedStop_none {q : MachineState} (h : ListedStop (fun _ ↦ False) (fun _ ↦ False) b tb off q) : AllocAbort q :=

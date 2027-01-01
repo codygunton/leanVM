@@ -39,8 +39,6 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {of
 /-- **P.08's words for this fork's pinned guest**, with the serial run's page count at 23, 69 and 118.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem guest_publication_reaches
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -58,7 +56,7 @@ theorem guest_publication_reaches
           Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
-  publication_exact_plain hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hrule A hap hld hcomp fun h ↦ guest_grows reachesCall hv A.made hprog hhints h
+  publication_exact_plain hl hm hke hkp L E B hge h1 h2 h3 hv hρ hrule A hap hld hcomp fun h ↦ guest_grows reachesCall hv A.made hprog hhints h
 
 end
 

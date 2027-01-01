@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 
 `Room E s r`: the run `E` accepts each allocation failure's entry (`AnyStop`), or the segment has room for `r` more counts and links (`RoomIn`). `Room.uses`
 takes off what a part of the handler adds (`Uses`); `growPow`, `putEachSeg` and `log2Word` have theirs here. The growths' layouts are valid in a state with room
-(`RoomIn.counts_growFits`, `links_growFits`). The events' list needs no room: its block is live, so it is short (`SegOn.eventsFit`).
+(`RoomIn.counts_growFits`, `links_growFits`). The events' list needs no room: its block is live, so it is short (`SegOn.eventsGrow`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk

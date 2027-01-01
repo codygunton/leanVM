@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.ProgramWordsAt
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.OnceNarrow
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
@@ -32,7 +32,7 @@ open ProverAsm.Model.End (HeapBlock EntryTypes ReplayFacts)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
-open ProverAsm.Model.Segments (eventsFit run0 GrowsAfterMarks)
+open ProverAsm.Model.Segments (run0 GrowsAfterMarks)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
@@ -47,11 +47,11 @@ public section
 variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke T : Nat} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {Et Ep Ef : MachineState → Prop} {rt : Runtime} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
 
-/-- **`once_limit_exact` for the page counts `N`** and hints that look at few cells (`hf`): the stops are a failed allocation and an end inside a setup. -/
+/-- **`once_alloc_exact` for the page counts `N`**: the stops are a failed allocation and an end inside a setup. -/
 theorem once_fits_pages [ProverAsm.Model.End.Repr.CallShape] {S0 Sl k ks km : Nat} {bl0 : List HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es) (hpg : EachPages N x program y es) (hf : eventsFit x.adv = true)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es) (hpg : EachPages N x program y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState)
     (hN : PoolUninit m0.dmem → SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
@@ -61,10 +61,10 @@ theorem once_fits_pages [ProverAsm.Model.End.Repr.CallShape] {S0 Sl k ks km : Na
   have h0 : SetupsFrom false m0.dmem Et Ep (rt.withBudget Sl) tb off := .of_setups hN
   have hset := h0.tied (s0 := s0) (G := G) fun _ _ h ↦ .inr h
   exact once_closed_seg_tight_pages (tp := false) hpl hkm hcode h hs loaded hsp hv hser hpg hRC hdk henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok hset
-    (segRun_closed_narrow_pool hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser hf (fun _ h ↦ .inl (.inl h)) hset.pool)
+    (segRun_closed_narrow_pool hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser (fun _ h ↦ .inl (.inl h)) hset.pool)
 
 /-- **`once_run` for the page counts `N`.** -/
-theorem once_run_pages [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {H0 : BitVec 64 → Prop} (hf : eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem once_run_pages [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {H0 : BitVec 64 → Prop} (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off)
     (hge : GetenvDbgProfSpec b.rt b.rt.budget) (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → SetupsEnd Et Ep b.rt tb off)
     {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) (hpg : EachPages N x program y es) :
@@ -72,14 +72,12 @@ theorem once_run_pages [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Clmu
       (pagedReprOf Block N) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
-  exact fun σ' H program' bl' seg m' hm' ↦ (once_fits_pages (Block := Block) (N := N) (Et := Et) (Ep := Ep) hpl hps hkm c1 c2 c3 hst hld made hv hser hpg hf B.contracts B.df (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3
+  exact fun σ' H program' bl' seg m' hm' ↦ (once_fits_pages (Block := Block) (N := N) (Et := Et) (Ep := Ep) hpl hps hkm c1 c2 c3 hst hld made hv hser hpg B.contracts B.df (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3
     ⟨b.m0, Host.addrOf b.k⟩ hN σ' H program' bl' seg m' hm').mono fun _ h ↦ h
 
 /-- **`program_ends` for the page counts `N`** that hold of each run on the input (`hpg`).  For the program in the layout `shape`. -/
 theorem program_ends_pages_on [shape : ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     (hpg : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → EachPages N x program y es)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -98,15 +96,13 @@ theorem program_ends_pages_on [shape : ProverAsm.Model.End.Repr.CallShape] (hNp 
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
   call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := N) hNp hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
-    (fun hser ↦ once_run_pages (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser (hpg hser)) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
+    (fun hser ↦ once_run_pages (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser (hpg hser)) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
 
 /-- **`program_ends` for the page counts `N`** that hold of each run on the input (`hpg`).  The C entry's layout (`shimShape`): `program_ends_pages_on`. -/
 theorem program_ends_pages (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     (hpg : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → EachPages N x program y es)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -122,7 +118,7 @@ theorem program_ends_pages (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (Entry
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block N Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_ends_pages_on hNp hpg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_ends_pages_on hNp hpg hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
 
 
 omit [Host] in
@@ -137,8 +133,6 @@ call; `Sl`: `layout_of`'s. The other premises are `program_words_at`'s.  For the
 theorem program_words_exact_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow} {es : List Emit}
     -- The serial run covers a cell after each state at a marked `pc`.
     (hg : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow}, SerialRun x program m1 y es → GrowsAfterMarks (onePlan program) (m1, run0 (onePlan program), #[]) y)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -163,7 +157,7 @@ theorem program_words_exact_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl 
   have hends := program_ends_pages_on (Block := Unit) (N := PagesExact) hNp (fun {m1 y' es'} hser ↦ by
     obtain ⟨m2, h2⟩ := hcomp.serial
     obtain ⟨rfl, rfl⟩ := serial_unique h2 hser
-    exact pagesExact_each hv hM hser (hg hser)) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I' hM hrep hr h0 hN
+    exact pagesExact_each hv hM hser (hg hser)) hl hm hke hkp L E B hge h1 h2 h3 hv hρ I' hM hrep hr h0 hN
   have h := publishedCall_of_ends (b := progCtx kp rt (Sl + 3968) σ m) hNp hl hkp hke ht hp hv hM I'.pre hcomp hends
   rwa [Nat.add_sub_cancel] at h
 
@@ -172,8 +166,6 @@ call; `Sl`: `layout_of`'s. The other premises are `program_words_at`'s.  The C e
 theorem program_words_exact {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow} {es : List Emit}
     -- The serial run covers a cell after each state at a marked `pc`.
     (hg : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow}, SerialRun x program m1 y es → GrowsAfterMarks (onePlan program) (m1, run0 (onePlan program), #[]) y)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -193,7 +185,7 @@ theorem program_words_exact {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GP
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesExact r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es :=
-  program_words_exact_on hSl hg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
+  program_words_exact_on hSl hg hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
 
 
 end

@@ -23,7 +23,7 @@ The code of `TOPOLOGY`'s and `POOL`'s setups is proved to pass none of them. The
 - `room` (`StackBounds`): the bounds of the stacks;
 - `system` (`SetupSystem`): asked only where the pool is not set up at the call. The conditions on the system in the two setups;
 - `call` (`ProgramCall`) and `back` (`ReturnOff`): the state at the call. Prove's own call has the first by `Execute.ExecOnce.programCall_of_prove`, and the second by `returnOff_prove`, whose premise is the return address of `CallKnown.ret`;
-- `rate` to `completed`: the input is valid, the program is the input's, its serial run halts, and no hint looks at more cells than `eventsFit` allows.
+- `rate` to `completed`: the input is valid, the program is the input's, and its serial run halts.
 
 **The page count.** A run in segments can have one page more than the serial run. `OneMorePage` says when: the cells of the serial run fill its last page. It also says that no cell of the new page is written: the words of the text have it in memory as zeros. This holds for each valid program (`oneMorePage_each`). `FirstPublication` has the allowed counts as
 its parameter `N`, and `publication_first` takes `EachPages N`: with `PagesExact` the count is the serial run's, which another package proves for the pinned guest.
@@ -106,8 +106,6 @@ structure FirstPremises [Host] (kp ke kl S Sl Sw : Nat) (rt : Runtime) (σ : RtS
   made : Shim.StartProgram x program
   /-- A premise on the input: the serial run of the program halts. -/
   completed : Wave0.Completed x program y es
-  /-- A premise on the input: no instruction's hints look at more than `2 ^ 30 - 8` cells. -/
-  hints : ProverAsm.Model.Segments.eventsFit x.adv = true
 
 /-! ## The text -/
 
@@ -214,7 +212,7 @@ variable {kp ke S Sl Sb Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {rt : Runti
 /-- The same with the stack `T - 3968` for `layout_of`. -/
 private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W)
     (hN : PoolUninit m.dmem → @SetupSystem (exitHost (exitAddrs kp ke (retOf m))) ⟨m, Host.addrOf kp⟩)
-    (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es)
     (hpg : EachPages (Block := Unit) N x program y es) : FirstPublication N kp ke (T - 3968) rt σ tb off kl W x program bl y es m := by
   obtain ⟨hkp, hke, hl, hm, link, ⟨_, _, _, _, _, E⟩, hs, hcl0, ht, hP⟩ := F
   have A := I.atProve made kp
@@ -248,7 +246,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
     (fun _ _ h ↦ h) (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
     (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
   have h := Execute.ExecOnce.nested_pages (b := progCtx kp rt T σ m) (N := N) hNp hke hkp link b0 hv hρ A I.apart hcomp
-    (fun C hC ↦ executor_first (fun hu ↦ @SetupConditions.ends (exitHost (exitAddrs kp ke (retOf m))) _ _ _ _ _ _ (setups_exitHost hcs hl hcl0 ht hP L V Th (hN hu))) (Sc := rt.budget + 6128) (S := rt.budget + 5896) (Sw := Sw) (T := T - 1024) hcc (call_placed hl hm hke) LC V.dbgProf hpg hf (publish_start A.pre A.shared I.apart hρ link.path) I.loaded made hv hdk (Nat.le_refl _) (by omega) (by omega) (by omega) hser hC)
+    (fun C hC ↦ executor_first (fun hu ↦ @SetupConditions.ends (exitHost (exitAddrs kp ke (retOf m))) _ _ _ _ _ _ (setups_exitHost hcs hl hcl0 ht hP L V Th (hN hu))) (Sc := rt.budget + 6128) (S := rt.budget + 5896) (Sw := Sw) (T := T - 1024) hcc (call_placed hl hm hke) LC V.dbgProf hpg (publish_start A.pre A.shared I.apart hρ link.path) I.loaded made hv hdk (Nat.le_refl _) (by omega) (by omega) (by omega) hser hC)
     hcopy hlay K
   rw [show execStack (progCtx kp rt T σ m) = T - 3968 from rfl, show Kraken.label! Shim.cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl] at h
   -- the first stretch is a run of the masked host, so a stop is at a state that it reaches
@@ -261,7 +259,7 @@ theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTra
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) (hpg : EachPages (Block := Unit) N x program y es) :
     FirstPublication N kp ke Sl rt σ tb off kl W x program bl y es m := by
   obtain ⟨b1, b2, b3, b4, b5⟩ := P.room
-  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 L V Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
+  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 L V Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed hpg
   rwa [Nat.add_sub_cancel] at h
 
 omit [Host] in

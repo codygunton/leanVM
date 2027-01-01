@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # One call of `cpu::prove` with the pool set up, on each given execution of it (x86-64)
 
-**`program_warm_trace`** is `prove_warm` on each given execution, for a Rust caller that calls `cpu::prove` with a `Program` that it has in memory. `POOL` is set up at `cpu::prove`'s entry (`¬ PoolUninit`), the hints are within the limit, and the statement's executor halts. One modeled execution `e` is given. Its states up to a place `n` have `prove_execution`'s
+**`program_warm_trace`** is `prove_warm` on each given execution, for a Rust caller that calls `cpu::prove` with a `Program` that it has in memory. `POOL` is set up at `cpu::prove`'s entry (`¬ PoolUninit`), and the statement's executor halts. One modeled execution `e` is given. Its states up to a place `n` have `prove_execution`'s
 entry, 118, 1856, 2656 and a state at 2658 that is ready for the commitment, in this order; or a return of `cpu::prove` with the error that the stack is too large; or a state at the entry of a failed allocation (`AllocAbort`). **No end is listed as a stop inside a setup.** `SetupsSet` gives the premise on the pool (`SetupsSet.pool`); `program_run_ready_trace` is the theorem for it that keeps the other listed stops.
 
 **Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
@@ -62,8 +62,6 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
 theorem program_warm_trace [shape : CallShape]
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file.
@@ -78,7 +76,7 @@ theorem program_warm_trace [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramWarmEnd Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
-  (program_run_from_trace (tp := false) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts).imp
+  (program_run_from_trace (tp := false) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts).imp
     fun _ h ↦ h.mono fun _ _ h ↦ by
     cases h with
     | built h1 h2 h3 h4 _ => exact .built h1 h2 h3 h4
@@ -89,7 +87,7 @@ theorem program_warm_trace [shape : CallShape]
       | alloc h => exact .alloc h
       | setup h => exact .setup h
       | pool h0 h => exact .pool h0 h
-      | segment h => exact .segment (h.resolve_right fun h ↦ absurd (h.1.symm.trans hfit) (by decide))
+      | segment h => exact .segment h
       | layout h0 h => exact .layout h0 h
 
 end

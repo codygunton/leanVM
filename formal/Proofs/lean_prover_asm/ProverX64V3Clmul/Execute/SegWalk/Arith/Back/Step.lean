@@ -670,7 +670,7 @@ theorem MulMid.grow {align : Nat} (hFu : ρ.Full) (hIn : HIn ρ c.toHCtx)
   refine (growVec_seg .events hG σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1
     ⟨⟨hpre, by rw [hrdi]; exact (BitVec.add_zero _).symm⟩, hIn.growIn (hOn.held.disj.1 _ List.mem_cons_self) hr1 .events
       (by rw [hrdi]; exact (BitVec.add_zero _).symm) hpre.toSegOn hw.1.g
-        (.inr hpre.toSegOn.eventsFit)⟩).monoR
+        (.inr hpre.toSegOn.eventsGrow)⟩).monoR
     fun st hst ↦ hst.imp (fun ⟨hpc, hrsp2, hpost⟩ ↦ ⟨hpc, hrsp2, ?_⟩) id
   obtain ⟨M2, hsv, hsame, σ2, h2, tb2, hH2, -, -, y, rfl, -, hlt⟩ :=
     MulMid.call hFu hIn H M hw hk hs hr1 hdf1 h12 hbp h15 hpost hrsp2 (Keeps.refl s)

@@ -2,17 +2,20 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
-public import ProverX64V3Clmul.Execute.ExecOnce.ProvePacketsLimit
+public import ProverX64V3Clmul.Execute.ExecOnce.ProvePacketsAlloc
 public import ProverEnd.Published
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
-# The end theorem, where an internal stop of the segments has a cause in the input
+# The end theorem, where the segments stop only at a failed allocation
 
-`prove_published_of_execute_limit`: `prove_published_of_execute` with the ends `PublishedEndLimit`. A stop inside `segments::run` that is no failed allocation occurs only if some instruction's hints look at
-more than `2 ^ 30 - 8` cells (`eventsFit x.adv = false`). **The premises are the same.** `PublishedEndLimit.wide` gives the ends of `prove_published_of_execute`.
+`prove_published_of_execute_alloc`: `prove_published_of_execute` with the ends `PublishedEndAlloc`. A stop inside `segments::run` is a failed allocation. **The premises are the same.**
+`PublishedEndAlloc.wide` gives the ends of `prove_published_of_execute`.
 
-**Open**: as in `Published.lean`. Not said: whether such an input gets to such a stop.
+**An assumption on the system**: it never hands out one block of `2 ^ 61` bytes or more. It stands in the runtime's contracts (`LiveMapped`). Without it a program whose hints look at very many cells
+could make a list of events overflow.
+
+**Open**: as in `Published.lean`.
 -/
 
 namespace ProverEnd
@@ -34,11 +37,12 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **`prove_published_of_execute` with the cause of the segments' internal stops.**
+/-- **`prove_published_of_execute`, where the segments stop only at a failed allocation.**
+An assumption on the system, in the runtime's contracts (`hRC`): it never hands out one block of `2 ^ 61` bytes or more (`LiveMapped`).
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_published_of_execute_limit
+theorem prove_published_of_execute_alloc
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -53,13 +57,13 @@ theorem prove_published_of_execute_limit
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (PublishedEndLimit (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (PublishedEndAlloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
-  exact (prove_published_limit_ends (E := fun _ ↦ False) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys_or hl B hT0 hrk I.image)
+  exact (prove_published_alloc_ends (E := fun _ ↦ False) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys_or hl B hT0 hrk I.image)
     hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ h ↦ h.resolve_right (·.1)
 
 end
 
-#guard_axioms prove_published_of_execute_limit
+#guard_axioms prove_published_of_execute_alloc
 
 end ProverEnd

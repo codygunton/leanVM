@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # The segments' outputs at each join of a call of Prove (x86-64)
 
 **`RunOut.joins`**: where `prove_run` comes to the end of the build, the first call of `segments::run` has each dispatch of the model's run on the path (`JoinsOn`): the launch, and after it the join, where
-output `i` holds the model's segment `i`. Else a state of the path is at Prove's return address, or at a stop. It holds for each `SegMode`: with `prove_run_fit` (`eventsFit x.adv = true`) a stop inside
+output `i` holds the model's segment `i`. Else a state of the path is at Prove's return address, or at a stop. It holds for each `SegMode`: with `prove_run_fit` a stop inside
 `segments::run` is a failed allocation.
 
 Not said: anything of the joins of a call that returns with status 18, whose end in `RunOut` does not name its passes. For a path that ends at a stop, `JoinedCut.events` gives the same at each join

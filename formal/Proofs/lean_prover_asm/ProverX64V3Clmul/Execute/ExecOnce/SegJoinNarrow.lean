@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Model.Segments.EventsFit
 public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinIn
 import ProverX64V3Clmul.Execute.SegRun.Top.NarrowStops
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
@@ -10,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # After the launch, the claims of `segments::run` stop only at a failed allocation (x86-64)
 
-**`prove_to_segjoin_narrow`**: `prove_to_segjoin` with the stops of the claims in `AllocAbort`, for hints that look at few cells (`eventsFit`). So the run has no capacity overflow and
-no `resume_unwind` between the launch of the first dispatch, or the end of its setup, and the workers' join. No premise of the statement gives that bound. The stops inside `POOL`'s
+**`prove_to_segjoin_narrow`**: `prove_to_segjoin` with the stops of the claims in `AllocAbort`. So the run has no capacity overflow and
+no `resume_unwind` between the launch of the first dispatch, or the end of its setup, and the workers' join. The stops inside `POOL`'s
 setup stay (`PoolStopIn`).
 -/
 
@@ -24,7 +23,6 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Callees)
-open ProverAsm.Model.Segments (eventsFit)
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.Execute.SegRun.Top (PlanStops runFits_start)
@@ -55,14 +53,13 @@ theorem prove_to_segjoin_narrow_or {E' : MachineState → Prop}
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
-    -- The bound on the hints, which no premise of the statement gives.
-    (hf : eventsFit x.adv = true) :
+    :
     Eventually (step1 Host.exe) (fun st ↦ SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_segjoin_at_or hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex allocAbort_ok fun hsp hser _ ↦
-    .narrow (execCode_of_listPlaced hl).2.1.merge (.of_contracts B.contracts) (runFits_start hv hsp hser hf) fun _ _ ↦ trivial
+    .narrow (execCode_of_listPlaced hl).2.1.merge (.of_contracts B.contracts) (runFits_start hv hsp hser) fun _ _ ↦ trivial
 
 /-- **From `leanvm_prover_prove`'s entry to the completed events of the first dispatch**, with a failed allocation as the only stop of the claims. The premises are those of
-`prove_to_segjoin`, and `hf`: the hints look at few cells. -/
+`prove_to_segjoin`. -/
 theorem prove_to_segjoin_narrow
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -78,10 +75,9 @@ theorem prove_to_segjoin_narrow
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
-    -- The bound on the hints, which no premise of the statement gives.
-    (hf : eventsFit x.adv = true) :
+    :
     Eventually (step1 Host.exe) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_segjoin_narrow_or (E' := fun _ ↦ False) (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex hf).mono
+  (prove_to_segjoin_narrow_or (E' := fun _ ↦ False) (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
     fun _ h ↦ h.resolve_right (·.1)
 
 end

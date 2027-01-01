@@ -21,8 +21,7 @@ that it passed (`StopAt`), with no place from the last cut up to the stop at the
   `budget + 51888 ≤ Sw`, and the contracts of the five functions that `start` asks for random bytes, on the execution (`HrkCallsOn`: what holds
   if a call returns; not that it returns, nor that it succeeds). No contract of `start` is a premise.
 - *Earlier ends and the caller:* the rest of the call (`CallRest`), the memory of an earlier call off the executor's read-only objects (`hMx`),
-  a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
-  `md = .alloc`).
+  a valid input with rate 1 to 4, the statement's executor halts on it.
 
 **Ends beside the window and the packet.** In the case that the execution is at no state at 118 with `BuildStart` (`BuildOrStartEnd`): `start` got
 no random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`); Prove's return before
@@ -59,8 +58,7 @@ def BuildOnLoaded : Prop :=
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
       {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv)
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
       -- The loader's rule.

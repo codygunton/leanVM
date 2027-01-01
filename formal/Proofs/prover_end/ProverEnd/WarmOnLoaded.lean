@@ -12,7 +12,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 **`prove_warm_on_loaded`**: `prove_warm` with the code, the linked file and the image from two checks on a layout and a file and from the loader's rule. No premise is on the replay, or on `start` but `RandomStateMasked`, the contract of the random keys for memory with the path's constant: **it excludes a refused request for random bytes; coverage of a real process is not established.**
 
-The premises that stay, and what is open, are those of `prove_run_on_loaded`, with two more: `POOL` is set up at the call (`_hpool`), and the hints are within the limit (`_hfit`). A process with one thread only never sets `POOL` up, so this
+The premises that stay, and what is open, are those of `prove_run_on_loaded`, with one more: `POOL` is set up at the call (`_hpool`). A process with one thread only never sets `POOL` up, so this
 does not speak of it.
 -/
 
@@ -46,8 +46,8 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
-      -- The pool was set up before this call, and no instruction's hints look at more than `2 ^ 30 - 8` cells.
-      (_hpool : ¬ PoolUninit b.m0.dmem) (_hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+      -- The pool was set up before this call.
+      (_hpool : ¬ PoolUninit b.m0.dmem)
       (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
@@ -64,12 +64,12 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, ⟨k, ks, ke, hW⟩, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   have W := hk ▸ hW
   have F := callOnFile_of_loaded hX hok hld P C hMx
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact (prove_warm_or (E' := fun _ ↦ False) hpool hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
+  exact (prove_warm_or (E' := fun _ ↦ False) hpool F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
     (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end

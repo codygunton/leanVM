@@ -101,8 +101,6 @@ variable {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb : BitVec
 
 /-- **P.05 for one given execution of a Rust caller's call of `cpu::prove`.** `T`: the stack below the call. -/
 theorem pool_at_program
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -119,7 +117,7 @@ theorem pool_at_program
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     PoolAtCall rt Sw tb (tb + addrOf workerIdDtpoffLabel) off
       (CallEnds r Block PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0) :=
-  poolAtCall_of hl B (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN).ends
+  poolAtCall_of hl B (program_ends hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN).ends
 
 end
 
@@ -130,8 +128,6 @@ variable {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverA
 
 /-- **P.05 for one given execution of Prove**, for a valid input and any rate below `2 ^ 32`; or a place in `Refused` (`start`'s random bytes), which has no clause of P.05. -/
 theorem pool_at_prove {Refused : Nat → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -148,7 +144,7 @@ theorem pool_at_prove {Refused : Nat → Prop}
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, Refused k) :=
-  poolAtCall_of hl B (publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 hstart hN hrep)
+  poolAtCall_of hl B (publication_ends hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 hstart hN hrep)
 
 end
 

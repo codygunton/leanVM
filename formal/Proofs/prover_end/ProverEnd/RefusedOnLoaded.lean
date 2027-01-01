@@ -61,11 +61,11 @@ The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at t
 theorem prove_run_refused_of_call {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hL : HrkLibc Q b.rt.budget eno V)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) (hmd : md.Ok x.adv) :
+    (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       (RunOut md (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_run_of_execute_refused hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects hRC hdk hge hL hmask F.tables hS hSw hrule F.legal F.apart hv hρ hex
+  exact prove_run_of_execute_refused F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects hRC hdk hge hL hmask F.tables hS hSw hrule F.legal F.apart hv hρ hex
 
 end
 
@@ -183,15 +183,15 @@ theorem prove_run_refused_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X 
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv),
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
+    ,
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         (RunOut md (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t V Q eno md Block C₀ ex hk hld hrule P C hMx hRC hdk hge hL hS hSw hv hρ hex hmd
-  exact prove_run_refused_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hρ hex hmd
+  intro b x R tb cell off Sw M t V Q eno md Block C₀ ex hk hld hrule P C hMx hRC hdk hge hL hS hSw hv hρ hex
+  exact prove_run_refused_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hρ hex
 
 /-- **The first call of Prove in a process that loaded a checked file.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
@@ -215,15 +215,15 @@ theorem prove_run_refused_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayou
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv),
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
+    ,
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         (RunOut md (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw V Q eno md Block C₀ ex hk hld P hF hrule hP I hRC hdk hge hL hS hSw hv hρ hex hmd
-  exact prove_run_refused_of_call (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hρ hex hmd
+  intro b x R tb off Sw V Q eno md Block C₀ ex hk hld P hF hrule hP I hRC hdk hge hL hS hSw hv hρ hex
+  exact prove_run_refused_of_call (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hρ hex
 
 end
 

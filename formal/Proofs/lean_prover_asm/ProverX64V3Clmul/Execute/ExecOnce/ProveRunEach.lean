@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
-public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunLimit
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunAlloc
 public import ProverX64V3Clmul.Runtime.MetAt
 import ProverAsm.Heavy
 
@@ -69,8 +69,6 @@ theorem prove_run_each
 
 /-- **`prove_run_allocOnly`, on each execution.** -/
 theorem prove_run_allocOnly_each
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -88,7 +86,7 @@ theorem prove_run_allocOnly_each
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, Met r (RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) AllocCause C₀ b tb off cd S k ks ke M t x Rp) n :=
-  EachTrace.met (h0 ▸ prove_run_causes_each (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
+  EachTrace.met (h0 ▸ prove_run_causes_each (md := .alloc) hasAlloc_alloc StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts) hr
 
 end
 

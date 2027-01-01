@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 /-!
 # One given execution of Prove, for any valid input: the published run, and each return with an error (x86-64)
 
-`r` is one execution from Prove's entry (`Trace`). **`publication_ends`**: for each valid input whose hints look at few cells, and each rate below `2 ^ 32`, `r` is in one of these cases (`PublicationEnds`), or it has a place in `Refused` (`start`'s random bytes):
+`r` is one execution from Prove's entry (`Trace`). **`publication_ends`**: for each valid input, and each rate below `2 ^ 32`, `r` is in one of these cases (`PublicationEnds`), or it has a place in `Refused` (`start`'s random bytes):
 
 | case | places of `r`, in this order |
 |---|---|
@@ -31,7 +31,7 @@ In `called` Prove's return is after `cpu::prove`'s (`ProveBack`), with the memor
 **The ends inside a setup** are in the sets `Et` and `Ep` of the premise `hN`. `publication_ends_known` has the ends of `POOL`'s setup by name (`SetupEndOn`), with premises that no theorem gives for a process: few threads, and the contract of a new thread's start. `publication_ends_run` has none of these premises, and says of an end only its call.
 `TOPOLOGY`'s setup can end at any end of its contract (`TopologyInitEnd`) in both.
 
-**Not said.** What `CallEnds.lean` does not say: the first arrivals, 23 for a run that fails, and what follows 118; so a return with status 0, 3 or 19 is not in this text. An input outside `eventsFit`, and one that is not valid. That only one case holds: a place after Prove's return is a place of the caller's code.
+**Not said.** What `CallEnds.lean` does not say: the first arrivals, 23 for a run that fails, and what follows 118; so a return with status 0, 3 or 19 is not in this text. An input that is not valid. That only one case holds: a place after Prove's return is a place of the caller's code.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -169,8 +169,6 @@ theorem prove_fault_return {So : Nat} {f : MachineState} {e : ExecError} (hl : L
 /-- **One given execution of Prove, for any valid input and any rate**: a case of `PublicationEnds`, or a place in `Refused`.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem publication_ends {Refused : Nat → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -238,7 +236,7 @@ theorem publication_ends {Refused : Nat → Prop}
   have hst : PublishStart b.rt tb off b.S x program bl x.rho σ (callMem tb M t m.dmem) m := publish_start A.pre A.shared C.2.1 hρ L.path
   have hN' : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun h ↦ pool_at_call A h hu)
   refine .called Q hρ (call_ends (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) A C.2.1 htab hc
-    (fun hser ↦ once_run (Sc := Sc) hf hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hser) (fun hrun ↦ once_fault (Sc := Sc) hf hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hrun)
+    (fun hser ↦ once_run (Sc := Sc) hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hser) (fun hrun ↦ once_fault (Sc := Sc) hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hrun)
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
     hrep fun hz h hR hM ↦ poolStart_of_known (runCode hl hm hke) B hr hz h hR hM)
   · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
@@ -258,7 +256,6 @@ theorem publication_ends {Refused : Nat → Prop}
 /-- **`publication_ends` with no premise on the setups**: an end inside a setup is one of `TopologyInitEnd` (`TOPOLOGY`'s) or of `PoolInitEnd` (`POOL`'s), with its call in `r` (`TopoOwn`, `PoolOwn`). The random bytes may be refused, asked for again for ever, or a request may not return.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -276,11 +273,10 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
+  publication_ends hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
 
 /-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
 theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -302,7 +298,7 @@ theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl 
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
+  publication_ends hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
     (fun _ ↦ setupsEnd_known hr B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hrep
 
 end

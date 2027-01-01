@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.OnceAll
 import ProverAsm.Heavy
 
@@ -30,8 +30,8 @@ open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 The row says: "Execute once with both interpreters supplied. This does not prove publication."
 
 The statement covers this: the contracts of `segments::run` and of `walk` are no premises. The text is the contract `ExecuteOnceSharedIn` of a call, written out. The call can also end at a failed
-allocation (`AllocAbort`). Only where `eventsFit x.adv` is false, so where some instruction's hints look at more than `2 ^ 30 - 8` cells, it can end at the other stops of a dispatch too (`LimitStop`). And only if there is no pool yet it can end
-inside a setup that this call makes, at a named end of it (`SetupStopIn`). `once_closed_limit` proves the contract for any set of stops that has these.
+allocation (`AllocAbort`). And only if there is no pool yet it can end
+inside a setup that this call makes, at a named end of it (`SetupStopIn`). `once_closed_alloc` proves the contract for any set of stops that has these.
 
 `LibDf` asks only that `bcmp` and the two setups return with the direction flag clear. It is in the place of `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards. -/
 def once_closed : Prop :=
@@ -48,7 +48,7 @@ def once_closed : Prop :=
     ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x program' bl seg m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H program' seg m st.data) ∨
-      SegRun.Top.LimitStop x.adv st ∨ (PoolUninit m0.dmem ∧ SetupStopIn (rt.withBudget Sl) tb off ⟨m, Kraken.label! executeOnceLabel⟩ st))
+      AllocAbort st ∨ (PoolUninit m0.dmem ∧ SetupStopIn (rt.withBudget Sl) tb off ⟨m, Kraken.label! executeOnceLabel⟩ st))
       ⟨m, Kraken.label! executeOnceLabel⟩
 
 theorem once_closed_eq : Deployment.P08.Target.once_closed = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_closed_ends := rfl

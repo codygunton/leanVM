@@ -80,7 +80,6 @@ theorem PoolAtCall.setup_prove {So : Nat} {N : Execution (EntryTypes RunTrace Bl
 
 /-- **P.05 for one given execution of Prove, with the ends of `POOL`'s setup by name**, before 118 and inside the build. `hfew` and `H` have no supplier for a process. -/
 theorem pool_at_prove_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -104,7 +103,7 @@ theorem pool_at_prove_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St 
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolSetupStartAt (SetupEndOn kl W b.rt tb off r) r b ke tb off x) x ∨
       ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
-  exact (poolAtCall_of hl B (publication_ends_known hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hrep)).setup_prove hl hm hke B hr
+  exact (poolAtCall_of hl B (publication_ends_known hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hrep)).setup_prove hl hm hke B hr
     (setupsEnd_known hr B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt)
 
 end

@@ -4,7 +4,7 @@ public import ProverAsm.Contract.Prove.Handoff.LatePublish
 public import ProverAsm.Contract.Prove.SetupsSet
 public import ProverX64V3Clmul.Execute.ExecOnce.ProgramEach
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Runtime.SetupNarrow
 import ProverAsm.Heavy
 
@@ -53,12 +53,12 @@ inductive ProgramRunEnd [CallShape] [Host] (tp : Bool) (Et Ep : MachineState →
   /-- The states have, in this order, the entry, `prove_execution`'s entry, 118, 1856, 2656, and the end of the trace's drop (2658) with all that the next stage gets; and no listed stop is among them. -/
   | built {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (halts : Exec.execute x.prog x.input x.adv = .ok ex)
       (serial : SerialRun x program m1 y es) (fits : ¬ StackTooLarge Block program y es) (ready : ∃ f, CommitReadyOn Block b H tb off cd (fun _ ↦ H) x Rp program y es bl b.σ₀ b.m0 [⟨b.m0, Host.addrOf b.k⟩] L f)
-      (clean : ∀ q ∈ L, ¬ RunStop (.limit x.adv) Et Ep AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
+      (clean : ∀ q ∈ L, ¬ RunStop .alloc Et Ep AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
   /-- The stack of the run's layout is too large: the return with that error. -/
   | late {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {f : MachineState} (mem : f ∈ L) (serial : SerialRun x program m1 y es) (large : StackTooLarge Block program y es)
       (ret : CpuLateReturn ((publishVocab tb off b.σ₀ b.m0 b.m0.dmem).topoIf tp) b.rt b.S b.σ₀ H x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ b.m0 f)
-  /-- A listed stop. One inside `segments::run` that is no failed allocation has `eventsFit x.adv = false`: some instruction's hints look at more than `2 ^ 30 - 8` cells. -/
-  | stopped {f : MachineState} (mem : f ∈ L) (stop : RunStop (.limit x.adv) Et Ep AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
+  /-- A listed stop. One inside `segments::run` is a failed allocation. -/
+  | stopped {f : MachineState} (mem : f ∈ L) (stop : RunStop .alloc Et Ep AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
 
 end
 
@@ -68,7 +68,7 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {e : Nat → MachineState}
 
 /-- **`program_run_trace` for an entry that may have `TOPOLOGY` set** (`hT`), with the setups' ends in `Et` and `Ep` as far as this run can call them (`hN`). -/
-theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
+theorem program_run_from_trace [shape : CallShape] {tp : Bool} {Et Ep : MachineState → Prop}
     -- The setups' ends, and `TOPOLOGY` at the entry. For `tp = true` a premise on the state there; no caller is shown to meet it.
     (hN : ProverX64V3Clmul.DispKit.SetupsFrom tp m.dmem Et Ep rt tb off) (hT : tp = true → TopologySet m.dmem)
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
@@ -98,12 +98,12 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : Machin
   have hs := publish_start I.pre I.shared I.apart hρ L.path
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
   have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hM hex)
-  have exact_ := once_limit_exact_from (tp := tp) hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
-  have once := once_limit_from (tp := tp) hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
+  have exact_ := once_alloc_exact_from (tp := tp) (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
+  have once := once_alloc_from (tp := tp) (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
   have go := publish_to_execution_from (N := PagesOf) hk hcw hs A.shared I.tables hT exact_ hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) (by show T - 1024 + 1024 ≤ T; omega)
   have back := publish_late_error_from hasAlloc_alloc K L E B hk hcw A hs hT once hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) fun P hP C hC ↦ runsProg_of_serial hv hM hser hex Rp hparts hP (hC _ _ _)
   rw [hpc] at go back
-  let Stop := RunStop (.limit x.adv) Et Ep AllocCause (Runs Host.exe ⟨m, Host.addrOf k⟩) (progCtx k rt T σ m) tb off cd
+  let Stop := RunStop .alloc Et Ep AllocCause (Runs Host.exe ⟨m, Host.addrOf k⟩) (progCtx k rt T σ m) tb off cd
   -- the way to `prove_execution`'s entry and on from it, and the return with an error
   have both : CanIn .each ⟨m, Host.addrOf k⟩ [⟨m, Host.addrOf k⟩] ⟨m, Host.addrOf k⟩ fun L ↦
       ((∃ q ∈ L, Stop q) ∨ EntryOnOf namedLeg Ep AllocCause Block PagesOf (progCtx k rt T σ m) tb off cd (fun _ ↦ H) x Rp program y es bl σ m L [⟨m, Host.addrOf k⟩, ⟨m, Host.addrOf k⟩]) ∧
@@ -118,20 +118,18 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : Machin
         obtain rfl := Except.ok.inj he
         exact hrun.mono fun _ hL h ↦ .inr ⟨_, hL, mx, P, C, rfl, hP, hC, e1, e2, σ1, ebl, kbl, cold, Th, pool, wp, sc, h⟩
       · refine .pure fun _ hL ↦ .inl ⟨q, hL.subset (List.mem_append_right _ (List.mem_singleton_self q)), ?_⟩
-        rcases hq.resolve_right fun hn ↦ hn hr with h | h | h
+        rcases hq.resolve_right fun hn ↦ hn hr with h | h
         · exact .alloc (.inl h)
         · exact .setup h
-        · exact .segment (.inr ⟨h.1, h.2.1⟩)
     · have hq' : q ∈ _ := hL.subset (List.mem_append_right _ (List.mem_singleton_self q))
       rcases hq with h | h | ⟨_, h1, h⟩ | h
       · exact .inr (.inl fun hs ↦ h.2 ((lateResult_iff hu).2 hs))
       · exact .inr (.inr ⟨q, hq', h⟩)
       · exact .inl ⟨q, hq', .layout (hpc ▸ h1) h⟩
       · refine .inl ⟨q, hq', ?_⟩
-        rcases h.resolve_right fun hn ↦ hn hr with h | h | h
+        rcases h.resolve_right fun hn ↦ hn hr with h | h
         · exact .alloc (.inl h)
         · exact .setup h
-        · exact .segment (.inr ⟨h.1, h.2.1⟩)
   rw [← h0] at both
   obtain ⟨n, h⟩ := CanEach.met (i := 0) both ht
   refine ⟨n, h.mono fun l hl ⟨j1, j2⟩ ↦ ?_⟩
@@ -165,7 +163,7 @@ theorem program_run_set_trace [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramRunEnd true (fun _ ↦ False) (PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd S H x program bl) n :=
-  program_run_from_trace (W := StopFrom (progCtx k rt T σ m) tb off) StopOrPool.of_stop (fun _ h ↦ h.elim) StopOrPool.of_pool ⟨fun h ↦ Bool.noConfusion h, fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide).poolEnds⟩ (fun _ ↦ hT) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
+  program_run_from_trace ⟨fun h ↦ Bool.noConfusion h, fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide).poolEnds⟩ (fun _ ↦ hT) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
 
 /-- **`cpu::prove` from an entry with `TOPOLOGY` and `POOL` set up, on each execution, where the executor halts**: no state is listed as a stop of the kind `setup`. This does not replace `program_run_trace`. `hset` is a premise on the state at entry; no caller is shown to meet it. -/
 theorem program_run_ready_trace [shape : CallShape]
@@ -185,7 +183,7 @@ theorem program_run_ready_trace [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramRunEnd true (fun _ ↦ False) (fun _ ↦ False) Block (progCtx k rt T σ m) tb off cd S H x program bl) n :=
-  program_run_from_trace (W := AtStop) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun h ↦ Bool.noConfusion h, fun hu ↦ absurd hu hset.pool⟩ (fun _ ↦ hset.topo) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
+  program_run_from_trace ⟨fun h ↦ Bool.noConfusion h, fun hu ↦ absurd hu hset.pool⟩ (fun _ ↦ hset.topo) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
 
 end
 

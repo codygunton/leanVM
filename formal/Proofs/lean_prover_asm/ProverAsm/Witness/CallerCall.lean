@@ -7,7 +7,6 @@ public import ProverAsm.Witness.CallHost
 public import ProverAsm.Witness.ColdLib
 public import ProverAsm.Witness.LaterCall
 public import ProverAsm.Witness.Place.All
-public import ProverAsm.Model.Segments.EventsFit
 public import ProverX64V3Clmul.Execute.ExecOnce.FromProgram
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwn
 import ProverAsm.Contract.Prove.PublishCaller
@@ -602,7 +601,6 @@ structure CallPremises (L : CallShape) [Host] (rt : Runtime) (T Sw k cd : Nat) (
   valid : ProverAsm.Statement.ValidInput x
   rate : 1 ≤ x.rho ∧ x.rho ≤ 4
   halts : ∃ ex, LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex
-  reads : ProverAsm.Model.Segments.eventsFit x.adv = true
   warm : ¬ PoolUninit m.dmem
   preOwned : ProverX64V3Clmul.Shim.CpuProvePreGot (@owned L Lw) rt T σ x program bl x.rho m
   inputsOwned : InputsOff (@owned L Lw) H (fun _ ↦ False) T σ program bl m
@@ -658,7 +656,6 @@ theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock
       valid := CallInput.valid_input
       rate := CallInput.rate_ok
       halts := CallInput.executes
-      reads := by decide
       warm := p2
       preOwned := preOwnedQ hP hostFacts2 1312
       inputsOwned := inputsOwnedQ hP hostFacts2 hT hX

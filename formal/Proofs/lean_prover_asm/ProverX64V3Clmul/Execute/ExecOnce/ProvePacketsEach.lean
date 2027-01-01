@@ -22,7 +22,7 @@ call comes to the listed state before it returns. That `r` is at this state insi
 
 It is a corollary of `prove_build_each`, which says more: one state of the pool and one witness in all clauses from 2656 on, and an order of the stops.
 
-**The premises** are those of `prove_run`. `hmd`: with `md = .alloc` no instruction's hints may look at more than `2 ^ 30 - 8` cells (`eventsFit`). With `md = .any` this is not asked, and a listed state can also be the entry of a capacity overflow or of `resume_unwind`.
+**The premises** are those of `prove_run`. With `md = .any` a listed state can also be the entry of a capacity overflow or of `resume_unwind`.
 
 **Not said.**
 - That `r` came to no other stop before the listed state: only the states that `RunStop` lists for this `md` are excluded there. Nor if it is before the window or after it: the cases do not exclude each other.
@@ -101,8 +101,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **One execution of Prove has the window at 1856 and the packet at 2656 and at 2658, at places in this order; or Prove returned; or it is at a listed state** (`PlacesOrEnd`). -/
 theorem prove_packets_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -123,7 +122,7 @@ theorem prove_packets_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
   classical
   by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
   · exact .inr (.inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩))
-  rcases prove_build_each (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 with ⟨i0, i1, σ, _, hold, a, hle, h, -⟩ | ⟨-, h | h | ⟨i, h, -⟩⟩
+  rcases prove_build_each (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 with ⟨i0, i1, σ, _, hold, a, hle, h, -⟩ | ⟨-, h | h | ⟨i, h, -⟩⟩
   · have hs := h.2.1
     have stop : ∀ {i : Nat}, ¬ StopAt r b.rt cd tb off (r i1).data i := fun h ↦ hi ⟨_, .build (by rw [← hs]; exact h0 ▸ hr.runs (Nat.zero_le i1)) h.1⟩
     obtain ⟨i2, a2, h'⟩ := h.retained hr hl hm hcd B

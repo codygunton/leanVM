@@ -45,8 +45,8 @@ variable {Sp S0 k0 k1 kl St lib : Nat} {A : Attrs} {K : PthreadKeys} {W : Machin
 
 /-- **`prove_run_room` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_run_room_causes
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc)
     -- `POOL`'s setup: few threads and ids left in each possible run, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : FewThreads ⟨b.m0, Host.addrOf b.k⟩) (hids : IdsLeft ⟨b.m0, Host.addrOf b.k⟩) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)
@@ -70,15 +70,13 @@ theorem prove_run_room_causes
       RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md (TopologyInitEnd AtStop) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_pool_causes hLc hmd (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_pool_causes hLc (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
-/-- **`prove_run_room` within the limit, with the cause of each listed stop** (`hfit`): at the entry of a failed allocation (`AllocAbort`), or an end of `TopologyInitEnd` inside the
+/-- **`prove_run_room` with the cause of each listed stop**: at the entry of a failed allocation (`AllocAbort`), or an end of `TopologyInitEnd` inside the
 setup of `TOPOLOGY`, or an end of `RoomEnd` inside `POOL`'s setup. As in `prove_run_fit`, the first stop is the first of this narrow list, so it stands beside `prove_run_room`.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 Limit: the contract of `start` (`hstart`) is a premise. By reading the source, it has no end for a refused request for random bytes: coverage of a real process is not established. -/
 theorem prove_run_room_alloc
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- `POOL`'s setup: few threads and ids left in each possible run, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : FewThreads ⟨b.m0, Host.addrOf b.k⟩) (hids : IdsLeft ⟨b.m0, Host.addrOf b.k⟩) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)
@@ -103,13 +101,12 @@ theorem prove_run_room_alloc
       ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         AllocAbort q ∨ SetupStopOf (TopologyInitEnd AtStop) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨ ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧
           PoolStopInOf (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_pool_causes (md := .alloc) hasAlloc_alloc hfit (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h, h1⟩ ↦ ⟨l, hl, h, fun q hq ↦ (h1 q hq).allocOnly⟩
+  (prove_run_pool_causes (md := .alloc) hasAlloc_alloc (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h, h1⟩ ↦ ⟨l, hl, h, fun q hq ↦ (h1 q hq).allocOnly⟩
 
 /-- **`prove_run_known` where the thread ids are not used up** (`hids`): the end `IdsUsedUp` is gone.
 Limit: the contract of `start` (`hstart`) is a premise. By reading the source, it has no end for a refused request for random bytes: coverage of a real process is not established. -/
 theorem prove_run_room
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- `POOL`'s setup: few threads and ids left in each possible run, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : FewThreads ⟨b.m0, Host.addrOf b.k⟩) (hids : IdsLeft ⟨b.m0, Host.addrOf b.k⟩) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)
@@ -133,7 +130,7 @@ theorem prove_run_room
       RunOut md (fun st ↦ TopologyInitEnd AtStop st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopologyInitEnd AtStop) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md (TopologyInitEnd AtStop) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md (TopologyInitEnd AtStop) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_room_causes hasAlloc_cause hmd hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_room_causes hasAlloc_cause hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end
 

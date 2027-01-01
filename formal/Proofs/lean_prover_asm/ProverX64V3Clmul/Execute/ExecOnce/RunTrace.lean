@@ -36,7 +36,6 @@ variable [Host] {t' : Nat → MachineState} {Refused : Nat → Prop} {b : Prover
 /-- **`prove_run_ends` on each execution**: a place `k` with `RunOut`, or in `Refused`. -/
 theorem prove_run_ends_trace {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -59,7 +58,7 @@ theorem prove_run_ends_trace {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} 
   refine entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ?_) fun r hr hs ↦ ?_
   · obtain ⟨l, hl⟩ := runs_steps (h0 ▸ ht.runs (Nat.zero_le k))
     exact ⟨_, hl, runOut_of_passes hl hv hex ⟨_, .cons_cons _ (List.sublist_append_right l _), .inl h⟩ B⟩
-  · exact (run_of_started hasAlloc_cause (C₀ := C₀) hmd hW hEt hEp (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hs).mono fun _ h ↦ later_end fun _ e ↦ .inl (e ▸ h)
+  · exact (run_of_started hasAlloc_cause (C₀ := C₀) hW hEt hEp (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hs).mono fun _ h ↦ later_end fun _ e ↦ .inl (e ▸ h)
 
 /-- **`prove_run` on each execution**: a place `k` with `RunOut`, or in `Refused`. -/
 theorem prove_run_trace
@@ -78,7 +77,7 @@ theorem prove_run_trace
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ Refused k :=
-  prove_run_ends_trace (md := .any) trivial StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 hstart hex Rp hparts
+  prove_run_ends_trace (md := .any) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 hstart hex Rp hparts
 
 end
 

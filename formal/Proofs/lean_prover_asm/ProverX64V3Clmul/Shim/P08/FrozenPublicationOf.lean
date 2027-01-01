@@ -13,7 +13,7 @@ The premises are of five kinds:
 - **facts of the linked file**: `h_stopLabels`, `h_calleesPlaced`, `h_dlogTable`;
 - **facts of the call that the text leaves out**: `h_returnOutside`, `h_resultApart`, `h_publicApart`, `h_publicGot`, `h_programOffHeap`, `h_setupWordsOff`, `h_sharedOffFixed`, `h_executorObjects`;
 - **the library and the stacks**: `h_runtimeFits`, `h_posixMemalign`, `h_log10`, `h_threadAtexit`, `h_dbgProf`, `h_drainStacks`, `h_setupRoom`;
-- **the run**: `h_eventsFit`, `h_pages`, `h_countsAligned`;
+- **the run**: `h_pages`, `h_countsAligned`;
 - **first arrivals**: `h_executorFirst`, `h_memcpyFirst`, `h_layoutFirst`. The landed contracts of these callees say where a run comes to, and not that it passes no exit before.
 
 **`not_p08_of_return`**: without `h_returnOutside` the text fails on a host with a call that returns into `cpu::prove`'s entry and meets the text's premises. No such call is shown here.
@@ -142,9 +142,6 @@ def DrainStacks [Host] (c : Call) : Prop := ∀ S', c.lib ≤ S' → S' ≤ c.li
 def RuntimeOk [Kraken.Labels] (c : Call) : Prop := c.rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, c.rt.pre σ
 
 /-! ## The run -/
-
-/-- **No instruction's hints look at more cells than the bound of `eventsFit`.** -/
-def EventsFit (c : Call) : Prop := ProverAsm.Model.Segments.eventsFit c.x.adv = true
 
 /-- **Each run of the program on the input has as many memory pages as the serial run.** -/
 def SamePages (c : Call) : Prop := EachPages (Block := Unit) PagesExact c.x c.program c.y c.es
@@ -326,7 +323,6 @@ theorem frozen_p08_of
     (h_drainStacks : ∀ c : Call, c.Premises → c.DrainStacks)
     (h_setupRoom : ∀ c : Call, c.Premises → c.SetupRoom)
     -- The run.
-    (h_eventsFit : ∀ c : Call, c.Premises → c.EventsFit)
     (h_pages : ∀ c : Call, c.Premises → c.SamePages)
     (h_countsAligned : ∀ c : Call, c.Premises → c.CountsAt8)
     -- First arrivals.
@@ -358,7 +354,7 @@ theorem frozen_p08_of
     refine h_executorFirst c H C _ fun σ' H' program' bl' m' hm' ↦ ?_
     obtain ⟨_, hkm⟩ : ∃ k, Placed Execute.ExecuteMemMem.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
     obtain ⟨_, hps⟩ : ∃ k, Placed Execute.SegmentsRun.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
-    have h := Execute.ExecOnce.executor_any_pages (Block := Unit) (N := PagesExact) (Sc := c.lib + 6128) (S := c.lib + 5896) (T := S - 1024) (h_pages c H) (h_eventsFit c H) a2 a3 hps hkm
+    have h := Execute.ExecOnce.executor_any_pages (Block := Unit) (N := PagesExact) (Sc := c.lib + 6128) (S := c.lib + 5896) (T := S - 1024) (h_pages c H) a2 a3 hps hkm
       (hbody _ (by simp only [List.mem_cons, true_or, or_true])) (hbody _ (by simp only [List.mem_cons, true_or, or_true])) c1 c2 c3 hs hld a11 a10 hRC.withBudget (ProverX64V3Clmul.DispKit.LibDf.of_contracts a7.df hRC.withBudget) (h_dbgProf c H)
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _) (by
         have h1 : Execute.ExecOnce.segRunFrame = 5136 := rfl

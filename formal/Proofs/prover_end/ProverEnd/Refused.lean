@@ -13,7 +13,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 (`HrkLibc`) are in its place, and there is one more end, `StartRefusedOn`: a list of the states with the request, its failed return and the stop, in order:
 
 - **`prove_published_of_execute_refused`**: the published run, or a refusal in a call of `start`, before `cpu::prove`'s entry;
-- **`prove_run_of_execute_refused`**: `RunOut` on the list of all states of the run, or a refusal at a state of it. With `md := .alloc` and `eventsFit x.adv = true` a stop in `segments::run` is a failed allocation.
+- **`prove_run_of_execute_refused`**: `RunOut` on the list of all states of the run, or a refusal at a state of it. With `md := .alloc` a stop in `segments::run` is a failed allocation.
 
 **Which run.** The list is one of some run of the machine to the state at the end. A given execution at that state may have come another way; `RunAt.lean` speaks of a given one.
 
@@ -71,8 +71,7 @@ theorem prove_published_of_execute_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt}
 /-- **One call of Prove, where the system may refuse random bytes to `start`.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_of_execute_refused {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -93,7 +92,7 @@ theorem prove_run_of_execute_refused {md : ProverX64V3Clmul.Execute.SegRun.Top.S
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       (RunOut md (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
-  exact prove_run_refused hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hL hmask hT0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
+  exact prove_run_refused hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hL hmask hT0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
 end
 

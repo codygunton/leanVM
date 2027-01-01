@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 **`executor_fits_refused`**: `executor_fits` with the contracts of the five functions that ask for random bytes (`HrkLibc`) in the place of a contract of `start`. They allow a refusal, so each part has one more end, `StartRefusedOn`: on a list of all
 states of some run there are `start`'s entry, the entry of `hashmap_random_keys`, the request, its return with the failure, and the stop. In `seed`, `walk` and `join` that is before `execute_once`'s call (`AtOwnOnce`); in `run` it is the list of the run. `executor_fits_or`: for any further end of `start`.
 
-As in `executor_fits`, the four parts are separate statements, and `eventsFit x.adv = true` is a premise.
+As in `executor_fits`, the four parts are separate statements.
 
 **Which run.** The list is one of some run of the machine to the state at the end. A given execution at that state may have come another way. `RowsAt.lean` and `RunAt.lean` speak of a given one.
 
@@ -67,8 +67,6 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **`executor_fits`, where `start` may also stop in `E'`**. `hstart` is asked at each state that `AtStart` allows for this call. -/
 theorem executor_fits_or {E' : MachineState → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -87,13 +85,11 @@ theorem executor_fits_or {E' : MachineState → Prop}
     ExecutorFitsOr E' (fun l ↦ ∃ q ∈ l, E' q) C₀ b tb off cd S k ks ke M t x Rp where
   seed := prove_to_seed_own_ends_or .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
   walk := prove_to_walk_ends_or .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
-  join := prove_to_segjoin_narrow_or hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex hf
-  run := prove_run_or (md := .alloc) hf StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  join := prove_to_segjoin_narrow_or hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
+  run := prove_run_or (md := .alloc) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`executor_fits`, where the system may refuse random bytes to `start`.** -/
 theorem executor_fits_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -112,7 +108,7 @@ theorem executor_fits_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVe
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ExecutorFitsOr (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) st) (fun l ↦ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q) C₀ b tb off cd S k ks ke M t x Rp :=
-  have h := executor_fits_or (E' := fun st ↦ StartRefused b V eno st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (C₀ := C₀) (k := k) (ks := ks) (ke := ke) (cd := cd) hf hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_library hl B hT0 hL I.image hmask) hex Rp hparts
+  have h := executor_fits_or (E' := fun st ↦ StartRefused b V eno st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (C₀ := C₀) (k := k) (ks := ks) (ke := ke) (cd := cd) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_library hl B hT0 hL I.image hmask) hex Rp hparts
   { seed := h.seed.mono fun _ h ↦ h.imp_right fun h ↦ ⟨(h.1.resolve_right fun hn ↦ hn (h.2.mono fun _ h ↦ h.elim)).on (.refl _), h.2⟩
     walk := h.walk.mono fun _ h ↦ h.imp_right fun h ↦ ⟨(h.1.resolve_right fun hn ↦ hn (h.2.mono fun _ h ↦ h.elim)).on (.refl _), h.2⟩
     join := h.join.mono fun _ h ↦ h.imp_right fun h ↦ ⟨(h.1.resolve_right fun hn ↦ hn (h.2.mono fun _ h ↦ h.elim)).on (.refl _), h.2⟩

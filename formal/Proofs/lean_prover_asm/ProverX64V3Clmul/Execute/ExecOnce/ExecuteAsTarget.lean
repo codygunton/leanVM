@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 
 `RestartRejectedExecution`: the first call of `execute_once`, its return, and for `None` the second call without segments. `CompleteExecutionReturn`: the return of `execute_as` with the program's serial run or its fault.
 
-`eventsFit` is a premise of its own: `ValidInput` does not give it. `Runtime.Witness.Joint.c620_state` shows a state at the entry of `execute_as`, in a run of `cpu::prove`, with all premises of both for a program that halts.
+`Runtime.Witness.Joint.c620_state` shows a state at the entry of `execute_as`, in a run of `cpu::prove`, with all premises of both for a program that halts.
 -/
 
 namespace Deployment.C6.Target
@@ -33,7 +33,7 @@ def RestartRejectedExecution [Host] (rt : Runtime) (tb : BitVec 64) (off S0 Sw S
   let Z : BitVec 64 → Prop := fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q
   Placed ExecuteExecuteWith.code k → (∃ k, Placed ExecuteExecuteOnce.code k) → (∃ k, Placed SegmentsRun.code k) → (∃ k, Placed ExecuteMemMem.code k) →
   (∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) → (∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k) → ExecOnce.OnceCode → SegRunPlaced → ProverX64V3Clmul.Execute.ExtraPlaced →
-  PublishStart rt tb off S0 x program bl x.rho σ H0 m → ExecLoaded Z σ m tb off → ProverX64V3Clmul.Shim.StartProgram x program → ValidInput x → eventsFit x.adv = true →
+  PublishStart rt tb off S0 x program bl x.rho σ H0 m → ExecLoaded Z σ m tb off → ProverX64V3Clmul.Shim.StartProgram x program → ValidInput x →
   RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off → ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off → GetenvDbgProfSpec rt rt.budget →
   rt.budget + 6128 ≤ Sc → Sc + SegRun.workerFrame ≤ Sw → Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame → S + segRunFrame + ExecOnce.frameSize + 672 ≤ Te →
   let V := publishVocab tb off σ m m.dmem
@@ -69,14 +69,14 @@ theorem RestartRejectedExecution_holds [Host] rt tb off S0 Sw Sc S Te k x σ H0 
 (`serialExec`: memory, cycles, ordered unwritten reads, the six tables in serial order, the counts, and the span `1 + max(max_pc_count, max_cell_count)`), in the serial run's pages or one more, and its lanes,
 whether its segments were kept or rejected. For one whose serial run fails, it returns that fault and its PC.
 The stops: a failed allocation; and, only where the pool was not set up, a stop inside a setup that this call makes. The relation to the statement's executor is another theorem (`executeAsSeg_simE`, `Input.FaultsWith`).
-`eventsFit`: no instruction's hints look at more than `2 ^ 30 - 8` cells. It is a premise on the input that `ValidInput` does not give, and stays until a bound on the heap's blocks is decided.
+An assumption on the system, in the runtime's contracts: it never hands out one block of `2 ^ 61` bytes or more (`LiveMapped`). So no list of events overflows.
 **Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that. -/
 def CompleteExecutionReturn [Host] (rt : Runtime) (tb : BitVec 64) (off S0 Sw Sc S Te : Nat) (x : Input) (σ : RtState) (H0 : BitVec 64 → Prop)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop :=
   let Z : BitVec 64 → Prop := fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q
   (∃ k, Placed ExecuteExecuteWith.code k) → (∃ k, Placed ExecuteExecuteOnce.code k) → (∃ k, Placed SegmentsRun.code k) → (∃ k, Placed ExecuteMemMem.code k) →
   (∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) → (∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k) → ExecOnce.OnceCode → SegRunPlaced → ProverX64V3Clmul.Execute.ExtraPlaced →
-  PublishStart rt tb off S0 x program bl x.rho σ H0 m → ExecLoaded Z σ m tb off → ProverX64V3Clmul.Shim.StartProgram x program → ValidInput x → eventsFit x.adv = true →
+  PublishStart rt tb off S0 x program bl x.rho σ H0 m → ExecLoaded Z σ m tb off → ProverX64V3Clmul.Shim.StartProgram x program → ValidInput x →
   RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off → ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off → GetenvDbgProfSpec rt rt.budget →
   rt.budget + 6128 ≤ Sc → Sc + SegRun.workerFrame ≤ Sw → Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame → S + segRunFrame + ExecOnce.frameSize + 672 ≤ Te →
   let V := publishVocab tb off σ m m.dmem

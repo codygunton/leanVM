@@ -10,7 +10,7 @@ import ProverAsm.Contract.Prove.Handoff.EntryBack
 import ProverAsm.Contract.Prove.RunSizes
 import ProverAsm.Contract.Prove.RunLibs
 import ProverX64V3Clmul.Execute.ExecOnce.OnceFaultNarrow
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 public import ProverX64V3Clmul.Execute.ExecOnce.RunsProgOf
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.SerialRunOf
@@ -248,7 +248,7 @@ private theorem listed {n : Nat} (hs : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩
     h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩
 
 /-- **`execute_once`'s contract in this call for a run that halts**, with the ends `Et`, `Ep` of the setups, asked where the pool is not set up. -/
-theorem once_run [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+theorem once_run [ProverAsm.Model.End.Repr.CallShape] (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → SetupsEnd Et Ep b.rt tb off)
     {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) :
@@ -256,15 +256,11 @@ theorem once_run [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Segm
       (pagedReprOf Block PagesOf) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
-  exact fun σ' H program' bl' seg m' hm' ↦ (once_limit_exact (Block := Block) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hpl hps hkm c1 c2 c3 hst hld made hv hser B.contracts B.df
-    (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN σ' H program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
-      rcases h with h | h | h
-      · exact .inl h
-      · exact .inr h
-      · exact Bool.noConfusion (h.1.symm.trans hf))
+  exact fun σ' H program' bl' seg m' hm' ↦ (once_alloc_exact (Block := Block) hpl hps hkm c1 c2 c3 hst hld made hv hser B.contracts B.df
+    (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN σ' H program' bl' seg m' hm')
 
 /-- **The same for a run that fails.** -/
-theorem once_fault [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+theorem once_fault [ProverAsm.Model.End.Repr.CallShape] (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → SetupsEnd Ef Ep b.rt tb off)
     {e : ExecError} (hrun : RunFails x program e) :
@@ -272,7 +268,7 @@ theorem once_fault [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Se
       (faultRepr Block) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
-  exact once_tied_fault_ends (Block := Block) hpl hps hkm c1 c2 c3 hst hld made hv hrun B.contracts B.df (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 hf ⟨b.m0, Host.addrOf b.k⟩ hN
+  exact once_tied_fault_ends (Block := Block) hpl hps hkm c1 c2 c3 hst hld made hv hrun B.contracts B.df (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN
 
 /-- **Such an end has 69 before it**, or the run read a cell that is never written. -/
 theorem PlainEnd.goesTo69 [ProverAsm.Model.End.Repr.CallShape] {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (hpq : p ≤ q)

@@ -59,9 +59,9 @@ theorem stops_by_pool [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {d : Da
 theorem runs_of [Host] {s0 : MachineState} {Q : MachineState → Prop} (h : Eventually (step1 Host.exe) Q s0) : Eventually (step1 Host.exe) (fun st ↦ Q st ∧ Runs Host.exe s0 st) s0 :=
   eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h
 
-/-- **`execute_once`'s contract for a program whose serial run halts**, with its stops by the setups' ends, where the advice fits (`eventsFit`): then no capacity overflow. -/
+/-- **`execute_once`'s contract for a program whose serial run halts**, with its stops by the setups' ends: no capacity overflow is among them. -/
 theorem once_known_ends [Host] {Et Ep : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc S k ks km : Nat} {rt : Runtime} {x : Input} {program : ProverAsm.Model.Shim.Program}
-    {bl0 : List HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hf : eventsFit x.adv = true)
+    {bl0 : List HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
     (hpl : Placed ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : ExecOnce.OnceCode) (h : SegRunPlaced) (hx : ProverX64V3Clmul.Execute.ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es) (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off)
@@ -70,13 +70,7 @@ theorem once_known_ends [Host] {Et Ep : MachineState → Prop} {tb : BitVec 64} 
     ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ ProverX64V3Clmul.DispKit.SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st) ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem)
       (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (ExecOnce.serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprOf Unit ProverAsm.Contract.Prove.PagesOf) (rt.withBudget Sl)
       (S + segRunFrame + ExecOnce.frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := fun σ' H' program' bl' seg m' hm' ↦
-  (ExecOnce.once_limit_exact (Block := Unit) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk
-    henv h1 h2 h3 s0 hN σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
-      rcases h with h | h | h
-      · exact .inl h
-      · exact .inr h
-      · exact Bool.noConfusion (h.1.symm.trans hf))
-
-
+  (ExecOnce.once_alloc_exact (Block := Unit) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk
+    henv h1 h2 h3 s0 hN σ' H' program' bl' seg m' hm')
 
 end ProverX64V3Clmul.Execute.ExecOnce

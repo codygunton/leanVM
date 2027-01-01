@@ -18,7 +18,7 @@ import ProverX64V3Clmul.Shim.P08.PublicationFirst
 - *in the place of the entry and the precondition*: `ProgramCall`, which Prove's own call has. The fixed entry asks that all objects of a group are apart, and a linker that merges equal constants can make that false;
 - *in the place of the library's contracts at three stacks*: the first two of these premises, at one stack `rt.budget`, with four contracts more: `posix_memalign`, `log10`, `__cxa_thread_atexit_impl`, and `getenv` for `DBG_PROF`;
 - *in the place of `DfKept`*, that no step of the process sets the direction flag: only that `bcmp` returns with the flag clear, a part of `LibraryPassesNoExit`. `DfKept` is false for a C library that copies backwards;
-- *new*: `ReturnOff`, `eventsFit`, the facts of the linked file, and the bounds of the stacks;
+- *new*: `ReturnOff`, the facts of the linked file, and the bounds of the stacks;
 - *named ends*: a stop inside a setup is a `TopoEnd` or a `PoolSetupEnd`, under the conditions `SetupSystem` on the system, which are asked only where the pool is not set up at the call. A stop in `layout_of` is a failed allocation. The fixed form allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`). In both `TOPOLOGY`'s setup has ends that are no stops too (`TopologyInitEnd`);
 - *weaker words*: the buffer of the instructions' counts is at a multiple of 4. The fixed form says 8, and the allocator is asked for 4 only.
 

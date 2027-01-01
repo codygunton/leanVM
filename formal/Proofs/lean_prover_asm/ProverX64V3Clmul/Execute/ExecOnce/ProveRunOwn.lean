@@ -69,8 +69,7 @@ theorem names_mem {Z L : List MachineState} {q : MachineState} (h : Names Z L) (
 
 /-- **One execution of Prove, with the ends that the two setups have on it**: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s. The last part: each state of the list that is an end inside a setup is in `Et` or in `Ep`. -/
 theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc : LayoutEnds} {Et Ep : MachineState → Prop} (hLc : HasAlloc Lc)
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -91,7 +90,7 @@ theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc
     (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
     ∃ n, Met r (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) (OrOff Et r) (OrOff Ep r) Lc C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff Et r) (OrOff Ep r) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n := by
-  have h := prove_run_causes_each (C₀ := C₀) (md := md) (W := fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) hLc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN)
+  have h := prove_run_causes_each (C₀ := C₀) (md := md) (W := fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) hLc (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
   obtain ⟨n, h1, L', h2, h3⟩ := EachTrace.met (h0 ▸ h) hr
   refine ⟨n, h1, L', h2, h3, fun q hq h ↦ ?_⟩
@@ -108,8 +107,7 @@ theorem setupsEnd_run {r : Nat → MachineState} {So : Nat} (hr : Trace r) (B : 
 
 /-- **One execution of Prove, where a stop inside a setup has its call in the same execution** (`TopoOwn`, `PoolOwn`). -/
 theorem prove_run_own {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -128,7 +126,7 @@ theorem prove_run_own {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, Met r (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb off) r st) (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) AllocCause C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n :=
-  prove_run_ends_on hasAlloc_alloc hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 (setupsEnd_run hr B)
+  prove_run_ends_on hasAlloc_alloc hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 (setupsEnd_run hr B)
 
 end
 

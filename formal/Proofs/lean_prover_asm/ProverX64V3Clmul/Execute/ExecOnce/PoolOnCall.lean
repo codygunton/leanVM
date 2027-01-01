@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 
 **`BuildAt`**: each run from 118 calls the six fills, which return, and comes to 2656 with the pool, or it stops (`SixFills`, `PoolThroughBuild`). And `t'` itself comes to 2656 with the pool, or to a stop, and the place is the first one after 118 at 2656 with these facts, or at a stop (`PoolOn`): so what follows 2656 hides nothing. With no pool at 118 and two threads or more, the pool at 2656 is ready and placed, and no single `DispatchRt` joins it to 118.
 
-**A stop entry can be any one**: also an overflow in `segments::run`, for hints above the limit (`eventsFit` is no premise).
+**A stop entry can be any one**: also an overflow in `segments::run`.
 
 **Not said**
 - **For an input on which the executor fails: that `t'` is at no fill and not at 118 before its end.** The contracts of the library do not say which addresses a call passes. `fail_no_build` (`FaultNoBuild.lean`) says it, with a premise on the library's own steps.

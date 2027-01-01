@@ -79,7 +79,6 @@ theorem proper_again (C : Proper p K σ a m) (h : Closed.Returned p K σ a m K' 
     exact congrArg (fun x ↦ Int64.ofBitVec (BitVec.ofInt 64 (Option.getD x 0))) (loadInt_congr ret)
   exact {
     valid := C.valid
-    hints := C.hints
     input := InputAt.congr (inputAt_mapped C.input) inp
     output := by
       obtain ⟨h1, h2, hw, hm, hb⟩ := C.output
@@ -378,7 +377,6 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
       library := ⟨V'.rt.2.1, V'.rt.2.2.1, V'.rt.2.2.2.2.1⟩ }
   · exact {
       valid := CallInput.valid_input
-      hints := (by decide +kernel : ProverAsm.Model.Segments.eventsFit wInput.adv = true)
       input := V'.input
       output := V'.output
       width := (by decide : 0 < 2 ^ 32)

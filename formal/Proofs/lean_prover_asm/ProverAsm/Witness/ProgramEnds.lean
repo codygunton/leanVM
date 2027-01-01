@@ -55,7 +55,6 @@ attribute [local instance high] instLabelsOfHost
 /-- **The premises at `cpu::prove`'s call on one execution `r`**, with the program's serial run (`y`, `es`). -/
 structure ProgramPremises [Host] (rt : Runtime) (T Sw S Sc ke kp k ks kw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData)
     (r : Nat → MachineState) (y : WalkState GPow) (es : List Emit) : Prop where
-  fits : ProverAsm.Model.Segments.eventsFit x.adv = true
   list : ListPlaced
   more : MorePlaced
   execution : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke
@@ -87,18 +86,18 @@ variable [Host] {rt : Runtime} {T Sw S Sc ke kp k ks kw : Nat} {σ : RtState} {x
 /-! ## They are the premises of the end theorems -/
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_execution_path (Block := Block) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_call_row (Block := Block) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
+  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
     h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) h.call.pre.2.1 (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial) (start := fun _ _ _ _ _ ↦ trivial)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  publication_exact_plain (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) h.fits h.list h.more h.execution h.cpuProve h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 (h.call.atProve h.made kp) h.call.apart h.call.loaded h.completed h.grows
+  publication_exact_plain (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) h.list h.more h.execution h.cpuProve h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 (h.call.atProve h.made kp) h.call.apart h.call.loaded h.completed h.grows
 
 end
 
@@ -123,7 +122,6 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
   obtain ⟨Sc, hL, l1, l2, l3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
   obtain ⟨r, hr, h0⟩ := exists_trace ⟨_, Host.addrOf kp⟩
   exact ⟨_, _, Sw, _, Sc, ke, kp, k, ks, kw, _, _, _, _, _, _, r, y, es, {
-    fits := P.reads
     list := P.list
     more := P.more
     execution := P.execution

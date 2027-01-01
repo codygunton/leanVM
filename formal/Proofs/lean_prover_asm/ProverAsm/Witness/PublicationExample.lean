@@ -196,8 +196,7 @@ theorem first_premises_example : ∃ (_ : Host) (kp ke kl S Sl Sw : Nat) (rt : R
     rate := P.rate
     valid := P.valid
     made := P.made
-    completed := ⟨hser.frame, by decide +kernel, m1, hser.start, hser.walk, hser.rows⟩
-    hints := P.reads }, by
+    completed := ⟨hser.frame, by decide +kernel, m1, hser.start, hser.walk, hser.rows⟩ }, by
       rw [ret_eq]
       exact L⟩
 

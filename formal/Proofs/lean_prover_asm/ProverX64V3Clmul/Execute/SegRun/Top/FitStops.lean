@@ -9,9 +9,9 @@ import ProverAsm.Heavy
 # `segments::run`'s stops, with the condition under which only a failed allocation is one (x86-64)
 
 `segRun_libs` and `segRun_of_libs` take a stop set that has each stop of a dispatch (`JoinStop`). A capacity overflow or a claim's panic is among these, and the code makes neither where the model's run
-stays within what the code can do (`RunFits`).
+has no error (`RunFits`).
 
-- `CallFits`: what a call must meet for that: the run of its plan fits, its kit has few reads, and the code and the C library that the merge calls are there;
+- `CallFits`: what a call must meet for that: the run of its plan has no error, its kit has few reads, and the code and the C library that the merge calls are there;
 - `FitStop q`: a stop of a dispatch that is a failed allocation if `q` holds;
 - **`segRun_libs_fit`**: `segRun_libs` for a stop set that has `FitStop (CallFits c)`;
 - **`segRun_of_libs_fit`**: `segRun_of_libs_tight` for a stop set that has `FitStop` for the program's plan. Its calls are those with few shared reads, as `execute_once` makes them.

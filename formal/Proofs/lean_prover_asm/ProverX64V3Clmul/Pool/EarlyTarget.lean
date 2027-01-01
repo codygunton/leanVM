@@ -100,7 +100,7 @@ open ProverX64V3Clmul.Trace.Append (AppendCallPre AppendCallSite rowSetAppendSym
 The row says: "Finish to append under the placed worker and call premises."
 
 The statement covers this. It also takes the facts on `finish`'s memory (`FinPre`, `FixPre`, `CntPre`, `SrcPcs`). The only other end is a failed allocation. Only
-where the lanes' list does not fit (`¬ LanesFit`) the end can be any allocation failure's entry (`FailStop`), so also a capacity overflow; `once_closed` (P.08) has no such end for an input within `eventsFit`. `reserve_core_if` proves the contract of
+where the lanes' list does not fit (`¬ LanesFit`) the end can be any allocation failure's entry (`FailStop`), so also a capacity overflow; `once_closed` (P.08) has no such end. `reserve_core_if` proves the contract of
 `do_reserve_and_handle` here from its placed code. `finish_to_append_in` proves this for any set of stops with the failed allocations. -/
 def finish_to_append : Prop :=
   ∀ [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64},

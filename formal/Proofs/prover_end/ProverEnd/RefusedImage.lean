@@ -63,8 +63,7 @@ theorem prove_published_of_execute_refused_image {V : Hrk.Seen} {Q : Hrk.Retries
 /-- **One call of Prove, where the system may refuse random bytes to `start`**, with the path's constant from Prove's image.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem prove_run_of_execute_refused_image {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -84,7 +83,7 @@ theorem prove_run_of_execute_refused_image {md : ProverX64V3Clmul.Execute.SegRun
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       (RunOut md (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_of_execute_refused (Q := Q) hmd hl hm hp hcd hpl hks hke L E hlk hxo hRC hdk hge hL (pathMask_of_image I.image.file) hT0 hS hSw hrule I hMx hv hρ hex
+  prove_run_of_execute_refused (Q := Q) hl hm hp hcd hpl hks hke L E hlk hxo hRC hdk hge hL (pathMask_of_image I.image.file) hT0 hS hSw hrule I hMx hv hρ hex
 
 end
 

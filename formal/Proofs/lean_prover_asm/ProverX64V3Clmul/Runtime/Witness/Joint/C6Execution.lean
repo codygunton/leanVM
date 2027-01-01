@@ -33,9 +33,8 @@ open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.End.Repr (shimShape callRepr)
 open ProverAsm.Model.Execute (WalkState planNew)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction WalkRoom segInit)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Execute.SegRun.Top (segRun_head workerPlaced_of_codes walkRoom_start PoolRest)
+open ProverX64V3Clmul.Execute.SegRun.Top (segRun_head workerPlaced_of_codes PoolRest)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (CallLib LaunchLib LoopBy ShortBy Face44)
 open ProverX64V3Clmul.DispKit (Trace trace_exists)
 open Deployment.C6.Target
@@ -62,15 +61,14 @@ theorem c617_state : ∃ (_ : Host) (k : Nat) (t : Nat → MachineState) (i j : 
 
 /-- **C6.18: the premises on the host hold together**, for a call of `segments::run` in a state as in `c617_state`, and the worker's code is placed. No launch is shown: the program has no loop. -/
 theorem c618_host_joint : ∃ (_ : Host) (c : SegRun.Top.Ctx) (cell : BitVec 64) (off S Sd : Nat), (∃ k, NativeRustcX64.Placed ExecuteRunClosure0.code k) ∧
-    CallLib c (c.σ0.tls 0) cell off Sd ∧ LaunchLib c off S ∧ WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads ∧
-      ∀ (x : WalkState GPow) (p : Prediction ProverAsm.Model.Segments.Arg) (bs : List Nat) (i : Nat), WalkRoom c.plan (segInit x p bs i) := by
+    CallLib c (c.σ0.tls 0) cell off Sd ∧ LaunchLib c off S ∧ WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, hT⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   obtain ⟨t, j, ht, h0, h1, h2, h3, h4, h5⟩ := ready_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT
-  obtain ⟨t', i, c, R, H1, r, bl1, tab, -, -, -, -, ⟨L, F, -⟩, -, -, hk, hn, hp, he⟩ := seg_call_meets E h2 h3 h4 h5 rfl rfl rfl rfl
-  exact ⟨_, c, _, _, _, _, F.closure, he ▸ L, F, hk, hn, fun x p bs i ↦ hp ▸ walkRoom_start P.valid P.made P.reads x p bs i⟩
+  obtain ⟨t', i, c, R, H1, r, bl1, tab, -, -, -, -, ⟨L, F, -⟩, -, -, hk, hn, -, he⟩ := seg_call_meets E h2 h3 h4 h5 rfl rfl rfl rfl
+  exact ⟨_, c, _, _, _, _, F.closure, he ▸ L, F, hk, hn⟩
 
 /-- **C6.10, a call that the model refuses: the premises on the host hold together**, with 2896 bytes for `execute_once`. No state of such a call is shown. -/
 theorem c610_refusal_joint : ∃ (_ : Host) (rt : Runtime) (k S : Nat), NativeRustcX64.Placed ExecuteExecuteOnce.code k ∧ BcmpSpecDf S ∧ TwiceFormatSpec rt S ∧ SegWalk.ExecErrorNewAllocSpec rt S := by
@@ -128,8 +126,7 @@ theorem c620_state : ∃ (_ : Host) (rt : Runtime) (tb : BitVec 64) (off S0 Sw S
     (bl : List HeapBlock) (m : MachineData) (t : Nat → MachineState) (j : Nat),
     (NativeRustcX64.Placed ExecuteExecuteWith.code k ∧ (∃ k, NativeRustcX64.Placed ExecuteExecuteOnce.code k) ∧ (∃ k, NativeRustcX64.Placed SegmentsRun.code k) ∧ (∃ k, NativeRustcX64.Placed ExecuteMemMem.code k) ∧
       (∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) ∧ (∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k) ∧ OnceCode ∧ SegRun.Top.SegRunPlaced ∧ ExtraPlaced) ∧
-    (PublishStart rt tb off S0 x program bl x.rho σ H0 m ∧ ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off ∧ ProverX64V3Clmul.Shim.StartProgram x program ∧ ProverAsm.Statement.ValidInput x ∧
-      ProverAsm.Model.Segments.eventsFit x.adv = true) ∧
+    (PublishStart rt tb off S0 x program bl x.rho σ H0 m ∧ ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off ∧ ProverX64V3Clmul.Shim.StartProgram x program ∧ ProverAsm.Statement.ValidInput x) ∧
     (RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off ∧ GetenvDbgProfSpec rt rt.budget) ∧
     (rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧ Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame ∧ S + segRunFrame + frameSize + 672 ≤ Te) ∧
     (∃ (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit), SerialRun x program m1 y es ∧
@@ -146,7 +143,7 @@ theorem c620_state : ∃ (_ : Host) (rt : Runtime) (tb : BitVec 64) (off S0 Sw S
   obtain ⟨t, ht, h0⟩ := trace_exists ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
   obtain ⟨j, -, hpc, hj⟩ := (to_with_call (Te := 8000 + segRunFrame + frameSize + 672) P E (by decide)).along_trace ht h0
   refine ⟨_, (wrt 1312).withBudget 1312, _, _, _, Sw, 7440, 8000, _, kw, _, _, _, _, _, _, t, j, ⟨hw, ⟨k, E.once⟩, ⟨ks, E.seg⟩, ⟨km, E.spread⟩, hvar, hget, E.code, E.segCode, E.extra⟩,
-    ⟨E.start, E.loaded, E.made, E.valid, P.reads⟩, ⟨E.runtime.withBudget, .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget, P.getenv⟩, ⟨by decide, E.worker, by decide, Nat.le_refl _⟩,
+    ⟨E.start, E.loaded, E.made, E.valid⟩, ⟨E.runtime.withBudget, .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget, P.getenv⟩, ⟨by decide, E.worker, by decide, Nat.le_refl _⟩,
     ⟨m1, y, es, E.serial, C, hC _⟩, ht, h0, ?_, hj⟩
   rw [← hpc]
 

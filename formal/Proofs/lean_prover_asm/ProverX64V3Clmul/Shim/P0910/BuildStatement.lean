@@ -24,8 +24,7 @@ claim (`CutOrStop`), and at the stop or later a stop entry (`StopEntry`).
   functions that `start` asks for random bytes, on the execution `r` (`HrkCallsOn`: what holds if a call returns; not that it returns, nor that
   it succeeds), and the 16 bytes of the path's constant at `.LCPI1124_0` at the entry (`PathMaskAt`). No contract of `start` is a premise.
 - *Earlier ends and the caller:* the legal call of the shim (`LegalCall`), the memory of an earlier call off the executor's read-only objects
-  (`hMx`), a valid input with rate 1 to 4, the statement's executor halts on it, with its replay's facts (`ReplayFacts`, `ReplayParts`), and
-  `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for `md = .alloc`).
+  (`hMx`), a valid input with rate 1 to 4, the statement's executor halts on it, with its replay's facts (`ReplayFacts`, `ReplayParts`).
 
 **Ends beside the window and the packet.** In the case that `r` is at no state at 118 with `BuildStart`: Prove's return before `cpu::prove`'s call
 (`EarlyBack`; status 4 where the callees have no run), its return with status 18 (`LateBack`), and the stops that `RunStop` lists (`start`,
@@ -64,8 +63,7 @@ def BuildEach [Host] : Prop :=
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
     {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
     {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (_hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (_hl : ListPlaced) (_hm : MorePlaced) (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (_hpl : Placed ExecuteExecuteOnce.code k) (_hks : Placed SegmentsRun.code ks) (_hke : Placed ExecuteMem.code ke)

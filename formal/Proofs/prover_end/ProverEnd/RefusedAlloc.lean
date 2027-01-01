@@ -1,19 +1,19 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
-public import ProverX64V3Clmul.Execute.ExecOnce.ProvePacketsLimit
+public import ProverX64V3Clmul.Execute.ExecOnce.ProvePacketsAlloc
 public import ProverEnd.Refused
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
-# The published run, where an internal stop of the segments has a cause in the input and the system may refuse random bytes
+# The published run, where the segments stop only at a failed allocation and the system may refuse random bytes
 
-`prove_published_of_execute_limit_refused`: `prove_published_of_execute_refused` with the ends `PublishedEndLimit`. A stop inside `segments::run` that is no failed allocation occurs only if `eventsFit x.adv = false`. The premises are
+`prove_published_of_execute_alloc_refused`: `prove_published_of_execute_refused` with the ends `PublishedEndAlloc`. A stop inside `segments::run` is a failed allocation. The premises are
 those of `prove_published_of_execute_refused`: no contract of `start` or of `RandomState::new` is among them.
 
 **Which run.** The list in `StartRefusedOn` is one of some run of the machine to the state at the end. A given execution at that state may have come another way.
 
-**Open**: as in `Refused.lean`; a correct library that gives `EINTR` twice in a row with nothing else changed does not meet `Retries`. Not said: whether an input past the limit gets to such a stop.
+**Open**: as in `Refused.lean`; a correct library that gives `EINTR` twice in a row with nothing else changed does not meet `Retries`.
 -/
 
 namespace ProverEnd
@@ -38,9 +38,9 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
-/-- **`prove_published_of_execute_limit`, where the system may refuse random bytes to `start`.**
+/-- **`prove_published_of_execute_alloc`, where the system may refuse random bytes to `start`.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_published_of_execute_limit_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
+theorem prove_published_of_execute_alloc_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -57,14 +57,14 @@ theorem prove_published_of_execute_limit_refused {V : Hrk.Seen} {Q : Hrk.Retries
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (fun st ↦ PublishedEndLimit (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex) st ∨
+    Eventually (step1 Host.exe) (fun st ↦ PublishedEndAlloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex) st ∨
       (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) st) ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
-  exact (prove_published_limit_ends (E := fun st ↦ StartRefused b V eno st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
+  exact (prove_published_alloc_ends (E := fun st ↦ StartRefused b V eno st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
     (startEnds_of_library hl B hT0 hL I.image hmask) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ h ↦ h.imp_right fun h ↦ ⟨(h.1.resolve_right fun hn ↦ hn (h.2.mono fun _ h ↦ h.elim)).on (.refl _), h.2⟩
 
 end
 
-#guard_axioms prove_published_of_execute_limit_refused
+#guard_axioms prove_published_of_execute_alloc_refused
 
 end ProverEnd

@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.CallEnds
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolAtStart
 public import ProverAsm.Contract.Prove.SetupsSet
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
 import ProverX64V3Clmul.Runtime.SetupsFrom
@@ -48,8 +48,6 @@ variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb :
 
 /-- **What one given execution of a Rust caller's call of `cpu::prove` comes to.** `T`: the stack below the call.  For the program in the layout `shape`. -/
 theorem program_ends_on [shape : ProverAsm.Model.End.Repr.CallShape]
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -68,14 +66,12 @@ theorem program_ends_on [shape : ProverAsm.Model.End.Repr.CallShape]
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
   call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
-    (fun hser ↦ once_run (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
+    (fun hser ↦ once_run (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
 
 /-- **What one given execution of a Rust caller's call of `cpu::prove` comes to.** `T`: the stack below the call.  The C entry's layout (`shimShape`): `program_ends_on`. -/
 theorem program_ends
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -91,11 +87,11 @@ theorem program_ends
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_ends_on hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
 
 
 /-- **`execute_once` in a call of `cpu::prove` that comes with `TOPOLOGY` set**, for a run that halts: no listed stop is inside `TOPOLOGY`'s setup, and `TOPOLOGY` is set at the return. -/
-private theorem once_set [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {H0 : BitVec 64 → Prop} (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off)
+private theorem once_set [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {H0 : BitVec 64 → Prop} (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off)
     (hge : GetenvDbgProfSpec b.rt b.rt.budget) (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → PoolEnds Ep b.rt tb off)
     {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) :
@@ -103,17 +99,11 @@ private theorem once_set [ProverAsm.Model.End.Repr.CallShape] {b : ProverX64V3Cl
       (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block PagesOf) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
-  exact fun σ' H program' bl' seg m' hm' ↦ (once_limit_exact_from (tp := true) (Block := Block) (W := fun st ↦ AtStop st ∨ Ep st) (Et := fun _ ↦ False) (Ep := Ep) (fun _ ↦ .inl) (fun _ h ↦ h.elim) (fun _ ↦ .inr) hpl hps hkm c1 c2 c3 hst hld made hv hser B.contracts B.df
-    (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ ⟨fun h ↦ Bool.noConfusion h, hN⟩ σ' H program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
-      rcases h with h | h | h
-      · exact .inl h
-      · exact .inr h
-      · exact Bool.noConfusion (h.1.symm.trans hf))
+  exact fun σ' H program' bl' seg m' hm' ↦ (once_alloc_exact_from (tp := true) (Block := Block) (Et := fun _ ↦ False) (Ep := Ep) hpl hps hkm c1 c2 c3 hst hld made hv hser B.contracts B.df
+    (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ ⟨fun h ↦ Bool.noConfusion h, hN⟩ σ' H program' bl' seg m' hm')
 
 /-- **The same for a call that comes with `TOPOLOGY` set**: for a run that halts, the listed stops are a failed allocation and an end inside `POOL`'s setup. `hT` is a premise on the state at the entry; no caller is shown to meet it. A return with 17 or 18 leaves `TOPOLOGY` set.  For the program in the layout `shape`. -/
 theorem program_ends_set_on [shape : ProverAsm.Model.End.Repr.CallShape]
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -134,14 +124,12 @@ theorem program_ends_set_on [shape : ProverAsm.Model.End.Repr.CallShape]
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
   call_endsTo69_from (tp := true) (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables (fun _ ↦ hT)
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
-    (fun hser σ' H' program' bl' seg m' hm' ↦ (once_set (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded (fun hu ↦ (hN hu).poolEnds) hser σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left (·.imp_right (·.imp_left fun ⟨_, _, _, _, h⟩ ↦ h.1.elim))))
-    (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun) (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
+    (fun hser σ' H' program' bl' seg m' hm' ↦ (once_set (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded (fun hu ↦ (hN hu).poolEnds) hser σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left (·.imp_right (·.imp_left fun ⟨_, _, _, _, h⟩ ↦ h.1.elim))))
+    (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun) (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
 
 /-- **The same for a call that comes with `TOPOLOGY` set**: for a run that halts, the listed stops are a failed allocation and an end inside `POOL`'s setup. `hT` is a premise on the state at the entry; no caller is shown to meet it. A return with 17 or 18 leaves `TOPOLOGY` set.  The C entry's layout (`shimShape`): `program_ends_set_on`. -/
 theorem program_ends_set
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -159,7 +147,7 @@ theorem program_ends_set
     -- The ends of the two setups for a run that fails: `Ef` for `TOPOLOGY`'s, `Ep` for `POOL`'s. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf (fun _ ↦ False) Ep Ef (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
-  program_ends_set_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 hN
+  program_ends_set_on hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 hN
 
 
 end

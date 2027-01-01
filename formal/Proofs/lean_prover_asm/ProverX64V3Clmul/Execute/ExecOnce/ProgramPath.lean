@@ -50,8 +50,6 @@ variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb :
 
 /-- **For any ends of the setups** that their contracts allow (`hN`): one given execution of a Rust caller's call of `cpu::prove` from its entry, with a program in memory (`ProgramCall`) in the layout `shape`, on one path. -/
 theorem program_execution_path_ends_on [shape : ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -67,7 +65,7 @@ theorem program_execution_path_ends_on [shape : ProverAsm.Model.End.Repr.CallSha
     -- The ends of the two setups that are allowed, where the pool is not set up at the call: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallPath r Block Et Et Ep kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolSetupStartAt Ep r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  (call_path_on (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (Y := PoolStartAt r (progCtx kp rt T σ m) ke tb off x) hf hN hN hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
+  (call_path_on (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (Y := PoolStartAt r (progCtx kp rt T σ m) ke tb off x) hN hN hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
     (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hz h hR hM' ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM').at_start
@@ -75,8 +73,6 @@ theorem program_execution_path_ends_on [shape : ProverAsm.Model.End.Repr.CallSha
 
 /-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`) in the layout `shape`, on one path. -/
 theorem program_execution_path_on [shape : ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -90,12 +86,10 @@ theorem program_execution_path_on [shape : ProverAsm.Model.End.Repr.CallShape] {
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallPath r Block (TopoOwn r rt tb) (TopoOwn r rt tb) (PoolOwn r rt tb off) kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_execution_path_ends_on hf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B
+  program_execution_path_ends_on hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B
 
 /-- **For any ends of the setups** that their contracts allow (`hN`): `program_execution_path_ends_on` for the C entry's layout (`shimShape`). -/
 theorem program_execution_path_ends {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -111,13 +105,11 @@ theorem program_execution_path_ends {rt : Runtime} {T : Nat} {H : BitVec 64 → 
     -- The ends of the two setups that are allowed, where the pool is not set up at the call: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallPath r Block Et Et Ep kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolSetupStartAt Ep r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_execution_path_ends_on hf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_execution_path_ends_on hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
 
 /-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`), on one path: `program_execution_path_on` for the C entry's layout (`shimShape`).
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem program_execution_path {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -132,7 +124,7 @@ theorem program_execution_path {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallPath r Block (TopoOwn r rt tb) (TopoOwn r rt tb) (PoolOwn r rt tb off) kp ke k ks kw (progCtx kp rt T σ m) tb off S (fun _ ↦ H) (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_execution_path_on hf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0
+  program_execution_path_on hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ I hM hrep hr h0
 
 end
 

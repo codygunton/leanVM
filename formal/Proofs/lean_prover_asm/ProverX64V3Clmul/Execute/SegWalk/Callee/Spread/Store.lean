@@ -485,7 +485,7 @@ theorem event_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hG : GrowOneE
     hon.thaw (I1.segIn P hrsp1).frozen fun q hq ↦ hq.imp (fun hq ↦ inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide)
       (by rwa [hrdi1] at hq)) fun ⟨b, hb, hq⟩ ↦ ⟨b, by rw [blocks_eq]; exact List.mem_append_left _ hb, hq⟩
   refine call_in (env := env) hpc1 (hG x.σ x.h.x.events) ⟨hon.growOnePre .events (.of (I1.callPre P hrsp1).align hon.df) hrdi1, (I1.segIn P hrsp1).stk, fun d q hq ↦
-      P.acc.seg.seg d q (inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide) (by rwa [hrdi1] at hq)), hthaw, .inr hon.eventsFit⟩
+      P.acc.seg.seg d q (inRange_of_off (o := 0) (k := 16) (E.inv.base P).segNw (by decide) (by rwa [hrdi1] at hq)), hthaw, .inr hon.eventsGrow⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h' ↦ .done _ (.inr h')
   obtain ⟨x2, hx2, I2, hsv, ⟨y, hy, -, hylt⟩, hag⟩ := I1.segCall P hrsp1
     (hon.growOne_post .events hrdi1 hpost) (.refl _)

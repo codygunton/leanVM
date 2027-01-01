@@ -90,7 +90,7 @@ theorem PassStops.narrow [WalkMem.SitesLaw] {plan : ProverAsm.Model.Execute.Plan
     have h2 := F.room
     omega
   have hb : Merge.BareMerge c := ⟨WalkMem.BareKit.short hk.1, WalkMem.memConflictBareHole_of_lib hp.mem hR (by omega), WalkMem.memSpreadBareHole_of_lib hp.mem hR hS⟩
-  exact ⟨Prep.claimRuns_narrow hps F.code F.claimRoom F.table (WalkMem.BareKit.short hk.1) hk.2 hf.room, hst _,
+  exact ⟨Prep.claimRuns_narrow hps F.code F.claimRoom F.table (WalkMem.BareKit.short hk.1) hk.2, hst _,
     fun hc h ↦ hst _ (ProverX64V3Clmul.Runtime.FailStop.abort h fun ⟨_, he⟩ ↦ hf.noErr _ _ (he.run hc)), fun h ↦ hst _ (h.abort fun h ↦ h.2 hb)⟩
 
 /-- **The stops of the passes of the input's plan**, from the program's first state, in each mode. `hser`: the serial run. -/

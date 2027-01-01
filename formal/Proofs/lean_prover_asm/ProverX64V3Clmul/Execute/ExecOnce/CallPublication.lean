@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.PublishedAt
 import ProverAsm.Contract.Prove.RunLibs
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
 import ProverAsm.Heavy
 
@@ -81,7 +81,7 @@ section
 variable {x : Input} {tb : BitVec 64} {off Sw S Sc : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **The contract of `execute_with` with the serial run, on any host**: from the placed code, the state at `cpu::prove`'s entry, the library's contracts and the ends `Et`, `Ep` of the two setups. A stop is a failed allocation or an end inside a setup of a run from `s0`, or it is a state that no run from `s0` reaches. -/
-theorem executor_any [CallShape] [H : Host] {rt : Runtime} {S0 T ko kx kg kh : Nat} (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hkx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx) (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code ko)
+theorem executor_any [CallShape] [H : Host] {rt : Runtime} {S0 T ko kx kg kh : Nat} (hkx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx) (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code ko)
     (hps : Placed SegmentsRun.code kg) (hkm : Placed ExecuteMemMem.code kh) (hvar : ∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) (hget : ∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k) (c1 : OnceCode) (c2 : ProverX64V3Clmul.Execute.SegRun.Top.SegRunPlaced) (c3 : ExtraPlaced)
     {σ : RtState} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (hs1 : PublishStart rt tb off S0 x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off)
     (hst : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
@@ -91,12 +91,8 @@ theorem executor_any [CallShape] [H : Host] {rt : Runtime} {S0 T ko kx kg kh : N
     ExecuteWithShared (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off s0 st) ∨ ¬ Runs Host.exe s0 st) (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
   have once : ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off s0 st) ∨ ¬ Runs Host.exe s0 st) (publishVocab tb off σ m m.dmem)
       (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m :=
-    fun σ' H' program' bl' seg m' hm' ↦ (once_limit_exact (Block := Block) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hpl hps hkm c1 c2 c3 hs1 hld hst hv hser hRC hdk
-      (envLookup_once hvar hget hge hs1 hRC h1 h3) h1 h2 h3 s0 hN σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
-        rcases h with h | h | h
-        · exact .inl h
-        · exact .inr h
-        · exact Bool.noConfusion (h.1.symm.trans hf))
+    fun σ' H' program' bl' seg m' hm' ↦ (once_alloc_exact (Block := Block) hpl hps hkm c1 c2 c3 hs1 hld hst hv hser hRC hdk
+      (envLookup_once hvar hget hge hs1 hRC h1 h3) h1 h2 h3 s0 hN σ' H' program' bl' seg m' hm')
   exact ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hkx hC once h4
 
 end
@@ -110,8 +106,6 @@ theorem listed_on {r : Nat → MachineState} {n : Nat} (h : AllocAbort (r n) ∨
 
 /-- **The callees' contracts by the machine's steps**, on the execution `r`: a stop of `execute_with` is a failed allocation or an end inside a setup, or it is a state that no run from `s0` reaches. -/
 theorem callees_exe [CallShape]
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
     -- The linked file.
@@ -137,12 +131,10 @@ theorem callees_exe [CallShape]
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
   have hs1 := publish_start A.pre A.shared hap hρ L.path
   obtain ⟨_, hkx⟩ := K.executeWith
-  exact ⟨fun _ hC ↦ executor_any hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (by omega) s0 hN hser hC, hlib.1, hown⟩
+  exact ⟨fun _ hC ↦ executor_any hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (by omega) s0 hN hser hC, hlib.1, hown⟩
 
 /-- **From a call of `cpu::prove` in one given execution to the published run and on, outside the calls.** -/
 theorem call_publication [CallShape]
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file.
@@ -168,7 +160,7 @@ theorem call_publication [CallShape]
     · exact .published h1 h2
     · exact .stopped h1 h2 h3 fun p d z h ↦ h4 z ⟨p, d, h⟩
   rcases publish_places (Block := Block) (Y := fun _ ↦ True) hke hkp (runCode hl hm hke).layout.code L (Nat.le_trans (by omega) B.build) hv hρ hr (tc := step1 Host.exe) (fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩) hex A hap htab hc
-      fun _ _ _ ↦ callees_exe hf hl hm hke L E B hge h1 h2 h3 hv hρ ⟨b.m0, Host.addrOf b.k⟩ A hap hld hN with ⟨p, d, z, h, -⟩ | ⟨n, hcn, h⟩
+      fun _ _ _ ↦ callees_exe hl hm hke L E B hge h1 h2 h3 hv hρ ⟨b.m0, Host.addrOf b.k⟩ A hap hld hN with ⟨p, d, z, h, -⟩ | ⟨n, hcn, h⟩
   · by_cases hcl : ∃ j, c ≤ j ∧ j < z ∧ ListedStop Et Ep b tb off (r j)
     · obtain ⟨j, h1, -, h⟩ := hcl
       exact stop h1 h

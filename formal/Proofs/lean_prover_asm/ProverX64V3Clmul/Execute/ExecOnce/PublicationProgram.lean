@@ -41,8 +41,6 @@ variable [Host] {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {Block : 
 
 /-- **The published run in one given execution of a Rust caller's call of `cpu::prove`**, for any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
 theorem publication_own_program [shape : CallShape] {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file.
@@ -60,7 +58,7 @@ theorem publication_own_program [shape : CallShape] {rt : Runtime} {T : Nat} {σ
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     CallPublication r Block PagesOf Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  call_publication (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.loaded I.tables
+  call_publication (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.loaded I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl])) hN
 
 end

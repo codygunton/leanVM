@@ -52,8 +52,6 @@ variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb :
 
 /-- **P.05 for one given execution of Prove, and that its two clauses on the build apply there.** The premises are those of `p05_prove`. -/
 theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option GPowHdr} {V : Hrk.Seen} {eno : BitVec 64}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -76,7 +74,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   obtain rfl := I.cellEq
   have hb := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
+  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
   have hrun := ProverX64V3Clmul.DispKit.Trace.runs hr (Nat.zero_le z)

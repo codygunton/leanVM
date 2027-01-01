@@ -29,7 +29,7 @@ import ProverAsm.Heavy
 
 - `each`: to the call `e` of `segments::run`, and from there to **each pass** of the model's run, the first or a later one: each of its calls of `walk::<Mem>` with its return, and its launch with the join (`PassOnTrace`). The call `c` that runs then is `e`, or `e` from the end of a setup of the pool on (`Later`).
 
-In the place of each: a failed allocation, or, if the pool is not set up at Prove's entry, an end inside a call of a setup, before this call returns (`ColdOrAbort`). After the launch the claims stop only at a failed allocation, by `eventsFit`: no capacity overflow and no `resume_unwind`.
+In the place of each: a failed allocation, or, if the pool is not set up at Prove's entry, an end inside a call of a setup, before this call returns (`ColdOrAbort`). After the launch the claims stop only at a failed allocation: no capacity overflow and no `resume_unwind`.
 
 These are statements about one call; each has its own places in `r`.
 -/
@@ -44,7 +44,7 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg eventsFit)
+open ProverAsm.Model.Segments (Prediction Arg)
 open ProverAsm.Statement (Input ValidInput)
 open ProverX64V3Clmul.DispKit (OrOff PoolInitIn Runs SetupStopOf SetupsEnd Trace eventually_runsBy setupStops_ends)
 open ProverX64V3Clmul.Execute.SegRun.Top (AtRet ColdJoin ColdJoinEntry FewKit KitStops Later Layout PassHead PassOnTrace WarmJoin joins_of_launch_at loopBy_seed runFits_start segRun_each)
@@ -96,7 +96,7 @@ private theorem stop_on {i : Nat} (h : AllocAbort (r i) ∨ PoolUninit b.m0.dmem
   h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
 
 /-- **From a call of `execute_once` with segments, in one given execution of Prove.** -/
-theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff (ColdEnd b Et) r) (OrOff (ColdEnd b Ep) r) b.rt tb off) (hl : ListPlaced) (hm : MorePlaced)
+theorem stages_of_own [CallShape] (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff (ColdEnd b Et) r) (OrOff (ColdEnd b Ep) r) b.rt tb off) (hl : ListPlaced) (hm : MorePlaced)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
@@ -171,11 +171,11 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
     refine ⟨j', by omega, .inr ⟨c, hc, .inr ⟨s, t1, yp, p, len, ?_⟩⟩⟩
     have C := hc.1
     obtain ⟨Sc', L1, F⟩ := C.libs
-    have hT := KitStops.narrow (Stp := fun _ ↦ True) (off := off) (Sc := Sc') c2.merge (.of_contracts B.contracts) (runFits_start hv A.made hser hf) fun _ _ ↦ trivial
+    have hT := KitStops.narrow (Stp := fun _ ↦ True) (off := off) (Sc := Sc') c2.merge (.of_contracts B.contracts) (runFits_start hv A.made hser) fun _ _ ↦ trivial
     rw [← C.plan, ← C.seed, ← C.rt] at hT
     obtain ⟨R', hK, hnl⟩ := hc.2
     have hK : FewKit c.K := hK ▸ ⟨tightKit_bare R', hnl⟩
-    have hfit := runFits_start hv A.made hser hf
+    have hfit := runFits_start hv A.made hser
     rw [← C.plan, ← C.seed] at hfit
     have hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off →
         PoolInitIn (fun st ↦ PoolStopOf Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) c.rt Si (c.σ0.tls 0) off := fun hw Si hS h ↦ by
@@ -199,7 +199,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
     have C := hc.1
     obtain ⟨Sc', L1, F⟩ := C.libs
     obtain ⟨R', hK, hnl⟩ := hc.2
-    have hfit := runFits_start hv A.made hser hf
+    have hfit := runFits_start hv A.made hser
     rw [← C.plan, ← C.seed] at hfit
     rw [← C.tls] at L1
     obtain ⟨j', hj', h | ⟨c', a1, a2, h⟩⟩ := segRun_each (U := PoolUninit b.m0.dmem) (Stop := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)

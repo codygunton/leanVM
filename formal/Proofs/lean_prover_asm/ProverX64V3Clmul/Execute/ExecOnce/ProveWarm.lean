@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunLimit
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunAlloc
 public import ProverX64V3Clmul.Execute.ExecOnce.CommitReadyOn
 import ProverAsm.Heavy
 
@@ -78,8 +78,6 @@ theorem RunStop.warm {st : MachineState} (h : RunStop .alloc (fun _ ↦ False) (
 theorem prove_run_warm
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit b.m0.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -96,12 +94,10 @@ theorem prove_run_warm
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut .alloc AtStop (fun _ ↦ False) (fun _ ↦ False) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun hu ↦ absurd hu hpool) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_causes (md := .alloc) hasAlloc_alloc (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun hu ↦ absurd hu hpool) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run_fit` with the condition of a setup's stop beside it**: a state inside a setup of `TOPOLOGY` or `POOL` is a stop only if the pool was not set up at Prove's entry. `hstart` excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_run_cold
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -118,7 +114,7 @@ theorem prove_run_cold
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut .alloc (StopFrom b tb off) (fun st ↦ PoolUninit b.m0.dmem ∧ TopologyInitEnd AtStop st) (fun st ↦ PoolUninit b.m0.dmem ∧ PoolStops b tb off st) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop (fun _ h ↦ .inl h.2) (fun _ h ↦ .inr h.2) (fun hu ↦ ⟨fun _ _ _ h σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩),
+  prove_run_causes (md := .alloc) hasAlloc_alloc StopOrPool.of_stop (fun _ h ↦ .inl h.2) (fun _ h ↦ .inr h.2) (fun hu ↦ ⟨fun _ _ _ h σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩),
     fun _ _ h σ T m hm ↦ (h.from (s0 := ⟨b.m0, Host.addrOf b.k⟩) σ T m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩)⟩) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- `RunOut` with no stop in a setup, in short. -/
@@ -134,8 +130,6 @@ theorem RunOut.warm [CallShape] {Rp : ReplayFacts x.prog x.input ex} {l : List M
 theorem prove_warm
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit b.m0.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -151,7 +145,7 @@ theorem prove_warm
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ WarmEnd C₀ b tb off cd M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_warm (C₀ := C₀) hpool hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.warm hv⟩
+  (prove_run_warm (C₀ := C₀) hpool hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.warm hv⟩
 
 end
 

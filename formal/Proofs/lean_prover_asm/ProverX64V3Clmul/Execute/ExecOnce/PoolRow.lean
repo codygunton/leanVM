@@ -189,7 +189,6 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
 /-- **The pools of one execution from `cpu::prove`'s call to the end of the build**, with their addresses in the set of this execution. **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. `hrun`: the call at `c` is on a run from `b`'s entry. -/
 theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMem → BitVec 64 → Prop}
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -208,7 +207,7 @@ theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMe
     PoolRow r Block md Et Ep (PoolSet r b.rt tb off m.dmem) kp ke b tb off (Hm m.dmem) x Rp σ program bl m y es c := by
   -- the calls of `execute_once`, on the states of `r`
   have hrun : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! cpuProveLabel⟩ := by rwa [← hc]
-  obtain ⟨n, -, Ls, hM, h⟩ := ((runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (C := []) (a0 := ⟨m, Kraken.label! cpuProveLabel⟩) hrun hmd (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
+  obtain ⟨n, -, Ls, hM, h⟩ := ((runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (C := []) (a0 := ⟨m, Kraken.label! cpuProveLabel⟩) hrun (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
     (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hpl hks hkw B hge h1 h2 h3 A hs hld hb hv hser).each).met_from hr hc
   by_cases hstop : ∃ q ∈ Ls, WayStopOf md (OrOff Et r) (OrOff Ep r) b tb off q
   · obtain ⟨q, hq, h⟩ := hstop
@@ -236,7 +235,7 @@ variable {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke k k
   {Et Ep : MachineState → Prop} {rt : Runtime} {ex : Execution x.prog} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
 
 /-- **The same for one execution of a Rust caller's call of `cpu::prove`**, from its entry. `T`: the stack below the call. **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. -/
-theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (hmd : md.Ok x.adv)
+theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -252,13 +251,11 @@ theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (hmd
     -- The ends of the two setups that are allowed, as in `pool_row`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     PoolRow r Block md Et Ep (PoolSet r rt tb off m.dmem) kp ke (progCtx kp rt T σ m) tb off H x Rp σ program bl m y es 0 :=
-  pool_row (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hmd hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hex Rp hparts (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables hser hr
+  pool_row (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hex Rp hparts (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables hser hr
     (by rw [h0]; exact .refl _) (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl])) hN
 
 /-- **The same with no free set of ends**: a stop in a setup has its call on `r` (`TopoOwn`, `PoolOwn`). **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. -/
 theorem pool_row_program_own
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -272,7 +269,7 @@ theorem pool_row_program_own
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     PoolRow r Block .alloc (TopoOwn r rt tb) (PoolOwn r rt tb off) (PoolSet r rt tb off m.dmem) kp ke (progCtx kp rt T σ m) tb off H x Rp σ program bl m y es 0 :=
-  pool_row_program (md := .alloc) hf hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hρ hex Rp hparts I hM hser hr h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B
+  pool_row_program (md := .alloc) hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hρ hex Rp hparts I hM hser hr h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B
 
 end
 

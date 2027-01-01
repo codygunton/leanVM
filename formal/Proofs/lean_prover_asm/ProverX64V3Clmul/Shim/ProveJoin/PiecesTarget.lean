@@ -71,8 +71,7 @@ structure PacketCall where
 section
 variable [Host]
 
-/-- **A legal call**: the placed code, the linked file, the library with its stacks, the state at the entry with a valid input at a rate that is taken, and the reference witness. `fits`: no
-instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. `profile`: `DBG_PROF` is not set. -/
+/-- **A legal call**: the placed code, the linked file, the library with its stacks, the state at the entry with a valid input at a rate that is taken, and the reference witness. `profile`: `DBG_PROF` is not set. -/
 structure PacketCall.Legal (c : PacketCall) : Prop where
   listed : ListPlaced
   more : MorePlaced
@@ -98,7 +97,6 @@ structure PacketCall.Legal (c : PacketCall) : Prop where
   keptOff : ∀ q, c.M q → ¬ InRegions ProverX64V3Clmul.Execute.ExecOnce.execOnly.readOnly q
   valid : ProverAsm.Statement.ValidInput c.x
   rate : 1 ≤ c.x.rho ∧ c.x.rho ≤ 4
-  fits : ProverAsm.Model.Segments.eventsFit c.x.adv = true
   halts : Exec.execute c.x.prog c.x.input c.x.adv = .ok c.ex
   replay : ReplayParts c.x.prog c.x.input c.x.adv c.ex c.Rp.steps
   witness : witness? c.x.prog c.x.input c.ex = some c.W
@@ -197,7 +195,7 @@ theorem packetEach_of (hfront : FrontNamed) (hbuild : BuildNamed) (hrefused : Re
         L.listed L.more L.body L.commit L.library rfl L.rate.2 hp.few (ProverAsm.Runtime.Runs.reaches (hr.trace.runs (Nat.zero_le i)))⟩⟩
     · exact ⟨i, .inr h⟩
   obtain ⟨szs, secs, sp, sq, sv, hsecs⟩ := L.secs
-  rcases prove_to_buildEnd_each (C₀ := noRun (Block := Unit)) (md := .alloc) L.fits L.listed L.more L.shim L.body L.once L.run L.walk L.link hsecs L.execLink L.execOnly L.tables L.library
+  rcases prove_to_buildEnd_each (C₀ := noRun (Block := Unit)) (md := .alloc) L.listed L.more L.shim L.body L.once L.run L.walk L.link hsecs L.execLink L.execOnly L.tables L.library
     L.profile L.walkStack L.workerStack L.onceStack ⟨L.call.hyp.align, L.call.hyp.df⟩ L.call L.keptOff L.valid L.rate L.halts c.Rp L.replay L.witness hr.trace hr.start hr.random L.mask with
     ⟨i, σ, T, pool, wp, sc, msg, p, len, w, hb⟩ | h
   · exact ⟨i, .inl ⟨σ, T, pool, wp, sc, msg, p, len, w, hb⟩⟩

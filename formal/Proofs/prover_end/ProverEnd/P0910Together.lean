@@ -81,7 +81,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   have F : CallOnFile b wInput R tbP (tbP + addrOf workerIdDtpoffLabel)
       (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) M none :=
     ⟨P.list, P.more, P.link, P.secs, P.exec, P.objects, P.tables, P.legal, P.kept⟩
-  exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_of_call (C₀ := C₀) (md := .any) trivial ⟨P.legal.hyp.align, P.legal.hyp.df⟩
+  exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_of_call (C₀ := C₀) (md := .any) ⟨P.legal.hyp.align, P.legal.hyp.df⟩
     ⟨P.prove, P.execution, W.once, W.segments, W.walk⟩ F P.runtime P.df P.getenv P.stack P.worker hrk P.valid P.rate hex
     hr h0⟩
 

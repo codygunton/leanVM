@@ -26,7 +26,7 @@ the named state before it returns. That `r` is at this state inside the call is 
 
 `BuildStart.retained` has the same places with no tie of a stop to the cuts before it (each a cut or a stop at some place from the last), and also `EndCut` at 2656: the state at 2658, or a failed allocation, for each way on from there.
 
-**The premises** are those of `prove_run`. `hmd`: with `md = .alloc` no instruction's hints may look at more than `2 ^ 30 - 8` cells (`eventsFit`); with `md = .any` this is not asked. `md` concerns only the second case.
+**The premises** are those of `prove_run`. `md` concerns only the second case: what it says of a stop in `segments::run` (`SegMode`).
 
 `start`'s contract is asked at the one call that Prove makes (`StartEnds`); `startEnds_of_keys` gives it from the random keys for memory with the path's constant
 (`StartK/RandomStateMasked.lean`).
@@ -343,8 +343,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 /-- **One execution of Prove comes to the build's start, and from there to the window and to the packet for one pool and one witness, with each stop before the next cut; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state** (`BuildOrEnd`). -/
 theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -376,7 +375,7 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     refine .next (entry_started I.hyp I.image hp hstart
       L.path I.hole I.ready.random I.live fun q hq hx ↦ I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun s hs _ _ ↦ ?_
     rcases hs with hs | hs
-    · exact run_passes_of_started_in (μ := .each) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hs
+    · exact run_passes_of_started_in (μ := .each) hasAlloc_alloc (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hs
     · exact .pure fun _ hL ↦ ⟨s, hL, .inl hs⟩
   obtain ⟨n, h⟩ := EachTrace.met (h0 ▸ hc.each) hr
   exact ends_of_met hv hex (by omega) hr h0 h fun i0 i1 σ M' hold a hle h ↦ hs ⟨i0, i1, σ, M', hold, a, hle, h⟩
@@ -385,8 +384,7 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
 return. Then `r` comes to an end of `BuildOrEnd`, or `start` got no random bytes and `r` is at no state at 118 with `BuildStart` (`BuildOrStartEnd`). `hmask`: the 16 bytes of the path's constant at
 Prove's entry; `hT0`: `TABLES` is not at the address 0. -/
 theorem prove_build_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -423,7 +421,7 @@ theorem prove_build_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
   -- from each place of `r` at `start`'s return the chain of the call comes to `X`
   have key : ∀ i, StartReturned shimRepr b tb x (r i) → X := fun i hst ↦ by
     have hc := run_passes_of_started_in (μ := .each) (C₀ := C₀) (W := fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb off) r st)
-      (Et := OrOff (TopoOwn r b.rt tb) r) (Ep := OrOff (PoolOwn r b.rt tb off) r) (S := S) (k := k) (ks := ks) (ke := ke) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge
+      (Et := OrOff (TopoOwn r b.rt tb) r) (Ep := OrOff (PoolOwn r b.rt tb off) r) (S := S) (k := k) (ks := ks) (ke := ke) hasAlloc_alloc (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge
       h1 h2 h3 I hMx hv hρ hex Rp hparts hst
     rw [← h0] at hc
     obtain ⟨n, h⟩ := ProverX64V3Clmul.DispKit.CanEach.met hc hr

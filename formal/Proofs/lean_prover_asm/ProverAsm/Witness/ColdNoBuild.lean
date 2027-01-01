@@ -123,7 +123,6 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
   obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   have hr := randomNoBuild_of_calls hT (hrkCalls_shut hb B B)
   exact ⟨bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, k1, k2, k3, k4, k5, {
-    fits := by decide +kernel
     list := list2
     more := more2
     prove := hk

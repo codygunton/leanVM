@@ -72,7 +72,7 @@ The row says: "Supply segment contracts at the two execute_once calls."
 The statement covers this: one contract for both calls. The callees' contracts at each call are a premise.
 
 `execute_once` calls with few shared reads (`TightAt`). For these the contract is `SegRunAtTight`, and its stops are named: where the model's run of the program's plan fits (`RunFits`; `runFits_start` proves it for
-an input within `eventsFit`), and the code and the library that the merge calls are there, the segments stop only at a failed allocation (`FitStop`). For a call with any shared reads (`SegRunAtOnce`) the stops are all of a
+a valid input whose run halts), and the code and the library that the merge calls are there, the segments stop only at a failed allocation (`FitStop`). For a call with any shared reads (`SegRunAtOnce`) the stops are all of a
 dispatch (`JoinStop`): the plan that such a call reads may have names of any length. -/
 def segRun_of_libs : Prop :=
   ∀ [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}

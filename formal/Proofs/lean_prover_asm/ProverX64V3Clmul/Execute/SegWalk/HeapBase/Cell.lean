@@ -85,7 +85,7 @@ theorem grow237 (hp : Placed code k) (P : c.Pre)
   refine call_in (env := henv c.F c.sa c.out st.data [] [] (fun _ ↦ 0) _) hpc1
     (growVec_seg .events hG σ1 c.sa h1 (slotS c) c.pg c.pgt c.ga c.n c.gh tb1)
     ⟨⟨hpre, hrdi1⟩, B.growIn P hr1 .events hrdi1 hpre.toSegOn
-      (.inr hpre.toSegOn.eventsFit)⟩
+      (.inr hpre.toSegOn.eventsGrow)⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h ↦ .done _ (.inr h)
   have hkeep := fun {p} ↦ B.toBody0.ofCall_keeps P hr1 hk1 hw1 hpost (p := p)
   obtain ⟨σ2, h2, tb2, B2, hret, hsv⟩ := B.toBody0.ofCall P hr1 hk1 hw1 hout1 hpost

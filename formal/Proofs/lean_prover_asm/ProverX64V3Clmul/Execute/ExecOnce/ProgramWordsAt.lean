@@ -60,8 +60,6 @@ theorem ProgramCall.down [shape : ProverAsm.Model.End.Repr.CallShape] {T' : Nat}
 
 /-- **`program_words` for each stack `Sl` of `layout_of`** with `Sl + 3968 ≤ T`.  For the program in the layout `shape`. -/
 theorem program_words_at_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow} {es : List Emit}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -81,13 +79,11 @@ theorem program_words_at_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl : N
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es := by
-  have h := program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ (I.down hSl) hM hrep hcomp hr h0 hN ht hp
+  have h := program_words_on hl hm hke hkp L E B hge h1 h2 h3 hv hρ (I.down hSl) hM hrep hcomp hr h0 hN ht hp
   rwa [Nat.add_sub_cancel] at h
 
 /-- **`program_words` for each stack `Sl` of `layout_of`** with `Sl + 3968 ≤ T`.  The C entry's layout (`shimShape`): `program_words_at_on`. -/
 theorem program_words_at {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow} {es : List Emit}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -107,7 +103,7 @@ theorem program_words_at {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GPow}
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es :=
-  program_words_at_on hSl hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
+  program_words_at_on hSl hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
 
 
 end

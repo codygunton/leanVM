@@ -364,7 +364,7 @@ theorem grow_leaf {E : RunCfg} (hF : E.Full) (hI : HIn E X.d) (hG : GrowOneE E
     (P' := OGAt b X fr)
     (fun σ2 h2 tb2 m hm' ↦
       hS σ2 X.d.sa h2 (slAt b X).2 X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 m hm')
-    (fun σ2 h2 tb2 hq _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g (.inr hpre.toSegOn.eventsFit)⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+    (fun σ2 h2 tb2 hq _ hpre hr ↦ ⟨⟨hpre, hrdi1⟩, hI.growIn hnwS hr .events hrdi1 hpre.toSegOn hs0.g (.inr hpre.toSegOn.eventsGrow)⟩) ?_).monoR fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
   rintro σ2 h2 tb2 d2 ⟨rfl, -⟩ hq
   refine ⟨(slAt b X).2, _, hq, fun σ3 h3 tb3 hs3 hret hdf2 ↦ ⟨hg', SB.fresh, ⟨hg', hdf2,
     σ3, h3, tb3, hs3, ?_⟩, hw.overC ⟨rfl, rfl, rfl⟩ rfl⟩⟩

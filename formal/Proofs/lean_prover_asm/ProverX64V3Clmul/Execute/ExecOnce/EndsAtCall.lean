@@ -54,8 +54,6 @@ variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb :
 
 /-- **One given execution of a Rust caller's call of `cpu::prove`**, for any valid input, with the setups' ends in calls that it makes. -/
 theorem program_ends_run
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -69,12 +67,10 @@ theorem program_ends_run
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
+  (program_ends hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
 
 /-- **The same where `TOPOLOGY` is set at the entry** (`hT`, which no caller is shown to meet): for a run that halts no listed stop is inside its setup. -/
 theorem program_ends_set_run
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -90,12 +86,10 @@ theorem program_ends_set_run
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (fun _ ↦ False) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
-  (program_ends_set hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
+  (program_ends_set hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
 
 /-- **P.05 for one given execution of a Rust caller's call of `cpu::prove`**, with the setups' ends in calls that it makes. -/
 theorem pool_at_program_run
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
@@ -110,7 +104,7 @@ theorem pool_at_program_run
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     PoolAtCall rt Sw tb (tb + addrOf workerIdDtpoffLabel) off
       (CallEnds r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0) :=
-  poolAtCall_of hl B (program_ends_run hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0)
+  poolAtCall_of hl B (program_ends_run hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0)
 
 end
 
@@ -122,7 +116,6 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 /-- **P.05 for one given execution of Prove**, for a valid input and any rate below `2 ^ 32`, with the setups' ends in calls that it makes; or a request for random bytes that is refused, asked again for ever, or does not return.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -144,7 +137,7 @@ theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   by
   obtain rfl := I.cellEq
-  exact (poolAtCall_of hl B (publication_ends_run hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr (setupsEnd_run hr B)
+  exact (poolAtCall_of hl B (publication_ends_run hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr (setupsEnd_run hr B)
 
 end
 

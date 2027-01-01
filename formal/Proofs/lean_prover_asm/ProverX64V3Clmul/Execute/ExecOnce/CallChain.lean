@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwn
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePasses
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveOnPath
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
-import ProverX64V3Clmul.Execute.ExecOnce.OnceLimit
+import ProverX64V3Clmul.Execute.ExecOnce.OnceAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.OncePasses
 import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughSecond
 import ProverX64V3Clmul.Execute.ExecOnce.RestartOwned
@@ -110,7 +110,6 @@ theorem seed_onPath_call_in [CallShape] {μ : ChainKind} {Et Ep : MachineState �
 theorem calls_of_call_in [CallShape] {μ : ChainKind} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc)
     (hPg : ∀ e P, PagesOf e P → N e P)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -145,7 +144,7 @@ theorem calls_of_call_in [CallShape] {μ : ChainKind} {ws : Bool} {md : ProverX6
   have hN0 : PoolUninit m0.dmem → SetupsEnd Et Ep b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun hn ↦ by
     obtain ⟨_, _, h, -⟩ := vocab_iff.1 hA.shared.shared.1
     exact (h.thr.2 hn).2 hu)
-  have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld hA.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN0
+  have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2' c3 hs hld hA.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hN0
   -- the stops of `execute_once`'s way, in the run from Prove's entry
   let G (st : MachineState) : Prop := WayStopOf md Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st
   have gone : ∀ {st : MachineState}, G st → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → WayStopOf md Et Ep b tb off st := fun h hr ↦ h.resolve_right fun hn ↦ hn hr
@@ -217,7 +216,7 @@ theorem calls_of_call_in [CallShape] {μ : ChainKind} {ws : Bool} {md : ProverX6
     refine .next (w5 e he.1 he.2.1 he.2.2) fun r2 hr2 _ _ ↦ ?_
     exact (enter (g3 r2 hr2.1 hr2.2.1 hr2.2.2)).mono fun _ hL h ↦ ⟨r2, hL, ⟨hr2.1, hr2.2.1, hr2.2.2.pagesTo hPg⟩, h⟩
   have way := once_passes_in (μ := μ) (ws := ws) (md := md) (Block := Block) (Stp := G) (Sp := WayStopOf md Et Ep b tb off) (b0 := ⟨b.m0, Host.addrOf b.k⟩) (Cs := AllocAbort) (ks := ks) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) hpl hkm c1 c2' c3 hks hs hld hA.made hv hser B.contracts B.df
-    key h1 h2 h3 (fun _ h ↦ .inl (.inl (md.ofAbort (fun _ h ↦ .inl h.1) h))) (fun _ h ↦ h) allocAbort_ok hset (fun _ h hr ↦ gone h hr) hmd (fun _ h ↦ .inl (.inl h)) p1
+    key h1 h2 h3 (fun _ h ↦ .inl (.inl (md.ofAbort (fun _ h ↦ .inl h.1) h))) (fun _ h ↦ h) allocAbort_ok hset (fun _ h hr ↦ gone h hr) (fun _ h ↦ .inl (.inl h)) p1
   refine .next way fun q hq k0 k1 ↦ ?_
   rcases hq with hq | ⟨c, hcall, hqe, hthr⟩
   · exact .pure fun _ hL ↦ ⟨q, hL, .inl (gone hq (k0.trans k1))⟩

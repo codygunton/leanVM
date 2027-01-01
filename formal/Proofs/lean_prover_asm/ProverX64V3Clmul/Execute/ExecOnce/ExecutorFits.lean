@@ -1,19 +1,18 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
-public import ProverAsm.Model.Segments.EventsFit
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
 public import ProverX64V3Clmul.Execute.ExecOnce.SerialWalk
 public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinIn
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
-import ProverX64V3Clmul.Execute.ExecOnce.ProveRunLimit
+import ProverX64V3Clmul.Execute.ExecOnce.ProveRunAlloc
 import ProverX64V3Clmul.Execute.ExecOnce.SegJoinNarrow
 import ProverAsm.Heavy
 
 /-!
-# The executor in the calls that Prove makes, for inputs within the limit of the events (x86-64)
+# The executor in the calls that Prove makes, where the segments stop only at a failed allocation (x86-64)
 
-**`executor_fits`**: `executor_at_run` with the premise `eventsFit x.adv = true`: no instruction's hints look at more than `2 ^ 30 - 8` cells. Then no list of events overflows, and a stop inside `segments::run` is
+**`executor_fits`**: `executor_at_run` with fewer stops. The system never hands out one block of `2 ^ 61` bytes (`LiveMapped`), so no list of events overflows, and a stop inside `segments::run` is
 a failed allocation: no capacity overflow and no `resume_unwind` is an end of the run there.
 
 - `seed`, `walk`: as in `ExecutorAtRun`; they are before the first dispatch;
@@ -71,8 +70,6 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-- **The executor's parts in a legal call of Prove**, the first of a process or a later one, on a valid input for which the statement's executor halts.
 Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes. It is asked at the one call that Prove makes (`StartEnds`). -/
 theorem executor_fits
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -91,8 +88,8 @@ theorem executor_fits
     ExecutorFits C₀ b tb off cd S k ks ke M t x Rp where
   seed := prove_to_seed_own hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
   walk := prove_to_walk hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
-  join := prove_to_segjoin_narrow hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex hf
-  run := prove_run_fit hf hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  join := prove_to_segjoin_narrow hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
+  run := prove_run_fit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end
 

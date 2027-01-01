@@ -229,7 +229,6 @@ theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m)
     execLink := ⟨L.link.path, L.aligned, Nat.pos_of_ne_zero fun h ↦ L.positive _ (by simp) (BitVec.eq_of_toNat_eq h)⟩
     tables := L.positive _ (by simp)
     mask := (hk.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
-    fits := C.hints
     outside := C.outside }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
 
 /-- The memory that an earlier call keeps, with its blocks, is kept memory. -/

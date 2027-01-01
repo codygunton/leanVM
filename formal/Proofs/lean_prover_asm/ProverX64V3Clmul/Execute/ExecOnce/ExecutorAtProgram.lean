@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # The executor in one given execution of a Rust caller's call of `cpu::prove` (x86-64)
 
-The premise on the caller is `ProgramCall`: a `Program` is in memory, and `cpu::prove` is called. `r` is one execution from its entry (`Trace`). The input is valid with a rate of 1 to 4, the statement's executor halts, and no instruction's hints look at more than `2 ^ 30 - 8` cells (`eventsFit`). **`executor_at_program`** says of `r` (`ExecutorAtProgram`):
+The premise on the caller is `ProgramCall`: a `Program` is in memory, and `cpu::prove` is called. `r` is one execution from its entry (`Trace`). The input is valid with a rate of 1 to 4, and the statement's executor halts. **`executor_at_program`** says of `r` (`ExecutorAtProgram`):
 
 - `arrival`: `r` comes to the first call of `execute_once`, with its precondition (`OwnOnce`) and a new `Vec` for the lanes: capacity 0, pointer 8, length 0. It is the first arrival there (`FirstOnce`), and no stop can come before it. From this call on `r` comes to the call of `segments::run` with the model's plan and first state, to the first walk, to the first dispatch and its join, and to each pass of the model's run (`OnceStages`);
 - `run`: `r` has a place up to which its own states have the whole call in order (`CallsOnOf`): the first call of `execute_once`, all passes of `segments::run` with each walk, launch and join, the second call if the first has no result, and the steps of `prove_execution` to 2658; or a stop in the place of one of them. `stops`: which stops there are.
@@ -68,8 +68,6 @@ theorem ColdOrAbort.warm {Et Ep : MachineState → Prop} {b : ProverX64V3Clmul.S
 
 /-- **The executor in one given execution of a Rust caller's call of `cpu::prove`**, for any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
 theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hkw : Placed ExecuteExecuteWith.code kw) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -106,10 +104,10 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
     have hn : r n = ⟨(r n).data, Kraken.label! executeOnceLabel⟩ := by rw [← hO.pc]
     have A : OwnOnce b tb off (S + segRunFrame + frameSize) (fun _ ↦ H) x program bl σ m bl true (r n).data := ⟨hM, I.shared, hpc ▸ .refl _, hs, I.loaded, I.tables, p1, p2, hc ▸ hn ▸ hr.runs (Nat.zero_le n)⟩
     exact ⟨w, n, hF, hO.pc, A, first_once_vec (V := publishVocab tb off σ m m.dmem) (Z := callMine T m) (Sc := T - 1024) (So := S + segRunFrame + frameSize) hkp hkw hpl hρ hpre ⟨tabled_start hs.shared.1, hs.shared.2⟩ hin
-      I.shared.hole (fun q hq ↦ I.shared.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (by omega) (by omega) hr hc hF hO.pc, stages_of_own (b := b) hfit hN' hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr h0 hn⟩
+      I.shared.hole (fun q hq ↦ I.shared.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (by omega) (by omega) hr hc hF hO.pc, stages_of_own (b := b) hN' hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr h0 hn⟩
   · -- the whole call
     obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
-    have calls := calls_of_call_in (μ := .each) (ws := true) (md := .alloc) (Block := Block) (b := b) (W := fun q ↦ AtStop q ∨ OrOff (ColdEnd b Et) r q ∨ OrOff (ColdEnd b Ep) r q) (N := PagesOf) hasAlloc_alloc (fun _ _ h ↦ h) hfit
+    have calls := calls_of_call_in (μ := .each) (ws := true) (md := .alloc) (Block := Block) (b := b) (W := fun q ↦ AtStop q ∨ OrOff (ColdEnd b Et) r q ∨ OrOff (ColdEnd b Ep) r q) (N := PagesOf) hasAlloc_alloc (fun _ _ h ↦ h)
       (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hN' hl hm hcd hpl hks hke L E B hge h1 h2 h3 hv hρ hex Rp hparts A0 hs I.loaded I.tables hpre hin hLw hser (D := [])
     obtain ⟨n, a1, L', a2, h⟩ : ∃ n, Met r _ n := CanEach.met (t := r) (i := 0) (by rw [h0]; exact fun T M st g1 g2 g3 ↦ calls T M st g1 g2 ((List.sublist_append_right _ _).trans (hpc ▸ g3))) hr
     refine ⟨m1, y, es, hser, n, a1, L', a2, h, fun q hq hs ↦ ?_⟩
@@ -127,8 +125,6 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
 theorem executor_at_program_warm [shape : CallShape]
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hkw : Placed ExecuteExecuteWith.code kw) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -145,7 +141,7 @@ theorem executor_at_program_warm [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ExecutorAtProgram (fun _ ↦ False) (fun _ ↦ False) Block r (progCtx kp rt T σ m) tb off cd S kp kw k ks ke H x Rp program bl :=
-  executor_at_program hfit hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I hM hpre hin hLw hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex Rp hparts
+  executor_at_program hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I hM hpre hin hLw hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex Rp hparts
 
 end
 

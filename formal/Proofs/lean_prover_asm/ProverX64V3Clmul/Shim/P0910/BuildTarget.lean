@@ -36,7 +36,7 @@ at 118 (`BuildStart`), and so is `Entry`. So it speaks of one execution `r` from
 
 **Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`,
 `GetenvDbgProfSpec`, `h1`–`h3`); the tables' label at a nonzero address (`hT0`); the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), and the path's constant at the entry (`PathMaskAt`); the
-statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
+statement's executor halts, with its replay's facts.
 
 **The other ends.** Prove's return before `cpu::prove`'s call (`EarlyBack`), its return with status 18 (`LateBack`), the stops of `RunStop`, and the three ends of `start` without random bytes (`StartRefusedAt`,
 `StartEndlessAt`, `StartBlockedAt`).
@@ -53,8 +53,7 @@ def p09 [Host] : Prop :=
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
     {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
     {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (_hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- The placed code.
     (_hl : ListPlaced) (_hm : MorePlaced) (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (_hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (_hpl : Placed ExecuteExecuteOnce.code k) (_hks : Placed SegmentsRun.code ks) (_hke : Placed ExecuteMem.code ke)

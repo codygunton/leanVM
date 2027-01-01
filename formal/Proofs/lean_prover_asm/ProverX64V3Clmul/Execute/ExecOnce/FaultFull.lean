@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 /-!
 # `cpu::prove`'s calls of `execute_once` on an input that fails, with all passes and the states in them (x86-64)
 
-**`faultCalls_full`**: `faultCalls_in` on the way `SegWayFullIn`, for some path or for each trace. The stops are those of `WayStopOf .alloc`: a failed allocation, or an end of a setup in the given sets. The narrow contracts of the callees give this: `walkMem_placed_few` for the walks, also for one that fails; `claimRuns_narrow` for the claims (`eventsFit`); `BareMerge` for the merge. That the names are
+**`faultCalls_full`**: `faultCalls_in` on the way `SegWayFullIn`, for some path or for each trace. The stops are those of `WayStopOf .alloc`: a failed allocation, or an end of a setup in the given sets. The narrow contracts of the callees give this: `walkMem_placed_few` for the walks, also for one that fails; `claimRuns_narrow` for the claims; `BareMerge` for the merge. That the names are
 short is no premise: the kit of the call has it (`FewKit`).
 -/
 
@@ -33,8 +33,7 @@ open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Statement (faultStatus)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverX64V3Clmul.DispKit (namedLeg Runs CanIn ChainKind SetupsFrom SetupStopOf)
-open ProverX64V3Clmul.Execute.SegRun.Top (HeadsFullOf SegWayFullIn SegWayFullIn.bind segRun_full_lanes_if_in walkRoom_start)
-open ProverAsm.Model.Segments (eventsFit)
+open ProverX64V3Clmul.Execute.SegRun.Top (HeadsFullOf SegWayFullIn SegWayFullIn.bind segRun_full_lanes_if_in)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld WalkMemPre)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -67,8 +66,7 @@ theorem faultCalls_full [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : C
     (h4 : S + segRunFrame + frameSize + 672 ≤ b.S - 1024) (h5 : b.S - 1024 + 1024 ≤ b.S)
     -- The setups' ends, as far as this run can call them; `SetupsEnd.wide` is the case of the trusted contracts. For `tp = true`, `TOPOLOGY` is set at `cpu::prove`'s call, and `Et` can be empty.
     (hN : SetupsFrom tp m0.dmem Et Ep b.rt tb off) (hT : tp = true → TopologySet m0.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : eventsFit x.adv = true) :
+    :
     CanIn μ a0 C ⟨m0, Kraken.label! cpuProveLabel⟩ (fun L ↦ FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (WayStopOf .alloc Et Ep b tb off) off (End L) L c D) (WayStopOf .alloc Et Ep b tb off) (FaultAt23 Block kp (publishVocab tb off σ0 m0 m0.dmem).topoed b.rt b.S σ0 (Hm m0.dmem) x program e m0) Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L
       (C ++ [⟨m0, Kraken.label! cpuProveLabel⟩])) := by
   have hR := hRC.withBudget

@@ -17,7 +17,7 @@ call as one premise (`CallOnFile`).
 
 **`prove_build_on_loaded_on`**, **`prove_build_of_call_on`**: the same by `prove_build_on`, with the contracts of the five functions for random bytes on the execution (`HrkCallsOn`) in the place of the random keys. The path's constant is in memory by a third check on the file (`pathMaskFileOk`). They have the three ends of `start` without random bytes (`BuildOrStartEnd`).
 
-**The premises are those of `prove_run_on_loaded`**; `hmd` asks `eventsFit` for `md = .alloc` only. `LibDf` asks that `bcmp` and the two setups return with the direction flag clear. The random keys: `RandomStateMasked`, for memory with the
+**The premises are those of `prove_run_on_loaded`**. `LibDf` asks that `bcmp` and the two setups return with the direction flag clear. The random keys: `RandomStateMasked`, for memory with the
 path's constant, has no end for a refused request for random bytes, and it is not known that it can hold; `start`'s contract at Prove's call comes from it (`startEnds_of_keys`).
 
 **Not said**: what `prove_build_each` does not say, and that a file passes `proverFileOk`.
@@ -42,7 +42,7 @@ public section
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_build_of_call [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
-    {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} (hmd : md.Ok x.adv)
+    {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode}
     (_hrule : CallRule b.m0)
     (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
@@ -52,7 +52,7 @@ theorem prove_build_of_call [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAs
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) : BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_build_each hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
+  exact prove_build_each F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
     (startEnds_of_keys F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0
 
 /-- **One execution of Prove in a process that loaded a checked file**, for each call, first or later: the build from its start; or no state at 118 with `BuildStart`, and a return of Prove or a listed state (`BuildOrEnd`).
@@ -65,8 +65,7 @@ theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
       {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv)
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
       -- The loader's rule.
@@ -87,13 +86,13 @@ theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex hr h0
-  exact prove_build_of_call hmd hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex hr h0
+  intro b x R tb cell off Sw M t Block C₀ ex md r hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex hr h0
+  exact prove_build_of_call hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex hr h0
 
 /-- **`prove_build_on` for a call on a file.** `LibDf`: only `bcmp` and the two setups return with the direction flag clear.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_build_of_call_on [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
-    {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} (hmd : md.Ok x.adv)
+    {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode}
     (_hrule : CallRule b.m0)
     (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
@@ -104,7 +103,7 @@ theorem prove_build_of_call_on [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Prove
     BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_build_on hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects F.tables B hge h1 h2 h3 F.legal F.apart hv hρ
+  exact prove_build_on F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects F.tables B hge h1 h2 h3 F.legal F.apart hv hρ
     hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0 hL hmask
 
 /-- **One execution of Prove in a process that loaded a checked file**, for each call, first or later, where `start`'s random bytes come from the contracts of the single calls that ask for them:
@@ -117,8 +116,7 @@ theorem prove_build_on_loaded_on {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
       {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
-      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-      (_hmd : md.Ok x.adv)
+      -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
       -- The loader's rule.
@@ -139,8 +137,8 @@ theorem prove_build_on_loaded_on {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld hrule P C hMx hRC hdk hge hS hSw hv hρ hex hr h0 V e hL
-  exact prove_build_of_call_on hmd hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hv hρ hex hr h0 hL (pathMask_of_file hX hmask hld)
+  intro b x R tb cell off Sw M t Block C₀ ex md r hk hld hrule P C hMx hRC hdk hge hS hSw hv hρ hex hr h0 V e hL
+  exact prove_build_of_call_on hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hv hρ hex hr h0 hL (pathMask_of_file hX hmask hld)
 
 end
 

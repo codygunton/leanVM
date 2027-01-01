@@ -25,7 +25,7 @@ open ProverAsm.Contract.Layout (LayoutOfFragErr proveLayoutOfLoc)
 **Premises.**
 - An assumption on the C library and two open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch and the start of a new thread. The conclusion says "for the first time" of each exit, so these are needed.
 - `EnvironmentUnset`: the variables `DBG_PROF` and `RUST_MIN_STACK` are not set. The first is an approved limit. The second is not approved yet.
-- The facts of the call (`FirstPremises`): the return address is in none of the functions, the placed code, the stacks, no hint looks at more than `2 ^ 30 - 8` cells, and with no pool the conditions `SetupSystem` on the system.
+- The facts of the call (`FirstPremises`): the return address is in none of the functions, the placed code, the stacks, and with no pool the conditions `SetupSystem` on the system.
 - The state at the call is `ProgramCall`. It does not ask that all constants are apart, since a linker may merge equal ones. Prove's own call has it (`Frozen.P08.prove_call`).
 - That no step of the process sets the direction flag (`DfKept`) is not asked: it is false for a C library that copies backwards. Of the library only `bcmp` is asked to return with the flag clear (in `LibraryPassesNoExit`).
 - The contracts of our other functions, `layout_of` among them, are no premises.

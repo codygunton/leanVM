@@ -93,10 +93,10 @@ private theorem ends_of {E : Call → MachineState → MachineState → Prop} {P
   rcases hrun with ⟨m1, y, es, hser, rfl⟩ | ⟨e, hf, rfl⟩
   · obtain ⟨C, hC1, hC2⟩ := callees_one (serialExec (Block := Unit) p y es) ⟨y.2.2.toList⟩
     obtain ⟨Stp, hS, hs⟩ := hE c hP (pool_still ha) hto (Q := fun Stp ↦ ExecuteWithShared Stp (vocab c σ m2) (callRepr.only (· = p)) C (pagedReprOf Unit PagesOf) c.rt c.Te c.x (coreWrites c σ M t m2) σ (asRate m2)) (fun Et Ep hN ↦
-      ExecuteWith.execute_with_spec hkw (hC2 c.x) (once_fits_pages (Block := Unit) (Sl := c.rt.budget) hpl hps hkm c1 c2 c3 hst hld ha.made hc.valid hser (pagesOf_each hc.valid ha.made hser) hc.fits hc.contracts hc.library henv h1 h2 h3 _ hN) h4)
+      ExecuteWith.execute_with_spec hkw (hC2 c.x) (once_fits_pages (Block := Unit) (Sl := c.rt.budget) hpl hps hkm c1 c2 c3 hst hld ha.made hc.valid hser (pagesOf_each hc.valid ha.made hser) hc.contracts hc.library henv h1 h2 h3 _ hN) h4)
     refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (hS σ _ p bl m ⟨a1, a2, a3, ⟨{ a4.1 with }, a4.2⟩, a5, a6, a7⟩)).mono fun st ⟨h, hr⟩ ↦ h.elim (fun ⟨b1, b2, b3⟩ ↦ .inl ⟨⟨b1, b2⟩, C, _, hC1 _ _ _, b3⟩) fun h ↦ .inr (hs st hr h)
   · obtain ⟨Stp, hS, hs⟩ := hE c hP (pool_still ha) hto (Q := fun Stp ↦ ExecuteWithShared Stp (vocab c σ m2) (callRepr.only (· = p)) (faultCallees e) (faultRepr Unit) c.rt c.Te c.x (coreWrites c σ M t m2) σ (asRate m2)) (fun Et Ep hN ↦
-      ExecuteWith.execute_with_spec hkw (faultCallees_runs e c.x) (once_tied_fault_ends (Block := Unit) (Sl := c.rt.budget) hpl hps hkm c1 c2 c3 hst hld ha.made hc.valid hf hc.contracts hc.library henv h1 h2 h3 hc.fits _ hN) h4)
+      ExecuteWith.execute_with_spec hkw (faultCallees_runs e c.x) (once_tied_fault_ends (Block := Unit) (Sl := c.rt.budget) hpl hps hkm c1 c2 c3 hst hld ha.made hc.valid hf hc.contracts hc.library henv h1 h2 h3 _ hN) h4)
     refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (hS σ _ p bl m ⟨a1, a2, a3, ⟨{ a4.1 with }, a4.2⟩, a5, a6, a7⟩)).mono fun st ⟨h, hr⟩ ↦ h.elim (fun ⟨b1, b2, b3⟩ ↦ .inl ⟨⟨b1, b2⟩, faultCallees e, _, rfl, b3⟩) fun h ↦ .inr (hs st hr h)
 
 /-- **`execute_with` at the call from `cpu::execute::execute`**: it returns with the executor's result, or an allocation fails, or a setup of this call stops. -/

@@ -42,8 +42,6 @@ variable [Host] {E' : MachineState → Prop} {b : ProverX64V3Clmul.Shim.Ctx} {x 
 
 /-- **`prove_run_allocOnly`, where `start` may also stop in `E'`**: its ends on the list of all states of the run, or a state in `E'` on it. -/
 theorem prove_run_allocOnly_or
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -62,15 +60,13 @@ theorem prove_run_allocOnly_or
       ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (PoolStops b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocAbort q ∨ SetupStopOf (TopologyInitEnd AtStop) (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
         ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolStops b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ∨
       ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes_or (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩))) hl hm hp hcd hpl hks hke L E hlk hxo B hge
+  (prove_run_causes_or (md := .alloc) hasAlloc_alloc StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩))) hl hm hp hcd hpl hks hke L E hlk hxo B hge
     h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.imp_left fun h ↦ ⟨h, fun _ ↦ RunStop.allocOnly⟩⟩
 
 /-- **`prove_run_allocOnly_exact`, where `start` may also stop in `E'`.** `hi` is a check on the linked file, which no file is shown to pass here. -/
 theorem prove_run_allocOnly_exact_or
     -- The stop entries have different addresses (`stops_inj_of_layout`).
     (hi : StopsInj)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -89,15 +85,13 @@ theorem prove_run_allocOnly_exact_or
       ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (PoolStops b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf (TopologyInitEnd AtStop) (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
         (∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolStops b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q)) ∨
       ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_allocOnly_or hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦
+  (prove_run_allocOnly_or hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦
     ⟨l, hl, h.imp_left fun ⟨h, _⟩ ↦ ⟨h, fun _ ↦ RunStop.allocOnly_exact hi⟩⟩
 
 /-- **`prove_warm`, where `start` may also stop in `E'`**: in a process whose pool is set up, an end of `WarmEnd` on the list of all states of the run, or a state in `E'` on it. -/
 theorem prove_warm_or
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit b.m0.dmem)
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -113,13 +107,11 @@ theorem prove_warm_or
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (WarmEnd C₀ b tb off cd M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes_or (md := .alloc) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun hu ↦ absurd hu hpool)
+  (prove_run_causes_or (md := .alloc) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) hasAlloc_alloc (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun hu ↦ absurd hu hpool)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.imp_left (·.warm hv)⟩
 
 /-- **`prove_fault_allocOnly`, where `start` may also stop in `E'`.** -/
 theorem prove_fault_allocOnly_or {pc : Nat} {f : Exec.Fault}
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -137,12 +129,10 @@ theorem prove_fault_allocOnly_or {pc : Nat} {f : Exec.Fault}
       ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq
   exact (prove_to_call_or (C₀ := C₀) hl hp L.path hlk hxo B I hMx hstart).bind fun _ ⟨h, hr⟩ ↦
-    h.elim (fun h ↦ (fault_allocOnly_of_known hfit hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx' h hr).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
+    h.elim (fun h ↦ (fault_allocOnly_of_known hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx' h hr).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
 /-- **`prove_call_allocOnly`, where `start` may also stop in `E'`**: on the list of all states of the run, an end of `CallEndAlloc`, or a state in `E'` on it. -/
 theorem prove_call_allocOnly_or
-    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-    (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
@@ -174,7 +164,7 @@ theorem prove_call_allocOnly_or
   · exact path (prove_rate_or (C₀ := noRun) hl hm hp hcd L.path hlk hxo B I hMx hstart hρ) fun st l hm h ↦ h.elim (.returned hm) fun h ↦ h.elim (early hm) fun h ↦ .stopped hm (.inl h)
   rcases hx : x.execution with ⟨pc, f⟩ | ex
   · -- the statement's executor fails
-    refine path (prove_fault_allocOnly_or (C₀ := noRun (Block := Block)) hfit hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx) fun st l hm h ↦ ?_
+    refine path (prove_fault_allocOnly_or (C₀ := noRun (Block := Block)) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx) fun st l hm h ↦ ?_
     rcases h with h | h | h | h
     · exact .returned hm h
     · exact early hm h
@@ -182,7 +172,7 @@ theorem prove_call_allocOnly_or
     · exact .stopped hm (.inr (.inl h))
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes_or (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)))
+    refine (prove_run_causes_or (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)))
       hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     rcases h with h | h
     swap

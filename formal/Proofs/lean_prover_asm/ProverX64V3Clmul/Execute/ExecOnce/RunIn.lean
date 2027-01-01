@@ -131,7 +131,6 @@ the runs from this entry. -/
 theorem runCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {Hm : DataMem → BitVec 64 → Prop} {C : List MachineState} {a0 : MachineState} (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ a0)
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups, as far as this run can call them. For `tp = true`, `TOPOLOGY` is set at `cpu::prove`'s call, and `Et` can be empty.
     (hN : SetupsFrom tp m0.dmem Et Ep b.rt tb off) (hT : tp = true → TopologySet m0.dmem)
     -- The placed code.
@@ -206,7 +205,7 @@ theorem runCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : Chain
   refine .next (once_named (tp := tp) (Block := Block) (Stp := G) (Cs := AllocAbort) (Way := SegWayFullIn μ a0 G (WayStopOf md Et Ep b tb off) off) (S := S) (Sc := Sc) (rt := b.rt) (Sl := b.rt.budget) (fun h ↦ SegWayFullIn.bind h)
     hpl hkm c1 c2 c3 hks hs hld A.made hv hser B.contracts B.df henv h1 h2 h3 hab (fun _ h ↦ h) allocAbort_ok hset
     (fun e a1 a2 a3 a4 hpu L F hE hT' hk _ ⟨f1, f2, f3⟩ ↦ segRun_full_in (J := md.Stops JoinStop) (fun _ h hr ↦ gone h (hr0.trans hr)) md.stopsOk
-      (fun _ k0 k1 k2 k3 F' ↦ SegRun.Top.SegMode.passStops (md := md) hmd hv A.made hser (k1 ▸ f1) (k2.trans f2) (k3.trans f3) c2.merge (by rw [k0, a2]; exact .of_contracts B.contracts.withBudget) F' fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl (.inl h))
+      (fun _ k0 k1 k2 k3 F' ↦ SegRun.Top.SegMode.passStops (md := md) hv A.made hser (k1 ▸ f1) (k2.trans f2) (k3.trans f3) c2.merge (by rw [k0, a2]; exact .of_contracts B.contracts.withBudget) F' fun _ h ↦ .inl (.inl h)) (fun _ h ↦ .inl (.inl h))
       (by rw [a2, a4]; exact fun hu ↦ hset.pool (hpu hu)) L F (a1 ▸ hks) (by rw [a2, a4]; exact B.contracts.withBudget.1)
       (show b.rt.budget ≤ e.S by rw [a3]; have e1 : WalkMem.walkFrame = 2688 := rfl; have e2 : SegRun.workerFrame = 2096 := rfl; omega) hE hT' hk) p1) fun q hq k0 k1 ↦ ?_
   rcases hq with hq | ⟨c, ⟨-, hcall⟩, hqe, hthr⟩

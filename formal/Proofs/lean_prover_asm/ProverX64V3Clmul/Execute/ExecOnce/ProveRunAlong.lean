@@ -57,8 +57,7 @@ Limit: the contract of `start` (`hstart`) is a premise. By reading the source, i
 theorem prove_run_along {e : Nat → MachineState}
     -- One modeled execution from Prove's entry.
     (he : Trace e) (he0 : e 0 = ⟨b.m0, Host.addrOf b.k⟩)
-    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
-    (hmd : md.Ok x.adv)
+    -- `md`: how much is said of a stop in `segments::run` (`SegMode`).
     -- `POOL`'s setup: few threads at each entry of it on `e`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : ∀ p T, (e p).pc = Kraken.label! poolInitLabel → TopologyAt T (e p).data.dmem → T < threadCap) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)
@@ -81,7 +80,7 @@ theorem prove_run_along {e : Nat → MachineState}
     ∃ n, Met e (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff (TopoOwn e b.rt tb) e st ∨ OrOff (SetupEndOn kl W b.rt tb off e) e st) (OrOff (TopoOwn e b.rt tb) e) (OrOff (SetupEndOn kl W b.rt tb off e) e) LayoutCause C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff (TopoOwn e b.rt tb) e) (OrOff (SetupEndOn kl W b.rt tb off e) e) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md (TopoOwn e b.rt tb) (SetupEndOn kl W b.rt tb off e) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n :=
   have hP' := poolInitIn_on he hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt
-  prove_run_ends_on hasAlloc_cause hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts he he0 ⟨(setupsEnd_run he B).topo, fun hS _ _ ↦ hP'.up hS⟩
+  prove_run_ends_on hasAlloc_cause hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts he he0 ⟨(setupsEnd_run he B).topo, fun hS _ _ ↦ hP'.up hS⟩
 
 end
 

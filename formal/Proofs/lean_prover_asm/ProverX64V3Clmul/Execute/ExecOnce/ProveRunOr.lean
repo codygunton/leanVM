@@ -39,7 +39,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 (`EachTrace`); or it has not come so far, and each way on from its end does. `hstart` is asked at each state that `AtStart` allows for this call. -/
 theorem prove_run_causes_or_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep E' : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
-    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -63,7 +63,7 @@ theorem prove_run_causes_or_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMo
     refine .next (entry_started I.hyp I.image hp hstart L.path I.hole I.ready.random I.live fun q hq hx ↦
       I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr _ _ ↦ ?_
     rcases hr with hr | hr
-    · exact run_passes_of_started_in_with (μ := .each) hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr
+    · exact run_passes_of_started_in_with (μ := .each) hLc hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr
     · exact .pure fun _ hL ↦ ⟨r, hL, .inl hr⟩
   refine hc.each.mono ?_
   intro l st hl h
@@ -76,7 +76,7 @@ theorem prove_run_causes_or_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMo
 /-- **`prove_run_causes`, where `start` may also stop in `E'`**: a list of all states of a run from the entry with `RunOut`, or with a state in `E'` on it. -/
 theorem prove_run_causes_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep E' : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
-    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -94,12 +94,11 @@ theorem prove_run_causes_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes_or_each hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).steps
+  (prove_run_causes_or_each hLc hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).steps
 
 /-- **`prove_run_ends`, where `start` may also stop in `E'`.** `hstart` is asked at each state that `AtStart` allows for this call. The further end: a state in `E'` is on the list. -/
 theorem prove_run_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep E' : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
-    (hmd : md.Ok x.adv)
     -- The ends of the two setups.
     (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
@@ -117,7 +116,7 @@ theorem prove_run_or {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut md W Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes_or hasAlloc_cause hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_run_causes_or hasAlloc_cause hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end
 
