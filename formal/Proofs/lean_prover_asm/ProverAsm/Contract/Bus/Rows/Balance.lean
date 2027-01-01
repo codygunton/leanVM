@@ -40,12 +40,13 @@ def HonestBus (L : LeanVM.Protocol.Verifier.Layout) (cols : Array (Array K)) : P
   ∃ (prog : LeanIsaProgram) (input : PublicInput) (t : LeanVM.Semantics.Execution prog) (W : Witness), witness? prog input t = some W ∧ L = W.layout ∧ cols = W.cols
 
 /-- **The entry of `prove_balance`**: its precondition; the layout's and the columns' data of an honest run; the jobs' vtables off the call's writes; the numbers by which no size
-overflows; and three clauses that the precondition does not have:
+overflows; and four clauses that the precondition does not have:
 
 - `inputsOff`: the inputs are off the pool's memory and the threads' words. The caller gives it: the inputs lie in its live blocks and in its own frame, and the pool, its statics and the threads'
   storage are in neither;
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
-- `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is.
+- `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
+- `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
 Conditions not shown together: no example state is a whole honest run, and the example of the parts (`Witness/BusRows.lean`) has one thread. -/
 structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
@@ -59,6 +60,7 @@ structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   inputsOff : ThreadsOff σ T pool wp tb cell sc a.inputs m.dmem
   vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
   bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
+  hole : HoleUnmapped m.dmem
 
 /-! ## The state at a cut -/
 
