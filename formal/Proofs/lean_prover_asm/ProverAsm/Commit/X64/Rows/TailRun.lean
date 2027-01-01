@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Rows.TailCuts
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 
 /-!
@@ -65,11 +66,11 @@ theorem free_held (hC : Ctx 608 S [] σv m) (hSr : Sr + 608 ≤ S) (hfree : Free
   have hin : ∀ a, InRange p n a → σv.own a := fun a ha => by
     obtain ⟨j, hj, rfl⟩ := InRange.exists ha
     exact hown j hj
-  have hPc : FreePre rt Sr σ n st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sr σ n st1.data ∧ CallRule st1.data :=
     ⟨freePre_live (callee_rtPre_rt hC hSr hrsp hk0 hrt1) (by rw [show st1.data.regs.get64 .rdi = p from hdi]; exact hlv)
       fun j hj h => by
         rw [show st1.data.regs.get64 .rdi = p from hdi] at h
-        exact hC.own _ (callee_stack hC hSr hrsp h).1 (hown j hj), (df_leaf hm).trans hdf⟩
+        exact hC.own _ (callee_stack hC hSr hrsp h).1 (hown j hj), .of_sub hC.al hrsp (by decide) ((df_leaf hm).trans hdf)⟩
   have hlt : ∀ {r : Nat} {b : BitVec 64} {y : Nat}, (c.regions g)[r]? = some (b, y) → r < M := fun {r b y} h => by
     rcases Nat.lt_or_ge r M with h' | h'
     · exact h'

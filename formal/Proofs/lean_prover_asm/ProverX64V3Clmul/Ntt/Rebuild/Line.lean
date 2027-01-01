@@ -303,12 +303,12 @@ theorem Cx.memcpy (C : Cx D x k ka kf kr kl N0 c m0 γ s.data.dmem) (hpc : s.pc 
     rw [hsp]
     exact ProverAsm.Runtime.inRange_ofLt hi
   have smp : Mapped s.data.dmem b n := fun t ht => (C.facts (jWr_tok (hS t ht))).2.1
-  have hpre : MemcpyPre s.data ∧ StackOk s.data D.rt.budget ∧ s.data.df = false ∧
+  have hpre : MemcpyPre s.data ∧ StackOk s.data D.rt.budget ∧ CallRule s.data ∧
       (∀ p, InRange (reg s.data .rsi) (reg s.data .rdx).toNat p ∨ scratchRet s.data D.rt.budget p →
         Rd1 D x c m0 γ p) ∧
-      ∀ p, InRange (reg s.data .rdi) (reg s.data .rdx).toNat p ∨ scratch s.data D.rt.budget p →
+      ∀ p, InRange (reg s.data .rdi) (reg s.data .rdx).toNat p ∨ scratchRet s.data D.rt.budget p →
         Wr1 D x c m0 γ p := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, hdf,
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, .of_sub C.pre.align (hsp.trans (fr_zero m0)) (by decide) hdf,
       fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s.data.dmem (reg s.data .rdi) (reg s.data .rdx).toNat
       rw [hdi, hdx]
@@ -333,7 +333,7 @@ theorem Cx.memcpy (C : Cx D x k ka kf kr kl N0 c m0 γ s.data.dmem) (hpc : s.pc 
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact .inl (hW p hp)
-      · exact wr1_stk (hstk p (BarFix.toRet hp))
+      · exact wr1_stk (hstk p hp)
   have hcall := X64.memcpyR_claim (Rd := Rd1 D x c m0 γ) (Wr := Wr1 D x c m0 γ) (Nat.le_refl D.rt.budget) s.data hpre
   have es : (⟨s.data, Kraken.label! "memcpy"⟩ : MachineState) = s := by
     show _ = (⟨s.data, s.pc⟩ : MachineState)

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.FromCommitted.Head.StepsLoop
 public meta import ProverAsm.Witness.X64.FromCommitted.Head.Walks
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `from_committed` up to the tasks
@@ -97,7 +98,8 @@ theorem h181_step (hp : Placed code k) (hy : Ok y) (htls : TlsGetAddrSpec y.x.rt
   obtain ⟨σ, hpre, hmiss, hpost⟩ := hy.tlsEff hA rfl hB hm hr hrt1
   refine (At2.call hA hm hpc (B := h198) (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
     ⟨hpre, by rw [hd]; exact fun i hi ↦ by rw [hsame _ (hy.tlsArea.clean (inRange_add hi)) (hy.tlsArea.2.2.2 i hi).1]
-                                           exact hy.tlsArea.1 i hi, by rw [hd]; exact hy.tlsArea.2.1, hm.df.trans hdf⟩ rfl
+                                           exact hy.tlsArea.1 i hi, by rw [hd]; exact hy.tlsArea.2.1,
+      .of_sub hy.x.align hr (by decide) (hm.df.trans hdf)⟩ rfl
     (σ := []) (res := [(.rax, 41)]) (resM := []) (p := 11) (lim := LF) (clim := []) (cp := [])
     (Rc := Rc y.x σ (fun _ ↦ False) st1.data) hok fun st2 ⟨⟨σ', hrp, hlv, hrax, hhk⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
   obtain ⟨heff, hso, hrt2⟩ := hpost st2 σ' hrp hlv hhk

@@ -310,11 +310,11 @@ theorem zero_run {d : DataMem} (C0 : Cx D x k ka kf kr kl N0 c m0 γ d) (hF : Fr
     have : (q - (line.1 + BitVec.ofNat 64 (64 * len))).toNat < 64 * (x.need - len - 1) := hq
     unfold lineBytes
     omega)
-  have hpre : MemsetPre s1.data ∧ StackOk s1.data D.rt.budget ∧ s1.data.df = false ∧
+  have hpre : MemsetPre s1.data ∧ StackOk s1.data D.rt.budget ∧ CallRule s1.data ∧
       (∀ q, scratchRet s1.data D.rt.budget q → Rd0 D x c m0 γ q) ∧
-      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data D.rt.budget q → Wr0 D c m0 γ q := by
+      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data D.rt.budget q → Wr0 D c m0 γ q := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_⟩, hsok,
-      hm.df.trans (hdE.trans A.df),
+      .of_sub C.pre.align (hsp.trans (fr_zero m0)) (by decide) (hm.df.trans (hdE.trans A.df)),
       fun q hq => rd_wr (jWr_stk (hstk q hq)), fun q hq => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx1]
@@ -335,7 +335,7 @@ theorem zero_run {d : DataMem} (C0 : Cx D x k ka kf kr kl N0 c m0 γ d) (hF : Fr
     · rcases hq with hq | hq
       · rw [hdi, hdx1] at hq
         exact jWr_tok (hz q hq)
-      · exact jWr_stk (hstk q (BarFix.toRet hq))
+      · exact jWr_stk (hstk q hq)
   have hcall := X64.memsetR_claim (Rd := Rd0 D x c m0 γ) (Wr := Wr0 D c m0 γ) (Nat.le_refl D.rt.budget) s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memset"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)

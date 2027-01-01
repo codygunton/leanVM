@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.D2.Inline
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The pad tail's dispatch (D2): the inline path (x86-64)
@@ -206,9 +207,12 @@ theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveB
       fun q hq ↦
     ⟨(Fragment.callee_scratch h.rtPre.1 hSr hrsp1 hq).1, Fragment.callee_scratchRet h.rtPre.1 hSr hrsp1
       (ProverX64V3Clmul.Trace.scratchRet_of_scratch hq)⟩
-  have hmp : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
+  have hmp : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
     refine ⟨⟨hpre0.1, fun i hi ↦ BarFix.mapped hqm.1 (cl _ (inR _ hi)).1, by unfold NoWrap; rw [eB, eDx]; omega, ?_⟩,
-        hpreS.1, hm.df.trans H.base.base.1⟩
+        hpreS.1, .of_rt (.of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans H.base.base.1)) hpreS fun q hq ho ↦ ?_⟩
+    swap
+    · obtain ⟨j, hj, rfl⟩ := inRange_eq (cl q hq).1
+      exact P1.rt.1.2.1.1 _ hlq j hj ho
     refine ProverX64V3Clmul.Trace.apart_of_not_inRange (by rw [eDx]; omega) (by decide) fun i hi hin ↦
         (lo (cl _ hin).2).1 ?_
     rw [hrsp1]

@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.RunLayers.WideCalls
 public import ProverAsm.Runtime.X64.ClaimConf
 public import ProverAsm.Runtime.Word
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import all ProverAsm.Commit.X64.RunLayers.WideWalks
 import ProverAsm.Heavy
@@ -32,7 +33,7 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Model.Ntt
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWide RunLayersWidePre RunLayersWidePost LayersRd apart_of regsOk
-  leaf_reg toRun add_ev sub_ev lt_ev eq_ev slab_eval octL quadL loneL OctIn QuadIn LoneIn
+  leaf_reg add_ev sub_ev lt_ev eq_ev slab_eval octL quadL loneL OctIn QuadIn LoneIn
   lanesOf layersWide bytes_of_kAt)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers (code)
 
@@ -274,7 +275,7 @@ theorem Ok.walk (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S : 
     (hret : AllOf (fun lf => lf.stop.RetOk (envW X.m0 st.data ret) k) lv) (hpc : st.pc = Host.addrOf (k + i))
     (hm : Match (envW X.m0 st.data ret) S st.data) {P : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (envW X.m0 st.data ret) k st' → P st') lv) : X.Run P st :=
-  toRun (walk_thenAcc hk hw (C.wf Q.kept) hret C.rdW C.wrW hpc hm (allOf_done cont))
+  toRunW (walk_thenAcc hk hw (C.wf Q.kept) hret C.rdW C.wrW hpc hm (allOf_done cont))
 
 /-! ## The return -/
 
@@ -497,7 +498,7 @@ theorem enter (C : X.Ok N) (hk : NativeRustcX64.Placed code k) :
   refine Eventually.bindR (P := fun s => X.AtBegin k X.src s ∨
       (¬ (reg X.m0 .rcx = 0 ∨ X.a.first < X.a.N) ∧ Match (envG X.m0 X.m0 ret) S2 s.data ∧
         s.pc = Kraken.label! "memcpy" ∧ retOf s.data = Host.addrOf (k + 27)))
-    (toRun (walk_thenAcc (env := envG X.m0 X.m0 ret) (st := ⟨X.m0, Kraken.label! runLayersLabel⟩) hk hw C.wfG
+    (toRunW (walk_thenAcc (env := envG X.m0 X.m0 ret) (st := ⟨X.m0, Kraken.label! runLayersLabel⟩) hk hw C.wfG
       ⟨trivial, trivial, rfl, trivial⟩ (fun r x n hb i hi => ?_)
       (fun r x n hb hro i hi => ?_) hpc hm0 (allOf_done ⟨fun s hs => .inl ?_, fun s hs => ?_, fun s hs => .inr ?_,
         trivial⟩))) fun s1 h => ?_
@@ -576,10 +577,11 @@ theorem enter (C : X.Ok N) (hk : NativeRustcX64.Placed code k) :
   have hsrc : Mapped s1.data.dmem p (8 * X.a.buf.length) := fun i hi => by
     obtain ⟨xs', hxs, hl, -, -, hk', -, -⟩ := C.srcOk (o := X.src) (.inr rfl) hx
     exact I.kept _ (ks_mapped hk' i (by rw [hl]; exact hi))
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data X.rt.budget ∧ s1.data.df = false ∧
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data X.rt.budget ∧ CallRule s1.data ∧
       (∀ q, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data X.rt.budget q → X.Rd q) ∧
-      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data X.rt.budget q → X.Wr q := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono A.stack (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, A.stack, I.df,
+      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data X.rt.budget q → X.Wr q := by
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono A.stack (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, A.stack,
+      .of_sub C.pre.align (hsp.trans (BitVec.add_zero _)) (by decide) I.df,
       fun q hq => ?_, fun q hq => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [r1, r3']
@@ -612,8 +614,8 @@ theorem enter (C : X.Ok N) (hk : NativeRustcX64.Placed code k) :
         exact hq
       · exact C.rd q (.inr (.inr (.inr (.inr (.inl (BarFix.toRet (callee_ret hr hS hsp hq)))))))
     · rw [r1, r3'] at hq
-      exact C.wr q (hq.imp_right fun hq => callee_ret hr hS hsp (BarFix.toRet hq))
-  have hcall := ProverAsm.Runtime.X64.memcpyR_claim (rt := X.rt) (Rd := X.Rd) (Wr := X.Wr) (Nat.le_refl _) s1.data hpre
+      exact C.wr q (hq.imp_right fun hq => callee_ret hr hS hsp hq)
+  have hcall := memcpy_runW (rt := X.rt) (Rd := X.Rd) (Wr := X.Wr) s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memcpy"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
     rw [hpc1]
@@ -1023,7 +1025,7 @@ theorem run_layers_wide [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code 
   let X : WCx := ⟨rt.budget + N0, D, ev, tb, a, m, rt, Rd, Wr⟩
   have C : X.Ok N0 := ⟨.of_wide hP, hR, fun s hs => absurd (hP.live ▸ hs) (Option.not_mem_none s), hW, Nat.le_refl _,
     by omega⟩
-  exact Eventually.monoR (WCx.call_run C hk (WCx.sweep_all C hP.live hk (WCx.calls_of h3 h2 h1 hN C))) fun _ h =>
+  exact Eventually.monoR (runW_in (WCx.call_run C hk (WCx.sweep_all C hP.live hk (WCx.calls_of h3 h2 h1 hN C)))) fun _ h =>
     ⟨h.1, h.2.1, h.2.2.wide hP.live⟩
 
 #guard_axioms run_layers_wide

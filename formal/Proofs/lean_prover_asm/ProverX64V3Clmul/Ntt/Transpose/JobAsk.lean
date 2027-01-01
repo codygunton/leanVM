@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.JobGrow
 public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -323,7 +324,8 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
       rw [ProverAsm.Runtime.add_ofNat_add (gb m0) 24 i]
       exact k1 _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posixIn trivial hA0 hn (Nat.le_refl _) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
+  refine hc.posixIn trivial hA0 hn (Nat.le_refl _)
+    (.of_sub a.still.pre.2.2.2.2.1 hr (by decide) hM.mid.df) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
     (fun q hq => ?_) (fun σ' q s' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' s' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
