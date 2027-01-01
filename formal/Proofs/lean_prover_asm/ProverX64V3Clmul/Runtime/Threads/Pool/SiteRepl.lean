@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Threads.Pool.Position
+import ProverX64V3Clmul.Runtime.Threads.Pool.Dispatch
 import ProverX64V3Clmul.Runtime.Threads.Site.Replicate
 
 /-!
@@ -16,6 +16,11 @@ site's wait ends, and what is left of the rely is the site's guarantee for threa
 (`hsite`, `hoth`, `hkeepC`) and `hnr`: they are about the other threads' `drain`s on the same job, whose steps keep
 everything but the job's bytes, their own stacks and the counter (`site_drain_keep`); their discharge is an induction
 over time over all the dispatch's threads at once, as `PoolAt`'s.
+
+`repl_worker_drain_disp`: that induction, `site_dispatch` at this site (`repl_shape`, `repl_run` for each thread's
+`WORKER_ID` cell): `WorkerHyp.drain`'s clause for a worker of a dispatch window, by `drain_of_window`, the
+others' relies discharged. `repl_room`: the layout premise `tasks + 4096 (T + 2) ≤ 2^64` holds at this site, the
+tasks (`chunks · replicas`) at most the window's words, below `2^61`, for `T ≤ 2^48` threads.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -84,6 +89,70 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
     (fun _ hq ↦ words_not_frame g (by rw [hrdi]; exact hq)) (fun _ hq ↦ words_not_ctr g (by rw [hrdi]; exact hq))
     hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     (worker_keepOn hi hTi hpool hlw hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
+
+omit [Host] in
+/-- **The counter's room at `replicate`'s site**: its tasks, `chunks · replicas`, are at most the window's words
+(`chunks ≤ msg_len`), and the window does not wrap, so they are below `2^61`; with at most `2^48` threads the
+counter has room for `T + 2` batches past them. -/
+theorem repl_room [Kraken.Labels] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^ 48) :
+    (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64 := by
+  have hch : c.chunks ≤ c.msgLen := by
+    have h := Nat.div_mul_le_self (c.msgLen + 16384 - 1) 16384
+    change c.chunks * 16384 ≤ _ at h
+    omega
+  have hnt : ntask c ≤ c.replicas * c.msgLen := by
+    show c.chunks * c.replicas ≤ _
+    rw [Nat.mul_comm]
+    exact Nat.mul_le_mul_left _ hch
+  have hwb : c.winBytes = 8 * (c.replicas * c.msgLen) := rfl
+  unfold NoWrap at hw
+  show ntask c + 4096 * (T + 2) ≤ 2 ^ 64
+  omega
+
+/-- **A worker's `drain` at `replicate`'s site, from its dispatch window**: `WorkerHyp.drain`'s clause for worker `i`
+entering `drain` at `n i` with `Xs i`, a thread of the dispatch `D` (`site_dispatch`, whose premises are the
+window's, with `repl_shape` and `repl_run` for each thread), `drain` ending before the window's end (`hend`). -/
+theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
+    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64)
+    (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    {r : Run (arch lib Call Spawn)} {Xs : Nat → MachineData} {cells : Nat → BitVec 64} {wks : Nat → Nat}
+    {ctr : BitVec 64}
+    (hl : DispLay Xs (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cells
+      (replStack Smc) ctr)
+    {a b : Nat} (hc0 : wordOf (r.s a).mem ctr 8 ≤ (replJob env c).tasks) (hm0 : Mapped (r.s a).mem ctr 8)
+    (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env c) m)
+    {D : Nat → Prop} {n : Nat → Nat} {F Bf : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    (hDT : ∀ j, D j → j < T)
+    (E : ∀ j, D j → SiteEntry r j (n j) (Xs j) (replJob env c) (ReplInv env c B) (replJ env c) (replR env c)
+      (cells j) (replStack Smc) (wks j) T (F j))
+    (hlo : ∀ k q, DispB D Xs (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cells
+      (replStack Smc) ctr q → ¬ Call.own (r.s k).lib q)
+    (hbuf : ∀ j, D j → BufIn r j (n j) (Bf j)) (ha : ∀ j, D j → a ≤ n j)
+    (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
+    (hC : ∀ j m, ¬ InD r D n Xs b j m → FootAt r j m (Wo j m) (Ro j m))
+    (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
+      ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
+        (replStack Smc) (wks i) m q → ¬ Wo j m q)
+    (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
+      ∀ q, SW r i (n i) (Xs i) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks i) m q → ¬ Ro j m q)
+    (hB0 : ∀ i j m, KpD D n b i m → InD r D n Xs b j m → j ≠ i →
+      ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
+        (replStack Smc) (wks i) m q → ¬ Bf j q)
+    (hBc : ∀ j q, Bf j q → ¬ InRange ctr 8 q)
+    (hCc : ∀ j m, ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
+    (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i)
+    (hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n') :
+    ∀ M, n i ≤ M → (∀ n', n i ≤ n' → n' < M → ¬ Ended r i (Xs i) n') →
+      ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M :=
+  have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
+    (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
+    (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hlo hbuf ha hrunK hC hCo hCr
+    hB0 hBc hCc h0
+  fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩
 
 end
 
