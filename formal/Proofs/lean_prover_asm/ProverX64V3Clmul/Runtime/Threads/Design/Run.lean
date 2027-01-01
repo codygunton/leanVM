@@ -197,22 +197,38 @@ structure Run.Fair {A : Arch L M B G} (r : Run A) : Prop where
   threads : ∀ i n, ∃ k, n ≤ k ∧ ((r.who k = i ∧ Step A i (r.s k) (r.s (k + 1))) ∨ ¬ Enabled A i (r.s k))
   drains : ∀ i n, (r.s n).buf i ≠ [] → ∃ k, n ≤ k ∧ (r.s k).buf i ≠ [] ∧ r.s (k + 1) = (r.s k).pop A i
 
-/-- **What a theorem about the pool proves**, from the state `S0` (thread 0 is the dispatcher):
+/-- **No thread of `S` stands at a stop entry** (a place of `Stp`). -/
+def NoStop (Stp : L → Prop) (S : Sys L M B G) : Prop := ∀ i t, S.thr i = some t → ¬ Stp t.st
 
-- safety: in each reachable state each running thread whose buffer is empty can step, or has ended the process:
-  thread 0 at `Stop0` (where its run fails), any thread at `Stop` (what ends the process; a caught panic is no such
-  end). A thread with entries left is not asked to step: its buffer drains first;
+/-- **`S'` is reachable from `S` before the first stop entry**: by steps and flushes of any threads from states in
+which no thread stands at a place of `Stp`. `S'` itself may be the first state in which one does. -/
+inductive ReachPre (A : Arch L M B G) (Stp : L → Prop) : Sys L M B G → Sys L M B G → Prop
+  | refl (S : Sys L M B G) : ReachPre A Stp S S
+  | tail {S S' S'' : Sys L M B G} (i : Nat) : ReachPre A Stp S S' → NoStop Stp S' → Step A i S' S'' →
+      ReachPre A Stp S S''
+  | flush {S S' S'' : Sys L M B G} (i : Nat) : ReachPre A Stp S S' → NoStop Stp S' → Flush A i S' S'' →
+      ReachPre A Stp S S''
+
+/-- **What a theorem about the pool proves**, from the state `S0` (thread 0 is the dispatcher), with the stop
+entries in two named sets, `Abort` (those that end the process) and `Panic` (the others):
+
+- safety: in each state reachable before the first stop entry of any thread (`ReachPre`), each running thread whose
+  buffer is empty can step, or stands at a stop entry. A thread with entries left is not asked to step: its buffer
+  drains first. After a thread stands at a stop entry nothing is said of any thread: for an abort the process ends
+  there, for a panic it does not (the pool catches a claim's panic and the other threads run on), and that no claim
+  panics is each job's own obligation;
 - the end: in each fair run thread 0 reaches `Out` for the FIRST time at some `n`, and `Q` holds there, or a thread
-  ends the process at `n`; up to `n` thread 0 is never at a place of `Avoid` (P.08's cuts of the prover's own code);
+  ends the process at `n` (at a place of `Abort`; a panic is no such end); up to `n` thread 0 is never at a place of
+  `Avoid` (P.08's cuts of the prover's own code);
 - after the end: `Keep` holds in EVERY state from `n` on, up to the first one in `Open` (the next opening). -/
-def Ends (A : Arch L M B G) (Stop0 Stop : L → Prop) (S0 : Sys L M B G) (Out : L → Prop) (Q Keep Open : Sys L M B G → Prop)
-    (Avoid : L → Prop) : Prop :=
-  (∀ S, Reach A S0 S → ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
-    (∃ S', Step A i S S') ∨ (i = 0 ∧ Stop0 t.st) ∨ Stop t.st) ∧
+def Ends (A : Arch L M B G) (Abort Panic : L → Prop) (S0 : Sys L M B G) (Out : L → Prop)
+    (Q Keep Open : Sys L M B G → Prop) (Avoid : L → Prop) : Prop :=
+  (∀ S, ReachPre A (fun l ↦ Abort l ∨ Panic l) S0 S → ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
+    (∃ S', Step A i S S') ∨ Abort t.st ∨ Panic t.st) ∧
   ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n,
     (∀ k < n, ∀ t, (r.s k).thr 0 = some t → ¬ Out t.st) ∧ (∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st) ∧
     (((∃ t, (r.s n).thr 0 = some t ∧ Out t.st) ∧ Q (r.s n) ∧
         ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep (r.s k)) ∨
-      ∃ i t, (r.s n).thr i = some t ∧ ((i = 0 ∧ Stop0 t.st) ∨ Stop t.st))
+      ∃ i t, (r.s n).thr i = some t ∧ Abort t.st)
 
 end ProverAsm.Threads
