@@ -80,6 +80,7 @@ structure PoolSetUp (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (tb p 
   live : PoolLive σ' p wp T m'.dmem
   workers : WorkersFresh S σ σ' p wp T σ'.tls off m m'
   threads : ∀ i, 0 < i → i < T → σ'.tls i ≠ 0
+  ids : WorkerIdsSet T wp σ'.tls m'.dmem
 
 /-- **The scratches after the setup**: worker `0`'s holds `line` as before, each other worker's is empty. -/
 def setUpScratches (σ' : RtState) (off : Nat) (line : BitVec 64 × Nat) : Scratches where
@@ -230,7 +231,7 @@ theorem poolReady_of_init (hc : ColdPool S σ T tb cell off line m)
   refine ⟨⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree hc.topology fun i hi => hkeep _ (.inl (inRange_add hi)),
     fun _ => main.symm ▸ h.pre hc, hc.worker.of_agree fun i hi => hkeep _ (.inr (inRange_add hi)), h.scratches hc,
     main.symm ▸ hc.cellAt, hc.cellNoWrap, fun _ => h.live, fun i hi => ?_, hpl.2.2.2.2.2.2.2.2.2.2.2.2⟩, ?_,
-    h.lateOff hc, fun _ => ⟨?_, h.threads, fun q hq => ?_⟩⟩
+    h.lateOff hc, fun _ => ⟨?_, h.threads, fun q hq => ?_⟩, h.ids⟩
   · by_cases h8 : i < 8
     · exact hpl.1.1 i h8
     · have := hpl.2.1.1 (i - 8) (by unfold poolStaticBytes at hi; omega)

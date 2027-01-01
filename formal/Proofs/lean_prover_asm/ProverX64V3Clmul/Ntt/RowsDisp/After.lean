@@ -107,7 +107,7 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
     A.quiet A.stops fun stk mem P => ⟨A.slots stk mem, ?_⟩).mono fun s hs => hs.imp_right ?_
   · rw [← hwp]
     exact LocalJob.dispatch (A.entry stk mem) P (hJ o m E _ hslot stk mem _ rfl (A.entry stk mem) (A.pool stk mem) P)
-  rintro ⟨hpc', hi, ⟨j, -, hw⟩, γ, ⟨cs, gs, ls', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, hwk⟩
+  rintro ⟨hpc', hi, ⟨j, -, hw⟩, γ, ⟨cs, gs, ls', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, hwk, hids⟩
   obtain ⟨a1, a2, a3, a4⟩ := hX.at_out hk hi hpc'
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
@@ -132,13 +132,19 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
     hO.pool q hx hq
   have hOS : ∀ q, scratchRet c.m0 c.S q → ¬ O q := fun q hq hx => hO.stack q hx hq
   -- the record at `drain`'s entry, with the dispatch lock taken, and at the end of the wait
-  have Cm : c.Core O σ ls m.dmem := L.toCore.write E.mem.kept E.mem.same fun q hq => by
+  have Cm : c.Core O σ ls m.dmem := L.toCore.write E.mem.kept E.mem.same (fun q hq => by
     rcases hq with hq | hq
     · have hq := hp.fr_stk (hX.inWr hq)
       exact ⟨hp.stk_gone hq, (h.stack_off hp hq).2.2.1, fun hx => hp.entry.scr q hx hq,
         fun hT hx => (hp.pool_off (.inl (.inl ⟨hT, .inr (.inl hx)⟩))).1 hq, .inr (.inr (.inl hq))⟩
     · obtain ⟨p1, p2, p3, p4⟩ := hp.pool_quiet h.two hq
-      exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩
+      exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩)
+    -- nor a worker's `WORKER_ID`
+    fun q hq ⟨i, h0, hi, hx⟩ => by
+      have hP : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q := .inr (.inl ⟨i, hi, .inr hx⟩)
+      rcases hq with hq | hq
+      · exact (hp.pool_off hP).1 (hp.fr_stk (hX.inWr hq))
+      · exact (hp.entry.ready.2.2.1 h.two q (.inr ⟨i, h0, hi, hx⟩)).1 hq
   have Cs : c.Core O γ.rt ls' s.data.dmem := Cm.step (m := m) (m' := { m with dmem := s.data.dmem }) hp h3 h4 h5 h6
     (fun q hq => h7 q fun hx => hq (by
       rcases hx with (hx | hx | hx | hx) | hx | ⟨i, hi, hx⟩ | ⟨c', hc, hx⟩
@@ -152,9 +158,9 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
       · exact .inr (.inr (.inr (.inr (.inr ⟨h.two, .inr (Cm.lateFree (by rw [← hwp]; exact hx))⟩))))
       · exact .inr (.inr (.inr (.inl (Cm.gone hx))))
       · exact .inr (.inr (.inr (.inr (.inl (cell_region hi hx)))))
-      · exact .inr (.inl (hW c' q (h1.claimOf c' hc) hx)))) fun _ => by
+      · exact .inr (.inl (hW c' q (h1.claimOf c' hc) hx)))) (fun _ => by
       rw [← hwp]
-      exact hwk
+      exact hwk) (by rw [← hwp]; exact hids)
   have frame : ∀ i, 8 ≤ i → i < 616 → s.data.dmem.get? (c.fr i) = m.dmem.get? (c.fr i) := fun i h8 hlt =>
     hWS.frame E h hX hp hS hOS h8 hlt
   -- the frame's words that the site does not write
@@ -212,9 +218,11 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
       · exact hx.elim (fun hx => hi.stack (hp.fr_stk (hX.inWr hx))) fun hx =>
           hi.pool (.inl (.inl ⟨h.two, .inl hx⟩))
     record := fun d hrel => ⟨_, _, {
-      toCore := Cs.write hrel.kept (W := InRange c.pool poolBytes) hrel.far fun q hq => by
+      toCore := Cs.write hrel.kept (W := InRange c.pool poolBytes) hrel.far (fun q hq => by
         obtain ⟨p1, p2, p3, p4⟩ := hp.pool_quiet h.two hq
-        exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩
+        exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩)
+        -- a worker's `WORKER_ID` is late memory, off the pool
+        fun q hq ⟨i, h0, hi, hx⟩ => (hp.entry.ready.2.2.1 h.two q (Or.inr ⟨i, h0, hi, hx⟩)).1 hq
       words := fun _ => hWS.words E h hX hp hS hOP ⟨j, hw⟩ hrel }⟩ }
 
 end

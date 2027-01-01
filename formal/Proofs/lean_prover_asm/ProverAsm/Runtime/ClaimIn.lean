@@ -72,6 +72,9 @@ structure DrainEnd [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Clai
   hole : HoleKept m m'
   saved : SavedOff (RtMem σ T lines m.dmem) m m'
   df : m'.df = false
+  /-- The workers' numbers are kept, in the array that the `Pool` names at the entry. -/
+  ids : ∀ wp : BitVec 64, WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8 wp.toNat →
+    WorkerIdsSet T wp tbs m.dmem → WorkerIdsSet T wp tbs m'.dmem
 
 /-- **A dispatch**: what the pool's one contract asks of the site and of the pool besides the claims' code (`DrainSpecMachine`), with the machine at `o`,
 which opens the dispatch, `m` the sequential view of the call of `drain`, `J` the site's states before the call (`QuietOpen`), and `I` those after it
@@ -120,6 +123,16 @@ theorem CallGot.free [Kraken.Labels] {D : Disp} (hB : BarFix D) {q : BitVec 64} 
   obtain ⟨l, hl, h⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl <;> exact hB.got _ (by simp [runtimeSyms]) (by decide) q h
+
+/-- **The workers' numbers at a dispatch's end**, where they are kept in the array that the dispatch's `Disp` names (`hid`), and the `Pool` names
+that array. -/
+theorem DrainEnd.ids_of [Kraken.Labels] {D : Disp} {d : DataMem}
+    (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat)
+    (hid : WorkerIdsSet D.T D.wp D.tbs D.m.dmem → WorkerIdsSet D.T D.wp D.tbs d) (wp : BitVec 64)
+    (hw : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 wp.toNat) :
+    WorkerIdsSet D.T wp D.tbs D.m.dmem → WorkerIdsSet D.T wp D.tbs d := by
+  obtain rfl : wp = D.wp := BitVec.eq_of_toNat_eq (hw.2.symm.trans hwp.2)
+  exact hid
 
 theorem DrainEnd.post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop} {rt : Runtime}
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {off : Nat} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Keep : Prop}
@@ -281,15 +294,16 @@ theorem drainEnd_late [Kraken.Labels] {γ : Ghost} {m' : MachineData} (hc : Conf
     (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
       ¬ W c' q ∧ ¬ R c' q)
     (h : LocalReal D False W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) γ m'.dmem)
-    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false) :
+    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false)
+    (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat) :
     ∃ lines', DrainEnd D.S D.T D.job D.first eff (LateFree D.σ D.wp D.T D.tbs) D.rt D.σ D.tbs D.off D.lines D.m m' γ.rt lines' := by
-  obtain ⟨⟨cs, gs, lines', h1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -⟩ := h
+  obtain ⟨⟨cs, gs, lines', h1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -, hid⟩ := h
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc ↦ (h2 c hc).1.1
   rw [hgs] at h4
   obtain ⟨r1, r2⟩ := runClaims_local hc hap D.m.dmem cs h1.claimOf h1.pairwise D.m.dmem fun _ _ _ _ ↦ rfl
-  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨hregs, h6⟩, hdf⟩
+  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨hregs, h6⟩, hdf, DrainEnd.ids_of hwp hid⟩
   simp only [not_or, not_and, Classical.not_not] at hq
   obtain ⟨n1, ⟨n2, n3⟩, nl, n4⟩ := hq
   have hrt : ¬ RtMem D.σ D.T D.lines D.m.dmem q := by
@@ -375,7 +389,7 @@ theorem ClaimRunIn.dispatch (hd : DrainSpecMachine rt S cell off)
       (hA.pool stk mem) P hrun hc hap (hJ stk mem) hInv)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem }) (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2⟩, hγ.2⟩
+      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
 
 #guard_axioms ClaimRunIn.localJob
 #guard_axioms ClaimRunIn.dispatch

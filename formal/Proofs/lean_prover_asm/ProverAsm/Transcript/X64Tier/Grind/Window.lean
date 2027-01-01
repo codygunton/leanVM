@@ -117,7 +117,7 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
   · rw [hg 34 (by decide)]; exact h34
   · rw [hg 32 (by decide)]; exact h32
   · rw [hg 33 (by decide)]; exact h33
-  · refine hrt.keep hk hs (fun q h => ?_) fun l hl i hi h => ?_
+  · refine hrt.keep hk hs (fun q h => ?_) (fun l hl i hi h => ?_) fun q hq h => ?_
     · rcases hW q h with ⟨hst, -⟩ | rfl
       · obtain ⟨j, hj, rfl⟩ := InRange.exists hst
         exact stk_rt he hst hrt (he.stack.2.2 j hj)
@@ -128,6 +128,11 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
         rw [← e]
         show (_ - _ : BitVec 64).toNat < 1
         rw [BitVec.sub_self]; decide
+    · -- a worker's `WORKER_ID` is neither the stack nor `IN_TASK`
+      rcases hW q h with ⟨hst, -⟩ | rfl
+      · exact (id_off he hq).1 hst
+      · obtain ⟨i, h0, hi, hin⟩ := hq
+        exact he.pool_it (.inr ⟨by omega, .inr ⟨i, h0, hi, hin⟩⟩)
 
 /-- **A window cut's dirty bytes**: the frame and `IN_TASK`. -/
 theorem dirtyW {A : Cut2} (hrs : A.rs = rsW) (hd : A.dirty = [(0, 0, 672), (3, 0, 1)])

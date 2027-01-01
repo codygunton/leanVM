@@ -157,7 +157,6 @@ theorem Prov.loose {p : BitVec 64} (hp : Prov c p) :
   · exact .inl (.inr (.inr hp))
   · exact .inr hp
 
-omit [Kraken.Labels] in
 /-- `CallSince` across a stretch that may give back other blocks `rs'`, each of their bytes loose at the first memory. -/
 theorem since_trans_give {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
     {l l1 l2 : Nat → BitVec 64 × Nat} {d d1 d2 : DataMem} (h : CallSince T pool wp rs σ l d σ1 l1 d1)
@@ -166,7 +165,7 @@ theorem since_trans_give {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 
   have back : ∀ q, Loose σ1 T l1 rs' d1 q → Loose σ T l rs d q := fun q hq ↦ hq.elim (fun hq ↦ h.loose (.inl hq)) (hrs q)
   refine ⟨fun q hn hm ↦ h'.kept q (fun hq ↦ hn (back q hq)) (h.kept q hn hm), fun q hq ↦ back q (h'.own q hq),
     fun w hw q hq ↦ back q (h'.lines w hw q hq), ⟨h'.threads.1.trans h.threads.1, h'.threads.2.trans h.threads.2⟩,
-    h'.workers.trans h.workers, fun i hi hs ↦ ?_⟩
+    h'.workers.trans h.workers, fun i hi hs ↦ ?_, fun hi ↦ h.threads.1 ▸ h'.ids (h.threads.1 ▸ h.ids hi)⟩
   rcases h'.started i hi hs with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · rcases h.started i hi h1 with ⟨h3, h4⟩ | ⟨h3, h4⟩
     · exact .inl ⟨h3, h2.trans h4⟩
@@ -312,7 +311,8 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hsame (fun p hp ↦ hpsW p hp) fun q hq ↦ ?_, h.pvFrom,
     fun hT ↦ since_give (h.since hT) hf (fun q hq ↦ (hb.2 q hq).loose) (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
-      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq)⟩
+      (fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq))
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (h.disp.shared_of_id hq)⟩
   · -- `b`'s bytes, given back, were the runtime's, unmapped or given at the entry.
     rcases hb.2 p hp with h' | h' | h' | h'
     · exact .inl h'

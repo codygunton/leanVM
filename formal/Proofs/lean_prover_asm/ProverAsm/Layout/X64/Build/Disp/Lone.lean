@@ -246,9 +246,10 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.lone (h : BuildPreAt cold rt�
     · exact rl (g6 b hb hb1 q hq)
   · exact .of_agree (fun q hn hm ↦ hkept q (fun hx ↦ hn (.inl hx)) hm) (fun q hq ↦ .inl (g5 q hq)) (fun i hi q hq ↦
       .inl (g3 i hi q hq)) g7
-      (h.2.2.2.2.1.pre hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
+      (h.2.2.2.2.1.pre hT).pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
         (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦
-            .inr (.inl hq)⟩))
+            .inr (.inl hq)⟩))) fun q ⟨i, _, hi, hx⟩ ↦ pm hT (.inr (.inl ⟨i, hi, .inr (by
+              rw [← (h.2.2.2.2.1.tls i hi).2.2.2.2.1, ← P.threads.1]; exact hx)⟩))
   · have hb : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := .inl (.inr hq)
     have hx := pool_byte h hb
     have hf := pool_firm h hb hm

@@ -327,6 +327,7 @@ theorem pool_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Re
       (fun hl ↦ hq (.inr (.inr ⟨hT, hl⟩))) (fun hr ↦ hq (.inr (.inl hr))) fun hw' ↦ hq (.inl (.inr (.inr (.inl hw'))))
   have inv2 : RInv rt X σ' lines' M2 :=
     hP1.inv.drain (m := m) (m' := { m with dmem := M2 }) hend.step hend.new hend.saved.2 hend.hole hwoken hsame2
+      (hend.ids X.wp hthere.array.1)
   -- A byte of the frame above `fb + 8`.
   have hlt : ∀ q, scratch m (Sd + drainFrame) q → q.toNat < X.fb.toNat + 8 := fun q hs ↦ by
     have hs' := Trace.scratchRet_of_scratch hs
