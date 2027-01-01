@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 - Which request failed, where the end is inside a dispatch of `execute_with` (`FrontEnd.task`): it can be another thread's, and `r` is the states of one thread. The open piece is `CauseOfExecute`.
 - That the failed call of a stage is a call of `r`: it is one of a possible run to the very state of `r`.
 
-`waits_refused`, `wrong_packet_refused`: what the two texts refuse. `ProverEnd.packetCall_legal` has a legal call; an execution with the premises of `ProveRun` from it is not shown.
+`waits_refused`, `wrong_packet_refused`: what the two texts refuse. `ProverEnd.packetCall_legal` has a legal call; an execution with the premises of `RunToExit` from it is not shown.
 -/
 
 namespace Deployment.C5.Target
@@ -97,7 +97,7 @@ structure EvalPlaces (km ke kp kf : Nat) : Prop where
   fill : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf
 
 /-- `r` is an execution of the call `c`. -/
-abbrev PacketCall.Runs (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop := ProveRun c.b c.Sw c.S c.tb c.off e r
+abbrev PacketCall.Runs (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop := RunToExit c.b c.Sw c.S c.tb c.off e r
 
 /-- **C5.08, which has no proof yet**: each execution of each legal call comes to the packet, or to an end with a name. That a run can succeed is `PacketRoutes`. -/
 def PacketReturn : Prop := ∀ c : PacketCall, c.Legal → ∀ km ke kp kf, EvalPlaces km ke kp kf → ∀ e r, c.Runs e r → ToPacket c (failStage (evalParCalls km ke kp kf)) e r True fun _ ↦ True

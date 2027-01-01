@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ExecuteJoin.ClosedText
 import ProverX64V3Clmul.Shim.P08.ExitHost
 import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
+import ProverX64V3Clmul.Execute.ExecOnce.FaultNoBuild
 import ProverAsm.Runtime.X64.BuildStage
 import ProverAsm.Witness.X64.Tramp.Run.Stops
 import ProverAsm.Heavy
@@ -10,8 +11,8 @@ import ProverAsm.Heavy
 
 A text on each execution of Prove speaks of one execution `r` and of its places, as `start` can ask the system for random bytes for ever, which is no state of the machine.
 
-- `ProveRun`: `r` is an execution of the call from its entry, on a library that does not come to the call's return address before it returns;
-- `Next`: from a place of `r` the next cut, or an end, inside the call;
+- `RunToExit`: `r` is an execution of the call from its entry, on a library that does not come to the call's return address before it returns;
+- `Next`: from a place of `r` the next cut, or an end, inside the call. `Next.trans` joins two of them; `next_of_eventually` gives one from a run at the host with data at the return address;
 - `FrontEnd`: the named ends up to the end of the build (2656).
 
 `front_refused`: an execution that asks for no memory in vain, does not start the build and enters none of four functions has no such end. So a text with these ends says something of it.
@@ -39,7 +40,7 @@ place of `SCRATCH` in it; `e`: the address of `errno`.
 - `outside`: the return address is not in the prover's own code;
 - `library`, `profile`, `random`: no function of the C library, and no dispatch, comes to the return address of the call before it returns: their contracts hold at the host with data there. `random`: what the five functions for random
   bytes do if they return; not that they return, nor that they succeed. -/
-structure ProveRun (b : ProverX64V3Clmul.Shim.Ctx) (Sw S : Nat) (tb : BitVec 64) (off : Nat) (e : BitVec 64) (r : Nat → MachineState) : Prop where
+structure RunToExit (b : ProverX64V3Clmul.Shim.Ctx) (Sw S : Nat) (tb : BitVec 64) (off : Nat) (e : BitVec 64) (r : Nat → MachineState) : Prop where
   trace : Trace r
   start : r 0 = ⟨b.m0, Host.addrOf b.k⟩
   outside : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf b.m0 ≠ Host.addrOf (k + i)
@@ -72,10 +73,29 @@ inductive FrontEnd (b : ProverX64V3Clmul.Shim.Ctx) (cd ka kR : Nat) (e : BitVec 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {cd ka kR : Nat} {e : BitVec 64} {r : Nat → MachineState} {E E' C C' : Nat → Prop} {i j : Nat}
 
 omit [Host] in
+/-- **From a cut on**: the next cut from each place of the first one. -/
+theorem Next.trans (h : Next r E i C) (hC : ∀ j, i ≤ j → NotLeft r j → C j → Next r E j C') : Next r E i C' := by
+  obtain ⟨j, h1, h2, h3 | h3⟩ := h
+  · exact ⟨j, h1, h2, .inl h3⟩
+  · obtain ⟨k, h4, h5⟩ := hC j h1 h2 h3
+    exact ⟨k, Nat.le_trans h1 h4, h5⟩
+
+omit [Host] in
 /-- Weaker ends and a weaker cut, which may use that the execution has not left the call. -/
 theorem Next.imp (h : Next r E i C) (hE : ∀ j, i ≤ j → NotLeft r j → E j → E' j) (hC : ∀ j, i ≤ j → NotLeft r j → C j → C' j) : Next r E' i C' :=
   let ⟨j, h1, h2, h3⟩ := h
   ⟨j, h1, h2, h3.imp (hE j h1 h2) (hC j h1 h2)⟩
+
+/-- **A run at the host with data at the call's return address is one inside the call**: from a place `i` of `r` inside the call, `r` comes to what each such run comes to, and has not left the call before. -/
+theorem next_of_eventually {P : MachineState → Prop} (ht : Trace r) (hi : NotLeft r i) (h : Eventually (step1 (@Host.exe (exitHost [retOf (r 0).data]))) P (r i)) : Next r E i fun j ↦ P (r j) := by
+  obtain ⟨j, h1, h2, h3⟩ := ProverX64V3Clmul.Execute.ExecOnce.off_along_trace ht (eventually_unmask h) rfl
+  refine ⟨j, h1, fun l hl hb ↦ ?_, .inr h2⟩
+  rcases Nat.lt_or_ge l i with h4 | h4
+  · exact hi l h4 hb
+  · refine h3 l h4 hl fun k _ e _ ↦ ?_
+    show Host.addrOf k ∈ [retOf (r 0).data]
+    rw [e, hb]
+    exact List.mem_singleton_self _
 
 theorem noMemory_from {i j : Nat} (h : NoMemory r i j) : NoMemory r 0 j := let ⟨a, b, _, h⟩ := h; ⟨a, b, Nat.zero_le a, h⟩
 
@@ -96,6 +116,7 @@ theorem front_refused (start : ∀ i, (r i).pc ≠ Host.addrOf (cd + 118)) (mem 
 
 end
 
+#guard_axioms next_of_eventually
 #guard_axioms front_refused
 
 end ProverAsm.Statement.EachRun
