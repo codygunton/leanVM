@@ -55,7 +55,7 @@ theorem w_imageLink : ImageLink proveImageAll EntryProve.tbP := (EntryProve.cold
 theorem w_stacks : ColdLibsDf (pooled (ProverAsm.Runtime.LibcWitness.wrt 1088)) (1088 + 124488) 1088 (1088 + 51888) (max 1088 39656) 1088 (1088 + 8) EntryProve.tbP
     (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) :=
   have R := (CallPremises.code_side_at (B := 1088) le_rfl).runtime (1088 + 51888) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
-  ColdLibsDf.of_contracts R (.of_contracts CallPremises.host_side.df R) le_rfl le_rfl
+  ColdLibsDf.of_contracts R (.of_contracts Place.All.host_dfKept R) le_rfl le_rfl
 theorem w_powers : ProgramPowersAt ColdFill.σC (ColdFill.dC Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) := by
   obtain ⟨h1, h2, -⟩ := ColdFill.tables_at CallPremises.host_side.host
   refine ⟨h1, ?_⟩
