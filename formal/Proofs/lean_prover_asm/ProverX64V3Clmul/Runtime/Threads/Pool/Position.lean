@@ -451,8 +451,8 @@ frame words `cura` (at `sp + 16`) and `q56` (at `sp + 56`), `T` threads:
   the generation (offset 0) and
   at the parked flag (`576(%r14)`'s array), never the entry word (256) or `exited` (384); the functions it calls take
   no pointer to the pool. Each parking starts where PoolOff's `ParkAt` holds (`OffFrom`);
-- `drainW`: the steps of `drain`, from each entry as `drain`'s, until it has ended, keep the loop's two frame words
-  of `WRegs` on its view (`drain` writes below the loop's frame; the site's obligation);
+- `drainW`: the steps of `drain`, from each entry as `drain`'s, until it has ended and below `N`, keep the loop's two
+  frame words of `WRegs` on its view (`drain` writes below the loop's frame; the site's obligation);
 - the words (`XAt`, `CURRENT` holding `cv`): their bytes apart from the loop frame and the pool's two words (`xF`),
   no library state's (`xown`), kept by the others' moves before the first stop and below `N` (`kx`), and by
   `drain`'s steps (`drainX`, the site's obligation, named: `drain` keeps `CURRENT` and the count); `off` gives them
@@ -480,7 +480,7 @@ structure WorkerHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv 
       XAt r i cura cv (m + 1))
   drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
     AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
+    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m → m < N →
     (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
     ∀ q, FWordByte sp q →
       ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q
@@ -492,7 +492,7 @@ structure WorkerHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv 
     Lift.Keeps (XB cura cv) ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)
   drainX : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
     AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
-    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m →
+    BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m → m < N →
     (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
     Lift.Keeps (XB cura cv) ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)
 
@@ -869,11 +869,11 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
         · exact absurd (ended_of ht' hr' hend) (hne n' h1 h)
     have hW' : FWords sp cura q56 ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
       by_cases hIS : IS r i m
-      · exact fwords_move (W.drainW n t₀ ht₀ hr₀ hd hjn hbn m hnm hne hIS) hW
+      · exact fwords_move (W.drainW n t₀ ht₀ hr₀ hd hjn hbn m hnm (by omega) hne hIS) hW
       · exact fwords_move (fun q hq ↦ (W.frame m hN hmN hIS q (.inl (fw_in hq))).symm) hW
     have hx' : XAt r i cura cv (m + 1) := by
       by_cases hIS : IS r i m
-      · exact hx.keep (W.drainX n t₀ ht₀ hr₀ hd hjn hbn m hnm hne hIS)
+      · exact hx.keep (W.drainX n t₀ ht₀ hr₀ hd hjn hbn m hnm (by omega) hne hIS)
       · exact xo hx hIS
     exact ⟨fun hIS _ ↦ .inl (hq' m hnm (Nat.lt_succ_self m) hIS),
       ready_drain W.lw (by omega) ht₀ hr₀ hd hjn hbn hq' (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW' hx'⟩

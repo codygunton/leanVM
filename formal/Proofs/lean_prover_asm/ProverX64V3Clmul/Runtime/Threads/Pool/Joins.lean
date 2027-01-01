@@ -692,11 +692,11 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         · exact absurd (ended_of ht' hr' hend) (hne n' h1 h)
     have hW' : FWords sp cura q56 ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
       by_cases hIS : IS r i m
-      · exact fwords_move (W.drainW n t₀ ht₀ hr₀ hd hjn hbn m hnm hne hIS) hW
+      · exact fwords_move (W.drainW n t₀ ht₀ hr₀ hd hjn hbn m hnm (by omega) hne hIS) hW
       · exact fwords_move (fun q hq ↦ (W.frame m hN hmN hIS q (.inl (fw_in hq))).symm) hW
     have hx' : XAt r i cura cv (m + 1) := by
       by_cases hIS : IS r i m
-      · exact hx.keep (W.drainX n t₀ ht₀ hr₀ hd hjn hbn m hnm hne hIS)
+      · exact hx.keep (W.drainX n t₀ ht₀ hr₀ hd hjn hbn m hnm (by omega) hne hIS)
       · exact xo hx hIS
     obtain ⟨ph', hJ, hle⟩ := ready_drainJ W.lw (by omega) ht₀ hr₀ hd h12 hjn hbn hq'
       (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW' hx'
