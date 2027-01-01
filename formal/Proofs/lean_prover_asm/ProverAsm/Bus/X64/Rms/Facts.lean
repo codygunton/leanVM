@@ -84,6 +84,7 @@ structure Inp (S R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq
   sorted : Sorted identity
   bits : eq.loBits < 64
   pairs : 8 * fullPairs ≤ values.size
+  covers : EqCovers eq fullPairs
   envA : PtrAt m0.dmem (reg m0 .rsi) (aA m0)
   envB : PtrAt m0.dmem (off (reg m0 .rsi) 8) (bA m0)
   envC : PtrAt m0.dmem (off (reg m0 .rsi) 16) (cA m0)
@@ -116,7 +117,7 @@ theorem esAt_some {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) 
 
 theorem pre_inp (hpre : RmsPre S R fullPairs identity eq values index inputs m0) :
     Inp S R fullPairs identity eq values index m0 := by
-  obtain ⟨⟨hdf, hst, h16, hro, -, hR, hout, -, hin⟩, hix, hR0, hR10, hst0, hsz, hs, hbits, hpairs⟩ := hpre
+  obtain ⟨⟨hdf, hst, h16, hro, -, hR, hout, -, hin⟩, hix, hR0, hR10, hst0, hsz, hs, hbits, hpairs, hcov⟩ := hpre
   obtain ⟨hmap, hoff⟩ := hout _ (List.mem_singleton_self _)
   obtain ⟨a, b, c, e, w, v, e0, e8, e16, e24, e32, ha, hb, ⟨p, hcv, hcr, wc, wp⟩,
     ⟨⟨⟨lp0, hlo0⟩, ⟨hp0, hhi0⟩, hbits'⟩, we, lp, hp, hlo, hhi, wlo, whi⟩, ev, ⟨q, hv, wv, wq⟩,
@@ -139,7 +140,7 @@ theorem pre_inp (hpre : RmsPre S R fullPairs identity eq values index inputs m0)
   have hobj : ∀ a len, NoWrap a len → (∀ i < len, (m0.dmem.get? (off a i)).isSome) →
       Within inputs a len → Obj S m0 a len := fun a len hnw hm hi =>
     ⟨hnw, hm, fun i h => ⟨(hin _ (hi i h)).1, fun h' => (hin _ (hi i h)).2 ⟨_, List.mem_singleton_self _, h'⟩⟩⟩
-  refine ⟨hdf, hst, h16, hro, hmap, hoff, hix, hR0, hR10, hst0, hsz, hs, hbits, hpairs,
+  refine ⟨hdf, hst, h16, hro, hmap, hoff, hix, hR0, hR10, hst0, hsz, hs, hbits, hpairs, hcov,
     ea ▸ e0, eb ▸ e8, ec ▸ e16, ee ▸ e24, ew ▸ e32, ea ▸ ha, eb ▸ hb, ec ▸ ep ▸ hcv, ep ▸ hcr,
     ee ▸ elo ▸ hlo, ee ▸ ehi ▸ hhi, ee ▸ hbits', ew ▸ ev' ▸ ev, ev' ▸ eq' ▸ hv, ?_⟩
   simp only [objs, List.mem_cons, List.not_mem_nil, or_false]
