@@ -75,6 +75,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmWhirRingX64",
   "ProverAsmWhirPcsOpenX64",
+  "ProverAsmWhirOpen",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
@@ -853,6 +854,12 @@ globs = ["ProverAsm.Whir.X64.Ring.+"]
 name = "ProverAsmWhirPcsOpenX64"
 roots = []
 globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
+
+# `open_batch_mixed_whir_stacked` outside the ring switch: its stretches, cut to cut (`Contract/Whir/OpenCut.lean`).
+[[lean_lib]]
+name = "ProverAsmWhirOpen"
+roots = []
+globs = ["ProverAsm.Whir.Open.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractBus"
