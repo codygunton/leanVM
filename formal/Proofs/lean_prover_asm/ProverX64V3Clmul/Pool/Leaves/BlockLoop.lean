@@ -64,13 +64,13 @@ theorem stopless {B : Cut2} {PB : (Nat → BitVec 64) → MachineData → Prop} 
 
 /-- **A block's steps**: from its head, `fill`, the products, the paddings and the three copies,
 to `m6` with the block's chunk state, or a stop entry. -/
-theorem block_body (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+theorem block_body (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   refine stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK
-    (stepK (block_step hp hdk hx hfs hA)
+    (stepK (block_step hp hx hfs hA)
     fun _ _ h ↦ filled_step hp hx hps h)
     fun _ _ h ↦ prod1_step hp hx hps h)
     fun _ _ h ↦ stopless (prod2_step hp hx h))
@@ -235,7 +235,7 @@ theorem m6_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 
 /-- **A group's blocks**, from a block's head: the task's end, or the next chunk, the chunks left
 dropping, or a stop entry. -/
-theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+theorem blocks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, blocksLeft g < n →
       At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own) →
@@ -246,7 +246,7 @@ theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
         AtStop st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
-    refine (block_body hp hdk hx hfs hps hms hA).bind fun st1 h1 ↦ ?_
+    refine (block_body hp hx hfs hps hms hA).bind fun st1 h1 ↦ ?_
     rcases h1 with ⟨g1, hA1, hk1⟩ | hs
     · have k22 := hk1 22 (by decide)
       have k28 := hk1 28 (by decide)
@@ -256,7 +256,7 @@ theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
       rcases h2 with ⟨g2, hA2, e22⟩ | ⟨g2, hA2, e22, e28⟩ | ⟨g2, hA2, e22, e28, hlt⟩
       · exact .done _ (.inl ⟨g2, hA2, e22.trans k22⟩)
       · exact .done _ (.inr (.inl ⟨g2, hA2, e22.trans k22, by rw [← k28]; exact e28⟩))
-      · refine (blocks_run hp hdk hx hfs hps hms n (by omega) hA2).mono fun st3 h3 ↦ ?_
+      · refine (blocks_run hp hx hfs hps hms n (by omega) hA2).mono fun st3 h3 ↦ ?_
         rcases h3 with ⟨g3, hA3, e3⟩ | ⟨g3, hA3, e3, l3⟩ | hs
         · exact .inl ⟨g3, hA3, e3.trans (e22.trans k22)⟩
         · exact .inr (.inl ⟨g3, hA3, e3.trans (e22.trans k22), by rw [← k28, ← e28]; exact l3⟩)
@@ -264,7 +264,7 @@ theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
     · exact .done _ (.inr (.inr hs))
 
 /-- **A task's chunks**, from a chunk's head: the task's end, or a stop entry. -/
-theorem chunks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+theorem chunks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat < n →
       At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own) →
@@ -277,18 +277,18 @@ theorem chunks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
     · refine (grp_step hp hx hA1).bind fun st2 h2 ↦ ?_
       rcases h2 with ⟨g2, hA2, f22⟩ | ⟨g2, hA2, f22, f28⟩ | ⟨g2, hA2, f22, f28⟩
       · exact .done _ (.inl ⟨g2, hA2, f22.trans e22⟩)
-      · refine (chunks_run hp hdk hx hfs hps hms n (by rw [← e28] at hn; omega) hA2).mono fun _ h ↦ ?_
+      · refine (chunks_run hp hx hfs hps hms n (by rw [← e28] at hn; omega) hA2).mono fun _ h ↦ ?_
         exact h.imp (fun ⟨g3, hA3, f3⟩ ↦ ⟨g3, hA3, f3.trans (f22.trans e22)⟩) id
-      · refine (blocks_run hp hdk hx hfs hps hms _ (Nat.lt_succ_self _) hA2).bind fun st3 h3 ↦ ?_
+      · refine (blocks_run hp hx hfs hps hms _ (Nat.lt_succ_self _) hA2).bind fun st3 h3 ↦ ?_
         rcases h3 with ⟨g3, hA3, f3⟩ | ⟨g3, hA3, f3, l3⟩ | hs
         · exact .done _ (.inl ⟨g3, hA3, f3.trans (f22.trans e22)⟩)
-        · refine (chunks_run hp hdk hx hfs hps hms n (by rw [f28, e28] at l3; omega) hA3).mono fun _ h ↦ ?_
+        · refine (chunks_run hp hx hfs hps hms n (by rw [f28, e28] at l3; omega) hA3).mono fun _ h ↦ ?_
           exact h.imp (fun ⟨g4, hA4, f4⟩ ↦ ⟨g4, hA4, f4.trans (f3.trans (f22.trans e22))⟩) id
         · exact .done _ (.inr hs)
     · exact .done _ (.inr hs)
 
 /-- **The claim's tasks**, from the task loop's head: the claim's end, or a stop entry. -/
-theorem tasks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+theorem tasks_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, x.stop - (g 22).toNat ≤ n →
       At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own) →
@@ -302,23 +302,23 @@ theorem tasks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpe
       rcases h2 with ⟨g2, hA2, e2⟩ | hc
       · match n, hn with
         | 0, hn => omega
-        | n + 1, hn => exact tasks_run hp hdk hx hfs hps hms n (by omega) hA2
+        | n + 1, hn => exact tasks_run hp hx hfs hps hms n (by omega) hA2
       · exact .done _ hc
     refine (head_step hp hx hA).bind fun st1 h1 ↦ ?_
     unfold HeadEnd at h1
     rcases h1 with ⟨g1, hA1, e1⟩ | ⟨g1, hA1, e1⟩ | hs
     · exact hend st1 g1 hA1 e1
-    · refine (chunks_run hp hdk hx hfs hps hms _ (Nat.lt_succ_self _) hA1).bind fun st2 h2 ↦ ?_
+    · refine (chunks_run hp hx hfs hps hms _ (Nat.lt_succ_self _) hA1).bind fun st2 h2 ↦ ?_
       rcases h2 with ⟨g2, hA2, e2⟩ | hs
       · exact hend st2 g2 hA2 (by rw [e2]; exact e1)
       · exact .done _ (.inr hs)
     · exact .done _ (.inr hs)
 
 /-- **The trampoline on a claim**: from its entry, the claim's end (`ClaimEnd`), or a stop entry. -/
-theorem trampoline_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+theorem trampoline_run (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     Eventually (step1 Host.exe) (ClaimEnd x) ⟨x.m0, Host.addrOf (k + entry.i)⟩ :=
-  (to_head hp hx).bind fun _ ⟨_, hA, _⟩ ↦ tasks_run hp hdk hx hfs hps hms _ le_rfl hA
+  (to_head hp hx).bind fun _ ⟨_, hA, _⟩ ↦ tasks_run hp hx hfs hps hms _ le_rfl hA
 
 end
 

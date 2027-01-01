@@ -12,7 +12,7 @@ public import ProverAsm.Layout.X64.Build.Kit
   reachable: it was clear), and `TOPOLOGY` (built) and the inputs choose the path: the dispatch only with two threads
   or
   more.
-- `inl_run`, 2003 to the trampoline's entry: `parallel::for_each` of the job, all tasks as one claim.
+- `inl_visits`, 2003 to the trampoline's entry: `parallel::for_each` of the job, all tasks as one claim.
 -/
 
 namespace ProverAsm.Layout.X64.Build.D3
@@ -102,10 +102,25 @@ def inlLeaf (lf : Leaf) : Bool :=
     [.r12, .r13, .r14, .r15].all (fun r ↦ lf.S.reg r == some (.reg r)) &&
     lf.S.mem.all (fun w ↦ w.r == 0 && SiteC.inW [(0, 8)] w) && writesIn [0] lf.S
 
+/-- At the call itself (2008), the arguments set. -/
+def inlMid (lf : Leaf) : Bool :=
+  decide (lf.stop = .at 2008) && lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rdi == some (.ptr 0 936) &&
+    lf.S.reg .rsi == some (.lit 0) && lf.S.reg .rdx == some (.reg .rbx)
+
 def inlOk : Bool :=
-  match run code jt [2009] 2003 inlS with
-  | some lv => lv.all inlLeaf
-  | none => false
+  match run code jt [2008] 2003 inlS with
+  | some [mid] => inlMid mid && match run code jt [2009] 2008 mid.S with
+    | some lv => lv.all inlLeaf
+    | none => false
+  | _ => false
+
+/-- **At the inline call** (2008): the whole job as one claim of worker `0`. -/
+structure InlAt [Host] (k : Nat) (F : BitVec 64) (s0 : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 2008)
+  rsp : rspOf st.data = F
+  rdi : reg st.data .rdi = F + 928#64
+  rsi : reg st.data .rsi = 0
+  rdx : reg st.data .rdx = reg s0 .rbx
 
 /-- **At the trampoline's entry**, from the state `s0` before the call's code. -/
 structure InlEnd [Host] (k : Nat) (F : BitVec 64) (s0 : MachineData) (st : MachineState) : Prop where
@@ -291,11 +306,11 @@ theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
     rw [hld 1680] at this
     exact this
 
-/-- **The inline call**, to the trampoline's entry. -/
-theorem inl_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2003)) (hrsp : rspOf st.data =
+/-- **The inline call**, to the trampoline's entry, by the call. -/
+theorem inl_visits (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2003)) (hrsp : rspOf st.data =
     F)
     (hfm : Mapped st.data.dmem (F - 8#64) 2896) (hfn : NoWrap (F - 8#64) 2896) :
-    Eventually (step1 Host.exe) (InlEnd k F st.data) st := by
+    Eventually (step1 Host.exe) (fun v ↦ InlAt k F st.data v ∧ Eventually (step1 Host.exe) (InlEnd k F st.data) v) st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 2896)] (fun _ ↦ 0) (Host.addrOf (k + 2009)).toBitVec
   have hwf : env.WFRo := Env.WF.toWFRo (Env.wf_of ⟨⟨hfm, hfn⟩, trivial⟩ (List.pairwise_singleton _ _))
   have h88 : F - 8#64 + BitVec.ofNat 64 8 = F := BitVec.sub_add_cancel ..
@@ -309,13 +324,32 @@ theorem inl_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
   split at hok
   swap
   · cases hok
+  rename_i mid hrun1
+  obtain ⟨hmid, hok⟩ := Bool.and_eq_true_iff.mp hok
+  simp only [inlMid, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hmid
+  obtain ⟨⟨⟨⟨m1, m2⟩, m3⟩, m4⟩, m5⟩ := hmid
+  split at hok
+  swap
+  · cases hok
   rename_i lv hrun
   have hall : ∀ lf ∈ lv, inlLeaf lf = true := List.all_eq_true.mp hok
   have hstop : ∀ lf ∈ lv, lf.stop = .call runTrampoline 2009 := fun lf hlf ↦ by
     have := hall lf hlf
     simp only [inlLeaf, Bool.and_eq_true, decide_eq_true_eq] at this
     exact this.1.1.1.1.1.1.1
-  refine walk_cases hp hrun hwf (fun lf hlf ↦ by rw [hstop lf hlf]; exact rfl) hpc hm fun lf hlf st6 h6 ↦ ?_
+  have h936 : F - 8#64 + BitVec.ofInt 64 ((936 : Nat) : Int) = F + 928#64 := by
+    rw [BitVec.ofInt_natCast]
+    bv_omega
+  refine walk_cases hp hrun1 hwf (fun lf hlf ↦ by rw [List.mem_singleton.1 hlf, m1]; trivial) hpc hm fun lf hlf st5 h5 ↦ ?_
+  obtain rfl := List.mem_singleton.1 hlf
+  obtain ⟨hm5, -, hpc5⟩ := h5
+  rw [m1] at hpc5
+  have hsp5 : rspOf st5.data = F := by
+    refine (hm5.regs _ _ m2).trans ?_
+    show F - 8#64 + BitVec.ofInt 64 ((8 : Nat) : Int) = _
+    rw [BitVec.ofInt_natCast, h88]
+  refine .done _ ⟨⟨hpc5, hsp5, (hm5.regs _ _ m3).trans h936, hm5.regs _ _ m4, hm5.regs _ _ m5⟩, ?_⟩
+  refine walk_cases hp hrun hwf (fun lf hlf ↦ by rw [hstop lf hlf]; exact rfl) hpc5 hm5 fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, -, hpc6⟩ := h6
   rw [hstop lf hlf] at hpc6
   have hx := hall lf hlf
@@ -346,6 +380,6 @@ theorem inl_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
 end
 
 #guard_axioms head_run
-#guard_axioms inl_run
+#guard_axioms inl_visits
 
 end ProverAsm.Layout.X64.Build.D3

@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinState
 /-!
 # C6.04: `segments::finish`, the per-pc counts
 
-`Deployment.Executor.FinishPcCounts`. One stop: directive 3847 of `segments::run`, the first arrival (the counts' loop). `F : FinG` is read from the memory there (`FinState.lean`), `rs` is the frame's word at 120.
+`Deployment.C6.Target.FinishPcCounts`. One stop: directive 3847 of `segments::run`, the first arrival (the counts' loop). `F : FinG` is read from the memory there (`FinState.lean`), `rs` is the frame's word at 120.
 The stacks of the model (`Sd`, `Sa`, the budget) are free: chosen by the row. The run with one thread has no segments and does not reach the stop.
 -/
 
@@ -27,7 +27,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC6_04 : Row :=
-  { id := "C6.04", thm := "Deployment.Executor.FinishPcCounts", work := ["C6.04"], stops := [{ id := "segments_run@3847#1", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3847 }]
+  { id := "C6.04", thm := "Deployment.C6.Target.FinishPcCounts", work := ["C6.04"], stops := [{ id := "segments_run@3847#1", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3847 }]
     premises := List.flatten [
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" "segments_run@3847#1" ProverX64V3Clmul.Execute.SegmentsRun.code],
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" "segments_run@3847#1" ProverX64V3Clmul.Execute.FinishClosure2Closure0.code],

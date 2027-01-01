@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Fill
 
 **`layer_spec`**: on a witness laid out as `WitAt` says, `Witness::layer` meets `Skip.LayerSpec`
 with the witness's invariant `WitAt`, its bytes `WitFp` and its blocks `blocksOf`, for any bound on
-`g`.
+`g`. **`layer_has`**: it does not stop on a block that exists (`HasBlock`), as each written block of a full witness does (`WitV.Full.has`).
 
 The witness (`WitV`): its extents, each a run of `count` blocks from block `first` whose data holds
 `dat` (`Ext`), in a buffer of 40-byte headers; the padding extent, if any; `written`. `layer(round,
@@ -75,6 +75,13 @@ def blocksOf (V : WitV) (r g i : Nat) : BitVec 64 :=
 /-- **The block `layer(round, g)` asks for exists**: the first extent that ends after `g`, or the padding for `g ≥ written`, has the block's `12800` words. -/
 def HasBlock (V : WitV) (r g : Nat) : Prop :=
   ∃ (e : Ext) (off : BitVec 64), (if g < V.written then V.extOf g = some e ∧ off = offOf e r g else V.pad = some e ∧ off = padOff e r) ∧ off.toNat + Skip.blockWords ≤ e.len
+
+/-- **A witness whose written blocks are all there**: each extent holds `rounds` rounds of its blocks; the extents are in the blocks' order, and
+each written block is in one. -/
+structure WitV.Full (V : WitV) (rounds : Nat) : Prop where
+  len : ∀ e ∈ V.exts, e.len = rounds * e.count * Skip.blockWords ∧ e.len < 2 ^ 61
+  sorted : V.exts.Pairwise fun a b ↦ a.first + a.count ≤ b.first
+  cover : ∀ g < V.written, ∃ e ∈ V.exts, e.first ≤ g ∧ g < e.first + e.count
 
 /-- An extent's data: its words, not wrapping around, `first + count` without overflow. -/
 def ExtOk (d : DataMem) (e : Ext) : Prop :=
@@ -955,6 +962,43 @@ theorem layer_spec (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64
     Skip.LayerSpec S w (WitAt w V) (WitFp w V) bound (blocksOf V) :=
   fun _ ⟨hst, hrdi, _, hW, hap, hdf⟩ ↦ (layer_run hp hS hst hrdi hW hap hdf).mono fun _ h ↦ h.imp_right And.left
 
+/-- **`Witness::layer` returns each block that the witness has** (`HasBlock`), with `16` bytes of stack. -/
+theorem layer_has (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64) (V : WitV) :
+    Skip.LayerHas S w (WitAt w V) (WitFp w V) (HasBlock V) (blocksOf V) :=
+  fun _ ⟨hst, hrdi, hhas, hW, hap, hdf⟩ ↦ (layer_run hp hS hst hrdi hW hap hdf).mono fun _ h ↦ h.resolve_right fun h ↦ h.2 hhas
+
+omit [Host] in
+/-- **A full witness has each written block of each of its rounds.** -/
+theorem WitV.Full.has {V : WitV} {rounds : Nat} (h : V.Full rounds) {round g : Nat} (hr : round < rounds) (hg : g < V.written) :
+    HasBlock V round g := by
+  obtain ⟨e, he, h1, h2⟩ := h.cover g hg
+  have hf : V.extOf g = some e := by
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
+    exact extOf_eq hi h2 fun j hj ↦ by
+      have := List.pairwise_iff_getElem.mp h.sorted j i (by omega) hi hj
+      omega
+  refine ⟨e, offOf e round g, by rw [ite_eq_left hg]; exact ⟨hf, rfl⟩, ?_⟩
+  obtain ⟨hl, hl61⟩ := h.len e he
+  -- The block's index in the extent.
+  have hidx : g + e.count * round - e.first + 1 ≤ rounds * e.count := by
+    have := Nat.mul_le_mul_left e.count hr
+    rw [Nat.mul_succ] at this
+    rw [Nat.mul_comm rounds]
+    omega
+  have hb : (g + e.count * round - e.first + 1) * 12800 ≤ e.len := by
+    rw [hl]; exact Nat.mul_le_mul_right _ hidx
+  have hoff : offOf e round g = BitVec.ofNat 64 ((g + e.count * round - e.first) * 12800) := by
+    unfold offOf
+    rw [BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+    congr 1
+    rw [BitVec.sub_eq_iff_eq_add, ← BitVec.ofNat_add, Nat.sub_add_cancel (by omega)]
+  rw [hoff, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  show _ + 12800 ≤ _
+  omega
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.WitLayer
+
+#guard_axioms ProverX64V3Clmul.KeccakGkr.WitLayer.layer_has
+#guard_axioms ProverX64V3Clmul.KeccakGkr.WitLayer.WitV.Full.has

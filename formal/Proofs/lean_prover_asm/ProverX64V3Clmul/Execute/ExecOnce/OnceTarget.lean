@@ -46,9 +46,9 @@ def once_closed : Prop :=
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0
 
-theorem once_closed_eq : Deployment.P08.Target.once_closed = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_closed_libDf := rfl
+theorem once_closed_eq : Deployment.P08.Target.once_closed = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_closed := rfl
 
-theorem once_closed_holds : Deployment.P08.Target.once_closed := @ProverX64V3Clmul.Execute.ExecOnce.once_closed_libDf
+theorem once_closed_holds : Deployment.P08.Target.once_closed := @ProverX64V3Clmul.Execute.ExecOnce.once_closed
 
 end
 
@@ -92,9 +92,9 @@ def once_in : Prop :=
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
       (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0
 
-theorem once_in_eq : Deployment.P08.Target.once_in = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_in_libDf := rfl
+theorem once_in_eq : Deployment.P08.Target.once_in = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_in := rfl
 
-theorem once_in_holds : Deployment.P08.Target.once_in := @ProverX64V3Clmul.Execute.ExecOnce.once_in_libDf
+theorem once_in_holds : Deployment.P08.Target.once_in := @ProverX64V3Clmul.Execute.ExecOnce.once_in
 
 end
 

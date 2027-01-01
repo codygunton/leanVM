@@ -162,14 +162,14 @@ theorem Mids.step (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0) (hn : x.start 
     · exact fun i hi ↦ by rw [so t ht ht' e i hi]; exact h5 t ht ht' i hi
 
 /-- **The loop on the tasks.** -/
-theorem tasks_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn)
+theorem tasks_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hst : ∀ s, ClaimNull (foldCalls k kn) s → x.stp s)
     (fin : ∀ bs s, At x k 176 [] s → FoldsAt x.y x.start (x.stop - x.start) bs s.data.dmem → x.Go End 0 bs s) : ∀ (r n : Nat) (bs : List (BitVec 64 × Nat)) (st : MachineState),
       x.start + n + (r + 1) = x.stop → AtHead x k (x.start + n) st → Mids x n bs st.data.dmem → x.Go End (x.y.segsN (x.start + n) (r + 1)) bs st := by
   intro r
   induction r with
   | zero =>
     intro n bs st hr h hM
-    refine task_go hx hp hpn (Nat.le_add_right _ _) (by omega) h (hM.out _ (by omega) (by omega))
+    refine task_go hx hp hpn hst (Nat.le_add_right _ _) (by omega) h (hM.out _ (by omega) (by omega))
       (fun b hb q hq hf ↦ hM.off b hb q hq hf.rd) fun T N s hD ↦ ?_
     rcases hD.next with ⟨-, h1⟩ | ⟨h1, -⟩
     · refine fin _ s h1 ?_
@@ -178,7 +178,7 @@ theorem tasks_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew
     · omega
   | succ r ih =>
     intro n bs st hr h hM
-    refine task_go hx hp hpn (Nat.le_add_right _ _) (by omega) h (hM.out _ (by omega) (by omega))
+    refine task_go hx hp hpn hst (Nat.le_add_right _ _) (by omega) h (hM.out _ (by omega) (by omega))
       (fun b hb q hq hf ↦ hM.off b hb q hq hf.rd) fun T N s hD ↦ ?_
     rcases hD.next with ⟨h1, -⟩ | ⟨-, h1, h2, h3, h4⟩
     · omega
@@ -281,11 +281,11 @@ theorem entry_go (hx : x.Ok) (hp : Placed code k) : Eventually (x.w.tr []) (fun 
     · exact stored h1 (o := 200) (v := .reg .rbp) (by decide) (by decide +kernel) rfl
 
 /-- **The claim's walk**, to its return with its groups' `BitFold`s in the output. -/
-theorem claim_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) :
+theorem claim_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hst : ∀ s, ClaimNull (foldCalls k kn) s → x.stp s) :
     x.Go (Done x) (x.y.segsN x.start (x.stop - x.start)) [] ⟨x.m0, Host.addrOf (k + 0)⟩ := by
   have hlt := hx.lt
   refine go_run ((entry_go hx hp).monoR fun s ⟨h, hW⟩ ↦ .inr ?_)
-  have := tasks_go hx hp hpn (End := Done x) (fun bs s h hf ↦ go_end ((epilogue hx hp h hf).monoR fun _ ↦ .inr)) (x.stop - x.start - 1) 0 [] s (by omega) h
+  have := tasks_go hx hp hpn hst (End := Done x) (fun bs s h hf ↦ go_end ((epilogue hx hp h hf).monoR fun _ ↦ .inr)) (x.stop - x.start - 1) 0 [] s (by omega) h
     ⟨⟨fun _ ↦ (0, 0), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil,
       fun t ht ht' i hi ↦ by rw [hW _ ((hx.out t ht ht').2 i hi)]; exact (hx.out t ht ht').1 i hi⟩
   rwa [Nat.add_zero, show x.stop - x.start - 1 + 1 = x.stop - x.start by omega] at this

@@ -26,7 +26,7 @@ import ProverAsm.Heavy
 - That `t'` was not at 118 before an end at `k`, where the facts of `BuildAt` are not known.
 - The six fills as places of `t'` in their order: `SixFills` is for each run.
 - That `t'` exists, or that a request for random bytes returns: the premise on these requests (`HrkCallsOn`) says only what holds if one returns.
-- A process whose C library does not keep the direction flag: `DfKept` is a premise (`ProveLibrary`).
+- A process where `bcmp` or a setup returns with the direction flag set: that they do not is a premise (`LibDf`, in `ProveLibraryDf`).
 - A call of `cpu::prove` from Rust. How `t'` came to 118: `prove_execution`'s entry before it is that of a possible run.
 -/
 

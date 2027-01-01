@@ -38,7 +38,7 @@ theorem facts_hold : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack off : 
   have hw : 1312 + 51888 ≤ Sw := P.worker
   have hp : ∀ f ∈ pinnedFns, ∃ k, Placed f.2 k := fun f hf ↦ (List.mem_append.1 hf).elim (P.list f) (P.more f)
   have L := P.call.loaded
-  refine ⟨_, _, 1312, Sw, _, _, _, ⟨P.runtime, L.align (by decide +kernel), L.tableAt, ⟨workerCode_sub, hp⟩, P.df⟩, ⟨startCode_seedCode_sub, hp⟩, fun q hq ↦ ?_, topology_wrap2,
+  refine ⟨_, _, 1312, Sw, _, _, _, ⟨P.runtime, L.align (by decide +kernel), L.tableAt, ⟨workerCode_sub, hp⟩, ProverAsm.Witness.ColdLib.dfKept2⟩, ⟨startCode_seedCode_sub, hp⟩, fun q hq ↦ ?_, topology_wrap2,
     ProverAsm.Witness.CallHost.tables_pos windows2, by omega, P.getenv⟩
   simp only [ExecOnce.runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> exact L.align (by decide +kernel)
@@ -53,7 +53,7 @@ theorem fixedFacts_hold : ∃ (_ : Host) (rt : Runtime) (startStack libcStack wo
   have hw : 1312 + 51888 ≤ Sw := P.worker
   have hp : ∀ f ∈ pinnedFns, ∃ k, Placed f.2 k := fun f hf ↦ (List.mem_append.1 hf).elim (P.list f) (P.more f)
   have L := P.call.loaded
-  refine ⟨_, _, 1312 + 10608 + Shim.Start.fsz, 1312, Sw, _, _, _, P.runtime, .of_contracts P.df P.runtime, ⟨⟨List.append_subset.2 ⟨workerCode_sub, extraCode_sub⟩, hp⟩, L.align (by decide +kernel), L.tableAt, fun q hq ↦ ?_, L.loader.scratch⟩,
+  refine ⟨_, _, 1312 + 10608 + Shim.Start.fsz, 1312, Sw, _, _, _, P.runtime, P.df, ⟨⟨List.append_subset.2 ⟨workerCode_sub, extraCode_sub⟩, hp⟩, L.align (by decide +kernel), L.tableAt, fun q hq ↦ ?_, L.loader.scratch⟩,
     ⟨⟨List.append_subset.2 ⟨List.append_subset.2 ⟨startCode_seedCode_sub, seedExtraCode_sub⟩, randomCode_sub⟩, hp⟩, ProverAsm.Witness.CallHost.tables_pos windows2⟩, ⟨Nat.le_refl _, by omega⟩, P.getenv⟩
   simp only [ExecOnce.runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> exact L.align (by decide +kernel)
