@@ -85,7 +85,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     (by rw [rax]; exact (common.tlsMap _ hi0).2)
   rw [rax] at hb85
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hi0 q h)).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) hb85 hp hmM count with
+      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) hb85 hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1⟩
   · exact .inl hrun
   refine .inr (.inr ⟨5, s1, m1, by decide, hm1, hm1M, hp1, ?_⟩)

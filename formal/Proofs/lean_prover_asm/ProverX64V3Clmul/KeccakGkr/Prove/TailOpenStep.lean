@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpen
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailPre
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailAt267
 public import ProverX64V3Clmul.KeccakGkr.Prove.WalksTail
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailImage
 
 /-!
 # `Witness::prove`'s call of `open` (x86-64)
@@ -412,7 +413,7 @@ variable [Host] {k : Nat} {c : Call}
     LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
 
 /-- **`open`'s call**: from `c2032`, its return at `c2046` with the drops' state, or a stop. -/
-theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
+theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
     (hopen : OpenKSpec c.rt (c.S - 32) c.X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -671,8 +672,16 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
     · exact .inl ⟨h, hns⟩
     · exact .inr (.inl h)
   have hb1' : env.regions[1]? = some (reg c.m0 .rdi, 48) := hb1r
+  have hIm : OpenImage σc c.X lines (c.S - 32) (lastPb g) (lastWb g) a (fa c 1048) (fa c 208) (fa c 592) (hT c pv) st1.data := by
+    unfold OpenImage
+    rw [hrdi1, hrsi1]
+    refine hrun1.imageOff hI (fun p hp ↦ (hcs p hp).1) fun p ⟨r, hr, hin⟩ ↦ ?_
+    rcases hrsP.2 r hr with rfl | hf | hb
+    · exact .inl hin
+    · exact .inr (.inl (he.framePiece_bytes hf hin).1)
+    · exact .inr (.inr ((hrun1.blocks r hb).2 p hin))
   refine (At2.callS (Stp := AtStop) hA hm hpc (hopen σc lines Rd' (shM c) c.committed cl
-    (lastPb g) (lastWb g) a (fa c 1048) (fa c 208) (fa c 592) sp pf c.os (hT c pv)) hPc rfl
+    (lastPb g) (lastWb g) a (fa c 1048) (fa c 208) (fa c 592) sp pf c.os (hT c pv)) (And.intro hPc hIm) rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := limO) (clim := climO) (cp := [])
     (Rc := RcOfT c env) e2046 fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, htc⟩ := hq

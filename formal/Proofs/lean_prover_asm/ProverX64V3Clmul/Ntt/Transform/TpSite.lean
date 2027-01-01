@@ -66,8 +66,7 @@ theorem tlmEntry_eq [Kraken.Labels] :
     ProverX64V3Clmul.Ntt.Transpose.tlmLabel by decide +kernel]
 
 /-- `SCRATCH`'s `tls_index`, as the closure's contract names it. -/
-theorem tlsIndex_eq [Kraken.Labels] : ProverX64V3Clmul.Ntt.Transpose.tlsIndex = addrOf scratchTlsIndexLabel :=
-  rfl
+theorem tlsIndex_eq [Kraken.Labels] : ProverX64V3Clmul.Ntt.Transpose.tlsIndex = addrOf scratchTlsIndexLabel := rfl
 
 /-- `SCRATCH`'s offset, as the closure's contract names it. -/
 theorem tlsOff_eq [Kraken.Labels] {off : Nat} (h : ScratchDtpoff off) :

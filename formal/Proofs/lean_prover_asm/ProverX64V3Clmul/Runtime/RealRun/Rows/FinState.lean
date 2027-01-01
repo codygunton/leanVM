@@ -13,7 +13,7 @@ public import Std.Data.HashMap
 - `sv`, `rs`, `rows`, `base`, `L`: the frame's words at 272, 120, 992, 24, 16; `tot`, `P` the words at `rs + 32`, `rs + 40`; `seg j`, `op j` the word at `32` of output `j`; the lanes `ln j`, `nl j` those at 568 and 576.
 - `A`: the `RowSet` at `rows` and the outputs', as `srcOf` reads them. `Bs`: the live blocks that hold the parts' bytes.
 - `fx k`: output `k`'s fixups decoded from its `Vec` at 320, each with its count's address and the delta of its cell in the overlay table at 408 (`segOf`); `sb`: what `SegFixupsReads` names.
-- `σ`: `Stop.σP` with the other threads' stacks as the runtime's (`Stop.quiet`); `m0`: the stop with RSP at the entry's, `R + 2440`. The stacks: `c.S = libStackW2`, so `S = c.S + walkFrame` and `S0 = S + 2448`.
+- `σ`: `Stop.σP` with the other threads' stacks as the runtime's (`Stop.quiet`); `m0`: the stop with RSP at the entry's, `R + 2440`. The stacks: `c.S = 16384`, so `S = c.S + walkFrame` and `S0 = S + 2448`.
 
 `PassW` is checked through a cover (`passCov`): every chunk of the outputs' rows and every buffer of counts; a fixup's count is inside its chunk by `CountAt`. A check through the cover asks more than the premise.
 -/
@@ -28,7 +28,8 @@ open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk wb liveL sortB getB lowR 
 /-! ## The values -/
 
 def R (s : Stop) : BitVec 64 := s.reg .rsp
-def cS : Nat := libStackW2
+/-- A choice: a setup of the pool in the call needs more than `libStackW2`. -/
+def cS : Nat := 16384
 def S : Nat := cS + ProverX64V3Clmul.Execute.WalkMem.walkFrame
 def S0 : Nat := S + 2448
 
@@ -188,7 +189,21 @@ def entryParts (Rc : Rec) (s : Stop) (rs vts : List Blk) : Parts :=
 
 /-! ## `FinPre` -/
 
+/-- The model's stacks, a choice of the row: `Sr = Sm = Sa = Sw = libStackW2` (the library's), `Sap = S - 232`, `Sd = Sap - drainFrame`. -/
+def sLib : Nat := libStackW2
+def sAp : Nat := S - 232
+def sD : Nat := sAp - drainFrame
+
+/-- `FinStack`'s `sr`, `sm`, `sa`, `sap`, `sw`, `sd` at the row's choice of `Sr`, `Sm`, `Sa`, `Sap`, `Sw`, `Sd` (the ghosts `F.Sr` to `F.Sd`); and `CtxStack.sd`. -/
+def boundParts : Parts :=
+  [("sr, sm, sa: Sr = Sm = Sa = libStackW2 ≤ S", fun _ ↦ decide (sLib ≤ S)), ("sap: Sap + 232 ≤ S, Sap = S - 232", fun _ ↦ decide (sAp + 232 ≤ S)), ("sw: Sw = libStackW2 ≤ Sap", fun _ ↦ decide (sLib ≤ sAp)),
+    ("sd: Sd + drainFrame ≤ Sap, Sd = Sap - drainFrame", fun _ ↦ decide (sD + drainFrame ≤ sAp)), ("CtxStack.sd: Sd + drainFrame + 232 ≤ S", fun _ ↦ decide (sD + drainFrame + 232 ≤ S))]
+
+/-- `low`: the stack below the frame is `m0`'s scratch (`S0` bytes below its RSP, `R + 2440`). -/
+def lowPart (s : Stop) : Parts := [("low", fun _ ↦ decide (stkR s = s0R s))]
+
 def stackParts (s : Stop) : Parts :=
+  [("fits: the data regions do not overlap", fun _ ↦ fits s.dataRegions)] ++ boundParts ++ lowPart s ++
   [("frame", fun _ ↦ decide (S + 8 ≤ (R s).toNat ∧ (R s).toNat + 2448 ≤ 2 ^ 64)), ("align", fun _ ↦ decide ((R s).toNat % 16 = 0)), ("L55", fun _ ↦ decide (L s < 2 ^ 55)), ("noLive", fun _ ↦ sepB [stkR s] (liveL s)),
     ("wL, wBase, wSv, wRows", fun _ ↦ [16, 24, 272, 992].all fun o ↦ mappedAtB s (fw s o) 8), ("wEnd", fun _ ↦ wordAtB s (fw s 104) 8 (out s (L s)).toNat), ("wMask", fun _ ↦ wordAtB s (fw s 984) 8 (2 ^ 55 - 2))]
 
@@ -279,7 +294,7 @@ def fixSums : List (String × (Rec → Stop → Parts)) := [
 def cntVtParts (Rc : Rec) (s : Stop) : Parts := vtParts Rc s Pool.FinishCall.Cnt.cntVt finishCountsTrampoline (cntR s)
 
 def passCtxKeys : List (String × (Rec → Stop → Parts)) := [
-  ("stack", fun _ s ↦ (stackParts s).take 2),
+  ("stack", fun _ s ↦ ((stackParts s).filter fun p ↦ ["frame", "align", "CtxStack.sd: Sd + drainFrame + 232 ≤ S", "low"].contains p.1)),
   ("rtp", fun Rc s ↦ [("rtp", fun _ ↦ rtPreB Rc (atEntry s) S0)]),
   ("scr", fun Rc s ↦ [("scr", fun _ ↦ tlsScratchB Rc s && sepB (s.scratches.regions s.threadCount) [s0R s])]),
   ("ex", fun Rc s ↦ if s.threadCount < 2 then [] else entryParts Rc s [] [vtR Pool.FinishCall.Cnt.cntVt]),
@@ -330,7 +345,7 @@ def cntSums : List (String × (Rec → Stop → Parts)) := [("forall", fun _ s �
 
 /-- A premise by its parts at one stop of `segments::run`'s own code. -/
 def finP (id key : String) (f : Rec → Stop → Parts) (ghosts : String := "") : Premise :=
-  { name := key, stops := [id], check := fun c ↦ c.at id fun s0 ↦ c.onHost fun _ ↦
+  { name := key, stops := [id], proved := false, check := fun c ↦ c.at id fun s0 ↦ c.onHost fun _ ↦
       let s := s0.quiet
       if !sane s then (.fails "a count passes the bound", ghosts) else
       let bad := (f c.rcd s).filterMap fun p ↦ if p.2 () then none else some p.1
@@ -338,12 +353,15 @@ def finP (id key : String) (f : Rec → Stop → Parts) (ghosts : String := "") 
 
 end
 
-def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, the other threads' stacks the runtime's; S = libStackW2 + walkFrame"
+def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, the other threads' stacks the runtime's; S = 16384 + walkFrame"
 
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
+/-- The keys whose check has a lemma (). -/
+def provedKeys : List String := ["FinPre.stack"]
+
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
-  names.map fun k ↦ { name := pre ++ k, stops := [id], check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
+  names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
     match (ks.lookup k) with
     | some f => (finP id (pre ++ k) f ghosts).check c
     | none => (.fails "no such clause", "") }
