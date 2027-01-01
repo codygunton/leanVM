@@ -274,6 +274,45 @@ theorem wait_over {ls : List Label} (hs : LabelsAlone ls) {G : List Directive} {
   obtain ⟨i, hi, hz, e'⟩ := next_code hG hj'
   exact absurd ((e'.symm.trans (congrArg Host.addrOf (Nat.add_assoc _ _ _).symm)).trans (hpc.symm.trans hE)) (off_labels hs hG h0 hn hi hz l' hl')
 
+/-- The text begins with a label and has no label of `ls`. -/
+@[expose] def noLabels (ls : List Label) (G : List Directive) : Bool :=
+  (match G with | .label _ :: _ => true | _ => false) && G.all fun d ↦ match d with | .label l => decide (l ∉ ls) | _ => true
+
+omit K in
+theorem noLabels_spec {ls : List Label} {G : List Directive} (h : noLabels ls G = true) : (∃ l, G[0]? = some (.label l)) ∧ ∀ l, .label l ∈ G → l ∉ ls := by
+  obtain ⟨h0, h1⟩ := Bool.and_eq_true_iff.1 h
+  refine ⟨?_, fun l hl ↦ of_decide_eq_true (List.all_eq_true.1 h1 _ hl)⟩
+  split at h0
+  · exact ⟨_, rfl⟩
+  · cases h0
+
+/-- **The one check of a site**: its text has no label of `ls`, and its wait's end, `o` directives after the call's return at `c`, is a label with code after it. -/
+@[expose] def endChecks (ls : List Label) (G : List Directive) (c n o : Nat) : Bool :=
+  noLabels ls G && ((G.drop (c + o)).any fun d ↦ match d with | .instr _ => true | _ => false) && (match ((G.drop c).take n)[o]? with | some (.label _) => true | _ => false)
+
+/-- **A site's ends from its own checks**, for a dispatch whose claims may stop at each stop entry. -/
+theorem site_ends {ls : List Label} (hs : LabelsAlone ls) {G : List Directive} {b c n o : Nat} (hG : NativeRustcX64.Placed G b) (h : endChecks ls G c n o = true)
+    {a : Quiet.AS} {C : Quiet.Ctx} {m : MachineData}
+    (hp : reg m .rdi = C.p) (hc : Quiet.check C.pR C.offs ((G.drop c).take n) o a = true) (hi : Quiet.isInstr ((G.drop c).take n)[o - 1]? = true) {stop : MachineState → Prop}
+    (hst : ∀ u, stop u → ∃ l ∈ ls, u.pc = Kraken.label! l) :
+    SiteEnds ls (Host.addrOf (b + (c + o))) (Quiet.Inv C (b + c) (Quiet.table C.pR C.offs ((G.drop c).take n) o a)) stop m := by
+  obtain ⟨h, hl⟩ := Bool.and_eq_true_iff.1 h
+  obtain ⟨hno, hj⟩ := Bool.and_eq_true_iff.1 h
+  obtain ⟨⟨_, h0⟩, h1⟩ := noLabels_spec hno
+  obtain ⟨_, hl⟩ : ∃ l, ((G.drop c).take n)[o]? = some (.label l) := by
+    split at hl
+    · next h => exact ⟨_, h⟩
+    · cases hl
+  exact ⟨hst, fun st hI hE ↦ by rw [hp]; exact wait_over hs hG h0 h1 hj hl hc hi hI hE⟩
+
+/-- **A claim's function on the host whose run ends at the site's `out`**, by one check of the two texts. -/
+theorem claim_halt {ls : List Label} (hs : LabelsAlone ls) {F G : List Directive} {k b : Nat} (hF : NativeRustcX64.Placed F k) (hG : NativeRustcX64.Placed G b) (h : (apart F G && noLabels ls F) = true)
+    {c n o : Nat} (hc : endChecks ls G c n o = true) : @NativeRustcX64.Placed (Host.haltAt ‹Host› ls (Host.addrOf (b + (c + o)))) F k := by
+  have hj := (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hc).1).2
+  obtain ⟨ha, hn⟩ := Bool.and_eq_true_iff.1 h
+  obtain ⟨⟨_, h0⟩, h1⟩ := noLabels_spec hn
+  exact hF.halt hG ha hj fun i hi hz ↦ off_labels hs hF h0 h1 hi hz
+
 end
 
 end
