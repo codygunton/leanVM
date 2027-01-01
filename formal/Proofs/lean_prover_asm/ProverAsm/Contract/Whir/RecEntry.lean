@@ -59,7 +59,7 @@ def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
 bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
 writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. `few`: the vectors of openings
-and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation. -/
+and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation. `takenApart`: the taken buffers are at different addresses, so the call frees none twice. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -73,6 +73,24 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
     q ≠ tb + addrOf inTaskDtpoffLabel
   sub : SubBlocks m.dmem a.data (a.μ - 6 + a.ρ) (ProverAsm.Model.Merkle.rowWordsOf a.nLanes)
   few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60
+  takenApart : ((a.taken m.dmem).map (·.1)).Nodup
+
+/-- **The sizes of the basis's terms**, as the jobs of `Terms::project` and of the lifted basis ask them: a block has `2 ^ 10` words, a pattern's tables and the one ring's have the size of a block or of the blocks of a
+lane, each claim has its `gamma` and its range, there is a claim, and no size overflows. -/
+structure TermsShape (μ : Nat) (T : ProverAsm.Model.Whir.StackOpen.Terms) : Prop where
+  low : T.lowVars = 10
+  lane : T.laneVars = μ - 6
+  pats : 0 < T.patterns.length
+  pat : ∀ q ∈ T.patterns, q.low.size = 1024 ∧ q.active.size = T.nBlocks ∧ ∀ c ∈ q.claims, c < T.ranges.length
+  gamma : T.gamma.size = T.ranges.length * T.nBlocks
+  ring : ∃ r, T.rings = [r] ∧ r.fold.size = 1024 ∧ r.eHi.size = T.nBlocks ∧ r.first = T.ranges.length
+  small : T.nBlocks * T.patterns.length < 2 ^ 58 ∧ T.ranges.length < 2 ^ 58
+
+/-- **What the two jobs on the basis need besides `RecEntry`**: `TermsShape`, and a ring claim whose point has at least ten coordinates and whose block starts at a multiple of its size. The opening's stretch before the call
+gives it. The state of `Witness/WhirPre.lean` has no claim and a ring with an empty point, so it is no example of this. -/
+def RecShape (a : RecArgs) : Prop :=
+  TermsShape a.μ a.B.terms ∧ ∃ (layout : Layout) (point : List E) (rest : List ClaimDesc), ProverAsm.Model.Whir.StackOpen.BasisOf a.stack.toArray a.μ layout point rest a.B ∧ 10 ≤ point.length ∧
+    2 ^ point.length ∣ ProverAsm.Model.Whir.StackOpen.ringOffset a.μ layout
 
 end ProverAsm.Contract.Whir
 
