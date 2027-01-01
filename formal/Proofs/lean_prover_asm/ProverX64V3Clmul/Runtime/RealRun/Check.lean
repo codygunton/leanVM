@@ -65,6 +65,10 @@ structure Premise where
   name : String
   stops : List String := []
   check : Ctx → Verdict × String
+  /-- The check has a lemma that its `true` gives the premise. Without one a `true` is `not checked`; a `FAILS` stays. -/
+  proved : Bool := true
+  /-- The state is not recorded at this premise's place: a theorem gives the premise there, and the check is of that theorem's entry premises. Its name, and what is not covered. -/
+  byThm : Option (String × String) := none
 
 /-- **A row**: its id, the theorem, the stops it needs, its premises. -/
 structure Row where
@@ -76,10 +80,20 @@ structure Row where
   work : List String := []
 
 /-- A premise that a run cannot decide (a contract over all states, a fact of no state). -/
-def Premise.notChecked (name reason : String) : Premise := ⟨name, [], fun _ ↦ (.notChecked reason, "")⟩
+def Premise.notChecked (name reason : String) : Premise := { name, check := fun _ ↦ (.notChecked reason, "") }
 
 /-- A premise that nobody has looked at yet: `run.py complete` reports it as an error. -/
 def Premise.todo (name : String) : Premise := .notChecked name "TODO"
+
+/-- A premise that the theorem `thm` gives, where its entry premises `entry` hold on the record; `note` says what that leaves (`first dispatch only`). It never counts as `holds`. -/
+def Premise.byTheorem (name thm note : String) (entry : List Premise) : Premise :=
+  { name, stops := (entry.flatMap (·.stops)).eraseDups, byThm := some (thm, note), check := fun c ↦
+      match (entry.map fun p ↦ (p.name, p.check c)).find? fun r ↦ match r.2.1 with | .holds => false | _ => true with
+      | none => (.holds, "; ".intercalate ((entry.map fun p ↦ (p.check c).2).filter (!·.isEmpty)))
+      | some r => (match r.2.1 with
+        | .fails v => .fails s!"{thm}'s premise {r.1}: {v}"
+        | .notChecked w => .notChecked s!"open: {thm}'s premise {r.1}: {w}"
+        | v => v, r.2.2) }
 
 /-- The host is missing: the reason that `Ctx.onHost` gives. -/
 def noHost : String := "the layout fails structuralOkExt: no host"
@@ -102,20 +116,26 @@ def verdictOf (b : Bool) (values : String) : Verdict := if b then .holds else .f
 /-- One TSV field: no tab, no newline. -/
 def tsvField (s : String) : String := (s.replace "\t" " ").replace "\n" " "
 
+/-- The key is one of `RtPre` as a whole, whose clause `rt.Inv` no check reads: the output has a line of its own for it. -/
+def invIn (key : String) : Bool := !key.contains '&' && ["RtPre", "rt"].contains ((key.splitOn ".").getLastD "")
+
 /-- **The output**: one TSV line per premise: row id, trace, premise, verdict, reason or values, the chosen ghosts. -/
 def Row.lines (r : Row) (trace : String) (c : Ctx) : List String :=
-  r.premises.map fun p ↦
+  r.premises.flatMap fun p ↦
     let (v, ghosts) := p.check c
     let (word, why) := match v with
-      | .holds => ("holds", "")
+      | .holds => match p.byThm with
+        | some (t, note) => ("not checked", s!"by theorem {t}" ++ if note.isEmpty then "" else s!"; {note}")
+        | none => if p.proved then ("holds", "") else ("not checked", "the check says true, and no lemma shows yet that this gives the premise")
       | .fails vs => ("FAILS", vs)
       | .notChecked why => ("not checked", why)
       | .notReached ids => (if ids.all c.rcd.missed.contains then "not reached" else "not recorded", ", ".intercalate ids)
-    "\t".intercalate ([r.id, trace, p.name, word, why, ghosts].map tsvField)
+    let line := fun (l : List String) ↦ "\t".intercalate (l.map tsvField)
+    line [r.id, trace, p.name, word, why, ghosts] :: if word == "holds" && invIn p.name && !r.premises.any (·.name == p.name ++ ".Inv") then [line [r.id, trace, s!"+ {p.name}: rt.Inv", "not checked", "free: rt.Inv, a free predicate", ""]] else []
 
 /-- The reason of a premise that no run decides: what its check answers with no record at all. -/
 def Premise.openReason (p : Premise) : Option String :=
-  match (p.check { rcd := default, host := none, stop := fun _ ↦ none }).1 with
+  if let some (t, _) := p.byThm then some s!"by theorem {t}" else match (p.check { rcd := default, host := none, stop := fun _ ↦ none }).1 with
   | .notChecked why => if why == noHost then none else some why
   | _ => none
 

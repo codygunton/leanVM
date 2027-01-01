@@ -32,9 +32,9 @@ def rowC5_07 : Row :=
         .notChecked "MleEvalParSpec" "a contract over all states",
         .notChecked "DuplexSpec" "a contract over all states",
         .notChecked "ReserveSpec" "a contract over all states" ] ++
-      commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack ++
-      [ End.atOodHeld a.id c.id oodStack (oodPrePremises "AtOodHeld.OodPre." c.id oodStack) ] ++
-      oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack ++
+      (commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack).map End.onQuiet ++
+      [ End.atOodHeld a.id c.id oodStack ((oodPrePremises "AtOodHeld.OodPre." c.id oodStack).map End.onQuiet) ] ++
+      (oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack).map End.onQuiet ++
       [ two "+ AtOodHeld: the slots of log_n and the rate" (fun s u ↦ decide (u.frameWord 120 = s.frameWord 1992 ∧ u.frameWord 136 = s.frameWord 136)) fun s u ↦
           s!"{u.frameWord 120} and {s.frameWord 1992}, {u.frameWord 136} and {s.frameWord 136}",
         two "+ AtOodHeld: HoleKept, the hole is unmapped in both" (fun s u ↦ holeB s && holeB u) fun _ _ ↦ "" ] }

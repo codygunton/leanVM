@@ -83,7 +83,7 @@ def addRoot (e key : String) : List Premise :=
 def commitStates (e x : String) : List Premise :=
   let two := fun (name : String) (f : Stop → Stop → Bool) (t : Stop → Stop → String) ↦
     ({ name, stops := [e, x], check := fun c ↦ c.at e fun a ↦ c.at x fun b ↦ (verdictOf (f a b) (t a b), "") } : Premise)
-  commitPrePremises "CommitPre." e oodStack ++ oodEntryPremises "OodEntry." e oodStack ++
+  (commitPrePremises "CommitPre." e oodStack ++ oodEntryPremises "OodEntry." e oodStack).map End.onQuiet ++
     [ End.commitEnd e x "CommitPost" oodStack,
       two "+ CommitPost: RSP" (fun a b ↦ decide (b.reg .rsp = a.reg .rsp)) fun a b ↦ s!"{a.reg .rsp} and {b.reg .rsp}",
       two "+ CommitPost: RegsAt" (fun a b ↦ decide (b.reg .rbp = BitVec.ofNat 64 (a.frameWord 1696) ∧ b.reg .r13 = BitVec.ofNat 64 (a.frameWord 136) ∧

@@ -1,0 +1,80 @@
+module
+
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.RunEntry
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
+
+/-!
+# What `prove_to_segcuts` gives of C6.02's and C6.09's premises
+
+A record has memory, not the model's run. `prove_to_segcuts` (`Execute/ExecOnce/SegCutsAtRun.lean`) goes from Prove's entry to the launch of the first dispatch of `segments::run`, with the cuts after it
+(`DispatchCuts`): the call `c` has `StartPre` and `Layout` at its entry, the workers' join (2131) has `AtRan`, `SiteIn` and `LinksStatic`, and where the model's segments and their merge succeed the run comes to
+`finish` (3625) with `AtFin`. A setup of the pool in the call keeps these (`GoesOn`). So the clauses on the model, the decoded plan and the reads of the walk's kits are not read from the record: they are
+`by theorem`, and the theorem's premises at Prove's entry are checked on the same record (`callEntry`).
+
+**What this does not cover.**
+
+- The first dispatch of the first call only. Later dispatches are not checked.
+- The theorem's library contracts stay assumptions: no run shows them.
+- The theorem ends in one of several arms. That the run is in the arm of a dispatch is read from the record, which has the stops 2131 and 3625 in this call; no lemma connects the two.
+-/
+
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows.RunE
+
+open NativeRustcX64 ProverAsm.Runtime
+open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk liveL)
+
+@[expose] public section
+
+/-- The entry of `leanvm_prover_prove`, `segments::run`'s entry, its workers' join, and `finish`'s start: one call. -/
+def callStop : StopReq := { id := "call", sym := some proveSym, directive := some 0 }
+def runStop : StopReq := { id := "segments_run@0", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 0 }
+def setupStop : StopReq := { id := setupId, sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2028, after := some runStop.id, sameThread := true }
+def joinStop : StopReq := { id := "segments_run@2131", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2131, after := some runStop.id, sameThread := true }
+def finStop : StopReq := { id := "segments_run@3625", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625, after := some runStop.id, sameThread := true }
+
+section
+variable [Kraken.Labels]
+
+/-- The blocks of the `L` outputs at `b`, by their headers: the array; each output's streams, counts, rows, fixups, overlay, links' table and `Vec`s, and lanes. An output that is `None` owns none. Its events and its seeds'
+table are not read here. -/
+def outsOwn (s : Stop) (b : BitVec 64) (L : Nat) : List Blk := (b, 584 * L) :: (List.range L).flatMap fun j ↦ let o := at' b (584 * j)
+  if wordVal s o 8 = 2 ^ 64 - 1 then [] else hdrB s o 40 ++ hdrB s (at' o 24) 4 ++ rowSetB s (at' o 48) ++ hdrB s (at' o 312) 12 ++ ProverAsm.Runtime.HashTable.block 48 (Append.wb s (at' o 408)) (wordVal s (at' o 416) 8) ++ hdrB s (at' o 560) 200
+
+/-- The outputs' blocks at the cut: at the join the array's address is the frame's word `536`, its bytes RBX; at `finish` the words `24` and `16`. -/
+def outsAt (a : Stop) (fin : Bool) : List Blk :=
+  if fin then outsOwn a (Append.wb a (Fin.fw a 24)) (wordVal a (Fin.fw a 16) 8) else outsOwn a (Append.wb a (Fin.fw a 536)) ((a.reg .rbx).toNat / 584)
+
+/-- `GPowHdr.blocks` of `TABLE`, where it is built. -/
+def tableBlks (s : Stop) : List Blk := (tableR s).drop 1
+
+/-- **The clauses of `Sofar` that `baseParts` has not**, for the blocks `lv` that the headers show (the objects' and the outputs'); the plan's shared reads (`c.K.reads`, a part of `RoByte`) are not read. -/
+def sofarRest (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
+  let lv := (objB a (ma e) (ra e) (la e) ++ outsAt a fin).filter fun b ↦ decide (b.2 ≠ 0)
+  let old := setOf (bl0 e); let live0 := setOf (liveL e ++ madeB e w); let new := lv.filter fun b ↦ !old.contains (keyOf b); let mine := stk0 e :: objs e ++ lv
+  let stat := runRoR ++ segRunRoRegions ++ SegWalk.segPoolRegions; let ro := ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions ++ [(pl e, 8)]; let tb0 := setOf (tableBlks e)
+  let fromFree := fun (b : Blk) ↦ runtimeOrFreshB R e b || (bl0 e).any fun c ↦ insideB b.1 b.2 [c]
+  [("sofar.swap.live: lv, the outputs' blocks too", fun _ ↦ let l := setOf (liveL a); lv.all fun b ↦ l.contains (keyOf b)),
+    ("sofar.handed", fun _ ↦ new.all fun b ↦ fromFree b && sepB [b] [stk0 e] && noWrapB b.1 b.2),
+    ("sofar.fresh: not live at the entry", fun _ ↦ new.all fun b ↦ !live0.contains (keyOf b)), ("sofar.fresh: not the pool's", fun _ ↦ needsNo a lv), ("sofar.fresh: off TABLE and what c.E reads", fun _ ↦ sepB lv (tableR a ++ envR)),
+    ("sofar.wOk: not the runtime's", fun _ ↦ mine.all (offOwnB R a)), ("sofar.wOk: mapped", fun _ ↦ mine.all fun r ↦ mappedAtB a r.1 r.2), ("sofar.wOk: off TABLE, c.E's reads and the GOT", fun _ ↦ sepB mine (tableR a ++ envR ++ runtimeGotRanges)),
+    ("sofar.image: static at the entry", fun _ ↦ areaB R e ro && sepB ro (walkW e)), ("sofar.image: off TABLE", fun _ ↦ sepB ro (tableR a)), ("sofar.image: the same bytes", fun _ ↦ ro.all fun r ↦ sameBytesB e a r.1 r.2),
+    ("sofar.dispOff: off what a dispatch writes", fun _ ↦ sepB stat (siteW R e ++ setupW R e w)), ("sofar.dispOff: off what c.E reads", fun _ ↦ sepB (segRunRoRegions ++ SegWalk.segPoolRegions) envR),
+    ("sofar.table", fun _ ↦ builtOrNotB a), ("sofar.tabReads", fun _ ↦ sepB envR (tableR a)), ("sofar.tabSrc", fun _ ↦ (tableBlks a).all fun b ↦ tb0.contains (keyOf b) || fromFree b)]
+end
+
+/-- The premises of `prove_to_segcuts` that a record shows, at the stop `call`, and that the run comes to `finish` in the same call. -/
+def callEntry : List Premise := ((proveCallPremises "B").filter fun p ↦ p.openReason.isNone && p.name != "LayoutSecs" && p.name != "Ne") ++
+  [placedP "hpl" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, placedP "hks" ProverX64V3Clmul.Execute.SegmentsRun.code, placedP "hke" ProverX64V3Clmul.Execute.ExecuteMem.code,
+    runP runStop.id finStop.id "the run comes to 2028, 2131 and 3625 in this call" "" fun _ _ _ _ _ ↦ []].map fun p ↦ { p with proved := true }
+
+/-- The checks `ps` beside the keys `ks` that the theorem gives: a check of the machine's part of such a key is a `+` check; the others stay. -/
+def besides (ks : List String) (ps : List Premise) : List Premise := ps.filterMap fun p ↦
+  if !ks.contains p.name then some p else if p.openReason.isSome then none else some { p with name := s!"+ {p.name}: the machine's part" }
+
+/-- The keys `ks`, given by `prove_to_segcuts`. -/
+def segcuts (ks : List String) : Premise := .byTheorem (" & ".intercalate ks) "ProverX64V3Clmul.Execute.ExecOnce.prove_to_segcuts" "first dispatch only, later ones are not checked; the library's contracts are assumed" callEntry
+
+end
+
+end ProverX64V3Clmul.Runtime.RealRun.Rows.RunE

@@ -18,7 +18,7 @@ The variables, and how each is read from the record:
 
 - `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
 - `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
-- `S : ℕ`: the stack of `RtPre`: `libStackW2` (the row has no other value)
+- `S : ℕ`: the stack of `RtPre`: 32768, a choice
 - `lanes : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `ki : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
 - `kc : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
@@ -49,6 +49,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
+/-- `S`: a choice, for the text asks `leafHashStack Sl + fsz ≤ S`. -/
+def c503S : Nat := 32768
+
 def rowC5_03 : Row :=
   let c_f := symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)
   let s_f := c_f
@@ -71,7 +74,7 @@ def rowC5_03 : Row :=
       .notChecked "le#5" "open: Sm + fsz ≤ S",
       .notChecked "CompleteSpec" "a contract over all states",
       .notChecked "le#6" "open: Sc + fsz ≤ S",
-      rtPreK s_f "pre.AbsorbPre.RtPre",
+      rtPreK s_f "pre.AbsorbPre.RtPre" 0 c503S,
       dfK s_f "pre.AbsorbPre.df",
       atStop s_f "pre.AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
       builderAtK s_f "pre.AbsorbPre.BuilderAt" (·.reg .rdi),
@@ -84,10 +87,10 @@ def rowC5_03 : Row :=
       atStop s_f "pre.AbsorbPre.toNat#2" (fun _ ↦ true) argsText "chosen: xs := the RCX words at RDX",
       atStop s_f "pre.AbsorbPre.KsAt" (fun s ↦ ksAtB s (s.reg .rdx) (ksOf s (s.reg .rdx) (s.reg .rcx).toNat)) argsText "xs: the RCX words at RDX",
       atStop s_f "pre.AbsorbPre.lt" (fun s ↦ decide (8 * (s.reg .rcx).toNat < 2 ^ 63)) argsText,
-      atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
+      atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c503S absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
       .notChecked "pre.AbsorbPre.Regions" "open: Regions σ m S ((reg m rdx, 8 * xs.length) :: builderRegions (reg m rdi",
-      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304,
+      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 c503S,
       errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleProgressClosure0.code)) s_f with name := "+ the code of placement 2 in memory" },

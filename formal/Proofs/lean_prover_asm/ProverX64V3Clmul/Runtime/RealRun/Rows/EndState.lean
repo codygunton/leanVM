@@ -79,16 +79,19 @@ def endParts (R : Rec) (s t : Stop) (S : Nat) (freed free os : List Blk) : List 
 
 end
 
+/-- The premise `p` on the stops with the other threads' stacks as the runtime's: the same state of the machine (`quiet_data`), and the `σ` of `endP`, for the theorem has one. -/
+def onQuiet (p : Premise) : Premise := { p with check := fun c ↦ p.check { c with stop := fun id ↦ (c.stop id).map Stop.quiet } }
+
 /-- The premise of two states, with the root and the tree's nodes where the rows are few. -/
 def endP (e x key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → List (String × Bool)) : Premise :=
-  { name := key, stops := [e, x], check := fun c ↦ c.at e fun s0 ↦ c.at x fun t0 ↦ c.onHost fun h ↦ letI : Host := h
+  { name := key, stops := [e, x], proved := false, check := fun c ↦ c.at e fun s0 ↦ c.at x fun t0 ↦ c.onHost fun h ↦ letI : Host := h
       let s := s0.quiet; let t := (t0.quiet).keepRseq s
       let g := s!"log_n = {logN s}, ρ = {rho s}, {lanes s} lanes, 2^{rowsLog s} rows; σ, lines: Stop.σP of each stop, the other threads' stacks the runtime's; {t.poolText c.rcd}"
       if !(fits s.dataRegions && fits t.dataRegions && decide (logN s ≤ 30 ∧ rho s ≤ 4 ∧ s.frameWord 1840 ≤ 2 ^ 36)) then (.fails "the regions or the sizes", g) else
       let small := decide (rowsLog s ≤ hashBound)
       let bad := (f c.rcd s t ++ if small then hashParts s t ++ codewordParts s t (s.frameAt 2720) else []).filterMap fun p ↦ if p.2 then none else some p.1
       if !bad.isEmpty then (.fails (", ".intercalate bad), g) else
-      if small then (.holds, g) else (.notChecked s!"all but the root, the codeword and the tree's nodes hold: 2^{rowsLog s} rows are not hashed here", g) }
+      if small then (.holds, g) else (.notChecked s!"open: that the root, the kept codeword and the tree's nodes are the specification's (2^{rowsLog s} rows are not hashed here); the rest holds", g) }
 
 def commitEnd (e x key : String) (S : Nat) : Premise := endP e x key fun R s t ↦ endParts R s t S [] (commitResults s ++ commitFrame s) []
 

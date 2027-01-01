@@ -28,7 +28,7 @@ def S : Nat := oodStack
 
 /-- A premise by named parts, on the pool's ghosts. -/
 def partsAt (key id : String) (f : (_ : Host) → Rec → Stop → List (String × Bool)) : Premise :=
-  onPool key id true (fun h R s ↦ fits s.dataRegions && (f h R s).all (·.2)) f
+  { onPool key id true (fun h R s ↦ fits s.dataRegions && (f h R s).all (·.2)) f with proved := false }
 
 abbrev Blk := BitVec 64 × Nat
 

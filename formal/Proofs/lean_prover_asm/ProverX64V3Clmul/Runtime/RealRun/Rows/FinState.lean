@@ -331,7 +331,7 @@ def cntSums : List (String × (Rec → Stop → Parts)) := [("forall", fun _ s �
 
 /-- A premise by its parts at one stop of `segments::run`'s own code. -/
 def finP (id key : String) (f : Rec → Stop → Parts) (ghosts : String := "") : Premise :=
-  { name := key, stops := [id], check := fun c ↦ c.at id fun s0 ↦ c.onHost fun _ ↦
+  { name := key, stops := [id], proved := false, check := fun c ↦ c.at id fun s0 ↦ c.onHost fun _ ↦
       let s := s0.quiet
       if !sane s then (.fails "a count passes the bound", ghosts) else
       let bad := (f c.rcd s).filterMap fun p ↦ if p.2 () then none else some p.1
@@ -344,7 +344,7 @@ def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, t
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
-  names.map fun k ↦ { name := pre ++ k, stops := [id], check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
+  names.map fun k ↦ { name := pre ++ k, stops := [id], proved := false, check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
     match (ks.lookup k) with
     | some f => (finP id (pre ++ k) f ghosts).check c
     | none => (.fails "no such clause", "") }
