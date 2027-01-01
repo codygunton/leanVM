@@ -29,13 +29,23 @@ def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : Bit
   let ro := vtableRegions (dispatchVtables vs)
   RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro
 
+/-- **The bytes `p` are none that a dispatch reads or that the pool's threads may write at any time**, and not the dispatcher's `IN_TASK`. So they stay across every dispatch of the call, which changes
+both. -/
+def ThreadsOff [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (p : BitVec 64 → Prop) (d : DataMem) : Prop :=
+  ∀ q, p q → ¬ (DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
+
 /-- **The bus's data are those of an honest run**: the layout and the columns are the specification's witness of an execution. Of it follow the columns' lengths, the sizes' bounds, and that the push
 and the pull side have the same product, by which no bounds check and no assertion of the code fails. -/
 def HonestBus (L : LeanVM.Protocol.Verifier.Layout) (cols : Array (Array K)) : Prop :=
   ∃ (prog : LeanIsaProgram) (input : PublicInput) (t : LeanVM.Semantics.Execution prog) (W : Witness), witness? prog input t = some W ∧ L = W.layout ∧ cols = W.cols
 
 /-- **The entry of `prove_balance`**: its precondition; the layout's and the columns' data of an honest run; the jobs' vtables off the call's writes; the numbers by which no size
-overflows. -/
+overflows; and three clauses that the precondition does not have:
+
+- `inputsOff`: the inputs are off the pool's memory and the threads' words. The caller gives it: the inputs lie in its live blocks and in its own frame, and the pool, its statics and the threads'
+  storage are in neither;
+- `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
+- `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is. -/
 structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
@@ -44,6 +54,9 @@ structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   vtables : VtablesOff S σ T pool wp sc ((off (rspOf m) 8, 64) :: (reg m .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m 8))) (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) m
   threads : FewThreads T
   proof : a.ps.proof.length < 2 ^ 32
+  inputsOff : ThreadsOff σ T pool wp tb cell sc a.inputs m.dmem
+  vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
+  bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
 
 /-! ## The state at a cut -/
 
