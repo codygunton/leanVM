@@ -59,7 +59,7 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
     (E : FinEndAt c (finG c P σ l0 st.data.dmem obl fx z) sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l st'.data.dmem)
     (I : FinInput c P σ l0 tb st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hLy : Layout c) (hdc : DispatchCounts c) (hat : AtR c.k 4690 c.R st') :
-    ∃ es2 bl' own', DropsDone c s t yp p n es2 bl' own' σE tb st' ∧ SiteIn c σE tb (bl' ++ own') st'.data.dmem ∧
+    ∃ bl' own', DropsDone c s t yp p n es' bl' own' σE tb st' ∧ SiteIn c σE tb (bl' ++ own') st'.data.dmem ∧
       ExecOnce.LinksStatic st'.data.dmem c.ma := by
   obtain ⟨s', gs, w, R⟩ := h.ran K
   obtain ⟨rows, rh', H⟩ := h.finHeld K al E R
@@ -216,7 +216,7 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
   have site : SiteIn c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
     ⟨P, l0, K.site_end L I.env hso2 (fun b0 hb hl ↦ (List.mem_append.1 hb).elim
       (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1), fun _ ↦ ⟨S0.fit, FinCut.siteW_end L S0.wr⟩⟩
-  refine ⟨es', _, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site, hls.kept (linksKept_of fun i hi ↦ mem (linksW_in hi))⟩
+  refine ⟨_, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site, hls.kept (linksKept_of fun i hi ↦ mem (linksW_in hi))⟩
   exact
     { base := base
       slots := ⟨it, slots⟩
@@ -232,8 +232,8 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
       held := ⟨h1, buf, held, fw (o := 24) (kept _ (by decide)) wB, fw (o := 192) (kept _ (by decide)) wC,
         ecap.trans (R.len'.symm.trans R.len)⟩ }
 
-/-- **`AtFin.finish_drops` with `FinishWords`** at the same state. The premises are the same. -/
-theorem AtFin.finish_drops_words (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
+/-- **`AtFin.finish_drops` with `FinishWords`** at the same state, and with the steps `es'` of `AtFin` named. The premises are the same. -/
+theorem AtFin.finish_drops_steps (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
     (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
@@ -248,7 +248,7 @@ theorem AtFin.finish_drops_words (h : AtFin c s t yp p n es' bl own σ tb st) (h
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) :
     Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
-      (∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
+      (∃ bl' own' σ' tb', DropsDone c s t yp p n es' bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
         ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ ∃ obl fx, FinishWords c P σ l0 obl fx z st.data.dmem st') st := by
   have hdc := Leave.dispatchCounts_of_entry hpre
   obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (EntryPre.held hpre) S hz
@@ -275,9 +275,30 @@ theorem AtFin.finish_drops_words (h : AtFin c s t yp p n es' bl own σ tb st) (h
       left := by rw [FinG.dropped_holed]; exact a5
       rt := a6
       hole := hole }
-  obtain ⟨es2, bl', own', D⟩ := h.dropsDone K al E I S0 hls hLy hdc a4
+  obtain ⟨bl', own', D⟩ := h.dropsDone K al E I S0 hls hLy hdc a4
   obtain ⟨s1, s2, s3, w1, w2, w3, w4⟩ := Pool.FinishCall.words_unhole hF a1 a2 a5 a6 a7
-  exact .done _ (.inr ⟨⟨es2, bl', own', σE, tb, D⟩, obl, fx, K.form al, s1, l1, m1, s2, l2, m2, b, s3, pp, m, σE, l, w1, w2, a4, w3, a9, d1, dS, hh, w4, a10, a11⟩)
+  exact .done _ (.inr ⟨⟨bl', own', σE, tb, D⟩, obl, fx, K.form al, s1, l1, m1, s2, l2, m2, b, s3, pp, m, σE, l, w1, w2, a4, w3, a9, d1, dS, hh, w4, a10, a11⟩)
+
+/-- **`AtFin.finish_drops` with `FinishWords`** at the same state. The premises are the same. -/
+theorem AtFin.finish_drops_words (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
+    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
+    {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
+    (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
+    (hpA : NativeRustcX64.Placed Execute.RowSetAppend.code ka) (hpD : NativeRustcX64.Placed Execute.TraceRowsClosure0.code kd)
+    (hpS : NativeRustcX64.Placed Execute.TraceRowsClosure03.code ks) (hpK : NativeRustcX64.Placed Execute.TraceRowsClosure02.code kk)
+    (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpRs : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
+    (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg) (hpE : NativeRustcX64.Placed Execute.SegmentsEventGrowOne.code kE)
+    (hpR : NativeRustcX64.Placed ReserveCore.code kR) (hpF : NativeRustcX64.Placed FinishGrowCore.code kF)
+    (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd) (hSr : P.Sd + 128 ≤ z.Sr)
+    (hcpy : MemcpySpec c.rt z.Sm) (halloc : RustAllocSpec c.rt z.Sa) (hmalSd : MallocSpec c.rt P.Sd) (hreSd : ReallocSpec c.rt P.Sd)
+    (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
+    (hSf : Sf + 80 ≤ z.Sap) :
+    Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
+      (∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ ∃ obl fx, FinishWords c P σ l0 obl fx z st.data.dmem st') st :=
+  (h.finish_drops_steps hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hd h208 hbud hSr hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf).mono
+    fun _ h ↦ h.imp_right fun h ↦ ⟨⟨es', h.1⟩, h.2⟩
 
 /-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the process ends at a failed allocation, or, where the run has more Keccak states than steps, at an allocation failure's entry (`FailStop`), or is at the tail's
 start (`DropsDone`, 4690) with the dispatch merged, the pool ready for the next dispatch, and the links' table,
