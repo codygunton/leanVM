@@ -119,10 +119,30 @@ def reachB (c b : Nat → UInt8) (mask k : Nat) : Bool :=
         (!(List.range 16).any (fun j ↦ c (pos + j) == ctrlEmpty) && go (n + 1) ((pos + 16 * n + 16) &&& mask) fuel)
   go 0 (h &&& mask) (mask + 1)
 
+/-- `FieldOk t field`, as a check. -/
+def fieldOkB (t field : Nat) : Bool := decide (t = 2) || (if t = 5 then decide (field < 30) else decide (field < 3))
+
+/-- The fixups of one output, decoded from its bytes `f` (`n` of 12), against the chunks' `tabs` and the overlay's map `m`: the counts' addresses with their deltas, whether no count is in a row's pc, and the number of fixups that do not decode. -/
+def fixFold (tabs : Array (Array (Nat × Nat × BitVec 64))) (f : Nat → UInt8) (m : Std.HashMap Nat (Nat × Nat)) (n : Nat) : Array (BitVec 64 × Nat) × Bool × Nat :=
+  (List.range n).foldl (fun (fx, pcOk, badF) i ↦
+    let p := 12 * i; let row := w4 f p; let cell := w4 f (p + 4); let field := (f (p + 8)).toNat; let t := (f (p + 9)).toNat
+    let off := countOff t field; let okF := fieldOkB t field
+    match (tabs[t]?).bind (·[row / 2 ^ 14]?), m[cell]? with
+    | some (dp, len, _), some (_, δ) =>
+      if okF && decide (row % 2 ^ 14 < len) then
+        let pc := if t = 5 then 160 else 0
+        (fx.push (BitVec.ofNat 64 (dp + rowSize t * (row % 2 ^ 14) + off), δ), pcOk && (decide (off + 4 ≤ pc) || decide (pc + 4 ≤ off)), badF)
+      else (fx, pcOk, badF + 1)
+    | _, _ => (fx, pcOk, badF + 1)) ((#[] : Array (BitVec 64 × Nat)), true, 0)
+
+/-- Output `j`'s chunks of rows, by table: the rows' address, their number and the `Vec`'s words. -/
+def tabsOf (s : Stop) (j : Nat) : Array (Array (Nat × Nat × BitVec 64)) :=
+  (Tbl.all.map fun tb ↦ ((chunksOfOut s tb j).map fun c ↦ (c.src.toNat, c.cl, c.ent)).toArray).toArray
+
 def segOf (s : Stop) (j : Nat) : SegB :=
   let o := out s j; let fp := wb s (o + 320#64); let n := wordVal s (o + 328#64) 8; let ctrl := wb s (o + 408#64); let mask := wordVal s (o + 416#64) 8; let items := wordVal s (o + 432#64) 8
   let words := [(o + 320#64, 16), (o + 408#64, 32)] ++ Tbl.all.map fun tb ↦ (cpA s tb j, 16)
-  let tabs := (Tbl.all.map fun tb ↦ ((chunksOfOut s tb j).map fun c ↦ (c.src.toNat, c.cl, c.ent)).toArray).toArray
+  let tabs := tabsOf s j
   let buckets := ctrl - BitVec.ofNat 64 (48 * (mask + 1))
   let reads := words ++ [(fp, 12 * n)] ++ (if 0 < mask then [(ctrl, mask + 16), (buckets, 48 * (mask + 1))] else []) ++ tabs.toList.flatMap fun a ↦ a.toList.map fun x ↦ (x.2.2, 16)
   if !decide (n < 2 ^ 28 ∧ mask < 2 ^ 28) then ⟨["the fixups' or the overlay's size"], #[], false, reads⟩ else
@@ -132,20 +152,11 @@ def segOf (s : Stop) (j : Nat) : SegB :=
   | none, _ => ⟨["the fixups' bytes"], #[], false, reads⟩
   | _, none => ⟨["the overlay's bytes"], #[], false, reads⟩
   | some f, some (c, b) =>
-    let (m, inj) := if mask = 0 then (∅, true) else overlayOf c b mask
-    let bad := [("the words", !words.all fun r ↦ mappedAtB s r.1 r.2), ("fpLow", !decide (fp.toNat + 12 * n < 2 ^ 64)), ("Rep.full: a key is in two buckets", !inj),
-      ("Rep.reach", !m.toList.all fun kv ↦ reachB c b mask kv.1), ("Rep.items", decide (items = 0) && !m.isEmpty)].filterMap fun p ↦ if p.2 then some p.1 else none
-    let (fx, pcOk, badF) := (List.range n).foldl (fun (fx, pcOk, badF) i ↦
-      let p := 12 * i; let row := w4 f p; let cell := w4 f (p + 4); let field := (f (p + 8)).toNat; let t := (f (p + 9)).toNat
-      let off := countOff t field; let okF := decide (t = 2) || (if t = 5 then decide (field < 30) else decide (field < 3))
-      match (tabs[t]?).bind (·[row / 2 ^ 14]?), m[cell]? with
-      | some (dp, len, _), some (_, δ) =>
-        if okF && decide (row % 2 ^ 14 < len) then
-          let pc := if t = 5 then 160 else 0
-          (fx.push (BitVec.ofNat 64 (dp + rowSize t * (row % 2 ^ 14) + off), δ), pcOk && (decide (off + 4 ≤ pc) || decide (pc + 4 ≤ off)), badF)
-        else (fx, pcOk, badF + 1)
-      | _, _ => (fx, pcOk, badF + 1)) ((#[] : Array (BitVec 64 × Nat)), true, 0)
-    ⟨bad ++ (if badF = 0 then [] else [s!"{badF} of {n} fixups (the row's chunk and length, the field, the table, or the cell in the overlay)"]), fx, pcOk, reads⟩
+    let mi : Std.HashMap Nat (Nat × Nat) × Bool := if mask = 0 then (∅, true) else overlayOf c b mask
+    let bad := [("the words", !words.all fun r ↦ mappedAtB s r.1 r.2), ("fpLow", !decide (fp.toNat + 12 * n < 2 ^ 64)), ("Rep.full: a key is in two buckets", !mi.2),
+      ("Rep.reach", !mi.1.toList.all fun kv ↦ reachB c b mask kv.1), ("Rep.items", decide (items = 0) && !mi.1.isEmpty)].filterMap fun p ↦ if p.2 then some p.1 else none
+    let r := fixFold tabs f mi.1 n
+    ⟨bad ++ (if r.2.2 = 0 then [] else [s!"{r.2.2} of {n} fixups (the row's chunk and length, the field, the table, or the cell in the overlay)"]), r.1, r.2.1, reads⟩
 
 def segs (s : Stop) : List SegB := (List.range (L s)).map (segOf s)
 
@@ -361,7 +372,7 @@ def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, t
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
 /-- The keys whose check has a lemma (). -/
-def provedKeys : List String := ["FinPre.stack", "FinPre.rows", "FinPre.blks"]
+def provedKeys : List String := ["FinPre.stack", "FinPre.rows", "FinPre.blks", "FinPre.steps"]
 
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
   names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h

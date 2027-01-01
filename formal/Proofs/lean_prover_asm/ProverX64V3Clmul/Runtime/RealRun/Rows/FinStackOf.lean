@@ -61,7 +61,7 @@ noncomputable def finOf [Kraken.Labels] (Rc : Rec) (s : Stop) : FinG where
   nl := fun j ↦ wordVal s (out s j + 576#64) 8
   rows := rows s
   A := asrcOf s
-  fx := fun _ ↦ []
+  fx := fun k ↦ (segOf s k).fx.toList
   tot := tot s
   seg := seg s
   P := P s

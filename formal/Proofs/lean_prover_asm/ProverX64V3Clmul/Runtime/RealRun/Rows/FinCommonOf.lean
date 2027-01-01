@@ -34,32 +34,31 @@ theorem still_of {l : List Blk} (h : stillB Rc s l = true) {r : Blk} (hr : r ∈
   have hpos : 0 < r.2 := by
     unfold InRange at hq
     omega
-  unfold stillB at h
-  simp only [Bool.and_eq_true, List.all_eq_true] at h
+  simp only [stillB, Bool.and_eq_true, List.all_eq_true] at h
   have hr' : r ∈ l.filter fun r ↦ decide (0 < r.2) := List.mem_filter.mpr ⟨hr, decide_eq_true hpos⟩
   obtain ⟨h1, h2⟩ := h
   have hm := h1 r hr'
-  simp only [Bool.and_eq_true] at hm
   have hf := fits_of_mapped hm.1
   have sq : ∀ q', InRange r.1 r.2 q' → ∀ u, u ∈ runtimeGotRanges ++ scrR s ++ [stkR s, (it s, 1)] ++ (if 2 ≤ s.threadCount then poolRanges s ++ lateRanges Rc s else []) →
       ¬ InRange u.1 u.2 q' := fun q' hq' u hu ↦ sepQ h2 hr' hq' hu
   have sq0 := sq q hq
-  refine ⟨isSome_of_mapped (mappedAt_of hm.1) hq, ⟨offOwn_of hm.2 hq, ?_, fun i hi hx ↦ ?_⟩, fun hx ↦ ?_, fun hx ↦ ?_, fun hT ↦ ?_⟩
+  have hmq : (s.data.dmem.get? q).isSome := isSome_of_mapped (mappedAt_of hm.1) hq
+  refine ⟨by rw [finOf_d]; exact hmq, ⟨offOwn_of hm.2 hq, ?_, fun i hi hx ↦ ?_⟩, fun hx ↦ ?_, fun hx ↦ ?_, fun hT ↦ ?_⟩
   · refine gotApart_byte (rs := [r]) (fun p ⟨r0, hr0, hp⟩ ⟨u, hu, hpu⟩ ↦ ?_) ⟨r, List.mem_singleton_self _, hq⟩
     rw [List.mem_singleton.mp hr0] at hp
     exact sq p hp u (by simp [hu]) hpu
   · obtain ⟨u, hu, hux⟩ := inScratch_in (s := s) hx
-    refine sq0 u ?_ hux
+    have m1 : (scratchCell (s.tbs i) scratchOff, scratchCellBytes) ∈ scrR s := List.mem_append_left _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+    have m2 : lineBlock (s.scratches.lines i) ∈ scrR s := List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
     have hu' : u = (scratchCell (s.tbs i) scratchOff, scratchCellBytes) ∨ u = lineBlock (s.scratches.lines i) := by simpa [scratchRanges] using hu
-    simp only [scrR, List.mem_append]
-    rcases hu' with rfl | rfl
-    · exact Or.inl (Or.inl (Or.inl (Or.inr (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))))
-    · exact Or.inl (Or.inl (Or.inl (Or.inr (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)))))
+    have hm : u ∈ scrR s := by rcases hu' with rfl | rfl <;> assumption
+    exact sq0 u (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hm))) hux
   · exact sq0 (stkR s) (by simp) hx
   · exact sq0 (it s, 1) (by simp) hx
   · rw [finOf_T] at hT
     refine ⟨fun hx ↦ ?_, fun hx ↦ ?_⟩
-    · obtain ⟨u, hu, hux⟩ := poolMem_in (R := Rc) hf hx
+    · rw [finOf_d] at hx
+      obtain ⟨u, hu, hux⟩ := poolMem_in hf hx
       exact sq0 u (by simp [hT, hu]) hux
     · obtain ⟨u, hu, hux⟩ := lateMem_in hx
       exact sq0 u (by simp [hT, hu]) hux
