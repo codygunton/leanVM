@@ -61,6 +61,13 @@ theorem ScanEnds.stage : ScanEnds k s0 AllocStop (StageStop (scanStage k) s0) wh
     fun h ↦ .lib (c := .c "realloc" (Host.addrOf (k + 564)) VecExit) (by simp [scanStage]) hs (h ▸ ha.answered hr)
   grow := fun ⟨_, h1, h2, h3, h4⟩ ↦ .sub (d := SubSite.place _ AllocStop) List.mem_cons_self h1 h2 ⟨h3, h4⟩
 
+/-- **`grow_one` of the groups from its placed code and the allocator's contracts**: it returns, or stops at a failed allocation. -/
+theorem growOne_named {kg kf : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrowOne5.code kg)
+    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 96 ≤ S) : ProverX64V3Clmul.Runtime.GrowOneStopFor AllocStop ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 rt S := fun _ _ _ hm hf ↦
+  (ProverAsm.Runtime.X64.GrowOneKg.grow_one_run hp (ProverAsm.Runtime.X64.FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega) hm).mono
+    fun _ h ↦ h.imp_right fun h ↦ (h.2 hf).alloc
+
 /-- **`At2.walk` with the run from its start**: each leaf's continuation is given that `st` reaches the leaf's state. -/
 theorem walkReach {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
