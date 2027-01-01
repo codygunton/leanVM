@@ -39,7 +39,8 @@ include I
 
 /-- **`Base` across writes to the stack and the block**, the ghosts it names kept. -/
 theorem Inp.base_write {g' : Nat → BitVec 64} {d d' : MachineData} (h : Base rt σ0 m0 ly b g d)
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d')
+    (hdf : d'.df = d.df)
     (hR : ∀ a, R a → scratchRet m0 S a ∨ ∃ i < 1536 * nG ly, a = g 26 + BitVec.ofNat 64 i)
     (hg : ∀ j, j ∈ [22, 23, 24, 25, 26, 28, 29, 35] → g' j = g j) : Base rt σ0 m0 ly b g' d' := by
   obtain ⟨hd, ⟨hpos, h23, h24, h25, h28, h29⟩, h35, ⟨σ, hrt, hl, hB, hn0, hal⟩, hgrp⟩ := h
@@ -47,12 +48,12 @@ theorem Inp.base_write {g' : Nat → BitVec 64} {d d' : MachineData} (h : Base r
   have g26 : g' 26 = g 26 := hg 26 (by simp)
   refine ⟨hdf.trans hd, ⟨hpos, (hg 23 (by simp)).trans h23, (hg 24 (by simp)).trans h24,
       (hg 25 (by simp)).trans h25, (hg 28 (by simp)).trans h28, (hg 29 (by simp)).trans h29⟩,
-    by rw [hg 35 (by simp), h35], ⟨σ, RtOk.write hrt hs hk fun a ha ↦ ?_, by rw [g26, hl],
+    by rw [hg 35 (by simp), h35], ⟨σ, RtOk.write hrt hs hk hh fun a ha ↦ ?_, by rw [g26, hl],
       by rw [g26]; exact hB.kept hk, by rw [g26]; exact hn0, by rw [g26]; exact hal⟩,
     I.grp_frame hgrp hs fun a ha ↦ ?_⟩
   · rcases hR a ha with h | ⟨i, hi, rfl⟩
     · exact I.safe_stack hrt h
-    · exact safe_live (x := (g 26, 1536 * nG ly)) hrt (by rw [hl]; exact List.mem_cons_self) (inRange_add hi)
+    · exact safe_live (x := (g 26, 1536 * nG ly)) hrt (by rw [hl]; exact List.mem_cons_self) (LayoutTables.inRange_add hi)
   · rcases hR a ha with h | ⟨i, hi, rfl⟩
     · exact .inr (.inr h)
     · exact (hB.2.2 i hi).1.imp_right .inl
@@ -143,7 +144,7 @@ theorem Inp.grp_after {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pr
       ∃ i < 1536 * nG ly, a = g 26 + BitVec.ofNat 64 i) :
     Base rt σ0 m0 ly b (gOf σNx (A.envAt k g st.data)) st'.data ∧
       Loop b (gi + 1) (gOf σNx (A.envAt k g st.data)) :=
-  ⟨I.base_write hG.1 (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) hm.df hR fun j hj ↦ by
+  ⟨I.base_write hG.1 (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl) hm.df hR fun j hj ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl,
     nx_loop hG.2.2.1⟩

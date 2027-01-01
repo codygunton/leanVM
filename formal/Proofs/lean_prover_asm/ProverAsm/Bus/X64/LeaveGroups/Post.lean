@@ -73,7 +73,7 @@ theorem Inp.ones_not_block : (b.op, 16 * ly.ones.length) ∉ b.blocks := fun h �
   omega
 
 /-- **`leave_groups`' return**, after the frees. -/
-theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0 ly b s 9 g d) (hsv : Saved m0 d)
+theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0 ly b s 9 g d) (hsv : SavedRel (rtRel (RelF σ0 b)) m0 d)
     (hfr : SameOutside m0.dmem d.dmem fun a ↦ FrB m0 a ∨ (∃ i, i < 72 ∧ a = reg m0 .rdi + BitVec.ofNat 64 i) ∨
       Hp σ0 m0 g a ∨ OutF σ0 S m0 b a ∨ Unm m0 a) :
     LeaveGroupsPost rt S σ0 ly b m0 d := by
@@ -122,9 +122,9 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
   obtain ⟨⟨cap, h0, h8, h16, hle, hcap, hne, hal8⟩, hnwo, hr⟩ := I.ones_vec
   have hn64 : 64 * nG ly < 2 ^ 63 := by omega
   have w26 : (g 26).toNat % 8 = 0 := by omega
-  refine ⟨σ, bufs' (nG ly) (g 26) b.op, ⟨hsv, hrt.1, hrt.2.1, hfr.mono fun a h ↦ ?_,
+  refine ⟨σ, bufs' (nG ly) (g 26) b.op, ⟨saved_rt _ hsv fun _ h ↦ h, hrt.1.1, hrt.1.2.1, hfr.mono fun a h ↦ ?_,
       fun a ho ↦ (hown a ho).elim .inl fun h ↦ .inr (h.imp id fun ⟨x, hx, hxa⟩ ↦ ⟨x, List.mem_cons_of_mem _ hx, hxa⟩),
-      hrt.2.2⟩, hd, hl2, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, ?_⟩⟩
+      hrt.1.2.2, hrt.2.2⟩, hd, hrt.2.1, hl2, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, ?_⟩⟩
   · rcases h with h | ⟨i, hi, rfl⟩ | h | (h | h) | h
     · exact .inr (.inl (I.frame_scratch hS h).1)
     · exact .inr (.inr (.inl ⟨_, List.mem_cons_self, inRange_add_lt (by omega) (by omega)⟩))

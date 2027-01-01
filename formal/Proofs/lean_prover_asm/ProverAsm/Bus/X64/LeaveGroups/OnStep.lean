@@ -207,7 +207,7 @@ theorem Inp.on_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 on (POn rt σ0 m0 ly b
     (fun x hx ↦ ?_) (fun x hx ↦ by cases hx)
     (fun a h ↦ h.elim (fun h ↦ (on_cov hB hb6 (by omega) h).elim
       (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (l := [(0, 0, 256)]) (by decide +kernel) h)) .inr) .inr)
-    ⟨gi, q + 1, ⟨I.base_write hG.1 hs hk hm.df (fun a ha ↦ I.on_R hS hA (by decide) hb6 hB.2.1 (by omega) ha)
+    ⟨gi, q + 1, ⟨I.base_write hG.1 hs hk (holeKept_of_match hm hA.wf rfl) hm.df (fun a ha ↦ I.on_R hS hA (by decide) hb6 hB.2.1 (by omega) ha)
         fun j hj ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
           rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl, hgi, hl,

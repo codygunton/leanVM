@@ -5,9 +5,8 @@ public import ProverAsm.Bus.X64.LeaveGroups.FreeSteps
 /-!
 # `QuaternaryLayerState::leave_groups`' contract
 
-`leave_groups_spec`: the ingested code placed on the host meets `LeaveGroupsSpec` (`Contract/Bus/Callees.lean`) at
-the field library's lanes, given `malloc`'s, `memset`'s and `free`'s contracts with `Sr` bytes of stack, and
-`Sr + 256` bytes for `leave_groups`. From the entry to `malloc`, `memset` and the first group's head
+`leave_groups_spec`: the ingested code placed on the host meets `LeaveGroupsSpec` (`Contract/Bus/Callees.lean`),
+given `malloc`'s, `memset`'s and `free`'s contracts with `Sr` bytes of stack, and `Sr + 256` bytes for `leave_groups`. From the entry to `malloc`, `memset` and the first group's head
 (`entry_step`, `pm_step`, `ms_step`); the group loop as a table of cuts (`node`, `fact`), each step strictly
 decreasing `μ`: the groups left times the most a group's steps take (`ly.ones.length + 64`), and the step's rank
 within the group (`rank`: the search's size, the copies and identity rows left); then the frees (`Inp.frees`).
@@ -150,16 +149,18 @@ theorem Inp.cut_step (hp : Placed code k) (hS : 256 ≤ S) (j : Nat) (g : Nat �
 
 end
 
-/-- **`QuaternaryLayerState::leave_groups` meets its contract** at the field library's lanes, with `malloc`'s,
-`memset`'s and `free`'s contracts for `Sr` bytes of stack and `Sr + 256` bytes for `leave_groups`. -/
+/-- **`QuaternaryLayerState::leave_groups` meets its contract**, with `malloc`'s, `memset`'s and `free`'s contracts for
+`Sr` bytes of stack and `Sr + 256` bytes for `leave_groups`. Its only stop is a refused allocation of the rows. -/
 theorem leave_groups_spec [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} (hp : Placed code k)
-    (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) :
+    (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) :
     LeaveGroupsSpec rt S := by
   intro σ0 ly b m0 hpre
   have I := inp hpre
   have hS : 256 ≤ S := by omega
   have hl : Kraken.label! leaveGroupsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
+  suffices h : Eventually (step1 Host.exe) (Done rt S σ0 ly b m0) ⟨m0, Host.addrOf k⟩ from
+    h.mono fun _ h ↦ h.imp_right fun h ↦ ⟨h.atStop, h⟩
   refine (I.entry_step hp hmal hSr).bind fun st h ↦ h.elim (.done _) fun ⟨g, hA⟩ ↦ ?_
   refine (I.pm_step hp hset hSr hA).bind fun st h ↦ h.elim (.done _) fun ⟨g, hA⟩ ↦ ?_
   refine (I.ms_step hp hS hA).bind fun st ⟨g, hA⟩ ↦ ?_

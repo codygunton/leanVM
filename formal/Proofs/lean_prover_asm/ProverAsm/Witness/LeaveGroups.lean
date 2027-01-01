@@ -2,12 +2,13 @@ module
 
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Bus.X64.Products.Closure.KitLanes
+import all ProverAsm.Contract.Bus.Lanes
 
 /-!
 # `leave_groups`' precondition holds
 
-One entry state on which every hypothesis of `LeaveGroupsPre` holds at once, at the field library's lanes
-(`leaveGroups_pre`), so it is not vacuous. The layer state at `sa` has no rows (a block of one scalar at `vb`), two
+One entry state on which every hypothesis of `LeaveGroupsPre` holds at once (`leaveGroups_pre`),
+so it is not vacuous. The layer state at `sa` has no rows (a block of one scalar at `vb`), two
 groups (a block of two at `gb`): the first unwritten and covered by the one run of identity rows `[(0, 16)]` at
 `ob`, the second written, all zero; and a `spare` block of one group at `sb`. The three blocks are the runtime's
 live blocks. 64 bytes of stack below RSP `0x70008`; the runtime is `ProverAsm.Witness.Commit`'s, whose invariant
@@ -88,8 +89,8 @@ theorem zeros_gb {j : Nat} (hj : j + 96 ≤ 3072) : BytesAt dm (gb + BitVec.ofNa
   simp
 
 /-- The zero `F192x4`'s bytes mean four zeros. -/
-theorem x4_zero : lanes.x4 (z 96) fun _ ↦ 0 :=
-  ⟨⟨fun _ ↦ 0⟩, by decide, by decide⟩
+theorem x4_zero {d : DataMem} {a : BitVec 64} (h : BytesAt d a (z 96)) : X4At d a fun _ ↦ 0 :=
+  ⟨⟨fun _ ↦ 0⟩, (show regBytes (fun _ ↦ 0) = z 96 by decide) ▸ h, by decide⟩
 
 /-- An all-zero group. -/
 def zeroGroup : Vertical.Group := fun _ _ ↦ 0
@@ -135,7 +136,7 @@ theorem groupAt_zero : GroupAt dm (off gb 1536) (some zeroGroup) := fun j ↦ by
     funext p; split <;> rfl
   have hj := j.isLt
   rw [hv]
-  refine ⟨⟨z 96, rfl, ?_, x4_zero⟩, ⟨z 96, rfl, ?_, x4_zero⟩⟩
+  refine ⟨x4_zero ?_, x4_zero ?_⟩
   · show BytesAt dm (gb + BitVec.ofNat 64 1536 + BitVec.ofNat 64 (192 * j.val)) (z 96)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact zeros_gb (by omega)
@@ -160,16 +161,16 @@ theorem tablesAt : Statement.TablesAt m0 64 leaveGroupsRodata := by
   intro t ht
   simp only [leaveGroupsRodata, List.mem_singleton] at ht
   subst ht
-  refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_⟩ <;> rw [addr_one]
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_⟩ <;> rw [addr_one]
   · exact hold 7 (by decide)
+  · decide
   · exact mapped_of (hold 7 (by decide)) 24 (by decide)
   · exact noWrap_of (by decide)
   · unfold Apart Statement.stackOf; decide
-  · decide
 
-/-- **`leave_groups`' precondition holds**, at the field library's lanes, with 64 bytes of stack. -/
+/-- **`leave_groups`' precondition holds**, with 64 bytes of stack. -/
 theorem leaveGroups_pre : LeaveGroupsPre rt 64 σ st bufs m0 := by
-  refine ⟨rtPre, rfl, ⟨⟨⟨1, sw0, sw 8,
+  refine ⟨rtPre, ⟨by decide, rfl⟩, ⟨⟨⟨1, sw0, sw 8,
       sw 16, by decide, by decide, by decide, by decide⟩,
       noWrap_of (by decide), fun i h ↦ absurd h (by simp [st])⟩,
       sw0,

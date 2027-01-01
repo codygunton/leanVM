@@ -40,10 +40,10 @@ def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 �
 def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (b : LayerBufs) (a : BitVec 64) : Prop :=
   (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a ∧ ¬InRegions b.blocks a
 
-/-- At cut `c` of `leave_groups`. -/
+/-- At cut `c` of `leave_groups`. The C library may have unmapped its own pages (`rtRel`). -/
 abbrev AtL [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 256 (Out σ0 S m0) (Hp σ0 m0) c P g st
+  At2 k m0 256 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)
 
 /-- The regions the precondition places apart. -/
 def preRegs [Kraken.Labels] (m0 : MachineData) (ly : Layer) (b : LayerBufs) : List (BitVec 64 × Nat) :=
@@ -61,7 +61,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ly : Layer} {b : Layer
 /-- The precondition's parts. -/
 structure Inp (rt : Runtime) (S : Nat) (σ0 : RtState) (ly : Layer) (b : LayerBufs) (m0 : MachineData) : Prop where
   rt : RtPre rt S σ0 m0
-  df : m0.df = false
+  rule : CallRule m0
   lay : LayerAt m0.dmem (reg m0 .rdi) b.vp b.vcap ly
   bufs : b.At m0.dmem (reg m0 .rdi)
   mapped : Mapped m0.dmem (reg m0 .rdi) 104
@@ -79,6 +79,16 @@ theorem inp (h : LeaveGroupsPre rt S σ0 ly b m0) : Inp rt S σ0 ly b m0 :=
 
 variable (I : Inp rt S σ0 ly b m0)
 include I
+
+theorem Inp.df : m0.df = false := I.rule.2
+
+/-- The calling rule at a call from the frame. -/
+theorem Inp.call_rule {d : MachineData} (hS : 256 ≤ S) (h : rspOf d = rspOf m0 - BitVec.ofNat 64 256) (hd : d.df = false) : CallRule d := by
+  refine ⟨?_, hd⟩
+  have h1 := I.rt.1.1
+  have h2 := I.rule.1
+  rw [h, rsp_sub (by omega)]
+  omega
 
 /-- The stack's bounds at the entry. -/
 theorem Inp.stack : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 := ⟨I.rt.1.1, I.rt.1.2.1⟩

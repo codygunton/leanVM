@@ -39,7 +39,7 @@ theorem stdL_region (hc : StdL c = true) {d : MachineData} {i : Nat} (hi : i < 6
   rw [Cut.regions_get, stdL_rs hc hi]
 
 /-- **The bases of the regions every cut has.** -/
-theorem stdL_base (hA : At2 k m0 256 O H c P g st) (hc : StdL c = true) :
+theorem stdL_base {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 256 O H c P g st rel) (hc : StdL c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 256 ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧
       g 19 = gotAddr "free" ∧ g 20 = gotAddr "memset" ∧ g 21 = oneAddr := by
   have hl : c.labels = labs := by simp only [StdL, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -56,7 +56,7 @@ theorem stdL_base (hA : At2 k m0 256 O H c P g st) (hc : StdL c = true) :
   exact ⟨by rw [← hA.fixed.base, BitVec.add_sub_cancel], hA.fixed.regs .rdi, h2, h3, h4, h5⟩
 
 /-- **The regions every cut has** are the entry's. -/
-theorem stdL_region_eq (hA : At2 k m0 256 O H c P g st) (hc : StdL c = true) {d : MachineData} {i : Nat}
+theorem stdL_region_eq {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 256 O H c P g st rel) (hc : StdL c = true) {d : MachineData} {i : Nat}
     (hi : i < 6) : (c.envAt k g d).regions[i]? = (baseRegs m0)[i]? := by
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := stdL_base hA hc
   rw [stdL_region hc hi]

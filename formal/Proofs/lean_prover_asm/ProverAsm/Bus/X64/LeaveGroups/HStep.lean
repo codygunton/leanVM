@@ -70,7 +70,7 @@ theorem InGroup.same (h : InGroup rt σ0 m0 ly b gi g d) (he : ∀ a, d'.dmem.ge
   have g26 : g' 26 = g 26 := hg 26 (by simp)
   refine ⟨⟨hdf.trans hd, ⟨hpos, (hg 23 (by simp)).trans h23, (hg 24 (by simp)).trans h24,
       (hg 25 (by simp)).trans h25, (hg 28 (by simp)).trans h28, (hg 29 (by simp)).trans h29⟩,
-      by rw [hg 35 (by simp), h35], ⟨σ, RtOk.write hrt hs hk fun _ h ↦ h.elim, by rw [g26, hl],
+      by rw [hg 35 (by simp), h35], ⟨σ, RtOk.write hrt hs hk (fun _ _ hn ↦ by rw [he]; exact hn) fun _ h ↦ h.elim, by rw [g26, hl],
         by rw [g26]; exact hB.kept hk, by rw [g26]; exact hn0, by rw [g26]; exact hal⟩,
       fun i hi ↦ (he _).trans (hgrp i hi)⟩, hgi,
     ⟨(hg 27 (by simp)).trans h27, (hg 31 (by simp)).trans h31, by rw [hg 32 (by simp), h32, g26],
@@ -105,7 +105,7 @@ theorem Inp.len16 : 16 * ly.ones.length < 2 ^ 64 := by
 
 /-- **Run `j`'s region** at a cut after a leaf that writes nothing: new (`Fresh2`), read-only, not born. -/
 theorem Inp.run_fresh (hS : 256 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) (hlen : B.rs.length = 7) (hro : 6 ∈ B.ro) (hro25 : ∀ r ∈ [2, 3, 4, 5], r ∈ B.ro) (hborn : 6 ∉ B.born)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hlen : B.rs.length = 7) (hro : 6 ∈ B.ro) (hro25 : ∀ r ∈ [2, 3, 4, 5], r ∈ B.ro) (hborn : 6 ∉ B.born)
     (hstd : StdL B = true) (hb17 : g' 17 = rspOf m0 - BitVec.ofNat 64 256) (hb5 : g' 5 = reg m0 .rdi)
     {j o : Nat} (hj : j < ly.ones.length) (ho : o ≤ 16 * j)
     (hb : (B.regions g')[6]? = some (b.op + BitVec.ofNat 64 (16 * j - o), 16)) :
@@ -126,7 +126,7 @@ theorem Inp.run_fresh (hS : 256 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : 
   obtain ⟨rfl, rfl⟩ := hxn
   refine ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [hx]; omega, fun r2 x2 n2 hne hb2 hro2 ↦ ?_,
     fun _ i hi ↦ ?_, fun h ↦ absurd h hborn⟩
-  · rw [hbyte i hi]; exact hk _ (I.ones_facts (by omega)).1
+  · rw [hbyte i hi]; exact hk.getRt (I.ones_facts (by omega)).2.1 (I.ones_facts (by omega)).1
   · have hro2' : r2 ∉ B.ro := hro2.resolve_left (not_not_intro hro)
     have hr2 : r2 < 6 := by
       have := regions_lt (B := B.toCut) (g' := g') hb2

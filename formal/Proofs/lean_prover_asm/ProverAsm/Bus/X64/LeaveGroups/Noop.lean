@@ -71,8 +71,9 @@ theorem Inp.frame_scratch (hS : 256 ≤ S) {a : BitVec 64} (h : InRange (rspOf m
 
 /-- **The return with no groups**: having written only its frame, the state is the model's, with the same
 buffers. -/
-theorem Inp.noop_post (hS : 256 ≤ S) {m' : MachineData} (hsv : Saved m0 m') (hdf : m'.df = false)
+theorem Inp.noop_post (hS : 256 ≤ S) {m' : MachineData} (hsv : SavedRel (rtRel σ0.own) m0 m') (hdf : m'.df = false)
     (hs : SameOutside m0.dmem m'.dmem (InRange (rspOf m0 - BitVec.ofNat 64 256) 256)) (hk : Kept m0.dmem m'.dmem)
+    (hh : HoleKept m0 m')
     (h0 : ly.groups.size = 0) : LeaveGroupsPost rt S σ0 ly b m0 m' := by
   have hst : ∀ i < 104, m'.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
       m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
@@ -84,11 +85,11 @@ theorem Inp.noop_post (hS : 256 ≤ S) {m' : MachineData} (hsv : Saved m0 m') (h
     · rename_i h
       simp [Array.isEmpty, h0] at h
   have hb := I.bufs
-  refine ⟨σ0, b, ⟨hsv, ?_, ProverAsm.Runtime.LibcWitness.LiveApart.kept I.rt.2.2.1 hk,
+  refine ⟨σ0, b, ⟨saved_rt _ hsv fun _ h ↦ .inl h, ?_, ProverAsm.Runtime.LibcWitness.LiveApart.kept I.rt.2.2.1 hk,
       hs.mono fun a h ↦ .inr (.inl (I.frame_scratch hS h).1), fun p h ↦ .inl h,
       ProverAsm.Runtime.LibcWitness.GotSlots.frame I.rt.2.2.2.2.1 fun l hl i hi ↦
-        hs _ fun h ↦ I.rt.2.2.2.2.2 l hl i hi (I.frame_scratch hS h).2⟩,
-    hdf, fun x hx _ ↦ hx, I.live, fun p ⟨r, hr, hp⟩ ↦ ?_, ?_, ?_, rfl, .inl rfl⟩
+        hs _ fun h ↦ I.rt.2.2.2.2.2 l hl i hi (I.frame_scratch hS h).2, rfl, rfl⟩,
+    hdf, hh, fun x hx _ ↦ hx, I.live, fun p ⟨r, hr, hp⟩ ↦ ?_, ?_, ?_, rfl, .inl rfl⟩
   · exact rt.inv_frame σ0 _ _ I.rt.2.1 fun p hp ↦ hs p fun h ↦ I.rt.2.2.2.1 p (I.frame_scratch hS h).2 hp
   · simp only [List.mem_singleton] at hr
     subst hr

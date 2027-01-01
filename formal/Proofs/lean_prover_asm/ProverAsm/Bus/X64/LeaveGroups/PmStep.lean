@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.QuaternaryLayerStateLeaveGro
 /-!
 # `leave_groups`: after `malloc`
 
-`pm_step`: `malloc` failed, `handle_error` (a stop entry); else `memset` of the block, to `ms`.
+`pm_step`: `malloc` failed, `handle_error` (a refused allocation); else `memset` of the block, to `ms`.
 -/
 
 namespace ProverAsm.Bus.X64.LeaveGroups
@@ -43,7 +43,7 @@ variable (I : Inp rt S σ0 ly b m0)
 include I
 
 omit I in
-/-- `malloc` failed: `handle_error`, a stop entry. -/
+/-- `malloc` failed: `handle_error`, a refused allocation. -/
 theorem pm_fail (hp : Placed code k) (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b) g st) {st' : MachineState}
     (hm : Match (pm.envAt k g st.data) wPm.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + hErr.i)) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 ly b m0 st') st' := by
@@ -54,11 +54,11 @@ theorem pm_fail (hp : Placed code k) (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b
       (fun a h ↦ h.elim (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) h)) .inr)
       trivial
   exact At2.walk hp hE' (cuts := cuts) (jt := jumpTable code) wHErr ⟨rfl, trivial⟩
-    ⟨fun st'' ⟨_, _, hpc'⟩ ↦ .done _ (.inr (hpc'.call_stop fun st h ↦ ⟨_, by simp [stopEntries], h⟩)),
+    ⟨fun st'' ⟨hm', _, hpc'⟩ ↦ .done _ (.inr (.inr ⟨hpc'.1, by rw [show reg st''.data .rdi = _ from hm'.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)⟩)),
       trivial⟩
 
 /-- `memset` of the block's first `1536 n - 24` bytes, to `ms`. -/
-theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
+theorem Inp.pm_set (hset : MemsetSpec rt Sr) (hSr : Sr + 256 ≤ S)
     (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b) g st) {st1 : MachineState} (hm : Match (pm.envAt k g st.data) wPm.S1 st1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 26) (.var 26)) (.lit 0)).eval (pm.envAt k g st.data) = false)
     (hpc : Stop.Ok (pm.envAt k g st.data) k st1 (.call "memset" 31)) :
@@ -76,7 +76,8 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
   have hsz : 1536 * nG ly < 2 ^ 63 := I.size
   have hBnw : (g 26).toNat + 1536 * nG ly ≤ 2 ^ 64 := hB.2.1
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hh1 := holeKept_of_match hm hA.wf rfl
   have hs1 := hm.sameOutside_within hA.wf (callOk2_within pm_call)
   have hb0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 256, 264) := by
     rw [stdL_region_eq hA hstd (by decide)]; rfl
@@ -86,7 +87,7 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
     rw [Env.base_eq hb0]
     exact BitVec.add_zero _
   have hrt1 : RtOk rt σ0 m0 σ1 st1.data :=
-    RtOk.write hrt hs1 hk1 fun a h ↦ I.safe_stack hrt (I.frame_lim hS hA hstd h)
+    RtOk.write hrt hs1 hk1 hh1 fun a h ↦ I.safe_stack hrt (I.frame_lim hS hA hstd h)
   have hrdi : reg st1.data .rdi = g 26 := hm.regs .rdi (.var 26) rfl
   have hrsi : reg st1.data .rsi = 0 := hm.regs .rsi (.lit 0) rfl
   have hrdx : (reg st1.data .rdx).toNat = 1536 * nG ly - 24 := by
@@ -100,9 +101,9 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
     obtain ⟨hm0, hn0, -⟩ := I.base_facts hS (x := (rspOf m0 - BitVec.ofNat 64 256, 264))
       (by simp [baseRegs]) hj
     exact old_new hB hi hm0 hn0
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨⟨rtPre_callee_stackOk (Sr := 0) I.rt (by omega) hrsp hk0, ?_, ?_, ?_⟩,
-      rtPre_callee_stackOk I.rt hSr hrsp hk0, hm.df.trans hdf⟩
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨⟨rtPre_callee_stackOk_rt (Sr := 0) I.rt (by omega) hrsp hk0, ?_, ?_, ?_⟩,
+      rtPre_callee_stackOk_rt I.rt hSr hrsp hk0, .of_data (I.call_rule hS hrsp (hm.df.trans hdf)) (.of_inv hrt1.1.1 fun a ha ho ↦ ?_)⟩
     · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hrdi, hrdx]
       exact fun i hi ↦ hk1 _ (hB.1 i (by omega))
@@ -113,6 +114,14 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
     · show Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (rspOf st1.data) 8
       rw [hrdi, hrdx, hrsp]
       exact apart_of_pt (by omega) (by decide) fun i hi j hj he ↦ hfb (by omega) (by omega) he.symm
+    · rcases ha with ha | ha
+      · rw [hrdi, hrdx, inRange_iff (by omega)] at ha
+        obtain ⟨i, hi, rfl⟩ := addr_of_range ha.1 (show a.toNat < (g 26).toNat + 1536 * nG ly by omega)
+        exact (hB.2.2 i hi).2 ho
+      · obtain ⟨hm0, hn0, -⟩ := I.stack_facts (rtPre_callee_stack I.rt hSr hrsp ha).1
+        rcases hrt1.2 a ho with h | h
+        · exact hn0 h
+        · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
   have hlt : ∀ {r x n}, E.regions[r]? = some (x, n) → r < 6 := fun hr ↦ by
     have := regions_lt (B := pm.toCut) (g' := g) hr
     have : pm.rs.length = 6 := rfl
@@ -134,6 +143,12 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
   rintro st2 ⟨⟨⟨dm, ⟨_, -, hso, hsav⟩, hsc⟩, hk2⟩, hdf2⟩
   simp only [hrdi, hrdx] at hso
   have hframe := hso.trans hsc
+  have hh2 : HoleKept st1.data st2.data := HoleKept.of_sameOutside hframe fun a h ↦ by
+    rcases h with h | h
+    · obtain ⟨i, hi, rfl⟩ := hblk h
+      exact hk1 _ (hB.1 i hi)
+    · obtain ⟨hm0, hn0, -⟩ := I.stack_facts (rtPre_callee_scratch I.rt hSr hrsp h).2.1
+      exact hk0.getRt hn0 hm0
   have hk12 : Kept st.data.dmem st2.data.dmem := hk1.trans hk2
   set g' := gC σMs [] [] E st2.data with hg'
   have h30 : g' 30 = g 26 + BitVec.ofNat 64 (1536 * nG ly - 24) := by
@@ -145,7 +160,7 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
     rw [h30, toNat_add_ofNat _ _ (by omega)]
   have hreg : ∀ r < 6, (ms.regions g')[r]? = E.regions[r]? := fun r hr ↦ by
     interval_cases r <;> rfl
-  refine ⟨⟨hframe.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r x n hr i hi h ↦ ?_, hk2, hsav.1⟩,
+  refine ⟨⟨hframe.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r x n hr i hi h ↦ ?_, Kept.toRel hk2, hsav.1⟩,
     (fun c hc ↦ by cases hc),
     fresh2_new (B := ms) (p := 6) rfl (by decide) (b := g' 30) (n := 24) rfl (fun i hi ↦ ?_) ?_
       (fun r2 x2 n2 hne hb2 _ ↦ ?_) (fun i hi ↦ ?_),
@@ -194,10 +209,10 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
     rw [BitVec.add_assoc, show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl, ← BitVec.ofNat_add,
       Nat.sub_add_cancel (by omega)]
   · -- the runtime, across the block's and the stack's bytes
-    refine RtOk.write hrt1 hframe hk2 fun a h ↦ ?_
+    refine RtOk.write hrt1 hframe hk2 hh2 fun a h ↦ ?_
     rcases h with h | h
     · obtain ⟨i, hi, rfl⟩ := hblk h
-      exact safe_live (x := (g 26, 1536 * nG ly)) hrt1 (by rw [hl]; exact List.mem_cons_self) (inRange_add hi)
+      exact safe_live (x := (g 26, 1536 * nG ly)) hrt1 (by rw [hl]; exact List.mem_cons_self) (LayoutTables.inRange_add hi)
     · exact I.safe_stack hrt1 (rtPre_callee_scratch I.rt hSr hrsp h).2.1
   · -- the groups' bytes
     refine I.grp_frame (I.grp_frame hgrp hs1 fun a h ↦ .inr (.inr (I.frame_lim hS hA hstd h))) hframe
@@ -209,7 +224,7 @@ theorem Inp.pm_set (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
 
 
 /-- **From `pm`**: `malloc` failed, `handle_error`; else `memset` of the block's first `1536 n - 24` bytes. -/
-theorem Inp.pm_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 256 ≤ S)
+theorem Inp.pm_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 256 ≤ S)
     (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 ly b m0 st' ∨
       ∃ g', AtL k S σ0 m0 ms (PMs rt σ0 m0 ly b) g' st') st := by

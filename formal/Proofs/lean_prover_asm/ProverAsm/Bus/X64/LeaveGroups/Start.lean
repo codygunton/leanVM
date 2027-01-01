@@ -211,10 +211,10 @@ theorem Inp.entry_at (hS : 256 ≤ S) :
     · rw [h] at hx; exact (I.entry_region hS hx).1
     · rw [h] at hx; exact (I.entry_region hS hx).2.1
     · rw [h]; exact I.entry_pairwise hS
-  exact At2.entry2 hwf I.entry_words (fun r x n hr i hi ↦ by
+  refine At2.toRel (At2.entry2 hwf I.entry_words (fun r x n hr i hi ↦ by
       have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (x, n) := hr
       rw [entry_regions] at hr'
-      exact (I.entry_region hS (List.mem_of_getElem? hr')).2.2 i hi) I.df
+      exact (I.entry_region hS (List.mem_of_getElem? hr')).2.2 i hi) I.df)
 
 end
 

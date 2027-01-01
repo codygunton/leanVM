@@ -76,11 +76,11 @@ theorem Inp.ms_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 m
     show g 23 + g 28 = _
     rw [h23, h28]
   · -- the runtime, across the frame's and the block's bytes
-    refine RtOk.write hrt hs hk fun a ha ↦ ?_
+    refine RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha ↦ ?_
     rcases inLim_two hL' ha with ha | ha
     · exact I.safe_stack hrt (I.frame_lim hS hA hstd ha)
     · obtain ⟨i, hi, rfl⟩ := h6 _ ha
-      exact safe_live (x := (g 26, 1536 * nG ly)) hrt (by rw [hl]; exact List.mem_cons_self) (inRange_add hi)
+      exact safe_live (x := (g 26, 1536 * nG ly)) hrt (by rw [hl]; exact List.mem_cons_self) (LayoutTables.inRange_add hi)
   · refine I.grp_frame hgrp hs fun a ha ↦ ?_
     rcases inLim_two hL' ha with ha | ha
     · exact .inr (.inr (I.frame_lim hS hA hstd ha))

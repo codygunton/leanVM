@@ -89,7 +89,7 @@ theorem ones_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (b.op, 16 * l
 /-- `F192::ONE` at its label. -/
 theorem Inp.one_bytes : BytesAt m0.dmem oneAddr (wordsLE [1, 0, 0]) ∧ Mapped m0.dmem oneAddr 24 :=
   have h := I.tab _ (List.mem_singleton_self _)
-  ⟨h.1, h.2.1.1⟩
+  ⟨h.1.1, h.2.1⟩
 
 /-- A GOT slot of the runtime's: data memory, none of the runtime's, not the stack's, in no block. -/
 theorem Inp.got_facts {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :

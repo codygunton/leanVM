@@ -64,7 +64,7 @@ theorem own_miss {σ : RtState} (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m0
 
 /-- **A free's cut across a leaf's writes** to the stack and the state's words from `lo`. -/
 theorem Inp.pf_write (hS : 256 ≤ S) {s w lo hi : Nat} {d d' : MachineData} (h : PF rt σ0 m0 ly b s w g d)
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hdf : d'.df = d.df)
     (hR : ∀ a, R a → FrB m0 a ∨ ∃ i, lo ≤ i ∧ i < hi ∧ a = reg m0 .rdi + BitVec.ofNat 64 i)
     (hlo : 8 * w ≤ lo) (hlh : lo ≤ hi) (hhi : hi ≤ 104) : PF rt σ0 m0 ly b s w g d' := by
   obtain ⟨hd, hK, hg26, ⟨σ, hrt, hown, hl1, hl2, hl3, hB⟩, hrows, hws⟩ := h
@@ -76,10 +76,11 @@ theorem Inp.pf_write (hS : 256 ≤ S) {s w lo hi : Nat} {d d' : MachineData} (h 
   have hnw := (I.region (state_mem m0 ly b)).1.1
   unfold NoWrap at hnw
   simp only at hnw
-  refine ⟨hdf.trans hd, hK, hg26, ⟨σ, ⟨rt.inv_frame σ _ _ hrt.1 fun a ha ↦ hs a fun hr ↦
+  refine ⟨hdf.trans hd, hK, hg26, ⟨σ, ⟨⟨rt.inv_frame σ _ _ hrt.1.1 fun a ha ↦ hs a fun hr ↦
       own_miss hown (hRb a hr).1 (hRb a hr).2.1 (hRb a hr).2.2.1 ha,
-    LibcWitness.LiveApart.kept hrt.2.1 hk,
-    LibcWitness.GotSlots.frame hrt.2.2 fun l hl i hi ↦ hs _ fun hr ↦ (hRb _ hr).2.2.2 l hl i hi rfl⟩,
+    LibcWitness.LiveApart.kept hrt.1.2.1 hk,
+    LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi ↦ hs _ fun hr ↦ (hRb _ hr).2.2.2 l hl i hi rfl⟩,
+      hrt.2.1.trans hh, hrt.2.2⟩,
     hown, hl1, hl2, hl3, hB.kept hk⟩, fun i hi t ht ↦ ?_, fun u hu ↦ ?_⟩
   · have h := hrows i hi t ht
     rw [E_toBytes_length] at ht
@@ -143,7 +144,7 @@ theorem Inp.pf_leaf (hS : 256 ≤ S) {A : Cut2} {s w : Nat}
   have hb1 : (A.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 104) := by
     rw [stdL_region_eq hA hstd (by decide)]; rfl
   obtain ⟨hd, hK, hg26, hσ, hrows, hws⟩ := I.pf_write hS hA.p (hm.sameOutside_within hA.wf hwi)
-    (hm.kept_ro hA.wf) hm.df (fun a ha ↦ I.lim_F hS hA hstd hhi hL ha) hlo hlh hhi
+    (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl) hm.df (fun a ha ↦ I.lim_F hS hA hstd hhi hL ha) hlo hlh hhi
   have hsz : 1536 * nG ly < 2 ^ 63 := I.size
   have hnew := stored_words hm hb1 (n := nG ly) (by omega) hK.2.2.2.2.2 hj hst
   exact ⟨hd, hK, hg26, hσ, hrows, fun u hu ↦ if hwu : u < w then hws u hwu else hnew u (by omega) hu⟩
@@ -203,7 +204,7 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
   have hS : 256 ≤ S := by omega
   set E := A.envAt k g st.data with hE
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel (RelF σ0 b)) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hsz : 1536 * nG ly < 2 ^ 63 := I.size
   obtain ⟨hd, hK, hg26, ⟨σ, hrt, hown, hl1, hl2, hl3, hB⟩, hrows, hws'⟩ :=
     I.pf_leaf hS hA hstd hm (callOk2_within hok) hL hlo hlh hhi hj hst
@@ -211,13 +212,17 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
   have hpn : (p, n) ∈ b.blocks := by rw [hsplit]; simp
   have hlive : (p, n) ∈ σ.live := hl3 _ (List.mem_filter.mpr ⟨List.mem_of_getElem?
     (by rw [List.getElem?_drop, Nat.add_zero]; exact hfb), by simpa using hn⟩)
-  have hmap := hrt.2.1.2.2 (p, n) hlive
-  have hpre : RtPre rt Sr σ st1.data := ⟨rtPre_callee_stackOk I.rt hSr hrsp hk0, hrt.1, hrt.2.1, fun a ha ho ↦ by
+  have hmap := hrt.1.2.1.2.2 (p, n) hlive
+  have hpre : RtPre rt Sr σ st1.data := ⟨callee_stackOk_of I.rt.1.1 I.rt.1.2.1 hSr hrsp fun _ ha ↦ by
+        obtain ⟨hm0, hn0, hb0, -⟩ := I.stack_facts ha
+        exact hk0.getRt (fun h ↦ h.elim hn0 hb0) hm0, hrt.1.1, hrt.1.2.1, fun a ha ho ↦ by
       obtain ⟨hm0, hn0, hb0, -⟩ := I.stack_facts (rtPre_callee_stack I.rt hSr hrsp ha).1
-      exact own_miss hown hm0 hn0 hb0 ho, hrt.2.2,
+      exact own_miss hown hm0 hn0 hb0 ho, hrt.1.2.2,
     fun l hl i hi hs ↦ I.rt.2.2.2.2.2 l hl i hi (rtPre_callee_stack I.rt hSr hrsp hs).1⟩
-  have hPc : FreePre rt Sr σ n st1.data ∧ st1.data.df = false :=
-    ⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlive, by rw [hrdi]; exact hmap.1, by rw [hrdi]; exact hmap.2.1⟩⟩, hd⟩
+  have hPc : FreePre rt Sr σ n st1.data ∧ CallRule st1.data :=
+    ⟨freePre_live hpre (by rw [show st1.data.regs.get64 .rdi = p from hrdi]; exact hlive) fun i hi hs ↦ by
+      rw [show st1.data.regs.get64 .rdi = p from hrdi] at hs
+      exact (I.blk_facts hpn hi).2.2 (rtPre_callee_stack I.rt hSr hrsp hs).1, I.call_rule hS hrsp hd⟩
   -- a byte of the caller's is not the call's
   have miss : ∀ {a : BitVec 64}, (m0.dmem.get? a).isSome → ¬σ0.own a → ¬InRegions b.blocks a →
       ((rspOf m0).toNat - 256 ≤ a.toNat ∨ ¬scratchRet m0 S a) →
@@ -227,7 +232,7 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
       · exact own_miss hown hm0 hn0 hb0 h
       · exact I.scratch_miss hSr hrsp hs0 h
       · exact hb0 ⟨(p, n), hpn, h⟩
-      · have := hk0 _ hm0; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+      · have := hk0.getRt (fun h ↦ h.elim hn0 hb0) hm0; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   -- the rows' block is not the call's
   have hBnw := hB.2.1
   unfold NoWrap at hBnw
@@ -249,11 +254,11 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
     (σ := []) (res := []) (resM := []) (p := 6) (lim := L) (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data Sr a ∨ InRange p n a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h ↦ ⟨_, h⟩
-  intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
+  intro st2 ⟨⟨σ', hcase, hhk⟩, hdf2⟩
   obtain ⟨h0, -⟩ | ⟨-, hpost, hl⟩ := hcase
   · exact absurd (hrdi.symm.trans h0) hmap.2.2.1
   rw [hrdi] at hpost hl
-  have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
+  have hk2 := RtPostRel.keepFree hpost
   have hframe := hpost.2.2.2.1
   have hgC : gC [] [] [] E st2.data = g := funext fun _ ↦ rfl
   have hne : ∀ {x}, x ∈ ((fb b).drop (s + 1)).filter (fun x ↦ decide (0 < x.2)) → x ≠ (p, n) := fun hx he ↦ by
@@ -265,8 +270,8 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
     exact old_new hB (show 0 < 1536 * nG ly by have := hK.1; omega) hm0 hn0
       (by rw [Prod.mk.injEq] at he; rw [← he.1])
   have hl1' : (g 26, 1536 * nG ly) ∈ σ'.live := by rw [hl]; exact (List.mem_erase_of_ne hg26p).mpr hl1
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h ↦ (hown a h).elim (fun h ↦ .inl (.inl (.inl h)))
-      fun h ↦ h.elim .inr fun h ↦ .inl (.inr h))
+  refine ⟨CallEff.of_rt_free hpost hk0 (fun a h ↦ (hown a h).elim (fun h ↦ .inl (.inl h))
+      fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)) (fun a h ↦ .inl (h.imp_left .inl))
       (fun a h ↦ .inl (.inl (.inr (rtPre_callee_scratch I.rt hSr hrsp h).1)))
       (fun a h ↦ .inl (.inr ⟨(p, n), hpn, h⟩))
       (fun r x n' hr i hi ↦ hk1 _ (hA.wf.mapped r x n' hr i hi)) (fun r x n' hr i hi h ↦ ?_),
@@ -282,12 +287,13 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
     rw [stdL_region_eq hA hstd hr6] at hr
     exact miss hm0 hn0 (I.base_not_blocks hS (List.mem_of_getElem? hr) hi) hs0 (h.imp_right (Or.imp_right Or.inl))
   rw [hgC]
-  refine ⟨hdf2, hK, hg26, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ho ↦ ?_, hl1',
-    fun x hx hxb ↦ ?_, fun x hx ↦ ?_, ⟨fun i hi ↦ hk2 _ (hB.1 i hi), hB.2.1,
+  refine ⟨hdf2, hK, hg26, ⟨σ', ⟨hpost.rtAt, hrt.2.1.trans hhk, hpost.threads.1.trans hrt.2.2.1,
+      hpost.threads.2.trans hrt.2.2.2⟩, fun a ho ↦ ?_, hl1',
+    fun x hx hxb ↦ ?_, fun x hx ↦ ?_, ⟨fun i hi ↦ hk2.getRt (fun h ↦ bmiss hi (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) (hB.1 i hi), hB.2.1,
       fun i hi ↦ ⟨(hB.2.2 i hi).1, hpost.2.2.1.1 _ hl1' i hi⟩⟩⟩, fun i hi t ht ↦ ?_, fun u hu ↦ ?_⟩
   · rcases hpost.2.2.2.2.1 a ho with h | h | h
     · exact hown a h
-    · exact .inr (.inl (unm_of_kept hk0 h))
+    · exact (hk0.isNoneRt h).elim (fun h ↦ h.imp_right .inr) fun h ↦ .inr (.inl h)
     · exact .inr (.inr ⟨(p, n), hpn, h⟩)
   · rw [hl]
     exact (List.mem_erase_of_ne fun he ↦ hxb (by rw [he]; exact hpn)).mpr (hl2 x hx hxb)

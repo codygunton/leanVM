@@ -176,7 +176,7 @@ theorem Inp.cp_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b
     (stdL_carry (g' := gOf σCp2 E) hA (by decide) (by decide) fun j hj ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl) h52' h53'
-  have hB' := I.base_write hG.1 hs hk hm.df (fun a ha ↦ I.cp_R hS hA hB.2.1 hb6 (by omega) ha)
+  have hB' := I.base_write hG.1 hs hk (holeKept_of_match hm hA.wf rfl) hm.df (fun a ha ↦ I.cp_R hS hA hB.2.1 hb6 (by omega) ha)
     (g' := gOf σCp2 E) fun j hj ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl

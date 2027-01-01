@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LeaveGroups.Inv
 public import ProverAsm.Commit.X64.Absorb.AS
+import all ProverAsm.Contract.Bus.Lanes
 
 /-!
 # `leave_groups`: the state's bytes
@@ -96,9 +97,11 @@ theorem LayerAt.frame {d d' : DataMem} {a : BitVec 64} {ly : Layer} {b : LayerBu
     | some grp =>
       rw [hgi] at hg
       intro jj
-      obtain ⟨⟨bs0, hl0, hb0, hr0⟩, ⟨bs1, hl1, hb1, hr1⟩⟩ := hg jj
+      obtain ⟨⟨x0, hb0, hr0⟩, ⟨x1, hb1, hr1⟩⟩ := hg jj
+      have hl0 := regBytes_length x0.regs
+      have hl1 := regBytes_length x1.regs
       have hjj := jj.isLt
-      refine ⟨⟨bs0, hl0, bytesAt_frame hb0 fun t ht ↦ ?_, hr0⟩, ⟨bs1, hl1, bytesAt_frame hb1 fun t ht ↦ ?_, hr1⟩⟩
+      refine ⟨⟨x0, bytesAt_frame hb0 fun t ht ↦ ?_, hr0⟩, ⟨x1, bytesAt_frame hb1 fun t ht ↦ ?_, hr1⟩⟩
       · rw [off, addr_add]; exact hin _ (by omega)
       · rw [off, off, addr_add, addr_add]; exact hin _ (by omega)
   · have hnw := hr.1

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LeaveGroups.Facts
 public import ProverAsm.Bus.X64.ProductsInto.Facts
+import all ProverAsm.Contract.Bus.Lanes
 
 /-!
 # `leave_groups`: the rows it writes

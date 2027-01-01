@@ -94,16 +94,19 @@ def fb (b : LayerBufs) : List (BitVec 64 × Nat) :=
 def OutF (σ0 : RtState) (S : Nat) (m0 : MachineData) (b : LayerBufs) (a : BitVec 64) : Prop :=
   Out σ0 S m0 a ∨ InRegions b.blocks a
 
+/-- What the frees may have unmapped: the runtime's pages and the state's blocks. -/
+def RelF (σ0 : RtState) (b : LayerBufs) (a : BitVec 64) : Prop := σ0.own a ∨ InRegions b.blocks a
+
 /-- At a free's cut. -/
 abbrev AtF [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (b : LayerBufs) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 256 (OutF σ0 S m0 b) (Hp σ0 m0) c P g st
+  At2 k m0 256 (OutF σ0 S m0 b) (Hp σ0 m0) c P g st (rtRel (RelF σ0 b))
 
 /-- At a free's cut: the blocks from `s` of `fb` not yet freed, the state's first `w` words stored. -/
 def PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs) (s w : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ (g 26 ≠ 0 ∧ (g 26).toNat % 16 = 0) ∧
-    (∃ σ, ProverAsm.Runtime.RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions b.blocks a) ∧
+    (∃ σ, (ProverAsm.Runtime.RtAt rt σ d.dmem ∧ HoleKept m0 d ∧ SameThreads σ0 σ) ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions b.blocks a) ∧
       (g 26, 1536 * nG ly) ∈ σ.live ∧ (∀ x ∈ σ0.live, x ∉ b.blocks → x ∈ σ.live) ∧
       (∀ x ∈ ((fb b).drop s).filter (0 < ·.2), x ∈ σ.live) ∧ NewBlk σ0 m0 σ d (g 26) (1536 * nG ly)) ∧
     RowsBelow ly d.dmem (g 26) (64 * nG ly) ∧
@@ -116,14 +119,15 @@ public section
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st : MachineState}
+  {g : Nat → BitVec 64} {st : MachineState} {rel rel' : Option (BitVec 64 → Prop)}
 
 /-- **A cut with more outer memory**, none of it a region that is not born, and other facts. -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.relax (hA : At2 k m0 fsz Out H c P g st) (hO : ∀ a, Out a → Out' a)
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.relax (hA : At2 k m0 fsz Out H c P g st rel)
+    (hrel : ∀ d d', KeptRel rel d d' → KeptRel rel' d d') (hO : ∀ a, Out a → Out' a)
     (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.regions g)[r]? = some (b, n) → r ∉ c.born →
       ∀ i < n, ¬Out' (b + BitVec.ofNat 64 i))
-    (hP : P' g st.data) : At2 k m0 fsz Out' H c P' g st :=
-  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept,
+    (hP : P' g st.data) : At2 k m0 fsz Out' H c P' g st rel' :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hrel _ _ hA.kept,
     hA.frame.mono fun a h ↦ h.imp_right (Or.imp_right (Or.imp_left (hO a))), hout,
     fun r hr b n h i hi ↦ (hA.born r hr b n h i hi).imp_left (hO _), hP⟩
 
@@ -169,7 +173,7 @@ theorem Inp.base_not_blocks (hS : 256 ≤ S) {x : BitVec 64 × Nat} (hx : x ∈ 
 theorem Inp.to_outF (hS : 256 ≤ S) {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtL k S σ0 m0 c P g st) (hstd : StdL c = true) (hlen : c.rs.length = 6) (hP : P' g st.data) :
     AtF k S σ0 m0 b c P' g st :=
-  hA.relax (fun a h ↦ .inl h) (fun r x n hr hb i hi h ↦ h.elim (hA.outer r x n hr hb i hi) fun h ↦ by
+  hA.relax (fun _ _ h ↦ h.mono_rt fun _ h ↦ .inl h) (fun a h ↦ .inl h) (fun r x n hr hb i hi h ↦ h.elim (hA.outer r x n hr hb i hi) fun h ↦ by
     have hr6 : r < 6 := by
       rcases Nat.lt_or_ge r 6 with h6 | h6
       · exact h6
@@ -182,7 +186,7 @@ theorem Inp.to_outF (hS : 256 ≤ S) {c : Cut2} {P P' : (Nat → BitVec 64) → 
 theorem Inp.fr_at (hS : 256 ≤ S) (hA : AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) g st) :
     AtF k S σ0 m0 b fr (PF rt σ0 m0 ly b 0 0) g st := by
   obtain ⟨⟨hd, hK, -, ⟨σ, hrt, hl, hB, hn0, hal⟩, -⟩, hrows⟩ := hA.p
-  refine I.to_outF hS hA (by decide) rfl ⟨hd, hK, ⟨hn0, hal⟩, ⟨σ, hrt.1,
+  refine I.to_outF hS hA (by decide) rfl ⟨hd, hK, ⟨hn0, hal⟩, ⟨σ, ⟨hrt.1, hrt.hole, hrt.threads⟩,
     fun a h ↦ (hrt.2 a h).elim .inl (fun h ↦ .inr (.inl h)), by rw [hl]; exact List.mem_cons_self,
     fun x hx _ ↦ by rw [hl]; exact List.mem_cons_of_mem _ hx,
     fun x hx ↦ by rw [hl]; exact List.mem_cons_of_mem _ (I.live x hx), hB⟩, hrows, fun u hu ↦ absurd hu (Nat.not_lt_zero _)⟩

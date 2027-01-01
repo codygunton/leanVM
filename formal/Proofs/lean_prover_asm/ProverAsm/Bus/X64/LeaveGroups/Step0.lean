@@ -42,10 +42,10 @@ theorem entry_exit : exitOk 256 entry.toCut wEntry.S0 (.var 16) [(0, 0, 256)] = 
 theorem entry_call : callOk2 σPm [(.rax, 26)] [] entry pm 6 wEntry.S1 [(0, 0, 256)] [] [] = true := by
   decide +kernel
 
-/-- Where a run of `leave_groups` ends: its return with the contract's postcondition, or a stop entry. -/
+/-- Where a run of `leave_groups` ends: its return with the contract's postcondition, or a refused allocation. -/
 def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ly : Layer) (b : LayerBufs) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeaveGroupsPost rt S σ0 ly b m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeaveGroupsPost rt S σ0 ly b m0 st.data) ∨ AllocStop st
 
 /-- After `malloc`: the ghosts, the groups' bytes as at the entry; RAX (ghost 26) null with the live blocks as
 they were, or a new live block of `1536 n` bytes. -/
@@ -165,7 +165,7 @@ theorem Inp.callee_miss (hSr : Sr + 256 ≤ S) {σ : RtState} {d : MachineData} 
   · exact h
 
 /-- The runtime at the entry. -/
-theorem Inp.rtOk0 : RtOk rt σ0 m0 σ0 m0 := ⟨⟨I.rt.2.1, I.rt.2.2.1, I.rt.2.2.2.2.1⟩, fun _ h ↦ .inl h⟩
+theorem Inp.rtOk0 : RtOk rt σ0 m0 σ0 m0 := rtOk_entry I.rt
 
 /-- **From the entry**: with no groups the return; else `malloc(1536 n)`, to `pm`. -/
 theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 256 ≤ S) :
@@ -198,7 +198,7 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
     obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc entry_exit
     have hs := hm.sameOutside_within hA.wf (exitOk_within entry_exit)
     exact .done _ (.inl (.inl ⟨e1, e2, I.noop_post hS e3 (hm.df.trans I.df)
-      (hs.mono fun a h ↦ inLim_single hb0 hnw0 h) (hm.kept_ro hA.wf) hn0⟩))
+      (hs.mono fun a h ↦ inLim_single hb0 hnw0 h) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl) hn0⟩))
   · -- `malloc(1536 n)`
     have h0 : E.load 1 40 8 ≠ 0 := fun h ↦ by
       have := (zero_test (.load 1 40 8) hc.1).mpr h
@@ -213,26 +213,27 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
       rw [Env.base_eq hb0]
       exact BitVec.add_zero _
     have hrt1 : RtOk rt σ0 m0 σ0 st1.data :=
-      RtOk.write I.rtOk0 hs1 hk1 fun a h ↦ I.safe_stack I.rtOk0 (hfr a h)
+      RtOk.write I.rtOk0 hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a h ↦ I.safe_stack I.rtOk0 (hfr a h)
     have hrdi : (reg st1.data .rdi).toNat = 1536 * nG ly := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (bytesS (.load 1 40 8)) rfl, bytesS_eval (n := .load 1 40 8) hl40 (by omega),
         BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have hdf1 : st1.data.df = false := hm.df.trans I.df
+    have hkr : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel hk1
     have hPc := rtPre_callee_rtPre I.rt hSr hrsp hk1 hrt1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hm.df.trans I.df⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, I.call_rule hS hrsp hdf1⟩ rfl
       (σ := σPm) (res := [(.rax, 26)]) (resM := []) (p := 6) (lim := [(0, 0, 256)]) (clim := []) (cp := [])
       (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       entry_call ?_) fun st2 h ↦ .inr ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
     rw [hrdi] at hal
-    refine ⟨CallEff.of_rtpost hpost hk1 (fun a h ↦ .inl (.inl h))
+    refine ⟨CallEff.of_rt hpost hkr (fun a h ↦ .inl h) (fun a h ↦ .inl (.inl h))
         (fun a h ↦ .inl (.inr (rtPre_callee_scratch I.rt hSr hrsp h).1)) (fun a h ↦ h.elim)
         (fun r x n hr i hi ↦ hk1 _ (hA.wf.mapped r x n hr i hi)) (fun r x n hr i hi ↦ ?_),
       (fun c hc ↦ by cases hc), fresh2_none (by decide), (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
       fun a h ↦ h.elim (fun h ↦ .inl (covered_all (ex := exOf [(.rax, 26)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h ↦ .inr (.inl h)), hdf2, ⟨hpos, ?_, ?_, ?_, ?_, ?_⟩, hl40, ?_, σ1,
-      RtOk.of_post hk1 hpost hrt1, ?_⟩
+      RtOk.of_post hk1 hpost hal.2.2 hrt1, ?_⟩
     · -- the callee's footprint misses the entry's regions
       have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (x, n) := hr
       rw [entry_regions] at hr'
@@ -258,7 +259,7 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
     · -- the block
-      rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
+      rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
       · exact .inl ⟨h0, hl⟩
       · refine .inr ⟨h0, hl, ⟨hH.1, hH.2.1, fun i hi ↦ ⟨?_, (hH.2.2 i hi).2.1⟩⟩, hal16⟩
         rcases (hH.2.2 i hi).1 with h | h | h

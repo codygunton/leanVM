@@ -79,7 +79,7 @@ include I
 
 /-- **A byte of the regions every cut has**, at a cut: data memory at the entry, not the runtime's, a frame byte or
 not the stack's. -/
-theorem Inp.cut_base (hS : 256 ≤ S) (hA : At2 k m0 256 O H c P g st) (hc : StdL c = true) {d' : MachineData}
+theorem Inp.cut_base (hS : 256 ≤ S) {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 256 O H c P g st rel) (hc : StdL c = true) {d' : MachineData}
     {r : Nat} {x : BitVec 64} {n : Nat} (hr : (c.envAt k g d').regions[r]? = some (x, n)) (hr6 : r < 6)
     {i : Nat} (hi : i < n) :
     (m0.dmem.get? (x + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (x + BitVec.ofNat 64 i) ∧
@@ -88,7 +88,7 @@ theorem Inp.cut_base (hS : 256 ≤ S) (hA : At2 k m0 256 O H c P g st) (hc : Std
   exact I.base_facts hS (x := (x, n)) (List.mem_of_getElem? hr) hi
 
 /-- A byte of the frame's first 256 is the stack's. -/
-theorem Inp.frame_lim (hS : 256 ≤ S) (hA : At2 k m0 256 O H c P g st) (hc : StdL c = true) {d' : MachineData}
+theorem Inp.frame_lim (hS : 256 ≤ S) {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 256 O H c P g st rel) (hc : StdL c = true) {d' : MachineData}
     {a : BitVec 64} (h : InLim (c.envAt k g d') [(0, 0, 256)] a) : scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := I.stack
   have h256 := rsp_sub (x := rspOf m0) (n := 256) (by omega)

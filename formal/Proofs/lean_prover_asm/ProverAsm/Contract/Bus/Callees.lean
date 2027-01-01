@@ -485,11 +485,11 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
 groups the code returns at once and `b' = b`; otherwise it writes the rows in a
 fresh block from `malloc`, frees `b`'s blocks and leaves no `groups` or
 `spare` and the same `ones`. Every live block but `b`'s kept; memory changed only in the state, `b`'s blocks, the
-runtime's memory and the stack; the direction flag clear. The runtime does not own the state's 104 bytes: only its
-old blocks may be freed. -/
+runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
+old blocks may be freed, and `free` may unmap them. -/
 def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m m' : MachineData) : Prop :=
-  ∃ σ' b', RtPost rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) m m' ∧ m'.df = false ∧
+  ∃ σ' b', RtPostRel rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) (InRegions b.blocks) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
     LayerAt m'.dmem (reg m .rdi) b'.vp b'.vcap (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧

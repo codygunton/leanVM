@@ -69,7 +69,7 @@ theorem Inp.state_grp (hpos : 0 < nG ly) : Apart (reg m0 .rdi) 104 b.gp (1536 * 
 /-- **The copy's new regions**: its rows at `g 26 + 1536 gi + 24 j` (region 6, born) and its `F192x8` at
 `gp + 1536 gi + 192 j` (region 7, read-only). -/
 theorem Inp.cp_fresh (hS : 256 ≤ S) {σ : RtState} {g' : Nat → BitVec 64} {d : MachineData}
-    {gi j : Nat} (hgi : gi < nG ly) (hj : j < 8) (hk : Kept m0.dmem d.dmem)
+    {gi j : Nat} (hgi : gi < nG ly) (hj : j < 8) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hB : NewBlk σ0 m0 σ d (g' 26) (1536 * nG ly))
     (hbr : ∀ r < 6, (cp.regions g')[r]? = (baseRegs m0)[r]?)
     (h52 : g' 52 = g' 26 + BitVec.ofNat 64 (1536 * gi + 24 * j))
@@ -137,7 +137,7 @@ theorem Inp.cp_fresh (hS : 256 ≤ S) {σ : RtState} {g' : Nat → BitVec 64} {d
     have hx : (cp.regions g')[7]? = some (g' 53, 192) := rfl
     rw [hx, Option.some.injEq, Prod.mk.injEq] at hxn
     obtain ⟨rfl, rfl⟩ := hxn
-    refine ⟨fun i hi ↦ by rw [hr7 i hi]; exact hk _ (hgf _ (hin7 i hi)).1, by unfold NoWrap; rw [hx53]; omega,
+    refine ⟨fun i hi ↦ by rw [hr7 i hi]; exact hk.getRt (hgf _ (hin7 i hi)).2.1 (hgf _ (hin7 i hi)).1, by unfold NoWrap; rw [hx53]; omega,
       fun r2 x2 n2 hne hb2 hro ↦ ?_, fun _ i hi ↦ ?_, fun h ↦ absurd h (by decide)⟩
     · have hro2 : r2 ∉ cp.ro := hro.resolve_left (by decide)
       rcases Nat.lt_or_ge r2 6 with h6 | h6
