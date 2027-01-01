@@ -9,10 +9,10 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 /-!
 # C12.13: the wait of a published dispatch and the release of its locks, the statement
 
-`joinedDispatchRelease` is the target text. Its end, the pool ready again (`PoolReady`), needs the dispatch's fixed
+`joinedDispatchRelease` lacks one fact. Its end, the pool ready again (`PoolReady`), needs the dispatch's fixed
 bytes (`PoolFixed`) as they were before; the release clears `IN_TASK`, and no hypothesis puts `IN_TASK` off
-`TOPOLOGY`'s and `POOL`'s statics (`DispatchStatics`). `joinedDispatchReleaseAt` is the recommended form: that
-fact, then the target.
+`TOPOLOGY`'s and `POOL`'s statics (`DispatchStatics`). `joinedDispatchReleaseAt` is the form that is proved: that
+fact, then `joinedDispatchRelease`.
 -/
 
 namespace ProverFVDraft.Runtime
@@ -130,8 +130,8 @@ def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
         result σ' st.data.dmem ∧
         (∀ σ'' d'', Late c.rt T wp c.X.tbs σ' st.data.dmem σ'' d'' → BytesAt d'' out expected)) u) o
 
-/-- C12.13, recommended form of `joinedDispatchRelease`: `IN_TASK` off the statics that a dispatch reads
-(`DispatchStatics`: `TOPOLOGY`, `POOL` and `WORKER_ID`), then the target. -/
+/-- C12.13, the form of `joinedDispatchRelease` that is proved: `IN_TASK` off the statics that a dispatch reads
+(`DispatchStatics`: `TOPOLOGY`, `POOL` and `WORKER_ID`), then `joinedDispatchRelease`. -/
 def joinedDispatchReleaseAt [Host] {code : List Directive} {K : DispSite}
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)

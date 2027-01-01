@@ -35,7 +35,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **`build_leaves`' trampoline meets the pool's contract.** -/
-theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' : Nat} (hS : S' + fsz ≤ S)
+theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S' + fsz ≤ S)
     (hfs : FillSpec rt S') (hps : ProductsIntoSpec rt S') (hms : MemcpySpec rt S') {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {y : LeavesJob} {vt : BitVec 64}
     {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) :
@@ -48,7 +48,7 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
     hp.label (j := 0) ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.entry_at
   rw [hentry]
   have hlf : LevelsFit y := levelsFit_of hinv
-  refine (trampoline_run (x := x) hp hdk hx hfs hps hms).mono fun st h ↦ h.imp (fun h ↦ ?_) id
+  refine (trampoline_run (x := x) hp hx hfs hps hms).mono fun st h ↦ h.imp (fun h ↦ ?_) id
   obtain ⟨hpc, hsp, hsv, hso, ⟨σ', hrtσ, htls, hlive, hown, -, hhole, hthr⟩, hmem, hdf'⟩ := h
   have hnoNew : ∀ p, ¬ NewLive σ σ' T lines lines p := fun p ⟨b, hb, hnew, hnl, _⟩ ↦ by
     rw [hlive] at hb
@@ -77,13 +77,13 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
 
 /-- **`BuildLeavesJobSpec`**, from the callees' contracts, `products_into` and its kernel placed at
 `kpi` and `kk` (`products_into_spec`, with `memcpy`'s contract on `Sm`). -/
-theorem buildLeaves_jobSpec {kpi kk Sm : Nat} (hp : Placed code k) (hdk : DfKept) {rt : Runtime}
+theorem buildLeaves_jobSpec {kpi kk Sm : Nat} (hp : Placed code k) {rt : Runtime}
     {S S' : Nat} (hS : S' + fsz ≤ S) (hfs : FillSpec rt S')
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
     (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec rt Sm)
     (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec rt S')
     (off : Nat) (cell : BitVec 64) : BuildLeavesJobSpec rt S off cell :=
-  fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hdk hS hfs
+  fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hS hfs
     (ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hcpy hSmi hSk) hms hf
 
 end

@@ -66,13 +66,15 @@ theorem Ok.roundIn (hx : Ok x) {g : Nat → BitVec 64} {m : MachineData}
   · rw [hst0] at hq; exact held_rd (b := (g 32, blockBytes)) (by simp) hq
   · rw [hu0] at hq; exact held_rd (b := (g 38, blockBytes)) (by simp) hq
 
-/-- **A round by its contract**: from a round's start, `RoundSpec` takes the machine to the round's
+/-- **A round's start**: what its contract asks holds, and from any state whose run ends with the contract's claim the machine gets to the round's
 end with the state and `u` after the round. -/
-theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
+theorem c586_site (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr (blks g)) (fun st' ↦
-      ∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧
-          x.Ran (blks g) st st') st := by
+    RoundIn (AllocRd x.S x.R x.W x.m0 (blks g)) (AllocWr x.S x.W x.m0 (blks g)) st.data ∧ RoundPre st.data ∧
+      ∀ s, Eventually (x.tr (blks g)) (fun st' ↦ st'.pc = Host.addrOf (k + 718) ∧ RoundPost st.data st'.data) s →
+        Eventually (x.tr (blks g)) (fun st' ↦
+          ∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧
+            x.Ran (blks g) st st') s := by
   obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   have hB := hb0.1
   have ht := hb0.2.1
@@ -154,12 +156,8 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64}
       refine key (hx.fabS hrs0 ?_)
       exact inRange_add (Nat.lt_of_lt_of_le hi (Nat.le_add_right _ _))
     · exact notBlk p (hx.stackOff (fab p h)).1
-  have hst : st = ⟨st.data, Host.addrOf (k + 586)⟩ := by
-    obtain ⟨d, pc⟩ := st
-    exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
-  rw [hst]
   have hin := hx.roundIn (g := g) (m := st.data) hst0 hu0 fab
-  refine (hspec _ _ st.data hin hpre).monoR fun st' ⟨hpc, hpost⟩ ↦ ?_
+  refine ⟨hin, hpre, fun s hs ↦ hs.monoR fun st' ⟨hpc, hpost⟩ ↦ ?_⟩
   simp only [RoundPost, hst0, hu0, hrsp, hrbx, stateBytes] at hpost
   obtain ⟨hrsp', hrbp', hr12', hr14', hr13', hrbx', hdf', hbu, hbs, hso, hkept⟩ := hpost
   -- the bytes the round writes
@@ -300,6 +298,21 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64}
       exact hseg.frame ⟨ht.1, ht.2.1⟩ (hx.segs_le (r := rnd g - 1) (by omega)) hso hWoff
     · rw [hr']; simp [g', gRound]
     · rw [hr']; simp [g', gRound]
+
+/-- **A round by its contract**: from a round's start, `RoundSpec` takes the machine to the round's
+end with the state and `u` after the round. -/
+theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr (blks g)) (fun st' ↦
+      ∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧
+          x.Ran (blks g) st st') st := by
+  obtain ⟨hin, hpre, h⟩ := c586_site hx hA
+  refine h st ?_
+  have hst : st = ⟨st.data, Host.addrOf (k + 586)⟩ := by
+    obtain ⟨d, pc⟩ := st
+    exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
+  rw [hst]
+  exact hspec _ _ st.data hin hpre
 
 /-- The ghosts of a call that sets none. -/
 theorem lowEq_gC0 {env : Env} {d : MachineData} : LowEq env.vars (gC [] [] [] env d) :=

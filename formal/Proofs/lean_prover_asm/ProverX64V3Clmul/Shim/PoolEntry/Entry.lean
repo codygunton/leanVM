@@ -29,7 +29,7 @@ variable [Host] {rt : Runtime} {S Si : Nat} {tb cell : BitVec 64} {off : Nat}
 
 theorem p05_claimLib : P05ClaimLib rt tb cell off := by
   intro hk h
-  have L := ProverX64V3Clmul.Runtime.loneLib_of_contracts (.of_kept hk h.2.2.2.2.2.1) h
+  have L := ProverX64V3Clmul.Runtime.loneLib_of_contracts hk.bcmp h
   exact ⟨L, fun _ ↦ ProverX64V3Clmul.Runtime.loneLib_hole L⟩
 
 theorem p05_buildColdSetup : P05BuildColdSetup rt Si tb off := by

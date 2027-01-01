@@ -191,10 +191,10 @@ theorem Stg.nt_eq (hs : Stg c) : c.count / c.pt + (if c.count % c.pt = 0 then 0 
   ceil_div hs.pt_pos
 
 /-- **From `afterMemset`**: with no digests the return, else the rows' `div`, `cutY`. -/
-theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
+theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : RunLib rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g st) :
     Eventually tr
-      (fun st' => Done c st' ∨ ∃ g', At2 k c.m0 fsz c.Out NoH cutY (PY c) g' st') st := by
+      (fun st' => (Done c st' ∧ c.count = 0) ∨ ∃ g', At2 k c.m0 fsz c.Out NoH cutY (PY c) g' st') st := by
   have hin := hpre.cut_in hA rfl rfl rfl
   obtain ⟨⟨hFr, hdf, h48, h49, hlow⟩, h50, hz⟩ := hA.p
   have g8 : (g 8).toNat = c.count := by rw [show g 8 = reg c.m0 .r8 from hA.fixed.regs .r8]
@@ -259,7 +259,7 @@ theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (h
   · -- No digests: the return.
     have h1 := (hv8 _ (cond_zero hc.2.1)).mpr rfl
     refine Eventually.monoR (staged_exit hs hA rfl hpre hm hpc (by decide +kernel) ⟨hFr, ?_⟩ hdf ?_)
-      fun _ h => .inl h
+      fun _ h => .inl ⟨h, h1⟩
     · intro i hi
       rw [length_leafDigests, h1] at hi
       omega
@@ -581,7 +581,7 @@ theorem add_ofNat_sub {x : BitVec 64} {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 6
   omega
 
 /-- **From `cutY` to the loop**: tile `0`, no digests written. -/
-theorem staged_toL {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
+theorem staged_toL {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : RunLib rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutY (PY c) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutL (PL c 0) g' st') st := by
   obtain ⟨⟨⟨hFr, hdf, h48, h49, hlow⟩, h50, hz⟩, h56, hc0⟩ := hA.p

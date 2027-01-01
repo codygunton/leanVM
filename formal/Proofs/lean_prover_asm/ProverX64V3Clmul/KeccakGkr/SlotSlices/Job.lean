@@ -54,8 +54,7 @@ structure JobIn [Host] (k : Nat) (x : Ctx) (tbs : Nat → BitVec 64) (ids : Prop
   arr : x.arr.toNat + 128 * x.T ≤ 2 ^ 64
   init : ∀ w < x.T, WordAt e (slotOf x.arr w + BitVec.ofNat 64 0) 8 (2 ^ 64 - 1)
   pos : 0 < x.slots
-  small : 3072 * x.slots < 2 ^ 64
-  stops : ∀ st, AtStop st → x.stp st
+  small : x.slots < 3002399751580331
 
 /-- The bytes that a claim writes: its worker's slot. -/
 def slotW (x : Ctx) (c : Claim) (q : BitVec 64) : Prop := InRange (slotOf x.arr c.worker) 24 q
@@ -201,11 +200,11 @@ theorem JobIn.ok (hj : JobIn k x tbs ids job J e) {c : Claim} (hc : ClaimOf x.T 
     wstk := fun q hq ↦ (hWr q hq).1
     slot := ⟨fun i hi ↦ hJ _ (hj.slot _ hc.2.2 _ (inRange_ofNat hi (by decide))).1, (slotOf_toNat hj.arr hc.2.2).2, fun i hi ↦ .inl (inRange_ofNat hi (by decide))⟩
     pos := hj.pos
-    small := by have := hj.small; show x.slots < 2 ^ 64; omega
-    stops := hj.stops }
+    small := hj.small
+    worker := hc.2.2 }
 
 /-- **Each claim's confined walk**, with at most two segment ends before its last segment, given the effect of a task (`task`). -/
-theorem slices_run (hp : Placed code k) {cell : BitVec 64} (hj : JobIn k x tbs ids job J e)
+theorem slices_run (hp : Placed code k) (hst : ∀ s, ClaimNull (sliceCalls k) s → x.stp s) {cell : BitVec 64} (hj : JobIn k x tbs ids job J e)
     (task : ∀ c m, ClaimOf x.T job.tasks c → (x.at tbs ids δ c m).Ok → (∀ q, x.R q → m.dmem.get? q = e.get? q) → TaskOk (x.at tbs ids δ c m) k δ) :
     ClaimRunSlots x.rt x.S x.T tbs ids job cell J (slotK x.arr x.slots δ) (fun _ ↦ x.R) (slotW x) (fun _ _ _ ↦ True) (fun _ ↦ 2) x.stp e := by
   intro c hc m ks hpre hg hn hJ he hI hh
@@ -223,7 +222,7 @@ theorem slices_run (hp : Placed code k) {cell : BitVec 64} (hj : JobIn k x tbs i
       have ho := he.2.2.2.2.2 _ hin
       exact ⟨.inr (.inl hw), .inl hw, fun hf ↦ (hx.fix _ hf).2 hw, hx.wstk _ hw, fun hs ↦ ho (.inr (.inl hs))⟩
   rw [hj.entry]
-  refine claim_go hx hp (task c m hc hx fun q hq ↦ he q ⟨.inl hq, (hj.read q hq).2 _ hc.2.2⟩) (Nat.lt_of_le_of_lt hc.2.1 hj.tasks) hslot
+  refine claim_go hx hp hst (task c m hc hx fun q hq ↦ he q ⟨.inl hq, (hj.read q hq).2 _ hc.2.2⟩) (Nat.lt_of_le_of_lt hc.2.1 hj.tasks) hslot
     (fun bs d hd ↦ ?_) fun bs p a st hf hd ↦ ?_
   · have : (slotK x.arr x.slots δ).H c.worker d = (slotK x.arr x.slots δ).H c.worker m.dmem := slot_blocks hd
     exact ⟨fun b hb ↦ by rw [this]; exact hb, fun b hb ↦ .inl (by rwa [this] at hb)⟩

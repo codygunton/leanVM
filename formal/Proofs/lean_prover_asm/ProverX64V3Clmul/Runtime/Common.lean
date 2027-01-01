@@ -25,7 +25,6 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
   memory and the scratch stack, with RSP unchanged.
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
 - `RtPre.of_push`, `RtPre.of_pushW`: the runtime's precondition after a push, and writes off the runtime.
-- `df_then`: the direction flag kept along a run, where every step keeps it (`DfKept`).
 - `rtStep_of_offRt`: a job's run that writes only bytes off the runtime's state keeps it and the
   workers' scratches (`RtStep` to `σ` and `lines`).
 - `inRange_iff`: `InRange` as an interval of `toNat`s.
@@ -33,7 +32,6 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `GotApart.mono`, `RtPre.gotApart_live`, `GotOffStack.gotApart`: no byte of the runtime's GOT slots in a part of a
   region apart from them, of a live heap block, or of the call's stack and return address.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
-- `walk_df`: a walk's leaves, the direction flag kept (`DfKept`).
 -/
 
 namespace ProverX64V3Clmul.Runtime
@@ -293,14 +291,6 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
         m'.df = false) :=
   Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
 
-/-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
-the flag as at the run's start. -/
-theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1 Host.exe) Q s)
-    (cont : ∀ st, Q st → st.data.df = s.data.df → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R s :=
-  Eventually.bind (h.dfKept hk) fun st hq ↦ cont st hq.1 hq.2
-
 /-- **A job's run keeps the runtime's state**: from the runtime's state `σ` and the workers'
 scratches `lines` in place, a run that keeps mapped memory mapped and writes only bytes `W` off
 them (`OffRt`) leaves both as they were (`RtStep` to `σ` and `lines`). -/
@@ -390,18 +380,6 @@ namespace ProverX64V3Clmul
 open NativeRustcX64 NativeRustcX64.Sym
 
 public section
-
-/-- **A walk's leaves**, with the direction flag kept. -/
-theorem walk_df [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
-    (hp : Placed code k) (hdk : DfKept) {i : Nat} {S : SState} {lv : List Leaf}
-    (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo)
-    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
-    (hm : Match env S st.data) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
-  ((walk_cases hp hw hwf hret hpc hm (R := fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st')
-    fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦
-      ⟨lf, hlf, h, hdf⟩
 
 end
 

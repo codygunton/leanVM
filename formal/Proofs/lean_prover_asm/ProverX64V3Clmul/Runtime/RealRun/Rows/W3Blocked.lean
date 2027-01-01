@@ -3,9 +3,9 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
 
 /-!
-# Wave 3 rows whose statements cannot be compiled here (C7.01:stackLog)
+# Rows whose statements cannot be compiled here (C7.01:stackLog)
 
-`run.py premises` needs the compiled statement. These drafts do not compile on this tree, so their rows have no keys: the premise names are the texts'
+`run.py premises` needs the compiled statement. These statements are drafts, outside the repository. They do not compile on this tree, so their rows have no keys: the premise names are the texts'
 hypotheses, `run.py complete` refuses them ("no source declares it" or "its module is not compiled"), and they have not passed.
 
 - C7.01:stackLog (`StackSizeAgrees`, `C11.beyond.lean`): it imports `ProverEnd.Complete` (package `prover_end`), not built with this package.
@@ -20,7 +20,7 @@ open NativeRustcX64 ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 
 @[expose] public section
 
-/-- **C7.01:stackLog** (`StackSizeAgrees`, `drafts/targets/C11.beyond.lean`): a statement of the model alone. -/
+/-- **C7.01:stackLog** (`StackSizeAgrees`, in the draft `C11.beyond.lean`): a statement of the model alone. -/
 def w3C701StackLog : Row := Row.gid {
   id := "C7.01:stackLog"
   thm := "ProverFv.Drafts.C11Beyond.StackSizeAgrees"

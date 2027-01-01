@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # C12.16 and C12.17 (entropy) on the joint host
 
-The premises of the corrected texts hold together on `Place.Stand.hostS` (`Joint/Host.lean`), and the texts give their conclusions:
+The premises of the texts hold together on `Place.Stand.hostS` (`Joint/Host.lean`), and the texts give their conclusions:
 
 - **C12.16** (`Deployment.C12.Target.dbgProfLookup`): `std::env::var::inner` and `getenv`'s wrapper are placed; the witness's
   `getenv`, which returns null for each name, meets the external premise `dbgProfAbsentGetenv rt S0` at each stack
@@ -65,7 +65,7 @@ attribute [local instance high] instLabelsOfHost
 theorem getenvS : ∃ k, NativeRustcX64.Placed getenvCode k :=
   ⟨_, lib_part _ _ _ labelsS (infix_right (infix_right (infix_right (infix_left (infix_left (self_infix _))))))⟩
 
-/-- **C12.16 on the joint host**: the premises of the corrected text hold together, for each runtime and each stack
+/-- **C12.16 on the joint host**: the premises of the text hold together, for each runtime and each stack
 `S0 + 512 ≤ S`, and the lookup of `DBG_PROF` meets `EnvVarDbgProfSpec`. -/
 example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k ∧

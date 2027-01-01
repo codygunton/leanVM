@@ -6,9 +6,9 @@ public import ProverX64V3Clmul.Runtime.RealRun.Commit
 public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
 
 /-!
-# Wave 3, C10 on a record: the opening
+# C10 on a record: the opening
 
-The rows of `drafts/targets/C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
+The rows of the draft `C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -461,7 +461,7 @@ def w3C1001 : Row := Row.gid {
 /-!
 # C10.02
 
-`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code; the draft's `proveCallIndex` says 6459). The premises are on the state at the call.
+`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code). The premises are on the state at the call.
 
 The variables, and how each is read from the record:
 

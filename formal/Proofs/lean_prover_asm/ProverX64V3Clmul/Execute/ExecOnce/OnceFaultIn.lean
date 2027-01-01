@@ -95,16 +95,16 @@ theorem once_in_fault [CallShape] {L : Prop} {k St Sp Sd kr km : Nat} {Stp Cs : 
     (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
     (roomT : rt.budget ≤ St ∧ St + 8 ≤ S + segRunFrame) (roomP : rt.budget ≤ Sp ∧ Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
     (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
-    (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (lone : LoneLib rt tb) (hbc : BcmpSpecDf rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
     (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
-    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (publishVocab tb off σ0 m0 m0.dmem) rt S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCalls rt tb off S0 S x program σ0 H0 m0))
     (hwalk : ∀ R, WalkMemInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (callRepr.only (· = program)) rt (S + segRunFrame + frameSize) σ H x p bl seg m →
       Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  once_in_fault_tight hpl hs hl hsp hv hf (fun _ ↦ hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone (.of_kept hdk hbc) hcode hroom henv hkey ⟨.of_kept hdk topo, .of_spec hdk pool⟩ hkr hkm
+  once_in_fault_tight hpl hs hl hsp hv hf (fun _ ↦ hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm
     (fun R r H plan prog T s bl t m ⟨a, b1, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, b1.1, c⟩) fun R ↦ (hwalk R).few
 
 end

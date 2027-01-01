@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 - `callees_plain`: the contracts of `execute_with`, `memcpy` and `layout_of` that the publication uses, by plain steps, from the placed code and the library's contracts. A stop of `execute_with` is a `ColdStop`, one of `layout_of` a failed allocation;
 - **`publication_plain`**: `publication_nested` with these. No step relation, no stop and no callee is a parameter, and nothing new is asked of the library.
 
-**Weaker than `P08ExecutionPublication`**: 23, 69, 118 and 112 come in this order, but are not said to be first arrivals; the page count (`PagesOf`); the premises on the entry (`AtProve`, `ExecLoaded`); `DfKept` (in `ProveLibrary`).
+**Weaker than `P08ExecutionPublication`**: 23, 69, 118 and 112 come in this order, but are not said to be first arrivals; the page count (`PagesOf`); the premises on the entry (`AtProve`, `ExecLoaded`); `LibDf` (in `ProveLibraryDf`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

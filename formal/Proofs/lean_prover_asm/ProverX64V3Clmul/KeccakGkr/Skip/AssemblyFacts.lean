@@ -16,7 +16,7 @@ contract's invariant (`SkipInv`) and the slot's state into them.
 - `taskEnv_of`: the tasks' memory (`TaskEnv`) in a memory that agrees with the invariant's on the
   bytes the job reads, from the slot's words, headers and weights there.
 - `taskWrap_of`: the tasks' regions do not wrap around.
-- `round_le`, `taskRow_fit`: the rounds and the rows fit the machine's words.
+- `round_le`, `taskRow_fit`: the rounds fit the machine's words, the rows the groups.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -316,15 +316,13 @@ theorem taskWrap_of {WitInv : DataMem → Prop} {d : DataMem} (hI : SkipInv E M 
 
 omit [Kraken.Labels] in
 /-- **The rows fit**: a task below `len · written` has `2 · row + 1` below `2 ^ 64` when the
-model's sizes fit (`SkipInv.rowsFit`). -/
+model's sizes fit (`SkipInv.rowsIn`). -/
 theorem taskRow_fit {written nb len t : Nat} (ht : t < len * written)
-    (hfit : 2 * (written + nb * (len - 1)) + 1 < 2 ^ 64) : 2 * taskRow written nb t + 1 < 2 ^ 64 := by
+    {nG : Nat} (hle : written ≤ nb) (hin : 2 * (nb * len) ≤ nG) : 2 * taskRow written nb t + 1 < nG := by
   have hw : 0 < written := Nat.pos_of_ne_zero fun h ↦ by rw [h, Nat.mul_zero] at ht; omega
   have h1 : t % written < written := Nat.mod_lt _ hw
-  have h2 : t / written ≤ len - 1 := by
-    have := (Nat.div_lt_iff_lt_mul hw).2 ht
-    omega
-  have h3 : nb * (t / written) ≤ nb * (len - 1) := Nat.mul_le_mul_left _ h2
+  have h2 : nb * (t / written + 1) ≤ nb * len := Nat.mul_le_mul_left _ ((Nat.div_lt_iff_lt_mul hw).2 ht)
+  rw [Nat.mul_add, Nat.mul_one] at h2
   unfold taskRow
   omega
 

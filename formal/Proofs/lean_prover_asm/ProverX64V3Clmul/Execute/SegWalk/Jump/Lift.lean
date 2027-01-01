@@ -257,6 +257,19 @@ theorem exits_ok (hE : E.Ok) (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk 
   · exact exit_10053 hE hpl
   · exact exit_9580 hE hpl
 
+/-- **`Jump`'s op, frame words, row count and read-only data** from the loop's `OpPre` and `OpModel`. -/
+theorem op_facts {oc od of : Nat} (P : Loop.OpPre c s (.jump oc od of) m) (M : OpModel s) :
+    JumpAt (c.opc s m) oc od of ∧ JumpFrame (c.opc s m) ∧ s.mem.seg.rows 4 < 2 ^ 32 ∧ ∀ p, RoByte p → ¬ InRegions (rowBlocks s.rs) p := by
+  have h := P.on
+  obtain ⟨h1, h2, h3⟩ := c.LK.opAt_jump _ _ _ _ _ P.opBytes.2
+  exact ⟨⟨h1.2, h2.2, h3.2⟩,
+    ⟨⟨h.slot (w := (176, 8, (c.sa + 48#64).toNat)) (by simp [slotWords]),
+      h.slot (w := (488, 8, (c.sa + 24#64).toNat)) (by simp [slotWords]),
+      h.slot (w := (88, 8, c.ph.program.toNat)) (by simp [slotWords])⟩,
+      h.slot (w := (496, 8, (c.sa + 192#64).toNat)) (by simp [slotWords])⟩,
+    lt_of_le_of_lt (M.rows _) (lt_trans M.lim (by decide)),
+    fun p hp ⟨b, hb, hpb⟩ ↦ h.held.regionsRo b (List.mem_append_right _ (LS.rows_blocks hb)) p hpb hp⟩
+
 /-- **`Jump` from the loop**: at the handler's entry (directive 4782) in the loop's `OpPre` for
 `.jump oc od of`, the op's state `OpModel`, the handler's callees' contracts on the callees' stack,
 the program's length law: `OpPost`. -/
@@ -266,18 +279,7 @@ theorem jump_post (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) {oc od of : Na
   have h := P.on
   have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
     (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
-  have hJ : JumpAt (c.opc s m) oc od of := by
-    obtain ⟨h1, h2, h3⟩ := c.LK.opAt_jump _ _ _ _ _ P.opBytes.2
-    exact ⟨h1.2, h2.2, h3.2⟩
-  have hfr : JumpFrame (c.opc s m) :=
-    ⟨⟨h.slot (w := (176, 8, (c.sa + 48#64).toNat)) (by simp [slotWords]),
-      h.slot (w := (488, 8, (c.sa + 24#64).toNat)) (by simp [slotWords]),
-      h.slot (w := (88, 8, c.ph.program.toNat)) (by simp [slotWords])⟩,
-      h.slot (w := (496, 8, (c.sa + 192#64).toNat)) (by simp [slotWords])⟩
-  have hrows : s.mem.seg.rows 4 < 2 ^ 32 :=
-    lt_of_le_of_lt (M.rows _) (lt_trans M.lim (by decide))
-  have hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks s.rs) p := fun p hp ⟨b, hb, hpb⟩ ↦
-    h.held.regionsRo b (List.mem_append_right _ (LS.rows_blocks hb)) p hpb hp
+  obtain ⟨hJ, hfr, hrows, hRo⟩ := op_facts P M
   have hRd : ReadsOff (c.opc s m).toHCtx (rowBlocks (c.opc s m).rs) :=
     readsOff h (opAddr c s.r.pc) 0
   have hS : Spec E k (c.opc s m) c.plan s.ks s.r oc od of :=

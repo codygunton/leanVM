@@ -5,8 +5,8 @@ import ProverX64V3Clmul.Shim.C12.JoinedReleaseTarget
 /-!
 # The outer premises of C12.12 and C12.13 together on the joint host
 
-The coordinator's line for rows whose starting state is large: the outer premises (placed code, the library's contracts,
-the stacks) together on the joint host `Place.Stand.hostS`, and the missing state named.
+The starting states of these rows are large. So this shows the outer premises (placed code, the library's contracts,
+the stacks) together on the joint host `Place.Stand.hostS`, and names the missing state.
 
 - **C12.12** (`Deployment.C12.Target.powersClaimsSafe`, `PowersSafeTarget.lean`): `powers_outer` has the trampoline
   `Pool.Closure0Closure0` placed, a stack of `64 ≥ 40` bytes, two threads, one word in a buffer of `8` bytes. **Missing
@@ -18,7 +18,7 @@ the stacks) together on the joint host `Place.Stand.hostS`, and the missing stat
   of `Plan::new` in `execute_once` (`Disp.eoK`, `Disp.eoD`, the site of `ReadyHead.lean`) with `ReadyHead.ctxR`, has
   `execute_once` placed, the site's cut order `back < un < done`, two tasks, `drain`'s stack within the frame's, the
   kit's frame (`FrameOk`), `IN_TASK`'s and `WORKER_ID`'s addresses, `drain`'s contract (`joint`), the pool ready before
-  (`PoolReady` at `TwoState.dT`, `pool_readyT`) and the corrected text's added premise `¬ DispatchStatics cell IN_TASK`.
+  (`PoolReady` at `TwoState.dT`, `pool_readyT`) and the premise `¬ DispatchStatics cell IN_TASK`.
   **Missing state**: the state at `drain`'s call `m` and the opening `o` of that dispatch (`DrainPre`, `RtAt`,
   `TlsScratch`, `PoolThere`, `CounterRoom`, `JoinAt`, the site's words, `QuietOpen` with its walk facts `J`, `μ`, and the
   table of the window `Quiet.check`), and the job's claims' safety for each stack view (the `Safe` premise). The kit
@@ -68,7 +68,7 @@ theorem it_dispatchStatics : ¬ DispatchStatics ctxR.X.cell ctxR.X.it := fun h =
 
 /-- **C12.13's outer premises together on the joint host**, at `Plan::new`'s dispatch in `execute_once`: the code placed,
 the site's cut order, two tasks, `drain`'s stack of 64 bytes within the frame's, the kit's frame, `IN_TASK`'s and
-`WORKER_ID`'s addresses, `drain`'s contract, the pool ready before the dispatch, and the corrected text's added premise.
+`WORKER_ID`'s addresses, `drain`'s contract, the pool ready before the dispatch, and the premise `¬ DispatchStatics cell IN_TASK`.
 Given the missing state (the module's text), `joinedDispatchRelease` gives the release. -/
 theorem release_outer : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k ∧
     eoK.back < eoD.un ∧ eoD.un < eoK.done ∧ 2 ≤ 2 ∧ 64 + drainFrame + 8 ≤ ctxR.S ∧ FrameOk eoK ctxR ∧

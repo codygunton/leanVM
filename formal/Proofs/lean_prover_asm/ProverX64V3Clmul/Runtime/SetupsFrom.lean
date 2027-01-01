@@ -63,9 +63,6 @@ theorem SetupsFrom.of_stops (h : PoolUninit d → SetupStops Stp rt tb off) : Se
 theorem SetupsFrom.later {d' : DataMem} (h : SetupsFrom tp d Et Ep rt tb off) (hd : PoolUninit d' → PoolUninit d) : SetupsFrom tp d' Et Ep rt tb off :=
   ⟨fun e hu ↦ h.topo e (hd hu), fun hu ↦ h.pool (hd hu)⟩
 
-/-- **`POOL`'s setup, its stops in `Stp`**, from the trusted `PoolInitSpec`. -/
-theorem PoolEnds.poolIn (h : PoolEnds Stp rt tb off) (hS : rt.budget ≤ S) (hdk : DfKept) (hp : PoolInitSpec rt S tb off) : PoolInitIn Stp rt S tb off := h.run hS hp (.of_spec hdk hp)
-
 /-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `Stp`. -/
 theorem TopoEnds.topoCold {I : Image} {line : BitVec 64 × Nat} (h : TopoEnds Stp rt tb) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb) (hspec : TopologyInitSpec rt S tb)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) : TopoInitIn Stp rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=

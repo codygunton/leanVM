@@ -28,6 +28,7 @@ restating: `ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finish_to_drops`
 the ordered lane bytes after the drops. This caller target identifies the prefix and
 new lanes from the same actual runtime outputs, and exports the represented model
 finish state for continuation (not the lookup span, which belongs to C6.20).
+**Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that.
 The caller owes the initial `AtFin`, placed code, and its runtime suppliers; and what `finish_drops` takes of the
 call's environment: `EntryPre`, `Layout`, the pool's bytes (`PoolHeld`, `FinInput`) and the links' static group. The two growths are given by their
 code, and by `malloc` and `realloc` on the stack of `drain`: their contracts do not say that they leave the hole alone, as the end does.

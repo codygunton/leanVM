@@ -69,6 +69,15 @@ def delta (t i : Nat) : UInt8 :=
 
 end TaskEnv
 
+/-- **The environment fits the tasks** `0` to `tasks - 1` over `slots` slots: the divisor is the slots' count, the `BitFold` is of a row of 32 bytes
+(`BitFold::new` of 256 weights), and each task's weight is in the high table and its window in the committed block. No check of the code fails then. -/
+structure TaskEnv.Fits (v : TaskEnv) (slots tasks : Nat) : Prop where
+  cnt : v.cnt = slots
+  n48 : v.f48 = 32
+  n40 : v.f40 = 768
+  high : ∀ t < tasks, t / v.cnt < v.hl
+  win : ∀ t < tasks, t % v.cnt * v.n + t / v.cnt * 256 + 256 ≤ v.cl
+
 /-- The byte masks of the bit transpose, in the code's order of loads. -/
 def rodMasks : List (Label × List Nat) :=
   [(".LCPI256_6", [9259542123273784324, 9259542123273784581, 9259542121622700160, 9259542121639542912]),

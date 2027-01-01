@@ -256,18 +256,25 @@ theorem Wins.wf {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   ⟨fun _ _ _ hb ↦ (h.each _ (List.mem_of_getElem? hb)).noWrap, fun _ _ _ hb ↦ (h.each _ (List.mem_of_getElem? hb)).mapped,
     fun _ _ _ _ _ _ hr hne hb hb' ↦ ((h.ro _ _ hb).resolve_left hr).2 _ _ (Ne.symm hne) hb'⟩
 
+/-- **A walk of a loop's body**, by the steps of any relation `tr` that has the code's own steps on the segment's bytes. -/
+theorem Wins.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → tr s P) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
+    (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
+    {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually tr P st') lv) :
+    Eventually tr P st := by
+  obtain ⟨m, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun s P h ↦ hl s P (step1Acc_iff.mpr h)) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
+    (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ (h.each _ (List.mem_of_getElem? hb)).rd i hi) fun r b n hb hr i hi ↦ ((h.ro r _ hb).resolve_left hr).1 i hi))
+    fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+
 /-- **A walk of a loop's body, inside a segment.** -/
 theorem Wins.walk {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
     (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
     {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) :
-    Eventually (x.tr bs) P st := by
-  obtain ⟨m, pc⟩ := st
-  simp only at hpc
-  subst hpc
-  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ h ↦ .inl h) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
-    (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ (h.each _ (List.mem_of_getElem? hb)).rd i hi) fun r b n hb hr i hi ↦ ((h.ro r _ hb).resolve_left hr).1 i hi))
-    fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hw hpc hm hret cont
 
 /-- A walk changes only what it writes. -/
 theorem Wins.same {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (h : Wins x bs m.dmem rs ro) {S : SState}
@@ -367,9 +374,30 @@ omit [Host] in
 theorem cnt_eq {a b n : Nat} (h : n = a + b) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 n := by rw [h, BitVec.ofNat_add]
 
 omit [Host] in
-theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) : a = b := by
-  have := congrArg BitVec.toNat h
-  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+/-- **The checks of a slice pass**, `slice_index_fail`'s: of `n` (`a`), the more than `c` elements from `s` (`b`) are there. -/
+theorem rest_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s c : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
+    (h : s + c < n) (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval env = false ∧
+      (SBool.or (.cmp .ult .W64 (.bin .sub .W64 a b) (.lit c)) (.cmp .eq .W64 (.bin .sub .W64 a b) (.lit c))).eval env = false := by
+  have e : (Sym.bin .sub .W64 a b).eval env = BitVec.ofNat 64 (n - s) := by
+    rw [Sym.eval, ha, hb]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
+    omega
+  constructor
+  · show CmpOp.apply .ult .W64 (a.eval env) (b.eval env) = false
+    rw [ha, hb]
+    simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
+    rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · show (CmpOp.apply .ult .W64 ((Sym.bin .sub .W64 a b).eval env) (BitVec.ofNat 64 c) || CmpOp.apply .eq .W64 ((Sym.bin .sub .W64 a b).eval env) (BitVec.ofNat 64 c)) = false
+    rw [e, Bool.or_eq_false_iff]
+    refine ⟨?_, ?_⟩
+    · simp only [CmpOp.apply, low_W64, BitVec.ult_eq_decide, decide_eq_false_iff_not, BitVec.toNat_ofNat]
+      rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt (show n - s < 2 ^ 64 by omega), Nat.mod_eq_of_lt hc]
+      omega
+    · simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne]
+      exact fun e ↦ absurd (ofNat_inj (by omega) hc e) (by omega)
 
 omit [Host] in
 theorem add_off (a : BitVec 64) (i j : Nat) : a + BitVec.ofNat 64 i + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (i + j) := by

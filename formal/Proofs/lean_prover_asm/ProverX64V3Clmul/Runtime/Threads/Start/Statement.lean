@@ -39,7 +39,7 @@ nor the overflow's `ud2` (10, 99; the loop head's 282) is reached: `x0 + 3 < 2 ^
 Every thread-local word is read through ONE accessor, `blockOf tb o`: the thread's block of thread-local storage
 `tb` (its `Thr.tb`, what `__tls_get_addr` returns) plus the variable's `@DTPOFF` `o`.
 
-The proof is OPEN (`HANDOFF.md`, "A thread's start"). It composes the walks of `Start/*`: `thread_start`
+The proof is OPEN. It composes the walks of `Start/*`: `thread_start`
 (`ThreadStart.lean`, the call through the vtable `Call68.lean`), `LazyKey::lazy_init` (`LazyInit.lean`,
 `LazyCas.lean`), the shim and the spawn hooks (`Hooks.lean`: the vector of hooks is empty, `StartBox.cap`,
 `StartBox.len`), and the pool's loop head (`Walks.lean`), with the library's calls at their cuts.
@@ -312,8 +312,7 @@ thread to bytes `X` of `W` alone, the same on both sides, `X` holding all or non
 `drain`'s `Rely.wr`, for each step's `X`: a segment's frame, a word); and it ignores the bytes that the library owns
 (`Lg`'s states); and it keeps std's `DTORS` key and the handle's count at `tp`, the two words the start reads that it
 does not keep, mapped (`DTORS` is in `.bss`; the count's `ArcInner` is live while this thread holds a reference). A
-premise of `StartSafe`, discharged at the pool's setup where the workers are spawned (`HANDOFF.md`, "A thread's
-start"). -/
+premise of `StartSafe`, to be discharged at the pool's setup, where the workers are spawned. -/
 structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Prop) (R : DataMem → DataMem → Prop)
     (tp : BitVec 64) (K W : BitVec 64 → Prop) : Prop where
   refl : ∀ d, R d d

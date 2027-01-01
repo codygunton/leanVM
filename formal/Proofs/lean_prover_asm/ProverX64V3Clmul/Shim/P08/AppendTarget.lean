@@ -2,10 +2,10 @@ import ProverX64V3Clmul.Shim.P08.Append
 import ProverAsm.Heavy
 
 /-!
-# P.08: the fixed text against the landed one
+# P.08, the nonempty finish: the statement and the theorem that proves it
 
-`p08AppendCountFixup` is the fixed text of the row, word for word but for the premise `DfKept`, which is gone. It is `Wave0.P08AppendCountFixup` by definition
-(`p08AppendCountFixup_eq`), so the landed theorem proves it (`p08AppendCountFixup_holds`).
+`p08AppendCountFixup` is `Wave0.P08AppendCountFixup`, written out. It is that statement by definition
+(`p08AppendCountFixup_eq`), so its theorem proves it (`p08AppendCountFixup_holds`).
 -/
 
 namespace Deployment.P08.Target
@@ -32,11 +32,11 @@ surrogates. P.04 supplies placement, stack and memory callees; P.05 supplies
 existing body's scoped alternative, not a returning receipt or a classification
 of the cause of a stop. No-segment and empty-table publication is P.08b.
 
-`DfKept`, a premise of the fixed text, is not here: the proof does not use it, and it is false for a C library that copies backwards.
+That no step of the process sets the direction flag (`DfKept`) is no premise: the proof does not use it, and it is false for a C library that copies backwards.
 
-`EntryHeld c` is in the place of the fixed text's `SegRunPre` of `c`. `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
+**Why `EntryHeld c` and not `SegRunPre` of `c`.** `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
 `c.rebase σ1 pn`, whose blocks `pn` were not there at the entry, and `SegRunPre` is false of it. `EntryHeld` follows from `SegRunPre` (`entryHeld_of_pre`) and a setup keeps it
-(`EntryHeld.rebase`), so this text says more. -/
+(`EntryHeld.rebase`). -/
 def p08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)

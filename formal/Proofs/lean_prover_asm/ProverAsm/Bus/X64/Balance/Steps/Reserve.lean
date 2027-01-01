@@ -45,7 +45,7 @@ theorem PairsAt.move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)
 
 `do_reserve_and_handle` and `grow_one` reach `raw_vec::handle_error` on two arms: `AllocError` (the allocation failed,
 an environmental failure) and `CapacityOverflow` (the new capacity's bytes overflow `isize`, an internal panic).
-Decision 14 (c) (`docs/ai/prover-fv/drafts/decision14c-atenvstop.diff`) rules out the second by a bound in the
+Decision 14 (c) rules out the second by a bound in the
 callee's precondition (`ReserveFits`, `GrowOneFits`) that each grow site supplies, and lets the run stop only in a
 set `Stp` (`SpecOrStopIn`, `SpecOrEnv`). Until that trusted change lands, part B states the callee's contract in that
 shape here (`SpecOrStopInB`, `ReserveFitsB`, `GrowOneFitsB`, copies of the diff's definitions), and every grow site

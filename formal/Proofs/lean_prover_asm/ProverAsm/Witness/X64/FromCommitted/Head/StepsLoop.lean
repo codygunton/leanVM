@@ -87,11 +87,11 @@ theorem Ok.slotsWrite (hy : Ok y) {A : Cut2} {P : (Nat → BitVec 64) → Machin
     obtain rfl := List.singleton_inj.mp hq
     obtain ⟨o, ho, rfl⟩ := eq_add_of_inRange h
     rw [h48, add_add]
-    exact inRange_add (by simp only at ho; omega)
+    exact Tramp.Run.inRange_add (by simp only at ho; omega)
   · by_cases hji : j < i
     · refine (hs.keep hlf fun o ho h ↦ ?_) j hji
       rcases h with h | ⟨q, hq, h⟩
-      · exact h.notNew ((hrt.block hmem (inRange_add (a := g 34) (i := o) (by show o < 16 * y.w; omega))).imp_left .inl)
+      · exact h.notNew ((hrt.block hmem (Tramp.Run.inRange_add (a := g 34) (i := o) (by show o < 16 * y.w; omega))).imp_left .inl)
       · obtain rfl := List.singleton_inj.mp hq
         obtain ⟨o', ho', e⟩ := eq_add_of_inRange h
         simp only at ho' e
@@ -117,7 +117,7 @@ theorem winOut {d : DataMem} {n i : Nat} (hrt : RtNow y.x (slotBs y (g 34) ++ ex
   obtain ⟨o, ho, rfl⟩ := eq_add_of_inRange h
   refine blockOut hrt (slot_mem h0) ?_
   rw [h48, add_add]
-  exact inRange_add (by simp only at ho; omega)
+  exact Tramp.Run.inRange_add (by simp only at ho; omega)
 
 /-- The window's base. -/
 theorem win_base {c : Cut2} {j N : Nat} (hc : c.rs = rs ++ [(j, N)]) {g : Nat → BitVec 64} {d : MachineData} :

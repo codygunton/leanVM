@@ -71,7 +71,8 @@ theorem JRun.quiet (h0 : On c s0 L m0) {s : LS} {m : MachineData} (h : JRun c s0
   ⟨h.on.congr hd (hrsp.trans h.on.rsp.symm) hdf,
     Step.trans h0 h.on h.step (Step.of_fixed h.on (fun p hp ↦ by rw [hd]; exact hp)
       (W := fun _ ↦ False) (fun p _ ↦ by rw [hd]) (fun _ hp ↦ hp.elim)),
-    fun p hp ↦ by rw [hd]; exact h.keeps p hp, hd ▸ h.pc, hd ▸ h.steps, hd ▸ h.count, h.same⟩
+    fun p hp ↦ by rw [hd]; exact h.keeps p hp, hd ▸ h.pc, hd ▸ h.steps, hd ▸ h.count, h.same,
+    fun n hn ↦ hd ▸ h.rowsW n hn⟩
 
 omit [Host] in
 /-- **The step's row**: a `JUMP`'s emit is on the `Jrow` table (`4`), its row of three counts; the
@@ -199,8 +200,8 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
   have back : ∀ {m1 : MachineData}, m1.dmem = m.dmem → reg m1 .rbp = reg m .rbp → ∀ st,
       PushOut c k jumpPush s0 L m0 m1 (emitOf c.prog s0.mem s0.r (.jump oc od of)) s.mem st ∨ AllocAbort st →
       PushOut c k jumpPush s0 L m0 m (emitOf c.prog s0.mem s0.r (.jump oc od of)) s.mem st ∨ AllocAbort st := by
-    rintro m1 hd hb st (⟨hpc, hk, hf, hr, rest⟩ | h)
-    · exact .inl ⟨hpc, hk, fun p hp ht ↦ (hf p hp ht).trans (by rw [hd]), hr.trans hb, rest⟩
+    rintro m1 hd hb st (⟨hpc, hk, hf, hr, s', a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ | h)
+    · exact .inl ⟨hpc, hk, fun p hp ht ↦ (hf p hp ht).trans (by rw [hd]), hr.trans hb, s', a1, a2, a3, a4, a5, a6, a7, a8, a9, fun n hn ↦ a10 n (by rw [hd]; exact hn)⟩
     · exact .inr h
   refine walk_then hpl wT hwf ⟨trivial, trivial, trivial⟩ rfl hm
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
@@ -279,7 +280,7 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
       AtJump c s0 L m0 oc od of st'.data →
       Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st') :
     Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st := by
-  obtain ⟨hpc, hk, hfk, hrbp, s', hon, hst, hmem, hr, hks, hes, hhk, hrdi, h1232⟩ := hP
+  obtain ⟨hpc, hk, hfk, hrbp, s', hon, hst, hmem, hr, hks, hes, hhk, hrdi, h1232, -⟩ := hP
   have hnw := hon.frame_noWrap
   have hc96 : WordAt st.data.dmem (c.slot 96) 8 (s0.mem.read (s0.r.fp + oc)).1.c0.lane.toNat :=
     hfk.slotWord (by decide) hnw (o := 96) (by decide) (by decide) (by decide) hA.c96
