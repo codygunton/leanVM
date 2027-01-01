@@ -33,7 +33,7 @@ def rowC6_09 : Row :=
   let e := RunE.runStop; let a := RunE.finStop
   let thm := ["AtFin.base", "AtFin.pass", "AtFin.passE", "AtFin.env", "AtFin.model", "AtFin.ownLive", "AtFin.disj", "AtFin.objs", "EntryPre.shared", "EntryPre.planWF", "EntryPre.ins", "EntryPre.readsGot",
     "EntryPre.readsStat", "EntryPre.errConsts", "EntryPre.roReads", "EntryPre.noPrint", "Layout.runOff", "FinInput.env", "FinInput.kit", "AtSite.toPoolSite"]
-  { id := "C6.09", thm := "Deployment.Executor.FinishPublished", work := ["C6.09"], stops := [RunE.callStop, e, RunE.setupStop, RunE.joinStop, a]
+  { id := "C6.09", thm := "Deployment.Executor.FinishPublished", work := ["C6.09"], stops := [RunE.callStop, e, RunE.setupStop, RunE.joinStop, a, RunE.retStop] ++ RunE.awayStops
     premises := List.flatten [
       [placedP "Placed" ProverX64V3Clmul.Execute.SegmentsRun.code,
         placedP "Placed#2" ProverX64V3Clmul.Execute.ExecuteRunClosure02.code,

@@ -16,8 +16,8 @@ A record has memory, not the model's run. `prove_to_segcuts` (`Execute/ExecOnce/
 - The first dispatch of the first call only. Later dispatches are not checked.
 - The theorem ends in one of several arms. That the run is in the arm of a dispatch, that its stops 2028 and 2131 are the theorem's launch and join, and that no launch came before, is suggested by the record, which has these stops in this
   call. It is not proved.
-- At `finish` (3625) the theorem gives `AtFin` only if the model's segments and their merge succeed and the stacks fit (`z.Fit`). The stop at 3625 suggests the first; nothing proves it. So C6.02's premise that they succeed (`exists`) is not
-  given by the theorem: it is open.
+- At `finish` (3625) the theorem gives `AtFin` only if the model's segments and their merge succeed and the stacks fit (`z.Fit`). The stop at 3625 suggests the first. So C6.02's premise that they succeed (`exists`) is not
+  given by the theorem; it is answered by counts over the whole call (`byCounts`), with one step that is not proved.
 - The premises of the theorem that no run shows are assumed: the contracts of the C library, and `StartEnds`, the contract of our own `start`.
 -/
 
@@ -65,6 +65,26 @@ def sofarRest (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
     ("sofar.dispOff: off what a dispatch writes", fun _ ↦ sepB stat (siteW R e ++ setupW R e w)), ("sofar.dispOff: off what c.E reads", fun _ ↦ sepB (segRunRoRegions ++ SegWalk.segPoolRegions) envR),
     ("sofar.table", fun _ ↦ builtOrNotB a), ("sofar.tabReads", fun _ ↦ sepB envR (tableR a)), ("sofar.tabSrc", fun _ ↦ (tableBlks a).all fun b ↦ tb0.contains (keyOf b) || fromFree b)]
 end
+
+/-- The return of the call of `segments::run`, and the places that the run must not meet inside the call: `finish` a second time, the failed merge (4355), the four entries of a failed allocation. -/
+def retStop : StopReq := { id := "segments_run@ret", after := some runStop.id, sameThread := true, ret := true }
+def awayStops : List StopReq :=
+  [{ finStop with id := "segments_run@3625#2", nth := 2 }, { id := "segments_run@4355", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 4355, after := some runStop.id, sameThread := true }] ++
+    ProverAsm.Statement.allocFailureEntries.map fun l ↦ { id := s!"alloc_failure:{l}", sym := some l, off := some 0, after := some runStop.id }
+
+/-- The place of a stop in the record, whose stops are in the order of their arrival. -/
+def placeIn (R : Rec) (q : StopReq) : Option Nat := R.stops.findIdx? fun s ↦ s.ret == q.ret && s.nth == q.nth && (q.ret || (s.sym == q.sym && s.directive == q.directive && s.off == (if q.directive.isSome then s.off else q.off)))
+
+/-- **`exists`, by counts**: in this call of `segments::run` the run comes to `finish` (3625) once, and up to the return it meets neither the failed merge nor a failed allocation. By `ran_atFin` each run from the workers' join comes to one of these
+places, and to `finish` with `AtFin`, in which the model's segments and their merge have succeeded. **The step that is not proved:** that the one arrival at 3625 is the state that `ran_atFin` speaks of. So the answer is never `holds`. -/
+def byCounts (key : String) : Premise :=
+  { name := key, stops := [runStop.id, joinStop.id, finStop.id, retStop.id], proved := false, check := fun c ↦ c.at joinStop.id fun _ ↦ c.at finStop.id fun _ ↦ c.at retStop.id fun _ ↦
+      match placeIn c.rcd retStop, placeIn c.rcd finStop with
+      | some r, some f =>
+        let met := awayStops.filter fun q ↦ !(c.rcd.missed.contains q.id || (placeIn c.rcd q).any fun i ↦ decide (r < i))
+        if f < r && met.isEmpty then (.notChecked "partly, by counts: in this call finish (3625) is reached once, and no failed merge (4355) and no failed allocation before the return; not proved: that this arrival is the one of ran_atFin", "")
+        else (.notChecked s!"open: met inside the call: {met.map (·.id)}", "")
+      | _, _ => (.notReached [retStop.id, finStop.id], "") }
 
 /-- The premises of `prove_to_segcuts` at the stop `call`, by the names of `proveCallPremises`, for one stack `S` of `segments::run`'s callees, the rows' `c.S`. -/
 def callAll : List Premise := ((proveCallPremises "B").filter fun p ↦ p.name != "LayoutSecs" && p.name != "Ne").map fun p ↦
