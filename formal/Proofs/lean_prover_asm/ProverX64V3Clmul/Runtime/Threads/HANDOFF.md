@@ -927,6 +927,50 @@ box, and K3's lines in the pinned assembly).
 4. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model (Main, by name).
 5. `JOBS-NO-PANIC.md` (FrozenP08, on Lucy) is now the table of the 71 sites: 40 have it, 31 do not yet.
 
+## Step 2, twenty-fifth part (worker `ThreadPool24`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Merge of fork main `5afccc9918`** (`935cc28f77`); `fix-place-index` changed nothing.
+- **K2, `StaysMapped` replaced by a proof** (`60c7596067`, new `Pool/Mapped.lean`).
+  - (a) a step of the program keeps every byte of data memory (`step1_kept`) and its entries give their bytes the
+    values at its end (`moves_end`); a flush lands an entry of a buffer.
+  - (b) a library call changes nothing off its `wr` and the library's bytes (`moves_frame`, from `LibCalls.frame`).
+  - (c) the bytes in `wr`: every contract the pool's threads call under keeps data memory outside the library's bytes
+    (`libCallAt_kept`: `__errno_location`, the futex, the start's calls, the allocator, all through `SavedOff`;
+    `tlsCall_kept`; `memCallIn_kept`). Only `FatalEnd` does not, and it ends at a stop. So no new obligation: which
+    contract a library step of the run is under is each thread's fact, one premise per move (`LibKeepsAt`).
+  - `mapInv_run`: `X` mapped in memory at the start, no buffered entry unmapping it (`MapInv`), none of it the
+    library's, stays so while each library step keeps it mapped; `MapInv.view` on every view.
+  - `ParkInv`, `ParkRun`, `ParkHyp` ask the mappings and the accesses' `AccOk` only before the first stop
+    (`NoStopBefore r T m`), as `frame` and `arr`. `parkInv_of` takes `MapInv`, `hown`, `LibKeepsAt`.
+- **`CURRENT` kept along the parking path** (`8797973bc3`).
+  - The load at 80 writes nothing: a walk from `tAtRo` (the bytes read-only; `Park.lean`'s `acc_nowr`) gives a step
+    with no write (`accRo_cut`), so `step80` keeps any `F`, `CURRENT` included; `aCura` asks no `F` off it.
+  - `ppos_run` carries `CURRENT` at each moment (`cur_next`): an own step keeps it (`curF`: it is in `F`;
+    `curown`), another move by `kcur`. `ParkHyp.cura` (every moment from the parking) is gone; `cura0`, `kcur`,
+    `curF`, `curown` in its place.
+  - The narrowing of `Bo` after the start: a parking keeps `OffFp` of its own writes (`ParkWr`), not of the worker's
+    `Bo` (which holds `StartWr`, so `CURRENT`). `ParkBo` is gone, `PoolBo` is `StartWr ∨ ParkWr`; `parkHyp_of` takes
+    no `Bo`; `offHyp_of` asks `Bo` to hold `ParkWr`. The table's `Bo j` is unchanged: the others' footprints need
+    only be off worker `i`'s `CURRENT` (`hapCur`), and `i`'s own steps are the parking path's.
+  - `parkRun_of` gives `cura0`, `kcur`, `curown` from `hc0`, `hapCur` and `hcT` (`CURRENT` in the thread-local block,
+    so `OwnApart`). Layout: `ParkLay.cur`, `ParkPool.curap`; `PoolApart.cnt`, `PoolApart.cur` with `hapC_of` and
+    `hapCur_of`.
+
+**Left, in Main's order:**
+1. `pool_feet`'s `hpos` and the cycle `pool_feet` ↔ `OffPark` (the joint induction over time). The design found:
+   `wpos_step` at `m` uses `WorkerHyp`'s fields only at `m` (`frame m`, `mapF m`/`m + 1`, `mapG m`, `mapE m`, `drain`
+   up to `m + 1`, `off` at `m`, `drainW` at `m`), and `park_run` up to `m` uses `ParkHyp`'s footprint fields (`frame`,
+   `arr`, `kc`, `kcur`) only below `m + 1`. So: (a) give `ParkHyp`, `OffHyp`, `OffPark`, `OffBuf` a horizon `N`
+   (those four fields, and `off`, asked for `m < N`; `park_run` and the `worker_off*`/`*_buf` lemmas for `m < N`);
+   (b) slice `WorkerHyp` to one moment (`WorkerAt m`) for `wpos_step`/`ready_*`, with `WorkerHyp → ∀ m, WorkerAt m`;
+   (c) in `pool_feet`, take `hpos` from `wpos_upto` with the horizon `M`, all premises up to `M` built from the
+   footprints below `M` (`parkRun_of` with `hapS_of`, `hapA_of`, `hapC_of`, `hapCur_of`). Consumers to touch:
+   `Off`, `OffPool`, `ParkL`, `Table`, `Position`, `Joins` (`W.off`), `SiteC`, `WRegs` (`OffFrom`'s `ParkHyp`).
+2. `hret`, `hA`/`hB`, `h0F`: site facts (`ret_foot` in the window; `drain_safe`, `site_keeps`; `Site0`/`JointSite`,
+   `Thread0Off`), given at replicate's site (items 7–12).
+3. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
