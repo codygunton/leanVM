@@ -201,8 +201,8 @@ theorem stepAt_errno {rt : Runtime} {off : BitVec 64} {Wr : BitVec 64 → Prop} 
 /-- **A call of `free`** by `AllocCalls A`, the block at RDI live or RDI null: `stepAt_lib` with the footprint
 `libWr rt (heapW A B g s.pc)`, within `Wr` for each state of `Lg`. -/
 theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState} {P : MachineState → Prop}
-    (hAl : AllocCalls rt A Call B K) (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall")
+    {Img : BitVec 64 → Prop} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState} {P : MachineState → Prop}
+    (hAl : AllocCalls rt A Call B K Img) (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall")
     (hpc : s.pc = Kraken.label! A.free)
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
     (hpre : ∀ g d, Lg g → R s.data.dmem d →
@@ -226,7 +226,7 @@ theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → N
         (∀ n', ¬ B g' (reg m .rdi) n') ∧ ∀ i < n, Call.own g' (reg m .rdi + BitVec.ofNat 64 i)))
     hl hsys hpc hsp
     (fun g d hg _ ↦
-      have h := hAl.2 tb g (view s d) (.inr hpc)
+      have h := hAl.2.2 tb g (view s d) (.inr hpc)
       ⟨fun q hq ↦ hW0 g hg q (by rw [h.2.1] at hq; exact hq), fun Q hQ ↦ (h.2.2.1 Q).2 (.inl hQ), h.2.2.2⟩)
     hpre (fun g _ hg _ q hq ↦ hW0 g hg q (hq.imp id fun h ↦ .inl ⟨.inr hpc, h⟩)) hwl hF hM
     (fun _ _ _ _ _ _ h ↦ h.2.1) hP hrefl hRo
