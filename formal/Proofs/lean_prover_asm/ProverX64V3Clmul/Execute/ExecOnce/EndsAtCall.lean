@@ -119,7 +119,8 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {Et Ep : MachineState → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
   {y : WalkState GPow} {es : List Emit}
 
-/-- **P.05 for one given execution of Prove**, for a valid input and any rate below `2 ^ 32`, with the setups' ends in calls that it makes; or a request for random bytes that is refused, asked again for ever, or does not return. -/
+/-- **P.05 for one given execution of Prove**, for a valid input and any rate below `2 ^ 32`, with the setups' ends in calls that it makes; or a request for random bytes that is refused, asked again for ever, or does not return.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -129,6 +130,7 @@ theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
@@ -142,7 +144,7 @@ theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   by
   obtain rfl := I.cellEq
-  exact (poolAtCall_of hl B (publication_ends_run hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr (setupsEnd_run hr B)
+  exact (poolAtCall_of hl B (publication_ends_run hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr (setupsEnd_run hr B)
 
 end
 

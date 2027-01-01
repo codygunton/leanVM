@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 /-!
 # `transpose_lane_major`'s job: the segments that end a growth, and the tile
 
-- `grow_ok`, `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`. With a
-block it copies the old lines and ends at `free`, or ends at once for the old capacity 0.
+- `grow_ok`, `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`, and the
+stop names this call (`ClaimNull (growCalls kf)`). With a block it copies the old lines and ends at `free`, or ends at once for the old capacity 0.
 - `end_seg`: from there to the return of `do_reserve_and_handle`, then to the tile's end. The scratch is borrowed at
   that return, so the closure's call starts in the memory with the borrow flag 0 (`unflag`).
 -/
@@ -245,6 +245,7 @@ theorem grow_ok (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFin
 /-- **The segment from the return of `posix_memalign`.** -/
 theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (hnull : ∀ st, ClaimNull (ReservePcsSeg.growCalls kf) st → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Bd2 k ka kf D t c m0 u (γ.tok c.worker) st) {A : Prop} (hA0 : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {i : Nat}
     {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
@@ -262,10 +263,10 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
   rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
-      fun s hs => .inl (h.stop s hs)
-  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
-      fun s hs => .inl (h.stop s hs)
+  · exact (ReservePcsSeg.null_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+      fun s hs => .inl (hnull s hs)
+  · exact (ReservePcsSeg.null_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+      fun s hs => .inl (hnull s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines
 `(q, nc)`, and the code wrote the claim's stack and its worker's cell. -/

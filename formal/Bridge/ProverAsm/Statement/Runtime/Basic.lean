@@ -206,7 +206,7 @@ address. -/
 def GotOffStack [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ scratchRet m S (gotAddr l + BitVec.ofNat 64 i)
 
-/-- **The calling rule at a function's entry** (the x86-64 System V ABI): RSP is `8` modulo `16` (the caller aligns the stack to
+/-- **The caller follows the x86-64 System V calling convention** at a function's entry: RSP is `8` modulo `16` (the caller aligns the stack to
 16 bytes, and the call pushes the return address), and the direction flag is clear. A library function may use both, so each
 contract of one asks for it. The ABI also fixes the control bits of MXCSR, the x87 control word, and that the x87 unit is not in
 MMX mode; the machine has none of these registers, so no contract can say them. -/

@@ -43,10 +43,12 @@ def P08Fixed [Host] : Prop :=
     LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off →
     EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb →
     ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W →
+    CallRule m →
     FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m → FirstPublication OneMorePage kp ke Sl rt σ tb off kl W x program bl y es m
 
-/-- **The text holds**, on each host. -/
-theorem p08_fixed [Host] : P08Fixed := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ L V T P ↦ publication_each L V T P
+/-- **The text holds**, on each host.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`CallRule m`). -/
+theorem p08_fixed [Host] : P08Fixed := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ L V T _ P ↦ publication_each L V T P
 
 end Frozen.P08
 
