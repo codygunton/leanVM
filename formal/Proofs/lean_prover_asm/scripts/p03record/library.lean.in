@@ -122,6 +122,19 @@ theorem p08_ends_recorded :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     LabelsAlone ProverAsm.Runtime.X64.poolEnds := p08_ends_lib lib_addrs
 
+/-- **Each request of `TOPOLOGY`'s setup to the C library has an address in the recording**, `statx`, a weak name, too. -/
+theorem topo_entries : ∀ l ∈ ProverAsm.Runtime.topoRequests, ∃ a, (l, some a) ∈ entries := fun l hl ↦ by
+  have hi : l ∈ imports := List.contains_iff_mem.mp (List.all_eq_true.mp Cert.topo_imports_ok l hl)
+  have hs : ∀ l ∈ ProverAsm.Runtime.topoRequests, (entry l).isSome = true := by decide +kernel
+  obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
+  exact ⟨a, by unfold entries; exact List.mem_map.mpr ⟨l, hi, by rw [ha]⟩⟩
+
+/-- **`TopoEndsOff`, in the same host**: no instruction of `cpu::prove` before 67 or of `prove_execution` before 69 is at the address of a function at which `TOPOLOGY`'s setup can end. -/
+theorem p08_topo_recorded :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+    ∀ {kp ke : Nat}, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProve.code kp → NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke →
+      ProverX64V3Clmul.Execute.ExecOnce.TopoEndsOff kp ke := fun {_ _} hkp hke ↦ p08_topo_lib lib_addrs topo_entries hkp hke
+
 /-- **P.03's clauses in this host.** `hs` stays the premise that no proof gives. -/
 theorem p03_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {run : EntryRun} (hs : Shows recording Cert.file run) :
     P03C .prove Cert.file fs ts Xs lib lib_layout run (callsFrozen .prove).pc 160 160 1732008 :=
@@ -235,6 +248,8 @@ theorem shared_abort_refused : aloneB (lib ++ [FlatSec.mk ((entry "abort").getD 
 #guard_axioms lib_addrs
 #guard_axioms p08_file_recorded
 #guard_axioms p08_ends_recorded
+#guard_axioms topo_entries
+#guard_axioms p08_topo_recorded
 #guard_axioms p03_recorded
 #guard_axioms import_bound
 #guard_axioms lib_apart

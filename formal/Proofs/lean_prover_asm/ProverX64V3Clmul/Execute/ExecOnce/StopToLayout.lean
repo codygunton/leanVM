@@ -66,6 +66,15 @@ def TopoEndsOff [Host] (kp ke : Nat) : Prop := ∀ l ∈ topoEndLabels, ¬ (InBo
 
 private theorem entry_labels : (∃ l, ProverX64V3Clmul.Prove.CpuProve.code[0]? = some (.label l)) ∧ ∃ l, ProverX64V3Clmul.Prove.CpuProveExecution.code[0]? = some (.label l) := ⟨⟨_, rfl⟩, _, rfl⟩
 
+/-- The code `F` has none of the labels `L`. A test that the kernel evaluates. -/
+def noLabels (F : List Directive) (L : List Label) : Bool := F.all fun d ↦ L.all fun l ↦ !d.isLabel l
+
+theorem noLabels_mono {F : List Directive} {L L' : List Label} (h : noLabels F L = true) (hs : ∀ l ∈ L', l ∈ L) : noLabels F L' = true :=
+  List.all_eq_true.2 fun d hd ↦ List.all_eq_true.2 fun l hl ↦ List.all_eq_true.1 (List.all_eq_true.1 h d hd) l (hs l hl)
+
+theorem noLabels_sound {F : List Directive} {L : List Label} (h : noLabels F L = true) : ∀ d ∈ F, ∀ l ∈ L, d.isLabel l = false := fun d hd l hl ↦ by
+  simpa using List.all_eq_true.1 (List.all_eq_true.1 h d hd) l hl
+
 variable [Host] {r : Nat → MachineState} {kp ke p d z n off : Nat} {tb : BitVec 64} {b : ProverX64V3Clmul.Shim.Ctx} {Et Ep : MachineState → Prop}
 
 /-- No instruction of `cpu::prove` before 67 and none of `prove_execution` before 69 is at a stop entry. -/
@@ -73,8 +82,8 @@ private theorem off69 (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk
   h.elim (off_stops hs no_stops.1.1 no_stops.1.2 hkp) (off_stops hs no_stops.2.1 (Nat.le_trans (by decide) no_stops.2.2) hke)
 
 /-- No instruction of a function without these labels is at one of them. -/
-private theorem off_ends_in {F : List Directive} {k N : Nat} {q : Int64} (hF : Placed F k) (h0 : ∃ l, F[0]? = some (.label l)) (no : ∀ d ∈ F, ∀ l ∈ poolEndLabels, d.isLabel l = false) (hN : N ≤ F.length) (hs : LabelsAlone poolEndLabels)
-    (h : InBody k N q) : ∀ l ∈ poolEndLabels, q ≠ Kraken.label! l := by
+theorem off_ends_in {ls : List Label} {F : List Directive} {k N : Nat} {q : Int64} (hF : Placed F k) (h0 : ∃ l, F[0]? = some (.label l)) (no : ∀ d ∈ F, ∀ l ∈ ls, d.isLabel l = false) (hN : N ≤ F.length) (hs : LabelsAlone ls)
+    (h : InBody k N q) : ∀ l ∈ ls, q ≠ Kraken.label! l := by
   obtain ⟨j, hj, hz, rfl⟩ := h
   obtain ⟨_, h0⟩ := h0
   exact off_labels hs hF h0 (fun l hl h' ↦ Bool.noConfusion ((no _ hl l h').symm.trans (Kraken.Directive.isLabel_iff.2 rfl))) (Nat.lt_of_lt_of_le hj hN) hz
@@ -106,6 +115,13 @@ theorem poolInitEnd_kind {s0 q : MachineState} (h : PoolInitEnd s0 q) :
 
 omit [Host] in
 private theorem entry_site : siteOk ProverX64V3Clmul.Prove.CpuProve.code 0 = true := by decide +kernel
+
+/-- **`TopoEndsOff`, from `LabelsAlone` of a list that has the ends**: `cpu::prove` and `prove_execution` have none of its labels. -/
+theorem topoEndsOff_of {ls : List Label} (hs : LabelsAlone ls) (hsub : ∀ l ∈ topoEndLabels, l ∈ ls)
+    (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
+    (h1 : noLabels ProverX64V3Clmul.Prove.CpuProve.code ls = true) (h2 : noLabels ProverX64V3Clmul.Prove.CpuProveExecution.code ls = true) : TopoEndsOff kp ke := fun l hl h ↦
+  h.elim (fun h ↦ off_ends_in hkp entry_labels.1 (noLabels_sound h1) no_stops.1.2 hs h l (hsub l hl) rfl)
+    fun h ↦ off_ends_in hke entry_labels.2 (noLabels_sound h2) (Nat.le_trans (by decide) no_stops.2.2) hs h l (hsub l hl) rfl
 
 /-- **`cpu::prove`'s entry is at none of `topoEndLabels`.** -/
 theorem entry_off_topoEnds (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (h : TopoEndsOff kp ke) : ¬ ∃ l ∈ topoEndLabels, Host.addrOf kp = Kraken.label! l := fun ⟨l, hl, e⟩ ↦
