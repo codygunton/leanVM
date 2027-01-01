@@ -219,8 +219,22 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 (the pool's words read only), `sCur` 25→27/240, `sInc` 28→31/282, `sOnce` 32→247/39/48, `sDec` 40→41/48, `sDrop`
 42→48, `sGot` 50→51; cuts `[11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]`, the frame 128 bytes.
 
-**Next:** `ErrnoCalls` in `libCalls_all_exist` (an `ErrnoCall` branch in `sCall`, as `TlsCall`; it needs
-`__errno_location` apart from the other entries, e.g. in `startHeapAddrs`, which lane B's certificate then covers).
+**To land (Main, after Cody's word; jemalloc stays):**
+1. `ErrnoCalls` DEFINED from the sequential `ErrnoLocationSpec` (`ProverAsm/Runtime/X64/Hrk/Contract.lean`: RAX `e`,
+   `NoEffectPost`, df clear; its `ErrnoOwned σ` dropped, `errno` being the thread's own here), with `e = tb + off`:
+   e.g. `ErrnoCallIn rt C off tb g st P := LibCallAt rt C "__errno_location" no no no (fun _ ↦ True)
+   (fun g' _ m' ↦ g' = g ∧ reg m' .rax = tb + off) g st P` and `ErrnoCalls rt C off` shaped as `StartCalls` (rd/wr
+   `libRd`/`libWr` with no footprint, the iff, `returns`); `DrainEnds` then takes `rt`. Replace the current
+   `ErrnoCall`/`ErrnoCalls` (RetOf-based, not from the spec).
+2. Its witness: a branch in `sCall`/`sRd`/`sWr` (after the heap branch, before `wCall`), frame/agree/ret by
+   `libCallAt_frame`/`libCallAt_agree`/`libCallAt_ret` (return `retWith st.data (tb + off) st.data.dmem`, `g`);
+   `__errno_location` added to `startHeapAddrs` (so `StartApart` covers it; tell lane B's certificate).
+3. `AllocEntries` (Main): a structure of the allocator's entry labels (malloc, calloc, realloc, posix_memalign, free),
+   the current pin's glibc names in one place; `AllocPc`, `HeapPc`, `heapR`, `heapW`, `AllocCallIn`, `AllocCalls` and
+   `StartApart`'s allocator part take it. `AllocPc` is also used by `Site/MemCall`'s `LibApart.alloc` (a-threads2's):
+   coordinate with `ThreadPool7`.
+4. `docs/ai/prover-fv/drafts/live/LIBSTATE-DELTA.diff`: ONLY the trusted change since b54eea535c
+   (`git diff b54eea535c -- Design/Run.lean Design/X64.lean LibApart.lean formal/LIMITATIONS.md`), for the plan owner.
 Then the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
 (`Once`), 48, 49 (GOT, as `Drain/Walks.lean`'s labels) and the `__tls_get_addr` call (11, `TlsCalls`); the cold
 paths; then `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
