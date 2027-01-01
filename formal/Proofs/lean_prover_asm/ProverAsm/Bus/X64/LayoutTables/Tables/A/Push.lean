@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Vec
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `tables`' phase A: a push into the columns' buffer, and `memcpy`
@@ -314,8 +315,12 @@ theorem a_memcpy (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hbL : (b, len) ∈ pad ++ s.blocks r := List.mem_append_left _ hbp
   have hnew := hnb _ hbL
   have hlive : (b, len) ∈ σ.live := hperm.mem_iff.mpr (List.mem_append_left _ hbL)
-  have hPc : (MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false) := by
-    refine ⟨?_, rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp1 hk0, hdf⟩
+  have hPc : (MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data) := by
+    refine ⟨?_, rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp1 hk0, .of_rt (.of_sub (n := 2064) hpre.2.1 hrsp1 (by decide) hdf)
+      (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt) fun q hq ho => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      exact (hnew.2.2 i hi).2 ho⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨rtPre_callee_stackOk_rt (Sr := 0) (pre_rt hpre) (by omega) hrsp1 hk0, hnew.1,
       fun i hi => by rw [hsrc1 i hi]; exact (hrod i hi).1, hnew.2.1, hsnw,

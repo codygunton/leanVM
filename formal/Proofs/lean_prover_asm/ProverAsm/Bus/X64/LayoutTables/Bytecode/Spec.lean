@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Bytecode.Rows
 public import ProverAsm.Bus.X64.LayoutTables.Bytecode.W4
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Flushes::bytecode` meets its contract
@@ -115,7 +116,7 @@ theorem g1_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 304 
     (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g1_call (by decide +kernel) (by simp) (by simp)
     ((hr .rsp 0 hr1).trans (BitVec.add_zero _)) ((hm.regs .rdi _ hr2).trans (hA.fixed.regs .rdi)) (hr .rsi 184 hr3)
     (hr .rdx 232 hr4) hdf hrt (hperm.trans (hblk.append_right _)) (fun x hx => hnb x (hblk.mem_iff.mpr hx)) hfP hfL hkm
-    hXP) fun st2 h => h.imp_right fun ⟨g', h⟩ => ⟨t0, t1, sh, g', ?_⟩
+    hXP h.1.2.2.1) fun st2 h => h.imp_right fun ⟨g', h⟩ => ⟨t0, t1, sh, g', ?_⟩
   rw [List.append_nil] at h
   exact h
 

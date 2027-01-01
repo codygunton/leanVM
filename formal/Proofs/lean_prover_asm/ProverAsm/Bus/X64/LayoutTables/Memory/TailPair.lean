@@ -149,7 +149,7 @@ theorem pair_pre {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.
     (hdf : d1.df = false) {oP oL : Nat} (hw : ∀ w ∈ [(oP, 24), (oL, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ F + 8 ∧ 0 < w.2)
     (hwp : [(oP, 24), (oL, 24)].Pairwise fun w w' : Nat × Nat => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     (hrdi : reg d1 .rdi = R.a) (hrsi : reg d1 .rsi = frB F m0 + BitVec.ofNat 64 oP)
-    (hrdx : reg d1 .rdx = frB F m0 + BitVec.ofNat 64 oL) : PairPre rt Sr σ1 R.bP R.bL R.lP R.lL d1 := by
+    (hrdx : reg d1 .rdx = frB F m0 + BitVec.ofNat 64 oL) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) : PairPre rt Sr σ1 R.bP R.bL R.lP R.lL d1 := by
   have hCA := hP.ctx hO hC
   have hF : Same m0.dmem d1.dmem R.a R.a 48 := fun i hi =>
     hkm _ (hP.mine hO hC ⟨_, List.mem_cons_self, inRange_add hi⟩)
@@ -170,7 +170,7 @@ theorem pair_pre {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.
   rw [hfa] at hmapG hno hD
   unfold PairPre
   rw [hrdi]
-  refine ⟨callee_rtPre_rt hCA hSr hrsp hk0 hrt, (by call_rule hdf), VecHdrAt.move hO.hdrP (hF.head (by omega)),
+  refine ⟨callee_rtPre_rt hCA hSr hrsp hk0 hrt, .of_sub h16 hrsp hF16 hdf, VecHdrAt.move hO.hdrP (hF.head (by omega)),
     VecHdrAt.move hO.hdrL (hF.sub (by omega)), hO.capP, hO.capL, fun b hb => ?_, (hmapG _ (List.mem_cons_self ..)).1,
     (hmapG _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).1, ?_, fun p hp => ?_, hO.got⟩
   · have hl := hlive b (hP.live.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hb)))
@@ -394,14 +394,15 @@ theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     (hfP : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oP) R.push sP)
     (hfL : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oL) R.pull sL) (hkm : KeptMine σA S m0 st1.data)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem (Br ++ gA) →
-      Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
+      Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) (h16 : (rspOf m0).toNat % 16 = 8)
+    (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R (Br ++ gA) X') g' st2) st1 := by
   have hAx := at_tail hP hO hC hAc hA
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hkA : KeptRel (rtRel σA.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hpre := pair_pre hP hO hC hSr hrsp hkA hrt hkm (fun x hx => hperm.mem_iff.mpr (List.mem_append_right _ hx)) hdf
-    hw hwp hrdi hrsi hrdx
+    hw hwp hrdi hrsi hrdx h16 hF16
   refine Eventually.mono (At2.callS (Stp := Stp) hAx hm hpc (hpair σ1 R.bP R.bL R.lP R.lL hfew) hpre rfl
       (σ := [])
     (res := []) (resM := []) (p := p) (lim := [(0, 0, F)]) (clim := []) (cp := []) (H' := Hp (R.X σ0) m0)

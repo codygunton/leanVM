@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Placed.Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `placed`: the steps of a cut, with the records' fact `XR`
@@ -227,7 +228,7 @@ theorem p_free (hfree : FreeSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
   exact held_freeX hfree hC hSr hBl hBal hA hstd hm hpc hF
     (fun _ _ => blkIn_mono' hbl fun x hx => List.mem_append_left _ hx) hrb hbp hrdi1 hfo hcv hrsp (recsIn_rP hfr)
     (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun d2 => hQ d2 hF.2.1) hpadF
-    (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX)
+    (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX) (.of h.1.2.2.1 h.1.2.1)
 
 /-- **A one-term form built inline made a record**, from `A` to `B`: the leaf writes the form at the frame's `od`,
 its leaf in region `rl`, its key `ks` in region `rk` (the blocks the code is filling); the edge drops them. -/

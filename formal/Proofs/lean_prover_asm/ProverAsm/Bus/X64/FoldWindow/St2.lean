@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.FoldWindow.RowStep
 public import ProverAsm.Bus.X64.FoldWindow.Call
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s window: a row staged
@@ -94,7 +95,7 @@ theorem out_not_ch (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {ds
 
 /-- **The row staged**: `memcpy` of its 96 bytes into the stage, to `c304`. -/
 theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g' st' ∧
@@ -130,7 +131,7 @@ theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     rw [e48]; rfl
   have hkp : ∀ i ∈ [17, 25, 26, 32, 33, 36, 37, 38, 39, 40, 41, 42, 43, 44, 102, 112, 113],
       gOf σcSt2 env i = g i := gOf_keepAll rfl (by decide)
-  refine (mstep (Q' := Q304 n identity values r base m0) hI hS hcpy hSm hA rfl rfl rfl rfl rfl rfl
+  refine (mstep (Q' := Q304 n identity values r base m0) hI hS hcpy hdr hSm hA rfl rfl rfl rfl rfl rfl
     hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inr rfl) cSt2 (by decide) hrsp hdi hsi hdx (.inl ⟨by omega, by omega⟩)
     (fun a ha => .inl ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩

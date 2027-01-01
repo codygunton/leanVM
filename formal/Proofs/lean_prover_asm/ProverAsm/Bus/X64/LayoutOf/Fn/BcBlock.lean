@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.Fn.BcCuts
 public import ProverAsm.Bus.X64.LayoutOf.Fn.Vec
 public import ProverAsm.Bus.X64.LayoutOf.Body.Blocks
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -68,7 +69,7 @@ theorem pm_ok (h : BlockPre rt S σ lb cnt m) (hS : 64 ≤ S) : (pm rt S σ m).O
         hnw hw hoff hx' hs
   have a1 := hb (hr _ List.mem_cons_self) hm1
   have a2 := hb (hr _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) hm2
-  refine ⟨⟨hrt, hS, hdf, .rfl, fun a ha ↦ a1.2 a (inRegions_one.mp ha), fun a h ↦ (inRegions_nil h).elim⟩,
+  refine ⟨⟨hrt, hS, hdf.df, base_align hrt.1 hS hdf.align (by decide), .rfl, fun a ha ↦ a1.2 a (inRegions_one.mp ha), fun a h ↦ (inRegions_nil h).elim⟩,
     ⟨fun b hb' ↦ ?_, hap, fun r hr' ↦ ?_⟩⟩
   · simp only [objAt, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hb'
     rcases hb' with rfl | rfl

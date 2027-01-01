@@ -152,7 +152,7 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
     (UsizesAt.split (UsizesAt.split hv).1).2, ?_, fun x hx => hlt x (hcur x hx), ?_,
     fun i hi => hk.getRt (VS.ok hpre (Or.inr (inRange_lt hi))).1 (hms i hi), by show cur.length ≤ (reg m0 .rcx).toNat; omega, h48,
     by show (0 : BitVec 64).toNat % 2 ^ 32 ≤ 0; rfl, stackArg_of hpre hkeep, clos_of hpre hkeep,
-    .inl rfl, hreg, (by call_rule hdf), ?_⟩
+    .inl rfl, hreg, .same hdf rfl hdf.df, ?_⟩
   · show (BitVec.ofNat 64 cur.length).toNat = cur.length
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   · have := (hperm.nodup_iff.mpr hnd)

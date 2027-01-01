@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafFit
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Hit
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -237,9 +238,22 @@ theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
       ¬scratchRet m0 S (a + BitVec.ofNat 64 x) := fun x hx =>
     ⟨(hk.trans hk1) _ (world_byte hpre hS hk0 hW (.inr (hwb _ (.inl (Clone.inRange_add hx))))).1,
       hsr _ (.inl (Clone.inRange_add hx))⟩
-  have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+  -- the runtime's bytes are as in the world: none is the leaf's or the stack's
+  have hown : ∀ p, InRange a 544 p ∨ scratchRet m0 S p → ¬σ.own p := fun p h ho => h.elim
+    (fun h => (world_byte hpre hS hk0 hW (.inr (hwb p (.inl h)))).2.1 ho) fun h => by
+      obtain ⟨hm', hn'⟩ := stack_ok hC h
+      refine (hW.1.2 p ho).elim hn' fun hu => ?_
+      unfold Unm at hu
+      rw [Option.isNone_iff_eq_none.mp hu] at hm'
+      cases hm'
+  have hinv : rt.Inv σ st1.data.dmem := rt.inv_frame σ _ _ hW.1.1.1 fun p ho =>
+    (hs1 p fun h => hown p (.inr h) ho).trans (hs0 p fun h => hown p h ho)
+  have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnw hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        (df_leaf hm).trans hdf⟩
+        .of_inv (.of_sub hpre.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)) hinv fun q hq => hq.elim
+          (fun h => by
+            rw [hrdi, hrdx] at h
+            exact hown q (.inl (inRange_leaf h (by omega)))) fun h => hown q (.inr (callee_stack hC hSr hrsp h).1)⟩
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := lf2) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun p => scratch st1.data Sr p ∨ InRange (off a (296 + 24 * i)) (24 * (ks.length - i)) p)

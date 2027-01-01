@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.FoldWindow.Tail
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s window meets its contract
@@ -80,7 +81,7 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
   {m0 : MachineData}
 
 /-- **Each cut's step.** -/
-theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm)
+theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 440 (Out S n m0) ((fun _ => NoH) j) (node j) (fact S n identity values r base m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
@@ -145,7 +146,7 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
   | 14, hA =>
     obtain ⟨-, k0, j, hq, -⟩ := hA.p
     have h8 : (g 45).toNat ≤ 8 := by have := hq.left; have := hq.sl.sz; omega
-    exact (st2_step hp hI hS hcpy hSm hA).mono fun st' ⟨g', h, h33, h45⟩ =>
+    exact (st2_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33, h45⟩ =>
       .inr ⟨15, g', h, by simp only [μ, rowμ]; rw [h33]; omega⟩
   | 15, hA =>
     refine (c304_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ => .inr ?_
@@ -153,7 +154,7 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     · exact ⟨5, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
     · exact ⟨16, g', h, by simp only [μ, rowμ]; rw [hk.1]; omega⟩
   | 16, hA =>
-    exact (c328_step hp hI hS hcpy hSm hA).mono fun st' ⟨g', h, h33⟩ =>
+    exact (c328_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33⟩ =>
       .inr ⟨17, g', h, by simp only [μ]; rw [h33]; omega⟩
   | 17, hA =>
     refine (c348_step hp hI hS hA).mono fun st' ⟨g', h, h33⟩ => .inr ?_
@@ -171,7 +172,7 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     · exact ⟨18, g', h, by simp only [μ]; rw [h33, e108, e107]; omega⟩
     · exact ⟨19, g', h, by simp only [μ]; rw [h33]; omega⟩
   | 19, hA =>
-    exact (c55_step hp hI hS hcpy hSm hA).mono fun st' ⟨g', h, h33⟩ =>
+    exact (c55_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33⟩ =>
       .inr ⟨20, g', h, by simp only [μ]; rw [h33]; omega⟩
   | j + 20, hA =>
     have hμ : μ (j + 20) g st.data = K * (g 33).toNat + 1 := by unfold μ; split <;> omega
@@ -180,15 +181,16 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
 
 /-- **`fold_scalar`'s window meets `FoldWindowSpec`**, with `memcpy`'s contract for `Sm` bytes of
 stack and `Sm + 448` bytes for the window. -/
-theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec S := by
+theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec rt S := by
   intro identity values r base n inputs m0 hpre
   have hI := pre_inp hpre
+  have hdr : DataRule rt (Wt S n m0) m0 := hpre.2.2.2.2.2.2.2
   have hS : 448 ≤ S := by omega
   have hl : Kraken.label! foldWindowLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hI hS) fun st ⟨g, hA⟩ => ?_
   refine (Cfg.spec2 node (fun _ => NoH) (fact S n identity values r base m0) μ
-    (fun j g st hA => cut_step hp hI hcpy hSm j g st hA) (j := 0) hA).mono fun _ h => .inl h
+    (fun j g st hA => cut_step hp hI hcpy hdr hSm j g st hA) (j := 0) hA).mono fun _ h => .inl h
 
 end
 

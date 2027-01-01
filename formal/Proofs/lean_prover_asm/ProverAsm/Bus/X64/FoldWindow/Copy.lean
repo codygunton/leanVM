@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.FoldWindow.St2
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s window: the slot's stream copy, its head
@@ -222,7 +223,7 @@ theorem notCh (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {g : Nat
 
 /-- **The head's `memcpy`**: the slot's first bytes to its next 64-byte boundary, to `c348`. -/
 theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c348 (fun g d => Bs S n m0 g d ∧ Q348 n identity values r base m0 g d) g' st' ∧
@@ -267,7 +268,7 @@ theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity value
     exact e103
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 := by unfold hd; omega
   have hkp : ∀ i ∈ sG ++ itG ++ [102], gOf σcC328 env i = g i := gOf_keepAll rfl (by decide)
-  refine (mstep (Q' := Q348 n identity values r base m0) hI hS hcpy hSm hA rfl rfl rfl rfl rfl rfl
+  refine (mstep (Q' := Q348 n identity values r base m0) hI hS hcpy hdr hSm hA rfl rfl rfl rfl rfl rfl
     hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inl rfl) cC328 (by decide) hrsp (len := hd g) hdi hsi hdx (.inr (.inl ⟨by omega, by unfold outN; omega⟩))
     (fun a ha => .inr ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
