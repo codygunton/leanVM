@@ -328,7 +328,7 @@ private theorem interpLowBytes_gh [Kraken.Labels] [AddressSize]
       rw [hl] at h1
       refine ⟨rd_gh hf hr hl, ?_⟩
       dsimp only
-      rw [linear_dmem, loadInt_on fun i hi ↦ hf.rd _ (rd_gh hf hr hl i hi), hl]
+      rw [linear_dmem, show Mem.loadInt d₂ (m.linear a p) bytes = some v from (loadInt_on fun i hi ↦ hf.rd _ (rd_gh hf hr hl i hi)).trans hl]
       exact hret _ m d₂ hf h1
 
 end

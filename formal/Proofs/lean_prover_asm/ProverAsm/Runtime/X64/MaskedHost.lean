@@ -232,7 +232,7 @@ theorem step_mask_raw {st : MachineState} {Q : MachineState → Prop} (h : _root
 theorem step_mask {st : MachineState} {Q : MachineState → Prop} (h : @Host.step (H.mask M) st Q) :
     (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → @Host.step (H.mask M) st Q') ∨ stepOff M st Q := by
   by_cases hb : st.data.fsBase = H.tp
-  · rcases step_mask_raw (h hb) with ⟨h1, h2, h3⟩ | h
+  · rcases step_mask_raw (h (hb : st.data.fsBase = (H.mask M).tp)) with ⟨h1, h2, h3⟩ | h
     · exact .inl ⟨h1, h2, fun Q' hq _ ↦ h3 Q' hq⟩
     · exact .inr fun _ ↦ h
   · exact .inr fun h ↦ absurd h hb
@@ -263,7 +263,7 @@ theorem rawOff.mask {st : MachineState} {Q : MachineState → Prop} (h : rawOff 
   exact h'
 
 /-- `rawOff.mask` for the run's thread. -/
-theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : @Host.step (H.mask M) st Q := fun hb ↦ (h hb).mask
+theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : @Host.step (H.mask M) st Q := fun hb ↦ (h (hb : st.data.fsBase = H.tp)).mask
 
 /-- **The two runs are the same**: a run of the masked host is a run of the first one that does not step from `M`, and the other way round. So a fact on the
 masked host is a fact on the first host's own steps. -/

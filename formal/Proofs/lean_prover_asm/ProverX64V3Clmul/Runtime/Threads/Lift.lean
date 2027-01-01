@@ -307,6 +307,9 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st'
   have hregs : t.st.data.regs = s.data.regs := by
     have := congrArg (fun x : MachineState ↦ x.data.regs) hv
     exact this
+  have hfs : t.st.data.fsBase = s.data.fsBase := by
+    have := congrArg (fun x : MachineState ↦ x.data.fsBase) hv
+    exact this
   have hns : t.st.pc ≠ Kraken.label! "syscall" := by
     rw [hpc]
     rcases hs with ⟨hl, -⟩ | ⟨-, hn, -⟩
@@ -314,7 +317,7 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st'
     · exact hn
   have hwk : (arch lib Call Spawn).wake t.st = none := by simp [arch, hns]
   have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
-  have hfl : FlushAt Host.exe t.st ↔ FlushAt Host.exe s := by simp only [FlushAt, InstrAt, hpc, hregs]
+  have hfl : FlushAt Host.exe t.st ↔ FlushAt Host.exe s := by simp only [FlushAt, InstrAt, hpc, hregs, hfs]
   have hdir : (arch lib Call Spawn).direct t.st ↔ FlushAt Host.exe s := by
     show FlushAt Host.exe t.st ∨ t.st.pc = Kraken.label! "syscall" ↔ _
     exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h hns, fun h ↦ .inl (hfl.2 h)⟩

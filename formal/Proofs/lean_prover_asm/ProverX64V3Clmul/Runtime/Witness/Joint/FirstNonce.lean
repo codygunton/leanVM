@@ -74,7 +74,7 @@ theorem c202_premises : ∃ k g st, Placed ProverX64V3Clmul.Keccak.LanesFirstNon
   obtain ⟨k, hk⟩ := placedS_Keccak_LanesFirstNonce
   obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (⟨mN, Host.addrOf k⟩ : MachineState)
   obtain ⟨j, -, g, hA⟩ := NativeRustcX64.Eventually.along_trace
-    (post_of_entry (tr := step1 Host.exe) (fun _ _ h ↦ h.all) hk preN rangeN) ht h0
+    (post_of_entry (tr := step1 Host.exe) (fun _ _ h ↦ h.step1) hk preN rangeN) ht h0
   exact ⟨k, g, t j, hk, stackN, hA⟩
 
 /-- **C2.02 on the joint host**: its premises hold at a state after the 23 rounds, so its conclusion: the test, with

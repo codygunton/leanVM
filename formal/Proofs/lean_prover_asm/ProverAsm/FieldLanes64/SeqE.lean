@@ -218,7 +218,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 40 → Nat) (s : MachineData) (pc : In
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, AvxShiftCount.interp,
       Operation.interp, RegOrMem.interp, Operand.interp, MachineData.set, MachineData.setReg,
       AvxRegOrMem.interpLow, RegZmms.get, RegZmms.set, RegZmms.get512, RegZmms.set512,
-      AvxReg.base, ConstExpr.interp!, AvxWidth.bits, Width.bits, MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get,
+      AvxReg.base, ConstExpr.interp!, AvxWidth.bits, Width.bits, AddrExpr.interp, Reg64s.get,
       Reg64s.set, Reg64s.get64, Reg64s.set64, Reg.base, Reg.offset, h1, hdx, h7, h8, h9, h10,
       take_zeroExtend_128, UInt64.toBitVec_ofBitVec, BitVec.setWidth_eq,
       take_64_pair, take_64_zeroExtend, Width.toLaneWidth, ofLanes_W64, BitVec.cast_eq, xor_pair,

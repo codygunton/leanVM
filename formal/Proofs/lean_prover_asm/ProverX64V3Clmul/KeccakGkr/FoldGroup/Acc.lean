@@ -36,7 +36,7 @@ variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
 
 omit [Host] in
 /-- The plain step takes every confined one. -/
-theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.all
+theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.step1
 
 theorem MemsetR.of_spec {rt : Runtime} {S : Nat} (h : MemsetSpec rt S) : MemsetR (step1 Host.exe) Rd Wr S :=
   fun m hm ↦ h m hm.1

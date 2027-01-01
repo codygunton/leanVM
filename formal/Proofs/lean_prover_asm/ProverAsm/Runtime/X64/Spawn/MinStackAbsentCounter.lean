@@ -90,7 +90,7 @@ theorem m0_pre : StackOk m0 0 ∧ (rspOf m0).toNat % 16 = 8 ∧ m0.df = false �
 theorem rustMinStackAbsent_not_provable : ¬ ∀ (h : Host) (S : Nat), @RustMinStackAbsent h S := by
   intro H
   have h := H emptyHost 0 m0 m0_pre
-  have := ev_empty _ h
+  have := ev_empty _ rfl h
   exact absurd this.2.1 (by decide +kernel)
 
 end

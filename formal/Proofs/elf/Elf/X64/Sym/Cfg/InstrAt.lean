@@ -41,10 +41,10 @@ theorem At2.instrAddr {code : List Directive} {k : Nat} (hp : Placed code k) {m0
     (hx : A.S.addr e = some x) :
     ∃ k' sz, Host.exe.program[k']? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf k' = st.pc ∧
-      (e.interp (address_size := ⟨.W64⟩) st.data.regs ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩).zeroExtend 64 =
+      @MachineData.linear _ ⟨.W64⟩ st.data e ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩ =
         x.eval (A.envAt k g st.data) := by
   obtain ⟨sz, h1, h2, h3, -⟩ := hA.instrAt hp hi
-  exact ⟨_, sz, h1, h2, h3, hA.m.ea hx _⟩
+  exact ⟨_, sz, h1, h2, h3, hA.m.addr hx _⟩
 
 end
 

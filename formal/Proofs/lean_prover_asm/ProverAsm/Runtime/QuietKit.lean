@@ -1514,9 +1514,9 @@ theorem atOut_iff {o : Nat} {x : Nat × AS} : atOut o x = true ↔ x.1 = o ∧ x
 /-- From each state that the check accepts, the site alone comes to `out`. -/
 theorem runs_ok (hf : Frag f k) (hK : K.Ok) {o : Nat} : ∀ (n : Nat) {x : Nat × AS} {t : Nat} {st : MachineState},
     runs K.pR K.offs f o n x = true → st.pc = Host.addrOf (k + x.1) → Sat K t x.2 st.data → AllLeft K.p st.data.dmem →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
+    Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
   have hdone : ∀ {x : Nat × AS} {t : Nat} {st : MachineState}, atOut o x = true → st.pc = Host.addrOf (k + x.1) → Sat K t x.2 st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
+      Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
     intro x t st h hpc hs
     obtain ⟨h1, h2⟩ := atOut_iff.mp h
     have hw := hs.ph
@@ -1533,14 +1533,14 @@ theorem runs_ok (hf : Frag f k) (hK : K.Ok) {o : Nat} : ∀ (n : Nat) {x : Nat �
       · rename_i outs hsucc
         obtain ⟨dir, hd, hi⟩ := succ_ok hf hK hsucc hs fun _ ↦ ha
         have hnext : ∀ st', Next K k outs st.data.dmem st' →
-            Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st' := by
+            Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st' := by
           rintro st' ⟨⟨y, hy, hpc', t', hs'⟩, he⟩
           exact ih (List.all_eq_true.mp h y hy) hpc' hs' (he.allLeft ha)
         obtain ⟨s, pc⟩ := st
         cases hpc
         rcases run1 (hf.get _ _ hd) hi with ⟨-, -, h0⟩ | h1
         · exact hnext _ h0
-        · exact .step _ _ h1.step1 hnext
+        · exact .step _ _ h1.all hnext
       · cases h
 
 /-- **Each instruction of the wait is quiet**: it uses the slots only, or it is an atomic access to a count. -/

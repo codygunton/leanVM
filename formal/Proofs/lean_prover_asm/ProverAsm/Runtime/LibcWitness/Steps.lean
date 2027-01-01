@@ -187,7 +187,7 @@ theorem retOf_word {m : MachineData} {x : BitVec 64} (h : WordAt m.dmem (rspOf m
   rw [e, hv]
 
 /-- An address with a base register, and no index. -/
-theorem base_addr [Kraken.Labels] (regs : Reg64s) (r : Reg64) (i : Int64) (p : Std.Rco Int64) :
+theorem base_addr [Kraken.Labels] (regs : Reg64s) (fs : UInt64) (r : Reg64) (i : Int64) (p : Std.Rco Int64) :
     operandAddr .W64 ⟨some (.reg r), none, .int64 i, none⟩ regs fs p = regs.get64 r + i.toBitVec := by
   simp [operandAddr, MachineData.linear, MachineData.linearAt, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take]
   rw [BitVec.ofInt_add, BitVec.ofInt_toInt]
@@ -198,11 +198,10 @@ variable [Host] {Rd Wr : BitVec 64 → Prop} {post : MachineState → Prop} {s :
 
 /-- `lea e, r`. -/
 theorem lea_step {r : Reg64} {e : AddrExpr} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.lea (.low r .W64) e))))
-    {v : BitVec 64} (hv : ∀ p, operandAddr .W64 e s.regs s.fsBase p = v)
+    {v : BitVec 64} (hv : ∀ p, (@AddrExpr.interp _ ⟨.W64⟩ e s.regs p).zeroExtend 64 = v)
     (h : post ⟨{ s with regs := s.regs.set64 r v }, Host.addrOf (k + 1)⟩) : step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
   have hv' := hv ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
-  simp only [operandAddr] at hv'
   simp only [Instr.interp, Kraken.X64.Operation.interp, AllIn]
   exact hv' ▸ h
 
@@ -228,6 +227,7 @@ theorem store_step {r : Reg64} {e : AddrExpr}
   obtain ⟨i, hi⟩ := loadInt_mapped hm
   have ha' := ha ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
   simp only [operandAddr] at ha'
+  change @MachineData.linear _ ⟨.W64⟩ s e _ = _ at ha'
   simp only [Instr.interp, Kraken.X64.Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set, MachineData.store,
     ha', get_low, low_W64]
   refine allIn_write hw hr ?_
@@ -245,6 +245,7 @@ theorem store32_step {i : Int64} {e : AddrExpr}
   obtain ⟨j, hi⟩ := loadInt_mapped hm
   have ha' := ha ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
   simp only [operandAddr] at ha'
+  change @MachineData.linear _ ⟨.W64⟩ s e _ = _ at ha'
   simp only [Instr.interp, Kraken.X64.Operation.interp, Operand.interp, ConstExpr.interp!, MachineData.set, MachineData.store, ha']
   refine allIn_write4 hw hr ?_
   have hi' : Mem.loadInt s.dmem a Width.W32.bytes = some j := hi
@@ -270,6 +271,7 @@ theorem load_step {r : Reg64} {e : AddrExpr}
   obtain ⟨i, hi, hv⟩ := loadInt_word hm
   have ha' := ha ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
   simp only [operandAddr] at ha'
+  change @MachineData.linear _ ⟨.W64⟩ s e _ = _ at ha'
   simp only [Instr.interp, Kraken.X64.Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set, MachineData.load, ha']
   refine allIn_read hw hr ?_
   have hi' : Mem.loadInt s.dmem a Width.W64.bytes = some i := hi
@@ -337,6 +339,7 @@ theorem xadd_step {r : Reg64} {e : AddrExpr} (hd : Host.prog[k]? = some (.instr 
   obtain ⟨i, hi, hv⟩ := loadInt_word hm
   have ha' := ha ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
   simp only [operandAddr] at ha'
+  change @MachineData.linear _ ⟨.W64⟩ s e _ = _ at ha'
   simp only [Instr.interp, Kraken.X64.Operation.interp, MachineData.rmw, Kraken.Effects.rmw, ha']
   refine allIn_read hw (fun q hq ↦ (hr q hq).1) (allIn_write hw (fun q hq ↦ (hr q hq).2) ?_)
   have hi' : Mem.loadInt s.dmem a Width.W64.bytes = some i := hi

@@ -109,7 +109,7 @@ end
 
 /-- **`first_nonce` meets its contract**, placed anywhere in the program. -/
 theorem firstNonce_correct [Host] {k : Nat} (hp : Placed code k) : FirstNonceSpec :=
-  fun _ hpre => firstNonce_run (fun _ _ h => h.all) hp hpre
+  fun _ hpre => firstNonce_run (fun _ _ h => h.step1) hp hpre
 
 end
 
