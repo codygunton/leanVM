@@ -49,7 +49,7 @@ theorem lanesCap_of_held {d d' : DataMem} (H : Held c s d) (hlm : LiveMapped s.�
   · simp [h0]
   · have hb : (s.hk.ptr, lanesBytes * s.hk.cap.toNat) ∈ s.blocks :=
       LS.mem_blocks.2.2.2.2 (by simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton])
-    exact (hlm _ (H.live _ hb).1).2.2.2.1
+    exact Nat.lt_trans (hlm _ (H.live _ hb).1).2.2.2.1 (by decide)
 
 /-- **`grow_one<Lanes>`'s precondition from the loop**: from the loop's state `s` at `m0`, the
 handler spills frame bytes (`W0`, off what `Held` reads) and calls `grow_one` (RSP `R - 8`) on the

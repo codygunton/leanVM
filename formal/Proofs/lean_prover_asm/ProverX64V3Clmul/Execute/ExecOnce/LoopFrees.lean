@@ -130,7 +130,7 @@ theorem c1009_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : 
       unfold HashTable.block
       rw [ite_eq_right h0]
       exact List.mem_singleton_self _)
-    exact (hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl hX))).2.2.2.1
+    exact Nat.lt_trans (hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl hX))).2.2.2.1 (by decide)
   refine At2.walk hp hA wk1009 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no table
