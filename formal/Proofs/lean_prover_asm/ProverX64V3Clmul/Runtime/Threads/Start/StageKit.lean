@@ -115,7 +115,34 @@ theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
 
 /-- **A read of kept bytes, up to `M`** (`ro_stepP` by `spos_keep`): the start runs at `M`, or reached the read's end
 at a fresh moment `m'`, the count on the view its `v` plus the others', and `DTORS` still set on the view if it
-was. -/
+was; thread `i` stood at states of `Inv` from `m` up to `m'`. -/
+theorem ro_upto_st {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → Kp q)
+    {Ok₀ : Int64 → Prop} (hok₀ : ∀ pc, Ok₀ pc → CodePc pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
+    {Q : MachineState → Prop} {s : MachineState} {m : Nat}
+    (h : Eventually (fun s P ↦ Sym.step1Acc (InRange a len) (fun _ ↦ False) Host.exe s P ∧ Ok₀ s.pc) Q s)
+    (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
+    (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m))
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
+      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
+        WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
+        (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
+          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
+        ∀ j, m ≤ j → j < m' → StandsAt r i Inv j := by
+  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun _ ↦ True) (fun _ _ ↦ trivial) hy.keep
+      (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
+      (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
+          (fun q h ↦ .inl (hKi.sub q (hK q h)))
+          (fun _ h ↦ h))
+        (ro_stepP (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib (fun _ h ↦ CodePc.prog (hok₀ _ h)) hy hK
+          (fun _ h ↦ .inr (.inl (hok₀ _ h))) hinv h))
+      hp hmM Lift.noReadOn_none with
+    hrun | ⟨m', s', hm, hm', hQ, hp', hq', -, hst⟩
+  · exact .inl hrun
+  have hcd := carry_upto hy hG hcnt hown (fun _ _ ↦ trivial) (fun _ _ ↦ trivial) hp hm hm' hp' hq' hst hc
+  exact .inr ⟨m', s', hm, hm', hQ, hp', hcd.1, hcd.2, hst⟩
+
+/-- **A read of kept bytes, up to `M`** (`ro_upto_st` without the states). -/
 theorem ro_upto {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → Kp q)
     {Ok₀ : Int64 → Prop} (hok₀ : ∀ pc, Ok₀ pc → CodePc pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
@@ -127,23 +154,39 @@ theorem ro_upto {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → Kp 
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
-          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
-  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun _ ↦ True) (fun _ _ ↦ trivial) hy.keep
-      (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
-      (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
-          (fun q h ↦ .inl (hKi.sub q (hK q h)))
-          (fun _ h ↦ h))
-        (ro_stepP (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib (fun _ h ↦ CodePc.prog (hok₀ _ h)) hy hK
-          (fun _ h ↦ .inr (.inl (hok₀ _ h))) hinv h))
-      hp hmM Lift.noReadOn_none with
-    hrun | ⟨m', s', hm, hm', hQ, hp', hq', -, hst⟩
-  · exact .inl hrun
-  exact .inr ⟨m', s', hm, hm', hQ, hp',
-    carry_upto hy hG hcnt hown (fun _ _ ↦ trivial) (fun _ _ ↦ trivial) hp hm hm' hp' hq' hst hc⟩
+          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :=
+  (ro_upto_st hsys hsp hlib hy hG hcnt hown hK hok₀ hinv h hp hmM hc hKi).imp_right
+    fun ⟨m', s', h1, h2, h3, h4, h5, h6, _⟩ ↦ ⟨m', s', h1, h2, h3, h4, h5, h6⟩
 
 /-- **A walk on a frame in the start's stack region, up to `M`** (`frame_keep`): the start runs at `M`, or reached
 the walk's end at a fresh moment `m'`, the count on the view its `v` plus the others', and `DTORS` still set on the
-view if it was. -/
+view if it was; thread `i` stood at states of `Inv` from `m` up to `m'`. -/
+theorem fr_upto_st (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
+    (hfr : ∀ q, InRange b len q → StackReg rt sp q) {Ok₀ : Int64 → Prop} (hok₀ : ∀ pc, Ok₀ pc → CodePc pc)
+    (hinv : ∀ s, Ok₀ s.pc → Inv s) {Q : MachineState → Prop} {s : MachineState} {m : Nat}
+    (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ Ok₀ s.pc) Q s)
+    (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
+    (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m))
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
+      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
+        WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
+        (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
+          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
+        ∀ j, m ≤ j → j < m' → StandsAt r i Inv j := by
+  rcases frame_keep (hKi := hKi) hsys hsp r i n hlib hy hG (b := b) (len := len) (fun q hq ↦ hstk q (hfr q hq))
+      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
+      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog (hok₀ _ h)) (fun _ h ↦ .inr (.inl (hok₀ _ h))) hinv h hp
+      hmM with
+    hrun | ⟨m', s', hm, hm', hQ, hp', hq', -, hst⟩
+  · exact .inl hrun
+  have hcd := carry_upto hy hG hcnt hown
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp hm hm' hp' hq' hst hc
+  exact .inr ⟨m', s', hm, hm', hQ, hp', hcd.1, hcd.2, hst⟩
+
+/-- **A walk on a frame in the start's stack region, up to `M`** (`fr_upto_st` without the states). -/
 theorem fr_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
     (hfr : ∀ q, InRange b len q → StackReg rt sp q) {Ok₀ : Int64 → Prop} (hok₀ : ∀ pc, Ok₀ pc → CodePc pc)
@@ -156,16 +199,9 @@ theorem fr_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : St
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
-          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
-  rcases frame_keep (hKi := hKi) hsys hsp r i n hlib hy hG (b := b) (len := len) (fun q hq ↦ hstk q (hfr q hq))
-      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog (hok₀ _ h)) (fun _ h ↦ .inr (.inl (hok₀ _ h))) hinv h hp
-      hmM with
-    hrun | ⟨m', s', hm, hm', hQ, hp', hq', -, hst⟩
-  · exact .inl hrun
-  exact .inr ⟨m', s', hm, hm', hQ, hp', carry_upto hy hG hcnt hown
-    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
-    (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp hm hm' hp' hq' hst hc⟩
+          ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :=
+  (fr_upto_st hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr hok₀ hinv h hp hmM hc hKi).imp_right
+    fun ⟨m', s', h1, h2, h3, h4, h5, h6, _⟩ ↦ ⟨m', s', h1, h2, h3, h4, h5, h6⟩
 
 end
 

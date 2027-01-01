@@ -182,6 +182,23 @@ theorem SiteOk.view_isSome
   · rw [hs.view_get hy hce hd hq hc hKi]
     exact hu
 
+/-- **The premises of a `LibCallAt` contract at the state a call instruction reached**, on every view `R` relates
+to and every library state of `Lg`: the library in order (`hok`), the call's stack mapped and the thread's, which no
+library state owns (`hown`), the direction flag clear, RSP `8` modulo `16`, the named bytes none of the library's
+(`hRWo`), and `Pre` (`hPre`). -/
+theorem libPre_at {Rl Wl : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
+    {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
+    (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q)
+    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st)
+    (hRWo : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q →
+      ¬ Call.own g q)
+    (hPre : ∀ g d, Lg g → R st.data.dmem d → Pre g (view st d).data)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    ∀ g d, Lg g → R st.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view st d).data := fun g d hg hd ↦ by
+  obtain ⟨hsk, hal, hsc⟩ := hs.view_stack hy hce hd hKi
+  exact ⟨hok g hg, hsk, hce.2.2.2.2.1.trans hs.df, hal,
+    fun q hq ↦ hq.elim (fun h ↦ hown g q (hsc q h)) (hRWo g d hg hd q), hPre g d hg hd⟩
+
 /-- **A call of the C library by its `LibCallAt` contract, at the state a call instruction reached** (`got_then`'s
 and `plt_then`'s `hcall`): `stepAt_lib` with the contract's premises from the site (`SiteOk`) and the library in
 order (`hok`). The call's stack is in the thread's stack, which no state of the library owns (`hown`, from
@@ -232,9 +249,7 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
     (fun g d g' m' _ _ h ↦ hkeep g g' _ m' h)
     (fun g d g' st' hg hd hr ↦ ?_) hy.refl hy.lib
   · -- the contract's premises
-    obtain ⟨hsk, hal, hsc⟩ := hs.view_stack hy hce hd hKi
-    exact ⟨hok g hg, hsk, hce.2.2.2.2.1.trans hs.df, hal,
-      fun q hq ↦ hq.elim (fun h ↦ hown g q (hsc q h)) (hRWo g d hg hd q), hPre g d hg hd⟩
+    exact libPre_at hy hok hown hs hce hRWo hPre hKi g d hg hd
   · -- its return
     obtain ⟨hpc', hrsp, hso, ⟨hsv, hko⟩, -, hdf, hpost⟩ := hr
     have hB := hs.budget
@@ -254,6 +269,27 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
       · exact hown g' q hq ho
     · have hne : r ≠ .rsp := by rintro rfl; exact absurd hr (by decide)
       exact (hsv r hr).trans (hce.2.2.2.1 r hne)
+
+/-- **A call of the C library by its `LibCallAt` contract guarantees `Post` on the run's states** (`lib_at`'s
+contract, `Lift.step_lib_post`'s premise): at the state a call instruction reached, from every library state `g` of
+`Lg` and every view `d` that `R` relates to, the call's returns meet `Post g` from the view's data. -/
+theorem libCall_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
+    {Post : G → G → MachineData → MachineData → Prop} {l : Label}
+    {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
+    (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
+      (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
+      (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+    (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q)
+    (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st)
+    (hRWo : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q →
+      ¬ Call.own g q)
+    (hPre : ∀ g d, Lg g → R st.data.dmem d → Pre g (view st d).data)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    ∀ g d, Lg g → R st.data.dmem d →
+      Call.call tb g (view st d) fun g' st' ↦ Post g g' (view st d).data st'.data := fun g d hg hd ↦
+  (hcall g (view st d) hg hce.1).2.1 _
+    (libCallAt_of hce.1 (libPre_at hy hok hown hs hce hRWo hPre hKi g d hg hd) fun _ _ hr ↦ hr.2.2.2.2.2.2)
 
 /-- **A call of `__tls_get_addr` by `TlsCalls`, at the state a call instruction reached** (`plt_then`'s `hcall`):
 `stepAt_tls` with its premises from the site (`SiteOk`), the library in order (`hok`) and the `tls_index` (the 16

@@ -188,6 +188,12 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
     ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
+/-- **`StackGotApart`** (an internal premise of `start_safe`, no premise of the statement): the runtime's GOT slots
+(`runtimeSyms`) each apart from the stack's region below RSP. -/
+def stackGotApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let sp := s.reg .rsp; let D := startFramesR + startBudget; let lo := (sp - BitVec.ofNat 64 D).toNat
+  runtimeSyms.all fun l ↦ (gotAddr l).toNat + 8 ≤ lo || lo + (D + 8) ≤ (gotAddr l).toNat
+
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
 the stack's region below RSP; the image's words and the layout's blocks (`L` free) are not checked. -/
@@ -313,6 +319,9 @@ def startChecks (e g : String) : List Premise :=
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
       (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
+    atHost e "+ StackGotApart: the runtime's GOT slots apart from the stack's region (start_safe's premise)"
+      (fun h s ↦ letI : Host := h; stackGotApartB s) (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
+      "runtimeSyms' slots at their labels",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h
         let r := readyB s0 s

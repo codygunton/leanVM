@@ -2294,6 +2294,81 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `register` at 91, `SpawnHooks::drop` at 23, the drop glue at 72, the return; each hooks segment must also carry
     the return address at `fb + 104` as `LKeep` does), the loop head, `initialize`, `Once::call`, `start_safe`,
     `#print axioms`, `once_mem`, `once_buf`.
+- **Worker `ThreadStart24`** (the gate list, `/tmp/ts24-gate.txt` on Lucy = ThreadStart23's plus `Start.LzAccess` and
+  `Start.LzCalls`, built before each commit; `realrun` rebuilt; `run.py complete --rows C12_09Start` ok; `check`: no
+  FAILS; `all` not run). All of it is groundwork for `adv_at90`, which is still not written:
+  - **Lift** (af16639959, told the pool line, ThreadPool30 merges it): `Lift.step_lib_nolib` (a step from no place of
+    the C library keeps `Sys.lib`: `arch`'s second disjunct passes its `g`) and `Lift.step_lib_post` (a library call's
+    step meets a guarantee `Q` of its contract on the run's states: `Q S.lib S'.lib l`, `l` the thread's new state,
+    whose memory is the view after it off the library's bytes).
+  - `Start/LzAccess.lean`: `fn_run` (the loads of `DTORS + 8` at 5 and 14, into RSI; `ro_upto_st` on them with the
+    word in `StartImage`'s last clause, `ko_img (.inr (.inr (.inr (.inr (.inr h)))))`, NoWrap from `DTORS`' 8-alignment).
+    `CallSites`: `tsLazy90` (`cPlt 88 8`, `.call` of `lazy_init`'s label at 91), `callLeaf_lazy90`; `lazy_init`'s
+    entry from its placement: `hpl_l.label (j := 0) rfl` (`Placed.label`).
+  - `Count`: `one_cas30`, `cas_stepA`, `cas_mem`; `LazyCas.cas30` now reads and writes `DTORS` alone. `Run.cas_upto`:
+    the install in the run (buffer empty before and after; installed: the view's `DTORS` = RDI, ZF, registers kept;
+    lost: the view unchanged, RAX the view's word, so `DTORS` was set); also `(r.s (m'+1)).lib = (r.s m').lib` and the
+    thread's states over the wait. Still to add to it if needed: `R` from the view at `m` to the view at `m'` (the
+    wait), for carrying the frame across the cas (or take the facts from the view at `m` after `SPos.toView`).
+  - `Run.call_upto_w` also gives `Lift.IS r i m'` and, for a guarantee `Q g g' st` of the call's contract from every
+    library state (`∀ g d, Lg g → Lw g → R … d → Call.call tb g (view s d) (Q g)`), `Q (r.s m').lib (r.s (m'+1)).lib l`
+    with `view l V = view s' V` and `l`'s memory the view off the library's bytes. `Stage9.lcall_upto_w` carries it
+    (and `Lw`, `hw`, the states over the wait); `lcall_upto` is its instance. `StageKit.ro_upto_st`, `fr_upto_st`,
+    `Stage9.frun_upto_st`, `got_upto_st` give the states `Inv` over the piece (the old names are their instances).
+  - **Key liveness** (`Run.lean`): `Guard.prog` (the guard at `Inv ∧ ¬ lib pc`: pass it with
+    `hinv := fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩` to the walks, so their `StandsAt` says no library
+    place), `nolib_keep` (then each of the thread's steps there keeps `Sys.lib`), `keys_span` (a key `v` made live by
+    the thread's step at `j`, not live before, live up to `a`, stays live up to `b` when the thread's own steps from `a`
+    keep it; the others' moves by `KeysHeld`). For the calls: `LzCalls.create_post` (every live key kept; on success the
+    out word holds a key live after and not before), `delete_post` (every live key but the deleted one kept), both as
+    `lcall_upto_w`'s `Q`; `create_step`, `delete_step` are `lcall_upto_w`'s `hstep` (`delete_step` with
+    `Lw := K · (keyOf s1)`).
+  - **Main's ruling, `StackGotApart`** (`Hyps.lean`, internal premise of `start_safe`): `pthread_key_create`'s contract
+    asks `GotApart` of the out word; nothing in the start gave the stack apart from `runtimeSyms`' GOT slots. The row
+    checks it (`+ StackGotApart`, `stackGotApartB`): holds on keccak and recursion. `create_step` takes `GotApart` of
+    the out word; derive it from `StackGotApart` (the out word at `fb + 16`/`fb + 12` is in the stack region).
+  - `LzCalls.factsOff_lz`: the stage's facts are off `errno` and `DTORS` (`StartWordsApart.reads`/`blocks`), for
+    `common_trX`/`box_trX`/`record_trX` at the end (`at94`) with `X := errno ∨ DTORS`: carry, through the lazy pieces,
+    "every `KO` byte off `errno` and `DTORS` as at 90", the stack, `tp` and `DTORS` mapped.
+  - **`adv_at90`, the plan** (new `Start/Stage17.lean`, importing `LzCalls`; premises as `adv_at87`'s plus
+    `Placed LazyKeyLazyInit.code kl`, `KeysHeld r i K n M`, `StackGotApart rt sp`, `∀ M', DtorsLive r i K n M'`):
+    1. 90: `plt_callOk hpl tsLazy90 callLeaf_lazy90` by `fr_upto` (frame `sp - 80`, 88) to `lazy_init`'s entry, the
+       return address `k + 91` at `sp - 80`; `LEntry kl (sp - 120)`.
+    2. `lhead_saved` (0 → 5) by `fr_upto_st` with `Guard.prog` (frame `sp - 120`, 48: `stkFrame (o := 120)`); `fn_run`
+       5 by `ro_upto_st`; `make_run` (6 → 8).
+    3. 8: `got_upto_st` (`lzMake8`, frame `sp - 128`, 56, `oF = 8`), `lcall_upto_w` (`e = 120`, `Wn` the out word
+       `fb + 16`, `create_step`, `Q := create_post`; `hIS`, the moment `c1`); `made_run` 9 → 47 (`lend_run`, the
+       message's print: `StartEnd.refused (.inr ⟨_, .inl rfl⟩)`), 30 (the first key nonzero), or 14 (it is `0`).
+    4. 14: `fn_run`, `make2_run`, 17: create again (`c2`), `made2_run` → 47 or 22 (delete key `0`: `delete_step`,
+       `hw` by `keys_span` from `c1` with `nolib_keep` over the walks and `create_post`'s `∀ v, K g v → K g' v` at
+       `c2`), `del_run` → 60 (`lend_run`, `key::unix::fail`), 55, or 30 (the second key nonzero; live by `keys_span`
+       from `c2`, `delete_post` at the delete with the key ≠ 0).
+    5. 30: `cas_upto` (`cas_stepA`), `swap_run` → 42 (installed) or 33: delete the own key (live by `keys_span` from
+       its create; the cas is a program step: `cas_upto`'s lib equality), `del2_run` → 60 or 42.
+    6. 42: `lret_run` to `k + 91` (the word at `fb + 40` kept: `LKeep` over the walks, the calls' `hstk3` off the call's
+       stack and `Wn`); `lazy_run` 91 → 93; 93: `tcall_upto` (`tsSpec93`) with the key live by `DtorsLive` from the
+       cas's moment (installed: `DTORS` = the key on the view; lost: the view's word, nonzero), to `StartAt.at94` as
+       `adv_at87` builds `at30`.
+- **Worker `ThreadStart25`** (the gate list = ThreadStart24's plus `Start.LzRun` and `Start.Stage17`, built before
+  each commit; `run.py complete --rows C12_09Start` ok, 37 keys; no statement changed, `realrun` not rebuilt; `all`
+  not run):
+  - **`adv_at90`** (`Start/Stage17.lean`, stage 7 → `at94` or the refused end): the call at 90 (`plt_callOk`,
+    `tsLazy90`) by `fr_upto`, `lz_run`, `lazy_run` (now also DF), `tgot_upto` + `lcall_upto` at 93 as `adv_at87`'s 29,
+    the key live by `lz_run`'s result, to `StartAt.at94`. Premises beyond `adv_at87`'s: `∀ M', DtorsLive`,
+    `KeysHeld r i K n M`, `StackGotApart rt sp`, `DTORS` 8-aligned, `Placed LazyKeyLazyInit.code kl`.
+  - **`Start/LzRun.lean`**: `lazy_init` in the run. `LzFacts` (at90's memory facts, R14, R15, DF; `tr`, `same`,
+    `frame`), `LzFrame` (saved RBX/RBP and the return word at `fb + 24..48`), `KeysKept` (the thread's own steps keep
+    a key: `of_lib`, `of_wait`, `snoc`, `trans`, `le`), `made_live` (by `keys_span`). Pieces: `lz_walk` (a frame walk
+    at `Guard.prog`'s states: every key kept), `lz_fn` (5, 14), `lz_call` (`got_upto_st` + `lcall_upto_w` at frame
+    `sp - 128`, `e = 120`), `lz_create` (8, 17: `StackGotApart` gives `GotApart` by `gotApart_sub`), `lz_delete`
+    (22, 33: the key live by `made_live`), `lz_cas` (30: `cas_upto`, `DtorsLive` gives the installed or the other
+    thread's key live from then on), `lz_ret` (42 → 91), `lz_end` (47, 55, 60: `StartEnd.refused`), `lz_30`
+    (30 → 91), `lz_run` (entry → 91).
+  - Changed: `cas_upto` also gives `R` from the view at `m` to the view at `m'` (the wait); `call_upto_w`,
+    `lcall_upto_w` also give "no step of thread `i` before `m'`"; `lret_run` also gives the frame mapped;
+    `Frame.wordOf_lt4`.
+  - **Left**: item 2 (the hooks from `atHooks`, the loop head, `initialize`, `Once::call`, `start_safe`,
+    `#print axioms`, `once_mem`, `once_buf`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

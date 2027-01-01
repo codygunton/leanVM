@@ -276,6 +276,10 @@ omit [Host] in
 /-- A word of 8 bytes fits in 64 bits. -/
 theorem wordOf_lt8 (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := wordOf_lt' d a 8
 
+omit [Host] in
+/-- A word of 4 bytes fits in 32 bits. -/
+theorem wordOf_lt4 (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := wordOf_lt' d a 4
+
 /-- **A frame byte a leaf wrote as zero**: where the leaf's last write over the byte at `o` is of the value `0`, the
 byte there is `0`. -/
 theorem leaf_byte_zero {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}

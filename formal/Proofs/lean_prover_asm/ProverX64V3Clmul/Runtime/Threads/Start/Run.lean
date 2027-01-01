@@ -101,6 +101,19 @@ theorem Guard.of_all (hk : Lift.KeepOn r i F R n₀ a b) (hg : ∀ k, Lg (r.s k)
     Guard r i F R Lg (fun _ ↦ True) n₀ a b :=
   ⟨fun _ _ ↦ Iff.rfl, fun k h1 h2 hIS hq _ ↦ hk k h1 h2 hIS hq, fun k _ _ _ ↦ hg k, fun k _ _ _ ↦ hg (k + 1)⟩
 
+/-- **A guard for fewer states** `Inv'` (that read no memory): it asks the rely and the library's states only where
+the thread stands at one. -/
+theorem Guard.sub {Inv' : MachineState → Prop} (h : Guard r i F R Lg Inv n₀ a b) (hI : ∀ s, Inv' s → Inv s)
+    (hv : ∀ st d, Inv' (view st d) ↔ Inv' st) : Guard r i F R Lg Inv' n₀ a b :=
+  ⟨hv, fun k h1 h2 hIS hq ⟨t, ht, hi⟩ ↦ h.keep k h1 h2 hIS hq ⟨t, ht, hI _ hi⟩,
+    fun k h1 h2 ⟨t, ht, hi⟩ ↦ h.now k h1 h2 ⟨t, ht, hI _ hi⟩,
+    fun k h1 h2 ⟨t, ht, hi⟩ ↦ h.next k h1 h2 ⟨t, ht, hI _ hi⟩⟩
+
+/-- **The guard at the program's places**: at states of `Inv` off the C library's places. -/
+theorem Guard.prog (h : Guard r i F R Lg Inv n₀ a b) :
+    Guard r i F R Lg (fun s ↦ Inv s ∧ ¬ lib s.pc) n₀ a b :=
+  h.sub (fun _ h ↦ h.1) fun st d ↦ and_congr (h.onView st d) Iff.rfl
+
 /-- **A guard asking more of the library's states** (`Lg₂` too, which holds from `a` to `b`: a live key). -/
 theorem Guard.and {Lg₂ : G → Prop} (h : Guard r i F R Lg Inv n₀ a b) (h₂ : ∀ k, a ≤ k → k ≤ b → Lg₂ (r.s k).lib) :
     Guard r i F R (fun g ↦ Lg g ∧ Lg₂ g) Inv n₀ a b :=
@@ -222,6 +235,13 @@ theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → P
     (hRd : ∀ q, Rd q → Rd' q) (hOk : ∀ pc, Ok pc → Ok' pc) (h : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s P) :
     StepP lib Call Spawn tb F₁ W' Rd' R Lg Ok' Inv s P :=
   ⟨⟨(DrainWalk.stepA_anti hF h.1).1, Lift.AtomAt.mono hW hRd h.1.2⟩, hOk _ h.2.1, h.2.2⟩
+
+/-- A step within `R` from the library's states of `Lg` is one from those of `Lg` where also nothing more holds. -/
+theorem stepAt_true {F : BitVec 64 → Prop} {s : MachineState} {mid : MachineState → Prop}
+    (h : Lift.StepAt lib Call Spawn tb F R Lg s mid) : Lift.StepAt lib Call Spawn tb F R (fun g ↦ Lg g ∧ True) s mid :=
+  h.imp id fun ⟨hl, hs', h⟩ ↦ ⟨hl, hs', fun g d hg hd ↦
+    let ⟨a, b, c, e, f, k, l⟩ := h g d hg.1 hd
+    ⟨a, b, c, e, f, fun g' d₁ d₂ d₃ hg' ↦ k g' d₁ d₂ d₃ hg'.1, l⟩⟩
 
 /-- **A step within `R` under the guard, up to a moment** (`Lift.step_upto2` with one rely): as `Lift.step_upto`, the
 rely and the library's states asked for only while thread `i` stands at the step, a state of `Inv`, and just after
@@ -347,7 +367,9 @@ some `m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every by
 it was at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside the library's bytes
 (`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKeptB`). So too a byte of `F₂`
 that `R` keeps mapped and no library state owns stays mapped on the view. The thread stood at the call, a state of
-`Inv`, from `m` to `m'`. -/
+`Inv`, from `m` to `m'`, not stepping before `m'`. The call is thread `i`'s step at `m'`, and a guarantee `Q` that the
+call's contract gives from every library state it may start from holds of the run's library states before and after it
+and of the thread's state after it (`Lift.step_lib_post`), which is, on the view, the call's end `s'`. -/
 theorem call_upto_w (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
     (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
@@ -366,7 +388,14 @@ theorem call_upto_w (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv 
       (∀ q, (∀ d d', R d d' → (d.get? q).isSome → (d'.get? q).isSome) → (∀ g, Lg g → ¬ Call.own g q) → F₂ q →
         (((r.s m).view (arch lib Call Spawn) i).get? q).isSome →
         (((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q).isSome) ∧
-      ∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j := by
+      (∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j) ∧ (∀ j, m ≤ j → j < m' → ¬ Lift.IS r i j) ∧ Lift.IS r i m' ∧
+      (lib s.pc → ∀ Q : G → G → MachineState → Prop,
+        (∀ g d, Lg g → Lw g → R s.data.dmem d → Call.call tb g (view s d) (Q g)) →
+        ∃ l, Q (r.s m').lib (r.s (m' + 1)).lib l ∧
+          view l ((r.s (m' + 1)).view (arch lib Call Spawn) i) =
+            view s' ((r.s (m' + 1)).view (arch lib Call Spawn) i) ∧
+          ∀ q, ¬ Call.own (r.s (m' + 1)).lib q →
+            ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q = l.data.dmem.get? q) := by
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hp
   have hG2 : Guard r i F₂ R Lg Inv m m (m + (M - m)) := by
     rw [show m + (M - m) = M by omega]
@@ -387,7 +416,7 @@ theorem call_upto_w (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv 
       (Nat.le_refl _) hfr DrainWalk.quiet_nil ht htb hr hat
       (fun k h1 h2 hno hIS hq' ↦ hG2.keep k h1 h2 hIS hq' (hsw k h1 hno)) hnr2 with
     ⟨hte, hate, hqM, haM, hrM, hnoM⟩ |
-      ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, -, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
+      ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, htm, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
   · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM hnoM
     have hstM := hsw M hmM hnoM
     exact .inl ⟨⟨DrainWalk.quiet_restart r i n hF hq hqM, ha.trans haM, t, hte, hr, fun hb ↦
@@ -409,10 +438,29 @@ theorem call_upto_w (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv 
     have hc := Lift.keep_chain htr hk (Lift.Quiet.mono (c := m') hq1 (by omega)) (Nat.le_refl m)
       (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
     rwa [show m + (m' - m - 1) + 1 = m' by omega] at hc
+  -- the call's guarantee on the run's library states
+  have hlp : lib s.pc → ∀ Q : G → G → MachineState → Prop,
+      (∀ g d, Lg g → Lw g → R s.data.dmem d → Call.call tb g (view s d) (Q g)) →
+      ∃ l', Q (r.s m').lib (r.s (m' + 1)).lib l' ∧
+        view l' ((r.s (m' + 1)).view (arch lib Call Spawn) i) =
+          view ⟨m₁, l.pc⟩ ((r.s (m' + 1)).view (arch lib Call Spawn) i) ∧
+        ∀ q, ¬ Call.own (r.s (m' + 1)).lib q →
+          ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q = l'.data.dmem.get? q := by
+    intro hls Q hQ
+    have hgm : Lg (r.s m').lib := hG.now m' hm' (by omega) (hst m' hm' (Nat.le_refl _))
+    have hwm : Lw (r.s m').lib := hw m' hm' (by omega) hno'
+    obtain ⟨-, hns, hS'⟩ := hS.resolve_left fun h ↦ h.1 hls
+    have hv : view t.st ((r.s m').view (arch lib Call Spawn) i) = view s ((r.s m').view (arch lib Call Spawn) i) :=
+      hatm.1
+    have hpcs : t.st.pc = s.pc := at_pc hatm
+    obtain ⟨l', hl'', hQ', hV⟩ := Lift.step_lib_post (Q := Q (r.s m').lib) hIS.2 htm hr (hpcs ▸ hls) (hpcs ▸ hns)
+      (by rw [htb, hv]; exact (hS' _ _ ⟨hgm, hwm⟩ hatm.2).1) (by rw [htb, hv]; exact hQ _ _ hgm hwm hatm.2)
+    obtain rfl : l = l' := congrArg Thr.st (Option.some.inj (hl.symm.trans hl''))
+    exact ⟨l, hQ', congrArg (fun d : MachineData ↦ (⟨d, l.pc⟩ : MachineState)) heq₁, hV⟩
   refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
     ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩,
       Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩, hrd.trans hr1⟩, hq1, fun q hqK hqF ↦ ?_,
-    fun q hmR hnoq hqF hm ↦ ?_, hst⟩
+    fun q hmR hnoq hqF hm ↦ ?_, hst, hno', hIS, hlp⟩
   · rw [h1 q hqF (hno _ hgm q hqK)]
     rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
     · rfl
@@ -443,11 +491,9 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : 
         (((r.s m).view (arch lib Call Spawn) i).get? q).isSome →
         (((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q).isSome) ∧
       ∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j :=
-  call_upto_w hsys hsp r i n htr hF hK hno (Lw := fun _ ↦ True)
-    (hs.1.1.imp id fun ⟨hl, hs', h⟩ ↦ ⟨hl, hs', fun g d hg hd ↦
-      let ⟨a, b, c, e, f, k, l⟩ := h g d hg.1 hd
-      ⟨a, b, c, e, f, fun g' d₁ d₂ d₃ hg' ↦ k g' d₁ d₂ d₃ hg'.1, l⟩⟩) hs.1.2 hs.2.1 hs.2.2 hRo hp hmM hG
-    hnr fun _ _ _ _ ↦ trivial
+  (call_upto_w hsys hsp r i n htr hF hK hno (Lw := fun _ ↦ True) (stepAt_true hs.1.1) hs.1.2 hs.2.1 hs.2.2 hRo hp
+    hmM hG hnr fun _ _ _ _ ↦ trivial).imp_right
+    fun ⟨m', s', h1, h2, h3, h4, h5, h6, h7, h8, _, _⟩ ↦ ⟨m', s', h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 /-- **Bytes that `R` keeps and thread `i`'s steps keep stay on its view** over a span: from `m` up to `b`, thread `i`
 stands at states of `Inv` (`hst`), the others keep `R` there (the guard), and its steps keep `F₂` (`Quiet`); a byte of
@@ -664,6 +710,127 @@ theorem rmw_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → 
   show Sym.FlagsOk _ _ m₁.status
   rw [← hst]
   exact hfl
+
+include hsys hsp in
+/-- **Thread `i`'s steps off the library's places keep the library's state** (`Lift.step_lib_nolib`): where it
+stands at states off them from `a` up to `b`. -/
+theorem nolib_keep {Inv : MachineState → Prop} (hInv : ∀ s, Inv s → ¬ lib s.pc) {a b : Nat}
+    (hst : ∀ k, a ≤ k → k < b → StandsAt r i Inv k) :
+    ∀ k, a ≤ k → k < b → Lift.IS r i k → (r.s (k + 1)).lib = (r.s k).lib := fun k h1 h2 hIS ↦
+  let ⟨_, ht, hinv⟩ := hst k h1 h2
+  Lift.step_lib_nolib hsys hsp hIS.2 ht (hInv _ hinv)
+
+/-- **A key that thread `i`'s start made stays live over a span** (`KeysHeld` for the others' moves): the key `v`,
+made live by thread `i`'s step at `j` (not live before it) and live since, up to `a`, is live up to `b` (at most `M`)
+when each of thread `i`'s own steps from `a` up to `b` keeps it live. -/
+theorem keys_span {K : G → Nat → Prop} {M : Nat} (hkh : KeysHeld r i K n M) {v j : Nat} (hnj : n ≤ j)
+    (hISj : Lift.IS r i j) (hnot : ¬ K (r.s j).lib v) {a b : Nat} (hja : j < a) (hbM : b ≤ M)
+    (hlive : ∀ j', j < j' → j' ≤ a → K (r.s j').lib v)
+    (hown : ∀ k, a ≤ k → k < b → Lift.IS r i k → K (r.s k).lib v → K (r.s (k + 1)).lib v) :
+    ∀ j', j < j' → j' ≤ b → K (r.s j').lib v := by
+  have step : ∀ e, a + e ≤ b → ∀ j', j < j' → j' ≤ a + e → K (r.s j').lib v := by
+    intro e
+    induction e with
+    | zero => exact fun _ ↦ hlive
+    | succ e ih =>
+      intro hb j' h1 h2
+      rcases Nat.lt_or_ge j' (a + e + 1) with hj | hj
+      · exact ih (by omega) j' h1 (by omega)
+      obtain rfl : j' = a + e + 1 := by omega
+      have hk : K (r.s (a + e)).lib v := ih (by omega) _ (by omega) (Nat.le_refl _)
+      by_cases hIS : Lift.IS r i (a + e)
+      · exact hown _ (by omega) (by omega) hIS hk
+      · exact hkh _ (by omega) (by omega) hIS v
+          ⟨j, hnj, by omega, hISj, hnot, fun j'' h1' h2' ↦ ih (by omega) j'' h1' h2'⟩
+  intro j' h1 h2
+  rcases Nat.lt_or_ge a j' with ha | ha
+  · exact step (b - a) (by omega) j' h1 (by omega)
+  · exact hlive j' h1 ha
+
+include hsys hsp in
+/-- **`lazy_init`'s install in the run, up to `M`** (`step_upto_g` with `cas_mem`): thread `i`, standing at the
+`lock cmpxchgq` (30) at the fresh moment `m`, runs at `M` from a place of `Ok`, or took the step at some `m' < M`,
+not stepping before it from `m`. Then it stands at the step's end (`mid`) at `m' + 1`, at 31 with the direction flag
+kept, the library's state as it was, and its view changed only on `DTORS`: where `DTORS` held RAX on its view at
+`m'` it now holds RDI, ZF set and the registers kept; where not, the view is as it was, RAX the word there, ZF clear
+and the other registers kept. The thread stood at the step, a state of `Inv`, from `m` to `m'`, and the others kept
+`R` on its view over that wait. -/
+theorem cas_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W')
+    {M : Nat}
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k) {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop}
+    {s : MachineState} {mid : MachineState → Prop} (hs : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s mid)
+    (hpc : s.pc = Host.addrOf (k + 30)) (hn : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64)
+    (hmapR : ∀ d, R s.data.dmem d → Mapped d (addrOf dtorsKeyLabel) 8)
+    {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M) (hnr : Lift.NoReadOn r i F W n m M) :
+    RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
+      (∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j) ∧ (∀ j, m ≤ j → j < m' → ¬ Lift.IS r i j) ∧
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s m').view (arch lib Call Spawn) i) ∧ Lift.IS r i m' ∧
+      (r.s (m' + 1)).lib = (r.s m').lib ∧ s'.pc = Host.addrOf (k + 30 + 1) ∧ s'.data.df = s.data.df ∧
+      SameOutside ((r.s m').view (arch lib Call Spawn) i) ((r.s (m' + 1)).view (arch lib Call Spawn) i)
+        (InRange (addrOf dtorsKeyLabel) 8) ∧
+      ((wordOf ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 = (reg s.data .rax).toNat ∧
+          s'.data.status.zf = true ∧ (∀ g, reg s'.data g = reg s.data g) ∧
+          WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 (reg s.data .rdi).toNat) ∨
+        (wordOf ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ≠ (reg s.data .rax).toNat ∧
+          s'.data.status.zf = false ∧
+          (r.s (m' + 1)).view (arch lib Call Spawn) i = (r.s m').view (arch lib Call Spawn) i ∧
+          reg s'.data .rax =
+            BitVec.ofNat 64 (wordOf ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8) ∧
+          ∀ g, g ≠ .rax → reg s'.data g = reg s.data g)) := by
+  have htr := hy.trans
+  obtain ⟨⟨⟨hn0, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hps
+  have hG' : Guard r i F R Lg Inv n m (m + (M - m)) := by
+    rw [show m + (M - m) = M by omega]; exact hG.mono hn0 (Nat.le_refl _)
+  have hnr' : Lift.NoReadOn r i F W n m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
+  rcases step_upto_g hsys hsp r i htr n n hs.1 hs.2.2 (M - m) m t hn0 hfr hq ht htb hr hat hG' hnr' with
+    ⟨hte, hate, hqM, haM, hrM, -⟩ |
+      ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, htm, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
+  · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
+    exact .inl (runsOk_of hsys hsp r i n hG (by omega) hqM (ha.trans haM) (hrd.trans hrM) hte htb hr hate hs.2.1
+      hs.2.2 hs.1)
+  have hregs : ∀ g, reg t.st.data g = reg s.data g := fun g ↦ by
+    have h := congrArg (fun st : MachineState ↦ reg st.data g) hatm.1
+    exact h
+  have hdft : t.st.data.df = s.data.df := by
+    have h := congrArg (fun st : MachineState ↦ st.data.df) hatm.1
+    exact h
+  have hpct : t.st.pc = Host.addrOf (k + 30) := (at_pc hatm).trans hpc
+  have hnl : ¬ lib t.st.pc := by rw [hpct]; exact not_lib_at hlib hp LazyInit.casD_at
+  obtain ⟨hb0, hb1, l', hl', hpc', hdf', hso, hc⟩ := cas_mem hsys hsp hlib hp hIS.2 htm hr hpct (hmapR _ hatm.2) hn
+  obtain rfl : l = l' := congrArg Thr.st (Option.some.inj (hl.symm.trans hl'))
+  have hv0 : (r.s m').view (arch lib Call Spawn) i = (r.s m').mem := by simp [Sys.view, Arch.view, hb0]
+  have hv1 : (r.s (m' + 1)).view (arch lib Call Spawn) i = (r.s (m' + 1)).mem := by
+    simp [Sys.view, Arch.view, hb1]
+  have hreg₁ : ∀ g, reg m₁ g = reg l.data g := fun g ↦ by
+    have h := congrArg (fun m : MachineData ↦ reg m g) heq₁
+    exact h.symm
+  have hzf₁ : m₁.status.zf = l.data.status.zf := by
+    have h := congrArg (fun m : MachineData ↦ m.status.zf) heq₁
+    exact h.symm
+  have hdf₁ : m₁.df = l.data.df := by
+    have h := congrArg (fun m : MachineData ↦ m.df) heq₁
+    exact h.symm
+  have hstw : ∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j := fun j h1 h2 ↦
+    stands_wait r i hG.onView ht hr hat hs.2.2 h1 fun j' h1' h2' ↦ hno' j' h1' (by omega)
+  -- the others kept `R` over the wait
+  have hwait : R ((r.s m).view (arch lib Call Spawn) i) ((r.s m').view (arch lib Call Spawn) i) := by
+    rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
+    · exact hy.refl _
+    · have hk : Lift.KeepOn r i F R n m m' := fun k h1 h2 hIS' hq' ↦
+        hG.keep k (by omega) (by omega) hIS' hq' (hstw k h1 (by omega))
+      have hc := Lift.keep_chain htr hk (Lift.Quiet.mono (c := m') hq1 (by omega)) (Nat.le_refl m)
+        (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
+      rwa [show m + (m' - m - 1) + 1 = m' by omega] at hc
+  refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
+    ⟨⟨⟨by omega, hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩, Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩,
+      hrd.trans hr1⟩, hstw, hno', hwait, hIS, Lift.step_lib_nolib hsys hsp hIS.2 htm hnl, hpc',
+    hdf₁.trans (hdf'.trans hdft), by rw [hv0, hv1]; exact hso, ?_⟩
+  rcases hc with ⟨h1, h2, h3, h4⟩ | ⟨h1, h2, h3, h4, h5⟩
+  · exact .inl ⟨by rw [hv0, ← hregs .rax]; exact h1, hzf₁.trans h2,
+      fun g ↦ (hreg₁ g).trans ((h3 g).trans (hregs g)), by rw [hv1, ← hregs .rdi]; exact h4⟩
+  · exact .inr ⟨by rw [hv0, ← hregs .rax]; exact h1, hzf₁.trans h2, by rw [hv0, hv1]; exact h3,
+      (hreg₁ .rax).trans (by rw [hv0]; exact h4), fun g hg ↦ (hreg₁ g).trans ((h5 g hg).trans (hregs g))⟩
 
 end
 
