@@ -327,6 +327,13 @@ theorem hz_le {Hz : Nat → Prop} (hHd : ∀ m, Hz (m + 1) → Hz m) {m k : Nat}
     · exact ih (hHd m h) (by omega)
     · exact h
 
+/-- **The table's footprints below `M`**, each with the fact `Ex` carried beside (`pool_feet`'s induction
+hypothesis). -/
+def FeetBelow (r : Run (arch lib Call Spawn)) (Hz : Nat → Prop) (T : Nat) (p : BitVec 64) (sp : Nat → BitVec 64)
+    (Bo : Nat → BitVec 64 → Prop) (Dw : Nat → Nat → BitVec 64 → Prop) (W0 : Nat → BitVec 64 → Prop)
+    (Ro : Nat → Nat → BitVec 64 → Prop) (R0 : Nat → BitVec 64 → Prop) (Ex : Nat → Nat → Prop) (M : Nat) : Prop :=
+  ∀ j m, m < M → FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m) ∧ Ex j m
+
 /-- **The footprint table as one theorem over the run** (POOL-INV): every thread is within `PoolWf` at every move.
 Within the horizon `Hz` (closed downwards, `hHd`, and before the first stop entry of a worker, `hHz`; a site takes it
 up to the next opening, after which a worker's `drain` runs a job that is not the site's):
@@ -348,6 +355,9 @@ up to the next opening, after which a worker's `drain` runs a job that is not th
   K4), `DTORS` changing only from `0` (`hD`, K1) and mapped (`hmap`, K2);
 - **the phases with their own rely** (`In'`, `Rl'`: `drain`, thread 0 at its site's code) by `hA`, `hB`
   (`site_keeps`' parts);
+- **a fact `Ex j m` of each thread and move, carried beside** (`FeetBelow`): given by `hA` in those phases, by `hEo`
+  out of them (a site's: a thread in `drain` within `drain`'s own footprint, so that the premises below the move
+  can hold the counter's bound);
 - **a thread from `T` on** takes no step and holds no buffer (`hnone`).
 
 At each move each buffer is within its place's footprint; at moment 0 that is `hb0` for a start, `WPos`'s for the
@@ -363,20 +373,20 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
     {sp cura q56 cv : Nat → BitVec 64} {Bo F K : Nat → BitVec 64 → Prop} {Kb : Nat → Nat → BitVec 64 → Prop}
     {tp : Nat → BitVec 64} {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop}
     {St : Nat → Prop} {In' : Nat → Nat → Prop} {Rl' : Nat → Nat → DataMem → DataMem → Prop}
-    {Ro : Nat → Nat → BitVec 64 → Prop} {R0 : Nat → BitVec 64 → Prop}
+    {Ro : Nat → Nat → BitVec 64 → Prop} {R0 : Nat → BitVec 64 → Prop} {Ex : Nat → Nat → Prop}
     (h0 : BufsOk (r.s 0))
     (hnone : ∀ j m, T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
-    (hpos : ∀ M, (∀ j m, m < M → FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m)) →
+    (hpos : ∀ M, FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex M →
       Hz M →
       ∀ j, 1 ≤ j → j < T →
         WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp j) (cura j) (q56 j) (cv j) (Bo j) j M)
     (hmapG : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 0) 8)
     (hmapE : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 256) 8)
     -- the paths not walked
-    (hOff : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) → Hz M →
+    (hOff : ∀ M, FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex M → Hz M →
       ∀ j, 1 ≤ j → j < T → ¬ St j →
         ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) (cv j) j (Bo j) F' T M (M + 1))
-    (hPk : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) → Hz M →
+    (hPk : ∀ M, FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex M → Hz M →
       ∀ j, 1 ≤ j → j < T → OffPark (Call := Call) k r p (sp j) (cura j) (q56 j) (cv j) j (Bo j) T M)
     -- the starts
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
@@ -409,28 +419,25 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
       AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
       ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
       In' j m)
-    (hret : ∀ j m, 1 ≤ j → j < T → Hz m →
-      (∀ j' m', m' < m → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) →
+    (hret : ∀ j m, 1 ≤ j → j < T → Hz m → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m →
       (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp j) p 205 t.st) →
       FootAt r j m (fun q ↦ InRange (exitedAt p) 8 q ∨ Dw j m q) (Ro j m))
-    (h0F : ∀ m, Hz m →
-      (∀ j' m', m' < m → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) →
-      ¬ In' 0 m → FootAt r 0 m (W0 m) (R0 m))
+    (h0F : ∀ m, Hz m → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m → ¬ In' 0 m → FootAt r 0 m (W0 m) (R0 m))
+    (hEo : ∀ j m, ¬ In' j m → Ex j m)
     (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
         Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → (∀ j' m', m' < m → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) →
-        In' j m → FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m))
-    (hB : ∀ i m, (∀ j' m', m' < m → FootAt r j' m' (PoolWf Hz T p sp Bo Dw W0 j' m') (PoolRd Hz T Ro R0 j' m')) →
-      In' i m → ¬ IS r i m →
+      ∀ m, m < M → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m → In' j m →
+        FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m) ∧ Ex j m)
+    (hB : ∀ i m, FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m → In' i m → ¬ IS r i m →
       (r.who m ≠ i → FootAt r (r.who m) m (PoolWf Hz T p sp Bo Dw W0 (r.who m) m)
-        (PoolRd Hz T Ro R0 (r.who m) m)) →
+        (PoolRd Hz T Ro R0 (r.who m) m) ∧ Ex (r.who m) m) →
       Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
-    ∀ j m, FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m) := by
+    ∀ j m, FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m) ∧ Ex j m := by
   -- a worker in its start keeps its start's footprint until it first comes back to its loop, before the first stop
   have hall := feet_starts (r := r) (St := St)
     (NoEnd := fun j m ↦ Hz m ∧ ∀ m', 0 < m' → m' ≤ m → ¬ Back k r j m') (K := K) (F := F)
     (Kb := Kb) (tp := tp) (Wf := PoolWf Hz T p sp Bo Dw W0) (Rf := PoolRd Hz T Ro R0) (In' := In') (Rl' := Rl')
-    (Gm := fun M ↦ ∀ j m, m < M → FootAt r j m (PoolWf Hz T p sp Bo Dw W0 j m) (PoolRd Hz T Ro R0 j m)) h0 hthr
+    (Gm := FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex) h0 hthr
     (fun j m k' h hk ↦ ⟨hz_le hHd h.1 hk, fun m' h1 h2 ↦ h.2 m' h1 (by omega)⟩)
     (fun j m hs hne hR ↦ start_quiet_to hp hlibP hsys hsp hnw (hnf j hs) (hFf j hs) (hmapF j hs)
       (fun m' ↦ hmapG j m' (hSt j hs).1 (hSt j hs).2) hst0
@@ -438,13 +445,14 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
       (fun m' h ↦ hHz m hne.1 m' (by omega) j (hSt j hs).1 (hSt j hs).2) (hHz m hne.1))
     hb0
     (fun j m hs hne q hq ↦ poolWf_worker (hSt j hs).1 (hSt j hs).2
-      ((hFB j hs q hq).elim .inl fun h ↦ .inr (.inl h)))
+      ((hFB j hs q hq).elim .inl fun h ↦ .inr (.inl h))) (fun j m _ _ hi ↦ hEo j m hi)
     (fun j m hs hne hIS t ht q hq ↦ .inr (.inr ⟨(hSt j hs).1, (hSt j hs).2, hRs j m hs hne.1 hIS t ht q hq⟩))
     (fun i j m hs hne hji q hq ↦ poolWf_startK hap0 hapW hs hne.1 hji hq)
-    (fun i m hs hne ↦ hlib i m hs hne.1) hD hmap (fun _ h ↦ h) hA ?_ (fun i m hg ↦ hB i m fun j' m' ↦ hg j' m')
+    (fun i m hs hne ↦ hlib i m hs hne.1) hD hmap (fun _ h ↦ h) hA ?_ hB
   · exact fun j m ↦ hall (m + 1) j m (Nat.lt_succ_self m)
   -- `hC`: a thread out of its start and of the phases with their own rely
   intro j m hg hnS hnIn
+  refine ⟨?_, hEo j m hnIn⟩
   by_cases hm : Hz m
   swap
   · -- past the horizon the footprint is every byte
