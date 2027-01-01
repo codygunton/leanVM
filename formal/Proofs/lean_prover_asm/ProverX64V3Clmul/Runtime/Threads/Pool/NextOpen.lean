@@ -1,0 +1,89 @@
+import ProverX64V3Clmul.Runtime.Threads.Pool.DispLate
+
+/-!
+# The next opening's certificate on thread 0's real view (`repl_next_opening`)
+
+After one dispatch's end (`DrainEnds`) thread 0 runs its sequential code to the next site's opening, and
+`between_jobs` (BetweenJobs' statement, `drafts/live/BETWEEN-STATEMENT.lean`) puts it there in the real run. Thread 0
+stands where the sequential opening `o` stands, and its real view `d₀` agrees with `o`'s memory on its own bytes
+`Mine L H`, holding the blocks `H`. The next site's sequential proof gives `DispatchAt` at `o`. `repl_next_opening`
+gives it at thread 0's real state `view t.st d₀` (`DispatchAt.late_idle`).
+
+The rest of `d₀` is whatever the idle pool and the library left, and the facts on it that the certificate needs are
+`IdleView`'s fields. They are internal premises of the pool line, named each, none of them a row's:
+
+- `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: the runtime's state `σ'` at `d₀` (LibraryView; the ruling of
+  1 Jan: one clause of `LibModel`, `RtViews`, drafted in `drafts/live/RTVIEWS-DRAFT.md`, not yet in Design);
+- `idle`: each byte an idle pool touches, or static it writes, is one it may write late (`LateFree`), the runtime's,
+  or the generation or `Pool::entry` (the layout; the ruling of 1 Jan: an obligation of the end theorem on `L`,
+  proved with `L` fixed by the setup's real layout);
+- `woken`, `ids`: the workers' array changed only as `Woken` allows and each started worker holds its number
+  (`Start.once_mem`);
+- `cover`: every byte of `o`'s memory that is mapped, not the runtime's and neither an idle byte nor a static is
+  thread 0's (`Mine L H`; layout: thread 0's stack, thread-locals, `errno`, the image and its blocks are all that is
+  left, the rseq area and the other threads' bytes being idle or the runtime's);
+- `keep`: the bytes the site's opening keeps (`OpenKeep`) and the word above its return address are thread 0's or
+  the generation;
+- `gen`, `entry`: the generation and `Pool::entry` are as at `o` (thread 0 is their only writer between two
+  dispatches: a worker reads the generation, and a closed entry word is only read).
+-/
+
+namespace ProverAsm.Threads.Pool
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads.X64
+
+/-- **What the next opening needs of thread 0's real view `d₀`**, beside `between_jobs`' agreement on `Mine L H`:
+the opening `o` and the call `m` of the next site's sequential proof, the runtime at `σ` there and at `σ'` at `d₀`
+(internal premises of the pool line; see the module's docstring for each field's owner). -/
+structure IdleView [Host] (rt : Runtime) (S T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 64)
+    (slot priv : BitVec 64 → Prop) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (σ σ' : RtState)
+    (o : MachineState) (m : MachineData) (d₀ : DataMem) : Prop where
+  rtAt : RtAt rt σ' d₀
+  live : σ'.live = σ.live
+  threads : SameThreads σ σ'
+  own : ∀ q, σ'.own q → σ.own q ∨ (o.data.dmem.get? q).isNone
+  kept : KeptOff σ.own o.data.dmem d₀
+  hole : ∀ q, InHole q → (o.data.dmem.get? q).isNone → (d₀.get? q).isNone
+  idle : ∀ q, IdleBytes L q ∨ L.statics q →
+    LateFree σ wp T tbs q ∨ σ.own q ∨ InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
+  woken : Woken T wp σ.thr o.data.dmem d₀
+  ids : WorkerIdsSet T wp tbs o.data.dmem → WorkerIdsSet T wp tbs d₀
+  cover : ∀ q, ¬ (IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone) → X64.Mine L H q
+  keep : ∀ q, OpenKeep S slot priv m q ∨ InRange (rspOf m + 8#64) 8 q → X64.Mine L H q ∨ InRange (reg m .rdi) 8 q
+  gen : ∀ q, InRange (reg m .rdi) 8 q → d₀.get? q = o.data.dmem.get? q
+  entry : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → d₀.get? q = o.data.dmem.get? q
+
+end ProverAsm.Threads.Pool
+
+namespace ProverAsm.Runtime.DispatchAt
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.Pool ProverAsm.Threads.X64
+
+/-- **The next site's certificate at thread 0's real opening** (`between_jobs` → the next `ReplOpen`): from
+`DispatchAt` at the sequential opening `o` and call `m` with the runtime at `σ`, thread 0 standing where `o` stands
+(`hat`) with its real view `d₀` agreeing with `o`'s memory on its bytes `Mine L H` (`hag`: `between_jobs`' end), and
+`IdleView` of `d₀`: `DispatchAt` at thread 0's real state, with the runtime at `σ'` (the same live blocks) and the
+call's view `lateView`, a `Late` change of `m`. It holds at any site; the pool line takes it at `replicate`'s. -/
+theorem repl_next_opening [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
+    {cell : BitVec 64} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {wp : BitVec 64} {o : MachineState}
+    {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J I stop : MachineState → Prop}
+    (h : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J I stop)
+    {L : PoolLayout} {H : List (BitVec 64 × Nat)} {t : Thr MachineState} {d₀ : DataMem}
+    (hat : view t.st d₀ = view o d₀) (hag : ∀ q, X64.Mine L H q → d₀.get? q = o.data.dmem.get? q)
+    (V : IdleView rt S T wp tbs slot priv L H σ σ' o m d₀) :
+    σ'.live = σ.live ∧ Late rt T wp tbs σ m.dmem σ' (lateView S T wp priv o m d₀) ∧
+      DispatchAt rt S T tbs off job cell σ' lines wp (view t.st d₀)
+        { m with dmem := lateView S T wp priv o m d₀ } slot priv out J I stop := by
+  have hsame : SameOutside o.data.dmem d₀ fun q ↦
+      IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone :=
+    fun q hq ↦ hag q (V.cover q hq)
+  have hK : ∀ q, OpenKeep S slot priv m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q ∨
+      InRange (rspOf m + 8#64) 8 q → d₀.get? q = o.data.dmem.get? q := by
+    rintro q (hq | hq | hq)
+    · exact (V.keep q (.inl hq)).elim (hag q) (V.gen q)
+    · exact V.entry q hq
+    · exact (V.keep q (.inr hq)).elim (hag q) (V.gen q)
+  rw [hat]
+  exact h.late_idle V.rtAt V.live V.threads V.own V.kept V.hole hsame V.idle V.woken V.ids hK
+
+end ProverAsm.Runtime.DispatchAt
