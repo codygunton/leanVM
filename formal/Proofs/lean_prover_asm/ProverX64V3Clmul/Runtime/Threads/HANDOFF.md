@@ -983,6 +983,60 @@ box, and K3's lines in the pinned assembly).
    `Thread0Off`), given at replicate's site (items 7–12).
 3. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
 
+## Step 2, twenty-sixth part (worker `ThreadPool25`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Merges**: fork main `035ed4f27a` (`eec46d044b`, `fix-place-index` changed nothing); a-thstart `57f8b1888b`
+  (`81c1c5ca71`), with `startIn_of_safe` passing the new `StartBoxApart` (`fa94b84b06`).
+- **The frames at the horizon** (`019ef53925`).
+  - `OffHyp.frame`, `WorkerHyp.frame`: the loop frame the worker's own only where `NoStopBefore r T (m + 1)` and
+    `m < N`; `WorkerHyp.drain` asks `drain` safe up to `M ≤ N` before the first stop.
+  - The start's frame: `spos_step` takes the frame at its one move (`hfm`), `spos_run` and `worker_off_start_to` at
+    a horizon `Nf`; the step at `m` is quiet from the frame below `m`, where it stands after needs the frame at `m`.
+  - `start_quiet_to` takes the frame from the start's own rely (`hRW`), so `pool_feet`'s `hframe` for a worker in
+    its start is now `hfK` (the frame among its kept bytes `K j`, layout: the frame is in `L.stack j`).
+- **`offHyp_at`** (`7353ee5ac9`, `ParkL`): `ParkFeet` bundles what the parking path at `L` asks of the pool at the
+  horizon (`parkRun_of`'s premises but each parking's count and `CURRENT`); `ParkFeet.pool` (a parking's
+  `ParkPool`), `ParkFeet.frame` (the loop frame from the footprints below `N`); `offPark_at` takes `ParkFeet`;
+  `offHyp_at` gives `hOff`.
+- **`OffHyp` asks the start's statement up to `Ns`** (`ca4f3efafa`): `StartOffTo … Ns` with `N ≤ Ns`, not
+  `StartOff` at every moment. `N` suffices for `worker_off` and `off_foot`; `off_quiet`/`off_footAt` also take
+  `m < Ns`. A worker in its start at moment 0 has its statement only up to the move whose rely is known
+  (`StartIn`), so this is what it can give. `worker_off_start` (unbounded) is gone. `pool_feet`'s `hOff` is
+  `OffHyp … T M (M + 1)`.
+- **`wpos_at`** (`bd75c51db4`, `Table`): `hpos` at `M` from each worker's `OffHyp … M M` and `WorkerHyp … M`
+  (`workerHyp_of`): `wpos_upto` with `N := M`, `off_foot`, `OffHyp.buf0`, `poolInv_run_gen` at the horizon `M`.
+  At `M = 0`, `hpos` is `wpos_zero` (no `OffHyp` needed: a worker in its start has no statement at horizon 0).
+
+**Finding for `hpk` (the count's base and `CURRENT` at each parking):** the table's footprint is too coarse to give
+them. A worker's own footprint (`WorkerFoot`) holds `Bo = StartWr ∨ ParkWr` at every place, and `StartWr` holds
+`CURRENT` and the count. So they must come from the worker's places, as an induction along `WPos` (`wpos_step`):
+- walked places keep everything off the frame (`WA`'s `F`), a load nothing, the join and the exit their word only;
+- `drain`: a new clause, `drain` keeping `CURRENT` and the count (the site's obligation, as `drainW` keeps the frame
+  words: `drainW_of_window` with `K` the frame words, `CURRENT` and the count);
+- the parking path: `WorkerHyp.off`'s way back must also give `CURRENT` and the count as at the parking (`PPos`
+  carries both: `cur_next`, `Cnt` with the held bit clear at 66/195);
+- the start's end (`StartEnd.ready`: `current`, `count` `c + 2` with `c ≤ x0`); the bound `x + 2 < 2 ^ 63` needs
+  `c + 4 < 2 ^ 63`, one more than `x0 + 3 < 2 ^ 63` gives: ask `x0 + 4 < 2 ^ 63` (the setup's `x0` is small);
+- the others' moves by `hapCur`/`hapC` (K3), as `ParkRun.kcur`/`kc`.
+
+The cycle: `WPos` up to `m` needs `WorkerHyp.off` at each parking `n₀ ≤ m`, which needs `ParkHyp` there, which needs
+the count and `CURRENT` at `n₀`, which come from `WPos` before `n₀`. It is well founded (`n₀ ≤ m`), so the design:
+- `OffFrom`'s parking case and `OffHyp.park`/`OffPark` take the words at the parking as a premise (`XAt n₀`: `CURRENT`
+  the `Thread` plus 16, the count `x` with `2 ≤ x`, `x + 2 < 2 ^ 63`), so `offPark_at` needs no `hpk` for them;
+- `wpos_upto` becomes a joint induction of `WPos m` and `C m`: the words at `m` (`XAt m`), or the worker on the
+  parking path from `n₀ ≤ m` with `XAt n₀` (the path keeps `CURRENT`, `cur_next`, and the count is `x` plus the held
+  bit, `Cnt`; at 66/195 and at 69 the bit is clear, so `XAt` again);
+- `C`'s step at a walked place, the load, the join, the exit: the worker's step keeps everything off its frame, the
+  entry word and `exited` (`Foot.lean`'s walks), the others' moves keep the words (`hapCur`, `hapC`, K3); in `drain`:
+  the new clause; from the start's end: `SPos` again at `F := ¬ frame` from `StartEnd.ready` (its steps write the
+  frame only).
+
+**Left, in Main's order:**
+1. `hpk` by the design above (the words at each parking), then `hOff`/`hPk`/`hpos` assembled per move into
+   `pool_feet` (the joint induction's driver: `hpos` at `M = 0` is `wpos_zero`).
+2. `hret`, `hA`/`hB`, `h0F` at replicate's site; replicate's items 7–12 (`DRAIN-ENDS.md` §1); POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
