@@ -156,7 +156,7 @@ theorem pub_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {s : Nat} (hs : 
     · simp only [SBool.eval, Sym.eval, hL540]; decide
     · simp only [SBool.eval, Sym.eval, hL536]; decide
   obtain ⟨lv, hw, hlv⟩ := pubLeaves hs
-  refine hp.walkFrom (by decide +kernel) hw hwf (fun lf hlf ↦ retOk_of_isAt (hlv lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
+  refine hp.walkFrom (by rcases hs with rfl | rfl <;> decide +kernel) hw hwf (fun lf hlf ↦ retOk_of_isAt (hlv lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
   rcases (hlv lf hlf).2 with ⟨hst6, hsp6, h13', h15, hmem6, hwi6⟩ | ⟨c, hc, hcin⟩
   swap

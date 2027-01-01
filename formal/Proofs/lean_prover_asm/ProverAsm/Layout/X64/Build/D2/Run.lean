@@ -70,10 +70,10 @@ theorem body_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
   -- after the `div`
   have fin : ∀ {S : SState} {i : Nat} {st1 : MachineState}, walkT cMS cutsD2 limF false tgtD chkM i (afterD S) = true →
       st1.pc = Host.addrOf (k + i) →
-      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
+      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → i ∉ fenceD2.B → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
           (LoopAt cold rt _ σ0 T pool wp cell sc a k tb m0 t
-        (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm ↦ by
-    refine AtT.walkB hp hA1 hw hpc hm fun lf hc hlf st' hl ↦ ?_
+        (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm hi ↦ by
+    refine AtT.walkB hp hA1 hw hpc hm (fun lf hc hlf st' hl ↦ ?_) hi
     unfold chkM at hc
     simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hc
     obtain ⟨ho, (⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩ | hx) | hx⟩ := hc
@@ -127,7 +127,7 @@ theorem body_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
         (by
           rw [hm.regs .rax _ hax, hm.regs .rcx _ hcx]
           show g1 262 = umodW .W32 (UnOp.apply .trunc .W32 (g1 183)) (BitVec.ofNat 64 65536)
-          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
+          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms' (by decide +kernel)
     · rw [hs] at hpc
       change pc1 = Host.addrOf (k + 1198) at hpc
       subst hpc
@@ -142,7 +142,7 @@ theorem body_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
         (by
           rw [hm.regs .rax _ hax, hm.regs .rcx _ hcx]
           show g1 262 = umodW .W64 (g1 183) (BitVec.ofNat 64 65536)
-          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
+          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms' (by decide +kernel)
 
 /-- After a chunk: the next task, or D2's end. -/
 theorem next_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)

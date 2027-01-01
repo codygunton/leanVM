@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.FencesTail
 public import ProverAsm.Layout.X64.Build.S3.Wins
 public import ProverAsm.Layout.X64.Build.T.Past
 public import ProverAsm.Layout.X64.Build.S3.Cuts

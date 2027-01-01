@@ -1317,7 +1317,7 @@ theorem c444_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
   simp only [cutI, Bool.and_eq_true] at k1 k2
   rw [σ1] at k1
   rw [σ2] at k2
-  refine walk_then hp hrun hA.wf ⟨by show Stop.RetOk _ _ l1.stop; rw [s1]; trivial,
+  refine walk_thenB hp hrun hA.wf ⟨by show Stop.RetOk _ _ l1.stop; rw [s1]; trivial,
     by show Stop.RetOk _ _ l2.stop; rw [s2]; trivial, trivial⟩ hA.pc hm
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩
   · -- the exponent's last bit: the seed `g^(4096 t)`
@@ -1629,7 +1629,7 @@ theorem c377_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
         show g1 95 = umodW .W32 (UnOp.apply .trunc .W32 (g1 26)) (BitVec.ofNat 64 4096)
         rw [e95, (lo 26 (by omega)).trans h26, hq.2]))
       fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wL hA1.wf ⟨trivial, trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
+    refine walk_thenB hp wL hA1.wf ⟨trivial, trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun st2 hl => ?_, fun st2 hl => ?_, fun st2 hl => ?_, fun st2 hl => ?_, trivial⟩
     · obtain ⟨hm2, ⟨c1, c2, -⟩, hpc2⟩ := hl
       have c1' : shl0.eval env = true := c1
@@ -1678,7 +1678,7 @@ theorem c377_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
         show g1 95 = umodW .W64 (g1 26) (BitVec.ofNat 64 4096)
         rw [e95, (lo 26 (by omega)).trans h26, hq.2]))
       fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wQ hA1.wf ⟨trivial, trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
+    refine walk_thenB hp wQ hA1.wf ⟨trivial, trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun st2 hl => ?_, fun st2 hl => ?_, fun st2 hl => ?_, fun st2 hl => ?_, trivial⟩
     · obtain ⟨hm2, ⟨c1, c2, -⟩, hpc2⟩ := hl
       have c1' : (SBool.not shl0).eval env = true := c1

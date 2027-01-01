@@ -133,10 +133,11 @@ theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k
       CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
           m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
+      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2 ∨ (FailStop st2 ∧ NullG nul g)) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
       (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
@@ -182,10 +183,11 @@ theorem edgeStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt
       CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
           m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
+      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (edgeStepC hp h hS8 hAr hAd hAa hBr hBb hBa hw htgt hf hBi hA hrf hb hfr hX).mono fun s h =>
+  (edgeStepC hp h hS8 hAr hAd hAa hBr hBb hBa hw htgt hf hBi hA hrf hb hfr hX hi).mono fun s h =>
     h.imp_right fun h => h.elim id fun h => StopOk.fail (a := a) s h.1
 
 omit [StopOk Stp a] in
@@ -214,12 +216,13 @@ theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       (reg st2.data .rax = 0 ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
-      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
+      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B
         (WithCall Stp "malloc" (Host.addrOf (k + B.i)) res X') g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG nul g)) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hch⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
       (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
@@ -270,10 +273,11 @@ theorem mallocStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       (reg st2.data .rax = 0 ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
-      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
+      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (mallocStepC hp h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hw htgt hf hchk hA hrf hb hn hn0 hX).mono
+  (mallocStepC hp h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hw htgt hf hchk hA hrf hb hn hn0 hX hi).mono
     fun s h => h.elim (fun ⟨g, hA⟩ => .inl ⟨g, { hA with p := hA.p.imp fun _ h => h.1 }⟩)
       fun h => .inr (h.elim id fun h => StopOk.fail (a := a) s h.1)
 
@@ -523,7 +527,7 @@ theorem cL_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cR j)
         (WithCall Stp "malloc" (Host.addrOf (k + (cR j).i)) (101 + j) (XR σs m0 a j)) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
-  refine failNone (g := g) <| mallocStepC (A := cL j) (B := cR j)
+  refine failNone (g := g) <| mallocStepC (hi := show (607 : Nat) ∉ fenceS2.B by decide +kernel) (A := cL j) (B := cR j)
       (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
       (rdi := .var 97) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wL_ok ⟨j, hj⟩) rfl (gxL j hj)
@@ -560,7 +564,7 @@ theorem cR_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some (101 + j)) g)) st := by
-  refine edgeStepC (A := cR j) (B := cL (j + 1)) (rf := noPanic)
+  refine edgeStepC (hi := show (610 : Nat) ∉ fenceS2.B by decide +kernel) (A := cR j) (B := cL (j + 1)) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC (101 + j), false)) hp h hS8 (o := true) (i := false) (o' := true)
       (i' := false) rfl rfl rfl rfl
     rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) rfl hA (fun _ h => Bool.noConfusion h)
@@ -737,7 +741,7 @@ theorem cU_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
         (WithCall Stp "malloc" (Host.addrOf (k + (cU (j + 1)).i)) (138 + j) (XU σs m0 a (j + 1))) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some (137 + j)) g)) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
-  refine mallocStepC (A := cU j) (B := cU (j + 1))
+  refine mallocStepC (hi := (by decide +kernel : ∀ k : Fin 27, (cU k).i ∉ fenceS2.B) ⟨j, by omega⟩) (A := cU j) (B := cU (j + 1))
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC (137 + j),
         false) && mallocA (.var 97) S) (rdi := .var 97) hp h hSr hmal (o := true) (i := true) (o' := true)
         (i' := true) rfl rfl

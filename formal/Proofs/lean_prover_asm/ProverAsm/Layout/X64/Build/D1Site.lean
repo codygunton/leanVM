@@ -269,7 +269,7 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
     refine ⟨by rw [← ed]; exact (E.shared.2.2.2.2.2 hT).1 q (.inr hq), a2, a1, fun hin ↦ ?_⟩
     exact ((E.ready.2.2.2.1 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
   -- The view of `drain`'s call.
-  obtain ⟨_, hfrag, hchk⟩ := open_frag hp
+  obtain ⟨fw, hfrag, hchk⟩ := open_frag hp
   let KO := openCtx pool wp (rspOf m0) T Sd σ'.thr o.data
   show Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
   obtain ⟨m, hm⟩ : ∃ m, m = KO.view openFin (Host.addrOf (k + 272)) o.data := ⟨_, rfl⟩
@@ -432,10 +432,10 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
   have hSat : Open.Sat KO 0 1#64 (Open.openSt .r13 [] openCert) o.data :=
     Open.sat_open (K := KO) (pR := .r13) (ps := []) hMem h.rsp h.r13 rfl hgen (fun _ ho ↦ absurd ho List.not_mem_nil) (fun _ ho ↦ absurd ho List.not_mem_nil) h.df
-  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin code k openHead 60 r st'
+  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin fw k openHead 60 r st'
   have hal : pool.toNat % 128 = 0 := PP.align
   have hopen : QuietOpen Host.exe rt Sd T wp σ' K.Slot (fun _ ↦ False) o m JO
-      (Open.bound (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin code k openHead 60) := by
+      (Open.bound (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin fw k openHead 60) := by
     rw [hm]
     exact Open.quietOpen_view (K := KO) hfrag hKOk hchk open_fixed h.pc hSat rfl rfl hbud hal h16 (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h.shut
