@@ -28,15 +28,15 @@ open ProverAsm.Runtime.DrainWalk (Geo)
 
 section
 variable [Host] {x : MachineData} {env : BitVec 64} {c : Capture} {B : Nat → UInt8} {cell : BitVec 64}
-  {wk T : Nat} {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k kr kw : Nat}
+  {wk T : Nat} {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k kr kw : Nat}
   {rt : Runtime} {Smc : Nat} {stop : MachineState → Prop}
 
 /-- **A worker's `drain` at `replicate`'s site, from one entry, up to `M`**: the clause of `WorkerHyp.drain`, from
 `repl_drain_safe`, with `hkeep` from `worker_keepOn`. -/
 theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
     (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (replJob env c)) 8) (hsc : Apart (slotAt (replJob env c)) 8 (ctrAt x) 8)
@@ -48,10 +48,10 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hmc : Mapped x.dmem (ctrAt x) 8)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) {i n : Nat} (hi : 1 ≤ i) (hTi : i < T) {t : Thr MachineState}
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) {i n : Nat} (hi : 1 ≤ i) (hTi : i < T) {t : Thr MachineState}
     (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hd : AtDrain kw sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)))
+    (hlw : WordsOff r p i) (hd : AtDrain kw sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)))
     (hxd : (view t.st ((r.s n).view (arch lib Call Spawn) i)).data = x) (hjn : JoinedH r p i n) {M : Nat}
     (hnM : n ≤ M) (hpool : ∀ m, m < M → PoolAt r p T m)
     (hsite : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m = 0 →
@@ -82,8 +82,8 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
   rw [hxd]
   exact ⟨_, repl_drain_safe hpr hbud hC0 hA hlibM hsp hp hlib g hT0 hT4 hroom ha hsc hx hal hs
     (fun _ hq ↦ words_not_frame g (by rw [hrdi]; exact hq)) (fun _ hq ↦ words_not_ctr g (by rw [hrdi]; exact hq))
-    hst hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM
-    (worker_keepOn hi hTi hpool hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
+    hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
+    (worker_keepOn hi hTi hpool hlw hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
 
 end
 

@@ -3,12 +3,12 @@ import ProverX64V3Clmul.Runtime.Threads.Site.MemCall
 /-!
 # `MemCalls` is no vacuous hypothesis (threads)
 
-`libCalls_exist`: under `LibApart`, a `LibCalls` exists that is `MemCallIn` at `memcpy`, `memmove`, `memset` and
-`bcmp` (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), and so meets `LibCalls`'s own `frame` and
-`agree`: such a call changes only its footprint, and from a memory that agrees on its footprint it does the same.
-At `__tls_get_addr` it reads the `tls_index` word's offset (RDI `+ 8`) and its return address.
+`libCalls_exist`: under `LibApart`, for any type of the library's state, a `LibCalls` exists that is `MemCallIn` at
+`memcpy`, `memmove`, `memset` and `bcmp` (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), and so meets
+`LibCalls`'s own `frame` and `agree`: such a call changes only its footprint (`memCallIn_frame`), and from a memory
+that agrees on its footprint it does the same. At `__tls_get_addr` it reads the `tls_index` word's offset (RDI `+ 8`)
+and its return address. Its library owns no byte and is always in order.
 
-- `memCallIn_frame`: a call by `MemCallIn` changes only its `Wr`;
 - `memCallIn_agree`: from a memory that agrees on `memRd` and `memWr`, every return is one from the old memory with
   the same registers, agreeing on them (`copy_end` for `memcpy`, `memmove` and `memset`; `bcmp` apart): the old
   memory with the call's writes merged in (`mergeOn`).
@@ -88,25 +88,6 @@ theorem stack_in {m : MachineData} {S : Nat} (h : StackOk m S) {i : Nat} (hi : i
 
 theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
   unfold scratch scratchRet InRange at *; omega
-
-/-! ## A call's frame -/
-
-theorem memCallIn_frame [Kraken.Labels] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
-    {P : MachineState → Prop} (h : MemCallIn rt Rd Wr st P) :
-    MemCallIn rt Rd Wr st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem Wr := by
-  rcases h with ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩ |
-    ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩
-  · refine .inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inl ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩)
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inr (.inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inr (.inr ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
-    exact hr.2.2.1.2.1 q fun h ↦ hq (hw q h)
 
 /-! ## A call from a memory that agrees on its footprint -/
 
@@ -343,16 +324,29 @@ theorem w_agree (rt : Runtime) (tb : BitVec 64) (st : MachineState) (P : Machine
       rw [hr.2.2.2]
       exact hag q hq
 
-/-- **The library's calls exist**: under `LibApart`, some `LibCalls` is `MemCallIn` at the memory functions
-(`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), where it reads the `tls_index` word's offset and the
-return address. -/
-theorem libCalls_exist (hA : LibApart) (rt : Runtime) :
-    ∃ C : LibCalls, MemCalls rt C ∧ TlsCalls C ∧ ∀ tb st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
-      ∀ q, InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q → C.rd tb st q := by
+theorem w_mono (rt : Runtime) (tb : BitVec 64) (st : MachineState) {P Q : MachineState → Prop}
+    (hPQ : ∀ s, P s → Q s) (h : wCall rt tb st P) : wCall rt tb st Q := by
+  by_cases hm : MemPc st.pc
+  · simp only [wCall, hm, ite_true] at h ⊢
+    exact memCallIn_mono hPQ h
+  · simp only [wCall, hm, ite_false] at h ⊢
+    exact ⟨h.1, fun st' hr ↦ hPQ _ (h.2 st' hr)⟩
+
+/-- **The library's calls exist**: under `LibApart`, for any type `G` of the library's state, some `LibCalls G` is
+`MemCallIn` at the memory functions (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), where it reads the
+`tls_index` word's offset and the return address. -/
+theorem libCalls_exist (hA : LibApart) (rt : Runtime) (G : Type) :
+    ∃ C : LibCalls G, MemCalls rt C ∧ TlsCalls C ∧ ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
+      ∀ q, InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q → C.rd tb g st q := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
-  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ ↦ False, w_frame rt, w_agree rt, fun _ _ ↦ true⟩,
-    fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
+  refine ⟨⟨fun tb g st P ↦ wCall rt tb st (P g), fun _ _ ↦ wRd rt, fun _ _ ↦ wWr rt, fun _ _ ↦ False, fun _ ↦ True,
+    fun tb _ st _ h ↦ w_mono rt tb st (fun _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
+    fun tb g st _ _ hPQ h ↦ w_mono rt tb st (hPQ g) h,
+    fun tb _ st _ h ↦ w_mono rt tb st (fun _ hs ↦ ⟨hs.1, fun q hq ↦ hs.2 q fun h ↦ hq (.inl h)⟩)
+      (w_frame rt tb st _ h),
+    fun tb g st P d h hag ↦ w_agree rt tb st (P g) d h hag, fun _ _ _ ↦ true⟩,
+    fun tb g st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb g st P h ↦ ?_, fun tb g st h q hq ↦ ?_⟩
   · funext q; simp only [wRd, hm, ite_true]
   · funext q; simp only [wWr, hm, ite_true]
   · simp only [wCall, hm, ite_true]

@@ -1,6 +1,7 @@
 import Bridge.ProverAsm.Statement.Runtime.Machine
 import ProverX64V3Clmul.Runtime.Threads.Design.Fence
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
+import ProverX64V3Clmul.Runtime.Threads.LibApart
 
 /-!
 # The run relation on x86-64, with store buffers (DESIGN DRAFT)
@@ -29,14 +30,30 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   job's `sfence` after its streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no
   lock follows the last job.
 - **A library call** (`lib`) is one step of its contract at the thread's OWN thread pointer (`Call tb`), from its
-  view: it may start with the thread's own writes still buffered. Its writes are buffered as one group, one entry per
-  byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint `wr` and the
-  bytes it changed, each marked streaming or not (`LibEntries`: glibc's large `memcpy`, `memmove` and `memset` store
-  by streaming stores, which may pass the caller's older stores to other bytes); a call that drains is the case
-  where they reach memory at once, which flushes can give. A call that leaves no streaming store unfenced at its
-  return (`LibCalls.fenced`; `MemCalls` and `OthersFenced` say which) marks its streaming entries `fence` too: they
-  may still pass the caller's older entries on other bytes, but no later entry passes them, as glibc's `sfence` after
-  its last `vmovntdq` orders them (SDM vol. 3A, 11.10).
+  view and the library's state: it may start with the thread's own writes still buffered. Its writes are one group,
+  one entry per byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint
+  `wr`, the library's bytes and the bytes it changed, each marked streaming or not (`LibEntries`: glibc's large
+  `memcpy`, `memmove` and `memset` store by streaming stores, which may pass the caller's older stores to other
+  bytes); a call that drains is the case where they reach memory at once, which flushes can give. A call that leaves
+  no streaming store unfenced at its return (`LibCalls.fenced`; `MemCalls` and `OthersFenced` say which) marks its
+  streaming entries `fence` too: they may still pass the caller's older entries on other bytes, but no later entry
+  passes them, as glibc's `sfence` after its last `vmovntdq` orders them (SDM vol. 3A, 11.10).
+- **The C library's private state** (`Sys.lib`: its live blocks, its pthread keys, whether it is in order) is a
+  component of the process's state of its own, not bytes: the library's calls read and change it one after another,
+  in the run's order (glibc's locks and atomics, trusted: the calls are linearizable). The bytes the library owns in
+  a state `g` (`LibCalls.own g`: the heap's free chunks and its metadata, the `dtv` blocks, the thread descriptors,
+  each thread's `rseq` area) carry NO meaning: any library call may change them, and the library reads none of
+  them for its state. A call's entry on bytes that are the library's after the call lands in memory in its step
+  (`now`); its writes to the block it hands out (`calloc`'s zeroes, `realloc`'s copy) and to the caller's live
+  blocks go through the CALLER's buffer, in order with the caller's older stores. Each thread's stack, its block of
+  thread-local storage and its `errno` are the thread's own, not the library's. A call reads the caller's bytes
+  through its VIEW, as the machine does by store forwarding. That no instruction of the program reads or writes a
+  byte the library owns is the obligation `LibOff`, proved, not assumed.
+- **A region taken from the library** (bytes it owns before a step and not after: an allocation's block, all of the
+  old chunk it reuses) is taken only when no other thread's buffer still holds a plain (not streaming) entry on it
+  (`gives`): C11 7.22.3p2, a deallocation synchronizes with the allocation that returns the same memory, with the
+  allocator that the program is linked with trusted to meet it. Streaming entries are not held back: a pending one
+  may land on the new owner's block, and a proof excludes it by the code's `sfence`.
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
@@ -154,23 +171,34 @@ noncomputable def sfAt [Host] (pc : Int64) : Bool :=
 
 /-! ## The machine -/
 
-/-- **The C library, as the thread model takes it** (trusted): `call tb st P`, a call at `st` by the thread whose
-block is at `tb` returns, as one step, only to states of `P`; `rd tb st` and `wr tb st`, the bytes it reads and
-writes; `mem`, the library's own memory (malloc's arenas, the threads' `dtv`s and descriptors). A contract whose
-footprint is too small is caught: its effect outside `wr` is none (`frame`), and from a memory that agrees on its
-footprint it does the same (`agree`). `fenced tb st`: the call leaves no streaming store unfenced at its return
-(`NtFenced` of its runs), so no later entry of the caller passes its streaming entries (`LibEntries`). -/
-structure LibCalls where
-  call : BitVec 64 → MachineState → (MachineState → Prop) → Prop
-  rd : BitVec 64 → MachineState → BitVec 64 → Prop
-  wr : BitVec 64 → MachineState → BitVec 64 → Prop
-  mem : BitVec 64 → Prop
-  frame : ∀ tb st P, call tb st P → call tb st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem (wr tb st)
-  agree : ∀ tb st P d, call tb st P → (∀ q, rd tb st q ∨ wr tb st q → st.data.dmem.get? q = d.get? q) →
-    call tb ⟨{ st.data with dmem := d }, st.pc⟩ fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
+/-- **The C library, as the thread model takes it** (trusted), its private state in `G`: `call tb g st P`, a call at
+`st` by the thread whose block is at `tb`, the library's state being `g`, returns, as one step, only to states `g'`,
+`st'` of `P`; `rd tb g st` and `wr tb g st`, the caller's bytes it reads and writes; `own g`, the bytes the library
+owns in `g`, which carry no meaning: the heap's free chunks and its metadata, the `dtv` blocks, the thread
+descriptors, and each thread's `rseq` area (glibc's `struct rseq`, 28 bytes at `__rseq_offset` from the thread
+pointer, which the kernel writes at any moment, with no step of the model for those writes and no instruction of the
+program reading them); `ok g`, that the library's state is in order (its heap not corrupted, its key table sound),
+which every call keeps (`ok_keep`): the contracts that say what a call does hold only where it holds, and that it
+holds at a run's start is a premise of the theorem that uses them. A contract whose footprint is too small is caught:
+a call changes nothing but `wr` and the bytes the library owns before or after it (`frame`), and from a memory that
+agrees on its footprint it does the same (`agree`). A call that returns only to states of `P` returns only to states
+of any weaker `Q` (`mono`). `fenced tb g st`: the call leaves no streaming store unfenced at its return (`NtFenced`
+of its runs), so no later entry of the caller passes its streaming entries (`LibEntries`). -/
+structure LibCalls (G : Type) where
+  call : BitVec 64 → G → MachineState → (G → MachineState → Prop) → Prop
+  rd : BitVec 64 → G → MachineState → BitVec 64 → Prop
+  wr : BitVec 64 → G → MachineState → BitVec 64 → Prop
+  own : G → BitVec 64 → Prop
+  ok : G → Prop
+  ok_keep : ∀ tb g st P, call tb g st P → call tb g st fun g' st' ↦ P g' st' ∧ (ok g → ok g')
+  mono : ∀ tb g st P Q, (∀ g' s, P g' s → Q g' s) → call tb g st P → call tb g st Q
+  frame : ∀ tb g st P, call tb g st P → call tb g st fun g' st' ↦ P g' st' ∧
+    SameOutside st.data.dmem st'.data.dmem fun q ↦ wr tb g st q ∨ own g q ∨ own g' q
+  agree : ∀ tb g st P d, call tb g st P → (∀ q, rd tb g st q ∨ wr tb g st q → st.data.dmem.get? q = d.get? q) →
+    call tb g ⟨{ st.data with dmem := d }, st.pc⟩ fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
-      ∀ q, rd tb st q ∨ wr tb st q → s₁.data.dmem.get? q = st'.data.dmem.get? q
-  fenced : BitVec 64 → MachineState → Bool
+      ∀ q, rd tb g st q ∨ wr tb g st q → s₁.data.dmem.get? q = st'.data.dmem.get? q
+  fenced : BitVec 64 → G → MachineState → Bool
 
 /-- The address `pc` is the entry of `memcpy`, `memmove`, `memset` or `bcmp`. -/
 def MemPc [Kraken.Labels] (pc : Int64) : Prop :=
@@ -195,44 +223,50 @@ def memWr [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : P
       InRange (reg m .rdi) n q)
 
 /-- **`memcpy`, `memmove`, `memset` and `bcmp` in the thread model** (trusted). At the entry of one of them, a call by
-any thread is the sequential contract that the sequential proofs use (`MemCallIn`), taken on the thread's VIEW: it
-reads `memRd` and writes `memWr`, and returns, as one step, to exactly the states that contract allows; `arch`
-buffers its writes as `LibEntries`, in any order. The iff fixes the call's stack at `rt.budget` bytes, the least that
-`MemCallIn` allows: a use with more stack passes to it. glibc's vector `memcpy` and `bcmp` read whole vectors, past
-the ends of their strings: those reads change nothing and are not in `memRd`. That no other thread writes `memRd`, or
-reads `memWr`, while the call runs is `Atomic`'s obligation.
+any thread is the sequential contract that the sequential proofs use (`MemCallIn`), taken on the thread's VIEW, the
+library's state unchanged: it reads `memRd` and writes `memWr`, and returns, as one step, to exactly the states that
+contract allows; `arch` buffers its writes as `LibEntries`, in any order. The iff fixes the call's stack at
+`rt.budget` bytes, the least that `MemCallIn` allows: a use with more stack passes to it. glibc's vector `memcpy`
+and `bcmp` read whole vectors, past the ends of their strings: those reads change nothing and are not in `memRd`.
+That no other thread writes `memRd`, or reads `memWr`, while the call runs is `Atomic`'s obligation.
 
 The call is `fenced`: at its return no streaming store of it is unfenced, so no later entry of the caller passes its
 streaming entries. OBLIGATION, not yet proved: `NtFenced` of every run of glibc's `memmove` and `memset` from its
 entry to its return (the `sfence` after the last `vmovntdq` on every path; `memcpy` is `memmove`, `bcmp` stores
 nothing), which lane B's sequential theorems on glibc's code (`MemmoveAvx2`, `MemsetAvx2`) are to conclude; until
 then the evidence is the scan `scripts/nt-fence.py --glibc`. -/
-def MemCalls [Kraken.Labels] (rt : Runtime) (C : LibCalls) : Prop :=
-  ∀ tb st, MemPc st.pc →
-    C.rd tb st = memRd rt st ∧ C.wr tb st = memWr rt st ∧
-      (∀ P, C.call tb st P ↔ MemCallIn rt (memRd rt st) (memWr rt st) st P) ∧ C.fenced tb st = true
+def MemCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) : Prop :=
+  ∀ tb g st, MemPc st.pc →
+    C.rd tb g st = memRd rt st ∧ C.wr tb g st = memWr rt st ∧
+      (∀ P, C.call tb g st P ↔ MemCallIn rt (memRd rt st) (memWr rt st) st (P g)) ∧ C.fenced tb g st = true
 
 /-- **The other functions of the C library leave no streaming store unfenced** (trusted, by the scan): every call
 at a place of the library `lib` that is not `memcpy`, `memmove`, `memset` or `bcmp` is `fenced`. OBLIGATION, not
 yet proved: `scripts/nt-fence.py --glibc` finds a non-temporal store in no other function the prover calls but
 through `memmove` and `memset` (calloc's clearing is `memset`'s, which fences), so their runs meet `NtFenced`. -/
-def OthersFenced [Kraken.Labels] (lib : Int64 → Prop) (C : LibCalls) : Prop :=
-  ∀ tb st, lib st.pc → ¬ MemPc st.pc → C.fenced tb st = true
+def OthersFenced [Kraken.Labels] {G : Type} (lib : Int64 → Prop) (C : LibCalls G) : Prop :=
+  ∀ tb g st, lib st.pc → ¬ MemPc st.pc → C.fenced tb g st = true
+
+/-- The address `pc` is an entry of the allocator `A` that allocates: `malloc`, `calloc`, `realloc` or
+`posix_memalign`. -/
+def AllocPc [Kraken.Labels] (A : AllocEntries) (pc : Int64) : Prop :=
+  pc = Kraken.label! A.malloc ∨ pc = Kraken.label! A.calloc ∨ pc = Kraken.label! A.realloc ∨
+    pc = Kraken.label! A.posixMemalign
 
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
-caller's thread pointer) and `pthread_create`'s contract `Spawn`. -/
-noncomputable def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
-    (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop) :
-    Arch MachineState DataMem Ent where
+caller's thread pointer, on the library's state) and `pthread_create`'s contract `Spawn`. -/
+noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls G)
+    (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) :
+    Arch MachineState DataMem Ent G where
   apply := Ent.apply
   pass := Ent.Pass
-  step tb s P := (lib s.1.pc ∧ Call.call tb (view s.1 s.2) fun st ↦
-      ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2)) (Call.fenced tb (view s.1 s.2)) es →
-        P (st, es)) ∨
+  step tb g s P := (lib s.1.pc ∧ Call.call tb g (view s.1 s.2) fun g' st ↦
+      ∀ es, LibEntries s.2 st.data.dmem (fun q ↦ Call.wr tb g (view s.1 s.2) q ∨ Call.own g q ∨ Call.own g' q)
+        (Call.fenced tb g (view s.1 s.2)) es → P g' (st, es)) ∨
     (¬ lib s.1.pc ∧ stepS Host.exe (view s.1 s.2) fun st _ ws ↦
       ∀ cs, Changed (ntAt s.1.pc) s.2 st.data.dmem ws cs →
-        P (st, (if sfAt s.1.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.1.pc) ws st.data.dmem ++ cs))
+        P g (st, (if sfAt s.1.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.1.pc) ws st.data.dmem ++ cs))
   ready _ _ := True
   direct l := FlushAt Host.exe l ∨ l.pc = Kraken.label! "syscall"
   wait l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧
@@ -242,7 +276,9 @@ noncomputable def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
       1 ≤ low32 (reg l.data .rcx)
     then some (reg l.data .rsi) else none
   word m a := wordOf m a 4
-  spawn tb s s' o := Spawn tb (view s.1 s.2) s'.1 o ∧ s'.2 = s'.1.data.dmem
+  spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem
+  now l g e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.own g x.1)
+  gives g g' e := e.nt = false ∧ ∃ x ∈ e.bytes, Call.own g x.1 ∧ ¬ Call.own g' x.1
 
 /-- `__tls_get_addr` as one step of a thread whose block is at `tb`: its contract (`TlsGetAddrSpec`), cut to the
 result; memory as it was. -/
@@ -252,39 +288,245 @@ def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineSta
       st.data st' →
       P st'
 
-/-- `Call` is `TlsCall` at `__tls_get_addr`'s entry. -/
-def TlsCalls [Kraken.Labels] (C : LibCalls) : Prop :=
-  ∀ tb st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb st P ↔ TlsCall tb st P)
+/-- `Call` is `TlsCall` at `__tls_get_addr`'s entry, the library's state unchanged. -/
+def TlsCalls [Kraken.Labels] {G : Type} (C : LibCalls G) : Prop :=
+  ∀ tb g st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb g st P ↔ TlsCall tb st (P g))
+
+/-! ## The calls of a worker's start and of the allocator -/
+
+/-- **What a call of the C library at `m` may read of the caller's bytes**: its stack and return address
+(`rt.budget` bytes), and the bytes `R` that its contract names. -/
+def libRd (rt : Runtime) (R : MachineData → BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m rt.budget q ∨ R m q
+
+/-- **What it may write of them**: its stack below the return address, and the bytes `W` that its contract names. -/
+def libWr (rt : Runtime) (W : MachineData → BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratch m rt.budget q ∨ W m q
+
+/-- **A call of the C library at `l`, by its contract in the thread model** (`ThreadCallIn`, `FreeIn`, `RtCallIn` and
+the allocators' contracts, with the runtime's state `σ` replaced by the library's state `g`): entered with
+`rt.budget` bytes of stack, RSP `8` modulo `16` and the direction flag clear, the library in order (`ok`), its stack
+and the caller's bytes `R` and `W` none of the library's, and `Pre`; it returns, with the callee-saved registers
+kept, having changed only `libWr` and the bytes the library owns before or after it; every byte of data memory but
+the library's and `Rel` stays data memory, the hole stays unmapped, and `Post` holds of the library's new state. -/
+def LibCallAt [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (l : Label)
+    (R W Rel : MachineData → BitVec 64 → Prop) (Pre : MachineData → Prop)
+    (Post : G → MachineData → MachineData → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) :
+    Prop :=
+  let m := st.data
+  st.pc = Kraken.label! l ∧ C.ok g ∧ StackOk m rt.budget ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    (∀ q, scratchRet m rt.budget q ∨ R m q ∨ W m q → ¬ C.own g q) ∧ Pre m ∧
+    ∀ g' st', RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦ libWr rt W m q ∨ C.own g q ∨ C.own g' q) ∧
+      SavedOff (fun q ↦ C.own g q ∨ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m')
+      m st' → P g' st'
+
+/-- **`__errno_location` in the thread model, by its sequential contract** (`ErrnoLocationSpec`: RAX `e`,
+`NoEffectPost`, the direction flag clear), one step of `LibCallAt` by the thread whose block is at `tb`: it reads and
+writes none of the caller's bytes, returns RAX `tb + off`, and leaves the library's state as it was. glibc's
+`errno` is a thread-local of the C library, at a fixed offset (`@TPOFF`) from the thread pointer, and the
+program's block of thread-local storage is at a fixed offset from it too (both static TLS, variant II), so the word
+is at a fixed distance `off` from `tb`. The sequential contract's `ErrnoOwned` (the word none of the runtime's) is
+not here: the word is the thread's own (`ThreadsOwn`), and `OwnApart` keeps it from the library. -/
+def ErrnoCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  LibCallAt rt C "__errno_location" no no no (fun _ ↦ True) (fun g' _ m' ↦ g' = g ∧ reg m' .rax = tb + off) g st P
+
+/-- **`__errno_location` in the thread model** (trusted): at its entry a call by any thread is `ErrnoCallIn` on the
+thread's view and the library's state, reading `libRd` and writing `libWr` with no footprint of the caller's; and a
+call whose contract's premises hold returns. `off` is the real distance from a thread's block to its `errno` word. -/
+def ErrnoCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
+  ∀ tb g st, st.pc = Kraken.label! "__errno_location" →
+    C.rd tb g st = libRd rt (fun _ _ ↦ False) st.data ∧ C.wr tb g st = libWr rt (fun _ _ ↦ False) st.data ∧
+      (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+
+/-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
+def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
+  (∀ p n, B g p n → B g' p n) ∧ ∀ n, K g n → ¬ D n → K g' n
+
+/-- The pthread and `atexit` entries that a pool worker's start calls, beside `memcpy` and `__tls_get_addr`. -/
+def startLabels : List Label :=
+  ["__cxa_thread_atexit_impl", "pthread_self", "pthread_setname_np", "pthread_setspecific", "pthread_key_delete",
+    "pthread_key_create"]
+
+/-- The address `pc` is one of them. -/
+def StartPc [Kraken.Labels] (pc : Int64) : Prop := ∃ l ∈ startLabels, pc = Kraken.label! l
+
+/-- The caller's bytes that a call at `pc` reads by its contract: `pthread_setname_np`'s name. -/
+def startR [Kraken.Labels] (pc : Int64) (m : MachineData) (q : BitVec 64) : Prop :=
+  pc = Kraken.label! "pthread_setname_np" ∧ InRange (reg m .rsi) 16 q
+
+/-- The caller's bytes that it writes: `pthread_key_create`'s out word. -/
+def startW [Kraken.Labels] (pc : Int64) (m : MachineData) (q : BitVec 64) : Prop :=
+  pc = Kraken.label! "pthread_key_create" ∧ InRange (reg m .rdi) 4 q
+
+/-- The key argument of a pthread call: EDI, an `unsigned int`. -/
+def keyOf (m : MachineData) : Nat := ((reg m .rdi).setWidth 32).toNat
+
+/-- **The pthread and `atexit` calls of a worker's start**, each one step of its contract (`LibCallAt`), `B` the
+live blocks and `K` the live pthread keys of the library's state; all keep every live block and key but as said:
+
+- `__cxa_thread_atexit_impl(dtor, obj, dso)`: nothing more (`RtCallIn`'s clause, `ATEXIT-OWN`);
+- `pthread_self()`: any word; `pthread_setname_np(h, name)`: `name` a string of at most 15 bytes and its zero, the
+  result not stated; `pthread_setspecific(key, v)`: `key` live, EAX `0` or an error number;
+  `pthread_key_delete(key)`: `key` live, EAX `0`, and it alone may die; `pthread_key_create(out, dtor)`: on EAX `0`,
+  the 4 bytes at `out` hold a live key that was not live before (`PthreadCallIn`). `STD-KEY` (a nonzero `DTORS` is a
+  live key) is not here: the library does not read `DTORS`, and a proof that needs it takes it of the others. -/
+def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop)
+    (K : G → Nat → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  let keep : G → MachineData → MachineData → Prop := fun g' _ _ ↦ LiveKept B K (fun _ ↦ False) g g'
+  LibCallAt rt C "__cxa_thread_atexit_impl" no no no (fun _ ↦ True) keep g st P ∨
+  LibCallAt rt C "pthread_self" no no no (fun _ ↦ True) keep g st P ∨
+  LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) no no
+    (fun m ↦ Mapped m.dmem (reg m .rsi) 16 ∧ NoWrap (reg m .rsi) 16 ∧
+      ∃ i < 16, m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = some 0) keep g st P ∨
+  LibCallAt rt C "pthread_setspecific" no no no (fun m ↦ K g (keyOf m)) keep g st P ∨
+  LibCallAt rt C "pthread_key_delete" no no no (fun m ↦ K g (keyOf m))
+    (fun g' m m' ↦ LiveKept B K (· = keyOf m) g g' ∧ (reg m' .rax).setWidth 32 = 0) g st P ∨
+  LibCallAt rt C "pthread_key_create" no (fun m ↦ InRange (reg m .rdi) 4) no
+    (fun m ↦ Mapped m.dmem (reg m .rdi) 4 ∧ NoWrap (reg m .rdi) 4 ∧ GotApart (reg m .rdi) 4 ∧
+      ∀ q, InRange (reg m .rdi) 4 q → ¬ scratchRet m rt.budget q)
+    (fun g' m m' ↦ keep g' m m' ∧ ((reg m' .rax).setWidth 32 = 0 →
+      ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ K g' n ∧ ¬ K g n)) g st P
+
+/-- **The pthread and `atexit` calls of a worker's start in the thread model** (trusted): at each of their entries
+(`StartPc`) a call by any thread is `StartCallIn` on the thread's view and the library's state, reading `libRd` and
+writing `libWr` with the footprints `startR` and `startW`; and a call whose contract's premises hold returns. -/
+def StartCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop)
+    (K : G → Nat → Prop) : Prop :=
+  ∀ tb g st, StartPc st.pc →
+    C.rd tb g st = libRd rt (startR st.pc) st.data ∧ C.wr tb g st = libWr rt (startW st.pc) st.data ∧
+      (∀ P, C.call tb g st P ↔ StartCallIn rt C B K g st P) ∧
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+
+/-- The address `pc` is an entry of the allocator `A`: an allocation or `free`. -/
+def HeapPc [Kraken.Labels] (A : AllocEntries) (pc : Int64) : Prop := AllocPc A pc ∨ pc = Kraken.label! A.free
+
+/-- **The live block at RDI**, of the library's state `g`: its bytes. -/
+def oldBlk {G : Type} (B : G → BitVec 64 → Nat → Prop) (g : G) (m : MachineData) (q : BitVec 64) : Prop :=
+  ∃ n, B g (reg m .rdi) n ∧ InRange (reg m .rdi) n q
+
+/-- The caller's bytes that the allocator `A` reads at `pc`: the old block of `realloc` and of `free` (a `free` may
+read the freed block: glibc's reads tcache's `key`). -/
+def heapR [Kraken.Labels] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → Prop) (g : G) (pc : Int64)
+    (m : MachineData) (q : BitVec 64) : Prop :=
+  (pc = Kraken.label! A.realloc ∨ pc = Kraken.label! A.free) ∧ oldBlk B g m q
+
+/-- The caller's bytes that it writes: the old block of `realloc` and of `free` (a `free` may write the freed block:
+glibc's writes tcache's `next` and `key` into it), `posix_memalign`'s out word. -/
+def heapW [Kraken.Labels] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → Prop) (g : G) (pc : Int64)
+    (m : MachineData) (q : BitVec 64) : Prop :=
+  ((pc = Kraken.label! A.realloc ∨ pc = Kraken.label! A.free) ∧ oldBlk B g m q) ∨
+    (pc = Kraken.label! A.posixMemalign ∧ InRange (reg m .rdi) 8 q)
+
+/-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
+(`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
+`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, at a multiple of `a`. -/
+def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
+    (m' : MachineData) (p : BitVec 64) (n a : Nat) : Prop :=
+  B g' p n ∧ (∀ n', B g p n' → Old p) ∧
+    (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧ ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧
+    Mapped m'.dmem p n ∧ NoWrap p n ∧ p.toNat % a = 0
+
+/-- **The allocator's calls**, at the entries `A`, each one step of its C contract (`LibCallAt`), `B` the live blocks
+and `K` the live keys of the library's state; all keep every live key, and every live block but as said:
+
+- `free(p)`: `p` null, or the live block of `n` bytes at `p`, data memory, not wrapping, off the stack, none of it
+  the library's; the block is live no more and the library's (`FreeIn`);
+- `malloc(n)`, `n > 0`: RAX null, or a block of `n` bytes handed out, aligned to 16 (`RtCallIn`'s clause);
+- `calloc(k, s)`: RAX null, or a block of `k * s` bytes handed out, aligned to 16, all zero (`CallocIn`);
+- `realloc(p, n)`, `p` the live block of `n0` bytes, `n > 0`: RAX null and the old block as it was, or a block of
+  `n` bytes handed out from the library's bytes or the old block, aligned to 16, holding the old block's first
+  `min n0 n` bytes; the old block is live no more and its bytes outside the new one are the library's (`ReallocIn`);
+- `posix_memalign(out, a, n)`: on EAX `0` the 8 bytes at `out` hold a block of `n` bytes handed out, aligned to `a`.
+
+The blocks' contents are not stated (but `calloc`'s and `realloc`'s): the bytes of a block handed out were the
+library's, and any call may change those. -/
+def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G)
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (g : G) (st : MachineState)
+    (P : G → MachineState → Prop) : Prop :=
+  let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
+  let others : (BitVec 64 → Prop) → G → Prop := fun X g' ↦
+    (∀ p n, B g p n → ¬ X p → B g' p n) ∧ ∀ n, K g n → K g' n
+  LibCallAt rt C A.free (oldBlk B g) (oldBlk B g) no
+    (fun m ↦ reg m .rdi = 0 ∨ ∃ n, B g (reg m .rdi) n ∧ Mapped m.dmem (reg m .rdi) n ∧ NoWrap (reg m .rdi) n ∧
+      ∀ i < n, ¬ scratchRet m rt.budget (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ C.own g (reg m .rdi + BitVec.ofNat 64 i))
+    (fun g' m _ ↦ others (· = reg m .rdi) g' ∧ (reg m .rdi ≠ 0 → ∀ n, B g (reg m .rdi) n →
+      (∀ n', ¬ B g' (reg m .rdi) n') ∧ ∀ i < n, C.own g' (reg m .rdi + BitVec.ofNat 64 i))) g st P ∨
+  LibCallAt rt C A.malloc no no no (fun m ↦ 0 < (reg m .rdi).toNat)
+    (fun g' m m' ↦ others (fun _ ↦ False) g' ∧
+      (reg m' .rax ≠ 0 → Handed C B (fun _ ↦ False) g g' m' (reg m' .rax) (reg m .rdi).toNat 16)) g st P ∨
+  LibCallAt rt C A.calloc no no no (fun _ ↦ True)
+    (fun g' m m' ↦ others (fun _ ↦ False) g' ∧ (reg m' .rax ≠ 0 →
+      Handed C B (fun _ ↦ False) g g' m' (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat) 16 ∧
+      ∀ i < (reg m .rdi).toNat * (reg m .rsi).toNat, m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = some 0))
+    g st P ∨
+  LibCallAt rt C A.realloc (oldBlk B g) (oldBlk B g) no
+    (fun m ↦ 0 < (reg m .rsi).toNat ∧ ∃ n0, B g (reg m .rdi) n0 ∧ Mapped m.dmem (reg m .rdi) n0 ∧
+      NoWrap (reg m .rdi) n0 ∧ ∀ i < n0, ¬ scratchRet m rt.budget (reg m .rdi + BitVec.ofNat 64 i))
+    (fun g' m m' ↦ ∀ n0, B g (reg m .rdi) n0 →
+      (reg m' .rax = 0 → others (fun _ ↦ False) g' ∧
+        ∀ i < n0, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdi + BitVec.ofNat 64 i)) ∧
+      (reg m' .rax ≠ 0 → others (· = reg m .rdi) g' ∧
+        Handed C B (InRange (reg m .rdi) n0) g g' m' (reg m' .rax) (reg m .rsi).toNat 16 ∧
+        BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
+        (reg m' .rax ≠ reg m .rdi → ∀ n', ¬ B g' (reg m .rdi) n') ∧
+        ∀ i < n0, ¬ InRange (reg m' .rax) (reg m .rsi).toNat (reg m .rdi + BitVec.ofNat 64 i) →
+          C.own g' (reg m .rdi + BitVec.ofNat 64 i))) g st P ∨
+  LibCallAt rt C A.posixMemalign no (fun m ↦ InRange (reg m .rdi) 8) no
+    (fun m ↦ Mapped m.dmem (reg m .rdi) 8 ∧ NoWrap (reg m .rdi) 8 ∧
+      ∀ q, InRange (reg m .rdi) 8 q → ¬ scratchRet m rt.budget q)
+    (fun g' m m' ↦ others (fun _ ↦ False) g' ∧ ((reg m' .rax).setWidth 32 = 0 →
+      Handed C B (fun _ ↦ False) g g' m' (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)) (reg m .rdx).toNat
+        (reg m .rsi).toNat)) g st P
+
+/-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
+are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
+a block's size is told by its address; at each of its entries (`HeapPc A`) a call by any thread is `AllocCallIn` on
+the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints `heapR` and
+`heapW`; and a call whose contract's premises hold returns. -/
+def AllocCalls [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G)
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop :=
+  (∀ g p n n', B g p n → B g p n' → n = n') ∧
+  ∀ tb g st, HeapPc A st.pc →
+    C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧ C.wr tb g st = libWr rt (heapW A B g st.pc) st.data ∧
+      (∀ P, C.call tb g st P ↔ AllocCallIn rt A C B K g st P) ∧
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
-theorem tls_own [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
-    {tb : BitVec 64} {C : LibCalls} (hC : TlsCalls C) {s : MachineState × DataMem} {s' : MachineState × List Ent}
-    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT") (h : Moves (arch lib C Sp) tb s s') :
+theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
+    {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    {tb : BitVec 64} {C : LibCalls G} (hC : TlsCalls C) {g g' : G} {s : MachineState × DataMem}
+    {s' : MachineState × List Ent} (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (h : Moves (arch lib C Sp) tb g s g' s') :
     reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) :=
-  h.2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-    (.inl ⟨hl, (hC tb (view s.1 s.2) _ hpc).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
+  h.2 (fun _ s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
+    (.inl ⟨hl, (hC tb g (view s.1 s.2) _ hpc).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
-theorem tls_two [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
-    {tb tb' : BitVec 64} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent} (hl : lib s.1.pc)
-    (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
-    (ht : tb ≠ tb') {C : LibCalls} (hC : TlsCalls C) (h : Moves (arch lib C Sp) tb s s')
-    (h' : Moves (arch lib C Sp) tb' s s'') :
+theorem tls_two [Host] {G : Type} {lib : Int64 → Prop}
+    {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    {tb tb' : BitVec 64} {g g' g'' : G} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent}
+    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (ht : tb ≠ tb') {C : LibCalls G} (hC : TlsCalls C) (h : Moves (arch lib C Sp) tb g s g' s')
+    (h' : Moves (arch lib C Sp) tb' g s g'' s'') :
     reg s'.1.data .rax ≠ reg s''.1.data .rax := by
   rw [tls_own hC hl hpc h, tls_own hC hl hpc h']
   intro e
   exact ht (by simpa using congrArg (· - BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8)) e)
 
 section
-variable [Host] (lib : Int64 → Prop) (Call : LibCalls)
-  (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop)
+variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
+  (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop)
 
 /-! ## Atomicity: what the model takes as one step -/
 
-/-- **The step of a thread at `l`, seeing `m`, reads the byte `q`**: a byte of a read span of its instruction, or of
-its library call's footprint outside the library's own memory (whose atomicity is the library's). -/
-def Reads (tb : BitVec 64) (l : MachineState) (m : DataMem) (q : BitVec 64) : Prop :=
-  (lib l.pc ∧ Call.rd tb (view l m) q ∧ ¬ Call.mem q) ∨
+/-- **The step of a thread at `l`, seeing `m`, the library's state `g`, reads the byte `q`**: a byte of a read span of
+its instruction, or of its library call's footprint. -/
+def Reads (tb : BitVec 64) (g : G) (l : MachineState) (m : DataMem) (q : BitVec 64) : Prop :=
+  (lib l.pc ∧ Call.rd tb g (view l m) q) ∨
     (¬ lib l.pc ∧ ¬ stepS Host.exe (view l m) fun _ rs _ ↦ ∀ sp ∈ rs, q ∉ addrs sp)
 
 /-- **The step reads in one piece**: an instruction whose reads are at most one whole span (`Whole`). -/
@@ -300,12 +542,12 @@ def Atomic (r : Run (arch lib Call Spawn)) : Prop :=
   ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
     ¬ OnePiece lib t.st ((r.s k).view (arch lib Call Spawn) i) →
     ∀ j ≤ k, (∀ j', j ≤ j' → j' < k → ¬ (r.who j' = i ∧ Step (arch lib Call Spawn) i (r.s j') (r.s (j' + 1)))) →
-      (∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
+      (∀ q, Reads lib Call t.tb (r.s k).lib t.st ((r.s k).view (arch lib Call Spawn) i) q →
         ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q) ∧
-      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q → ¬ Call.mem q →
+      (lib t.st.pc → ∀ q, Call.wr t.tb (r.s k).lib (view t.st ((r.s k).view (arch lib Call Spawn) i)) q →
         ∀ j', j ≤ j' → j' < k → ∀ t', (r.s j').thr (r.who j') = some t' →
           Step (arch lib Call Spawn) (r.who j') (r.s j') (r.s (j' + 1)) →
-          ¬ Reads lib Call t'.tb t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)
+          ¬ Reads lib Call t'.tb (r.s j').lib t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)
 
 /-! ## The pool's end -/
 
@@ -317,6 +559,9 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
+  /-- The distance from a thread's block of thread-local storage to its `errno` word (4 bytes, a thread-local of the
+  C library): what `__errno_location` adds to the thread's block (`ErrnoCalls`). -/
+  errnoOff : BitVec 64
   /-- The statics and GOT slots that the pool's threads read or write while idle or starting: `syscall`'s and
   `__errno_location`'s GOT slots (233800, 233801), `pthread_setspecific`'s (233890), `ThreadId::new::COUNTER`
   (233875), std's `DTORS` (233886): `TCB-runtime.md`'s `threadSyms` and `startStatics`. -/
@@ -333,34 +578,68 @@ def PoolIdle (L : PoolLayout) (d : DataMem) (q : BitVec 64) : Prop :=
 
 /-- **The next opening**: `Pool::entry` holds an open count again in memory (`movq $0`, 41518 at site 205, once it
 has left thread 0's buffer). -/
-def Opens (L : PoolLayout) (S : Sys MachineState DataMem Ent) : Prop :=
+def Opens (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
   ∃ v < entryClosed, WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 v
 
-/-- **The step of a thread at `l`, seeing `m`, writes no byte of `F`**: its library call's footprint, or its
-instruction's write spans. -/
-def WritesOff (tb : BitVec 64) (l : MachineState) (m : DataMem) (F : BitVec 64 → Prop) : Prop :=
-  (lib l.pc → ∀ q, Call.wr tb (view l m) q → ¬ F q) ∧
+/-- **The step of a thread at `l`, seeing `m`, the library's state `g`, writes no byte of `F`**: its library call's
+footprint, or its instruction's write spans. -/
+def WritesOff (tb : BitVec 64) (g : G) (l : MachineState) (m : DataMem) (F : BitVec 64 → Prop) : Prop :=
+  (lib l.pc → ∀ q, Call.wr tb g (view l m) q → ¬ F q) ∧
     (¬ lib l.pc → stepS Host.exe (view l m) fun _ _ ws ↦ ∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ F a)
 
 /-- **After the end, the other threads keep off the job**: no other thread's next step writes, and no other
-thread's buffer holds, a byte that an idle pool does not touch (`PoolIdle`, `L.statics`) and that is not the
-library's (`Call.mem`): the job's memory, this dispatch's counter words, the caller's frame. Reads are not excluded:
-a late worker may read what an idle pool reads, and reading changes nothing for thread 0. -/
-def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent) : Prop :=
-  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.mem q
-  ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb t.st (S.view (arch lib Call Spawn) j) F ∧
+thread's buffer holds, a byte that an idle pool does not touch (`PoolIdle`, `L.statics`) and that the library does
+not own: the job's memory, this dispatch's counter words, the caller's frame. Reads are not excluded: a late worker
+may read what an idle pool reads, and reading changes nothing for thread 0. -/
+def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
+  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.own S.lib q
+  ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb S.lib t.st (S.view (arch lib Call Spawn) j) F ∧
     ∀ e ∈ (S.buf j).flatten, ∀ x ∈ e.bytes, ¬ F x.1
 
+/-- **The proof obligation `LibOff`** on a run: no instruction of the program reads or writes a byte that the library
+owns when it steps. -/
+def LibOff (r : Run (arch lib Call Spawn)) : Prop :=
+  ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
+    ¬ lib t.st.pc → stepS Host.exe (view t.st ((r.s k).view (arch lib Call Spawn) i)) fun _ rs ws ↦
+      ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own (r.s k).lib a
+
+/-- **The library owns none of the threads' own bytes** (trusted of the library that the program is linked with):
+`Th`, each thread's stack, its block of thread-local storage and its `errno`, is in no state of the library a byte
+the library owns. A proof of `DrainEnds`, or of a thread's start, takes it of those bytes: with a `Call` whose `own`
+held a stack, `frame` would let any call rewrite that stack, and `LibOff` would fail. -/
+def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g q
+
+omit [Host] in
+/-- **The threads' own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
+storage and its `errno` word, `L.errnoOff` from that block. `DrainEnds` asks `OwnApart` of exactly these, and ties
+each to the real threads (`ThreadsAt`, `ErrnoCalls`). -/
+def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
+  ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+    InRange ((L.tls i).1 + L.errnoOff) 4 q
+
+/-- **The layout is the threads'**: in every state reachable from `S0`, thread `i` is one of `L`'s `T` threads and
+its block of thread-local storage is at `L`'s (`Thr.tb`, which its `__tls_get_addr` returns); and each thread of
+`S0` stands in its stack (RSP and the return address inside `L.stack i`). -/
+def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
+  (∀ S, Reach (arch lib Call Spawn) S0 S → ∀ i t, S.thr i = some t → i < L.T ∧ t.tb = (L.tls i).1) ∧
+    ∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
+      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
+
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
-started, in its loop or asleep), with the pool at `L`, every run meets `Atomic`, and `Ends` holds: each running thread
-with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop entry is NO
-end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches `out` for the
-FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own; never at an
-address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other threads keep
-off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. -/
-def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent) (out : Int64) (Post : DataMem → Prop)
-    (A : List Int64) : Prop :=
-  (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r) ∧
+started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
+running thread with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop
+entry is NO end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches
+`out` for the FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
+never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
+threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
+holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
+them, so no use of it can choose fewer; and `L` is tied to the real threads: each thread's block is `L`'s
+(`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
+word is where its `__errno_location` says (`ErrnoCalls rt Call L.errnoOff`, the runtime's stack budget `rt`). -/
+def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
+    (Post : DataMem → Prop) (A : List Int64) : Prop :=
+  ThreadsAt lib Call Spawn L S0 → ErrnoCalls rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
+  (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 
@@ -396,7 +675,7 @@ theorem plain_keeps (b b' : List (BitVec 64 × Option UInt8)) :
 
 omit [Host] in
 /-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/
-theorem not_opens {L : PoolLayout} {S : Sys MachineState DataMem Ent}
+theorem not_opens {L : PoolLayout} {S : Sys MachineState DataMem Ent G}
     (h : WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 entryClosed) : ¬ Opens L S := by
   rintro ⟨v, hv, hw⟩
   have := hw.2.symm.trans h.2
