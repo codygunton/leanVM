@@ -10,7 +10,7 @@ A stage of the prover (a run of `prove_execution` from one place to another, a c
 call that it makes has failed. `StageStop G s0 st` says which: the stage `G` lists the calls that may fail
 (`LibSite`: the function, the call's return address, the answers that are a failure, the named exit that the stage
 then comes to, and why the answer failed), its callees with their own named ends (`SubSite`), and its dispatches whose
-claims may fail (`DispSite`). For a function of
+claims may fail (`ClaimSite`). For a function of
 the C library the failure is the answer itself; for one of our functions (`__rust_alloc`) it is a failed call of the
 C library inside it (`Stage.FailedIn`). A cause is a call that a possible run from the stage's start makes, with the
 answer that it returned, as `Answered` (`SetupEnds.lean`) says it of `POOL`'s setup.
@@ -59,7 +59,7 @@ def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
 
 /-- **A dispatch of a stage whose claims may fail**: `start`, a place that the stage's run to the dispatch passes, and the calls by which a
 claim can fail. The claims run on the pool's workers or on the caller's own thread. -/
-structure DispSite where
+structure ClaimSite where
   start : Int64
   calls : List LibSite
 
@@ -67,7 +67,7 @@ structure DispSite where
 structure Stage where
   libs : List LibSite
   subs : List SubSite
-  disps : List DispSite := []
+  disps : List ClaimSite := []
 
 /-- **The named stops of the stage `G` entered at `s0`**, each with its cause:
 
@@ -80,7 +80,7 @@ inductive StageStop [Host] (G : Stage) (s0 st : MachineState) : Prop
   | lib {c : LibSite} (mem : c ∈ G.libs) (at_ : c.exit st) (answered : AnsweredVia s0 c.callee c.ret c.fails c.why st)
   | sub {d : SubSite} {c : MachineState} (mem : d ∈ G.subs) (call : Reaches s0 c) (entry : c.pc = Kraken.label! d.entry)
       (ends : d.Ends c st)
-  | claim {d : DispSite} {c : MachineState} (mem : d ∈ G.disps) (arrives : Reaches s0 c) (at_ : c.pc = d.start) (run : Reaches c st)
+  | claim {d : ClaimSite} {c : MachineState} (mem : d ∈ G.disps) (arrives : Reaches s0 c) (at_ : c.pc = d.start) (run : Reaches c st)
       (null : ClaimNull d.calls st)
 
 /-- **A call of `G` failed between `c` and `r`**: the failure inside a function of ours that answers a failure
