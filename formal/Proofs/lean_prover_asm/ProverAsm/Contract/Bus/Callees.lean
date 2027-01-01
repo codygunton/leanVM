@@ -481,9 +481,9 @@ def FlushPost (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
   MessageAt m'.dmem (reg m .rdi) (ProverAsm.Model.Gkr.Vertical.Message.flush eq msg) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 480 p ∨ scratch m S p) ∧ Saved m m' ∧ m'.df = m.df
 
-/-- **`flush`'s contract**. -/
+/-- **`flush`'s contract**. No panic: the block is below `hi`'s size. -/
 def FlushSpec [Host] (S : Nat) : Prop :=
-  ∀ eq msg, SpecOrStop (Kraken.label! flushLabel) (FlushPre S eq msg) (FlushPost S eq msg)
+  ∀ eq msg, Spec (Kraken.label! flushLabel) (FlushPre S eq msg) (FlushPost S eq msg)
 
 /-! ## The theorems -/
 

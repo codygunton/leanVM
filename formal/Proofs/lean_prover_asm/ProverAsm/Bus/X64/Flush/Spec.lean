@@ -111,7 +111,7 @@ variable [Host] {k : Nat}
 set_option maxHeartbeats 1000000 in
 /-- **`Message::flush` meets its contract**, for any stack. -/
 theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
-  unfold FlushSpec SpecOrStop
+  unfold FlushSpec Spec
   intro eq msg m hpre
   obtain ⟨hst, ⟨hsums, htot, hblkU⟩, hal, hblk, ⟨e, heU, ⟨-, ⟨q, hvq, hesq⟩, -⟩, -, heap, hhi⟩, hoff, htab, hapt⟩ :=
     hpre
@@ -266,7 +266,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
   refine block_then hk5 tProg_length (t_spec _ _ _ _ _ v hfin ?_)
   simp only [Kraken.Effects.All]
   obtain ⟨hM, hO, hK⟩ := post_fin (S := S) htot hblkU hVf
-  refine .done _ (.inl ⟨?_, rfl, hM, hO, ⟨fun r hr ↦ ?_, hK⟩, rfl⟩)
+  refine .done _ ⟨?_, rfl, hM, hO, ⟨fun r hr ↦ ?_, hK⟩, rfl⟩
   · show Int64.ofBitVec (BitVec.ofInt 64 v) = retOf m
     rw [retOf, hv]
     rfl

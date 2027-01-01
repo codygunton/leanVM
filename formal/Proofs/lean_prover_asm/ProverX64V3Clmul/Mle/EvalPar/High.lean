@@ -19,7 +19,7 @@ namespace ProverX64V3Clmul.Mle.EvalPar
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime hiding Disp
-open ProverAsm.Contract.Commit.Room (Weaker MallocTo)
+open ProverAsm.Contract.Commit.Room (Weaker MallocVia)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp FillTabIn FillTabPre FillTabPost
@@ -121,10 +121,10 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {S Sc : Nat} {σ : RtState} {X : Di
 
 /-- **`high` filled**: from `packed_eq`'s return, `malloc`, which takes the runtime from `rt` to `rt'`, and
 `fill_eq_table` under their contracts, to the slots (`AtSlots`). The run stops only in `fill_eq_table`, as `Stp` says,
-or when the allocation fails, which only `Full` allows. -/
-theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Prop} (hw : Weaker rt rt')
-    (hmal : MallocTo rt rt' Full Sc (24 * hOf pt)) (hFill : FillTabIn Stp rt' Sc X (pt.drop (lvOf pt)))
-    (hA : ∀ st, Full → AllocStop st → Stp st) (he : Ent rt S Sc σ X lines m0 table pt)
+or when the allocation fails, whose stop is one of `Stp` (`FailNames`). -/
+theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} {Stp : MachineState → Prop} (hw : Weaker rt rt')
+    (hmal : MallocVia rt rt' (G "malloc") Stp Sc (24 * hOf pt)) (hFill : FillTabIn Stp rt' Sc X (pt.drop (lvOf pt)))
+    (hNam : FailNames G Stp (parCalls k)) (he : Ent rt S Sc σ X lines m0 table pt)
     (he' : Ent rt' S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p : BitVec 64} {st : MachineState} (h : AtHigh k rt S σ X lines m0 σc linesc pt p st)
     {R : MachineState → Prop} (hR : ∀ st, Stp st → R st)
@@ -229,8 +229,12 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
   have hpos4 : (reg st4.data .rdi).toNat = 24 * hOf pt := by
     have : 24 * hOf pt < 2 ^ 64 := by omega
     rw [hrdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
-  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hpos4, (by call_rule hdf4)⟩)
-    fun st5 ⟨hpc5, hrsp5, ⟨⟨σ2, hal⟩, hfull⟩, hdf5⟩ ↦ ?_
+  refine Eventually.bind ((hmal σc).apply hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hpos4, (by call_rule hdf4)⟩) fun st5 hr5 ↦ ?_
+  rcases hr5 with ⟨hpc5, hrsp5, ⟨⟨σ2, hal⟩, hG5⟩, hdf5⟩ | hr5
+  swap
+  · exact .done _ (hR _ hr5)
+  refine alloc_then (C := reg st5.data .rax = 0) ?_ fun h0 s hr hs ↦
+    hR _ (hNam.stop (e := Host.addrOf (k + 70)) (by simp [parCalls]) (hpc5.trans hret4) hret4 (hG5 h0) hr hs)
   replace hmid4 := hmid4.weak hw
   replace he := he'
   replace hb0 := he'.base
@@ -274,7 +278,7 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
       EqTabSer.Mapped.sub (fun i hi ↦ hk56 _ (hmid5.fb_mapped hb0 i hi)) le_rfl (by omega) (by omega)
     rw [← hr] at hmap
     exact alloc_of_walk hp wStop58 rfl 8 (.inr ⟨.rdi, stopRdi1, hm6.regs _ _ stopRdi2⟩) (by decide) hpc6 hmap
-      (by rw [hr]; unfold NoWrap; omega) fun st h ↦ hR _ (hA _ (hfull hc6) h)
+      (by rw [hr]; unfold NoWrap; omega) fun st h ↦ .inr ⟨hc6, h⟩
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts
   have hhi0 : reg st5.data .rax ≠ 0 := FillTab.ne_zero_of_cond hc6.1
@@ -401,7 +405,7 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
   refine Eventually.bind (hFill (S - 304) σ2 linesc d6 hpre6) fun st7 h7 ↦ ?_
   rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop7
   swap
-  · exact .done _ (hR _ hstop7.2)
+  · exact .done _ (.inl (hR _ hstop7))
   obtain ⟨hsv7, hdf7, hhk7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, hsi7, hnew7⟩ := hpost
   have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 hhk7 (fun q hq ↦ by
       rcases hq with hq | hq | hq
@@ -457,6 +461,7 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
         · exact (hmid6.gf_untouched hb0 hrsp6 hT304 (by
             obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq'; exact hlow5.gf j hj) (hlow5.byte hla6 hq').2.2).2.1 hw) hq,
       hs8 q fun hin ↦ hb0.gf_not_stack hg (hb0.fb_scratch (by unfold InRange at hin ⊢; omega)), hlowB q hq]
+  refine alloc_done ?_
   refine cont st7 σ3 lines3 hi {
     pc := by rw [hpc7]; exact hret6
     rsp := by rw [hrsp7, hrsp6]

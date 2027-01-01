@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Transcript.X64Tier.SampleVec.Post
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.FailStop
 
 /-!
 # `sample_vec` before its loop
@@ -306,14 +307,14 @@ theorem edgeE (h : CallPre rt N σ sp pf os ph m0) (hp : Placed code k) {g : Nat
 
 /-- **Past the length check**: `n = 0` returns the empty `Vec`; otherwise `malloc(24 n)`, from a runtime `rt0` that
   holds
-at the entry to `rt`. -/
-theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : CallPre rt N σ sp pf os ph m0)
+at the entry to `rt`. A null answer has its reason `F` at the call's return. -/
+theorem edgeP {rt0 : Runtime} {F Stp : MachineState → Prop} (hi0 : rt0.Inv σ m0.dmem) (h : CallPre rt N σ sp pf os ph m0)
     (hSm : Sm + frameSize ≤ N)
-    (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocTo rt0 rt Full Sm
+    (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocVia rt0 rt F Stp Sm
       (24 * nOf m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH pC (PP m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
-      ∃ g', At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (Done rt N σ sp pf os ph m0 st' ∨
+      ∃ g', At2 k m0 frameSize (Out N σ m0) NoH mC (fun g d ↦ PM rt (F ⟨d, Host.addrOf (k + 22)⟩) Sm N σ sp m0 g d) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hN : frameSize ≤ N := by omega
   obtain ⟨hlab, hdf, hnb, hso0⟩ := hA.p
   have hvars : (pC.envAt k g st.data).vars = g := rfl
@@ -347,9 +348,9 @@ theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : Call
       show g 3 = _
       rw [h3, hn0]
     rw [e16] at hw16
-    refine .done _ (.inl ⟨h1, h2, post_zero h hN hn0 (rtPost_saved h3' fun _ h => h) (by rw [hm.df]; exact hdf)
+    refine .done _ (.inl (.inl ⟨h1, h2, post_zero h hN hn0 (rtPost_saved h3' fun _ h => h) (by rw [hm.df]; exact hdf)
       (hso0.trans hso |>.mono fun a h ↦ h.elim .inl
-        (limO_frame (by rw [hreg]; rfl) hb1 hA.fixed.base)) hw0 hw8 hw16⟩)
+        (limO_frame (by rw [hreg]; rfl) hb1 hA.fixed.base)) hw0 hw8 hw16⟩))
   · -- `n ≠ 0` and `24 n = 0`: no such `n` below `isize::MAX / 24`.
     exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -397,10 +398,10 @@ theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : Call
         (by omega), h24, ProverAsm.Runtime.CallRule.of_sub (Pre.rsp16 h) hrsp (by decide) (by rw [hm.df]; exact hdf)⟩
     have hsc : ∀ a, scratch st'.data Sm a → Out N σ m0 a := fun a h' ↦
       .inr (scratch_below hrsp hSm (Pre.nums h).hN h')
-    refine Eventually.mono (At2.call hA hm hpc (hmal hn0 σ) hPc rfl (σ := []) (res := [(.rax, 21)])
+    refine Eventually.mono (At2.callS hA hm hpc (fun m hm ↦ hmal hn0 σ m hm) hPc rfl (σ := []) (res := [(.rax, 21)])
       (resM := []) (p := 4) (lim := lim0) (clim := []) (cp := [])
       (Rc := fun a ↦ σ.own a ∨ scratch st'.data Sm a ∨ False ∨ (st'.data.dmem.get? a).isNone)
-      ok_wP_malloc.1 fun st2 ⟨⟨⟨σ', hal⟩, hFull⟩, hdf2⟩ ↦ ?_) fun _ h ↦ .inr ⟨_, h⟩
+      ok_wP_malloc.1 fun st2 ⟨⟨⟨σ', hal⟩, hFull⟩, hdf2⟩ ↦ ?_) fun _ h ↦ h.imp_left fun h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨hsv, -, -, hso2, -⟩, -⟩ := id hal
     have hfs1 : FsAt st'.data.dmem (reg m0 .rsi) sp :=
       FsAt.keep (Pre.ps h).1 hso1 fun i hi ↦ ps_not_frame h hN hi
@@ -431,7 +432,7 @@ theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : Call
         ok_wP_malloc.2.2.1 (h.elim id False.elim)),
       (hg 18 (by decide)).trans hlab,
       by rw [hg21]; exact ⟨hn0, hnb, st'.data, st2.data, σ', hrdi, hrsp, hso1, hk1, hal,
-        Kept.refl _, SameOutside.refl _ _, hdf2⟩, hfs2, by rw [hg21]; exact hFull⟩
+        Kept.refl _, SameOutside.refl _ _, hdf2⟩, hfs2, by rw [hg21]; exact fun h0 ↦ hpc.2 ▸ hFull h0⟩
     · rcases h with h | h | h | h
       · exact .inl (.inl h)
       · exact .inl (hsc a h)
@@ -462,7 +463,7 @@ setup. -/
 theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (Full ∧ AllocStop st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (Full ∧ FailStop st') ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hfs, hFull⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
@@ -476,7 +477,7 @@ theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize
       BitVec.and_self, beq_iff_eq] at hc2
     exact hFull hc2
   · -- `handle_error` with the layout's alignment in RDI
-    refine .inr ⟨hpc.1, ?_⟩
+    refine ⟨hpc.1, ?_⟩
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ok_wM_rdi]
     show (8#64 : BitVec 64) ≠ 0
     decide
