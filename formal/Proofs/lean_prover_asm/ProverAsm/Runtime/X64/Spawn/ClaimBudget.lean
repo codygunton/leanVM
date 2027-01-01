@@ -7,9 +7,9 @@ public import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Heavy
 
 /-!
-# C12.05: the worker's stack against what `ProveLibrary` asks
+# C12.05: the worker's stack against what `ProveLibraryDf` asks
 
-`ProveLibrary.worker` asks `rt.budget + 51888 ≤ Sw` of a worker's stack for a claim. With the frames that the kernel reads from
+`ProveLibraryDf.worker` asks `rt.budget + 51888 ≤ Sw` of a worker's stack for a claim. With the frames that the kernel reads from
 the placed code (`ClaimStackOk`, `WorkerChain`):
 
 - `dispatched_claims_fit`: the bound suffices for each claim that a run up to `ood_sample` can dispatch (`dispatchedClaims`,
@@ -32,12 +32,12 @@ namespace ProverAsm.Runtime.X64.Spawn
 
 @[expose] public section
 
-/-- The bound of `ProveLibrary.worker` is at least each dispatched claim's need. -/
+/-- The bound of `ProveLibraryDf.worker` is at least each dispatched claim's need. -/
 theorem dispatched_fit : dispatchedClaims.all (fun c ↦ match claimTable.find? (·.1 == c) with
     | some e => e.2.2.1 ≤ 51888 && e.2.2.2.getD 0 ≤ 51888
     | none => false) = true := by decide +kernel
 
-/-- **A run up to `ood_sample` takes no claim that `ProveLibrary`'s worker stack does not hold**: the stack of a worker, for
+/-- **A run up to `ood_sample` takes no claim that `ProveLibraryDf`'s worker stack does not hold**: the stack of a worker, for
 the claims that `drain` calls at the dispatch sites that the run reaches. The list of the 13 claims comes from the vtables in
 the assembly (`scripts/claim-stack-gen.py`) and is not checked by the kernel. -/
 theorem dispatched_claims_fit {B Sw : Nat} (h : B + 51888 ≤ Sw) :
@@ -55,7 +55,7 @@ theorem dispatched_claims_fit {B Sw : Nat} (h : B + 51888 ≤ Sw) :
 theorem buildLeaves_entry :
     claimTable.find? (·.1 == buildLeavesClaim) = some (buildLeavesClaim, 16, 68736, some 68472) := by decide +kernel
 
-/-- **`ProveLibrary.worker` is too small for `build_leaves`' claim**, at every budget. -/
+/-- **`ProveLibraryDf.worker` is too small for `build_leaves`' claim**, at every budget. -/
 theorem buildLeaves_too_small (B : Nat) : ∃ n, claimNeed buildLeavesClaim B = some n ∧ B + 51888 < n := by
   unfold claimNeed
   rw [buildLeaves_entry]

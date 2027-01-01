@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 # The library's contracts of the build, with no fact on the direction flag and none at the runtime's own budget
 
 `RuntimeContracts rt S Sw` has `rt.budget ≤ S`, and the walk's `LoneLib` is at the budget of its runtime. With
-`rt.withBudget S` for `rt`, the contracts at `S` are enough. `DfKept` is used for `bcmp` alone, and `MemSpecs` has
-`bcmp`'s contract with the flag.
+`rt.withBudget S` for `rt`, the contracts at `S` are enough. `MemSpecs` has `bcmp`'s contract with
+the flag.
 
 - `loneLib_of_memSpecs`: `LoneLib` at `rt.withBudget S`, from `RuntimeContracts` and `MemSpecs rt.budget`.
 - `contracts_at_budget`: `Contracts` at `rt.budget`, if `S ≤ rt.budget`.
@@ -76,7 +76,7 @@ theorem sizes_not_enough : ∃ B S Sw Sbuild Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm,
 
 variable [Host] {rt : Runtime} {S Sw off : Nat} {tb cell : BitVec 64}
 
-/-- **The library's functions for a claim that runs alone**, with no `DfKept`, at the runtime whose budget is the
+/-- **The library's functions for a claim that runs alone**, at the runtime whose budget is the
 contracts' own. -/
 theorem loneLib_of_memSpecs (h : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget) :
     LoneLib (rt.withBudget S) tb := by

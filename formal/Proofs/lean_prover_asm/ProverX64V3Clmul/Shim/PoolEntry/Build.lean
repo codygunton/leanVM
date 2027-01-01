@@ -55,7 +55,7 @@ end
 
 public section
 
-/-- **The actual run has each clause of `ProgressLacks`**: `Entry` and the placed code are facts of `ProgressStart` and of its premises, and `ProveLibrary` gives the stacks. -/
+/-- **The actual run has each clause of `ProgressLacks`**: `Entry` and the placed code are facts of `ProgressStart` and of its premises, and `ProveLibraryDf` gives the stacks. -/
 theorem progressLacks_of_run [Host] {rt : Runtime} {S Sw k : Nat} {σ : RtState} {tb cell : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (h : RuntimeContracts rt rt.budget Sw tb cell tlsOff) (hSw : rt.budget + 51888 ≤ Sw) (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) :

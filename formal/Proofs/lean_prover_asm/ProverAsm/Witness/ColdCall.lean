@@ -48,7 +48,7 @@ structure ColdPremises [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Sta
   objects : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0
   tables : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0
   runtime : RuntimeContracts b.rt b.rt.budget Sw tb cell off
-  df : DfKept
+  df : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off
   getenv : GetenvDbgProfSpec b.rt b.rt.budget
   stack : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S
   worker : b.rt.budget + 51888 ≤ Sw
@@ -70,7 +70,7 @@ theorem cold_premises {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPremis
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesF (B := B) hostFacts2 hX hk
   refine ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, cd, ⟨list2, more2, hk, hcd, build_run_link hostFacts2 windows2, layout_secs hostFacts2,
-    exec_link windows2, hO, tables_pos windows2, hR, dfKept2, getenv2 _ _, ?_, hSw, hI, hM, CallInput.valid_input, CallInput.rate_ok, CallInput.executes⟩, ?_, hB⟩
+    exec_link windows2, hO, tables_pos windows2, hR, .of_contracts dfKept2 hR, getenv2 _ _, ?_, hSw, hI, hM, CallInput.valid_input, CallInput.rate_ok, CallInput.executes⟩, ?_, hB⟩
   · show max (B + 128448) (2 * B + 9936) ≤ 130160
     omega
   · exact (firstF hostFacts2 hX).once (poolLabel, 8) (by decide +kernel)

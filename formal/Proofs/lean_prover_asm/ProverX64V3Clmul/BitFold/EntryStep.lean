@@ -9,7 +9,7 @@ public import ProverAsm.Heavy
 /-!
 # `BitFold::new`, x86v3clmul: the entry's step
 
-`entry_call`: from the entry, a stop (a row of another length, or a length whose tables overflow),
+`entry_call`: from the entry, a stop if the row is not of one of the lengths `Rows`,
 or the call of the first `malloc`, whose return is at `alloc1` with `Pa1`.
 -/
 
@@ -137,20 +137,46 @@ variable [Host] {k : Nat} {c : Call}
 theorem entry_region0 {g : Nat → BitVec 64} {d : MachineData} :
     (entry.envAt k g d).regions[0]? = some (g 17, frameSize + 8) := rfl
 
-/-- **The entry's step**: a stop, or the call of the first `malloc`, whose return is the cut `alloc1`. -/
+omit [Host] in
+/-- The row's length, as the register's value, for each of the lengths `Rows`. -/
+theorem rdx_of_rows {x : BitVec 64} (h : x.toNat = c.len) (hr : Rows c) : x ∈ [64#64, 128#64, 256#64, 512#64, 1024#64] := by
+  obtain ⟨h1, h2⟩ := hr
+  have hx : x = BitVec.ofNat 64 (8 * c.nc) := by rw [← h1, ← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at h2
+  rw [hx]
+  rcases h2 with e | e | e | e | e <;> rw [e] <;> decide
+
+/-- **The entry's step**: a stop, which a row of one of the lengths `Rows` does not meet, or the call of the first `malloc`, whose return is the cut `alloc1`. -/
 theorem entry_call {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st (rtRel c.σ.own)) : Eventually K.tr (fun st1 ↦ AtStop st1 ∨ MalAt c c.σ [] (tabsLen c) st1 ∧
+    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st (rtRel c.σ.own)) : Eventually K.tr (fun st1 ↦ (AtStop st1 ∧ ¬ Rows c) ∨ MalAt c c.σ [] (tabsLen c) st1 ∧
       ∀ (B' : BitVec 64 → Prop) st2, MalRet c c.σ [] (tabsLen c) st1 st2 →
         (reg st2.data .rax ≠ 0 → ∀ q, InRange (reg st2.data .rax) (tabsLen c) q → B' q) →
         ∃ g', At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 B' c) g' st2 (rtRel c.σ.own)) st := by
   have hfoot := foot_in he hI (b := g 17) hA.fixed.base_eq
+  have hg3 : g 3 = reg c.m0 .rdx := hA.fixed.regs .rdx
+  have h3 : (g 3).toNat = c.len := by rw [hg3]; exact he.rdx
   refine At2.walkR K.lift hp hA (base_in he hI entry_rs entry_labels rfl hA) wEntry ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_,
-      fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.1 (by decide) hpc) fun _ h => .inl h
-  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.1 (by decide) hpc) fun _ h => .inl h
-  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.1 (by decide) hpc) fun _ h => .inl h
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+      fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.1 (by decide) hpc) fun _ h => .inl ⟨h, fun hr ↦ by
+      have hx := rdx_of_rows h3 hr
+      have hc := hc.1
+      simp only [SBool.eval, Sym.eval, show (entry.envAt k g st.data).vars 3 = g 3 from rfl] at hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with e | e | e | e | e <;> rw [e] at hc <;> revert hc <;> decide⟩
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.1 (by decide) hpc) fun _ h => .inl ⟨h, fun hr ↦ by
+      have hx := rdx_of_rows h3 hr
+      have hc := hc.1
+      simp only [SBool.eval, Sym.eval, show (entry.envAt k g st.data).vars 3 = g 3 from rfl] at hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with e | e | e | e | e <;> rw [e] at hc <;> revert hc <;> decide⟩
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.1 (by decide) hpc) fun _ h => .inl ⟨h, fun hr ↦ by
+      have hx := rdx_of_rows h3 hr
+      have hc := hc.1
+      simp only [SBool.eval, Sym.eval, show (entry.envAt k g st.data).vars 3 = g 3 from rfl] at hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with e | e | e | e | e <;> rw [e] at hc <;> revert hc <;> decide⟩
   · obtain ⟨hrt0, hdf⟩ := hA.p
     obtain ⟨-, -, -, -, hok, hcv, hW, hrsp, hrdi⟩ := ok_entry
     have hk1 : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
@@ -161,8 +187,6 @@ theorem entry_call {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) 
       subst hq
       obtain ⟨rfl, h⟩ := frame_safe he hA rfl hrt0.own hbn
       exact ⟨by decide, h⟩
-    have hg3 : g 3 = reg c.m0 .rdx := hA.fixed.regs .rdx
-    have h3 : (g 3).toNat = c.len := by rw [hg3]; exact he.rdx
     have hrows : Rows c := by
       obtain ⟨-, h2, h3', h4, -⟩ := hc
       obtain ⟨h8, hn⟩ := rows_of_conds h2 h3' h4
@@ -204,7 +228,12 @@ theorem entry_call {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) 
       exact hret.res
     · rw [hg21] at h ⊢
       exact hB' h
-  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.2.1 (by decide) hpc) fun _ h => .inl h
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.2.1 (by decide) hpc) fun _ h => .inl ⟨h, fun hr ↦ by
+      have hx := rdx_of_rows h3 hr
+      have hc := hc.1
+      simp only [SBool.eval, Sym.eval, show (entry.envAt k g st.data).vars 3 = g 3 from rfl] at hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with e | e | e | e | e <;> rw [e] at hc <;> revert hc <;> decide⟩
 
 end
 

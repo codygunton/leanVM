@@ -97,9 +97,9 @@ def once_in : Prop :=
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
       (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0
 
-theorem once_in_eq : Deployment.P08.Target.once_in = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_in_libDf := rfl
+theorem once_in_eq : Deployment.P08.Target.once_in = type_of% @ProverX64V3Clmul.Execute.ExecOnce.once_in := rfl
 
-theorem once_in_holds : Deployment.P08.Target.once_in := @ProverX64V3Clmul.Execute.ExecOnce.once_in_libDf
+theorem once_in_holds : Deployment.P08.Target.once_in := @ProverX64V3Clmul.Execute.ExecOnce.once_in
 
 end
 

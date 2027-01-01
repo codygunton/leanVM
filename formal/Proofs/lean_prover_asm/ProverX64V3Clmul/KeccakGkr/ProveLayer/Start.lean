@@ -96,7 +96,9 @@ structure SkipStart [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (M : 
   threads : M.T = c.X.T
   nBlocks : M.W.shape.nBlocks = 2 ^ lg / 512
   tasks : M.tasks < 2 ^ 64 ∧ M.W.written < 2 ^ 64
-  rowsFit : 2 * (M.W.written + M.W.shape.nBlocks * ((M.W.rounds M.step).length - 1)) + 1 < 2 ^ 64
+  enough : 1600 ≤ M.ws.size
+  writtenLe : M.W.written ≤ M.W.shape.nBlocks
+  rowsIn : 2 * (M.W.shape.nBlocks * (M.W.rounds M.step).length) ≤ M.nGroups
 
 end
 
@@ -377,7 +379,9 @@ theorem start_run (hp : Placed ProverProveLayer.code k) {Si : Nat} (hSi : Si + 8
         wit := hwf _ _ H.wit fun x hx ↦ (L.keep x (H.jobX x (.inr (.inr (.inr (.inr (.inr (.inr hx))))))).1).1
         consts := skipConsts_congr H.consts fun x hx ↦
           (L.keep x (H.jobX x (.inr (.inr (.inr (.inr (.inr (.inl hx))))))).1).1
-        rowsFit := H.rowsFit
+        enough := H.enough
+        writtenLe := H.writtenLe
+        rowsIn := H.rowsIn
         mapped := hrdMapped
         noWrap := ⟨hNf (by decide), hNf (by decide), hNf (by decide), hNf (by decide), hNf (by decide), hNf (by decide),
           hNf (by decide), hNf (by decide), hNf (by decide), H.noWrap.1, H.noWrap.2.1, H.noWrap.2.2.1, H.noWrap.2.2.2.1,

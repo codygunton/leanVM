@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverX64V3Clmul.Shim.PoolEntry.PlacementStatement
 public import ProverAsm.Contract.Prove.ReadyState
 public import ProverAsm.Contract.Layout.Build
@@ -30,9 +31,9 @@ open ProverAsm.Contract.Prove.EntryImage
 @[expose] public section
 
 /-- The contracts of the runtime that a claim uses alone on the dispatcher's thread, at `rt.budget`: for `rt` and
-for the runtime that owns the hole. `DfKept` says that each step of the host keeps the direction flag. -/
+for the runtime that owns the hole. `LibDf`: `bcmp` and the two setups return with the direction flag clear. -/
 def P05ClaimLib [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  DfKept → Contracts rt rt.budget tb cell off →
+  ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off → Contracts rt rt.budget tb cell off →
   LoneLib rt tb ∧ ∀ (d₀ : DataMem), LoneLib (ProverX64V3Clmul.Runtime.holeRt rt d₀) tb
 
 /-- Each body is placed, its leading label too. -/

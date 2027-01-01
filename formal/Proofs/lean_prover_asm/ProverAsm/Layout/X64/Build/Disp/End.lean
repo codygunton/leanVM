@@ -365,8 +365,8 @@ theorem past_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell 
       · exact nl hx
       · exact hn (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
 
-/-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
-theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+/-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims, with the opening and the end of the wait on the way. -/
+theorem site_visits (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
     (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
@@ -378,9 +378,11 @@ theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀
     {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = Kraken.label! tr)
     (hJ : JobAt C rt S σ0 T pool wp cell sc m0 l fr σ Sd job J R W eff Wr stop s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
-        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
-      Sd job J eff Wr s.data σ1 l1 st) s := by
+    Eventually (step1 Host.exe) (fun o ↦ ProverAsm.Runtime.X64.DispSite.AtOpen C k rt σ0 T pool wp cell sc (entryM m0) a.taken (rspOf m0) l σ s.data o ∧
+      Eventually (step1 Host.exe) (fun w ↦ stop w ∨
+        ProverAsm.Runtime.X64.DispSite.JoinAt C k rt T pool wp sc (rspOf m0) l σ Sd job J eff Wr s.data o w ∧
+        Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
+          (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ Sd job J eff Wr s.data σ1 l1 st) w) o) s := by
   have hS8 : 8 ≤ S := by omega
   have h1 := h.rtPre.1.1
   have h2 : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -390,9 +392,8 @@ theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀
     omega)
   have hscr : ∀ {q}, scratchRet (entryM m0) (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat +
       2888 := entry_scratch h
-  refine (ProverAsm.Runtime.X64.DispSite.site_run hC.toOk (hC.code ▸ hp) Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
-      P hent hJ)).mono fun st hs ↦
-    hs.imp_right fun ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩
+  refine (ProverAsm.Runtime.X64.DispSite.site_visits hC.toOk (hC.code ▸ hp) Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
+      P hent hJ)).mono fun o ⟨O, ho⟩ ↦ ⟨O, ho.mono fun w hw ↦ hw.imp_right fun ⟨hw, hs⟩ ↦ ⟨hw, hs.mono fun st ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩⟩⟩
   have past := past_of hC h hS8 hSd hT hv P hJ.wr E
   obtain ⟨-, s2, -, s4, -⟩ := E.step
   have hpl : ∀ {q}, InRange pool poolBytes q → PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := fun hq ↦
@@ -441,6 +442,25 @@ theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀
       exact inR _ (by omega))).2)
   exact Prod.ext (BitVec.eq_of_toNat_eq (word (c := 16) (by decide) u1.2.2.1 t1.2.2.1)) (word (c := 8) (by decide)
       u1.2.1 t1.2.1)
+
+/-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
+theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
+    (hT : 2 ≤ T)
+    {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
+    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
+    (hpc : s.pc = Host.addrOf (k + C.start))
+    (hrsp : rspOf s.data = rspOf m0) (hdf : s.data.df = false) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd +
+    drainFrame)
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+    {Wr : BitVec 64 → Prop}
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = Kraken.label! tr)
+    (hJ : JobAt C rt S σ0 T pool wp cell sc m0 l fr σ Sd job J R W eff Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
+      Sd job J eff Wr s.data σ1 l1 st) s :=
+  (site_visits hC hp h hT hv P hpc hrsp hdf hSd hbud hst hent hJ).bind fun _ h ↦ h.2.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦
+    h.2.mono fun _ h ↦ .inr h
 
 end
 

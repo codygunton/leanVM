@@ -91,7 +91,7 @@ theorem from35 (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (ta
       (h1.regs .r14 (.reg .r14) (by decide +kernel)).trans h.r14, h1.regs .r15 (.ptr 0 3312) (by decide +kernel), ?_, ?_,
       hr.word hx h1 (lim := [(0, 8, 40), (0, 48, 152)]) (by decide +kernel) (by decide) rfl h.c2, ?_, h.slot.walk hx hb hr h1 (by decide +kernel)⟩
     · refine LibcWitness.wordAt_of_write h1 fr0 (o := 16) (n := 8) (by decide) (v := .load 1 16 8) (by decide +kernel) ?_
-      rw [show (Sym.load 1 16 8).eval _ = _ from ld rfl h.slot.len, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.small, Nat.mod_eq_of_lt (by simpa using hx.small)]
+      rw [show (Sym.load 1 16 8).eval _ = _ from ld rfl h.slot.len, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.slots_lt, Nat.mod_eq_of_lt (by simpa using hx.slots_lt)]
     · refine LibcWitness.wordAt_of_write h1 fr0 (o := 32) (n := 8) (by decide) (v := .load 1 8 8) (by decide +kernel) ?_
       rw [show (Sym.load 1 8 8).eval _ = p from ldW rfl h.slot.ptr, Nat.mod_eq_of_lt (by have := p.isLt; simpa using this)]
     · have e8 : (Sym.load 2 0 8).eval (x.env st.data [(x.sl, 24), (addrOf ".LCPI256_8", 8), (addrOf ".LCPI256_9", 8), (addrOf ".LCPI256_10", 8)] [1, 2, 3, 4] 0) =
@@ -217,10 +217,6 @@ theorem ult_lit {a : Sym} {n c : Nat} (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) (e : a
   show BitVec.ult (low .W64 (a.eval env)) (low .W64 (BitVec.ofNat 64 c)) = _
   rw [e, low_W64, low_W64, BitVec.ult_eq_decide, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hc]
 
-/-- `testq a, a` found zero. -/
-theorem test_zero {a : Sym} (h : (SBool.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)).eval env = true) : a.eval env = 0 := by
-  simpa [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] using h
-
 end
 
 omit [Host] in
@@ -258,11 +254,11 @@ theorem fill553 (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (t
     have hsl : SlotAt x st1.data.dmem p fun _ ↦ 0 := by
       refine ⟨?_, ?_, ?_, fun i hi ↦ ?_⟩
       · refine LibcWitness.wordAt_of_write h1 r1 (o := 0) (n := 8) (by decide) (v := .reg .rbp) (by decide +kernel) ?_
-        rw [show (Sym.reg .rbp).eval (x.env st.data [(x.sl, 24)] [] 0) = _ from h.rbp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.small, Nat.mod_eq_of_lt (by simpa using hx.small)]
+        rw [show (Sym.reg .rbp).eval (x.env st.data [(x.sl, 24)] [] 0) = _ from h.rbp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.slots_lt, Nat.mod_eq_of_lt (by simpa using hx.slots_lt)]
       · refine LibcWitness.wordAt_of_write h1 r1 (o := 8) (n := 8) (by decide) (v := .reg .rbx) (by decide +kernel) ?_
         rw [show (Sym.reg .rbx).eval (x.env st.data [(x.sl, 24)] [] 0) = p from h.rbx, Nat.mod_eq_of_lt (by have := p.isLt; simpa using this)]
       · refine LibcWitness.wordAt_of_write h1 r1 (o := 16) (n := 8) (by decide) (v := .reg .r13) (by decide +kernel) ?_
-        rw [show (Sym.reg .r13).eval (x.env st.data [(x.sl, 24)] [] 0) = _ from h.r13, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.small, Nat.mod_eq_of_lt (by simpa using hx.small)]
+        rw [show (Sym.reg .r13).eval (x.env st.data [(x.sl, 24)] [] 0) = _ from h.r13, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.slots_lt, Nat.mod_eq_of_lt (by simpa using hx.slots_lt)]
       · refine (hr.same hx h1 (lim := [(1, 0, 24)]) (by decide +kernel) fun r hr' b sz hg j _ h2 e ↦ ?_).trans (h.zero i hi)
         cases List.mem_singleton.mp hr'
         cases hg
@@ -339,7 +335,7 @@ theorem fill526 (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (t
   · have f := F h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) h3
     have h1s : x.slots = 1 := by
-      have := of_decide_eq_true ((ult_lit (env := x.env st.data [] [] 0) (a := .reg .r13) hx.small (by decide) r13).symm.trans c1.1)
+      have := of_decide_eq_true ((ult_lit (env := x.env st.data [] [] 0) (a := .reg .r13) hx.slots_lt (by decide) r13).symm.trans c1.1)
       omega
     have hr1 := f.toBody.frame (bs := bs)
     refine hr1.walk hx hp w546 (ret := 0) f.pc f.toBody.frMatch ⟨trivial, trivial, trivial⟩ ⟨fun st2 ⟨_, c2, _⟩ ↦ ?_, fun st2 ⟨h2, _, h4⟩ ↦ ?_, trivial⟩
@@ -355,7 +351,7 @@ theorem fill526 (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (t
   · have f := F h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) h3
     have h2s : 2 ≤ x.slots := by
-      have := of_decide_eq_false ((ult_lit (env := x.env st.data [] [] 0) (a := .reg .r13) hx.small (by decide) r13).symm.trans c1.1)
+      have := of_decide_eq_false ((ult_lit (env := x.env st.data [] [] 0) (a := .reg .r13) hx.slots_lt (by decide) r13).symm.trans c1.1)
       omega
     obtain ⟨hr1, hm, hl⟩ := f.gotR hx (bs := bs) (ret := (Host.addrOf (k + 537)).toBitVec)
     have e3 : BitVec.ofNat 64 x.len - 3072#64 = BitVec.ofNat 64 (x.len - 3072) := by

@@ -102,7 +102,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hSp : Sp + 6760 ≤ c.S) (hwake : FutexWakeSpec Sw)
     (hpm : PosixMemalignSpec c.rt Sp) (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp)
     (hset : MemsetSpec c.rt Sp) (hmove : MemmoveSpec c.rt Sp) (hmc : MemcpySpec c.rt Sp) (hwf : WitFrame WitInv WitFp) {vt : BitVec 64}
-    (hrun : ∀ p, Closure1Run c.rt Si c.X.tbs c.X.off (skipE c p W R q G) M vt WitInv WitFp (fun _ ↦ False) fun _ _ ↦ True)
+    (hrun : ∀ p, Closure1Run AtStop c.rt Si c.X.tbs c.X.off (skipE c p W R q G) M vt WitInv WitFp (fun _ ↦ False) fun _ _ ↦ True)
     {st : MachineState} (H : SkipPhase c M WitInv WitFp W R q G lg gcap s bin σ lines st.data)
     (hpc : st.pc = Host.addrOf (k + 2425)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨

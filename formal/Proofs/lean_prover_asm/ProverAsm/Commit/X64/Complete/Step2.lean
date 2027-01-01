@@ -149,16 +149,16 @@ theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st :=
   c2_stepR lift_step1 hk hp hA
 
-/-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`, under
-any step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
-any set `Nd`. -/
-theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+/-- **The call at `c5`**, under any step relation that takes the steps within `complete`'s accesses: `hash_many_from_state_uninit` at its entry (`Call.At`);
+from there, with its contract, the climb one level further, at `c5r`. -/
+theorem c5_step_callN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : LiftN c Nd tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
+    (hp : PreC c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st)
     (hNd : ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → Nd q) :
-    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
-      g' 29 = g 29) st := by
+    Eventually tr (fun a => c.At k c5r.i a ∧ (HashManyN c.rt c Nd tr →
+      Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) a)) st := by
   obtain ⟨t, ⟨hdf, h42, stc, hW, htl, hM, hF⟩, ⟨h43, h25, h30, h26, h28⟩, h29, h29p⟩ := hA.p
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
   obtain ⟨hL, hn⟩ := Call.whole_shape hN hW
@@ -239,6 +239,9 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a →
       InRange c.np (32 * c.len) a := fun a ha =>
     hp.slots_in hN (by omega) (by omega) (by omega) (by omega) ha
+  refine .done _ ⟨⟨hpc.1, hpc.2, hpre, fun q hq => ?_⟩, fun hHM => ?_⟩
+  · rw [hr8, hr9] at hq
+    exact hOin q hq
   refine Eventually.monoR (At2.callR (B := c5r) (H' := c.Hx) (P' := c.P5r) hA hm hpc hHM ⟨hpre, hacc⟩ rfl
     (σ := σ5) (res := []) (resM := []) (p := 2) (lim := limF) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a ∨
@@ -343,6 +346,18 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
       by rw [e21, e20]; exact hMn, by rw [e21, e20]; exact hFn'⟩,
       ⟨by rw [e43]; exact h43, by rw [e25]; exact h25, by rw [e30]; exact h30, by rw [e26, e21],
         by rw [e28, e20]⟩, by rw [e29, e20]; exact h29, by rw [e29]; exact h29p⟩
+
+/-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`, under
+any step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st)
+    (hNd : ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → Nd q) :
+    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) st :=
+  (c5_step_callN hlift hk hp hA hNd).bindR fun _ h => h.2 hHM
 
 /-- `c5_stepN` for the whole nodes' buffer. -/
 theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)

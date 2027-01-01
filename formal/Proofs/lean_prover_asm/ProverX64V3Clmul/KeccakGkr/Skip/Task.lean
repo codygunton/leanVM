@@ -18,7 +18,7 @@ Each task `t` of a claim (`prover.rs:379`) takes its segment `t / written` and i
 - `task_call`: from `b44` to `Witness::layer`'s entry, the frame's words written (the totals'
   buffer, the row, the next task, the totals' length).
 - `task_run`: from `b44` to `b51` (`SkipBlock::run`'s start, `StageSpec`), through
-  `Witness::layer` (`LayerSpec`) and the `memset` of the box's sums, as a `Frame` from Closure1's
+  `Witness::layer` (`LayerHas`) and the `memset` of the box's sums, as a `Frame` from Closure1's
   entry.
 -/
 
@@ -377,14 +377,14 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
 after a run from `m0` with no gifts; the frame on
 `m0`'s stack, `j` bytes below its RSP; the witness's invariant `WitInv` (reading only `WitFp`, off
 `m0`'s stack) and `Witness::layer`'s contract; the box's sums (`16640` bytes) not the runtime's, off
-`m0`'s stack, the GOT slots and `WitFp`. A stop, or `b51` with the block `blk` at `F + 528`, its
+`m0`'s stack, the GOT slots and `WitFp`; the witness has the task's block (`hhas`). To `b51` with the block `blk` at `F + 528`, its
 words `blocks round (t % written)` inside `WitFp`, the sums zero, the invariant kept; RSP, R15 the
 box, RBX, RBP and R12 to R14 kept; the run's effect a `Frame` writing `m0`'s stack and the sums;
 the frame's bytes from `F` kept but for the words `task_call` writes and the block's. -/
 theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec rt S')
     {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {blocks : ℕ → ℕ → ℕ → BitVec 64}
     {F fc slot wp nbp lay rnds wit box buf : BitVec 64} {written nb len t round : Nat}
-    (hlay : LayerSpec S' wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' wit WitInv WitFp Has blocks) (hhas : Has round (t % written)) (hwfr : WitFrame WitInv WitFp)
     {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
     {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
@@ -417,7 +417,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hbG : GotApart box 16640) (hbW : ∀ i < 16640, ¬ WitFp (box + BitVec.ofNat 64 i))
     (hwO : ∀ p, WitFp p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ blk : BitVec 64,
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ blk : BitVec 64,
       st'.pc = Host.addrOf (k + b51Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14], reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
@@ -480,15 +480,11 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   simp only at hpc1
   subst hpc1
   have hg64 : t % written < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mod_le t written) ht64
-  have hwpos : 0 < written := Nat.pos_of_ne_zero fun h ↦ by rw [h, Nat.mul_zero] at ht; omega
-  have hrdxlt : (reg d1 .rdx).toNat < written := by
-    rw [hrdx1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hg64]
-    exact Nat.mod_lt _ hwpos
-  refine (hlay d1 ⟨hpre1.1, hrdi1, hrdxlt, hwit1, fun p h ↦ hwS p (hsb1 p h), hdf1⟩).bind
-    fun s2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hrsp2, hb2, hbN2, hbW2, ⟨hso2, hsv2⟩, hdf2⟩ | h2
-  swap
-  · exact .done _ (.inl h2)
+  have hhas1 : Has (reg d1 .rsi).toNat (reg d1 .rdx).toNat := by
+    rw [hrsi1, hrdx1, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64, Nat.mod_eq_of_lt hg64]
+    exact hhas
+  refine (hlay d1 ⟨hpre1.1, hrdi1, hhas1, hwit1, fun p h ↦ hwS p (hsb1 p h), hdf1⟩).bind
+    fun s2 ⟨hpc2, hrsp2, hb2, hbN2, hbW2, ⟨hso2, hsv2⟩, hdf2⟩ ↦ ?_
   rw [hret1] at hpc2
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
   rw [hrsi1, hrdx1, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64,
@@ -619,10 +615,10 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hblk3 : WordAt s3.data.dmem (F - 8#64 + BitVec.ofNat 64 536) 8 (reg s2.data .rax).toNat :=
     ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
       (hm3.bytesAt_write (r := 0) (o := 536) (n := 8) rfl (by decide) t50_find)
-  refine .done _ (.inr ⟨reg s2.data .rax, hpc4, hrsp4, ?_, ?_, hdf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine .done _ ⟨reg s2.data .rax, hpc4, hrsp4, ?_, ?_, hdf4, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     hbN2, hbW2, by rw [show UInt8.ofNat (0#64 : BitVec 64).toNat = 0 from rfl] at hz4; exact hz4,
     fun p hp hF h16 h472 h528 ↦ hkeepF p hp hF h16 h472 (fun h ↦ h528 (by
-      rw [e528, hwin (by decide) (by decide)] at h ⊢; omega)) id⟩)
+      rw [e528, hwin (by decide) (by decide)] at h ⊢; omega)) id⟩
   · rw [hsv4 .r15 rfl, hkeep3 .r15 (by decide)]
     show s2.data.regs.get64 .r15 = box
     rw [hsv2.1 .r15 rfl]

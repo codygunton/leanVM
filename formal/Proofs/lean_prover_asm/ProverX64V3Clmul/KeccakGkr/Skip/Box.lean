@@ -11,7 +11,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 After the weight vectors (`init_run`), Closure1 builds `SkipBlock::new`'s block in its frame and
 copies it to a block of the heap: `b35` stores the third vector's header and the three headers at
 `33760` past RSP and zeroes the `30016` bytes from `3744` past RSP (`memset`); `b36` calls
-`posix_memalign(536(%rsp), 32, 30112)`, whose failure or null block panics (`b37`, `b38`, `b160`);
+`posix_memalign(536(%rsp), 32, 30112)`, whose failure stops (`b37`, `b160`, `SkipStop`);
 `b39` copies the frame's block into it (`memcpy`).
 
 - `BoxAt`: the box's bytes, its zeros and its three headers.
@@ -90,12 +90,12 @@ theorem label_37_eq (hp : Placed code k) :
   hp.label (j := b160Offset) (by decide +kernel)
 
 /-- **A call of a stop entry from the frame** (`b160`, `b170`): from a block run from the frame
-alone that calls the stop entry `l`, the frame at RSP. -/
+alone that calls `l`, the frame at RSP: `l`'s entry, the registers the block's. -/
 theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
-    (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk fS = some (S', .call l)) (hl : l ∈ stopEntries)
+    (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk fS = some (S', .call l))
     {F : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf kb) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ ∃ env, Match env S' st'.data) st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (kb + blk.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -105,20 +105,70 @@ theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
     show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
     exact hrsp
-  exact exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 _ hpc2 ↦ .done _ ⟨l, hl, hpc2.1⟩
+  exact exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ⟨hpc2.1, env, hm2⟩
 
 /-- **`handle_alloc_error`** (`b160`). -/
 theorem alloc_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b160Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st :=
-  fS_stop (b160_in_code.trans hp.1 (by decide)) (p160_out.1 ▸ p160.run) (by simp [stopEntries])
-    hpc hrsp hfrM hfrN
+    Eventually (step1 Host.exe) BoxExit st :=
+  (fS_stop (b160_in_code.trans hp.1 (by decide)) (p160_out.1 ▸ p160.run) hpc hrsp hfrM hfrN).mono fun _ h ↦ h.1
+
+/-- **`handle_error`** of the totals (`b170`). -/
+theorem totals_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b170Offset)) (hrsp : rspOf st.data = F)
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
+    Eventually (step1 Host.exe) VecExit st :=
+  (fS_stop (b170_in_code.trans hp.1 (by decide)) (p170_out.1 ▸ p170.run) hpc hrsp hfrM hfrN).mono fun _ ⟨h, _, hm⟩ ↦
+    ⟨h, by rw [NativeRustcX64.reg, hm.regs .rdi _ p170_rdi]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩
+
+theorem label_40_eq (hp : Placed code k) :
+    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_40" = Host.addrOf (k + b170Offset) :=
+  hp.label (j := b170Offset) (by decide +kernel)
+
+/-- **`posix_memalign` failed** (`b37`): from its return with an error code in RAX to `handle_alloc_error`. -/
+theorem box_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b37Offset)) (hrsp : rspOf st.data = F) (h0 : (reg st.data .rax).setWidth 32 ≠ 0)
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
+    Eventually (step1 Host.exe) BoxExit st := by
+  obtain ⟨hx, hm, hk⟩ := i37_out
+  refine exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf st.data)
+    (fun _ h ↦ by rw [hx] at h; cases h) hpc (noS_match st.data) fun s5 hm5 hpc5 ↦ ?_
+  rw [hx] at hpc5
+  have hc37 : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval
+      (Env.ofMachine st.data []) = !((reg st.data .rax).setWidth 32 == 0) := by
+    simp only [SBool.eval, Sym.eval]
+    rw [test32_eq]
+    rfl
+  have hpc5' : s5.pc = Host.addrOf (k + b160Offset) := by
+    rw [← label_37_eq hp]
+    refine pc_cond_true hpc5 ?_
+    rw [hc37]
+    simpa using h0
+  exact alloc_error_call hp hpc5' ((noS_reg hm5 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm5.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN
+
+/-- **`calloc` failed** (`b41`): from its return with a null answer to `handle_error`. -/
+theorem totals_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b41Offset)) (hrsp : rspOf st.data = F) (h0 : reg st.data .rax = 0)
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
+    Eventually (step1 Host.exe) VecExit st := by
+  obtain ⟨hx, hm, hk⟩ := i41_out
+  refine exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf st.data)
+    (fun _ h ↦ by rw [hx] at h; cases h) hpc (noS_match st.data) fun s3 hm3 hpc3 ↦ ?_
+  rw [hx] at hpc3
+  have hc41 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
+      (Env.ofMachine st.data []) = (reg st.data .rax == 0) := by
+    simp only [SBool.eval, Sym.eval]
+    exact test64_eq _
+  have hpc3' : s3.pc = Host.addrOf (k + b170Offset) := by
+    rw [← label_40_eq hp]
+    exact pc_cond_true hpc3 (by rw [hc41, h0]; rfl)
+  exact totals_error_call hp hpc3' ((noS_reg hm3 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm3.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN
 
 /-- **The box** (`b35` to `b39`), from Closure1's entry `m0`: at `b35`, RSP `F` (`32`-aligned),
 RAX the third weight vector `b2`, the first two vectors' headers at `F - 8 + 544` and
 `F - 8 + 568`, after a run from `m0` with no gifts, the frame's `33896` bytes from `F - 8` on `m0`'s
-stack, `j` bytes below `m0`'s RSP. A stop, or at `b40` a live block `q` of `30112` bytes,
+stack, `j` bytes below `m0`'s RSP. The stop of a failed `posix_memalign`, or at `b40` a live block `q` of `30112` bytes,
 `32`-aligned, the runtime's or unmapped at `b35`, holding the box (`BoxAt`); R15 `q`; the run's
 effect a `Frame` that writes `m0`'s stack and `q` and gives the runtime nothing; the frame's other
 bytes kept (`FrameKept`). -/
@@ -134,7 +184,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hh0 : WordsAt st.data.dmem (F - 8#64 + 544#64) 3 (fun t ↦ [1600#64, b0, 1600#64].getD t 0))
     (hh1 : WordsAt st.data.dmem (F - 8#64 + 568#64) 3 (fun t ↦ [1600#64, b1, 1600#64].getD t 0))
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
+    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
       st'.pc = Host.addrOf (k + b40Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = q ∧
       (∀ r, calleeSaved r = true → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
@@ -370,6 +420,13 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   rw [hrsp3, BitVec.sub_add_cancel] at hrsp4
   rw [hrdi3] at hF4 hres
   rw [hrdx3, hrsi3] at hres
+  have hk04 : ∀ p, scratchRet m0 S p → (s4.data.dmem.get? p).isSome = true := fun p h ↦
+    hF4.kept_at (hk03 p h) (hnown hF03 p h fun h ↦ by rcases h with ((h | h) | h) | h <;> exact h) id
+  rcases hres with ⟨he, q, hwq, hh, hq32, hl1⟩ | ⟨he, hl1⟩
+  swap
+  · -- A failure: `handle_alloc_error`.
+    exact (skipStop_of (s := ⟨"posix_memalign", Host.addrOf (k + b37Offset), fun v ↦ v.setWidth 32 ≠ 0, BoxExit, fun _ _ ↦ True⟩)
+      (by simp [skipCalls]) hpc4 he (box_fail hp hpc4 hrsp4 he (hfM hk04) hfrN)).mono fun _ h ↦ .inl h
   -- `b37`: the result's test.
   obtain ⟨hx37, hm37, hk37⟩ := i37_out
   refine exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf s4.data)
@@ -383,19 +440,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [test32_eq]
     rfl
   have hrsp5 : rspOf s5.data = F := (hreg5 .rsp).trans hrsp4
-  have hk04 : ∀ p, scratchRet m0 S p → (s4.data.dmem.get? p).isSome = true := fun p h ↦
-    hF4.kept_at (hk03 p h) (hnown hF03 p h fun h ↦ by rcases h with ((h | h) | h) | h <;> exact h) id
   have hk05 : ∀ p, scratchRet m0 S p → (s5.data.dmem.get? p).isSome = true := by rw [hd5]; exact hk04
   have hfrM5 : Mapped s5.data.dmem (F - 8#64) 33896 := hfM hk05
-  rcases hres with ⟨he, q, hwq, hh, hq32, hl1⟩ | ⟨he, hl1⟩
-  swap
-  · -- A failure: `handle_alloc_error`.
-    have hpc5' : s5.pc = Host.addrOf (k + b160Offset) := by
-      rw [← label_37_eq hp]
-      refine pc_cond_true hpc5 ?_
-      rw [hc37]
-      simpa using he
-    exact (alloc_error_call hp hpc5' hrsp5 hfrM5 hfrN).mono fun _ h ↦ .inl h
   -- `b38`: the block, not null.
   have hpc5' : s5.pc = Host.addrOf (k + b38Offset) := by
     rw [pc_cond_false hpc5 (by rw [hc37]; simp [he]), Nat.add_assoc, b37_next]
@@ -437,12 +483,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [NativeRustcX64.reg, hm6'.regs r _ (hk38 r (mem_allRegs r) (all_ne2 h1 h2))]
     exact hreg5 r
   have hfrM6 : Mapped s6.data.dmem (F - 8#64) 33896 := by rw [hd6]; exact hfM hk04
-  by_cases hq0 : q = 0
-  · -- A null block: `handle_alloc_error`.
-    have hpc6' : s6.pc = Host.addrOf (k + b160Offset) := by
-      rw [← label_37_eq hp]
-      exact pc_cond_true hpc6 (by rw [hc38, hq0]; rfl)
-    exact (alloc_error_call hp hpc6' hrsp6 hfrM6 hfrN).mono fun _ h ↦ .inl h
+  -- The block is live, so it is not null.
+  have hq0 : q ≠ 0 := (hF4.2.2.1.2.2 (q, 30112) (by rw [hl1]; exact List.mem_cons_self)).2.2.1
   have hpc6' : s6.pc = Host.addrOf (k + b39Offset) := by
     rw [pc_cond_false hpc6 (by rw [hc38]; simpa using hq0), Nat.add_assoc, b38_next]
   -- `b39`: `memcpy(q, F - 8 + 3752, 30112)`.
@@ -667,10 +709,6 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
           omega) hnq) id hpM7,
       hkeep17 p hp h8 (by omega) (by omega), hs1 p (by omega)]
 
-theorem label_40_eq (hp : Placed code k) :
-    Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_40" = Host.addrOf (k + b170Offset) :=
-  hp.label (j := b170Offset) (by decide +kernel)
-
 /-- **The totals and the slot** (`b40` to `b42`), from Closure1's entry `m0`: at `b40`, RSP `F`, R12
 the worker's slot (`32` bytes of data memory off `m0`'s stack, not the runtime's at `m0`, off the
 GOT slots), the claim's end `stop` at `F + 248`, after a run from `m0`. A stop, or a live block `tot` of `3640` zero bytes, the slot holding the box
@@ -688,7 +726,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
+    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
       st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset)) ∧
       rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧
@@ -784,6 +822,10 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
   rw [hrdi1, hrsi1, show (3640#64 : BitVec 64).toNat * (1#64 : BitVec 64).toNat = 3640 from rfl]
     at hres
+  rcases hres with ⟨he, hl2⟩ | ⟨hne, hh, hzero, hl2⟩
+  · -- A null block: `handle_error`.
+    exact (skipStop_of (s := .c "calloc" (Host.addrOf (k + b41Offset)) VecExit) (by simp [skipCalls]) hpc2 he
+      (totals_fail hp hpc2 hrsp2 he (hfM ((hF01.trans hF2).stk h0)) hfrN)).mono fun _ h ↦ .inl h
   -- `b41`: the totals' null test.
   obtain ⟨hx41, hm41, hk41⟩ := i41_out
   refine exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf s2.data)
@@ -799,13 +841,6 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
       (Env.ofMachine s2.data []) = (reg s2.data .rax == 0) := by
     simp only [SBool.eval, Sym.eval]
     exact test64_eq _
-  rcases hres with ⟨he, hl2⟩ | ⟨hne, hh, hzero, hl2⟩
-  · -- A null block: `handle_error`.
-    have hpc3' : s3.pc = Host.addrOf (k + b170Offset) := by
-      rw [← label_40_eq hp]
-      exact pc_cond_true hpc3 (by rw [hc41, he]; rfl)
-    exact (fS_stop (b170_in_code.trans hp.1 (by decide)) (p170_out.1 ▸ p170.run)
-      (by simp [stopEntries]) hpc3' hrsp3 (hfM hk03) hfrN).mono fun _ h ↦ .inl h
   have hpc3' : s3.pc = Host.addrOf (k + b42Offset) := by
     rw [pc_cond_false hpc3 (by rw [hc41]; simpa using hne), Nat.add_assoc, b41_next]
   -- The frame's bytes from `F` but the out word, kept to `b42`.

@@ -38,9 +38,7 @@ end
 sym_walk w106 := run code jt [77, 114] 106 s106
 sym_walk w77 := run code jt [84] 77 s77
 sym_walk w114 := run code jt [186] 114 s114
-sym_walk w141 := run code jt [77, 233] 141 frS
-sym_walk x186 := run code jt [] 186 sErr
-sym_walk x233 := run code jt [] 233 sErr
+sym_walk w141 := run code jt [77] 141 frS
 
 public section
 
@@ -106,7 +104,7 @@ theorem Vk.reg {d : DataMem} (h : Vk x bs0 d0 t V cap i d) (hb : (V, 24 * cap) �
 end
 
 section
-variable [Host] {k : Nat} {x : Ctx} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {j i : Nat}
+variable [Host] {k kn : Nat} {x : Ctx} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {j i : Nat}
 
 /-- **Element `i` to the frame**; then the vector has space for it, or is full. -/
 theorem el_step (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i < 64 * x.y.m t) {st : MachineState} (h : AtEl x k bs0 d0 t V j i st) :
@@ -253,33 +251,45 @@ structure AtBack (x : Ctx) (k : Nat) (t j i : Nat) (V : BitVec 64) (st : Machine
   r14 : reg st.data .r14 = x.y.elA t i + BitVec.ofNat 64 24
   tmp : ∀ o < 24, st.data.dmem.get? (x.B + BitVec.ofNat 64 (104 + o)) = some (eB (x.y.el t i) o)
 
-/-- **From `realloc`'s return** to the store, or a stop without space. -/
-theorem back_step (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i V st) (hi1 : 1 ≤ i) (hi : i < 64 * x.y.m t) (hcap : i ≤ 64 * 2 ^ (j + 1))
-    (hj : j + 1 ≤ Nat.clog 2 (x.y.m t)) (hv : V ≠ 0 → Vk x bs0 d0 t V (64 * 2 ^ (j + 1)) i st.data.dmem) :
-    Eventually (x.w.tr bs) (fun s ↦ x.stp s ∨ (V ≠ 0 ∧ AtTmp x k 77 bs0 d0 t V (j + 1) i s)) st := by
+/-- **`realloc` failed**: the claim's stop, which names the call. -/
+theorem back_null (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i 0 st) : Eventually (x.w.tr bs) (ClaimNull (foldCalls k kn)) st := by
   have W := winsFr (bs := bs) hx h.mem
-  have ea : (Sym.reg .rax).eval (wenv st.data [(x.B, 216)] [] 0) = V := h.rax
-  refine W.walk hp w141 (ret := 0) h.pc (frMatch h.rsp) ⟨trivial, trivial, trivial⟩ ⟨fun s ⟨h1, c1, h3⟩ ↦ ?_, fun s ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
-  · have hne : V ≠ 0 := fun e ↦ by
-      have := c1.1
-      simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at this
-      exact this (ea.trans e)
-    refine .done _ (.inr ⟨hne, ⟨{
+  have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 194)).toBitVec).regs .rax = 0#64 := h.rax
+  refine (ClaimNull.of_run (s := .c "realloc" (Host.addrOf (k + 141)) VecExit) (by simp [foldCalls]) h.pc h.rax
+    (W.walkR (fun _ _ h ↦ h) hp w141 (ret := (Host.addrOf (k + 194)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
+      ⟨fun s ⟨_, c1, _⟩ ↦ ?_, fun s ⟨h1, _, h3⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+  · exfalso
+    have := c1.1
+    simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at this
+    exact this ea
+  · refine .done _ ⟨h3.1, ?_⟩
+    rw [show reg s.data .rdi = _ from h1.regs .rdi (.lit 8) (by decide +kernel)]
+    exact (by decide : 8#64 ≠ 0#64)
+
+/-- **From `realloc`'s return** to the store, with the new block. -/
+theorem back_step (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i V st) (hi1 : 1 ≤ i) (hi : i < 64 * x.y.m t) (hcap : i ≤ 64 * 2 ^ (j + 1))
+    (hj : j + 1 ≤ Nat.clog 2 (x.y.m t)) (hne : V ≠ 0) (hv : Vk x bs0 d0 t V (64 * 2 ^ (j + 1)) i st.data.dmem) :
+    Eventually (x.w.tr bs) (AtTmp x k 77 bs0 d0 t V (j + 1) i) st := by
+  have W := winsFr (bs := bs) hx h.mem
+  have ea : (Sym.reg .rax).eval (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 194)).toBitVec) = V := h.rax
+  refine W.walk hp w141 (ret := (Host.addrOf (k + 194)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩ ⟨fun s ⟨h1, c1, h3⟩ ↦ ?_, fun s ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
+  · refine .done _ ⟨{
         pc := h3, rsp := h1.regs .rsp (.ptr 0 8) (by decide +kernel), df := h1.df.trans h.df, mem := ?_,
-        vk := (hv hne).frame hcap fun q hq ↦ Wins.off hx W h1 (by decide +kernel) hq,
+        vk := hv.frame hcap fun q hq ↦ Wins.off hx W h1 (by decide +kernel) hq,
         rbx := (h1.regs .rbx (.reg .rbx) (by decide +kernel)).trans h.rbx, rax := (h1.regs .rax (.reg .rax) (by decide +kernel)).trans h.rax,
         r13 := (h1.regs .r13 (.reg .rax) (by decide +kernel)).trans h.rax, r11 := (h1.regs .r11 (.load 0 72 8) (by decide +kernel)).trans (h.mem.load (by simp)),
         r15 := (h1.regs .r15 (.reg .r15) (by decide +kernel)).trans h.r15, r9 := (h1.regs .r9 (.reg .rbp) (by decide +kernel)).trans h.rbp,
         r12 := h1.regs .r12 (.lit 12297829382473034411) (by decide +kernel), rdx := (h1.regs .rdx (.load 0 64 8) (by decide +kernel)).trans (h.mem.load (by simp)),
         i1 := hi1, ile := Nat.le_of_lt hi, cap := hcap, jle := hj, c1 := Nat.succ_pos _, cle := by omega },
-      (h1.regs .r14 (.reg .r14) (by decide +kernel)).trans h.r14, fun o ho ↦ (Wins.byte W h1 (lim := []) (by decide +kernel) fun _ h ↦ absurd h List.not_mem_nil).trans (h.tmp o ho)⟩⟩)
+      (h1.regs .r14 (.reg .r14) (by decide +kernel)).trans h.r14, fun o ho ↦ (Wins.byte W h1 (lim := []) (by decide +kernel) fun _ h ↦ absurd h List.not_mem_nil).trans (h.tmp o ho)⟩
     exact h.mem.walk hx W h1 (lim := []) (by decide +kernel) (fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)) rfl fun _ h ↦ absurd h List.not_mem_nil
-  · have hA : At x k 233 [] s := ⟨h3, h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df,
-      h.mem.walk hx W h1 (lim := []) (by decide +kernel) (fun _ h ↦ absurd h List.not_mem_nil) rfl fun _ h ↦ absurd h List.not_mem_nil⟩
-    exact (panicErr hx hp hA x233 (by simp [stopEntries])).monoR fun _ ↦ .inl
+  · exfalso
+    have := c1.1
+    simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at this
+    exact hne (ea.symm.trans this)
 
 /-- **A full vector grows**: one segment end. -/
-theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i < 64 * x.y.m t) (hfull : i = 64 * 2 ^ j)
+theorem grow (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls k kn) s → x.stp s) (ht : t < x.y.gs.length) (hi : i < 64 * x.y.m t) (hfull : i = 64 * 2 ^ j)
     {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat} {st : MachineState} (h : AtTmp x k 114 bs0 d0 t V j i st)
     (next : ∀ V' s, AtTmp x k 77 bs0 d0 t V' (j + 1) i s → x.Go End n ((V', 24 * (64 * 2 ^ (j + 1))) :: bs0) s) :
     x.Go End (n + 1) ((V, 24 * (64 * 2 ^ j)) :: bs0) st := by
@@ -308,15 +318,22 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i <
   have eM : maxT.eval E = BitVec.ofNat 64 (64 * 2 ^ (j + 1)) := by rw [hj1]; exact maxT_eval (by omega) (by omega) e15
   have eS := sizeT_eval eM
   have eG : (Sym.load 1 0 8).eval E = (Kraken.label! "realloc").toBitVec := by subst hE; exact ldW rfl g1
-  have over : ∀ {S : SState} {s : MachineState}, Match E S s.data → writesWithin S [] = true → S.reg .rsp = some (.ptr 0 8) → s.pc = Host.addrOf (k + 186) →
-      Eventually (x.w.tr bs) x.stp s := fun h1 a1 a2 h3 ↦ by
-    subst hE
-    exact panicErr hx hp (l := []) ⟨h3, h1.regs .rsp _ a2, h1.df.trans L.df, L.mem.walk hx W h1 a1 (fun _ h ↦ absurd h List.not_mem_nil) rfl
-      fun _ h ↦ absurd h List.not_mem_nil⟩ x186 (by simp [stopEntries])
+  -- the vector has at most 8 slots' elements: its size does not overflow
+  have hN : 64 * 2 ^ (j + 1) ≤ 512 := by
+    have h1 : Nat.clog 2 (x.y.m t) ≤ 3 := Nat.clog_le_of_le_pow (hx.lay.ne ht).2
+    have h2 : 2 ^ (j + 1) ≤ 2 ^ 3 := Nat.pow_le_pow_right (by decide) (Nat.le_trans hjm h1)
+    omega
+  have hov : (SBool.and (.not (.cmp .ult .W64 maxT (.lit 384307168202282325))) (.not (.cmp .eq .W64 maxT (.lit 384307168202282325)))).eval E = false := by
+    have hlt : BitVec.ult (BitVec.ofNat 64 (64 * 2 ^ (j + 1))) (BitVec.ofNat 64 384307168202282325) = true := by
+      rw [BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 64 * 2 ^ (j + 1) < 2 ^ 64 by omega)]
+      omega
+    show (!(CmpOp.apply .ult .W64 (maxT.eval E) (BitVec.ofNat 64 384307168202282325)) && _) = false
+    rw [eM]
+    simp only [CmpOp.apply, low_W64, hlt, Bool.not_true, Bool.false_and]
   refine W.walk hp w114 (ret := (Host.addrOf (k + 141)).toBitVec) L.pc (hE ▸ hm) ⟨trivial, rfl, trivial, rfl, trivial⟩ ?_
   rw [hE]
-  refine ⟨fun s ⟨h1, _, h3⟩ ↦ (over h1 (by decide +kernel) (by decide +kernel) h3).monoR fun _ ↦ .inl, fun s ⟨h1, c1, h3⟩ ↦ .done _ (.inr ?_),
-    fun s ⟨h1, _, h3⟩ ↦ (over h1 (by decide +kernel) (by decide +kernel) h3).monoR fun _ ↦ .inl, fun s ⟨_, c1, _⟩ ↦ ?_, trivial⟩
+  refine ⟨fun s ⟨_, c1, _⟩ ↦ absurd (hov.symm.trans c1.1) Bool.false_ne_true, fun s ⟨h1, c1, h3⟩ ↦ .done _ (.inr ?_),
+    fun s ⟨_, c1, _⟩ ↦ absurd (hov.symm.trans c1.1) Bool.false_ne_true, fun s ⟨_, c1, _⟩ ↦ ?_, trivial⟩
   swap
   · -- fewer than 5 elements: not this vector
     exfalso
@@ -326,19 +343,6 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i <
     simp only [SBool.eval, eM, CmpOp.apply, low_W64, Bool.not_eq_false', Sym.eval, BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat] at this
     rw [show Width.W64.bits = 64 from rfl] at this
     omega
-  -- the size is a word
-  have hN : 64 * 2 ^ (j + 1) ≤ 384307168202282325 := by
-    have hM' : 64 * 2 ^ (j + 1) < 2 ^ 64 := by omega
-    have := c1.1
-    change (SBool.and (.not (.cmp .ult .W64 maxT (.lit 384307168202282325))) (.not (.cmp .eq .W64 maxT (.lit 384307168202282325)))).eval E = false at this
-    simp only [SBool.eval, eM, CmpOp.apply, low_W64, Sym.eval] at this
-    by_cases e : 64 * 2 ^ (j + 1) = 384307168202282325
-    · omega
-    · have e2 : (BitVec.ofNat 64 (64 * 2 ^ (j + 1)) == BitVec.ofNat 64 384307168202282325) = false :=
-        beq_eq_false_iff_ne.2 fun h ↦ e (ofNat_inj hM' (by decide) h)
-      rw [e2, Bool.not_false, Bool.and_true, Bool.not_eq_false', BitVec.ult_eq_decide, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-        show Width.W64.bits = 64 from rfl] at this
-      omega
   have hrsp : rspOf s.data = x.B := (h1.regs .rsp (.ptr 0 0) (by decide +kernel)).trans (by subst hE; exact ptr0 _)
   have hdf : s.data.df = false := h1.df.trans (by subst hE; exact L.df)
   have hrdi : reg s.data .rdi = V := (h1.regs .rdi (.reg .r13) (by decide +kernel)).trans (by subst hE; exact L.r13)
@@ -375,13 +379,14 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i <
   refine .realloc (hx.heapCall hrsp (by call_rule hdf) hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem hrdi (by rw [hsz]; omega) fun st' bs' hr ↦ ?_
   rw [hsz] at hr
   rcases hr with ⟨h0, hc, -⟩ | ⟨hc, hB, -, hby, rfl⟩
-  · exact go_run ((back_step (bs0 := bs0) (d0 := d0) hx hp (bk hc) L.i1 hi (by omega) hjm fun hne ↦ absurd h0 hne).monoR fun _ h ↦
-      h.imp_right fun h ↦ absurd h0 h.1)
+  · have hb := bk hc
+    rw [show reg st'.data .rax = 0 from h0] at hb
+    exact go_run ((back_null hx hp hb).monoR fun _ h ↦ .inl (hst _ h))
   · have her : bs.erase (V, 24 * (64 * 2 ^ j)) = bs0 := by rw [← hbs]; exact List.erase_cons_head _ _
     rw [her] at hc hB ⊢
-    refine go_run ((back_step hx hp (bk hc) L.i1 hi (by omega) hjm fun _ ↦ ⟨hB.noWrap, fun u hu ↦ hB.off _ (inRange_of_lt _ hu), hB.mapped, fun u hu ↦ ?_,
+    refine go_run ((back_step hx hp (bk hc) L.i1 hi (by omega) hjm hB.ne ⟨hB.noWrap, fun u hu ↦ hB.off _ (inRange_of_lt _ hu), hB.mapped, fun u hu ↦ ?_,
       fun q hq hn hm ↦ (hc.mem q hq (fun hs ↦ hn (hx.low hrsp (by obtain ⟨-, -, -, h3⟩ := hx.B_toNat; omega) (LibcWitness.scratch_scratchRet hs)).1) id).trans
-        (hV.kp q hq hn hm)⟩).monoR fun _ h ↦ h.imp_right fun h ↦ next _ _ h.2)
+        (hV.kp q hq hn hm)⟩).monoR fun _ h ↦ .inr (next _ _ h))
     have := hby u (by rw [ProverAsm.Commit.X64.LeafHash.length_bytesOf]; exact Nat.lt_min.2 ⟨by show u < 24 * (64 * 2 ^ j); omega, by omega⟩)
     rw [this, ProverAsm.Commit.X64.LeafHash.getElem_bytesOf]
     show some ((s.data.dmem.get? (V + BitVec.ofNat 64 u)).getD 0) = _
@@ -389,14 +394,14 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i <
     rfl
 
 /-- **The row's loop**, from `i` elements: one segment end for each doubling that is left. -/
-theorem push_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat}
+theorem push_go (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls k kn) s → x.stp s) (ht : t < x.y.gs.length) {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat}
     (fin : ∀ V j s, AtFull x k bs0 d0 t V j s → x.Go End n ((V, 24 * (64 * 2 ^ j)) :: bs0) s) : ∀ (N i : Nat) (V : BitVec 64) (j : Nat) (s : MachineState),
       64 * x.y.m t - i ≤ N → AtPush x k bs0 d0 t V j i s → x.Go End (n + (Nat.clog 2 (x.y.m t) - j)) ((V, 24 * (64 * 2 ^ j)) :: bs0) s := by
   intro N
   induction N with
   | zero =>
     intro i V j s hN h
-    refine go_run ((push_step hx hp ht h).monoR fun s' h' ↦ h'.imp_right fun h' ↦ ?_)
+    refine go_run ((push_step hx hp ht h).monoR fun s' h' ↦ .inr ?_)
     rcases h' with ⟨e, h'⟩ | ⟨hlt, -⟩
     · have hj : Nat.clog 2 (x.y.m t) ≤ j := Nat.clog_le_of_le_pow (by have := h.lp.cap; omega)
       rw [Nat.sub_eq_zero_of_le hj]
@@ -404,7 +409,7 @@ theorem push_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {End :
     · omega
   | succ N ih =>
     intro i V j s hN h
-    refine go_run ((push_step hx hp ht h).monoR fun s' h' ↦ h'.imp_right fun h' ↦ ?_)
+    refine go_run ((push_step hx hp ht h).monoR fun s' h' ↦ .inr ?_)
     rcases h' with ⟨e, h'⟩ | ⟨hlt, h'⟩
     · have hj : Nat.clog 2 (x.y.m t) ≤ j := Nat.clog_le_of_le_pow (by have := h.lp.cap; omega)
       rw [Nat.sub_eq_zero_of_le hj]
@@ -416,7 +421,7 @@ theorem push_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {End :
     · exact store V j s1 hc h1
     · have hj : j < Nat.clog 2 (x.y.m t) := (Nat.lt_clog_iff_pow_lt (by decide)).2 (by omega)
       rw [show Nat.clog 2 (x.y.m t) - j = Nat.clog 2 (x.y.m t) - (j + 1) + 1 by omega, ← Nat.add_assoc]
-      exact grow hx hp ht hlt hc h1 fun V' s2 h2 ↦ store V' (j + 1) s2 (by rw [Nat.pow_succ]; have := Nat.one_le_two_pow (n := j); omega) h2
+      exact grow hx hp hst ht hlt hc h1 fun V' s2 h2 ↦ store V' (j + 1) s2 (by rw [Nat.pow_succ]; have := Nat.one_le_two_pow (n := j); omega) h2
 
 end
 

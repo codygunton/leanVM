@@ -61,7 +61,7 @@ theorem once_limit_exact_from [CallShape] {tp : Bool} {W Et Ep : MachineState �
       (segRun_closed_narrow_pool_on hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser hf (fun _ h ↦ .inl (.inl h)) hset.pool) σ H program' bl seg m hm).mono
         fun _ h ↦ h.imp_right (·.imp_left (·.imp_right .inl))
 
-/-- **`once_closed_libDf` with the stops named**: `Stp` has the ends of the two setups (`SetupStops`) and `LimitStop x.adv`: a failed allocation, or, only where `eventsFit x.adv` is false, any stop of a dispatch. -/
+/-- **`once_closed` with the stops named**: `Stp` has the ends of the two setups (`SetupStops`) and `LimitStop x.adv`: a failed allocation, or, only where `eventsFit x.adv` is false, any stop of a dispatch. -/
 theorem once_closed_limit {Stp : MachineState → Prop} {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)

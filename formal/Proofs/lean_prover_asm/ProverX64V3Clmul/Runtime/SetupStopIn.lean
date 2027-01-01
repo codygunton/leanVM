@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
-public import ProverX64V3Clmul.Runtime.SetupStop
+public import ProverX64V3Clmul.Runtime.DispKit.TopoInit
+public import ProverX64V3Clmul.Runtime.SetupStopDef
 public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
