@@ -305,7 +305,7 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
 /-- **D2: from S2's end (1038) to S3's start (1552)**, for every thread count and every length of the rest: the inline
 path and the dispatch. -/
 theorem d2_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
-    (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hd : DrainSpecMachine rt Sd cell sc.off)
     (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PE rt S σ0 T pool wp cell sc a k tb

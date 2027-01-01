@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 : Nat → BitV
 the dispatch's ghosts (the main frame, the instructions, the lists' buffer, the cells, the lists' number). -/
 theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopRo c) (hfree : FreeSpec c.rt c.S)
     {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S) (hSm : Sm + Grow.growFrame = c.S)
-    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S) (hgrow : Grow.GrowHoleAbortSpec c.rt Sm)
+    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.rt c.S) (hgrow : Grow.GrowHoleAbortSpec c.rt Sm)
     (hcal : CallocSpec c.rt c.S) (henv : EnvLookupP c)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hhint : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) {seg : Bool} (hs : SegArg c seg)

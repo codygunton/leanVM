@@ -270,14 +270,16 @@ class Cert:
             m.t.append(f'  refine imageOk_of_fast (R := {p}rows) h hk ⟨'+',\n    '.join(['?_']*5)+'⟩ hr ?_ ?_ ?_ ?_ ?_\n'+''.join(f'  · exact {wrap(x)}\n' for x in fe+fo))
     def stops(c):
         """The stop entries: `B`, from an address to the entry there; one test for each subtree of `A`; and a control, one entry moved to the address of another."""
-        X=c.X; st=[key(s) for s in c.names]; at={k:a for k,_,a in nodes(X.A)}
-        es=sorted((at[k],k) for k in st if k in at)
+        X=c.X; st=[key(s) for s in c.names]; en=[key(s) for s in c.ends]; at={k:a for k,_,a in nodes(X.A)}
+        if [s for s in c.ends if key(s) not in at]: raise SystemExit('a pool end has no address')
+        es=sorted((at[k],k) for k in st+en if k in at)
         if len({a for a,_ in es})!=len(es): raise SystemExit('two stop entries have one address')
         by=dict(es); bad=[k for k,_,a in nodes(X.A) if by.get(a,k)!=k]
-        if bad or {s for s in c.names if key(s) not in at}-{'abort','_Unwind_Resume'}: raise SystemExit(f'a stop entry has no address, or not alone: {bad}')
+        if bad or {s for s in c.names if key(s) not in at}-{'abort','_Unwind_Resume'}: raise SystemExit(f'a stop entry or a pool end has no address, or not alone: {bad}')
         m=c.add(Mod(G+'StopTab',[G+'Trees',G+'Look',R+'StopsFast','ProverAsm.Witness.ImageSplit'],'Wave.L','the stop entries by their addresses, and the walk over the labels from its pieces'))
         m.d('stopKs','List Nat',ls(map(N,st))); ktree(m,'stopB',layout.tree(es))
         m.eq('stopNames','stopEntries','stopKs.map strK'); m.test('stopsAt','stopsK lk stopB stopKs')
+        m.d('endKs','List Nat',ls(map(N,en))); m.eq('endNames','poolEnds','endKs.map strK'); m.test('endsAt','stopsKIn [] lk stopB endKs')
         pf,ps=pieces(X.A,'A'); m.t.append('\nlocal macro "by_test" : term => `(by decide +kernel)\n')
         m.t.append('\n'+wrap('theorem alone_of '+' '.join(f'(h{i} : {n}.all (aloneK stopB) = true)' for i,(n,_) in enumerate(ps))+' : A.all (aloneK stopB) = true :=')+'\n  '+wrap(pf)+'\n')
         # the control: `p` at the address of `q`, all labels present. `stopB` names `q` there and fails at `p`; the tree that names `p` fails at `q`.
@@ -290,6 +292,12 @@ class Cert:
         m.t.append(f'\n/-! Control: `resume_unwind` at the address of `raw_vec::handle_error`. All labels are there. The tree of the true addresses refuses it, and so does the tree that has the moved entry. -/\n')
         m.t.append(f'\ntheorem moved_all : (movedA.entries.map (·.1) == {np}.entries.map (·.1)) = true := by\n  decide +kernel\n')
         no('moved_refused','movedA.all (aloneK stopB)'); no('moved_refused_too',f'{nq}.all (aloneK movedB)')
+        # the control for the pool ends: `resume_unwind` at the address of the first of them. `stopB` names that end there.
+        r=en[0]; mv2=lambda t:None if t is None else (t[0],t[1],at[r] if t[0]==p else t[2],mv2(t[3]),mv2(t[4]))
+        ktree(m,'movedEndA',mv2(tp))
+        m.t.append(f'\n/-! Control for the pool ends: `resume_unwind` at the address of `ThreadId::new::exhausted`. The walk with the tree of the true addresses, which has that function there, refuses it. -/\n')
+        m.t.append(f'\ntheorem moved_end_all : (movedEndA.entries.map (·.1) == {np}.entries.map (·.1)) = true := by\n  decide +kernel\n')
+        no('moved_end_refused','movedEndA.all (aloneK stopB)')
         for i in range(0,len(ps),16):
             m=c.add(Mod(G+f'Stop{i//16}',[G+'StopTab'],'Wave.L','no other label of these subtrees is at the address of a stop entry'))
             for n,_ in ps[i:i+16]: m.test(f'stop{n}_ok',f'{n}.all (aloneK stopB)')
@@ -324,6 +332,11 @@ theorem address (l : Kraken.Label) : layoutAddr (specOf fs ts) (layOf fs ts) Xs 
 /-- **No other label of the layout is at the address of a stop entry.** `abort` and `_Unwind_Resume` have no address in this layout. -/
 theorem stops : stopsApart (specOf fs ts) (layOf fs ts) Xs = true :=
   stopsApart_of_parts whole.1 address stopNames stopsAt
+    ({wrap('alone_of '+' '.join(c.stopn))})
+
+/-- **No other label of the layout is at the address of one of the three functions of std at which `POOL`'s setup can end** (`poolEnds`), and each has an address. -/
+theorem ends : endsApart (specOf fs ts) (layOf fs ts) Xs = true :=
+  endsApart_of_parts whole.1 address endNames endsAt
     ({wrap('alone_of '+' '.join(c.stopn))})
 
 /-- The cut tables are in the file. -/
@@ -614,7 +627,7 @@ theorem library {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec 
     LibraryFacts fs ts Xs E lib := by
   have hX := gap_of_addrs whole.1 whole.2 secs_out imports_new room h
   have hst : ∀ s ∈ importedStops, s ∈ imports := fun s hs ↦ by simpa using List.all_eq_true.mp stops_imported s hs
-  exact ⟨hX, import_addr whole.1 imports_new h hX, stops_lib whole.1 imports_new out_ok hst stops h⟩
+  exact ⟨hX, import_addr whole.1 imports_new h hX, stops_lib whole.1 imports_new out_ok hst stops h, ends_lib whole.1 imports_new out_ok hst ends h⟩
 
 /-- **The names with the library**: each label of the library is an import, a name that the prover\'s part does not have, with no `@`, that the file does not define; so `namesOk` holds with `lib`, not only with `[]`. -/
 theorem library_names {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {{E : List (Kraken.Label × Option Nat)}}
@@ -903,6 +916,15 @@ theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t
       cases this⟩)
     ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
     ⟨ne_of_all imports_ne_topology, ne_of_all imports_ne_pool⟩
+
+/-- **`LabelsAlone poolEnds` for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the three functions of std at which `POOL`\'s setup can end are each alone at their address in the host of `Xs ++ lib`. -/
+theorem p08_ends_lib {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
+    (h : LibAddrs imports proveImageAll.weak E lib) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    LabelsAlone poolEnds :=
+  ends_of_lib (library h) h (fun s hs ↦ whole.1.own s hs)
+
+#guard_axioms p08_ends_lib
 
 /-- **The two imported stop entries have no label in the layout of the file\\'s own part** (`abort`, `_Unwind_Resume`: the file has `abort@GOTPCREL` and `_Unwind_Resume@PLT`, other names). The address of such a label is Kraken\\'s `unresolvedLabel`, an `opaque` constant. So in that program, without the C library, `LabelsAlone stopLabels` cannot be shown. The program of P.08 is the file with the library (`p08_file_lib`), where both have an address. -/
 theorem p08_imported_absent : (stopEntries.filter fun l ↦ (lk (labelKey l)).isNone) = ["abort", "_Unwind_Resume"] := by
@@ -1203,10 +1225,15 @@ def lean_run(name,pkg,*args):
     if r.returncode: raise SystemExit(f'gen.py: {name} failed:\n'+r.stdout+r.stderr)
     return r.stdout
 
+def pool_ends(repo):
+    """The three functions of std at which `POOL`'s setup can end, in the order of `poolEnds` (`LoadedStops.lean`): the names of `SetupEnds.lean`."""
+    t=open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/SetupEnds.lean').read()
+    return [layout.re.search(r'def '+re_name+r' : Label :=\s*"([^"]+)"',t).group(1) for re_name in (r'X64\.PoolInit\.idExhaustedLabel',r'Spawn\.keyFailLabel',r'Spawn\.stderrFmtLabel')]
+
 def make(elfp,asm,repo,pkg):
     pinned(elfp,asm,repo)
     lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_run('cli/P02CertLists.lean',pkg)); f=elf.File(open(elfp,'rb').read())
-    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('cli/P02CertParseData.lean',pkg,elfp); c.parse_tls=[int(x) for x in [l for l in c.parse_text.splitlines() if l.startswith('tls ')][0].split()[1:]][1]; c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
+    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('cli/P02CertParseData.lean',pkg,elfp); c.parse_tls=[int(x) for x in [l for l in c.parse_text.splitlines() if l.startswith('tls ')][0].split()[1:]][1]; c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.ends=pool_ends(repo); c.all(); return c
 
 if __name__=='__main__':
     import argparse

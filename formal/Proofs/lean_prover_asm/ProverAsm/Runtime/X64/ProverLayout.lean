@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 (`proverLayout_facts`): the placed functions of the two lists, `LinkedFacts` for Prove's image and the executor's own
 objects, and the body of `LayoutSecs`.
 
-`CommitLink` is not in it (`LinkedChecks.lean`), and no field speaks of the memory of the process: that the file is
+No field speaks of the memory of the process: that the file is
 loaded at these addresses is a premise of its own.
 
 The two parts are apart, since the first compares whole functions: `proverCodeOk_of_mem` gives it without an evaluation
@@ -53,12 +53,12 @@ theorem proverCodeOk_of_mem (h : proverFunctions ⊆ spec.codeFns)
   exact (hm f hf).imp (fun h ↦ List.any_eq_true.mpr ⟨f, h, decide_eq_true rfl⟩) fun ⟨s, hs, e⟩ ↦
     List.any_eq_true.mpr ⟨s, hs, decide_eq_true e⟩
 
-/-- **The linked-file premises of Prove's run, from the one check**: the bodies of `ListPlaced` and `MorePlaced`,
+/-- **The linked-file premises of Prove's run, from the one check**: the bodies of `ListPlaced` and `MorePlaced` (the check covers `proverFunctionsMore`, with its last function, the start of a thread),
 `LinkedFacts`, and the body of `LayoutSecs`. -/
 theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) :
     letI : Host := mkX64HostExt spec lay X hX
     (∀ f ∈ proverFunctions, ∃ k, NativeRustcX64.Placed f.2 k) ∧
-      (∀ f ∈ proverFunctionsMore, ∃ k, NativeRustcX64.Placed f.2 k) ∧
+      (∀ f ∈ proverFunctionsMain, ∃ k, NativeRustcX64.Placed f.2 k) ∧
       LinkedFacts proveImageAll execOnly ∧
       ∃ p q v, flatSecsOk (lay.flatLayoutExt spec X) (lay.sortedSectionsExt spec X) 0 = true ∧
         p ∈ lay.sortedSectionsExt spec X ∧ q ∈ lay.sortedSectionsExt spec X ∧ v ∈ lay.sortedSectionsExt spec X ∧
@@ -75,7 +75,7 @@ theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverL
     exact ⟨k, of_decide_eq_true e ▸ hk⟩
   refine ⟨fun f hf ↦ key (List.all_eq_true.mp h1 f hf), fun f hf ↦ ?_,
     linkedFacts_of_ok hX dataSecs_sub proveImageAll_names hd, layoutSecs_of_ok hX dataSecs_sub hd⟩
-  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h2 f hf) with h | h
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h2 f (List.mem_append_left _ hf)) with h | h
   · exact key h
   · obtain ⟨s, hs, e⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX (List.mem_append_right (lay.rawSections spec) hs)

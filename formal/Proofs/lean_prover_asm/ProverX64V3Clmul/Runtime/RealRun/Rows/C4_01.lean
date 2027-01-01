@@ -50,7 +50,7 @@ def rowC4_01 : Row :=
       rtPreK s_f "pre.StandardPre.RtPre",
       atStop s_f "pre.StandardPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (nttBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.StandardPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) standardTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      regionsK s_f "pre.StandardPre.Regions" (libStackW2) (fun h s ↦ letI : Host := h; (((s.reg .rdi), nttBytes) :: tableRegions standardTables)),
+      regionsRoK s_f "pre.StandardPre.RegionsRo" (libStackW2) (fun _ s ↦ [(s.reg .rdi, nttBytes)]) (fun h _ ↦ letI : Host := h; tableRegions standardTables),
       atStop s_f "pre.StandardPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: dim := (reg m rsi).toNat",
       atStop s_f "pre.StandardPre.le" (fun s ↦ decide (1 ≤ (s.reg .rsi).toNat)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.StandardPre.le#2" (fun s ↦ decide ((s.reg .rsi).toNat ≤ 63)) fun s ↦ s!"rsp {s.reg .rsp}",

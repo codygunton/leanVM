@@ -12,12 +12,11 @@ import ProverAsm.Heavy
 
 - `AtCommit.lateState`: `LateState`, all that the state gives, with no premise on the linked file;
 - `AtCommit.oodStart`, `AtCommit.imageSource`: `ood_sample`'s start and the image as the commitment's callees read it;
-- **`AtCommit.commitPre`**: `CommitPre`, with the linked file's part as premises (`CommitLink` and the end of a vtable);
+- **`AtCommit.commitPre`**: `CommitPre`, with the linked file's part as a premise (the end of a vtable);
 - **`CommitReady.commitPre`**, `RunOut.commitPre`: so a path of `prove_run` that is not at a stop and has no error of the input has a state at 2658 with `CommitPre`.
   `CommitReady.commitPre` has it for the stack that the model builds; `RunOut.commitPre` only for some stack `msg`;
 
-**The premise `CommitLink` is false for a file whose linker gave two equal tables one address** (`commitLink_not`), and `CommitPre` is false there for every state (`commitPre_not`). Then the theorems with
-`CommitLink` say nothing. `lateState`, `oodStart` and `imageSource` do not have it.
+Two read-only objects may share bytes, as where the linker gave equal tables one address.
 
 The commitment starts later, at 3267 (`proveCommitLoc`). `startLoc` is its place of the arguments at 2658. The way between is not here.
 -/
@@ -118,11 +117,11 @@ theorem AtCommit.imageSource (h : AtCommit b H S k tb off x pi hold a m cut σ T
   unfold PacketAt at P
   exact imageSource_of_held (h.callImage h8) (h.lateState F h8).image P.2.2.2.2.1 P.2.2.2.2.2.1 rfl
 
-/-- **`CommitPre` at 2658**, for the stack that the model builds. `hc`, `hw`: the linked file. -/
+/-- **`CommitPre` at 2658**, for the stack that the model builds. `hw`: the linked file. -/
 theorem AtCommit.commitPre (h : AtCommit b H S k tb off x pi hold a m cut σ T pool wp sc w st) (F : ProverAsm.Contract.Prove.Handoff.Entry b.rt S σ1 tb off x pi img steps hold a m) (h8 : 8 ≤ S)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     CommitPre b.rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc w.q.toList st.data :=
-  (h.lateState F h8).commitPre (h.callImage h8) hc hw
+  (h.lateState F h8).commitPre (h.callImage h8) hw
 
 end
 
@@ -132,7 +131,7 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {H : BitVec 64 �
   {es : List ProverAsm.Model.Trace.Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {f : MachineState}
 
 /-- **`CommitPre` at the state `f` at 2658 that `prove_run` gives**, with `ood_sample`'s start and the image there, for one runtime, pool and witness `w`, and `w` is the model's for the arguments `a`. -/
-theorem CommitReady.commitPre_on [CallShape] (h : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+theorem CommitReady.commitPre_on [CallShape] (h : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     f.pc = Host.addrOf (cd + 2658) ∧ ∃ σ T pool wp sc w, (∃ (a : BuildArgs) (chunk : Nat), RunRows x.prog ex.memory Rp.steps a ∧ 0 < chunk ∧
         ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w) ∧
       CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc w.q.toList f.data ∧
@@ -140,21 +139,21 @@ theorem CommitReady.commitPre_on [CallShape] (h : CommitReady Block b H tb off c
   obtain ⟨_, _, _, _, _, a, _, _, -, -, -, F, σ, T, pool, wp, sc, w, h⟩ := h
   have h8 := Nat.le_add_left 8 (execStack b)
   obtain ⟨chunk, h0, hb⟩ := h.built
-  exact ⟨h.pc, σ, T, pool, wp, sc, w, ⟨a, chunk, F.rows, h0, hb⟩, h.commitPre F h8 hc hw, h.oodStart F h8, h.imageSource F h8⟩
+  exact ⟨h.pc, σ, T, pool, wp, sc, w, ⟨a, chunk, F.rows, h0, hb⟩, h.commitPre F h8 hw, h.oodStart F h8, h.imageSource F h8⟩
 
 /-- **`commitPre_on` for the C entry's program** (`shimRepr`). -/
-theorem CommitReady.commitPre (h : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+theorem CommitReady.commitPre (h : CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     f.pc = Host.addrOf (cd + 2658) ∧ ∃ σ T pool wp sc w, (∃ (a : BuildArgs) (chunk : Nat), RunRows x.prog ex.memory Rp.steps a ∧ 0 < chunk ∧
         ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w) ∧
       CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc w.q.toList f.data ∧
       OodStart (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList f.data ∧ ImageSource (execStack b + 8) σ T (tb + addrOf workerIdDtpoffLabel) sc f.data :=
-  CommitReady.commitPre_on h hc hw
+  CommitReady.commitPre_on h hw
 
 /-- **A path of `prove_run` with no stop and no return with an error of the input comes to the commitment's precondition** at 2658, for some stack `msg`. That it is the one that the model builds is in
 `CommitReady.commitPre_on`, not here. -/
 theorem RunOut.commitPre_on [CallShape] {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {L : List MachineState}
     (h : RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp L) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc (ProverX64V3Clmul.DispKit.Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
-    (hr : ∀ q ∈ L, q.pc ≠ retOf b.m0) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+    (hr : ∀ q ∈ L, q.pc ≠ retOf b.m0) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     ∃ f ∈ L, f.pc = Host.addrOf (cd + 2658) ∧ ∃ σ T pool wp sc msg, CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc msg f.data := by
   cases h with
   | refused path _ back => exact absurd back.ret.1 (hr _ (path.subset (by simp)))
@@ -162,15 +161,15 @@ theorem RunOut.commitPre_on [CallShape] {md : ProverX64V3Clmul.Execute.SegRun.To
   | stopped mem stop => exact absurd stop (hn _ mem)
   | built _ _ _ _ _ _ _ _ _ ready =>
     obtain ⟨f, hf, h⟩ := ready
-    obtain ⟨hpc, σ, T, pool, wp, sc, w, -, h, -⟩ := h.commitPre_on hc hw
+    obtain ⟨hpc, σ, T, pool, wp, sc, w, -, h, -⟩ := h.commitPre_on hw
     exact ⟨f, hf, hpc, σ, T, pool, wp, sc, _, h⟩
 
 /-- **`commitPre_on` for the C entry's program** (`shimRepr`). -/
 theorem RunOut.commitPre {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {C₀ : Callees (EntryTypes RunTrace Block)} {M : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {L : List MachineState}
     (h : RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp L) (hn : ∀ q ∈ L, ¬ RunStop md Et Ep Lc (ProverX64V3Clmul.DispKit.Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
-    (hr : ∀ q ∈ L, q.pc ≠ retOf b.m0) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+    (hr : ∀ q ∈ L, q.pc ≠ retOf b.m0) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     ∃ f ∈ L, f.pc = Host.addrOf (cd + 2658) ∧ ∃ σ T pool wp sc msg, CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc msg f.data :=
-  RunOut.commitPre_on h hn hr hc hw
+  RunOut.commitPre_on h hn hr hw
 
 end
 

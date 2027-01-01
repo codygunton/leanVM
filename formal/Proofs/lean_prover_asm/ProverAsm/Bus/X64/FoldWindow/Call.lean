@@ -131,7 +131,7 @@ theorem lowW_keep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
 /-- **A call of `memcpy`** from a cut whose regions are `rs1` to the next with the same: `len` bytes
 from `src` in the frame to `dst`, in the frame (the stage, `clim`) or in the output; at `B` its facts
 `Q'` from the copy and the memory the walk and the callee kept. -/
-theorem mstep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec Sm)
+theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 448 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH A (fun g d => Bs S n m0 g d ∧ Q g d) g st)

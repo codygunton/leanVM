@@ -32,7 +32,7 @@ set_option Elab.async false
 /-- **The contracts of the C library's functions**, with the runtime's budget of stack, on the thread whose block of
 thread-local storage is at `tb`. -/
 structure LoneLib [Host] (rt : Runtime) (tb : BitVec 64) : Prop where
-  mem : MemSpecs rt.budget
+  mem : MemSpecs rt rt.budget
   plt : PltJmp "__tls_get_addr"
   tls : TlsGetAddrSpec rt rt.budget tb
   cxa : CxaThreadAtexitSpec rt rt.budget
@@ -106,7 +106,7 @@ theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 →
     Eventually (step1 Host.exe) (fun st' => ∃ fr, G fr st') st := by
   rcases h with ⟨S, σ, n, hb, hpc, hpre, hdf, -, hpost⟩ |
     ⟨S, σ, n0, hb, hpc, hpre, hl, hmp, hnw, hns, hpos, hdf, -, hpost⟩ |
-    ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, -, hpost⟩ |
+    ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, hdso, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩
   · have F : FreeSpec (rt.at σ₀) S := L.free.up hb.1
@@ -121,7 +121,7 @@ theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 →
     subst e
     exact (F σ m ⟨hpre, hmap, hnw, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : CxaThreadAtexitSpec (rt.at σ₀) S := L.cxa.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ) hpc ⟨hpre, hdf, hdso⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : PosixMemalignSpec (rt.at σ₀) S := L.memalign.up hb.1
     exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : MallocSpec (rt.at σ₀) S := L.malloc.up hb.1

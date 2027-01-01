@@ -54,9 +54,9 @@ structure LayoutLib [Host] (rt : Runtime) (Sr : Nat) : Prop where
   calloc : CallocSpec rt Sr
   realloc : ReallocSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memmove : MemmoveSpec Sr
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memmove : MemmoveSpec rt Sr
 
 /-- **What `layout_of` needs of the checked sections `secs`** of the linked file, laid out with the sizes `l`: `p`, `q`
 and `v` are the sections of the prefix `"in"`, of `KECCAK_HEAD` and of `String`'s `fmt::Write` table.
@@ -239,8 +239,9 @@ set_option Elab.async false
 /-- **Each function of `proverFunctions` is in the program.** -/
 def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
 
-/-- **Each function of `proverFunctionsMore` is in the program.** -/
-def MorePlaced [Host] : Prop := ∀ f ∈ proverFunctionsMore, ∃ k, Placed f.2 k
+/-- **Each function of `proverFunctionsMain`, those of `proverFunctionsMore` but the last (`proverFunctionsAside`), is in
+the program.** -/
+def MorePlaced [Host] : Prop := ∀ f ∈ proverFunctionsMain, ∃ k, Placed f.2 k
 
 /-- **The functions of the second list that `layout_of` needs placed**: the drop of a `BTreeMap<usize, u64>`,
 `driftsort_main` and `drift::sort`. -/
@@ -258,12 +259,12 @@ variable [Host]
 /-- The second list has these functions. -/
 theorem MorePlaced.layout (h : MorePlaced) : LayoutMorePlaced where
   dropMap := h (ProverX64V3Clmul.Verifier.MapBTreeMap.entryLabel, ProverX64V3Clmul.Verifier.MapBTreeMap.code) (by
-    simp only [proverFunctionsMore, List.mem_cons, true_or])
+    simp only [proverFunctionsMain, List.mem_cons, true_or])
   driftMain := h (ProverX64V3Clmul.Verifier.PairDriftsortMain.entryLabel,
     ProverX64V3Clmul.Verifier.PairDriftsortMain.code) (by
-    simp only [proverFunctionsMore, List.mem_cons, true_or, or_true])
+    simp only [proverFunctionsMain, List.mem_cons, true_or, or_true])
   drift := h (ProverX64V3Clmul.Verifier.SortByClosure03.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure03.code) (by
-    simp only [proverFunctionsMore, List.mem_cons, true_or, or_true])
+    simp only [proverFunctionsMain, List.mem_cons, true_or, or_true])
 
 /-- The function at place `b` of the directory at place `a`. -/
 private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}

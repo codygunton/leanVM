@@ -1,4 +1,5 @@
 import Bridge.ProverAsm.Statement.Runtime.Machine
+import ProverX64V3Clmul.Runtime.Threads.Design.Fence
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
 
 /-!
@@ -19,18 +20,23 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   and `clone` reach memory by locked instructions or full barriers in the kernel) are taken only on an empty buffer
   and write memory at once.
 - **Streaming stores** (`vmovntdq`): their entries are marked `nt`. An entry may land before an older one when either
-  is a streaming store (`pass`), so a later plain store can become visible before an older streaming one: weakly
-  ordered, SDM vol. 3A, 9.2.2. `sfence` appends a marker entry (`fence`) that nothing passes and that passes
-  nothing; it does not hold the thread back, so later loads run early. `mfence` and locked instructions drain the
-  whole buffer, streaming stores included: Intel SDM vol. 3A, 8.2.2; AMD64 APM vol. 2, 7.1.3 ("Locked
-  Instructions"). By APM vol. 2, 7.1.2 write-combining writes may pass other writes, so a job's `sfence` after its
-  streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no lock follows the last job.
+  is a streaming store and the two name no common byte (`pass`), so a later plain store can become visible before
+  an older streaming one: weakly ordered, SDM vol. 3A, 9.2.2. A core's own stores to one byte keep program order
+  (Ex86, POPL 2022, for Intel; APM vol. 2, 7.1.1, 7.1.2 and 7.5.2, for AMD). `sfence` appends a marker entry (`fence`)
+  that nothing passes and that passes nothing; it does not hold the thread back, so later loads run early. `mfence`
+  and locked instructions drain the whole buffer, streaming stores included: Intel SDM vol. 3A, 8.2.2; AMD64 APM
+  vol. 2, 7.1.3 ("Locked Instructions"). By APM vol. 2, 7.1.2 write-combining writes may pass other writes, so a
+  job's `sfence` after its streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no
+  lock follows the last job.
 - **A library call** (`lib`) is one step of its contract at the thread's OWN thread pointer (`Call tb`), from its
   view: it may start with the thread's own writes still buffered. Its writes are buffered as one group, one entry per
   byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint `wr` and the
   bytes it changed, each marked streaming or not (`LibEntries`: glibc's large `memcpy`, `memmove` and `memset` store
-  by streaming stores, which may pass the caller's older stores); a call that drains is the case where they reach
-  memory at once, which flushes can give.
+  by streaming stores, which may pass the caller's older stores to other bytes); a call that drains is the case
+  where they reach memory at once, which flushes can give. A call that leaves no streaming store unfenced at its
+  return (`LibCalls.fenced`; `MemCalls` and `OthersFenced` say which) marks its streaming entries `fence` too: they
+  may still pass the caller's older entries on other bytes, but no later entry passes them, as glibc's `sfence` after
+  its last `vmovntdq` orders them (SDM vol. 3A, 11.10).
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
@@ -60,16 +66,24 @@ def low32 (x : BitVec 64) : Nat := (x.setWidth 32).toNat
 /-! ## Entries -/
 
 /-- **A buffer's entry**: bytes and their values (`none`: the byte is no longer data memory), reaching memory
-together; `nt` marks a streaming store's, `fence` an `sfence`'s marker (no bytes). -/
+together; `nt` marks a streaming store's; `fence` an entry that no later entry passes: an `sfence`'s marker (no
+bytes), or a streaming store of a library call that fences it before it returns (`LibCalls.fenced`). -/
 structure Ent where
   bytes : List (BitVec 64 × Option UInt8)
   nt : Bool
   fence : Bool
 
-/-- **`e` may reach memory before the older entry `a`** of an older step: one of them is a streaming store, and
-neither is a fence marker. Their bytes may overlap: no manual sentence found orders a streaming and a plain store to
-one byte, so the model lets them land in either order (more behaviour than the machine may have). -/
-def Ent.Pass (a e : Ent) : Prop := a.fence = false ∧ e.fence = false ∧ (a.nt = true ∨ e.nt = true)
+/-- **`e` may reach memory before the older entry `a`** of an older step: one of them is a streaming store, `a` is
+no `fence` entry, `e` is no fence marker (a `fence` entry with bytes is streaming and passes as one), and the two
+name no common byte: a core's own stores to one byte reach memory in program order, streaming or not, since a later
+read of the byte by the same core must return the last store in program order. Intel: Ex86 (Raad, Maranget and
+Vafeiadis, POPL 2022, Fig. 2, p. 22:10: plain and streaming store pairs are ordered iff on the same location; not in
+Intel's SDM). AMD: APM vol. 2 rev. 3.43, 7.1.2 (fourth bullet, p. 188), 7.1.1 (p. 187), and for a streaming store
+then any store 7.1.2 (p. 188) and 7.5.2 (pp. 203-204, Table 7-4 note h). "No common byte" extends "same location"
+to partial overlaps; the model excludes mixed-size accesses. -/
+def Ent.Pass (a e : Ent) : Prop :=
+  a.fence = false ∧ (e.fence = false ∨ e.nt = true) ∧ (a.nt = true ∨ e.nt = true) ∧
+    ∀ x ∈ a.bytes, ∀ y ∈ e.bytes, x.1 ≠ y.1
 
 /-- `sfence`'s marker. -/
 def fenceEnt : Ent := ⟨[], false, true⟩
@@ -118,47 +132,13 @@ def Changed (nt : Bool) (m m' : DataMem) (ws : List (Std.Rco Kraken.AddressBound
 
 /-- **A library call's entries**: single bytes at distinct addresses, each a streaming store or not, that turn `m`
 into `m'`, each a byte of the footprint `W` or one the call changed. Distinct, so each lands the byte's value at the
-call's end, whatever order they land in. -/
-def LibEntries (m m' : DataMem) (W : BitVec 64 → Prop) (es : List Ent) : Prop :=
+call's end, whatever order they land in. A call that fences its streaming stores before it returns (`fd`) marks them
+`fence`: no later entry passes them. -/
+def LibEntries (m m' : DataMem) (W : BitVec 64 → Prop) (fd : Bool) (es : List Ent) : Prop :=
   es.foldl Ent.apply m = m' ∧ (es.flatMap fun e ↦ e.bytes.map Prod.fst).Nodup ∧
-    ∀ e ∈ es, ∃ a v f, e = ⟨[(a, v)], f, false⟩ ∧ (W a ∨ m.get? a ≠ m'.get? a)
+    ∀ e ∈ es, ∃ a v f, e = ⟨[(a, v)], f, f && fd⟩ ∧ (W a ∨ m.get? a ≠ m'.get? a)
 
-/-! ## Which instruction drains -/
-
-/-- The instruction `i`, spanning `p`, accesses the `w` bytes at `a` by a LOCKED access: a `lock`-prefixed
-read-modify-write or an `xchg` with memory (atomic without a prefix). These also drain the store buffer. -/
-def Locked [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64) (w : Nat) : Prop :=
-  match i with
-  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | _ => False
-
-/-- An `mfence`. -/
-def MFence (i : Instr) : Prop :=
-  match i with
-  | .regular _ _ (.fence .m) => True
-  | _ => False
-
-/-- An `sfence`. -/
-def SFence (i : Instr) : Prop :=
-  match i with
-  | .regular _ _ (.fence .s) => True
-  | _ => False
-
-/-- A streaming store. -/
-def NtStore (i : Instr) : Prop :=
-  match i with
-  | .avx _ _ (.vmovntdq _ _) => True
-  | _ => False
-
-/-- The directive at `st.pc` is the instruction `i`, spanning `p`, and `P i p` holds. -/
-def InstrAt (exe : Executable) (st : MachineState) (P : Instr → Std.Rco Int64 → Prop) : Prop :=
-  ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧ exe.addrOf k = st.pc ∧
-    P i ⟨exe.addrOf k, exe.addrOf (k + 1)⟩
-
-/-- The instruction at `st` drains the store buffer: a locked access or an `mfence`. -/
-def FlushAt [Kraken.Labels] (exe : Executable) (st : MachineState) : Prop :=
-  InstrAt exe st fun i p ↦ (∃ a w, Locked i st.data.regs p a w) ∨ MFence i
+/-! ## Which instruction drains (the instructions: `Fence.lean`) -/
 
 open Classical in
 /-- The instruction at the address `pc` is a streaming store. -/
@@ -178,7 +158,8 @@ noncomputable def sfAt [Host] (pc : Int64) : Bool :=
 block is at `tb` returns, as one step, only to states of `P`; `rd tb st` and `wr tb st`, the bytes it reads and
 writes; `mem`, the library's own memory (malloc's arenas, the threads' `dtv`s and descriptors). A contract whose
 footprint is too small is caught: its effect outside `wr` is none (`frame`), and from a memory that agrees on its
-footprint it does the same (`agree`). -/
+footprint it does the same (`agree`). `fenced tb st`: the call leaves no streaming store unfenced at its return
+(`NtFenced` of its runs), so no later entry of the caller passes its streaming entries (`LibEntries`). -/
 structure LibCalls where
   call : BitVec 64 → MachineState → (MachineState → Prop) → Prop
   rd : BitVec 64 → MachineState → BitVec 64 → Prop
@@ -189,6 +170,54 @@ structure LibCalls where
     call tb ⟨{ st.data with dmem := d }, st.pc⟩ fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
       ∀ q, rd tb st q ∨ wr tb st q → s₁.data.dmem.get? q = st'.data.dmem.get? q
+  fenced : BitVec 64 → MachineState → Bool
+
+/-- The address `pc` is the entry of `memcpy`, `memmove`, `memset` or `bcmp`. -/
+def MemPc [Kraken.Labels] (pc : Int64) : Prop :=
+  pc = Kraken.label! "memcpy" ∨ pc = Kraken.label! "memmove" ∨ pc = Kraken.label! "memset" ∨
+    pc = Kraken.label! "bcmp"
+
+/-- The bytes a call of `memcpy`, `memmove`, `memset` or `bcmp` at `st` reads by its contract, with the runtime's
+stack budget: its stack and return address, the source (`memcpy`, `memmove`, `bcmp`'s second string), and `bcmp`'s
+first string. -/
+def memRd [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
+  let m := st.data; let n := (reg m .rdx).toNat
+  scratchRet m rt.budget q ∨
+    ((st.pc = Kraken.label! "memcpy" ∨ st.pc = Kraken.label! "memmove" ∨ st.pc = Kraken.label! "bcmp") ∧
+      InRange (reg m .rsi) n q) ∨
+    (st.pc = Kraken.label! "bcmp" ∧ InRange (reg m .rdi) n q)
+
+/-- The bytes it writes: its stack below the return address, and the destination (`memcpy`, `memmove`, `memset`). -/
+def memWr [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
+  let m := st.data; let n := (reg m .rdx).toNat
+  scratch m rt.budget q ∨
+    ((st.pc = Kraken.label! "memcpy" ∨ st.pc = Kraken.label! "memmove" ∨ st.pc = Kraken.label! "memset") ∧
+      InRange (reg m .rdi) n q)
+
+/-- **`memcpy`, `memmove`, `memset` and `bcmp` in the thread model** (trusted). At the entry of one of them, a call by
+any thread is the sequential contract that the sequential proofs use (`MemCallIn`), taken on the thread's VIEW: it
+reads `memRd` and writes `memWr`, and returns, as one step, to exactly the states that contract allows; `arch`
+buffers its writes as `LibEntries`, in any order. The iff fixes the call's stack at `rt.budget` bytes, the least that
+`MemCallIn` allows: a use with more stack passes to it. glibc's vector `memcpy` and `bcmp` read whole vectors, past
+the ends of their strings: those reads change nothing and are not in `memRd`. That no other thread writes `memRd`, or
+reads `memWr`, while the call runs is `Atomic`'s obligation.
+
+The call is `fenced`: at its return no streaming store of it is unfenced, so no later entry of the caller passes its
+streaming entries. OBLIGATION, not yet proved: `NtFenced` of every run of glibc's `memmove` and `memset` from its
+entry to its return (the `sfence` after the last `vmovntdq` on every path; `memcpy` is `memmove`, `bcmp` stores
+nothing), which lane B's sequential theorems on glibc's code (`MemmoveAvx2`, `MemsetAvx2`) are to conclude; until
+then the evidence is the scan `scripts/nt-fence.py --glibc`. -/
+def MemCalls [Kraken.Labels] (rt : Runtime) (C : LibCalls) : Prop :=
+  ∀ tb st, MemPc st.pc →
+    C.rd tb st = memRd rt st ∧ C.wr tb st = memWr rt st ∧
+      (∀ P, C.call tb st P ↔ MemCallIn rt (memRd rt st) (memWr rt st) st P) ∧ C.fenced tb st = true
+
+/-- **The other functions of the C library leave no streaming store unfenced** (trusted, by the scan): every call
+at a place of the library `lib` that is not `memcpy`, `memmove`, `memset` or `bcmp` is `fenced`. OBLIGATION, not
+yet proved: `scripts/nt-fence.py --glibc` finds a non-temporal store in no other function the prover calls but
+through `memmove` and `memset` (calloc's clearing is `memset`'s, which fences), so their runs meet `NtFenced`. -/
+def OthersFenced [Kraken.Labels] (lib : Int64 → Prop) (C : LibCalls) : Prop :=
+  ∀ tb st, lib st.pc → ¬ MemPc st.pc → C.fenced tb st = true
 
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
@@ -199,7 +228,8 @@ noncomputable def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
   apply := Ent.apply
   pass := Ent.Pass
   step tb s P := (lib s.1.pc ∧ Call.call tb (view s.1 s.2) fun st ↦
-      ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2)) es → P (st, es)) ∨
+      ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2)) (Call.fenced tb (view s.1 s.2)) es →
+        P (st, es)) ∨
     (¬ lib s.1.pc ∧ stepS Host.exe (view s.1 s.2) fun st _ ws ↦
       ∀ cs, Changed (ntAt s.1.pc) s.2 st.data.dmem ws cs →
         P (st, (if sfAt s.1.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.1.pc) ws st.data.dmem ++ cs))
@@ -222,25 +252,26 @@ def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineSta
       st.data st' →
       P st'
 
+/-- `Call` is `TlsCall` at `__tls_get_addr`'s entry. -/
+def TlsCalls [Kraken.Labels] (C : LibCalls) : Prop :=
+  ∀ tb st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb st P ↔ TlsCall tb st P)
+
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
 theorem tls_own [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
-    {tb : BitVec 64} {C : LibCalls} (hC : C.call = TlsCall) {s : MachineState × DataMem} {s' : MachineState × List Ent}
-    (hl : lib s.1.pc) (h : Moves (arch lib C Sp) tb s s') :
-    reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) := by
-  obtain ⟨h1, h2⟩ := h
-  simp only [arch, hC] at h1 h2
-  rcases h1 with ⟨-, hpc, -⟩ | ⟨hn, -⟩
-  · exact h2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-      (.inl ⟨hl, hpc, fun _ hr _ _ ↦ hr.2.2.1⟩)
-  · exact absurd hl hn
+    {tb : BitVec 64} {C : LibCalls} (hC : TlsCalls C) {s : MachineState × DataMem} {s' : MachineState × List Ent}
+    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT") (h : Moves (arch lib C Sp) tb s s') :
+    reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) :=
+  h.2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
+    (.inl ⟨hl, (hC tb (view s.1 s.2) _ hpc).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
 theorem tls_two [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent} (hl : lib s.1.pc)
-    (ht : tb ≠ tb') {C : LibCalls} (hC : C.call = TlsCall) (h : Moves (arch lib C Sp) tb s s')
+    (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (ht : tb ≠ tb') {C : LibCalls} (hC : TlsCalls C) (h : Moves (arch lib C Sp) tb s s')
     (h' : Moves (arch lib C Sp) tb' s s'') :
     reg s'.1.data .rax ≠ reg s''.1.data .rax := by
-  rw [tls_own hC hl h, tls_own hC hl h']
+  rw [tls_own hC hl hpc h, tls_own hC hl hpc h']
   intro e
   exact ht (by simpa using congrArg (· - BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8)) e)
 
@@ -262,13 +293,19 @@ def OnePiece (l : MachineState) (m : DataMem) : Prop :=
 
 /-- **The proof obligation `Atomic`** on a run: each step of thread `i` that does not read in one piece (a vector,
 string or misaligned load, a library call) reads only bytes that its view keeps from its previous step (or from the
-start) to this one. The machine reads such a step's bytes at several moments in that window; the model at one. -/
+start) to this one. The machine reads such a step's bytes at several moments in that window; the model at one. And a
+library call's writes, which on the machine become visible before it returns, are read by no other thread's step in
+that window: the model has no run in which another thread sees them half done. -/
 def Atomic (r : Run (arch lib Call Spawn)) : Prop :=
   ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
     ¬ OnePiece lib t.st ((r.s k).view (arch lib Call Spawn) i) →
-    ∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
     ∀ j ≤ k, (∀ j', j ≤ j' → j' < k → ¬ (r.who j' = i ∧ Step (arch lib Call Spawn) i (r.s j') (r.s (j' + 1)))) →
-      ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q
+      (∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
+        ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q) ∧
+      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q → ¬ Call.mem q →
+        ∀ j', j ≤ j' → j' < k → ∀ t', (r.s j').thr (r.who j') = some t' →
+          Step (arch lib Call Spawn) (r.who j') (r.s j') (r.s (j' + 1)) →
+          ¬ Reads lib Call t'.tb t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)
 
 /-! ## The pool's end -/
 
@@ -327,19 +364,35 @@ def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent) (out : Int64)
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 
-/-- **Checked on `arch` itself**: a later plain store may land before an older streaming store (M1)... -/
-theorem plain_passes_nt (b b' : List (BitVec 64 × Option UInt8)) :
+/-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
+(M1)... -/
+theorem plain_passes_nt (b b' : List (BitVec 64 × Option UInt8)) (hd : ∀ x ∈ b, ∀ y ∈ b', x.1 ≠ y.1) :
     (arch lib Call Spawn).pass ⟨b, true, false⟩ ⟨b', false, false⟩ :=
-  ⟨rfl, rfl, .inl rfl⟩
+  ⟨rfl, .inl rfl, .inl rfl, hd⟩
+
+/-- ... but not one to a byte of it. -/
+theorem same_byte_keeps (a e : Ent) {x y : BitVec 64 × Option UInt8} (hx : x ∈ a.bytes) (hy : y ∈ e.bytes)
+    (h : x.1 = y.1) : ¬ (arch lib Call Spawn).pass a e :=
+  fun hp ↦ hp.2.2.2 x hx y hy h
 
 /-- ... but no entry passes an `sfence`'s marker, and the marker passes nothing (M2). -/
 theorem fence_holds (e : Ent) : ¬ (arch lib Call Spawn).pass fenceEnt e ∧ ¬ (arch lib Call Spawn).pass e fenceEnt :=
-  ⟨fun h ↦ absurd h.1 (by decide), fun h ↦ absurd h.2.1 (by decide)⟩
+  ⟨fun h ↦ absurd h.1 (by decide), fun h ↦ by rcases h.2.1 with h | h <;> exact absurd h (by decide)⟩
+
+/-- A fenced call's streaming store passes an older plain store to other bytes ... -/
+theorem fenced_passes (b b' : List (BitVec 64 × Option UInt8)) (hd : ∀ x ∈ b, ∀ y ∈ b', x.1 ≠ y.1) :
+    (arch lib Call Spawn).pass ⟨b, false, false⟩ ⟨b', true, true⟩ :=
+  ⟨rfl, .inr rfl, .inr rfl, hd⟩
+
+/-- ... but no later entry passes it. -/
+theorem fenced_holds (b : List (BitVec 64 × Option UInt8)) (e : Ent) :
+    ¬ (arch lib Call Spawn).pass ⟨b, true, true⟩ e :=
+  fun h ↦ Bool.noConfusion h.1
 
 /-- Two plain stores of two steps keep their order. -/
 theorem plain_keeps (b b' : List (BitVec 64 × Option UInt8)) :
     ¬ (arch lib Call Spawn).pass ⟨b, false, false⟩ ⟨b', false, false⟩ :=
-  fun h ↦ by rcases h.2.2 with h | h <;> cases h
+  fun h ↦ by rcases h.2.2.1 with h | h <;> cases h
 
 omit [Host] in
 /-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/

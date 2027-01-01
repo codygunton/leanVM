@@ -357,10 +357,10 @@ abbrev Call.Wr (c : Call) : BitVec 64 → Prop := leafHashWr c.S c.m0
 
 /-- **A step relation the run goes under**: each instruction within `c.Rd` and `c.Wr` is a step of
 `tr` (`lift`), and the callees, called within them, meet their contracts under `tr`. -/
-structure Run [Host] (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
+structure Run [Host] (rt : Runtime) (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
   lift : ∀ s P, step1Acc c.Rd c.Wr Host.exe s P → tr s P
   hm : SpecR tr (Kraken.label! hashManySym)
-    (fun m ↦ HashManyPre c.S m ∧ (∀ q, ProverAsm.Keccak.X64.hashManyRd c.S m q → c.Rd q) ∧
+    (fun m ↦ HashManyPre rt c.S m ∧ (∀ q, ProverAsm.Keccak.X64.hashManyRd c.S m q → c.Rd q) ∧
       ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S m q → c.Wr q) (HashManyPost c.S)
   mc : SpecR tr (Kraken.label! "memcpy")
     (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false ∧
@@ -397,7 +397,7 @@ end
 
 public section
 
-theorem Pre.of [Kraken.Labels] {S : Nat} {m0 : MachineData} (h : LeafHashPre S m0) :
+theorem Pre.of [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} (h : LeafHashPre rt S m0) :
     Pre ⟨S, m0⟩ :=
   let ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩ := h
   ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩

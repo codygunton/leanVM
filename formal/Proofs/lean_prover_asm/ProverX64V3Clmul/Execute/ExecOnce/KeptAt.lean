@@ -29,11 +29,11 @@ open ProverAsm.Model.Hints (babyTable)
 
 /-- **`KeptState` at 2656 and at 2658** of the build's run from its start `m`: for the runtime, the pool and the scratches of the packet there, with the memory that the process
 keeps (`WarmMem`) and `TABLE`'s blocks. A run from 2656 that does not reach 2658 is at a failed allocation. -/
-def KeptCuts [Host] (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
+def KeptCuts [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc w,
+  BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc w,
         PacketAt rt S σb tb tlsOff x pi a hold (traceBlocks stop.data.dmem (proveBuildLoc.trace m)) m cut.data T pool wp sc w stop.data ∧
         (∃ t, KeptState σb tb tlsOff (WarmMem σb T pool wp sc (tb + addrOf workerIdDtpoffLabel) stop.data.dmem) t stop.data) ∧
         Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨ (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
@@ -136,8 +136,8 @@ theorem KeptState.at_cut {R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap 
 
 /-- **`KeptState` on the build's run**, at 2656 and at 2658, for the cuts that `PublishedEnd.build` has. -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.kept {R : BitVec 64 → Prop} {buf : BitVec 64} {n unit cap : Nat} {rt : Runtime} {k : Nat} {x : ProverAsm.Statement.Input}
-    {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState} (h : RetainedFrom Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off)
-    (hI : CallImage proveImageAll σ tb off n unit R buf cap m) : KeptCuts rt S k tb off x pi hold a m1 cut := by
+    {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState} {Ep : MachineState → Prop} (h : RetainedFromOf Ep Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off)
+    (hI : CallImage proveImageAll σ tb off n unit R buf cap m) : KeptCuts Ep rt S k tb off x pi hold a m1 cut := by
   obtain ⟨-, B, M, t, hr, hb, h⟩ := h
   have kept : ∀ {σ' T pool wp sc w freed c m'}, PacketAt rt S σ' tb off x pi a hold freed m1 c T pool wp sc w m' → RetainedAt σ1 M m1 σ' tb off T pool wp sc m' →
       (∀ q, FixedByte q → m'.dmem.get? q = m1.dmem.get? q) → StaysAt S σ1 M tb (buildFreed a m1) m1 σ' T pool wp sc m' →
@@ -146,7 +146,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.kept {R : BitVec 
     exact KeptState.at_cut hl hI hr hb B.image K Y hf htb hoff hP hpl
   exact h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦
     let ⟨σb, T, pool, wp, sc, _, w, _, _, _, _, P, _, _, _, _, K, hf, Y, hx⟩ := hx
-    ⟨p, σb, T, pool, wp, sc, w, P, kept P K hf Y, hx.mono fun _ hs ↦ hs.imp_right fun ⟨p, σd, _, P', _, _, _, _, _, _, K', hf', Y'⟩ ↦ ⟨p, σd, P', kept P' K' hf' Y'⟩⟩⟩⟩
+    ⟨p, σb, T, pool, wp, sc, w, P, kept P K hf Y, hx.mono fun _ ⟨p, σd, _, P', _, _, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨p, σd, P', kept P' K' hf' Y'⟩⟩⟩⟩
 
 end
 

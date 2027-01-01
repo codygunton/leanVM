@@ -14,7 +14,7 @@ The facts on memory that `BuildPre` needs at directive 118, from the warm set, t
 uses, off the scratches, the stack and the frame (`RegIn`).
 
 **Open.** `BuildLink`, on the linked file; `PoolPlaced` and `TablesBuilt`, on the warm state. The writer of the first
-is the check of the linked file (as for `CommitLink`), that of the others the pool's set-up and `start`.
+is the check of the linked file, that of the others the pool's set-up and `start`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage

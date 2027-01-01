@@ -12,19 +12,19 @@ import ProverAsm.Heavy
 The premises of the corrected texts hold together on `Place.Stand.hostS` (`Joint/Host.lean`), and the texts give their conclusions:
 
 - **C12.16** (`Deployment.C12.Target.dbgProfLookup`): `std::env::var::inner` and `getenv`'s wrapper are placed; the witness's
-  `getenv`, which returns null for each name, meets the external premise `dbgProfAbsentGetenv S0` at each stack
+  `getenv`, which returns null for each name, meets the external premise `dbgProfAbsentGetenv rt S0` at each stack
   (`dbgProfAbsentGetenv_of`, on each host that places it); `memcpy` meets its contract. So `EnvVarDbgProfSpec rt S` holds for each
   runtime and each `S ≥ S0 + 512`.
 - **C12.17 (entropy)** (`Deployment.C12.Target.entropyReturnFrame`): `hashmap_random_keys` and its five callees are placed
-  (`randomPlacedS`), and the witness's C library meets `HrkLibc` (`hrkLibc_of`, `RandomState.lean`) for the runtime `wrt B` with the retries `againE`.
-  So `EntropyReturnsOrFails (wrt B) S` holds for each `S ≥ 832 + B`.
+  (`randomPlacedS`), and the witness's C library meets `HrkCallsOn` in each execution (from `hrkLibc_of`, `RandomState.lean`), for the runtime `wrt B`.
+  So each execution that enters the function has one of the named ends, for each `S ≥ 832 + B`.
 
 **What it shows.** The premises do not contradict each other or the placed code. The witness's `getenv` and C library are
 stand-ins: that the process's environment has no `DBG_PROF`, and the real C library's contracts, stay assumptions.
 
-**Not built: a starting state.** Both conclusions are contracts, for each state of their precondition; no state is built here
+**Not built: a starting state.** Both conclusions are for each state of a precondition; no state is built here
 that meets one: for C12.16 a state with `EnvVarPre rt S σ` (the key `DBG_PROF` at RSI, `ENV_LOCK` free, the GOT slots), for
-C12.17 one with the precondition of `EntropyReturnsOrFails` (the 16-byte output, `OS_FUNCTIONS`' state, the runtime).
+C12.17 one with `LeafPre` and `PathMaskAt` (the 16-byte output, `OS_FUNCTIONS`' state, the runtime, the path's constant).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -35,9 +35,9 @@ open ProverAsm.Witness ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Stand
 
 /-- **The witness's `getenv` meets C12.16's external premise** on each host that places it and keeps the direction flag: it
 returns null and changes no byte. -/
-theorem dbgProfAbsentGetenv_of [Host] {k : Nat} (hp : NativeRustcX64.Placed getenvCode k) (hdf : DfKept) (S0 : Nat) :
-    Deployment.C12.Target.dbgProfAbsentGetenv S0 := by
-  intro m hm
+theorem dbgProfAbsentGetenv_of [Host] {k : Nat} (hp : NativeRustcX64.Placed getenvCode k) (hdf : DfKept) (rt : Runtime) (S0 : Nat) :
+    Deployment.C12.Target.dbgProfAbsentGetenv rt S0 := by
+  refine ProverX64V3Clmul.Execute.ExecOnce.getenvDbgProfSpec_iff.mp (ProverX64V3Clmul.Execute.ExecOnce.getenvDbgProfSpec_of_absent fun m hm ↦ ?_)
   refine (spec_df' hdf (P := fun m ↦ StackOk m S0 ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
       BytesAt m.dmem (reg m .rdi) ("DBG_PROF".toUTF8.toList ++ [0]))
     (Q := fun m m' ↦ reg m' .rax = 0#64 ∧ NoEffectPost S0 m m') (fun _ h ↦ h.2.2.1) (fun m hm ↦ ?_) m hm).mono
@@ -70,18 +70,21 @@ theorem getenvS : ∃ k, NativeRustcX64.Placed getenvCode k :=
 example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k ∧
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' ∧
-    Deployment.C12.Target.dbgProfAbsentGetenv S0 ∧ MemcpySpec S0 ∧ EnvVarDbgProfSpec rt S := by
+    Deployment.C12.Target.dbgProfAbsentGetenv rt S0 ∧ MemcpySpec rt S0 ∧ EnvVarDbgProfSpec rt S := by
   obtain ⟨k, hk⟩ := placedS (f := Place.Runtime1.fEnvVarInner)
     (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[10]? = some Place.Runtime1.fEnvVarInner from rfl))) (by decide +kernel)
   obtain ⟨k', hk'⟩ := placedS (f := Place.Runtime1.fGetenv0) (ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)
   obtain ⟨_, hg⟩ := getenvS
-  have ha := dbgProfAbsentGetenv_of hg dfKeptS S0
+  have ha := dbgProfAbsentGetenv_of hg dfKeptS rt S0
   obtain ⟨⟨-, -, hmc, -⟩, -⟩ := stand_contracts (Nat.le_refl S0) 0
   exact ⟨k, k', hk, hk', ha, hmc, Deployment.C12.Target.dbgProfLookup_holds rt S0 S k k' hk hk' ha hmc hS⟩
 
-/-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkLibc` for the
-runtime `wrt B` (retries `againE`), so for each stack `832 + B ≤ S` a call of `hashmap_random_keys` returns or stops at a named failure. -/
-example (B S : Nat) (hS : 832 + B ≤ S) : EntropyReturnsOrFails (wrt B) S := by
+/-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkCallsOn` in each execution, for the
+runtime `wrt B`. So for each stack `832 + B ≤ S` an execution that enters `hashmap_random_keys` has one of the named ends. -/
+example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (σ : RtState) (m : MachineData) (ht : ProverX64V3Clmul.DispKit.Trace r)
+    (h0 : r p = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩) (hm : LeafPre (wrt B) S σ m) (hc : PathMaskAt m.dmem) :
+    ∃ j, p ≤ j ∧ (ProverX64V3Clmul.DispKit.BackFrom m (r j) ∧ LeafPost (wrt B) S σ m (r j).data ∨
+      ∃ i, p ≤ i ∧ (EntropyAt r i seenE bumpW m j ∨ EntropyEndless r i bumpW m ∨ EntropyBlocked r i m j)) := by
   obtain ⟨_, he⟩ := entropyS
   obtain ⟨_, hsy⟩ := syscallS
   have hL := hrkLibc_of dfKeptS he (ownsBump_wrt B) B (syscall_spec (rt := wrt B) dfKeptS hsy B bumpW)
@@ -92,7 +95,7 @@ example (B S : Nat) (hS : 832 + B ≤ S) : EntropyReturnsOrFails (wrt B) S := by
   obtain ⟨_, h4⟩ := P.openC
   obtain ⟨_, h5⟩ := P.interrupted
   obtain ⟨_, h6⟩ := P.once
-  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 hL
+  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht (hL.calls.on ht) h0 hm hc
 
 end
 

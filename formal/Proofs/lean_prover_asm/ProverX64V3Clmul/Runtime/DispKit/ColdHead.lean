@@ -347,7 +347,7 @@ theorem HeadCold.stack (hc : HeadCold I K c σ tb off line d) {S : Nat} (hS : S 
   · obtain ⟨h1, h2, h3, -⟩ := hc.stk q (hs hq)
     exact ⟨h1, h2, h3⟩
   · exact (hc.stk _ (hs hq)).2.2.2 l hl i hi (inRange_self _)
-  · have := hc.fr.top; have := hc.fr.f16; have := hc.fr.al
+  · have := hc.fr.top; have := hc.fr.f24; have := hc.fr.al
     rw [hr, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
     omega
 
@@ -476,7 +476,7 @@ theorem SetupStops.topoCold {Stp : MachineState → Prop} (h : SetupStops Stp rt
 theorem topoInitIn_of_cold (hdk : DfKept) (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) :
     TopoInitIn ColdStop rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
-  fun σ ↦ callOrStop_cold (by simp) (topoInitIn_at hdk hspec hl hI σ)
+  fun σ ↦ callOrStop_cold (topoInitIn_at hdk hspec hl hI σ)
 
 end
 

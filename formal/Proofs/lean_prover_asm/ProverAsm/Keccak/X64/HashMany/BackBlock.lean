@@ -105,7 +105,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- `n` bytes of the inputs: data memory, not wrapping, apart from the stack. -/
-theorem input_buf (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128) {o n : Nat}
+theorem input_buf {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128) {o n : Nat}
     (hn : 0 < n) (ho : o + n ≤ 4 * lenN m0 * G + 4 * lenN m0) :
     BufAt m0 (hashManyStack S) (reg m0 .rdi + BitVec.ofNat 64 o) n := by
   have ha := pre_arith hpre hG
@@ -119,7 +119,7 @@ theorem input_buf (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128
 
 /-- **`n` bytes from offset `o` of each of group `G`'s four inputs** as new regions 10 to 13 of a
 cut `B` over the frame's regions. -/
-theorem fresh_inputs (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem fresh_inputs {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {B : Cut2} {n : Nat} (hn0 : 0 < n) (hrs : B.rs = frameC.rs ++ [(60, n), (61, n), (62, n), (63, n)])
     (hro : B.ro = frameC.ro ++ [10, 11, 12, 13]) (hborn : B.born = [])
     {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
@@ -206,7 +206,7 @@ theorem fresh_inputs (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.d
   | r + 14, hq => simp [rsE] at hq
 
 /-- **Block `b` of the four inputs** as `blockC`'s new regions 10 to 13. -/
-theorem fresh_blocks (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem fresh_blocks {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
     (h40 : g' 40 = alignedBase m0) {G b : Nat} (hG : G < outLenN m0 / 128)
     (hb : 136 * (b + 1) ≤ lenN m0)
@@ -242,7 +242,7 @@ theorem add_136 {x : BitVec 64} {n : Nat} (hx : x = BitVec.ofNat 64 n) :
 
 /-- **The leaf of `wBack` at the loop's head**: when another whole block is left, the machine is at
 `blockC` with block `b + 1`. -/
-theorem back_block (hpre : HashManyPre S m0)
+theorem back_block {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st)
     (hm : Match (backC.envAt k g st.data) wBack.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + blockC.i))

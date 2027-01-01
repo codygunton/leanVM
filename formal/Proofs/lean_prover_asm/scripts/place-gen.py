@@ -27,6 +27,7 @@ of `SHA256SUMS`. The same inputs give the same bytes.
 """
 
 import argparse
+import json
 import importlib.util
 import pathlib
 import re
@@ -152,6 +153,10 @@ def ingested():
     return prefix
 
 
+# The ingested functions that the hosts are not built from (`aside` of `ingest/inventory.json`): `<Dir>.<Fn>`.
+ASIDE = set(json.loads(NAMES.with_name("inventory.json").read_text())["aside"])
+
+
 def functions(asm, prefix):
     """The pinned functions: (symbol, Lean name, directory)."""
     rows = []
@@ -159,6 +164,8 @@ def functions(asm, prefix):
         if line.strip() and line[0] != "#":
             s, n, d, k = line.split()[:4]
             need(k == "1", f"{NAMES}: {n} is not ingested")
+            if f"{d}.{n}" in ASIDE:
+                continue
             need((CODE / d / f"{n}.lean").is_file(), f"{CODE / d / n}.lean: missing")
             need(s in prefix and s in asm.count, f"{n}: no ingestion or no code")
             need(len(prefix[s]) >= 3 and "_" not in prefix[s], f"{n}: the prefix {prefix[s]}")
@@ -745,12 +752,11 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
       rw [h2] at h1
       exact absurd h1 (by decide)
 
-/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+/-- **The premises on the linked file hold together on the host**: the objects that the build reads
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
-theorem host_links : @CommitLink (@instLabelsOfHost host) ∧ @BuildLink (@instLabelsOfHost host) ∧
+theorem host_links : @BuildLink (@instLabelsOfHost host) ∧
     NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.commit_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
-    @EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
+  ⟨@EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
     @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
 
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
@@ -874,7 +880,8 @@ end
 
 def lists_text(rows, mods):
     """`Lists.lean`: each function of the two lists of the statement is in the program."""
-    more = re.findall(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", read(FILES / "FunctionsMore.lean"))
+    more = [(d, n) for d, n in re.findall(r"ProverX64V3Clmul\.(\w+)\.(\w+)\.code", read(FILES / "FunctionsMore.lean"))
+            if f"{d}.{n}" not in ASIDE]
     place = {(d, n): (name, k) for name, rs in mods for k, (_, n, d) in enumerate(rs)}
     names = [name for name, _ in mods]
     body = """/-- The functions of a list are placed, if their code is that of functions of the host. -/
@@ -913,7 +920,7 @@ theorem placed_of {A : List (String × Program)} {B : List Fn} (h : A.map (·.2)
     body += "  simp only [proverDirs, List.mem_cons, List.not_mem_nil, or_false] at hl\n  rcases hl with "
     body += " | ".join(["rfl"] * len(lists)) + "\n" + "".join(f"  · exact {x}_placed f h\n" for x in lists)
     body += "\n/-- **Each function of the second list is in the program.** -/\ntheorem more_placed : @MorePlaced host := by\n"
-    body += "  unfold MorePlaced proverFunctionsMore\n"
+    body += "  unfold MorePlaced proverFunctionsMain\n"
     for d, n in more:
         name, k = place[d, n]
         body += f"  refine List.forall_mem_cons.2 ⟨all_placed (f := Place.{name}.f{n})\n    (in_{name} (List.mem_of_getElem?\n"
@@ -985,7 +992,7 @@ def entry_text(mods, inside, tls, commit):
 
 - `host_facts`: the host has the addresses that `EntryProve` needs. The kernel finds each target of a jump table in the
   code of its function, by the index that the ingestion gives.
-- `host_links`: the premises on the linked file (`CommitLink`, `BuildLink`) hold there.
+- `host_links`: the premises on the linked file (`BuildLink`, the end of `CLAIM_ONCE_VTABLE`) hold there.
 - `prove_entry`: all clauses at the entry hold together there.
 - `prove_warm`: so do those between two calls, with a pool of two threads.
 - `prove_cold`: so do the premises of a dispatch with no pool.
@@ -1088,12 +1095,11 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
       rw [h2] at h3
       exact absurd h3 (by decide)
 
-/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+/-- **The premises on the linked file hold together on the host**: the objects that the build reads
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
-theorem linksS : @CommitLink (@instLabelsOfHost hostS) ∧ @BuildLink (@instLabelsOfHost hostS) ∧
+theorem linksS : @BuildLink (@instLabelsOfHost hostS) ∧
     NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.commit_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
-    @EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
+  ⟨@EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
     @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
@@ -1115,7 +1121,7 @@ theorem stand_placed :
       { topology := some "OWN_TOPOLOGY", once := some "OWN_ONCE", pool := some "OWN_POOL" }) k) ∧
     (∃ k, NativeRustcX64.Placed Common.Memcpy.code k) ∧
     (∃ k, NativeRustcX64.Placed Common.Memset.code k) ∧ (∃ k, NativeRustcX64.Placed (stopAt topologyInitLabel) k) ∧
-      ∃ k, NativeRustcX64.Placed (stopAt poolInitLabel) k :=
+      ∃ k, NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) k :=
   ⟨⟨_, lib_part _ _ _ labelsS (infix_left (infix_right (self_infix _)))⟩,
     ⟨_, lib_part _ _ _ labelsS (infix_right (infix_left (self_infix _)))⟩,
     ⟨_, lib_part _ _ _ labelsS (infix_right (infix_right (infix_left (self_infix _))))⟩,

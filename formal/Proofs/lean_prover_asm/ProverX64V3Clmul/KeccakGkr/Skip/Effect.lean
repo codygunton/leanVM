@@ -771,7 +771,7 @@ contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
     (WitFp Keep : BitVec 64 → Prop) : Prop :=
   Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
     MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
-    MemsetSpec S' → MemcpySpec S' → TlsGetAddrSpec rt S' (tbs 0) →
+    MemsetSpec rt S' → MemcpySpec rt S' → TlsGetAddrSpec rt S' (tbs 0) →
     PltJmp "__tls_get_addr" →
     E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
     E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →

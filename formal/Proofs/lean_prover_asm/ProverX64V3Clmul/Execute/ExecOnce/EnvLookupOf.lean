@@ -38,7 +38,7 @@ private theorem key_bytes : "DBG_PROF".toUTF8.toList = dbgProfKey := by
 private theorem lock_static : (envLockLabel, 12) ∈ proveImage.statics := by decide +kernel
 
 /-- **`getenv`'s contract at `DBG_PROF`**, from a call that returns `0`, writes only its scratch stack and keeps the saved registers. It takes less of the state than
-`GetenvDbgProfSpec` does. `h` is the body of the frozen target's `dbgProfAbsentGetenv`, written out. This is a supplier only: `h` stays an assumption on the process. -/
+`GetenvDbgProfSpec` does. This is a supplier only, for a model of the library: the real `getenv` reads the environment, so `h` is not true of it. -/
 theorem getenvDbgProfSpec_of_absent [Host] {rt : Runtime} {S : Nat}
     (h : Spec (Kraken.label! "getenv")
       (fun m ↦ StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ BytesAt m.dmem (reg m .rdi) ("DBG_PROF".toUTF8.toList ++ [0]))
@@ -62,9 +62,19 @@ theorem getenvDbgProfSpec_of_absent [Host] {rt : Runtime} {S : Nat}
     exact hn
   exact ⟨a, b, ⟨σ, hpost, rfl, hhole⟩, hdf', hax⟩
 
+/-- `GetenvDbgProfSpec`, written out, with the key as a string: the external premise of the frozen target (`dbgProfAbsentGetenv`). -/
+theorem getenvDbgProfSpec_iff [Host] {rt : Runtime} {S : Nat} : GetenvDbgProfSpec rt S ↔ ∀ σ, Spec (Kraken.label! "getenv")
+    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+      BytesAt m.dmem (reg m .rdi) ("DBG_PROF".toUTF8.toList ++ [0]) ∧ NoWrap (reg m .rdi) 9 ∧
+      ∀ i < 9, ¬ σ.own (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i))
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧
+      m'.df = false ∧ reg m' .rax = 0#64) := by
+  rw [key_bytes]
+  exact Iff.rfl
+
 /-- **The lookup's contract at its site in `execute_once`**, from the placed code and the two calls. `hge`: `DBG_PROF` is not set. -/
 theorem EnvLookupSite.of_getenv [Host] {rt : Runtime} {k k' S0 S off : Nat} (hp : Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k)
-    (hp' : Placed ProverX64V3Clmul.Runtime.Getenv0.code k') (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec S0) (hS : S0 + 512 ≤ S)
+    (hp' : Placed ProverX64V3Clmul.Runtime.Getenv0.code k') (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 512 ≤ S)
     (hnw : NoWrap (addrOf envLockLabel) 12) : EnvLookupSite rt S off :=
   .of_spec (ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg hp hp' hge hmc hS) hnw
 

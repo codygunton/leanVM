@@ -197,10 +197,10 @@ theorem allIn_mono {Rd Wr Rd' Wr' : BitVec 64 → Prop} {P Q : MachineState → 
 
 theorem RtCallIn.mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {P P' : MachineState → Prop} (hP : ∀ st', P st' → P' st') (h : RtCallIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr st P' := by
-  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ |
+  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩
   · exact .inl ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, fun st' h' ↦ hP _ (h st' h')⟩
-  · exact .inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, fun st' h' ↦ hP _ (h st' h')⟩)
+  · exact .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ hP _ (h st' h')⟩)
   · exact .inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩))
   · exact .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩)))
   · exact .inr (.inr (.inr (.inr ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩)))
@@ -221,7 +221,7 @@ theorem SegEnd.mono [Host] {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
       ∀ q, InRange a 4 q → ¬ oR' q := fun a h h' q hq ho ↦ h' q hq (hR q (h q hq).1 ho)
   rcases h with h | ⟨a, ha, hq, hat, h⟩ | ⟨S, σ, n, hb, h1, h2, h3, h4, h5⟩ |
     ⟨S, σ, n, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ | h | ⟨h1, h2, h3, S, σ, f, h4, h5, h6, h7, h8, h⟩ |
-    ⟨o, h1, h2, h3, h⟩ | ⟨h2, S, σ, f, h4, h5, h6, h7, h8, h⟩ | ⟨h1, h2, h3, h4⟩
+    ⟨o, h1, h2, h3, ha, h⟩ | ⟨h2, S, σ, f, h4, h5, h6, h7, h8, h⟩ | ⟨h1, h2, h3, h4⟩
   · exact .inl (hG _ _ _ h)
   · refine .inr (.inl ⟨a, ha, fun q hi ↦ ⟨hS q (hq q hi).1, fun ho ↦ (hq q hi).2 (hW q (hq q hi).1 ho)⟩, hat, ?_⟩)
     rcases h with ⟨h1, h⟩ | h
@@ -233,7 +233,7 @@ theorem SegEnd.mono [Host] {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
   · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨h1, word _ h2, quiet _ h2 h3, S, σ, f, h4, h5, h6, h7, h8,
       fun m1 a b ↦ hG _ _ _ (h m1 a b)⟩)))))
   · obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, h⟩ := h
-    exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, h1, word _ h2, quiet _ h2 h3, k1, k2, k3, k4, k5, k6, k7, k8,
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, h1, word _ h2, quiet _ h2 h3, ha, k1, k2, k3, k4, k5, k6, k7, k8,
       fun st' a b c d e f g i ↦ hG _ _ _ (h st' a b c d e f g i)⟩))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨word _ h2, S, σ, f, h4, h5, h6, h7, h8,
       fun st' h' ↦ hG _ _ _ (h st' h')⟩)))))))

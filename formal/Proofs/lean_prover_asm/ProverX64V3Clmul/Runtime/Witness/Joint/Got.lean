@@ -14,7 +14,7 @@ slot at directive `k`, the slot bound and 8 bytes of stack. On `hostS`:
 - the contracts are those of the witness library (`cContracts`), for the runtime `wrt 64` and a stack of 64 bytes;
 - each call site is a directive of a placed pinned function, the first such directive of its code (`siteIn`);
 - the state is Prove's entry `mJ` (`EntryProve.mP`), which meets `RtPre`: so its GOT slots hold their functions and
-  it has 64 bytes of stack.
+  it has 64 bytes of stack. For the destructor RDX holds the handle's word (`mD`).
 
 So each row's first conclusion is reached: the call enters the function with its return address pushed; for the
 destructor, the tail call returns. The function and directive of each site: `malloc` and `realloc` in
@@ -122,7 +122,7 @@ theorem cj : CContracts (wrt 64) 64 EntryProve.tbP := by
 /-! ## The rows -/
 
 /-- **C12.01 on the joint host**: `memcpy`'s call. -/
-example : ∃ k, MemcpySpec 64 ∧ Host.prog[k]? = some (gotCall "memcpy") ∧ SlotBound mJ "memcpy" ∧ StackOk mJ 8 ∧
+example : ∃ k, MemcpySpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memcpy") ∧ SlotBound mJ "memcpy" ∧ StackOk mJ 8 ∧
     step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memcpy" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memcpy
@@ -130,7 +130,7 @@ example : ∃ k, MemcpySpec 64 ∧ Host.prog[k]? = some (gotCall "memcpy") ∧ S
   exact ⟨k, cj.memcpy, hk, hs, stack8, (Deployment.C12.Target.memcpyGotReturn_holds 64 k mJ cj.memcpy hk hs stack8).1⟩
 
 /-- **C12.01 on the joint host**: `memset`'s call. -/
-example : ∃ k, MemsetSpec 64 ∧ Host.prog[k]? = some (gotCall "memset") ∧ SlotBound mJ "memset" ∧ StackOk mJ 8 ∧
+example : ∃ k, MemsetSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memset") ∧ SlotBound mJ "memset" ∧ StackOk mJ 8 ∧
     step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memset" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memset
@@ -138,7 +138,7 @@ example : ∃ k, MemsetSpec 64 ∧ Host.prog[k]? = some (gotCall "memset") ∧ S
   exact ⟨k, cj.memset, hk, hs, stack8, (Deployment.C12.Target.memsetGotReturn_holds 64 k mJ cj.memset hk hs stack8).1⟩
 
 /-- **C12.01 on the joint host**: `memmove`'s call. -/
-example : ∃ k, MemmoveSpec 64 ∧ Host.prog[k]? = some (gotCall "memmove") ∧ SlotBound mJ "memmove" ∧ StackOk mJ 8 ∧
+example : ∃ k, MemmoveSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memmove") ∧ SlotBound mJ "memmove" ∧ StackOk mJ 8 ∧
     step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memmove" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memmove
@@ -201,24 +201,37 @@ example : ∃ k, ReallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "real
     (Deployment.C12.Target.reallocGotReturn_holds (wrt 64) 64 k 0 σ0 mJ cj.realloc hk hs stack8).1⟩
 
 /-- **C12.17 (log10) on the joint host**: `log10`'s call. -/
-example : ∃ k, Log10Spec 64 ∧ Host.prog[k]? = some (gotCall "log10") ∧ SlotBound mJ "log10" ∧ StackOk mJ 8 ∧
+example : ∃ k, Log10Spec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "log10") ∧ SlotBound mJ "log10" ∧ StackOk mJ 8 ∧
     step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_log10
   have hs := slot_bound "log10" (by decide)
-  exact ⟨k, cj.log10, hk, hs, stack8, (Deployment.C12.Target.log10GotReturn_holds 64 k mJ cj.log10 hk hs stack8).1⟩
+  exact ⟨k, cj.log10, hk, hs, stack8, (Deployment.C12.Target.log10GotReturn_holds (wrt 64) 64 k mJ cj.log10 hk hs stack8).1⟩
 
-/-- **C12.17 (destructor) on the joint host**: all premises of the tail call hold at Prove's entry, so it returns
+/-- Prove's entry state with the address of the handle's word in RDX. -/
+abbrev mD : MachineData := { mJ with regs := mJ.regs.set64 .rdx (addrOf dsoHandleWordLabel) }
+
+theorem rspD : rspOf mD = rspOf mJ := by
+  show (mJ.regs.set64 .rdx (addrOf dsoHandleWordLabel)).get64 .rsp = mJ.regs.get64 .rsp
+  exact NativeRustcX64.Sym.get64_set64_ne _ _ (by decide : Reg64.rdx ≠ Reg64.rsp)
+
+theorem rtD : RtPre (wrt 64) 64 σ0 mD :=
+  ProverX64V3Clmul.Runtime.RtPre.of_same (W := fun _ ↦ False) rtJ rspD (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h
+
+/-- **C12.17 (destructor) on the joint host**: all premises of the tail call hold at Prove's entry with the handle in RDX, so it returns
 with `RtPost`. -/
 example : ∃ k, CxaThreadAtexitSpec (wrt 64) 64 ∧ CxaThreadAtexitLinked ∧
-    Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mJ "__cxa_thread_atexit_impl" ∧
-    RtPre (wrt 64) 64 σ0 mJ ∧ mJ.df = false ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mJ ∧ rspOf st.data = rspOf mJ + 8#64 ∧
-      st.data.df = false ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mJ st.data ∧ σ'.live = σ0.live ∧
-        HoleKept mJ st.data) ⟨mJ, Host.addrOf k⟩ := by
+    Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mD "__cxa_thread_atexit_impl" ∧
+    RtPre (wrt 64) 64 σ0 mD ∧ mD.df = false ∧ reg mD .rdx = addrOf dsoHandleWordLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
+      st.data.df = false ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mD st.data ∧ σ'.live = σ0.live ∧
+        HoleKept mD st.data) ⟨mD, Host.addrOf k⟩ := by
   obtain ⟨k, hk⟩ := site_cxa
-  have hs := slot_bound "__cxa_thread_atexit_impl" (by decide)
-  exact ⟨k, cj.cxa, factsS.cxa, hk, hs, rtJ, rfl,
-    Deployment.C12.Target.destructorTailReturn_holds (wrt 64) 64 k σ0 mJ cj.cxa factsS.cxa hk hs rtJ rfl⟩
+  have hs : SlotBound mD "__cxa_thread_atexit_impl" := slot_bound "__cxa_thread_atexit_impl" (by decide)
+  have hd : reg mD .rdx = addrOf dsoHandleWordLabel := by
+    show (mJ.regs.set64 .rdx (addrOf dsoHandleWordLabel)).get64 .rdx = _
+    exact NativeRustcX64.Sym.get64_set64_self _ _ _
+  exact ⟨k, cj.cxa, factsS.cxa, hk, hs, rtD, rfl, hd,
+    Deployment.C12.Target.destructorTailReturn_holds (wrt 64) 64 k σ0 mD cj.cxa factsS.cxa hk hs rtD rfl hd⟩
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

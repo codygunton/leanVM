@@ -143,14 +143,14 @@ theorem Call.PassShared.far (h : c.PassShared it) {q : BitVec 64} (hq : TagByte 
 /-- A byte that a worker's start only reads does not differ. -/
 theorem Call.PassShared.ro_far (h : c.PassShared it) (hp : Pre c) (hs : c.PubShared it) (hT : 2 ≤ c.T) {q : BitVec 64}
     (hq : ThreadRo q) : c.FarOff it q := by
-  obtain ⟨-, rs, hsrc, hSA⟩ := hp.sharedApart
+  obtain ⟨-, rs, _, hsrc, hns, hSA⟩ := hp.sharedApart
   obtain ⟨h1, h2, -, h4, h5⟩ := hSA.2.2.2.2.1 hT q hq
   obtain ⟨p1, p2⟩ := h.ro hT q hq
-  refine ⟨h2, h1, h4, fun hin => absurd (h5 _ hsrc hin) List.not_mem_nil, fun e => hs.itRo hT (e ▸ hq), fun hw => ?_,
+  refine ⟨h2, h1, h4, fun hin => absurd (h5 _ hsrc hin) (hns _ hin), fun e => hs.itRo hT (e ▸ hq), fun hw => ?_,
     fun _ => p1, fun _ => p2, (hSA.2.2.2.2.2 hT).1 q (.inr hq)⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, hntt, -⟩ := hp.pre
   exact (hp.input_pool hntt ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
-    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hw⟩).2 hT hq
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hw⟩).2 hT hw hq
 
 /-! ## The record -/
 

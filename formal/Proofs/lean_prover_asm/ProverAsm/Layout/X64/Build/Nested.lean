@@ -126,7 +126,7 @@ theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × 
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSf : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm)
     (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
     Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧ Exec2624 rt S a Q mid.data ∧
@@ -149,7 +149,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hSf : Sd + drainFrame + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ)
     (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s)
     (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data) :

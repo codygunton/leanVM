@@ -77,7 +77,7 @@ theorem libIn_kept {G : (BitVec 64 → Prop) → MachineState → Prop}
       RtCallIn (rt.at σ₀) tb Rd Wr st
         (fun st' ↦ G (fun _ ↦ False) st' ∧ LibKept rt Wr σ₀ st.data.dmem st'.data.dmem) := by
   rcases h with ⟨S, σ, n, hb, h1, h2, h3, h4, h5⟩ | ⟨S, σ, n, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ |
-    ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h⟩ |
+    ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩
   · obtain rfl : σ = σ₀ := hb.2
     refine .inl ⟨S, σ, n, hb, h1, h2, h3, h4, fun st' h' ↦ ⟨h5 st' h', ?_⟩⟩
@@ -95,7 +95,7 @@ theorem libIn_kept {G : (BitVec 64 → Prop) → MachineState → Prop}
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact libKept_of (rt := rt) hr (fun q hq ↦ h8 q (ret_of_scratch hq)) fun _ h ↦ False.elim h
   · obtain rfl : σ = σ₀ := h1.2
-    refine .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)))
+    refine .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)))
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact libKept_of (rt := rt) hr (fun q hq ↦ (h5 q (ret_of_scratch hq)).2) fun _ h ↦ False.elim h
   · obtain rfl : σ = σ₀ := h1.2
@@ -151,7 +151,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
       ha.word.1.isSome_of_inRange hq
     exact ⟨⟨ha.code, ha.word.kept fun q hq ↦ h2 q (hm q hq) (hb q hq).1 (hb q hq).2⟩, σ', h3,
       fun q hq ↦ h4 q (hm q hq) (hb q hq).1 (hb q hq).2⟩
-  rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, h⟩ | ⟨-, h⟩ |
+  rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, -, h⟩ | ⟨-, h⟩ |
     ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩
   · exact .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2

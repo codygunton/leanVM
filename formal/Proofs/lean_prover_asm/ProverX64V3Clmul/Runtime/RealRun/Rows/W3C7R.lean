@@ -35,62 +35,15 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 
 namespace W3C7R
 
-/-- `BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m₀` at the stop `stop`, by its keys (`BuildPre.*`). -/
+/-- `BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m₀` at the stop `stop`, every part checked (`buildPremise`, `BuildState.lean`), and the
+runtime's invariant, which `BuildPre` takes and no run fixes (`buildPre_of`). -/
 def buildPreK (stop : String) : List Premise := [
-  atStop stop "BuildPre.df" dfB fun _ ↦ "df is set",
-  atStop stop "BuildPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 0)) fun s ↦ s!"rsp = {s.reg .rsp}",
-  .notChecked "BuildPre.FragmentFrame" "needs fragmentFrameB: FragmentFrame σ pool wp cell T sc S frameBytes (the frame, the taken blocks, the reads) m₀ (the tls_index regions)",
-  rtPrePremise "BuildPre.RtPre" stop 2048,
-  poolReadyPremise "BuildPre.PoolReady" stop,
-  .notChecked "BuildPre.liveIn" "needs liveInB: proveBuildLoc.liveIn m₀ (the build's live registers and slots)",
-  onIndex "BuildPre.Mapped" stop inTaskTlsIndexLabel fun h s ↦ letI : Host := h;
-    mappedAtB s (addrOf inTaskTlsIndexLabel) 16,
-  onIndex "BuildPre.WordAt" stop inTaskTlsIndexLabel fun h s ↦ letI : Host := h;
-    wordAtB s (addrOf inTaskTlsIndexLabel + 8#64) 8 0,
-  atHost stop "BuildPre.WordAt#2" (fun h s ↦ letI : Host := h; wordAtB s (s.tbs 0 + addrOf inTaskDtpoffLabel) 1 0)
-    (fun _ s ↦ s!"tb = {s.tbs 0}") "tb := sc.tbs 0",
-  .notChecked "BuildPre.At" "needs buildArgsAtB: a.At proveBuildLoc m₀ m₀.dmem (the execution, the program, the steps, the layout)",
-  .notChecked "BuildPre.forall" "a contract over all states: the arguments are read from their bytes alone",
-  .notChecked "BuildPre.forall#2" "needs notOwnedB, offStackRangeB, gotApartB per input byte (a.inputs: the arguments' regions, not read)",
-  .notChecked "BuildPre.forall#3" "needs liveBlocksB on a.taken ++ traceBlocks (a's blocks, not read)",
-  .notChecked "BuildPre.RegionsRo" "needs regionsRoB on the build's regions (a's blocks, not read)",
-  .notChecked "BuildPre.RegionsApart" "needs regionsApartB on the build's regions (a's blocks, not read)",
-  .notChecked "BuildPre.ScratchPre" "needs scratchPreB on the build's regions (a's blocks, not read)",
-  .notChecked "BuildPre.TablesAt" "needs tablesAtB with the build's tables (buildTables … keccakFTables)",
-  .notChecked "BuildPre.RcAt" "needs rcAtB at the build's start",
-  .notChecked "BuildPre.WordAt#3" "needs wordAtB at the host's gPowersConst (gPowersConstWord)",
-  .notChecked "BuildPre.eq_hMod#2" "needs the host's gPowersConst: aligned to 16",
-  .notChecked "BuildPre.VtablesAt" "needs vtablesAtB buildJobVtables",
-  .notChecked "BuildPre.TableVtablesAt" "needs tableVtablesAtB",
-  atHost stop "BuildPre.VtablesAt#2" (fun h s ↦ letI : Host := h; vtablesAtB s ProverAsm.Statement.Build.X64.tableFillVtables) fun _ _ ↦ "tableFillVtables",
-  .notChecked "BuildPre.GPowInitVtableAt" "needs gPowInitVtableAtB",
-  .notChecked "BuildPre.GPowTablesAt" "needs gPowTablesAtB (TABLES and its buffers)",
-  .notChecked "BuildPre.OffStack" "needs offStackB at the host's gPowTablesLabel",
-  .notChecked "BuildPre.RegionsApart#2" "needs regionsApartB: TABLES apart from the frame and the build's regions",
-  .notChecked "BuildPre.PanicFree" "needs panicFreeB on the build's read-only data and the scratches",
-  .notChecked "BuildPre.RodataSafe" "needs rodataSafeB on the build's read-only data",
-  .notChecked "BuildPre.length" "needs layoutAtB: a.layout.placements.length = nColumnsRs (a's layout, not read)",
-  .notChecked "BuildPre.forall#4" "needs layoutAtB: columns 91 to 115 unplaced (a's layout, not read)",
-  .notChecked "BuildPre.forall#5" "needs offStackB on gPowBlocks",
-  .notChecked "BuildPre.RegionsApart#3" "needs regionsApartB: gPowBlocks apart from the frame, the build's regions and TABLES",
-  .notChecked "BuildPre.GotApart" "needs gotApartB at the host's gPowTablesLabel",
-  .notChecked "BuildPre.ShiftsFit" "needs layoutAtB: ShiftsFit a.layout (a's layout, not read)",
-  .notChecked "BuildPre.TableVars" "needs layoutAtB: TableVars a.layout (a's layout, not read)",
-  .notChecked "BuildPre.CarveOk" "needs layoutAtB: CarveOk a.layout (a's layout, not read)",
-  .notChecked "BuildPre.BytecodeWindowFits" "needs buildArgsAtB: BytecodeWindowFits a (a not read)",
-  .notChecked "BuildPre.CountsBelowSpan" "needs buildArgsAtB: CountsBelowSpan a (a not read)",
-  .notChecked "BuildPre.BytecodeCountsBelow" "needs buildArgsAtB: BytecodeCountsBelow a (a not read)",
-  .notChecked "BuildPre.FillRodataPlaced" "a fact of the placed image: needs tablesAtB on the fills' tables",
-  .notChecked "BuildPre.RowsFitTaus" "needs buildArgsAtB: RowsFitTaus a (a not read)",
-  .notChecked "BuildPre.BlocksOffPool" "needs blocksOffPoolB on gPowBlocks",
-  .notChecked "BuildPre.BlocksOffPool#2" "needs blocksOffPoolB on the trace's blocks (a not read)",
-  .notChecked "BuildPre.Mapped#2" "needs mappedAtB at the layout's placements' buffer (vecBlock)",
-  .notChecked "BuildPre.NoWrap" "needs noWrapB at the layout's placements' buffer (vecBlock)",
-  .notChecked "BuildPre.forall#6" "needs the inputs' regions (a not read): the placements' buffer is inputs off the frame",
-  .notChecked "BuildPre.le" "needs layoutAtB: keccakMinStepsLog ≤ taus[KECCAK] (a's layout, not read)",
-  .notChecked "BuildPre.TablesBuilt" "needs tablesBuiltB (TABLES' Once complete)",
-  .notChecked "BuildPre.LayoutOff" "needs layoutOffB (a's layout, not read)",
-  keyed (holeP stop "") "BuildPre.HoleUnmapped"]
+  buildPremise "BuildPre" stop,
+  .notChecked "+ rt.Inv σ m₀.dmem" "free: rt.Inv, the runtime's invariant (a model choice, buildPre_of)"]
+
+/-- `8 ≤ S`, `S` the thread's stack below RSP at `stop` (`buildStack`). -/
+def stackK (key stop : String) : Premise :=
+  atStop stop key (fun s ↦ decide (8 ≤ buildStack s)) (fun s ↦ s!"S = {buildStack s}") "S := buildStack"
 
 /-- A cut `At2 k m₀ 8 Out H A P g st rel` under the key `K` at the stop `stop`, the arrival at directive `d`: the place by the stop, the rest needs
 the cut's ghosts `g`, which the record does not have. -/
@@ -138,7 +91,7 @@ def w3C703 : Row := Row.gid {
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "pad" proveCode 1038 "build"]
   premises := [placedPremise "Placed" proveCode, codeAt (symOf proveCode) "build",
-    .notChecked "le" "the model's stack: chosen (8 ≤ S)"] ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
+    stackK "le" "build"] ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118, the cut `c339` (`AtB … (PF …)`). -/
 def w3C703Windows : Row := Row.gid {
@@ -146,7 +99,13 @@ def w3C703Windows : Row := Row.gid {
   thm := "DeploymentDraft.C7_03.AllocatedWindows"
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "split" proveCode 339 "build"]
-  premises := [placedPremise "Placed" proveCode, codeAt (symOf proveCode) "build"] ++ buildPreK "build" ++ cutK "AtB" "split" 339 }
+  premises := [placedPremise "Placed" proveCode, codeAt (symOf proveCode) "build"] ++ buildPreK "build" ++ cutK "AtB" "split" 339 ++ [
+    { name := "+ AtB.p: RSP at 339 is the build's (m₀ at 118)", stops := ["build", "split"], check := fun c ↦ c.at "build" fun s ↦ c.at "split" fun s' ↦
+        (verdictOf (s'.reg .rsp == s.reg .rsp) s!"rsp {s'.reg .rsp} and {s.reg .rsp}", "") },
+    { name := "+ AtB.p: g_powers' buffer at R13 holds the powers (KsAt m.dmem (reg m .r13) (gPowers a.run.span).toList)", stops := ["build", "split"],
+      check := fun c ↦ c.at "build" fun s ↦ c.at "split" fun s' ↦
+        (verdictOf (noWrapB (s'.reg .r13) (8 * spanOf s) && fits s'.dataRegions && powersB s' LeanVM.Parameters.g (spanOf s) 1 (s'.reg .r13))
+          s!"r13 {s'.reg .r13}", s!"a.run.span = {spanOf s}") }] }
 
 /-- **C7.04, the state's prefix** (`StatePrefixReturn`): `BuildPre` at 118, the cut `c1552` (`AtT … (PSk …)`, D2's end). -/
 def w3C704 : Row := Row.gid {

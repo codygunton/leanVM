@@ -234,7 +234,7 @@ theorem sys_ok (hK : K.Ok) {c : RelRegOrMem} {outs : List (Nat × St)} (h : call
   rename_i hc
   cases h
   refine ⟨rfl, ?_⟩
-  obtain ⟨rfl, h0, h1, h1', h2, h3, h4⟩ := hc
+  obtain ⟨rfl, h0, h1, h1', hph, hsi, h2, h3, h4⟩ := hc
   have hE : (K.env t w d [(K.F - 8#64, 8), (gotAddr "syscall", 8)] [1] (Host.addrOf (k + i + 1)).toBitVec).vars = K.v t w := rfl
   have hm : Match (K.env t w d [(K.F - 8#64, 8), (gotAddr "syscall", 8)] [1] (Host.addrOf (k + i + 1)).toBitVec) (atSys s) d := by
     refine match_mk hs.regs ⟨rfl, rfl, trivial⟩ ⟨rfl, trivial⟩ ⟨?_, trivial⟩ fun x hx j hj ↦ ?_
@@ -286,6 +286,7 @@ theorem sys_ok (hK : K.Ok) {c : RelRegOrMem} {outs : List (Nat × St)} (h : call
       rw [h3, written hj] at this
       exact this
     refine ⟨hpc, (form_reg hm' h2).trans (sp8_eval hE), (form_reg hm' h1).trans (by simp only [Sym.eval]), (form_reg hm' h1').trans (by simp only [Sym.eval]),
+      (form_reg hm' hsi).trans (by simp only [Sym.eval]; rw [add_apply]; rfl), hph,
       hm'.df.trans hs.df, hret, fun x hx hsv hne ↦ ?_, hs.mem.frame hK (fun q hq ↦ ?_) fun z q _ hz hq ↦ hoff q fun hq' ↦ hz (hK.excl _ _ q hq (slot_stk hK hq'))⟩
     · have hp := (hs.regs.regs x hx).1
       have hmem : x ∈ s.woke.regs.drop 1 := List.mem_filter.2 ⟨hx, by rw [hsv]; simpa using hne⟩
@@ -381,7 +382,7 @@ theorem thr_of_bytes [Kraken.Labels] {d : DataMem} {j : Nat} {x : BitVec 64} (h 
 omit [Host] in
 /-- **What the others do keeps the memory's part.** -/
 theorem MemS.others [Kraken.Labels] (hK : K.Ok) {keep : BitVec 64 → Prop} (hk : Kept' K keep) {d d' : DataMem} (h : MemS K t w s d)
-    (ho : OthersOpen K.T K.p K.wp K.thr keep d d') : MemS K t w s d' := by
+    (ho : OthersOpen K.T K.p K.wp K.thr (K.F - 8#64) keep d d') : MemS K t w s d' := by
   obtain ⟨h1, h2, h3⟩ := ho
   have harr := hK.arr
   have hmap : ∀ z q, K.In z q → (d'.get? q).isSome := fun z q hq ↦ by
@@ -389,7 +390,7 @@ theorem MemS.others [Kraken.Labels] (hK : K.Ok) {keep : BitVec 64 → Prop} (hk 
     cases z with
     | pool => exact h2 q (.inl hq) hm
     | arr => exact h2 q (.inr (.inl hq)) hm
-    | recd => exact h2 q (.inr (.inr hq)) hm
+    | recd => exact h2 q (.inr (.inr (.inl hq))) hm
     | own => rw [h1 q (hk.own q hq)]; exact hm
     | stk => rw [h1 q (hk.stk q hq)]; exact hm
     | got => rw [h1 q (hk.got q hq)]; exact hm
@@ -397,7 +398,8 @@ theorem MemS.others [Kraken.Labels] (hK : K.Ok) {keep : BitVec 64 → Prop} (hk 
   have hlen : ∀ {q}, InRange (K.p + BitVec.ofNat 64 576) 16 q → d'.get? q = d.get? q := fun hq ↦ h1 _ (hk.arr _ hq)
   have once : ∀ {j}, 0 < j → j < K.T → WordAt d (onceAddr K.wp j) 4 0 → WordAt d' (onceAddr K.wp j) 4 0 := fun h0 hj hw ↦ ((h3 _ h0 hj).1 hw).1
   refine ⟨fun x hx ↦ ?_, ⟨h.gen.1, h.gen.2.congr fun j hj ↦ hgen (inRange_at hj (by decide))⟩, ⟨h.mem.wp.congr fun j hj ↦ hlen (inRange_at (by omega) (by decide)),
-    h.mem.len.congr fun j hj ↦ hlen ?_, h.mem.got.congr fun j hj ↦ h1 _ (hk.got _ (inRange_at hj (by decide))), hmap, fun j h0 hj hw ↦ ?_⟩,
+    h.mem.len.congr fun j hj ↦ hlen ?_, h.mem.got.congr fun j hj ↦ h1 _ (hk.got _ (inRange_at hj (by decide))), hmap, fun j h0 hj hw ↦ ?_,
+    fun q hq ↦ h2 q (.inr (.inr (.inr (by rw [BitVec.sub_add_cancel]; exact hq)))) (h.mem.top q hq)⟩,
     fun a b ↦ once (Nat.succ_pos _) (h.cut (.inl b)) (h.started a b), h.cut, h.w32, fun a b ↦ once (Nat.succ_pos _) (h.cut (.inl a)) (h.w0 a b)⟩
   · obtain ⟨a, b, c⟩ := h.slots x hx
     exact ⟨a, b, c.congr fun j hj ↦ h1 _ (hk.own _ ⟨x.1, b, inRange_at hj (by decide)⟩)⟩
@@ -417,7 +419,7 @@ where
 
 /-- **What the others do keeps a state of the window, with its bound.** -/
 theorem Pos.others (hK : K.Ok) {fin : Vals} {hd : St} {M r : Nat} {keep : BitVec 64 → Prop} (hk : Kept' K keep) {st : MachineState} {d' : DataMem}
-    (h : Pos K fin f k hd M r st) (ho : OthersOpen K.T K.p K.wp K.thr keep st.data.dmem d') : Pos K fin f k hd M r ⟨{ st.data with dmem := d' }, st.pc⟩ := by
+    (h : Pos K fin f k hd M r st) (ho : OthersOpen K.T K.p K.wp K.thr (K.F - 8#64) keep st.data.dmem d') : Pos K fin f k hd M r ⟨{ st.data with dmem := d' }, st.pc⟩ := by
   cases h with
   | drain h =>
     refine .drain ⟨h.pc, h.rsp, h.rdi, h.df, h.saved, fun q hq ↦ (ho.1 q ?_).trans (h.mem q hq)⟩
@@ -427,7 +429,7 @@ theorem Pos.others (hK : K.Ok) {fin : Vals} {hd : St} {M r : Nat} {keep : BitVec
     · exact hk.gen q hq
   | «at» h1 h2 h3 h4 => exact .at h1 h2 h3 ⟨⟨h4.regs.regs, h4.regs.zf⟩, h4.mem.others hK hk ho, h4.df⟩
   | sys h1 h2 h3 =>
-    exact .sys h1 h2 ⟨h3.pc, h3.rsp, h3.rdi, h3.rdx, h3.df, h3.ret.congr fun j hj ↦ ho.1 _ (hk.stk _ (slot_stk hK (inRange_at hj (by decide)))), h3.regs,
+    exact .sys h1 h2 ⟨h3.pc, h3.rsp, h3.rdi, h3.rdx, h3.rsi, h3.loop, h3.df, h3.ret.congr fun j hj ↦ ho.1 _ (hk.stk _ (slot_stk hK (inRange_at hj (by decide)))), h3.regs,
       h3.mem.others hK hk ho⟩
 
 /-! ## The loop's cut -/
@@ -889,7 +891,7 @@ theorem quietOpen_of (hf : Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s :
     rw [hp]
     exact allIn_imp (fun st h ↦ ⟨h.1, _, .at h1 (Nat.le_refl _) h.2.1 h.2.2⟩) hopen
   · rintro st d hj ho
-    rw [hp, ← hthr] at ho
+    rw [hp, hsp, ← hthr] at ho
     have hkeep : Kept' K (fun q ↦ slot q ∨ priv q ∨ scratchRet m (S + drainFrame) q ∨ InRange K.p 8 q ∨
         InRange (K.p + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1) :=
       ⟨fun q hq ↦ (hown q hq).elim .inl fun h ↦ .inr (.inl h), fun q hq ↦ .inr (.inr (.inl ((hstk q).2 hq))), fun q hq ↦ .inr (.inr (.inr (.inl hq))),
@@ -963,7 +965,7 @@ theorem quietOpen_of (hf : Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s :
         refine .inr (.inl (pl _ h0 (fun q hq ↦ (hown q ⟨n, hxo n rfl, hq⟩).elim .inl fun h ↦ .inr (.inl h)) fun q hr hq ↦ (hpriv q).2 ⟨n, ?_, hq⟩))
         exact List.contains_iff_mem.1 hr
     · -- The futex wake.
-      refine .inr (.inr (.inr ⟨S + drainFrame, hbud, Nat.le_refl _, h.rsp.trans hsp.symm, h.pc, ⟨⟨?_, ?_, fun j hj ↦ ?_⟩, ?_, .inr ?_⟩, h.df, fun st' hr' ↦ small (hr st' (hN ▸ hr'))⟩))
+      refine .inr (.inr (.inr ⟨S + drainFrame, hbud, Nat.le_refl _, h.rsp.trans hsp.symm, h.pc, ⟨⟨?_, ?_, fun j hj ↦ ?_⟩, ?_, ?_, fun j hj ↦ ?_, ?_, fun j hj ↦ ?_⟩, h.df, fun st' hr' ↦ small (hr st' (hN ▸ hr'))⟩))
       · rw [h.rsp, ← hN]
         have := hK.stk
         have := K.F.isLt
@@ -976,6 +978,15 @@ theorem quietOpen_of (hf : Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s :
         exact inRange_at hj (by rw [← hN]; have := hK.stk; have := K.F.isLt; omega)
       · rw [h.rdi]; rfl
       · rw [h.rdx]; rfl
+      · rw [h.rsi]
+        refine h.mem.mem.map .recd _ ⟨t + 1, Nat.succ_pos _, h.mem.cut (.inl h.loop), ?_⟩
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact inRange_at (by unfold threadBytes; omega) (by decide)
+      · have := hK.al (t + 1) (Nat.succ_pos _) (h.mem.cut (.inl h.loop))
+        rw [h.rsi, BitVec.toNat_add, BitVec.toNat_ofNat]
+        omega
+      · rw [h.rsp, BitVec.sub_add_cancel]
+        exact h.mem.mem.top _ (inRange_at hj (by decide))
   · intro st hj _ hspd hdi
     have hp202 : K.p ≠ 202#64 := fun e ↦ by
       rw [hp, e] at hal

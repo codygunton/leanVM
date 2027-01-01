@@ -88,7 +88,7 @@ def FreeR (rt : Runtime) (S : Nat) : Prop :=
 /-- `CxaThreadAtexitSpec` under `C.tr`, with no block. -/
 def CxaThreadAtexitR (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecR C.tr (Kraken.label! "__cxa_thread_atexit_impl")
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false) ∧ CallIn C [] σ S [] m)
+    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 
@@ -261,10 +261,10 @@ theorem _root_.ProverAsm.Runtime.CxaThreadAtexitSpec.toR (h : CxaThreadAtexitSpe
 theorem _root_.ProverAsm.Runtime.TlsGetAddrSpec.toR {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) :
     TlsGetAddrR Conf.all rt S tb := fun σ m hm ↦ h σ m hm.1
 
-theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec S) :
+theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec rt S) :
     MemcpyR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
-theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec S) :
+theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec rt S) :
     MemsetR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
 theorem _root_.ProverAsm.Runtime.X64.FinishGrow.FgSpecQ.toR {gs : List Label} {sym : Label} {size al : Nat}

@@ -218,13 +218,13 @@ theorem head_stepT (H : HeadCodeT code K rs) (hp : Placed code k) {st : MachineS
       ⟨⟨fun i hi' ↦ hI.stkMapped _ (hf.frame_stack hi'), hf.frame_nw⟩,
         ⟨hpub.inTask.1, c.X.it.isLt⟩,
         ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped hpub.topo, hpub.topoNw⟩, trivial⟩ ?_
-    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f16; omega)
+    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f24; omega)
       (by decide) fun i hi hin ↦ by
         obtain rfl : i = 0 := by omega
         rw [add_ofNat_zero] at hin
         exact hS0 _ hin hitS
     have h02 : Apart c.base K.fsz (addrOf topologyLabel) topoBytes :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦ hS0 _ hin (hstS i hi)
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦ hS0 _ hin (hstS i hi)
     have h12 : Apart c.X.it 1 (addrOf topologyLabel) topoBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
         have e := ProverX64V3Clmul.Runtime.eq_of_inRange_one hin
@@ -349,14 +349,14 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
         ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa).1 i hi), hI.pub.panicNw⟩,
         ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).1 i hi), (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2⟩, trivial⟩ ?_
     have h01 : Apart c.base K.fsz (addrOf poolLabel) 12 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inr (.inl (by
           have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this)))
     have h02 : Apart c.base K.fsz (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inr (.inl (hGS i hi)))
     have h03 : Apart c.base K.fsz c.X.p 640 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
     have h31 : Apart c.X.p 640 (addrOf poolLabel) 12 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
@@ -629,7 +629,7 @@ theorem inl_stepT (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh) (hn0 
       AtTramp K k c n sh.data st' ∧ ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data) st := by
   have hI := hh.inv
   have hf := hI.fr
-  have := hf.top; have := hf.f16
+  have := hf.top; have := hf.f24
   have hkd : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦
     h.keep.kept _ (hI.stkMapped q hq)
   let env : Env := Env.ofMachine st.data [(c.base, K.fsz)] (fun _ ↦ 0)
@@ -667,7 +667,7 @@ theorem inl_stepT (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh) (hn0 
     · exact get?_of_unwritten hm' hwf hwi fun r hr b sz hb hin' ↦ by
         rw [List.mem_singleton] at hr; subst hr; rw [hb0] at hb; cases hb; exact hin hin'
   have hret := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
-    (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f16; omega)
+    (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f24; omega)
       (wroteAt_get (by rw [hmem]; decide)))
   have kp : ∀ r ∈ K.callRegs.map Prod.fst ++ tr.map Prod.fst, reg st'.data r = reg st.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
@@ -756,7 +756,7 @@ theorem pool_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (hp : Pl
   have PP := hI.pool hT
   have hsl := D.okSl
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hPre := hpre md hd
   obtain ⟨dm, pcm⟩ := md
   have hpc0 : pcm = Kraken.label! drainLabel := hd.pc
@@ -843,7 +843,7 @@ theorem inl_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (I : InlC
       have h3 : (decide (r.2 = DVal.lock) && regIn K.lockRegs r.1) = true := h2
       rw [I.okLR] at h3
       simp [regIn] at h3
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8; have := hf.al
   have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hhs : ∀ s ∈ K.hslots, s ∈ K.slots := fun s hs ↦
     of_decide_eq_true (List.all_eq_true.mp D.okHs s hs)

@@ -207,7 +207,7 @@ theorem read_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
   have hi := List.mem_range.mp hi
   have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
-  obtain ⟨-, -, -, -, -, -, -, -, hvt0, hrc, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, hvt0, hrc, -⟩ := id h
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
     by_cases hl' : t.1 = ProverAsm.Statement.Keccak.rcLabel
@@ -220,7 +220,7 @@ theorem read_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
         List.mem_append_right _ List.mem_cons_self
       have hin : InRange ProverAsm.Statement.TranscriptTier.rcAddr 192
           (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := Runtime.inRange_add hi8
-      obtain ⟨⟨hnw, hap⟩, -, hgot⟩ := hreg _ hrs
+      obtain ⟨⟨hnw, hap⟩, -, hgot⟩ := h.regionEntry hrs
       refine ⟨prot_rs h hrs hm hin, fun hs => ?_, one hgot hin⟩
       have hs : InRange (rspOf m0 - BitVec.ofNat 64 S) S
         (ProverAsm.Statement.TranscriptTier.rcAddr + BitVec.ofNat 64 i) := hs

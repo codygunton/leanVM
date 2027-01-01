@@ -26,17 +26,17 @@ buffer. `run_layers_spec_frozen` derives the fixed text from the landed end with
 
 **Where it is weaker than the first text.** Its precondition (today's `RunLayersPre`) asks the three clauses more: `memcpy`'s slot (`GotAt`),
 the stack arguments not wrapping, and the stack arguments apart from the buffer. It has the placed code of `run_layers`, its three closures
-and `twiddle`, `MemSpecs Sm` and `Sm + 1824 ≤ S` as premises.
+and `twiddle`, `MemSpecs rt Sm` and `Sm + 1824 ≤ S` as premises.
 
 **Where it is stronger.** Nothing: the post (`RunLayersPost`) and the contract's form (`SpecOrStop`) are the first text's. -/
 def C403 [Host] : Prop :=
-  ∀ {k kO kQ kL kT S : Nat},
+  ∀ {rt : Runtime} {k kO kQ kL kT S : Nat},
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k →
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO →
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ →
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL →
-    Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT → ∀ {Sm : Nat}, MemSpecs Sm →
-    Sm + 1824 ≤ S → RunLayersSpec S
+    Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT → ∀ {Sm : Nat}, MemSpecs rt Sm →
+    Sm + 1824 ≤ S → RunLayersSpec rt S
 
 /-- **`run_layers`' contract**, in the row's corrected text. -/
 theorem c403 [Host] : Deployment.C4.Target.C403 :=

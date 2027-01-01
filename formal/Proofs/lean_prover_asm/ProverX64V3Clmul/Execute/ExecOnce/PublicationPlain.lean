@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PublicationNested
 public import ProverX64V3Clmul.Execute.ExecOnce.CallPublication
 import ProverAsm.Contract.Prove.RunLibs
@@ -68,8 +69,8 @@ theorem callees_plain {Block : Type}
   obtain ⟨_, hkx⟩ := K.executeWith
   refine ⟨fun C hC ↦ ?_, hlib.1, hown⟩
   intro σ' H' program' bl' m' hm'
-  have h := executor_any (Block := Block) (Et := AtStop) (Ep := AtStop) hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (show S + segRunFrame + frameSize + 672 ≤ b.S - 1024 by omega)
-    ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ SetupsEnd.wide) hser hC σ' H' program' bl' m' hm'
+  have h := executor_any (Block := Block) hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (show S + segRunFrame + frameSize + 672 ≤ b.S - 1024 by omega)
+    ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ SetupsEnd.wide (s0 := ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩)) hser hC σ' H' program' bl' m' hm'
   exact Eventually.monoR (eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr h.setupStop
 
 /-- **P.08's three stretches, nested, by plain steps, with their words**, for the serial run `y`, `es` that is given. The ends before 23 are `ColdStop`, those after 69 `AtStop`, as in the text. -/

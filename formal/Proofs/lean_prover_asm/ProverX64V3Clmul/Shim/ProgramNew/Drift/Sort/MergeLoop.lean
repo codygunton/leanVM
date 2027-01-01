@@ -407,7 +407,7 @@ theorem gap_write (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {C : Cut2}
 
 /-- **The merge's last `memcpy`**, from a loop's cut: the scratch's rest `V` fills the gap; the merge is
 done at `mf`. -/
-theorem to_mf (hb : Base rt S σ xs [] m0) (hS : F ≤ S) (hcpy : MemcpySpec (S - F)) {C : Cut2}
+theorem to_mf (hb : Base rt S σ xs [] m0) (hS : F ≤ S) (hcpy : MemcpySpec rt (S - F)) {C : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState}
     {Sy : SState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) C (Pq rt σ S m0 C Q) g st) (hcA : FrameCut C)
     {j2 j3 j4 : Nat} (hrs : C.rs = rs0 ++ [(j2, 32), (j3, 32), (j4, 32)]) (hbn : C.born = [2, 3, 4])

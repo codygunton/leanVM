@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # One host meets the premises of a cold setup (x86-64)
 
 `cold_holds`, with no premise: on `ColdLib.host2`, the host of all pinned functions of the package with a library that makes no thread,
-`ColdPlaced` holds, and with it all that `cold_contracts` gives: `SpawnExternal`, the two premises about the code after a refusal,
+`ColdPlaced` holds, and with it all that `cold_contracts` gives: `SpawnExternal`,
 `RuntimeContracts` with the contract of the pinned `POOL` setup, and the setup with its named ends.
 
 **It is a check that the premises do not contradict each other.** What it does not show is listed at `Threads.cold_contracts`: no
@@ -35,17 +35,17 @@ theorem cold_placed : ∃ k, @ColdPlaced host2 k := by
     drain_in ⟨topoEntry_in, topoSetup_in, perfCores_in, fileOpenC_in⟩
     (let ⟨i, h⟩ := libc_in; ⟨_, i, h, Place.All.lib_flags⟩) memcpy_in memset_in getenv_in
     (fun m b h1 h2 ↦ @open64_stops host2 _ ho m b h1 h2) affinity_in threads2
-    startStop_in idsStop_in⟩
+    startStop_in⟩
 
 /-- **The premises of a cold setup hold together on one host.** -/
 theorem cold_holds {Sl lib : Nat} (hl : Sl + lib + 53664 ≤ 2097152) (off : Nat) : ∃ k Sc B Sw, @ColdPlaced host2 k ∧ B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧
-    @SpawnExternal host2 (wrt B) Sc Sl off noAttrs noKeys Sw lib (@AtStop (@instLabelsOfHost host2)) ∧
+    @SpawnExternal host2 (wrt B) Sc Sl off refAttrs noKeys Sw lib (@StartRefused (@instLabelsOfHost host2)) ∧
     @RuntimeContracts host2 (wrt B) (wrt B).budget Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + @addrOf (@instLabelsOfHost host2) workerIdDtpoffLabel) off ∧
-    @ProverX64V3Clmul.DispKit.PoolInitIn host2 (@PoolEnd host2 k (@AtStop (@instLabelsOfHost host2))) (wrt B) (wrt B).budget
+    @ProverX64V3Clmul.DispKit.PoolInitIn host2 (@PoolEnd host2 k (@StartRefused (@instLabelsOfHost host2))) (wrt B) (wrt B).budget
       (BitVec.ofNat 64 tlsBase) off := by
   obtain ⟨k, hp⟩ := cold_placed
-  obtain ⟨Sc, B, Sw, h0, h1, h2, -, h4, h5⟩ := @cold_contracts host2 k hp current2 topology_wrap2 pool_ne2 Sl lib hl off
+  obtain ⟨Sc, B, Sw, h0, h1, h2, h4, h5⟩ := @cold_contracts host2 k hp current2 topology_wrap2 pool_ne2 Sl lib hl off
   exact ⟨k, Sc, B, Sw, hp, h0, h1, h2, h4, h5⟩
 
 end

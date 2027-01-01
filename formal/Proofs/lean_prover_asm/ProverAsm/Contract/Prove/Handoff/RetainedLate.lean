@@ -54,12 +54,17 @@ def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → 
         (∀ q, FixedByte q → ret.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σd T pool wp sc ret.data)) stop
 
 /-- **The cuts of the build's run with `LateFacts`** at its end and after the drop (`LateCut`). -/
-def LateCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+def LateCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨
+  BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ LateCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
+
+/-- **`LateCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
+abbrev LateCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
+  LateCutsOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S k σ M tb tlsOff x pi hold a m cut
 
 /-- **`RetainedFrom` with `LateCuts`**, for the same memory `M` of the ready state at the build's start `m`. -/
 def LateFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
@@ -88,12 +93,12 @@ theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb t
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, h⟩ := h
   have hb : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w := ⟨chunk, h1, h2⟩
-  exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono fun _ hs ↦ hs.imp_right
-    fun ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
+  exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono
+    fun _ ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
 
-/-- **`LateFacts` on the build's run**: each run with the cuts `RetainedCuts` has them at 2656 and at 2658. -/
-theorem RetainedCutsOf.late {st : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
-    (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCuts rt S k σ M tb tlsOff x pi hold a m st :=
+/-- **`LateFacts` on the build's run**: each run with the cuts `RetainedCutsOf` has them at 2656 and at 2658. -/
+theorem RetainedCutsOf.late {Ep : MachineState → Prop} {st : MachineState} (h : RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
+    (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCutsOf Ep rt S k σ M tb tlsOff x pi hold a m st :=
   h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦ ⟨p, hx.late F R h8⟩⟩⟩
 
 end

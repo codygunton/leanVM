@@ -47,7 +47,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 /-- **XOR's `Table`**, from `arF` to `arX`: `malloc(24 · 15)` for the padding, its null test, `memset`, the last
 element, the `Table` at the frame's 1176. -/
-theorem arF_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem arF_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g st) :
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arX (GFacts rt σ0 m0 0 rArX []) g' st')
@@ -71,7 +71,7 @@ theorem arF_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetS
     rfl rfl hA) fun _ h => .inr h
 
 /-- **MUL's `Table`**, from `arF2` to E's entry `eD`: as XOR's, at the frame's 1032. -/
-theorem arF2_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem arF2_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arF2 (GFacts rt σ0 m0 0 rArF2 []) g st) :
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g' st')
@@ -119,7 +119,7 @@ theorem arN2_step (hp : Placed code k) (hfa : FlushesArithTo Stp rt Sa) (hSa : f
 
 /-- **Phase D**, from `arC` (phase C done) to E's entry `eD`: the result's buffer, XOR's `Table` at the frame's 1176
 and MUL's at 1032. -/
-theorem phaseD (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem phaseD (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hfa : FlushesArithTo Stp rt Sa)
     (hSa : flushesArithStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g st) :

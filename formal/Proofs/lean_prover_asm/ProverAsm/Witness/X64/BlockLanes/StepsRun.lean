@@ -23,8 +23,8 @@ section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The loop of rounds**: from a round's start, the frees. -/
-theorem rounds (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
-    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec x.S') :
+theorem rounds {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
+    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec rt x.S') :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own) → x.last - rnd g ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦
@@ -54,7 +54,7 @@ theorem rounds (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
 `BlockLanesPost`, or a failed allocation ends in a stop entry. -/
 theorem bl_run (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     (hcs : CallocSpec x.rt x.S') (hfs : FreeSpec x.rt x.S') (hls : BlLanesSpec x.S')
-    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec x.S') (hslice : BlSliceSpec k) :
+    (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec x.rt x.S') (hslice : BlSliceSpec k) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
         BlockLanesPost x.rt x.S x.σ0 x.depth x.sl x.m0 st.data) ∨ FailStop st)

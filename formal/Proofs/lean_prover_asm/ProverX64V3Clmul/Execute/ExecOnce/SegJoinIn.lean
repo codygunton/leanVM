@@ -112,7 +112,7 @@ theorem prove_to_segjoin_at_or {E' : MachineState → Prop} {J : MachineState �
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
   obtain rfl := I.cellEq
   refine (eventually_runsBy (R := PastSeedTight b tb off S k ks ke x program σ0 seg m) (fun _ h ↦ .inr h)
-    (past_of_own .wide hl hm hpl hks hke L B hge h1 h2 h3 I hv hex A hr)).mono fun st ⟨h, first⟩ ↦ ?_
+    (past_of_own (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hpl hks hke L B hge h1 h2 h3 I hv hex A hr)).mono fun st ⟨h, first⟩ ↦ ?_
   rcases h with h | ⟨rfl, h⟩ | ⟨rfl, c, hc, hr, h | ⟨s, t, yp, p, n, hs, h⟩⟩
   · exact .inside A first h
   · exact .serial A first h

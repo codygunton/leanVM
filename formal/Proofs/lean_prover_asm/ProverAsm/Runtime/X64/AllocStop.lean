@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 
 /-!
 # The stops of a failed allocation
@@ -18,9 +18,6 @@ namespace ProverAsm.Runtime
 open NativeRustcX64
 
 @[expose] public section
-
-/-- `alloc::handle_alloc_error`'s label. -/
-def handleAllocErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error"
 
 /-- **The PC is a failed allocation's label**: `handle_alloc_error`, or `raw_vec::handle_error` with RDI not `0`. -/
 def AllocStop [Kraken.Labels] (st : MachineState) : Prop :=

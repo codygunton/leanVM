@@ -36,7 +36,7 @@ variable [Host] {k : Nat}
 
 /-- **`build_leaves`' trampoline meets the pool's contract.** -/
 theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' : Nat} (hS : S' + fsz ≤ S)
-    (hfs : FillSpec rt S') (hps : ProductsIntoSpec S') (hms : MemcpySpec S') {T : Nat}
+    (hfs : FillSpec rt S') (hps : ProductsIntoSpec rt S') (hms : MemcpySpec rt S') {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {y : LeavesJob} {vt : BitVec 64}
     {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) :
     JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
@@ -80,8 +80,8 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
 theorem buildLeaves_jobSpec {kpi kk Sm : Nat} (hp : Placed code k) (hdk : DfKept) {rt : Runtime}
     {S S' : Nat} (hS : S' + fsz ≤ S) (hfs : FillSpec rt S')
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
-    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec Sm)
-    (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec S')
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec rt Sm)
+    (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec rt S')
     (off : Nat) (cell : BitVec 64) : BuildLeavesJobSpec rt S off cell :=
   fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hdk hS hfs
     (ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hcpy hSmi hSk) hms hf

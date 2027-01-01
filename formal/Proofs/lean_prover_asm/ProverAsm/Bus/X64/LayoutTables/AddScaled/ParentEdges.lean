@@ -118,7 +118,7 @@ theorem us6_step (hp : Placed code k)
     exact psp_same hP hmem ((df_leaf hm))
 
 /-- **The parent's edges past the middle copied** (`us7`): the edges' `memcpy` into the new node, on to `us8`. -/
-theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g' st
         (rtRel σ0.own)) :

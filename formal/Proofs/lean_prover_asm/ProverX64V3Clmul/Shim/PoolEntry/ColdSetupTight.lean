@@ -37,7 +37,7 @@ def BuildColdSetupTight [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off :
   ∀ σ line T m, 2 ≤ T → T < 2 ^ 64 → ColdAt proveImage rt σ tb off line m → SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
     Eventually (step1 Host.exe) (fun last ↦
       (last.pc = retOf m ∧ rspOf last.data = rspOf m + 8#64 ∧ ∃ σ' p wp, SetUp proveImage rt Si σ σ' tb off line T p wp m last.data) ∨
-      PoolSetupEnd AtStop rt Si σ T off m last) ⟨m, Kraken.label! poolInitLabel⟩
+      PoolSetupEnd (PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩) rt Si σ T off m last) ⟨m, Kraken.label! poolInitLabel⟩
 
 end
 
@@ -50,7 +50,7 @@ theorem buildColdSetup_tight : BuildColdSetupTight rt Si tb off := by
   intro hspec hl σ line T m h2 hT hc hs ht
   have hpre := poolPre_of_cold hc hl hs setup_sub_prove ht hT
   refine (eventually_runsBy (R := Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) m)
-    (Q := fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolInitPost rt Si off σ T m st.data σ' p wp) ∨ AtStop st)
+    (Q := fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolInitPost rt Si off σ T m st.data σ' p wp) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
     (fun _ h ↦ .inl ⟨h.1, h.2.1, h.2.2.1⟩) (hspec σ T m hpre)).mono fun st ⟨h, hr⟩ ↦ ?_
   exact h.imp (fun ⟨h1, h3, σ', p, wp, hq⟩ ↦ ⟨h1, h3, σ', p, wp, .of_post hc hl hs setup_sub_prove h2 ht hq⟩) fun h ↦ ⟨h, hr⟩
 
@@ -58,7 +58,7 @@ theorem buildColdSetup_tight : BuildColdSetupTight rt Si tb off := by
 theorem BuildColdSetupTight.loose (h : BuildColdSetupTight rt Si tb off) : P05BuildColdSetup rt Si tb off := by
   intro _ hspec hl σ line T m h2 hT hc hs ht
   exact (h hspec hl σ line T m h2 hT hc hs ht).mono fun st hst ↦ hst.imp_right fun ⟨h1, h3⟩ ↦
-    ⟨⟨h1, poolInitLabel, List.mem_cons_of_mem _ List.mem_cons_self, m, h3.runTo⟩, h3.runTo⟩
+    ⟨.inr ⟨m, h3.runTo, h1⟩, h3.runTo⟩
 
 /-- **Such an end is an end inside the setup that a run from its entry calls.** -/
 theorem PoolSetupEnd.inRun {E : MachineState → Prop} (h : PoolSetupEnd E rt Si σ T off m last) (hpre : PoolInitPre rt Si σ T tb off m) : PoolStopInOf E rt Si tb off ⟨m, Kraken.label! poolInitLabel⟩ last :=

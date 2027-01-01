@@ -560,11 +560,11 @@ def TwiddleSpec [Host] : Prop :=
 /-- `standard(dim)`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
 System V ABI's entry, which `malloc`, `memcpy` and `F64::inv` need): the runtime at `σ`, the result's 48 bytes at RDI
 mapped, `1 ≤ dim ≤ 63` in RSI; its read-only data at its labels (`standardTables`). The result and the tables are
-apart, off the stack and not the runtime's. -/
+off the stack and not the runtime's, and the result is apart from the tables. Two tables may share bytes (`RegionsRo`). -/
 def StandardPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ TablesAt m S standardTables ∧
-    Regions σ m S ((reg m .rdi, nttBytes) :: tableRegions standardTables) ∧
+    RegionsRo σ m S [(reg m .rdi, nttBytes)] (tableRegions standardTables) ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
@@ -618,9 +618,9 @@ RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
 arguments (`runLayersArgs`, not wrapping from the return address on, which the driver re-reads each layer and the
 closures through their captures) apart from the buffer, the only memory the call writes outside its stack. -/
-def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
+def RunLayersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  DataRule rt (fun p ↦ scratchRet m S p ∨ InRange a.bufPtr (8 * a.buf.length) p) m ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
   GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
@@ -656,8 +656,8 @@ def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
     Saved m m'
 
 /-- **`run_layers`'s contract.** -/
-def RunLayersSpec [Host] (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
+def RunLayersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre rt S a) (RunLayersPost S a)
 
 /-! ## The codeword an encode keeps -/
 
@@ -1126,8 +1126,8 @@ tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
 The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
-reads those bytes. The regions, the tables among them, are apart, off the
-stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
+reads those bytes. The regions, the tables among them, are off the stack, none of the runtime's and apart, but two
+tables may share bytes (`RegionsRo`), and a table with what the pool's threads only read (`SharedApart`). The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
 only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
 pool's `JobSpec` takes them. The memory the runtime could hand out at the entry, the workers' scratch lines
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
@@ -1159,11 +1159,12 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     stackArg m 1 = a.sink.vtable.toNat ∧
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
+    RegionsRo σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb) (tableRegions transformTables) ∧
     ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
+    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m
+      (tableRegions transformTables) ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
@@ -1251,7 +1252,8 @@ the regions; the vtables of the jobs it publishes (`rowsVtables`). No thread has
 apart from what the call writes and from the tables, which `run_layers`' closures read during the dispatch
 (`PanicFree`); the tables and the counter are none of the runtime's or the
 pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from what the call writes
-(`SharedApart`). -/
+(`SharedApart`). The regions and the tables are off the stack, none of the runtime's and apart, but two tables may
+share bytes (`RegionsRo`), and a table with what the pool's threads only read (`SharedApart`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -1265,12 +1267,12 @@ def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S runLayersTables ∧
     VtablesAt m.dmem rowsVtables ∧
     RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
+    RegionsRo σ m S (rowsRegions m msg.length positions.length ev tb N) (tableRegions runLayersTables) ∧
     ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
     PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables ++
       sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rowsRegions m msg.length positions.length ev tb N ++
-      tableRegions runLayersTables) m
+      tableRegions runLayersTables) m (tableRegions runLayersTables)
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword (`FreshD`: a codeword kept as nothing is rebuilt by a dispatch before the
@@ -1381,7 +1383,9 @@ constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no
 (`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
 runtime's or the pool's (`RodataSafe`); no byte of the hole `[2^62, 2^63)` data memory (`HoleUnmapped`: the
 Merkle sink keeps its model's flags there, user decision 11). The message, the fields, the tables, the vtables
-and the round constants are apart, off the stack, none of the runtime's.
+and the round constants are off the stack, none of the runtime's, and apart, but two of those that no code writes
+(the tables, the vtables, the round constants) may share bytes (`RegionsRo`: the linker merges equal constants; each
+still holds its bytes at its label), and one of them with what the pool's threads only read (`FragmentFrame`).
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1394,13 +1398,15 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+  let ro := tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
+  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ro ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
-    Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
+    RegionsRo σ m S ((loc.msg m, 8 * msg.length) :: loc.results m) ro ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
@@ -1684,7 +1690,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `standard` builds the table of `standard(dim)`. -/
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
   transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff

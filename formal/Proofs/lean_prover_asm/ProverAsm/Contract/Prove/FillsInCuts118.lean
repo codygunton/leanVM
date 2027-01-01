@@ -94,7 +94,7 @@ variable {Stp : MachineState → Prop} {rt₀ rt : Runtime} {S Sr Sp Sf Sd S2 Sm
 theorem end_2126_in {μ : ChainKind} [StopOk Stp a] (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
     (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
       CanIn μ b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState}
     (hA : ∃ g, AtT cd m0 c2126 (S4.PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) S4.noS) g st) (hr : Runs Host.exe s0 st) : CanIn μ b C st (fun L ↦ EndOn G cd K w L (C ++ [st])) := by
@@ -108,7 +108,7 @@ theorem end_2126_in {μ : ChainKind} [StopOk Stp a] (hG : ∀ s, Stp s → Runs 
 theorem end_2126 [StopOk Stp a] (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) {Q : BitVec 64 × BitVec 64}
     (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
       Can b C e (fun L ↦ K w e L (C ++ [e]))) {st : MachineState}
     (hA : ∃ g, AtT cd m0 c2126 (S4.PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a) S4.noS) g st) (hr : Runs Host.exe s0 st) : Can b C st (fun L ↦ EndOn G cd K w L (C ++ [st])) :=
@@ -118,7 +118,7 @@ theorem end_2126 [StopOk Stp a] (hG : ∀ s, Stp s → Runs Host.exe s0 s → G 
 theorem chain_2009_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
     (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb) {Q : BitVec 64 × BitVec 64}
     (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
@@ -132,7 +132,7 @@ theorem chain_2009_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L
 theorem chain_2009 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hst : StopOk Stp a) (hG : ∀ s, Stp s → Runs Host.exe s0 s → G s) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
     (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb) {Q : BitVec 64 × BitVec 64}
     (hend : ∀ C e, Runs Host.exe s0 e → e.pc = Host.addrOf (cd + 2656) → BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 e.data → StackAt Q e.data →
@@ -148,7 +148,7 @@ theorem chain_1856_in {μ : ChainKind} (hK : ∀ w e L {C D}, D <+ C → K w e L
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd)
     (hSj : Sd + 768 ≤ S) (hSd : Sd + drainFrame + 8 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
     (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
     (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g w)
@@ -175,7 +175,7 @@ theorem chain_1856 (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (h
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd)
     (hSj : Sd + 768 ≤ S) (hSd : Sd + drainFrame + 8 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
+    (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
     (hSf : Sf + 8 ≤ S) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (ho : sc.off = off) (hfs : FillsSpecOn rt Sf cell tb off Stp)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem) (htb : sc.tbs 0 = tb)
     (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g w)

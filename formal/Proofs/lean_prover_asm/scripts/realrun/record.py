@@ -58,7 +58,7 @@ class Names:
         """A request (FORMAT.md) with its address in the file."""
         o = dict(sym=None, off=None, vaddr=None, directive=None, nth=q.get('nth', 1), same_thread=q.get('same_thread', False), ret=q.get('ret', False))
         if not o['ret']:
-            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = int(q['off'], 16) if q.get('off') else 0
+            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = q.get('off') or 0; off = off if isinstance(off, int) else int(off, 16)
             if k is not None:
                 code = s.code(n)
                 if k >= len(code): die(f'{n} has {len(code)} directives')
@@ -186,7 +186,9 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--elf', required=True); ap.add_argument('--out'); ap.add_argument('--stop', action='append', default=[]); ap.add_argument('--calls')
     ap.add_argument('--request'); ap.add_argument('--trace', default='none'); ap.add_argument('--heap', action='store_true'); ap.add_argument('--cpus', type=int, default=2)
     ap.add_argument('--aslr', action='store_true'); ap.add_argument('args', nargs='*')
-    a = ap.parse_args(); elf = os.path.realpath(a.elf); cache = f'{os.path.dirname(elf)}/image-{sha(elf)[:12]}.json'
+    a = ap.parse_args(); elf = os.path.realpath(a.elf)
+    lists = ''.join(sha(f'{REPO}/formal/Bridge/ProverAsm/StatementX64/{f}.lean') for f in ('Functions', 'FunctionsMore'))   # the image has the functions of these lists
+    cache = f'{os.path.dirname(elf)}/image-{hashlib.sha256((sha(elf) + lists).encode()).hexdigest()[:12]}.json'
     if not os.path.exists(cache): t = json.dumps(image_of(elf), indent=0); open(cache, 'w').write(t)
     img = json.load(open(cache)); names = Names(img)
     if a.calls:

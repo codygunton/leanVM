@@ -204,7 +204,7 @@ abbrev ixDr : List (Nat × Nat) := [(0, 16), (48, 56), (80, 88), (11488, 12008),
 /-- **From the tables to the evaluation loop** (`2784` to `2863`): the ternary points' buffer `Z`, the mixed points'
 indices at the frame's `11488`, the tables' address; or a stop. -/
 theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca : CallocSpec c.rt Si) (hSm : Sm + 8 ≤ c.S)
-    (hmc : MemcpySpec Sm) {Ls : List (BitVec 64 × Nat)} {B Q : BitVec 64} {st : MachineState}
+    (hmc : MemcpySpec c.rt Sm) {Ls : List (BitVec 64 × Nat)} {B Q : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2784)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : IndexConsts X st.data.dmem)
     (h5336 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5336) 8 B.toNat)
     (h5344 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5344) 8 56) (h13 : reg st.data .r13 = Q) :

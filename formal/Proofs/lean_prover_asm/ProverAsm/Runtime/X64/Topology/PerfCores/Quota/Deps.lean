@@ -28,7 +28,7 @@ structure QuotaDeps [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop wher
   /-- The C library's. -/
   free : FreeSpec rt S
   /-- The C library's. -/
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   /-- The C library's. -/
   close : CloseSpec rt S
   /-- Proof: `reserve_spec` (`Read/Reserve.lean`). -/
