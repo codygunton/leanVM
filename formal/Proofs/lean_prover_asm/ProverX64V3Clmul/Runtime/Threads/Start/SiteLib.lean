@@ -255,7 +255,7 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
     have hB := hs.budget
     have hrv : rspOf (view st d).data = rspOf u.data - 8#64 := hce.2.2.1
     have hmap : ∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome := fun q hq hu ↦
-      hko q (fun h ↦ h.elim (hown g q hq) fun h ↦ h.elim (hown g' q hq) (hRel g _ q))
+      hko q (fun h ↦ h.elim (hown g' q hq) (hRel g _ q))
         (hs.view_isSome hy hce hd hq hu hKi)
     refine ⟨hpc'.trans (hs.view_ret hy hce hd hKi), by rw [hrsp, hrv]; bv_omega,
       fun q hq hc hw ↦ ?_, fun q hq _ hu ↦ hmap q hq hu, fun r hr ↦ ?_, hdf, hmap, g, g', (view st d).data, hg,
