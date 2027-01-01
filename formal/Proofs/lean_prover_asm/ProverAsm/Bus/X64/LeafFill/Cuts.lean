@@ -331,6 +331,9 @@ def ex : Cut2 :=
   flat 674 [(.rbx, .var 9), (.r14, .var 8), (.r15, .var 35), (.rdx, .var 152), (.rbp, .var 155), (.rsi, .var 36), (.r9, .var 153)]
     (wordsS ++ [⟨0, 48, 8, .var 59⟩]) [(.mm0, [.var 73, .var 49]), (.mm7, tabG)]
 
+/-- **After the extraction** (675): R10 the flag's dword (60). -/
+def ex2 : Cut2 := { ex with i := 675, regs := (.r10, .var 60) :: ex.regs }
+
 /-- **The rest's loop** (`.LBB382_84`, 693): RBP the next slot (155), RSI the terms' number, RCX the rows to skip (156). -/
 def sh : Cut2 :=
   flat 693 (regsS ++ [(.r11, .var 151), (.rdx, .var 152), (.rbp, .var 155), (.rsi, .var 36), (.rcx, .var 156)]) wordsS vregsS

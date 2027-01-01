@@ -115,6 +115,8 @@ def sFdX : List (Nat × Sym) :=
   [(152, .lit 1), (155, .var 3), (153, tmEnd), (150, add (.var 3) (mulL (tri (.var 30)) 8)), (59, doneS)]
 def sG5X (v : Sym) : List (Nat × Sym) := [(152, v), (155, .var 3), (153, tmEnd), (150, add (.var 3) (mulL (.var 58) 8))]
 
+def sEx : List (Nat × Sym) := [(151, .lit 0), (154, .bin .and .W32 (.var 60) (.lit 1)), (156, .var 59)]
+
 def sU0 : List (Nat × Sym) := (List.range 6).map fun j ↦ (160 + j, .lit 0)
 def skip : List (Nat × Sym) := [(151, add (.var 156) (.var 151)), (155, add (.var 155) (mulL (tri (.var 156)) 8))]
 def sShT1 : List (Nat × Sym) := skip ++ [(157, add (add (.var 156) (.var 151)) (.var 4)), (158, .var 35)] ++ sU0

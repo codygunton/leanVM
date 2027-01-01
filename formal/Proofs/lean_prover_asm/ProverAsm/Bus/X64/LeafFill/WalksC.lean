@@ -29,6 +29,7 @@ sym_walk_shared wUp := run code jt cuts up.i up.S
 sym_walk wUc := run code jt cuts uc.i uc.S
 sym_walk wUk := run code jt cuts uk.i uk.S
 sym_walk_shared wUv := run code jt cuts uv.i uv.S
+sym_walk wEx := run code jt cuts ex2.i ex2.S
 
 public section
 
@@ -38,6 +39,7 @@ theorem eG5Te : eOk (sTurn (.var 50)) gp5.h gp5.h [] 8 [] wG5.S1 [] = true := by
 theorem eG5To : eOk (sTurn (accP)) gp5.h gp5.h [] 8 [] wG5.S3 [] = true := by decide +kernel
 theorem eFrD : eOk ([]) fr fd [] 8 [] wFr.S0 [] = true := by decide +kernel
 theorem eFdX : eOk (sFdX) fd ex [] 8 [] wFd.S0 [] = true := by decide +kernel
+theorem eExS : eOk (sEx) ex2 sh [] 8 [] wEx.S0 [] = true := by decide +kernel
 theorem eFdP : eOk (sFdP) fd gp5.h [] 8 [] wFd.S1 [] = true := by decide +kernel
 theorem eShT1 : eOk (sShT1) sh ut [.out, .rd] 8 [] wSh.S1 [] = true := by decide +kernel
 theorem eShV1 : eOk (skip ++ sU0) sh uv [.out] 8 [] wSh.S2 [] = true := by decide +kernel
@@ -45,7 +47,7 @@ theorem eShV0 : eOk (sU0) sh uv [.out] 8 [] wSh.S4 [] = true := by decide +kerne
 theorem eShT0 : eOk (sShT0) sh ut [.out, .rd] 8 [] wSh.S5 [] = true := by decide +kernel
 theorem eUtC : eOk (sUtC) ut uc [.out, .rd, .rd] 9 [] wUt.S0 [] = true := by decide +kernel
 theorem eUtK : eOk (sUtK) ut uk [.out] 9 [] wUt.S1 [] = true := by decide +kernel
-theorem eUtP : eOk (sUtP) ut up [.out, .rd, .rd, .rd, .rd, .rd] 10 [] wUt.S0 [] = true := by decide +kernel
+theorem eUtP : eOk (sUtP) ut up [.out, .rd, .rd, .rd, .rd, .rd] 10 [] wUt.S1 [] = true := by decide +kernel
 theorem eUpK : eOk (sUpK) up uk [.out] 9 [] wUp.S4 [] = true := by decide +kernel
 theorem eUcK : eOk (sUcK) uc uk [.out] 9 [] wUc.S2 [] = true := by decide +kernel
 theorem eUkV : eOk (sUacc) uk uv [.out] 9 [] wUk.S0 [] = true := by decide +kernel
