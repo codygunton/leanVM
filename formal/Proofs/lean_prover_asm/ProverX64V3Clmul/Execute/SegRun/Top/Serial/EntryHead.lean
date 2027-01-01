@@ -285,7 +285,7 @@ theorem segRun_head (hp : Placed code c.k)
   have hdf1 : st1.data.df = false := hm1.df.trans hpre.df
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt c.σ0
   refine call_then hpc1 hspec ⟨hpreT, by rw [hrdi1]; exact fun i hi ↦ hk1 _ (hmT i hi),
-    by rw [hrdi1]; exact hnT, (by call_rule hdf1)⟩ fun st2 hpc2 hrsp2 hq2 ↦ ?_
+    by rw [hrdi1]; exact hnT, .of (by rw [hrsp1]; have := hL.align; omega) hdf1⟩ fun st2 hpc2 hrsp2 hq2 ↦ ?_
   obtain ⟨⟨σ', hpost, hlv', hrax, hhole⟩, hdf2⟩ := hq2
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
   -- `tls_index`'s offset word: `0`

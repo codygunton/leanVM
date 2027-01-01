@@ -152,7 +152,7 @@ theorem taken (hX : X.Ok) (hbl : ∀ b ∈ hm.blocks x, b ∈ X.bl ++ X.own)
 /-- `Mem::grow`'s precondition at the virtual entry. -/
 theorem RsvAt.grow (hR : RsvAt X hm x) (hX : X.Ok) :
     GrowPre X.c.rt (X.c.S + walkFrame) X.σ0 hm.pt x.pages (resM X.c X.d0 x.used) :=
-  resPre (resPre0 hX.sofar hR.pre) hR.le
+  resPre (resPre0 hX.sofar hR.pre) (resM_al hX.sofar hR.pre.align) hR.le
 
 /-- **A leaf that ends in a call**: the return address pushed. -/
 theorem RsvAt.push (hR : RsvAt X hm x) (hX : X.Ok) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}

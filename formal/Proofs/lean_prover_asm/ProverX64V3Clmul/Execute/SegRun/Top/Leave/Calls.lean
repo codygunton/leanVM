@@ -212,7 +212,7 @@ theorem t_copy (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hL : Layout c
     rw [hrdi, hrsi, hrdx', A.rsp]
     exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt.1 (Nat.zero_le _),
       fun i hi ↦ (hw _ (inRange_off0 hi)).2.2, hsm, hnd, hns, hap, hds⟩
-  refine Eventually.bind (Spec.apply hcpy hpc ⟨hmp, hrt.1, A.df⟩) fun st2 ⟨hpc2, hrsp2, hup, hdf2⟩ ↦ ?_
+  refine Eventually.bind (Spec.apply hcpy hpc ⟨hmp, hrt.1, .of_rt (A.sofar.callRule hL A.rsp A.df) hrt fun q hq ↦ (hw q (by rwa [hrdi, hrdx'] at hq)).1⟩) fun st2 ⟨hpc2, hrsp2, hup, hdf2⟩ ↦ ?_
   have h := memcpy_ret hrt hup (by rw [hrsi, hrdx']; exact hsm)
     (by rw [hrdi, hrdx']; exact fun p hp ↦ (hw p hp).1)
     (by rw [hrdi, hrdx']; exact fun l hl i hi h ↦ (hw _ h).2.1 l hl i hi rfl)

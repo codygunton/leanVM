@@ -1408,6 +1408,11 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
 def MemcpyBy (rt : Runtime) (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
   SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
 
+/-- The contract for a runtime that has the fixed bytes of `rt`. -/
+theorem MemcpyBy.of_inv {rt rt' : Runtime} {tc : MachineState → (MachineState → Prop) → Prop} {S : Nat}
+    (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q) (h : MemcpyBy rt tc S) :
+    MemcpyBy rt' tc S := fun m ⟨a, b, c⟩ ↦ h m ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩
+
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
 `rt0` with weaker invariants than the run's. -/
 theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsBy tc tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
