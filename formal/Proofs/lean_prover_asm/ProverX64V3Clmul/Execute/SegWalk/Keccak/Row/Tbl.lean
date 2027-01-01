@@ -68,6 +68,19 @@ def keccakR : DWR keccakT where
   mFld := mem_fld
   rsp := rsp_row
 
+/-- **The row's push to 8256**, its length raised: before the pc's step. -/
+def keccakIn : RowTo keccakT rowIn where
+  jt := jt
+  row := wRowIn.S0
+  wRow := wRowIn
+  rs := rfl
+  noAl := ⟨rfl, rfl⟩
+  ok := ok_rowIn.1
+  cov := ok_rowIn.2
+  born := keccakR.hb_row
+  mRow := mem_rowIn
+  mFld := mem_fldIn
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Keccak.Row

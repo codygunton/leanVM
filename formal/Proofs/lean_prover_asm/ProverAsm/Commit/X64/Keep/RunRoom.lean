@@ -55,7 +55,7 @@ private theorem CallAt.unhole {Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 
 /-- **`commit_keeping` from one start with its calls of `transform`, the way to the first window a parameter** (3267 to 3673): `hto` is the run from the start to
 the head of the loop over the windows (`cL`), with its own stops `Stp0`, for each `J` that holds there. Then the run visits the `2 ^ pin.b` windows from the
-last one down (`Visits`): at each call the premises of `transform` hold (`TransformCallAt`), for the same buffer, and after the window `1` the run ends in
+last one down (`VisitsRet`): at each call the premises of `transform` hold (`TransformCallAt`), for the same buffer, and after the window `1` the run ends in
 `CommitEnd`. It stops in `Stp`. The runtimes are those of `keep_run_room`. -/
 theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
     {rtF : Runtime} {Stp0 Stp StpS : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
@@ -73,8 +73,8 @@ theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuP
     (h1 : CommitPre (R W) S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (∃ cx pin, (KeepCtx cx T lanes m0 msg ∧ ∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
-      Visits (fun w s => s.pc = Kraken.label! transformLabel ∧ retOf s.data = Host.addrOf (k + 3568) ∧
-        ∃ σ lines a, TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data) Stp
+      VisitsRet (fun w s => s.pc = Kraken.label! transformLabel ∧ retOf s.data = Host.addrOf (k + 3568) ∧
+        ∃ σ lines a, TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data) Returned Stp
           (fun s => s.pc = Host.addrOf (k + 3673) ∧ CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) (2 ^ pin.b) s) ∨ Stp0 s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -126,7 +126,7 @@ theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuP
           (b_of_pin h1 hps).2 (keepLog_cut h1) b st done hb hw hM.2⟩))
       (fun _ _ _ _ _ h => h.2) hs)
   · rw [show 2 ^ pin.b = (g 48).toNat by rw [h48, hpin]]
-    refine hs.map (fun w _ ⟨hpc, hret, b, buf, ev, tb, σ, lines, hc⟩ => ?_) fun _ => id
+    refine hs.map fun w _ ⟨hpc, hret, b, buf, ev, tb, σ, lines, hc⟩ => ?_
     have ⟨hb1, hw0, hwb, _, _, _, hrt, _, _, _, hJ, hAw, hc'⟩ := id hc
     obtain ⟨rfl, rfl⟩ := win_pin h1 hb1 (b_of_pin h1 hps).1 hJ.1.1
     refine ⟨hpc, hret, σ, lines, a, hb1, hw0, hwb, hrt, hps', hsink, hst ⟨_, hc'.2.2.2.2.1.1⟩, hcomp, hAw, hpre _ w _ ev tb σ lines _ ?_⟩
@@ -154,7 +154,7 @@ theorem keep_run_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
       CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ Stp0 s ∨ Stp s)
       ⟨m0, Host.addrOf (k + 3267)⟩ :=
   (keep_visits_from hp hw hR hwF hto hW hSf hfree hSm hmc hSx hfin hSr hl0 hl htr h1 ho hopen).bind fun _ hs => hs.elim
-    (fun ⟨_, _, _, h⟩ => h.run.mono fun _ hs => hs.imp_right .inr) fun hs => .done _ (.inr (.inl hs))
+    (fun ⟨_, _, _, h⟩ => h.visits.run.mono fun _ hs => hs.imp_right .inr) fun hs => .done _ (.inr (.inl hs))
 
 /-- **`commit_keeping` from one start, with the room of the heap** (3267 to 3673). The runtimes:
 

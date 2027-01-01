@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.X64.FailStop
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.PlacedBut
 public meta import ProverAsm.Layout.X64.Build.Cuts
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import Bridge.ProverAsm.Statement.Runtime
@@ -126,47 +127,16 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **A stop call's cut**: from a state at one of `stopSites` whose 8 bytes below RSP are data memory, the run is
-at a stop. -/
-theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
-    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st := by
-  have hok := List.all_eq_true.mp stops_ok d hd
-  unfold stopOk at hok
-  split at hok
-  · rename_i lv hw
-    refine stop_call (d' := d + 1) hp hw (fun lf hlf => ?_) hpc h8 hmap
-    have hl := List.all_eq_true.mp hok lf hlf
-    cases hs : lf.stop with
-    | call l r =>
-      rw [hs] at hl
-      simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hl
-      exact ⟨l, hl.1, by rw [hl.2]⟩
-    | _ => rw [hs] at hl; cases hl
-  · cases hok
-
-/-- **A leaf at a stop call's cut**, RSP 8 into the frame region (a cut of the fragment entered with `fsz = 8`,
-region 0 the frame): the run is at a stop. -/
-theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
-    (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) AtStop st' :=
-  hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp hd) hpc
-
 /-- **The walk of a call from `stopS`**: what holds at every leaf holds where the run goes, for a state whose 8 bytes
 below RSP are data memory. -/
-theorem site_walk (hp : Placed code k) {d : Nat} {lv : List Leaf} (hw : run code jt [] d stopS = some lv)
+theorem site_walkOf {d : Nat} (hp : WalkFrom code k jt [] d) {lv : List Leaf} (hw : run code jt [] d stopS = some lv)
     (hret : ∀ lf ∈ lv, ∃ l, lf.stop = .call l (d + 1)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + d))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
       (Host.addrOf (k + (d + 1))).toBitVec) k st' → R st') : Eventually (step1 Host.exe) R st := by
   have hlo : (rspOf st.data - 8#64).toNat = (rspOf st.data).toNat - 8 := by
     rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega
-  refine walk_cases hp hw ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' _ hne hr hr' => ?_⟩
+  refine hp hw ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' _ hne hr hr' => ?_⟩
     (fun lf hlf => ?_) hpc ?_ fun lf hlf st' hh => .done _ (cont lf hlf st' hh)
   · match r, hr with
     | 0, hr =>
@@ -188,8 +158,67 @@ theorem site_walk (hp : Placed code k) {d : Nat} {lv : List Leaf} (hw : run code
     show rspOf st.data = (rspOf st.data - 8#64) + BitVec.ofInt 64 8
     rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
 
+/-- `site_walkOf` where the function is placed. -/
+theorem site_walk (hp : Placed code k) {d : Nat} {lv : List Leaf} (hw : run code jt [] d stopS = some lv)
+    (hret : ∀ lf ∈ lv, ∃ l, lf.stop = .call l (d + 1)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + d))
+    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) {R : MachineState → Prop}
+    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
+      (Host.addrOf (k + (d + 1))).toBitVec) k st' → R st') : Eventually (step1 Host.exe) R st :=
+  site_walkOf (hp.walkFrom d) hw hret hpc h8 hmap cont
+
+/-- **A stop call's cut**: from a state at one of `stopSites` whose 8 bytes below RSP are data memory, the run is
+at a stop. -/
+theorem stop_siteOf {d : Nat} (hp : WalkFrom code k jt [] d) (hd : d ∈ stopSites) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop st := by
+  have hok := List.all_eq_true.mp stops_ok d hd
+  unfold stopOk at hok
+  split at hok
+  · rename_i lv hw
+    have hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l (d + 1) := fun lf hlf => by
+      have hl := List.all_eq_true.mp hok lf hlf
+      cases hs : lf.stop with
+      | call l r =>
+        rw [hs] at hl
+        simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hl
+        exact ⟨l, hl.1, by rw [hl.2]⟩
+      | _ => rw [hs] at hl; cases hl
+    refine site_walkOf hp hw (fun lf hlf => (hl lf hlf).imp fun _ h => h.2) hpc h8 hmap fun lf hlf st' ⟨_, _, hs⟩ => ?_
+    obtain ⟨l, h1, h2⟩ := hl lf hlf
+    rw [h2] at hs
+    exact ⟨l, h1, hs.1⟩
+  · cases hok
+
+/-- `stop_siteOf` where the function is placed. -/
+theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) AtStop st := stop_siteOf (hp.walkFrom d) hd hpc h8 hmap
+
+/-- **A leaf at a stop call's cut**, RSP 8 into the frame region (a cut of the fragment entered with `fsz = 8`,
+region 0 the frame): the run is at a stop. -/
+theorem stop_leafOf (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d) {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d)) :
+    Eventually (step1 Host.exe) AtStop st' :=
+  hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_siteOf (hp _ hd) hd) hpc
+
+/-- `stop_leafOf` where the function is placed. -/
+theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d)) :
+    Eventually (step1 Host.exe) AtStop st' :=
+  stop_leafOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hd hpc
+
 /-- **A failed allocation's call**: the run is at `handle_error` with RDI not `0`. -/
-theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
+theorem fail_siteOf {d : Nat} (hp : WalkFrom code k jt [] d) (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
     (hpc : st.pc = Host.addrOf (k + d))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
     Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st := by
@@ -202,18 +231,25 @@ theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : Ma
   have hl : ∀ lf ∈ lv, lf.stop = .call rawVecHandleErrorLabel (d + 1) ∧ lf.S.reg .rdi = some (.reg .rdi) := fun lf
       hlf => by
     simpa only [Bool.and_eq_true, beq_iff_eq] using List.all_eq_true.mp hok lf hlf
-  refine site_walk hp hw (fun lf hlf => ⟨_, (hl lf hlf).1⟩) hpc h8 hmap fun lf hlf st' ⟨hm, _, hs⟩ => ?_
+  refine site_walkOf hp hw (fun lf hlf => ⟨_, (hl lf hlf).1⟩) hpc h8 hmap fun lf hlf st' ⟨hm, _, hs⟩ => ?_
   rw [(hl lf hlf).1] at hs
   refine ⟨hs.1, ?_⟩
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ (hl lf hlf).2]
   exact hr
+
+/-- `fail_siteOf` where the function is placed. -/
+theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
+    (hpc : st.pc = Host.addrOf (k + d))
+    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st :=
+  fail_siteOf (hp.walkFrom d) hd hr hpc h8 hmap
 
 section
 variable {Stp : MachineState → Prop}
 
 /-- **A leaf at a failed allocation's call** (`failLf`), RSP 8 into the frame region: the run comes to a failed
 allocation (`FailStop`). -/
-theorem fail_leaf_raw (hp : Placed code k)
+theorem fail_leaf_rawOf (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d)
     {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -237,10 +273,33 @@ theorem fail_leaf_raw (hp : Placed code k)
   unfold failLf at hf
   rw [hd] at hf
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hf
-  refine fail_site hp hf.1 ?_ hpc h8 hmap
+  refine fail_siteOf (hp _ (failSites_stop _ hf.1)) hf.1 ?_ hpc h8 hmap
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hf.2]
   show BitVec.ofNat 64 8 ≠ 0
   decide
+
+/-- `fail_leaf_rawOf` where the function is placed. -/
+theorem fail_leaf_raw (hp : Placed code k)
+    {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
+    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) FailStop st' :=
+  fail_leaf_rawOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hf hd hpc
+
+/-- `fail_leaf_rawOf` where the function is placed but for the directive `c`, to which no stop site's walk comes. -/
+theorem fail_leaf_rawB {c : Nat} [F : FenceAt c code jt []] (hp : PlacedBut c code k)
+    {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
+    (hpc : st'.pc = Host.addrOf (k + d))
+    (hi : ∀ d ∈ stopSites, d ∉ F.B := by decide +kernel) : Eventually (step1 Host.exe) FailStop st' :=
+  fail_leaf_rawOf (fun d h => hp.walkFrom (hi d h)) hA hrs hm hrsp hf hd hpc
 
 /-- **A leaf at a failed allocation's call** (`failLf`), RSP 8 into the frame region: the run is in `Stp`. -/
 theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] (hp : Placed code k)
@@ -254,6 +313,17 @@ theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] 
   (fail_leaf_raw hp hA hrs hm hrsp hf hd hpc).mono fun s h => hs.fail s h
 
 /-- **A leaf at a panic's call**, its conditions refuted by the arguments' facts: the run is in `Stp`. -/
+theorem panic_leafOf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a] (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d) {m0 : MachineData}
+    {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d))
+    (hx : StopFacts a → False) : Eventually (step1 Host.exe) Stp st' :=
+  hs.panic.elim (fun h => (hx h).elim) fun h => (stop_leafOf hp hA hrs hm hrsp hd hpc).mono h
+
+/-- `panic_leafOf` where the function is placed. -/
 theorem panic_leaf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a] (hp : Placed code k) {m0 : MachineData}
     {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -262,7 +332,19 @@ theorem panic_leaf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a
     (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d))
     (hx : StopFacts a → False) : Eventually (step1 Host.exe) Stp st' :=
-  hs.panic.elim (fun h => (hx h).elim) fun h => (stop_leaf hp hA hrs hm hrsp hd hpc).mono h
+  panic_leafOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hd hpc hx
+
+/-- `panic_leafOf` where the function is placed but for the directive `c`, to which no stop site's walk comes. -/
+theorem panic_leafB {c : Nat} [F : FenceAt c code jt []] {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a] (hp : PlacedBut c code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d))
+    (hx : StopFacts a → False)
+    (hi : ∀ d ∈ stopSites, d ∉ F.B := by decide +kernel) : Eventually (step1 Host.exe) Stp st' :=
+  panic_leafOf (fun d h => hp.walkFrom (hi d h)) hA hrs hm hrsp hd hpc hx
 
 end
 

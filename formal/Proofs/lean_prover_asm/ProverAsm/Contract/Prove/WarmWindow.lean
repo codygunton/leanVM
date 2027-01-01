@@ -37,7 +37,7 @@ failed allocation. `hpad`: the stack of the padding block's functions, the large
 a claim of the pool, for the dispatches that zero the stack's tail and fill `g_powers`. -/
 theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m)
     (hf : StopFacts a)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hp : PlacedBut 1856 ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)
@@ -63,7 +63,7 @@ theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell
 
 /-- **118 to 1856 for a warm start**, to the cut's facts. `hpad`, `hbud`: as in `build_cut`. -/
 theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hspan : a.run.span < 2 ^ 60)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hp : PlacedBut 1856 ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)
@@ -84,7 +84,7 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
 /-- **118 to 1856 for a warm start**, with the window of the state's prefix (`StateWindow`). -/
 theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hp : PlacedBut 1856 ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)

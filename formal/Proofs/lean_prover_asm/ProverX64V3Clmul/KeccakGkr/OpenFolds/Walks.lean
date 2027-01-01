@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Bits
+public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Terms
 import ProverAsm.Heavy
 
 /-!
@@ -23,15 +24,6 @@ open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure0
 
 /-- The jumps of the code. -/
 def jt : List (Nat × Nat) := jumpTable code
-
-/-- The body's state: RSP the frame's base. -/
-def frS : SState := init [216] [(.rsp, .ptr 0 8)]
-
-/-- `x n`. -/
-def mulL (a : Sym) (n : Nat) : Sym := .bin .mul .W64 a (.lit n)
-def add64 (a b : Sym) : Sym := .bin .add .W64 a b
-/-- `3 x` as `lea` and as the sum of `2 x` and `x`. -/
-def tri (a : Sym) : Sym := add64 a (mulL a 2)
 
 def s0 : SState := initRo [1] [216, 8] [(.rsp, .ptr 0 208), (.rdi, .ptr 1 0)]
 

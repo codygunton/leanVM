@@ -34,7 +34,7 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat} {poo
 
 /-- **118 to 1856, every failed allocation named** (`StopOkC`): S1, D1, S2 (`build_1038C`), D2, S3. -/
 theorem build_1856C {G : Stage} {Stp : MachineState → Prop} [StopOkC G Stp a] (hG : MallocsIn G cd)
-    (hGr : RustAllocIn G cd ka) (hp : Placed code cd)
+    (hGr : RustAllocIn G cd ka) (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
@@ -55,7 +55,7 @@ theorem build_1856C {G : Stage} {Stp : MachineState → Prop} [StopOkC G Stp a] 
 /-- **118 to 1856 for the build's stage**: a run from the start `s0` comes to 1856, or to a `StageStop` of
 `buildStage calls cd ka` from `s0` with its cause, or to a state that no run from `s0` reaches. `StopFacts` refutes the
 panics; the reserve's, the sort's and `block_lanes_into`'s contracts are with their own ends. -/
-theorem build_1856_stage (hf : StopFacts a) (hp : Placed code cd)
+theorem build_1856_stage (hf : StopFacts a) (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)

@@ -1,6 +1,7 @@
 module
 
 import ProverAsm.Heavy
+public import ProverX64V3Clmul.Mle.RoomSpec
 public import ProverX64V3Clmul.Mle.MleEval.CRun
 public import ProverX64V3Clmul.Mle.MleEval.Kit
 public import ProverX64V3Clmul.Mle.PackedEq.Call
@@ -24,7 +25,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc PackedEqPost CallAt)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqIn PackedEqPost CallAt)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
@@ -96,11 +97,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {
 
 /-- **The call of `packed_eq`**: from `L11`, under `packed_eq`'s contract for the dispatch of the
 worker `0` at `cell`, the machine reaches 35 (`AtC35`) or a stop. -/
-theorem packed_call (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc σ.thr))
+theorem packed_call (hp : Placed code k) {Stp : MachineState → Prop}
+    (hPE : ∀ r, PackedEqIn Stp rt rt Sc (mleDisp T pool wp cell sc σ.thr) r)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
-    {R : MachineState → Prop} (hR : ∀ st, AllocStopIf (FewThreads T) st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, Stp st → R st)
     (cont : ∀ σc Lc p st', AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -243,7 +245,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp
   have hfind : ∀ t < 8, findWrite 0 (16 + t) wC.S0.mem = some (.reg .rcx, t) ∧
       findWrite 0 (24 + t) wC.S0.mem = some (.reg .rdi, t) := by rw [hmC]; decide
   refine call_leafS (l := Field.MultilinearPackedEq.entryLabel) hpc1
-    (hPE (S - 160) σ sc.lines (X.W sc.lines mc.dmem) (point.take lv)) hpreP
+    (hPE (point.take lv) (S - 160) σ sc.lines (X.W sc.lines mc.dmem)) hpreP
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
   obtain ⟨hsv2, hdf2, hhk2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, hsi, hnl⟩ := hpost
   set m2 := st2.data with hm2def

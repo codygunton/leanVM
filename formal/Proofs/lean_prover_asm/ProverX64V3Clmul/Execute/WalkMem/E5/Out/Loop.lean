@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Fails
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Out.LoopWalks
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Out.Model
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Put
@@ -21,8 +22,7 @@ cells `base + j`, `j < n` (`n` the `written` cells, `two ? 2 : 13`), one per pas
   error exit (`oom_exitAt`); else the put (`putK`, `E2.put_cellG`), its error the op's; else the
   bump (`bumpOk`, `On.bumpLeafW`), at the head again (`j + 1 < n`) or at `6073` (`j + 1 = n`):
   `loop_body`;
-- `loop_run`: from the head at `j`, `6073` with the `n` cells written, or `OpPost`'s error branch, or
-  a stop.
+- `loop_run`: from the head at `j`, `6073` with the `n` cells written, or the op's error end, or a stop (`OpExit`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Out
@@ -45,6 +45,16 @@ open LeanVM.Parameters (E K)
 open ProverAsm.Model.Trace (readCountsN)
 
 @[expose] public section
+
+/-- **An op's error end** (`OpPost`'s third branch): at the error exit with `runOp` failing, a `Step`, the fixed locals kept; or a stop. -/
+def OpExit [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData) (st : MachineState) : Prop :=
+  (KeepsSlots c m st.data ∧ st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
+    On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
+      (∀ b ∈ eb, b ∉ s'.blocks) ∧ ProverAsm.Model.Execute.runOp c.plan s.ks s.mem s.r op = .error f) ∨
+    Runtime.FailStop (OpFails c s op ∧ c.Wide) st
+
+theorem OpExit.post [Host] {c : Ctx} {k L : Nat} {s : LS} {op : Op} {m : MachineData} {st : MachineState} (h : OpExit c k s L op m st) : OpPost c k s L op m st :=
+  h.imp (fun ⟨hk, h⟩ ↦ ⟨hk, .inr (.inr h)⟩) id
 
 /-! ## Arithmetic -/
 
@@ -250,7 +260,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     Eventually (step1 Host.exe) (fun st ↦
       ((st.pc = Host.addrOf (k + 5940) ∧ j + 1 < n ∨ st.pc = Host.addrOf (k + 6073) ∧ j + 1 = n) ∧
         ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv (j + 1) s' st.data) ∨
-      OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
+      OpExit c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
   have hx := h.run
   have hon := hx.on
   have H := hon.held
@@ -301,8 +311,8 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
       rw [unplacedWrite_succ, h.mem]
       exact unplacedStep_ge hge
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
-    · refine .inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), .inr (.inr ⟨hpc', s',
-        eb, .outOfMemory, hon', Step.trans h0 hx1.on hx1.step hstep', herrAt, hfresh, hrunE⟩)⟩)
+    · refine .inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), hpc', s',
+        eb, .outOfMemory, hon', Step.trans h0 hx1.on hx1.step hstep', herrAt, hfresh, hrunE⟩)
     · exact .inr (.inr (hstop.with ⟨_, hrunE⟩))
   -- The put's start (5970 or 6050).
   have ha : base + j < maxCells := by
@@ -384,8 +394,8 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     ⟨hpc, s', hPS', hputO, -, hrk, -⟩)
   · exact .done _ (.inr (.inr (hstop.imp (And.imp_left fun ⟨f, hf⟩ ↦ ⟨f, hrunE hf⟩))))
   · -- The put failing: the op's error exit.
-    refine .done _ (.inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp), .inr (.inr
-      ⟨hpc, s', eb, f, hon', Step.trans h0 hx1.on hx1.step hst', herr, hfresh, hrunE hputE⟩)⟩))
+    refine .done _ (.inr (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hx1.keeps p hp),
+      hpc, s', eb, f, hon', Step.trans h0 hx1.on hx1.step hst', herr, hfresh, hrunE hputE⟩))
   -- The put's continuation (6004): the bump.
   have hpc6 : st.pc = Host.addrOf (k + 6004) := hpc.elim id id
   have hon2 := hPS'.on
@@ -579,7 +589,7 @@ theorem loop_run (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
       LoopAt c s0 L m0 sP ys odd rc n base fv j s m →
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 6073) ∧ ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv n s' st.data) ∨
-        OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
+        OpExit c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
   intro d
   induction d with
   | zero =>
