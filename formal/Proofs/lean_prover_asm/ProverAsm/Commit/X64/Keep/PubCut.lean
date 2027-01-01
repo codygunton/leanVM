@@ -44,20 +44,19 @@ section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **The call's block passes the checks of `absorb`**, for the builder of each configuration that the memory
-represents: the job's clause `fits` says so of the model's memory. -/
-theorem whole_of_sinkAt0 (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+/-- **A block that fits passes the checks of `absorb`** (`Fits`, in the model's memory), for the builder of each
+configuration that the memory `d` represents. -/
+theorem whole_of_fits (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
-    {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s) {d0 : DataMem} {x : MerkleConf}
+    {first : Nat} {xs : List K} {d : DataMem} {s : DataMem × (Claim → MLoc)}
+    (hM : readPRep cx σ0 T sc lanes m0 pin w d s)
+    (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b first xs.length s.1) {d0 : DataMem} {x : MerkleConf}
     (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x) :
-    Absorb.Whole x.1 (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
-      (flagsOf (frameAt m0 1344) st.data.dmem) := by
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (d, canonLs x.2) x) :
+    Absorb.Whole x.1 first xs (flagsOf (frameAt m0 1344) d) := by
   obtain ⟨hxl, hxc, hxn⟩ := repP_shape hR
-  obtain ⟨⟨hi, -⟩, -⟩ := id h0.rep
-  obtain ⟨f1, f2, f3, -, f5⟩ : MerkleFits (frameAt m0 1344) cx.sh.b (callRow cx m0 msg pin w i)
-    (callRows cx m0 msg pin w i).length s.1 := h0.fits
+  obtain ⟨⟨hi, -⟩, -⟩ := id hM
+  obtain ⟨f1, f2, f3, -, f5⟩ : MerkleFits (frameAt m0 1344) cx.sh.b first xs.length s.1 := hF
   rw [inv_rows hi] at f1
   rw [inv_leaves hi] at f3
   rw [inv_cut hi] at f5
@@ -68,13 +67,25 @@ theorem whole_of_sinkAt0 (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
     by_cases hc : (builder0 lanes m0).cut = 0
     · rw [hc]; exact Nat.zero_le _
     · exact f5 hc
-  · by_cases ho : OnceDone (frameAt m0 1344) st.data.dmem
+  · by_cases ho : OnceDone (frameAt m0 1344) d
     · rw [flagsOf_done ho] at hf
       rw [← Option.some.inj hf, hxn]
-      exact (samePRep_flags (layout_of_pin h hS hps) h0.rep ho).2.trans (Nat.pow_div hbh (by decide)).symm
+      exact (samePRep_flags (layout_of_pin h hS hps) hM ho).2.trans (Nat.pow_div hbh (by decide)).symm
     · unfold flagsOf at hf
       rw [ite_eq_right ho] at hf
       cases hf
+
+/-- **The call's block passes the checks of `absorb`**, for the builder of each configuration that the memory
+represents: the job's clause `fits` says so of the model's memory. -/
+theorem whole_of_sinkAt0 (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
+    {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
+    (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s) {d0 : DataMem} {x : MerkleConf}
+    (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x) :
+    Absorb.Whole x.1 (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+      (flagsOf (frameAt m0 1344) st.data.dmem) :=
+  whole_of_fits h hS hps hcx h0.rep h0.fits hR
 
 /-- **A cold call from boundary `1` to its claim's `xchgb`**. The call is at `SinkCut` in the state `st`, its
 memory representing the model's state `s`, and `σ₀` is a runtime state that the pool's machine can be in (`SinkSees`).

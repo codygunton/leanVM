@@ -367,7 +367,8 @@ theorem wordLow {i : Nat} (hi : i < 2) (h : TlsByte (scW (startOf cellsAt)) i q)
 /-- **The pool is ready**, with two threads. -/
 theorem readyF : PoolReady σF 2 pE wE cellW (scW (startOf cellsAt)) dF := by
   refine ProverAsm.Runtime.PoolReady.of_agree_lines (TwoState.pool_readyT factsS threadsS (dataF itT)) ⟨rfl, rfl⟩ rtF.2.1 (fun i hi q hq ↦ dF_some ?_) (fun q hq _ ↦ ?_)
-    (fun _ _ h ↦ absurd h (Nat.lt_irrefl 0)) (fun b hb _ ↦ List.mem_cons_of_mem _ hb) (fun _ _ h ↦ .inl (own_sub h)) fun b hb ↦ ?_
+    (fun _ _ h ↦ absurd h (Nat.lt_irrefl 0)) (fun b hb _ ↦ List.mem_cons_of_mem _ hb) (fun _ _ h ↦ .inl (own_sub h)) (fun b hb ↦ ?_)
+    fun q ⟨i, _, hi, hx⟩ ↦ dF_off (by have := wordLow hi (.inr (.inl hx)); omega)
   · have := wordLow hi (.inr hq)
     omega
   · rcases hq with h | ⟨i, hi, h⟩

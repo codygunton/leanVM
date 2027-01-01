@@ -258,13 +258,13 @@ open ProverAsm.Commit.X64.Complete
 /-- **From the filled unit to the call's return or its next `lock xadd`.** From `AtNode` the machine gets to a stop, to
 `complete`'s return if the group is a whole level, or to the `lock xadd` of the group's climb. The nodes' bytes are any
 set `Nd` that holds the nodes of that climb. -/
-theorem atNode_runN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
+theorem atNode_runN [Host] {Stp : MachineState → Prop} {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
     {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Complete.LiftN C Nd tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (hHM : Complete.HashManyN C.rt C Nd tr) {st : MachineState} (h : AtNode kq C st)
     (hNg : C.n ≠ C.N >>> C.level → ∀ q, C.groupNd C.level C.first C.n (Builder.climbHeight 4 C.n) q → Nd q)
     (hNw : C.n = C.N >>> C.level → ∀ q, C.groupNd C.level 0 C.n (Nat.log2 C.n) q → Nd q) :
-    Eventually tr (fun s ↦ AtStop s ∨ (C.Done s ∧ C.n = C.N >>> C.level) ∨
+    Eventually tr (fun s ↦ Stp s ∨ (C.Done s ∧ C.n = C.N >>> C.level) ∨
       ∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx Complete.cX C.PX g s ∧ (g 20).toNat = C.n ∧ (g 21).toNat = C.level ∧
         (g 22).toNat = C.first ∧ C.n ≠ C.N >>> C.level) st := by
   refine (atNode_climbN hlift hk h).bindR fun s hs ↦ ?_
@@ -288,7 +288,7 @@ end
 /-! ## The next boundary -/
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **A state after a segment from a boundary `SinkClimb` is at one too.** The call was at the boundary in `st`, with
@@ -407,7 +407,7 @@ theorem sinkClimb_roundN {ka kq : Nat}
       (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)))) s
     1 ≤ fuel ∧
       (∀ f' L' F' n', s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node f' L' F' n') → f' + 1 = fuel) ∧
-      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ Stp st₁ ∨
         (AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
         (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s' ∧
@@ -495,7 +495,7 @@ theorem sinkClimb_roundN {ka kq : Nat}
         omega
       have hq : C.groupNd lv F n (Nat.log2 n) q := by rw [hF0]; exact hq
       exact hxC.nodes hCN hCc hcL hin (Nat.le_of_eq (ite_eq_left hwh).symm) hq
-  have hrun0 := atNode_runN (Complete.lift_step0InN (rt := { rt with pre := pr }) hRc hWc) hpq (hHM'.toN (fun _ _ h ↦ by rw [e6]; exact h) hRc hWc hb')
+  have hrun0 := atNode_runN (Stp := Stp) (Complete.lift_step0InN (rt := { rt with pre := pr }) hRc hWc) hpq (hHM'.toN (fun _ _ h ↦ by rw [e6]; exact h) hRc hWc hb')
     hnode hNg hNw
   have hrun : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ := hrun0.of_imp fun _ _ h' ↦ Or.inl h'
   refine hrun.monoR fun st₁ hs1 ↦ ?_
@@ -652,7 +652,7 @@ theorem sinkAtX_segN {ka kq b : Nat} (hb3 : 3 ≤ b)
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD b []).map (liftStep c)) s
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
@@ -678,7 +678,7 @@ theorem sinkAtX_segN {ka kq b : Nat} (hb3 : 3 ≤ b)
     rw [e]
     exact (sinkClimb_exit hpa hpq h hS hps hfa hF h3 hpc hRb hWb).monoR fun _ hs ↦ .inr (.inr (Or.inr hs))
   -- the task is at a node
-  obtain ⟨h1, h2, hrun⟩ := sinkClimb_roundN (Rd := Rd) (Wr := Wr) (L := L) (pr := pr) hpq h hS hRI hps hcx hfa hLc h3
+  obtain ⟨h1, h2, hrun⟩ := sinkClimb_roundN (Stp := Stp) (Rd := Rd) (Wr := Wr) (L := L) (pr := pr) hpq h hS hRI hps hcx hfa hLc h3
     hsees hSc hb hHM (hRd f lv F n hpc) (hWr f lv F n hpc) hpc
   have hfb := hfu f lv F n hpc
   have e : s' = runSteps (List.replicate 2 (liftStep c (cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0)
@@ -725,12 +725,12 @@ theorem sinkAt2_segXN {Nd : BitVec 64 → Prop} {ka kq : Nat}
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st := by
   intro segs s'
-  obtain ⟨x, m1, -, -, -, -, hloc, -, -⟩ := sinkAt2_arriveN (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl
+  obtain ⟨x, m1, -, -, -, -, hloc, -, -⟩ := sinkAt2_arriveN (Stp := Stp) (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl
     hleaf hSl hSc hb hHM hS0 hNd hRd hWr
   have hfu : ∀ f lv F n, s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node f lv F n) →
       f + (2 + 1) ≤ 66 := fun f lv F n hn ↦ by
@@ -739,7 +739,7 @@ theorem sinkAt2_segXN {Nd : BitVec 64 → Prop} {ka kq : Nat}
   have h3 : ∀ st₁, SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s' →
       SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s' := fun _ hs ↦
     Or.inl ⟨by decide, sinkAt3_toClimb hSs hs, hfu⟩
-  refine (sinkAt2_segN hpa hpq h hS hRI hps hcx hfa hSs hLc h2 hsees hbl hleaf hSl hSc hb hHM hS0 hNd hRd hWr).monoR
+  refine (sinkAt2_segN (Stp := Stp) hpa hpq h hS hRI hps hcx hfa hSs hLc h2 hsees hbl hleaf hSl hSc hb hHM hS0 hNd hRd hWr).monoR
     fun st₁ hs ↦ ?_
   rcases hs with hs | ⟨h1, hat, hstep⟩ | hs
   · exact .inl hs
