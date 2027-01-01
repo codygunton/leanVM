@@ -47,7 +47,7 @@ theorem started_to_ends {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
         SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
         AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data ∧
-        EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data ∧ CallRestart PR' b tb cell off x R M t σ program bl st) ∨ (ReturnK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off R M X t' σ st.data))
+        EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data ∧ CallRestart PR' b tb cell off x R M t σ program bl st ∧ b.SameBuf b.m0 st.data) ∨ (ReturnK C b tb x st ∧ ∃ σ t', ReturnKept b tb cell off R M X t' σ st.data))
       st := by
   have he' := he.toEntryBase
   have hla := he.rt.2.2.1
@@ -83,9 +83,10 @@ theorem started_to_ends {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
     exact h
   refine (started_return (C := C) rfl Z.base K hp hL Z.step.apart (fun _ h ↦ ⟨h.2.1.2.1, h.2.2.2⟩) hfree (hdrop _ (FreeSpec.hide hfree'))
     (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
-  rcases h with ⟨h, h0⟩ | ⟨hF, σ, hn, hH, hb, hnew⟩
+  rcases h with ⟨⟨h, hsb⟩, h0⟩ | ⟨hF, σ, hn, hH, hb, hnew⟩
   · obtain ⟨hpc, σ, program, bl, h1, h2⟩ := Z.called (G := fun l ↦ G PR' l ∧ (∀ c ∈ (σ'.without L).live, c ∈ l) ∧ ∀ c ∈ l, c ∈ (σ'.without L).live ∨ c ∈ L) he hX himg hcw hR hstk (hlv.2.2.2.1 h0).1 h
-    exact .inl ⟨hpc, PR', σ, program, bl, h1.1, h2⟩
+    obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10⟩ := h2
+    exact .inl ⟨hpc, PR', σ, program, bl, h1.1, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, fun q hq ↦ (hsb q hq).trans (Z.at_.buf_same he' himg q hq)⟩
   · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH hb hnew
     exact .inr ⟨Z.at_.final he' hla hF, σ, t', h⟩
 
