@@ -166,7 +166,8 @@ theorem own_call {l : Label} (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B 
 
 /-- **`drop_glue::<[Form]>(p, n)`** on a slice in a block that the method owns: the forms `fs`, their trees `ns`; the
 method then owns `Bl'`. -/
-theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
+theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
     (hAl : A.rs.length ≤ N) (hAb : A.born = []) {q : Nat} (hBp : B.rs.length ≤ q) (hBal : B.aliases = [])
     (hBb : B.bounds = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k F S σ0 m0 A (Own rt σ0 m0 P Bl X) g st) (hstd : RegsOk F N σ0 S m0 A g)
@@ -192,7 +193,8 @@ theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     (fun d2 hX => hX' d2 hX.2) hg
 
 /-- **`free(p)`**, `p` the block `x` that the method owns; it then owns `Bl'`. -/
-theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
+theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
     (hAl : A.rs.length ≤ N) (hAb : A.born = []) {q : Nat} (hBp : B.rs.length ≤ q) (hBal : B.aliases = [])
     (hBb : B.bounds = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k F S σ0 m0 A (Own rt σ0 m0 P Bl X) g st) (hstd : RegsOk F N σ0 S m0 A g)

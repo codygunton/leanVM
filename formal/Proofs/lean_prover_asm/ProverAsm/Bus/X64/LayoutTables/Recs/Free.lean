@@ -64,7 +64,8 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     {X : MachineData → Prop}
     (hX : ∀ s (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
       (∀ q ∈ r.recs, Same st1.data.dmem d2.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
-        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2) (hcr : CallRule m0)
+        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2)
+          (hcr : CallRule m0)
     (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B

@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.FoldWindow.Loop
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Bus.X64.Products.Facts
 
 /-!
 # `fold_scalar`'s window: its calls of `memcpy`
@@ -132,7 +133,8 @@ theorem lowW_keep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
 /-- **A call of `memcpy`** from a cut whose regions are `rs1` to the next with the same: `len` bytes
 from `src` in the frame to `dst`, in the frame (the stage, `clim`) or in the output; at `B` its facts
 `Q'` from the copy and the memory the walk and the callee kept. -/
-theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0)
+theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec rt Sm)
+    (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH A (fun g d => Bs S n m0 g d ∧ Q g d) g st)
@@ -199,17 +201,17 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
       hdr.sub (.of (by rw [ersp]; have := hI.rsp8; omega) ((hm.df).trans hB.df)) (fun a ha => ?_) fun a ha => ?_⟩
     rotate_left
     · refine (hso1 a fun h => ha (.inl ?_)).trans (hB.mem a fun h => ha ?_)
-      · rw [Products.scratchRet_iff hI.stack]
+      · rw [scratchRet_iff hI]
         have := hlimC a h
         unfold FrameW at this
         omega
-      · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [Products.scratchRet_iff hI.stack]; omega) id
+      · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [scratchRet_iff hI]; omega) id
     · rcases ha with h | h
       · rw [hdi, hdx] at h
-        exact (hdr' h).imp (fun h => by rw [Products.scratchRet_iff hI.stack]; omega) id
+        exact (hdr' h).imp (fun h => by rw [scratchRet_iff hI]; omega) id
       · refine .inl ?_
-        rw [Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
-        rw [Products.scratchRet_iff hI.stack]
+        rw [ProverAsm.Bus.X64.Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
+        rw [scratchRet_iff hI]
         omega
     unfold MemcpyPre
     dsimp only

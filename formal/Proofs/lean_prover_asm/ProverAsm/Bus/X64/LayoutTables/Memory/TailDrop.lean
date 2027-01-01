@@ -30,7 +30,8 @@ def SliceIn (F : Nat) (m0 : MachineData) (Bl : List (BitVec 64 × Nat)) (p : Bit
 
 /-- **`drop_glue::<[Form]>`'s precondition** at a callee entered at the frame's base: the slice on the frame or in a
 block `Bl` that the function allocated, the trees' blocks others that it allocated. -/
-theorem drop_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) (hrsp : rspOf d1 = frB F m0)
+theorem drop_pre (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
+    (hrsp : rspOf d1 = frB F m0)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
     {fs : List FormRs} {ns : List (Option Node)} {p : BitVec 64} {Bl : List (BitVec 64 × Nat)}
     (hN : ∀ x ∈ ns.flatMap formBlocks ++ Bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2)
@@ -89,7 +90,8 @@ variable {Bl Bl' : List (BitVec 64 × Nat)} {X X' : MachineData → Prop}
 
 /-- **`drop_glue::<[Form]>(p, n)`**, from a cut `A` of the tail to `B`: the forms `fs`, their trees `ns`, whose blocks
 are the method's; it then owns `Bl'`. -/
-theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
+theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {q : Nat} (hBp : B.rs.length ≤ q)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtTail k F S σ0 m0 R A (TailP rt σ0 m0 R Bl X) g st) {Sy : SState} {st1 : MachineState}
@@ -113,7 +115,8 @@ theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F
     fun d2 hX => hX' d2 hX.2
 
 /-- **`free(p)`**, from a cut `A` of the tail to `B`: `p` the block `x` that the method owns; it then owns `Bl'`. -/
-theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
+theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {q : Nat} (hBp : B.rs.length ≤ q)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtTail k F S σ0 m0 R A (TailP rt σ0 m0 R Bl X) g st) {Sy : SState} {st1 : MachineState}

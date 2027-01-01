@@ -749,8 +749,9 @@ theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
         hwd _ ⟨_, hhv, Clone.inRange_add hx⟩⟩
     have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
       ⟨memmove_pre hpre hS hSr hk01 hrsp hnwh hwh1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        world_rule hpre hS hSr (world_m hW) hA.kept hhv (by decide) hrsp ((df_leaf hm).trans hW.2.1) (by omega) hrdi hrdx hs1
-        (fun _ h => h.imp id fun h => ⟨_, hav, Clone.inRange_sub h (by decide) (by decide)⟩)⟩
+        world_rule hpre hS hSr (world_m hW) hA.kept hhv (by decide) hrsp ((df_leaf hm).trans hW.2.1) (by omega) hrdi
+          hrdx hs1
+        (fun _ h => h.imp id fun h => ⟨_, hav, Clone.inRange_sub h (by omega) (by omega)⟩)⟩
     refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ls6) (σ := σLs5Mv) (res := []) (resM := []) (p := 6)
       (lim := [(0, 0, 8), (0, 32, 40), (0, 16, 24), (0, 56, 64), (0, 24, 32), (0, 80, 88), (0, 192, 200), (0, 184, 192),
         (0, 200, 208), (7, 538, 540)]) (clim := [(6, 0, 544), (7, 0, 544)]) (cp := [])
@@ -1013,8 +1014,10 @@ theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
       hwd _ ⟨_, hhv, Clone.inRange_add hx⟩⟩
   have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnwh hwh1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-      world_rule hpre hS hSr (world_m hW) hk0 hhv (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx (hs0.trans hs1)
-        (fun _ h => h.elim (fun h => h.elim (fun h => .inr ⟨_, hav, h⟩) fun h => h.elim (fun h => .inr ⟨_, hbv, h⟩) .inl) .inl)⟩
+      world_rule hpre hS hSr (world_m hW) hk0 hhv (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx
+        (hs0.trans hs1)
+        (fun _ h => h.elim (fun h => h.elim (fun h => .inr ⟨_, hav, h⟩) fun h => h.elim (fun h => .inr ⟨_, hbv, h⟩)
+          .inl) .inl)⟩
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ls7) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun p => scratch st1.data Sr p ∨ InRange (off ha (296 + 24 * idx)) (24 * (hks.length - idx)) p)

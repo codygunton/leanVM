@@ -138,7 +138,8 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       simp only at h1 h2
       omega
   refine copy_call hmc hx ht (c := hof y t + bof y t) (n := tof y t) (by omega) hpc1 hk1 hsp1 hdi1
-    hsi1 hdx1 (hm1.df.trans hs.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hso5 q h1 h2)) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
+    hsi1 hdx1 (hm1.df.trans hs.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hso5 q h1 h2)) fun st2
+      hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
   have c12' : Copied st.dmem st2.data.dmem (dOf y t + BitVec.ofNat 64 (hof y t + bof y t))
       (sg m + BitVec.ofNat 64 (hof y t + bof y t)) (tof y t) :=
     Copied.pre s01 c12 fun i hi ↦ by

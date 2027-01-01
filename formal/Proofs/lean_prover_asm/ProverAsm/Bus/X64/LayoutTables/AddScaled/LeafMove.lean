@@ -240,7 +240,8 @@ theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
       hsr _ (.inl (Clone.inRange_add hx))⟩
   have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnw hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        world_rule hpre hS hSr (world_m hW) hk0 (List.mem_append_left _ hblk) (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx (hs0.trans hs1)
+        world_rule hpre hS hSr (world_m hW) hk0 (List.mem_append_left _ hblk) (by decide) hrsp ((df_leaf hm).trans hdf)
+          (by omega) hrdi hrdx (hs0.trans hs1)
         (fun q h => h.elim (fun h => h.elim (fun h => .inr ⟨_, List.mem_append_left _ hblk, h⟩) .inl) .inl)⟩
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := lf2) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])

@@ -505,8 +505,10 @@ theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
         hsr _ (hpq _ (Clone.inRange_add hx))⟩
     have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
       ⟨memmove_pre hpre hS hSr hk01 hrsp hnw hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        world_rule hpre hS hSr hWM hk0 hpb (by decide) hrsp ((df_leaf hm).trans hdf0) (by omega) hrdi hrdx (hs0.trans hs)
-        (fun _ h => h.elim (fun h => h.elim (fun h => .inr ⟨_, hpb, h⟩) .inl) fun h => h.imp id fun h => ⟨_, hpb, hslotP _ h⟩)⟩
+        world_rule hpre hS hSr hWM hk0 hpb (by decide) hrsp ((df_leaf hm).trans hdf0) (by omega) hrdi hrdx
+          (hs0.trans hs)
+        (fun _ h => h.elim (fun h => h.elim (fun h => .inr ⟨_, hpb, h⟩) .inl) fun h => h.imp id fun h =>
+          ⟨_, hpb, hslotP _ h⟩)⟩
     have hdst : ∀ q, InRange (off p.addr (552 + 8 * (i + 1))) (8 * (E.length - (i + 1))) q → InRange p.addr 640 q :=
       fun q h => Clone.inRange_sub h (by omega) (by omega)
     have hsplit : ∀ qq ∈ uf3.dirty ++ (0, 0, 8) :: limK ++ [], (qq.1 = 6 ∧ qq.2.2 ≤ 288) ∨

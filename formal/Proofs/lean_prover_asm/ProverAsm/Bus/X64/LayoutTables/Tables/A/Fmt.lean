@@ -296,7 +296,8 @@ theorem fmt_lit_pre (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c :
   have hrod := rod_leaf hpre hS hA hc hd hm hw (by rfl)
   obtain ⟨hfc, hfr⟩ := fmt_consts hpre hSr hrt hrsp1 hk hrod (o := 1416) (by omega)
   refine ⟨[(reg d1 .rdx, 16), (fr0 m0 + BitVec.ofNat 64 920, 8)], hok,
-    rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk hrt, .of_sub (n := 2064) hpre.2.1 hrsp1 (by decide) hdf, ?_, ⟨fr0 m0 + BitVec.ofNat 64 920, rfl, ?_, ?_, ?_⟩,
+    rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk hrt, .of_sub (n := 2064) hpre.2.1 hrsp1 (by decide) hdf, ?_,
+      ⟨fr0 m0 + BitVec.ofNat 64 920, rfl, ?_, ?_, ?_⟩,
     by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_,
     by rw [hrdx1]; exact frame_even hpre hS (by omega) (by omega), hfc, by rw [hrdi1]; exact hfr⟩
   · rw [hrsi1]

@@ -316,7 +316,8 @@ theorem a_memcpy (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hnew := hnb _ hbL
   have hlive : (b, len) ∈ σ.live := hperm.mem_iff.mpr (List.mem_append_left _ hbL)
   have hPc : (MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data) := by
-    refine ⟨?_, rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp1 hk0, .of_rt (.of_sub (n := 2064) hpre.2.1 hrsp1 (by decide) hdf)
+    refine ⟨?_, rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp1 hk0, .of_rt
+      (.of_sub (n := 2064) hpre.2.1 hrsp1 (by decide) hdf)
       (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt) fun q hq ho => by
       rw [hrdi, hrdx] at hq
       obtain ⟨i, hi, rfl⟩ := InRange.offset hq

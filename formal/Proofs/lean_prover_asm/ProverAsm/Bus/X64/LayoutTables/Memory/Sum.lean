@@ -110,7 +110,8 @@ theorem mv_edge (hC : Ctx F S [] σ0 m0) {A B : Cut2} {p : Nat} (hBl : B.rs.leng
     (fun q hq => by rw [hBb] at hq; cases hq) ⟨⟨hF.1, hQ hF.2.1, hF.2.2⟩, hX hr0 hA.p.2⟩
 
 /-- **A leaf and `malloc(sz)`**, from `A` to `B`, the records and the sum's `Occ` kept. -/
-theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} {p : Nat}
+theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {o : Nat} {f0 : FormRs} (hr0 : (o, f0) ∈ fs)
     {g : Nat → BitVec 64} {st : MachineState}

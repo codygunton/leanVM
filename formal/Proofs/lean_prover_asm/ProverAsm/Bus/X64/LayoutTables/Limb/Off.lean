@@ -393,7 +393,8 @@ theorem held_callXD {l : Label} {Pc : RtState → GShape → MachineData → Pro
     · exact (newBlk_byte hC hnbG h).1
 
 /-- **`malloc(sz)` from a cut `A` to `B`**, the callee entered `d` bytes up the frame (`held_mallocX`). -/
-theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d ≤ F) (hSr : Sr + (F - d) ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ (F - d) % 16 = 0)
+theorem held_mallocXD (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hd : d ≤ F) (hSr : Sr + (F - d) ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ (F - d) % 16 = 0)
     {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
