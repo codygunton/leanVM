@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.FencesTail
 public import ProverAsm.Layout.X64.Build.D2.Steps
 public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.LeafHash.Basic
@@ -38,7 +39,7 @@ abbrev EndAt (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : N
   ∃ g, AtT k m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- The loop's body, from its head to its `memset`. -/
-theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem body_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec rt Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
@@ -69,10 +70,10 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
   -- after the `div`
   have fin : ∀ {S : SState} {i : Nat} {st1 : MachineState}, walkT cMS cutsD2 limF false tgtD chkM i (afterD S) = true →
       st1.pc = Host.addrOf (k + i) →
-      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
+      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → i ∉ fenceD2.B → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
           (LoopAt cold rt _ σ0 T pool wp cell sc a k tb m0 t
-        (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm ↦ by
-    refine AtT.walk hp hA1 hw hpc hm fun lf hc hlf st' hl ↦ ?_
+        (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm hi ↦ by
+    refine AtT.walkB hp hA1 hw hpc hm (fun lf hc hlf st' hl ↦ ?_) hi
     unfold chkM at hc
     simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hc
     obtain ⟨ho, (⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩ | hx) | hx⟩ := hc
@@ -99,7 +100,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
   · cases hok
   rename_i lv hr
   have hall := List.all_eq_true.1 hok
-  refine walk_cases hp hr hA1.wf (fun lf hl ↦ ?_) hA1.pc hA1.m fun lf hl st1 h1 ↦ ?_
+  refine hp.walkFrom (by decide +kernel) hr hA1.wf (fun lf hl ↦ ?_) hA1.pc hA1.m fun lf hl st1 h1 ↦ ?_
   · have := hall lf hl
     simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at this
     rcases this.2 with hx | hx
@@ -116,7 +117,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
       subst hpc
       have hsm : n < 2 ^ 32 := small_eval v183 (by omega) (mem_of_allOf hcs (List.contains_iff_mem.1 hcn))
       have hq := ProverAsm.Commit.X64.Absorb.div32_apply n 65536 hsm (by decide)
-      refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 261) (j := 262) (placed_infix hp div1207) hm (by
+      refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 261) (j := 262) (hp.infix (by decide) div1207) hm (by
           rw [hm.regs .rdx _ hdx]; rfl)
         (by rw [hm.regs .rcx _ hcx]; exact (by decide : low .W32 (BitVec.ofNat 64 65536) ≠ 0))
         (by
@@ -126,12 +127,12 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
         (by
           rw [hm.regs .rax _ hax, hm.regs .rcx _ hcx]
           show g1 262 = umodW .W32 (UnOp.apply .trunc .W32 (g1 183)) (BitVec.ofNat 64 65536)
-          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
+          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms' (by decide +kernel)
     · rw [hs] at hpc
       change pc1 = Host.addrOf (k + 1198) at hpc
       subst hpc
       have hq := ProverAsm.Commit.X64.Absorb.div64_apply n 65536 (by omega) (by decide)
-      refine Eventually.bind (step_div (Or.inr rfl) (r := .rcx) (i := 261) (j := 262) (placed_infix hp div1198) hm (by
+      refine Eventually.bind (step_div (Or.inr rfl) (r := .rcx) (i := 261) (j := 262) (hp.infix (by decide) div1198) hm (by
           rw [hm.regs .rdx _ hdx]; rfl)
         (by rw [hm.regs .rcx _ hcx]; exact (by decide : low .W64 (BitVec.ofNat 64 65536) ≠ 0))
         (by
@@ -141,10 +142,10 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
         (by
           rw [hm.regs .rax _ hax, hm.regs .rcx _ hcx]
           show g1 262 = umodW .W64 (g1 183) (BitVec.ofNat 64 65536)
-          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
+          rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms' (by decide +kernel)
 
 /-- After a chunk: the next task, or D2's end. -/
-theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem next_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {t : Nat}
     (hA : AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)) g st) :
@@ -153,7 +154,7 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
       g' 183 = g 183) ∨ EndAt cold rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
   obtain ⟨H, h260, htn, hJ⟩ := hA.p
   have hn := rest_le H
-  refine AtT.walk hp hA next_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA next_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkR at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hc
   obtain ⟨ho, hc⟩ := hc
@@ -186,7 +187,7 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
   · rcases hc with ⟨hs, -⟩ | ⟨⟨hs, -⟩, -⟩ <;> rw [hs] at h' <;> rcases h' with h' | h' <;> cases h'
 
 /-- **The inline loop**, by the tasks left. -/
-theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec rt Sr) :
     ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
@@ -260,7 +261,7 @@ theorem pub_word (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
     · exact unm_none hx hm
 
 /-- **From S2's end** to the publication, with two threads, or inline to D2's end. -/
-theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -287,7 +288,7 @@ theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool 
       rw [H.base.con1, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · cases hq
   have hn := rest_le (st := st) H
-  refine AtT.walk hp hA start_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA start_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkS at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hc
   obtain ⟨ho, hc⟩ := hc
