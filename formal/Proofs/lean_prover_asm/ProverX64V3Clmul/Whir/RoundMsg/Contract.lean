@@ -15,7 +15,7 @@ at most `2048` of them, and adds their two unreduced sums (`adjacent_dots`) to i
 - `MsgEnv`: where the job's objects are; `MsgIn`: what memory holds at the dispatch's start, and `MsgPlaces`: where the slots may not be. The code indexes `f` and `b`
   by `f`'s length, and panics if `b` is shorter: that the lengths are the same is an input fact (`debug_assert` in the code), and it is in `MsgIn`.
 - `taskU`: a task's sums; `claimU`, `total`: a claim's and some claims' sums added; `slotVal`: a slot's sums. `MsgEnv.K`: the slots: after the claims `ks`, worker `w`'s slot holds
-  their total, and is full if there is one.
+  their total, and is full if there is one: then its first word is `1`, all of it, which the function compares.
 - `MsgEnv.tasksOf`, `ok`: the job as one of tasks that fold into slots, which `SlotTasks.run_of_turns` runs.
 - `slots_total`: **the slots' sums add up to the two sums over all pairs**, `dots F G (n / 2)`, as elements, whoever ran which task.
 -/
@@ -87,7 +87,7 @@ noncomputable def slotVal (d : DataMem) (a : BitVec 64) : Sums := if full d a th
 def MsgEnv.K (E : MsgEnv) (F G : ℕ → F192) : ProverAsm.Runtime.Slots where
   V := E.slotV
   H _ _ := []
-  I w ks d := (full d (E.slot w) ↔ ks ≠ []) ∧ slotVal d (E.slot w) = total F G E.n ks
+  I w ks d := (full d (E.slot w) ↔ ks ≠ []) ∧ (ks ≠ [] → wordOf d (E.slot w) 8 = 1) ∧ slotVal d (E.slot w) = total F G E.n ks
 
 /-- **The job's tasks**: they write their slot only. -/
 def MsgEnv.tasksOf [Kraken.Labels] (E : MsgEnv) (F G : ℕ → F192) : SlotTasks where
@@ -212,8 +212,9 @@ theorem ok (h : MsgIn E F G e) (hp : MsgPlaces E B) : (E.tasksOf F G).Ok E.T (ta
   own _ _ _ h := h.elim
   got q hq := ⟨fun w hw hv ↦ (hp.slot w hw q hv).2.1 hq, fun _ _ h ↦ h⟩
   new _ _ _ _ _ _ := trivial
-  keep w ks d d' hI hd := ⟨(full_congr hd).trans hI.1, (slotVal_congr hd).trans hI.2⟩
-  init w hw := ⟨⟨fun hf ↦ absurd hf (h.empty w hw), fun hn ↦ absurd rfl hn⟩, slotVal_empty (h.empty w hw)⟩
+  keep w ks d d' hI hd := ⟨(full_congr hd).trans hI.1, fun hk ↦ (wordOf_congr fun i hi ↦ hd _ (inRange_ofNat (by omega) (by decide))).trans (hI.2.1 hk),
+    (slotVal_congr hd).trans hI.2.2⟩
+  init w hw := ⟨⟨fun hf ↦ absurd hf (h.empty w hw), fun hn ↦ absurd rfl hn⟩, fun hn ↦ absurd rfl hn, slotVal_empty (h.empty w hw)⟩
   idx := ⟨h.noWrap (addrOf workerIdTlsIndexLabel, 16) (by simp [MsgEnv.objs]), fun q hq ↦ ⟨(addrOf workerIdTlsIndexLabel, 16), by simp [MsgEnv.objs], hq⟩, h.idx⟩
 
 end

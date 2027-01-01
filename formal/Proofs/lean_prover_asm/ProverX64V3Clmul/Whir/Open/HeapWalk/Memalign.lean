@@ -116,7 +116,8 @@ theorem HAt.memalign (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : M
   · obtain ⟨i, hi, rfl⟩ := outIn q hq
     have e2 := (out i hi).2
     exact .inl ⟨(0, o, o + 8), List.mem_singleton_self _, g 17, x.F + 8, h0in, by simp only; omega, by simp only; omega⟩
-  · obtain ⟨⟨σ', ha, -⟩, hdf'⟩ := hq
+  · obtain ⟨⟨σ', ha, hhole⟩, hdf'⟩ := hq
+    have hdf' := And.intro hdf' hhole
     have hscr : ∀ q, scratch st1.data S0 q → x.St q := fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)
     have key : ∃ new', GotA new new' (reg d2 .rax) (word d2.dmem (g 17 + BitVec.ofNat 64 o)) n (2 ^ e) ∧
         Eff x new new' st1.data d2 (InRange (g 17 + BitVec.ofNat 64 o) 8) := by

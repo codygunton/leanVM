@@ -62,9 +62,9 @@ structure Ok [Kraken.Labels] (x : Fx) : Prop where
   wr : ∀ q, x.Wr q → ¬ scratchRet x.m0 x.S q
   rd : ∀ q, x.Rd q → ¬ HeapBase x.σ0 x.m0 x.gv q ∧ ¬ x.St q
 
-/-- **The heap at a state**: the function holds the blocks `new`. -/
+/-- **The heap at a state**: the function holds the blocks `new`, and the hole is as the function found it. -/
 def Hp [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
-  (∃ σ, Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d) ∧ d.df = false
+  (∃ σ, Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d) ∧ d.df = false ∧ HoleKept x.m0 d
 
 /-- `n` bytes from `b` of the bytes `X`. -/
 def In (X : BitVec 64 → Prop) (b : BitVec 64) (n : Nat) : Prop := NoWrap b n ∧ 0 < n ∧ ∀ i < n, X (b + BitVec.ofNat 64 i)
@@ -86,7 +86,8 @@ structure Regs (x : Fx) (A : Cut2) (new : List (BitVec 64 × Nat)) (g : Nat → 
   fr : A.rs[0]? = some (17, x.F + 8)
   lo : 0 ∉ A.born ∧ 0 ∉ A.ro
   dirty : A.dirty = [(0, 0, x.F)]
-  bound : ∀ q ∈ A.bounds, ∃ o, q = alignFactAt 0 o 16 ∧ (o + 8) % 16 = 0
+  /-- The bounds speak of aligned slots of the frame, or of a region that is aligned. -/
+  bound : ∀ q ∈ A.bounds, (∃ o, q = alignFactAt 0 o 16 ∧ (o + 8) % 16 = 0) ∨ ∃ r b n, q = alignFact r 16 ∧ (A.regions g)[r]? = some (b, n) ∧ b.toNat % 16 = 0
   get : ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → (r ∉ A.born ∧ r ∈ A.ro ∧ In x.Rd b n) ∨ (r ∈ A.born ∧ (In x.Wr b n ∨ Bl new b n))
   sep : ∀ r r' b n b' n', r ≠ 0 → r' ≠ 0 → r ≠ r' → (A.regions g)[r]? = some (b, n) → (A.regions g)[r']? = some (b', n') → (r ∉ A.ro ∨ r' ∉ A.ro) → Apart b n b' n'
 
@@ -213,7 +214,7 @@ theorem Ok.frameB (h : Ok x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) {i 
 
 /-- **The heap at the entry**: the function holds the blocks that it is given. -/
 theorem Hp.start (h : RtAt x.rt x.σ0 x.m0.dmem) (hg : ∀ b ∈ x.gv, b ∈ x.σ0.live) (hdf : x.m0.df = false) : Hp x x.gv x.m0 := by
-  refine ⟨⟨x.σ0, ?_⟩, hdf⟩
+  refine ⟨⟨x.σ0, ?_⟩, hdf, fun _ _ hn ↦ hn⟩
   exact {
     rtAt := h
     thr := ⟨rfl, rfl⟩
@@ -311,7 +312,7 @@ theorem Shape.regs (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L
   refine ⟨by rw [hs.rs, hF]; rfl, ⟨by rw [hs.born]; simp, by rw [hs.ro]; simp⟩, by rw [hs.dirty, hF], fun q hq ↦ ?_, fun r b n hr hb ↦ ?_, fun r r' b n b' n' hr hr' hne hb hb' hro ↦ ?_⟩
   · rw [hs.bounds] at hq
     obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hq
-    exact ⟨o, rfl, hal o ho⟩
+    exact .inl ⟨o, rfl, hal o ho⟩
   · rcases hs.get hr hb with ⟨e1, e2, p, hp', rfl, rfl⟩ | ⟨e1, e2, p, hp', rfl, rfl⟩ | ⟨i, p, -, e1, e2, hp', rfl, rfl⟩
     · exact .inl ⟨e2, e1, h1 p hp'⟩
     · exact .inr ⟨e2, .inr (h2 p hp')⟩
@@ -397,10 +398,15 @@ theorem Regs.fresh (h : Regs x A new g) (hx : Ok x) (hf : Fixed x.m0 x.F g) (hp 
     · exact hx.out hp (.inl (h i hi))
     · exact hx.out hp (.inr ⟨c, hc, h.in_ hi⟩)
 
-/-- The aligned slots of the frame. -/
+/-- The aligned slots of the frame, and the aligned regions. -/
 theorem Regs.bounds (h : Regs x B new g) (hx : Ok x) (hf : Fixed x.m0 x.F g) {ret : BitVec 64} : ∀ q ∈ B.bounds, (q.1.eval (B.env g d ret)).toNat < q.2 := by
   intro q hq
-  obtain ⟨o, rfl, ho⟩ := h.bound q hq
+  rcases h.bound q hq with ⟨o, rfl, ho⟩ | ⟨r, b, n, rfl, hb, ha⟩
+  case inr =>
+    show (((B.env g d ret).base r + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 15).toNat < 1
+    rw [Env.base_eq (show (B.env g d ret).regions[r]? = some (b, n) from hb), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_and,
+      show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+    omega
   have hb : (B.env g d ret).base 0 = g 17 := Env.base_eq (show (B.env g d ret).regions[0]? = some (g 17, x.F + 8) from by
     show (B.regions g)[0]? = _; rw [Cut.regions_get, h.fr]; rfl)
   have h1 := hx.fb hf
@@ -510,8 +516,12 @@ theorem HAt.leaf (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
   have hso := hm.sameOutside_within h.at2.wf hw
   have cases : ∀ {q}, InLim (A.envAt k g st.data) ((0, 0, x.F) :: lim) q → scratch x.m0 x.S q ∨ InLim (A.envAt k g st.data) lim q := fun {q} hq ↦
     (inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, x.F)] ++ lim) q from hq)).imp_left fun hq ↦ (h.limF hx hq).1
-  obtain ⟨⟨σ, hh⟩, hdf⟩ := id h.hp
-  refine ⟨⟨⟨σ, hh.write hx.st hso (hm.kept_ro h.at2.wf) (fun q hq ↦ ?_) fun _ ht ↦ (by cases ht)⟩, hm.df.trans hdf⟩, fun q hq hn ↦ hso q fun hq' ↦ ?_⟩
+  obtain ⟨⟨σ, hh⟩, hdf, hhole⟩ := id h.hp
+  have live : ∀ {q}, scratch x.m0 x.S q ∨ InLim (A.envAt k g st.data) lim q → (st.data.dmem.get? q).isSome := fun hq ↦ by
+    rcases hq with hq | hq
+    · exact (h.hp.mapped (hx.st _ (.inl (LibcWitness.scratch_scratchRet hq))).1).2
+    · exact h.hp.live hx ((h.limW hl hq).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
+  refine ⟨⟨⟨σ, hh.write hx.st hso (hm.kept_ro h.at2.wf) (fun q hq ↦ ?_) fun _ ht ↦ (by cases ht)⟩, hm.df.trans hdf, hhole.trans (HoleKept.of_sameOutside hso fun q hq ↦ live (cases hq))⟩, fun q hq hn ↦ hso q fun hq' ↦ ?_⟩
   · rcases cases hq with hq | hq
     · exact .inl (.inl (LibcWitness.scratch_scratchRet hq))
     · exact (h.limW hl hq).imp_left .inr

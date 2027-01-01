@@ -148,21 +148,21 @@ theorem Ok.low (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS
 
 /-- **What a library function asks of the runtime and the stack**, called at the frame's end. -/
 theorem Ok.callee (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {σ : RtState} (hh : Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d)
-    (hdf : d.df = false) : RtPre x.rt Sg σ d ∧ CallRule d := by
+    (hdf : d.df = false ∧ HoleKept x.m0 d) : RtPre x.rt Sg σ d ∧ CallRule d := by
   have h1 := hx.rsp
   have hp : Hp x new d := ⟨⟨σ, hh⟩, hdf⟩
   have e1 : (rspOf d).toNat = (rspOf x.m0).toNat - x.F := by rw [hr, toNat_sub (by omega)]
   have hs : ∀ {q}, scratchRet d Sg q → ¬ HeapBase x.σ0 x.m0 x.gv q := fun hq ↦ (hx.st _ (.inl ((hx.low hr hS).2 hq))).1
   refine ⟨⟨⟨by omega, by omega, fun i hi ↦ (hp.mapped (hs (inRange_lt hi))).2⟩, hh.rtAt.1, hh.rtAt.2.1, fun q hq ho ↦ hs hq (hh.own q ho), hh.rtAt.2.2, fun l hl i hi hq ↦ ?_⟩,
-    .of_sub hx.al hr hx.fal hdf⟩
+    .of_sub hx.al hr hx.fal hdf.1⟩
   exact (hx.st _ (.inl ((hx.low hr hS).2 hq))).2 l hl i hi rfl
 
 /-- **The effect of a call that the runtime serves**: of the bytes that the function may read, it changes those of `G`. -/
 theorem Eff.rt (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {σ σ' : RtState} (hh : Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d)
-    (hdf : d.df = false) {G Gr : BitVec 64 → Prop} (hpost : RtPostRel x.rt Sg σ σ' G Gr d d') {new' : List (BitVec 64 × Nat)}
-    (hh' : Heap x.rt x.σ0 x.m0 x.St x.gv new' [] σ' d') (hdf' : d'.df = false) (h1 : ∀ c ∈ kp, c ∈ new) (h2 : ∀ c ∈ kp, c ∈ new') : Eff x kp new' d d' G := by
+    (hdf : d.df = false ∧ HoleKept x.m0 d) {G Gr : BitVec 64 → Prop} (hpost : RtPostRel x.rt Sg σ σ' G Gr d d') {new' : List (BitVec 64 × Nat)}
+    (hh' : Heap x.rt x.σ0 x.m0 x.St x.gv new' [] σ' d') (hdf' : d'.df = false ∧ HoleKept d d') (h1 : ∀ c ∈ kp, c ∈ new) (h2 : ∀ c ∈ kp, c ∈ new') : Eff x kp new' d d' G := by
   have hp : Hp x new d := ⟨⟨σ, hh⟩, hdf⟩
-  refine ⟨hpost.1.regs, ⟨⟨σ', hh'⟩, hdf'⟩, h2, fun q hq hn ↦ hpost.2.2.2.1 q fun hb ↦ ?_⟩
+  refine ⟨hpost.1.regs, ⟨⟨σ', hh'⟩, hdf'.1, hdf.2.trans hdf'.2⟩, h2, fun q hq hn ↦ hpost.2.2.2.1 q fun hb ↦ ?_⟩
   have hm : (d.dmem.get? q).isSome ∧ ¬ σ.own q := by
     rcases hq with hq | hq | hq | ⟨c, hc, hq⟩
     · have := (hx.st q (.inl (hx.fr hq))).1
@@ -185,8 +185,11 @@ theorem Eff.pure (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (
     (hs : SameOutside d.dmem d'.dmem fun q ↦ scratch d Sg q ∨ W q) (hk : Kept d.dmem d'.dmem) (hsv : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r)
     (hdf : d'.df = false) (hW : ∀ q, W q → x.St q ∨ ∃ c ∈ new, InRange c.1 c.2 q) : Eff x new new d d' W := by
   obtain ⟨⟨σ, hh⟩, hd⟩ := id hp
-  refine ⟨hsv, ⟨⟨σ, hh.write hx.st hs hk (fun q hq ↦ hq.elim (fun hq ↦ .inl (.inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1))) (hW q)) fun _ ht ↦ by cases ht⟩, hdf⟩,
+  refine ⟨hsv, ⟨⟨σ, hh.write hx.st hs hk (fun q hq ↦ hq.elim (fun hq ↦ .inl (.inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1))) (hW q)) fun _ ht ↦ by cases ht⟩, hdf, hd.2.trans (HoleKept.of_sameOutside hs fun q hq ↦ ?_)⟩,
     fun _ h ↦ h, fun q hq hn ↦ hs q fun h' ↦ h'.elim (fun h' ↦ ?_) hn⟩
+  · rcases hq with hq | hq
+    · exact (hp.mapped (hx.st _ (.inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1))).1).2
+    · exact (hW q hq).elim (fun h ↦ (hp.mapped (hx.st _ h).1).2) fun ⟨c, hc, h⟩ ↦ (hp.byte hc h).1
   obtain ⟨h3, h4⟩ := (hx.low hr hS).1 h'
   exact hq.elim h4 fun hq ↦ hx.live_off hp hq (LibcWitness.scratch_scratchRet h3)
 
@@ -224,6 +227,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
     fun d2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf'⟩ := hq
+  have hdf' := And.intro hdf' ha.2.2
   have ho := hh.malloc hx.st (by omega) ha fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)
   have hpost := ha.1
   rw [hn] at ho
@@ -271,7 +275,8 @@ theorem HAt.free (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     · exact h1.2 (hR j hj)
     · exact (hx.base_off (hp1.byte hc hq).2).1 (.inr (hR j hj))
     · exact h2 y hy (hR.in_ hj)
-  · obtain ⟨⟨σ', ha, -⟩, hdf'⟩ := hq
+  · obtain ⟨⟨σ', ha, hhole⟩, hdf'⟩ := hq
+    have hdf' := And.intro hdf' hhole
     rw [hrdi] at ha
     obtain ⟨-, hpost, hlive⟩ := ha.resolve_left fun h ↦ (hp1.size hc).2.2.1 h.1
     have hh' := hh.free hx.st hc hpost hlive (fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)) hnew (txt' := []) fun _ h ↦ by cases h

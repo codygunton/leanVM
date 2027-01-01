@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.FnDisp.Chunk
 public import ProverX64V3Clmul.Whir.Slots.Turns
 public import ProverAsm.Runtime.X64.LoneSlots
-public import ProverAsm.Runtime.X64.HoleOff
+public import ProverAsm.Runtime.Hole
 import ProverAsm.Runtime.Sites.Commit.Merkle
 import ProverAsm.Heavy
 
@@ -51,6 +51,7 @@ structure SlotDone [Kraken.Labels] (c : Fn) (J : SlotTasks) (n : Nat) (F : BitVe
   since : Since c σ2 l2 e X
   blocks : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ i < c.T, b ≠ lineBlock (l2 i)
   run : SlotRun J c.T n e.dmem
+  hole : HoleKept s e
   keep : ∀ q, ¬ c.Disp q → ¬ scratchRet c.m c.S q ∨ F.toNat ≤ q.toNat → ¬ Fw q → e.dmem.get? q = s.dmem.get? q
 
 /-- **The claims' contract** on `T` workers, with `Sd` bytes of stack a claim, from every memory with the job's bytes of `d`. -/
@@ -150,7 +151,7 @@ theorem slot_end {job : Job} {m : MachineData} {wp : BitVec 64} (hwp : BitVec.of
     exact (hQ c hc).2 t hm
 
 /-- **The tasks are a job of the site.** -/
-theorem SlotIn.jobTo (h : SlotIn c J n B F C.N (FrW C F) bl σ1 s X) (hc : c.Ok) (hole : HoleOff c.rt) (g : Geo c F C.N d (Sd + drainFrame + 8)) (hT : 2 ≤ c.T)
+theorem SlotIn.jobTo (h : SlotIn c J n B F C.N (FrW C F) bl σ1 s X) (hc : c.Ok) (hole : HoleUnmapped s.dmem) (g : Geo c F C.N d (Sd + drainFrame + 8)) (hT : 2 ≤ c.T)
     (hv : VtableSlotAt c.m.dmem (addrOf C.vt) vtableCall entry) (hr : (addrOf C.vt, vtableCall + 8) ∈ c.ro) (hdata : data = F + BitVec.ofNat 64 C.env)
     (htk : n = (reg s C.tk).toNat) (hsm : n < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hrun : SlotsRun c J ⟨data, addrOf C.vt, n, entry⟩ c.T Sd B s.dmem) :
@@ -185,7 +186,7 @@ theorem SlotIn.jobTo (h : SlotIn c J n B F C.N (FrW C F) bl σ1 s X) (hc : c.Ok)
     · exact hc.rt_used hx (h.before.since.pool (.inr (.inr (.inl hy))))
   · refine (ClaimRunSlots.dispatch hd hA (hrun _ hm) (h.ok _ hm).use hJ (fun q hq ↦ ?_) fun _ w hw ↦ ?_).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?_
     · rw [← Option.not_isSome, hmap q, Option.not_isSome]
-      exact hole _ _ h.before.since.rt.1.1 q hq
+      exact hole q hq
     · rcases Nat.eq_zero_or_pos w with rfl | h0
       · rw [← hc.ready.1.2.2.2.2.1]; exact hc.ready.1.2.2.2.2.2.1
       · exact (hc.shared.2.2.2.2.2 hT).2.1.2 w h0 hw
@@ -193,7 +194,7 @@ theorem SlotIn.jobTo (h : SlotIn c J n B F C.N (FrW C F) bl σ1 s X) (hc : c.Ok)
       exact ⟨a, b, w, h1, h2⟩
 
 /-- **The tasks on the pool**, from the test of `POOL` to the end of the dispatch. -/
-theorem SlotIn.pooled {k : Nat} (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineState} (h : SlotIn c J n B F C.N (FrW C F) bl σ1 st.data X) (hc : c.Ok) (hole : HoleOff c.rt)
+theorem SlotIn.pooled {k : Nat} (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineState} (h : SlotIn c J n B F C.N (FrW C F) bl σ1 st.data X) (hc : c.Ok) (hole : HoleUnmapped st.data.dmem)
     (g : Geo c F C.N d (Sd + drainFrame + 8)) (hT : 2 ≤ c.T) (hal : F.toNat % 16 = 0) (hv : VtableSlotAt c.m.dmem (addrOf C.vt) vtableCall entry)
     (hr : (addrOf C.vt, vtableCall + 8) ∈ c.ro) (hkn : ∀ x ∈ C.kn, reg st.data x.1 = BitVec.ofNat 64 x.2) (hdata : data = F + BitVec.ofNat 64 C.env)
     (htk : n = (reg st.data C.tk).toNat) (hsm : n < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hbud : c.rt.budget ≤ Sd + drainFrame)
@@ -238,7 +239,7 @@ theorem SlotIn.pooled {k : Nat} (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k
       · exact h1 (.inr (.inr (.inl hx)))
       · exact h1 (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩)))))
   refine ⟨E.pc, E.rsp, E.df, E.regs, σ2, l2, P.step hc (E.dispatchRt hT hP (fun i hi q hq hx ↦ ?_) fun i h0 hi j hj e ↦ ?_) E.kept hst fun q hq ↦ ?_, fun b hb ↦ ⟨E.step.2.2.2.1 _ (h.blocks b hb).1 (h.line hc hb),
-    fun i hi e ↦ ?_⟩, ?_, fun q h1 h2 h3 ↦ ?_⟩
+    fun i hi e ↦ ?_⟩, ?_, E.hole, fun q h1 h2 h3 ↦ ?_⟩
   · exact hc.rt_used (.inr (.inr ⟨i, hi, hq⟩)) (P.pool (.inl hx))
   · have hl := ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1
     have hpos := (P.rt.1.2.1.2.2 _ hl).2.2.2.2.1
@@ -266,7 +267,7 @@ theorem SlotIn.pooled {k : Nat} (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k
 /-! ## By the function itself -/
 
 /-- **The tasks by the function itself**, on one thread: from the call of the trampoline, whose return address is the word below `F`, to its return. -/
-theorem SlotIn.alone {N S1 : Nat} {Fw : BitVec 64 → Prop} {vt : BitVec 64} (h : SlotIn c J n B F N Fw bl σ1 s X) (hc : c.Ok) (hole : HoleOff c.rt) (g : Geo c F N d (S1 + 768))
+theorem SlotIn.alone {N S1 : Nat} {Fw : BitVec 64 → Prop} {vt : BitVec 64} (h : SlotIn c J n B F N Fw bl σ1 s X) (hc : c.Ok) (hole : HoleUnmapped s.dmem) (g : Geo c F N d (S1 + 768))
     (hal : F.toNat % 16 = 0) (hT : c.T = 1) (L : LoneLib c.rt (c.sc.tbs 0)) (hrun : SlotsRun c J ⟨data, vt, n, entry⟩ 1 S1 B s.dmem) {e : MachineData}
     (hsp : rspOf e = F - 8#64) (hs : SameOutside s.dmem e.dmem fun q ↦ F.toNat - 8 ≤ q.toNat ∧ q.toNat < F.toNat) (hk : Kept s.dmem e.dmem) (hdf : e.df = false)
     (h1 : reg e .rdi = data) (h2 : (reg e .rsi).toNat = 0) (h3 : (reg e .rdx).toNat = n) :
@@ -336,10 +337,13 @@ theorem SlotIn.alone {N S1 : Nat} {Fw : BitVec 64 → Prop} {vt : BitVec 64} (h 
     have hx := (hsr _).1 (inRange_ofNat (a := rspOf e - BitVec.ofNat 64 S1) hi (by omega))
     exact (stk (LibcWitness.scratch_scratchRet (hlow _ hx.1 hx.2))).2⟩
   have h0 : WordAt e.dmem c.cell 8 0 := hP.1.2.2.1
-  refine (ClaimRunSlots.lone (T := c.T) (hrun _ he) okE.use L R hB (hole _ _ P.rt.1.1) hc.ready.1.2.2.2.2.1 hc.ready.1.2.2.2.2.2.1 h.pos
+  have stkm : ∀ q, F.toNat - 8 ≤ q.toNat ∧ q.toNat < F.toNat → (s.dmem.get? q).isSome := fun q hq ↦ by
+    have hq := LibcWitness.scratch_scratchRet (hlow q (by omega) hq.2)
+    exact h.before.since.mapped (hc.stk_disp hq) (by obtain ⟨j, hj, e⟩ := off_of_inRange hq; rw [e]; exact hc.rt.1.2.2 j hj)
+  refine (ClaimRunSlots.lone (T := c.T) (hrun _ he) okE.use L R hB (hole.of_kept (m := s) (HoleKept.of_sameOutside hs stkm)) hc.ready.1.2.2.2.2.1 hc.ready.1.2.2.2.2.2.1 h.pos
     ⟨h1, h2, h3, hst, by rw [hsp, hF8]; omega, fun _ _ h ↦ h.elim, h0, trivial, trivial, hdf⟩ h0 (by omega) hP.1.2.2.2.1 fun w hw hn ↦ by omega).mono fun st E ↦ ?_
   obtain E := E.resolve_left id
-  obtain ⟨bs, σ2, l2, hQ, hstep, -, -, hkept⟩ := E.run
+  obtain ⟨bs, σ2, l2, hQ, hstep, -, hhole, hkept⟩ := E.run
   have hQ : J.Q ⟨0, n, 0⟩ bs st.data.dmem ∧ J.K.I 0 [⟨0, n, 0⟩] st.data.dmem := hQ
   have hstep : RtStep c.rt c.T c.sc.tbs c.sc.off σ1 c.sc.lines σ2 l2 e st.data := hstep
   have hkept : KeptOff (RtMem σ1 c.T c.sc.lines e.dmem) e.dmem st.data.dmem := hkept
@@ -369,7 +373,7 @@ theorem SlotIn.alone {N S1 : Nat} {Fw : BitVec 64 → Prop} {vt : BitVec 64} (h 
       exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
   have hstk' : ∀ q, scratchRet e S1 q → scratch c.m c.S q := fun q hq ↦ hlow q ((hsr q).1 hq).1 ((hsr q).1 hq).2
   refine ⟨E.pc, by rw [E.rsp, hsp, BitVec.sub_add_cancel], E.df, E.regs, σ2, l2, P.step hc D hkept (S1 := 0) (fun q hq ↦ ?_) fun q hq ↦ same q fun hx ↦ hq ?_, fun b hb ↦ ?_, ⟨[⟨0, n, 0⟩], ?_, fun w hw ↦ ?_, fun t ht ↦ ?_⟩,
-    fun q a b _ ↦ ?_⟩
+    (HoleKept.of_sameOutside hs stkm).trans hhole, fun q a b _ ↦ ?_⟩
   · unfold scratch InRange at hq
     omega
   · rcases hx with hx | hx | hx | hx

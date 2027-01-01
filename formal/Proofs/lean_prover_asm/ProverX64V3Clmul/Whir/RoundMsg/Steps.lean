@@ -407,8 +407,8 @@ public theorem leave (hp : Placed RoundMsgLsbClosure2Closure1.code k) (h : Hyp E
     rw [Nat.pow_mul]
     rfl
   obtain ⟨hf, hs⟩ := slotVal_of hw1 h2
-  refine ⟨⟨fun _ ↦ by simp, fun _ ↦ hf⟩, hs.trans ?_⟩
-  rw [total_append, ← hI.2]
+  refine ⟨⟨fun _ ↦ by simp, fun _ ↦ hf⟩, fun _ ↦ hw1.2, hs.trans ?_⟩
+  rw [total_append, ← hI.2.2]
   rfl
 
 end ProverX64V3Clmul.Whir.RoundMsg

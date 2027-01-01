@@ -81,13 +81,14 @@ structure Env [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   inTaskRo : 2 ≤ T → ¬ ThreadRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   index : TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
 
-/-- **What either leaves besides its values**: the runtime, the pool and the scratches after one call that dispatches, no block of the caller gone; memory changed in the `n` bytes of the result
+/-- **What either leaves besides its values**: the runtime, the pool and the scratches after one call that dispatches, no block of the caller gone, and the hole left alone; memory changed in the `n` bytes of the result
 and in what such a call may write. -/
 structure After [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lines' : Nat → BitVec 64 × Nat) (n : Nat)
     (m m' : MachineData) : Prop where
   rt : DispatchRt rt σ σ' pool wp cell T sc [] lines' m m'
   saved : SavedOff (RtMem σ T sc.lines m.dmem) m m'
   df : m'.df = false
+  hole : HoleKept m m'
   same : SameOutside m.dmem m'.dmem fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (reg m .rdi) n p
 
 /-! ## `round_msg_lsb` -/
