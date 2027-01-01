@@ -92,19 +92,20 @@ theorem recDrainSpecTo {Stp : MachineState → Prop} (hp : Placed code k)
   obtain ⟨hcp, -, hrta, hts, hoffr⟩ := hm
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
   have hpre : Pre rt S P c σ m :=
-    ⟨hcp.1, hcp.2.1, hcp.2.2.1, hcp.2.2.2.1, hcp.2.2.2.2.2.1, hcp.2.2.2.2.2.2.1, hcp.2.2.2.2.2.2.2.1,
-      ProverAsm.Runtime.CallRule.of hcp.2.2.2.2.1 hcp.2.2.2.2.2.2.2.2.2, hrta.1, hrta.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
-      fun q hq => (hoffr q hq).2.1⟩
+    ⟨hcp.1, hcp.2.1, hcp.2.2.1, hcp.2.2.2.1, hcp.2.2.2.2.2.1, hcp.2.2.2.2.2.2.1, inv_of hcp.2.2.2.2.2.2.2.1 _,
+      ProverAsm.Runtime.CallRule.of hcp.2.2.2.2.1 hcp.2.2.2.2.2.2.2.2.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
+      fun q hq => (hoffr q (hq.imp_left fun h => .inr (.inr (.inr (.inl h))))).2.1⟩
   have hS : 112 ≤ S := by omega
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp runs_step1 hpre hS) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hrta hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (post_step hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (loops_end hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.mono (ex_step hp runs_step1 hpre hS hA)
     fun st' ⟨hpc, hrsp, hsv, hdf, hk, ⟨σ1, hrt, hlive⟩, hso⟩ =>
+      have hrt := hrt hrta
       .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_, fun _ hb => nomatch hb⟩
   · have hNL : ∀ a, ¬NewLive σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>
       h1.elim (fun h => h (hlive ▸ hb)) fun ⟨i, hi, he⟩ => h2 i hi he
@@ -116,7 +117,7 @@ theorem recDrainSpecTo {Stp : MachineState → Prop} (hp : Placed code k)
   · -- memory from the entry: kept but on the slot, the stack, the runtime's and where none
     have hse : SameOutside m.dmem (recDrainEff base p eq c m.dmem)
         (fun a => ∃ i < 32, a = P.slot c.worker + BitVec.ofNat 64 i) := fun a ha => by
-      simp only [recDrainEff, hpre.2.2.2.2.2.2.2.2.2.2.2.1, ↓reduceIte]
+      simp only [recDrainEff, hpre.lt, ↓reduceIte]
       exact put_out fun i hi he => ha ⟨i, by rw [optBytes_length] at hi; exact hi, he.symm⟩
     refine ⟨⟨hrt.1.1, hrt.1.2.1.1, hrt.1.2.1.2.1⟩, tls_keep hts hrta.2.1 hrt.1.2.1.2.2 (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
         fun q hq => hrt.1.2.2 q hq,

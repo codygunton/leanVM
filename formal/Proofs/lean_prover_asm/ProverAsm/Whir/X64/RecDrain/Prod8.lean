@@ -73,15 +73,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
   {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- Row `j` of chunk `t` is a row of `p` and of `eq`. -/
-theorem row_lt (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {t j : Nat} (hRw : Rw P c g t j) :
+theorem row_lt (hpre : Pre S P c σ0 m0) {g : Nat → BitVec 64} {t j : Nat} (hRw : Rw P c g t j) :
     chunkLo t + j < P.p.length ∧ chunkLo t + j < P.eq.length := by
-  have hle := (inv_rows hpre.2.2.2.2.2.2.1).1
+  have hle := (inv_rows hpre.inv).1
   have := hRw.1
   unfold rowsOf chunkHi at this
   omega
 
 /-- **The row's limbs** as a walk from a cut with the rows' regions loads them. -/
-theorem row_limbs (hpre : Pre rt S P c σ0 m0) {env : Env} (hkr : KeptR σ0 S m0 P c env.mem0)
+theorem row_limbs (hpre : Pre S P c σ0 m0) {env : Env} (hkr : KeptR σ0 S m0 P c env.mem0)
     {g : Nat → BitVec 64} {t j : Nat} (hRw : Rw P c g t j) (hRB : RowB P g t j)
     (h10 : env.regions[10]? = some (g 52, 24)) (h11 : env.regions[11]? = some (g 53, 24)) :
     let x := P.p.getD (chunkLo t + j) 0
@@ -97,12 +97,12 @@ theorem row_limbs (hpre : Pre rt S P c σ0 m0) {env : Env} (hkr : KeptR σ0 S m0
     row_limb hese hie h11 0, row_limb hese hie h11 1, row_limb hese hie h11 2⟩
 
 /-- **A cut of an inner loop is within the claim's bytes**: its two rows are rows of `p` and of `eq`. -/
-theorem row_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+theorem row_in (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g) (hro : ((ro0 ++ [10, 11]).all fun r => cu.ro.contains r) = true)
     (hrs : cu.rs = rsRow) {t j : Nat} (hRw : Rw P c g t j) (hRB : RowB P g t j) : cu.In (RdC S m0 P c) (WrC S m0 P c) g := by
   have hro' := List.all_eq_true.mp hro
   obtain ⟨hi, hie⟩ := row_lt hpre hRw
-  obtain ⟨-, hps, hes, -, -⟩ := inv_rows hpre.2.2.2.2.2.2.1
+  obtain ⟨-, hps, hes, -, -⟩ := inv_rows hpre.inv
   have np : P.pp.toNat + 24 * P.p.length ≤ 2 ^ 64 := hps.1
   have ne : P.ep.toNat + 24 * P.eq.length ≤ 2 ^ 64 := hes.1
   refine cut_in' hpre hS hA hc hb (List.all_eq_true.mpr fun r hr => hro' r (List.mem_append_left _ hr)) fun r b n h10 hr => ?_
@@ -122,7 +122,7 @@ theorem row_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (
     exact .inr (.inr (.inr (.inr (.inl (inRange_self (by omega) (by omega))))))
 
 /-- **The row's product**: its coefficients. -/
-theorem h8_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem h8_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -145,7 +145,7 @@ theorem h8_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P 
       n8_c0 p0 p1 p2 e0 e1 e2, n8_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩, rfl, rfl⟩
 
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
-theorem l18_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l18_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l18 (P18 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -176,7 +176,7 @@ theorem l18_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P
 
 /-- **A row's product added**: the next row, or the next chunk with the slot's value plus the chunk's
 sum, or that sum written back after the claim's last chunk. -/
-theorem l28_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l28_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l28 (P28 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -193,10 +193,10 @@ theorem l28_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P
   obtain ⟨a49, a50, a51⟩ := hAcc
   have hc : Std0 l28 = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
   have h3 : (g 3).toNat = c.stop := by
-    rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.2.2.1
+    rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.rdx
   have ht := chunk_lt hpre htl
   have hn := n_lt hpre
   obtain ⟨L, hL, hL0, hL1⟩ := rows_pos (n := P.p.length) ht

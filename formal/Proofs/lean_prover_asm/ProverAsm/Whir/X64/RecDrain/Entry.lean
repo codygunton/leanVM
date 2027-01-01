@@ -55,14 +55,14 @@ theorem entry_regions {d : MachineData} :
   rw [g0_17, g0_5, g0_18]
 
 /-- The entry's regions are `regs0`'s first three. -/
-theorem entry_regs0 (hpre : Pre rt S P c σ0 m0) {d : MachineData} {i : Nat} (hi : i < 3) :
+theorem entry_regs0 (hpre : Pre S P c σ0 m0) {d : MachineData} {i : Nat} (hi : i < 3) :
     (entry.envAt k (g0 m0) d).regions[i]? = (regs0 m0 P c)[i]? := by
-  rw [entry_regions, hpre.1]
+  rw [entry_regions, hpre.rdi]
   match i, hi with
   | 0, _ | 1, _ | 2, _ => rfl
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
+theorem entry_wf (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
@@ -76,7 +76,7 @@ theorem entry_wf (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
     rw [entry_regs0 hpre hr] at hb
     rcases regs0_cases hpre (by omega) hb with ⟨-, rfl, rfl⟩ | ⟨-, -, h⟩
     · intro i hi
-      have := hpre.2.2.2.1.2.2 (S - 112 + i) (by omega)
+      have := hpre.stk.2.2 (S - 112 + i) (by omega)
       rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 + i) =
         rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i by
           apply BitVec.eq_of_toNat_eq
@@ -104,11 +104,11 @@ theorem tab1_byte : ∀ i (h : i < 8), ProverAsm.Whir.X64.FoldRows.shuffleA[8 + 
     byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab1) i := by decide
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
+theorem entry_at (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) :
     At2 k m0 112 (Out σ0 S m0) noH entry (fun _ d => d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨htb, -⟩ := inv_tab hpre.2.2.2.2.2.2.1
+  obtain ⟨htb, -⟩ := inv_tab hpre.inv
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
-    (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1)
+    (ProverAsm.Runtime.CallRule.df hpre.rule)
   · have hb2 : ((Cut2.entry 112 [(5, 16)] labs labW 0 [1, 2]).envAt k
         (entryG m0 112 labs) m0).base 2 = tabA := entry_label_base (j := 0) (by decide)
     simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
@@ -145,7 +145,7 @@ def pE (j : Nat) : Bool := decide (21 ≤ j ∧ j ≤ 26)
 def σP : List (Nat × Sym) := [(20, .load 1 0 8)]
 
 /-- A byte of the entry's frame range `[0, 112)`. -/
-theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitVec 64} (h17 : g 17 = g0 m0 17)
+theorem entry_lim (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitVec 64} (h17 : g 17 = g0 m0 17)
     {d : MachineData} {a : BitVec 64} (h : InLim (entry.envAt k g d) [(0, 0, 112)] a) :
     (rspOf m0).toNat - 112 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -161,7 +161,7 @@ theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → Bit
   omega
 
 /-- The entry is within the claim's bytes. -/
-theorem entry_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitVec 64} (h17 : g 17 = g0 m0 17) (h5 : g 5 = g0 m0 5) (h18 : g 18 = g0 m0 18) :
+theorem entry_in (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitVec 64} (h17 : g 17 = g0 m0 17) (h5 : g 5 = g0 m0 5) (h18 : g 18 = g0 m0 18) :
     entry.In (RdC S m0 P c) (WrC S m0 P c) g := by
   intro r b n hr i hi
   have h3 : r < 3 := by have := regions_lt (B := entry.toCut) hr; simpa [entry, Cut2.entry, Cut.entry, labs] using this
@@ -177,7 +177,7 @@ theorem entry_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitV
   omega
 
 /-- **From the entry to `pre`.** -/
-theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
+theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) :
     Eventually tr
       (fun st => ∃ g, At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
@@ -189,7 +189,7 @@ theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S
     all_goals first | omega | rfl
   have hA := hA0.vars (p := pE) (g' := gE m0 P c) (by decide +kernel) (fun i hi => by
       simp only [pE, decide_eq_false_iff_not]; omega) hv (by decide +kernel) rfl
-    (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1)
+    (ProverAsm.Runtime.CallRule.df hpre.rule)
   have h17 : gE m0 P c 17 = g0 m0 17 := hv 17 rfl
   have h5 : gE m0 P c 5 = g0 m0 5 := hv 5 rfl
   have h18 : gE m0 P c 18 = g0 m0 18 := hv 18 rfl
@@ -207,9 +207,9 @@ theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S
   have hv20 : gOf σP E0 20 = P.v := by
     show E0.load 1 0 8 = P.v
     have hb1 : E0.regions[1]? = some (P.data, 16) := by
-      show some (gE m0 P c 5, 16) = _; rw [h5, g0_5, hpre.1]
+      show some (gE m0 P c 5, 16) = _; rw [h5, g0_5, hpre.rdi]
     have hw0 : WordAt E0.mem0 (P.data + BitVec.ofNat 64 0) 8 P.v.toNat := by
-      rw [show P.data + BitVec.ofNat 64 0 = P.data by simp]; exact hpre.2.2.2.2.2.2.1.1
+      rw [show P.data + BitVec.ofNat 64 0 = P.data by simp]; exact hpre.inv.1
     rw [load_word (off := 0) hb1 hw0]
     simp
   have hg : ∀ j, j ≠ 20 → gOf σP E0 j = gE m0 P c j := fun j hj => by
@@ -219,7 +219,7 @@ theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S
   have hb : Bases P c (gOf σP E0) := by
     refine ⟨hv20, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [hg _ (by decide)] <;> rfl
   have e17 : gOf σP E0 17 = rspOf m0 - BitVec.ofNat 64 112 := by rw [hg 17 (by decide), h17, g0_17]
-  have e5 : gOf σP E0 5 = P.data := by rw [hg 5 (by decide), h5, g0_5, hpre.1]
+  have e5 : gOf σP E0 5 = P.data := by rw [hg 5 (by decide), h5, g0_5, hpre.rdi]
   have e18 : gOf σP E0 18 = tabA := by rw [hg 18 (by decide), h18, g0_18]
   have hkr : KeptR σ0 S m0 P c st'.data.dmem := fun a ha _ =>
     hso a fun h => ha.2.2 (hfr h).2.2
@@ -227,9 +227,8 @@ theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S
     (by decide +kernel) ?_ (alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb hkr)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2.2.1),
-      ⟨RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, ⟨hpre.2.2.2.2.2.2.2.2.2.1.1, hpre.2.2.2.2.2.2.2.2.2.1.2, rfl, rfl⟩,
-        fun a h => .inl h⟩ hso hk
+    ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hpre.rule),
+      fun h0 => ⟨RtAt.frame (d := m0) ⟨h0.1, ⟨h0.2.1, h0.2.2, rfl, rfl⟩, fun a h => .inl h⟩ hso hk
         (fun a h ho => (hfr h).2.1 ho) (fun l hl i hi h => got_apart hpre (.inr (hfr h).2.2) hl hi rfl),
         HoleKept.of_sameOutside hso fun _ h => (hfr h).1⟩,
       hb⟩⟩

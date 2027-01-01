@@ -59,14 +59,14 @@ theorem regs0_rd {i : Nat} (h0 : 0 < i) {b : BitVec 64} {n : Nat} (h : (regs0 m0
   | 9, _, _ => cases h; exact fun j hj => .inr (.inr (.inl (inRange_self (by decide) hj)))
 
 /-- The frame is the claim's stack. -/
-theorem frame_rd (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {i : Nat} (hi : i < 120) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i) := by
+theorem frame_rd (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {i : Nat} (hi : i < 120) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : (rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 112 + i := by
     rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   exact frame_stack hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)
 
 /-- **A region that every cut has** is within the claim's bytes; one that the cut may write is the frame or the slot. -/
-theorem regs0_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {ro : List Nat} (hro : (ro0.all fun r => ro.contains r) = true) {r : Nat} {b : BitVec 64} {n : Nat}
+theorem regs0_in (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {ro : List Nat} (hro : (ro0.all fun r => ro.contains r) = true) {r : Nat} {b : BitVec 64} {n : Nat}
     (h : (regs0 m0 P c)[r]? = some (b, n)) : ∀ i < n, RdC S m0 P c (b + BitVec.ofNat 64 i) ∧ (r ∉ ro → WrC S m0 P c (b + BitVec.ofNat 64 i)) := by
   intro i hi
   have h10 : r < 10 := by
@@ -86,7 +86,7 @@ theorem regs0_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {ro : List Nat} (
     exact .inl (inRange_self (by decide) hi)
 
 /-- **A cut is within the claim's bytes**, if its regions past the ones that every cut has are. -/
-theorem cut_in' (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+theorem cut_in' (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g) (hro : (ro0.all fun r => cu.ro.contains r) = true)
     (hx : ∀ r b n, 10 ≤ r → (cu.regions g)[r]? = some (b, n) → r ∈ cu.ro ∧ ∀ i < n, RdC S m0 P c (b + BitVec.ofNat 64 i)) : cu.In (RdC S m0 P c) (WrC S m0 P c) g := by
   intro r b n hr i hi
@@ -97,7 +97,7 @@ theorem cut_in' (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : 
     exact ⟨h2 i hi, fun hn => absurd h1 hn⟩
 
 /-- **A cut with no other region.** -/
-theorem cut_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+theorem cut_in (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {Pf : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g) (hro : (ro0.all fun r => cu.ro.contains r) = true)
     (hl : cu.rs.length = 10) : cu.In (RdC S m0 P c) (WrC S m0 P c) g :=
   cut_in' hpre hS hA hc hb hro fun r b n h10 hr => by

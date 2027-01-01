@@ -61,7 +61,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
   {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **The row's product**: its coefficients. -/
-theorem h15_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem h15_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -84,7 +84,7 @@ theorem h15_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P
       n15_c0 p0 p1 p2 e0 e1 e2, n15_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩, rfl, rfl⟩
 
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
-theorem l115_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l115_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -115,7 +115,7 @@ theorem l115_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
 
 /-- **A row's product added**: the next row, or the next chunk with the chunk's sum the slot's value,
 or that sum written back after the claim's last chunk. -/
-theorem l215_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l215_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -131,10 +131,10 @@ theorem l215_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
   obtain ⟨a49, a50, a51⟩ := hAcc
   have hc : Std0 l215 = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
   have h3 : (g 3).toNat = c.stop := by
-    rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.2.2.1
+    rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.rdx
   have ht := chunk_lt hpre htl
   have hn := n_lt hpre
   obtain ⟨L, hL, hL0, hL1⟩ := rows_pos (n := P.p.length) ht

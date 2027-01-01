@@ -57,7 +57,7 @@ theorem rows_le [Kraken.Labels] {Sl : (Nat → BitVec 64) → Nat → Prop} {F :
   omega
 
 /-- The chunk is below `stop` and below `2^64`. -/
-theorem chunk_of (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {t : Nat} (h : Lp P c g t) :
+theorem chunk_of (hpre : Pre S P c σ0 m0) {g : Nat → BitVec 64} {t : Nat} (h : Lp P c g t) :
     (g 30).toNat = t ∧ t < c.stop := by
   obtain ⟨-, htl, h30, -⟩ := h
   have := chunk_lt hpre htl
@@ -65,7 +65,7 @@ theorem chunk_of (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {t : Nat} 
   exact ⟨by rw [h30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], htl⟩
 
 /-- **Each loop cut's step.** -/
-theorem cut_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (j : Nat)
+theorem cut_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 112 (Out σ0 S m0) noH (node j) (fact rt σ0 m0 P c j) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -129,7 +129,7 @@ theorem cut_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P
       · exact .inl ⟨g', h⟩
 
 /-- **The loops end**: from the chunks' loop head to the slot written back. -/
-theorem loops_end (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem loops_end (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>

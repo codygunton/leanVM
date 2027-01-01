@@ -104,29 +104,29 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
   {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- The rows' count is below `2^60`. -/
-theorem n_lt (hpre : Pre rt S P c σ0 m0) : P.p.length < 2 ^ 60 := by
-  have := (inv_rows hpre.2.2.2.2.2.2.1).2.1.1
+theorem n_lt (hpre : Pre S P c σ0 m0) : P.p.length < 2 ^ 60 := by
+  have := (inv_rows hpre.inv).2.1.1
   unfold NoWrap at this
   have := P.pp.isLt
   omega
 
 /-- A chunk of the claim starts below the rows' count. -/
-theorem chunk_lt (hpre : Pre rt S P c σ0 m0) {t : Nat} (ht : t < c.stop) : 2048 * t < P.p.length := by
-  have h := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem chunk_lt (hpre : Pre S P c σ0 m0) {t : Nat} (ht : t < c.stop) : 2048 * t < P.p.length := by
+  have h := hpre.le
   unfold Prm.tasks roundChunk at h
   have : t + 1 ≤ (P.p.length + 2048 - 1) / 2048 := by omega
   rw [Nat.le_div_iff_mul_le (by decide)] at this
   omega
 
 /-- The slots' offsets fit. -/
-theorem slots_lt (hpre : Pre rt S P c σ0 m0) : slotBytes * P.T < 2 ^ 64 + 1 := by
-  have := (inv_slots hpre.2.2.2.2.2.2.1).1
+theorem slots_lt (hpre : Pre S P c σ0 m0) : slotBytes * P.T < 2 ^ 64 + 1 := by
+  have := (inv_slots hpre.inv).1
   unfold NoWrap at this
   have := P.base.isLt
   omega
 
 /-- **A word of the slot** as a walk loads it, at a cut whose memory there is the entry's. -/
-theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem slot_word (hpre : Pre S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g 5 = P.data)
     (h18 : g 18 = tabA) (hb : Bases P c g)
     (hd : ∀ j < 32, d.dmem.get? (P.slot c.worker + BitVec.ofNat 64 j) =
@@ -135,14 +135,14 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
       BitVec.ofNat 64 (wordOf m0.dmem (P.slot c.worker + BitVec.ofNat 64 off) 8) := by
   have hr : (cu.envAt k g d).regions[9]? = some (P.slot c.worker, 32) := by
     show (cu.regions g)[9]? = _; rw [regions_eq hc h17 h5 h18 hb (by decide)]; rfl
-  have hm := (inv_slots hpre.2.2.2.2.2.2.1).2 _ hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hm := (inv_slots hpre.inv).2 hpre.wk
   refine load_word hr (WordAt.of_agree ⟨fun j hj => ?_, rfl⟩ fun j hj => ?_)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm.2 _ (by omega)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hd _ (by omega)
 
 /-- **The slot taken**: the chunks' loop head at the claim's first chunk. The slot's bounds check does not fail, as the claim's worker is one of
 the pool's. -/
-theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually tr (fun st' =>
@@ -150,11 +150,11 @@ theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
   obtain ⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩ := hA.p
   have hc : Std0 post = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
-  have h4 : (g 4).toNat = c.start := by rw [show g 4 = reg m0 .rsi from hA.fixed.regs .rsi]; exact hpre.2.1
-  have h3 : (g 3).toNat = c.stop := by rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.2.2.1
-  have hlt := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  have h4 : (g 4).toNat = c.start := by rw [show g 4 = reg m0 .rsi from hA.fixed.regs .rsi]; exact hpre.rsi
+  have h3 : (g 3).toNat = c.stop := by rw [show g 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hpre.rdx
+  have hlt := hpre.lt
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
   set E0 := post.envAt k g st.data with hE0
   have hslot : ∀ j < 32, st.data.dmem.get? (P.slot c.worker + BitVec.ofNat 64 j) =
@@ -167,13 +167,13 @@ theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
   refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the worker's slot is one of the view's `T`
-    have hT := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+    have hT := hpre.wk
     have hTN := slots_lt hpre
-    obtain ⟨-, -, -, hv8, hv16, -⟩ := hpre.2.2.2.2.2.2.1
+    obtain ⟨-, -, -, hv8, hv16, -⟩ := hpre.inv
     have l8 : E0.load 3 8 8 = BitVec.ofNat 64 1 := hw (i := 3) (by decide) (by decide) rfl (by decide) hv8
     have l16 : E0.load 3 16 8 = BitVec.ofNat 64 P.T := hw (i := 3) (off := 16) (by decide) (by decide) rfl (by decide) hv16
     have l0 : E0.load 8 0 8 = BitVec.ofNat 64 c.worker := hw (i := 8) (off := 0) (by decide) (by decide) rfl (by decide)
-      (by simpa using hpre.2.2.2.2.2.1)
+      (by simpa using hpre.num)
     have h1 := hcd.1
     rw [← hE0] at h1
     simp only [SBool.eval, Sym.eval, ult64, sub64, mul64, and64, eq64, l0, l8, l16] at h1
@@ -194,7 +194,7 @@ theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
     simp only [Bool.not_eq_true', decide_eq_false_iff_not, h4, h3] at h1
     omega
   · -- the claim's first chunk
-    obtain ⟨-, -, hv0, hv8, -, -, hmc0, hmc8, -, hpv16, -⟩ := hpre.2.2.2.2.2.2.1
+    obtain ⟨-, -, hv0, hv8, -, -, hmc0, hmc8, -, hpv16, -⟩ := hpre.inv
     have gO : ∀ j, (σC.lookup j).isNone → gOf σC E0 j = g j := fun j hj => by
       show ((σC.lookup j).getD (.var j)).eval E0 = _
       rw [Option.isNone_iff_eq_none.mp hj]; rfl
@@ -246,7 +246,7 @@ theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S 
     · show E0.load 3 0 8 = _
       rw [hw (i := 3) (by decide) (by decide) rfl (by decide) (by simpa using hv0)]; simp
     · show BinOp.apply .shl .W64 (BinOp.apply .mul .W64 (E0.load 8 0 8) (E0.load 3 8 8)) (BitVec.ofNat 64 7) = _
-      rw [hw (i := 8) (by decide) (by decide) rfl (by decide) (by simpa using hpre.2.2.2.2.2.1),
+      rw [hw (i := 8) (by decide) (by decide) rfl (by decide) (by simpa using hpre.num),
         hw (i := 3) (by decide) (by decide) rfl (by decide) hv8, iS_eval]
     · rw [slotSum_self]
       refine cur_old (d := m0.dmem) (a := P.slot c.worker) ?_ ?_ ?_ ?_
