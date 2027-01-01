@@ -166,7 +166,7 @@ theorem grow_step (he : Entry c)
       x.2 < 2 ^ 63 := fun x hx ↦ by
     have hl := (hr.blocks x (hgb x hx)).1
     obtain ⟨hmap, hnw', -, h63⟩ := hr.frame.2.2.1.2.2 x hl
-    exact ⟨hl, hmap, hnw', h63.1⟩
+    exact ⟨hl, hmap, hnw', Nat.lt_trans h63.1 (by decide)⟩
   have hc63 : 24 * (g 100).toNat < 2 ^ 63 := by
     by_cases h0 : g 100 = 0
     · rw [h0]; decide
