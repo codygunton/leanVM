@@ -92,6 +92,12 @@ theorem six_shape : ∀ t ∈ six, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.len
   · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [tall]
   · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [oneRow]
 
+/-- Each of them has a column, and few. -/
+theorem six_cols : ∀ t ∈ six, t.cols ≠ [] ∧ t.cols.length < 2 ^ 52 := by
+  intro t ht
+  simp only [six, List.mem_cons, List.mem_replicate] at ht
+  rcases ht with rfl | ⟨-, rfl⟩ <;> exact ⟨List.cons_ne_nil _ _, by decide⟩
+
 /-- A point of four coordinates. -/
 def zeta4 : List E := List.replicate 4 0
 

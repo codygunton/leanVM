@@ -84,27 +84,25 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slot_mapped {s : LS} {m : Mac
   exact h.held.mapped c.frameReg (by simp [Ctx.fixedRegs]) _ (by
     show o + 8 + i < frameBytes; omega)
 
-/-- **The unplaced write to `OpPost`** (5750, `RoundsDone`, no placed write, the base `fp + out` in
-range and in RCX), the op entered at `m0` in `s0` (`OpPre`), every cell at or past `used` of word
-`0` there: the write, the row's staging and push, the back edge (`OpPost`); or the op's error
-exit, or a stop. -/
-theorem unplaced_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
+/-- **The unplaced write and its row**, from the loop's head with cell `0` next (5940) to the directive `iE` after the row's push; or the op's error exit, or a stop. -/
+theorem unplaced_row {iE : Nat} (hE : Row.RowEnd iE) (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
     {lanes : KeccakState} {s0 : LS} {m0 : MachineData}
     (hpre : OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0)
     (hW : ∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) {s : LS} {m : MachineData}
-    {st : MachineState}
-    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data)
-    (hpc : st.pc = Host.addrOf (k + 5750)) (hnone : fl.place = none)
-    (hlt : s0.r.fp + out < maxCells)
-    (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+    (hP : E5.Pre.PushDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m) (hnone : fl.place = none)
+    (hlt : s0.r.fp + out < maxCells) {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (k + 5940))
+    (hL0 : LoopAt c s0 L m0 s (LeanVM.Semantics.keccakF1600 lanes) fl.outOdd (E5.Pre.rcOf s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) fl.written (s0.r.fp + out)
+      (keccakFill fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp)).lane.toNat 0 s st1.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ s' m', LoopAt c s0 L m0 s (LeanVM.Semantics.keccakF1600 lanes) fl.outOdd
+        (E5.Pre.rcOf s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) fl.written (s0.r.fp + out)
+        (keccakFill fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp)).lane.toNat fl.written s' m' ∧
+        Row.KPushAt iE c k s0 L m0 (emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl)) s' st) ∨
+      OpExit c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st) st1 := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set ys := LeanVM.Semantics.keccakF1600 lanes with hys
   set e := emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl) with he
   have h0 := hpre.on
-  have hP := hD.done
-  obtain ⟨hsr, hsks, hses, hsrh⟩ := hP.same
   have hpc32 : s0.r.pc < 2 ^ 32 := E1.wordAt_lt (hP.words (20, 4, s0.r.pc) (by simp [kWords]))
   have hfp32 : s0.r.fp < 2 ^ 32 := E1.wordAt_lt h0.held.fp
   obtain ⟨htab, hepc, hefp, heplaced, hefill⟩ :=
@@ -121,12 +119,11 @@ theorem unplaced_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k
     rw [hrun, h]; rfl
   have hn1 : 1 ≤ fl.written := by
     simp only [LeanVM.Semantics.KeccakFlagBits.written, hnone]; split <;> omega
-  refine start_step hpl h0 hD hpc hnone hlt hrcx fun st1 hpc1 hL0 ↦ ?_
   refine ev_at hpc1 ((loop_run hpl C.execErrorNew C.memGrow C.memConflict C.memSpread
     babyBlocksPos h0 hop (fl.written - 1) 0 (by omega) hL0).bind ?_)
   rintro st2 (⟨hpc2, s', hL⟩ | hpost)
   swap
-  · exact .done _ hpost
+  · exact .done _ (.inr hpost)
   -- No placed fills (6073): `2176(%rsp)`'s 32 bytes zero.
   have hx := hL.run
   have hon := hx.on
@@ -188,10 +185,43 @@ theorem unplaced_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k
       rw [← c.slot_shift, show 2176 + 8 * (4 + i / 2) + 4 * (i % 2) = 2208 + 4 * i by omega] at hu
       rw [wordAt_unique hu hslot, ← hpre.rows.1, E5.Pre.keccak_rowCounts (E5.Row.countsOf_tab5 htab) hi,
         ← keccakReads_mem _ _ hP.reads]
-  refine ev_at hpc3 ((kpush_ok C.malloc C.drowVecGrowOne hpl h0 hK).mono ?_)
-  rintro st4 (⟨hpc4, hks4, s'', hon4, hst4, hmem4, hr4, hks4', hhk4, hes4, hrdi4, h1232⟩ | hstop)
+  refine ev_at hpc3 ((kpush_ok hE C.malloc C.drowVecGrowOne hpl h0 hK).mono ?_)
+  rintro st4 (h | hstop)
+  · exact .inl ⟨s', _, hL, h⟩
+  · exact .inr (.inr hstop)
+
+/-- **The unplaced write to `OpPost`** (5750, `RoundsDone`, no placed write, the base `fp + out` in
+range and in RCX), the op entered at `m0` in `s0` (`OpPre`), every cell at or past `used` of word
+`0` there: the write, the row's staging and push, the back edge (`OpPost`); or the op's error
+exit, or a stop. -/
+theorem unplaced_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
+    {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
+    {lanes : KeccakState} {s0 : LS} {m0 : MachineData}
+    (hpre : OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0)
+    (hW : ∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) {s : LS} {m : MachineData}
+    {st : MachineState}
+    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data)
+    (hpc : st.pc = Host.addrOf (k + 5750)) (hnone : fl.place = none)
+    (hlt : s0.r.fp + out < maxCells)
+    (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+  set offs := keccakOffsets mo tail b8 cap out xs with hoffs
+  set ys := LeanVM.Semantics.keccakF1600 lanes with hys
+  set e := emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl) with he
+  have h0 := hpre.on
+  have hP := hD.done
+  have hsks := hP.same.2.1
+  have hfp32 : s0.r.fp < 2 ^ 32 := E1.wordAt_lt h0.held.fp
+  -- The model: the cells, the reads, the input; the write the unplaced one.
+  have hok : ∀ i < 17, E5.keccakCellAt offs s0.r.fp i = .ok (cellOf offs s0.r.fp i) := fun i hi ↦
+    keccakCellAt_ok (cellParts_eq offs i) (hP.inr i hi)
+  have hrun := runOp_keccak_write c.plan s0.ks s0.mem s0.r mo tail b8 cap out xs fl
+    (cellOf offs s0.r.fp) hok hP.reads hP.input hlt
+  rw [keccakWrite_none hnone] at hrun
+  refine start_step hpl h0 hD hpc hnone hlt hrcx fun st1 hpc1 hL0 ↦ (unplaced_row Row.row_ok C hpl hpre hW hP hnone hlt hpc1 hL0).mono ?_
+  rintro st4 (⟨s', _, hL, hpc4, hks4, s'', hon4, hst4, hmem4, hr4, hks4', hhk4, hes4, hrdi4, h1232⟩ | hpost)
   swap
-  · exact .inr (.inl hstop)
+  · exact hpost.post
   -- The back edge: `OpPost`'s first branch.
   obtain ⟨hcle, hcnt⟩ := hL.cnt
   obtain ⟨-, -, hbc, -⟩ := hpre.cnt

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.Back.MemRun
 
 /-!
@@ -131,7 +132,7 @@ theorem page_edge (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
 
 /-- **From the tables' fills' end** (2126): the windows are as long as the memory; to a small memory's path or to the
 fill by blocks. -/
-theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
+theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     wp cell
     tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)
@@ -175,7 +176,7 @@ theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code
     show BinOp.apply .shr .W64 (g1 24) (BitVec.ofNat 64 10) = _
     rw [k 24 (by decide), h24]
     exact shr10 hlt
-  refine AtT.walk hp hA1 m0_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA1 m0_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   rw [chkM0, Bool.or_eq_true] at hc
@@ -190,7 +191,7 @@ theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code
     rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, -⟩ | ⟨t, l', hs, -⟩
     · have hpc := hl.2.2
       rw [hs] at hpc
-      refine (panic_leaf (a := a) hp hA1 rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inl hx
+      refine (panic_leafB (a := a) hp hA1 rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inl hx
       obtain ⟨p, hpl, hv⟩ := hf.memory c hc4
       obtain ⟨b0, bP, hsp, -⟩ := hM.ex
       rw [decide_eq_true (show lenOf wins c = a.mem.len from (split_len hsp hpl).trans hv)] at h1
@@ -259,13 +260,13 @@ theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code
       o1 o2 hl, cols c3, (gOf_some c4).trans hshr⟩))
 
 /-- **To the loop's head from a page** (2164 to 2341). -/
-theorem page_small (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem page_small (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Page4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
       (fun st' ↦ Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
   obtain ⟨hsm, hsz, g, hA, G⟩ := H
-  refine AtT.walk hp hA m1_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA m1_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkM1, Bool.and_eq_true] at hc
   obtain ⟨⟨⟨ho, hs'⟩, c1⟩, c2⟩ := hc
   have hs' := beq_iff_eq.1 hs'
@@ -299,7 +300,7 @@ theorem page_small (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
   · rcases hs with hs | hs <;> rw [hs'] at hs <;> cases hs
 
 /-- **To the loop's head** (2341 to 2348). -/
-theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
@@ -308,7 +309,7 @@ theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
   obtain ⟨h24, hlt⟩ := len_ghost h (hA.p.base C)
   have hno : noCell.eval (c2341.envAt cd g st.data) = decide (a.mem.len = 0) :=
     eq_eval (E := c2341.envAt cd g st.data) (x := .var 24) (y := .lit 0) h24 (n := 0) rfl hlt (by decide)
-  refine AtT.walk hp hA m2_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA m2_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   simp only [chkM2, Bool.and_eq_true, Bool.or_eq_true] at hc
@@ -333,7 +334,7 @@ theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
   · rcases hs with hs | hs <;> rw [hs'] at hs <;> cases hs
 
 /-- **The end of the fill by blocks** (2336 to 2382). -/
-theorem blocks_end (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem blocks_end (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
@@ -341,7 +342,7 @@ theorem blocks_end (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
       st := by
   obtain ⟨l, σ, C⟩ := hA.p
   have hA1 := hA.imp C.start
-  refine AtT.walk hp hA1 m7_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA1 m7_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkM7, Bool.and_eq_true] at hc
   obtain ⟨ho, hs'⟩ := hc
   have hs' := beq_iff_eq.1 hs'

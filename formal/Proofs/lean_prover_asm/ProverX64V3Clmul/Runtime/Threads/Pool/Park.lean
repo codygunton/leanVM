@@ -55,6 +55,9 @@ def tFlag (b i : Reg64) : SState :=
 /-- At an access of the `n` bytes at `r + o`: those bytes alone. -/
 def tAt (r : Reg64) (n : Nat) (o : Int) : SState := init [n] [(r, .ptr 0 (-o))]
 
+/-- `tAt` with the bytes read-only: a walk from it checks that the access writes nothing. -/
+def tAtRo (r : Reg64) (n : Nat) (o : Int) : SState := initRo [0] [n] [(r, .ptr 0 (-o))]
+
 end
 
 set_option Elab.async false
@@ -79,6 +82,7 @@ sym_walk w178 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.ju
 sym_walk s75 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [76] 75 (tFlag .rax .rdx)
 sym_walk s102 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [103] 102 (tFlag .rcx .rsi)
 sym_walk s80 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [81] 80 (tAt .rax 8 0)
+sym_walk s80R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [81] 80 (tAtRo .rax 8 0)
 sym_walk s83 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [84] 83 (tAt .r12 8 (-16))
 sym_walk s86 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [87] 86 (tAt .r12 4 40)
 sym_walk s89 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [90] 89 (tAt .r12 8 0)
@@ -111,6 +115,8 @@ theorem ok75 : DrainWalk.oneStep Closure0Closure1Closure12.code 75 (tFlag .rax .
 theorem ok102 : DrainWalk.oneStep Closure0Closure1Closure12.code 102 (tFlag .rcx .rsi) s102.S0 = true := by
   decide +kernel
 theorem ok80 : DrainWalk.oneStep Closure0Closure1Closure12.code 80 (tAt .rax 8 0) s80.S0 = true := by decide +kernel
+theorem ok80R : DrainWalk.oneStep Closure0Closure1Closure12.code 80 (tAtRo .rax 8 0) s80R.S0 = true := by
+  decide +kernel
 theorem ok83 : DrainWalk.oneStep Closure0Closure1Closure12.code 83 (tAt .r12 8 (-16)) s83.S0 = true := by
   decide +kernel
 theorem ok86 : DrainWalk.oneStep Closure0Closure1Closure12.code 86 (tAt .r12 4 40) s86.S0 = true := by
@@ -602,6 +608,27 @@ theorem acc_at (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {r : Reg
   Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in hn h) (fun _ ⟨r, b, n', hr, _, i, hi, hq⟩ ↦ envA_in hn ⟨r, b, n', hr, i, hi, hq⟩)
     (DrainWalk.oneStep_sound hp hj (envA_wf hmap hnw).toWFRo
       (match_ofMachine ⟨rfl, trivial⟩ ⟨ha, trivial⟩ trivial trivial trivial))
+
+/-- **An access that writes nothing** (`tAtRo r n o`, the bytes read-only), one directive: from any memory in which
+the bytes are data, the walk accepts it, so it asks write access to no byte. -/
+theorem acc_nowr (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {r : Reg64} {n : Nat} {o : Int}
+    {S' : SState} (hj : DrainWalk.oneStep Closure0Closure1Closure12.code j (tAtRo r n o) S' = true)
+    {m : MachineData} {a : BitVec 64} (ha : reg m r = a + BitVec.ofInt 64 (-o)) (hmap : Mapped m.dmem a n)
+    (hnw : a.toNat + n ≤ 2 ^ 64) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ False) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun _ ↦ True := by
+  have hwr : ({ envA m a n with roRegions := [0] } : Env).WFRo :=
+    Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun r' _ _ _ _ _ hr _ hb _ ↦ by
+      match r', hb with
+      | 0, _ => exact absurd (List.mem_singleton_self 0) hr
+      | _ + 1, hb => simp at hb
+  have hm : Match { envA m a n with roRegions := [0] } (tAtRo r n o) m :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨ha, trivial⟩ trivial trivial trivial
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun q hq ↦ ?_)
+    ((DrainWalk.oneStep_sound hp hj hwr hm).post fun _ _ ↦ trivial)
+  obtain ⟨r', b, n', hr, hro, -⟩ := hq
+  match r', hr with
+  | 0, _ => exact hro (List.mem_singleton_self 0)
+  | _ + 1, hr => simp at hr
 
 /-- **The parked flag's `xchgb`** (`16(b, i, 8)`, `tFlag b i`), one directive: from any memory in which the byte at
 `a` is data, it reads and writes it alone. -/

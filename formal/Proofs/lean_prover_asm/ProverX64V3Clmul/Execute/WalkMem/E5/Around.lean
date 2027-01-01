@@ -97,9 +97,9 @@ theorem aroundOk_of_write {K : MemWalkKit} {rt : Runtime} {S : Nat} (hW : WriteO
     congrArg (·.word) (hpre.clean a ha)
   subst hrt hS
   refine reads_ok hpl C.memGrow C.readsGrowOne C.execErrorNew babyBlocksPos hpre
-    (fun st' h ↦ .inl h) fun st s' pb hpc hpb hL ↦ ?_
-  refine input_ok hpl C.keccakInput C.keccakFault babyBlocksPos hpre.on hL hpc (fun st' h ↦ .inl h)
-    fun st' s'' lanes hpc' hD ↦ ?_
+    (fun st' h _ ↦ .inl h) fun st s' pb hpc hpb hL ↦ ?_
+  refine Eventually.bind (input_ok hpl C.keccakInput C.keccakFault babyBlocksPos hpre.on hL hpc (fun st' h _ ↦ .inl h)
+    fun st' s'' lanes hpc' hD ↦ ?_) fun _ h ↦ h.2
   refine push_ok hpl C.lanesGrowOne hpre.on hpre.ksFit hD hpc' (fun st'' h ↦ .done _ (.inl (.inr h)))
     fun st'' s3 hpc'' hP ↦ .done _ (.inr ⟨hpc'', lanes, hP.roundsPre, fun st4 hpc4 hR ↦ ?_⟩)
   exact base_step hpl C.execErrorNew babyBlocksPos hpre.on (hP.afterRounds hpre.on hR) hpc4

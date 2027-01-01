@@ -168,7 +168,7 @@ theorem cnt_stepA {K W Wa : BitVec 64 → Prop} {k j : Nat} {v : Sym}
         ∃ d, R s.data.dmem d ∧
           WordAt st.data.dmem tp 8 (v.eval (envF tp 8 { s.data with dmem := d } 0)).toNat ∧
           Sym.FlagsOk (envF tp 8 { s.data with dmem := d } 0) (ThreadStart.tNext j ThreadStart.tCnt).flags
-            st.data.status) ∧
+            st.data.status ∧ SameOutside d st.data.dmem (InRange tp 8)) ∧
       ∀ q, K q → ¬ InRange tp 8 q → st.data.dmem.get? q = s.data.dmem.get? q := by
   refine ⟨cnt_stepAt hp hj hy hF hpc hl h15 hf hnw, fun g d _ hd ↦ ?_⟩
   have hfd : Mapped d tp 8 := fun i hi ↦
@@ -191,7 +191,8 @@ theorem dtors_stepA {K W Wa : BitVec 64 → Prop} {k j : Nat} (hp : Placed Prove
       (st.pc = Host.addrOf (k + j + 1) ∧
         reg st.data .rdi = BitVec.ofNat 64 (wordOf st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
         (∀ r, r ≠ .rdi → reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
-        Mapped st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
+        Mapped st.data.dmem (addrOf dtorsKeyLabel) 8 ∧
+        ∃ d, R s.data.dmem d ∧ ∀ q, st.data.dmem.get? q = d.get? q) ∧
       ∀ q, K q → ¬ False → st.data.dmem.get? q = s.data.dmem.get? q := by
   refine ⟨dtors_stepAt hp hj hy hpc hl hf hnw, fun g d _ hd ↦ ?_⟩
   have hfd : Mapped d (addrOf dtorsKeyLabel) 8 := fun i hi ↦

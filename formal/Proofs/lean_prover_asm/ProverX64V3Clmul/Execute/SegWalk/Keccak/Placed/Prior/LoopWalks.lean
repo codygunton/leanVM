@@ -31,6 +31,8 @@ sym_walk wHd := run code jt [own1.i] hd.i hd.S
 sym_walk wObsT := run code jt [hd.i, pv.i] obsT.i obsT.S
 
 sym_walk wPv := run code jt [] pv.i pv.S
+-- The walk cut at its call.
+sym_walk wPvC := run code jt [7928] pv.i pv.S
 
 @[expose] public section
 
@@ -78,6 +80,13 @@ theorem ok_obsT_regs : wObsT.S0.reg .rbx = some (.ptr 2 16) ∧
 theorem ok_pv : run code jt [] pv.i pv.S =
     some [⟨[], wPv.S0, .call "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value" 7929⟩] := by
   rw [wPv]
+
+/-- **The walk cut at the call** (7928): nothing written, RSI the prior words' block. -/
+theorem pv_cut : run code jt [7928] pv.i pv.S = some [⟨[], wPvC.S0, .at 7928⟩] ∧
+    run code jt [] 7928 wPvC.S0 = some [⟨[], wPv.S0, .call "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value" 7929⟩] ∧
+    writesWithin wPvC.S0 [] = true ∧ wPvC.S0.reg .rsi = some (.var 66) := by
+  refine ⟨wPvC, ?_, by decide +kernel, by decide +kernel⟩
+  decide +kernel
 
 theorem ok_pv_leaf : writesWithin wPv.S0 [(0, 0, 8)] = true ∧
     wPv.S0.reg .rsp = some (.ptr 0 0) ∧ wPv.S0.reg .rdi = some (.ptr 0 536) ∧
