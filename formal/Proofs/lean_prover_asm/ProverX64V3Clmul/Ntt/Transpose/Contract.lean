@@ -229,6 +229,13 @@ def ReserveLinesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, SpecOrStop (Kraken.label! pcsReserveSym) (fun m ↦ ReservePreFor lineBytes lineBytes true rt S σ h m ∧
     (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 64) (ReservePostFor lineBytes lineBytes rt S σ h)
 
+/-- **`ReserveLinesSpec` with the stops `Stp`**, for a call that asks for at most `most` lines and has no more. -/
+def ReserveLinesTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S most : Nat) : Prop :=
+  ∀ σ h m, (ReservePreFor lineBytes lineBytes true rt S σ h m ∧
+      (reg m .rsi).toNat + (reg m .rdx).toNat ≤ most ∧ h.cap.toNat ≤ most) →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ReservePostFor lineBytes lineBytes rt S σ h m st.data) ∨ Stp st) ⟨m, Kraken.label! pcsReserveSym⟩
+
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s
 `do_reserve_and_handle` on `Vec<Line>`. -/
@@ -236,11 +243,29 @@ def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   MemcpySpec rt S ∧ MemsetSpec rt S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
     Runtime.Register.RegisterSpec rt S ∧ ReserveLinesSpec rt S
 
+/-- **`TlmCallees` with the stops `Stp` of `do_reserve_and_handle`**, for a tile of at most `most` lines. -/
+def TlmCalleesTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb : BitVec 64) (most : Nat) : Prop :=
+  MemcpySpec rt S ∧ MemsetSpec rt S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
+    Runtime.Register.RegisterSpec rt S ∧ ReserveLinesTo Stp rt S most
+
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of
 thread-local storage `tb` (worker `0`'s), `SCRATCH` at `@DTPOFF` `off`. -/
 def TlmSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T tbs lines c, tbs 0 = tb → SpecOrStop (Kraken.label! tlmLabel) (TlmPre rt S σ T tbs off lines c)
     (TlmPost rt S σ T tbs off lines c)
+
+/-- **`TlmSpec` with the stops `Stp`**, for a tile of at most `most` lines. -/
+def TlmSpecTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb : BitVec 64) (off most : Nat) : Prop :=
+  ∀ σ T tbs lines (c : TCapture), tbs 0 = tb → (c.chunk + 7) / 8 ≤ most → ∀ m, TlmPre rt S σ T tbs off lines c m →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      TlmPost rt S σ T tbs off lines c m st.data) ∨ Stp st) ⟨m, Kraken.label! tlmLabel⟩
+
+theorem ReserveLinesSpec.to [Host] {rt : Runtime} {S : Nat} (h : ReserveLinesSpec rt S) :
+    ReserveLinesTo AtStop rt S (2 ^ 64 - 1) := fun σ hd m hm ↦ h σ hd m ⟨hm.1, by have := hm.2.1; omega⟩
+
+theorem TlmCallees.to [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : TlmCallees rt S tb) :
+    TlmCalleesTo AtStop rt S tb (2 ^ 64 - 1) :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.to⟩
 
 end
 

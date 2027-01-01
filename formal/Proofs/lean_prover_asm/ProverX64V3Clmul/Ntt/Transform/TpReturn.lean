@@ -341,18 +341,19 @@ theorem Call.InlinedT.at425 {σ : RtState} {s st : MachineState} (h : c.InlinedT
 
 /-- **`transform`'s transpose on the inline path, to the gathered passes' call**: from 424 through the closure's call
 (`Call.InlinedT`, at `st`) to 438, before the call of `__tls_get_addr@PLT` runs, or past the passes (820). -/
-theorem Call.InlT.to438 {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+theorem Call.InlT.to438 {Stp : MachineState → Prop} {kt most : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCallees c.rt S' (c.sc.tbs 0)) (hp : Pre c) (hit : c.ItOk it)
+    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCalleesTo Stp c.rt S' (c.sc.tbs 0) most)
+    (hmost : c.tcap.chunk < 2 ^ 64 → (c.tcap.chunk + 7) / 8 ≤ most) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it) (hc : c.CallerOff it)
     (hS : tlmStack S' + 624 ≤ c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ ∃ σ st, c.InlinedT k S' σ s.data st ∧
+    Eventually (step1 Host.exe) (fun s' => Stp s' ∨ ∃ σ st, c.InlinedT k S' σ s.data st ∧
       ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k c.RtGone c438t (c.TiledAt it) s') ∨
         (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k c.RtGone c820t (c.TiledAt it) s')) ∧
       Kept st.data.dmem s'.data.dmem ∧ SameOutside st.data.dmem s'.data.dmem (c.WD it)) s := by
-  refine (Call.InlT.transposed hk hkt hcal hp hit hSc hsh hs hin ht hS hA).bind fun st h => ?_
+  refine (Call.InlT.transposed hk hkt hcal hmost hp hit hSc hsh hs hin ht hS hA).bind fun st h => ?_
   rcases h with h | ⟨σ, h⟩
   · exact .done _ (.inl h)
   · exact (Call.s425 hp hk ⟨g, h.at425 hp hit harg hs hin hc hS hA⟩).mono fun s' h' => .inr ⟨σ, st, h, h'⟩
