@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.ReadLeaf
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
 public import ProverX64V3Clmul.Execute.GrowLoop
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `RawVec<u32>::grow_one` on the unwritten reads, as a call on the `Mem` (x86-64)
@@ -59,7 +61,7 @@ theorem readsGrowPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma
   have hD := List.pairwise_cons.1 P.disj.2
   unfold GrowOnePreFor
   rw [hdi]
-  refine ⟨P.df, P.rt, ⟨P.full.reads.1.1, P.full.reads.1.2.1⟩, ?_, fun b hb ↦
+  refine ⟨(by call_rule P.df), P.rt, ⟨P.full.reads.1.1, P.full.reads.1.2.1⟩, ?_, fun b hb ↦
     P.live b (mem_blocks_rd hb), Grow.disjoint_cons2
       (E3.sub_noWrap (o := 24) (n := 16) hnwM (by decide) (by decide)) P.stack_noWrap
       (fun b hb ↦ P.disj.1 b (hrd hb))

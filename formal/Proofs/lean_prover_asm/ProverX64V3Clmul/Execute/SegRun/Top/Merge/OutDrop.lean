@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 public import ProverX64V3Clmul.Pool.FinishCall.OutDrops
 public import ProverX64V3Clmul.Trace.Append.Body.XDrop
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a segment worker's output, at the worker's kit (x86-64)
@@ -51,7 +53,7 @@ theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 
     ⟨b, hp.mem_iff.1 hb, inRange_off0 hi⟩
   have hnd : bl'.Nodup := hp.nodup_iff.2 (ProverX64V3Clmul.Trace.Append.Body.live_nodup (σ := { σ with live := bl }) (d := m.dmem)
     ⟨fun b hb ↦ la.1 b (hbl b hb).1, hdj.2, fun b hb ↦ la.2.2 b (hbl b hb).1⟩)
-  refine ⟨bl', hp, hin, hL.ok fun b hb ↦ (la.2.2 b (hlv b hb)).2.2.2.1, hrt, hdf, ?_, ?_, hL.free, hnd,
+  refine ⟨bl', hp, hin, hL.ok fun b hb ↦ (la.2.2 b (hlv b hb)).2.2.2.1, hrt, (by call_rule hdf), ?_, ?_, hL.free, hnd,
     fun b hb ↦ ⟨hlv b hb, (la.2.2 b (hlv b hb)).2.2.2.2.1⟩, ?_, ?_⟩
   · rintro q hq
     rw [List.mem_singleton] at hq

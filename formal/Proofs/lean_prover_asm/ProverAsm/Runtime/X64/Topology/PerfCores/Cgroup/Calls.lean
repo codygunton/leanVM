@@ -262,7 +262,10 @@ theorem Cr.cpy (h : Cr rt S σ0 tb R m0 0 σ ((q, n) :: L) ex st.data) (he : Ent
   have hap' : Apart q n (p + BitVec.ofNat 64 o) n := by
     unfold Apart at hap ⊢
     omega
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hok.1.2.2 h.fr.df) hok.1.1 fun z hz ↦ by
+    rw [hdi, hdx] at hz
+    obtain ⟨i, hi, rfl⟩ := inRange_off hz
+    exact hok.1.1.2.2.1.1 _ (h.body.mem_live List.mem_cons_self) i hi⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hd.1
   · rw [hsi, hdx]; exact hs.1

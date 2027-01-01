@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Calls
 public import ProverAsm.Runtime.X64.Topology.PerfCores.WalkState
 public import ProverAsm.Runtime.X64.Topology.Read.Contract
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: the calls of the cgroup quota's code
@@ -300,7 +302,7 @@ theorem Cr.malloc (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hm : MallocSpec r
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ',
         (reg st'.data .rax = 0 ∧ Cr rt S σ0 tb R m0 8 σ' L ex st'.data) ∨
           (reg st'.data .rax ≠ 0 ∧ Cr rt S σ0 tb R m0 8 σ' ((reg st'.data .rax, n) :: L) ex st'.data)) st := by
-  refine (Spec.apply (hm σ) hpc.1 ⟨(h.callPre he hS).1, by omega, h.fr.df⟩).mono fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
+  refine (Spec.apply (hm σ) hpc.1 ⟨(h.callPre he hS).1, by omega, (by call_rule h.fr.df)⟩).mono fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
   have e := Eff.of_allocated h3 h4
   rw [hdi] at e
   have hC := (h.callF he hS e h2 (.refl _) [] (fun _ h ↦ h.elim) (fun _ h ↦ h) hok).1

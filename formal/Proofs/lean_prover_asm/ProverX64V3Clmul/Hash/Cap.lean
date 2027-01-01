@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hash.Cap.Facts
+import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.CallRule

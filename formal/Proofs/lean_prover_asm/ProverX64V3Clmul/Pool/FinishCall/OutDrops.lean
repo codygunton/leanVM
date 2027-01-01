@@ -394,7 +394,7 @@ theorem drop_step (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F.
     omega
   have hglue : GluePre rt F.Sap σ [(reg st1.data .rdi, 584)] (runVec2Free st1.data.dmem (reg st1.data .rdi))
       (runVec2Reads st1.data.dmem (reg st1.data .rdi)) (obl j) st1.data := by
-    refine ⟨(fr1.rsRt st1.data).rtPre fr1.rhyp hrsp1, (by call_rule hm1.df.trans a.at'.df), hone ⟨fun i hi ↦ live_mapped la1 hB0 (hin i hi), hnw,
+    refine ⟨(fr1.rsRt st1.data).rtPre fr1.rhyp hrsp1, .of_push fr1.al hrsp1 (hm1.df.trans a.at'.df), hone ⟨fun i hi ↦ live_mapped la1 hB0 (hin i hi), hnw,
       fun i hi ↦ ⟨not_own_of_live la1 hB0 (hin i hi), hoff hB0 (hin i hi)⟩⟩, hone fun s hs i hi hq ↦ ?_, by rw [hrdi]; exact p2,
       o.obl_nodup hj, fun b0 hb ↦ ⟨hbl b0 hb, (la1.2.2 b0 (hbl b0 hb)).2.2.2.2.1⟩,
       fun b0 hb i hi ↦ ⟨hone fun hq ↦ ?_, hoff (hbl b0 hb) (hself (hbl b0 hb) i hi)⟩, by rw [hrdi]; exact p3⟩

@@ -3,7 +3,9 @@ module
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.Mount.Loop
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.Topology.Mount.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `find_mountpoint`: the file is opened
@@ -153,7 +155,7 @@ theorem at86 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0
     have hok := with_ok (h2.callOk c.he c.hS (tk := []) (L' := [(B, 8192)]) (.refl _)) hr2
     have a1 : (reg st2.data .rdi).toNat = 256 := congrArg BitVec.toNat (l2.hm.regs .rdi _ rfl)
     refine Eventually.bind (Spec.apply (malloc_with c.hD.file.malloc fd bs σ) l2.pc.1
-      ⟨hok.1.1, by rw [a1]; decide, h2.fr.df⟩) fun st3 ⟨p1, p2, ⟨σ', ha⟩, p3⟩ ↦ ?_
+      ⟨hok.1.1, by rw [a1]; decide, (by call_rule h2.fr.df)⟩) fun st3 ⟨p1, p2, ⟨σ', ha⟩, p3⟩ ↦ ?_
     rw [a1] at ha
     obtain ⟨ef, hr3⟩ := with_eff (Eff.of_allocated ha p3)
     have b := (h2.add f1).ret0 c.he c.hS l2.pc.2 p1 p2 ef (List.Perm.refl _) rfl
@@ -381,7 +383,7 @@ theorem at0 (c : Cx Rt M S S0 k σ0 tb e R m0) :
     ⟨hB1, hf1, (hm.regs .rbp _ rfl).trans (eval_ptr (sz := fsz + 8) rfl 648)⟩
   have a1 : (reg st1.data .rdi).toNat = 8192 := congrArg BitVec.toNat (hm.regs .rdi _ rfl)
   have hcp := h1.callPre c.he c.hS
-  refine Eventually.bind (Spec.apply (c.hD.malloc σ0) hpc1.1 ⟨hcp.1, by rw [a1]; decide, h1.fr.df⟩)
+  refine Eventually.bind (Spec.apply (c.hD.malloc σ0) hpc1.1 ⟨hcp.1, by rw [a1]; decide, (by call_rule h1.fr.df)⟩)
     fun st2 ⟨p1, p2, ⟨σ', ha⟩, p3⟩ ↦ ?_
   rw [a1] at ha
   have b := h1.ret0 c.he c.hS hpc1.2 p1 p2 (Eff.of_allocated ha p3) (L' := []) (List.Perm.refl _) rfl
