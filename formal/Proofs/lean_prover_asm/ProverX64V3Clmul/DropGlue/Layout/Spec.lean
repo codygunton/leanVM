@@ -380,7 +380,7 @@ theorem entry_spec (hp : Placed lCode k) (V : Pre cF rt S σ [(reg m0 .rdi, 88)]
     (seg_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
-  refine cont st1 P ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩,
+  refine cont st1 P ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩,
     (hm1.regs _ _ hbx1).trans (BitVec.add_zero _), (hm1.regs _ _ h151).trans l8, (hm1.regs _ _ hdi1).trans l8, ?_⟩ ?_
   · rw [hm1.regs _ _ h131]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]

@@ -666,7 +666,7 @@ theorem entry_at (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : fr
       (fun l hl i hi ↦ (hpre.1.gotAt (by decide : ["free", "memcpy"].Sublist runtimeSyms)
         (areas := []) (fun _ h ↦ by cases h)).1.byte
         (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hl ⊢; exact hl.symm) hi))
-    (fun _ _ _ hr i hi ↦ (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.2.1
+    (fun _ _ _ hr i hi ↦ (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.2.1.df
 
 /-- The frame's region in an environment whose regions are `frameRs`. -/
 theorem region0 {env : Env} (he : env.regions = frameRs m0) :
@@ -1475,7 +1475,8 @@ theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → 
       (rtpre_callee hpre.1 hS hrsp hk01 hrt1).1, .of_rt (by call_rule hm.df.trans hdf) (rtpre_callee hpre.1 hS hrsp hk01 hrt1) fun q hq ho ↦ ?_⟩
     rotate_right
     · rw [hrdi, hrdx] at hq
-      obtain ⟨i, hi, rfl⟩ := hq.offset
+      obtain ⟨i, hi, rfl⟩ : ∃ i < 296, q = base m0 + BitVec.ofNat 64 680 + BitVec.ofNat 64 i :=
+        ⟨_, hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
       rw [addr_add] at ho
       exact not_ent (hrt1.2.2.2 _ ho) (hent _ (by omega))
     · rw [hrsp]

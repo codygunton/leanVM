@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.Calls
 public import ProverX64V3Clmul.Shim.StartK.Step
 
@@ -147,7 +148,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
       ¬ InLim (A.envAt c.k g s.data) lim (b.1 + BitVec.ofNat 64 j) := fun b hbm j hj hl ↦
     (writable_lim h h.got hrs hA.fixed hlim hl).1.not_fresh ((ht.2 b hbm).2.1 j hj)
   refine call_step h hrs hlab hA hheld hm hpc (todo := todo) hn hth hk1 hrsp (hspec σ)
-    ⟨hdf1, rtpre_of h hn hk1 hrsp, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩ hi
+    ⟨by call_rule hdf1, rtpre_of h hn hk1 hrsp, fun o ho ↦ ?_, List.pairwise_singleton _ _⟩ hi
     (G := fun _ ↦ False) (fun _ h ↦ h.elim) hok hB6 hBal hBbd hcv fun s2 hq ↦ ?_
   · simp only [Callees.objAddrs, List.map_cons, List.map_nil, List.mem_singleton] at ho
     subst ho

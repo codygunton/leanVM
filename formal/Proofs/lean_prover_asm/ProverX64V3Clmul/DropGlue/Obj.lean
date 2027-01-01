@@ -117,6 +117,7 @@ structure Cx [Host] (ρ : RunCfg) (code : List Directive) (F : Fr) (N k : Nat) (
   V : Pre F rt S σ (vObj N m0) bl m0
   P : Pushed F rt S σ m0 mp
   hA : bl.map (·.1) = A
+  hal : F.P % 16 = 8
 
 /-- **The run's invariant**: `Tail` with the first `n` blocks given back, the value in RBX, the
 callee-saved registers the drop does not push kept. -/
@@ -410,7 +411,7 @@ theorem Cx.free {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length 
   obtain ⟨S', y, hx, rfl, hmem, hrsp, hkeep, hrdi⟩ := hT
   refine I.tail.callR C.V C.P C.G C.hSf (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl
     hmem hrsp hkeep hrdi ((hv _).trans hb1.symm) hpc (r := rr) ⟨[], by rw [List.append_nil, hbe]⟩
-    fun st3 B3 hpc3 hsv3 _ ↦ cont st3 ⟨by rw [hbt]; exact B3, (hsv3 .rbx rfl).trans I.rbx,
+    (hal := C.hal) fun st3 B3 hpc3 hsv3 _ ↦ cont st3 ⟨by rw [hbt]; exact B3, (hsv3 .rbx rfl).trans I.rbx,
       fun r hr ↦ (hsv3 r (kRegs_saved hr)).trans (I.kept r hr)⟩ ?_
   rw [hpc3, sl_len hlen, Nat.add_assoc]
 
@@ -545,7 +546,7 @@ theorem Cx.glue {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length 
     rw [hmS.regs .rdi _ hrdi]
     exact congrArg (reg m0 .rdi + ·) (BitVec.ofInt_natCast 64 o)
   refine I.tail.callDropR V C.P C.G (Fc := cF) (Sc := Sc) (by show Sc + 0 + 8 ≤ S; omega) cF_ok
-    (X := GlueX ok free reads T seg) (fun σc ↦ glue_callee hs T seg σc) hobjs
+    (hal := C.hal) (X := GlueX ok free reads T seg) (fun σc ↦ glue_callee hs T seg σc) hobjs
     (List.pairwise_singleton _ _) (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl hmem hrsp hkeep hpc
     (r := (bl.drop n2).drop Ln) ⟨[], by rw [List.append_nil, hsplit]⟩
     hX fun st3 B3 hpc3 hsv3 _ ↦ cont st3 ⟨?_, (hsv3 .rbx rfl).trans I.rbx,
@@ -651,7 +652,7 @@ theorem enter (hp : Placed code k) (V : Pre F rt S σ (vObj N m0) bl m0) (G : Gr
   simp only [PcOk] at hpc1
   rw [sl_len hlen', Nat.add_zero] at hpc1
   exact cont st1 ⟨hp, G, hSf, hN, V, P, hA⟩
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
     (fun x hx ↦ hm1.regs _ _ (hxs x hx)) hpc1
 

@@ -48,7 +48,7 @@ structure RandomPlaced [Host] : Prop where
 
 /-- `RandomStateSpec`'s precondition. -/
 def RandomPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m : MachineData) : Prop :=
-  m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S
+  CallRule m ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S
 
 /-- `RandomStateSpec`'s postcondition. -/
 def RandomPost [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m m' : MachineData) : Prop :=

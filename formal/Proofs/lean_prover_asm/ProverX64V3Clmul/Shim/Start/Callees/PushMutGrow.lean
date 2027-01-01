@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.Start.Callees.PushMut
 public meta import ProverX64V3Clmul.Shim.Start.Callees.PushMut
 public import ProverX64V3Clmul.Shim.Callees.PushGrow
@@ -633,7 +634,7 @@ theorem full_run {E : RunCfg} (hE : E.Ok) (hF : E.Full) {c : Copy} (hc : c.Ok) (
     unfold NoWrap; rw [rsp_sub h0]; have := hst.2.1; omega
   -- `grow_one`'s precondition
   have hPc : GrowOnePreFor c.size E.rt Sg σ h st1.data := by
-    refine ⟨hm.df.trans hA.p, rtpre_callee F.fpre hS (by decide) hrsp1 hk1 hrt1.1 hrt1.2.2.1.1, ?_,
+    refine ⟨by call_rule hm.df.trans hA.p, rtpre_callee F.fpre hS (by decide) hrsp1 hk1 hrt1.1 hrt1.2.2.1.1, ?_,
       F.capB, fun b hb ↦ ⟨(F.bl b hb).1, fun i hi ↦ hk1 _ ((F.bl b hb).2.1 i hi), (F.bl b hb).2.2⟩,
       ⟨?_, ?_⟩, fun p ⟨q, hq, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ hV.2.2.2.2 l hl i hi ?_⟩
     · rw [hrdi1]

@@ -418,7 +418,7 @@ theorem page_load (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
 the runtime's precondition at 2639 gives it at the call. `c` is the state at `free`'s entry. -/
 theorem page_run {S n : Nat} {rt : Runtime} {σ : RtState} (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2639)) {p : BitVec 64}
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (reg st.data .rbx + reg st.data .r15 * 8#64) 8 p.toNat)
-    (hn : NoWrap (reg st.data .rbx + reg st.data .r15 * 8#64) 8) (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (hn : NoWrap (reg st.data .rbx + reg st.data .r15 * 8#64) 8) (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0)
     (h12 : reg st.data .r12 = addrOf "free") (hl : (p, n) ∈ σ.live) (hm : Mapped st.data.dmem p n) (hpn : NoWrap p n)
     (hoff : ∀ q, InRange p n q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2643) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
@@ -428,7 +428,7 @@ theorem page_run {S n : Nat} {rt : Runtime} {σ : RtState} (hp : NativeRustcX64.
     (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
   have hoff1 : ∀ q, InRange (reg s.data .rdi) n q → ¬ scratchRet s.data (S + 8) q := fun q hq hx =>
     hoff q (by rwa [hdi] at hq) (by unfold scratchRet at hx ⊢; rwa [hr] at hx)
-  refine .step _ _ (page_free (S := S) (n := n) hp hpc1 hrt1 (hdf1.trans hdf) (h12'.trans h12) (by rw [hdi]; exact hl)
+  refine .step _ _ (page_free (S := S) (n := n) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr]; exact h16) (h12'.trans h12) (by rw [hdi]; exact hl)
     (by rw [hdi, hd]; exact hm) (by rw [hdi]; exact hpn) hoff1 hspec) fun c ⟨e, ed, hpre, h⟩ => ?_
   exact h.mono fun s' ⟨h1, h2, h3, h4⟩ => ⟨h1, h2.trans hr, h3, c, e.pc, ed.trans hdi, hpre, h4⟩
 

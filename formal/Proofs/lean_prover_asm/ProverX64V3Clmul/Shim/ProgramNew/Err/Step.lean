@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Facts
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Walk
 public import ProverAsm.Heavy
@@ -99,7 +100,7 @@ theorem from_errD (hF : FreeSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} (hr : r.
     have hxm := hla.2.2 x hxl
     have hrt := rtPre_of hpre (Sc := Sc) (by omega) hinv hla hgs hown hk0 hrsp0
     refine (hF σ x.2 d' ⟨freePre_live hrt (by rw [show d'.regs.get64 .rdi = g 31 from hrdi]; exact hxl) fun i hi h =>
-      live_off_stack hpre hnf hxl hi (scratch_sub (Sc := Sc) hpre (by omega) hrsp0 (show scratchRet _ _ (g 31 + _) by rw [← hrdi]; exact h)).1, hm.df.trans hdf⟩).mono fun st'' ⟨hpc'', hrsp'', hfp, hdf''⟩ => ?_
+      live_off_stack hpre hnf hxl hi (scratch_sub (Sc := Sc) hpre (by omega) hrsp0 (show scratchRet _ _ (g 31 + _) by rw [← hrdi]; exact h)).1, by call_rule hm.df.trans hdf⟩).mono fun st'' ⟨hpc'', hrsp'', hfp, hdf''⟩ => ?_
     obtain ⟨σ', hE2, hpost⟩ := RtE.free hpre hE' hk0 hsc hrdi hfp
     have hG : ∀ a, InRange x.1 x.2 a → r.σ0.own a ∨ Unm r.m0 a ∨ InRegions r.cbl a := fun a h =>
       (owned_byte how (List.mem_singleton_self x) hxm.2.1 h).elim .inl fun h => .inr (.inl h)
@@ -132,7 +133,7 @@ theorem err_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc + 
   obtain ⟨hinv, hla, hgs, hown, -, -, -, hcbl, -, -, -, -⟩ := hE0
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl st1.data :=
-    dropPre_of hpre hS (rtPre_of hpre hS hinv hla hgs hown hk0 hrsp) hdf1 hrsp
+    dropPre_of hpre hS (rtPre_of hpre hS hinv hla hgs hown hk0 hrsp) hdf1 hrsp (by decide)
       (rdi_cp hA rfl hm rdiErr) (objs_kept hpre hS0 hA rfl rfl (by decide) hm wrErr)
       (dropJt_kept hpre hS0 hA rfl rfl (by decide) hm wrErr) hlive hown
   have hAw := err_widen hpre hS0 hA
@@ -182,7 +183,7 @@ theorem from_errF (hD : CompiledDropSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} 
   have hlive : ∀ b ∈ r.cbl, b ∈ σ.live := fun b hb => (hcbl b hb).mpr rfl
   have hPc : CompiledDropPre rt Sc σ r.cbs r.prog r.hints r.cbl d' :=
     dropPre_of hpre (o := 0) (by omega) (rtPre_of hpre (by omega) hinv hla hgs hown hk0 hrsp0)
-      (hm.df.trans hdf) hrsp0 hrdi hobj hjt hlive hown
+      (hm.df.trans hdf) hrsp0 (by decide) hrdi hobj hjt hlive hown
   refine (hD σ r.cbs r.prog r.hints r.cbl d' hPc).mono fun st'' ⟨hpc'', hrsp'', hq⟩ => ?_
   obtain ⟨hdf'', σ', hE2, hpost⟩ := RtE.drop hpre hE' hk0 hsc hq
   have hG : ∀ a, InRegions r.cbl a → r.σ0.own a ∨ Unm r.m0 a ∨ InRegions r.cbl a :=
@@ -238,7 +239,7 @@ theorem err87_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc 
   refine Eventually.bind (At2.call hA hm hpc (hF σ x.2)
     ⟨freePre_live (rtPre_of hpre hS hinv hla hgs hown hk0 hrsp)
       (by rw [show st1.data.regs.get64 .rdi = g 31 from hrdi]; exact hxl) fun i hi h =>
-        live_off_stack hpre hnf hxl hi (scratch_sub hpre hS hrsp (show scratchRet _ _ (g 31 + _) by rw [← hrdi]; exact h)).1, hdf1⟩ rfl
+        live_off_stack hpre hnf hxl hi (scratch_sub hpre hS hrsp (show scratchRet _ _ (g 31 + _) by rw [← hrdi]; exact h)).1, by call_rule hdf1⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 11) (lim := limC) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sc a ∨ InRange x.1 x.2 a ∨
       (st1.data.dmem.get? a).isNone)
