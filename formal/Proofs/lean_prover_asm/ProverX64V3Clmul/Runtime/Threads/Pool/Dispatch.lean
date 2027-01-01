@@ -107,7 +107,8 @@ variable {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat}
 
 /-- **The program's bytes of a dispatch**: the job's (`J`), the claims' (`W`), the counter's, and what each thread of
 the dispatch keeps (`KR`: `drain`'s bytes, what the claims read, its stack, its `WORKER_ID` cell, the GOT slots). The
-library owns none of them in any state of the run (`hlo`): they are the program's memory, never handed to it. -/
+library owns none of them in any state of the run: each is a byte of a live block, of the image, or of a thread's own
+bytes (`hlive`; `ownOff_of`, `OwnApart`). -/
 def DispB (D : Nat → Prop) (X : Nat → MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (W : Claim → BitVec 64 → Prop) (cell : Nat → BitVec 64) (S : Nat) (ctr q : BitVec 64) : Prop :=
   J q ∨ (∃ c, W c q) ∨ InRange ctr 8 q ∨ ∃ j, D j ∧ KR (X j) job R (cell j) S q
@@ -117,11 +118,11 @@ def DispB (D : Nat → Prop) (X : Nat → MachineData) (job : Job) (J R : BitVec
 counter mapped and at most the tasks at the window's start `a` (`hm0`, `hc0`) with room for `T + 2` batches past
 them (`hroom`), what their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the
 counter: `hBc`), no entry unmapping a byte of the job in the window (`hJs`), what the threads out of `drain` write
-and read (`hC`, `hCo`, `hCr`, and never the counter: `hCc`), none of the dispatch's bytes the library's (`hlo`), and
-one value per byte in each group of the start's buffers (`h0`): the counter does not fall or wrap in the window
-(`CtrUp`), each thread of the
-dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread is within its footprint at
-every move. -/
+and read (`hC`, `hCo`, `hCr`, and never the counter: `hCc`), none of the dispatch's bytes the library's (each a byte
+of a live block, of the image or of a thread's own, in every state in order: `hlive`, `hAC` from `AllocCalls`, `hok`,
+`hTh`), and one value per byte in each group of the start's buffers (`h0`): the counter does not fall or wrap in
+the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and
+every thread is within its footprint at every move. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
@@ -135,7 +136,11 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
     (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
-    (hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q)
+    {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
     (hC : ∀ j m, ¬ InD r D n X b j m → FootAt r j m (Wo j m) (Ro j m))
@@ -158,6 +163,11 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
         (¬ InD r D n X b j m ∧ Ro j m q)) := by
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
+  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
+    rcases hlive k q hq with h | h | h
+    · exact ownOff_of hAC (hok k) (.inl h)
+    · exact ownOff_of hAC (hok k) (.inr h)
+    · exact hTh _ q h
   have hg : ∀ j, D j → ∀ k, siteLg Call (X j) job J R (cell j) S (r.s k).lib := fun j hD k q hq ↦
     hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨j, hD, h⟩)))
       fun h ↦ .inr (.inr (.inl (hl.ctrX j ▸ h))))

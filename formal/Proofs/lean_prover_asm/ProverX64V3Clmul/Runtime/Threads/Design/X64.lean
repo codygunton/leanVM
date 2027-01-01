@@ -492,12 +492,15 @@ def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C 
 
 /-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
 are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
-a block's size is told by its address; at each of its entries (`HeapPc A`) a call by any thread is `AllocCallIn` on
-the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints `heapR` and
-`heapW`; and a call whose contract's premises hold returns. -/
+a block's size is told by its address; in a state in order the library owns no byte of a live block and none of the
+program's own image `Img` (its loaded segments, `.bss` included): glibc's use of a chunk's last word as the next
+chunk's `prev_size` applies only to a FREE chunk; at each of its entries (`HeapPc A`) a call by any thread is
+`AllocCallIn` on the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints
+`heapR` and `heapW`; and a call whose contract's premises hold returns. -/
 def AllocCalls [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G)
-    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop :=
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Img : BitVec 64 → Prop) : Prop :=
   (∀ g p n n', B g p n → B g p n' → n = n') ∧
+  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ ∀ q, Img q → ¬ C.own g q) ∧
   ∀ tb g st, HeapPc A st.pc →
     C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧ C.wr tb g st = libWr rt (heapW A B g st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C B K g st P) ∧

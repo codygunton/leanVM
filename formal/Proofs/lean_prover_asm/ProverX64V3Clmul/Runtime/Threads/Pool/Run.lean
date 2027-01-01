@@ -263,9 +263,32 @@ theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m 
       wordOf_tr fun n hn ↦ hk _ ⟨.inr (in_lt hn (by decide)), hlw _ (.inr (in_lt hn (by decide)))⟩⟩
 
 /-- **The pool's two words are no library bytes** on thread `i`'s view, at every moment: the pool is the program's
-memory, not the C library's (an internal premise of the pool line, from the site's layout). -/
+memory, not the C library's (`wordsOff_of_live`: the pool is a live block). -/
 def WordsOff (r : Run (arch lib Call Spawn)) (p : BitVec 64) (_i : Nat) : Prop :=
   ∀ m q, WordByte p q → ¬ Call.own (r.s m).lib q
+
+omit [Host] in
+/-- **A byte of a live block or of the image is no byte of the library**, in a state in order (`AllocCalls`' clause
+`hAC`, of the live blocks `Bl` and the image `Img`). -/
+theorem ownOff_of {Bl : G → BitVec 64 → Nat → Prop} {Img : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    {g : G} (hok : Call.ok g) {q : BitVec 64} (h : (∃ a n, Bl g a n ∧ InRange a n q) ∨ Img q) : ¬ Call.own g q := by
+  rcases h with ⟨a, n, hB, hq⟩ | hq
+  · have e : q = a + BitVec.ofNat 64 (q - a).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    rw [e]
+    exact (hAC g hok).1 a n hB _ hq
+  · exact (hAC g hok).2 q hq
+
+/-- **`WordsOff` from the pool being a live block or image bytes** in every state of the run, each in order. -/
+theorem wordsOff_of_live {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i : Nat} {Bl : G → BitVec 64 → Nat → Prop}
+    {Img : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ m, Call.ok (r.s m).lib)
+    (hlive : ∀ m q, WordByte p q → (∃ a n, Bl (r.s m).lib a n ∧ InRange a n q) ∨ Img q) : WordsOff r p i :=
+  fun m q hq ↦ ownOff_of hAC (hok m) (hlive m q hq)
 
 /-- **A worker stays joined while its steps are quiet on the words**: from its join through the rest of its loop
 to `drain` and every step of `drain`, up to its exit. -/
