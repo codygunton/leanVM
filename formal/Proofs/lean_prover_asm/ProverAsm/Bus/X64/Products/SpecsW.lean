@@ -13,11 +13,15 @@ stack, its return address and its outputs (`TaskW`). `C := .seq` is the sequenti
 namespace ProverAsm.Bus.X64.Products
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
+open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 
 @[expose] public section
 
 variable [Host] (C : WConf)
+
+/-- `FlushSpec` under `C`: the message's sums and totals. -/
+def FlushSpecW (S : Nat) : Prop :=
+  ∀ eq msg, SpecW C (Kraken.label! flushLabel) (FlushPre S eq msg) (FlushPost S eq msg) fun m ↦ TaskW S [(reg m .rdi, 480)] m
 
 /-- `RmsSpec` under `C`. -/
 def RmsSpecW (S : Nat) : Prop :=
@@ -61,6 +65,31 @@ def VFoldSpecW (enc : GroupEnc) (rt : Runtime) (S : Nat) : Prop :=
         ∀ j ∈ vfoldGroups inputs i,
           BytesAt d (vfoldOut dst j).1 (enc.enc (Vertical.foldGroup inputs (Vertical.splat r) j.1 j.2))) m m')
     fun m ↦ TaskW S ((reg m .rdi, 288) :: (vfoldGroups inputs i).map (vfoldOut dst)) m
+
+end
+
+public section
+variable [Host]
+
+theorem _root_.ProverAsm.Contract.Bus.Callees.FlushSpec.toW {S : Nat} (h : FlushSpec S) : FlushSpecW .seq S := fun eq msg => Spec.toW (h eq msg)
+
+omit [Host] in
+/-- The bytes `flush` writes, its message at `a`. -/
+theorem flushW_sub {m : MachineData} {S : Nat} {a q : BitVec 64} (ha : reg m .rdi = a) (h : TaskW S [(reg m .rdi, 480)] m q) :
+    InRange a 480 q ∨ scratchRet m S q := by
+  rcases h with h | ⟨r, hr, h⟩
+  · exact .inr h
+  · rw [List.mem_singleton] at hr
+    subst hr
+    rw [← ha]
+    exact .inl h
+
+omit [Host] in
+/-- The bytes `memcpy` and `memset` write. -/
+theorem copyW_sub {m : MachineData} {S n : Nat} {a q : BitVec 64} (ha : reg m .rdi = a) (hn : (reg m .rdx).toNat = n) (h : CopyMem S m q) :
+    InRange a n q ∨ scratchRet m S q := by
+  rw [← ha, ← hn]
+  exact h
 
 end
 

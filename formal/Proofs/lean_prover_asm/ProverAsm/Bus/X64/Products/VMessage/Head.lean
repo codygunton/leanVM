@@ -64,8 +64,8 @@ variable [Host] {k : Nat}
 
 /-- **The block's exit to the head**: a walk from the block cut `A` with one leaf at `head`, its
 edge and facts checked. -/
-theorem bexit (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
-    {Out : BitVec 64 → Prop} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+theorem bexit {C : ProverAsm.Runtime.X64.WConf} (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {Q Q' : (Nat → BitVec 64) → MachineData → Prop} [hW : BlkW C k0.toCut m0 48 Q]
     {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A : Cut2} (hAr : A.rs = blockRs)
     (hAd : A.dirty = dirtyB)
     (hQ : ∀ g g' d d', (∀ j < 300, g' j = g j) → (∀ j < 12, g' (348 + j) = g (348 + j)) →
@@ -77,13 +77,13 @@ theorem bexit (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
     (hok : edgeOk2 (σAt lf.S head 300) A head 8 lf.S dirtyB = true)
     (hf : factsOk Rz (σAt lf.S head 300) F accFacts (mulSumSpec Rz formula) = true)
     (hn : accNew (σAt lf.S head 300) accFacts = true) (hm : msgKept (σAt lf.S head 300) = true)
-    {g : Nat → BitVec 64} {st : MachineState}
+    (hAo : A.ro = k0.ro) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) A (PB Q G e F S) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) head
         (PH Q' fun j => S j + mulSumVal (arith 8 G e) formula j) g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkW hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hmt, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σAt lf.S head 300

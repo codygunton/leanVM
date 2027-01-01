@@ -14,7 +14,7 @@ copied to 7168 (`rows_copy`), to `fo`.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -41,6 +41,7 @@ abbrev minV3 (g : Nat → BitVec 64) : BitVec 64 :=
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- `rw3`'s leaf to the full rows `rf3`: the group's sixty-four rows within the table. -/
 theorem rw3_full (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
@@ -88,11 +89,11 @@ theorem rw3_full (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 /-- **The second input group's rows' path** (`rw3`): the group's sixty-four rows within the table to
 `rf3`, else the rows left padded with the identity at 4096 to `pd3`. -/
 theorem rw3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rw3
       (fun g d => Prw3 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rf3 Prf3 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X rf3 Prf3 st ∨
       AtCX k S inputs dst i m0 X pd3 Ppd3 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -117,7 +118,7 @@ theorem rw3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
   have hL : CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (g 49) (minV3 g)) (BitVec.ofNat 64 65) =
       decide (v.size - min v.size (64 * (2 * x + 1)) < 65) := by
     rw [hsub, ultN (by omega) (by decide)]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRw3 ⟨trivial, rfl, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw3 ⟨trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- more than 64 rows left: never
     have c1 := hc.1
@@ -132,7 +133,7 @@ theorem rw3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
     change (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (x64 g) (BitVec.ofNat 64 63)) (g 49)) = true at c2
     rw [hC, Bool.not_eq_true', decide_eq_false_iff_not] at c2
     obtain ⟨rdi, rsp, rdx, rsi⟩ := rw3_regs
-    exact Eventually.mono (pad_copy (B := pd3) (P' := Ppd3 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl rfl
+    exact Eventually.monoR (pad_copy (B := pd3) (P' := Ppd3 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl rfl
       hA hP.toPh hm hpc rfl rfl rfl rw3_pd_ok.1 rw3_pd_ok.2.1 rw3_pd_ok.2.2 rdi rsp rdx rsi hd h48 h49 hmV
       (by omega) hX hx fun d hPh hpad => ⟨{ hP.toQ3 with toPh := hPh }, hP.nc, v, hd, by omega, hpad⟩) fun _ h => .inr h
   · -- the sixty-four rows within the table
@@ -144,17 +145,17 @@ theorem rw3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
 /-- **The second input group's full rows** (`rf3`): transposed from region 15 and copied to 7168, at
 `fo`. -/
 theorem rf3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rf3
       (fun g d => Prf3 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X fo Pfo st) st := by
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X fo Pfo st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
   obtain ⟨ht3, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
   obtain ⟨rdi, rdx, rsp, rsi, -⟩ := rp3_regs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRf3 ⟨rfl, trivial⟩
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf3 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc
     (od := 7168) (b := 600) (by decide) (by decide) (by decide) rdi rdx rsp rsi (σ := []) (fun _ _ => rfl) rfl
@@ -170,17 +171,17 @@ theorem rf3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
 /-- **The second input group's padded rows** (`pd3`): transposed from 4096 and copied to 7168, at
 `fo`. -/
 theorem pd3_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) pd3
       (fun g d => Ppd3 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X fo Pfo st) st := by
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X fo Pfo st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
   obtain ⟨v, hd, -, hpad⟩ := hP.rows
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd3) rfl g st.data
   obtain ⟨-, -, -, -, rdi, rdx, rsp, rsi⟩ := rp3_regs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wPd3 ⟨rfl, trivial⟩
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd3 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc
     (od := 7168) (b := 600) (by decide) (by decide) (by decide) rdi rdx rsp rsi (σ := []) (fun _ _ => rfl) rfl

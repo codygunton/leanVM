@@ -12,7 +12,7 @@ rows to `rw3`, groups past the end or copied to `fo`, runs to the search (`f3`, 
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -26,6 +26,7 @@ set_option Elab.async false
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 omit [Host] in
 theorem add1 (n : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (n + 1) := by
@@ -59,11 +60,11 @@ theorem q3_edge {σ : List (Nat × Sym)} (hσ : keeps400 σ = true) (hσ31 : σ.
 `2 g + 1`: rows (to `rw3`), groups past the end (the identity, to `fo`) or copied (to `fo`), or the
 search over the input's runs (to `f3` or `p3`). -/
 theorem g2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) g2
       (fun g d => Pg2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw3 Prw3 st ∨ AtCX k S inputs dst i m0 X fo Pfo st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X rw3 Prw3 st ∨ AtCX k S inputs dst i m0 X fo Pfo st ∨
       AtCX k S inputs dst i m0 X f3 Pf3 st ∨ AtCX k S inputs dst i m0 X p3 Pp3 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -86,7 +87,7 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     congr 1
     funext v kk jj
     exact hG _ (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wG2 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wG2 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- rows
@@ -138,7 +139,7 @@ theorem g2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     rw [l16, e, hult hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
     rw [hP.rc, zero_cond hl64, decide_eq_true_eq] at c3
     obtain ⟨rdi, rdx, rsp, rsi⟩ := g2_regs
-    exact Eventually.mono (copy_grp (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA
+    exact Eventually.monoR (copy_grp (B := fo) (P' := Pfo S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA
       hP.toPh hm hpc (o := 7168) (b := 600) (by decide) (by decide) rdi rdx rsp rsi hy (σ := [])
       (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl g2_cpy.1 g2_cpy.2 hd (hnc0 c3) c1 hX hx
       fun G d hPh hG hst =>

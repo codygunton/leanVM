@@ -18,7 +18,7 @@ read-only regions (10 to 14), the message zero.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverX64V3Clmul.Bus.FoldClosure4
@@ -144,6 +144,7 @@ theorem toNat_small {n : Nat} (h : n < 2 ^ 58) : (BitVec.ofNat 64 n).toNat = n :
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-! ## The environment's facts -/
 
@@ -294,7 +295,7 @@ def FtOut (k S : Nat) (inputs : Fin 3 → Vertical.Input) (eq : SplitEq) (dst : 
 theorem ft_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ft (Pft S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (FtOut k S inputs eq dst i m0) st := by
+    Eventually C.tr (FtOut k S inputs eq dst i m0) st := by
   have hB := hA.p
   let env := ft.envAt k g st.data
   obtain ⟨hub, hwb, hnw, hwe, hmap, hu1, ht3, h16⟩ := task_facts hpre
@@ -328,7 +329,7 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       else BinOp.apply .add .W64 (env.load 17 8 8) (BitVec.ofNat 64 32)) = _
     rw [hT, hF, bmul, t8_eq ht3, Nat.zero_add, hn12]
     exact end_eval hN (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFt ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wFt ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the tree past the three: impossible
     have c := hc.1

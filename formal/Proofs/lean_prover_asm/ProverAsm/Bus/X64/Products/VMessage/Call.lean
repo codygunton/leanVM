@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Search.Steps
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Bus.X64.Products.SpecsW
 
 /-!
 # `vertical::message`'s task: a call from the loop
@@ -16,7 +17,7 @@ what the callee's contract says, memory as at the entry outside `Wr`, the direct
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 
@@ -27,6 +28,7 @@ public section
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- **The callee's stack** from the return slot (RSP 8 below the local area): `Sc` bytes below it
 mapped, within the task's stack, below the return slot. -/
@@ -78,13 +80,14 @@ theorem slot_data (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 581
 own stack; at `B`, given its contract, `Bs`'s memory and flag. -/
 theorem vcall (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S) {Sc : Nat}
     (hSc : Sc + 5816 ≤ S) {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
+    {Wc : MachineData → BitVec 64 → Prop} (hspec : SpecW C (Kraken.Labels.label! l) Pc Qc Wc)
     {A B : Cut2} (hAr : A.rs.take 8 = baseRs) (hAb : A.born = [6, 7])
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {Sy : SState} (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) A P g st)
     (hP : P g st.data → Bs S m0 g st.data) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) (hrsp : rspOf st1.data = g 21 - 8#64)
     {o n : Nat} (hon : o + n ≤ 5696)
+    (hWc : ∀ q, Wc st1.data q → InRange (g 21 + BitVec.ofNat 64 o) n q ∨ scratchRet st1.data Sc q)
     (hPc : StackOk st1.data Sc → st1.data.df = false → SameOutside m0.dmem st1.data.dmem (Wr S m0) → Pc st1.data)
     (hQc : ∀ m', Qc st1.data m' → SameOutside st1.data.dmem m'.dmem
         (fun a => InRange (g 21 + BitVec.ofNat 64 o) n a ∨ scratch st1.data Sc a) ∧
@@ -105,7 +108,7 @@ theorem vcall (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 �
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) B P'
+    Eventually C.tr (fun st2 => At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) B P'
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hB := hP hA.p
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -135,7 +138,15 @@ theorem vcall (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 �
       (g 21).toNat + o ≤ a.toNat ∧ a.toNat < (g 21).toNat + o + n := fun h => by
     rw [inRange_iff (by rw [eo]; omega), eo] at h
     exact h
-  refine At2.call hA hm hpc hspec (hPc hstk hdf1 hmem1) rfl (lim := dirtyB) (clim := [(6, o, o + n)]) (cp := [])
+  have hWr : ∀ q, Wc st1.data q → C.Wr q := fun q hq => by
+    have h1 := hpre.1.2.1.1
+    have hr : (rspOf st1.data).toNat = (g 21).toNat - 8 := by
+      rw [hrsp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+    have hl : locTop m0 = ((rspOf m0).toNat - 48) / 64 * 64 := rfl
+    rcases hWc q hq with h | h
+    · exact wIn_rng (S := S) (outs := [(reg m0 .rdi, 96)]) hpre.1.2.1 (by rw [eo]; omega) (by rw [eo]; omega) h
+    · exact wIn_below (S := S) (outs := [(reg m0 .rdi, 96)]) hpre.1.2.1 (by rw [hr]; omega) (by rw [hr]; omega) h
+  refine At2.callR (tr := C.tr) hA hm hpc (SpecW.specR hspec) ⟨hPc hstk hdf1 hmem1, hWr⟩ rfl (lim := dirtyB) (clim := [(6, o, o + n)]) (cp := [])
     (Rc := scratch st1.data Sc) hok fun st2 hq => ?_
   obtain ⟨hso, hkept, hsaved, hdf2⟩ := hQc _ hq
   have hmem2 : SameOutside m0.dmem st2.data.dmem (Wr S m0) :=

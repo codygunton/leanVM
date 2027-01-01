@@ -15,7 +15,7 @@ then goes to the next group (`h`) or, `g + 1` the task's end, to the exit (`x0`)
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverAsm.Bus.X64.Products.Closure
@@ -49,13 +49,14 @@ theorem σNx_none {j : Nat} (h31 : j ≠ 31) (h34 : j ≠ 34) (h35 : j ≠ 35) :
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The folded group stored**: from `ms`, the next group's head or the exit, with `VX`. -/
 theorem ms_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ms
       (fun g d => Pms S inputs dst i m0 g d ∧ Ams inputs r eq dst i g d) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       (∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h
         (fun g d => Ph S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g' st ∧
           (g' 31).toNat = (g 31).toNat + 1) ∨
@@ -76,7 +77,12 @@ theorem ms_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     exact hok.1.1.2
   have hb15 : env.regions[15]? = some (g 50, 1536) := rfl
   have h31 := hP.lt
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wMs ⟨trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase [(50, 1536)] (by decide) fun p hp => by
+      rw [List.mem_singleton.mp hp]
+      show ∀ j < 1536, C.Wr (g 50 + BitVec.ofNat 64 j)
+      rw [hP.out]
+      exact wIn_out (m0 := m0) (S := S) (outs := outs inputs dst i m0)
+        (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := vfoldOut dst) (grp_mem hP.toPh hP.ht hP.nc)))) (cuts := cuts) (jt := jumpTargets) wMs ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hso : SameOutside st.data.dmem st'.data.dmem (InLim env dirtyO) := hm.sameOutside_within hA.wf hww
