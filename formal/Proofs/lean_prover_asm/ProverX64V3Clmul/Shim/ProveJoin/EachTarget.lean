@@ -45,19 +45,31 @@ def PoolOf (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (buil
   (∀ T0, TopologyAt T0 c.b.m0.dmem → T = T0) ∧ (¬ PoolUninit c.b.m0.dmem → SameThreads c.b.σ₀ σ) ∧
     (T = 1 ∨ 2 ≤ T ∧ PoolAt pool wp T built.data.dmem ∧ (PoolUninit c.b.m0.dmem → ∀ i, 0 < i → i < T → c.b.σ₀.tls i = 0 ∧ σ.tls i ≠ 0) ∧ (¬ PoolUninit c.b.m0.dmem → PoolAt pool wp T c.b.m0.dmem))
 
-/-- **The packet at 3748**, in the state `st`: the claim, the point, the proof and the `ProverData` (`OodStop`), the committed words still at their address, and the 168 bytes of the `ProverData` as they were at 3677, in the state `rooted`. -/
-structure Packet (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (commit rooted : MachineData) (st : MachineState) : Prop where
+/-- The eight-byte words of `prove_execution`'s frame that the code after 3748 needs as they were at 2656, by their offset from RSP. -/
+def keptWords : List Nat := [224, 920, 1696, 1832, 1840, 1848, 1856, 1864, 1872, 1880, 1888]
+
+/-- **The packet at 3748**, in the state `st`: the claim, the point, the proof and the `ProverData` (`OodStop`), the committed words still at their address, and the 168 bytes of the `ProverData` as they were at 3677, in the state `rooted`.
+
+- `rsp`, `kept`: the frame is where it was at 2656, in the state `built`, and its words `keptWords` are as they were there; `rbp`: RBP is the word at 1696;
+- `buffer`: the caller's buffer, of `cap` bytes, is as at the entry of Prove. The 32 bytes of the output's struct are not: `start` writes there. -/
+structure Packet (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (built commit rooted : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (c.cd + 3748)
   stop : OodStop c.b.rt (execStack c.b + 8) σ T pool wp (c.tb + addrOf workerIdDtpoffLabel) sc msg sponge proof commit st.data
   words : KsAt st.data.dmem (proveCommitLoc.msg commit) msg
   data : ∀ i < 168, st.data.dmem.get? (frameAt rooted 2192 + BitVec.ofNat 64 i) = rooted.dmem.get? (frameAt rooted 2720 + BitVec.ofNat 64 i)
+  rsp : rspOf st.data = rspOf built
+  rbp : WordAt st.data.dmem (frameAt st.data 1696) 8 (reg st.data .rbp).toNat
+  kept : ∀ o ∈ keptWords, ∀ i < 8, st.data.dmem.get? (frameAt st.data o + BitVec.ofNat 64 i) = built.dmem.get? (frameAt built o + BitVec.ofNat 64 i)
+  buffer : ∀ q, InRange c.b.buf c.b.cap q → st.data.dmem.get? q = c.b.m0.dmem.get? q
 
 /-- **The execution `r` from the entry to the packet**, each cut at its place, `T` threads with `route T`. `G`: the stage of `mle_eval_par`. `ends`: whether an end may take the place of a cut. -/
 def ToPacket (c : PacketCall) (G : Stage) (e : BitVec 64) (r : Nat → MachineState) (ends : Prop) (route : Nat → Prop) : Prop :=
   let S := execStack c.b + 8
   let cell := c.tb + addrOf workerIdDtpoffLabel
+  -- the start of the build: 118
+  Next r (fun j ↦ ends ∧ FrontEnd c.b c.cd c.ka c.kR e r j) 0 fun s ↦ (r s).pc = Host.addrOf (c.cd + 118) ∧
   -- the end of the build: 2656
-  Next r (fun j ↦ ends ∧ FrontEnd c.b c.cd c.ka c.kR e r j) 0 fun b ↦ ∃ σ T pool wp sc msg p len w, route T ∧
+  Next r (fun j ↦ ends ∧ FrontEnd c.b c.cd c.ka c.kR e r j) s fun b ↦ ∃ σ T pool wp sc msg p len w, route T ∧
     AtBuildEnd c.cd c.b.rt S σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ PoolOf c σ T pool wp (r b) ∧
     let sponge := announced (ProverAsm.Statement.Transcript.seeded (fiatShamirIv (bytecodeWords c.x.prog)) (publicInputDigest c.x.input)) (sizesOf (r b).data)
     let proof := announcedBytes (sizesOf (r b).data)
@@ -85,7 +97,7 @@ def ToPacket (c : PacketCall) (G : Stage) (e : BitVec 64) (r : Nat → MachineSt
         ∃ Se σe lines, Se + 8 ≤ S ∧ MleEvalParPre c.b.rt Se σe T pool wp cell { sc with lines := lines } msg point (r v).data ∧
       Next r E v fun v' ↦ BackFrom (r v).data (r v') ∧ MleEvalParPost c.b.rt Se σe T pool wp cell { sc with lines := lines } msg point (r v).data (r v').data ∧
       -- the packet: 3748
-      Next r E v' fun z ↦ Packet c σ' T pool wp sc msg sponge proof commit (r a).data (r z)
+      Next r E v' fun z ↦ Packet c σ' T pool wp sc msg sponge proof (r b).data commit (r a).data (r z)
 
 /-! ## The text -/
 
@@ -116,15 +128,17 @@ variable {c : PacketCall} {G : Stage} {e : BitVec 64} {r : Nat → MachineState}
 
 /-- **An execution that never comes to the end of the build is refused**, if it has no end of the front (`front_refused`). What it waits for does not matter. -/
 theorem waits_refused {km ke kp kf : Nat} (hc : c.Legal) (hk : EvalPlaces km ke kp kf) (hr : c.Runs e r) (never : ∀ i, (r i).pc ≠ Host.addrOf (c.cd + 2656)) (none : ∀ j, ¬ FrontEnd c.b c.cd c.ka c.kR e r j) : ¬ PacketReturn := fun h ↦ by
-  obtain ⟨j, -, -, h | ⟨_, _, _, _, _, _, _, _, _, -, hb, -⟩⟩ := h c hc km ke kp kf hk e r hr
-  · exact none j h.2
+  obtain ⟨_, -, -, h | ⟨-, j, -, -, h | ⟨_, _, _, _, _, _, _, _, _, -, hb, -⟩⟩⟩ := h c hc km ke kp kf hk e r hr
+  · exact none _ h.2
+  · exact none _ h.2
   · exact never j hb.pc
 
 /-- **A call is no success if at 3748 the `ProverData` is never the one of 3677.** -/
 theorem wrong_packet_refused (h : ToPacket c G e r False route)
     (wrong : ∀ a z, a ≤ z → (r a).pc = Host.addrOf (c.cd + 3677) → (r z).pc = Host.addrOf (c.cd + 3748) →
       ∃ i < 168, (r z).data.dmem.get? (frameAt (r a).data 2192 + BitVec.ofNat 64 i) ≠ (r a).data.dmem.get? (frameAt (r a).data 2720 + BitVec.ofNat 64 i)) : False := by
-  obtain ⟨b, -, -, h | ⟨_, _, _, _, _, _, _, _, _, -, -, -, h⟩⟩ := h
+  obtain ⟨_, -, -, h | ⟨-, b, -, -, h | ⟨_, _, _, _, _, _, _, _, _, -, -, -, h⟩⟩⟩ := h
+  · exact h.1
   · exact h.1
   obtain ⟨m, -, -, h | ⟨-, _, _, -, -, -, -, -, -, h⟩⟩ := h
   · exact h.1
