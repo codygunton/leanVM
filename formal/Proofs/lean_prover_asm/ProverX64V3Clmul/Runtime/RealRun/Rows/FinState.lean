@@ -13,7 +13,7 @@ public import Std.Data.HashMap
 - `sv`, `rs`, `rows`, `base`, `L`: the frame's words at 272, 120, 992, 24, 16; `tot`, `P` the words at `rs + 32`, `rs + 40`; `seg j`, `op j` the word at `32` of output `j`; the lanes `ln j`, `nl j` those at 568 and 576.
 - `A`: the `RowSet` at `rows` and the outputs', as `srcOf` reads them. `Bs`: the live blocks that hold the parts' bytes.
 - `fx k`: output `k`'s fixups decoded from its `Vec` at 320, each with its count's address and the delta of its cell in the overlay table at 408 (`segOf`); `sb`: what `SegFixupsReads` names.
-- `σ`: `Stop.σP` with the other threads' stacks as the runtime's (`Stop.quiet`); `m0`: the stop with RSP at the entry's, `R + 2440`. The stacks: `c.S = libStackW2`, so `S = c.S + walkFrame` and `S0 = S + 2448`.
+- `σ`: `Stop.σP` with the other threads' stacks as the runtime's (`Stop.quiet`); `m0`: the stop with RSP at the entry's, `R + 2440`. The stacks: `c.S = 16384`, so `S = c.S + walkFrame` and `S0 = S + 2448`.
 
 `PassW` is checked through a cover (`passCov`): every chunk of the outputs' rows and every buffer of counts; a fixup's count is inside its chunk by `CountAt`. A check through the cover asks more than the premise.
 -/
@@ -28,7 +28,8 @@ open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk wb liveL sortB getB lowR 
 /-! ## The values -/
 
 def R (s : Stop) : BitVec 64 := s.reg .rsp
-def cS : Nat := libStackW2
+/-- A choice: a setup of the pool in the call needs more than `libStackW2`. -/
+def cS : Nat := 16384
 def S : Nat := cS + ProverX64V3Clmul.Execute.WalkMem.walkFrame
 def S0 : Nat := S + 2448
 
@@ -338,7 +339,7 @@ def finP (id key : String) (f : Rec → Stop → Parts) (ghosts : String := "") 
 
 end
 
-def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, the other threads' stacks the runtime's; S = libStackW2 + walkFrame"
+def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, the other threads' stacks the runtime's; S = 16384 + walkFrame"
 
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
