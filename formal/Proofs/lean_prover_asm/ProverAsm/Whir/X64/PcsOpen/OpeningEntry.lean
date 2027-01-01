@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.X64.PcsOpen.OpenPre
 public import ProverAsm.Contract.Whir.RecCut
+public import ProverAsm.Contract.Prove.Cut
 import ProverAsm.Contract.Commit.MerklePre
 import ProverAsm.Commit.X64.Keep.RunInit
 import ProverAsm.Bus.X64.LayoutTables.Kit
@@ -100,18 +101,57 @@ theorem open_kept (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low
     have hq := C.scratch_still ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, inRange_self h0'⟩
     exact C.not_new hq ⟨b, hb, by rw [← e]; exact inRange_self h0'⟩
 
-/-- **`pcs::open` from its entry to the call of `open_batch_mixed_whir_stacked`**: there the opening's whole precondition holds, for the arguments `openArgs`, and what `pcs::open` needs at its own return is kept. The one other end is `Stp`, a refused allocation. -/
-theorem opening_entry {k Sg : Nat} {Stp : MachineState → Prop} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce Stp rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)
-    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! openLabel ∧ ∃ σ b own, OpenPre rt (S - pcsOpenFrame) σ T pool wp tb cell sc b st.data ∧ (∃ g ps, b = openArgs a m0 g ps) ∧ (∀ level ∈ b.levels, 0 < level.queries) ∧
-      CallKept rt S σ0 T pool wp tb cell sc pcsOpenFrame [a.oodBlock m0.dmem] a.ps m0 σ sc.lines own st.data) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
+/-- **The one failure of `pcs::open` before it calls the opening**: a refused allocation of its own, or of `grow_one`. Directive 277 is the call. -/
+def PcsRefused (k : Nat) (s0 st : MachineState) : Prop := StageStop (ProverAsm.Contract.Prove.Cut.stageOf code k 0 277) s0 st
+
+/-- A call of `malloc` by its name is one of the stage's. -/
+theorem malloc_mem {F : List Directive} {k lo hi i : Nat} (h : (i, "malloc@GOTPCREL") ∈ (callsIn F lo hi).map fun c => (c.1, c.2.getD "")) :
+    ⟨"malloc", Host.addrOf (k + (i + 1)), (· = 0), ProverAsm.Contract.Prove.Cut.RefusedExit, fun _ _ => True⟩ ∈ (ProverAsm.Contract.Prove.Cut.stageOf F k lo hi).libs :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
+
+/-- A callee that is no stop entry is one of the stage's. -/
+theorem callee_mem {F : List Directive} {k lo hi : Nat} {l : Label} (h : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l => l ∉ stopEntries ∧ '@' ∉ l.toList).dedup) :
+    SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort ∈ (ProverAsm.Contract.Prove.Cut.stageOf F k lo hi).subs := List.mem_map_of_mem h
+
+omit [Host] in
+theorem malloc_calls : ∀ i ∈ mallocRets, i - 1 + 1 = i ∧ (i - 1, "malloc@GOTPCREL") ∈ (callsIn code 0 277).map fun c => (c.1, c.2.getD "") := by decide +kernel
+
+omit [Host] in
+theorem grow_called : growLabel ∈ (((callsIn code 0 277).filterMap (·.2)).filter fun l => l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+
+/-- The stops of the run are named: each is `PcsRefused`, or the run does not come to it. -/
+theorem names_refused {k : Nat} : Names m0 k fun st => PcsRefused k ⟨m0, Host.addrOf k⟩ st ∨ ¬ Reaches ⟨m0, Host.addrOf k⟩ st where
+  lost _ h := .inr h
+  null i hi d st hN hr hs := by
+    obtain ⟨h1, h2⟩ := malloc_calls i hi
+    have h3 := malloc_mem (k := k) h2
+    rw [h1] at h3
+    exact .inl (.lib h3 (Or.symm hs) (hN.answered hr))
+  grow c st h1 h2 h3 h4 := .inl (.sub (callee_mem grow_called) h1 h2 ⟨h3, h4⟩)
+
+/-- **The cut at the call of `open_batch_mixed_whir_stacked`**: the opening's whole precondition for the arguments `openArgs`, and what `pcs::open` needs at its own return. -/
+def AtOpening (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! openLabel ∧ ∃ σ b own, OpenPre rt (S - pcsOpenFrame) σ T pool wp tb cell sc b st.data ∧ (∃ g ps, b = openArgs a m0 g ps) ∧ (∀ level ∈ b.levels, 0 < level.queries) ∧
+      CallKept rt S σ0 T pool wp tb cell sc pcsOpenFrame [a.oodBlock m0.dmem] a.ps m0 σ sc.lines own st.data
+
+/-- **`pcs::open` from its entry to the call of `open_batch_mixed_whir_stacked`**: there the opening's whole precondition holds, for the arguments `openArgs`, and what `pcs::open` needs at its own return is kept. The one other end is `Stp`, which contains the refused allocations (`Names`). -/
+theorem opening_run {k Sg : Nat} {Stp : MachineState → Prop} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)
+    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) :
+    Eventually (step1 Host.exe) (fun st ↦ AtOpening rt S σ0 T pool wp tb cell sc a m0 st ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   refine (open_call hp hmal hcpy hfree hgrow hSg hS h0.pre hn hStp).mono fun st h => h.imp_left fun ⟨hpc, g, c, ps, p, H⟩ => ?_
   obtain ⟨σ, h, hpre⟩ := open_pre h0 hlow hpt hS H
   exact ⟨hpc, σ, _, _, hpre, ⟨g, _, rfl⟩, levels_queries (entryOf h0.pre).adm, open_kept h0 hlow H h hpre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.1⟩
+
+/-- **`opening_run` with its failure named**: the run comes to the opening's call, or an allocation of `pcs::open` or of `grow_one` is refused. -/
+theorem opening_entry {k Sg : Nat} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel) (hSg : Sg + 336 ≤ S) (hS : 352 ≤ S)
+    (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hn : a.rest.length < 512) :
+    Eventually (step1 Host.exe) (fun st ↦ AtOpening rt S σ0 T pool wp tb cell sc a m0 st ∨ PcsRefused k ⟨m0, Host.addrOf k⟩ st) ⟨m0, Host.addrOf k⟩ :=
+  (eventually_reaches (opening_run hp hmal hcpy hfree hgrow hSg hS h0 hlow hpt hn names_refused)).mono fun _ ⟨h, hr⟩ => h.imp_right fun h => h.resolve_right fun h => h hr
 
 end
 end
 
 #guard_axioms opening_entry
+#guard_axioms names_refused
 
 end ProverAsm.Whir.X64.PcsOpen

@@ -25,10 +25,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `RawVec<usize>::grow_one`, `verifier`'s. -/
-def growLabel : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecjE8grow_oneCs2L9M1WNSt1a_8verifier"
-
 /-! ## Arithmetic -/
 
 /-- `-((μ - 12) >> 2)`, the loop's counter. -/
@@ -135,9 +131,9 @@ theorem leaf_heap (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {A : Cut2} {P : (N
 /-! ## The first two blocks -/
 
 /-- `malloc`'s result `p` for 8 bytes, with the blocks `new` before. -/
-def Got8 (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (p : BitVec 64) (new : List (BitVec 64 × Nat))
+def Got8 (k i : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (p : BitVec 64) (new : List (BitVec 64 × Nat))
     (d : MachineData) : Prop :=
-  p = 0 ∧ Hp rt S σ0 m0 new d ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ Hp rt S σ0 m0 ((p, 8) :: new) d
+  p = 0 ∧ NullAt m0 k i d ∧ Hp rt S σ0 m0 new d ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ Hp rt S σ0 m0 ((p, 8) :: new) d
 
 /-- The facts at 49: the folds' block. -/
 def Q49 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -150,16 +146,16 @@ def Q61 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : Machine
 
 /-- **From 45 to 49.** -/
 theorem to_c49 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S)
-    (hE : Entry rt S σ0 a m0) (hStp : ∀ st, AllocStop st → Stp st) {g : Nat → BitVec 64} {st : MachineState}
+    (hE : Entry rt S σ0 a m0) (hStp : Names m0 k Stp) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k c45 (Q45 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c49 (Q49 rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
   obtain ⟨hc, hH⟩ := hA.p
   refine Eventually.bind (hA.walk (R := fun st => (∃ g, AtC a m0 k c47 (fun g d => Cfg a g ∧
-    Got8 rt S σ0 m0 (g 25) [] d) g st) ∨ Stp st) hp w45 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩) fun st
+    Got8 k 47 rt S σ0 m0 (g 25) [] d) g st) ∨ Stp st) hp w45 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩) fun st
         h => ?_
   · have hrdi : reg st1.data .rdi = 8#64 := hm.regs .rdi (.lit 8) rfl
-    refine (malloc_call (Stp := Stp) (P' := fun g d => Cfg a g ∧ Got8 rt S σ0 m0 (g 25) [] d) hmal hSg hE
+    refine (malloc_call (Stp := Stp) (P' := fun g d => Cfg a g ∧ Got8 k 47 rt S σ0 m0 (g 25) [] d) hmal hStp hSg hE
       (fun _ h => no_old h) hA hm hpc rfl e47 (by decide +kernel)
       (leaf_heap hE hS hA hm (lim := [dR]) (by decide +kernel) (BornIn.nil rfl) hH) (BornIn.nil rfl)
       (by rw [hrdi]; decide) fun d2 h => ⟨fresh2_none (by decide), (fun q hq => by cases hq),
@@ -170,9 +166,11 @@ theorem to_c49 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     swap
     · exact .done _ (.inr h)
     obtain ⟨hc, h⟩ := hA.p
-    refine hA.walk hp w47 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
+    refine ProverAsm.Runtime.At2.walkReach hp hA w47 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ hr => ?_, fun st1 ⟨hm, hcd, hpc⟩ _ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl)).mono fun _ h => .inr (hStp _ h)
+    · obtain ⟨-, hN, -⟩ | ⟨h0, -⟩ := h
+      · exact hStp.stop (by decide) hA.pc hN hr (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl))
+      · exact absurd ((test_zero hcd.1).mp rfl) h0
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel) (BornIn.nil rfl) hH
@@ -183,18 +181,18 @@ theorem to_c49 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
 
 /-- **From 49 to 61.** -/
 theorem to_c61 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S)
-    (hE : Entry rt S σ0 a m0) (hStp : ∀ st, AllocStop st → Stp st) {g : Nat → BitVec 64} {st : MachineState}
+    (hE : Entry rt S σ0 a m0) (hStp : Names m0 k Stp) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k c49 (Q49 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c61 (Q61 rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
   obtain ⟨hc, hal5, hH⟩ := hA.p
   refine Eventually.bind (hA.walk (R := fun st => (∃ g, AtC a m0 k c59 (fun g d => Cfg a g ∧ (g 25).toNat % 8 = 0 ∧
-    Got8 rt S σ0 m0 (g 26) [(g 25, 8)] d) g st) ∨ Stp st) hp w49 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩)
+    Got8 k 59 rt S σ0 m0 (g 26) [(g 25, 8)] d) g st) ∨ Stp st) hp w49 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩)
     fun st h => ?_
   · have hrdi : reg st1.data .rdi = 8#64 := hm.regs .rdi (.lit 8) rfl
     have hb : BornIn c49 g [(g 25, 8)] := born6 rfl rfl List.mem_cons_self
     refine (malloc_call (Stp := Stp) (P' := fun g d => Cfg a g ∧ (g 25).toNat % 8 = 0 ∧
-      Got8 rt S σ0 m0 (g 26) [(g 25, 8)] d) hmal hSg hE (fun _ h => no_old h) hA hm hpc rfl e59 (by decide +kernel)
+      Got8 k 59 rt S σ0 m0 (g 26) [(g 25, 8)] d) hmal hStp hSg hE (fun _ h => no_old h) hA hm hpc rfl e59 (by decide +kernel)
       (leaf_heap hE hS hA hm (lim := [dF, (6, 0, 8)]) (by decide +kernel) hb hH) hb
       (by rw [hrdi]; decide) fun d2 h => ⟨fresh2_none (by decide), (fun q hq => by cases hq),
         ⟨hc.mu, hc.rho, hc.arr, hc.cnt⟩, hal5, ?_⟩).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
@@ -204,9 +202,11 @@ theorem to_c61 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     swap
     · exact .done _ (.inr h)
     obtain ⟨hc, hal5, h⟩ := hA.p
-    refine hA.walk hp w59 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
+    refine ProverAsm.Runtime.At2.walkReach hp hA w59 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ hr => ?_, fun st1 ⟨hm, hcd, hpc⟩ _ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl)).mono fun _ h => .inr (hStp _ h)
+    · obtain ⟨-, hN, -⟩ | ⟨h0, -⟩ := h
+      · exact hStp.stop (by decide) hA.pc hN hr (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl))
+      · exact absurd ((test_zero hcd.1).mp rfl) h0
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 26, 8), (g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel)
@@ -254,7 +254,7 @@ theorem rho_lt (hE : Entry rt S σ0 a m0) : a.ρ ≤ 4 := by
   omega
 
 /-- **From 61 to 73.** -/
-theorem to_c73 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l) (hl : l = growLabel)
+theorem to_c73 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k c61 (Q61 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k (c73 (.lit 4) [.var 22]) (Q73 rt S σ0 a m0) g st) ∨ Stp st)
@@ -269,7 +269,7 @@ theorem to_c73 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l
   have e27 : gOf σ72 (c61.envAt k g st.data) 27 = g 26 := BitVec.add_zero _
   have hus : Us st1.data.dmem (g 26) [a.ρ] := us_at (vs := [.var 22]) hm (r := 7) (n := 8) rfl (by decide)
     (by decide +kernel) (congrArg₂ List.cons hc.rho rfl) (by simp; omega)
-  refine (grow_step hgrow hSg hE hA hm hpc (o := 88) (c := 1) (ky := 25) (ny := 8) (jc := 29) (jp := 28) (jv := 27)
+  refine (grow_step hgrow hStp rfl hSg hE hA hm hpc (o := 88) (c := 1) (ky := 25) (ny := 8) (jc := 29) (jp := 28) (jv := 27)
     (ws := [a.ρ]) (D := d72) (Bc := b73) (Bn := n73) (by decide +kernel) e72 (by decide +kernel) e73 (by decide +kernel)
         f73
     (by rw [e27]; exact leaf_heap hE hS hA hm (lim := [dF, (7, 0, 8)]) (by decide +kernel) hb hH)
@@ -281,7 +281,7 @@ theorem to_c73 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l
     (congrArg₂ List.cons c1.rho rfl) hu rfl (by decide +kernel) ⟨c1, hal, hH2⟩
 
 /-- **From 73 to 83.** -/
-theorem to_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l) (hl : l = growLabel)
+theorem to_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k (c73 (.lit 4) [.var 22]) (Q73 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k (c83 (.lit 4) [.lit 6]) (Q83 rt S σ0 a m0) g st) ∨ Stp st)
@@ -299,7 +299,7 @@ theorem to_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l
     rfl
   have hus : Us st1.data.dmem (g 25) [6] := us_at (vs := [.lit 6]) hm (r := 6) (n := 8) rfl (by decide)
     (by decide +kernel) rfl (by decide)
-  refine (grow_step hgrow hSg hE hA hm hpc (o := 24) (c := 1) (ky := 28) (ny := 32) (jc := 29) (jp := 30) (jv := 31)
+  refine (grow_step hgrow hStp rfl hSg hE hA hm hpc (o := 24) (c := 1) (ky := 28) (ny := 32) (jc := 29) (jp := 30) (jv := 31)
     (ws := [6]) (D := d82) (Bc := b83) (Bn := n83) (by decide +kernel) e82 (by decide +kernel) e83 (by decide +kernel)
         f83
     (by rw [e31]; exact (leaf_heap hE hS hA hm (lim := [dF, (7, 0, 32)]) (by decide +kernel) hb hH).swap)
@@ -384,7 +384,7 @@ theorem ladder_end (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {A : Cut2} {P : (
   · rw [e40, e41]; exact hH1
 
 /-- **From 83**: to the ladder's end with 3 or 4 levels, or to 112. -/
-theorem from_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l) (hl : l = growLabel)
+theorem from_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k (c83 (.lit 4) [.lit 6]) (Q83 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ((∃ g, AtC a m0 k c123 (Q123 rt S σ0 a m0) g st) ∨
@@ -428,7 +428,7 @@ theorem from_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg
       us_at (vs := [.var 22, .var 35, nx (.var 35), nx (nx (.var 35))]) hm (r := 6) (n := 32) rfl (by decide)
         (by decide +kernel) (congrArg₂ List.cons hc.rho (congrArg₂ List.cons h35 (congrArg₂ List.cons n1
           (congrArg₂ List.cons n2 rfl)))) (by simp; omega)
-    refine (grow_step hgrow hSg hE hA hm hpc (o := 88) (c := 4) (ky := 30) (ny := 32) (jc := 31) (jp := 32) (jv := 39)
+    refine (grow_step hgrow hStp rfl hSg hE hA hm hpc (o := 88) (c := 4) (ky := 30) (ny := 32) (jc := 31) (jp := 32) (jv := 39)
       (ws := [a.ρ, a.ρ + 3, a.ρ + 6, a.ρ + 9]) (D := d111) (Bc := b112) (Bn := n112) (by decide +kernel) e111 (by
           decide +kernel) e112 (by decide +kernel) f112
       (by rw [e39]; exact (leaf_heap hE hS hA hm (lim := [dF, (6, 0, 32), (7, 0, 32)]) (by decide +kernel) hb hH).swap)
@@ -448,7 +448,7 @@ theorem from_c83 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg
     · rw [g33, hμ]; exact l5
 
 /-- **From 112 to 122.** -/
-theorem to_c122 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg l) (hl : l = growLabel)
+theorem to_c122 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k (c112 (.lit 8) rates4) (Q112 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k (c122 (.lit 8) folds4) (Q122 rt S σ0 a m0) g st) ∨ Stp st)
@@ -464,7 +464,7 @@ theorem to_c122 (hp : NativeRustcX64.Placed code k) (hgrow : GrowOnce Stp rt Sg 
       34) h34
   have hus : Us st1.data.dmem (g 30) [6, 4, 4, 4] := us_at (vs := folds4) hm (r := 6) (n := 32) rfl (by decide)
     (by decide +kernel) rfl (by decide)
-  refine (grow_step hgrow hSg hE hA hm hpc (o := 24) (c := 4) (ky := 32) (ny := 64) (jc := 39) (jp := 38) (jv := 31)
+  refine (grow_step hgrow hStp rfl hSg hE hA hm hpc (o := 24) (c := 4) (ky := 32) (ny := 64) (jc := 39) (jp := 38) (jv := 31)
     (ws := [6, 4, 4, 4]) (D := d121) (Bc := b122) (Bn := n122) (by decide +kernel) e121 (by decide +kernel) e122 (by
         decide +kernel) f122
     (by rw [e31]; exact (leaf_heap hE hS hA hm (lim := [dF, (7, 0, 64)]) (by decide +kernel) hb hH).swap)
@@ -523,8 +523,8 @@ theorem from_c122 (hp : NativeRustcX64.Placed code k) (hS : 336 ≤ S) (hE : Ent
     · exact absurd (x7.symm.trans h) (by decide)
 
 /-- **From the entry to the ladder's end**, or a stop. -/
-theorem ladder_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hgrow : GrowOnce Stp rt Sg growLabel)
-    (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hStp : ∀ st, AllocStop st → Stp st) :
+theorem ladder_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel)
+    (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hStp : Names m0 k Stp) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c123 (Q123 rt S σ0 a m0) g st) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 336 ≤ S := by omega
@@ -533,14 +533,14 @@ theorem ladder_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg
       h)
   refine Eventually.bind (to_c61 hp hmal hSg hE hStp hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
       h)
-  refine Eventually.bind (to_c73 hp hgrow rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
+  refine Eventually.bind (to_c73 hp hgrow hStp rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
       h)
-  refine Eventually.bind (to_c83 hp hgrow rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
+  refine Eventually.bind (to_c83 hp hgrow hStp rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
       h)
-  refine Eventually.bind (from_c83 hp hgrow rfl hSg hE hA) fun st h => h.elim (fun h => h.elim (fun h => .done _
+  refine Eventually.bind (from_c83 hp hgrow hStp rfl hSg hE hA) fun st h => h.elim (fun h => h.elim (fun h => .done _
       (.inl h))
     fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr h)
-  refine Eventually.bind (to_c122 hp hgrow rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
+  refine Eventually.bind (to_c122 hp hgrow hStp rfl hSg hE hA) fun st h => h.elim (fun ⟨g, hA⟩ => ?_) fun h => .done _ (.inr
       h)
   exact (from_c122 hp hS hE hA).mono fun _ h => .inl h
 

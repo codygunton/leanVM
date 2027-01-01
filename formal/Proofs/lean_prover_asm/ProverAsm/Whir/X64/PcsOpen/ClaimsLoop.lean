@@ -310,9 +310,9 @@ structure PtG (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (c : 
   g59 : g 59 = BitVec.ofNat 64 cl.offset
 
 /-- The facts at 209: `malloc`'s answer for the point. -/
-def Q209 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q209 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c ps cl ptr, PtG a m0 g c ps cl ptr ∧ ps.length = i ∧ g 56 = BitVec.ofNat 64 (24 * cl.lowPoint.length) ∧ g 57 = ptr ∧
-    (g 55 = 0 ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
+    (g 55 = 0 ∧ NullAt m0 k 209 d ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
 
 /-- The facts at 216: the point is copied. -/
 def Q216 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -377,16 +377,18 @@ theorem slot_step (hp : NativeRustcX64.Placed code k) (hS : 336 ≤ S) (hE : Ent
     exact .done _ (after_store hE hS hn hA hm (by decide +kernel) hC' hi hG.g51 hG.g52 hG.g53 hG.g54 hst (b := false) hcd.1 hpc e198c (by decide +kernel))
 
 /-- **From `malloc`'s answer for a point**: to the next claim, or the stop. -/
-theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) {i : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtC a m0 k c209 (Q209 rt S σ0 a m0 i) g st) :
+theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) {i : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtC a m0 k c209 (Q209 k rt S σ0 a m0 i) g st) :
     Eventually (step1 Host.exe) (fun st => ((∃ g, AtC a m0 k c198 (Q198 rt S σ0 a m0 (i + 1)) g st) ∨ ∃ g, AtC a m0 k c221 (Q221 rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
   obtain ⟨c, ps, cl, ptr, hG, rfl, h56, h57, hH⟩ := hA.p
   have hg2 : g 2 = a.claims := (hA.fixed.regs .rcx).trans hE.rcx
   have hC := hG.copied
-  refine hA.walk hp w209 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩)).mono fun _ h => .inr (hStp _ h)
-  obtain h0 | ⟨hne, hal, hH⟩ := hH
+  refine ProverAsm.Runtime.At2.walkReach hp hA w209 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ hr => ?_, fun st1 ⟨hm, hcd, hpc⟩ _ => ?_, trivial⟩
+  · obtain ⟨-, hN⟩ | ⟨h0, -⟩ := hH
+    · exact hStp.stop (by decide) hA.pc hN hr (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩))
+    · exact absurd ((test_zero hcd.1).mp rfl) h0
+  obtain ⟨h0, -⟩ | ⟨hne, hal, hH⟩ := hH
   · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
   have hnw := hG.src.pt.1
   unfold NoWrap at hnw
@@ -431,7 +433,7 @@ theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg)
   · exact (slot_step hp hS hE hn h).mono fun _ h => .inl h
 
 /-- **One turn of the loop.** -/
-theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) {i : Nat}
+theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC a m0 k c198 (Q198 rt S σ0 a m0 i) g st) :
     Eventually (step1 Host.exe) (fun st => ((∃ g, AtC a m0 k c198 (Q198 rt S σ0 a m0 (i + 1)) g st) ∨ ∃ g, AtC a m0 k c221 (Q221 rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
@@ -487,17 +489,17 @@ theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) 
       have hrn' : some (g 54, 56) = some (b, n) := hrn'
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrn')
       exact ⟨_, List.mem_cons_self, fun i hi' => by rw [h54, off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_lt (by simp only; omega)⟩
-    refine Eventually.bind (malloc_call (Stp := Stp) (P' := Q209 rt S σ0 a m0 ps.length) hmal hSg hE (fun _ h => no_old h) hA hm hpc rfl e209 (by decide +kernel) hH1 hb (by rw [hrn]; omega)
+    refine Eventually.bind (malloc_call (Stp := Stp) (P' := Q209 k rt S σ0 a m0 ps.length) hmal hStp hSg hE (fun _ h => no_old h) hA hm hpc rfl e209 (by decide +kernel) hH1 hb (by rw [hrn]; omega)
       fun d2 h => ⟨fresh2_none (by decide), loop_al rfl rfl hg2 h51 h53 h54,
         c, ps, cl, ptr, ⟨⟨⟨hC.lad.mu, hC.lad.arr, hC.lad.cnt, hC.lad.al, hC.lad.len, hC.lad.size, hC.lad.caps⟩, hC.ood, hC.count, hC.al, hC.done, hC.le, hC.ptrs⟩, hi, hs, pos, h51, h52, h53, h54, l16, l24⟩, rfl, e24, ?_, ?_⟩) fun st2 h => ?_
     · show (c198.envAt k g st.data).load 6 8 8 = _
       rw [l8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [hrn] at h
-      exact h.elim (fun h => .inl h.1) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
+      exact h.elim (fun h => .inl ⟨h.1, h.2.1⟩) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
     · exact h.elim (fun h => point_step hp hcpy hSg hE hn hStp h) fun h => .done _ (.inr h)
 
 /-- **The whole loop**, from claim `i` on. -/
-theorem copy_run (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) :
+theorem copy_run (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) :
     ∀ r i, i + r = a.rest.length → ∀ {g : Nat → BitVec 64} {st : MachineState}, AtC a m0 k c198 (Q198 rt S σ0 a m0 i) g st →
       Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c221 (Q221 rt S σ0 a m0) g st) ∨ Stp st) st
   | 0, i, hr, g, st, hA => by
@@ -511,10 +513,10 @@ theorem copy_run (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (
     · exact .done _ (.inr h)
 
 /-- **From the ladder's end to the copied claims**, or a refused allocation. -/
-theorem copied_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st)
+theorem copied_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC a m0 k c123 (Q123 rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c221 (Q221 rt S σ0 a m0) g st) ∨ Stp st) st := by
-  refine Eventually.bind (to_c169 hp hmal hSg hE hn hA) fun st h => h.elim (fun ⟨g, h⟩ => ?_) fun h => .done _ (.inr h)
+  refine Eventually.bind (to_c169 hp hmal hStp hSg hE hn hA) fun st h => h.elim (fun ⟨g, h⟩ => ?_) fun h => .done _ (.inr h)
   refine Eventually.bind (from_c169 hp (by omega) hE hn hStp h) fun st h => ?_
   rcases h with (⟨g, h⟩ | h) | h
   · exact copy_run hp hmal hcpy hSg hE hn hStp a.rest.length 0 (Nat.zero_add _) h

@@ -201,7 +201,7 @@ def Grown (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (gD : Nat 
     HeapAt rt S σ0 m0 [] [(g' jp, 8 * max (2 * c) 4), (g' ky, ny)] [] d ∧ Us d.dmem (g' jp) ws
 
 /-- **From the leaf at `grow_one`'s call to the cut after it.** -/
-theorem grow_step {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : GrowOnce Stp rt Sg l)
+theorem grow_step {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hA : AtC a m0 k A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {σ : List (Nat × Sym)} {D Bc Bn : Cut2} {lim : List (Nat × Nat × Nat)} {o c ky ny jc jp jv : Nat}
@@ -254,7 +254,7 @@ theorem grow_step {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
       (B.regions g)[6]? = some (g ky, ny) := fun g h => by
     rw [Cut.regions_get, h]
     rfl
-  refine (grow_call (P' := Grown rt S σ0 m0 gD c ky ny jc jp ws) (new' := [(gD ky, ny)]) hgrow hSg hE
+  refine (grow_call (P' := Grown rt S σ0 m0 gD c ky ny jc jp ws) (new' := [(gD ky, ny)]) hgrow hStp hl hSg hE
     (fun _ h => no_old h) hD (st1 := st1) hmD hpc hCi h2 h2' hH ho1 ho2 hrdi (fun q hq => ?_) hc (by omega) hraw
     List.mem_cons_self (fun x => ?_) (List.sublist_cons_self _ _) (fun r hr b n hb => ?_) (fun t ht => by cases ht)
     fun d2 w hw1 hw2 hal hcp hH2 => ⟨(fun c hc => by cases hc), fresh2_none (by rw [hCr]; exact Nat.le_refl 7),

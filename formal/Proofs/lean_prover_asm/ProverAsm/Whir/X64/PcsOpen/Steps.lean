@@ -3,6 +3,8 @@ module
 public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Whir.X64.PcsOpen.Body
 public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.NullFrom
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import Bridge.ProverAsm.Statement.RawVec
@@ -191,6 +193,34 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
     rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hr]
     exact (by decide : BitVec.ofNat 64 8 ≠ 0)
 
+/-! ## The names of the stops -/
+
+/-- `RawVec<usize>::grow_one`, as `pcs::open` calls it. -/
+def growLabel : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecjE8grow_oneCs2L9M1WNSt1a_8verifier"
+
+/-- **At the return to directive `i` with the data `d`, `malloc` has just answered the null pointer**, on a possible run from the entry. -/
+def NullAt (m0 : MachineData) (k i : Nat) (d : MachineData) : Prop := NullFrom ⟨m0, Host.addrOf k⟩ "malloc" ⟨d, Host.addrOf (k + i)⟩
+
+/-- The directives after the five calls of `malloc` before the opening. -/
+def mallocRets : List Nat := [47, 59, 169, 209, 229]
+
+/-- **What the stops `Stp` of the run from the entry have to contain**: each stop after a null answer of `malloc`, each one of a call of `grow_one`, and, so that a step need not carry it, each state off the possible runs. -/
+structure Names (m0 : MachineData) (k : Nat) (Stp : MachineState → Prop) : Prop where
+  lost : ∀ st, ¬ Reaches ⟨m0, Host.addrOf k⟩ st → Stp st
+  null : ∀ i ∈ mallocRets, ∀ d st, NullAt m0 k i d → Reaches ⟨d, Host.addrOf (k + i)⟩ st → AllocStop st → Stp st
+  grow : ∀ c st, Reaches ⟨m0, Host.addrOf k⟩ c → c.pc = Kraken.label! growLabel → Reaches c st → ProverX64V3Clmul.Runtime.AllocAbort st → Stp st
+
+/-- A null answer, and the run on to a stop. -/
+theorem Names.stop {m0 : MachineData} {k i : Nat} {Stp Q : MachineState → Prop} {st st1 : MachineState} (h : Names m0 k Stp) (hi : i ∈ mallocRets) (hpc : st.pc = Host.addrOf (k + i)) (hN : NullAt m0 k i st.data)
+    (hr : Reaches st st1) (hs : Eventually (step1 Host.exe) AllocStop st1) : Eventually (step1 Host.exe) (fun s => Q s ∨ Stp s) st1 :=
+  (eventually_reaches hs).mono fun _ ⟨hs, hr1⟩ => .inr (h.null i hi _ _ hN (by rw [← hpc]; exact hr.trans hr1) hs)
+
+/-- A contract's run from a state that the entry reaches. -/
+theorem spec_reach {s0 : MachineState} {e : Int64} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} (h : Spec e Pc Qc) :
+    Spec e (fun m => Pc m ∧ Reaches s0 ⟨m, e⟩) fun m m' => Qc m m' ∧ rspOf m' = rspOf m + 8#64 ∧ Reaches s0 ⟨m, e⟩ ∧ Reaches ⟨m, e⟩ ⟨m', retOf m⟩ :=
+  fun m ⟨hm, hr⟩ => (Spec.reaches h m hm).mono fun _ ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4, hr, h5⟩
+
 /-! ## The calls -/
 
 /-- The regions of a cut are the code's own, or lie in blocks that hold no byte of `Gx`. -/
@@ -261,14 +291,14 @@ theorem no_old [Kraken.Labels] {b : BitVec 64 × Nat} : b ∈ ([] : List (BitVec
   fun h => absurd h List.not_mem_nil
 
 /-- **`malloc`**: the null pointer, or a new block. -/
-theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
+theorem malloc_call {Sg : Nat} {Stp : MachineState → Prop} (hmal : MallocSpec rt Sg) (hStp : Names m0 k Stp) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
     (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) (hA : AtC a m0 k A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" i)) (hi : B.i = i) {σ : List (Nat × Sym)} {x : Nat}
     {p : Nat} {lim : List (Nat × Nat × Nat)} (hok : callOk2 σ [(.rax, x)] [] A B p Sy lim [] [] = true)
     (hck : callCk A B σ [(.rax, x)] [] Sy lim [] = true) (hH : HeapAt rt S σ0 m0 old new txt st1.data)
-    (hb : BornIn A g new) (hn : 0 < (reg st1.data .rdi).toNat) {Stp : MachineState → Prop}
-    (hB : ∀ d2, (reg d2 .rax = 0 ∧ HeapAt rt S σ0 m0 old new txt d2 ∨
+    (hb : BornIn A g new) (hn : 0 < (reg st1.data .rdi).toNat)
+    (hB : ∀ d2, (reg d2 .rax = 0 ∧ NullAt m0 k i d2 ∧ HeapAt rt S σ0 m0 old new txt d2 ∨
         reg d2 .rax ≠ 0 ∧ MallocAligned (reg st1.data .rdi).toNat (reg d2 .rax) ∧
           HeapAt rt S σ0 m0 old ((reg d2 .rax, (reg st1.data .rdi).toNat) :: new) txt d2) →
       Fresh2 m0 d2 (Out a m0) B (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) p ∧
@@ -279,13 +309,18 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
       AtC a m0 k B P' (gC σ [(.rax, x)] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck
-  refine call_step hE (by omega) hA hm hpc (spec_or (hmal τ))
+  by_cases hr0 : Reaches ⟨m0, Host.addrOf k⟩ st1
+  swap
+  · exact .done _ (.inr (hStp.lost _ hr0))
+  have he : st1 = ⟨st1.data, Kraken.Labels.label! "malloc"⟩ := by rw [← hpc.1]
+  rw [he] at hr0
+  refine call_step hE (by omega) hA hm hpc (spec_or (spec_reach (s0 := ⟨m0, Host.addrOf k⟩) (hmal τ)))
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ False ∨ (st1.data.dmem.get? q).isNone)
-    ⟨callee_rtPre hE ho hSg h hd, hn, ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩ hi hok hck fun d2 ⟨⟨τ', hal⟩, hdf'⟩ => ?_
+    ⟨⟨callee_rtPre hE ho hSg h hd, hn, ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩, hr0⟩ hi hok hck fun d2 ⟨⟨⟨τ', hal⟩, hdf'⟩, hrsp, hr1, hr2⟩ => ?_
   refine ⟨callEff hE ho hSg ho h hd (Gx := fun _ => False) hal.1 (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun _ hq => hq) (regs_ok hA hb (fun _ hx => hx) fun _ _ _ _ hq => hq), (fun c hc => by cases hc), hB d2 ?_⟩
   rcases h.malloc (stOk hE ho) hn hal fun q hq => callee_st hE hSg hd (scratch_ret hq) with ⟨h1, h2⟩ | ⟨h1, h2, h3, -⟩
-  · exact .inl ⟨h1, ⟨_, h2⟩, hdf', hpw⟩
+  · exact .inl ⟨h1, ⟨⟨st1.data, Kraken.Labels.label! "malloc"⟩, ⟨hr1, rfl, hpc.2⟩, by rw [← hpc.2]; exact hr2, hrsp, h1⟩, ⟨_, h2⟩, hdf', hpw⟩
   · have hpw' : τ'.live.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := hal.1.2.2.1.2.1
     obtain ⟨-, -, -, hl⟩ := hal.2.1.resolve_left fun h => h1 h.1
     rw [hl] at hpw'
@@ -452,8 +487,13 @@ def GrowOnce (Stp : MachineState → Prop) (rt : Runtime) (Sg : Nat) (l : Label)
   ∀ σ h, RunsTo Stp (Kraken.Labels.label! l) (Statement.RawVec.GrowOnePreFor 8 rt Sg σ h)
     (Statement.RawVec.GrowOnePostFor 8 8 rt Sg σ h)
 
+/-- A refused allocation of `grow_one`, called on a possible run from the entry, is one of the stops. -/
+theorem grow_named {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel) (σ : RtState) (h : VecHdr) :
+    RunsTo Stp (Kraken.Labels.label! l) (fun m => Statement.RawVec.GrowOnePreFor 8 rt Sg σ h m ∧ Reaches ⟨m0, Host.addrOf k⟩ ⟨m, Kraken.Labels.label! l⟩) (Statement.RawVec.GrowOnePostFor 8 8 rt Sg σ h) :=
+  fun m ⟨hm, hr⟩ => (eventually_reaches (hgrow σ h m hm)).mono fun _ ⟨h1, h2⟩ => h1.imp_right fun h3 => hStp.grow _ _ hr (by rw [hl]) h2 h3
+
 /-- **`grow_one`** on a `Vec` header in the frame, at `o`, its block `(v, 8 * c)`: a new block with the old bytes. -/
-theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : GrowOnce Stp rt Sg l)
+theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg l) (hStp : Names m0 k Stp) (hl : l = growLabel)
     (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) (hA : AtC a m0 k A P g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) (hi : B.i = i) {σ : List (Nat × Sym)}
@@ -480,6 +520,11 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
       AtC a m0 k B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck
+  by_cases hr0 : Reaches ⟨m0, Host.addrOf k⟩ st1
+  swap
+  · exact .done _ (.inr (hStp.lost _ hr0))
+  have he : st1 = ⟨st1.data, Kraken.Labels.label! l⟩ := by rw [← hpc.1]
+  rw [he] at hr0
   have hrt := callee_rtPre hE ho hSg h hd
   have hS : 336 ≤ S := by omega
   have hst := stk hE
@@ -504,8 +549,8 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
   have hscr : ∀ q, scratch st1.data Sg q → scratchRet m0 S q := fun q hq => callee_st hE hSg hd (scratch_ret hq)
   have hblkB : ∀ j < 8 * c, HeapBase σ0 m0 old (v + BitVec.ofNat 64 j) := fun j hj => h.base _ hv _ (inRange_lt hj)
   have hstS := stOk hE ho
-  refine call_step hE hS hA hm hpc (hgrow τ ⟨BitVec.ofNat 64 c, v⟩)
-    ⟨ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
+  refine call_step hE hS hA hm hpc (grow_named hgrow hStp hl τ ⟨BitVec.ofNat 64 c, v⟩)
+    ⟨⟨ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, hr0⟩ hi hok hck
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ InRange v (8 * c) q ∨ (st1.data.dmem.get? q).isNone)
     fun d2 hq => ?_
   · rw [hblk]

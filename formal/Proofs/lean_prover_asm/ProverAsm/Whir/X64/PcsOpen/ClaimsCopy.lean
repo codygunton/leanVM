@@ -177,15 +177,17 @@ theorem fresh_claim (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {A B : Cut2} {P 
       omega
 
 /-- **From 169**: to the loop, or past it, or the stop of the refused block. -/
-theorem from_c169 (hp : NativeRustcX64.Placed code k) (hSg : 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtC a m0 k c169 (Q169 rt S σ0 a m0) g st) :
+theorem from_c169 (hp : NativeRustcX64.Placed code k) (hSg : 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtC a m0 k c169 (Q169 k rt S σ0 a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ((∃ g, AtC a m0 k c198 (Q198 rt S σ0 a m0 0) g st) ∨ ∃ g, AtC a m0 k c221 (Q221 rt S σ0 a m0) g st) ∨ Stp st) st := by
   obtain ⟨c, hL, hO, h46, hH⟩ := hA.p
   have hg8 : g 8 = BitVec.ofNat 64 a.rest.length := by
     rw [show g 8 = _ from hA.fixed.regs .r8, ← hE.r8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hg2 : g 2 = a.claims := (hA.fixed.regs .rcx).trans hE.rcx
-  refine hA.walk hp w169 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hE hSg hA (by decide +kernel) hm hpc e371 w371 (.inr ⟨rfl, rfl⟩)).mono fun _ h => .inr (hStp _ h)
+  refine ProverAsm.Runtime.At2.walkReach hp hA w169 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ hr => ?_, fun st1 ⟨hm, hcd, hpc⟩ _ => ?_, fun st1 ⟨hm, hcd, hpc⟩ _ => ?_, trivial⟩
+  · obtain ⟨-, hN, -⟩ | ⟨h0, -⟩ := hH
+    · exact hStp.stop (by decide) hA.pc hN hr (stop_leaf hp hE hSg hA (by decide +kernel) hm hpc e371 w371 (.inr ⟨rfl, rfl⟩))
+    · exact absurd ((test_zero hcd.1).mp rfl) h0
   all_goals
     obtain ⟨hz, -⟩ | ⟨-, hal, hH⟩ := hH
     · exact absurd ((test_zero hcd.2.1).mpr hz) (by decide)

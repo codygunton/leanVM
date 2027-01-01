@@ -46,9 +46,9 @@ def OodG [Kraken.Labels] (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVe
   g 47 = BitVec.ofNat 64 (wordOf m0.dmem (off a.committed proverDataBytes) 8) ∧ g 48 = a.zBuf ∧ g 49 = BitVec.ofNat 64 a.z.length ∧ g 50 = 0
 
 /-- The facts at 169: `malloc`'s answer for the block of all claims. -/
-def Q169 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q169 [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c, Ladr a g c ∧ OodG a m0 g ∧ g 46 = BitVec.ofNat 64 (a.rest.length + 1) ∧
-    (g 45 = 0 ∧ HeapAt rt S σ0 m0 [] (ladBlocks g c) (ladText a g) d ∨
+    (g 45 = 0 ∧ NullAt m0 k 169 d ∧ HeapAt rt S σ0 m0 [] (ladBlocks g c) (ladText a g) d ∨
       g 45 ≠ 0 ∧ (g 45).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 45, 56 * (a.rest.length + 1)) :: ladBlocks g c) (ladText a g) d)
 
 section
@@ -73,9 +73,9 @@ theorem com_word (hE : Entry rt S σ0 a m0) {old new : List (BitVec 64 × Nat)} 
   · exact Fragment.not_scratchRet_of_offStack hE.rtPre.1 f1 (hb i hi)
 
 /-- **From 123 to 169.** -/
-theorem to_c169 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) {g : Nat → BitVec 64} {st : MachineState}
+theorem to_c169 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hStp : Names m0 k Stp) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0) (hn : a.rest.length < 512) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k c123 (Q123 rt S σ0 a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c169 (Q169 rt S σ0 a m0) g st) ∨ Stp st) st := by
+    Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c169 (Q169 k rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
   obtain ⟨hc, ha0, ha1, hlen, c, h0, h8, hlc, h43, h44, hH⟩ := hA.p
   have hg8 : g 8 = BitVec.ofNat 64 a.rest.length := by
@@ -120,7 +120,7 @@ theorem to_c169 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (h
     have e48 := ld (o := 176) (by decide) (by have h := z8; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at h)
     have e49 := ld (o := 184) (by decide) (by have h := z16; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at h)
     have e50 := ld (o := 192) (by decide) (by have h := z24; rwa [off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at h)
-    refine (malloc_call (Stp := Stp) (P' := Q169 rt S σ0 a m0) hmal hSg hE (fun _ h => no_old h) hA hm hpc rfl e169 (by decide +kernel) hH1 hb
+    refine (malloc_call (Stp := Stp) (P' := Q169 k rt S σ0 a m0) hmal hStp hSg hE (fun _ h => no_old h) hA hm hpc rfl e169 (by decide +kernel) hH1 hb
       (by rw [hrn]; omega) fun d2 h => ⟨fresh2_none (by decide), (fun q hq => by cases hq),
         c, ⟨hc.mu, hc.arr, hc.cnt, ⟨ha0, ha1⟩, hlen, ⟨h0, h8, hlc⟩, h43, h44⟩, ⟨?_, ?_, e49, e50⟩, ?_, ?_⟩).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
     · show (c123.envAt k g st.data).load 1 168 8 = _

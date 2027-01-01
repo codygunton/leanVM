@@ -157,8 +157,8 @@ theorem call_step266 (hp : NativeRustcX64.Placed code k) (hS2 : 352 ≤ S) (hE :
     · rw [Option.isNone_iff_eq_none.mp h1] at hm0; cases hm0
 
 /-- **From the entry of `pcs::open` to its call of the opening**, or a refused allocation. -/
-theorem open_call {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce Stp rt Sg growLabel)
-    (hSg : Sg + 336 ≤ S) (hS2 : 352 ≤ S) (h : PcsOpenPre rt S σ0 T pool wp tb cell sc a m0) (hn : a.rest.length < 512) (hStp : ∀ st, AllocStop st → Stp st) :
+theorem open_call {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce ProverX64V3Clmul.Runtime.AllocAbort rt Sg growLabel)
+    (hSg : Sg + 336 ≤ S) (hS2 : 352 ≤ S) (h : PcsOpenPre rt S σ0 T pool wp tb cell sc a m0) (hn : a.rest.length < 512) (hStp : Names m0 k Stp) :
     Eventually (step1 Host.exe) (fun st => (st.pc = Kraken.label! openLabel ∧ ∃ g c ps p, OpenStart rt S σ0 a m0 g c ps p st.data) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   have hE := entryOf h
   have hz : a.z.length = a.μ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
