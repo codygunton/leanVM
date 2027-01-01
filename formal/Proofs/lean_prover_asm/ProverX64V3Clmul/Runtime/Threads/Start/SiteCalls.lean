@@ -39,7 +39,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **A call through the GOT, then the library's step**, as a run within `R`: the call instruction by `got_call`
 (the frame in the thread's stack, none of `F`; the slot kept), then at each state it can reach the library's step
 `hcall`, to `P`. -/
-theorem got_then {l : Label} {S' : SState} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem got_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
@@ -57,7 +57,7 @@ theorem got_then {l : Label} {S' : SState} (hlib : ∀ pc, lib pc → Host.exe.d
 
 /-- **A direct call, then the library's step**, as a run within `R` (`plt_call`, the frame in the thread's stack,
 none of `F`). -/
-theorem plt_then {l : Label} {S' : SState} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem plt_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cPlt n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
@@ -71,7 +71,7 @@ theorem plt_then {l : Label} {S' : SState} (hlib : ∀ pc, lib pc → Host.exe.d
 
 /-- **`got_then` reading atomically**: the call instruction reads the frame and the slot, kept bytes, within `Rd`. -/
 theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
@@ -90,7 +90,7 @@ theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
 
 /-- **`plt_then` reading atomically**: the call instruction reads the frame, within `Rd`. -/
 theorem plt_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cPlt n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
