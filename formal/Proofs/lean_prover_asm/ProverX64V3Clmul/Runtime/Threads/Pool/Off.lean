@@ -43,15 +43,12 @@ def ParkAt (k : Nat) (sp p cura q56 : BitVec 64) (st : MachineState) (d : DataMe
     WordAt d (sp + 64#64) 8 (reg st.data .r13).toNat ∧ WordAt d (sp + 16#64) 8 cura.toNat ∧
     WordAt d (sp + 56#64) 8 q56.toNat ∧ st.data.df = false
 
-/-- The 8 bytes of the generation word. -/
-def GenByte (p q : BitVec 64) : Prop := InRange p 8 q
-
 /-- **What the parking path gives back**, from the parking at `n₀` (the thread `t₀` there) up to `m`, no stop
 entry and no way back on the way: its steps buffer no store to the generation; back at `m + 1` R13 is as at `n₀`,
 and back at 195 R12 differs from R13 and is the generation as read on the view at some `l` in `[n₀, m]`. -/
 def ParkBackAt (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i n₀ : Nat) (t₀ : Thr MachineState)
     (m : Nat) : Prop :=
-  (Lift.IS r i m → ∀ e ∈ ((r.s (m + 1)).buf i).flatten, e ∈ ((r.s m).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ GenByte p y.1) ∧
+  (Lift.IS r i m → ∀ e ∈ ((r.s (m + 1)).buf i).flatten, e ∈ ((r.s m).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ InRange p 8 y.1) ∧
   (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ reg t.st.data .r13 = reg t₀.st.data .r13 ∧
     (t.st.pc = Host.addrOf (k + 195) → reg t.st.data .r12 ≠ reg t.st.data .r13 ∧
       ∃ l, n₀ ≤ l ∧ l ≤ m ∧
