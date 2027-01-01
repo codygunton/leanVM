@@ -73,16 +73,9 @@ structure Call where
   a : BalanceArgs
   m0 : MachineData
 
-/-- **The entry.** Besides the row's premise (`call`):
-
-- `bytecode`: the stacked bytecode is the slice of a `Vec<u64>`, so its address is aligned and not null. `LeafBlock::fill` reads the bytecode's columns as it reads the committed ones, and asks this of each.
-- `inputsOff`, `vtablesOff`: the inputs and the jobs' vtables are none of the bytes that the pool and its threads use, and not `IN_TASK`: a dispatch writes such bytes. -/
+/-- **The entry**: the row's premise. -/
 structure AtEntry [Kraken.Labels] (c : Call) : Prop where
   call : BalanceCall c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0
-  bytecode : BitVec.ofNat 64 (stackArg c.m0 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg c.m0 4)).toNat % 8 = 0
-  inputsOff : ∀ q, c.a.inputs q → ¬ (DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q) ∧ q ≠ c.tb + addrOf inTaskDtpoffLabel
-  vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables))) q →
-    ¬ (DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m0.dmem q) ∧ q ≠ c.tb + addrOf inTaskDtpoffLabel
 
 /-! ## Memory -/
 
@@ -520,12 +513,10 @@ structure AtFolded [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (
 
 /-! ## The return -/
 
-/-- **The return**: the bus is done, the result holds the claims, the point and the forms, and the blocks that are held are the `ProverState`'s and the result's.
-`kept`: data memory of the entry is data memory still, but for the runtime's and the `ProverState`'s old blocks, which a `send` may give back. -/
+/-- **The return**: the bus is done, the result holds the claims, the point and the forms, and the blocks that are held are the proof's and the result's, each once. -/
 structure AtReturn [Kraken.Labels] (c : Call) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (st : MachineState) : Prop where
   back : Back c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) c.m0 σ'
-    (psBlocks c pv ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims) st
-  kept : KeptOff (fun q ↦ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions c.a.ps.heap.blocks q) c.m0.dmem st.data.dmem
+    (pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims) st
   sent : Sent c pv sp bytes σ' st.data
   walked : transcriptRun (busAt c.a.L c.a.colsA 3) c.a.ps.sponge = some (s, sp, bytes)
   claims : ClaimsAt st.data.dmem (reg c.m0 .rdi) Cs (busProofOf c.a s).claims

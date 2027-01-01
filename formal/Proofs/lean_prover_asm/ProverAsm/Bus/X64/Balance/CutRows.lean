@@ -37,13 +37,14 @@ theorem VecOf.le {d : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {len : Nat
 section
 variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData}
 
+omit [Kraken.Labels] in
 /-- A word of the frame where the code pushed a register. -/
 theorem bf_push {m0 : MachineData} {o : Nat} {n : BitVec 64} (h : 2456#64 - BitVec.ofNat 64 o = n) : bf m0 o = rspOf m0 - n := by rw [bf, sub_add, h]
 
 /-- A cut keeps what the rows' cuts keep. -/
 theorem Body.row (hE : AtEntry c) {δ : Nat} (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
     BalanceKept c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0 σ' lines own δ m where
-  rsp := by rw [h.call.rsp, bf_push (n := 2456#64) rfl, sub_sub, ← BitVec.ofNat_add]
+  rsp := by rw [h.call.rsp, bf_push (o := 0) (n := 2456#64) (by decide), sub_sub, ← BitVec.ofNat_add]
   df := h.call.df
   saved := by
     rw [bf_push (o := 2408) (n := 48#64) rfl, bf_push (o := 2416) (n := 40#64) rfl, bf_push (o := 2424) (n := 32#64) rfl, bf_push (o := 2432) (n := 24#64) rfl, bf_push (o := 2440) (n := 16#64) rfl,
@@ -57,6 +58,7 @@ theorem Body.row (hE : AtEntry c) {δ : Nat} (h : Body c σ' lines own δ m) (ho
   own := h.call.own
   inputs := fun _ hq ↦ h.inputs hE hq
 
+omit [Kraken.Labels] in
 /-- The `ProverState`'s blocks with another proof: the old proof's, or held. -/
 theorem psBlocks_or {pv : VecHdr} {own : List (BitVec 64 × Nat)} (h : ∀ b ∈ psBlocks c pv, b ∈ own) : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own := fun b hb ↦ by
   rcases List.mem_append.mp hb with hb | hb
@@ -65,6 +67,7 @@ theorem psBlocks_or {pv : VecHdr} {own : List (BitVec 64 × Nat)} (h : ∀ b ∈
     · exact .inr (h b (List.mem_append_left _ (List.mem_append_right _ hb)))
   · exact .inr (h b (List.mem_append_right _ hb))
 
+omit [Kraken.Labels] in
 theorem psBlocks_proof {pv : VecHdr} : ∀ b ∈ pv.block 1, b ∈ psBlocks c pv := fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)
 
 end
@@ -165,7 +168,7 @@ theorem AtReturn.row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat
       ClaimsHeld own st.data.dmem (reg c.m0 .rdi) (busProofOf c.a s).claims ∧ VecHeld own st.data.dmem (off (reg c.m0 .rdi) 24) s.point ∧
       ∀ l < 3, FormsHeld own st.data.dmem (off (reg c.m0 .rdi) (48 + 24 * l)) (sideForms c.a s l) := by
   refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row fun _ hb ↦ ?_, h.claims.row fun _ hb ↦ ?_, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb (fun _ hb ↦ ?_) h.point.1.le⟩, fun l hl ↦ (h.forms l hl).row fun _ hb ↦ ?_⟩
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (psBlocks_proof _ hb)))
+  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb))
   · exact List.mem_append_right _ hb
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
   · exact List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb))

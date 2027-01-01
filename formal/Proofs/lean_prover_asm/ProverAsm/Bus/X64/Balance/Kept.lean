@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.CutState
-public import ProverAsm.Whir.Rec.Kit.Step
+public import ProverAsm.Whir.Rec.Kit.Callee
 import ProverAsm.Transcript.X64Tier.Common
 import ProverAsm.Heavy
 
@@ -63,8 +63,8 @@ theorem AtEntry.home (h : AtEntry c) : Home c.rt c.S c.σ c.T c.pool c.wp c.tb c
       exact not_both_of_apart (hap r hr' r (rw' r hr)) (hrt' r hr').1.1 (hrt' r hr').1.1 hin hin
     start := hst
     task0 := ht0
-    taskMap := by simpa using ht0.1 0 (by decide)
-    taskOwn := by simpa [off] using (hrw _ htask).2.1 0 (by decide)
+    taskMap := by have := ht0.1 0 Nat.zero_lt_one; simpa using this
+    taskOwn := by simpa [off] using (hrw _ htask).2.1 0 Nat.zero_lt_one
     taskOff := ⟨Fragment.not_scratchRet_of_offStack hrt.1 (hrw _ htask).1 hin, fun hx ↦ (inRegions_app.mp hx).elim (fun hx ↦ hsc _ hx ⟨_, List.mem_append_left _ htask, hin⟩) fun ⟨r, hr, hq⟩ ↦
       not_both_of_apart ((List.pairwise_append.mp hpw).2.2 r (List.mem_cons_of_mem _ (sub r hr)) _ (List.mem_singleton_self _)) (hrw r (rw' r hr)).1.1 (hrw _ htask).1.1 hq hin⟩
     taskPool := ⟨fun hx ↦ (hsh _ (.inl (.inl hx))).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_left _ htask, hin⟩)), fun hT ↦ htb ▸ (hready.2.2.2.1 hT).1⟩ }
@@ -73,7 +73,7 @@ theorem AtEntry.home (h : AtEntry c) : Home c.rt c.S c.σ c.T c.pool c.wp c.tb c
 theorem Body.inputs (hE : AtEntry c) (h : Body c σ' lines own δ m) (hq : c.a.inputs q) : m.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨hr, ho, hs, hm⟩ := hE.call.inputs.apart q hq
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hin⟩ := hE.call.pre
-  obtain ⟨hp, ht⟩ := hE.inputsOff q hq
+  obtain ⟨hp, ht⟩ := hE.call.inputsOff q hq
   refine h.call.quiet hm ho hs (hin q hq).2.2.1 (fun hx ↦ hp (.inl (.inl hx))) (fun hT hx ↦ hp (.inr (hx.elim (fun hx ↦ .inr ⟨hT, hx⟩) fun ⟨i, _, hi, hin⟩ ↦ .inl ⟨i, hi, .inr hin⟩))) ht fun ⟨r, hr', hx⟩ ↦
     hr ⟨r, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr'), hx⟩
 
@@ -131,6 +131,17 @@ theorem Body.runProof (hE : AtEntry c) (h : Body c σ' lines own δ m) (ho : ∀
     · rcases inRegions_app.mp hx with hx | hx
       · refine (key q hx).elim (fun hx ↦ .inr (.inr (inRegions_app.mpr (.inl hx)))) fun ⟨b, hb, _, hin⟩ ↦ absurd hq (live_byte la (h.call.own.live b hb) hin).2
       · exact .inr (.inr (inRegions_app.mpr (.inr hx)))
+
+/-- **What was data memory still is**, as the rows say it: of the `ProverState`'s blocks only the proof's can have gone. -/
+theorem Body.keptProof (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own) :
+    KeptOff (fun q ↦ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions c.a.ps.proofBlock q) c.m0.dmem m.dmem := fun q hq hm ↦ by
+  obtain ⟨freed, hf, -, hK⟩ := h.call.run
+  by_cases hx : InRegions freed q
+  · obtain ⟨b, hb, hin⟩ := hx
+    rcases ho b (hf b hb) with h' | h'
+    · exact absurd (.inr ⟨b, h', hin⟩) hq
+    · exact (live_byte h.call.la (h.call.own.live b h') hin).1
+  · exact hK q (fun h' ↦ h'.elim (fun h' ↦ hq (.inl h')) hx) hm
 
 #guard_axioms AtEntry.home
 #guard_axioms Body.dispatch
