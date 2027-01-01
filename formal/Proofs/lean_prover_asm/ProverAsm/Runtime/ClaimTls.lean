@@ -27,10 +27,10 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The word that holds the number of the claim's worker, in the block `tb` that `__tls_get_addr` gives it. -/
-def Num [Kraken.Labels] (tb q : BitVec 64) : Prop := InRange (tb + addrOf workerIdDtpoffLabel) 8 q
+def Num [Host] (tb q : BitVec 64) : Prop := InRange (tb + addrOf workerIdDtpoffLabel) 8 q
 
 /-- What a claim finds at its entry of its own thread's number: the number `w`, off its stack and the job's bytes. -/
-structure NumSeen [Kraken.Labels] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVec 64) (w : Nat) (m : MachineData) : Prop where
+structure NumSeen [Host] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVec 64) (w : Nat) (m : MachineData) : Prop where
   word : WordAt m.dmem (tb + addrOf workerIdDtpoffLabel) 8 w
   noWrap : NoWrap (tb + addrOf workerIdDtpoffLabel) 8
   stack : ∀ q, Num tb q → ¬ scratchRet m S q
@@ -38,7 +38,7 @@ structure NumSeen [Kraken.Labels] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVe
 
 /-- The bytes a claim may read: its own `R` and `W`, its stack with the return address, and its worker's number.
 No other claim changes one of them, and the runtime owns none. -/
-def Mine [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+def Mine [Host] (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
   R q ∨ W q ∨ scratchRet m S q ∨ Num tb q
 
 /-- A stretch of a claim entered at `m`, from memory `d` to `d'`: it wrote only `W` and the claim's stack. -/
@@ -47,7 +47,7 @@ def Stretch (S : Nat) (W : BitVec 64 → Prop) (m : MachineData) (d d' : DataMem
 
 /-- **The claim calls `__tls_get_addr`** at `st`, with `S'` bytes of its stack for the callee: the `tls_index` at RDI is
 among the bytes `R`. The runtime's part of the callee's precondition is not the claim's to prove. -/
-structure TlsAt [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (m : MachineData) (st : MachineState) :
+structure TlsAt [Host] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (m : MachineData) (st : MachineState) :
     Prop where
   budget : rt.budget ≤ S'
   pc : st.pc = Kraken.label! "__tls_get_addr@PLT"
@@ -60,7 +60,7 @@ structure TlsAt [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → P
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: RAX is the address of the thread's variable, and
 its own bytes are as they were, off the callee's stack. -/
-structure TlsBack [Kraken.Labels] (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
+structure TlsBack [Host] (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (st st' : MachineState) : Prop where
   pc : st'.pc = retOf st.data
   rsp : rspOf st'.data = rspOf st.data + 8#64
@@ -83,7 +83,7 @@ def TlsGo [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W J : BitVec 64 �
           TlsGo rt S tb R W J m stop End k ⟨{ st'.data with dmem := d' }, st'.pc⟩) st
 
 /-- The return of claim `c`, entered at `m`: its bytes hold its effect. -/
-def ClaimEnd [Kraken.Labels] (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
+def ClaimEnd [Host] (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false ∧
@@ -251,7 +251,7 @@ variable [Host] {D : Disp} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {ef
 
 omit [Host] in
 /-- A worker's number is one of the numbers. -/
-theorem EntryAt.num [Kraken.Labels] {D : Disp} (E : EntryAt D) {w : Nat} (hw : w < D.T) {q : BitVec 64} (h : Num (D.tbs w) q) : D.Id q :=
+theorem EntryAt.num [Host] {D : Disp} (E : EntryAt D) {w : Nat} (hw : w < D.T) {q : BitVec 64} (h : Num (D.tbs w) q) : D.Id q :=
   .inr ⟨E.idsOk, w, hw, by rw [E.idAt]; exact h⟩
 
 /-- **The walk from a boundary to the next**, each call one more segment, from the ghost state's own runtime state. -/
@@ -484,7 +484,7 @@ theorem ClaimRunTls.slotJob (E : EntryAt D) (hB : BarFix D) (hPl : Placed D.S D.
 omit [Host] in
 /-- **What a dispatch of such claims leaves** from the real memory at the end of the wait (`DrainEnd`): the slots hold what the claims leave
 one after the other. -/
-theorem slotEnd_late [Kraken.Labels] {γ : Ghost} {m' : MachineData} (F : FoldsOwn D.T D.job.tasks Inv J eff V P R)
+theorem slotEnd_late [Host] {γ : Ghost} {m' : MachineData} (F : FoldsOwn D.T D.job.tasks Inv J eff V P R)
     (h : SlotReal D False False (effSlots V eff D.m.dmem) (ownW V P) (ownQ P eff D.m.dmem) γ m'.dmem)
     (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false)
     (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat) :

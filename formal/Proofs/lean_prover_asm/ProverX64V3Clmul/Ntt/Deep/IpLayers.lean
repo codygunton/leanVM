@@ -102,7 +102,7 @@ theorem callee_stk (h1 : N ≤ (rspOf m0).toNat) (h2 : (rspOf m0).toNat + 8 ≤ 
   omega
 
 /-- A word of the frame, as a walk at `run_layers`' call loads it. -/
-theorem Frame.loadLow [Kraken.Labels] {env : Env} {ws : List (Nat × BitVec 64)} (h : Frame ws m0 env.mem0)
+theorem Frame.loadLow [Host] {env : Env} {ws : List (Nat × BitVec 64)} (h : Frame ws m0 env.mem0)
     (hb : env.base 0 = lowB m0) {o : Nat} {v : BitVec 64} (hw : (o, v) ∈ ws) : env.load 0 (48 + o) 8 = v := by
   have e : WordAt env.mem0 (fr m0 o) 8 v.toNat := h.words (o, v) hw
   have ea : env.base 0 + BitVec.ofNat 64 (48 + o) = fr m0 o :=

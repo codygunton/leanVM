@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift MemsetR FoldGroupSpecR PlacedN)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's invariant**: the memory that the job reads, its bytes mapped, the buffer apart from what the job reads. -/
 structure Inv (y : Layout) (d : DataMem) : Prop where

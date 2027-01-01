@@ -51,7 +51,7 @@ bytes of stack for the closure: RSP at most `onceFrame` below the entry's and `8
 the closure's data (the entry's RSI), the direction flag clear, memory as at the entry but in the
 frame and the `Once` word (at the entry's RDI; std's code holds `1` there, which the closure does
 not read), and the runtime's precondition. -/
-def OnceCallback [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 : MachineData) :
+def OnceCallback [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 : MachineData) :
     Prop :=
   (∃ j, j ≤ onceFrame ∧ rspOf m1 = rspOf m - BitVec.ofNat 64 j) ∧
     (rspOf m1).toNat % 16 = 8 ∧ reg m1 .rdi = reg m .rsi ∧ m1.df = false ∧ Kept m.dmem m1.dmem ∧
@@ -77,7 +77,7 @@ are not data memory stops the machine, so the slot must be mapped all the same. 
 contract and is not one of `runtimeSyms`, so `RtPre` does not give this: a caller of `Once::call` carries
 it from the loaded image, whose GOT holds the slot. On the pool's machine a waiting caller
 reaches the call; there the slot is one of `threadSyms`. -/
-def OnceErrnoSlot [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+def OnceErrnoSlot [Host] (S : Nat) (m : MachineData) : Prop :=
   Mapped m.dmem (gotAddr "__errno_location") 8 ∧ NoWrap (gotAddr "__errno_location") 8 ∧
     ∀ i < 8, ¬ scratchRet m S (gotAddr "__errno_location" + BitVec.ofNat 64 i)
 /-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack
@@ -90,7 +90,7 @@ pushes its frame and sets the word to `1` before it loads `call_mut` (`callq *32
 passes a static `.data.rel.ro` vtable. The prologue also loads the GOT slot of `__errno_location`, which
 must be data memory off the stack (`OnceErrnoSlot`) and apart from the `Once` word.
 `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
-def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
+def OncePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
     Prop :=
   RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
@@ -113,7 +113,7 @@ flag clear, and:
   the closure, whose contract keeps it (`OnceReturn`).
 
 `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
-def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def OncePost [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (Q : MachineData → MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
   SavedOff σ.own m m' ∧ m'.df = false ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧

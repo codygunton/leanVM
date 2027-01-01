@@ -186,7 +186,7 @@ theorem CallerKeeps.free (k : CallerKeeps rt σ tb M t m σ1 m1) (h : KeptState 
 
 /-- **The caller allocates**: what `malloc`'s contract says of the call from `m1` to `m2`. The new block has no kept byte: its bytes were the runtime's or unmapped. -/
 theorem CallerKeeps.malloc (k : CallerKeeps rt σ tb M t m σ1 m1) (h : KeptState σ tb off M t m) (hla : LiveApart σ m.dmem) {p : BitVec 64} {al : BitVec 64 → Prop}
-    (hp : Allocated rt S σ1 σ2 m1 m2 p n al) (hs : ∀ q, KeptByte σ tb M t q ∨ InRegions execOnly.readOnly q → ¬ scratch m1 S q) : CallerKeeps rt σ tb M t m σ2 m2 := by
+    (hp : Allocated rt S σ1 σ2 m1 m2 p n al Host.refuses) (hs : ∀ q, KeptByte σ tb M t q ∨ InRegions execOnly.readOnly q → ¬ scratch m1 S q) : CallerKeeps rt σ tb M t m σ2 m2 := by
   obtain ⟨hp, ha, hh⟩ := hp
   refine k.call h hla hp hh (fun q hq ↦ ⟨hs q hq, id⟩) (fun c hc _ ↦ ?_) fun c hc ↦ ?_
   · rcases ha with ⟨-, hl⟩ | ⟨-, -, -, hl⟩

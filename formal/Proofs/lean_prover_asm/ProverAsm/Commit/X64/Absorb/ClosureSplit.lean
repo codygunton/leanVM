@@ -41,7 +41,7 @@ theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre 
     (hRd : ∀ q, closureRd Sc c nptr lock m q → Rd q) (hWr : ∀ q, closureWr Sc c lock m q → Wr q) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr s fun s' ↦
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
-        CallocPost rt Sc σ s.data s'.data) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
+        CallocPost rt Sc σ s.data s'.data Host.refuses) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   refine (closure_front (tr := RunStepIn Host.exe rt.loose Rd Wr) hp hpre fun s P h ↦ ?_).monoR
     fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.right
   · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))

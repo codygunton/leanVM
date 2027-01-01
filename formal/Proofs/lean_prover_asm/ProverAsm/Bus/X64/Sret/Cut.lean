@@ -431,7 +431,7 @@ theorem AtS.malloc (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) st1 := by
   refine (AtS.call (Stp := fun _ ↦ False) (Pre := fun σ m ↦ RtPre rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (Post := fun σ m m' ↦ (∃ σ', Allocated rt Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) C hA hm hpc
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) C hA hm hpc
     (fun σ m hp ↦ (hmal σ m hp).mono fun _ h ↦ .inl h) hok hck hSc
     (fun σ H hrt hP _ hsp ↦ ⟨hrt, by have := hsz hP; omega, .of (by rw [hsp]; exact C.al) H.df⟩) (bl' := bl') (P' := P')
     fun σ d2 H0 H hrg hP hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim

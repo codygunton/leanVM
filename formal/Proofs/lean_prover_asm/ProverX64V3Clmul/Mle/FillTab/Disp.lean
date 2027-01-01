@@ -227,7 +227,7 @@ variable [Kraken.Labels]
 /-- **The blocks an allocation adds to the live ones come from the runtime**: its own bytes or
 unmapped ones. -/
 theorem allocated_fresh {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData}
-    {p : BitVec 64} {al : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n al) :
+    {p : BitVec 64} {al : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n al Host.refuses) :
     ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone := by
   obtain ⟨-, h, -⟩ := h
   intro b hb
@@ -459,7 +459,7 @@ theorem DispAt.of_run {X : Disp} {rt : Runtime} {σ σ' : RtState} {lines : Nat 
 /-- The block that an allocation hands out holds no shared byte. -/
 theorem DispAt.new_off {X : Disp} {rt : Runtime} {S : Nat} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
     {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} (h : DispAt X σ lines m.dmem)
-    (ha : Allocated rt S σ σ' m m' p n A) : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines m.dmem q := fun b hb ↦ by
+    (ha : Allocated rt S σ σ' m m' p n A Host.refuses) : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines m.dmem q := fun b hb ↦ by
   rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
   · exact .inl (hl ▸ hb)
   · rw [hl] at hb

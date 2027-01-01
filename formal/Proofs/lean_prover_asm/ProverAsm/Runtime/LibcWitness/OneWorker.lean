@@ -305,7 +305,7 @@ theorem counts_in {p q : BitVec 64} (h : Counts p q) : InRange p poolBytes q := 
   bv_omega
 
 /-- `drain`'s caller sees no byte of `Kp` that a claim may write or share. -/
-theorem fixed_of_kp [Kraken.Labels] {D : Disp} {q : BitVec 64} (h : Kp D q) : D.Fixed q ∨ D.Barred q := by
+theorem fixed_of_kp [Host] {D : Disp} {q : BitVec 64} (h : Kp D q) : D.Fixed q ∨ D.Barred q := by
   rcases h with (h | ⟨-, w, hw, h⟩) | h | h | h
   · exact .inl (.inl (.inr (.inr h)))
   · exact .inl (.inr (.inr (.inr (.inl ⟨w, hw, h⟩))))
@@ -322,7 +322,7 @@ theorem exists_moved {D : Disp} {C : Conf} (ho : ∀ v, v ≠ 0 → C.thr v = no
     fun _ hv' => by simp [hv']⟩
 
 /-- What the claim of worker `0`, entered at `m0`, leaves at its return. -/
-structure Ended [Kraken.Labels] (D : Disp) (Post : Ghost → DataMem → Prop) (m0 : MachineData) (st : MachineState) : Prop where
+structure Ended [Host] (D : Disp) (Post : Ghost → DataMem → Prop) (m0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
   saved : ∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g

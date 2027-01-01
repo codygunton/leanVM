@@ -120,7 +120,7 @@ theorem p2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (FG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -164,7 +164,7 @@ theorem p3_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (KG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16), (g 53, 544)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 53, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0

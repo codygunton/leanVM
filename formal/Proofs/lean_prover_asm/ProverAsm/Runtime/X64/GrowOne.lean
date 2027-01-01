@@ -157,7 +157,7 @@ alignment word (ghost 22) not `0` when the layout is valid (`AllocError`) and th
 def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0) ∧
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses) ∧
         ∃ σ1, rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ σ1.live = σ0.live) ∨
       (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧

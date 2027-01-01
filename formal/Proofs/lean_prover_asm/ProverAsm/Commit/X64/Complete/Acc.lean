@@ -43,7 +43,7 @@ def completeWr (c : Call) (q : BitVec 64) : Prop :=
 
 /-- **What `complete` reads**: what it writes, the builder up to its `OnceLock`, the counters' outer box, the tables
 and `memcpy`'s GOT slot. -/
-def completeRd [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def completeRd [Host] (c : Call) (q : BitVec 64) : Prop :=
   completeWr c q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
@@ -59,7 +59,7 @@ def nodeWr (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   scratchRet c.m0 c.S q ∨ Nd q
 
 /-- What `complete` reads, with `Nd` for the nodes' bytes: `completeRd c` for the whole buffer. -/
-def nodeRd [Kraken.Labels] (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def nodeRd [Host] (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   nodeWr c Nd q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 

@@ -107,7 +107,7 @@ def keyArg (m : MachineData) : Nat := ((reg m .rdi).setWidth 32).toNat
 `budget`, RSP `8` modulo `16` (System V) and the direction flag clear, it may also read the bytes `R` and write the
 bytes `W`; it changes the runtime's memory (`RtPost`), leaves the live blocks and the hole as they are, and takes
 nothing (`NoGift`). -/
-def ThreadCallIn [Kraken.Labels] (rt : Runtime) (l : Label) (Rd Wr : BitVec 64 → Prop)
+def ThreadCallIn [Host] (rt : Runtime) (l : Label) (Rd Wr : BitVec 64 → Prop)
     (R W : MachineData → BitVec 64 → Prop) (Pre : Nat → RtState → MachineData → Prop)
     (Post : RtState → RtState → MachineData → MachineData → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
@@ -136,7 +136,7 @@ nothing of keys.
 
 After an error number std prints a message and aborts; the start's run ends at that point (`StartRefused`). That `pthread_key_delete` of a live key fails is
 not described. -/
-def PthreadCallIn [Kraken.Labels] (rt : Runtime) (K : PthreadKeys) (Rd Wr : BitVec 64 → Prop)
+def PthreadCallIn [Host] (rt : Runtime) (K : PthreadKeys) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
   let keep := K.Keep fun _ ↦ False
@@ -169,7 +169,7 @@ def PthreadCallIn [Kraken.Labels] (rt : Runtime) (K : PthreadKeys) (Rd Wr : BitV
 - one instruction that may also READ those 4 bytes. `ERRNO-OWN`, an OUTSIDE FACT of the C library,
   and only about the CALLING THREAD'S OWN `errno` word: the library writes that word only in calls that this thread
   itself makes, so the read races with nothing. Nothing is said of another thread's word. -/
-def WaitStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
+def WaitStepIn [Host] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
     (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
   let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
   let keep := K.Keep fun _ ↦ False
@@ -182,12 +182,12 @@ def WaitStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (K : PthreadKey
 
 /-- The GOT slot of `__tls_get_addr`. No instruction of a new thread may read it: the host's own code for the call
 returns the DISPATCHER's block, and starts by reading the slot. -/
-def TlsSlot [Kraken.Labels] (q : BitVec 64) : Prop := InRange (gotAddr "__tls_get_addr") 8 q
+def TlsSlot [Host] (q : BitVec 64) : Prop := InRange (gotAddr "__tls_get_addr") 8 q
 
 /-- **A first call of `Once::call` whose closure returns**, taken as one step: `OnceCallIn` at the word `3`, the closure's run ending in its return and no
 other way. So the call returns too, and `post` is asked of its returns only: `OnceCallSpec`, whose call stops only where its closure does. The states of
 `OnceCallIn` at a stop entry, which any `post` of it must hold of, are not here. -/
-def OnceFirstIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def OnceFirstIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
@@ -215,7 +215,7 @@ them:
   was unmapped, and the call's bytes of the new thread's stack; it keeps the callee-saved registers, every live block
   and the hole, and takes nothing of the thread's. It does not call the destructor it is given: that happens when the
   thread ends, which a pool worker does not. Source: the C library. -/
-def ThreadStep [Kraken.Labels] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
+def ThreadStep [Host] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
     (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
   step0In exe rt Rd Wr st post ∨ OnceFirstIn exe rt Rd Wr st post ∨ RtCallIn rt tb Rd Wr st post ∨
     PthreadCallIn rt K Rd Wr st post ∨ WaitStepIn exe rt K tb Rd Wr st post
@@ -231,7 +231,7 @@ meets `G`, and is
   or read them. This is the worker's call on its own entry, so in one piece; the claims'
   calls are `SegEnd`'s, in three; or
 - after a call of `free` (`FreeIn`). -/
-def ThreadSegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr oR oW Sh : BitVec 64 → Prop)
+def ThreadSegEnd [Host] (exe : Executable) (rt : Runtime) (Rd Wr oR oW Sh : BitVec 64 → Prop)
     (st : MachineState) (G : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   G (fun _ ↦ False) st ∨
   (∃ a, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q) ∧ AtomicAt exe [a] st ∧
@@ -285,7 +285,7 @@ state that respects the `Hand`. The runtime stays in place; it takes no byte tha
 that holds one; and it leaves the hole alone. No other thread deletes one of this thread's keys (`c.keys`: those that it
 made and has neither deleted nor stored in `DTORS`): `LazyKey` alone deletes keys, each thread only the one that it made
 itself and did not store. Nothing is said here of a key once it is stored; that is `STD-KEY`. -/
-def Others [Kraken.Labels] {X : Type} (rt : Runtime) (K : PthreadKeys) (H : Hand X) (c c' : OneThread X) : Prop :=
+def Others [Host] {X : Type} (rt : Runtime) (K : PthreadKeys) (H : Hand X) (c c' : OneThread X) : Prop :=
   let d := c.st.data.dmem; let d' := c'.st.data.dmem
   c'.st = ⟨{ c.st.data with dmem := d' }, c.st.pc⟩ ∧ c'.mine = c.mine ∧ RtAt rt c'.rt d' ∧
     (∀ q, c.mine q ∨ H.ro q → d'.get? q = d.get? q) ∧ H.rely c.aux d c'.aux d' ∧
@@ -306,7 +306,7 @@ bytes `fr` freed, the thread's keys `ks`.
   own bytes and the shared words changed; `guar`: the shared words changed as the hand's `guar` says;
 - `keys`: `ks` are live, each one it had or one that was not live at `c`; `stored`: a key that the segment put in
   `DTORS` is no longer among them, since any thread may use it from then on. -/
-structure SegLeft [Kraken.Labels] {X : Type} (rt : Runtime) (K : PthreadKeys) (H : Hand X) (c : OneThread X)
+structure SegLeft [Host] {X : Type} (rt : Runtime) (K : PthreadKeys) (H : Hand X) (c : OneThread X)
     (fr : BitVec 64 → Prop) (s' : MachineState) (σ' : RtState) (ks : Nat → Prop) : Prop where
   rt : RtAt rt σ' s'.data.dmem
   own : ∀ q, σ'.own q → c.rt.own q ∨ (c.st.data.dmem.get? q).isNone ∨ fr q
@@ -358,7 +358,7 @@ def dtorsListDtpoffLabel : Label :=
 /-- **The thread-locals that a pool worker's code uses**, in the block at `tb`: `CURRENT`, `ID`, `SPAWN_HOOKS`,
 `WORKER_ID`, `IN_TASK`, `SCRATCH`, and std's list of destructors. The creator's contract gives each of them to the
 prover (`WorkersFresh`), so the made thread must have them all. -/
-def tlsCells [Kraken.Labels] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × Nat) :=
+def tlsCells [Host] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × Nat) :=
   [(tb + addrOf currentDtpoffLabel, 8), (tb + addrOf threadIdDtpoffLabel, 8), (spawnHooksCell tb, 16),
     (tb + addrOf workerIdDtpoffLabel, 8), (tb + addrOf inTaskDtpoffLabel, 1), (scratchCell tb off, scratchCellBytes),
     (tb + addrOf dtorsListDtpoffLabel, 32)]
@@ -366,7 +366,7 @@ def tlsCells [Kraken.Labels] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × N
 /-- **The thread-locals as the image holds them** (`.tdata` and `.tbss`): all zero, but `SPAWN_HOOKS`' state byte `1`
 and `SCRATCH`'s fresh cell; each cell data memory that does not wrap around, and the cells pairwise apart. Nothing is
 said of the value of the list of destructors: no proof reads it. -/
-def TlsImageAt [Kraken.Labels] (tb : BitVec 64) (off : Nat) (d : DataMem) : Prop :=
+def TlsImageAt [Host] (tb : BitVec 64) (off : Nat) (d : DataMem) : Prop :=
   (∀ r ∈ tlsCells tb off, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (tlsCells tb off).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     WordAt d (tb + addrOf currentDtpoffLabel) 8 0 ∧ WordAt d (tb + addrOf threadIdDtpoffLabel) 8 0 ∧
@@ -376,7 +376,7 @@ def TlsImageAt [Kraken.Labels] (tb : BitVec 64) (off : Nat) (d : DataMem) : Prop
 
 /-- The memory made for the thread: its thread-locals (`tlsCells`), and the `n` bytes of stack below its first RSP `sp`
 with the return address at `sp`. -/
-def ThreadMem [Kraken.Labels] (tb : BitVec 64) (off : Nat) (sp : BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
+def ThreadMem [Host] (tb : BitVec 64) (off : Nat) (sp : BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
   InWords (tlsCells tb off) q ∨ InRange (sp - BitVec.ofNat 64 n) (n + 8) q
 
 /-- The stack that a pool worker's start uses below its first RSP: `worker_meets`
@@ -388,7 +388,7 @@ def startStack (rt : Runtime) : Nat := max (rt.budget + 424) 552
 not a way to stop), its argument in RDI, RSP `sp` (`8` modulo `16`), the direction flag clear, `n` bytes of stack, its
 thread-locals as the image holds them and off the stack; its memory mapped and none of it the runtime's; the runtime in
 place. -/
-def ThreadEntry [Kraken.Labels] (rt : Runtime) (n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (m : MachineData) :
+def ThreadEntry [Host] (rt : Runtime) (n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (m : MachineData) :
     Prop :=
   startStack rt ≤ n ∧ reg m .rdi = arg ∧ rspOf m = sp ∧ sp.toNat % 16 = 8 ∧ m.df = false ∧ n ≤ sp.toNat ∧
     sp.toNat + 8 ≤ 2 ^ 64 ∧ TlsImageAt tb off m.dmem ∧
@@ -420,7 +420,7 @@ def ThreadMeets [Host] (E : MachineState → Prop) (rt : Runtime) (K : PthreadKe
 
 /-- The image's tables that a worker's start reads: `DTORS`' destructor, three `tls_index`es, the two vtables, and the
 GOT slots. -/
-def startTables [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def startTables [Host] : List (BitVec 64 × Nat) :=
   [(addrOf dtorsKeyLabel + 8#64, 8), (addrOf currentTlsIndexLabel, 16), (addrOf spawnHooksTlsIndexLabel, 16),
     (addrOf workerIdTlsIndexLabel, 16), (addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] ++
   ["pthread_key_create", "pthread_key_delete", "pthread_setspecific", "pthread_self", "pthread_setname_np", "memcpy",
@@ -434,14 +434,14 @@ references to the worker's `Thread` `t` that they hold:
   `2 ^ 62` without a further assumption: it is at most `1` and the worker's own references;
 - std's `DTORS`, once not `0`, stays as it is, and stays data memory. One instruction of the program writes it, the
   `lock cmpxchg` of `LazyKey::lazy_init`, from `0` only. Each worker's start is proved to keep this (`StartGuar`). -/
-def StartRely [Kraken.Labels] (t : BitVec 64) (x : Nat) (d : DataMem) (x' : Nat) (d' : DataMem) : Prop :=
+def StartRely [Host] (t : BitVec 64) (x : Nat) (d : DataMem) (x' : Nat) (d' : DataMem) : Prop :=
   x' ≤ x ∧ (∀ r, WordAt d t 8 (x + r) → WordAt d' t 8 (x' + r)) ∧
     (Mapped d (addrOf dtorsKeyLabel) 8 → Mapped d' (addrOf dtorsKeyLabel) 8) ∧
     ∀ v, v ≠ 0 → WordAt d (addrOf dtorsKeyLabel) 8 v → WordAt d' (addrOf dtorsKeyLabel) 8 v
 
 /-- **What each segment of a worker's start does to the word that it shares with the other workers**: `DTORS`, once not
 `0`, stays as it is. (The count that the start changes is that of its own `Thread`, which no other worker uses.) -/
-def StartGuar [Kraken.Labels] (d d' : DataMem) : Prop :=
+def StartGuar [Host] (d d' : DataMem) : Prop :=
   (Mapped d (addrOf dtorsKeyLabel) 8 → Mapped d' (addrOf dtorsKeyLabel) 8) ∧
     ∀ v, v ≠ 0 → WordAt d (addrOf dtorsKeyLabel) 8 v → WordAt d' (addrOf dtorsKeyLabel) 8 v
 
@@ -469,7 +469,7 @@ def nameOf (arg : BitVec 64) (d : DataMem) : BitVec 64 := wordAddr d (tOf arg d 
 - Shared: the count of the `Thread` and `DTORS`, under `StartRely`; the creator still holds `x0` references: `1` at the
   creation, `0` once it has dropped its join handle, so for each start after the setup's return.
 - The start ends before the first load of the pool's generation. The hand says nothing after it. -/
-def workerHand [Kraken.Labels] (x0 : Nat) (arg : BitVec 64) (d : DataMem) : Hand Nat where
+def workerHand [Host] (x0 : Nat) (arg : BitVec 64) (d : DataMem) : Hand Nat where
   own := InWords [(arg, 24), (entryOf arg d, 12)]
   ro := InWords ([(cloOf arg d, 64), (tOf arg d + 16#64, 24), (nameOf arg d, wordOf d (tOf arg d + 32#64) 8),
     (poolOf arg d + BitVec.ofNat 64 poolWorkers, 16)] ++ startTables)
@@ -494,7 +494,7 @@ in the memory `d1` with the hand `H`, `t` its `Thread`, `num` its number, `e` it
   (nor the runtime's memory, except as the runtime's functions do). Every other change since the creation is the
   others'.
 -/
-structure WorkerDidAt [Kraken.Labels] (H : Hand Nat) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
+structure WorkerDidAt [Host] (H : Hand Nat) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
     (d1 : DataMem) (c : OneThread Nat) : Prop where
   handle : WordAt c.st.data.dmem e 8 t.toNat ∧ WordAt c.st.data.dmem (e + 8#64) 4 0
   cells : WordAt c.st.data.dmem (tb + addrOf currentDtpoffLabel) 8 (t + 16#64).toNat ∧
@@ -511,7 +511,7 @@ structure WorkerDidAt [Kraken.Labels] (H : Hand Nat) (t num e : BitVec 64) (n of
 
 /-- `WorkerDidAt`, for the worker whose start block is at `arg`. The contract of `pthread_create` fixes it, as it fixes
 the hand. -/
-abbrev WorkerDid [Kraken.Labels] (x0 n off : Nat) (tb sp arg : BitVec 64) (_ : RtState) (d1 : DataMem)
+abbrev WorkerDid [Host] (x0 n off : Nat) (tb sp arg : BitVec 64) (_ : RtState) (d1 : DataMem)
     (c : OneThread Nat) : Prop :=
   WorkerDidAt (workerHand x0 arg d1) (tOf arg d1) (numOf arg d1) (entryOf arg d1) n off tb sp arg d1 c
 
@@ -526,7 +526,7 @@ def workerGift (arg : BitVec 64) (d : DataMem) : List (BitVec 64 × Nat) :=
 /-- **The new thread's private memory**, which the runtime does not touch until the thread has finished with it: the
 blocks `G` that `pthread_create` took, the `u` usable bytes of its stack with the return address at `sp`, and its word
 `CURRENT`, with its storage at `tb`. -/
-def ThreadPrivate [Kraken.Labels] (G : List (BitVec 64 × Nat)) (u : Nat) (sp tb q : BitVec 64) : Prop :=
+def ThreadPrivate [Host] (G : List (BitVec 64 × Nat)) (u : Nat) (sp tb q : BitVec 64) : Prop :=
   InWords G q ∨ InRange (sp - BitVec.ofNat 64 u) (u + 8) q ∨ InRange (tb + addrOf currentDtpoffLabel) 8 q
 
 /-- **The new thread gets its number, and its private memory becomes the runtime's**: one step of the runtime's state
@@ -535,7 +535,7 @@ of `pthread_create` gives the gift away as a caller of `free` gives its block; t
 caller's. A block of `G` that the start has already freed is no longer live at `σ`, and its bytes are the runtime's: the
 step leaves it so. From here on the runtime's own bytes tell the record (`Runtime.inv_tls`): `CURRENT`, or before the
 start the block that the thread's argument points to. -/
-def TakesThread [Kraken.Labels] (i : Nat) (tb t : BitVec 64) (G : List (BitVec 64 × Nat)) (u : Nat) (sp : BitVec 64)
+def TakesThread [Host] (i : Nat) (tb t : BitVec 64) (G : List (BitVec 64 × Nat)) (u : Nat) (sp : BitVec 64)
     (σ σ' : RtState) : Prop :=
   (∀ q, σ'.own q ↔ σ.own q ∨ ThreadPrivate G u sp tb q) ∧ (σ'.live = σ.live.filter fun b ↦ !G.contains b) ∧
     (σ'.tls i = tb ∧ σ'.thr i = t) ∧ ∀ j, j ≠ i → σ'.tls j = σ.tls j ∧ σ'.thr j = σ.thr j
@@ -579,7 +579,7 @@ and `u` usable bytes of stack.
 - They were the runtime's memory or not data memory before, and are the runtime's no longer.
 - So were the thread's `u` usable bytes of stack and its return address, all data memory, off the thread-locals,
   `sp` being `8` modulo `16` (System V). -/
-def ThreadMade [Kraken.Labels] (u off : Nat) (σ σ1 : RtState) (m : MachineData) (d1 : DataMem)
+def ThreadMade [Host] (u off : Nat) (σ σ1 : RtState) (m : MachineData) (d1 : DataMem)
     (tb sp : BitVec 64) : Prop :=
   TlsImageAt tb off d1 ∧
     (∀ q, InWords (tlsCells tb off) q → (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ1.own q) ∧
@@ -666,7 +666,7 @@ def PthreadCreateSpec [Host] (E : MachineState → Prop) (rt : Runtime) (K : Pth
 /-! ## The library calls that the setup makes itself -/
 
 /-- A call of the C library as the System V ABI asks: the runtime in place, RSP `8` modulo `16`, the direction flag clear. -/
-abbrev LibPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+abbrev LibPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8
 
 /-- The `n` bytes at `a` are the caller's data memory. -/
@@ -675,11 +675,11 @@ abbrev LibBytes (σ : RtState) (S : Nat) (m : MachineData) (a : BitVec 64) (n : 
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (a + BitVec.ofNat 64 i)
 
 /-- What a call leaves that writes the bytes `G` for its caller, takes nothing and keeps the live blocks. -/
-def LibRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+def LibRet [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   RtPost rt S σ σ' G m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ m'.df = false
 
 /-- A call on the attributes at RDI: they are the caller's bytes, at a multiple of `8` as the type asks. -/
-def AttrPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def AttrPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   LibPre rt S σ m ∧ LibBytes σ S m (reg m .rdi) attrBytes ∧ GotApart (reg m .rdi) attrBytes ∧ (reg m .rdi).toNat % 8 = 0
 
 /-- **`pthread_attr_init(a)`**: EAX is `0` and the attributes are initialized, or EAX is an error number. -/
@@ -754,7 +754,7 @@ runtime at `σ`, its thread-locals at `tb`, its RSP `sp` with `n` bytes of stack
 - the image: the vtables' calls, the GOT slots, the `tls_index`es' offset words `0`;
 - the places of the hand (`workerHand`): data memory, none of it the runtime's, none of it the new thread's, and apart
   from each other; aligned words shared; the GOT slots off what the thread writes. -/
-structure ReadyAt [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVec 64) (nl nT n off : Nat)
+structure ReadyAt [Host] (H : Hand Nat) (t cl pool num arr e np : BitVec 64) (nl nT n off : Nat)
     (tb sp arg : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   live : (arg, 24) ∈ σ.live
   vt : WordAt d (arg + 16#64) 8 (addrOf startVtableLabel).toNat
@@ -783,17 +783,17 @@ structure ReadyAt [Kraken.Labels] (H : Hand Nat) (t cl pool num arr e np : BitVe
     NoWrap np (nl) ∧ ∀ r ∈ startTables, NoWrap r.1 r.2
 
 /-- `ReadyAt`, for the hand and the places of a worker. -/
-abbrev Ready [Kraken.Labels] (x0 n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (d : DataMem) : Prop :=
+abbrev Ready [Host] (x0 n off : Nat) (tb sp arg : BitVec 64) (σ : RtState) (d : DataMem) : Prop :=
   ReadyAt (workerHand x0 arg d) (tOf arg d) (cloOf arg d) (poolOf arg d) (numOf arg d) (arrOf arg d) (entryOf arg d)
     (nameOf arg d) (wordOf d (tOf arg d + 32#64) 8) (wordOf d (poolOf arg d + 584#64) 8) n off tb sp arg σ d
 
 /-- The thread-locals that a start changes: `CURRENT`, `ID`, `SPAWN_HOOKS`, `WORKER_ID` and `IN_TASK`. -/
-abbrev started [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+abbrev started [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   [(tb + addrOf currentDtpoffLabel, 8), (tb + addrOf threadIdDtpoffLabel, 8), (spawnHooksCell tb, 16),
     (tb + addrOf workerIdDtpoffLabel, 8), (tb + addrOf inTaskDtpoffLabel, 1)]
 
 /-- The others, which it leaves as the image made them: `SCRATCH`, and std's list of destructors. -/
-abbrev idle [Kraken.Labels] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × Nat) :=
+abbrev idle [Host] (tb : BitVec 64) (off : Nat) : List (BitVec 64 × Nat) :=
   [(scratchCell tb off, scratchCellBytes), (tb + addrOf dtorsListDtpoffLabel, 32)]
 
 /-- **What a worker's start did**, from the runtime `σ1` and the memory `d1` it was created in, to `σ'` and `d'`, when
@@ -803,7 +803,7 @@ unmapped; the worker's handle is published, `WORKER_ID` and `IN_TASK`
 are set, its `Thread`'s count is one higher; the live blocks are those of `σ1` without the start block, and the runtime
 took nothing else; `SCRATCH` is as it was made; the memory changed only in the runtime's, the cells `started`, the
 thread's stack, the start block, the count, the entry's first 12 bytes and `DTORS`. -/
-structure RanAt [Kraken.Labels] (rt : Runtime) (x0 : Nat) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
+structure RanAt [Host] (rt : Runtime) (x0 : Nat) (t num e : BitVec 64) (n off : Nat) (tb sp arg : BitVec 64)
     (σ1 : RtState) (d1 : DataMem) (σ' : RtState) (d' : DataMem) : Prop where
   rt : RtAt rt σ' d'
   threads : SameThreads σ1 σ'
@@ -821,7 +821,7 @@ structure RanAt [Kraken.Labels] (rt : Runtime) (x0 : Nat) (t num e : BitVec 64) 
     InRange (addrOf dtorsKeyLabel) 8 q
 
 /-- `RanAt`, for the places of a worker. -/
-abbrev Ran [Kraken.Labels] (rt : Runtime) (x0 n off : Nat) (tb sp arg : BitVec 64) (σ1 : RtState) (d1 : DataMem)
+abbrev Ran [Host] (rt : Runtime) (x0 n off : Nat) (tb sp arg : BitVec 64) (σ1 : RtState) (d1 : DataMem)
     (σ' : RtState) (d' : DataMem) : Prop :=
   RanAt rt x0 (tOf arg d1) (numOf arg d1) (entryOf arg d1) n off tb sp arg σ1 d1 σ' d'
 

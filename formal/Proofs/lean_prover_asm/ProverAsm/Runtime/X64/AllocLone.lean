@@ -251,7 +251,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ G bs' st') st := by
   -- The two results of `malloc` and `calloc`.
   have given : ∀ {S' n : Nat} {σ' : RtState} {A : BitVec 64 → Prop} {st' : MachineState}, HeapCall rt S S' m0 st →
-      Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A → st'.data.df = false → st'.pc = retOf st.data →
+      Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A Host.refuses → st'.data.df = false → st'.pc = retOf st.data →
       rspOf st'.data = rspOf st.data + 8#64 → CallBack S S' R W m0 bs (fun _ ↦ False) st st' ∧ ∃ bs',
         LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ (reg st'.data .rax = 0 ∧ bs' = bs ∨
           NewBlock S R W m0 bs st'.data.dmem (reg st'.data .rax) n ∧ A (reg st'.data .rax) ∧ bs' = (reg st'.data .rax, n) :: bs) := by

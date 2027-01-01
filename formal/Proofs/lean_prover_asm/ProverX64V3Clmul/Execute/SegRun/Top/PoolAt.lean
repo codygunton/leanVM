@@ -146,7 +146,7 @@ theorem PoolAt.call {m m' : MachineData} {nb : List Region} (h : PoolAt c σ tb 
 /-- **An allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem PoolAt.alloc {m m' : MachineData} (h : PoolAt c σ tb lv m.dmem) (hL : Layout c) (so : Sofar c σ lv tb m.dmem) {S' : Nat}
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) {q : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt S' σ σ' m m' q n al)
+    (ha : Allocated c.rt S' σ σ' m m' q n al Host.refuses)
     (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
     (q = 0 → Sofar c σ' lv tb m'.dmem → PoolAt c σ' tb lv m'.dmem) ∧
       (q ≠ 0 → Sofar c σ' ((q, n) :: lv) tb m'.dmem → PoolAt c σ' tb ((q, n) :: lv) m'.dmem) := by

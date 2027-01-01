@@ -190,7 +190,7 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hdf : st.data.df = false) (hrt : RtH rt σ0 m0 σ0 st.data) {s : Nat}
     (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s))
     (hdec : ProverAsm.Model.Shim.Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms)
-      [] (.error s)) :
+      [] (.error s)) (hs : s ≠ ProverAsm.Model.Shim.allocFailed := by decide) :
     Done rt S σ0 names arms m0 st' := by
   obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok
     hL hL' hdf hrt
@@ -204,7 +204,7 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rcases h with h | h
     · exact .inl (Callees.wrIn_one.mp h)
     · exact h.elim
-  exact ⟨h1, h2, hdf', σ0, hpost', hng, hrt'.2, [], Except.error s, hdec, hout, rfl⟩
+  exact ⟨h1, h2, hdf', σ0, hpost', hng, hrt'.2, [], Except.error s, hdec, hout, rfl, fun h ↦ absurd h hs⟩
 
 end
 

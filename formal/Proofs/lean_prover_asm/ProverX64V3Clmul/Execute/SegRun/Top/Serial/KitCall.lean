@@ -186,7 +186,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     {al : BitVec 64 → Prop} {Z : MachineData → Prop}
     (hrun : ∀ σ, RtPre X.c.rt (X.c.S + walkFrame) σ st1.data → CallRule st1.data →
       Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧
-        (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al) ∧ Z s.data ∧
+        (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al Host.refuses) ∧ Z s.data ∧
           s.data.df = false) ⟨st1.data, Kraken.label! l⟩)
     {Q' : List Region → (Nat → BitVec 64) → DataMem → Prop}
     (hpost : ∀ σ' m2 nb, Got (reg m2 .rax) n nb → Z m2 → (reg m2 .rax ≠ 0 → al (reg m2 .rax)) →
@@ -198,7 +198,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
       (gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) st2.data) st2) st1 := by
   refine (Px.call hX hA hA0 hAw hrs hal hbd hfa hm hrsp hpc hσ hj hok hcv hF (fun q hq ↦ absurd hq List.not_mem_nil)
     (Stp := fun _ ↦ False) (Q' := Q')
-    (Qc := fun σ m2 ↦ (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data m2 (reg m2 .rax) n al) ∧ Z m2 ∧
+    (Qc := fun σ m2 ↦ (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data m2 (reg m2 .rax) n al Host.refuses) ∧ Z m2 ∧
       m2.df = false)
     (fun σ hS h1 h2 ↦ (hrun σ (hS.sofar.rtPre_callee h1) (hS.sofar.callRule hX.layout h1 h2)).mono fun s h ↦ .inl h)
     fun σ m2 hS ⟨⟨σ', hrt, hc, hh⟩, hZ, hdf⟩ ↦ ?_).mono fun st2 h ↦ h.elim id False.elim

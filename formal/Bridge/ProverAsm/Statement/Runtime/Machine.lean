@@ -261,7 +261,7 @@ The `Once` word is a shared word as an atomic instruction's: no other claim may 
 changed. A cut is no synchronization, and needs none: no footprints conflict in the state before the cut and in the state after it, and
 another claim's code runs in both of them. A caller that waits has begun no access that the
 machine records: `OnceDoneIn`, its only way on, asks the call's precondition (its stack, the GOT slots) when it returns. A plain access to a word that another claim may touch is never an end. -/
-def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (on : Option OnceRun)
+def SegEnd [Host] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (on : Option OnceRun)
     (Rd Wr oR oW held Sh : BitVec 64 → Prop) (st : MachineState)
     (G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop) : Prop :=
   let word := fun (a : BitVec 64) ↦ ∀ q, InRange a 4 q → Sh q ∧ ¬ oW q

@@ -44,7 +44,7 @@ structure RoomLib [Host] (rt : Runtime) (R : Nat → Runtime) (tb : BitVec 64) :
 
 /-- **The end of a segment where allocations do not fail**: a boundary, a call of `free` or of a function that allocates
 nothing, or a call of `posix_memalign` for at most `C` bytes, of which only the returns with a block count. -/
-def RoomEnd [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (C : Nat) (Rd Wr : BitVec 64 → Prop)
+def RoomEnd [Host] (rt : Runtime) (tb : BitVec 64) (C : Nat) (Rd Wr : BitVec 64 → Prop)
     (G : (BitVec 64 → Prop) → MachineState → Prop) (st : MachineState) : Prop :=
   G (fun _ => False) st ∨ FreeIn rt Rd Wr st G ∨ QuietIn rt tb Rd Wr st (G fun _ => False) ∨
     ∃ k n, k ≤ 12 ∧ n ≤ C ∧ AlignedIn rt k n Rd Wr st fun st' =>
@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt rt' : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt rt' : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
 
 theorem RtPostRel.weak (hw : Weaker rt rt') (h : RtPostRel rt S σ σ' G Rel m m') : RtPostRel rt' S σ σ' G Rel m m' :=
   ⟨h.1, hw _ _ h.2.1, h.2.2⟩

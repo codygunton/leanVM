@@ -53,7 +53,7 @@ def oHalf (i : Nat) (n : FNode) (b : BitVec 64) : FNode :=
 def ctxG : List Nat := loopGhosts ++ [80, 81]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The split's context**: the blocks loop's facts with the new node, the map, the leaf. -/
 def SCtx (cj w : Nat) (ns : List FNode) (n : FNode) (g : Nat → BitVec 64) (d : MachineData) :

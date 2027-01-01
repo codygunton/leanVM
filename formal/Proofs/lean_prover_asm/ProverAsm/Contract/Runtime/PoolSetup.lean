@@ -22,7 +22,7 @@ open NativeRustcX64
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The statics that `POOL`'s setup writes**, on the thread with thread-local storage at `tb`: `POOL`'s 16 bytes
 and, with two
@@ -80,7 +80,7 @@ theorem poolInitSpec_iff [Host] {rt : Runtime} {S off : Nat} {tb : BitVec 64} :
   · rintro ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, w⟩
     exact ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, w, a12, a13, a14⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem PoolInitPre.df {rt : Runtime} {S T off : Nat} {σ : RtState} {tb : BitVec 64} {m : MachineData}
     (h : PoolInitPre rt S σ T tb off m) : m.df = false := by

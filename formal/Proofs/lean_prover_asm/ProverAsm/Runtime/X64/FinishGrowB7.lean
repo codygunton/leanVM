@@ -179,7 +179,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : F
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
     exact .done _ (.inl ⟨h1, h2, hdf', holeKept_ent (Kept.toRel fun _ h => h) hso fun _ h => h, σ0, hpost,
-      fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
+      fun a h => .inl h, .inl ⟨hw, rfl, fun h => absurd h (Nat.not_lt.mpr hn)⟩⟩)
   · -- no current block: `.LBB43_4`
     intro st' ⟨hm, hc, hpc⟩
     have hn : (reg m0 .rcx).toNat < 2 ^ 63 := by

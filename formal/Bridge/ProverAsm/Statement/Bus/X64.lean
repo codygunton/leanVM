@@ -164,7 +164,7 @@ def PsArgs.proofBlock (t : PsArgs) : List (BitVec 64 × Nat) := t.heap.proof.blo
 
 /-- **The transcript before a call**: the `ProverState` at `ps` holds `t` (`TranscriptTier.ProverStateAt`) with no
 grind's challenge waiting, and the round constants are in place (`RcAt`). -/
-def PsPre [Kraken.Labels] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : DataMem) : Prop :=
+def PsPre [Host] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : DataMem) : Prop :=
   TranscriptTier.ProverStateAt σ d ps t.sponge t.proof t.openings t.heap ∧ t.sponge.ground = none ∧
     TranscriptTier.RcAt d
 
@@ -178,11 +178,11 @@ def PsPost (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (ps : BitVec 64
 
 /-- The read-only data every entry point here reads besides its constants: `GLOBAL_PANIC_COUNT` and the round
 constants. -/
-def busShared [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def busShared [Host] : List (BitVec 64 × Nat) :=
   [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
 /-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`) and from the regions `rs`. -/
-def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
+def RodataPre [Host] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
@@ -192,7 +192,7 @@ runtime's memory and from each other and mapped, the runtime's GOT slots hold it
 workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
 memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
 `W`. -/
-def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+def FreesPost [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (W : BitVec 64 → Prop) (taken : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
@@ -244,7 +244,7 @@ that a dispatch reads do not wrap around). What no code writes (the `tls_index`,
 `tls_index` for all the module's local-dynamic accesses, `IN_TASK`'s and `WORKER_ID`'s among them. A region the call
 writes may not.
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
-def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def ProductsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
   let rs := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
@@ -269,7 +269,7 @@ values there, which the result holds, its point in a heap block it handed out (`
 others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
 the scratches' lines kept; memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
 leaves' buffers and where code that dispatches may write; the direction flag clear. -/
-def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def ProductsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
@@ -293,7 +293,7 @@ the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the c
 holding `memcpy`'s address, apart from the stack and both slices (`GotAt`); the level's bytes below `2 ^ 63`, as
 Rust bounds a slice by `isize::MAX` bytes (the code's tail starts at `|cur| / 4` masked to 57 bits); the direction
 flag clear. -/
-def ProductsIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (cur : List E) (m : MachineData) : Prop :=
+def ProductsIntoPre [Host] (rt : Runtime) (S : Nat) (cur : List E) (m : MachineData) : Prop :=
   DataRule rt (fun p ↦ scratchRet m S p ∨ InRange (reg m .rdx) (24 * (cur.length / 4)) p) m ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
@@ -353,7 +353,7 @@ its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState
 `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
 runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the
 runtime's. -/
-def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def TablePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
@@ -373,7 +373,7 @@ rounds bound and the evaluations it sent, which are, in table order, each table'
 the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
 transcript after it (`PsPost`); every live block but the proof's and the scratches' lines kept; memory changed only in
 the result, the `ProverState` and its blocks and where code that dispatches may write; the direction flag clear. -/
-def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def TablePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧

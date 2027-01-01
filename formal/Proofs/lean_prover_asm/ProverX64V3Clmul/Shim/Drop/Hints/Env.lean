@@ -27,11 +27,11 @@ abbrev E (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64 := 0) : Env :=
   Env.ofMachine m (frm hF m0 :: rest) (fun _ ↦ 0) ret
 
 /-- The frame's word at `off` holds `v`. -/
-abbrev LW [Kraken.Labels] (m0 : MachineData) (d : DataMem) (off v : Nat) : Prop :=
+abbrev LW [Host] (m0 : MachineData) (d : DataMem) (off v : Nat) : Prop :=
   wordOf d (fb m0 + BitVec.ofNat 64 off) 8 = v
 
 /-- `free`'s GOT slot. -/
-abbrev got [Kraken.Labels] : Blk := (gotAddr "free", 8)
+abbrev got [Host] : Blk := (gotAddr "free", 8)
 
 end
 
@@ -172,20 +172,17 @@ end
 
 
 section
-variable [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 hF.P) (ret : BitVec 64)
+variable {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 hF.P) (ret : BitVec 64)
 include hr
 
-omit [Host] in
 theorem m_n : Match (E m0 m [] ret) nS m :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial trivial
 
-omit [Host] in
 theorem m_g7 {a : BitVec 64} (ha : m.regs.get64 .rbp = a) (hal : a.toNat % 16 = 0) :
     Match (E m0 m [(a, 16)] ret) g7S m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, ha.trans (BitVec.add_zero _).symm, trivial⟩
     trivial ⟨align16 hal, trivial⟩ trivial
 
-omit [Host] in
 theorem m_g0 {c : BitVec 64} (h8 : LW m0 m.dmem 8 h.toNat) (hc : wordOf m.dmem h 8 = c.toNat)
     (hal : c.toNat % 16 = 0) :
     Match (E m0 m [(h, 32), (c, 16)] ret) gS0 m :=
@@ -197,26 +194,22 @@ theorem m_g0 {c : BitVec 64} (h8 : LW m0 m.dmem 8 h.toNat) (hc : wordOf m.dmem h
         exact (BitVec.add_zero _).symm),
       trivial⟩
 
-omit [Host] in
 theorem m_bk {a : BitVec 64} (hc : m.regs.get64 .rcx = a + BitVec.ofNat 64 32) :
     Match (E m0 m [(a, 32)] ret) bkS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, hc, trivial⟩ trivial trivial trivial
 
-omit [Host] in
 theorem m_k {a : BitVec 64} (h32 : LW m0 m.dmem 32 (a + BitVec.ofNat 64 32).toNat) :
     Match (E m0 m [(a, 32)] ret) kS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial
     ⟨load_frame h32, trivial⟩
 
 
-omit [Host] in
 theorem m_f (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [got] ret) fS m :=
   m_got ret (r := 0) (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_t (h8 : LW m0 m.dmem 8 h.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -224,7 +217,6 @@ theorem m_t (h8 : LW m0 m.dmem 8 h.toNat)
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(load_frame h8).trans (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
     (h15 : m.regs.get64 .r15 = jtA) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
@@ -244,7 +236,7 @@ theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
 end
 
 omit [Host] in
-theorem m_e [Kraken.Labels] (hh : reg m0 .rdi = h) :
+theorem m_e [Host] (hh : reg m0 .rdi = h) :
     Match (E m0 m0 [(h, 32)] 0) eS m0 :=
   match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨((frame_rsp (m0 := m0) (m := m0) (rest := [(h, 32)]) (hF.P + 8) 0).trans (BitVec.add_zero _)).symm, hh.trans (BitVec.add_zero _).symm, trivial⟩

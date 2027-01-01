@@ -23,7 +23,7 @@ public section
 theorem InWords.perm {bs bs' : List (BitVec 64 × Nat)} (h : bs.Perm bs') {q : BitVec 64} (hq : InWords bs q) : InWords bs' q :=
   hq.imp fun _ hb ↦ ⟨h.mem_iff.mp hb.1, hb.2⟩
 
-theorem AllocRd.perm [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem AllocRd.perm [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     (h : bs.Perm bs') {q : BitVec 64} (hq : AllocRd S R W m bs q) : AllocRd S R W m bs' q :=
   hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right (InWords.perm h))))
 
@@ -31,11 +31,11 @@ theorem AllocWr.perm {S : Nat} {W : BitVec 64 → Prop} {m : MachineData} {bs bs
     {q : BitVec 64} (hq : AllocWr S W m bs q) : AllocWr S W m bs' q :=
   hq.imp_right (Or.imp_right (InWords.perm h))
 
-theorem CallBack.perm [Kraken.Labels] {S S₀ : Nat} {R W X : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem CallBack.perm [Host] {S S₀ : Nat} {R W X : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     {st st' : MachineState} (h : bs'.Perm bs) (hb : CallBack S S₀ R W m bs X st st') : CallBack S S₀ R W m bs' X st st' :=
   ⟨hb.pc, hb.rsp, hb.regs, hb.df, fun q hq ↦ hb.mem q (hq.perm h), fun q hq ↦ hb.mapped q (hq.perm h)⟩
 
-theorem NewBlock.perm [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem NewBlock.perm [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     {d : DataMem} {p : BitVec 64} {n : Nat} (h : bs'.Perm bs) (hb : NewBlock S R W m bs d p n) : NewBlock S R W m bs' d p n :=
   { hb with off := fun q hq hr ↦ hb.off q hq (hr.perm h) }
 

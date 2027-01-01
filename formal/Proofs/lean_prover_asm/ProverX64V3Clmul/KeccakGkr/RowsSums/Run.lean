@@ -46,7 +46,7 @@ structure Prol.Ok (D : Prol) : Prop where
   al : D.fsz % 16 = 0
 
 /-- A claim on the row closure `src`, `n` rows, the constant at `lc`. -/
-structure Fits [Kraken.Labels] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
+structure Fits [Host] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
   hsrc : x.src = src
   hlc : x.lc = lc
   hn : x.n = n
@@ -78,7 +78,7 @@ structure BackAt [Host] (D : Prol) (k : Nat) (x : Cx) (st : MachineState) : Prop
   words : ∀ w ∈ D.fw, ∀ i < 8, x.m0.dmem.get? (D.fb x + BitVec.ofNat 64 (w.1 + i)) = some (Sym.byteOf (w.2 x) i)
 
 /-- At the claim's return, its own bytes hold its effect on the memory of `x`. -/
-def Done [Kraken.Labels] (x : Cx) (st : MachineState) : Prop :=
+def Done [Host] (x : Cx) (st : MachineState) : Prop :=
   st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ Saved x.m0 st.data ∧ Keep x st.data ∧
     ∀ q, x.Own q → st.data.dmem.get? q = (rsEff x.E x.T x.src.row x.n x.c x.m0.dmem).get? q
 

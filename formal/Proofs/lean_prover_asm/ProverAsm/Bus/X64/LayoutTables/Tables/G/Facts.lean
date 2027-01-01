@@ -161,7 +161,7 @@ def GFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n 
 `pad`. -/
 def GMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs)
     (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g j = 0 ∧ GFacts rt σ0 m0 c r pad g d) ∨
+  (g j = 0 ∧ GFacts rt σ0 m0 c r pad g d ∧ Host.refuses) ∨
     (g j ≠ 0 ∧ (g j).toNat % 8 = 0 ∧ GFacts rt σ0 m0 c r (pad ++ [(g j, n)]) g d)
 
 /-! ## Tables of names -/

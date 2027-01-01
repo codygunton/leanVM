@@ -29,7 +29,7 @@ open ProverAsm.Commit.X64.Finish (AtF)
 
 /-- **What a sink call, entered at `m` with `S` bytes of stack, reads up to `absorb`'s cut `c8`**: its stack and return
 address, the closure's environment word at RDI, the header of the builder there, and `memcpy`'s GOT slot. -/
-def prefixRd [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+def prefixRd [Host] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m S q ∨ InRange (reg m .rdi) 8 q ∨ InRange (word m.dmem (reg m .rdi)) 328 q ∨
     InRange (gotAddr "memcpy") 8 q
 

@@ -75,7 +75,7 @@ theorem gM24_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB24
         (GFacts rt σ0 m0 14 rMC3 [(g' 52, 48)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM24 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -116,7 +116,7 @@ theorem gM25_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB25
         (GFacts rt σ0 m0 14 rMC3 [(g' 52, 48), (g' 48, 8)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM25 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -156,7 +156,7 @@ theorem gM26_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB26
         (GFacts rt σ0 m0 14 rMC3 [(g' 52, 48), (g' 48, 8), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM26 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -230,7 +230,7 @@ theorem gM27_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB27
         (GFacts rt σ0 m0 14 rD11 [(g' 52, 48), (g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM27 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -287,7 +287,7 @@ theorem gM28_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB28
         (fun g d => GFacts rt σ0 m0 14 rD11 [(g 52, 48), (g 48, 16), (g 49, 544)] g d ∧ Key2 5 12 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM28 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -383,7 +383,7 @@ theorem gM29_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB29
         (GFacts rt σ0 m0 14 rA5 [(g' 52, 48), (g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM29 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -440,7 +440,7 @@ theorem gM30_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB30
         (fun g d => GFacts rt σ0 m0 14 rA5 [(g 52, 48), (g 48, 16), (g 49, 544)] g d ∧ Key2 5 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM30 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -515,7 +515,7 @@ theorem gM31_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB31
         (GFacts rt σ0 m0 14 rD13 [(g' 52, 48), (g' 48, 8)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM31 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -555,7 +555,7 @@ theorem gM32_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB32
         (GFacts rt σ0 m0 14 rD13 [(g' 52, 48), (g' 48, 8), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM32 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0

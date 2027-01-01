@@ -56,14 +56,14 @@ def bufAt (j : Nat) : ProverAsm.Model.Witness.Tables.Buf sh.kind.nCommittedColum
   fillBlockFn sh.kind (B.a.ctx sh.kind) B.start j (padBuf sh.kind)
 
 /-- The block's precondition. -/
-abbrev Pre [Kraken.Labels] : Prop :=
+abbrev Pre [Host] : Prop :=
   FillBlockPre B.S sh.frameSize sh.bufOff sh.kind sh.FrameAt B.y B.a B.tb B.t B.m0
 
 /-- The block's outer memory. -/
-abbrev Out [Kraken.Labels] : BitVec 64 → Prop := OutB B.S sh.frameSize sh.kind B.y B.a B.tb B.m0
+abbrev Out [Host] : BitVec 64 → Prop := OutB B.S sh.frameSize sh.kind B.y B.a B.tb B.m0
 
 /-- What a step of the block reads: what a claim reads, and the block's stack. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop :=
+def Rd [Host] (p : BitVec 64) : Prop :=
   FillRd sh.kind B.y B.a B.tb p ∨ BlockStk B.S sh.frameSize B.m0 p
 
 /-- What a step of the block writes: the block's stack. -/
@@ -77,7 +77,7 @@ theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc
     B.tr sh s P := .inl (step1Acc_iff.mp h)
 
 /-- What the block's stops hold. -/
-abbrev Stops [Kraken.Labels] : Prop := FillStop B.a.trace B.a.prog B.Stp
+abbrev Stops [Host] : Prop := FillStop B.a.trace B.a.prog B.Stp
 
 /-- The buffer's address. -/
 abbrev bufA : BitVec 64 := rspOf B.m0 + BitVec.ofNat 64 sh.bufOff
@@ -85,7 +85,7 @@ abbrev bufA : BitVec 64 := rspOf B.m0 + BitVec.ofNat 64 sh.bufOff
 end Blk
 
 section
-variable [Kraken.Labels] (sh : Shape) (B : Blk)
+variable [Host] (sh : Shape) (B : Blk)
 
 /-- **Every cut's facts but the start's**: the direction flag clear, memory the start's but on the block's
 stack, the live slots the start's. -/

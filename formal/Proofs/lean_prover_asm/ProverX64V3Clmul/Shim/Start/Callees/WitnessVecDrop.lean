@@ -369,21 +369,18 @@ end
 /-! ## The start states' matches -/
 
 section
-variable [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
+variable {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
 include hr
 
-omit [Host] in
 theorem m_w {e : BitVec 64} (he : wAddr.eval (E m0 m [(e, 48)] ret) = e) : Match (E m0 m [(e, 48)] ret) wS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial
     ⟨he.trans (BitVec.add_zero _).symm, trivial⟩
 
-omit [Host] in
 theorem m_x {e : BitVec 64} (h14 : m.regs.get64 .r14 = e)
     (hbp : m.regs.get64 .rbp = (Kraken.label! "free").toBitVec) : Match (E m0 m [(e, 48)] ret) xS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, h14.trans (BitVec.add_zero _).symm, hbp, trivial⟩
     trivial trivial trivial
 
-omit [Host] in
 theorem m_t (h16 : LW m0 m.dmem 16 a.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :

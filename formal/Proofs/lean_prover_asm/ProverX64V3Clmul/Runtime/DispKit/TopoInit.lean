@@ -42,7 +42,7 @@ abbrev topoSize : Nat := 24
 /-! ## The initializer's contract -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `TOPOLOGY` is not initialized: its `Once` word is data memory and not `0` (`COMPLETE`). The image
 holds `3` (`INCOMPLETE`). -/
@@ -83,7 +83,7 @@ dispatcher's scratch at `c.X.tbs 0` holding `line`, `G` the other bytes the init
 `24` bytes are data memory, not wrapping, no GOT slot's, and none of the call's stack, `IN_TASK`,
 `WORKER_ID`, `POOL`, the panic count, the dispatcher's `SCRATCH` cell and the vtable's slot; so are the bytes
 `G`. The dispatcher's `WORKER_ID` holds `0`, below any thread count. -/
-structure HeadInvT [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
+structure HeadInvT [Host] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
     (G : BitVec 64 → Prop) (d : MachineData) : Prop where
   fr : FrameOk K c
   stkMapped : ∀ q, K.Stk c q → (d.dmem.get? q).isSome
@@ -138,7 +138,7 @@ dispatcher's lines `line` there: the registers and the flag `d0`'s; `HeadInvU` f
 detected; data memory kept but for the runtime's own; memory changed only at the head's walk's frame bytes, the callees' stack,
 `TOPOLOGY`'s `24` bytes, `G`, the runtime's memory and unmapped bytes; the runtime owns nothing new but
 unmapped bytes and keeps its live blocks; the hole left alone. `post` is the call's whole postcondition. -/
-structure TopoHead [Kraken.Labels] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
+structure TopoHead [Host] (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64 × Nat)
     (G : BitVec 64 → Prop) (d0 : MachineData) (σ' : RtState) (T : Nat) (d1 : MachineData) : Prop where
   regs : d1.regs = d0.regs
   df : d1.df = d0.df
@@ -204,7 +204,7 @@ theorem noWrap_le {a : BitVec 64} {n n' : Nat} (h : NoWrap a n) (hn : n' ≤ n) 
 
 /-- **What `TOPOLOGY`'s setup asks of its entry `m` beyond `TopoInitPre`**: `TopologyInitSpec`'s clauses on the loaded image and on
 std's statics, with `S` bytes of stack, the runtime at `σ` and the dispatcher's block of thread-local storage at `tb`. -/
-structure TopoSetupIn [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop where
+structure TopoSetupIn [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop where
   tls0 : σ.tls 0 = tb
   off : ∀ p, InRange (addrOf topologyLabel) topoSize p → ¬ σ.own p ∧ ∀ r ∈ hrkReads, ¬ InRange r.1 r.2 p
   once : WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem
@@ -345,7 +345,7 @@ end
 /-! ## The head's facts across the call -/
 
 section
-variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {σ : RtState} {line : BitVec 64 × Nat}
+variable [Host] {K : DispSite} {c : DispCtx} {σ : RtState} {line : BitVec 64 × Nat}
   {G : BitVec 64 → Prop} {d0 m : MachineData}
 
 namespace HeadInvT

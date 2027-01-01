@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- **A claim entered at `m0` is at a call**, in the state `m`, with `S` bytes of stack for the callee. The segment
 started with the memory `d` and the ghost state `γ`, and it wrote only the claim's stack since. -/
-structure QuietCall [Kraken.Labels] (D : Disp) (m0 : MachineData) (γ : Ghost) (d : DataMem) (S : Nat)
+structure QuietCall [Host] (D : Disp) (m0 : MachineData) (γ : Ghost) (d : DataMem) (S : Nat)
     (m : MachineData) : Prop where
   ghost : GhostOk D.rt D.T γ d
   kept : Kept d m.dmem

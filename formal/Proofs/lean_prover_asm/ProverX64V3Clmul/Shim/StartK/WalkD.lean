@@ -81,7 +81,7 @@ variable [Host] {c : SC}
 /-! ## Values at the leaves -/
 
 /-- Ghosts below `n` an edge keeps. -/
-theorem gOf_range [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {n : Nat}
+theorem gOf_range {σ : List (Nat × Sym)} {env : Env} {n : Nat}
     (hσ : (List.range n).all (fun k ↦ decide (sv σ k = .var k)) = true) {k : Nat} (hk : k < n) :
     gOf σ env k = env.vars k := by
   have := List.all_eq_true.mp hσ k (List.mem_range.mpr hk)
@@ -89,11 +89,11 @@ theorem gOf_range [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {n : Nat}
   rw [of_decide_eq_true this]
   rfl
 
-theorem ev_ult [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem ev_ult (env : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = BitVec.ult (a.eval env) (b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
 
-theorem ev_eqW64 [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem ev_eqW64 (env : Env) (a b : Sym) :
     (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
   rfl
@@ -112,7 +112,7 @@ theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     rfl
 
 /-- `setne` merged into a byte, zero-extended: the bit. -/
-theorem zext_bit [Kraken.Labels] (env : Env) (x : Sym) (b : SBool) :
+theorem zext_bit (env : Env) (x : Sym) (b : SBool) :
     (Sym.un (.zext .W8) .W32 (.bin .merge .W8 x (.ite b (.lit 1) (.lit 0)))).eval env =
       if b.eval env then 1#64 else 0#64 := by
   have h := lo_merge env x (.ite b (.lit 1) (.lit 0))
@@ -266,7 +266,8 @@ theorem to_errOps (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlow : (List.range 4).all (fun k ↦ decide (sv σs ([30, 31, 33, 34].getD k 0) =
       .var ([30, 31, 33, 34].getD k 0))) = true) {o : List Bool}
     {st : Nat} (hL : Leads (start c.hd c.ct) o (fail st))
-    (h29 : (gOf σs (A.envAt c.k g s.data) 29).toNat = st) (hst : st < 2 ^ 32) :
+    (h29 : (gOf σs (A.envAt c.k g s.data) 29).toNat = st) (hst : st < 2 ^ 32)
+    (hs : st ≠ ProverAsm.Model.Shim.allocFailed := by decide) :
     AtS c errOps (PErrOps c) (gOf σs (A.envAt c.k g s.data)) s1 := by
   have hnb : nameOpBlocks (gOf σs (A.envAt c.k g s.data)) = nameOpBlocks g := by
     unfold nameOpBlocks
@@ -280,7 +281,7 @@ theorem to_errOps (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
       show (33 : Nat) = [30, 31, 33, 34].getD 2 0 from rfl, hs 2 (by decide),
       show (34 : Nat) = [30, 31, 33, 34].getD 3 0 from rfl, hs 3 (by decide)]
   exact edge_step h hrs hA hb hm hpc hok hlim hcv (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
-    (fun q hq ↦ by cases hq) fun hb1 _ ↦ ⟨o, st, hL, h29, hst, by rw [hnb]; exact hb1⟩
+    (fun q hq ↦ by cases hq) fun hb1 _ ↦ ⟨o, st, ⟨hL, fun he ↦ absurd he hs⟩, h29, hst, by rw [hnb]; exact hb1⟩
 
 /-- Into `e65`: `lists` lists counted. -/
 theorem to_e65 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
@@ -1330,13 +1331,13 @@ end
 lists counted; RAX all ones and the hint map at `608(%rsp)` a table holding the empty map with room
 for `lists` entries, its block `start`'s; or another RAX and the map's mask (ghost `45`) still `0`.
 -/
-def PRR [Kraken.Labels] (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PRR [Host] (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PC63 c g d ∧ ∃ lists, checkPcs c.A.instructions.length c.A.hints none 0 = pure lists ∧
     ((g 146 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ ∃ t : HashTable.RawTable UInt32 VecWords,
         SBase c (nameOpBlocks g ++ HashTable.block 32 (g 44) t.mask) d ∧
         HashTable.RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧
         t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧ t.mask ≠ 0 ∧ lists ≤ t.growth) ∨
-      (g 146 ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ g 45 = 0#64))
+      (g 146 ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ g 45 = 0#64 ∧ Host.refuses))
 
 /-- A table holding the empty map has no full bucket. -/
 theorem rep_none_full {H : UInt32 → Nat} {t : HashTable.RawTable UInt32 VecWords}
@@ -1399,7 +1400,7 @@ theorem apart_by {x y : BitVec 64} {n n' : Nat} (hx : NoWrap x n) (hy : NoWrap y
     obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn' hc
     exact hPQ a (hP a ((inRange_iff hx).mpr ⟨h1, h2⟩)) (hQ a ((inRange_iff hy).mpr ⟨h3, h4⟩))
 
-theorem gOf_var [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {k : Nat} (h : sv σ k = .var k) :
+theorem gOf_var [Host] {σ : List (Nat × Sym)} {env : Env} {k : Nat} (h : sv σ k = .var k) :
     gOf σ env k = env.vars k := by
   show (sv σ k).eval env = _
   rw [h]
@@ -1738,7 +1739,7 @@ theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c
   have hlt32 := hints_lt h
   have h140n : (g 140).toNat = lists := by rw [h140, toNat_ofNat_lt (by omega)]
   rcases hres with ⟨hrax, hdf2, σ', ctrl', t', hrp, hown', hraw', hrep', hadd, -, hlive', hmv, -, -⟩ |
-    ⟨hrax, hdf2, σ', hrp, hng, hlive'⟩
+    ⟨hrax, hdf2, σ', hrp, hng, hlive', hrf⟩
   · -- Granted: a table with room for the lists, in a block of `start`'s.
     have hWr : ∀ a, (InRange (reg s1.data .rdi) 32 a ∨
         InRegions (HashTable.block 32 (Kraken.label! emptyGroupLabel).toBitVec emptyRT.mask) a) →
@@ -1813,7 +1814,7 @@ theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c
         word s2.data.dmem (c.base + BitVec.ofNat 64 624) := by
       show word _ ((r67.envAt c.k g s.data).base 0 + _) = _
       rw [hb0]
-    refine ⟨hJ2.congr' fun k hk ↦ r67_ghosts (by omega) (by omega), lists, hchk, .inr ⟨hrax, ?_⟩⟩
+    refine ⟨hJ2.congr' fun k hk ↦ r67_ghosts (by omega) (by omega), lists, hchk, .inr ⟨hrax, ?_, hrf (by rw [hrsi, h140n]; omega)⟩⟩
     rw [h45]
     refine word_of_wordAt8 (x := 0#64) ((cut_word (A := r67) rfl hA hm (X := 616) (v := .lit 0)
       (by decide) (by decide +kernel) (by decide +kernel)).of_agree fun i hi ↦ ?_)
@@ -1855,7 +1856,7 @@ theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
         (rR.envAt c.k g s.data) = true := hc.1
     rw [ev_not, e0] at e
     simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at e
-    obtain ⟨-, h45⟩ := hres.resolve_left fun hr ↦ e hr.1
+    obtain ⟨-, h45, hrf⟩ := hres.resolve_left fun hr ↦ e hr.1
     obtain ⟨e29, e30, e31, e33, e34⟩ := rM_sv
     refine kM _ s1 (edge_step h hrs hA hb hm hpc (B := errMap) (σs := σOf errMap wRR.S0) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -1875,7 +1876,7 @@ theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     have hhb : ProverAsm.Model.End.hintsBlocks s1.data.dmem c.mapA = [] := by
       unfold ProverAsm.Model.End.hintsBlocks
       simp only [hmask, ↓reduceIte]
-    refine ⟨[true, true, false], allocFailed, leads_map_fail h hmp hchk', ?_, by decide, ?_,
+    refine ⟨[true, true, false], allocFailed, ⟨leads_map_fail h hmp hchk', fun _ ↦ hrf⟩, ?_, by decide, ?_,
       fun h0 ↦ absurd hmask h0⟩
     · show ((sv (σOf errMap wRR.S0) 29).eval _).toNat = _
       rw [e29]

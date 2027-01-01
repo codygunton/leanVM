@@ -55,7 +55,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
   have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 22, hc, hcase)))
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (.var 22) hc.1).mpr h
       cases this

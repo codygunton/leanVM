@@ -81,7 +81,7 @@ def objs : List (BitVec 64 × Nat) :=
   [(x.data, 16), (x.sv, 24), (x.cl, 24), (x.p1, 8), (x.p2, 8), (x.p3, 8), (x.c2, 8)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 abbrev rd (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocRd x.S x.R x.W x.m0 bs
 abbrev wr (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocWr x.S x.W x.m0 bs
@@ -104,7 +104,7 @@ def lits : List (Label × BitVec 64) :=
   [(".LCPI256_8", 47851476196393130#64), (".LCPI256_9", 225176545447116#64), (".LCPI256_10", 4042322160#64)]
 
 /-- **What the claim's entry gives.** -/
-structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
+structure Ctx.Ok [Host] (x : Ctx) : Prop where
   stack : StackOk x.m0 x.S
   room : 5376 + 8 + x.S' ≤ x.S
   budget : x.rt.budget ≤ x.S'
@@ -132,7 +132,7 @@ structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
 def savedW : List (Nat × Reg64) := [(5328, .rbx), (5336, .r12), (5344, .r13), (5352, .r14), (5360, .r15), (5368, .rbp)]
 
 /-- **The memory of the body that every step keeps.** -/
-structure Mem [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop where
+structure Mem [Host] (x : Ctx) (d : DataMem) : Prop where
   fr : Mapped d x.B 5384
   stk : ∀ q, scratchRet x.m0 x.S q → (d.get? q).isSome
   fix : ∀ q, x.Fix q → d.get? q = x.m0.dmem.get? q
@@ -145,7 +145,7 @@ def Ctx.env (x : Ctx) (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : Lis
   { Env.ofMachine m ((x.B, 5384) :: rs) (fun _ ↦ 0) ret with roRegions := ro }
 
 /-- A region of a walk: data memory of the claim, off its stack. -/
-structure RegOk [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (r : BitVec 64 × Nat) : Prop where
+structure RegOk [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (r : BitVec 64 × Nat) : Prop where
   pos : 0 < r.2
   mapped : Mapped d r.1 r.2
   noWrap : NoWrap r.1 r.2
@@ -153,7 +153,7 @@ structure RegOk [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : Da
   off : ∀ i < r.2, ¬ scratchRet x.m0 x.S (r.1 + BitVec.ofNat 64 i)
 
 /-- **The regions of a walk**: the frame's bytes are data memory; each other region is only read (`ro`), or the claim's to write and apart from the others. -/
-structure Regs [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
+structure Regs [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
   fr : Mapped d x.B 5384
   each : ∀ r ∈ rs, RegOk x bs d r
   ro0 : 0 ∉ ro
@@ -171,7 +171,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 namespace Ctx.Ok
 variable (hx : x.Ok)
@@ -329,7 +329,7 @@ theorem Ctx.Ok.stk0 (hx : x.Ok) {q : BitVec 64} (hq : scratchRet x.m0 x.S q) : (
 
 /-! ## Values -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ptr0 (a : BitVec 64) : a + BitVec.ofInt 64 0 = a := by simp
 
 /-- A symbolic load of a word that memory holds. -/
@@ -339,7 +339,7 @@ theorem ld {env : Env} {r o v : Nat} {b : BitVec 64} (hb : env.base r = b) (h : 
 theorem ldW {env : Env} {r o : Nat} {b v : BitVec 64} (hb : env.base r = b) (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 v.toNat) :
     env.load r o 8 = v := by rw [ld hb h]; simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem at0 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : WordAt d (a + BitVec.ofNat 64 0) 8 v := by
   rwa [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero a]
 
@@ -394,7 +394,7 @@ theorem Regs.walk (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {
 
 omit [Host] in
 /-- A region's written range, as addresses. -/
-theorem lim_at [Kraken.Labels] {env : Env} {lim : List (Nat × Nat × Nat)} {a : BitVec 64} (h : InLim env lim a) :
+theorem lim_at [Host] {env : Env} {lim : List (Nat × Nat × Nat)} {a : BitVec 64} (h : InLim env lim a) :
     ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ ∃ i, q.2.1 ≤ i ∧ i < q.2.2 ∧ a = b + BitVec.ofNat 64 i := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   refine ⟨q, hq, b, sz, hb, a.toNat - b.toNat, by omega, by omega, ?_⟩

@@ -61,7 +61,7 @@ variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {m m' : MachineData} 
 
 /-- **`malloc`, `calloc`, `__rust_alloc`, `__rust_alloc_zeroed`** (`Allocated`), for each runtime. -/
 theorem _root_.ProverAsm.Runtime.Allocated.newLiveFrom {align : BitVec 64 → Prop}
-    (h : Allocated rt S σ σ' m m' p n align) : NewLiveFrom σ m σ' ∧ HoleKept m m' := by
+    (h : Allocated rt S σ σ' m m' p n align Host.refuses) : NewLiveFrom σ m σ' ∧ HoleKept m m' := by
   obtain ⟨-, h2, h3⟩ := h
   refine ⟨?_, h3⟩
   rcases h2 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
@@ -76,7 +76,7 @@ theorem newLiveFrom_realloc {q : BitVec 64} {n0 : Nat} (hh : Handed S σ σ' (In
     (List.mem_cons.mp (hl ▸ hx)).imp_right List.mem_of_mem_erase
 
 /-- **`posix_memalign`**, for each runtime. -/
-theorem _root_.ProverAsm.Runtime.PosixMemalignPost.newLiveFrom (h : PosixMemalignPost rt S σ m m') :
+theorem _root_.ProverAsm.Runtime.PosixMemalignPost.newLiveFrom (h : PosixMemalignPost rt S σ m m' Host.refuses) :
     ∃ σ', NewLiveFrom σ m σ' ∧ HoleKept m m' ∧ rt.Inv σ' m'.dmem := by
   obtain ⟨σ', h1 | h1, h2⟩ := h
   · obtain ⟨-, q, hrt, -, -, hh, -, hl⟩ := h1

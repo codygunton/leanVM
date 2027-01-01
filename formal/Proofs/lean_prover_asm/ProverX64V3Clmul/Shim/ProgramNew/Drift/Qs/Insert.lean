@@ -109,14 +109,14 @@ theorem frameCut_hol2 (i : Nat) (r : List (Reg64 × Sym)) (b : Nat) : FrameCut (
 /-- The ghosts an insertion keeps. -/
 def GK (g0 g : Nat → BitVec 64) : Prop := ∀ j, (j < 42 ∨ 48 < j) → g j = g0 j
 
-theorem GK.step [Kraken.Labels] {g0 g : Nat → BitVec 64} (h : GK g0 g) {σ : List (Nat × Sym)} {E : Env}
+theorem GK.step [Host] {g0 g : Nat → BitVec 64} (h : GK g0 g) {σ : List (Nat × Sym)} {E : Env}
     (hv : E.vars = g) (hσ : σ.all (fun q => decide (42 ≤ q.1 ∧ q.1 ≤ 48)) = true) : GK g0 (gOf σ E) := fun j hj => by
   rw [gOf_out hσ hj, hv]
   exact h j hj
 
 /-- **A half**: the `m` entries of `cur` from entry `o`; ghosts `sj`, `dj` its start in the slice and in the
 scratch, `lj` its length; the scratch's other entries to keep, `q` from entry `o'`, apart from it. -/
-structure Hf [Kraken.Labels] (m0 : MachineData) (xs A cur B : List Ent) (c : HalfC) (o m o' : Nat) (q : List Nat)
+structure Hf [Host] (m0 : MachineData) (xs A cur B : List Ent) (c : HalfC) (o m o' : Nat) (q : List Nat)
     (g0 : Nat → BitVec 64) : Prop where
   sm : Sm m0 xs A cur B g0
   e17 : g0 17 = rspOf m0 - BitVec.ofNat 64 F
@@ -168,7 +168,7 @@ def PX (m0 : MachineData) (A cur B : List Ent) (o m o' : Nat) (q : List Nat) (g0
 /-! ## The conditions -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A comparison of two values. -/
 theorem lt_vals {a b : Sym} {i j : Nat} (ha : a.eval E = BitVec.ofNat 64 i) (hb : b.eval E = BitVec.ofNat 64 j)

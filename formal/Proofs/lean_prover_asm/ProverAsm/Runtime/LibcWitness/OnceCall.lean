@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- A 4-byte load of a word `v`. -/
-theorem load4_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load4_of_wordAt [Host] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 4 v) :
     env.load r off 4 = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, wordOf_eq_ofBytes]
@@ -32,7 +32,7 @@ theorem load4_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
 
 /-- The runtime's precondition at a smaller stack, `j` bytes below, after writes to bytes `W` it does not own, none a GOT
 slot's. -/
-theorem RtPre.down_off [Kraken.Labels] {rt : Runtime} {S S' j : Nat} {σ : RtState}
+theorem RtPre.down_off [Host] {rt : Runtime} {S S' j : Nat} {σ : RtState}
     {m m' : MachineData} {W : BitVec 64 → Prop} (h : RtPre rt S' σ m) (hle : S + j ≤ S')
     (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j) (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
     (hown : ∀ p, W p → ¬ σ.own p)

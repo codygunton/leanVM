@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Shim.StartK.F1
 public import ProverX64V3Clmul.Shim.DecodeOp.Kept.Main
 public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Shim.StartK.Copy12
+import ProverX64V3Clmul.Shim.ProgramOf
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.StartK.EntryCuts
 
@@ -177,8 +178,8 @@ theorem stepC56 (h : SHyp c) (hp : Placed code c.k)
     have := hblk (BitVec.ofNat 64 (g 31).toNat, 16 * (g 30).toNat)
       (by simp [vecBlock, hn0]) i (by simp only; omega)
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
-  · rcases hout with ⟨h1, h2, h3⟩ | ⟨h1, h2, ⟨h3, h4, h5⟩ | ⟨h3, h4, h5, h6, h7⟩⟩
-    · exact .inl ⟨by rw [e120]; exact h1, by rw [← h8]; exact h2, h3⟩
+  · rcases hout with ⟨h1, h2, h3, hrf⟩ | ⟨h1, h2, ⟨h3, h4, h5⟩ | ⟨h3, h4, h5, h6, h7⟩⟩
+    · exact .inl ⟨by rw [e120]; exact h1, by rw [← h8]; exact h2, h3, hrf (by rw [toNat_ofNat_lt (lt64_of_lt32 hlt)]; omega)⟩
     · rw [toNat_ofNat_lt (lt64_of_lt32 hlt)] at h3
       exact .inr ⟨by rw [e120]; exact h1, by rw [e122]; exact h2,
         .inl ⟨h3, by rw [e121]; exact h4, h5⟩⟩
@@ -261,8 +262,8 @@ theorem stepVR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `ALLOC_FAILED`: to `errNames`.
     have hfail := (cmp_m1 hc.1).mpr rfl
-    obtain ⟨-, h4, rfl⟩ : g 120 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
-        BytesAt s.data.dmem (c.base + BitVec.ofNat 64 32) [4, 0, 0, 0] ∧ new = [] := by
+    obtain ⟨-, h4, rfl, hrf⟩ : g 120 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+        BytesAt s.data.dmem (c.base + BitVec.ofNat 64 32) [4, 0, 0, 0] ∧ new = [] ∧ Host.refuses := by
       rcases hv with hv | ⟨h1, -⟩
       · exact hv
       · exact absurd (h1.symm.trans hfail) (ne_m1 hlt)
@@ -283,7 +284,7 @@ theorem stepVR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     refine kE _ s1 (edge_step h hrs hA hb hm hpc (B := errNames) (σs := σVE) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      fun hb1 _ ↦ ⟨[true, false], ProverAsm.Model.Shim.allocFailed, leads_ops_fail h, h29,
+      fun hb1 _ ↦ ⟨[true, false], ProverAsm.Model.Shim.allocFailed, ⟨leads_ops_fail h, fun _ ↦ hrf⟩, h29,
         by decide, hb1⟩)
   · -- No instruction: to `c63`.
     have hn0 : c.A.instructions.length = 0 := by
@@ -770,7 +771,8 @@ theorem stepDR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {
     exact kE _ s1 (edge_step h hrs hA hb hm hpc (B := errOps) (σs := σDE) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      fun hb1 _ ↦ ⟨[true, true], s', leads_ops_err h hj hmp hd, h29, hs32, hb1⟩)
+      fun hb1 _ ↦ ⟨[true, true], s',
+        ⟨leads_ops_err h hj hmp hd, fun he ↦ absurd he (quiet_op _ _ hd)⟩, h29, hs32, hb1⟩)
   · -- The `Op`: to `x80`.
     have hne : (g 125).toNat % 256 ≠ 255 := by
       have e : (SBool.cmp .eq .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 125)))

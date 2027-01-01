@@ -21,7 +21,7 @@ open NativeRustcX64
 
 /-- **What a segment of worker `w` did to the ghost state**, from `γ` on `d` to `γ'` on `d'`: it wrote `X`, and `fr` are
 the bytes it freed. -/
-structure CutOk [Kraken.Labels] (rt : Runtime) (T w : Nat) (γ γ' : Ghost) (d d' : DataMem)
+structure CutOk [Host] (rt : Runtime) (T w : Nat) (γ γ' : Ghost) (d d' : DataMem)
     (X fr : BitVec 64 → Prop) : Prop where
   ghost : GhostOk rt T γ' d'
   step : GhostStep w γ γ' d d'
@@ -40,7 +40,7 @@ def handOut (γ : Ghost) (w : Nat) (b : BitVec 64 × Nat) (σ' : RtState) : Ghos
   ⟨σ', fun v ↦ if v = w then b :: γ.tok v else γ.tok v, fun q ↦ γ.gone q ∧ ¬ InRange b.1 b.2 q⟩
 
 /-- **A segment that is not the last, from its ghost clauses.** -/
-theorem CutOk.segPost [Kraken.Labels] {D : Disp} {U A : Prop} {W : Claim → BitVec 64 → Prop}
+theorem CutOk.segPost [Host] {D : Disp} {U A : Prop} {W : Claim → BitVec 64 → Prop}
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
     {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} {c : Claim} {m0 : MachineData}
     {i : Nat} {γ γ' : Ghost} {st st' : MachineState} {X fr : BitVec 64 → Prop}
@@ -69,7 +69,7 @@ theorem handed_src {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' :
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h1
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T S w : Nat} {γ : Ghost} {σ' : RtState} {d : DataMem} {m m' : MachineData}
+variable [Host] {rt : Runtime} {T S w : Nat} {γ : Ghost} {σ' : RtState} {d : DataMem} {m m' : MachineData}
   {X : BitVec 64 → Prop}
 
 /-- **Worker `w` gives back the block `o` that it holds and is handed the blocks `nb`**, perhaps over `o`'s bytes. The
@@ -274,7 +274,7 @@ theorem quiet_core (hg : GhostOk rt T γ d) (hk : Kept d m.dmem) (hs : SameOutsi
 
 /-- **`malloc`** that gave the block `(p, n)`. -/
 theorem malloc_cut {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (hg : GhostOk rt T γ d) (hk : Kept d m.dmem)
-    (hs : SameOutside d m.dmem X) (hX : ∀ q, scratch m S q → X q) (h : Allocated rt S γ.rt σ' m m' p n al)
+    (hs : SameOutside d m.dmem X) (hX : ∀ q, scratch m S q → X q) (h : Allocated rt S γ.rt σ' m m' p n al Host.refuses)
     (hp : p ≠ 0) :
     CutOk rt T w γ (handOut γ w (p, n) σ') d m'.dmem X (fun _ ↦ False) := by
   obtain ⟨⟨⟨-, hk'⟩, hinv, hla, hso, hown, hgot, htls⟩, hcase, -⟩ := h

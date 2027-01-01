@@ -45,7 +45,7 @@ def extraR (t : RawTable UInt32 VecWords) (k0 k1 : BitVec 64) (m : MachineData) 
   t.mask = 0 ∧ 1 ≤ (reg m .rsi).toNat ∧ reg m .rdx = k0 ∧ reg m .rcx = k1 ∧ reg m .r8 = 0#64
 
 /-- `StartK.HintsRehashSpec`'s precondition. -/
-abbrev Pre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
+abbrev Pre [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
     (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords) (m0 : MachineData) : Prop :=
   TablePre 32 hintE (H k0 k1) rehashPools (extraR t k0 k1) rt S σ0 ctrl t mp m0
 
@@ -53,16 +53,16 @@ abbrev Pre [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState)
 abbrev objs : List (Reg64 × Nat) := [(.rdi, 32)]
 
 /-- The regions of every cut: the frame, the header, the GOT slots. -/
-def rsAll [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def rsAll [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   frameRs 112 objs m0 ++ [(gotAddr "malloc", 8), (gotAddr "memset", 8)]
 
 /-- `StartK.HintsRehashSpec`'s postcondition. -/
-def RPost [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
+def RPost [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
     (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords) (m m' : MachineData) : Prop :=
   ((reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
       TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ0 ctrl t mp m m') ∨
     (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-      RtPost rt S σ0 σ' (fun _ ↦ False) m m' ∧ NoGift σ0 σ' m ∧ σ'.live = σ0.live)) ∧
+      RtPost rt S σ0 σ' (fun _ ↦ False) m m' ∧ NoGift σ0 σ' m ∧ σ'.live = σ0.live ∧ ((reg m .rsi).toNat < 2 ^ 32 → Host.refuses))) ∧
     HoleKept m m'
 
 /-- The function's return. -/
@@ -72,12 +72,17 @@ def Done [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctr
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RPost H rt S σ0 k0 k1 ctrl t mp m0 st.data
 
 /-- At `ov`: the runtime at `σ0`, the hole left alone since the entry `m0`. -/
-def Pov [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
+def Pov [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem ∧ HoleKept m0 d
 
+/-- At `ov`, the capacity overflow: and the room asked for has at least `2 ^ 32` entries. -/
+def Povf [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  Pov rt σ0 m0 g d ∧ 2 ^ 32 ≤ (reg m0 .rsi).toNat
+
 /-- At `b10`: and the buckets (ghost `20`) hold `add`. -/
-def Pb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def Pb [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Pov rt σ0 m0 g d ∧ BOk (reg m0 .rsi).toNat (g 20)
 
@@ -93,16 +98,16 @@ def Ppm [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
         MallocAligned (nbN (g 20)) (g 21) ∧ σ1.live = (g 21, nbN (g 20)) :: σ0.live))
 
 /-- At `ae`: `malloc` failed. -/
-def Pae [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
+def Pae [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧ σ1.live = σ0.live
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧ σ1.live = σ0.live ∧ Host.refuses
 
 /-- The new control bytes, `block + 32 · buckets`. -/
 def ctrlOf (g : Nat → BitVec 64) : BitVec 64 :=
   BinOp.apply .add .W64 (BinOp.apply .shl .W64 (g 20) (BitVec.ofNat 64 5)) (g 21)
 
 /-- After `memset`: the block, its control bytes `EMPTY`; the capacity (ghost `22`). -/
-def Ppz [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
+def Ppz [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ g 21 ≠ 0 ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
     Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (nbN (g 20)) ∧ MallocAligned (nbN (g 20)) (g 21) ∧
@@ -114,7 +119,7 @@ def okq (q : Nat × Nat × Nat) : Bool :=
   (q.1 == 0 && decide (q.2.2 ≤ 120)) || (q.1 == 1 && decide (q.2.2 ≤ 32))
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 112 (gotLabs syms)
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 112 (gotLabs syms)
 
 end
 
@@ -627,6 +632,14 @@ theorem next_mid {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pr
 theorem gt_false {env : Env} {a : Sym} {n : Nat} (hn : n < 2 ^ 64)
     (hc : ((SBool.cmp .ult .W64 a (.lit n)).not.and (SBool.cmp .eq .W64 a (.lit n)).not).eval env =
       false) : (a.eval env).toNat ≤ n := by
+  simp only [SBool.eval, Sym.eval, ult_toNat, eq_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at hc
+  revert hc
+  by_cases h1 : (a.eval env).toNat < n <;> by_cases h2 : (a.eval env).toNat = n <;> simp [h1, h2]
+  omega
+
+theorem gt_true {env : Env} {a : Sym} {n : Nat} (hn : n < 2 ^ 64)
+    (hc : ((SBool.cmp .ult .W64 a (.lit n)).not.and (SBool.cmp .eq .W64 a (.lit n)).not).eval env =
+      true) : n < (a.eval env).toNat := by
   simp only [SBool.eval, Sym.eval, ult_toNat, eq_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at hc
   revert hc
   by_cases h1 : (a.eval env).toNat < n <;> by_cases h2 : (a.eval env).toNat = n <;> simp [h1, h2]

@@ -49,7 +49,7 @@ structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (Bi
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ σ.live = L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ ∀ q, σ.own q → View.fr q)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   realloc : ∀ σ n0, SpecR tr (Kraken.label! "realloc")
     (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧

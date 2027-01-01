@@ -42,17 +42,17 @@ structure Sim [Host] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m 
   own : ∃ σ, GInv S tb R W X m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm bs
 
 /-- **The ghost run is at a call of the allocator**, with `S'` bytes of the claim's stack for it. The call takes no block of `H`. -/
-inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData)
+inductive GAlloc [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData)
     (g : MachineState) (mid : MachineState → Prop) : Prop where
   | malloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "malloc")
       (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat ∧ CallRule g.data)
       (back : ∀ st', RetOf (fun m₁ m' ↦ (∃ σ', Allocated (ghostRt rt S tb R W X m) S' σ σ' m₁ m' (reg m' .rax) (reg m₁ .rdi).toNat
-        (MallocAligned (reg m₁ .rdi).toNat)) ∧ m'.df = false) g.data st' → mid st')
+        (MallocAligned (reg m₁ .rdi).toNat) Host.refuses) ∧ m'.df = false) g.data st' → mid st')
   | calloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "calloc")
       (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat * (reg g.data .rsi).toNat ∧ CallRule g.data)
-      (back : ∀ st', RetOf (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) g.data st' → mid st')
+      (back : ∀ st', RetOf (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' Host.refuses ∧ m'.df = false) g.data st' → mid st')
   | realloc {S' : Nat} {σ : RtState} {n0 : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "realloc")
       (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ CallRule g.data) (own : (reg g.data .rdi, n0) ∉ H)
@@ -99,7 +99,7 @@ theorem apart_of {a b : BitVec 64} {n k : Nat} (ha : a.toNat + n ≤ 2 ^ 64) (hb
     · exact absurd ((inRange_nat hb).mpr ⟨by omega, by omega⟩) (h a ((inRange_nat ha).mpr ⟨Nat.le_refl _, by omega⟩))
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {rt : Runtime} {S S' : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData}
 
 theorem GBase.of_rd {q : BitVec 64} (h : AllocRd S R W m [] q) : GBase S R W X m q := .inl h
 
@@ -248,7 +248,7 @@ theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineS
 
 /-! ## The calls -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem not_both {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + k ≤ 2 ^ 64)
     (h1 : InRange a n q) (h2 : InRange b k q) : False := by
   rw [inRange_nat ha] at h1
@@ -283,7 +283,7 @@ private theorem handed_of {gd m' : MachineData} {d : DataMem} {bs bs₀ : List (
       exact hb.got l hl j hj (e ▸ range_at _ hi')
     · exact hx _ (range_at _ hi') h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks without one of them: its bytes are in no other, and the rest are apart and data memory. -/
 private theorem erase_facts {σ : RtState} {d : DataMem} {bs : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hla : LiveApart σ d)
     (hp : σ.live.Perm bs) (hb : b ∈ σ.live) :
@@ -378,10 +378,10 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
   | @malloc S' σ budget sub pc pre back =>
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat) :: bs else bs,
       .malloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
-    rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, rfl⟩
+    rcases hcase with ⟨h0, rfl, href⟩ | ⟨hb, hal, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
-      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hrel, .inl ⟨h0, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hrel, .inl ⟨h0, hl, href⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
     · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx)
       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hrel, .inr ⟨hb.ne, handed_of pre.1.2.1 (perm pre.1) sub
@@ -390,10 +390,10 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat * (reg gd .rsi).toNat) :: bs else bs,
       .calloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
     obtain ⟨hc, hcase⟩ := hcb
-    rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, hz, rfl⟩
+    rcases hcase with ⟨h0, rfl, href⟩ | ⟨hb, hal, hz, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
-      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', ⟨hrel, .inl ⟨h0, hl⟩, hh⟩, fun h ↦ absurd h0 h⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', ⟨hrel, .inl ⟨h0, hl, href⟩, hh⟩, fun h ↦ absurd h0 h⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
     · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx)
       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', ⟨hrel, .inr ⟨hb.ne, handed_of pre.1.2.1 (perm pre.1) sub
@@ -408,10 +408,10 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     have he₀ : (bs ++ H).erase (reg gd .rdi, n0) = bs.erase (reg gd .rdi, n0) ++ H := List.erase_append_left _ hb₀
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rsi).toNat) :: bs.erase (reg gd .rdi, n0) else bs,
       .realloc (call budget sub pre.1 pre.2.2.2) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
-    rcases hcase with ⟨h0, hc, rfl⟩ | ⟨hc, hb, hal, hby, rfl⟩
+    rcases hcase with ⟨h0, hc, rfl, href⟩ | ⟨hc, hb, hal, hby, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
-      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', .inl ⟨h0, hrel, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+      refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', .inl ⟨h0, hrel, hl, href⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
     · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨e1, e2, e3, e4⟩ := erase_facts pre.1.2.2.1 hp pre.2.1
       have hnb : NewBlock S R W m ((bs ++ H).erase (reg gd .rdi, n0)) st'.data.dmem (reg st'.data .rax) (reg gd .rsi).toNat := by

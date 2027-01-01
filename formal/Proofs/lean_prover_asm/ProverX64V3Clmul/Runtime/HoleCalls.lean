@@ -44,9 +44,9 @@ theorem newFromRt_hole (h : NewFromRt σ0 σ1 m) : NewFromRt (withHole σ0 d0) (
 variable [Kraken.Labels]
 
 /-- `Allocated` with the hole owned. -/
-theorem allocated_hole {al : BitVec 64 → Prop} (h : Allocated rt S σ0 σ1 m m' p n al)
+theorem allocated_hole {al : BitVec 64 → Prop} (h : Allocated rt S σ0 σ1 m m' p n al Host.refuses)
     (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
-    Allocated (holeRt rt d0) S (withHole σ0 d0) (withHole σ1 d0) m m' p n al := by
+    Allocated (holeRt rt d0) S (withHole σ0 d0) (withHole σ1 d0) m m' p n al Host.refuses := by
   obtain ⟨hrt, hres, hk⟩ := h
   refine ⟨rtPost_hole hrt hn hk, ?_, hk⟩
   rcases hres with h | ⟨h0, hh, ha, hl⟩

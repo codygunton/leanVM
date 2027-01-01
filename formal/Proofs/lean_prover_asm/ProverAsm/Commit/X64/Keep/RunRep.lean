@@ -218,7 +218,7 @@ variable {T w : Nat} {γ γ' : Ghost} {d d' : DataMem} {b : BitVec 64 × Nat}
 
 /-- **The ghost state holds of memory that changed off the runtime**, in bytes `W` that it does not own and that are no
 byte of its GOT slots, each mapped byte still mapped. -/
-theorem ghostOk_frame [Kraken.Labels] {rt : Runtime} {W : BitVec 64 → Prop} (hG : GhostOk rt T γ d)
+theorem ghostOk_frame [Host] {rt : Runtime} {W : BitVec 64 → Prop} (hG : GhostOk rt T γ d)
     (hk : Kept d d') (hs : SameOutside d d' W) (hW : ∀ q, W q → ¬γ.rt.own q)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬W (gotAddr l + BitVec.ofNat 64 i)) : GhostOk rt T γ d' := by
   obtain ⟨⟨h1, h2, h3⟩, h4⟩ := hG

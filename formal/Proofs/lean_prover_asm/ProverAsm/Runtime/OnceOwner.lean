@@ -209,12 +209,12 @@ def IsLoad (i : Instr) : Prop :=
 
 /-- The machine at `st` is about to run an atomic access to the word `a` that is not a load: a `lock`-prefixed
 instruction or an `xchg`. -/
-def AtomicWrite [Kraken.Labels] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
+def AtomicWrite [Host] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
   ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧ exe.addrOf k = st.pc ∧
     ¬ IsLoad i ∧ AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
 
 omit [Host] in
-theorem AtomicWrite.at [Kraken.Labels] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :
+theorem AtomicWrite.at [Host] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :
     AtomicAt exe [a] st := by
   obtain ⟨k, i, sz, hk, hsz, hpc, -, hf⟩ := h
   exact ⟨k, i, sz, hk, hsz, hpc, a, List.mem_singleton.mpr rfl, hf⟩

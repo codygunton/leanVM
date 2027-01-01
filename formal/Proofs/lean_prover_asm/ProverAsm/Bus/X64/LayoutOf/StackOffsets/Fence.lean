@@ -104,8 +104,8 @@ theorem RtPost.of_fence {τ : RtState} (hn : ∀ p, H p → (m.dmem.get? p).isNo
     · exact .inr (.inl (hn p h))
     · exact .inr h
 
-theorem Allocated.fence (h : Allocated rt S σ σ' m m' p n al) (hH : ∀ p, H p → InHole p)
-    (hn : ∀ p, H p → (m.dmem.get? p).isNone) : Allocated (rt.fence H) S (σ.guard H) (σ'.guard H) m m' p n al := by
+theorem Allocated.fence (h : Allocated rt S σ σ' m m' p n al Host.refuses) (hH : ∀ p, H p → InHole p)
+    (hn : ∀ p, H p → (m.dmem.get? p).isNone) : Allocated (rt.fence H) S (σ.guard H) (σ'.guard H) m m' p n al Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨h1.fence hH hn h3, h2.imp_right fun ⟨h4, ⟨h5, h6, h7⟩, h8⟩ ↦ ⟨h4, ⟨h5, h6, fun i hi ↦ ?_⟩, h8⟩, h3⟩
   obtain ⟨q1, q2, q3⟩ := h7 i hi

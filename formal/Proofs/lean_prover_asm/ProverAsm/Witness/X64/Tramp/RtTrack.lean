@@ -280,7 +280,7 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hk0 : KeptOff σ0.own m0.dmem m1.dmem) (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ scratch m1 S p)
-    (h : CallocPost rt S σ m1 m2) :
+    (h : CallocPost rt S σ m1 m2 Host.refuses) :
     let n := (reg m1 .rdi).toNat * (reg m1 .rsi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m1 m2 ∧
       ((p = 0 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem) ∨

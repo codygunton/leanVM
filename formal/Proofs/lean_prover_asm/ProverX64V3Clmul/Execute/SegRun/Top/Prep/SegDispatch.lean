@@ -133,10 +133,10 @@ theorem launch_jobPre (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : L
     ed := show (448 : Nat) < 2448 by decide }
 
 /-- **The stops of a claim of the segments' dispatch**: an allocation failure, or the entry at which the dispatcher raises a claim's panic again. -/
-@[expose] def JoinStop [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∨ st.pc = Kraken.label! resumeUnwindLabel
+@[expose] def JoinStop [Host] (st : MachineState) : Prop := AtAllocFailure st ∨ st.pc = Kraken.label! resumeUnwindLabel
 
 omit [Host] in
-theorem joinStop_ok [Kraken.Labels] : StopsOk JoinStop :=
+theorem joinStop_ok [Host] : StopsOk JoinStop :=
   ⟨fun _ h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩, .inr fun _ h ↦ .inr h⟩
 
 /-- **The callees' contracts under each claim's run of the job** `j`, whose bytes are as in `d`: the claims' walks take them (`seg_claims`). -/

@@ -106,7 +106,7 @@ def PadPost [Kraken.Labels] (rt : Runtime) (Sc j : Nat) (σ : RtState) (n : Nat)
   let fr := rspOf m - BitVec.ofNat 64 j
   ∃ m1 m2 : MachineData, reg m1 .rdi = BitVec.ofNat 64 (8 * n) ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = fr ∧ Kept m.dmem m1.dmem ∧ SameOutside m.dmem m1.dmem (InRange fr j) ∧
-    CallocPost rt Sc σ m1 m2 ∧ m2.df = false ∧ reg m2 .rax ≠ 0 ∧ Kept m2.dmem m'.dmem ∧
+    CallocPost rt Sc σ m1 m2 Host.refuses ∧ m2.df = false ∧ reg m2 .rax ≠ 0 ∧ Kept m2.dmem m'.dmem ∧
     SameOutside m2.dmem m'.dmem (fun a ↦ InRange out 24 a ∨ InRange fr j a ∨ InRange (reg m2 .rax) (8 * n) a) ∧
     UsizeAt m'.dmem out n ∧ UsizeAt m'.dmem (out + 8#64) (reg m2 .rax).toNat ∧ UsizeAt m'.dmem (out + 16#64) n ∧
     reg m' .rax = out ∧ m'.df = m2.df ∧ (∀ q ∈ savedRegs, m'.regs.get64 q = m.regs.get64 q) ∧

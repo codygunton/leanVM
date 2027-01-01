@@ -82,7 +82,7 @@ theorem elems_keep {d d' : DataMem} {v : BitVec 64} {o : Nat} {xs : List Ent}
   ElemsAt.of_eq entAt_local h fun i hi => by rw [addr_add]; exact hk _ (by omega) (by omega)
 
 /-- **An entry a leaf copied**: the 32 bytes at byte `q` of region `r` from region `r'`'s. -/
-theorem ent_leaf [Kraken.Labels] {E : Env} {Sy : SState} {m : MachineData} (hm : Match E Sy m) {r r' q n : Nat}
+theorem ent_leaf [Host] {E : Env} {Sy : SState} {m : MachineData} (hm : Match E Sy m) {r r' q n : Nat}
     {b b' : BitVec 64} (hb : E.regions[r]? = some (b, n)) (hq : q + 32 ≤ n)
     (hb' : E.regions[r']? = some (b', 32)) (hw : EntFrom r q r' Sy = true) {e : Ent}
     (he : EntAt E.mem0 b' e) : EntAt m.dmem (b + BitVec.ofNat 64 q) e := by

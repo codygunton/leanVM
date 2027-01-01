@@ -41,7 +41,7 @@ theorem fr_sub (m0 : MachineData) (o : Nat) : fr m0 o = fr m0 0 + BitVec.ofNat 6
   rw [fr_add, Nat.zero_add]
 
 /-- A word of a region, as the walk's load gives it. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat} (h : UsizeAt env.mem0 (off (env.base r) o) v) :
+theorem load_usize [Host] {env : Env} {r o v : Nat} (h : UsizeAt env.mem0 (off (env.base r) o) v) :
     env.load r o 8 = BitVec.ofNat 64 v :=
   ProverX64V3Clmul.Trace.eval_load (ProverAsm.Bus.X64.wordAt_of_usizeAt h)
 

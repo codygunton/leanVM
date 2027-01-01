@@ -55,7 +55,7 @@ block of the world. -/
 theorem world_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     {d d' : MachineData} (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d)
     (hSp : Spare σ0 m0 σ xs d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {σ' : RtState}
-    {p : BitVec 64} {sz : Nat} {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al)
+    {p : BitVec 64} {sz : Nat} {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al Host.refuses)
     (hdf : d'.df = false) :
     SameOutside d.dmem d'.dmem (fun a => ¬WorldByte m0 n xs a) ∧
       (p = 0 ∨ p ≠ 0 ∧ al p ∧ World rt σ0 m0 tf σ' fc n ((p, sz) :: xs) d' ∧
@@ -360,7 +360,7 @@ theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.ls 2) g'' < μ (.ls 1) g') st := by
   have hc : Std0 ls1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 65, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h65 : g' 65 ≠ 0 := fun h0 => by have := (zero_test (.var 65) hcd.1).mpr h0; cases this
   obtain ⟨-, h16, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=

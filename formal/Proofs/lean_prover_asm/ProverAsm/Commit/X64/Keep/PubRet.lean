@@ -202,7 +202,7 @@ theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **What the two returns read**: the call's stack, the builder's header without its `OnceLock` and
 `memcpy`'s GOT slot. They write the call's stack alone. -/
-def backRd [Kraken.Labels] (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
+def backRd [Host] (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m Ss q ∨ Absorb.headO (frameAt m0 1344) q ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- **The call returns**, from a snapshot (`ClimbBack`) with the task done, in the memory of `st`. That memory is as in

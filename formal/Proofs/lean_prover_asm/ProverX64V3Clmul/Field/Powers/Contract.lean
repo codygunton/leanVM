@@ -100,7 +100,7 @@ def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192
       (0 < n ∧ buf ≠ 0 ∧ ∃ (m1 m2 : MachineData) (σ' : RtState),
         reg m1 .rdi = BitVec.ofNat 64 (24 * n) ∧ rspOf m1 = rspOf m - BitVec.ofNat 64 powersFrame ∧
         SameOutside m.dmem m1.dmem frame ∧ Kept m.dmem m1.dmem ∧
-        Allocated rt S σ σ' m1 m2 buf (24 * n) (MallocAligned (24 * n)) ∧
+        Allocated rt S σ σ' m1 m2 buf (24 * n) (MallocAligned (24 * n)) Host.refuses ∧
         Kept m2.dmem m'.dmem ∧ SameOutside m2.dmem m'.dmem
           (fun a ↦ frame a ∨ InRange out 24 a ∨ InRange buf (24 * n) a)))
 

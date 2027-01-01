@@ -110,10 +110,22 @@ theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState 
     show BitVec.ofNat 64 _ ≠ 0
     decide
 
+set_option hygiene false in
+/-- **The cause at a null block's stop**: ghost `$x` is `0` by the walk's test `$hc`, so the cut's facts `$hp` are their null case, which has the refusal. -/
+macro "null_cause " x:term ", " hc:term ", " hp:term : term => `(by
+  have hz' : $x = 0 := by
+    have hz'' := ($hc).1
+    simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
+  first
+  | exact (Or.resolve_right ($hp) fun h => h.1 hz').2.2
+  | exact (Or.resolve_right ($hp) fun h => h.1 hz').2
+  | exact (Or.resolve_right ($hp).1 fun h => h.1 hz').2.2
+  | exact (Or.resolve_right ($hp).1 fun h => h.1 hz').2)
+
 theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_leaf [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
     {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
-    (hm : Match env S st.data) (h : StopLeaf Stp l S) : Stp st :=
-  h.elim (hpc.call_alloc hm) fun ⟨hw, hl⟩ => hw _ (hpc.call_stop fun _ h => ⟨_, hl, h⟩)
+    (hm : Match env S st.data) (h : StopLeaf Stp l S) (href : Host.refuses) : Stp st :=
+  h.elim (hpc.call_alloc hm · href) fun ⟨hw, hl⟩ => hw _ (hpc.call_stop fun _ h => ⟨_, hl, h⟩)
 
 end
 

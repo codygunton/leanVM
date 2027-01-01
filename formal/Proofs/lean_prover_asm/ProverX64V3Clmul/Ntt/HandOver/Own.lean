@@ -28,7 +28,7 @@ public section
 /-! ## Arithmetic and conditions -/
 
 /-- A leaf's one condition, true: `c` taken, or `c.not` not. -/
-theorem cond_true [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
+theorem cond_true [Host] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
     (h : (cs == [(c, true)]) = true ∨ (cs == [(c.not, false)]) = true) : c.eval env = true := by
   simp only [beq_iff_eq] at h
   rcases h with rfl | rfl
@@ -37,7 +37,7 @@ theorem cond_true [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × B
     simpa [SBool.eval] using h1
 
 /-- A leaf's one condition, false: `c` not taken, or `c.not` taken. -/
-theorem cond_false [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
+theorem cond_false [Host] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
     (h : (cs == [(c, false)]) = true ∨ (cs == [(c.not, true)]) = true) : c.eval env = false := by
   simp only [beq_iff_eq] at h
   rcases h with rfl | rfl
@@ -78,7 +78,7 @@ theorem sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
   simp only [Width.bits]
   omega
 
-theorem eval_zext8' [Kraken.Labels] {env : Env} {r o v : Nat} (h : env.load r o 1 = BitVec.ofNat 64 v) (hv : v < 256) :
+theorem eval_zext8' [Host] {env : Env} {r o v : Nat} (h : env.load r o 1 = BitVec.ofNat 64 v) (hv : v < 256) :
     (Sym.un (.zext .W8) .W32 (.load r o 1)).eval env = BitVec.ofNat 64 v := by
   simp only [Sym.eval, h, UnOp.apply]
   apply BitVec.eq_of_toNat_eq
@@ -86,7 +86,7 @@ theorem eval_zext8' [Kraken.Labels] {env : Env} {r o v : Nat} (h : env.load r o 
   simp only [BitVec.toNat_ofNat, Width.bits]
   omega
 
-theorem nS_eval [Kraken.Labels] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.ofNat 64 q)
+theorem nS_eval [Host] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.ofNat 64 q)
     (h1 : env.vars 1 = BitVec.ofNat 64 0) : nS.eval env = BitVec.ofNat 64 q := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 0) (BitVec.ofNat 64 18446744073709551615))
     (if (SBool.cmp .ult .W64 (.var 1) (.lit 1)).eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
@@ -100,7 +100,7 @@ theorem nS_eval [Kraken.Labels] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.
   exact e _
 
 /-- The return address at `a`, read as the environment's load. -/
-theorem ret_load [Kraken.Labels] {env : Env} {r o : Nat} {m : MachineData}
+theorem ret_load [Host] {env : Env} {r o : Nat} {m : MachineData}
     (ha : env.base r + BitVec.ofNat 64 o = rspOf m)
     (hget : ∀ j < 8, env.mem0.get? (rspOf m + BitVec.ofNat 64 j) = m.dmem.get? (rspOf m + BitVec.ofNat 64 j))
     (hmap : Mapped m.dmem (rspOf m) 8) :

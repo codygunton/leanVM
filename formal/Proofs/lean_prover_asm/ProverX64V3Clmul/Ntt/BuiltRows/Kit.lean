@@ -375,7 +375,7 @@ theorem rd_lift (h : Rd0 D x c m0 γ q) : jRd D True (fun _ => x.R) x.W c m0 γ 
 
 omit [Host] in
 /-- The calls that end a segment, within more bytes. -/
-theorem rtCall_mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' Wr' : BitVec 64 → Prop}
+theorem rtCall_mono [Host] {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' Wr' : BitVec 64 → Prop}
     {st : MachineState} {G G' : MachineState → Prop} (h1 : ∀ q, Rd q → Rd' q) (h2 : ∀ q, Wr q → Wr' q)
     (hG : ∀ s, G s → G' s) (h : RtCallIn rt tb Rd Wr st G) : RtCallIn rt tb Rd' Wr' st G' := by
   refine RtCallIn.mono hG ?_
@@ -389,7 +389,7 @@ theorem rtCall_mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' W
   · exact .inr (.inr (.inr (.inr ⟨S, σ, a1, a2, a3, a4, a5, fun q hq => ⟨h1 q (a6 q hq).1, h2 q (a6 q hq).2⟩, h⟩)))
 
 omit [Host] in
-theorem free_mono [Kraken.Labels] {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} {st : MachineState}
+theorem free_mono [Host] {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} {st : MachineState}
     {G G' : (BitVec 64 → Prop) → MachineState → Prop} (h1 : ∀ q, Rd q → Rd' q) (h2 : ∀ q, Wr q → Wr' q)
     (hG : ∀ f s, G f s → G' f s) (h : FreeIn rt Rd Wr st G) : FreeIn rt Rd' Wr' st G' := by
   obtain ⟨S, σ, n, a1, a2, a3, a4, a5, h⟩ := h

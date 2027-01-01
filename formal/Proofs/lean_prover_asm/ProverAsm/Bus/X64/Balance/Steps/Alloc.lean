@@ -147,7 +147,7 @@ theorem alloc_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
-    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A (entryB ++ XA) g L →
       Q σ L g st.data → StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
@@ -230,7 +230,7 @@ theorem alloc_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
-    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L →
       Q σ L g st.data → StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →

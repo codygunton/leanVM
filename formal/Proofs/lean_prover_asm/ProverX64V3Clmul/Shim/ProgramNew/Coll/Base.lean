@@ -263,12 +263,12 @@ theorem fresh_blk (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
 end
 
 /-- A ghost `σ` does not give is the cut's. -/
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
+theorem gOf_none [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ env j = env.vars j := by
   simp only [gOf, sv, h, Option.getD_none, Sym.eval]
 
 /-- A ghost `σ` gives. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {v : Sym}
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {v : Sym}
     (h : σ.lookup j = some v) : gOf σ env j = v.eval env := by
   simp only [gOf, sv, h, Option.getD_some]
 
@@ -276,7 +276,7 @@ theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} 
 def vecGhosts : List Nat := [31, 36, 40, 60, 61, 62, 63, 64, 65, 66, 67, 72, 73, 77]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **`VecG` reads only its ghosts.** -/
 theorem vecG_ghosts {cj : Nat} {es : List (Nat × Nat × Nat × Nat)} {g g' : Nat → BitVec 64}

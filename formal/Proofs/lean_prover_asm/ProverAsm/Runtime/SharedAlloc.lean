@@ -39,9 +39,9 @@ theorem plain_post (hs : Sh.At r m.dmem H) (h : RtPostRel rt S r r' (fun _ ↦ F
     (fun _ ↦ .inl) fun _ hq ↦ .inr (.inr (.inl (heldMem_sub hnew hq)))
 
 /-- **An allocation**, seen at `plainRt`. -/
-theorem Allocated.plain {align : BitVec 64 → Prop} (h : Allocated rt S r r' m m' p n align) (hr : RtPre rt S r m)
+theorem Allocated.plain {align : BitVec 64 → Prop} (h : Allocated rt S r r' m m' p n align Host.refuses) (hr : RtPre rt S r m)
     (hs : Sh.At r m.dmem H) (hst : ∀ q, HeldMem r H q → ¬ scratchRet m S q) :
-    Allocated (plainRt rt Sh) S (plainView r H) (plainView r' H) m m' p n align := by
+    Allocated (plainRt rt Sh) S (plainView r H) (plainView r' H) m m' p n align Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨e, hl⟩ | ⟨a, ⟨hm, hnw, hb⟩, b, hl⟩
   · exact ⟨plain_post hs h1 hst (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl ▸ hb),

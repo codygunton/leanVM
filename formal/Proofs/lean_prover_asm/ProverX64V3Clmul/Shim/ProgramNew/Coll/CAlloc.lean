@@ -41,9 +41,9 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
     e_pa_al (by decide +kernel) rfl rfl rfl ?_
   intro d2 g' hg hcase
   have e : ∀ q, q ≠ 73 → g' q = g q := hg
-  rcases hcase with h0 | ⟨hrt2, hkeep, hmap, hnw⟩
+  rcases hcase with h0 | ⟨hne0, hrt2, hkeep, hmap, hnw⟩
   · exact .inl h0
-  refine .inr ⟨t, h, D, BTree.nodeBlocks progGeom t, ⟨⟨?_, ?_⟩, hsh, by rw [e 77 (by decide)]; exact h77,
+  refine .inr ⟨hne0, t, h, D, BTree.nodeBlocks progGeom t, ⟨⟨?_, ?_⟩, hsh, by rw [e 77 (by decide)]; exact h77,
     hcn, Nat.zero_le _, fun b => ?_, fun b hb' i hi => ?_, fun i hi => by simp at hi, hmap, hnw, ?_,
     by rw [← h70]; exact (g 70).isLt⟩, hc0,
     by rw [e 69 (by decide)]; exact h69, by rw [e 70 (by decide)]; exact h70,
@@ -81,7 +81,7 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
     exact absurd (this.symm.trans he) (by omega)
   have hnull : g 73 ≠ 0 → ∃ t h D live, CS rt r cj t h D 0 [] live g st.data ∧ 0 < t.count ∧
       g 69 = t.addr ∧ (g 70).toNat = h ∧ g 71 = BitVec.ofNat 64 t.count ∧ Tag g := fun h0 =>
-    hA.p.resolve_left h0
+    (hA.p.resolve_left fun h => h0 h.1).2
   have hv73 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 73) (.var 73)) (.lit 0)).eval
       (al.envAt r.k g st.data) = decide ((g 73).toNat = 0) := c_zero
   have hne : ∀ b, (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var 73) (.var 73)) (.lit 0))).eval
@@ -103,7 +103,7 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_,
     fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · simp only [CondsOk, AllOf] at hc
     exact (dead _ _ hc.2.1 rfl hc.2.2.1 rfl).elim
   · simp only [CondsOk, AllOf] at hc
@@ -131,7 +131,10 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
         by rw [e 70 (by decide)]; exact h70, by rw [gOf_some rfl]; exact h71,
         by unfold Tag; rw [e 79 (by decide)]; exact htag⟩⟩)
   · -- `handle_error`
-    exact .done _ (.inl (.of_fail ⟨hpc.1, lit_ne hm rdi_al (by decide)⟩))
+    have h0 : g 73 = 0 := by
+      simp only [CondsOk, AllOf, ProverAsm.Bus.X64.LayoutOf.DyingNext.sb_not, hv73] at hc
+      exact BitVec.eq_of_toNat_eq (by simpa using hc)
+    exact .done _ (.inl (.of_fail ⟨hpc.1, lit_ne hm rdi_al (by decide), hA.p.elim (·.2) fun h => absurd h0 h.1⟩))
 
 end
 

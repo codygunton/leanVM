@@ -49,18 +49,18 @@ def StepsTo (exe : Executable) (tr : StepIn) (s s' : MachineState) : Prop :=
 def Grants (tr : StepIn) (q : BitVec 64) (s : MachineState) : Prop := ∀ Rd Wr P, tr Rd Wr s P → Wr q
 
 /-- The state `s` is no stop entry and not at the return address `ra`, and its memory is `d`. -/
-def Inside [Kraken.Labels] (ra : Int64) (d : DataMem) (s : MachineState) : Prop :=
+def Inside [Host] (ra : Int64) (d : DataMem) (s : MachineState) : Prop :=
   ¬ AtStop s ∧ s.pc ≠ ra ∧ s.data.dmem = d
 
 /-- **A run that every step follows and that writes no memory**: each of its states is `Inside`. -/
-inductive QuietRun [Kraken.Labels] (exe : Executable) (tr : StepIn) (ra : Int64) (d : DataMem) :
+inductive QuietRun [Host] (exe : Executable) (tr : StepIn) (ra : Int64) (d : DataMem) :
     MachineState → MachineState → Prop
   | refl (s : MachineState) : Inside ra d s → QuietRun exe tr ra d s s
   | head {s s' t : MachineState} : Inside ra d s → StepsTo exe tr s s' → QuietRun exe tr ra d s' t →
       QuietRun exe tr ra d s t
 
 section
-variable [Kraken.Labels] {exe : Executable} {tr : StepIn} {ra : Int64} {d : DataMem}
+variable [Host] {exe : Executable} {tr : StepIn} {ra : Int64} {d : DataMem}
 
 theorem QuietRun.start {s t : MachineState} (h : QuietRun exe tr ra d s t) : Inside ra d s := by
   cases h with
@@ -155,7 +155,7 @@ end
   is `s`.
 - `run`: the code runs from the entry, with no write to memory, to a state that is at no atomic access and from which
   each step may write `q`. -/
-structure EntersAt [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+structure EntersAt [Host] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
     {Loc : Type} (bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc))
     (Rep : DataMem → DataMem × (Claim → Loc) → Prop) (Bl : Claim → Nat → Loc → Prop) (c : Claim) (i : Nat)
@@ -177,7 +177,7 @@ structure EntersAt [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (
     Grants (SegStepIn exe (rt.at σ)) q sc ∧ ∀ W, ¬ AtomicAt exe W sc
 
 section
-variable [Kraken.Labels] {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
+variable [Host] {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
   {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat} {blk : Nat → List K}
   {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
   {steps : Claim → List (DataMem × Loc → DataMem × Loc)}

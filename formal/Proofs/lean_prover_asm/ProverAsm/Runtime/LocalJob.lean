@@ -31,7 +31,7 @@ abbrev _root_.ProverAsm.Runtime.Disp.ent (D : Disp) : MachineData := { D.m with 
 the runtime's step, the new live blocks (the claims' and the scratches' lines), the hole, and memory changed only in the
 claims' bytes, the scratches, `X` and the memory blocks come from. Two claims keep no block in common. A job that does
 not use its workers' scratches (`¬ U`) leaves the cells and the lines as they were; it can hold and write other blocks. -/
-def LocalEnd [Kraken.Labels] (e : MachineData) (X : BitVec 64 → Prop) (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
+def LocalEnd [Host] (e : MachineData) (X : BitVec 64 → Prop) (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (M : DataMem) : Prop :=
   ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat),
     Tiles D.T D.first D.job.tasks cs ∧ (∀ c ∈ cs, Q c (gs c) M ∧
@@ -46,14 +46,14 @@ def LocalEnd [Kraken.Labels] (e : MachineData) (X : BitVec 64 → Prop) (D : Dis
       (∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) ∨ ∃ c ∈ cs, W c q)
 
 /-- `LocalEnd` at the machine's END, and in the real memory without the claims' stacks (`EndMem`). -/
-abbrev LocalPost [Kraken.Labels] (D : Disp) := LocalEnd D.ent (fun q ↦ D.Stacks q ∨ D.Ctr q) D
-abbrev LocalMid [Kraken.Labels] (D : Disp) :=
+abbrev LocalPost [Host] (D : Disp) := LocalEnd D.ent (fun q ↦ D.Stacks q ∨ D.Ctr q) D
+abbrev LocalMid [Host] (D : Disp) :=
   LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ D.Ctr q ∨ Counts (reg D.m .rdi) q) D
 
 /-- **What a `LocalJob` leaves when the site's wait is over**: `LocalEnd`, with the bytes that the pool's threads may write at a late start or while they wait
 among those that may have changed, the entries of the workers' array as `Woken` says, and the workers' numbers kept. That nothing was unmapped (`A`)
 does not hold any more: a worker's start frees blocks. -/
-def LocalReal [Kraken.Labels] (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop)
+def LocalReal [Host] (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (d : DataMem) : Prop :=
   LocalEnd D.m (fun q ↦ scratch D.m (D.S + drainFrame) q ∨ InRange (reg D.m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg D.m .rdi) q ∨ LateFree D.σ D.wp D.T D.tbs q) D U False W Q γ d ∧
     Woken D.T D.wp D.σ.thr D.m.dmem d ∧ (WorkerIdsSet D.T D.wp D.tbs D.m.dmem → WorkerIdsSet D.T D.wp D.tbs d)
@@ -68,7 +68,7 @@ def jRd (D : Disp) (U : Prop) (R W : Claim → BitVec 64 → Prop) (c : Claim) (
 /-- **The end of a segment** of claim `c`, from its boundary `i` at `st` with the ghost state `γ`, the bytes `fr` freed, at
 `st'`: the next boundary, and what the segment did: `bs` are the new blocks that it leaves live out of the worker's hands,
 which only the last segment may, with the claim's fact `Q`. -/
-def SegPost [Kraken.Labels] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
+def SegPost [Host] (D : Disp) (U A : Prop) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat)
     (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData)
     (i : Nat) (γ : Ghost) (st : MachineState) (fr : BitVec 64 → Prop) (st' : MachineState) : Prop :=
@@ -136,7 +136,7 @@ def tick (x : DataMem × Nat) : DataMem × Nat := (x.1, x.2 + 1)
 
 /-- What `drain`'s precondition says of the entry (`DrainSpecMachine`), and that the pool's memory and what the pool's code
 reads are off `drain`'s stack, the runtime's memory and the scratches. -/
-structure EntryOk [Kraken.Labels] (D : Disp) : Prop where
+structure EntryOk [Host] (D : Disp) : Prop where
   rt : RtAt D.rt D.σ D.mem
   tls : TlsScratch D.σ D.T D.tbs D.off D.lines D.mem
   loc : ∀ q, D.Local q → OffRt D.σ D.T D.tbs D.off D.lines q ∧ (D.mem.get? q).isSome
@@ -303,7 +303,7 @@ theorem runClaims_local {eff : Claim → DataMem → DataMem} {W R : Claim → B
 
 /-- **`DrainPost` from the machine's END**, for a job with an effect `eff` whose claims keep no block: `LocalJob`'s fact
 is that the claim's bytes hold what `eff` writes from the entry's memory. `Free` is the scratches' cells, and what the pool's threads write. -/
-theorem drainPost_of_local [Kraken.Labels] {D : Disp} {U : Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+theorem drainPost_of_local [Host] {D : Disp} {U : Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
     {γ : Ghost} {m' : MachineData} {Keep : Prop} (hc : Confined eff W R D.cell)
     (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
       ¬ W c' q ∧ ¬ R c' q)

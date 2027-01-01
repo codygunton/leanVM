@@ -103,9 +103,9 @@ end
 /-! ## `TABLES`' buffers -/
 
 @[expose] public section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i < n` from `a` is in the `n` bytes from `a`. -/
 theorem inRange_off (a : BitVec 64) {i n : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   simp only [InRange]
@@ -202,7 +202,7 @@ def BufAt {N : Nat} (d : DataMem) (b : BitVec 64) (buf : Buf N) : Prop :=
 /-- The frame's word at offset `o` holds `v`. -/
 def slotAt (m : MachineData) (o v : Nat) : Prop := WordAt m.dmem (rspOf m + BitVec.ofNat 64 o) 8 v
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the block closure's piece starts from, at state `m`: the trampoline's frame at RSP (`FrameAt`, the kind's
 live slots: the environment's words, the task), the job's invariant, the padding block in the buffer at `bufOff`, a

@@ -401,7 +401,7 @@ def PP (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 /-- After `malloc(len)`: the name's bytes (26), and RAX (25) null with no spare block, or the copy's new block. -/
 def PK (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => Len cs ps i g ∧ ps[i]? = some (g 26) ∧
-    ((g 25 = 0 ∧ Loop rt σ0 m0 cs i [] g d) ∨ (g 25 ≠ 0 ∧ Loop rt σ0 m0 cs i [(g 25, (g 24).toNat)] g d))
+    ((g 25 = 0 ∧ Loop rt σ0 m0 cs i [] g d ∧ Host.refuses) ∨ (g 25 ≠ 0 ∧ Loop rt σ0 m0 cs i [(g 25, (g 24).toNat)] g d))
 
 /-- At `lq`: the copy's new block. -/
 def PQ (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

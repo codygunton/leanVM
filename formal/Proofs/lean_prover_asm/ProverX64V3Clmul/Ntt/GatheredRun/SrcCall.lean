@@ -43,7 +43,7 @@ namespace SrcCx
 variable {κ : SrcKind}
 
 /-- The bytes that the claim reads. -/
-abbrev Rd [Kraken.Labels] (X : SrcCx κ) : BitVec 64 → Prop := jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ
+abbrev Rd [Host] (X : SrcCx κ) : BitVec 64 → Prop := jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ
 
 /-- The bytes that the claim writes. -/
 abbrev Wr (X : SrcCx κ) : BitVec 64 → Prop := jWr X.D True X.y.W X.c X.m0 X.γ
@@ -85,7 +85,7 @@ structure SrcOk [Host] {κ : SrcKind} (X : SrcCx κ) (N0 : Nat) : Prop extends S
   co : ClaimOf X.D.T X.D.job.tasks X.c
 
 /-- **In the loop over the claim's tasks**, at the memory `d`. -/
-structure SrcIn [Kraken.Labels] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) : Prop where
+structure SrcIn [Host] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) : Prop where
   pre : ClaimPre X.D.S X.D.job X.D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) X.c X.m0
   stk : rspOf X.m0 = X.D.stk X.c.worker
   read : ∀ q, X.y.R q → d.get? q = X.D.mem.get? q
@@ -174,7 +174,7 @@ theorem SrcIn.stk_map (H : SrcIn X d) {q : BitVec 64} (h : scratchRet X.m0 X.D.S
 
 omit [Host] in
 /-- The jump table is a region that every claim reads. -/
-theorem GJob.table_reads [Kraken.Labels] [h : κ.Win] (y : GJob κ) : (addrOf srcTable, 16) ∈ y.reads := by
+theorem GJob.table_reads [Host] [h : κ.Win] (y : GJob κ) : (addrOf srcTable, 16) ∈ y.reads := by
   cases κ with
   | lanes => exact absurd rfl h.ne
   | inPlace => simp [GJob.reads]
@@ -182,7 +182,7 @@ theorem GJob.table_reads [Kraken.Labels] [h : κ.Win] (y : GJob κ) : (addrOf sr
 
 omit [Host] in
 /-- The jump table is in memory. -/
-theorem GJob.Inv.table [Kraken.Labels] [h : κ.Win] {y : GJob κ} (hI : y.Inv d) : SrcTableAt d := by
+theorem GJob.Inv.table [Host] [h : κ.Win] {y : GJob κ} (hI : y.Inv d) : SrcTableAt d := by
   cases κ with
   | lanes => exact absurd rfl h.ne
   | inPlace => exact hI.2.2.2

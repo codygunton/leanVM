@@ -31,7 +31,7 @@ open ProverAsm.Witness.X64.Lanes (Tpl hOf hOf_lt hOf_eq hOf_mod or_eq_add mapped
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Round `0`'s copy's start.** -/
 structure Z0Ok (S : Nat) (m : MachineData) (F u D : BitVec 64) : Prop where
@@ -77,7 +77,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem z_wf {S : Nat} {m : MachineData} {F u D : BitVec 64} (h : Z0Ok S m F u D) {T : Tpl}
     (hT : T.ro = [1]) (vars : Nat → BitVec 64) (ret : BitVec 64) {m' : MachineData}
@@ -156,7 +156,7 @@ end
 
 /-- After the first `memcpy`: RSP, the registers, the destination's first `h` bytes `u`'s, memory as
 it was outside them and the stack below the frame. -/
-public structure Z1Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
+public structure Z1Done [Host] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
   rsp : rspOf d = F
   r15 : d.regs.get64 .r15 = D + BitVec.ofNat 64 (hOf D.toNat)
   r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (hOf D.toNat)
@@ -316,7 +316,7 @@ end
 
 /-- After the loop: RSP, the registers the tail reads, the destination's first `h + rbOf h` bytes
 `u`'s, memory as it was outside `Z0W`. -/
-public structure Z2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
+public structure Z2Done [Host] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
   rsp : rspOf d = F
   r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (hOf D.toNat)
   r14 : d.regs.get64 .r14 = BitVec.ofNat 64 (rbOf (hOf D.toNat))
@@ -329,7 +329,7 @@ public structure Z2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : B
   df : d.df = false
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The second walk's ghosts: R15 `A`, R12 `h`, R13 `u`. -/
 @[expose] public def zVars2 (A : BitVec 64) (hh : Nat) (u : BitVec 64) (j : Nat) : BitVec 64 :=

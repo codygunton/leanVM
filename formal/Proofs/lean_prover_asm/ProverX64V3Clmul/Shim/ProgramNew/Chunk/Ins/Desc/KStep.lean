@@ -20,7 +20,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **The map's facts mid-insert** from the loop's, the map not empty. -/
 theorem pbase_of_ploop {cj w : Nat} {ns : List FNode} {g : Nat → BitVec 64} {d : MachineData}

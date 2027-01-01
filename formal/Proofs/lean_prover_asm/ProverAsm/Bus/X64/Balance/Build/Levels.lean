@@ -309,7 +309,7 @@ theorem lev_leaf (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv 
         (by rw [hbdB, List.append_nil])
         (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
         (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-          (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
+          (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
         hral (fun σ h1 h2 => ⟨h1, by rw [hrdi']; exact hpos', by rw [hrsi']; exact ⟨3, rfl⟩, h2⟩)
         (n := (g j).toNat) hpos' (al := fun p => p.toNat % 8 = 0)
         (fun σ d2 hq => by rw [hrdi', hrsi'] at hq; exact hq) ?_).mono

@@ -26,7 +26,7 @@ set_option Elab.async false
 a new live block of 336 bytes, 8-aligned; JUMP's flushes at the frame's 440. -/
 def PMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => g 24 = 14 ∧ g 25 = 336 ∧ ((g 23 = 0 ∧ HFacts rt σ0 m0 440 [] g d) ∨
+  fun g d => g 24 = 14 ∧ g 25 = 336 ∧ ((g 23 = 0 ∧ HFacts rt σ0 m0 440 [] g d ∧ Host.refuses) ∨
     (g 23 ≠ 0 ∧ (g 23).toNat % 8 = 0 ∧ HFacts rt σ0 m0 440 [(g 23, 336)] g d))
 
 theorem padBytes_eval [Kraken.Labels] {env : Env} (h : env.load 0 888 8 = 14) : padBytes.eval env = 336 := by

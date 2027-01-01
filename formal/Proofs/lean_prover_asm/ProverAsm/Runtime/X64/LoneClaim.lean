@@ -53,7 +53,7 @@ def LoneW (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : Machin
 
 /-- **What holds between the segments**, with the ghost state `γ` and the memory `d`: `K` the new blocks that the claim
 keeps. -/
-structure Lone [Kraken.Labels] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
+structure Lone [Host] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
     (K : List (BitVec 64 × Nat)) (γ : Ghost) (d : DataMem) : Prop where
   ghost : GhostOk D.rt D.T γ d
   since : Since D.T (loneGhost D) γ K D.mem d
@@ -62,7 +62,7 @@ structure Lone [Kraken.Labels] (D : Disp) (W : Claim → BitVec 64 → Prop) (c 
 
 /-- **The return of the claim `c`**, entered at `m0`: the callee-saved registers, the claim's fact `Q` with the blocks
 `bs` that it keeps, and the runtime's step for the caller's `T` workers. -/
-structure LoneEnd [Kraken.Labels] (D : Disp) (T : Nat) (W : Claim → BitVec 64 → Prop)
+structure LoneEnd [Host] (D : Disp) (T : Nat) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m0 : MachineData) (st : MachineState) :
     Prop where
   pc : st.pc = retOf m0

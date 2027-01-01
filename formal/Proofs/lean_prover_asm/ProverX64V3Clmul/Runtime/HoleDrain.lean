@@ -28,7 +28,7 @@ set_option Elab.async false
 /-! ## A segment's end -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m : MachineData}
+variable [Host] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m : MachineData}
 
 /-- **The runtime's precondition at `rt`**, for the very state that the one with the hole owned was stated for. -/
 theorem rtPre_unhole (hi : rt.Inv σ m.dmem) (h : RtPre (holeRt rt d0) S (withHole σ d0) m) :
@@ -298,7 +298,7 @@ end
 /-! ## The contract -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64} {cell wp : BitVec 64} {σ : RtState}
+variable [Host] {rt : Runtime} {d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {job : Job} {m : MachineData}
 
 /-- `WorkerIdsOk` says the same of the runtime with the hole owned. -/

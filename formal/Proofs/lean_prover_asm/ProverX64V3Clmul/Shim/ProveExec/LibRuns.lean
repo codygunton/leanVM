@@ -88,7 +88,7 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     let n := (reg st.data .rsi).toNat
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
       s.pc = Host.addrOf (k + 187) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ 0 < n ∧ n < 2 ^ 61 ∧
-        ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n))) st := by
+        ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n)) Host.refuses) st := by
   intro n
   refine Eventually.bind (powers_args hp hpc hF hbp hcx) fun s h => ?_
   rcases h with h | h | ⟨hpc1, hr, hd1, h0, hn, hdi, _, hk, hs⟩

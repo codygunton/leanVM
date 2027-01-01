@@ -27,7 +27,7 @@ open ProverAsm.Commit.X64.Once (closureFrame ClosurePre ClosurePost)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
   {m0 m : MachineData}
 
 /-- `Once::call`'s stack is in `initialize`'s. -/

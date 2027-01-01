@@ -37,7 +37,7 @@ theorem vw4_errMap (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   have h69 : g 69 = BitVec.ofNat 64 18446744073709551615 := cond_eqT hc
   -- The `Vec` branch has the count in `69`, fewer than `2 ^ 32`.
   obtain ⟨hby, hlead, hF⟩ : BytesAt s.data.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧
-      Leads (start c.hd c.ct) o (fail allocFailed) ∧ FCore c (lo g) s.data names prog m lists arms [] := by
+      Fails c o allocFailed ∧ FCore c (lo g) s.data names prog m lists arms [] := by
     rcases hres with ⟨-, hby, hlead, hF⟩ | ⟨he, -⟩
     · exact ⟨hby, hlead, hF⟩
     · exfalso

@@ -109,16 +109,16 @@ abbrev grindClaimStack : Nat := 56 + 8 + firstNonceStack
 
 /-- The tables hold their bytes at their labels, aligned and not wrapping around: `TablesAt`
 without the stack. -/
-def TablesHeld [Kraken.Labels] (d : DataMem) (ts : List (Label × List UInt8)) : Prop :=
+def TablesHeld [Host] (d : DataMem) (ts : List (Label × List UInt8)) : Prop :=
   ∀ t ∈ ts, BytesAt d (Kraken.label! t.1).toBitVec t.2 ∧ NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
     (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0
 
 /-- The job's bytes: `best`, what the closure reads and `first_nonce`'s tables. -/
-def grindJobRegions [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) : List Region :=
+def grindJobRegions [Host] (e : GrindEnv) (data : BitVec 64) : List Region :=
   (e.best, 8) :: e.reads data ++ tableRegions firstNonceTables
 
 /-- The bytes of `grindJobRegions`, which a claim's stack must not hold (the pool's `J`). -/
-def GrindJ [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) (p : BitVec 64) : Prop :=
+def GrindJ [Host] (e : GrindEnv) (data : BitVec 64) (p : BitVec 64) : Prop :=
   InRegions (grindJobRegions e data) p
 
 /-- **The grind job's invariant** (the pool's `Inv`), what every claim reads and the dispatcher sets
@@ -126,7 +126,7 @@ up before `drain`: the environment at `data`, `best` data memory, `first_nonce`'
 below `25` and fewer than `64` bits, the window's nonces below `2^64`, and `best` apart from what
 the closure reads and from the tables. It reads no byte of `best`'s but its mapping, so the
 claims' writes keep it. -/
-def GrindInv [Kraken.Labels] (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat)
+def GrindInv [Host] (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat)
     (d : DataMem) : Prop :=
   GrindEnvAt d data e tmpl pos bits w ∧ Mapped d e.best 8 ∧ TablesHeld d firstNonceTables ∧
     pos < 25 ∧ bits < 64 ∧ (w + 512) * 64 + 64 < 2 ^ 64 ∧
@@ -137,7 +137,7 @@ holding `b`, in the shape of the pool's `ClaimPre`: the direction flag clear, th
 RDI, the job's invariant, and the stack, its return address included, apart from the job's bytes
 (`best`, what the closure reads, the tables): the closure's `lock cmpxchg` on `best` must not
 overwrite its return address, and `first_nonce`'s frame must not hold the template. -/
-def GrindClaimPre [Kraken.Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
+def GrindClaimPre [Host] (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
     (m : MachineData) : Prop :=
   let data := reg m .rdi
   m.df = false ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ stop ≤ 512 ∧
@@ -166,7 +166,7 @@ writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The cl
 `best`, by an atomic minimum, and read it by aligned 8-byte loads, so that word is the only byte that two footprints share
 (`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): on the pool's machine each access to `best`
 ends a segment (`SegEnd`). -/
-def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
+def grindJob [Host] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
 /-- The vtable `grind`'s dispatch publishes, with its closure (`dispatchVtables`). -/
@@ -182,12 +182,12 @@ abbrev grindStack (S : Nat) : Nat :=
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
 thread-local storage at `tb`: a dispatch's (`DispatchShared`: the pool, `TOPOLOGY`, `POOL` and its
 `WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT` and the thread's `IN_TASK` byte at `tb + addrOf inTaskDtpoffLabel`. What no code writes is in `GrindRo`. -/
-def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell : BitVec 64) (d : DataMem)
+def GrindShared [Host] (p wp : BitVec 64) (T : Nat) (tb cell : BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
   DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
 
 /-- **What `grind` reads besides and no code writes**: the closure's vtable and the `tls_index` of `IN_TASK`. They may share bytes with the tables, which nobody writes either. -/
-def GrindRo [Kraken.Labels] (q : BitVec 64) : Prop :=
+def GrindRo [Host] (q : BitVec 64) : Prop :=
   InRange (addrOf grindVtableLabel) 48 q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
@@ -205,7 +205,7 @@ blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_in
 pool's threads write neither the vtable nor `IN_TASK`'s `tls_index` (`LateMem`); the words that only the threads' code reads (`ThreadRo`) off the memory that the call writes (the tables, which nobody writes, may share bytes with them); that shared memory apart
 from the stack, the tables, the state, its blocks and the scratches, and not the runtime's; the vtable and the `tls_index` too (`GrindRo`), but for the tables. With `T < 2` the code scans
 on the calling thread and never reads the pool, and `PoolReady` states none. -/
-def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
+def GrindPre [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
@@ -252,7 +252,7 @@ If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it w
 next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
 needs again holds: the runtime owns neither the state, nor the pool, nor `IN_TASK`, and the stack
 is apart from the state and its blocks. -/
-def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
+def GrindPost [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S

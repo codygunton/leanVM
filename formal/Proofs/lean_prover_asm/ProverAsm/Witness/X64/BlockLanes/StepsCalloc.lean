@@ -77,7 +77,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
       x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i))
     (hh : ∀ q, InHole q → Unm x.m0 q → (st1.data.dmem.get? q).isNone) (hthr : SameThreads x.σ0 σ)
     (hrdi : reg st1.data .rdi = 102400#64) (hrsi : reg st1.data .rsi = 1#64)
-    (hpost : CallocPost x.rt x.S' σ st1.data st2.data) {B : Cut2} {g' : Nat → BitVec 64}
+    (hpost : CallocPost x.rt x.S' σ st1.data st2.data Host.refuses) {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} :
     CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
         (fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨

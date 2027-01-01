@@ -44,7 +44,7 @@ def hintsJtTargets : List Label :=
 
 /-- **The hint map's jump table**: data memory at `.LJTI11_0`, 64 bytes not wrapping around, its
 `j`th `i32` the offset of target `j`'s address from the table. -/
-def HintsJtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def HintsJtAt [Host] (d : DataMem) : Prop :=
   let t := (Kraken.label! hintsJtLabel).toBitVec
   Mapped d t 64 ∧ NoWrap t 64 ∧ ∀ j (h : j < 16), ∃ v : BitVec 32,
     BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
@@ -114,13 +114,13 @@ def emptyGroupLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.14"
 
 /-- **The empty table**: its control pointer the empty group's address, then three zero words
 (mask, growth, items); the group sixteen `EMPTY` bytes, 16-aligned. -/
-def EmptyTableAt [Kraken.Labels] (d : DataMem) : Prop :=
+def EmptyTableAt [Host] (d : DataMem) : Prop :=
   let t := (Kraken.label! emptyTableLabel).toBitVec; let g := (Kraken.label! emptyGroupLabel).toBitVec
   WordAt d t 8 g.toNat ∧ BytesAt d (t + 8#64) (List.replicate 24 0) ∧
     BytesAt d g (List.replicate 16 0xFF) ∧ g.toNat % 16 = 0
 
 /-- The read-only regions of `StartStatics` besides `Program::new`'s. -/
-def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def startRo [Host] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
@@ -136,7 +136,7 @@ def AgreeOn (d d' : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
 
 /-- **Every region of the data `start` and its callees read**: `startRo`, `TABLES`, its
 initializer's vtable slot, `clmul`'s and `keccak_f`'s tables. -/
-def staticRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def staticRegions [Host] : List (BitVec 64 × Nat) :=
   startRo ++ [ProgramNew.tablesRegion, (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64, 8)] ++
     tableRegions Bus.clmulRodata ++ tableRegions Keccak.keccakFTables
 

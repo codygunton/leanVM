@@ -328,7 +328,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
     omega
   have h21' : (g 21).toNat = fa.length + fb.length := by rw [h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (env := post.envAt k g st.data) (.var 22) (b := false)
           (by simpa [SBool.eval] using hc.1)).mpr h
@@ -354,7 +354,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       intro x hx
       rw [List.mem_singleton.mp hx]
       exact hnb.kept hk
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (by obtain ⟨-, -, -, -, -, -, hcase⟩ := hA.p; exact null_cause g 22, hc, hcase)))
 
 end
 

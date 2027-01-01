@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit.X64
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {d : DataMem} {vt : BitVec 64}
 
 /-- What the pool's threads may write is a matter of the threads' places only. -/
@@ -31,7 +31,7 @@ theorem lateMem_same (h : SameThreads σ0 σ) {tbs : Nat → BitVec 64} {q : Bit
   unfold LateMem StartMem at *
   rwa [h.2] at hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_ofLt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
@@ -261,7 +261,7 @@ theorem PoolIdle.of_pre {it : BitVec 64} {d : DataMem} (h : PoolPre pool wp T it
   let ⟨_, _, _, _, a, b, c, e, f, _⟩ := h.pool
   ⟨a, b, c, h.closed, e, f⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PoolIdle.of_agree {d d' : DataMem} (h : PoolIdle pool wp T d) (ha : ∀ i < poolBytes, d'.get? (pool + BitVec.ofNat 64 i) = d.get? (pool + BitVec.ofNat 64 i)) :
     PoolIdle pool wp T d' := by
   have key : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (pool + BitVec.ofNat 64 o) n v → WordAt d' (pool + BitVec.ofNat 64 o) n v := fun ho hw ↦

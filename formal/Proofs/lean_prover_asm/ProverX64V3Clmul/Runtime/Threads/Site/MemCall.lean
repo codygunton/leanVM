@@ -32,7 +32,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Threads Prove
 open ProverAsm.Threads.Lift (StepAt StepA AtomAt EndIn Keeps)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem _root_.ProverAsm.Threads.LibApart.ne (h : LibApart) :
     Kraken.label! "memcpy" ≠ Kraken.label! "memset" ∧
@@ -49,13 +49,13 @@ theorem _root_.ProverAsm.Threads.LibApart.ne (h : LibApart) :
 
 /-! ## The stack below a budget -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stackOk_scr {m : MachineData} {S S' : Nat} (h : StackOk m S) (hle : S' ≤ S) :
     (∀ q, scratch m S' q → scratch m S q) ∧ (∀ q, scratchRet m S' q → scratchRet m S q) := by
   obtain ⟨h1, h2, -⟩ := h
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩ <;> simp only [scratch, scratchRet, InRange] at * <;> bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem upTo_mono {Q : MachineData → MachineData → Prop} {m m' : MachineData} {S S' : Nat} (h : StackOk m S)
     (hle : S' ≤ S) (hu : UpToScratch S' Q m m') : UpToScratch S Q m m' :=
   let ⟨d, h1, h2⟩ := hu.1
@@ -165,16 +165,16 @@ theorem memCallIn_frame {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : Machin
 def retWith (m : MachineData) (rax : BitVec 64) (dm : DataMem) : MachineState :=
   ⟨{ m with regs := (m.regs.set64 .rax rax).set64 .rsp (rspOf m + 8#64), dmem := dm }, retOf m⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem retWith_rsp (m : MachineData) (rax : BitVec 64) (dm : DataMem) :
     rspOf (retWith m rax dm).data = rspOf m + 8#64 :=
   get64_set64_self (m.regs.set64 .rax rax) .rsp _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem retWith_rax (m : MachineData) (rax : BitVec 64) (dm : DataMem) : reg (retWith m rax dm).data .rax = rax :=
   (get64_set64_ne (m.regs.set64 .rax rax) (r := .rsp) (r' := .rax) _ (by decide)).trans (get64_set64_self _ _ _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem retWith_saved (m : MachineData) (rax : BitVec 64) {dm : DataMem} (hk : Kept m.dmem dm) :
     Saved m (retWith m rax dm).data :=
   ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), hk⟩
@@ -183,7 +183,7 @@ theorem retWith_saved (m : MachineData) (rax : BitVec 64) {dm : DataMem} (hk : K
 def copied (m : MachineData) : DataMem :=
   writeBytes m.dmem (reg m .rdi) (fun i ↦ (m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i)).getD 0) (reg m .rdx).toNat
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copied_post {m : MachineData} (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat) :
     MemcpyPost m (retWith m (reg m .rdi) (copied m)).data := by
   have hn : (reg m .rdx).toNat ≤ 2 ^ 64 := by have := hnw; unfold NoWrap at this; omega
@@ -200,7 +200,7 @@ theorem copied_post {m : MachineData} (hnw : NoWrap (reg m .rdi) (reg m .rdx).to
 def filled (m : MachineData) : DataMem :=
   writeBytes m.dmem (reg m .rdi) (fun _ ↦ UInt8.ofNat (reg m .rsi).toNat) (reg m .rdx).toNat
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem filled_post {m : MachineData} (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat) :
     MemsetPost m (retWith m (reg m .rdi) (filled m)).data := by
   have hn : (reg m .rdx).toNat ≤ 2 ^ 64 := by have := hnw; unfold NoWrap at this; omega
@@ -219,7 +219,7 @@ noncomputable def cmpRax (m : MachineData) : BitVec 64 :=
   if bytesOf m.dmem (reg m .rdi) (reg m .rdx).toNat = bytesOf m.dmem (reg m .rsi) (reg m .rdx).toNat then 0#64
   else 1#64
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cmp_post (S : Nat) (m : MachineData) : BcmpPost S m (retWith m (cmpRax m) m.dmem).data := by
   refine ⟨?_, fun _ _ ↦ rfl, retWith_saved _ _ fun _ h ↦ h⟩
   rw [retWith_rax, cmpRax]
@@ -229,7 +229,7 @@ theorem cmp_post (S : Nat) (m : MachineData) : BcmpPost S m (retWith m (cmpRax m
     simp only [h, iff_false]
     exact fun e ↦ by have := congrArg BitVec.toNat e; simp at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem upTo_self {Q : MachineData → MachineData → Prop} {m m' : MachineData} (S : Nat) (hQ : Q m m')
     (hk : Kept m.dmem m'.dmem) : UpToScratch S Q m m' :=
   ⟨⟨m'.dmem, hQ, fun _ _ ↦ rfl⟩, hk⟩
@@ -273,7 +273,7 @@ end
 /-- **`RunStepIn` with its instruction case off the library's places** (the internal premise `SeqOffLib`'s form of
 `RunStepIn`, `drafts/live/SEQ-OFF-LIB.diff.md`, until the Bridge's `RunStepIn` says it): a step of the C library's
 own code is no step of a claim; a claim reaches the library only by a call (`MemCallIn`). -/
-def RunStepOff [Kraken.Labels] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def RunStepOff [Host] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   (¬ lib st.pc ∧ step1In exe Rd Wr st post) ∨ MemCallIn rt Rd Wr st post
 

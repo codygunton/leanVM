@@ -276,7 +276,7 @@ theorem malloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hm
   refine alloc_stepE (XB := []) h hSr hA hrsA hlabA hok hlimA hl hstop (Nat.le_of_eq hp7.symm) hcp hrsB hpos hborn hbdB
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hn, h2⟩) hn (al := MallocAligned n)
     (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_
   intro st2 σ σ1 L hs1 hreg hq hs2 hkeep _

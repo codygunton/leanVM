@@ -92,7 +92,7 @@ theorem programNewE_ok_len {prog : List Op} {s : Array Nat} (h : programNewE pro
 def bytecodeShape : Nat := 24
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The constants the callees read -/
 
@@ -247,7 +247,7 @@ def ProgramNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `g_pow` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `g_pow(e)`'s precondition (EDI `e`): the runtime's, the direction flag clear, RSP `8` modulo
 `16`, the stack off the live blocks (it reads `TABLES`' buffers); `TABLES` and `clmul`'s
@@ -282,7 +282,7 @@ def GPowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `keccak_hash` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `keccak_hash(out, data, len)`'s precondition (RDI, RSI, RDX), the input's bytes `bs`: the
 runtime's, the calling rule; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
@@ -316,7 +316,7 @@ def KeccakHashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `driftsort_main` on `(K, Vec<u16>)` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `driftsort_main(v, len)`'s precondition (RDI, RSI) on the 32-byte elements `es` (each element's
 bytes): the runtime's, the calling rule; between `1` and `2^14` elements (`drift::sort`
@@ -357,7 +357,7 @@ def driftsortBcFrames : Nat := 4176 + 784 + 29 * 144 + 784
 /-! ## `drop_glue::<CompiledProgram>` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The drop glue's precondition (RDI): a `CompiledProgram` of bytes `cbs` holding `prog` and
 `hints`, its blocks `cbl` live and pairwise distinct; its 128 bytes and `cbl` apart from the

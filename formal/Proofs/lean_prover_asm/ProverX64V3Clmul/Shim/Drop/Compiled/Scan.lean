@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Shim.Drop.Hints (hF E LW fb fi fi_getElem_mem GrpInv grpMs
 @[expose] public section
 
 /-- **The scan's registers and locals**, `t` full buckets done, in group `g` with the mask `B`. -/
-structure Scan [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) (t g B : Nat) (st : MachineState) :
+structure Scan [Host] (m0 : MachineData) (a : BitVec 64) (t g B : Nat) (st : MachineState) :
     Prop where
   r15 : (st.data.regs.get64 .r15).toNat % 2 ^ 16 = B
   r13 : st.data.regs.get64 .r13 = ctl m0 a - BitVec.ofNat 64 (512 * g)
@@ -46,8 +46,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {a : BitVec 64}
   {m0 mp : MachineData} {d : List Blk} {st : MachineState} {t g B : Nat}
 
-omit [Host] in
-theorem Scan.keep [Kraken.Labels] {st' : MachineState} (I : Scan m0 a t g B st)
+theorem Scan.keep {st' : MachineState} (I : Scan m0 a t g B st)
     (hr : ∀ r ∈ [Reg64.r15, .r13, .rbp, .rbx], st'.data.regs.get64 r = st.data.regs.get64 r)
     (hw : ∀ off ∈ [8, 24], wordOf st'.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =
       wordOf st.data.dmem (fb m0 + BitVec.ofNat 64 off) 8) : Scan m0 a t g B st' where

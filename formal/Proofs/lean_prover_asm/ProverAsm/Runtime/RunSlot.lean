@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **One step inside a segment**, with a call's return address among the bytes that the segment writes. -/
-def RunStepW [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
+def RunStepW [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
   step1In exe Rd Wr st post ∨ (MemCallIn rt Rd Wr st post ∧ ∀ q, InRange (rspOf st.data) 8 q → Wr q)
 
 section

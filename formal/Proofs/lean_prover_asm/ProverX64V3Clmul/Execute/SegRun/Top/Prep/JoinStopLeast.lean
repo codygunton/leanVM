@@ -37,13 +37,13 @@ theorem allocAbort_ok [Host] : StopsOk AllocAbort :=
   ⟨fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, .inl fun _ h ↦ h.2.1⟩
 
 /-- **A failed allocation's stop is not `resume_unwind`**, where that entry is at none of the allocation failures' addresses. -/
-theorem allocAbort_not_resume [Kraken.Labels] (hne : ∀ l ∈ allocFailureEntries, Kraken.label! resumeUnwindLabel ≠ Kraken.label! l) {st : MachineState}
+theorem allocAbort_not_resume [Host] (hne : ∀ l ∈ allocFailureEntries, Kraken.label! resumeUnwindLabel ≠ Kraken.label! l) {st : MachineState}
     (h : AllocAbort st) : st.pc ≠ Kraken.label! resumeUnwindLabel := fun e ↦
   have ⟨l, hl, hpc⟩ := h.1
   hne l hl (e.symm.trans hpc)
 
 /-- **`JoinStop` is the least set of a dispatch's stops with all of `AtAllocFailure`**, where `raw_vec::handle_error` is at none of the aborting entries' addresses. -/
-theorem joinStop_least [Kraken.Labels] {stop : MachineState → Prop} (hne : ∀ l ∈ abortEntries, Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l)
+theorem joinStop_least [Host] {stop : MachineState → Prop} (hne : ∀ l ∈ abortEntries, Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l)
     (hst : StopsOk stop) (ha : ∀ st, AtAllocFailure st → stop st) : ∀ st, JoinStop st → stop st := by
   intro st h
   refine h.elim (ha st) fun h ↦ ?_

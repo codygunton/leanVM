@@ -70,10 +70,10 @@ structure Ok [Host] (E : RunCfg) : Prop where
   got : ∀ d, ∀ l ∈ runtimeSyms, l ≠ "__tls_get_addr" → ∀ q, InRange (gotAddr l) 8 q → E.Rd d q
   malloc : ∀ S, E.rt.budget ≤ S → ∀ σ, E.Fn S (Kraken.label! "malloc")
     (fun m ↦ RtPre E.rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-    (fun m m' ↦ (∃ σ', Allocated E.rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', Allocated E.rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   calloc : ∀ S, E.rt.budget ≤ S → ∀ σ, E.Fn S (Kraken.label! "calloc")
     (fun m ↦ RtPre E.rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m)
-    (fun m m' ↦ CallocPost E.rt S σ m m' ∧ m'.df = false)
+    (fun m m' ↦ CallocPost E.rt S σ m m' Host.refuses ∧ m'.df = false)
   realloc : ∀ S, E.rt.budget ≤ S → ∀ σ n0, E.Fn S (Kraken.label! "realloc")
     (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m ∧ ∀ q, InRange (reg m .rdi) n0 q → ¬ E.Frozen m.dmem q)

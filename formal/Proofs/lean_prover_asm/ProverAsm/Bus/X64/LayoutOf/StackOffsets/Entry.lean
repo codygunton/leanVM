@@ -20,13 +20,13 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The GOT slots' regions: the function's own. -/
-def gotRs [Kraken.Labels] : List (BitVec 64 × Nat) := syms.map fun l => (gotAddr l, 8)
+def gotRs [Host] : List (BitVec 64 × Nat) := syms.map fun l => (gotAddr l, 8)
 
 /-- The function's own GOT slots are among the contract's. -/
 theorem syms_sub : syms.Sublist stackOffsetsGot := by decide
 
 /-- The constant pools' regions. -/
-def poolRs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def poolRs [Host] : List (BitVec 64 × Nat) :=
   poolWords.map fun p => (labelAddr p.1, 8 * p.2.length)
 
 section

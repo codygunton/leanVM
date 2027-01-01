@@ -283,7 +283,7 @@ theorem split_leaf (hcpy : MemcpySpec rt Sr) (hmv : MemmoveSpec rt Sr) (hSr : Sr
     (hS : fsz ≤ S) : SplitLeaf rt S := by
   intro r hr cj w i g st hA
   have hi : i ≤ 11 := by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, hi⟩ := hA.p
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, hi, _⟩ := hA.p
     exact hi
   refine Eventually.bind (sa_reach hr hS hi g st hA) fun st1 h1 => ?_
   rcases h1 with h1 | ⟨g1, hA1⟩

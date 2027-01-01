@@ -403,7 +403,8 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     (hlive : σ1.live = (p, n) :: σ0.live) (hh : Handed S σ0 σ1 (fun _ ↦ False) m0 st.data p n)
     {s : Nat} (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s)) {orc : List Bool}
     (hdec : ProverAsm.Model.Shim.Consumes
-      (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error s)) :
+      (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error s))
+    (hs : s ≠ ProverAsm.Model.Shim.allocFailed := by decide) :
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' := by
   have hpf := pre_fpre hpre
   obtain ⟨hrsp, hret, hrt', hpost⟩ := tail_post hpre hS hA hH hreg hm hok hL hL' hrt
@@ -500,7 +501,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     · have := hkst _ (hA.kept.getRt (fun ho ↦ he.2 (.inl ho)) he.1)
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  · rw [hlive2, hlive, List.erase_cons_head]
+  · exact ⟨by rw [hlive2, hlive, List.erase_cons_head], fun h ↦ absurd h hs⟩
 
 end
 

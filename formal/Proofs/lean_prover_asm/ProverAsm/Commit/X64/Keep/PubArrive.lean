@@ -60,7 +60,7 @@ def arriveWrN (Ss : Nat) (m : MachineData) (Nd : BitVec 64 → Prop) (q : BitVec
   scratchRet m Ss q ∨ Nd q
 
 /-- **What the segment reads**, `Nd` the set of the nodes' bytes. -/
-def arriveRdN [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
+def arriveRdN [Host] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
     (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   arriveWrN Ss m Nd q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     InRange (reg m .rdx) (8 * len) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨

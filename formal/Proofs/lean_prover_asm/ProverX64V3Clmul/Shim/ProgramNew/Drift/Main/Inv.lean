@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Shim.ProgramNew.Coll (Ent)
 
 /-- At the call of `malloc`: `rN n` above 128, `max(rN n, 48)` (ghost 21) is it, its bytes (ghost
 22); `v` holds `xs`; the runtime as at the entry. -/
-def PMa [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
+def PMa [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 128 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     (g 22).toNat = 32 * rN xs.length ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧ RtAt rt σ0 m0 σ0 d ∧
@@ -53,20 +53,20 @@ def Scr (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState) (g : Nat →
       NewBlk σ0 m0 σ d (g 23) (32 * rN n))
 
 /-- At the call of `drift::sort`: `v` holds `xs`, the scratch. -/
-def PDs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
+def PDs [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) xs ∧
     HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- After `drift::sort`: `v` holds a permutation of `xs`, the scratch. -/
-def PRd [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
+def PRd [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧
     (∃ ys : List Ent, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) ∧
     HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- At the return: `v` holds a permutation of `xs`, the live blocks the entry's. -/
-def PX [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
+def PX [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Ent)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (∃ ys : List Ent, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) ∧
     HoleKept m0 d ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = σ0.live

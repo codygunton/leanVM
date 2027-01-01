@@ -29,7 +29,7 @@ set_option Elab.async false
 
 /-- **What the code wrote since the memory `d`** when the lines are ready in the state `st`: the claim's stack and its
 worker's cell. -/
-structure Since [Kraken.Labels] (D : Disp) (c : Claim) (m0 : MachineData) (d : DataMem) (st : MachineState) : Prop where
+structure Since [Host] (D : Disp) (c : Claim) (m0 : MachineData) (d : DataMem) (st : MachineState) : Prop where
   kept : Kept d st.data.dmem
   same : SameOutside d st.data.dmem fun q => scratchRet m0 D.S q ∨ InRange (cellOf D c) scratchCellBytes q
 

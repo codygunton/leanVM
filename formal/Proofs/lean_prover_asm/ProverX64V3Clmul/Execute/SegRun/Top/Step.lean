@@ -52,7 +52,7 @@ theorem Step.leaf (hk : Kept d d') {W : BitVec 64 → Prop} (hso : SameOutside d
 
 /-- **`__rust_alloc`'s step** (`Allocated`), called from RSP `R - 8`. -/
 theorem Step.alloc {m m' : MachineData} (hrsp : rspOf m = c.R - 8#64) {q : BitVec 64} {n : Nat}
-    {al : BitVec 64 → Prop} (ha : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m m' q n al) :
+    {al : BitVec 64 → Prop} (ha : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m m' q n al Host.refuses) :
     Step c σ m.dmem σ' m'.dmem := by
   obtain ⟨hpost, hcase, -⟩ := ha
   refine ⟨fun p hp ↦ hpost.1.2 p fun h ↦ h.elim hp id, fun p hp ↦ hpost.2.2.2.1 p fun h ↦ ?_,

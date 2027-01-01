@@ -192,7 +192,7 @@ private theorem bytesOf_length (d : DataMem) (a : BitVec 64) (n : Nat) : (bytesO
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {exe : Executable} {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ d₂ : DataMem}
+variable [Host] {rt : Runtime} {exe : Executable} {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ d₂ : DataMem}
   {st : MachineState} {post : MachineState → Prop}
 
 /-- **A call of `memcpy`, `memmove`, `memset` or `bcmp` from the other memory.** The contracts leave the scratch stack
@@ -291,7 +291,7 @@ theorem segment_on {Q : MachineState → Prop} {g : DataMem}
   (eventually_pair h st.data.dmem (.init (fun _ h _ ↦ h) (fun _ h _ ↦ h) hr hw)).monoR fun _ ⟨g', hf, hq⟩ ↦
     ⟨g', hq, hf.rd, hf.out, hf.eff⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem all_and {P Q : MachineState → Prop} {e : Effects} (h : e.All P) (h' : AllIn Rd Wr Q e) :
     AllIn Rd Wr (fun s ↦ P s ∧ Q s) e := by
   induction e with

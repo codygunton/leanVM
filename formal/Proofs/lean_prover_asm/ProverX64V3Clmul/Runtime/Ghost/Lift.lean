@@ -38,7 +38,7 @@ def ClaimStep [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 6
   RunStepIn Host.exe (ghostRt rt S tb R W X m).loose (GRd S R W m g.data.dmem) (GWr S W H m g.data.dmem) g mid ∨ GAlloc rt S tb R W X H m g mid
 
 /-- The machine's states that a state of `Q` stands for: the claim holds the blocks `bs` and reads the blocks `H`. -/
-def Stands [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (Q : MachineState → Prop)
+def Stands [Host] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (Q : MachineState → Prop)
     (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ g, Sim S tb R W X m g st (bs ++ H) ∧ Q g
 
@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData}
 
 /-- Steps of other claims keep `Sim`. -/
 theorem Sim.others {g st : MachineState} {bs : List (BitVec 64 × Nat)} {d' : DataMem} (h : Sim S tb R W X m g st bs)
@@ -206,14 +206,14 @@ theorem ghost_malloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (
     (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat ∧ CallRule m₁) ∧
       ∀ q, scratchRet m₁ S' q → scratchRet m S q)
     (fun m₁ m' ↦ (∃ σ', Allocated (ghostRt rt S tb R W X m) S' σ σ' m₁ m' (reg m' .rax) (reg m₁ .rdi).toNat
-      (MallocAligned (reg m₁ .rdi).toNat)) ∧ m'.df = false) :=
+      (MallocAligned (reg m₁ .rdi).toNat) Host.refuses) ∧ m'.df = false) :=
   fun _ h ↦ .step _ _ (.inr (.malloc hb h.2 rfl h.1 fun _ h ↦ h)) fun _ h ↦ .done _ h
 
 /-- **`calloc`'s.** -/
 theorem ghost_calloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "calloc")
     (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat * (reg m₁ .rsi).toNat ∧ CallRule m₁) ∧
       ∀ q, scratchRet m₁ S' q → scratchRet m S q)
-    (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) :=
+    (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' Host.refuses ∧ m'.df = false) :=
   fun _ h ↦ .step _ _ (.inr (.calloc hb h.2 rfl h.1 fun _ h ↦ h)) fun _ h ↦ .done _ h
 
 /-- **`realloc`'s**, of a live block. -/

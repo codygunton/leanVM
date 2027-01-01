@@ -78,9 +78,17 @@ theorem l91_vwOp (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.op
       FCore c (lo g) d2 names prog m lists [] more' := fun more' hb' ↦
     (hF.frame0 hstat (fun b hb i hi ↦ hblk b (List.mem_append_left _ hb) i hi) hhdr hb').1
   rw [List.append_nil] at hb2
-  rcases vwOut8 hout with ⟨hw0, hby, rfl⟩ | ⟨hw0, hw16, hq0, hq8, hcap, rfl⟩
+  rcases vwOut8 hout with ⟨hw0, hby, rfl, hrf⟩ | ⟨hw0, hw16, hq0, hq8, hcap, rfl⟩
   · refine ⟨o ++ [false], names, prog, m, lists, .inl ⟨by rw [g69, hw0], hby, ?_, ?_⟩⟩
-    · exact hlead.trans fun r ↦ Leads.bind_error (f := fun _ ↦ streamsAt names [] c.ct.streams
+    · refine ⟨hlead.trans fun r ↦ ?_, fun _ ↦ hrf ?_⟩
+      swap
+      · have h1 := (area_ok h (j := 5) (by decide)).1
+        change c.A.streams.length < _ at h1
+        have h2 : (lo g 37).toNat = _ := hF.streams.2.1
+        rw [lo_lt (by decide)] at h2
+        rw [hrsi, h2]
+        omega
+      exact Leads.bind_error (f := fun _ ↦ streamsAt names [] c.ct.streams
         c.ct.entries c.ct.values >>= restH c.hd prog m) Consumes.reserve_false r
     · rw [hlo]
       exact hcore [] (by rw [List.append_nil] at hb2; rw [List.append_nil]; exact hb2)

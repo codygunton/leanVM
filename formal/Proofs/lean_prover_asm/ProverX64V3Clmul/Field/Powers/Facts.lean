@@ -45,7 +45,7 @@ def Mal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineDat
       reg m1 .rdi = BitVec.ofNat 64 (24 * nOf m0) ∧
       rspOf m1 = rspOf m0 - BitVec.ofNat 64 powersFrame ∧ SameOutside m0.dmem m1.dmem (Frame m0) ∧
       Kept m0.dmem m1.dmem ∧
-      Allocated rt S σ σ' m1 m2 buf (24 * nOf m0) (MallocAligned (24 * nOf m0)) ∧
+      Allocated rt S σ σ' m1 m2 buf (24 * nOf m0) (MallocAligned (24 * nOf m0)) Host.refuses ∧
       Kept m2.dmem d.dmem ∧ SameOutside m2.dmem d.dmem
         (fun a ↦ Frame m0 a ∨ InRange (reg m0 .rdi) 24 a ∨ InRange buf (24 * nOf m0) a) ∧
       d.df = false

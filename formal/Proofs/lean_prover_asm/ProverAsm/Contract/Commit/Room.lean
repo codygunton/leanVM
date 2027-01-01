@@ -56,14 +56,14 @@ variable [Host]
 /-- **`malloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def MallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m)
-    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → Full)) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses) ∧ (reg m' .rax = 0 → Full)) ∧
       m'.df = false
 
 /-- **`calloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def CallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ CallRule m)
-    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses ∧
       (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
         (reg m' .rax = 0 → Full)) ∧ m'.df = false
 
@@ -80,11 +80,11 @@ def SpecVia (Stp : MachineState → Prop) (e : Int64) (P : MachineData → Prop)
 
 /-- `malloc`'s end, where a null answer has its reason `G` in the state at the call's return. -/
 def MallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses) ∧ (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 
 /-- `calloc`'s end, as `MallocEnd`. -/
 def CallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses ∧
     (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
       (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 

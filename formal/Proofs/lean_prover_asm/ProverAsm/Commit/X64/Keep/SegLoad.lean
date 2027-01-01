@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64.Finish (AtF)
 @[expose] public section
 
 /-- **What a sink call reads up to its first load of the `Once` word**: `prefixRd` without the header's `OnceLock`. -/
-def prefixRdO [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+def prefixRdO [Host] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m S q ∨ InRange (reg m .rdi) 8 q ∨
     (InRange (word m.dmem (reg m .rdi)) 328 q ∧ ¬InRange (off (word m.dmem (reg m .rdi)) 288) 24 q) ∨
     InRange (gotAddr "memcpy") 8 q

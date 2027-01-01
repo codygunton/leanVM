@@ -276,7 +276,7 @@ theorem c907_stepR (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     (hal : ∀ σ, Spec (Kraken.label! rustAllocLabel)
       (fun m ↦ RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
       (fun m m' ↦ ((∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧ E m m'))
+        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false) ∧ E m m'))
     {R : MachineState → Prop}
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :

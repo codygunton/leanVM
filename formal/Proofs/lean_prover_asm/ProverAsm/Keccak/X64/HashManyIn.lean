@@ -27,7 +27,7 @@ open ProverAsm.Statement.Keccak
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What `hash_many` writes**, entered at `m`: its `hashManyStack S` bytes of stack and the return
 address, and `out` (R8, R9 bytes). -/

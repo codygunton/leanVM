@@ -90,7 +90,7 @@ theorem vwOut_of {Sv : Nat} {σ1 : RtState} {d1 d2 : MachineData} {o : BitVec 64
     (hmo : Mapped d2.dmem o 24) (hk1 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hpre : DecodeHintPre rt S σ0 names arms m0) (hrsi : (reg d1 .rsi).toNat = w m0 4)
     (hres : (word d2.dmem o = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d2.dmem (o + 8#64) [4, 0, 0, 0] ∧
-        σ1.live = σ0.live) ∨
+        σ1.live = σ0.live ∧ (4 * (reg d1 .rsi).toNat + 4 ≤ 2 ^ 63 → Host.refuses)) ∨
       (word d2.dmem o = reg d1 .rsi ∧ word d2.dmem (o + 16#64) = 0#64 ∧
         (((reg d1 .rsi).toNat = 0 ∧ word d2.dmem (o + 8#64) = BitVec.ofNat 64 4 ∧ σ1.live = σ0.live) ∨
           ((reg d1 .rsi).toNat ≠ 0 ∧ word d2.dmem (o + 8#64) ≠ 0 ∧
@@ -102,8 +102,8 @@ theorem vwOut_of {Sv : Nat} {σ1 : RtState} {d1 d2 : MachineData} {o : BitVec 64
   have hw : ∀ t, t + 8 ≤ 24 → word d2.dmem (o + BitVec.ofNat 64 t) =
       BitVec.ofNat 64 (wordOf d2.dmem (o + BitVec.ofNat 64 t) 8) := fun t ht ↦
     word_wordOf fun i hi ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hmo _ (by omega)
-  rcases hres with ⟨h0, h8, hlv⟩ | ⟨h0, h16, hc⟩
-  · refine .inl ⟨by rw [h0, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by decide), ?_, hlv⟩
+  rcases hres with ⟨h0, h8, hlv, hrf⟩ | ⟨h0, h16, hc⟩
+  · refine .inl ⟨by rw [h0, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by decide), ?_, hlv, hrsi ▸ hrf⟩
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, hw 8 (by decide), BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _), wordOf_low, u32_four h8]
     rfl

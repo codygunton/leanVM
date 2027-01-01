@@ -215,7 +215,7 @@ theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
   have hn0 := (pre_parts hpre).2.2.2.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel))))
+  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel) (null_cause g 20, hc, hcase))))
   · have h0 : g 20 ≠ 0 := fun h => by
       have := (zero_test (.var 20) hc.1).mpr h
       cases this

@@ -51,7 +51,7 @@ theorem toUInt64_W (x : K) : (W x).toNat.toUInt64 = x.lane := UInt64.ofNat_toNat
 
 /-- **A reduced product**: a word `Lin.check` equates with `Lin.reduceShortS` of the ghosts `i`, `j`, which hold
 `clmul`'s words of `a` and `b`, is the word of `a * b`. -/
-theorem eval_mul [Kraken.Labels] {env : Env} {e : Sym} {i j : Nat}
+theorem eval_mul [Host] {env : Env} {e : Sym} {i j : Nat}
     (hc : Lin.check 64 e (Lin.reduceShortS (.var i) (.var j)) = true) {a b : K}
     (hi : env.vars i = (clmul (W a) (W b)).1) (hj : env.vars j = (clmul (W a) (W b)).2) :
     e.eval env = W (a * b) := by
@@ -205,7 +205,7 @@ end
 /-! ## The hole -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A walk keeps the hole**: a byte that is not data memory where the walk starts (`env.mem0`, the memory at
 `d`) is not data memory after it. A byte of a region was data memory (`Env.WFRo.mapped`); memory outside the
@@ -237,7 +237,7 @@ def Lp (x s : K) (n : Nat) (g : Nat → BitVec 64) : Prop :=
     g 31 = (clmul (W (x * s ^ (g 33).toNat)) (W s)).1 ∧ g 32 = (clmul (W (x * s ^ (g 33).toNat)) (W s)).2
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m0 : MachineData)
 
 /-- **The `Vec` so far**, its capacity at ghost `cp`, its pointer at `pp`, its length `i`: the runtime at some `σ`
 whose live blocks are the entry's and the `Vec`'s, a block it handed out during the call, holding `powersFrom x s i`.

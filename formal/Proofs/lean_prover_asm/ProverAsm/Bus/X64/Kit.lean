@@ -96,7 +96,7 @@ theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d 
   rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
 
 /-- A word of a region the leaf's writes give. -/
-theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem word_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
     ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
@@ -111,7 +111,7 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 /-- The runtime at `σ` in `d`: its invariant; its live blocks apart from its memory and from each
 other, and mapped, its GOT slots in place, and the threads those of the entry; its memory what it owned at the entry
 or was not data memory then. -/
-def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+def RtAt [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ SameThreads σ0 σ) ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
 
@@ -137,7 +137,7 @@ the entry, and that may free the blocks `taken`: the runtime's memory also may b
 which a dispatch hands back to it (`RtStep`), or a byte of `taken`, which a `free` hands back. Its
 memory is what a call may change at the entry (`RtMem`) or `taken`'s, and so are the live blocks new
 since the entry (`LiveNewM`). -/
-def RtAtM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+def RtAtM [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) : Prop :=
   (rt.Inv σ d.dmem ∧ LiveNewM σ0 m0 T lines taken σ) ∧ (LiveApart σ d.dmem ∧ GotSlots σ d.dmem) ∧
     ∀ a, σ.own a → RtMem σ0 T lines m0.dmem a ∨ InRegions taken a
@@ -173,7 +173,7 @@ theorem slot_apart {g b : BitVec 64} {n : Nat} (hb : NoWrap b n) (hn : 0 < n)
 /-- **The GOT slots of runtime functions, as the loader's** (`GotAt`): under `RtPre`, the slots of `syms`,
 in `runtimeSyms`' order, hold their functions (`GotSlots`), off the stack (`GotOffStack`), apart from the
 nonempty regions of `rs` that `Regions` places (`GotApart`), and none of the runtime's. -/
-theorem gotAt_of_regions [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+theorem gotAt_of_regions [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
     {syms : List Label} {rs : List (BitVec 64 × Nat)} (hrt : RtPre rt S σ0 m0)
     (hr : Regions σ0 m0 S rs) (hs : syms.Sublist runtimeSyms) :
     GotAt m0 S (rs.filter fun r => 0 < r.2) syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) := by
@@ -192,7 +192,7 @@ theorem gotAt_of_regions [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState
 variable {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- `RtAt` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
-theorem RtAt.frame [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
+theorem RtAt.frame [Host] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ0 m0 σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun a ha => hs a fun hr => hR a hr ha,
@@ -200,16 +200,16 @@ theorem RtAt.frame [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) {R : BitVec 64 → 
       LibcWitness.GotSlots.frame h.2.1.2.1 fun l hl i hi => hs _ (hg l hl i hi), h.2.1.2.2⟩, h.2.2⟩
 
 /-- The GOT slots in place, of `RtAt`. -/
-theorem RtAt.got [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem := h.2.1.2.1
+theorem RtAt.got [Host] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem := h.2.1.2.1
 
 /-- The threads those of the entry, of `RtAt`. -/
-theorem RtAt.threads [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : SameThreads σ0 σ := h.2.1.2.2
+theorem RtAt.threads [Host] (h : RtAt rt σ0 m0 σ d) : SameThreads σ0 σ := h.2.1.2.2
 
 /-- What `RtPost` says of the GOT slots and the threads, at the function's return. -/
-theorem RtAt.last [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem ∧ SameThreads σ0 σ := h.2.1.2
+theorem RtAt.last [Host] (h : RtAt rt σ0 m0 σ d) : GotSlots σ d.dmem ∧ SameThreads σ0 σ := h.2.1.2
 
 /-- **The GOT slots and the threads after a runtime call**, from an `RtAt` with the runtime as before the call. -/
-theorem RtAt.call [Kraken.Labels] {S : Nat} {σ' : RtState} {G : BitVec 64 → Prop} {d1 e : MachineData}
+theorem RtAt.call [Host] {S : Nat} {σ' : RtState} {G : BitVec 64 → Prop} {d1 e : MachineData}
     (h : RtAt rt σ0 m0 σ d) (hp : RtPost rt S σ σ' G d1 e) : GotSlots σ' e.dmem ∧ SameThreads σ0 σ' :=
   ⟨hp.got, hp.threads.1.trans h.threads.1, hp.threads.2.trans h.threads.2⟩
 
@@ -235,13 +235,13 @@ theorem NewBlk.of_eq {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
   ⟨fun i hi => by rw [he]; exact h.1 i hi, h.2.1, h.2.2⟩
 
 /-- `RtAt` in a state with the same memory. -/
-theorem RtAt.of_eq [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) :
+theorem RtAt.of_eq [Host] (h : RtAt rt σ0 m0 σ d) (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) :
     RtAt rt σ0 m0 σ d' :=
   h.frame (R := fun _ => False) (fun a _ => he a) (fun a ha => by rw [he]; exact ha)
     (fun _ h => h.elim) fun _ _ _ _ h => h
 
 /-- `RtAt`, its new live blocks the runtime's (`LiveNew`), gives `RtAtM` for any lines and blocks taken. -/
-theorem RtAt.toM [Kraken.Labels] (h : RtAt rt σ0 m0 σ d) (hn : LiveNew σ0 m0 σ) (T : Nat)
+theorem RtAt.toM [Host] (h : RtAt rt σ0 m0 σ d) (hn : LiveNew σ0 m0 σ) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (taken : List (BitVec 64 × Nat)) : RtAtM rt σ0 m0 T lines taken σ d :=
   ⟨⟨h.1, fun b hb h0 x hx => .inl ((hn b hb h0 x hx).imp_right .inl)⟩, ⟨h.2.1.1, h.2.1.2.1⟩,
     fun a ha => .inl ((h.2.2 a ha).imp_right .inl)⟩
@@ -277,14 +277,14 @@ theorem NewBlkM.mono {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' 
   ⟨h.1, h.2.1, fun i hi => ⟨(h.2.2 i hi).1.imp_right (hsub _), (h.2.2 i hi).2⟩⟩
 
 /-- `RtAtM` for more blocks taken. -/
-theorem RtAtM.mono [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
+theorem RtAtM.mono [Host] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
     (h : RtAtM rt σ0 m0 T lines taken σ d) (hsub : ∀ x, InRegions taken x → InRegions taken' x) :
     RtAtM rt σ0 m0 T lines taken' σ d :=
   ⟨⟨h.1.1, fun b hb h0 x hx => (h.1.2 b hb h0 x hx).imp_right (hsub x)⟩, h.2.1,
     fun x hx => (h.2.2 x hx).imp_right (hsub x)⟩
 
 /-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
-theorem RtAtM.frame [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)}
+theorem RtAtM.frame [Host] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)}
     (h : RtAtM rt σ0 m0 T lines taken σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → ¬σ.own a)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
@@ -315,7 +315,7 @@ theorem LiveStep.erase {c : BitVec 64 × Nat} (h : σ'.live = σ.live.erase c) :
 /-- **A block a call hands out** (`Handed`, the caller giving it `G`), the runtime at `σ` along the
 function (`RtAtM`) and memory kept mapped since the entry: memory a call may change at the entry, or
 `taken`'s. -/
-theorem handed_from [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+theorem handed_from [Host] {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
     (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : Kept m0.dmem d.dmem) (hh : Handed S σ σ' G d d' p n)
     (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x) {x : BitVec 64} (hx : InRange p n x) :
     RtMem σ0 T lines m0.dmem x ∨ InRegions taken x := by
@@ -327,7 +327,7 @@ theorem handed_from [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : BitV
 
 /-- `handed_from` in a function that states what it keeps with `rtRel`: it may have released bytes of the runtime, old
 lines and `taken`. -/
-theorem handed_from_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+theorem handed_from_rt [Host] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
     (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
     (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x) (hh : Handed S σ σ' G d d' p n)
     (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x) {x : BitVec 64} (hx : InRange p n x) :
@@ -339,7 +339,7 @@ theorem handed_from_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {G :
   · exact hG _ h
 
 /-- A call that hands out the block of `n` bytes at `p` (`handed_from`), the other blocks live before it. -/
-theorem LiveStep.handed [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+theorem LiveStep.handed [Host] {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
     {L : List (BitVec 64 × Nat)} (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : Kept m0.dmem d.dmem)
     (hh : Handed S σ σ' G d d' p n) (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
     (hlv : σ'.live = (p, n) :: L) (hL : ∀ b ∈ L, b ∈ σ.live) : LiveStep σ0 m0 T lines taken σ σ' :=
@@ -350,7 +350,7 @@ theorem LiveStep.handed [Kraken.Labels] {S : Nat} {G : BitVec 64 → Prop} {p : 
     · exact .inl (hL b hb)
 
 /-- `LiveStep.handed` in a function that states what it keeps with `rtRel`. -/
-theorem LiveStep.handed_rt [Kraken.Labels] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+theorem LiveStep.handed_rt [Host] {Rel : BitVec 64 → Prop} {S : Nat} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
     {L : List (BitVec 64 × Nat)} (hrt : RtAtM rt σ0 m0 T lines taken σ d) (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
     (hRel : ∀ x, Rel x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)
     (hh : Handed S σ σ' G d d' p n) (hG : ∀ x, G x → RtMem σ0 T lines m0.dmem x ∨ InRegions taken x)

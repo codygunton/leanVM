@@ -53,7 +53,7 @@ abbrev initStack (Sc : Nat) : Nat := Sc + gFrame + onceFrame + 48
 /-- **The state at `Once::call`'s entry** `m`, from `initialize`'s entry `m0`, `B` the frame's base 48 below the
 entry's RSP: RSP at `B`, RDI the `Once` word, RSI the closure's data at `B + 24`, which points to `c` at `B + 32`,
 holding `TABLES`' address; RDX the vtable; memory changed only in the frame. -/
-structure AtCall [Kraken.Labels] (m0 m : MachineData) : Prop where
+structure AtCall [Host] (m0 m : MachineData) : Prop where
   rsp : rspOf m = stackBelow m0 48
   rdi : reg m .rdi = addrOf gPowTablesLabel + 48#64
   rsi : reg m .rsi = off (stackBelow m0 48) 24
@@ -112,7 +112,7 @@ end
 
 public section
 
-theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat}
+theorem wordNe_eval [Host] {env : Env} {v : Nat}
     (h : WordAt env.mem0 (env.base 1 + BitVec.ofNat 64 48) 4 v) (hv : v = 0 ∨ v = 3) :
     wordNe.eval env = decide (v ≠ 0) := by
   simp only [wordNe, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, load_of_wordAt h]
@@ -123,7 +123,7 @@ theorem wordOf_usize {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v)
   (wordAt_of_usizeAt h).2
 
 /-- The `Once` word of `TABLES` built or not, its value. -/
-theorem word_cases [Kraken.Labels] {Live : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem Live d) :
+theorem word_cases [Host] {Live : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem Live d) :
     ∃ v, WordAt d (addrOf gPowTablesLabel + 48#64) 4 v ∧ (v = 0 ∨ v = 3) :=
   h.2.2.2.elim (fun h ↦ ⟨3, h, .inr rfl⟩) fun h ↦ ⟨0, h.1, .inl rfl⟩
 
@@ -150,7 +150,7 @@ public section
 
 section Nums
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 : MachineData}
 
 /-- The entry's stack; `TABLES` and the vtable's slot off it. -/
 theorem nums (h : GPowInitPre rt (initStack Sc) σ m0) :
@@ -247,7 +247,7 @@ end Nums
 
 section Call
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData}
 
 /-- **The closure's precondition** at its entry `m1`, from `Once::call`'s callback. -/
 theorem closure_pre (h : GPowInitPre rt (initStack Sc) σ m0) (a : AtCall m0 m) {m1 : MachineData}
@@ -580,7 +580,7 @@ section Entry
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat}
 
 /-- The entry's environment: region 0 the frame, 1 `TABLES`. -/
-abbrev env0 [Kraken.Labels] (k : Nat) (m0 : MachineData) : Env :=
+abbrev env0 (k : Nat) (m0 : MachineData) : Env :=
   Env.ofMachine m0 [(stackBelow m0 48, 56), (addrOf gPowTablesLabel, 56)] (fun _ ↦ 0)
     (Host.addrOf (k + b2Offset + b2.length)).toBitVec
 

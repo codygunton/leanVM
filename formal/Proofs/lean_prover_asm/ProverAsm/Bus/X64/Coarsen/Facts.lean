@@ -93,7 +93,7 @@ def coarsenGot : List Label := ["malloc"]
 RDI data memory, off the stack, none of the runtime's and apart from its GOT slots. Every function with this frame
 (six pushes, 40 bytes of locals, a result at RDI) gives it: `coarsen` (`CoarsenPre.base`) and `isa`'s
 `spec_from_iter` (`Isa/FromIter`). -/
-def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop :=
+def Base [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop :=
   RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧ Regions σ0 m0 S [(reg m0 .rdi, 24)]
 
 section
@@ -338,7 +338,7 @@ abbrev outOf (ones : List (Nat × Nat)) (j : Nat) : List (Nat × Nat) :=
 /-- **The `Vec` so far**, its capacity at ghost `cp`, its pointer at `pp`, its length at 26: the
 runtime at some `σ` whose live blocks are the entry's and the `Vec`'s, a block it handed out during
 the call, holding the runs coarsened from the first `j`. -/
-def VecInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) (j cp pp : Nat)
+def VecInv [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) (j cp pp : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = (g pp, 16 * (g cp).toNat) :: σ0.live ∧
     NewBlk σ0 m0 σ d (g pp) (16 * (g cp).toNat) ∧ RangesAt d.dmem (g pp) (outOf ones j) ∧
@@ -354,13 +354,13 @@ theorem Quiet.leaf [Host] {m0 d d' : MachineData} {c : Cut2} {k : Nat} {g : Nat 
   ⟨hm.df.trans h.1, ProverAsm.Commit.X64.hole_walk h.2 hwf rfl hm⟩
 
 /-- At `h1`: no run so far coarsens to anything; RDX the bytes left. -/
-def PH1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PH1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
 
 /-- At `l1`: as `h1`, a run left. -/
-def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PL1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
@@ -375,31 +375,31 @@ def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (N
         (g 22).toNat % 16 = 0))
 
 /-- At `blk`: the new block of 64 bytes at ghost 22. -/
-def PBlk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PBlk [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ g 22 ≠ 0 ∧ σ1.live = (g 22, 64) :: σ0.live ∧
       NewBlk σ0 m0 σ1 d (g 22) 64 ∧ (g 22).toNat % 16 = 0
 
 /-- At `h2`: the `Vec` of the runs read so far. -/
-def PH2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PH2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `l2`: as `h2`, a run left. -/
-def PL2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PL2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `rv`: run `j` read, nonempty coarsened (ghosts 28, 29), the `Vec` regrown (capacity 30,
 pointer 31) with room for it. -/
-def PRv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PRv [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 30 31 g d ∧
     (g 26).toNat < (g 30).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)]
 
 /-- At `t`: as `rv` with the `Vec` at ghosts 27 and 25, the slot (ghost 32) after its runs. -/
-def PT [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
+def PT [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 27 25 g d ∧
     (g 26).toNat < (g 27).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)] ∧

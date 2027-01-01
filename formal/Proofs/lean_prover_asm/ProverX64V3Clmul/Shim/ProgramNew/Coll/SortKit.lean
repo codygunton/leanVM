@@ -31,7 +31,7 @@ variable {rel : Option (BitVec 64 → Prop)}
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- The entry taken out, `s`: its length (ghost `96`), key (`98`), capacity (`99`) and buffer
 (`100`); its length within its capacity, below `2^63`. -/
@@ -98,7 +98,7 @@ theorem base_keep {A B : Cut2} {σ : List (Nat × Sym)} {env : Env} {g : Nat →
 
 omit [Host] in
 /-- The ghosts below `26` that `σ` does not give. -/
-theorem gOf_lt26 [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} (h : ∀ j < 26, σ.lookup j = none) :
+theorem gOf_lt26 [Host] {σ : List (Nat × Sym)} {env : Env} (h : ∀ j < 26, σ.lookup j = none) :
     ∀ j, j < 26 → gOf σ env j = env.vars j := fun j hj => gOf_none (h j hj)
 
 /-- The frame's base after an edge whose `σ` does not give ghost `17`. -/

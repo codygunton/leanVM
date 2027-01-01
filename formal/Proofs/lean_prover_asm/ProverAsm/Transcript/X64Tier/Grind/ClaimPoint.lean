@@ -256,7 +256,7 @@ theorem idx_ne {r : Reg64} (h : r ≠ .rax) : r.idx ≠ 0 := by
   cases r <;> first | exact absurd rfl h | decide
 
 omit [Host] in
-theorem load_best [Kraken.Labels] {d : MachineData} (h : WordAt d.dmem best 8 v) :
+theorem load_best [Host] {d : MachineData} (h : WordAt d.dmem best 8 v) :
     (atomE best d).load 0 0 8 = BitVec.ofNat 64 v :=
   load8 (r := 0) (off := 0) (env := atomE best d) (w0 h)
 

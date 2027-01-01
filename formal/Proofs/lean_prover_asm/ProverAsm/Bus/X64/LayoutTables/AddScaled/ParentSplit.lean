@@ -233,7 +233,7 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.us 2) g'' < μ (.us 1) g') st := by
   have hc : Std0 us1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 130, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h130 : g' 130 ≠ 0 := fun h0 => by have := (zero_test (.var 130) hcd.1).mpr h0; cases this
   obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left h130

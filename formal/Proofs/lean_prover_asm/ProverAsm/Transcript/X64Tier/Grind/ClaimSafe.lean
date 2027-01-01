@@ -79,11 +79,11 @@ structure GInv [Host] (D : Disp) (k : Nat) (data : BitVec 64) (e : GrindEnv) (pr
   done : ∀ j < C.next, pred j = true → x.1 ≤ j ∨ ∃ v r, C.thr v = some r ∧ Pend r.c.start r.c.stop (x.2 v) j
 
 /-- What a running claim reads but its stack. -/
-def GRd [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) (q : BitVec 64) : Prop :=
+def GRd [Host] (e : GrindEnv) (data : BitVec 64) (q : BitVec 64) : Prop :=
   ∃ r ∈ e.reads data ++ tableRegions firstNonceTables, InRange r.1 r.2 q
 
 /-- Its footprint: its stack to write; that, the job's data and the tables to read; `best` is in none. -/
-def gfp [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) (C : Conf) (v : Nat) : Foot :=
+def gfp [Host] (e : GrindEnv) (data : BitVec 64) (C : Conf) (v : Nat) : Foot :=
   match C.thr v with
   | none => ⟨fun _ ↦ False, fun _ ↦ False⟩
   | some r => ⟨fun q ↦ scratchRet r.m0 grindClaimStack q ∨ GRd e data q, scratchRet r.m0 grindClaimStack⟩
@@ -123,17 +123,17 @@ section
 variable [Host] {D : Disp} {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} {pos bits w k kf : Nat}
 
 omit [Host] in
-theorem bestJ [Kraken.Labels] {q : BitVec 64} (h : InRange e.best 8 q) : GrindJ e data q :=
+theorem bestJ [Host] {q : BitVec 64} (h : InRange e.best 8 q) : GrindJ e data q :=
   ⟨_, List.mem_cons_self, h⟩
 
 omit [Host] in
-theorem GRd.job [Kraken.Labels] {q : BitVec 64} (h : GRd e data q) : GrindJ e data q := by
+theorem GRd.job [Host] {q : BitVec 64} (h : GRd e data q) : GrindJ e data q := by
   obtain ⟨r, hr, h⟩ := h
   exact ⟨r, List.mem_cons_of_mem _ hr, h⟩
 
 omit [Host] in
 /-- `best` is no byte that a claim reads. -/
-theorem GRd.off_best [Kraken.Labels] {d : DataMem} (hi : GrindInv data e tmpl pos bits w d) {q : BitVec 64} (h : GRd e data q) :
+theorem GRd.off_best [Host] {d : DataMem} (hi : GrindInv data e tmpl pos bits w d) {q : BitVec 64} (h : GRd e data q) :
     ¬ InRange e.best 8 q := fun hb ↦ by
   obtain ⟨r, hr, h⟩ := h
   have hd := hi.2.2.2.2.2.2 r hr
@@ -147,7 +147,7 @@ theorem GRd.off_best [Kraken.Labels] {d : DataMem} (hi : GrindInv data e tmpl po
 
 omit [Host] in
 /-- The word at an address, in a memory with the same bytes there. -/
-theorem word_eq [Kraken.Labels] {d d' : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
+theorem word_eq [Host] {d d' : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
     (h : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : word d' a = word d a := by
   have hm' : Mapped d' a 8 := fun i hi ↦ by rw [h i hi]; exact hm i hi
   have h1 := (GrindClaim.wordAt_of_bytes (w := word d' a) fun i hi ↦ get?_of_word hm' hi).2

@@ -61,7 +61,7 @@ def PadPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : Mach
   let out := reg m .rdi
   ∃ m1 m2 : MachineData, reg m1 .rdi = 120#64 ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = rspOf m - 16#64 ∧ SameOutside m.dmem m1.dmem (InRange (rspOf m - 16#64) 16) ∧
-    CallocPost rt S σ m1 m2 ∧ reg m2 .rax ≠ 0 ∧
+    CallocPost rt S σ m1 m2 Host.refuses ∧ reg m2 .rax ≠ 0 ∧
     SameOutside m2.dmem m'.dmem (InRange out 24) ∧ KeccakF.WordAt m'.dmem out 15#64 ∧
     KeccakF.WordAt m'.dmem (out + 8#64) (reg m2 .rax) ∧
     KeccakF.WordAt m'.dmem (out + 16#64) 15#64 ∧ reg m' .rax = out ∧

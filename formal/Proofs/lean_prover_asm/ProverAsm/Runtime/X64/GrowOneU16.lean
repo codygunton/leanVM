@@ -50,7 +50,7 @@ sym_walk u16WP := run ProverX64V3Clmul.Isa.RawVecGrowOne2.code
     (GrowOne.post 16).S
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
 
 /-- `FgPostAl` for an alignment `al ≤ 8` is `FgPostAl` for `8`, for a new block of at most `2^17`
 bytes. -/
@@ -82,7 +82,7 @@ theorem u16_err_alloc [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} 
       (rtRel (Reserve.RlsR σ0 2 h)))
     (hcap : h.cap.toNat ≤ 2 ^ 15)
     (hl : ((postLeaves 16)[0]'(by decide)).Holds ((post 16).envAt k g st.data) k st') :
-    st'.pc = Kraken.label! handleErrorSym ∧ reg st'.data .rdi ≠ 0 := by
+    FailStop st' := by
   obtain ⟨hm, hc, hpc⟩ := hl
   refine ⟨hpc.1, ?_⟩
   obtain ⟨-, hn, htag⟩ := hA.p

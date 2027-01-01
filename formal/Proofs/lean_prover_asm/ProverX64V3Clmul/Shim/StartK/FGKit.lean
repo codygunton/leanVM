@@ -27,7 +27,7 @@ open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy)
 @[expose] public section
 
 /-- A leaf that writes nothing (its range list empty) keeps data memory. -/
-theorem dmem_nil [Kraken.Labels] {env : Env} {d d' : MachineData}
+theorem dmem_nil [Host] {env : Env} {d d' : MachineData}
     (hsame : ∀ a, ¬ InLim env [] a → d'.dmem.get? a = d.dmem.get? a) : d'.dmem = d.dmem :=
   Std.ExtHashMap.ext_getElem? fun a ↦ by
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
@@ -39,13 +39,13 @@ theorem nameOpBlocks_eq {g g' : Nat → BitVec 64} (h30 : g' 30 = g 30) (h31 : g
   rw [h30, h31, h33, h34]
 
 /-- An edge's ghost `j < 60` that its substitution leaves: the ghost below `60` before it. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
+theorem gOf_low [Host] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) {j : Nat} (hσ : σ.lookup j = none) (hj : j < 60) :
     gOf σ env j = lo g j := by
   rw [gOf_none hσ, henv, lo_lt hj]
 
 /-- The names' and instructions' blocks after an edge that leaves ghosts `30` to `34`. -/
-theorem nameOpBlocks_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
+theorem nameOpBlocks_gOf [Host] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) (h30 : σ.lookup 30 = none) (h31 : σ.lookup 31 = none)
     (h33 : σ.lookup 33 = none) (h34 : σ.lookup 34 = none) :
     nameOpBlocks (gOf σ env) = nameOpBlocks (lo g) :=
@@ -80,17 +80,17 @@ theorem bytesOf04 (x : BitVec 64) : (Sym.bytesOf x 0 4).toNat = x.toNat % 2 ^ 32
     (Nat.pow_lt_pow_right (by decide) (by decide)))
 
 /-- A leaf's condition that two values are equal. -/
-theorem cond_eqT [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_eqT [Host] {env : Env} {a b : Sym}
     (h : (SBool.cmp .eq .W64 a b).eval env = true) : a.eval env = b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
 /-- A leaf's condition that two values differ. -/
-theorem cond_neF [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_neF [Host] {env : Env} {a b : Sym}
     (h : (SBool.cmp .eq .W64 a b).eval env = false) : a.eval env ≠ b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
 /-- The hint map's table well formed, from `MapRoom`. -/
-theorem MapRoom.tableOk [Kraken.Labels] {c : SC} {d : DataMem} {a : BitVec 64} {m : List (Nat × List RHint)}
+theorem MapRoom.tableOk [Host] {c : SC} {d : DataMem} {a : BitVec 64} {m : List (Nat × List RHint)}
     {k : Nat} (h : MapRoom c d a m k) : HintsTableOk d a := by
   obtain ⟨⟨_, _, _, _, _, hok, _⟩, _⟩ := h
   exact hok
@@ -98,7 +98,7 @@ theorem MapRoom.tableOk [Kraken.Labels] {c : SC} {d : DataMem} {a : BitVec 64} {
 /-! ## Ghosts -/
 
 /-- **An edge's ghosts below `60`**, its substitution of ghosts from `60` or of a ghost by itself. -/
-theorem gOf_lo' [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_lo' [Host] {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q ↦ decide (60 ≤ q.1) || decide (q.2 = .var q.1)) = true)
     {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) : lo (gOf σ env) = lo g := by
   refine lo_congr fun j hj ↦ ?_
@@ -116,7 +116,7 @@ theorem gOf_lo' [Kraken.Labels] {σ : List (Nat × Sym)}
       rfl
 
 /-- **`FCore` over other ghosts** that agree from `30` to `43`. -/
-theorem FCore.congr [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData} {names : List String}
+theorem FCore.congr [Host] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData} {names : List String}
     {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat} {arms : List Nat}
     {more : List HeapBlock} (h : ∀ j, 30 ≤ j → j < 44 → g' j = g j)
     (hF : FCore c g d names prog m lists arms more) : FCore c g' d names prog m lists arms more := by
@@ -140,14 +140,14 @@ theorem FCore.congr [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : Mac
     exact ha
 
 /-- A ghost tested against `0` through `x & x`. -/
-theorem and_self_eq0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem and_self_eq0 [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
     env.vars j = BitVec.ofNat 64 0 ↔ b = true := by
   rw [← h]
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
     beq_iff_eq]
 
-theorem and_self_ne0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem and_self_ne0 [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not.eval env = b) :
     env.vars j = BitVec.ofNat 64 0 ↔ b = false := by
   rw [← h]
@@ -230,7 +230,7 @@ theorem hintsTableOk_empty {d : DataMem} {a ctrl : BitVec 64} {t : RawTable UInt
   · simp [fullBuckets] at hi
 
 /-- **The empty map**: `MapHolds` for no entries. -/
-theorem mapHolds_empty [Kraken.Labels] {c : SC} {d : DataMem} {ctrl : BitVec 64} {t : RawTable UInt32 VecWords}
+theorem mapHolds_empty [Host] {c : SC} {d : DataMem} {ctrl : BitVec 64} {t : RawTable UInt32 VecWords}
     (hraw : RawTableAtBy 32 hintE d c.mapA ctrl t)
     (hrep : t.Rep (c.H (BitVec.ofNat 64 (fieldOf d c.mapA 4)) (BitVec.ofNat 64 (fieldOf d c.mapA 5)))
       (fun _ ↦ none)) : MapHolds c d c.mapA [] :=
@@ -355,9 +355,10 @@ theorem add88 (k : Nat) :
 
 /-- **`vec_with`'s result for elements aligned to `8`**: `ALLOC_FAILED`, or the `Vec` of capacity
 `n`, length `0`, its pointer not `0` and aligned, its buffer the new block (none for `n = 0`). -/
-theorem vwOut8 {size : Nat} {n : BitVec 64} {d : DataMem} {out : BitVec 64} {new : List HeapBlock}
+theorem vwOut8 [Host] {size : Nat} {n : BitVec 64} {d : DataMem} {out : BitVec 64} {new : List HeapBlock}
     (h : VwOut 8 size n d out new) :
-    (word d out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (out + 8#64) [4, 0, 0, 0] ∧ new = []) ∨
+    (word d out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (out + 8#64) [4, 0, 0, 0] ∧ new = [] ∧
+        (size * n.toNat + 8 ≤ 2 ^ 63 → Host.refuses)) ∨
       (word d out = n ∧ word d (out + 16#64) = 0#64 ∧ word d (out + 8#64) ≠ 0#64 ∧
         (word d (out + 8#64)).toNat % 8 = 0 ∧ size * n.toNat + 8 ≤ 2 ^ 63 ∧
         new = vecBlock size n.toNat (word d (out + 8#64)).toNat) := by
@@ -381,7 +382,7 @@ theorem restF_nil (hd : Header) (ct : Contents) (names : List String) (prog : Li
 
 /-! ## The statics across a step -/
 
-theorem emptyGroup_static [Kraken.Labels] :
+theorem emptyGroup_static [Host] :
     ((Kraken.label! emptyGroupLabel).toBitVec, 16) ∈ staticRegions := by
   simp [staticRegions, startRo]
 

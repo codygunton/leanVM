@@ -141,7 +141,7 @@ theorem mergeHead_allocA [ObPin] (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S 
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState) (al : BitVec 64 → Prop),
       Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' st1.data st2.data (reg st2.data .rax)
-        (8 * min p.at2.cursors.length p.dcur.length) al →
+        (8 * min p.at2.cursors.length p.dcur.length) al Host.refuses →
       (reg st2.data .rax = 0 ∧ Sofar c σ' (bl ++ own) tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧ Sofar c σ' ((reg st2.data .rax,
           8 * min p.at2.cursors.length p.dcur.length) :: (bl ++ own)) tb st2.data.dmem) →

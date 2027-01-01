@@ -103,7 +103,7 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 73)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)), hG2, e74, ?_⟩
   rcases hal.2.1 with ⟨h0, hl, hrf⟩ | ⟨h0, hH, -, hl⟩
-  · exact .inl ⟨e73.trans h0, hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl hal.2.2⟩
+  · exact .inl ⟨e73.trans h0, ⟨hdf2, σ2, RtB.null hpre hS hB1 hk0 hrsp hpost hl hal.2.2⟩, hrf⟩
   · rw [hN] at hH hl
     exact .inr ⟨h0, hdf2, σ2,
       (RtB.alloc hpre hS hB1 hk0 hrsp hpost hH (by omega) hl hal.2.2).1⟩
@@ -116,8 +116,8 @@ theorem a1_bk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz �
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, h74, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := ivCuts) (jt := []) wA1 ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (herr_fail hp hA (region0 (by decide)) (by decide) hm rfl (lit_ne hm (n := 1) (by decide +kernel) (by decide)) hpc).mono
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · exact (herr_fail hp hA (region0 (by decide)) (by decide) hm rfl (lit_ne hm (n := 1) (by decide +kernel) (by decide)) hpc (hcase.elim (·.2.2) fun h => absurd (by simpa [SBool.eval, Sym.eval, eq64, and64] using hc.1 : g 73 = 0) h.1)).mono
       fun _ h => .inl (.of_fail h)
   · have hc1 : (BinOp.apply .and .W64 (g 73) (g 73) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this

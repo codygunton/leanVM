@@ -102,7 +102,7 @@ theorem sized_of_sizes {msg : List K} {m : MachineData} (h : ProverAsm.Contract.
 theorem malloc_tied {Sa n : Nat} (hmal : MallocSpec rt Sa) (hn : 0 < n) {σ : RtState} {m : MachineData}
     (hm : RtPre rt Sa σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m) :
     Eventually (step1 Host.exe) (fun s => (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-      ((∃ σ', Allocated rt Sa σ σ' m s.data (reg s.data .rax) n (MallocAligned n)) ∧ s.data.df = false) ∧
+      ((∃ σ', Allocated rt Sa σ σ' m s.data (reg s.data .rax) n (MallocAligned n) Host.refuses) ∧ s.data.df = false) ∧
         rspOf s.data = rspOf m + 8#64 ∧ Reaches s0 ⟨m, Kraken.label! "malloc"⟩ ∧ Reaches ⟨m, Kraken.label! "malloc"⟩ ⟨s.data, retOf m⟩) ∨
       Tied (commitPlaces k kn ks kf) s0 s) ⟨m, Kraken.label! "malloc"⟩ := by
   by_cases hr : Reaches s0 ⟨m, Kraken.label! "malloc"⟩
