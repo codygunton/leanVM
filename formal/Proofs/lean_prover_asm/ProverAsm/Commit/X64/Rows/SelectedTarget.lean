@@ -19,8 +19,9 @@ import ProverAsm.Heavy
 `SelectedRowsBody_holds`: the run of `rows` at the call's arguments, from its entry to its return with the rows of the
 committed witness, or to a failed allocation, for each of the codeword's tags. `SelectedRowsAtL0_holds`: the same from the
 caller's state after `group_positions` has returned. In glibc a failed allocation is the only end beside the return: the
-kernel refuses the process the memory, and `handle_alloc_error` ends it. `ProverAsm/Witness/RowsL0.lean` has a state at the
-group's return with all that `SelectedRowsAtL0` asks of the state.
+kernel refuses the process the memory, and `handle_alloc_error` ends it. Two states at the
+group's return meet all that `SelectedRowsAtL0` asks of the state: `ProverAsm/Witness/RowsL0.lean` for a codeword kept whole, with
+one thread, and `ProverAsm/Witness/RowsL0Two.lean` for one that is not kept, with two.
 -/
 
 namespace Deployment.C4.Target
