@@ -143,6 +143,76 @@ theorem poolWf_worker {T Ms : Nat} {p : BitVec 64} {sp : Nat → BitVec 64} {Bo 
     {q : BitVec 64} (h : WorkerFoot p (sp j) (Bo j) (Dw j m) q) : PoolWf T Ms p sp Bo Dw W0 j m q :=
   .inr (.inr ⟨h1, h2, h⟩)
 
+/-! ## The layout's apartness the table asks (POOL-INV; `hapW`, `hapS`, `hapA`) -/
+
+/-- **A worker's own footprint**, without `drain`'s: its loop frame, `Bo`, the entry word and `exited`. -/
+def WorkerOwn (p sp : BitVec 64) (Bo : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+  InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q ∨ InRange (exitedAt p) 8 q
+
+omit [Host] in
+/-- A worker's footprint is its own or `drain`'s. -/
+theorem workerFoot_cases {p sp : BitVec 64} {Bo Dw : BitVec 64 → Prop} {q : BitVec 64}
+    (h : WorkerFoot p sp Bo Dw q) : WorkerOwn p sp Bo q ∨ Dw q := by
+  unfold WorkerFoot at h; unfold WorkerOwn
+  rcases h with h | h | h | h | h
+  exacts [.inl (.inl h), .inl (.inr (.inl h)), .inl (.inr (.inr (.inl h))), .inl (.inr (.inr (.inr h))), .inr h]
+
+/-- **The layout's apartness the footprint table asks, one obligation of the end theorem** on the pool's layout `L`
+and the data the setup fixes for each worker (its loop RSP `sp`, its `Bo`, its start's kept bytes `K`, its `Thread`
+`tp`, its box `box`), beside `ParkLayAt` and `Thread0Off` (a): each worker's own footprint (`WorkerOwn`) is apart
+- from every other worker's kept bytes, count and box (`kept`: `pool_feet`'s `hapW`, with `hapW_of`);
+- from every other worker's stack (`stack`: `parkRun_of`'s `hapS`, `hapS_of`);
+- from the pool's array word (`arr`: `parkRun_of`'s `hapA`, `hapA_of`).
+What `drain` writes (`Dw`) and thread 0's footprint (`W0`) are not layout: the sites' obligations and `Thread0Off`
+give their apartness. -/
+structure PoolApart (L : PoolLayout) (p : BitVec 64) (sp : Nat → BitVec 64) (Bo K : Nat → BitVec 64 → Prop)
+    (tp box : Nat → BitVec 64) : Prop where
+  kept : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, StartK (K i) (tp i) q ∨ InRange (box i) 24 q →
+    ¬ WorkerOwn p (sp j) (Bo j) q
+  stack : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (L.stack i).1 (L.stack i).2 q →
+    ¬ WorkerOwn p (sp j) (Bo j) q
+  arr : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (p + BitVec.ofNat 64 576) 8 q → ¬ WorkerOwn p (sp j) (Bo j) q
+
+omit [Host] in
+/-- **`pool_feet`'s `hapW` from `PoolApart`**: the start's bytes kept at `m` beyond `StartK` are the box's (`hKb`),
+and `drain`'s writes are apart from them (`hDw`, the sites' obligation). -/
+theorem hapW_of {L : PoolLayout} {p : BitVec 64} {sp : Nat → BitVec 64} {Bo K : Nat → BitVec 64 → Prop}
+    {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box) {St : Nat → Prop} {Ms : Nat}
+    {Kb : Nat → Nat → BitVec 64 → Prop} {Dw : Nat → Nat → BitVec 64 → Prop}
+    (hKb : ∀ i m q, Kb i m q → InRange (box i) 24 q)
+    (hDw : ∀ i j m, St i → m < Ms → j ≠ i → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ Dw j m q) :
+    ∀ i j m, St i → m < Ms → j ≠ i → 1 ≤ j → j < L.T → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q →
+      ¬ WorkerFoot p (sp j) (Bo j) (Dw j m) q := fun i j m hs hm hji h1 h2 q hq hw ↦
+  (workerFoot_cases hw).elim (A.kept i j hji h1 h2 q (hq.imp_right (hKb i m q))) (hDw i j m hs hm hji q hq)
+
+omit [Host] in
+/-- **`parkRun_of`'s `hapS` before the first stop, from `PoolApart`**: thread 0's footprint and `drain`'s writes apart
+from the stack (`h0S`, `hDS`). -/
+theorem hapS_of {L : PoolLayout} {p : BitVec 64} {sp : Nat → BitVec 64} {Bo K : Nat → BitVec 64 → Prop}
+    {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box) {Ms : Nat} {Dw : Nat → Nat → BitVec 64 → Prop}
+    {W0 : Nat → BitVec 64 → Prop} {i : Nat}
+    (h0S : ∀ m q, m < Ms → InRange (L.stack i).1 (L.stack i).2 q → ¬ W0 m q)
+    (hDS : ∀ j m q, m < Ms → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q) :
+    ∀ j m, m < Ms → j ≠ i → ∀ q, InRange (L.stack i).1 (L.stack i).2 q → ¬ PoolWf L.T Ms p sp Bo Dw W0 j m q := by
+  rintro j m hm hji q hq (hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+  · omega
+  · exact h0S m q hm hq hw
+  · exact (workerFoot_cases hw).elim (A.stack i j hji h1 h2 q hq) (hDS j m q hm hji hq)
+
+omit [Host] in
+/-- **`parkRun_of`'s `hapA` before the first stop, from `PoolApart`**: thread 0's footprint and `drain`'s writes apart
+from the array word (`h0A`, `hDA`). -/
+theorem hapA_of {L : PoolLayout} {p : BitVec 64} {sp : Nat → BitVec 64} {Bo K : Nat → BitVec 64 → Prop}
+    {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box) {Ms : Nat} {Dw : Nat → Nat → BitVec 64 → Prop}
+    {W0 : Nat → BitVec 64 → Prop}
+    (h0A : ∀ m q, m < Ms → InRange (p + BitVec.ofNat 64 576) 8 q → ¬ W0 m q)
+    (hDA : ∀ j m q, m < Ms → InRange (p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q) :
+    ∀ j m, m < Ms → ∀ q, InRange (p + BitVec.ofNat 64 576) 8 q → ¬ PoolWf L.T Ms p sp Bo Dw W0 j m q := by
+  rintro j m hm q hq (hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+  · omega
+  · exact h0A m q hm hq hw
+  · exact (workerFoot_cases hw).elim (A.arr j h1 h2 q hq) (hDA j m q hm hq)
+
 /-- **The footprint table as one theorem over the run** (POOL-INV): every thread is within `PoolWf` at every move.
 Before the first stop entry `Ms` (`hns`):
 
