@@ -430,7 +430,8 @@ theorem stepAt_anti {F₁ F₂ : BitVec 64 → Prop} (hF : ∀ q, F₁ q → F�
       ⟨⟨h1, fun q hq ↦ h2 q (hF q hq), fun sp hsp a ha hq ↦ h3 sp hsp a ha (hF a hq)⟩, h4⟩) (h d hd)⟩
   · exact .inr ⟨hl, hs, fun g d hg hd ↦ ⟨(h g d hg hd).1, fun q hq hq' ↦ (h g d hg hd).2.1 q hq (hF q hq'),
       (h g d hg hd).2.2.1, (h g d hg hd).2.2.2.1, (h g d hg hd).2.2.2.2.1, (h g d hg hd).2.2.2.2.2.1,
-        fun Q hQ ↦ (h g d hg hd).2.2.2.2.2.2 Q fun g' st h0 h1 h2 ↦ hQ g' st h0 h1 fun q hq ↦ h2 q (hq.imp (hF q) id)⟩⟩
+        fun Q hQ ↦ (h g d hg hd).2.2.2.2.2.2 Q fun g' st h0 h1 h2 ↦
+          hQ g' st (fun q hq ↦ h0 q (hF q hq)) h1 fun q hq ↦ h2 q (hF q hq)⟩⟩
 
 /-- A step that keeps a larger set keeps a smaller one, reading as it did. -/
 theorem stepA_anti {F₁ F₂ W : BitVec 64 → Prop} (hF : ∀ q, F₁ q → F₂ q) {s : MachineState}

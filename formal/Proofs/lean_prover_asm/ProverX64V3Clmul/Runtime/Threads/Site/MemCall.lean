@@ -304,11 +304,11 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ hv2)⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
-    exact ⟨g, st', fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
+    exact ⟨g, st', fun _ h ↦ h, fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
   rintro st' ⟨⟨s₁, ⟨hP, hso1⟩, hpc', hdata, hag1⟩, hso2⟩
-  refine hQ g st' (fun _ h ↦ h) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
+  refine hQ g st' (fun _ _ h ↦ h) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
     (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q hw)) (fun q hq ↦ hso2 q fun hw ↦ hq (hwr q hw)) fun q hq ↦ ?_, hdata⟩
-    fun q hq ↦ hso2 q fun hw ↦ hq.elim (fun h ↦ hF q h (hwr q hw)) fun h ↦ hM g hg q (hwr q hw) h.1
+    fun q hq ↦ hso2 q fun hw ↦ hF q hq (hwr q hw)
   by_cases hc : memRd rt s q ∨ memWr rt s q
   · exact hag1 q (by rw [hcr, hcw]; exact hc)
   · have h1 : s₁.data.dmem.get? q = s.data.dmem.get? q := hso1 q fun h' ↦ hc (.inr h')
