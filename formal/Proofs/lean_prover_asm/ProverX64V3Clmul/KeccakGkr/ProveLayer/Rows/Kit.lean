@@ -98,9 +98,9 @@ structure PT [Kraken.Labels] (c : LCall) (x : Rx) (el : Nat → ProverAsm.FieldE
   tab : ∀ j l, look e j = some l → g j = den (limbN el) l
   ch : SameOutside d0 d.dmem fun a ↦ InRange c.l 74480 a ∨ InRange (g0 rv) n a
 
-/-- The check of a callee's return: the results `res`, the frame's ranges `dr` that it may write. -/
-def backT (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim : List (Nat × Nat × Nat)) (dr : List (Nat × Nat)) : Bool :=
-  fr0 A && fr0 B && callOk2 σ res [] A B B.rs.length S lim (dr.map fun ab ↦ (0, ab.1, ab.2)) [] && B.bounds.all bdOk && B.aliases.isEmpty
+/-- The check of a callee's return: the results `res`, the frame's ranges `dr` that it may write, and those, `dx`, of the other regions. -/
+def backT (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim : List (Nat × Nat × Nat)) (dr : List (Nat × Nat)) (dx : List (Nat × Nat × Nat) := []) : Bool :=
+  fr0 A && fr0 B && callOk2 σ res [] A B B.rs.length S lim ((dr.map fun ab ↦ (0, ab.1, ab.2)) ++ dx) [] && B.bounds.all bdOk && B.aliases.isEmpty
 
 end
 
@@ -253,10 +253,10 @@ theorem toNone (hA : At2 k (blank c) 74472 (fun _ ↦ False) noH A P g st (some 
 /-- **The return of a callee** that kept the regions past the frame, and the frame but its ranges `dr`. -/
 theorem TAt.back (he : LEntry c) (hA : TAt k c A P g st) {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hL : LSt c.dc 16 X dr st1.data σ2 st2.data)
-    (hX : ∀ r b n, 1 ≤ r → (A.regions g)[r]? = some (b, n) → ∀ i < n, X (b + BitVec.ofNat 64 i))
+    {dx : List (Nat × Nat × Nat)} (hX : ∀ r b n, 1 ≤ r → (A.regions g)[r]? = some (b, n) → ∀ i < n, X (b + BitVec.ofNat 64 i) ∨ (r, 0, n) ∈ dx ∧ (st2.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (hsv : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r)
     (hpc : st2.pc = Host.addrOf (k + B.i)) (hsp : rspOf st2.data = rspOf st1.data + 8#64)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim : List (Nat × Nat × Nat)} (hok : backT σ res A B S lim dr = true)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim : List (Nat × Nat × Nat)} (hok : backT σ res A B S lim dr dx = true)
     (hP : P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) : TAt k c B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 := by
   unfold backT at hok
   simp only [Bool.and_eq_true] at hok
@@ -285,13 +285,18 @@ theorem TAt.back (he : LEntry c) (hA : TAt k c A P g st) {st1 st2 : MachineState
     · subst hr
       rw [hr0] at hb
       cases hb
-      refine hL.frame i hi fun ab hab hin ↦ ha (.inl ⟨(0, ab.1, ab.2), List.mem_map_of_mem (f := fun ab : Nat × Nat ↦ (0, ab.1, ab.2)) hab, c.l, 74480, hr0, ?_⟩)
+      refine hL.frame i hi fun ab hab hin ↦ ha (.inl ⟨(0, ab.1, ab.2), List.mem_append_left _ (List.mem_map_of_mem (f := fun ab : Nat × Nat ↦ (0, ab.1, ab.2)) hab), c.l, 74480, hr0, ?_⟩)
       have := he.frameOk.1.base_add (o := i) hi
       have e : c.dc.base = c.l := rfl
       rw [e] at this
       rw [this]
       exact ⟨Nat.add_le_add_left hin.1 _, Nat.add_lt_add_left hin.2 _⟩
-    · exact (hL.keep _ (hX r b n (by omega) hb i hi)).1
+    · refine (hX r b n (by omega) hb i hi).elim (fun h ↦ (hL.keep _ h).1) fun h ↦ absurd (.inl ⟨_, List.mem_append_right _ h.1, b, n, hb, ?_⟩) ha
+      have hn : b.toNat + n ≤ 2 ^ 64 := hA.wf.noWrap r b n hb
+      have : (b + BitVec.ofNat 64 i).toNat = b.toNat + i := by
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
+      rw [this]
+      exact ⟨Nat.add_le_add_left (Nat.zero_le _) _, Nat.add_lt_add_left hi _⟩
   · have h2 : ∃ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) ∧ ∃ i < n, a = b + BitVec.ofNat 64 i := by
       by_contra hc
       exact ha ⟨fun r b n hb i hi e ↦ hc ⟨r, b, n, hb, i, hi, e⟩, .inl trivial⟩
@@ -301,7 +306,7 @@ theorem TAt.back (he : LEntry c) (hA : TAt k c A P g st) {st1 st2 : MachineState
       rw [hr0] at hb
       cases hb
       exact (hL.stk _ (he.frameOk.1.frame_stack hi)).1
-    · exact (hL.keep _ (hX r b n (by omega) hb i hi)).2.1
+    · exact (hX r b n (by omega) hb i hi).elim (fun h ↦ (hL.keep _ h).2.1) (·.2)
   · rw [List.isEmpty_iff.mp h4] at hq
     cases hq
 
@@ -349,6 +354,16 @@ theorem TAt.know (hA : TAt k c A P g st) {ws : List Write}
   ⟨hA.pc, hA.fixed, ⟨hA.wf.noWrap, hA.wf.mapped, hA.wf.disjointOf⟩,
     { hm with known := fun w hw ↦ (List.mem_append.mp hw).elim (hk w) (hm.known w) }, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
 
+/-- A ghost that the edge does not name. -/
+theorem gOf_ne {σ : List (Nat × Sym)} {j : Nat} {d : MachineData} (h : ∀ p ∈ σ, j ≠ p.1) : gOf σ (A.envAt k g d) j = g j := by
+  have : σ.lookup j = none := by
+    rw [List.lookup_eq_none_iff]
+    intro p hp
+    simpa using h p hp
+  unfold gOf sv
+  rw [this]
+  rfl
+
 /-- Other facts at a place. -/
 theorem TAt.facts (hA : TAt k c A P g st) (h : P' g st.data) : TAt k c A P' g st :=
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, h⟩
@@ -358,9 +373,9 @@ theorem stageT_of {D : Nat → List Term} {nm : List (Nat × List Nat)} {gs : Li
     (ht : stepTab D nm (mkσ B S) gs eA = some eB) : stageT D nm gs A B S lim eA eB = true := Bool.and_eq_true_iff.mpr ⟨h, decide_eq_true ht⟩
 
 /-- **From one cut of a product's code to the next.** -/
-theorem TAt.stage {code : List Directive} {cuts : List Nat} {D : Nat → List Term} {el : Nat → ProverAsm.FieldE.F192} {x : Rx} {rv n : Nat} {d0 : DataMem} {g0 : Nat → BitVec 64}
+theorem TAt.stage {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {D : Nat → List Term} {el : Nat → ProverAsm.FieldE.F192} {x : Rx} {rv n : Nat} {d0 : DataMem} {g0 : Nat → BitVec 64}
     (hp : Placed code k) (he : LEntry c) (hD : ∀ i, den (limbN el) (D i) = limbN el i) (hown : ∀ a, InRange (g0 rv) n a → Own c x.bl a) (hrv : rv < 200)
-    {nm : List (Nat × List Nat)} {gs : List Nat} {lim : List (Nat × Nat × Nat)} {eA eB : Tab} (hw : run code (jumpTable code) cuts A.i A.S = some [⟨[], S, .at B.i⟩])
+    {nm : List (Nat × List Nat)} {gs : List Nat} {lim : List (Nat × Nat × Nat)} {eA eB : Tab} (hw : run code jt cuts A.i A.S = some [⟨[], S, .at B.i⟩])
     (hs : stageT D nm gs A B S lim eA eB = true) (hl : limW rv n A lim = true) (hA : TAt k c A (PT c x el rv n d0 g0 eA) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', TAt k c B (PT c x el rv n d0 g0 eB) g' st') st := by
   have hP := hA.p
