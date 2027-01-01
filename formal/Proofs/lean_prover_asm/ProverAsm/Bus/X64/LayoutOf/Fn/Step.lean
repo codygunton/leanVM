@@ -17,12 +17,13 @@ ranges (`HeldO`), parts of the live blocks `bl g`.
 - `AtO.edge`: a leaf at a cut;
 - `AtO.callT`, `AtO.call`: a call, to the cut after it or to a stop;
 - `AtO.learn`: more words known at a cut;
-- `AtO.alloc`: a call of `malloc`;
+- `AtO.alloc`: a call of `malloc`; `AtO.allocAt`: one of `layout_of`'s own code, which returns with a block;
 - `AtO.ret`: a return.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.Fn
 
+open ProverAsm.Bus.X64.LayoutOf.Body (FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -524,21 +525,40 @@ theorem AtO.ret (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envAt
   obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hex
   exact ⟨h1, h2, σ, H'.eff C h3, H'⟩
 
-/-- **A call of `malloc` for `sz` bytes**, its result the ghost `j`: the block is null or new. -/
-theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
+omit [Host] in
+/-- At a call the first 184 bytes of the frame are there, above the return address. -/
+theorem HeldO.frameOk [Kraken.Labels] {z : Pm} {bl op : List Blk} {Q : DataMem → Prop} {σ : RtState} {d : MachineData} (C : z.Ok)
+    (H : HeldO z bl op Q σ d) (hsp : rspOf d = z.base) (hF : 184 ≤ z.F) : FrameOk σ d := by
+  obtain ⟨h1, h2, h3, h4⟩ := C.stack
+  refine ⟨by rw [hsp, h4]; omega, fun i hi ↦ ?_⟩
+  have hn := (C.stack_byte (a := rspOf d + BitVec.ofNat 64 i) (by
+    rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff h1 h2, hsp, BitVec.toNat_add, h4, BitVec.toNat_ofNat]
+    omega)).2.1
+  refine ⟨?_, fun h ↦ hn (H.own h)⟩
+  by_contra hc
+  exact hn (H.none_now (by simpa using hc))
+
+/-- **A call of `malloc` for `sz` bytes**, its result the ghost `j`, by a contract with the stops `Stp` whose pre also asks `R` and
+whose result also meets `N`: the block is null or new. -/
+theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
-    (hmal : MallocSpec z.rt Sc) (hSc : Sc + z.F ≤ z.S) {j sz : Nat}
+    {Stp : MachineState → Prop} {R : RtState → MachineData → Prop} {N : BitVec 64 → Prop}
+    (hmal : ∀ σ, SpecTo Stp (Kraken.label! "malloc")
+      (fun m ↦ (RtPre z.rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ R σ m)
+      fun m m' ↦ ((∃ σ', Allocated z.rt Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+        (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) ∧ N (reg m' .rax))
+    (hR : ∀ σ, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → rspOf st1.data = z.base → R σ st1.data) (hSc : Sc + z.F ≤ z.S) {j sz : Nat}
     (hok : callOk2 σs [(.rax, j)] [] A B B.rs.length Sy lim [] [] = true)
     (hck : callCk z.F nb wr A B σs [(.rax, j)] [] Sy lim [] = true) (hrdi : (reg st1.data .rdi).toNat = sz)
     (hsz : 8 ≤ sz) (hbl : ∀ d2, bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) =
       mal (reg d2 .rax) sz ++ bl g)
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
-      (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 := by
-  refine (AtO.call (Stp := fun _ ↦ False) C hA hm hpc (fun σ ↦ Spec.to (hmal σ)) hok hck hSc (rest := bl g)
-    (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt hsp ↦ ⟨hrt, by omega, .of (by rw [hsp]; exact C.al) H.df⟩) (bl' := bl')
-    (P' := P') fun σ d2 H hsp hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim
-  obtain ⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩ := hq
+      N (g' j) → (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 := by
+  refine AtO.call (Stp := Stp) C hA hm hpc hmal hok hck hSc (rest := bl g)
+    (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt hsp ↦ ⟨⟨hrt, by omega, .of (by rw [hsp]; exact C.al) H.df⟩, hR σ H hsp⟩)
+    (bl' := bl') (P' := P') fun σ d2 H hsp hq ↦ ?_
+  obtain ⟨⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩, hN⟩ := hq
   rw [hrdi] at hres
   have hgj : gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax := by
     unfold gC
@@ -552,7 +572,7 @@ theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineStat
       ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a →
         ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
-    refine hP d2 d' (by rw [hgj]; exact hal) (H.box d' fun a ha hn ↦ ?_)
+    refine hP d2 d' (by rw [hgj]; exact hN) (by rw [hgj]; exact hal) (H.box d' fun a ha hn ↦ ?_)
     refine (hd' a ?_ hn).trans (hs a ha fun ⟨_, h, _⟩ ↦ nomatch h)
     rw [hbl]
     exact inRegions_append.mpr (.inr ha)
@@ -567,6 +587,35 @@ theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineStat
       obtain ⟨i, hi, rfl⟩ := range_offset ha
       exact (hh.2.2 i hi).1.imp_right fun h ↦ h.resolve_right id
     · rw [hbl, mal_ne h0]
+
+/-- **A call of `malloc` for `sz` bytes**, its result the ghost `j`: the block is null or new. -/
+theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    (hmal : MallocSpec z.rt Sc) (hSc : Sc + z.F ≤ z.S) {j sz : Nat}
+    (hok : callOk2 σs [(.rax, j)] [] A B B.rs.length Sy lim [] [] = true)
+    (hck : callCk z.F nb wr A B σs [(.rax, j)] [] Sy lim [] = true) (hrdi : (reg st1.data .rdi).toNat = sz)
+    (hsz : 8 ≤ sz) (hbl : ∀ d2, bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) =
+      mal (reg d2 .rax) sz ++ bl g)
+    (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
+      (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 :=
+  (AtO.allocTo (Stp := fun _ ↦ False) (R := fun _ _ ↦ True) (N := fun _ ↦ True) C hA hm hpc
+    (fun σ ↦ Spec.to fun m h ↦ (hmal σ m h.1).mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3, trivial⟩) (fun _ _ _ ↦ trivial) hSc hok hck hrdi hsz
+    hbl fun d2 d _ ↦ hP d2 d).mono fun _ h ↦ h.elim id False.elim
+
+/-- **An own call of `malloc`**: the block is new, or the run is in `Stp`. -/
+theorem AtO.allocAt (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    {Stp : MachineState → Prop} (hmal : MallocAt Stp k z.rt Sc) (hi : B.i ∈ ownMallocs) (hF : 184 ≤ z.F)
+    (hSc : Sc + z.F ≤ z.S)
+    {j sz : Nat} (hok : callOk2 σs [(.rax, j)] [] A B B.rs.length Sy lim [] [] = true)
+    (hck : callCk z.F nb wr A B σs [(.rax, j)] [] Sy lim [] = true) (hrdi : (reg st1.data .rdi).toNat = sz)
+    (hsz : 8 ≤ sz) (hbl : ∀ d2, bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) =
+      mal (reg d2 .rax) sz ++ bl g)
+    (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
+      (g' j ≠ 0 ∧ Al8 (g' j)) → P g d → P' g' d) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 :=
+  AtO.allocTo (N := (· ≠ 0)) C hA hm hpc hmal (fun _ H hsp ↦ ⟨H.frameOk C hsp hF, _, hi, hpc.2⟩) hSc hok hck hrdi hsz hbl fun d2 d h1 h2 ↦ hP d2 d ⟨h1, h2 h1⟩
 
 end
 

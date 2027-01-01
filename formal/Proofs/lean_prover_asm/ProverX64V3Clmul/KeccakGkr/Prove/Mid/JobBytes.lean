@@ -24,10 +24,15 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
-/-- **A byte of the job at the head**, in memory `d` with the lines `lines`, the runtime `σc`: none of the dispatch's shared bytes, none of the
+/-- **What the pool, its threads and the runtime's scratches use**, in memory `d` with the lines `lines`: the dispatch's shared bytes (`Disp.Shared`) but the
+constants, which no code writes. A job may read those: the linker can make one `tls_index` for the whole module, which the threads' code reads too. -/
+def Used [Kraken.Labels] (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+  X.W lines d q ∨ ProverX64V3Clmul.Runtime.PubBytes X.it X.cell q ∨ (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨ X.Work d q
+
+/-- **A byte of the job at the head**, in memory `d` with the lines `lines`, the runtime `σc`: none that the pool or its threads use (`Used`), none of the
 runtime's memory or its GOT slots, data memory, off what the dispatch's own code writes; on the call's stack only in the frame from `104`. -/
 structure JobByte [Host] (K : DispSite) (c : Call) (lines : Nat → BitVec 64 × Nat) (σc : RtState) (d : MachineData) (q : BitVec 64) : Prop where
-  shared : ¬ c.X.Shared lines d.dmem q
+  shared : ¬ Used c.X lines d.dmem q
   own : ¬ σc.own q
   map : (d.dmem.get? q).isSome
   got : GotApart q 1
@@ -43,9 +48,14 @@ public section
 
 variable [Host] {K : DispSite} {c : Call} {bl : List Region} {d : MachineData} {lines : Nat → BitVec 64 × Nat} {σc : RtState}
 
-/-- **What a dispatch of the site does not write**: a byte that is neither shared nor the runtime's, off the frame's lowest bytes, the site's
+omit [Host] in
+/-- A used byte is shared. -/
+theorem used_shared [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : Used X l d q) : X.Shared l d q :=
+  h.imp_right fun h ↦ h.imp_right fun h ↦ .inr (h.imp_right fun h ↦ .inr (.inr (.inl h)))
+
+/-- **What a dispatch of the site does not write**: a byte that is neither used by the pool nor the runtime's, off the frame's lowest bytes, the site's
 slots and the callees' stack. -/
-theorem off_disp (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hS : ¬ c.X.Shared lines d.dmem q) (ho : ¬ σc.own q)
+theorem off_dispU (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hS : ¬ Used c.X lines d.dmem q) (ho : ¬ σc.own q)
     (hm : (d.dmem.get? q).isSome) (h16 : ¬ InRange c.base 16 q) (hsl : ∀ s ∈ K.slots, ¬ InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q)
     (hlo : ¬ InRange c.lo (c.S - 8) q) :
     ¬ (DispW K c d q ∨ (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines d.dmem q) := by
@@ -70,6 +80,13 @@ theorem off_disp (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hS : ¬ 
   · obtain ⟨i, hi, h⟩ := h
     exact hS (.inl (.inr (.inr ⟨i, hi, h⟩)))
 
+/-- `off_dispU` for a byte that is not shared. -/
+theorem off_disp (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hS : ¬ c.X.Shared lines d.dmem q) (ho : ¬ σc.own q)
+    (hm : (d.dmem.get? q).isSome) (h16 : ¬ InRange c.base 16 q) (hsl : ∀ s ∈ K.slots, ¬ InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q)
+    (hlo : ¬ InRange c.lo (c.S - 8) q) :
+    ¬ (DispW K c d q ∨ (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines d.dmem q) :=
+  off_dispU hr (fun h ↦ hS (used_shared h)) ho hm h16 hsl hlo
+
 /-- A byte off the call's stack is none of what the dispatch writes there. -/
 theorem off_stack (he : Entry c) (hK : SlotsIn K) {q : BitVec 64} (hns : ¬ scratchRet c.m0 c.n q) :
     ¬ InRange c.base 16 q ∧ (∀ s ∈ K.slots, ¬ InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q) ∧ ¬ InRange c.lo (c.S - 8) q := by
@@ -86,7 +103,7 @@ theorem jobByte_block (he : Entry c) (hK : SlotsIn K) (hr : RunAt c lines bl (sp
   have hns := he.block_not_stack hr hb hin
   have hS := (hr.blOff b hb q hin).1
   obtain ⟨o1, o2, o3⟩ := off_stack he hK hns
-  exact ⟨hS, ho, hm, gotApart_one (hr.frame.rtAt.2.2.2.1 b (hr.blocks b hb).1) hin, off_disp hr hS ho hm o1 o2 o3, fun h ↦ absurd h hns⟩
+  exact ⟨fun h ↦ hS (used_shared h), ho, hm, gotApart_one (hr.frame.rtAt.2.2.2.1 b (hr.blocks b hb).1) hin, off_disp hr hS ho hm o1 o2 o3, fun h ↦ absurd h hns⟩
 
 /-- A byte of the frame from `104`, off the site's slots. -/
 theorem jobByte_frame (he : Entry c) (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (h1 : c.base.toNat + 104 ≤ q.toNat)
@@ -96,30 +113,34 @@ theorem jobByte_frame (he : Entry c) (hr : RunAt c lines bl (sp1 c) σc d) {q : 
   have hS := hr.stackX q (.inl hst)
   have ho : ¬ σc.own q := KeccakGkr.Frame.not_own he.rt hr.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst
   have hm := hr.stackMapped he hst
-  refine ⟨hS, ho, hm, fun l hl i hi hin ↦ he.rt.2.2.2.2.2 l hl i hi ?_, off_disp hr hS ho hm
+  refine ⟨fun h ↦ hS (used_shared h), ho, hm, fun l hl i hi hin ↦ he.rt.2.2.2.2.2 l hl i hi ?_, off_disp hr hS ho hm
     (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega) hsl (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega), fun _ ↦ h1⟩
   rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]
   exact hst
 
-/-- **A constant's byte** (`Ro`) that is none of the dispatch's shared bytes at the entry. -/
+/-- **A constant's byte** (`Ro`) that the pool and its threads do not use (`Used`) at the entry. -/
 theorem jobByte_ro (he : Entry c) (hK : SlotsIn K) (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hR : Ro c q)
-    (hX : ¬ c.X.Shared c.lines c.m0.dmem q) (hm0 : (c.m0.dmem.get? q).isSome) : JobByte K c lines σc d q := by
+    (hX : ¬ Used c.X c.lines c.m0.dmem q) (hm0 : (c.m0.dmem.get? q).isSome) : JobByte K c lines σc d q := by
   have hns := hR.2.1
   have ho := hr.ro_notOwn hR hm0
   have hm : (d.dmem.get? q).isSome := by rw [hr.ro_get hR hm0]; exact hm0
-  have hS : ¬ c.X.Shared lines d.dmem q := fun hs ↦ by
-    rcases Disp.shared_iff.mp hs with hf | ⟨i, hi, hin⟩
-    · exact hX (Disp.shared_iff.mpr (.inl (Disp.fixed_since hr.started hf)))
+  have hS : ¬ Used c.X lines d.dmem q := fun hs ↦ by
+    rcases hs with (h | h | ⟨i, hi, hin⟩) | h | h | h
+    · exact hX (.inl (Disp.W_since (lines := c.lines) hr.started (.inl h)))
+    · exact hX (.inl (.inr (.inl h)))
     · rcases hr.linesFrom i hi q hin with h' | h' | ⟨j, hj, h'⟩
       · exact hR.1 h'
       · exact not_unm_of_isSome hm0 h'
-      · exact hX (Disp.shared_iff.mpr (.inr ⟨j, hj, h'⟩))
+      · exact hX (.inl (.inr (.inr ⟨j, hj, h'⟩)))
+    · exact hX (.inr (.inl h))
+    · exact hX (.inr (.inr (.inl h)))
+    · exact hX (.inr (.inr (.inr (Disp.work_since hr.started h))))
   obtain ⟨o1, o2, o3⟩ := off_stack he hK hns
-  exact ⟨hS, ho, hm, hR.2.2.2.2.2.2, off_disp hr hS ho hm o1 o2 o3, fun h ↦ absurd h hns⟩
+  exact ⟨hS, ho, hm, hR.2.2.2.2.2.2, off_dispU hr hS ho hm o1 o2 o3, fun h ↦ absurd h hns⟩
 
 /-- A byte that the function only reads. -/
 theorem jobByte_rd (he : Entry c) (hK : SlotsIn K) (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hR : c.Rd q) :
-    JobByte K c lines σc d q := jobByte_ro he hK hr (he.ro hR) (he.rdX q hR).1 (he.rdMap q hR)
+    JobByte K c lines σc d q := jobByte_ro he hK hr (he.ro hR) (fun h ↦ (he.rdX q hR).1 (used_shared h)) (he.rdMap q hR)
 
 /-- **What the publication leaves of the job's memory**: each byte of the job as at the head, and the GOT slot of a function of the runtime. -/
 theorem pub_job (hI : ProverX64V3Clmul.DispKit.HeadInv K.kit c σc lines d) {sl : List (Nat × Nat × DVal)} {d' : DataMem}
@@ -141,9 +162,25 @@ theorem pub_job (hI : ProverX64V3Clmul.DispKit.HeadInv K.kit c σc lines d) {sl 
 section
 variable {n Sd : Nat} {o m : MachineData}
 
+omit [Host] in
+/-- The pool's bytes are used bytes. -/
+theorem used_poolBytes [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (hthr : σ.thr = X.thr)
+    (hq : PoolBytes σ X.T X.p X.wp X.cell X.tbs d q) : Used X l d q := by
+  rcases hq with (hq | hq | hq | hq | hq) | hq
+  · exact .inl (.inl ⟨hq.1, .inl hq⟩)
+  · exact .inr (.inl (.inl (.inl hq)))
+  · exact .inr (.inl (.inl (.inr (.inl hq))))
+  · exact .inr (.inl (.inr (.inr hq)))
+  · exact .inr (.inl (.inl (.inr (.inr hq))))
+  · refine .inr (.inr (.inr ?_))
+    unfold ProverX64V3Clmul.Mle.FillTab.Disp.Work
+    unfold WorkerMem StartMem at hq ⊢
+    rw [hthr] at hq
+    exact hq
+
 theorem JobByte.notPool (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hq : JobByte K c lines σc d q) :
     ¬ PoolBytes σc c.X.T c.X.p c.X.wp c.X.cell c.X.tbs d.dmem q := fun hb ↦
-  hq.shared (Disp.shared_iff.mpr (.inl (ProverX64V3Clmul.Mle.FillTab.poolBytes_fixed hr.disp.thr hb)))
+  hq.shared (used_poolBytes hr.disp.thr hb)
 
 /-- **The job's bytes at `drain`'s call** `m`, as the pool's contract asks: off `drain`'s stack, the workers' numbers, the bytes that no claim may
 touch and the runtime's memory. -/
@@ -156,7 +193,7 @@ theorem JobByte.off (he : Entry c) (hr : RunAt c lines bl (sp1 c) σc d) (hT : 2
   have hrsp : rspOf m = c.base + 8#64 := OF.rsp
   obtain ⟨f1, f2⟩ := free_byte (rt := c.rt) (S' := Sd) (job := K.kit.job c n) (c0 := 0) (stk := stk) (mem := mem) (slot := slot)
     (priv := fun _ ↦ False) (stop := AtStop) (sc := ⟨c.X.tbs, c.X.off, lines⟩) hT HP.E OF.sinceV OF.rdi (hq.notPool hr) hq.got fun h ↦ h
-  refine ⟨fun hs ↦ ?_, f2, f1, hq.own, hq.got, fun i hi hs ↦ hq.shared (hs.elim (fun hs ↦ .inr (.inr (.inr (.inl ⟨i, hi, hs⟩))))
+  refine ⟨fun hs ↦ ?_, f2, f1, hq.own, hq.got, fun i hi hs ↦ hq.shared (hs.elim (fun hs ↦ .inr (.inr (.inl ⟨i, hi, hs⟩)))
     fun hs ↦ .inl (.inr (.inr ⟨i, hi, hs⟩)))⟩
   have hs : scratch m (Sd + drainFrame) q := hs
   have hsR : scratchRet m (Sd + drainFrame) q := by unfold scratch at hs; unfold scratchRet; unfold InRange at hs ⊢; omega
@@ -177,7 +214,7 @@ theorem JobByte.fixed (he : Entry c) (hK : SlotsIn K) (hr : RunAt c lines bl (sp
   have hq := jobByte_block (K := K) he hK hr hb hin
   refine free_write (rt := c.rt) (S' := Sd) (σ := σc) (sc := ⟨c.X.tbs, c.X.off, lines⟩) (md := m) (job := K.kit.job c n)
     (lines := lines) (c0 := 0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := AtStop) (hq.notPool hr) hq.got
-    (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ hq.shared (Disp.shared_of_ro hT ht)
+    (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ (hr.blOff b hb q hin).1 (Disp.shared_of_ro hT ht)
   · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hv
     have hrd := hvt.2.2 (40 + i) (by omega)
     rw [← add_add_ofNat] at hrd
