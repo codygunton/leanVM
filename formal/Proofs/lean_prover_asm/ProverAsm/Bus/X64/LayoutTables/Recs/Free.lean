@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Malloc
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A frame's records: `free`
@@ -102,7 +104,7 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
       fun i hi h => (newBlk_byte hC hnb ⟨(b, n), hL, (by
         show InRange b n _
         rw [← hrdi]
-        exact inRange_lt hi)⟩).2.2.1 (callee_stack hC hSr hrsp1 h).1, hdf⟩
+        exact inRange_lt hi)⟩).2.2.1 (callee_stack hC hSr hrsp1 h).1, (by call_rule hdf)⟩
     fun st2 hpc2 hsp2 hq => .done _ ⟨g1, ?_⟩
   refine hC1.call_result (B := B) (p := p0) (σ := []) (res := []) (resM := []) (lim := []) (clim := []) (cp := [])
     (Qc := fun m m' => FreePost rt Sr σ n m m' ∧ m'.df = false)

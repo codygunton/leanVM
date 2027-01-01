@@ -314,7 +314,7 @@ theorem tab_rsv {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : Rsz
   have hsr : stackRegion d1 S = (X.F - 8#64 - BitVec.ofNat 64 S, S + 8) := by
     unfold stackRegion; rw [hrsp1]
   have hpre : ReservePreFor 24 8 true rt S X.σ0 X.hc0 d1 := by
-    refine ⟨(by call_rule hdf1), hi1.rs.rtPre hy hrsp1, by rw [hrdi1]; exact hi1.vec, by rw [hrsi1]; exact hi1.c0cap,
+    refine ⟨.of_push hy.frame.al hrsp1 hdf1, hi1.rs.rtPre hy hrsp1, by rw [hrdi1]; exact hi1.vec, by rw [hrsi1]; exact hi1.c0cap,
       hi1.live, fun _ ↦ ⟨by
         have e : reg d1 .rcx = BitVec.ofNat 64 8 :=
           (hR.abiR.view_reg d1 (r := .rcx) rfl).symm.trans (hm1.regs .rcx (.lit 8) rfl)

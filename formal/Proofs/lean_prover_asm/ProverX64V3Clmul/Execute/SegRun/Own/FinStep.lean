@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Own.Fin
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Prediction::own` (x86-64): the last two cuts
@@ -229,7 +231,7 @@ theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Na
     exact (scratchRet_iff r1 r2).mpr ⟨by omega, h.2⟩
   refine (specR_at (hρ.free σ' c.blk) hpc ⟨⟨hpre, by rw [hrdi]; exact hlive,
     fun i hi h => he.not_scratchRet_of_heapish (hrt1.heapish hq i hi) (hdown _ (by rwa [hrdi] at h)),
-    hm.df.trans hbase.df, fun q h => hρ.unfrozen hs1 hrt1 hq (by rwa [hrdi] at h)⟩, fun a h => hρ.stk a (hdown a h)⟩).monoR
+    (by call_rule hm.df.trans hbase.df), fun q h => hρ.unfrozen hs1 hrt1 hq (by rwa [hrdi] at h)⟩, fun a h => hρ.stk a (hdown a h)⟩).monoR
     fun st2 ⟨hpc2, hrsp2, ⟨σ'', hpost, hh2⟩, hdf2⟩ => .inl (.inl ⟨by rw [hpc2, hret], by rw [hrsp2, hrsp], ?_⟩)
   obtain ⟨hp2, hl2⟩ : RtPostRel c.rt c.S σ' σ'' (InRange (g 21) c.blk) (InRange (g 21) c.blk) st'.data st2.data ∧
       σ''.live = σ'.live.erase (g 21, c.blk) := by

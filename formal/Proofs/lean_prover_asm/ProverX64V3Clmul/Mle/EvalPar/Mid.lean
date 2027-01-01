@@ -562,7 +562,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 
 /-- **`free` of a block the run allocated**, from the frame's base: `Mid` after, the block no longer
 live. -/
-theorem free_step (hfree : FreeSpec rt Sc) (hb0 : Base rt S Sc σ X lines m0)
+theorem free_step (hfree : FreeSpec rt Sc) (hb0 : Base rt S Sc σ X lines m0) (h16 : (rspOf m0).toNat % 16 = 8)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {a : BitVec 64} {n : Nat}
     {st : MachineState} (hmid : Mid rt S σ X lines m0 σc linesc st.data)
     (hb : Blk σ X lines m0 σc linesc a n) (hpc : st.pc = Kraken.label! "free")

@@ -58,7 +58,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne)
 structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt S σ m
-  df : m.df = false
+  df : CallRule m
   hS : 304 ≤ S
   hSc : 64 + Sc ≤ S
   len3 : 3 ≤ r.length
@@ -345,7 +345,7 @@ theorem ser_alloc (hp : Placed code k) (hmal : MallocSpec rt Sc) (hpre : PackSer
     rw [toNat_add (by omega)] at this
     omega
   refine call_leaf hpc1 (hmal σ) ⟨Run.rtPre C1 hrt (d := 64) hrsp1 (by omega), by rw [hrdi1]; omega,
-    (by call_rule hm1.df.trans hpre.df)⟩ fun st2 hpc2 hrsp2 hpost2 ↦ ?_
+    (by call_rule hm1.df.trans hpre.df.df)⟩ fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
   set m2 := st2.data with hm2def
   have F12 : Frame rt σ σ1 (scratch m1 Sc) (fun _ ↦ False) m1 m2 := Frame.of_post hal.1

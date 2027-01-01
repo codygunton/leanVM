@@ -73,7 +73,7 @@ theorem callocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept)
 /-- `free` keeps the room: the bump word stays. -/
 theorem free_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) (r : Nat) : FreeSpec (wrtR B r) S := by
   intro σ n
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => h.2.df) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 47) rfl]
   refine Eventually.mono (ret0 hp rfl (by simp [fr]) e_fr rfl rfl rfl (by decide) (st := ⟨m, _⟩) rfl
     (stackOk_zero hpre.1.1) rfl rfl) fun st ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩

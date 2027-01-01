@@ -739,7 +739,7 @@ private structure Rds [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : Mac
 
 /-- **The call of `write`** on the `String` on the frame. -/
 private theorem stepW {tr : Steps} [TakesV tr]
-    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 M ps xs ts)
+    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hr0 : CallRule m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 M ps xs ts)
     {rs : List (BitVec 64 × Nat)} (hu : FmtUse S σ0 m0 rs) (hwr : ∀ σ a b, WSpec tr writeSym rt Sf σ σ0.live a b
       (fmtText ps ts) (WritePre rt Sf σ σ0.live a b ps xs ts))
     (hA : AtI k m0 σ0 S cW (WQ rt σ0 m0 M) g st) :
@@ -1080,7 +1080,7 @@ public theorem inner_spec {tr : Steps} [TakesV tr]
   have fin : ∀ {g : Nat → BitVec 64} {st : MachineState}, AtI k m0 σ0 S cW (WQ rt σ0 m0 (fmtTemplate ps).length) g st →
       Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         FormatInnerPost rt S σ0 (fmtText ps ts) m0 st'.data) ∨ FStop (fmtTemplate ps).length (fmtText ps ts).length st') st := fun h ↦
-    Eventually.bindR (stepW hp hrt hS hR hu hwr h) fun _ h ↦ by
+    Eventually.bindR (stepW hp hrt hdf hS hR hu hwr h) fun _ h ↦ by
       rcases h with ⟨_, h⟩ | h
       · exact Eventually.monoR (stepC hp hrt hF o4 (fun p h ↦ ⟨(hres p h).1, (hres p h).2.1⟩) h) fun _ ↦ .inl
       · exact .done _ (.inr h)

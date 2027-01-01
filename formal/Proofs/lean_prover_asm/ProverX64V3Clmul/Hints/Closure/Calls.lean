@@ -213,7 +213,7 @@ theorem insert_call (C : CCtx c) (hins : ExtendProof.InsertIn c.run AllocAbort (
   rw [← idx_eq] at hheap
   have hpre : InsertPre c.rt (c.U + 1232) σ h.index t.index st.data := by
     rw [InsertPre, hrdi, e]
-    exact ⟨cr.rtPre C hr, hdf, by simp only [insertFrame]; omega, hg.2.2.2.1, hwf, hheap, hx0,
+    exact ⟨cr.rtPre C hr, (by call_rule hdf), by simp only [insertFrame]; omega, hg.2.2.2.1, hwf, hheap, hx0,
       (Index.find_eq_none_iff hwf).mp hfind⟩
   refine fnS_then hpc (hins σ h.index t.index (Nat.lt_of_le_of_lt hinv.index_size (by decide)))
     ⟨hpre, by rw [hrdi, idx_eq]; exact C.fr_mine (n := 56) (by decide)⟩ (C.onStk hr (Nat.le_of_eq e)) (fun st' hpc' hrsp' hpost ↦ ?_) hstop

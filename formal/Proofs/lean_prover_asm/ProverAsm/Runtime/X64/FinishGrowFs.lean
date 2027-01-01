@@ -79,7 +79,7 @@ memory, not wrapping, apart from the stack, not the runtime's and apart from its
 block apart from the stack and `out`. The GOT slots of `malloc` and `realloc` are `RtPre`'s. -/
 def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ 0 < nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧
+  CallRule m ∧ RtPre rt S σ m ∧ 0 < nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧ Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧

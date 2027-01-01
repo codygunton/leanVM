@@ -8,6 +8,7 @@ public import Elf.X64.Got
 public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Data.BitVec
 import Mathlib.Tactic.LinearCombination
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The commit of the `lanes` closure on the machine
@@ -400,10 +401,10 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
   have hfr8 : Mapped m.dmem (F - 8#64) fSize := by
     have := mapped_shift h.frame (k := S') (n := fSize) (by simp only [fSize]; omega)
     rwa [frame8_eq hs] at this
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S' ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S' ∧ CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h.df⟩
+      (by call_rule hm1.df.trans h.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hk1 _ (hfr8 i (by simp only [fSize]; omega))
     · simp only [NativeRustcX64.reg, e_rdi, e_rdx, BitVec.toNat_ofNat]

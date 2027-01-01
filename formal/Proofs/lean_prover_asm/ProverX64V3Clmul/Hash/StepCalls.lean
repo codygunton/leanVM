@@ -25,7 +25,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Runtime.HashTable.RawTable ProverAsm.
 
 /-- `fallible_with_capacity`'s precondition (`FallibleCapSpec`). -/
 def FalliblePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 32 ∧ NoWrap (reg m .rdi) 32 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 32 ∧ NoWrap (reg m .rdi) 32 ∧
     (∀ p, InRange (reg m .rdi) 32 p → ¬ σ.own p ∧ ¬ scratchRet m S p) ∧ GotApart (reg m .rdi) 32 ∧
     1 ≤ (reg m .rdx).toNat
 

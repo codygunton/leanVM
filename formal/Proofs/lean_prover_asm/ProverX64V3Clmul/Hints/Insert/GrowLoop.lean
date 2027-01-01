@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowFree
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert`'s growth: the re-insertion loop (x86-64)
@@ -454,7 +456,7 @@ theorem stepR (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hS : inser
         unfold Apart at hTS ⊢; omega) G.sl hnwT hq hqx
   -- The callee's precondition.
   have hbp : BasePre C.rt (S - insertFrame) σc (hN g) (t.regrow i) st'.data := by
-    refine ⟨by rw [hSS]; exact gc_pre gc1 ha hr1, hm.df.trans r.gc.df, ?_, hwfi, ?_,
+    refine ⟨by rw [hSS]; exact gc_pre gc1 ha hr1, (by call_rule hm.df.trans r.gc.df), ?_, hwfi, ?_,
       by show (⟨UInt64.ofBitVec (reg st'.data .rsi)⟩ : K) ≠ 0; rw [hrsi, key_of_word]; exact hx0,
       by show ∀ j, ¬ (t.regrow i).Mem ⟨UInt64.ofBitVec (reg st'.data .rsi)⟩ j
          rw [hrsi, key_of_word]; exact hnot⟩

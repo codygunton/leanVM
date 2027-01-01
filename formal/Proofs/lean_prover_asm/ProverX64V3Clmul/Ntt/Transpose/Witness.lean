@@ -51,7 +51,7 @@ def cW : TCapture :=
     msg := 0x3000, msgLen := 2, tileRows := 1, rowWords := 2, pad := 1, rows := 2, stream := false }
 
 /-- RSP: the stack's `tlmStack 0 = 232` bytes below it and the return address. -/
-abbrev rspW : BitVec 64 := 0x20000
+abbrev rspW : BitVec 64 := 0x20008
 
 /-- The regions, one a word: the GOT slots, the word at RDI, the closure, the view, the captures, the
 values, the output, the message, the `tls_index`, the scratch's cell (the dispatcher's block at
@@ -175,7 +175,7 @@ theorem rtPre : RtPre rt (tlmStack 0) σ0 mW := by
 /-- **`TlmPre` holds**: the tiles `[0, 2)` of two rows of one lane, on the thread's first use of its
 scratch, with no lines yet. -/
 theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0)) cW mW := by
-  refine ⟨rfl, rtPre, Nat.one_pos, tlsScratch, ⟨mapped_of (hold 22 (by decide)) 16 (by decide),
+  refine ⟨⟨by decide, rfl⟩, rtPre, Nat.one_pos, tlsScratch, ⟨mapped_of (hold 22 (by decide)) 16 (by decide),
     noWrap_of (by decide), ?_, by decide⟩,
     ⟨hold 1 (by decide), hold 2 (by decide), hold 3 (by decide), hold 4 (by decide), hold 5 (by decide),
       hold 6 (by decide), hold 7 (by decide), hold 8 (by decide), hold 9 (by decide), hold 10 (by decide),

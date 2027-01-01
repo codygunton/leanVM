@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Memory.Tail
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The tail of a `Flushes` method: `pair`
@@ -168,7 +170,7 @@ theorem pair_pre {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.
   rw [hfa] at hmapG hno hD
   unfold PairPre
   rw [hrdi]
-  refine ⟨callee_rtPre_rt hCA hSr hrsp hk0 hrt, hdf, VecHdrAt.move hO.hdrP (hF.head (by omega)),
+  refine ⟨callee_rtPre_rt hCA hSr hrsp hk0 hrt, (by call_rule hdf), VecHdrAt.move hO.hdrP (hF.head (by omega)),
     VecHdrAt.move hO.hdrL (hF.sub (by omega)), hO.capP, hO.capL, fun b hb => ?_, (hmapG _ (List.mem_cons_self ..)).1,
     (hmapG _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).1, ?_, fun p hp => ?_, hO.got⟩
   · have hl := hlive b (hP.live.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hb)))

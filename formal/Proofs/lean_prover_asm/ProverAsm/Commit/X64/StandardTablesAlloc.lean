@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Commit.X64.StandardScaleLoop
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Commit.X64.StandardScaleLoop
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `standard`'s tables' block
@@ -137,7 +139,7 @@ theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (reg st.data .rdx) (BitVec.ofNat 64 11)) (BitVec.ofNat 64 2))).toNat = _
     rw [hdx, tS_eval dim (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hdi8, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+    hdi8, (by call_rule hm2.df.trans h.df)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace c := c.weak hw
   have hpost := hal.1

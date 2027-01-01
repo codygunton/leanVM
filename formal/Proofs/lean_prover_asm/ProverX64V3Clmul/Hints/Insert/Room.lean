@@ -363,7 +363,7 @@ theorem insert_run (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hpre 
 
 theorem basePre_of {S : Nat} {m : MachineData} (h : InsertPre rt S σ hc t m) :
     BasePre rt S σ hc t m :=
-  ⟨h.1, (by call_rule h.2.1), h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
+  ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
 
 /-- `Index::insert`'s address. -/
 theorem entry_addr (hp : Placed code k) : Kraken.label! indexInsertLabel = Host.addrOf k := by

@@ -337,7 +337,7 @@ def IndexNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def InsertPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let x : K := ⟨UInt64.ofBitVec (reg m .rsi)⟩
-  RtPre rt (S + insertFrame) σ m ∧ m.df = false ∧ insertFrame ≤ S ∧
+  RtPre rt (S + insertFrame) σ m ∧ CallRule m ∧ insertFrame ≤ S ∧
     IndexAt m.dmem a h t ∧ t.WF ∧ HeapOk σ m (S + insertFrame) (a, indexBytes) (h.blocks t.slots.size) ∧
     x ≠ 0 ∧ ∀ j, ¬ t.Mem x j
 
