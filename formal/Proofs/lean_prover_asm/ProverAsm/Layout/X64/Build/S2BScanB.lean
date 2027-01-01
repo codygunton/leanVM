@@ -201,7 +201,7 @@ theorem extraOff_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n` with the call kept (`WithCall`); past the last, to the join `c907b` with no
 pairs. -/
-theorem cA_stepC (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cA_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -446,7 +446,7 @@ theorem cA_stepC (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cA_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}

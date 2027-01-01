@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
+public import ProverAsm.Runtime.X64.PlacedBut
 public import ProverAsm.Heavy
+import ProverAsm.Witness.ImageSplit
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 
 /-!
@@ -61,6 +63,38 @@ public section
 theorem open_check : Open.check openCert openFin code openHead 60 259 (Open.openSt .r13 [] openCert) = true :=
     by decide +kernel
 
+private theorem open_check_all : (fun d ↦ Open.check openCert openFin (List.set code 1856 d) openHead 60 259 (Open.openSt .r13 [] openCert)) = fun _ ↦ true := by kernel_rfl
+
+/-- **The check accepts the window whatever the directive at 1856 is**: the checker does not read it. -/
+theorem open_check_on (d : Directive) : Open.check openCert openFin (List.set code 1856 d) openHead 60 259 (Open.openSt .r13 [] openCert) = true :=
+  congrFun open_check_all d
+
+section
+variable [Host] {k : Nat}
+
+/-- The code of the window, where the function is placed but for 1856. -/
+theorem open_frag (hp : PlacedBut 1856 code k) : ∃ f, Quiet.Frag f k ∧ Open.check openCert openFin f openHead 60 259 (Open.openSt .r13 [] openCert) = true := by
+  have key : ∀ {f : List Directive}, Placed f k → Quiet.Frag f k := fun {f} hp ↦ by
+    have := Quiet.Frag.of_placed hp 0 f.length
+    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
+  rcases hp with hp | ⟨-, d, -, hp⟩
+  · exact ⟨_, key hp, open_check⟩
+  · exact ⟨_, key hp, open_check_on d⟩
+
+/-- The code of the wait, where the function is placed but for 1856. -/
+theorem wait_frag (hp : PlacedBut 1856 code k) : Quiet.Frag waitCode (k + 272) := by
+  rcases hp with hp | ⟨-, d, -, hp⟩
+  · exact Quiet.Frag.of_placed hp 272 21
+  · have e : ((List.set code 1856 d).drop 272).take 21 = waitCode := List.ext_getElem? fun i ↦ by
+      unfold waitCode
+      rw [List.getElem?_take, List.getElem?_take]
+      split
+      · rw [List.getElem?_drop, List.getElem?_drop, List.getElem?_set_ne (by omega)]
+      · rfl
+    exact e ▸ Quiet.Frag.of_placed hp 272 21
+
+end
+
 theorem open_fixed : openFin.fixed openCert = true := by decide +kernel
 
 /-- At `drain`'s call: R13 the pool, R15 (the buffer) and R12's loop register as the certificate says. -/
@@ -82,4 +116,5 @@ end
 end ProverAsm.Layout.X64.Build.D1
 
 #guard_axioms ProverAsm.Layout.X64.Build.D1.open_check
+#guard_axioms ProverAsm.Layout.X64.Build.D1.open_check_on
 #guard_axioms ProverAsm.Layout.X64.Build.D1.wait_check
