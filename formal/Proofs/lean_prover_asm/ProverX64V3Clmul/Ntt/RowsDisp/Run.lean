@@ -275,7 +275,7 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
     (hlib : LoneLib c.rt (c.sc.tbs 0)) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 583)) (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64)
     (hdf : st.data.df = false) (hw : RunPre c x st.data) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ RunEnd c x k st.data s) st := by
+    Eventually (step1 Host.exe) (fun s => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ RunEnd c x k st.data s) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -316,7 +316,7 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
         rcases hw with rfl | rfl | rfl | rfl <;> simp only <;> omega
     exact ⟨go (.inl rfl) T1.task, go (.inr rfl) w15⟩
   have clear : ∀ s, RunAt c x k st.data s →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ RunEnd c x k st.data s) s := fun s h =>
+      Eventually (step1 Host.exe) (fun s => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ RunEnd c x k st.data s) s := fun s h =>
     (run_clear hk hp hi hO h).mono fun _ => .inr
   rcases hdst with ⟨hpc1, hT⟩ | hpc1
   · -- the pool

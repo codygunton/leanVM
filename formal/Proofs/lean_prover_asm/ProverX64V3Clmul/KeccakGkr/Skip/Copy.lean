@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.InitExec
 public import ProverX64V3Clmul.KeccakGkr.Skip.Slot
+public import ProverX64V3Clmul.KeccakGkr.Skip.Stop
 
 /-!
 # An empty slot's weight copies (x86-64)
@@ -537,11 +538,11 @@ theorem all_ne2 {a b r : Reg64} (h1 : r ≠ a) (h2 : r ≠ b) : [a, b].all (· !
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
   exact ⟨bne_of_ne h1, bne_of_ne h2⟩
 
-/-- **`handle_error`** (`b168`): from `b168`, the frame at RSP, the call of a stop entry. -/
+/-- **`handle_error`** (`b168`): from `b168`, the frame at RSP, the exit of a failed `Vec` allocation. -/
 theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b168Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) VecExit st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (k + b168Offset + b168.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -553,10 +554,11 @@ theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineStat
     exact hrsp
   obtain ⟨hx, -⟩ := p168_out
   refine exec_at (b168_in_code.trans hp.1 (by decide)) p168.run hwf (fun _ _ ↦ rfl) hpc hm
-    fun st2 _ hpc2 ↦ .done _ ⟨"_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error",
-      by simp [stopEntries], ?_⟩
-  rw [hx] at hpc2
-  exact hpc2.1
+    fun st2 hm2 hpc2 ↦ .done _ ⟨?_, ?_⟩
+  · rw [hx] at hpc2
+    exact hpc2.1
+  · rw [NativeRustcX64.reg, hm2.regs .rdi _ p168_rdi]
+    exact (by decide : (8#64 : BitVec 64) ≠ 0)
 
 /-- **A failed allocation of a weight vector** (`b165`, `b166`, `b167`, to `b168`): the frame at
 RSP, `handle_error`. -/
@@ -564,10 +566,10 @@ theorem alloc_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState} {c :
     (hpc : st.pc = Host.addrOf (k + [b165Offset, b166Offset, b167Offset].getD c 0))
     (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) VecExit st := by
   have hgo : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + b168Offset) →
       st1.data.dmem = st.data.dmem → reg st1.data .rsp = reg st.data .rsp →
-      Eventually (step1 Host.exe) AtStop st1 := fun st1 hpc1 hd1 hr1 ↦
+      Eventually (step1 Host.exe) VecExit st1 := fun st1 hpc1 hd1 hr1 ↦
     handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN
   match c, hc with
   | 0, _ =>
@@ -603,7 +605,7 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf (k + b17Offset) ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -630,7 +632,7 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
       simp [hb0]
     exact (alloc_fail hp (c := 0) (by decide) hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM)
       hfrN).mono
-      fun _ h ↦ .inl h
+      fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
   have hpc1 : st1.pc = Host.addrOf (k + b10Offset) := by
     refine (pc_cond_false hpc1 ?_).trans (by rw [Nat.add_assoc, b9_next])

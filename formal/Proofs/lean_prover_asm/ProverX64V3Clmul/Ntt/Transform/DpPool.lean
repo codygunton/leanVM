@@ -50,7 +50,7 @@ theorem deep_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h40 : B.toNat + 40 ≤
     omega
 
 section
-variable [Host] {c : Call} {it ev tb : BitVec 64} {k kc ka kf kr N0 S Ss : Nat} {ls : Nat → BitVec 64 × Nat}
+variable [Host] {Stp StpS : MachineState → Prop} {c : Call} {it ev tb : BitVec 64} {k kc ka kf kr N0 S Ss : Nat} {ls : Nat → BitVec 64 × Nat}
   {σ : RtState} {Bad : BitVec 64 → Prop} {q : BitVec 64}
 
 omit [Host] in
@@ -89,7 +89,7 @@ theorem ip_cases (hnw : NoWrap c.fbase 632) (hq : InRegions (c.ipArgs ev tb).rs 
 
 /-- **A byte of the inputs or of the window at the entry.** -/
 theorem Call.ip_far (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hin : c.InlShared it) (hso : c.SinkOff it) (ht : c.ScratchTls it)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
@@ -124,7 +124,7 @@ theorem Call.ip_far (hp : Pre c)
 /-- **The job's regions hold no byte of a GOT slot**: the frame's words are on the stack, the others are inputs or the
 window. -/
 theorem Call.ip_rsGot (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hin : c.InlShared it) (ht : c.ScratchTls it) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
     (hq : InRegions (c.ipArgs ev tb).rs q) : GotApart q 1 := by
   have hRt : RtPre c.rt c.S c.σ c.m0 := hp.pre.2.2.1
@@ -146,7 +146,7 @@ theorem Call.ip_rsGot (hp : Pre c)
 
 /-- **Each byte that the claims read, at the entry.** -/
 theorem Call.ip_shared (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hso : c.SinkOff it) (ht : c.ScratchTls it)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) (hq : (c.ipArgs ev tb).R q) : c.IpByte q := by
@@ -210,7 +210,7 @@ theorem Call.ip_shared (hp : Pre c)
 
 /-- **The code of the deep pass's claims**: `DeepPass::in_place`'s closure at each legal place of the claims' stacks. -/
 theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hBad : ∀ q, Bad q → InHole q) (hsh : c.OffShared it) (hs : c.PubShared it)
     (hv : c.VtOff it deepInPlaceVtableLabel) (hin : c.InlShared it) (hso : c.SinkOff it) (hti : c.ScratchTls it)
     (hw0 : c.a.w ≠ 0) (hC : c.j.Composes c.J c.H)
@@ -219,9 +219,10 @@ theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pr
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (hS : S + drainFrame + 624 ≤ c.S) (h1 : Ss + 160 ≤ S)
     (h2 : c.rt.budget + 288 ≤ S) (h3 : c.rt.budget + N0 + 208 ≤ S) (hT : 2 ≤ c.T) :
-    c.TrampAt deepSite it k S Ss ls σ s.dmem Bad := by
+    c.TrampAt Stp deepSite it k S Ss ls σ s.dmem Bad := by
   intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0
   have X := (h.sinkAt hp hP hsh hin hs hv hT).site
   obtain ⟨ev, tb, hN, -, -, -⟩ := hp.inputs hin
@@ -239,7 +240,7 @@ theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pr
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
   refine ⟨_, ProverX64V3Clmul.Ntt.Deep.ipTrampOk J (Call.ip_at (it := it) hp hP h.lt hw0 hti hN hk hka hkf hkr hL
-    (En.ok Pl) hB (fun _ hx => hx) rfl (Nat.le_refl _) rfl rfl rfl rfl rfl e1 e2 e3 e4 e5 e6 e7 e8 h1 h2 h3
+    (En.ok Pl) hB hnl hnull rfl (Nat.le_refl _) rfl rfl rfl rfl rfl e1 e2 e3 e4 e5 e6 e7 e8 h1 h2 h3
     (fun w hw => ⟨(Pl.room w hw).1, (Pl.room w hw).2.1⟩)
     (fun q hq => E.stacks_off hp hS hBad (fun q hq => (hP.1 q hq).1) rfl Pl hq) hb
     (fun q hq => Call.ip_rsGot hp hP hin hti hN hq) (fun q hq => ?_) (fun q hq => ?_)

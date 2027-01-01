@@ -43,7 +43,7 @@ theorem guest_publication
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + ExecOnce.frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + ExecOnce.frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The call of `cpu::prove`, and the program's serial run.
@@ -57,7 +57,7 @@ theorem guest_publication
           Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
-  publication_exact_plain hf hl hm hke hkp L E B.toDf hge h1 h2 h3 hv hρ hrule A hap hld hcomp fun h ↦ guest_grows hA hv A.made hprog hhints h
+  publication_exact_plain hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hrule A hap hld hcomp fun h ↦ guest_grows hA hv A.made hprog hhints h
 
 end
 

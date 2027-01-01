@@ -124,15 +124,6 @@ theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (h
   rw [← e] at ho
   exact ⟨ho, fun hs ↦ (hx.stackOff hs).1 ho, fun hm ↦ (hx.mineOff hm).2 ho⟩
 
-/-- RSP at a cut from the head on: the frame. -/
-theorem rsp_cut {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
-    (hr : c.S.reg .rsp = some (.ptr 4 8)) (h20 : g 20 = x.fr - 8#64) : rspOf st.data = x.fr := by
-  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
-  show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
-  rw [(base_rs9 hrs).1, h20, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
-
 /-- A frame word a cut knows. -/
 theorem frameWord_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.BitFold.Nib
 
 - `tabDone_call`: after the tables, the call of `malloc(192 len)` for the nibble block (the return on an empty
   row is ruled out by `Rows`);
-- `alloc2_step`: a stop on a null pointer, or the nibble loop's first entry;
+- `alloc2_null`, `alloc2_step`: the stop on a null pointer, or the nibble loop's first entry;
 - `nib_fresh`: the chunk's weights and the entry's place in the nibble block are fresh at an edge
   into `nib`.
 -/
@@ -206,21 +206,31 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
       · exact .inl (.inl h)
       · exact .inr (Option.isNone_iff_eq_none.mp h)
 
-/-- **After the second `malloc`**: a stop on a null pointer, or the nibble loop's first entry. -/
+/-- **The second `malloc` failed**: the run is at `handle_error`, and the stop names the call. -/
+theorem alloc2_null {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) (hN : g 26 = 0) : Eventually K.tr (ClaimNull (nullCalls k)) st := by
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 89)) VecExit) (by simp [nullCalls]) hA.pc ((hA.m.regs .rax (.var 26) rfl).trans hN)
+    (At2.walkR (fun _ _ h ↦ h) hp hA (base_in he hI rfl alloc2_labels rfl hA) wAlloc2 ⟨trivial, trivial, trivial⟩
+      ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩)).of_imp K.lift
+  · exact fail_leaf hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8) from rfl) (by decide)
+      (foot_in he hI hA.fixed.base_eq) hm ok_alloc2.1 (by decide) hpc
+  · have h1 := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_eq_false_iff_ne] at h1
+    exact absurd hN h1
+
+/-- **After the second `malloc`**: its stop on a null pointer, or the nibble loop's first entry. -/
 theorem alloc2_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 6 g st := by
-  obtain ⟨h0r, hokE, hcvE, hW⟩ := ok_alloc2
+    (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) : Goal K B k (ClaimNull (nullCalls k)) c 6 g st := by
+  by_cases hn0 : g 26 = 0
+  · exact Eventually.monoR (alloc2_null hp he hI hA hn0) fun _ h => .inl h
+  obtain ⟨-, hokE, hcvE, hW⟩ := ok_alloc2
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := []) rfl alloc2_labels hA
   refine At2.walkR K.lift hp hA (base_in he hI rfl alloc2_labels rfl hA) wAlloc2 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact Eventually.monoR (stop_leaf hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8)
-      from rfl) (by decide) (foot_in he hI hA.fixed.base_eq) hm h0r (by decide) hpc) fun _ h => .inl h
-  have hn0 : g 26 ≠ 0 := by
-    have h1 := hc.1
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
-      beq_eq_false_iff_ne] at h1
-    exact h1
+    ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · have h1 := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h1
+    exact absurd h1 hn0
   obtain ⟨σ', hrt⟩ := hP.rt
   have hrt0 : RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] st.data := by
     rcases hrt with ⟨h, -⟩ | ⟨-, h⟩

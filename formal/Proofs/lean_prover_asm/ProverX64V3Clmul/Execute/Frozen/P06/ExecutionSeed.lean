@@ -114,7 +114,8 @@ def StartPostTables [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
     ProverAsm.Model.End.StartPost shimRepr x outp res σ m σ' m'.dmem ∧
     (ProverAsm.Model.End.fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 → IsaTablesReady σ' m'.dmem)
 
-/-- **The frozen text** (`eb503720c4`), word for word. -/
+/-- **The frozen text** (`eb503720c4`), word for word.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def executionSeed [Host] (fns : List (Kraken.Label × List Directive))
     (rt : Runtime) (startStack libcStack workerStack : Nat)
     (tls cell : BitVec 64) (off : Nat) : Prop :=

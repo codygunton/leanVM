@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Runtime.X64.PoolInit.Library
+public import ProverAsm.Runtime.X64.PoolInit.LibDfOf
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Contract
 import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Runtime.X64.Topology.Top.Init
@@ -16,6 +17,7 @@ two setups' (`TOPOLOGY`, `POOL`) and `drain`'s. Here `Once::call`'s comes from t
 (`ListPlaced`) alone, and the two setups' from it and the smaller premises below.
 
 - `OnceParts`: `RuntimeContracts` without `Once::call`'s contract. `runtimeContracts_iff_once`: with the placed code the two say the same.
+- `RuntimeParts.libDf`: `LibDf` from the same parts and `bcmp`'s contract with the flag.
 - **`RuntimeParts`**, `RuntimeParts.contracts`: also without the contracts of the two setups. What it takes in their place:
   - `cores`: the contract of `perf_cores`, the one function of `TOPOLOGY`'s setup that is not proved;
   - `threads`: the C library's functions for threads, and a worker's start (`SpawnExternal`). Also that
@@ -130,9 +132,18 @@ theorem RuntimeParts.contracts (P : RuntimeParts rt Sl Sc Sp Sw lib tb off A K) 
   exact runtimeContracts_of_library hk P.library P.roomLibrary P.roomSetup P.roomPool P.fits rfl
     (topologyInit_of_cores h P.cores P.topologyAt P.roomCores) P.drain P.roomWorker P.poolAt P.threads
 
+/-- **`bcmp` and the two setups return with the direction flag clear**: of the C library only `bcmp` is asked to. -/
+theorem RuntimeParts.libDf (P : RuntimeParts rt Sl Sc Sp Sw lib tb off A K) (h : ListPlaced) (hcmp : BcmpSpecDf Sl) :
+    ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off := by
+  obtain ⟨k, hk, -⟩ := setupPlaced_of_list h
+  obtain ⟨_, h1⟩ := PlacedCode.poolAt h 17 rfl
+  obtain ⟨_, h2⟩ := PlacedCode.poolAt h 18 rfl
+  exact libDf_of_library hk P.library hcmp P.roomLibrary P.roomSetup P.roomPool P.poolAt P.threads h1 h2 P.topologyAt P.cores P.roomCores
+
 end
 
 #guard_axioms runtimeContracts_iff_once
 #guard_axioms RuntimeParts.contracts
+#guard_axioms RuntimeParts.libDf
 
 end ProverAsm.Contract.Prove.PlacedCode

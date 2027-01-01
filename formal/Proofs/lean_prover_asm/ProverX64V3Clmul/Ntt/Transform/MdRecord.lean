@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.TpTls
+import ProverX64V3Clmul.Ntt.Transform.Plan2
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
 
@@ -25,6 +26,9 @@ open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.
 set_option Elab.async false
 
 @[expose] public section
+
+/-- `deep_start`. -/
+abbrev Call.ds (c : Call) : Nat := planDeepStart c.T c.a.N c.a.numNtts c.a.start
 
 section
 variable [Kraken.Labels]
@@ -52,6 +56,12 @@ public section
 section
 variable [Host] {k : Nat} {c : Call} {Sr : Nat} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat}
   {d d' : DataMem} {m : MachineData}
+
+/-- `deep_start` is between `start` and `log_d`, and not `0`. -/
+theorem Pre.ds_pos (hp : Pre c) : 0 < c.ds ∧ c.ds ≤ c.a.N := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, h1, h2, -⟩ := hp.pre
+  have hle : c.a.start ≤ c.ds := by unfold Call.ds planDeepStart; exact Nat.le_max_right _ _
+  exact ⟨by omega, planDeepStart_le h2⟩
 
 omit [Host] in
 /-- The record for more bytes. -/

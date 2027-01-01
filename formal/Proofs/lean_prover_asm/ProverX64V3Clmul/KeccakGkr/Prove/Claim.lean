@@ -15,7 +15,7 @@ variables (`muM`) into it.
 - `P207`: the facts at `c207`, the table a block of the run with its values;
 - `apart_blk_rd`, `apart_stk_rd`, `apart_blk_stk`: the ranges a callee reads and writes apart;
 - `fillDblPre_of`: `fill_eq_doubling`'s precondition at the call;
-- `c199_step_df`; `c199_step`: from `fill_eq_doubling`'s contract without the flag, on a host where every step keeps it.
+- `c199_step`; `c199_step`: from `fill_eq_doubling`'s contract without the flag, on a host where every step keeps it.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -217,7 +217,7 @@ theorem fresh_mu {g : Nat → BitVec 64} {d2 : MachineData}
   · exact not_unm_of_isSome hmap (hje ▸ h')
 
 /-- **From `c199`**: a null table stops; otherwise `fill_eq_doubling`, which keeps the direction flag (`fill_eq_doubling_df`), fills it, at `c207`. -/
-theorem c199_step_df (hp : Placed WitnessProve.code k) (he : Entry c)
+theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
@@ -411,15 +411,6 @@ theorem c199_step_df (hp : Placed WitnessProve.code k) (he : Entry c)
         rw [hmuL] at hi
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
         exact ⟨_, hmb, inRange_of_lt _ (by omega)⟩
-
-/-- `c199_step_df` from `fill_eq_doubling`'s contract without the flag, on a host where every step keeps it. -/
-theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (FillDblPost r)) (hdk : DfKept)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st' (rtRel (RelC c))) st :=
-  c199_step_df hp he (fun r m hm ↦ ((hfd r m hm).dfKept hdk).mono fun _ h ↦ ⟨h.1.1, h.1.2.1, h.1.2.2, h.2⟩) hA
 
 end
 

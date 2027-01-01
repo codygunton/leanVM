@@ -15,7 +15,7 @@ The first call of a process detects the processors (`TOPOLOGY`) and makes the th
 
 **`AllocAbort` speaks of addresses of labels.** That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here. Nor is it said that the run calls neither setup.
 
-No premise speaks of the number of processors, of the system's threads or of the thread ids. The library's trusted contracts, the setups' among them, are premises as in `prove_run` (`ProveLibrary`), but no end here is listed as a stop inside a setup.
+No premise speaks of the number of processors, of the system's threads or of the thread ids. The library's trusted contracts, the setups' among them, are premises as in `prove_run` (`ProveLibraryDf`), but no end here is listed as a stop inside a setup.
 
 **Not covered**: a process with one thread only. It never sets `POOL` up, so the premise is false there.
 

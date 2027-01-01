@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 and its pops pushed, its index in the map; then its id is written (586) as for a name found. The other way out is an
 allocation failure.
 
-Hypotheses of the callees and of the loop: `StrRehashSpec`, `BcmpSpec`, `DfKept`, `GrowOneSpecForAlloc` (the two copies
+Hypotheses of the callees and of the loop: `StrRehashSpec`, `BcmpSpecDf`, `GrowOneSpecForAlloc` (the two copies
 of `grow_one`); `RhOk` (the pool `reserve_rehash` reads), `WitOk` (the witness's entries).
 -/
 
