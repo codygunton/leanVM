@@ -245,6 +245,147 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
 2. `hC`/`hCo`/`hCr`/`hCc`; 3. `WordsOff` (from `hlo`-like premise on the pool block); 4. `JoinsBounded`; 5. the walks
    0-54 and 69-188.
 
+## Step 2, tenth part (worker `ThreadPool9`, branch `a-threads3`; all of `Runtime/Threads` built together, not `all`)
+
+**Done:**
+- **Allocation steps** (`5fa6b9f51a`, Main's decision from the plan owner): `Lift.StepAt`'s library clause asks for an
+  end that takes no byte from the library (`∃ g' st', own g ⊆ own g' ∧ ∀ Q, call Q → Q g' st'`): `free`'s end, an
+  allocation's failure end (each of `malloc`, `calloc`, `realloc`, `posix_memalign` has one, RAX `0` / EAX `≠ 0` with
+  `g' = g`, reachable whenever its precondition holds; the witness's `retG`/`retSt` is one). `can_step_buf` builds
+  `Step.exec`'s guard from it, so a thread at an allocation is always enabled: no `run_step` premise, `Ends`' safety
+  clause unchanged. The other ends may take bytes, none of `F`.
+- **Library bytes may change** (`c17fc09ac1`, Main's decision): the clause's ends keep `F` only outside the library's
+  bytes before and after (`LibCallAt`'s frame). `can_step_buf`/`can_step` and `Lift.QuietAt` keep `F` outside the
+  bytes the library owns after the step; users needing `F` in full take it from the library owning none of it
+  (`WordsOff`, `Hyp.lgCtr` from `siteLg`, `keep_feet`'s `hlib`, `XaddAt.not_quiet`'s `hlc`).
+- **`RelyRest` inside `site_keeps`** (`70bc6eea35`): the counter stays mapped and does not fall on a dispatch
+  thread's view (no buffer names it: `ctr_off`; mapped from the window's start: `ctr_mapped`, premise `hm0`; `CtrUp`
+  up to the move with the mover's footprint: `site_keeps`' `hG` needs only each mover's footprint); the stack stays
+  mapped (kept in `KC`); the job stays mapped: `SomeOn r J m` (no buffered entry writes `none` to a job byte, memory
+  holds each), internal premise `hJs`. `site_dispatch` dropped `hrest`.
+- **A worker's buffer at `drain`'s entry** (`519cfda341`): `WPos.into`/`.drain` carry `BufIn r i _ (InRange (wframe
+  sp) 80)` (the join drains, `direct_empty`; the steps into `drain` write only the loop frame, `wsegW`);
+  `WorkerHyp.drain` receives it, and is asked only before `drain` has ended. `kc_apart` gives `hB0` from the loop
+  frames apart from the other threads' `KR` and the claims' bytes (a layout fact); `hBc` likewise.
+- **`replicate`'s instance** (`519cfda341`, `Pool/SiteRepl.lean`): `repl_worker_drain_disp` (`site_dispatch` with
+  `repl_shape`, `repl_run` per thread's cell) feeds `WorkerHyp.drain` by `drain_of_window` (`Pool/Dispatch.lean`:
+  `SafeRd` up to the window's end `b` gives `SafeAt` up to every `M` before which `drain` has not ended, given
+  `hend`: the worker's `drain` ends before `b`). `repl_room`: `tasks + 4096 (T + 2) ≤ 2^64` holds at `replicate`'s
+  site for `T ≤ 2^48` (`tasks = chunks · replicas ≤ replicas · msg_len`, the window's words, `< 2^61` by `winNw`).
+- **The library owns no live block and no image byte** (`57323a7ea3`, trusted, approved by the plan owner, option
+  (b)): `AllocCalls rt A C B K Img` (`Img` the program's image, loaded segments and `.bss`, a parameter the row
+  instantiates from the checked ELF) says that in a state in order no byte of a live block and none of `Img` is the
+  library's; the witness keeps live blocks apart and off its owned bytes (`WLib.disj`, `.bo`). `ownOff_of`,
+  `wordsOff_of_live` derive `WordsOff`; `site_dispatch` takes `hlive` (each dispatch byte a live block, image, or a
+  thread's own: `OwnApart`), `hAC`, `hok` instead of `hlo`. The image is FIXED in every end statement and row as
+  `HostImage` (`Design/X64.lean`: the bytes of each directive of `Host.exe` at its address for its size, never
+  larger than the loaded image); the parameter stays only inside lemmas.
+  FOLLOW-UP (no work yet): `HostImage` becomes the checked layout's loaded segments, `.bss` included: lane B's
+  `NativeRustc.Binary.Elf64.File.loadSegments : File → List Phdr` (`formal/Bridge/Elf/Binary/Elf64.lean:673`), a
+  segment covering `[p.pVaddr, p.pVaddr + p.pMemsz)`, `f` the certificate's `Cert.file`:
+  `ImgElf f a := ∃ p ∈ f.loadSegments, p.pVaddr ≤ a ∧ a < p.pVaddr + p.pMemsz`. CAUTION: the layout has load base 0
+  (`LIMITATIONS`' load-base row) while the runs load at a PIE base (`0x5555555xxxxx`): shift by the same base the
+  Host's labels use; do not round to pages (smaller is safe).
+
+**Left, in order** (all internal premises, none in an end statement):
+1. What `WordsOff`/`hlive` now rest on: the pool block live in every state (leaked, never freed), the job's window
+   live through the dispatch, `ok` along the run (`ok_keep` gives it for every call, `Spawn` does not), and
+   `WorkerHyp.lw` to be given by `wordsOff_of_live`.
+2. The window's premises at `replicate`'s site: `hend` (from `joined_blocks_run`: thread 0's wait ends only when
+   every joined worker exited, and the window ends at the next opening), `hJs`, `hm0`, `hc0`, the layout
+   (`DispLay`, the loop frames apart for `hB0`/`hBc`), and thread 0's entry buffer (its site code after the bump).
+3. `hC`/`hCo`/`hCr`/`hCc`: thread 0's site code between bump and close (not walked); the workers out of `drain`:
+   extend `WPos`'s `BufIn` (loop frame) to `free`/`load`/`join`/`ret` and read the footprint off each place (loop
+   frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5. Also owed to PoolOff's
+   `worker_off`: its premise `hpark` (`ParkAt`, `Pool/Park.lean`) at 69: RSP, R14, RBX (`syscall`), RBP
+   (`__errno_location`), R13 = the word at `64(%rsp)`, the frame words `16`/`48`/`56(%rsp)`, carried through `WPos`
+   (walks keep them; `drain` keeps the callee-saved by `EndedT`, the loop frame by `W.frame` and its footprint).
+   The same fact is owed to PoolJoins' `joinsBounded_of` (a-pooljoins `956ced7839`, `Pool/Joins.lean`): `∀ n₀` at
+   69, `(∀ m' ≤ n₀, PoolAt r p T m') → ParkAt … n₀`; its other premises are `T < 2^32`, `GenSite r p` (the sites'),
+   and `ParkBack` (PoolOff's `park_back_r13` with `ParkAt`).
+4. `JoinsBounded`: as in the eighth part; needs R12/R13 across `drain` (callee-saved, `EndedT`) and the parking path.
+   The loop's shape (asm 233734-234067): R13 `0` before the first load (`xorl %r13d, %r13d`); every load of the
+   generation is `movq (%r14), %r12; cmpq %r13, %r12`, and only `jne` reaches the entry word's load and the join
+   (`.LBB576_40`); after the exit (`lock incq 384`) and after a closed entry word (`js .LBB576_8`) comes
+   `movq %r12, %r13`, so a worker joins again only on a generation value it has not joined on; the spin stores R13
+   to `64(%rsp)` before the parking path. Each window's joins per worker: at most one per generation value read.
+   DONE by worker `PoolJoins` (a-pooljoins `956ced7839`, `Pool/Joins.lean`, to land): `joinsBounded_of` proves
+   `JoinsBounded r p T` (at most four joins per worker per opening, `4 (T - 1)`; `gen_moves_between`) from
+   `T < 2^32`, `poolInv_run_loop`'s context, `GenSite r p` (OPEN, the sites': between two moves of the generation the
+   entry word was closed; thread 0 changes the entry word only to a closed value; an entry word open at the start is
+   `0`) and `∀ i, ParkBack k r p T i` (OPEN: PoolOff's theorem given `ParkAt`, which is owed here, item 3). Left:
+   wire it into `poolInv_run_loop`'s `hjb` in a module importing `Pool/Joins.lean` (Joins imports Position).
+5. SPLIT OFF to worker `PoolOff` (worktree `a-pooloff`, `Pool/Park.lean`, `Pool/Off.lean`): `worker_off` from the
+   start's `StartSafeAt` and the parking path. `worker_stop` (`WorkerHyp.stop`) stays OPEN here: after a caught panic
+   the worker runs std's panic and unwind code back through `drain`'s landing pads, not walked (or weaken
+   `poolInv_run_loop` to hold up to the first stop). The walks 0-54 (ThreadStart's `Start/Walks.lean` has 0..51)
+   and 69-188 (the parking path: `Arc` refcounts at asm listing lines 102/105/108, `drop_slow` 113, `ThreadId` 142,
+   `Thread::new` 150, `pthread_setspecific` 157/208, the parker's `cmpxchgl` 176, the futex `syscall` 195/198,
+   `lazy_init` 204) for `WorkerHyp.off`.
+
+## Step 2, eleventh part (worker `ThreadPool10`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Up to the first stop** (`31195fb0a4`, Main's decision: std's unwind code is not walked): `WorkerHyp.stop` is
+  gone; `poolInv_run_loop` concludes `PoolAt r p T M` for every `M` with `NoStopBefore r T M` (no worker at a stop
+  entry before `M`); `WorkerHyp.off` asks both its clauses only while the worker has not stood at a stop entry since
+  `n₀` (agreed with PoolOff); `inv_upto`, `poolInv_upto`, `poolInv_run_workers` take a bound.
+  END SHAPES: `DrainEnds` is `Ends … AbortStop AbortStop …`: a panic's stop entry is NO end (its doc: a job whose
+  claims can panic does not meet it), an abort is. So the weakening does not weaken `DrainEnds`, but its proof now
+  needs (a) that no worker reaches a non-abort stop entry (from the claims: `StopsOk` with every stop an
+  `AbortStop`; `drain` itself), and (b) `Ends`' safety clause in the states AFTER a worker's abort stop, where the
+  pool's invariant is no longer claimed: the other threads' `drain` relies use `PoolAt`. (b) is open: walk the abort
+  paths (`handle_alloc_error` → `__rust_alloc_error_handler` → `abort`, no pool pointer), or restrict `Ends`' safety
+  to states before the first stop (a trusted change, Main's call). No row states the pool line yet.
+- **`hend`** (`96fcc4193f`): `not_joined_of_wait` (where a site's wait has ended, `exited` = the entry word's joins,
+  no worker is joined), `ended_before` (a worker's `drain` entered joined, `SafeRd` up to `b` with `F` the words, not
+  joined at `b`: it ended before `b`); `repl_worker_drain_disp` takes `F i = WordByte p`, `JoinedH` at the entry,
+  `WordsOff`, and the wait's end at `b` (`PoolAt` and `exited = joins entry`) instead of `hend`. So the window's end
+  `b` is the moment thread 0's spin (site asm 124-128) reads `exited` equal to the joins.
+- **The library's state along a run** (`b9ba764695`, `Pool/Live.lean`): `lib_run` (a fact of `Sys.lib` holds along a
+  run when every library call and every spawn keep it: instructions, flushes, sleeps leave the state),
+  `ok_run` (`ok_keep`; a spawn's `ok` a premise: `Spawn`'s contract says nothing of it), `alloc_keeps` (an allocator
+  call keeps every live block but the one `free`/`realloc` takes), `block_run`, `wordsOff_of_block` (gives
+  `WorkerHyp.lw`).
+
+**What part (4) of the tenth part now rests on** (internal premises, none in an end statement): the pool block live
+at the run's start (`Box::leak` before the first opening); `block_run`'s `hnf`: no `free`/`realloc` with the pool's
+block as RDI in the run — NOT provable from walked code: any thread's code may call `free`, so it needs a whole-program
+fact (the pointer is held only by `POOL` and the workers' closures; the program frees only blocks it owns as `Box`,
+`Vec`, `Arc`); `hnh`: library calls off the allocator keep live blocks (`MemCalls`/`TlsCalls`/`ErrnoCalls` leave
+`g`; `StartCalls`' contracts and `OthersFenced` do not say: a trusted clause or a premise); `hsp`: `Spawn` keeps live
+blocks and `ok` (its contract does not say).
+
+**Left, in order** (all internal premises):
+1. `hC`/`hCo`/`hCr`/`hCc` (in part):
+   - thread 0 between its bump and its close, `replicate`'s site (asm from 249732, `SourceReplicate.code`, opening at
+     directive 93, base R14): after `lock incq (%r14)` (98): `movabsq` R12, the wake loop over the workers' array
+     (`584(%r14)` the count, `576(%r14)` the records of 24 bytes: flag at 40, state at 32, handle at 24; the parker
+     `xchgl %eax, 40(%rsi)`, locked; `FUTEX_WAKE_PRIVATE` by `syscall` (202, 129, 1) through the GOT), then
+     `callq drain` (110: its return address on thread 0's stack), `movq 256(%r14)`, the close loop (113-117), `bzhi`,
+     the spin on `exited` (120-128). Writes: thread 0's stack (the call), the parker words (locked, so never
+     buffered), the close (entry word, locked). Reads: the pool's words 0/256/384/576/584, the records, the parker
+     words, the GOT. The array has a variable length: a loop walk (as `drain`'s claim loop), not a fixed region.
+     The `syscall` wake is `Arch.wake` (no futex contract needed for a wake: `Step.wake`).
+   - the workers out of `drain` (DONE in part, `690119a896` and the next commit, `Pool/Foot.lean`): `WPos` takes
+     `Bo` (what the off paths leave buffered; premise `OffBuf`, trivial for every byte: `offBuf_all`, which
+     `poolInv_run_loop` uses) and carries `BufIn r i m (wframe ∪ Bo)` at `free`/`load`/`join` (the join and the
+     exit drain); `free`/`into` stand at `WA` steps (`StepA` within `RW`, reads and writes the loop frame; `wsegA`).
+     `foot_seg` (segments) and `foot_load` (loads: `word_rd`, `reads_load`) give `FootAt`. LEFT: the join and the
+     exit (locked: read set of `join201`/`exit205`, writes the entry word / `exited`), `WPos.ret` (between `drain`'s
+     end and the exit the buffer still holds `drain`'s `WrD`: count the thread as in `drain` until its exit, or give
+     `ret` `WrD` as `Wo`), a `wpos_foot` over all places, `OffBuf` from PoolOff's `off_foot`, and the `hC` assembly
+     (with thread 0's part). None of a worker's loop bytes (frame, pool words) is in any `KC`/`SW` (layout).
+   - `hpark` (owed to PoolOff's `worker_off`): RSP, R14, RBX, RBP, R13 = `64(%rsp)`, frame words 16/48/56 at 69,
+     carried through `WPos` (walk leaves give them symbolically; `drain` keeps the callee-saved by `EndedT`).
+2. The window's premises at `replicate`'s site: `hm0` (the counter mapped at `a`: as `hmapE`/`hmapX`, a premise on
+   the pool's bytes); `hc0`: NOT at the bump: between the entry word's `0` landing and the bump a worker may join
+   and `lock xadd` the counter, so take `a` = the moment thread 0's `0` to the counter (128) lands (`Pool/Store.lean`
+   tracks the stores to `exited`/entry the same way), where the counter is `0`; `hJs` (no entry unmaps a job byte);
+   `DispLay` and the loop frames apart (`hB0`/`hBc`): the replicate layout; thread 0's buffer at its `drain` entry:
+   empty after the bump (locked), then only the call's return address (the wake loop's stores are locked).
+3. `JoinsBounded` (PoolJoins), `WorkerHyp.off` (PoolOff).
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
@@ -300,7 +441,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
 
 
-## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart4`)
+## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart5`)
 
 **The statement (approved in shape):** `start_safe` in `Threads/Start/*`, the safety form of `drain_safe`. Thread `i`
 starts at `thread_start`'s entry, and the others keep `workerHand`/`StartRely` on the run. Conclusion: still in its
@@ -400,14 +541,113 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   (`KeepOn`) is at `StartSafeAt` at `M`: `RunsAt`, or an end of `StartEnd` (`refused`, `alloc`, `ready` at directive
   51 with RSP `sp - 376`, R14 `p`, R13 `0`, `WORKER_ID`, `IN_TASK`, `CURRENT`, the entry's handle and `Once` word, the
   count `c + 2`, `c ≤ x0`, `DTORS ≠ 0`). TLS through `blockOf tb o` only.
+- **The count and the rely** (worker `ThreadStart6`, approved by Main): the count at the entry is `x0 + 1` (the box's
+  reference and the others' `x0`, the `JoinHandle` that `pool()` drops after the spawn), `x0 + 3 < 2 ^ 63`; the
+  thread's two at the end are `CURRENT`'s (ts 9) and the record's (loop head 27, kept by `initialize`); the box's is
+  dropped at ts 60. `StartSafe`'s docstring has the derivation. New premises: `StartHyp Call Lg R (StartKept …)
+  (StartWr …)` (R reflexive, transitive, keeps the thread's stack and TLS block, the box, the closure's 56 bytes, the
+  workers' array and length, the record's handle and `Once` word; keeps `DTORS ≠ 0`; holds after equal writes to
+  `StartWr`; ignores the library's bytes), `StartWr` apart from `F`, and `CountOn r i F tp o n M` with `o n = x0`
+  (the others' references `o k` never grow, change only at their moves, and move the count by exactly their change).
+  Both are INTERNAL premises: they are discharged where the workers are spawned, the pool's setup (`pool()`'s spawn
+  loop, `PoolInit`/`Spawn`: the main thread's only later touch of the handle is the `JoinHandle`'s drop, and it
+  writes none of `StartKept`), never left on a row (C12_09Start lists them `not checked`, "discharged at the pool's
+  setup").
 
 **Next:**
-- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`: `StepAt`'s library
-  clause drops its `own`-iff first (approved by Main; ThreadPool8 on a-threads3). `TlsCalls` now names its reads and
-  writes (3a28ab25ec, held trusted, lands after a-threads2). `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is to
-  be ingested by lane B.
+- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc` (part 3, open). Done
+  for it: `TlsCalls` names its reads and writes (3a28ab25ec), `StartCallIn` and `free` keep the library's bytes
+  (`∀ q, own g q → own g' q`, 5528066427), `StepAt` lets a call take bytes (563676d7ce). ThreadPool9's `Lift` change
+  is a-threads3 5fa6b9f51a (merge it once it is on main): the library clause's existence is an end taking nothing
+  (`∃ g' st', (∀ q, own g q → own g' q) ∧ …`), and Q's premise is `(∀ q, F q → own g q → own g' q) → EndIn R P st →
+  Keeps F d st.data.dmem → Q g' st` (the library's bytes may change); `stepAt_mem` shows the pattern. Then: one lemma in `Start/` as `stepAt_mem`, for a call whose
+  contract at its place is `LibCallAt … Pre Post` (premises from `Lg` and the view, `R` reflexive and ignoring library
+  bytes, `F` apart from `libWr`, `Spawn` never at the place, `wl` all addresses as `eventually_runStepIn`), and its
+  instances at `thread_start` 14 (TLS), 29 and 93 (`pthread_setspecific`), 49 (`memcpy`: `stepAt_mem`), 53, 56
+  (`pthread_self`, `pthread_setname_np`), 66 (`free` of the box); `lazy_init`'s key calls; the hooks' 13 (TLS);
+  `register`'s tail call of `__cxa_thread_atexit_impl` (its TLS, `pthread_setspecific` and allocations are the
+  fallback, not reached); the loop head's 11 (TLS).
+  `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is ingested as `Runtime.DropBoxFnOnceSlice` on lane B's
+  `prover-fv/worker/a/ingest-drop` 414031583d (after merging: `builds/fix-place-index`, `inventory.py`). It IS
+  reached (`hkVec0` goes from 35 to the call at 72 with RSI, the length, `0`), so it needs its walk from a length `0`
+  (its loop not entered).
+- **Part 3's lemmas** (`Start/LibCall.lean`, worker `ThreadStart6`, on ThreadPool9's `StepAt` of c17fc09ac1: a
+  library call's ends keep `F` outside the library's bytes): `stepAt_lib`, a call whose contract cut to its label is
+  one `LibCallAt` with pieces that may name the library's state (`LibPre` its premises on the view, `LibRet` a
+  return), is a `StepAt` when `R` is reflexive and ignores the library's bytes and the contract's `Post` keeps the
+  library's bytes. Its instances by entry: `stepAt_start` (any of `startLabels`, with the disjunct lemmas
+  `startIn_atexit`, `startIn_self`, `startIn_setname`, `startIn_setspecific`, `startIn_keyDelete`,
+  `startIn_keyCreate`; `startKeep` gives `hown` as `.2`), `stepAt_errno`, `stepAt_free` (`AllocCalls`), and
+  `stepAt_tls` (`TlsCalls`, not a `LibCallAt`: its return built by `Site.retWith`); `memcpy` is `Site.stepAt_mem`.
+  The sites map to them: ts 14, hooks 13, loop head 11 → `stepAt_tls`; ts 29, 93 and `lazy_init`'s
+  `pthread_setspecific` → `startIn_setspecific`; ts 49 → `stepAt_mem`; ts 53 → `startIn_self`; ts 56 →
+  `startIn_setname`; ts 66 → `stepAt_free`; `lazy_init`'s `pthread_key_create`/`pthread_key_delete` →
+  `startIn_keyCreate`/`startIn_keyDelete`; `register`'s tail call → `startIn_atexit`. What each site supplies
+  (`hpre`: stack, alignment, a live key through `Lg`; `hP`: the walk's state after the return) comes from the walks
+  and is stated where `start_safe` composes them.
+- **The callees' walks** (`Start/Callees.lean`, worker `ThreadStart6`): `register` is `Runtime/Register.lean`'s
+  `head`/`tail` (a tail call of `__cxa_thread_atexit_impl`, the slot not `0`: one `StartCalls` call); `SpawnHooks::drop`
+  from a `0` word is `ProverAsm.Runtime.Spawn.HooksDrop.wEntry`; `OnceLock<Thread>::initialize` is walked there
+  (`iHead`, `iRet`). **Open:** a new worker's record is not complete, so the start calls futex `Once::call`
+  (`Isa/OnceCall`, ingested) from `initialize` (16), which calls the `call_once_force` closure of
+  `OnceLock<Thread>::initialize` through the vtable `.Lanon.607ba1a7bd7acfc380732952602b524f.11`. That closure is
+  NOT ingested (lane B), and `Once::call` has no walk in the threads' model (`lock cmpxchg` of the `Once` word, the
+  closure, the swap to COMPLETE `0`, the futex wake when a waiter queued: a `syscall`).
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
-  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
+  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`). **Started** (worker `ThreadStart6`):
+  `Start/Segs.lean` has the loop head's frame segments as runs on its frame alone (`HAt k fsp p j`: pc, RSP `fsp`,
+  R14 the pool, the frame mapped; `sCur_run`, `sInc_run`, `sOnce_run`, `sDec_run`, `sDrop_run`, `sGot_run`, the
+  last ending at 51, `StartEnd.ready`'s place), and `Start/Lift.lean` lifts such runs to `StepAt` under `StartHyp`
+  (`eventually_stepAt_start` for any bytes `X` in `StartKept` and `StartWr`; `frame_stepAt` for a frame, in the
+  thread's stack). `StartHyp.wr` now takes the step's bytes `X ⊆ W` (as `drain`'s `Rely.wr` takes its frame), so a
+  segment's equal writes need agree only on `X`.
+  **The other frame segments** (worker `ThreadStart7`):
+  - `Start/Frame.lean` is the walk on one frame for any function (`FAcc b n`, `envF`, `fwalk`), with the leaf lemmas
+    (`leaf_mapped`, `leaf_ptr`, `leaf_saved`, `Saved`, `load_frame`) and the branch conditions as registers
+    (`zero64_eval`, `zero32_eval`, `zero32s_eval`, `eq64_eval`, `dec64_eval`).
+  - `Start/TSegs.lean` has `thread_start` (`TEntry`, `TAt`: RSP `fb + 8`, RBP `fb + 72`, with `fb` 8 modulo 16 for
+    `vmovaps`): `head_run` … `clos_run` on the path to the shim's call (68), and `key2_run`, `lazy_run`, `spec2_run`
+    for `DTORS`' first registration.
+  - `Start/LSegs.lean` has `lazy_init` (`LEntry`, `LAt`, `LRet` at the return 42; `keyAt` the keys'
+    4-byte words in the frame).
+  - `Start/HkSegs.lean` has the spawn hooks (`HkEntry`, `HkAt`, `HkRet` at 85).
+  - `Start/ShSegs.lean` has the shim (`shHead_run` reads the closure's 56 bytes, read only, and writes the frame;
+    `shLoop_run`). `shEntry`'s closure region is now 56 bytes, `StartKept`'s `dp 56`.
+  - Each leaf states its branch condition on the registers or the frame at the segment's start, and the registers
+    that the next cut uses: callee-saved (`Saved`), call arguments, and the values the next access reads through.
+  - `Start/Lift.lean`: `frame_stepAt` is one lemma for every frame. `eventually_stepAt_start` takes a read set `Rd` and
+    a write set `Wr` apart, so the shim's head lifts with the closure's bytes (`StartKept`) read only.
+  - What the composition still has to carry: a frame's words from one segment to the next, across the accesses and
+    the calls. The leaves state the restored registers (`LRet`, `HkRet`) and the shim's loop arguments as the frame's
+    words at the segment's start. The stores that put them there are in the earlier segments' `Match` (its memory
+    part), which no run states yet.
+  - For the accesses: a one-region access walk is `fwalk` with `envF a n` when its region is written, as the count's
+    `lock incq` is. A read-only region (the box, `DTORS`, the vtable) needs the env's `roRegions`, as `call68_run` has
+    it, so that its write set is empty.
+  - The accesses' leaves (checked with `#eval` on `run … [i+1] i`) are all one step to `i + 1` with no condition:
+    - the box's reads set R15 (8, 36), R14 (58, the closure's data), R12 (59, the vtable) and RDI (62) from its
+      words at 0, 8, 16 and 0;
+    - the `ArcInner`'s set RCX (19, the id at 16), RSI (37, the name at 24) and RAX (40, the length at 32);
+    - `DTORS` (24, 86) sets RDI;
+    - `cur35` and `id85` are stores through RAX, and `tls15` and `tls18` are accesses at RAX plus the `@DTPOFF`.
+  - An access walk has one region, not the frame. So carrying `TAt` across it needs a lemma that the walk's run
+    changes no byte outside its write set, at least that the frame stays mapped. No such lemma is in `Sym/Access.lean`
+    (`AllAcc` says only which bytes are accessed). It can come from `Elf/X64/Frame.lean`'s `step1Acc_sim` with a
+    relation "equal outside `Wr`", or the access walk can take the frame as a second region, as `call68_run` does.
+  - The image's words the start reads are now in `StartKept` (`StartImage`, Main's decision): the GOT entries of
+    `threadSyms`, the worker closure's vtable (32 bytes), the handle closure's vtable slot, and the `tls_index`es.
+    They are read at `vt69`, `call68` and the loop head's GOT loads. The premise is internal and is discharged at the
+    pool's setup, because the image is read-only to every thread: the GOT after RELRO, the vtables in
+    `.data.rel.ro`.
+
+  **Next, in order:** the accesses at the cuts as one-step `StepAt`s on their words (`tls*`, `inc*`/`dec*` on the count
+  with `CountOn`, `cur35`, `id85`, the box, `DTORS` with `StartHyp.dtors`); the calls by `Start/LibCall.lean`; then
+  the composition as `drain_safe`'s (`Lift.step_upto`, `RunsAt`, `AtomOn`), carrying the facts of `StartEnd.ready`
+  (the TLS words through `blockOf`, the record's words, the count `c + 2` from `CountOn`).
+  - Blocked on walks: `Once::call` and the `call_once_force` closure. The closure is not ingested yet; its mangled name
+    went to lane B, and it is the only function on the start's path still missing.
+  - To write: the walk of `drop_glue<[Box<dyn FnOnce()+Send>]>` from length 0. It is `Runtime.DropBoxFnOnceSlice`, on
+    main since `f80653ccb3`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight

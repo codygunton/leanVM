@@ -113,6 +113,37 @@ theorem word_nowr (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {o : 
   | 0, _ => exact hro (List.mem_singleton_self 0)
   | _ + 1, hr => simp at hr
 
+/-- **A load of a pool word reads only that word** and writes nothing. -/
+theorem word_rd (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {o : Nat} (ho : o + 8 ≤ poolBytes)
+    (hz : BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int)) = 0#64) {S' : SState}
+    (hj : oneStep Closure0Closure1Closure12.code j (tWordRo o) S' = true) (hb : reg m .r14 = p)
+    (hnw : NoWrap p poolBytes) (hmap : Mapped m.dmem (p + BitVec.ofNat 64 o) 8) :
+    step1Acc (InRange (p + BitVec.ofNat 64 o) 8) (fun _ ↦ False) Host.exe ⟨m, Host.addrOf (k + j)⟩
+      fun _ ↦ True := by
+  have hwf := (envW_ok ho hz hb hnw hmap).1
+  have hwr : ({ Env.ofMachine m [(p + BitVec.ofNat 64 o, 8)] with roRegions := [0] } : Env).WFRo :=
+    Env.wf_of_ro ⟨⟨hmap, hwf.noWrap 0 _ _ rfl⟩, trivial⟩ fun r _ _ _ _ _ hr _ hb _ ↦ by
+      match r, hb with
+      | 0, _ => exact absurd (List.mem_singleton_self 0) hr
+      | _ + 1, hb => simp at hb
+  have hm : Match { Env.ofMachine m [(p + BitVec.ofNat 64 o, 8)] with roRegions := [0] } (tWordRo o) m :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨by
+      show reg m .r14 = p + BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int))
+      rw [hb, BitVec.add_assoc, hz, BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+    ((oneStep_sound hp hj hwr hm).post fun _ _ ↦ trivial)
+  · obtain ⟨r, b, n, hr, i, hi, rfl⟩ := hq
+    match r, hr with
+    | 0, hr =>
+      simp at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      exact ProverAsm.Runtime.LibcWitness.inRange_ofNat hi (by decide)
+    | _ + 1, hr => simp at hr
+  · obtain ⟨r, b, n, hr, hro, -⟩ := hq
+    match r, hr with
+    | 0, _ => exact hro (List.mem_singleton_self 0)
+    | _ + 1, hr => simp at hr
+
 /-- **The generation's load in the spin** (63), into R12. -/
 theorem gen63 (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 = p) (hnw : NoWrap p poolBytes)
     (hmap : Mapped m.dmem (p + BitVec.ofNat 64 0) 8) :

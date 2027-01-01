@@ -21,7 +21,8 @@ The variables, and how each is read from the record:
   arrival at `thread_start` as `n`, its arrival at the generation load as `M`.
 - `t0`: the arriving thread; `t0.tb` is its block of thread-local storage, the FS base (`startTb`).
 - `box`: RDI at the entry; `tp`, `dp`: the box's words at `0` and `8`; `p`, `num`: the closure's words at `32` and
-  `40`; `wp`: the pool's word at `576`; `x0`: the handle's strong count (the word at `tp`).
+  `40`; `wp`: the pool's word at `576`; `x0`: the handle's strong count (the word at `tp`) less the box's reference,
+  `1`; `o`: the other threads' references, a ghost of the model (free).
 
 What the theorem claims: `StartSafeAt`, a disjunction (it runs, or an end of `StartEnd`); the `+ ready` checks read
 the `ready` end on the real run.
@@ -87,7 +88,7 @@ def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
     ("CURRENT", wordAtB s (tb + addrOf currentDtpoffLabel) 8 (tp + 16#64).toNat),
     ("entry", wordAtB s (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 tp.toNat),
     ("Once", wordAtB s (onceAddr wp num) 4 0),
-    ("count", mappedAtB s tp 8 && 2 ≤ wordVal s tp 8 && wordVal s tp 8 - 2 ≤ wordVal s0 tp 8),
+    ("count", mappedAtB s tp 8 && 2 ≤ wordVal s tp 8 && wordVal s tp 8 - 2 + 1 ≤ wordVal s0 tp 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8 && wordVal s (addrOf dtorsKeyLabel) 8 != 0)]
 
 end
@@ -132,7 +133,10 @@ def startChecks (e g : String) : List Premise :=
       "box = RDI, tp dp p num wp x0 read from the box, the closure and the pool",
     atHost e "FreshTls" (fun h s ↦ letI : Host := h; freshTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base",
     atHost e "ThreadImage" (fun h s ↦ letI : Host := h; threadImageB s) (fun _ _ ↦ "a slot, vtable or index word"),
-    atStop e "WordAt" (fun s ↦ mappedAtB s (tpOf s) 8) (fun s ↦ s!"tp {(tpOf s).toNat}") "x0 = the word at tp",
+    atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
+      (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
+    atStop e "WordAt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
+      (fun s ↦ s!"tp {(tpOf s).toNat}") "x0 + 1 = the word at tp",
     atStop e "WordAt#2" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
       (fun s ↦ s!"p {(poolOf s).toNat}") "wp = the word at p + 576",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
@@ -155,11 +159,15 @@ def rowC12_09Start : Row where
       .notChecked "Fair.drains" "a statement on the model: the store buffers over the run",
       .notChecked "forall" "free: Lg",
       .notChecked "le" "a statement on the model: the moments n and M",
+      .notChecked "StartHyp" "a statement on the model: the rely R, discharged at the pool's setup",
+      .notChecked "forall#2" "free: F (apart from the start's writes)",
       .notChecked "thr" "a statement on the model: the thread's slot in the system's state",
       .notChecked "mode" "a statement on the model: the thread's mode",
       atStop "thread_start#1" "pc" (fun _ ↦ true) (fun _ ↦ "") "the stop is thread_start's entry",
       atStop "thread_start#1" "reg" (fun _ ↦ true) (fun s ↦ s!"{(boxOf s).toNat}") "box = RDI",
-      .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run"] ++
+      .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
+      .notChecked "eq" "free: o (the other threads' references at n are x0)",
+      .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup"] ++
     startChecks "thread_start#1" "loop@51=<thread_start#1" ++
     (startChecks "thread_start#7" "loop@51=<thread_start#7").map fun p ↦
       { p with name := (if p.name.startsWith "+ " then p.name else "+ " ++ p.name) ++ " (the seventh worker)" }

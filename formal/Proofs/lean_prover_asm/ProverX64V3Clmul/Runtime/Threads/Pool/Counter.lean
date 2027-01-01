@@ -50,7 +50,7 @@ theorem ctr_move {ctr : BitVec 64} {m : Nat} {Wr Rd : BitVec 64 → Prop} (hf : 
   rcases r.next m with hs | hfl | ⟨-, -, he⟩
   · rcases (step_bufs hs).2 with hmem | ⟨h0, h1⟩
     · exact hmem _ (hlc _ hq)
-    · have hkq := (hf.wr ⟨rfl, hs⟩).1 _ hnw
+    · have hkq := (hf.wr ⟨rfl, hs⟩).1 _ ⟨hnw, hlc _ hq⟩
       rw [view_eq, view_eq, h0, h1] at hkq
       simpa only [List.flatten_nil, List.foldl_nil] using hkq
   · obtain ⟨-, -, -, hcase⟩ := flush_split hfl

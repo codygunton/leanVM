@@ -107,20 +107,22 @@ variable {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat}
 
 /-- **The program's bytes of a dispatch**: the job's (`J`), the claims' (`W`), the counter's, and what each thread of
 the dispatch keeps (`KR`: `drain`'s bytes, what the claims read, its stack, its `WORKER_ID` cell, the GOT slots). The
-library owns none of them in any state of the run (`hlo`): they are the program's memory, never handed to it. -/
+library owns none of them in any state of the run: each is a byte of a live block, of the image, or of a thread's own
+bytes (`hlive`; `ownOff_of`, `OwnApart`). -/
 def DispB (D : Nat → Prop) (X : Nat → MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (W : Claim → BitVec 64 → Prop) (cell : Nat → BitVec 64) (S : Nat) (ctr q : BitVec 64) : Prop :=
   J q ∨ (∃ c, W c q) ∨ InRange ctr 8 q ∨ ∃ j, D j ∧ KR (X j) job R (cell j) S q
 
 /-- **A dispatch's threads at a site, together.** The threads `D`, below `T` (`hDT`), thread `j` entering `drain` at
 `n j` with `X j` (`SiteEntry`, its claims a confined walk with the site's `Shape`), their layout (`DispLay`), the
-counter at most the tasks at the window's start `a` (`hc0`) with room for `T + 2` batches past them (`hroom`), what
-their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the counter: `hBc`), the rest
-of `relyR` at each move (`hrest`), what the threads out of `drain` write and read (`hC`, `hCo`, `hCr`, and never the
-counter: `hCc`), none of the dispatch's bytes the library's (`hlo`), and one value per byte in each group of the
-start's buffers (`h0`): the counter does not fall or wrap in the window (`CtrUp`), each thread of the
-dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread is within its footprint at
-every move. -/
+counter mapped and at most the tasks at the window's start `a` (`hm0`, `hc0`) with room for `T + 2` batches past
+them (`hroom`), what their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the
+counter: `hBc`), no entry unmapping a byte of the job in the window (`hJs`), what the threads out of `drain` write
+and read (`hC`, `hCo`, `hCr`, and never the counter: `hCc`), none of the dispatch's bytes the library's (each a byte
+of a live block, of the image or of a thread's own, in every state in order: `hlive`, `hAC` from `AllocCalls`, `hok`,
+`hTh`), and one value per byte in each group of the start's buffers (`h0`): the counter does not fall or wrap in
+the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and
+every thread is within its footprint at every move. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
@@ -128,15 +130,18 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
+    (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
     {D : Nat → Prop} {n : Nat → Nat} {F B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     (hDT : ∀ j, D j → j < T)
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
     (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
-    (hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q)
+    {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
-    (hrest : ∀ j m, KpD D n b j m → ¬ IS r j m →
-      RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j))
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
     (hC : ∀ j m, ¬ InD r D n X b j m → FootAt r j m (Wo j m) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n X b j m → j ≠ i →
@@ -158,6 +163,11 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
         (¬ InD r D n X b j m ∧ Ro j m q)) := by
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
+  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
+    rcases hlive k q hq with h | h | h
+    · exact ownOff_of hAC (hok k) (.inl h)
+    · exact ownOff_of hAC (hok k) (.inr h)
+    · exact hTh _ q h
   have hg : ∀ j, D j → ∀ k, siteLg Call (X j) job J R (cell j) S (r.s k).lib := fun j hD k q hq ↦
     hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨j, hD, h⟩)))
       fun h ↦ .inr (.inr (.inl (hl.ctrX j ▸ h))))
@@ -173,7 +183,8 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
   have hAd : ∀ j M, (∀ m, m < M → InD r D n X b j m → ¬ IS r j m →
         Lift.Keeps (KC r j (n j) (X j) job R W (cell j) S (wk j) m)
           ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
-        NoRd r j (n j) (X j) W S (wk j) m) →
+        NoRd r j (n j) (X j) W S (wk j) m ∧
+        RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
       ∀ m, m < M → InD r D n X b j m →
         FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m)
           (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧ XOn r j (X j) job (n j) (m + 1) := by
@@ -183,13 +194,53 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
     refine rd_foot (fun _ _ hw hq ↦ wrAt_ctr hl hw hq)
       (entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom' htn hst hsys hspL (sh j hD) (hrun j hD) (E j hD)
-      (hg j hD) (by omega) (fun m' h1 h2 hIS ↦ hk m' (by omega) (hin m' h1 h2) hIS)
-      (fun m' h1 h2 hIS ↦ hrest j m' (hInKp j m' (hin m' h1 h2)) hIS)) hne (hbuf j hD) hnm
-  obtain ⟨hc, hK, hF⟩ := site_keeps hl hc0 hroom hInKp hKp (fun j _ h ↦ hDT j h.1) hrunK hAd hC hCo hCr hB0 hBc hCc
-    hlb hlc h0
+      (hg j hD) (by omega)
+      (fun m' h1 h2 hIS ↦ ⟨(hk m' (by omega) (hin m' h1 h2) hIS).1, (hk m' (by omega) (hin m' h1 h2) hIS).2.1⟩)
+      (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf j hD) hnm
+  obtain ⟨hc, hK, hF⟩ := site_keeps hl hc0 hm0 hroom hJs (fun j _ h ↦ hbuf j h.1) hInKp hKp
+    (fun j _ h ↦ hDT j h.1) hrunK hAd hC hCo hCr hB0 hBc hCc hlb hlc h0
   exact ⟨hc, fun j M hD hnM hMb ↦ entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom' htn hst hsys hspL (sh j hD) (hrun j hD)
-    (E j hD) (hg j hD) hnM (fun m h1 h2 hIS ↦ hK j m ⟨hD, h1, by omega⟩ hIS)
-    (fun m h1 h2 hIS ↦ hrest j m ⟨hD, h1, by omega⟩ hIS), hF⟩
+    (E j hD) (hg j hD) hnM
+    (fun m h1 h2 hIS ↦ ⟨(hK j m ⟨hD, h1, by omega⟩ hIS).1, (hK j m ⟨hD, h1, by omega⟩ hIS).2.1⟩)
+    (fun m h1 h2 hIS ↦ (hK j m ⟨hD, h1, by omega⟩ hIS).2.2), hF⟩
+
+/-- **A thread's `drain` from a dispatch window, up to every moment before it ends**: `SafeRd` up to the window's
+end `b` (`site_dispatch`) gives `SafeAt` up to every `M` before which `drain` has not ended, as `drain` ends before
+`b` (`hend`: at the window's end, the next opening, every joined worker has exited). The clause of
+`WorkerHyp.drain`. -/
+theorem drain_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} {F : BitVec 64 → Prop}
+    (hsafe : ∀ M, n ≤ M → M ≤ b → SafeRd r i n (F := F) x job J' Wc Rdc M)
+    (hend : ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n') :
+    ∀ M, n ≤ M → (∀ n', n ≤ n' → n' < M → ¬ Ended r i x n') → SafeAt r i n (F := F) x J' M := by
+  intro M h1 h2
+  obtain ⟨n', a1, a2, a3⟩ := hend
+  have hM : M ≤ b := Nat.le_of_not_lt fun h ↦ h2 n' a1 (by omega) a3
+  rcases hsafe M h1 hM with ⟨hr, -⟩ | ⟨n'', b1, b2, b3, b4, -, -, -, b5⟩
+  · exact .inl hr
+  · exact .inr ⟨n'', b1, b2, b3, b4, b5⟩
+
+/-- **No worker is joined where a site's wait has ended**: `exited` is the entry word's joins, so by the balance no
+worker is joined. -/
+theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i < T) (hpool : PoolAt r p T b)
+    (hw : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) : ¬ JoinedH r p i b :=
+  fun hj ↦ joined_blocks (J := fun j ↦ JoinedH r p j b) hpool.2 hi hT hj hw
+
+/-- **A worker's `drain` ends before the window does** (`drain_of_window`'s `hend`): entered at `n` joined, safe up
+to the window's end `b` with `F` the pool's two words, and not joined at `b` (`not_joined_of_wait`). While `drain`
+runs its steps are quiet on the words, so the worker would stay joined (`joinedH_stays`) through `b`. -/
+theorem ended_before {p : BitVec 64} {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i) (hnb : n ≤ b) (hjn : JoinedH r p i n)
+    (hsafe : SafeRd r i n (F := WordByte p) x job J' Wc Rdc b) (hout : ¬ JoinedH r p i b) :
+    ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n' := by
+  have hstay : Lift.Quiet r i (WordByte p) n b → JoinedH r p i b := fun hq ↦ by
+    have h := joinedH_stays hlw hjn (b - n) (by rwa [Nat.add_sub_cancel' hnb])
+    rwa [Nat.add_sub_cancel' hnb] at h
+  rcases hsafe with ⟨⟨hq, -⟩, -⟩ | ⟨n', h1, h2, hq, -, -, -, -, t', ht', hr', hend⟩
+  · exact absurd (hstay hq) hout
+  · rcases Nat.lt_or_ge n' b with h | h
+    · exact ⟨n', h1, h, ended_of ht' hr' hend⟩
+    · exact absurd (hstay (by rwa [show n' = b by omega] at hq)) hout
 
 end
 
