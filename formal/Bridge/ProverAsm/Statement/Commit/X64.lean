@@ -1235,7 +1235,8 @@ clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`).
 `TransformMore`: `IN_TASK`'s and `SCRATCH`'s `tls_index`es, the jump table `.LJTI627_0`, the job's bytes off what the
 pool uses, and more), and it asks for the sink's code between the threads as `SinkAdmissible`, which the Merkle sink
 does not meet (the proof side's `SinkAdmissibleOnce` splits the initializer's call). Its users: the field `transform`
-of `Theorems` and of the proof side's `TheoremsSw` (`ProverAsm.Commit.X64.TheoremsSw.of_runtime`). No proof gives it;
+of `Theorems` and of the proof side's `TheoremsSw` (`ProverAsm.Commit.X64.TheoremsSw.of_old`, which takes it from
+`Theorems`, and `TheoremsSw.of_runtime`). No proof gives it;
 the commitment's proof takes `TransformSpecOnce InHole`. It is to be repaired in a change of its own. -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
@@ -1696,7 +1697,10 @@ structure Frames where
 /-- **The x86-64 contracts of the NTT and the commitment**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
 `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`), the
-inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say. -/
+inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say.
+
+**Not provable as written.** Its field `transform` is `TransformSpec`, which is not provable as written (see there), so
+no proof gives the record until a change of its own repairs `TransformSpec`. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : ∀ [Host], Int64 × Int64)
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   /-- `twiddle` is the specification's twiddle. -/

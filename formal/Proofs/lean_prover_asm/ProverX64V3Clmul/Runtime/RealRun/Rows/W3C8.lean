@@ -64,15 +64,17 @@ def tableRw : Areas := fun h s ↦ letI : Host := h
   ((s.reg .rdi, 24) :: a.ps.regions (s.reg .r8)) ++ [(s.reg .rsi, 6 * tableInputBytes), (s.reg .rdx, 24 * a.zeta.length)] ++
     ((a.bufs.zip a.ts).flatMap fun bt ↦ bt.1.regions bt.2) ++ [inTaskByte h s]
 
-/-- `TablePre`'s `ro`: the two `tls_index`es and the constants. -/
+/-- `TablePre`'s `ro`: the two `tls_index`es, the constants, the vtables and the round constants. -/
 def tableRo : Areas := fun h _ ↦ letI : Host := h
-  tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata
+  tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata ++
+    vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
 /-- **The clauses of `TablePre` that keep the pool, the statics and the read-only data off the call's writes**, at
 `table_sumcheck::prove`'s entry, `S = 2048` (as `RtPre`'s check), on the ghost `tableGhost s`. -/
 def tableShared : List Premise :=
   [rodataPremise "TablePre.RodataSafe" "entry" (fun h _ ↦ letI : Host := h
-      tableRegions tableRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]),
+      tableRegions tableRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+        vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))),
     regionsRoPremise "TablePre.RegionsRo" "entry" 2048 tableRw tableRo,
     scratchPremise "TablePre.ScratchPre" "entry" (fun h s ↦ tableRw h s ++ tableRo h s),
     scratchStackPremise "TablePre.forall#3" "entry" 2048,

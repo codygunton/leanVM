@@ -365,6 +365,12 @@ def openP (key : String) : Premise :=
   | "OpenPre.RodataSafe" => rodataPremise key "entry" fun h _ ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openRo
   | "OpenPre.ScratchPre#2" => scratchPremise key "entry" fun h _ ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openRo
   | "OpenPre.forall#6" => scratchStackPremise key "entry" 2048
+  | "OpenPre.ClaimOnceVtableAt" => atHost "entry" key (fun h s ↦ letI : Host := h; claimOnceVtableAtB s)
+      fun _ _ ↦ "claim vtable"
+  | "OpenPre.ScratchDtpoff" => chosen key "sc.off := scratchOff, SCRATCH's @DTPOFF in the record's image: ScratchDtpoff by its definition"
+  | "OpenPre.CxaThreadAtexitLinked" => atHost "entry" key
+      (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
+      fun _ _ ↦ "__cxa_thread_atexit_impl is at 0"
   | "OpenPre.ScratchPre" => scratchPremise key "entry" fun h s ↦ letI : Host := h
       openAll s ++ ProverAsm.Statement.tableRegions (ProverAsm.Statement.Whir.X64.openTables ++ ProverAsm.Statement.Whir.X64.calleeTables)
   | "OpenPre.SharedApart" => sharedPremise key "entry" 2048 (fun _ s ↦ openAll s) (fun _ _ ↦ [])
@@ -1403,6 +1409,9 @@ def w3C1012 : Row := Row.gid {
     openP "OpenPre.RodataSafe",
     openP "OpenPre.ScratchPre#2",
     openP "OpenPre.forall#6",
+    openP "OpenPre.ClaimOnceVtableAt",
+    openP "OpenPre.ScratchDtpoff",
+    openP "OpenPre.CxaThreadAtexitLinked",
     openDataPart] }
 
 end

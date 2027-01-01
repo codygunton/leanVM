@@ -200,13 +200,6 @@ def openJumps : List (Label × List Label) :=
 def jumpRegions [Kraken.Labels] (js : List (Label × List Label)) : List (BitVec 64 × Nat) :=
   js.map fun j ↦ (addrOf j.1, 4 * j.2.length)
 
-/-- What the opening's code and its jobs read and no code writes, besides `CalleesPre`'s: the jobs' constants
-(`openJobTables`), their jump tables (`openJumps`), and the `tls_index`es of `IN_TASK`, `SCRATCH` (which
-`transform`'s and `rows`' jobs read) and `WORKER_ID` (which jobs' trampolines read). -/
-def openRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  tableRegions openJobTables ++ jumpRegions openJumps ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel, addrOf workerIdTlsIndexLabel]
-
 /-- `whir_lanes::fold_rows`'s read-only data: the byte shuffle `.LCPI693_0`. -/
 def foldRowsTables : List (Label × List UInt8) := [(".LCPI693_0", shuffleA)]
 
@@ -312,6 +305,19 @@ def openVtables : List (Label × Label) :=
     "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11ring_switch13prove_prepare0E0E0B22_"),
    (equalBlocksVtableLabel,
     "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectbNCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basis12equal_blocks0E0E0B14_")]
+
+/-- What the opening's code and its jobs read and no code writes, besides `CalleesPre`'s tables: the jobs' constants
+(`openJobTables`), their jump tables (`openJumps`), the `tls_index`es of `IN_TASK`, `SCRATCH` (which
+`transform`'s and `rows`' jobs read) and `WORKER_ID` (which jobs' trampolines read), the `call_mut` slot of the
+vtable that `MerkleBuilder::absorb` hands to `Once::call` when the recursive prover's commitments first claim a block
+(`claimOnceSlot`), the vtables of the jobs that it and its callees publish (`drain` reads their `call` slot after the
+call wrote its frame), and `grind`'s closure vtable, as `pcsOpenRo` has them. -/
+def openRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions openJobTables ++ jumpRegions openJumps ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+    [ProverAsm.Statement.Commit.X64.claimOnceSlot] ++
+    vtableRegions (dispatchVtables (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables)) ++
+    [(addrOf TranscriptTier.grindVtableLabel, 48)]
 
 /-- **What the opening and its callees need of the shared state**, with `S` bytes of stack, the
 read-only data `ts` of the code itself, and the regions `rs` the code writes: `GLOBAL_PANIC_COUNT`
@@ -422,9 +428,14 @@ them and none of the read-only data; the pool's memory and the statics a dispatc
 the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
 needs). What the jobs read and no code writes (`openRo`: their constants at their labels, aligned, `TablesAt`; their
 jump tables, `JumpTab`; the `tls_index`es of `SCRATCH` and `WORKER_ID` with offset `0`, `TlsIndexAt`, and
-`IN_TASK`'s) is off the stack, none of the runtime's or the pool's, apart from the regions and the blocks and from the
-scratches, but may share bytes (`RegionsRo`: the linker merges equal constants and may make one `tls_index` for the
-module); the workers' scratches are off the stack, which the dispatches need. -/
+`IN_TASK`'s; the `call_mut` slot of the claim's `Once` vtable holding its closure, `ClaimOnceVtableAt`, as in
+`CommitPre`; the jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
+regions and the blocks and from the scratches, but may share bytes (`RegionsRo`: the linker merges equal constants and
+may make one `tls_index` for the module); the workers' scratches are off the stack, which the dispatches need.
+`SCRATCH`'s `@DTPOFF` is `sc.off` (`ScratchDtpoff`: `transform`'s jobs reach the scratch through `__tls_get_addr`
+and it), and `__cxa_thread_atexit_impl` is linked (`CxaThreadAtexitLinked`: a thread's first use of its `SCRATCH`
+registers the destructor through it, and else std's list of destructors, which no clause gives), as `TransformMore`
+has them. -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -452,7 +463,8 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m [] ∧
     TablesAt m S openJobTables ∧ (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧
     TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
-    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2)
+    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script

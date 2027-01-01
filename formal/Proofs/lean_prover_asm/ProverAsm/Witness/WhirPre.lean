@@ -74,6 +74,7 @@ plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` am
     else if l = inTaskTlsIndexLabel ∨ l = scratchTlsIndexLabel ∨ l = workerIdTlsIndexLabel then 0x6300
     else if l ∈ openJobTables.map (·.1) then 0x6800
     else if l ∈ openJumps.flatMap (fun j ↦ j.1 :: j.2) then 0x6900
+    else if l = claimOnceVtableLabel then 0x6A00
     else if l = scratchDtpoffLabel then 0x30C00
     else if l ∈ runtimeSyms then 0x1000
     else if l = workerIdDtpoffLabel then -0x400
@@ -266,7 +267,9 @@ def groups : List (List Ent) := [
     (off aRB 24, 8, w 0),
     -- the jobs' two constants, merged at `0x6800`; their two jump tables, merged at `0x6900` with their targets
     -- (every entry `0`)
-    (0x6800, 16, ProverAsm.Statement.Commit.X64.reduceShuffleBytes), (0x6900, 16, z 16)],
+    (0x6800, 16, ProverAsm.Statement.Commit.X64.reduceShuffleBytes), (0x6900, 16, z 16),
+    -- the `call_mut` slot of the claim's `Once` vtable at `0x6A00`, holding its closure
+    (0x6A20, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)],
   -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
   -- `μ` and `ρ`; its point; the
   -- codeword's unused words.
@@ -322,7 +325,8 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   termsLay (off aLanes 24),
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)] ++ vtLay 0xE0000 vtW.length,
-  [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8), (0x6800, 16), (0x6900, 16)],
+  [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8), (0x6800, 16), (0x6900, 16),
+    (0x6A20, 8)],
   [(off aData 168, 8), (off (off aData 168) 8, 8), (off (off aData 168) 16, 8), (off (off aData 168) 24, 8),
     (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
@@ -977,14 +981,50 @@ theorem jumpsW : ∀ j ∈ openJumps, JumpTab dm j.1 j.2.length fun i ↦ j.2.ge
   all_goals exact ⟨ProverAsm.Witness.Commit.mapped_at h _ 4 (by decide),
     (ProverAsm.Witness.Commit.wordOf_at h _ 4 (by decide)).trans (by decide)⟩
 
+theorem vtW_addr : ∀ i < vtW.length, addrOf (vtW.getD i default).1 = BitVec.ofNat 64 (0xE0000 + 0x40 * i) := by
+  decide +kernel
+
+/-- Each vtable's 48 bytes are data memory. -/
+theorem mapped_vtW {v : Label × Label} (hv : v ∈ vtW) : Mapped dm (addrOf v.1) (vtableCall + 8) := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+  have hg : vtW.getD i default = vtW[i] := by simp [List.getD_eq_getElem?_getD, hi]
+  have ha := vtW_addr i hi
+  rw [hg] at ha
+  rw [ha]
+  have hh : HoldsAt dm (BitVec.ofNat 64 (0xE0000 + 0x40 * i)) (z vtableCall) :=
+    hold_mem 21 (by decide) _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)
+  have hs := hold_mem 16 (by decide) _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+  intro j hj
+  by_cases h : j < vtableCall
+  · exact mapped_of hh vtableCall (by simp [z]) j h
+  · have := mapped_of hs 8 (NativeRustc.length_wordBytes _).ge (j - vtableCall) (by omega)
+    rwa [BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add, show vtableCall + (j - vtableCall) = j by omega]
+      at this
+
 /-- `openRo` is data memory. -/
 theorem openRo_mapped : ∀ r ∈ openRo, Mapped dm r.1 r.2 := by
   intro r hr
-  have : r = (0x6800, 16) ∨ r = (0x6900, 16) ∨ r = (tlsW, 16) := by revert r; decide
-  rcases this with rfl | rfl | rfl
-  · exact mapped_of (hold 17 (by decide) 6 (by decide)) 16 (by decide)
-  · exact mapped_of (hold 17 (by decide) 7 (by decide)) 16 (by decide)
-  · exact mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide)
+  unfold openRo at hr
+  rcases List.mem_append.1 hr with hr | hr
+  · rcases List.mem_append.1 hr with hr | hr
+    · have : r = (0x6800, 16) ∨ r = (0x6900, 16) ∨ r = (tlsW, 16) ∨ r = (0x6A20, 8) := by revert r; decide
+      rcases this with rfl | rfl | rfl | rfl
+      · exact mapped_of (hold 17 (by decide) 6 (by decide)) 16 (by decide)
+      · exact mapped_of (hold 17 (by decide) 7 (by decide)) 16 (by decide)
+      · exact mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide)
+      · exact mapped_of (hold 17 (by decide) 8 (by decide)) 8 (by decide)
+    · simp only [ProverAsm.Statement.vtableRegions, ProverAsm.Statement.dispatchVtables, List.map_map,
+        List.mem_map] at hr
+      obtain ⟨v, hv, rfl⟩ := hr
+      exact mapped_vtW (by simp only [vtW, List.mem_append] at hv ⊢; tauto)
+  · obtain rfl := List.mem_singleton.1 hr
+    exact mapped_of (hold 16 (by decide) 0 (by decide)) 48 (by decide)
+
+/-- The `call_mut` slot of the claim's `Once` vtable holds its closure. -/
+theorem claimOnceVtableAt_dm : ClaimOnceVtableAt dm :=
+  ⟨ProverAsm.Witness.TranscriptTier.wordAt8 (hold 17 (by decide) 8 (by decide) :
+      HoldsAt dm claimOnceSlot.1 (wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)),
+    by unfold NoWrap; decide +kernel⟩
 
 set_option maxHeartbeats 1000000 in
 /-- **`open_batch_mixed_whir_stacked`'s entry hypotheses hold together.** -/
@@ -1001,9 +1041,10 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), jobTablesAt mO rfl (by decide), jumpsW,
-    tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide) openRo_mapped,
-    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
-  · exact regionsRo_of mO S0 _ _ (by decide) (by decide) (by decide) (by decide)
+    tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide +kernel) openRo_mapped,
+    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, claimOnceVtableAt_dm,
+    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  · exact regionsRo_of mO S0 _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · exact scratchPre _ (by decide +kernel)
 
 /-! ## `recursive_prover_with_prepared_basis` -/

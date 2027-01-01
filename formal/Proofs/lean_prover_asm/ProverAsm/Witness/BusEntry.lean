@@ -310,8 +310,9 @@ def entsE : List Ent := [
   (0x90000, 28, z 28)] ++
   -- The vtables' `call` slots.
   vtEnts 0x92000 vtE ++
-  -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
-  ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
+  -- `FROBENIUS`; `prove_balance`'s constants, stack, result; the vtables' first five words, `0` (with the `call`
+  -- slots, each vtable's 48 bytes are data memory); the inputs.
+  ([frobEntE] ++ balConsts ++ (balStack ++ vtHeads 0x92000 vtE.length) ++ inEnts)
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -492,6 +493,29 @@ theorem tlsMappedE : ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addr
     Mapped dmE r.1 r.2 := fun r hr ↦
   mappedE ((show ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel],
     r ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) r hr)
+
+private theorem mapped_join {d : DataMem} {a : BitVec 64} {n k : Nat} (h1 : Mapped d a n)
+    (h2 : Mapped d (a + BitVec.ofNat 64 n) k) : Mapped d a (n + k) := by
+  intro j hj
+  by_cases h : j < n
+  · exact h1 j h
+  · have := h2 (j - n) (by omega)
+    rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show n + (j - n) = j by omega] at this
+
+/-- The vtables' 48 bytes are data memory: their heads and their `call` slots. -/
+theorem mappedVtE : ∀ v ∈ vtE, Mapped dmE (addrOf v.1) (vtableCall + 8) := by
+  intro v hv
+  refine mapped_join (n := vtableCall) (k := 8) (mappedE (b := (addrOf v.1, vtableCall)) ?_)
+    (mappedE (b := (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8)) ?_)
+  · revert v; decide +kernel
+  · revert v; decide +kernel
+
+/-- The regions of `table_sumcheck::prove`'s and `fill_eq_table`'s vtables are data memory. -/
+theorem mappedTableVtE : ∀ r ∈ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)), Mapped dmE r.1 r.2 := by
+  intro r hr
+  simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map] at hr
+  obtain ⟨v, hv, rfl⟩ := hr
+  exact mappedVtE v (by simp only [vtE, List.mem_append] at hv ⊢; tauto)
 
 /-- `IN_TASK`'s byte, at `0x39000`, is clear. -/
 theorem inTaskClearE : WordAt dmE (scr.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
@@ -824,11 +848,12 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨ht, regionsApart_of _ _ (by decide)⟩, vtablesAtE_table,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht) mappedSharedE)
-      tlsMappedE),
-    regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    rodataSafeE _ (by decide +kernel) (mapped_regions_append (mapped_regions_append (mapped_regions_append
+      (mapped_tables ht) mappedSharedE) tlsMappedE) mappedTableVtE),
+    regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel),
+    scratchPreE _ (by decide +kernel),
     by unfold OffStack NoWrap Apart; decide,
-    sharedApartE 0 sT rfl _ (by decide) (by decide), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
+    sharedApartE 0 sT rfl _ (by decide +kernel) (by decide +kernel), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
     inTaskClearE⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt

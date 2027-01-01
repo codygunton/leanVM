@@ -350,14 +350,16 @@ RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
-`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
-runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
+`fillEqVtables`); no thread panicked (`PanicFree`); the constants, the vtables, the counter and the round constants none
+of the runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
 (the System V ABI's entry, which `drain` needs); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`,
 local-dynamic) and its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local
 storage, `sc.tbs 0`), which the code reaches through `__tls_get_addr` after its allocations (directives 1279 and 5081,
 and `fill_eq_table`'s); the `tls_index` at `workerIdTlsIndexLabel` (`TlsIndexAt`), through which two of its jobs'
 trampolines read `WORKER_ID`. The regions and `IN_TASK`'s byte are apart, off the stack, none of the runtime's; the
-constants and the two `tls_index`es are off the stack, none of the runtime's and apart from them, but may share bytes
+constants, the vtables (`drain` reads their `call` slot after the call wrote its frame), the round constants (which
+`keccak_f` reads after the frame's writes) and the two `tls_index`es are off the stack, none of the runtime's and apart
+from them, but may share bytes
 with each other (`RegionsRo`: the linker merges equal constants and may make one `tls_index` for the module); the
 workers' scratches are apart from all of them and off the stack, which the dispatches need (`InlineDispatchPre`'s
 second clause). The pool's memory and the statics a dispatch reads are safe from the call's other writes, the
@@ -369,7 +371,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop :=
   let rw := a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
   let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-    tableRegions tableRodata
+    tableRegions tableRodata ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
@@ -381,7 +384,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
-      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+      vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ∧
     RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro) ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧
