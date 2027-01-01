@@ -10,6 +10,7 @@ public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.Elf.X64.Spec.Got
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The contracts of `prove_products_with`'s callees
@@ -385,18 +386,19 @@ def FoldWindowEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (
 
 /-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX; the
 identity's runs sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed
-blocks as `rest & 56`). -/
-def FoldWindowPre [Kraken.Labels] (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
+blocks as `rest & 56`); the fixed bytes of the library's data in place, none of them written (`memcpy` reads them). -/
+def FoldWindowPre [Kraken.Labels] (rt : Runtime) (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (base n : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FoldWindowEnvAt inputs d (reg m .rdi) identity values r)
       [(reg m .rdx, 24 * (4 * n))] m ∧
     (reg m .rsi).toNat = base ∧ (reg m .rcx).toNat = 4 * n ∧ 2 * (base + n) ≤ values.size / 4 ∧
-    24 * values.size < 2 ^ 63 ∧ Sorted identity ∧ (reg m .rdx).toNat % 8 = 0
+    24 * values.size < 2 ^ 63 ∧ Sorted identity ∧ (reg m .rdx).toNat % 8 = 0 ∧
+    DataRule rt (fun p ↦ scratchRet m S p ∨ InRange (reg m .rdx) (24 * (4 * n)) p) m
 
 /-- **`fold_scalar`'s window's contract**: the folded rows `base .. base + n` at the output. -/
-def FoldWindowSpec [Host] (S : Nat) : Prop :=
+def FoldWindowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ identity values r base n inputs, SpecOrStop (Kraken.label! foldWindowLabel)
-    (FoldWindowPre S identity values r base n inputs)
+    (FoldWindowPre rt S identity values r base n inputs)
     (fun m m' ↦ TaskPost S [(reg m .rdx, 24 * (4 * n))]
       (fun d ↦ EsAt d (reg m .rdx) (LayerState.foldedRows values r identity base n).toList) m m')
 
@@ -723,7 +725,7 @@ structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Prove
   fams : FamsSpec F.task
   vMessage : VMessageSpec F.task
   vFold : VFoldSpec enc F.task
-  foldWindow : FoldWindowSpec F.task
+  foldWindow : FoldWindowSpec rt F.task
   flush : FlushSpec F.flush
   leaveGroups : LeaveGroupsSpec rt F.leaveGroups
   eqTable : EqTableSpec rt F.eqTable X

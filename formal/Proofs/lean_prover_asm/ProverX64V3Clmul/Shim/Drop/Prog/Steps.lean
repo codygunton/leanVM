@@ -180,6 +180,7 @@ theorem Cx.s_b2 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (b1s m0 a) 
 /-! ## `fn_ranges`' names -/
 
 theorem Cx.L1_ok : (L1 k).Ok pF where
+  al := by decide
   hA := b7_in_code.trans C.hp.1 (List.cons_ne_nil _ _)
   hB := by
     have e : (L1 k).kA + (L1 k).bA.length = k + b8Offset := by

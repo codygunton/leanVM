@@ -354,7 +354,7 @@ theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIm
   have hnd : x.ab.Nodup := (List.pairwise_append.mp hE.disj.2).2.1.imp_of_mem fun {a b} ha _ hab e ↦ by
     subst e
     exact not_apart_self (hE.ownLive a (List.mem_append_right _ ha)).2 hab
-  have B := hso1.toBase rfl hF.rsp hF.df (fun y hy ↦ List.mem_append_right _ hy) hnd
+  have B := hso1.toBase hL.align rfl hF.rsp hF.df (fun y hy ↦ List.mem_append_right _ hy) hnd
   obtain ⟨a', w128, h0, h1, -⟩ := hS.ev.aEnd
   have w128' := hF.run.frame C (x := 128) w128 (by decide)
   have w224' := hF.run.frame C (x := 224) hE.setup.2.1 (by decide)

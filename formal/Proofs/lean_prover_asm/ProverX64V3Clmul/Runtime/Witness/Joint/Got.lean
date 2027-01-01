@@ -222,16 +222,17 @@ theorem rtD : RtPre (wrt 64) 64 σ0 mD :=
 with `RtPost`. -/
 example : ∃ k, CxaThreadAtexitSpec (wrt 64) 64 ∧ CxaThreadAtexitLinked ∧
     Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mD "__cxa_thread_atexit_impl" ∧
-    RtPre (wrt 64) 64 σ0 mD ∧ mD.df = false ∧ reg mD .rdx = addrOf dsoHandleWordLabel ∧
+    RtPre (wrt 64) 64 σ0 mD ∧ CallRule mD ∧ reg mD .rdx = addrOf dsoHandleWordLabel ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
       st.data.df = false ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mD st.data ∧ σ'.live = σ0.live ∧
         HoleKept mD st.data) ⟨mD, Host.addrOf k⟩ := by
   obtain ⟨k, hk⟩ := site_cxa
   have hs : SlotBound mD "__cxa_thread_atexit_impl" := slot_bound "__cxa_thread_atexit_impl" (by decide)
+  have hc : CallRule mD := ⟨by rw [rspD]; exact (show (0x40000008#64).toNat % 16 = 8 by decide), rfl⟩
   have hd : reg mD .rdx = addrOf dsoHandleWordLabel := by
     show (mJ.regs.set64 .rdx (addrOf dsoHandleWordLabel)).get64 .rdx = _
     exact NativeRustcX64.Sym.get64_set64_self _ _ _
-  exact ⟨k, cj.cxa, factsS.cxa, hk, hs, rtD, rfl, hd,
-    Deployment.C12.Target.destructorTailReturn_holds (wrt 64) 64 k σ0 mD cj.cxa factsS.cxa hk hs rtD rfl hd⟩
+  exact ⟨k, cj.cxa, factsS.cxa, hk, hs, rtD, hc, hd,
+    Deployment.C12.Target.destructorTailReturn_holds (wrt 64) 64 k σ0 mD cj.cxa factsS.cxa hk hs rtD hc hd⟩
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

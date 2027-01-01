@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.Exit
 
 /-!
@@ -384,7 +385,7 @@ theorem give_callL (h : SHyp c) {A B : Cut2}
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtNow c.rc σ s1.data.dmem → TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
-      RtPre c.rt c.S σ s1.data → s1.data.df = false → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
+      RtPre c.rt c.S σ s1.data → CallRule s1.data → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' →
@@ -411,7 +412,7 @@ theorem give_callL (h : SHyp c) {A B : Cut2}
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
     exact leaf_ptr0 hA0 hA.fixed hm hrsp
-  obtain ⟨hPc1, hQ⟩ := hPc σ hn1 ht1 (rtpre_of h hn1 hk1 hrsp1) hdf1 hk1 hrsp1 hsame
+  obtain ⟨hPc1, hQ⟩ := hPc σ hn1 ht1 (rtpre_of h hn1 hk1 hrsp1) (by call_rule hdf1) hk1 hrsp1 hsame
   have hfreshG : ∀ a, ProverX64V3Clmul.KeccakGkr.InBlocks G a → c.rc.Fresh a := fun a ⟨b, hb, hin⟩ ↦ by
     obtain ⟨hl, hf, -⟩ := ht1.2 b (hG b hb)
     obtain ⟨j, hj, rfl⟩ := inRange_exists (hn1.2.1.2.2 b hl).2.1 hin
@@ -526,7 +527,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtNow c.rc σ s1.data.dmem → TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
-      RtPre c.rt c.S σ s1.data → s1.data.df = false → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
+      RtPre c.rt c.S σ s1.data → CallRule s1.data → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' →

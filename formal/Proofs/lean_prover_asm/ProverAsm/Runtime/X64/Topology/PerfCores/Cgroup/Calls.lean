@@ -6,6 +6,8 @@ public import ProverAsm.Runtime.X64.Topology.HashSet.RehashEnd
 public import ProverAsm.Runtime.X64.Topology.PerfCores.IoKit
 public import ProverAsm.Runtime.X64.Topology.PerfCores.WalkState
 public import ProverX64V3Clmul.Shim.Start.Callees
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: the calls in the lines of `/proc/self/cgroup`
@@ -227,7 +229,7 @@ theorem Cr.bcmpAny (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ
     Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) st := by
   have hcp := h.callPre he hS
-  refine (hb.call_keeps hpc.1 ⟨hcp.1.1, hdi.1, hsi.1, hdi.2, hsi.2⟩ h.fr.df).mono
+  refine (hb.call_keeps hpc.1 ⟨hcp.1.1, hdi.1, hsi.1, hdi.2, hsi.2⟩ (by call_rule h.fr.df)).mono
     fun st' ⟨⟨h1, h2, _, h3, h4⟩, h5⟩ ↦ ⟨⟨h1.trans hpc.2, σ, h.call he hS (eff_scratch hcp ⟨h3, h4⟩ (h5.trans h.fr.df))
         h2
       (L' := L) (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩, h4.1⟩
@@ -260,7 +262,10 @@ theorem Cr.cpy (h : Cr rt S σ0 tb R m0 0 σ ((q, n) :: L) ex st.data) (he : Ent
   have hap' : Apart q n (p + BitVec.ofNat 64 o) n := by
     unfold Apart at hap ⊢
     omega
-  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, h.fr.df⟩).mono
+  refine (Spec.apply hc hpc.1 ⟨⟨StackOk.mono hst (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hst, .of_rt (.of hok.1.2.2 h.fr.df) hok.1.1 fun z hz ↦ by
+    rw [hdi, hdx] at hz
+    obtain ⟨i, hi, rfl⟩ := inRange_off hz
+    exact hok.1.1.2.2.1.1 _ (h.body.mem_live List.mem_cons_self) i hi⟩).mono
     fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   · rw [hdi, hdx]; exact hd.1
   · rw [hsi, hdx]; exact hs.1

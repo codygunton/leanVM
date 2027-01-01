@@ -306,7 +306,7 @@ theorem rhint_run (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
   rw [hp.label entry_at, entry_eq]
   have P := pushed V
   have T0 : Tail rF rt S σ bl m0 m0 [] ⟨m0, Host.addrOf (k + b0Offset)⟩ :=
-    ⟨by simp, V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+    ⟨by simp, V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   have hwf := wfR V (T0.kept P) 0
   have hm0 : Match (FE rF m0 m0 (R e) 0) eS m0 := m_e T0.rsp hdi htag (fun _ hj ↦ got_byteT V P T0 hj) 0
   -- `b0` up to the jump.

@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.Fails
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.NextCall
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.CellWalks
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Out.Start
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): the placed write's cells
@@ -829,7 +831,7 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
       unfold u32Arg at hdx ⊢; rw [hrdx2]; exact hdx
     apply BitVec.eq_of_toNat_eq
     rw [trunc_reg_toNat, hu, E1.toNat_ofNat_lt (by omega)]
-  refine call_leaf hpc3 (hmal s.σ) ⟨P3.rt, by rw [hrdi3']; decide, hce3.2⟩ fun st4 hpc4 hrsp4 ⟨⟨σ1, hal⟩, hdf4⟩ ↦ ?_
+  refine call_leaf hpc3 (hmal s.σ) ⟨P3.rt, by rw [hrdi3']; decide, (by call_rule hce3.2)⟩ fun st4 hpc4 hrsp4 ⟨⟨σ1, hal⟩, hdf4⟩ ↦ ?_
   rw [hrdi3'] at hal
   have hrsp4' : rspOf st4.data = c.R := by rw [hrsp4, hce3.1]; exact BitVec.sub_add_cancel _ _
   obtain ⟨hon4, kl4, hhand4⟩ := hon2.of_alloc hsl3 hce3.1 hal hdf4 hrsp4'

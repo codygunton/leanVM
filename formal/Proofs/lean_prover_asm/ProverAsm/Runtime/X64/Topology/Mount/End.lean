@@ -3,7 +3,9 @@ module
 public import ProverAsm.Runtime.X64.Topology.Mount.Keep
 public import ProverAsm.Runtime.X64.Topology.Mount.Walks
 public import ProverAsm.Runtime.X64.Topology.PerfCores.IoErr
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.Topology.Mount.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `find_mountpoint`: its ends
@@ -105,7 +107,7 @@ theorem Fm.free (h : Fm rt S σ0 R m0 0 σ L ex st.data) (c : Cx Rt M S S0 k σ0
   have hl := h.body.at_.2.1.2.2 _ (h.body.mem_live hm)
   refine (Spec.apply (c.hD.free σ n) hpc.1 ⟨⟨(h.callPre c.he c.hS).1, .inr ⟨by rw [hdi]; exact h.body.mem_live hm,
     by rw [hdi]; exact hl.1,
-    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk c.he.pre no_blk h.fr.rsp0 c.hS hm).2.2 i hi).2⟩⟩⟩, h.fr.df⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
+    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk c.he.pre no_blk h.fr.rsp0 c.hS hm).2.2 i hi).2⟩⟩⟩, (by call_rule h.fr.df)⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := Eff.of_free h3 (by rw [hdi]; exact hl.2.2.1) h4
   rw [hdi] at ef
   exact ⟨σ', h.ret0 c.he c.hS hpc.2 h1 h2 ef hL hks, fun gv hr hg ↦ hr.call c.he c.hS h ef hL hg⟩

@@ -64,7 +64,9 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     {X : MachineData → Prop}
     (hX : ∀ s (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
       (∀ q ∈ r.recs, Same st1.data.dmem d2.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
-        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2) :
+        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2)
+          (hcr : CallRule m0)
+    (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d ∧ X d) g' st2 (rtRel σ0.own)) st1 := by
@@ -104,7 +106,7 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
       fun i hi h => (newBlk_byte hC hnb ⟨(b, n), hL, (by
         show InRange b n _
         rw [← hrdi]
-        exact inRange_lt hi)⟩).2.2.1 (callee_stack hC hSr hrsp1 h).1, (by call_rule hdf)⟩
+        exact inRange_lt hi)⟩).2.2.1 (callee_stack hC hSr hrsp1 h).1, .sub hcr hrsp1 hF16 hdf⟩
     fun st2 hpc2 hsp2 hq => .done _ ⟨g1, ?_⟩
   refine hC1.call_result (B := B) (p := p0) (σ := []) (res := []) (resM := []) (lim := []) (clim := []) (cp := [])
     (Qc := fun m m' => FreePost rt Sr σ n m m' ∧ m'.df = false)
@@ -231,12 +233,13 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σs [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [] [] (A.envAt k g st.data) d2))
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
-    (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) :
+    (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) (hcr : CallRule m0)
+    (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d) g' st2 (rtRel σ0.own)) st1 :=
   Eventually.mono (held_freeX hfree hC hSr hBl hBal hA hstd hm hpc hF hbl hrb hbp hrdi hfo hcv hrsp hrec2 hbd hQ hpadF
-    (X := fun _ => True) fun _ _ _ _ _ => trivial) fun _ ⟨g', h⟩ =>
+    (X := fun _ => True) (fun _ _ _ _ _ => trivial) hcr hF16) fun _ ⟨g', h⟩ =>
       ⟨g', h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩
 
 end

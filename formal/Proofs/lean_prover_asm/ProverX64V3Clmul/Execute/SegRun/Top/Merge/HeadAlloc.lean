@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.AllocCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadStep
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `__rust_alloc` from `cHead` to `cAllocA`
@@ -142,8 +144,8 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
   have htb1 : DlogTableAt σ st1.data.dmem tb :=
     htb.of_agree fun p hp ↦ hsoL p fun hl ↦ (hso.wOk p (hW p hl)).2.1 hp
   have hPc : RtPre c.rt (c.S + WalkMem.walkFrame) σ st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
-      PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
-    ⟨hso1.rtPre_callee hrsp1, by rw [hrdi1]; omega, ⟨3, by rw [hrsi1]; rfl⟩, hm.df.trans hdf⟩
+      PowTwo (reg st1.data .rsi).toNat ∧ CallRule st1.data :=
+    ⟨hso1.rtPre_callee hrsp1, by rw [hrdi1]; omega, ⟨3, by rw [hrsi1]; rfl⟩, .of_push (by have := hL.align; have := hso.toNats; omega) hrsp1 (hm.df.trans hdf)⟩
   -- the template's regions: data memory, neither the runtime's nor on the callee's stack
   have hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (st1.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome :=

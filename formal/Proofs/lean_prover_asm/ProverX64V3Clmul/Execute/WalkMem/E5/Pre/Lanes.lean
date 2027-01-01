@@ -6,7 +6,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.E5.Pre.LanesHeld
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.ChunkCall
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Run
 public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): the lanes' push
@@ -89,7 +91,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.lanesGrowPre {m0 m : MachineD
     unfold VecHdr.block; split <;> simp
   unfold GrowOnePreFor
   rw [hrdi]
-  refine ⟨hdf, P.rt, ⟨H1.lanes.1, H1.lanes.2.1⟩, lanesCap_of_held H1 P.rt.2.2.1.2.2,
+  refine ⟨(by call_rule hdf), P.rt, ⟨H1.lanes.1, H1.lanes.2.1⟩, lanesCap_of_held H1 P.rt.2.2.1.2.2,
     fun b hb ↦ H1.live b (hblk b hb), ⟨?_, ?_⟩, ?_, ?_⟩
   · intro r hr
     simp only [List.mem_cons] at hr

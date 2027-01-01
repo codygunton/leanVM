@@ -87,7 +87,7 @@ def scaledReads (m : MachineData) (cp pp : BitVec 64) (f : BusForm) : List (BitV
 `vmovdqa`, so 16-byte aligned. -/
 def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w : E) (cp pp : BitVec 64)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 72 ∧ FormAt m.dmem (reg m .rsi) cp pp f ∧
+  RtPre rt S σ m ∧ CallRule m ∧ Mapped m.dmem (reg m .rdi) 72 ∧ FormAt m.dmem (reg m .rsi) cp pp f ∧
     EsAt m.dmem (reg m .rdx) [w] ∧ Statement.TablesAt m S scaledTables ∧ (addrOf ".LCPI334_0").toNat % 16 = 0 ∧
     RegionsRo σ m S [(reg m .rdi, 72)] (scaledReads m cp pp f ++ Statement.tableRegions scaledTables)
 

@@ -50,7 +50,7 @@ theorem dir_edge (hp : NativeRustcX64.Placed code k) (hok : callOk code i (init 
 off the stack and in no block of the trace is as it was, and not the runtime's at 2658. -/
 theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) (hpc : st.pc = Host.addrOf (k + 2655)) (hF : FrameOk st.data) (hrt : RtPre rt (S + 8) σ st.data)
-    (hdf : st.data.df = false) (hT : Drop.Trace.CapOk st.data.dmem (rspOf st.data + 536#64))
+    (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hT : Drop.Trace.CapOk st.data.dmem (rspOf st.data + 536#64))
     (hR : Regions σ st.data (S + 8) ((rspOf st.data + 536#64, 224) :: traceBlocks st.data.dmem (rspOf st.data + 536#64)))
     (hl : ∀ b ∈ traceBlocks st.data.dmem (rspOf st.data + 536#64), b ∈ σ.live) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
@@ -100,7 +100,7 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
   have hpre : Drop.Trace.DropCapPre rt S σ c.data := by
     unfold Drop.Trace.DropCapPre
     rw [edi, hbs]
-    refine ⟨hrtc, e.df.trans (M1.df.trans hdf), hTc, fun j hj => ?_, ⟨fun r hr => ?_, hR.2⟩, fun b hb => ⟨hl b hb, ?_, ?_⟩⟩
+    refine ⟨hrtc, .of_push h16 (by rw [e.rsp, hr1]) (e.df.trans (M1.df.trans hdf)), hTc, fun j hj => ?_, ⟨fun r hr => ?_, hR.2⟩, fun b hb => ⟨hl b hb, ?_, ?_⟩⟩
     · refine e.kept _ ?_
       rw [hd1, ← hTe, BitVec.add_assoc, show (536#64 : BitVec 64) = BitVec.ofNat 64 536 from rfl, ← BitVec.ofNat_add]
       exact hF.1 _ (by omega)

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Placed.Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `placed`: the steps of a cut, with the records' fact `XR`
@@ -139,7 +140,8 @@ theorem p_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
   have hstd := (std_cut h hC hA hAs).regsOk
   obtain ⟨hF0, hX0⟩ := hA.p
   obtain ⟨hF, hX⟩ := leafX0 hC hA hF0 hr0 hX0 hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hfr
-  exact held_mallocX hmal hC hSr hBl hBal hA hstd hm hpc hF (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
+  exact held_mallocX hmal hC hSr ⟨h.1.2.2.1, by decide⟩ hBl hBal hA hstd hm hpc hF
+    (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
     hok hcv hrsp (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rP hfr) (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad (fun d2 => hP d2 hF.2.1)
     (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX)
@@ -172,7 +174,7 @@ theorem p_malR (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlace
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hq
     exact (hfr x hx).2
   have hr0' : (fs.map fun q => (ρ q.1, q.2))[0]? = some (ρ o, f0) := by simp [hr0]
-  exact held_mallocX (padF := fun _ => []) hmal hC hSr hBl hBal hA hstd hm hpc hF
+  exact held_mallocX (padF := fun _ => []) hmal hC hSr ⟨h.1.2.2.1, by decide⟩ hBl hBal hA hstd hm hpc hF
     (fun s _ => blkIn_mono' hbl fun x hx => by simp at hx) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rP hfr') (fun d2 q hq => by rw [hBb] at hq; cases hq) hj (fun _ => rfl) (fun d2 => hP d2 hF.2.1)
@@ -227,7 +229,7 @@ theorem p_free (hfree : FreeSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
   exact held_freeX hfree hC hSr hBl hBal hA hstd hm hpc hF
     (fun _ _ => blkIn_mono' hbl fun x hx => List.mem_append_left _ hx) hrb hbp hrdi1 hfo hcv hrsp (recsIn_rP hfr)
     (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun d2 => hQ d2 hF.2.1) hpadF
-    (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX)
+    (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX) (.of h.1.2.2.1 h.1.2.1)
 
 /-- **A one-term form built inline made a record**, from `A` to `B`: the leaf writes the form at the frame's `od`,
 its leaf in region `rl`, its key `ks` in region `rk` (the blocks the code is filling); the edge drops them. -/

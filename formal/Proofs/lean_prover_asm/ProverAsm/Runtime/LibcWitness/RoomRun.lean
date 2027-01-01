@@ -32,7 +32,7 @@ theorem cxa_room [Host] {k B S : Nat} {N : Names} (hp : NativeRustcX64.Placed (l
 /-- `bcmp` keeps the direction flag clear. -/
 theorem bcmp_df [Host] {k S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) :
     BcmpSpecDf S :=
-  spec_df' hdf (fun _ h => h.2.df) fun m h => bcmp_spec hp m h.1
+  spec_df' hdf (fun _ h => h.2.df) fun m h => bcmp_spec hp m h
 
 /-- **`RoomLib` on a host that places the witness's library.** -/
 theorem roomLib_host [h : Host] {N : Names} {k kc ks : Nat} (B : Nat) (hp : NativeRustcX64.Placed (libcOf N) k)
