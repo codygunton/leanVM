@@ -215,31 +215,36 @@ theorem spec_run {u : MachineState} (hu : TAt k fb 30 u) :
         (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl), hs.df⟩), trivial⟩
     (tsOkB hp) (by decide)
 
-/-- **After the name's pointer** (38, in RSI): no name to 58, else to its length's load (40). -/
+/-- **After the name's pointer** (38, in RSI): no name to 58, else to its length's load (40), RSI kept. -/
 theorem name_run {u : MachineState} (hu : TAt k fb 38 u) :
-    Eventually (TAccB fb) (fun st ↦ (TAt k fb 58 st ∧ reg u.data .rsi = 0 ∧ Saved u.data st.data) ∨
-      (TAt k fb 40 st ∧ reg u.data .rsi ≠ 0 ∧ Saved u.data st.data)) u :=
+    Eventually (TAccB fb) (fun st ↦
+      (TAt k fb 58 st ∧ reg u.data .rsi = 0 ∧ Saved u.data st.data ∧ st.data.df = u.data.df) ∨
+      (TAt k fb 40 st ∧ reg u.data .rsi ≠ 0 ∧ Saved u.data st.data ∧ reg st.data .rsi = reg u.data .rsi ∧
+        st.data.df = u.data.df)) u :=
   fwalkOk (ret := 0) hp wName hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩),
+        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩), trivial⟩
+        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rsi _ rfl, hs.df⟩), trivial⟩
     (tsOkB hp) (by decide)
 
 /-- **After the name's length** (41, in RAX, with its nul): an empty name to `pthread_self` (53), else to `memcpy`
-(49) of at most 15 bytes (RDX) into the frame's buffer at `fb + 24` (RDI). -/
+(49) of at most 15 bytes (RDX) from the name (RSI, kept) into the frame's buffer at `fb + 24` (RDI). -/
 theorem copy_run (hal : fb.toNat % 16 = 8) {u : MachineState} (hu : TAt k fb 41 u) :
-    Eventually (TAccB fb) (fun st ↦ (TAt k fb 53 st ∧ reg u.data .rax - 1#64 = 0 ∧ Saved u.data st.data) ∨
+    Eventually (TAccB fb) (fun st ↦
+      (TAt k fb 53 st ∧ reg u.data .rax - 1#64 = 0 ∧ Saved u.data st.data ∧ st.data.df = u.data.df) ∨
       (TAt k fb 49 st ∧ reg u.data .rax - 1#64 ≠ 0 ∧ Saved u.data st.data ∧ reg st.data .rdi = fb + 24#64 ∧
-        reg st.data .rdx = (if (reg u.data .rax - 1#64).ult 15#64 then reg u.data .rax - 1#64 else 15#64))) u :=
+        reg st.data .rdx = (if (reg u.data .rax - 1#64).ult 15#64 then reg u.data .rax - 1#64 else 15#64) ∧
+        reg st.data .rsi = reg u.data .rsi ∧ st.data.df = u.data.df)) u :=
   fwalkOk (ret := 0) hp wCopy hnw hu.pc hu.mapped (frA_match hal hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩),
+        simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [dec64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl,
         (hs.regs .rdi _ rfl).trans (by show fb + BitVec.ofInt 64 24 = _; rfl),
         (hs.regs .rdx _ rfl).trans (by
-          simp [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, Env.ofMachine, NativeRustcX64.reg])⟩),
+          simp [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, Env.ofMachine, NativeRustcX64.reg]),
+        hs.regs .rsi _ rfl, hs.df⟩),
       trivial⟩
     (tsOkB hp) (by decide)
 
