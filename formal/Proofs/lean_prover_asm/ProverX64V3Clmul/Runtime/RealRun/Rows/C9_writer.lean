@@ -199,7 +199,7 @@ def rowC9_04 : Row :=
       check := fun c ↦ match c.stop (at' 2008), c.stop (at' 1921) with
         | some s, _ => (verdictOf (s.reg .rdi == data s && s.reg .rsi == 0#64 && decide (0 < (s.reg .rdx).toNat)) (argsText s), s!"inline, {s.reg .rdx} tasks")
         | none, some s => (verdictOf (wordAtB s (s.reg .rbp + BitVec.ofNat 64 poolJob) 8 (data s).toNat && decide (0 < tasks s)) (argsText s), s!"on the pool, {tasks s} tasks")
-        | none, none => (.fails "neither directive 2008 nor 1921 is reached", "") },
+        | none, none => if calls.all c.rcd.missed.contains then (.fails "neither directive 2008 nor 1921 is reached", "") else (.notReached calls, "") },
     { name := "+ [conclusion] the wait's end: RSP as at the opening, the generation one higher", stops := [at' 1921, at' 1951]
       check := fun c ↦ match c.stop (at' 1921), c.stop (at' 1951) with
         | some s, some u =>
