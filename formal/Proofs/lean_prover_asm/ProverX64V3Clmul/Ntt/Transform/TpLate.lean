@@ -272,8 +272,8 @@ theorem Call.LateRt.write {W W' : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (
 theorem Call.LateC.write (h : c.LateC it σ ls d) (hp : Pre c)
     (hrl : ¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hk : Kept d d') {W : BitVec 64 → Prop}
     (hs : SameOutside d d' W) (hW : ∀ q, W q → c.Quiet it q) : c.LateC it σ ls d' where
-  toLateRt := h.toLateRt.write hk hs fun q hq =>
-    ⟨(hW q hq).gone, (hW q hq).got, (hW q hq).scr, (hW q hq).array, (hW q hq).late⟩ fun q hq => (hW q hq).ids
+  toLateRt := h.toLateRt.write hk hs (fun q hq =>
+    ⟨(hW q hq).gone, (hW q hq).got, (hW q hq).scr, (hW q hq).array, (hW q hq).late⟩) fun q hq => (hW q hq).ids
   out := h.out.keep hp hrl fun q hq => hs q fun hw => (hW q hw).window hq
 
 /-- **The record across the code's own writes.** -/

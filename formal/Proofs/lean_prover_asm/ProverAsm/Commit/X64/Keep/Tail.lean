@@ -691,8 +691,11 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (fun i h0 hi hf => hfb.2.1 (List.mem_singleton.mp hf ▸ thr_live0 h hrt1 h0 hi))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))
       (fun b hb hn => absurd (hl2 b hb) hn)
-      fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>
-        ⟨_, List.mem_singleton_self _, hG1 q hg⟩
+      (fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>
+        ⟨_, List.mem_singleton_self _, hG1 q hg⟩)
+      -- a worker's `WORKER_ID` is none of the bytes the fragment and its callees use (`not_used`)
+      fun q ⟨i, _, hi, hin⟩ hx => not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩)) (hx.elim
+        (fun hs => .inr (.inl (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1)) fun hg => .inl (hfb1.byte (hG1 q hg)))
   have hD : DispatchRt rt σ0 σ' pool wp cell T sc [] lines m0 st2.data :=
     dispatchRt_drop (DispatchRt.trans_live hrt1 hD2 (hk1.mono fun _ => .inl) fun b hb hbs hbf =>
       hl1 b (hrt1.2.1 b hb hbs List.not_mem_nil) fun e => hbf (by rw [e]; simp)) fun c hc => by

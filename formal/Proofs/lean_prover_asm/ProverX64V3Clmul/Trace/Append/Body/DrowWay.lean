@@ -119,7 +119,13 @@ theorem PoolWayNew.of_winLow (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T
     rw [e] at hw
     exact wordOff (.inl rfl) _ hq hw
   refine
-    { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
+    { since := w.since.trans (CallSince.write hk anw (fun q hq ↦ hs q (hq.elim wkOff arrOff)) fun q ⟨i, h0, hi, hx⟩ ↦
+        -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+        hs q fun hw ↦ by
+          rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+          rcases hW q hw with hq | hq
+          · exact (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 (winLock_pool hq).1
+          · exact (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))).1 (hP.low_scr hq))
       live := w.live
       new := w.new
       workers := w.workers.of_agree fun i hi ↦ hs _ (wordOff (.inl rfl) i hi)

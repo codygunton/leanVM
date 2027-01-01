@@ -323,6 +323,14 @@ theorem idMem_off {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size : N
   obtain ⟨hsr, ho, -, hin⟩ := hF.sharedApart.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr h⟩))
   exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
 
+/-- **The workers' `WORKER_ID` words are off the fragment's frame**, from `SharedApart` (`WorkerMem`). -/
+theorem idMem_offFrag {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size : Nat}
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0 ix) {q : BitVec 64} (hq : IdMem T sc.tbs q) :
+    ¬ InFrag m0 size q := fun hf => by
+  obtain ⟨i, -, hi, h⟩ := hq
+  exact (hF.sharedApart.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr h⟩))).2.2.2
+    ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
+
 omit [Kraken.Labels] in
 /-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/
 theorem outO_own (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64} (hp : σ0.own p) : OutO S σ0 m0 R p :=

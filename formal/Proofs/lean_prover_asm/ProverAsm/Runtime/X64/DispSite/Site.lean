@@ -345,7 +345,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     have hq := hKs q (hq.elim id False.elim)
     exact ⟨hq.1, fun hs ↦ by rw [hsm] at hs; omega⟩⟩
   have E' : EntryOk rt₀ S σ0 T pool wp cell sc rs job.vtable mE := by rw [hJ.vtable]; exact E
-  have Lm : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw fun q hq ↦ by
+  have Lm : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw (fun q hq ↦ by
     rcases hq with hq | hq
     · have e := hpw (c := poolWorkers) (w := 8) (by decide) (by decide) (by decide) O.workers
       have hb := O.workers
@@ -357,6 +357,11 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     · have hb : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inl (.inl ⟨hT, .inr (.inl hq)⟩)
       refine hkeep q (fun hin ↦ ?_) fun hs ↦ (hpb q hb).1 (P.stk q (by omega) (by omega))
       exact Fragment.not_apart (show NoWrap pool poolBytes from hpnw) hanw hin hq PP.workers)
+    fun q ⟨i, h0, hi, hx⟩ ↦ by
+      -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+      rw [L.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+      have hb : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inr (.inl ⟨i, hi, .inr hx⟩)
+      exact hkeep q (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 fun hs ↦ (hpb q hb).1 (P.stk q (by omega) (by omega)))
   -- `drain`'s precondition.
   have hda : (F + BitVec.ofNat 64 C.env).toNat = F.toNat + C.env := toNat_add_ofNat _ _ (by have := hC.env; omega)
   have hDP : DrainPre Sd T job cell 0 0 m := by
