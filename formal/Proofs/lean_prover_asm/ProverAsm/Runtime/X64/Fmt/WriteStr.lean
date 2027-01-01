@@ -101,7 +101,7 @@ theorem entry_at (hpre : WStrPre rt S σ0 L a b0 bs m0) (hF : 48 ≤ S) :
   refine entryV (rest := [(5, 24)]) (labs := gotLabs ["memcpy"]) (lw := gotWords 1 ["memcpy"]) (ret := 0)
     (ro := gotRo 1 1) (rs0 := [(reg m0 .rdi, 24), (gotAddr "memcpy", 8)])
     hw.rt hF (fun p hp ↦ hw.off p (.inr hp)) hw.stk (entry_regs (by decide)) ?_ ?_ ?_
-    (entryGot_words (rest := [(5, 24)]) (syms := ["memcpy"]) (ret := 0) (k := k) fun l hl i hi ↦ ?_) hw.df
+    (entryGot_words (rest := [(5, 24)]) (syms := ["memcpy"]) (ret := 0) (k := k) fun l hl i hi ↦ ?_) hw.df.df
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl

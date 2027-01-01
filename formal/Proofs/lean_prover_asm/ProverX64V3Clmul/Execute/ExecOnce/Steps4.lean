@@ -529,7 +529,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
     have hXT : (g 32, 4 * nc) ∈ (g 34, 32 * hs.length) :: [(g 32, 4 * nc)] :=
       List.mem_cons_of_mem _ (List.mem_singleton_self _)
     refine (At2.call (B := mr2) (P' := PMr2 c nc hs ctrl N) (H' := heap c) hA hm hpc (hmal σ')
-      ⟨hpre, by rw [hdi]; omega, (by call_rule hdf1)⟩ rfl (σ := σPM) (res := [(.rax, 48)]) (resM := [])
+      ⟨hpre, by rw [hdi]; omega, (by have hsp1 : rspOf _ = rspOf c.m0 - BitVec.ofNat 64 frameSize := hrsp1; call_rule hdf1)⟩ rfl (σ := σPM) (res := [(.rax, 48)]) (resM := [])
       (p := 10) (lim := limW 11 4) (clim := []) (cp := [])
       (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False) hk2 fun st2 hq => ?_).mono
       fun _ h => .inr ⟨_, h⟩

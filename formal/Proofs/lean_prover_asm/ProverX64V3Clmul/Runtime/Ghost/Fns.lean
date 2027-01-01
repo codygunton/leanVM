@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Ghost.Cfg
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The C library's contracts that a callee takes of its run (x86-64)
@@ -44,21 +45,21 @@ def FreeFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
 /-- `memcpy`. -/
 def MemcpyFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memmove`. -/
 def MemmoveFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memmove")
-    (fun m ↦ (MemmovePre S m ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemmovePre S m ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `memset`. -/
 def MemsetFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memset")
-    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ m.df = false) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
+    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 end
@@ -76,7 +77,7 @@ theorem Thaw.call {σ σ1 : RtState} {S S1 : Nat} {m m1 : MachineData} {X X1 : B
 /-! `SpecR` forms, as a call leaf takes them (`At2.callR`). -/
 
 theorem MallocFn.spec {rt : Runtime} {S : Nat} {σ : RtState} (h : MallocFn E rt S σ) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "malloc")
-    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false) ∧ E.OnStk S m)
+    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ E.OnStk S m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := h
 
 theorem FreeFn.spec {rt : Runtime} {S n : Nat} {σ : RtState} (h : FreeFn E rt S σ n) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "free")
@@ -85,17 +86,17 @@ theorem FreeFn.spec {rt : Runtime} {S n : Nat} {σ : RtState} (h : FreeFn E rt S
     (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false) := h
 
 theorem MemcpyFn.spec {S : Nat} (h : MemcpyFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memcpy")
-    (fun m ↦ ((MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ ((MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) := h
 
 theorem MemmoveFn.spec {S : Nat} (h : MemmoveFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memmove")
-    (fun m ↦ ((MemmovePre S m ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ ((MemmovePre S m ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) := h
 
 theorem MemsetFn.spec {S : Nat} (h : MemsetFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memset")
-    (fun m ↦ ((MemsetPre m ∧ StackOk m S ∧ m.df = false) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
+    (fun m ↦ ((MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) := h
 
 theorem RunCfg.Ok.mallocFn (h : E.Ok) {S : Nat} (hS : E.rt.budget ≤ S) (σ : RtState) : MallocFn E E.rt S σ := h.malloc S hS σ

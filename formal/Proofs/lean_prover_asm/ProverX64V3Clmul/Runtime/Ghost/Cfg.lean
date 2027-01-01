@@ -2,9 +2,11 @@ module
 
 public import ProverX64V3Clmul.Runtime.Ghost.Lift
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.QuietKit
 import Elf.X64.Sym.AccFrame
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # What a function's proof may take of its run (x86-64)
@@ -85,15 +87,15 @@ structure Ok [Host] (E : RunCfg) : Prop where
       ∀ q, InRange (reg m .rdi) n q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ FreePost E.rt S σ n m m' ∧ m'.df = false)
   memcpy : ∀ S, E.rt.budget ≤ S → E.Fn S (Kraken.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
   memmove : ∀ S, E.rt.budget ≤ S → E.Fn S (Kraken.label! "memmove")
-    (fun m ↦ (MemmovePre S m ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemmovePre S m ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
   memset : ∀ S, E.rt.budget ≤ S → E.Fn S (Kraken.label! "memset")
-    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ m.df = false) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
+    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- **The run's memory never loses a byte**: true of a claim's ghost run, not of the program's, whose library may unmap its pages. A proof for claims only may
@@ -226,9 +228,9 @@ theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) 
   malloc S hS σ m h := hm S hS σ m h.1
   calloc S hS σ m h := hc S hS σ m h.1
   realloc S hS σ n0 m h := hr S hS σ n0 m ⟨h.1.1, h.1.2.1, (h.1.1.2.2.1.2.2 _ h.1.2.1).1, (h.1.1.2.2.1.2.2 _ h.1.2.1).2.1, h.1.2.2.1,
-    h.1.2.2.2.1, h.1.2.2.2.2.1⟩
+    h.1.2.2.2.1, (by call_rule h.1.2.2.2.2.1)⟩
   free S hS σ n m h := hf S hS σ n m ⟨⟨h.1.1, .inr ⟨h.1.2.1, (h.1.1.2.2.1.2.2 _ h.1.2.1).1, (h.1.1.2.2.1.2.2 _ h.1.2.1).2.1, h.1.2.2.1⟩⟩,
-    h.1.2.2.2.1⟩
+    (by call_rule h.1.2.2.2.1)⟩
   memcpy S hS m h := hcp S hS m h.1.1
   memmove S hS m h := hmv S hS m h.1.1
   memset S hS m h := hms S hS m h.1.1
@@ -269,9 +271,9 @@ theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 �
   got _ l hl hne q hq := .inl (.inr (.inr (.inr (.inl ⟨l, hl, hne, hq⟩))))
   malloc S' hS σ m₁ h := ghost_malloc (rt := rt) hS σ m₁ h
   calloc S' hS σ m₁ h := ghost_calloc (rt := rt) hS σ m₁ h
-  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1⟩, h.2,
+  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1, (by call_rule h.1.2.2.2.2.1)⟩, h.2,
     notH h.1.1 h.1.2.1 h.1.2.2.2.2.2⟩
-  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1⟩, h.2, notH h.1.1 h.1.2.1 h.1.2.2.2.2⟩
+  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, (by call_rule h.1.2.2.2.1)⟩, h.2, notH h.1.1 h.1.2.1 h.1.2.2.2.2⟩
   memcpy S' hS m₁ h := .step _ _ (.inl (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, h.1.1.2.2,
     fun q hq ↦ hq.elim (h.1.2.1 q) fun hq ↦ stk_rd (h.2 q hq), fun q hq ↦ hq.elim (h.1.2.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))), fun _ h ↦ h⟩))) fun _ h ↦ .done _ h

@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import ProverAsm.Model.Segments.RawTable
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -253,7 +254,7 @@ def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V
     (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
     Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
+  CallRule m ∧ RtPre rt S σ m ∧ RawTableAtBy size E m.dmem a ctrl t ∧ t.Rep hash mp ∧
     BlocksLive σ m.dmem (block size ctrl t.mask) ∧ PoolsAt m.dmem ps ∧
     Disjoint ((a, 32) :: stackRegion m S :: regions size ctrl t.mask ++ poolRegions ps) ∧
     NotOwned σ ((a, 32) :: poolRegions ps) ∧ GotApart a 32 ∧ extra m

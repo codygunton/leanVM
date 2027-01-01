@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head16Exec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<16>`'s head: to the slot loop, and the slot's checks (x86-64)
@@ -262,7 +264,7 @@ theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
     exact fun i hi ↦ hkept1 _ (this i hi)
   refine memset_leaf (env := env) hset hpc1 hrspB (by rw [reg_ptr0 hm1 hrdi1, hb0]; rfl)
     (by rw [reg_lit hm1 hrdx1]; rfl) (by rw [reg_lit hm1 hrsi1]; rfl) (by decide) (by omega)
-    (by omega) hS'M (hdf1.trans hdf) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp2 _ hso2 hsv2 hkept2 hdf2 ↦ ?_
+    (by omega) hS'M (by call_rule hdf1.trans hdf.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp2 _ hso2 hsv2 hkept2 hdf2 ↦ ?_
   have h21 : ∀ x, x < 1712 ∨ (2736 ≤ x ∧ x ≤ 2800) →
       st2.data.dmem.get? (base m0 + BitVec.ofNat 64 x) =
         st1.data.dmem.get? (base m0 + BitVec.ofNat 64 x) := fun x hx ↦

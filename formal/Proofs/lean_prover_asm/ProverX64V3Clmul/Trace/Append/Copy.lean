@@ -1067,7 +1067,7 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
     show Int64.ofBitVec (env.load 1 0 8) = _
     rw [hld]
     rfl
-  refine callAt_leaf (env := env) hl1.2.2 (l := "malloc") ht (hmal σ) ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi]; omega, (by call_rule hdf1)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+  refine callAt_leaf (env := env) hl1.2.2 (l := "malloc") ht (hmal σ) ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi]; omega, .of (by rw [hrsp1, hy.frame.fb]; have := hy.frame.al; have := hy.frame.lo; omega) hdf1⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf2⟩ := hq
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha

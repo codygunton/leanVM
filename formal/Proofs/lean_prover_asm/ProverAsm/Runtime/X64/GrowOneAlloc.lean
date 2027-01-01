@@ -35,7 +35,7 @@ set_option Elab.async false
 is `cs`, off the function's own bytes. -/
 structure GrowIn [Kraken.Labels] (size S : Nat) (h : VecHdr) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop where
-  df : m.df = false
+  df : CallRule m
   stack : StackOk m S
   got : GrowGot S m
   raw : RawVecAt m.dmem (reg m .rdi) h
@@ -153,7 +153,7 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
     rw [hnb, hncap]
     exact Nat.le_trans (by decide) (Nat.mul_le_mul hsz (Nat.le_max_right (2 * h.cap.toNat) 4))
   have hbase : FgBase size Sf (fun _ ↦ False) (InRange (reg st1.data .rdi) 24) cs st1.data := by
-    refine ⟨(by call_rule hm.df.trans I.df), callee_stackOk hst hS hsp fun q hq ↦ hk1 q (stack_mapped hst hq), ?_, fun i hi ↦
+    refine ⟨(by call_rule hm.df.trans I.df.df), callee_stackOk hst hS hsp fun q hq ↦ hk1 q (stack_mapped hst hq), ?_, fun i hi ↦
       hk1 _ (stack_mapped hst (outS _ (inRange_base_add hi))), hnw, fun q hq ↦ ⟨hq, fun hs ↦ ?_, fun l hl hs ↦
         (I.got l hl).2.2 q hs (outS q hq)⟩, ?_, fun q hq hr ↦ I.off q hq (hin.rd_in (cs := []) hr)⟩
     · intro l hl
@@ -282,7 +282,7 @@ theorem grow_one_alloc_gen {sym : Label} {al j : Nat} (h : VecHdr)
   have hA : At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (entry n) (fun _ d ↦ d.df = false) (g0R m0) ⟨m0, Host.addrOf k⟩
       (allocRel S R W m0) :=
     (At2.entry2 (rest := [(5, 16)]) (labs := []) (lw := []) (ret := n) (ro := []) (hO.wf hreg rfl rfl) (fun w hw ↦ by cases hw)
-      (fun r b n' hr _ hi ↦ hO.out (r := r) (b := b) (n := n') (by rw [← hreg]; exact hr) hi) I.df).toRel
+      (fun r b n' hr _ hi ↦ hO.out (r := r) (b := b) (n := n') (by rw [← hreg]; exact hr) hi) I.df.df).toRel
   refine .run (At2.walkR allocRun hp hA (hO.cutIn hreg rfl _) (cuts := []) (jt := jt) hE ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦
     .done _ (.inr ⟨(hO.ran hreg hA.wf frameR_sizes hm (L := [(0, 0, 48)]) rfl (by decide)).2 cs, ?_⟩), trivial⟩)
   exact call_go I hS hsz hal hfg hbr hA hm hpc fun _ _ _ hA' ↦ post_go hp hP I (by omega) hdvd hstp hA'

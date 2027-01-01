@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Cache
 public import ProverX64V3Clmul.Execute.SegWalk.Step
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The cache insert on a segment's machine (x86-64)
@@ -263,7 +265,7 @@ theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   have hnwH : NoWrap (sa + 192#64) 32 := by
     unfold NoWrap segBytes at hnwS; unfold NoWrap
     rw [toNat_add_of_lt (i := 192) (by omega)]; omega
-  refine ⟨O.df, O.rt, hrdi ▸ hRT.toBy, hRep, fun b hb ↦ H.live b (hcb b hb), hpa, ?_, ?_, ?_,
+  refine ⟨(by call_rule O.df), O.rt, hrdi ▸ hRT.toBy, hRep, fun b hb ↦ H.live b (hcb b hb), hpa, ?_, ?_, ?_,
     trivial⟩
   · rw [hrdi, hy]
     refine ⟨fun r hr ↦ ?_, ?_⟩

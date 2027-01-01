@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 data memory off the stack; a capacity of 1 to `2^34` for entries of at most 64 bytes. It takes no block. -/
 structure CapPre [Kraken.Labels] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   stack : StackOk m S
-  df : m.df = false
+  df : CallRule m
   got : HeapSeen m S
   noWrap : NoWrap (reg m .rdi) 32
   out : ∀ q, InRange (reg m .rdi) 32 q → W q
@@ -316,7 +316,7 @@ theorem capFn (hp : NativeRustcX64.Placed code k) (hS : rt.budget + 64 ≤ S) (h
     exact ((eval_ptr (sz := 72) rfl 64).trans (BitVec.sub_add_cancel _ _)).symm
   have body : ∀ {S1 : SState}, Match (wenv 64 m0 [] [] m0 (Host.addrOf (k + 0)).toBitVec) S1 st1.data →
       S1.reg .rsp = some (.ptr 0 8) → pushedOk 64 pu S1 = true → S1.reg .rbx = some (.reg .rdi) → Body S W m0 st1.data :=
-    fun hm h1 h2 h3 ↦ ⟨⟨Fr.start (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) h.df hm hs (by decide +kernel) h1 h2 rfl,
+    fun hm h1 h2 h3 ↦ ⟨⟨Fr.start (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) h.df.df hm hs (by decide +kernel) h1 h2 rfl,
       fun p hp ↦ hk p (hstk p hp)⟩, fun q hq ↦ hoff q (h.offStack hq) (fun _ h ↦ nomatch h), hm.regs .rbx _ h3⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl

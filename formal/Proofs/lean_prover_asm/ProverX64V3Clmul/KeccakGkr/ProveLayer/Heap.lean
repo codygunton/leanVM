@@ -127,7 +127,7 @@ theorem Hp.free {Ls Ls' : List (BitVec 64 × Nat)} {st : MachineState} (h : Hp c
     Eventually (step1 Host.exe) R st := by
   have hbl := h.live b hb
   have hbS : ∀ q, InRange b.1 b.2 q → ¬ skipK.Stk c q := fun q hq ↦ h.ls.off q (.inr ⟨b, hb, hq⟩)
-  refine free_call_off hfree hpc (h.ls.rtPre hSi) (by call_rule h.ls.df) (n := b.2) (by rw [hdi]; exact hbl)
+  refine free_call_off hfree hpc (h.ls.rtPre hSi) (.of (by rw [h.ls.rsp, BitVec.toNat_add]; have := h.ls.fr.al; simp only [BitVec.toNat_ofNat]; omega) h.ls.df) (n := b.2) (by rw [hdi]; exact hbl)
     (fun i hi hs ↦ hbS _ (by rw [hdi]; exact inRange_of_lt _ hi) (scratchRet_stk h.ls.fr h.ls.rsp hSi hs))
     fun st' σ' h1 h2 h3 h4 hF hl hhk ↦ ?_
   rw [hdi] at hF hl
@@ -165,7 +165,7 @@ theorem LSt.calloc {st : MachineState} (h : LSt c 8 X dr m0 σ st.data)
         ∀ q, InRange x.1 x.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  refine calloc_call hca hpc (h.rtPre hSi) (by rw [hdi]; exact hn) (by call_rule h.df) fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
+  refine calloc_call hca hpc (h.rtPre hSi) (by rw [hdi]; exact hn) (.of (by rw [h.rsp, BitVec.toNat_add]; have := h.fr.al; simp only [BitVec.toNat_ofNat]; omega) h.df) fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
   have L := h.call hSi (D := fun _ ↦ False) hF h2 h4 (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
   refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) L hF.2.2.2.2.2.2.1 ?_ fun x hx hxS q hq ↦ ?_
   · rcases hres with ⟨h0, -⟩ | ⟨-, hH, hz, hl⟩

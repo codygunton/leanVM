@@ -317,10 +317,10 @@ theorem repl_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hmc : MemcpySpe
   -- A task's output is in the window.
   have ht := Run.tasks_lt h h2 (Nat.lt_of_le_of_lt h1 h2)
   have hs := Run.src_ok h ht hns
-  have hdt := Run.copyDst_toNat h ht
+  obtain ⟨hdt, hle⟩ := Run.copyDst_toNat h ht
   have hw := Run.win_noWrap h
   have hq' := (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).mp hq
-  exact (ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap at hw; omega)).mpr (by omega)
+  exact (ProverX64V3Clmul.Runtime.inRange_iff hw).mpr (by omega)
 
 end
 

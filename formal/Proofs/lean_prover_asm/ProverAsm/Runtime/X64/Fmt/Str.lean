@@ -253,7 +253,7 @@ theorem Run.trans (h1 : Run rt σ0 L a b0 m0 σ1 b1 m1) (h2 : Run rt σ1 L a b1 
 
 /-- **A callee's precondition**, entered `F` bytes below the entry's RSP. -/
 theorem Run.pre (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1) (hSf : Sf + F ≤ S)
-    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) : WPre rt Sf σ L a b d1 where
+    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) (hF16 : F % 16 = 0 := by decide) : WPre rt Sf σ L a b d1 where
   df := (by call_rule hr.df)
   rt := rtPre_callee h.rt hSf (fun p hp ↦ h.off p (.inr hp)) hd hr.kept hr.rt
   str := hr.str

@@ -177,7 +177,7 @@ theorem entry_at (hpre : RsvPre rt S σ0 L a b bs m0) (hF : 64 ≤ S) :
     AtF k m0 64 (Out σ0 S 64 b.In m0) NoH entry (fun _ d ↦ d.df = false) (entryG m0 64 []) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b.In)) := by
   obtain ⟨hw, hrdi, -⟩ := hpre
   refine entryV (rest := [(5, 16)]) (labs := []) (lw := []) (ret := 21) (ro := []) (rs0 := [(reg m0 .rdi, 16)])
-    hw.rt hF (fun p hp ↦ hw.off p (.inr hp)) hw.stk (entry_regs (by decide)) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df
+    hw.rt hF (fun p hp ↦ hw.off p (.inr hp)) hw.stk (entry_regs (by decide)) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df.df
   · intro x hx
     rw [List.mem_singleton] at hx
     subst hx
