@@ -20,6 +20,7 @@ namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 public section
 
@@ -50,12 +51,12 @@ theorem findWrite_hit {r i o n j : Nat} {v : Sym} {ws : List Write} (h1 : o ≤ 
   · rename_i hc
     exact absurd ⟨rfl, h1, h2⟩ hc
 
-/-- A call site of a contract that may stop, as `Spec.apply`. -/
-theorem SpecOrStop.apply' [Host] {entry : Int64} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
+/-- A call site of a contract with the stops `Stp`, as `Spec.apply`. -/
+theorem SpecVia.apply [Host] {Stp : MachineState → Prop} {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecVia Stp entry P Q) {s : MachineState}
     (hpc : s.pc = entry) (hP : P s.data) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
-      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
+      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ Stp st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
   exact h m hP

@@ -1,6 +1,7 @@
 module
 
 import ProverAsm.Heavy
+public import ProverAsm.Contract.Commit.Room
 public import ProverX64V3Clmul.Mle.MleEval.PathA
 public import ProverX64V3Clmul.Mle.MleEval.Low
 public import ProverX64V3Clmul.Mle.FoldLadder.Proof
@@ -21,6 +22,7 @@ stack, the result and the buffer, which `malloc` handed out and `fold_ladder` ga
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
+open ProverAsm.Contract.Commit.Room (MallocVia)
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
   ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
   ProverX64V3Clmul.Field.MultilinearMleEval
@@ -50,16 +52,17 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
 
 /-- **One or two coordinates**: from `L33`, `fold_low_k` into a fresh buffer, `fold_ladder`,
 `ret`. -/
 theorem pathB (hp : Placed code k)
-    (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hS : Sc + 240 ≤ S)
+    {G : Label → MachineState → Prop} (hmal : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp Sc n)
+    (hNam : FailNames G Stp (mleCalls k)) (hfold : FoldLadderSpec rt Sc) (hS : Sc + 240 ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 165 st) (hn1 : 1 ≤ (reg m0 .r8).toNat) (hn2 : (reg m0 .r8).toNat ≤ 2) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ T pool wp cell sc table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, hal16, hrt, -, htab, hlen, hpb, hpl, -, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre'
   have hP := hpre.parts
@@ -241,8 +244,13 @@ theorem pathB (hp : Placed code k)
   have hprec : RtPre rt Sc σ mc ∧ 0 < (reg mc .rdi).toNat ∧ CallRule mc :=
     ⟨EqTab.RtPre.of_frame_below (d := 160) ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ F0c hrspc
       (by omega) fun _ h ↦ h.elim, by rw [hrdic]; omega, (by call_rule hm1.df.trans (H.df.trans hdf0))⟩
-  refine call_leaf hpc1 (hmal σ) hprec fun st2 hpc2 hrsp2 hpost2 ↦ ?_
-  obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
+  refine Eventually.bind ((hmal _ hprec.2.1 σ).apply hpc1.1 ⟨hprec.1, rfl, hprec.2.2⟩) fun st2 hr2 ↦ ?_
+  rcases hr2 with ⟨hpc2, hrsp2, ⟨⟨σ1, hal⟩, hG2⟩, hdf2⟩ | hr2
+  swap
+  · exact .done _ (.inr hr2)
+  replace hpc2 := hpc2.trans hpc1.2
+  refine alloc_then (C := reg st2.data .rax = 0) ?_ fun h0 s hr hs ↦
+    .inr (hNam.stop (by simp [mleCalls]) hpc2 hpc1.2 (hG2 h0) hr hs)
   set m2 := st2.data with hm2def
   rw [hrdic] at hal
   have Fmal : Frame rt σ σ1 (scratch mc Sc) (fun _ ↦ False) mc m2 := Frame.of_post hal.1
@@ -368,9 +376,9 @@ theorem pathB (hp : Placed code k)
   refine walk_then hp wB2 hwf2 (by simp [AllOf, Stop.RetOk]) hpc2 hm2
     ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
-    obtain ⟨hm3, -, hpc3⟩ := h
+    obtain ⟨hm3, hc3, hpc3⟩ := h
     exact alloc_stop_at hp hst160 wP315 rfl stops_rdi.2 hpc3
-      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr h.to_if
+      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr ⟨null_of_cond hc3.1, h⟩
   obtain ⟨hm3, hc3, hpc3⟩ := h
   set buf := reg m2 .rax with hbufdef
   have hbuf0 : buf ≠ 0 := by
@@ -806,7 +814,7 @@ theorem pathB (hp : Placed code k)
     (((hole_writes (d := 160) (n := 160) ⟨hS0, hR8, hsmap⟩ hsc le_rfl (by omega)).trans hal.2.2).trans
       hhk24).trans hhk6
   have hhk : HoleKept m0 mf := fun q hq hn ↦ by rw [hdf7]; exact hhk05 q hq hn
-  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hhk hval⟩)
+  refine .done _ (.inl (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hhk hval⟩))
   · rw [hpc7]
     exact ProverX64V3Clmul.Calib.load_ret (rest := []) hst160 hret
   · show reg mf .rsp = _
