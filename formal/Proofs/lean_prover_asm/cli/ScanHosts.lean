@@ -34,6 +34,8 @@ def allowed : List Name := [`ProverAsm.Witness, `ProverAsm.Runtime.LibcWitness, 
   `ProverAsm.Bus.X64.LayoutTables.Placed.S2, `ProverAsm.Bus.X64.LayoutTables.Placed.KC, `ProverAsm.Bus.X64.LayoutTables.VC.Spec,
   -- the premises of the end statement hold together, and entries that it refuses, on a model host
   `ProverX64V3Clmul.Shim.ExecuteJoin.Example, `ProverX64V3Clmul.Shim.ExecuteJoin.Wrong,
+  -- the premises of two jobs hold together, on a model machine
+  `ProverX64V3Clmul.Whir.Chunks.Example,
   -- the model runtime meets a premise
   `ProverAsm.Runtime.DrainWalk.ownFixed_witness]
 
