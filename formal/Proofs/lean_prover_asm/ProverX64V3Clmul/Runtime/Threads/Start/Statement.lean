@@ -420,7 +420,12 @@ stage has `StartCommon`; the stages so far:
   view the call returned to, and `DTORS` set on the view (the key the call was given; the others keep a set key,
   `StartHyp.dtors`, so every later stage has it too);
 - `at35` (stage `9`): `pthread_setspecific` succeeded, at `CURRENT`'s store (35), R15 the handle's `Thread` (`tp + 16`),
-  RAX `CURRENT`'s address, the rest as at `at30`. -/
+  RAX `CURRENT`'s address, the rest as at `at30`;
+- `at40` (stage `10`): `CURRENT` holds the handle's `Thread` (`tp + 16`; every later stage has it, for
+  `StartEnd.ready`), at the name's length's load (40), R15 the handle `tp`, RSI its name `np`, not `0`, the rest as
+  at `at35` but RAX;
+- `at58` (stage `14`): the thread named, or without a name, at the box's load (58), R15 the handle, the rest as at
+  `at40` but RSI. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -498,6 +503,25 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c))
       (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
       StartAt rt sp tb box tp dp p wp np num nl c 9 st d
+  | at40 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 40))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
+      (rsi : reg st.data .rsi = np) (named : np ≠ 0#64) (df : st.data.df = false)
+      (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 10 st d
+  | at58 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 58))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
+      (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 14 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
