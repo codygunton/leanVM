@@ -325,13 +325,12 @@ theorem poolInv_worker {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m i : 
     · exact .inl he
     · cases he
 
-/-- **The entry word, while open, stays below `2^63 - 1`** (OPEN; an internal premise of the pool line, never of an
-end statement). Each worker joins once per generation value it reads, and in one window (from the opening's store of
-`0` to the entry word landing, to the close) the generation moves once, at the opening's bump: so each worker joins
-at most three times per window (once on a value read before the window, then on the values before and after the
-bump), and the entry word's joins are at most `3 (T - 1) < 2^63 - 1` for `T < 2^32`. Deriving it needs each worker's
-last generation through its whole loop (the parking path, and across `drain`) and that only thread 0 bumps the
-generation, at its openings. -/
+/-- **The entry word, while open, stays below `2^63 - 1`**, where the pool's invariant has held up to the moment (an
+internal premise of the pool line, never of an end statement). A worker joins again only on a generation value it
+has not joined on, and between the first and third of any three of its joins the generation moves, which happens
+once per opening: so each worker joins at most four times per opening, and the entry word is at most
+`4 (T - 1) < 2^63 - 1` for `T < 2^32`. Proved by `joinsBounded_of` (`Pool/Joins.lean`, worker `PoolJoins`) from
+`GenSite` (the sites') and `ParkBack` (the parking path). -/
 def JoinsBounded (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T : Nat) : Prop :=
   ∀ m, (∀ m' ≤ m, PoolAt r p T m') → ¬ Closed (wordsAt (r.s m).mem p).entry →
     (wordsAt (r.s m).mem p).entry + 1 < closedBit

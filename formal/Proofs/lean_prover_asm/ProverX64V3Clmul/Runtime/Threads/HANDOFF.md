@@ -309,8 +309,12 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    (`.LBB576_40`); after the exit (`lock incq 384`) and after a closed entry word (`js .LBB576_8`) comes
    `movq %r12, %r13`, so a worker joins again only on a generation value it has not joined on; the spin stores R13
    to `64(%rsp)` before the parking path. Each window's joins per worker: at most one per generation value read.
-   SPLIT OFF to worker `PoolJoins` (worktree `a-pooljoins`, `Pool/Joins.lean`): `JoinsBounded r p T` now asks the
-   bound only where `PoolAt` has held up to the moment (`worker_step` takes the history).
+   DONE by worker `PoolJoins` (a-pooljoins `956ced7839`, `Pool/Joins.lean`, to land): `joinsBounded_of` proves
+   `JoinsBounded r p T` (at most four joins per worker per opening, `4 (T - 1)`; `gen_moves_between`) from
+   `T < 2^32`, `poolInv_run_loop`'s context, `GenSite r p` (OPEN, the sites': between two moves of the generation the
+   entry word was closed; thread 0 changes the entry word only to a closed value; an entry word open at the start is
+   `0`) and `∀ i, ParkBack k r p T i` (OPEN: PoolOff's theorem given `ParkAt`, which is owed here, item 3). Left:
+   wire it into `poolInv_run_loop`'s `hjb` in a module importing `Pool/Joins.lean` (Joins imports Position).
 5. SPLIT OFF to worker `PoolOff` (worktree `a-pooloff`, `Pool/Park.lean`, `Pool/Off.lean`): `worker_off` from the
    start's `StartSafeAt` and the parking path. `worker_stop` (`WorkerHyp.stop`) stays OPEN here: after a caught panic
    the worker runs std's panic and unwind code back through `drain`'s landing pads, not walked (or weaken
