@@ -116,11 +116,12 @@ def Before23 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineSta
 `tp`: with `true`, a return with 17 or 18 leaves `TOPOLOGY` set. -/
 inductive CallReached [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
     (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (tp : Bool) : Nat → Prop
-  /-- **The published run comes to the build's start**, and its stack fits. -/
+  /-- **The published run comes to the build's start**, and its stack fits. `entry`: `prove_execution`'s entry at `q`, between 23 and 69. -/
   | built {p d z P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} {σL σB : RtState} {HL : BitVec 64 → Prop} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop} (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl)
       (at69 : RunAt69 r Block kp ke b tb off x σ program bl m p d y es P ebl kbl σL HL) (fits : ¬ StackTooLarge Block program y es) (order : d ≤ z) (pc : (r z).pc = Host.addrOf (ke + 118))
       (args : BuildStartFrom b tb off program bl (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ H0 m σL (r d).data σB HL a M (r z).data)
-      (own : Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d z) (known : BuildKnown b tb off x σB pi hold a (r z).data) (ready : Y z σB pi hold a M) : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z
+      (own : Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d z) (known : BuildKnown b tb off x σB pi hold a (r z).data) (ready : Y z σB pi hold a M)
+      (entry : ∃ q mx, p ≤ q ∧ q ≤ d ∧ r q = ⟨mx, Host.addrOf ke⟩ ∧ ExecutionHere b tb off x σ H0 program bl m (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL HL mx) : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z
   /-- **The stack is too large**: `prove_execution`'s entry at `q`, 112 at `w`, `prove_execution`'s return at `z`, `cpu::prove`'s at `f`. No stop is after 112. -/
   | large {p q d w z f P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} {σL : RtState} {HL : BitVec 64 → Prop} {mx : MachineData} (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl)
       (at69 : RunAt69 r Block kp ke b tb off x σ program bl m p d y es P ebl kbl σL HL) (large : StackTooLarge Block program y es) (order : p ≤ q ∧ q ≤ d ∧ d ≤ w ∧ w ≤ z ∧ z ≤ f) (entry : r q = ⟨mx, Host.addrOf ke⟩)
@@ -209,7 +210,7 @@ theorem CallReached.le [ProverAsm.Model.End.Repr.CallShape] {z : Nat} (h : CallR
 
 theorem CallReached.mono [ProverAsm.Model.End.Repr.CallShape] {z : Nat} (hX : ∀ s f, X s f → X' s f) (hY : ∀ z σB pi hold a M, Y z σB pi hold a M → Y' z σB pi hold a M) (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : CallReached r Block N kp ke b tb off H0 X' Y' x σ program bl m c tp z := by
   cases h with
-  | built at23 at69 fits order pc args own known ready => exact .built at23 at69 fits order pc args own known (hY _ _ _ _ _ _ ready)
+  | built at23 at69 fits order pc args own known ready entry => exact .built at23 at69 fits order pc args own known (hY _ _ _ _ _ _ ready) entry
   | large at23 at69 large order entry pc range own error ret after => exact .large at23 at69 large order entry pc range own error ret (hX _ _ after)
   | unwritten at23 reads fails order entry own error ret after => exact .unwritten at23 reads fails order entry own error ret (hX _ _ after)
   | fault order fails run allowed exact_ ret after => exact .fault order fails run allowed exact_ ret (hX _ _ after)
@@ -238,7 +239,7 @@ theorem EntryAt69.run [ProverAsm.Model.End.Repr.CallShape] {p q d P : Nat} {y : 
 theorem PlainEnd.reached [ProverAsm.Model.End.Repr.CallShape] {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl) (hpq : p ≤ q)
     (o : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p q) : ResultAt r Block N kp ke b tb off H0 x σ program bl m c tp e := by
   cases h with
-  | built at69 fits order pc args own known ready => exact .built at23 (at69.run hpq o) fits order pc args own known ready
+  | built at69 fits order pc args own known ready entry => exact .built at23 (at69.run hpq o) fits order pc args own known ready (let ⟨mx, h1, h2⟩ := entry; ⟨q, mx, hpq, at69.order, h1, h2⟩)
   | large at69 large order entry pc range own error ret after => exact .large at23 (at69.run hpq o) large ⟨hpq, at69.order, order⟩ entry pc range own error ret after
   | unwritten reads fails order entry error ret after => exact .unwritten at23 reads fails ⟨hpq, order⟩ entry o error ret after
 
@@ -322,9 +323,9 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
   -- a result, with what the caller adds
   have full : ∀ {k}, ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp k → CallReached r Block N kp ke b tb off (Hm m.dmem) X Y x σ program bl m c tp k := fun {k} h ↦ by
     cases h with
-    | built at23 at69 fits order pc args own known _ =>
+    | built at23 at69 fits order pc args own known _ entry =>
       obtain ⟨_, h1, -⟩ := args.memory
-      exact .built at23 at69 fits order pc args own known (start pc known h1.ready h1.safe)
+      exact .built at23 at69 fits order pc args own known (start pc known h1.ready h1.safe) entry
     | large at23 at69 large order entry pc range own error ret _ =>
       obtain ⟨_, hser⟩ := at23.serial
       obtain ⟨_, hx⟩ := at69.halts
