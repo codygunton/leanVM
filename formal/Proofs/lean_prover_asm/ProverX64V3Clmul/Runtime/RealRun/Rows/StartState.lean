@@ -26,9 +26,10 @@ open ProverAsm.Statement.TranscriptTier (panicCountAddr rcAddr rcSize)
 
 def S : Nat := oodStack
 
-/-- A premise by named parts, on the pool's ghosts. -/
-def partsAt (key id : String) (f : (_ : Host) → Rec → Stop → List (String × Bool)) : Premise :=
-  { onPool key id true (fun h R s ↦ fits s.dataRegions && (f h R s).all (·.2)) f with proved := false }
+/-- A premise by named parts, on the pool's ghosts. `proved`: the lemma that its `true` (with `fits s.dataRegions`) gives the premise of the theorem, with these ghosts, is in
+`ImageSourceOf.lean` (C5.04) or `At2656Of.lean` (C5.01). -/
+def partsAt (key id : String) (f : (_ : Host) → Rec → Stop → List (String × Bool)) (proved : Bool := false) : Premise :=
+  { onPool key id true (fun h R s ↦ fits s.dataRegions && (f h R s).all (·.2)) f with proved }
 
 abbrev Blk := BitVec 64 × Nat
 
@@ -65,9 +66,14 @@ def lendParts (h : Host) (R : Rec) (s : Stop) : List (String × Bool) :=
   [("live", bs.all fun b ↦ live.contains (keyOf b)), ("scratch", sepB bs (s.scratches.regions s.threadCount)), ("shared", sepB bs (poolBytesR R s)), ("thread", decide (s.threadCount < 2) || sepB bs threadRoRanges),
     ("reads", sepB bs (commitMsg s :: inTaskByte h s :: slotR :: (panicCountAddr, 8) :: (commitRo ++ oodRoAreas h s)))]
 
+/-- What the code from 2656 to 3267 reads off its frame (`lateReads`). -/
+def lateRegions (s : Stop) : List Blk :=
+  let p := BitVec.ofNat 64 (s.frameWord 1976); let len := s.frameWord 1984; let w := BitVec.ofNat 64 (s.frameWord 472); let iv := off (s.reg .rbp) 184
+  (p, 24 * len) :: (iv, 32) :: (w, 48) :: sizeC.map fun c ↦ ((Kraken.label! c.1).toBitVec, c.2.length)
+
 def lateParts (R : Rec) (s : Stop) : List (String × Bool) :=
   let p := BitVec.ofNat 64 (s.frameWord 1976); let len := s.frameWord 1984; let w := BitVec.ofNat 64 (s.frameWord 472); let iv := off (s.reg .rbp) 184; let fr : Blk := (s.reg .rsp, 2888)
-  let cs := sizeC.map fun c ↦ ((Kraken.label! c.1).toBitVec, c.2.length); let reads := (p, 24 * len) :: (iv, 32) :: (w, 48) :: cs
+  let cs := sizeC.map fun c ↦ ((Kraken.label! c.1).toBitVec, c.2.length); let reads := lateRegions s
   [("size.frame", noWrapB fr.1 2888 && mappedAtB s fr.1 2888), ("size.items", noWrapB p (24 * len) && mappedAtB s p (24 * len) && apartB p (24 * len) fr.1 2888),
     ("size.consts", sizeC.all (fun c ↦ bytesB s (Kraken.label! c.1).toBitVec c.2) && regionsApartB cs [fr] && decide ((Kraken.label! ".LCPI325_2").toBitVec.toNat % 16 = 0)), ("iv", mappedAtB s iv 32),
     ("pi", mappedAtB s w 48 && decide (wordVal s (w + 16#64) 8 = 0 ∧ wordVal s (w + 40#64) 8 = 0)), ("noWrap, apart", regionsApartB [(iv, 32), (w, 48)] [(s.reg .rsp - BitVec.ofNat 64 S, S + 2888)]),
@@ -77,6 +83,56 @@ def lateParts (R : Rec) (s : Stop) : List (String × Bool) :=
 def tablesMemB (R : Rec) (s : Stop) : Bool :=
   let a := addrOf gPowTablesLabel
   gPowTablesB R s || (mappedAtB s a 56 && noWrapB a 56 && decide (a.toNat % 8 = 0) && wordAtB s (a + 48#64) 4 3)
+
+/-- `At2656.regions`: the 224 bytes of the trace and its blocks. `regionsParts_of` (`At2656Of.lean`). -/
+def traceRegions (s : Stop) : List Blk := (s.frameAt 536, 224) :: traceR s
+
+def regionsParts (R : Rec) (s : Stop) : List (String × Bool) :=
+  let rs := traceRegions s
+  [("not owned", rs.all (offOwnB R s)), ("off the stack, GotApart", sepB rs (stkR s :: runtimeGotRanges)), ("NoWrap", rs.all fun r ↦ noWrapB r.1 r.2), ("pairwise apart", sepSelfB rs && rs.all fun r ↦ decide (0 < r.2))]
+
+/-- `GPowTablesAt.forall`. -/
+def powTablesOwnParts (R : Rec) (s : Stop) : List (String × Bool) := [("not the runtime's", offOwnB R s powTablesRange)]
+
+/-- `GPowTablesAt.GPowTablesMem`. -/
+def tablesMemParts (R : Rec) (s : Stop) : List (String × Bool) := [(s!"the Once word is {wordVal s (addrOf gPowTablesLabel + 48#64) 4}", tablesMemB R s)]
+
+/-- `TablesApart.array`, `.line`, `.freed`, `.stack`. -/
+def tablesArrayParts (s : Stop) : List (String × Bool) := [("array", !(gPowBlocksOf s).contains (s.workers, workerBytes * s.threadCount))]
+def tablesLineParts (s : Stop) : List (String × Bool) := [("line", (List.range s.threadCount).all fun i ↦ !(gPowBlocksOf s).contains (lineBlock (s.scratches.lines i)))]
+def tablesFreedParts (s : Stop) : List (String × Bool) := [("freed", let t := traceR s; (gPowBlocksOf s).all fun b ↦ !t.contains b)]
+def tablesStackParts (s : Stop) : List (String × Bool) := [("stack", sepB (gPowBlocksOf s) [stkR s])]
+
+/-- `OodStart.consts` and `.claim`. -/
+def constsClaimParts (R : Rec) (s : Stop) : List (String × Bool) :=
+  [("consts", regionsApartB commitRo [(s.frameAt 8, 2880)]), ("claim", offOwnB R s slotR && regionsApartB [slotR] [stkR s, fragR s])]
+
+/-- `OffStack.NoWrap`, `OffStack.Apart` of `TABLES`, and `RegionsApart` of it. -/
+def tablesNoWrapParts : List (String × Bool) := [("NoWrap", noWrapB powTablesRange.1 56)]
+def tablesOffStackParts (s : Stop) : List (String × Bool) := [("the stack", offStackRangeB s S powTablesRange.1 56)]
+def tablesRegionsApartParts (s : Stop) : List (String × Bool) := [("the frame", regionsApartB [powTablesRange] [(s.reg .rsp, 2888)]), ("the trace's blocks", sepB [powTablesRange] (traceR s))]
+
+/-- The parts for a value that is some `L`, the parts `g` for none. -/
+def optParts {α : Type} (o : Option α) (f : α → List (String × Bool)) (g : List (String × Bool)) : List (String × Bool) :=
+  match o with
+  | some L => f L
+  | none => g
+
+/-- `LayoutAt` of the layout `L` that the memory holds at `1896(%rsp)`. -/
+def layoutKeyFor (s : Stop) (L : ProverAsm.Model.Layout.LayoutRs) : List (String × Bool) := [("LayoutAt", layoutAtB s (s.frameAt 1896) L)]
+
+def layoutKeyParts (s : Stop) : List (String × Bool) :=
+  optParts (layoutOf s (s.frameAt 1896)) (layoutKeyFor s) [("no layout at 1896(%rsp)", false)]
+
+/-- The premise over every later state (`Still`), by what gives it: the layout's heap blocks are live, mapped, none of the runtime's, none of the trace's, and off the stack and the frame. So the drop leaves their bytes, and with the
+208 bytes in the frame, which the premise keeps, the layout (`layoutStill_of`). -/
+def layoutStillFor (R : Rec) (s : Stop) (L : ProverAsm.Model.Layout.LayoutRs) : List (String × Bool) :=
+  let bs := (layoutBlocksOf s (s.frameAt 1896) L).filter fun b ↦ decide (0 < b.2); let live := setOf (s.σP R).live
+  [("LayoutAt", layoutAtB s (s.frameAt 1896) L), ("the layout's blocks are live", bs.all fun b ↦ live.contains (keyOf b)), ("mapped", bs.all fun b ↦ mappedAtB s b.1 b.2),
+    ("none is the runtime's", bs.all (offOwnB R s)), ("none is the trace's", sepB bs (traceR s)), ("off the stack and the frame", sepB bs [stkR s, fragR s])]
+
+def layoutStillParts (R : Rec) (s : Stop) : List (String × Bool) :=
+  optParts (layoutOf s (s.frameAt 1896)) (layoutStillFor R s) [("no layout at 1896(%rsp)", false)]
 
 def heldAreas : Areas := fun h s ↦ commitMsg s :: inTaskByte h s :: oodRoAreas h s
 
@@ -93,42 +149,31 @@ def oodStart (e : String) : List Premise :=
     fragmentFramePremise "frame" e S 2888 heldAreas oodRoAreas,
     regionsRoPremise "regs" e S (fun h s ↦ [(s.frameAt 8, 2880), commitMsg s, inTaskByte h s]) oodRoAreas,
     scratchPremise "scratch" e heldAreas,
-    partsAt "consts, claim" e fun h R s ↦ letI : Host := h
-      [("consts", regionsApartB commitRo [(s.frameAt 8, 2880)]), ("claim", offOwnB R s slotR && regionsApartB [slotR] [stkR s, fragR s])] ]
+    partsAt "consts, claim" e (fun h R s ↦ letI : Host := h; constsClaimParts R s) true ]
 
 def at2656Premises (e : String) : List Premise := [
-  allOf "At2656.commit" (commitStart e), allOf "At2656.start" (oodStart e), partsAt "At2656.trace" e fun h _ s ↦ letI : Host := h; traceParts s,
-  partsAt "At2656.regions" e fun h R s ↦ letI : Host := h
-    let rs := (s.frameAt 536, 224) :: traceR s
-    [("not owned", rs.all (offOwnB R s)), ("off the stack, GotApart", sepB rs (stkR s :: runtimeGotRanges)), ("NoWrap", rs.all fun r ↦ noWrapB r.1 r.2), ("pairwise apart", sepSelfB rs && rs.all fun r ↦ decide (0 < r.2))],
-  partsAt "At2656.lend" e fun h R s ↦ letI : Host := h; lendParts h R s, partsAt "At2656.late" e fun h R s ↦ letI : Host := h; lateParts R s,
-  partsAt "GPowTablesAt.forall" e fun h R s ↦ letI : Host := h; [("not the runtime's", offOwnB R s powTablesRange)],
-  partsAt "GPowTablesAt.GPowTablesMem" e fun h R s ↦ letI : Host := h; [(s!"the Once word is {wordVal s (addrOf gPowTablesLabel + 48#64) 4}", tablesMemB R s)],
-  partsAt "TablesApart.array" e fun h _ s ↦ letI : Host := h; [("array", !(gPowBlocksOf s).contains (s.workers, workerBytes * s.threadCount))],
-  partsAt "TablesApart.line" e fun h _ s ↦ letI : Host := h; [("line", (List.range s.threadCount).all fun i ↦ !(gPowBlocksOf s).contains (lineBlock (s.scratches.lines i)))],
-  partsAt "TablesApart.freed" e fun h _ s ↦ letI : Host := h; [("freed", let t := traceR s; (gPowBlocksOf s).all fun b ↦ !t.contains b)],
-  partsAt "TablesApart.stack" e fun h _ s ↦ letI : Host := h; [("stack", sepB (gPowBlocksOf s) [stkR s])] ]
+  allOf "At2656.commit" (commitStart e), allOf "At2656.start" (oodStart e), partsAt "At2656.trace" e (fun h _ s ↦ letI : Host := h; traceParts s) true,
+  partsAt "At2656.regions" e (fun h R s ↦ letI : Host := h; regionsParts R s) true,
+  partsAt "At2656.lend" e (fun h R s ↦ letI : Host := h; lendParts h R s) true, partsAt "At2656.late" e (fun h R s ↦ letI : Host := h; lateParts R s) true,
+  partsAt "GPowTablesAt.forall" e (fun h R s ↦ letI : Host := h; powTablesOwnParts R s) true,
+  partsAt "GPowTablesAt.GPowTablesMem" e (fun h R s ↦ letI : Host := h; tablesMemParts R s) true,
+  partsAt "TablesApart.array" e (fun h _ s ↦ letI : Host := h; tablesArrayParts s) true,
+  partsAt "TablesApart.line" e (fun h _ s ↦ letI : Host := h; tablesLineParts s) true,
+  partsAt "TablesApart.freed" e (fun h _ s ↦ letI : Host := h; tablesFreedParts s) true,
+  partsAt "TablesApart.stack" e (fun h _ s ↦ letI : Host := h; tablesStackParts s) true ]
 
 /-- The place of `TABLES`: off the stack, the frame and the blocks that the drop frees. -/
 def tablesPlace (e : String) : List Premise := [
-  partsAt "OffStack.NoWrap" e fun h _ _ ↦ letI : Host := h; [("NoWrap", noWrapB powTablesRange.1 56)],
-  partsAt "OffStack.Apart" e fun h _ s ↦ letI : Host := h; [("the stack", offStackRangeB s S powTablesRange.1 56)],
-  partsAt "RegionsApart" e fun h _ s ↦ letI : Host := h; [("the frame", regionsApartB [powTablesRange] [(s.reg .rsp, 2888)]), ("the trace's blocks", sepB [powTablesRange] (traceR s))] ]
+  partsAt "OffStack.NoWrap" e (fun h _ _ ↦ letI : Host := h; tablesNoWrapParts) true,
+  partsAt "OffStack.Apart" e (fun h _ s ↦ letI : Host := h; tablesOffStackParts s) true,
+  partsAt "RegionsApart" e (fun h _ s ↦ letI : Host := h; tablesRegionsApartParts s) true ]
 
 /-- `LayoutAt m.dmem (frameAt m 1896) L`, `L` the layout that the memory holds there. -/
 def layoutKeys (e : String) (names : List String) : List Premise := names.map fun k ↦
-  partsAt ("LayoutAt." ++ k) e fun _ _ s ↦ match layoutOf s (s.frameAt 1896) with
-    | some L => [("LayoutAt", layoutAtB s (s.frameAt 1896) L)]
-    | none => [("no layout at 1896(%rsp)", false)]
+  partsAt ("LayoutAt." ++ k) e (fun h _ s ↦ letI : Host := h; layoutKeyParts s) true
 
-/-- The premise over every later state (`Still`), by what gives it: the layout's heap blocks are live, none of the trace's, and off the stack and the frame. So the drop leaves their bytes, and with the 208 bytes in the
-frame, which the premise keeps, the layout. -/
-def layoutStill (e : String) : Premise := partsAt "forall" e fun h R s ↦ letI : Host := h
-  match layoutOf s (s.frameAt 1896) with
-  | some L =>
-    let bs := (layoutBlocksOf s (s.frameAt 1896) L).filter fun b ↦ decide (0 < b.2); let live := setOf (s.σP R).live; let t := setOf (traceR s)
-    [("LayoutAt", layoutAtB s (s.frameAt 1896) L), ("the layout's blocks are live", bs.all fun b ↦ live.contains (keyOf b)), ("none is the trace's", bs.all fun b ↦ !t.contains (keyOf b)), ("off the stack and the frame", sepB bs [stkR s, fragR s])]
-  | none => [("no layout at 1896(%rsp)", false)]
+/-- The premise over every later state (`Still`): `layoutStillParts`. -/
+def layoutStill (e : String) : Premise := partsAt "forall" e (fun h R s ↦ letI : Host := h; layoutStillParts R s) true
 
 /-! ## `StartByte` -/
 
@@ -137,9 +182,9 @@ def startByteParts (h : Host) (R : Rec) (s : Stop) (r : Blk) : List (String × B
     ("off: the pool", decide (s.threadCount < 2) || sepB [r] (poolRanges s ++ lateRanges R s)), ("got", gotApartB r.1 r.2), ("used", sepB [r] (poolBytesR R s))]
 
 def keepTls (e : String) : List Premise := (keepTlsPremises e).map fun p ↦
-  if p.name = "KeepTls.it" then partsAt p.name e fun h R s ↦ startByteParts h R s (inTaskByte h s) else
-  if p.name = "KeepTls.indexByte" then partsAt p.name e fun h R s ↦ letI : Host := h
-    let r : Blk := (addrOf inTaskTlsIndexLabel, 16); startByteParts h R s r ++ [("not IN_TASK", sepB [r] [inTaskByte h s])]
+  if p.name = "KeepTls.it" then partsAt p.name e (fun h R s ↦ startByteParts h R s (inTaskByte h s)) true else
+  if p.name = "KeepTls.indexByte" then partsAt p.name e (fun h R s ↦ letI : Host := h
+    startByteParts h R s (addrOf inTaskTlsIndexLabel, 16) ++ [("not IN_TASK", sepB [(addrOf inTaskTlsIndexLabel, 16)] [inTaskByte h s])]) true
   else p
 
 /-! ## The image -/
@@ -184,7 +229,7 @@ def imageKeptParts (h : Host) (R : Rec) (s : Stop) : List (String × Bool) := le
 end
 
 def imageSource (e : String) : List Premise := [
-  partsAt "ImageSource.link" e fun h _ s ↦ letI : Host := h; imageAtParts s, partsAt "ImageSource.run" e fun h R s ↦ letI : Host := h; imageKeptParts h R s ]
+  partsAt "ImageSource.link" e (fun h _ s ↦ letI : Host := h; imageAtParts s) true, partsAt "ImageSource.run" e (fun h R s ↦ letI : Host := h; imageKeptParts h R s) true ]
 
 def readImage (e : String) : List Premise := [
   partsAt "ReadImage.tab" e fun h _ s ↦ letI : Host := h; [("tab", readTabs.all fun t ↦ tableDataB s t && noWrapB (tabR t).1 (tabR t).2 && sepB [tabR t] [(s.frameAt 296, 8)])],
