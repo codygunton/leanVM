@@ -378,7 +378,7 @@ theorem Sums.keep [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} (hσ : �
   have kp : ∀ x, 100 ≤ x → gOf σ env x = env.vars x := fun x hx ↦ by
     have : σ.lookup x = none := List.lookup_eq_none_iff.mpr fun p hp ↦ by
       have h1 := hσ p hp
-      exact beq_eq_false_iff_ne.mpr (show x ≠ p.1 from Nat.ne_of_gt (Nat.lt_of_lt_of_le h1 hx))
+      exact bne_iff_ne.mpr (show x ≠ p.1 from Nat.ne_of_gt (Nat.lt_of_lt_of_le h1 hx))
     show ((σ.lookup x).getD (.var x)).eval env = _
     rw [this]; rfl
   intro e he l hl
