@@ -1817,7 +1817,7 @@ theorem ppos_back_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f :
 /-- **The words from `CURRENT` the `Thread` `cur` plus 16 and the count `x` at `cur`**, `cur + 16` being `cv`. -/
 theorem xat_of {r : Run (arch lib Call Spawn)} {i m : Nat} {cura cur cv : BitVec 64} {x : Nat}
     (hcv : cur + 16#64 = cv) (hc : WordAt (Vw r i m) cura 8 (cur + 16#64).toNat) (hn : WordAt (Vw r i m) cur 8 x)
-    (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) : XAt r i cura cv m :=
+    (hx : 2 ≤ x) (hx63 : x + 3 < 2 ^ 63) : XAt r i cura cv m :=
   ⟨hcv ▸ hc, x, by rw [← hcv, BitVec.add_sub_cancel]; exact hn, hx, hx63⟩
 
 /-- **The words at a parking name its `Thread`**: `CURRENT` there holding both `cv` and `cur + 16` (`ParkHyp`'s
@@ -2413,7 +2413,7 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
 /-- **The worker's start gives back the words** (`WorkerHyp.off`'s words from the start): back at the way back at
 `m + 1`, the start has ended ready at 51 at some `n₁ ≤ m + 1` (a refused start is never back, an aborted one is at a
 stop entry), where `CURRENT` holds the start's `Thread` `t` plus 16 (`cv`) and the count `c + 2` with `c ≤ x0`
-(`StartEnd.ready`, room by `x0 + 4 < 2 ^ 63`); from there to `m + 1` the worker writes only its loop frame (`SPos` at
+(`StartEnd.ready`, room by `x0 + 5 < 2 ^ 63`); from there to `m + 1` the worker writes only its loop frame (`SPos` at
 the bytes off the frame), the others keep the words (`hkx`, below `Nf`) and the library owns none of them. -/
 theorem start_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 cv : BitVec 64}
     {T Nf : Nat}
@@ -2426,7 +2426,7 @@ theorem start_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cu
     {sp0 tb wp t : BitVec 64} {x0 num n_s N : Nat} (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s N)
     (hN : n_s ≤ N) (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
     (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num)
-    (hcv : t + 16#64 = cv) (hx0 : x0 + 4 < 2 ^ 63)
+    (hcv : t + 16#64 = cv) (hx0 : x0 + 5 < 2 ^ 63)
     (hxF : ∀ q, XB cura cv q → ¬ InRange (wframe sp) 80 q) (hxo : ∀ m q, XB cura cv q → ¬ Call.own (r.s m).lib q)
     (hkx : ∀ m, NoStopBefore r T (m + 1) → m < Nf → ¬ Lift.IS r i m →
       Lift.Keeps (XB cura cv) (Vw r i m) (Vw r i (m + 1))) :
@@ -2517,7 +2517,8 @@ workers and below `N`. The start's statement is asked up to `Ns`: `N` gives wher
 up to the move whose rely is known (`StartIn`).
 
 The words (`XAt`, `CURRENT` holding `cv`, the `Thread` plus 16): a start's `Thread` is `cv - 16` and its `x0` leaves
-room (`x0 + 4 < 2 ^ 63`: the count `c + 2` at the start's end, `c ≤ x0`, then the parking's `x + 2`); a parking path
+room (`x0 + 5 < 2 ^ 63`: the count `c + 2` at the start's end, `c ≤ x0`, and the words' room 3, `XAt`, which a
+parking path holding its clone at a window's start still leaves 2); a parking path
 at moment 0 is at `cv - 16`'s; at a walked place at moment 0 the words hold (`x0w`); at each parking they hold
 (`OffFrom`) and `park` may take them; their bytes are apart from the loop frame and the pool's two words (`xF`), no
 library state's (`xown`) and kept by the others' moves before the first stop and below `N` (`kx`). -/
@@ -2540,8 +2541,8 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : B
   start : ¬ Walked0 k r p sp cura q56 i →
     (∃ sp0 tb wp t x0 num n_s, StartOffTo r F p i sp0 tb wp t x0 num n_s Ns ∧ n_s ≤ Ns ∧ sp0 - 376#64 = sp ∧
       cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ t + 16#64 = cv ∧
-      x0 + 4 < 2 ^ 63) ∨
-    (¬ Back k r i 0 ∧ ∃ w64 rt cur wp tb off Fp x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧
+      x0 + 5 < 2 ^ 63) ∨
+    (¬ Back k r i 0 ∧ ∃ w64 rt cur wp tb off Fp x, 2 ≤ x ∧ x + 3 < 2 ^ 63 ∧
       PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp x True 0 0 ∧
       ParkHyp Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp 0 T N ∧ (∀ q, WordByte p q → Fp q) ∧
       (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q) ∧ cur + 16#64 = cv)
@@ -2588,10 +2589,10 @@ theorem worker_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv :
       exact ⟨t', ht', hr', hsp', h14, hR', h66, start_words H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.frame H.mapF H.mapG
         H.stops hso hns hsp0 H.refused hcura hq56 hcv hx0 (fun q h ↦ (H.xF q h).1) H.xown H.kx m
         (by have := H.hNs; omega) hbk (fun m' h ↦ hst m' (Nat.zero_le _) h) hN hmN hB⟩
-    · obtain ⟨hq, hB⟩ := worker_off_ppos HP hx hx63 h0 hb0 m hm hbk hst hN hmN
+    · obtain ⟨hq, hB⟩ := worker_off_ppos HP hx (by omega) h0 hb0 m hm hbk hst hN hmN
       refine ⟨fun hIS ↦ quietAt_anti hW (hq hIS), fun hb ↦ ?_⟩
       obtain ⟨t', ht', hr', hsp', h14, hR', h66⟩ := hB hb
-      obtain ⟨hn, hc⟩ := ppos_back_words HP hx hx63 h0 hb0 m hm hbk hst hN hmN hb
+      obtain ⟨hn, hc⟩ := ppos_back_words HP hx (by omega) h0 hb0 m hm hbk hst hN hmN hb
       exact ⟨t', ht', hr', hsp', h14, hR', h66, xat_of hcv hc hn hx hx63⟩
   · have hpark := offFrom_park (r := r) hw hR h64
     obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, hW, hG, -⟩ := H.park n₀ t₀ ht₀ hpark hX
@@ -2620,7 +2621,7 @@ theorem off_foot {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : B
     · exact start_buf H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso hns hsp0
         H.refused hcura hq56 H.fBo H.buf0 m hbk (fun m' h ↦ hst m' (Nat.zero_le _) h) hN hmN
         (by have := H.hNs; omega)
-    · exact ppos_buf HP hx hx63 hB h0 hb0 H.buf0 m (Nat.zero_le _) hbk hst hN hmN
+    · exact ppos_buf HP hx (by omega) hB h0 hb0 H.buf0 m (Nat.zero_le _) hbk hst hN hmN
   · have hpark := offFrom_park (r := r) hw hR h64
     obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark hX
     exact park_buf (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hB ht₀ hr₀ rfl hpark rfl hb0 m hm hbk hst hN

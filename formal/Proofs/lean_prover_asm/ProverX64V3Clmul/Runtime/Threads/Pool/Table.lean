@@ -67,13 +67,13 @@ theorem off_foot_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 c
 
 /-- **A worker in its start at moment 0**, with its loop's RSP `sp` and frame words `cura`, `q56`, its `Thread` `t`,
 keeping `F`, its rely at each move `Rs`: its start's data (RSP `sp0 = sp + 376`, thread-local block `tb`, `cura`
-`CURRENT`'s address there, `q56` three times its number, the others' references `x0` with room `x0 + 4 < 2 ^ 63`, the
+`CURRENT`'s address there, `q56` three times its number, the others' references `x0` with room `x0 + 5 < 2 ^ 63`, the
 pool line's own), a refused start `RefusedOff`, and, given its rely at each move up to `m`, its start's statement up
 to `m + 1` (`StartOffTo`; from `StartSafe`: `startIn_of_safe`). -/
 def StartIn (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 t : BitVec 64) (i : Nat) (F : BitVec 64 → Prop)
     (Rs : Nat → DataMem → DataMem → Prop) : Prop :=
   ∃ sp0 tb wp : BitVec 64, ∃ x0 num : Nat, sp0 - 376#64 = sp ∧
-    cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ x0 + 4 < 2 ^ 63 ∧
+    cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ x0 + 5 < 2 ^ 63 ∧
     RefusedOff k r i F ∧
     ∀ m, (∀ k', k' ≤ m → ¬ IS r i k' → Rs k' (Vw r i k') (Vw r i (k' + 1))) →
       StartOffTo r F p i sp0 tb wp t x0 num 0 (m + 1)
@@ -109,8 +109,8 @@ def BoxKb (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (m : Na
 /-- **`StartIn` from the start's statement `StartSafe`**, at the rely `StartRl` of its kept bytes `StartKept`, its
 count and the box while it is live (`BoxKb`): the rely up to `m` gives `KeepOn … 0 0 M`, `CountOn … 0 M` (a constant
 count `x0`, K3) and `BoxOn … 0 M` for every `M ≤ m + 1`; no library state owns a byte of the box while it is live
-(`hboxL`, from `AllocCalls` at the setup). The room `x0 + 4 < 2 ^ 63` is one more than `StartSafe` asks: the pool
-line's, for the count after the start's end (`start_words`). -/
+(`hboxL`, from `AllocCalls` at the setup). The room `x0 + 5 < 2 ^ 63` is two more than `StartSafe` asks: the pool
+line's, for the count after the start's end (`start_words`, the words' room 3, `XAt`). -/
 theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : PoolLayout}
     {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop} {F : BitVec 64 → Prop} {i : Nat}
     {box tp dp p wp np : BitVec 64} {num nl : Nat}
@@ -119,7 +119,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     (hSO : SpawnOk Call Spawn rt L) (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
     {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
-    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 4 < 2 ^ 63)
+    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 5 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
     (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
     (hsa : Start.StartStackApart L i rt sp box tp dp p wp np nl num)

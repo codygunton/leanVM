@@ -1579,10 +1579,16 @@ Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.Wind
   `pre ∨ ∃ l, …`. In-run parkings (`park_start`, `park_run`, `park_back`) are at `False`; `OffHyp.start` and
   `ParkStart0` at `True`, carrying `¬ Back … 0` in place of "not at 66" (`ppos_not_back0` deleted).
   `PT.after`/`PPos.after` (`Pool/StartAt.lean`) re-base a worker's parking place at `b`.
-- **Next (Main's decisions)**: room 3 on the count's base (`XAt` `x + 3`, `ParkStart0`'s base `x + 3`, `OffHyp.start`
-  and Pool's `StartIn` `x0 + 5`; `XAtL.park` weakens to 2; the in-run parking's base from `XAt` at the parking);
-  then `h = false` at a walked pc from the path's structure (`x0w` for an off-path worker at 191 on the way back);
-  then `winStart_at_out` for an off-path worker (`PPos.after`, the count at `b` from the base).
+- **Open item 2, the count's room** (Main's decision: room 3 on the base, Pool-internal): `XAt` carries
+  `x + 3 < 2 ^ 63`; `ParkStart0`'s and `OffHyp.start`'s base `x + 3`; Pool's `StartIn`, `OffStartL`, `OffHyp.start`
+  and `startIn_of_safe`, `start_words` `x0 + 5` (the Start line's `x0 + 3` unchanged); `XAtL.park` weakens to 2
+  (`ParkHyp.cnt0` keeps room 2). A worker holding its clone at `out` has count `x + 1` with room 2 left, so
+  `ParkStart0`'s count clause holds re-based. The setup gives `x0 + 5` (the count there is about `T + 2`).
+- **Next**: `h = false` at a walked pc from the path's structure (`x0w` for an off-path worker standing at a walked
+  pc, e.g. 191 on the way back: its count is its base); then the off-path workers' part of `WinStart` at `out`
+  (`PPos.after`, `ParkFeet.after`, the count at `b` from the base, `¬ Back` at `b` from `wpos_out`'s `OffFrom`; a
+  worker parking exactly at `b` by `park_start`); `StartIn` re-based when ThreadStart29 gives it; then the phase
+  premises, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
 
 ## Step 2, thirty-ninth part (worker `ThreadPool38`, branch `a-threads3`; the walked workers at `out`)
 

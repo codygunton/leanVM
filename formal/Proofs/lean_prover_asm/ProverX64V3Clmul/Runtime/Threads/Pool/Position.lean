@@ -374,7 +374,7 @@ abbrev WA (lib : Int64 → Prop) (Call : LibCalls G)
 with room below `2 ^ 63`. What a parking (69) needs of them (`ParkHyp.cura0`, `cnt0`). -/
 def XAt (r : Run (arch lib Call Spawn)) (i : Nat) (cura cv : BitVec 64) (m : Nat) : Prop :=
   WordAt ((r.s m).view (arch lib Call Spawn) i) cura 8 cv.toNat ∧
-    ∃ x, WordAt ((r.s m).view (arch lib Call Spawn) i) (cv - 16#64) 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63
+    ∃ x, WordAt ((r.s m).view (arch lib Call Spawn) i) (cv - 16#64) 8 x ∧ 2 ≤ x ∧ x + 3 < 2 ^ 63
 
 /-- The words' bytes: `CURRENT` and the `Thread`'s count. -/
 def XB (cura cv q : BitVec 64) : Prop := InRange cura 8 q ∨ InRange (cv - 16#64) 8 q
