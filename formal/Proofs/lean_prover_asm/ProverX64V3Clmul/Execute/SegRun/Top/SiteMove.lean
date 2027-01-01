@@ -175,7 +175,11 @@ theorem since (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv
       threads := H.threads
       workers := hw8
       started := fun i hi hw ↦ .inl ⟨hw.of_agree fun j hj ↦ (arr i hi (o := workerOnce) (n := 4) (by decide) j hj).symm,
-        congrArg (BitVec.ofNat 64) (hcg fun j hj ↦ arr i hi (o := 0) (n := 8) (by decide) j hj)⟩ }
+        congrArg (BitVec.ofNat 64) (hcg fun j hj ↦ arr i hi (o := 0) (n := 8) (by decide) j hj)⟩
+      -- a worker's `WORKER_ID` is of the pool's threads' bytes, which the step needs
+      ids := fun hw ↦ hw.of_same (fun _ q hq ↦ mem q ⟨hT, .inr (.inl hq)⟩) fun q ⟨i, _, hi, hx⟩ ↦ by
+        rw [(h.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+        exact (H.needed h so (.inr (.inr (.inl ⟨hT, .inr (.inl ⟨i, hi, .inr hx⟩)⟩)))).1 }
 
 /-- **The pool is ready after the step.** -/
 theorem ready (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) :

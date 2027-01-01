@@ -376,7 +376,7 @@ theorem threadRo_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge p
     · exact hsr (ProverAsm.Transcript.X64Tier.InRange.mono hs (Nat.le_add_right _ _))
     · exact ho ho'
     · exact hnone hn
-    · obtain ⟨h1, h2⟩ := (hready.2.2.2 hT).2.2 q hq
+    · obtain ⟨h1, h2⟩ := (hready.2.2.2.1 hT).2.2 q hq
       exact hp.elim h1 fun hl => h2 hl.2
     · exact hsc (inScratch_regions hi h')
     · exact ho ho'

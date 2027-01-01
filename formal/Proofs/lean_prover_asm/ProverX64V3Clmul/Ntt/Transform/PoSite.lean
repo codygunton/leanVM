@@ -463,7 +463,12 @@ theorem Call.MemAt.callSince {g : Nat → BitVec 64} {d : MachineData} (h : c.Me
   exact .of_agree (fun q hn hm => hk q (fun ho => hn (.inl (.inl ho))) hm)
     (fun q hq => .inl ((hown q hq).elim .inl fun hu => .inr (.inl hu)))
     (fun w hw _ hq => .inl (.inr (.inr ⟨w, hw, hq⟩))) hth
-    (ProverX64V3Clmul.Runtime.PoolAt.array (hPR.1.2.1 hT).pool).2 fun q hq => h.arr_same hp hSc hsh hT hq
+    (ProverX64V3Clmul.Runtime.PoolAt.array (hPR.1.2.1 hT).pool).2 (fun q hq => h.arr_same hp hSc hsh hT hq)
+    fun q ⟨i, h0, hi, hq⟩ => by
+      -- a worker's `WORKER_ID`: off the stack, the runtime's, the source's record and `IN_TASK`
+      rw [(hPR.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+      obtain ⟨h1, h2, hm, h3⟩ := hp.ids_off ⟨i, h0, hi, hq⟩
+      exact h.far_same hp hSc h1 h2 h3 (hsh.2.2 q ⟨i, h0, hi, hq⟩) hm
 
 /-- The words that a worker's start only reads are the entry's. -/
 theorem Call.MemAt.ro_same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
@@ -636,19 +641,23 @@ theorem arr (h : PubMem X c it m.dmem d) (hS : PoolSite X c it ls σ m) (hX : X.
 theorem since (h : PubMem X c it m.dmem d) (hS : PoolSite X c it ls σ m) (hX : X.Ok) (hp : Pre c)
     (hs : c.PubShared it) :
     CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ ls d := by
-  refine hS.since.trans (.write h.kept (ProverX64V3Clmul.Runtime.PoolAt.array hS.pool.pool).2 fun q hq =>
-    hq.elim (fun hq => ?_) fun hq => h.arr hS hX hp hs hq)
-  obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = c.pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
-    ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
-  rw [po_off]
-  exact h.pool _ (by unfold poolWorkers poolBytes; omega)
-    (by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega)
+  refine hS.since.trans (.write h.kept (ProverX64V3Clmul.Runtime.PoolAt.array hS.pool.pool).2 (fun q hq =>
+    hq.elim (fun hq => ?_) fun hq => h.arr hS hX hp hs hq) fun q ⟨i, h0, hi, hx⟩ => ?_)
+  · obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = c.pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
+      ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
+    rw [po_off]
+    exact h.pool _ (by unfold poolWorkers poolBytes; omega)
+      (by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega)
+  · -- a worker's `WORKER_ID`: off the stack, and late memory, off the pool
+    rw [(hS.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    exact h.far hX hp (hp.ids_off ⟨i, h0, hi, hx⟩).1
+      ((hp.entryOk hS.two hs).ready.2.2.1 hS.two q (Or.inr ⟨i, h0, hi, hx⟩)).1
 
 /-- The words that a worker's start only reads are the entry's. -/
 theorem ro (h : PubMem X c it m.dmem d) (hS : PoolSite X c it ls σ m) (hX : X.Ok) (hp : Pre c)
     (hs : c.PubShared it) {q : BitVec 64} (hq : ThreadRo q) : d.get? q = c.m0.dmem.get? q := by
   refine (h.far hX hp ((hS.facts hp hs).ro q hq).2.1 fun hin => ?_).trans (hS.ro q hq)
-  exact ((hS.ready.2.2.2 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
+  exact ((hS.ready.2.2.2.1 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
 
 /-- The `call` slot of the job's vtable is the entry's. -/
 theorem vtSame (h : PubMem X c it m.dmem d) (hS : PoolSite X c it ls σ m) (hX : X.Ok) (hp : Pre c)

@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.Late
 # A worker that starts late
 
 `late_start`: from a state in which worker `1` is PENDING (its `CURRENT` is `0`) one step of `Late` leads to a state in which it has started: `CURRENT` holds
-its record's address plus `16`, and its entry of the workers' array has the handle and the `Once` word `0`. The record law (`Runtime.inv_rec`) holds before,
+its record's address plus `16`, its `WORKER_ID` holds `1`, and its entry of the workers' array has the handle and the `Once` word `0`. The record law (`Runtime.inv_rec`) holds before,
 by the start block, and after, by `CURRENT`; and `malloc` then has the start block to hand out (`Cached`).
 -/
 
@@ -43,7 +43,9 @@ def entryBytes (v i : Nat) : UInt8 := if i < 8 then UInt8.ofNat (v / 256 ^ i) el
 /-- **A pending worker starts**, between two dispatches or while the site waits (`Late`). -/
 theorem late_start [Host] {B h v w : Nat} {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} (hrt : RtAt (wrt B) σ d) (hi : HeapInv σ d h)
     (hv : WordAt d thrW 8 v) (hv0 : v ≠ 0) (hc : WordAt d (BitVec.ofNat 64 (v + 216)) 8 0) (hw : w < 2 ^ 63)
-    (harr : (BitVec.ofNat 64 w, workerBytes * 2) ∈ σ.live) (hno : ¬ WordAt d (onceAddr (BitVec.ofNat 64 w) 1) 4 0) :
+    (harr : (BitVec.ofNat 64 w, workerBytes * 2) ∈ σ.live) (hno : ¬ WordAt d (onceAddr (BitVec.ofNat 64 w) 1) 4 0)
+    (hid : GotApart (tbs 1 + addrOf workerIdDtpoffLabel) 8 ∧ ∀ q, InRange (tbs 1 + addrOf workerIdDtpoffLabel) 8 q →
+      (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ (v + 216 ≤ q.toNat ∧ q.toNat < v + 224) ∧ ¬ (w + 24 ≤ q.toNat ∧ q.toNat < w + 36)) :
     ∃ σ' d', Late (wrt B) 2 (BitVec.ofNat 64 w) tbs σ d σ' d' ∧
       ThreadRec 0x98#64 σ d 1 ∧ ThreadRec 0x98#64 σ' d' 1 ∧
       WordAt d' (σ'.tls 1 + 0x98#64) 8 (σ'.thr 1 + 16#64).toNat ∧ WordAt d' (onceAddr (BitVec.ofNat 64 w) 1) 4 0 ∧
@@ -117,26 +119,53 @@ theorem late_start [Host] {B h v w : Nat} {σ : RtState} {d : DataMem} {tbs : Na
   have ec : σ.tls 1 + 0x98#64 = BitVec.ofNat 64 (v' + 216) := by
     rw [t1, wtls, ite_eq_right (by decide), ite_eq_left ⟨rfl, hv0⟩]
     exact (BitVec.ofNat_add (v' + 64) 152).symm
-  refine ⟨σ', d2, ⟨⟨⟨h, hI⟩, LiveApart.kept hrt.2.1 hk, GotSlots.frame hrt.2.2 fun l hl i hi' => ?_⟩, rfl, ⟨rfl, rfl⟩, fun _ h' => .inl h', fun q _ hq => hk q hq,
-      fun q hq => ?_, fun q hq hu => ?_, fun i h0 h2 => ?_⟩, hi.record (by decide) ne, hI.record (by decide) ne, ?_, honc, hthr, ?_⟩
-  · rw [o2 _ fun h' => ?_, o1 _ fun h' => (hrt.2.2.1 l hl).2.2 i hi' (hown _ h')]
+  -- The worker's own number, which it sets before it publishes its handle.
+  let a := tbs 1 + addrOf workerIdDtpoffLabel
+  let d3 := writeBytes d2 a (fun i ↦ UInt8.ofNat (1 / 256 ^ i)) 8
+  have o3 : ∀ p : BitVec 64, ¬ InRange a 8 p → d3.get? p = d2.get? p := fun p hp => by
+    rw [get?_writeBytes _ _ _ _ _ (by decide)]
+    exact ite_eq_right fun h' => hp h'
+  have hk3 : Kept d d3 := fun p hp => wr_kept d2 _ _ (by decide) p (hk p hp)
+  have hI3 : HeapInv σ' d3 h := hI.frame fun p hp => o3 p fun h' => (hid.2 p h').2.1 hp
+  have hw3 : WordAt d3 a 8 1 := by
+    have := wr_word (d := d2) (a := a) (f := fun i ↦ UInt8.ofNat (1 / 256 ^ i)) (N := 8) (o := 0) (n := 8) (v := 1)
+      (by decide) (by decide) (by decide) fun i _ => by rw [Nat.zero_add]
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  have off3 : ∀ {A n : Nat} {i : Nat}, A + n ≤ w + 36 → w + 24 ≤ A → i < n →
+      d3.get? (BitVec.ofNat 64 A + BitVec.ofNat 64 i) = d2.get? (BitVec.ofNat 64 A + BitVec.ofNat 64 i) := fun hA hA' hi => o3 _ fun h' => by
+    have := (hid.2 _ h').2.2.2
+    rw [← BitVec.ofNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+    omega
+  have honc3 : WordAt d3 (onceAddr (BitVec.ofNat 64 w) 1) 4 0 := by
+    rw [eO, ← BitVec.ofNat_add]
+    rw [eO, ← BitVec.ofNat_add] at honc
+    exact honc.of_agree fun i hi => off3 (A := w + 24 + 8) (n := 4) (by omega) (by omega) hi
+  have hthr3 : threadOf d3 (BitVec.ofNat 64 w) 1 = σ.thr 1 := by
+    unfold threadOf
+    rw [eT, (hent.of_agree fun i hi => off3 (A := w + 24) (n := 8) (by omega) (by omega) hi).2, hr1]
+  refine ⟨σ', d3, ⟨⟨⟨h, hI3⟩, LiveApart.kept hrt.2.1 hk3, GotSlots.frame hrt.2.2 fun l hl i hi' => ?_⟩, rfl, ⟨rfl, rfl⟩, fun _ h' => .inl h', fun q _ hq => hk3 q hq,
+      fun q hq => ?_, fun q hq hu => ?_, fun i h0 h2 => ?_, fun _ i h0 h2 _ => ?_⟩, hi.record (by decide) ne, hI3.record (by decide) ne, ?_, honc3, hthr3, ?_⟩
+  · rw [o3 _ (hid.1 l hl i hi'), o2 _ fun h' => ?_, o1 _ fun h' => (hrt.2.2.1 l hl).2.2 i hi' (hown _ h')]
     refine hrt.2.2.2.1 _ harr l hl i hi' (rgN' (A := w) (n := workerBytes * 2) ?_ (by unfold workerBytes; omega))
     unfold workerBytes; omega
-  · rw [o2 q fun h' => ?_, o1 q fun h' => hq (.inr (.inl (hown q h')))]
+  · rw [o3 q fun h' => hq (.inl (.inl (.inr ⟨1, by decide, by decide, h'⟩))), o2 q fun h' => ?_, o1 q fun h' => hq (.inr (.inl (hown q h')))]
     refine hq (.inl (.inr ⟨1, by decide, by decide, ?_⟩))
     rw [eT]
     exact rgN' (by unfold workerBytes; omega) (by unfold workerBytes; omega)
   · have : 2 ^ 62 ≤ q.toNat := hq.1
-    rw [o2 q (by omega), o1 q (by omega)]
+    rw [o3 q fun h' => absurd (hid.2 q h').1 (by rw [Option.isNone_iff_eq_none.1 hu]; decide), o2 q (by omega), o1 q (by omega)]
     exact hu
   · obtain rfl : i = 1 := by omega
-    exact ⟨fun h' => absurd h' hno, fun _ _ => hthr⟩
-  · show WordAt d2 (σ.tls 1 + 0x98#64) 8 (σ.thr 1 + 16#64).toNat
+    exact ⟨fun h' => absurd h' hno, fun _ _ => hthr3⟩
+  · obtain rfl : i = 1 := by omega
+    exact hw3
+  · show WordAt d3 (σ.tls 1 + 0x98#64) 8 (σ.thr 1 + 16#64).toNat
     rw [ec, hr1, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, ← BitVec.ofNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    exact hcur.of_agree fun i hi' => o2 _ fun h' => hoff _ h' (hown _ (rgN (inRange_ofNat hi' (by decide)) (by omega)))
+    exact hcur.of_agree fun i hi' => (o3 _ fun h' => (hid.2 _ h').2.2.1 (rgN (inRange_ofNat hi' (by decide)) (by omega))).trans
+      (o2 _ fun h' => hoff _ h' (hown _ (rgN (inRange_ofNat hi' (by decide)) (by omega))))
   · refine wnum w2 (by omega) fun p p1 p2 => ?_
     have hop : σ.own p := (ho p).2 (.inr (.inr (InHdr.append.2 (.inr ⟨_, m4, rgN' ⟨p1, p2⟩ (by omega)⟩))))
-    rw [o2 p fun h' => hoff p h' hop, o1 p (by omega)]
+    rw [o3 p fun h' => (hid.2 p h').2.1 hop, o2 p fun h' => hoff p h' hop, o1 p (by omega)]
 
 end
 

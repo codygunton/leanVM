@@ -38,7 +38,7 @@ theorem FinPre.ctx [Kraken.Labels] {F : FinG} {rt : Runtime} (h : F.FinPre rt) :
   · obtain ⟨h1, h2, h3, h4, h5⟩ := E.shared.2.2.2.2.1 hT q hq
     have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
     obtain ⟨-, -, c3, c4⟩ := h.clean hm h1 h2 h4 fun ⟨r, hr, hin⟩ ↦ absurd (h5 r hr hin) List.not_mem_nil
-    exact ⟨hm, ⟨h2, h3, fun i hi hin ↦ h4 (inScratch_regions (sc := F.sc) hi hin)⟩, c3, c4, fun hT ↦ (E.ready.2.2.2 hT).2.2 q hq⟩
+    exact ⟨hm, ⟨h2, h3, fun i hi hin ↦ h4 (inScratch_regions (sc := F.sc) hi hin)⟩, c3, c4, fun hT ↦ (E.ready.2.2.2.1 hT).2.2 q hq⟩
 
 end
 

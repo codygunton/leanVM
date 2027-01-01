@@ -70,6 +70,8 @@ structure SkipStart [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (M : 
   /-- A scratch's cell is not `IN_TASK` and none of the pool's memory. -/
   cellOff : ∀ i < c.X.T, ∀ p, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes p →
     p ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T m.dmem p
+  /-- A worker's `WORKER_ID` is not `IN_TASK` and none of the pool's memory. -/
+  idOff : ∀ p, IdMem c.X.T c.X.tbs p → p ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T m.dmem p
   vtX : ∀ i < 8, X (addrOf skipK.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
   /-- `IN_TASK`'s address, in the frame's word at `24(%rsp)`. -/
   itW : WordAt m.dmem (c.base + BitVec.ofNat 64 40) 8 c.X.it.toNat

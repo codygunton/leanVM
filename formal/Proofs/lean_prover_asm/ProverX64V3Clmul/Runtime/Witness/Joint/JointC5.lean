@@ -497,7 +497,7 @@ theorem finishPre_F : ProverAsm.Contract.Commit.Merkle.FinishPre (wrt 64) 128 4 
         (0x10000550 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10000560) ∨
         (0x10000570 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10000578)) := by
     unfold NoWrap; decide +kernel
-  refine ⟨hpre, rfl, by rw [mF_dmem]; exact builderAt_F,
+  refine ⟨hpre, ⟨show (0x20100008#64).toNat % 16 = 8 by decide, rfl⟩, by rw [mF_dmem]; exact builderAt_F,
     by rw [mF_dmem]; exact mapped_F (A := 0x20010000) (n := 328) (by decide),
     by rw [mF_dmem]; exact mapped_F (A := 0x20030000) (n := 40) (by decide), ?_, ?_,
     ⟨fun _ => false, by decide, fun _ => rfl, fun _ _ => rfl⟩⟩

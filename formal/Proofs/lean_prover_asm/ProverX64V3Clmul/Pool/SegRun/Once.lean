@@ -67,7 +67,7 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
   have ewp := there_wp hA.there
   refine key.mono fun st h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, γ, g, cs, ht, hcs, hnw3, hg, ⟨cs', gs, l', h1, h2, h3, h4, h5, h6, h7, h8, _, h10⟩, hwk⟩ ↦ ?_
   obtain rfl := h1.eq_of_subset ht fun c hc ↦ (h2 c hc).1.2
-  refine ⟨hpc, hI, hw, ⟨γ.rt, l', ⟨h5, h8, fun q q1 q2 q3 q4 q5 ↦ ?_⟩, ?_⟩, ?_⟩
+  refine ⟨hpc, hI, hw, ⟨γ.rt, l', ⟨h5, h8, fun q q1 q2 q3 q4 q5 ↦ ?_, ewp ▸ hwk.2⟩, ?_⟩, ?_⟩
   · rw [← hrdi] at q2
     by_cases hc : ∃ w < F.T, InRange (scratchCell (F.tbs w) F.off) scratchCellBytes q
     · obtain ⟨w, hw, hq⟩ := hc
@@ -127,7 +127,7 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
             exact (List.mem_append.1 hb).elim (fun hb ↦ List.mem_append_left _ (List.mem_flatMap.2 ⟨c, hc, by simp only; exact hb⟩))
               (List.mem_append_right _)
           · exact List.mem_append_left _ (List.mem_flatMap.2 ⟨c, hc, by simp only [ite_eq_right e]; exact hb⟩)
-  · exact ewp ▸ hwk
+  · exact ewp ▸ hwk.1
 
 /-! ## `TABLE` -/
 

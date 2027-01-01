@@ -119,10 +119,15 @@ theorem PoolWayNew.of_writeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T
     exact offR q ((h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq) h'.2.1 h'.1 h'.2.2.2
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
+  -- A worker's `WORKER_ID` is of the pool's threads' bytes, none that the writes touch.
+  have ids : ∀ q, IdMem C.T σ.tls q → ¬ W q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+    exact offR q (E.poolBytes_mapped hT (.inr (.inl ⟨i, hi, .inr hx⟩))) h'.2.1 h'.1 h'.2.2.2
   exact
-    { since := w.since.trans (CallSince.write hk (PoolAt.array (h.pool hT).pool).2 fun q hq ↦ hs q (pool q
+    { since := w.since.trans (CallSince.write hk (PoolAt.array (h.pool hT).pool).2 (fun q hq ↦ hs q (pool q
         ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
-          fun hq ↦ .inr (.inl hq)⟩))
+          fun hq ↦ .inr (.inl hq)⟩)) fun q hq ↦ hs q (ids q hq))
       live := w.live
       new := w.new
       workers := w.workers.of_agree fun i hi ↦ hs _ (pool _ (inPool (by decide) i hi))

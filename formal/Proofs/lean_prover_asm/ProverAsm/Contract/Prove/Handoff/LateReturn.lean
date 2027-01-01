@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.HoldReturn
 public import ProverX64V3Clmul.Execute.ExecOnce.AfterError
+import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
 /-!
@@ -145,6 +146,10 @@ theorem rtNow_lent {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {m : Machin
 /-- The lent runtime has `free`'s contract if `rt` has it, at the same stack. -/
 theorem free_lent {S : Nat} {d : DataMem} (h : FreeSpec rt S) : FreeSpec (lentRt rt Sh K P N L d) S :=
   ((h.shared Sh K P).hold.watch fun _ _ hs hx c hc ↦ hx c (hs hc)).track L
+
+/-- So has `memcpy`: the lent runtime has the fixed bytes of `rt`. -/
+theorem memcpy_lent {S : Nat} {d : DataMem} (h : MemcpySpec rt S) : MemcpySpec (lentRt rt Sh K P N L d) S :=
+  (h.shared Sh K P).of_inv fun _ d ⟨_, e1, ⟨r, e2, hi, _⟩, _⟩ ↦ ⟨r, d, hi, fun _ hq ↦ ⟨by rw [e1, e2]; exact .inl (.inl hq), rfl⟩⟩
 
 /-- `post_lent` with the facts at the call for another shared memory `Sh0`. -/
 theorem post_lent_at {Sh0 : Shared} {S ρ : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {m m' : MachineData}

@@ -80,7 +80,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ' l') ∧
-      Woken T wp σ.thr m.dmem st.data.dmem) o
+      Woken T wp σ.thr m.dmem st.data.dmem ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem)) o
 
 /-- The site at the opening `o`, for the check of the window. -/
 def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
@@ -127,6 +127,7 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   waited : ∃ j, Waited pool j st.data.dmem
   ends : ∃ σ1 l1, JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ1 l1
   woken : Woken T wp σ.thr m.dmem st.data.dmem
+  ids : WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem
 
 end
 
@@ -347,7 +348,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     have hq := hKs q (hq.elim id False.elim)
     exact ⟨hq.1, fun hs ↦ by rw [hsm] at hs; omega⟩⟩
   have E' : EntryOk rt₀ S σ0 T pool wp cell sc rs job.vtable mE := by rw [hJ.vtable]; exact E
-  have Lm : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw fun q hq ↦ by
+  have Lm : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw (fun q hq ↦ by
     rcases hq with hq | hq
     · have e := hpw (c := poolWorkers) (w := 8) (by decide) (by decide) (by decide) O.workers
       have hb := O.workers
@@ -359,6 +360,11 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     · have hb : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inl (.inl ⟨hT, .inr (.inl hq)⟩)
       refine hkeep q (fun hin ↦ ?_) fun hs ↦ (hpb q hb).1 (P.stk q (by omega) (by omega))
       exact Fragment.not_apart (show NoWrap pool poolBytes from hpnw) hanw hin hq PP.workers)
+    fun q ⟨i, h0, hi, hx⟩ ↦ by
+      -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+      rw [L.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+      have hb : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inr (.inl ⟨i, hi, .inr hx⟩)
+      exact hkeep q (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 fun hs ↦ (hpb q hb).1 (P.stk q (by omega) (by omega)))
   -- `drain`'s precondition.
   have hda : (F + BitVec.ofNat 64 C.env).toNat = F.toNat + C.env := toNat_add_ofNat _ _ (by have := hC.env; omega)
   have hDP : DrainPre Sd T job cell 0 0 m := by
@@ -516,7 +522,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       exact w1 (hrow hr).1
     · exact w1 (hKs q hsl).1
     · exact w3 (.inr (.inl hr))
-  · rcases h3 with hstop | ⟨hpc3, hI3, hw3, hend, hwk⟩
+  · rcases h3 with hstop | ⟨hpc3, hI3, hw3, hend, hwk, hid⟩
     · exact .inl hstop
     obtain ⟨o1, o2, o3, o4⟩ := wait_out hC hp hI3 hpc3
     have e8 : rspOf m + 8#64 = F := by rw [hrspm, BitVec.sub_add_cancel]
@@ -547,7 +553,8 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       df := o3
       waited := by rwa [hrdi] at hw3
       ends := hend
-      woken := hwk }⟩
+      woken := hwk
+      ids := hid }⟩
 
 end
 
