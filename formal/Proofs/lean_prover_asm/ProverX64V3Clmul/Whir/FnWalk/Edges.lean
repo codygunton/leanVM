@@ -21,16 +21,40 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_off noH gOf_low gOf_none leafAt leaf
 
 @[expose] public section
 
-/-- **An edge**: a path's conditions, the directive of the cut that it ends at, and what its state has to pass. -/
+/-- **An edge**: a path's conditions, where it stops, and what its state has to pass. -/
 structure Ed where
   cs : List (SBool × Bool)
-  dst : Nat
+  stp : Stop
   chk : SState → Bool
 
 /-- The check of a walk's leaf. -/
-def okL (dead : List (SBool × Bool)) (es : List Ed) (lf : Leaf) : Bool := match lf.stop with
-  | .at i => (dead.any fun c ↦ lf.conds.contains c) || es.any fun e ↦ i == e.dst && e.cs.all (fun c ↦ lf.conds.contains c) && e.chk lf.S
-  | _ => false
+def okL (dead : List (SBool × Bool)) (es : List Ed) (lf : Leaf) : Bool :=
+  (es.any fun e ↦ lf.stop == e.stp && e.cs.all (fun c ↦ lf.conds.contains c) && e.chk lf.S) || (dead.any (fun c ↦ lf.conds.contains c) && match lf.stop with
+    | .at _ | .stuck _ => true
+    | _ => false)
+
+/-- The edge from `A` to the cut `B`, which writes `lim` of `A`'s own regions, on a path with the conditions `cs`; `x`: what else its state passes. -/
+def Ed.to (L : Lay) (A B : Cut2) (σ : List (Nat × Sym)) (cs : List (SBool × Bool) := []) (lim : List (Nat × Nat × Nat) := []) (x : SState → Bool := fun _ ↦ true) : Ed :=
+  ⟨cs, .at B.i, fun S ↦ edge L σ A B S lim && x S⟩
+
+/-- Both checks: the proof takes the one that it needs. -/
+def Ed.and (a b : Ed) : Ed := ⟨a.cs, a.stp, fun S ↦ a.chk S && b.chk S⟩
+
+/-- The value of the word `o` of region `r`, `n` bytes. -/
+def lookW (r o n : Nat) : List Write → Option Sym
+  | [] => none
+  | w :: ws => if w.r == r && w.off == o && w.n == n then some w.v else lookW r o n ws
+/-- The value of the ghost `j` of the cut `B`, as the walk's state `S` has it. -/
+def grabOne (B : Cut2) (S : SState) (j : Nat) : Sym :=
+  match B.regs.find? fun q ↦ q.2 == .var j with
+  | some q => (S.reg q.1).getD (.var j)
+  | none => match B.words.find? fun w ↦ w.v == .var j with
+    | some w => ((lookW w.r w.off w.n S.mem).orElse fun _ ↦ lookW w.r w.off w.n S.known).getD (.var j)
+    | none => .var j
+def grab (B : Cut2) (js : List Nat) (S : SState) : List (Nat × Sym) := js.map fun j ↦ (j, grabOne B S j)
+/-- An edge whose ghosts are read off the walk's state; `x`: what these have to pass. -/
+def Ed.toG (L : Lay) (A B : Cut2) (js : List Nat) (τ : List (Nat × Sym)) (cs : List (SBool × Bool) := []) (lim : List (Nat × Nat × Nat) := [])
+    (x : List (Nat × Sym) → Bool := fun _ ↦ true) : Ed := ⟨cs, .at B.i, fun S ↦ edge L (τ ++ grab B js S) A B S lim && x (grab B js S)⟩
 
 /-- **What all steps of a proof share.** -/
 structure Ctx [Host] (x : Fx) (L : Lay) (G : Nat → BitVec 64) (code : List Directive) (k : Nat) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
@@ -131,27 +155,30 @@ theorem Ctx.go (c : Ctx x L G code k tr) (hsA : Shape L rxA ownA A) (hA : At2 k 
     (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {cuts : List Nat} {dead : List (SBool × Bool)} {es : List Ed}
     (hrun : leafAt (run code (jumpTable code) cuts A.i A.S) (okL dead es) = true) (hd : ∀ q ∈ dead, q.1.eval (A.envAt k g st.data) = !q.2)
     {R : MachineState → Prop}
+    (hr : ∀ e ∈ es, e.stp.RetOk (A.envAt k g st.data) k)
     (he : ∀ e ∈ es, (∀ q ∈ e.cs, q.1.eval (A.envAt k g st.data) = q.2) → ∀ S st', Match (A.envAt k g st.data) S st'.data → e.chk S = true →
-      st'.pc = Host.addrOf (k + e.dst) → Eventually tr R st') : Eventually tr R st := by
-  refine walkAt c.hl c.hp c.ok c.con hsA hA hx hw hrun (fun lf hk ↦ ?_) fun lf st' hk hm hcs hpc ↦ ?_
-  · unfold okL at hk
+      e.stp.Ok (A.envAt k g st.data) k st' → Eventually tr R st') : Eventually tr R st := by
+  have dd : ∀ lf : Leaf, CondsOk (A.envAt k g st.data) lf.conds → (dead.any fun c ↦ lf.conds.contains c) = true → False := fun lf hcs hk ↦ by
+    obtain ⟨q, hq, hc⟩ := List.any_eq_true.mp hk
+    have h1 := conds_mem hcs (c := q.1) (b := q.2) hc
+    rw [hd q hq] at h1
+    cases h2 : q.2 <;> rw [h2] at h1 <;> cases h1
+  refine walkAt c.hl c.hp c.ok c.con hsA hA hx hw hrun (fun lf hk ↦ ?_) fun lf st' hk hm hcs hpc ↦ ?_ <;> rw [okL, Bool.or_eq_true] at hk <;> rcases hk with hk | hk
+  · obtain ⟨e, h1, h2⟩ := List.any_eq_true.mp hk
+    simp only [Bool.and_eq_true, beq_iff_eq] at h2
+    rw [h2.1.1]; exact hr e h1
+  · rw [Bool.and_eq_true] at hk
+    obtain ⟨-, hk⟩ := hk
     split at hk
     · rename_i i hs; rw [hs]; trivial
+    · rename_i i hs; rw [hs]; trivial
     · cases hk
-  · unfold okL at hk
-    split at hk
-    · rename_i i hs
-      rw [Bool.or_eq_true] at hk
-      rcases hk with hk | hk
-      · obtain ⟨q, hq, hc⟩ := List.any_eq_true.mp hk
-        have h1 := conds_mem hcs (c := q.1) (b := q.2) hc
-        rw [hd q hq] at h1
-        cases h2 : q.2 <;> rw [h2] at h1 <;> cases h1
-      · obtain ⟨e, h1, h2⟩ := List.any_eq_true.mp hk
-        simp only [Bool.and_eq_true, beq_iff_eq] at h2
-        obtain ⟨⟨rfl, h3⟩, h4⟩ := h2
-        exact he e h1 (fun q hq ↦ conds_mem hcs (c := q.1) (b := q.2) (List.all_eq_true.mp h3 q hq)) lf.S st' hm h4 (by rw [hs] at hpc; exact hpc)
-    · cases hk
+  · obtain ⟨e, h1, h2⟩ := List.any_eq_true.mp hk
+    simp only [Bool.and_eq_true, beq_iff_eq] at h2
+    obtain ⟨⟨h2, h3⟩, h4⟩ := h2
+    exact he e h1 (fun q hq ↦ conds_mem hcs (c := q.1) (b := q.2) (List.all_eq_true.mp h3 q hq)) lf.S st' hm h4 (by rw [h2] at hpc; exact hpc)
+  · rw [Bool.and_eq_true] at hk
+    exact (dd lf hcs hk.1).elim
 
 /-- **The goal of an edge to the cut `B`**, reached. -/
 theorem Ctx.to (c : Ctx x L G code k tr) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) (hsA : Shape L rxA ownA A) (hoA : OwnOk x ownA g)

@@ -70,7 +70,7 @@ abbrev dim : Nat := D.R + D.k + 10
 
 /-- **The data's sizes.** `occ` marks the windows that hold a nonzero. The prover's domains have at most `2^27` positions. -/
 structure Fit : Prop where
-  dim : D.dim ≤ 28
+  dim : D.dim ≤ 27
   occ : D.occ.size = D.wins
   sorted : D.nz.Pairwise fun a b ↦ a.1 ≤ b.1
   lt : ∀ pv ∈ D.nz, pv.1 < 2 ^ D.dim
