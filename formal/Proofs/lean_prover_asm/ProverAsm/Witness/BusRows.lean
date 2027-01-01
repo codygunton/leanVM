@@ -43,7 +43,11 @@ theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 
 
 /-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
 theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
-  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx)⟩
+  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx),
+    scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩⟩
+
+/-- The constants of `prove_products_with` are among those of `prove_balance`. -/
+example : ∀ t ∈ productsRodata, t ∈ balanceRodata := by decide +kernel
 
 /-- **The hole is unmapped**: every region ends below `2 ^ 62`. -/
 theorem holeE : HoleUnmapped dmE := fun q hq ↦ by
