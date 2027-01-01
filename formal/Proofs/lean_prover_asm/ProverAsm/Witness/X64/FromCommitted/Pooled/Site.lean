@@ -70,7 +70,7 @@ theorem threadRo (hc : c.Pre) (hT : 2 ≤ c.T) (h : ThreadRo q) :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := hc
   obtain ⟨h1, h2, -, h4, h5⟩ := hSA.2.2.2.2.1 hT q h
   exact ⟨h1, h2, (hSA.2.2.2.2.2 hT).1 q (.inr h), h4, fun hx ↦ it_not_ro (h5 _ Fn.Pre.it_mem hx),
-    (hP.2.2.2 hT).2.2 q h⟩
+    (hP.2.2.2.1 hT).2.2 q h⟩
 
 /-- **What a dispatch reads and nobody writes** is before the tasks as at the entry. -/
 theorem ro_same (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hq : ReadOnly c.cell fromCommittedVtableLabel q) :

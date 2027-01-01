@@ -251,7 +251,7 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
       · refine N.out q ?_
         obtain ⟨h1, h2, h3, h4, -⟩ := he.shared.2.2.2.2.1 hT q hq
         have hm := (he.shared.2.2.2.2.2 hT).1 q (.inr hq)
-        obtain ⟨h5, h6⟩ := ((he.ready.warm hT).2.2.2 hT).2.2 q hq
+        obtain ⟨h5, h6⟩ := ((he.ready.warm hT).2.2.2.1 hT).2.2 q hq
         rintro (hx | ⟨-, hx⟩ | (hx | hx | ⟨i, hi, hx⟩) | hx)
         · exact h1 (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))
         · rcases hx with hx | hx | hx
