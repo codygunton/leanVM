@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanSteps0B
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanEnds
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanWalks1
 
 /-!
@@ -61,12 +62,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {Stp : MachineState → Prop}
 
 /-- Where table `1`'s scan leaves: a stop, table `0`'s groups, table `1`'s groups, or the groups
 built. -/
-abbrev Exit1 (c : Call) (k : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st (rtRel (RelC c)) ∨
+abbrev Exit1 (Stp : MachineState → Prop) (c : Call) (k : Nat) (st : MachineState) : Prop :=
+  Stp st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st (rtRel (RelC c)) ∨
     At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st (rtRel (RelC c)) ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st (rtRel (RelC c))
 
 /-- Table `0` scanned: the test of its count (`67 & 67 = 0`). -/
@@ -76,23 +77,23 @@ theorem cnt0_eval {g : Nat → BitVec 64} {d : MachineData}
     b = decide ((slotsM c 0).length = 0) :=
   cnt_eq (t := 0) hd rfl hv hc
 
-/-- **From `c457`**, phase `a`'s slot `s` of table `1`: the bound's panic, or the inner loop at
+/-- **From `c457`**, phase `a`'s slot `s` of table `1`: the bounds check passes, to the inner loop at
 offset `0`. -/
 theorem c457_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
-  obtain ⟨r0, wm1⟩ := w457_ok
+  obtain ⟨-, wm1⟩ := w457_ok
   refine At2.walk hp hA w457s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (head_eval (t := 1) hP.sk (by decide) hP.lt rfl)) (by decide),
       fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c457.envAt k g st.data
   have hb0 := region0 hA (A := c457) rfl
   have hs := hm.sameOutside_within hA.wf wm1
   have e64 : ∀ i < 64, gOf [(66, .lit 0)] env i = g i := fun i hi ↦ gOf_lt64 (by decide) hi
   have eT : TblG (gOf [(66, .lit 0)] env) g := tblG_of (by decide)
-  refine .done _ (.inr ⟨gOf [(66, .lit 0)] env, edge_stepX (B := c466) (σ := [(66, .lit 0)]) he hA
+  refine .done _ (⟨gOf [(66, .lit 0)] env, edge_stepX (B := c466) (σ := [(66, .lit 0)]) he hA
     hm hpc (writesWithin_of_edgeOkF e457_466) e457_466 e457_466_cov (by decide) rfl
     (fresh2_none (by decide)) (fun q hq ↦ ?_) rfl (fun q hq ↦ ?_) fun hk _ hdf ↦ ?_,
     gOf_off (by decide), rfl⟩)
@@ -208,8 +209,8 @@ built. -/
 theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g' st' (rtRel (RelC c))) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit1 Stp c k st' ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g' st' (rtRel (RelC c)) ∧ CallAnswered "malloc" st st' (g' 69)) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
         tOf g' = tOf g + 1)) st := by
@@ -221,13 +222,13 @@ theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       b = decide (sOf g + 1 = nSlots c 1) := fun h ↦ by
     rw [← h]; exact last_eval (t := 1) hP.sk (by decide) hP.lt hv
   have hd0 : TblDone c 0 g st.data := hP.prior 0 (by decide)
-  refine At2.walk hp hA w466s ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w466s ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_, trivial⟩
   · -- the pair's first weight nonzero: `malloc(32)`
-    exact (first_malloc (B := c489) he hmal (by decide) hA rfl rfl rfl rfl rfl rfl hm hpc wl0 wm0 r0
+    exact (first_malloc (B := c489) he hmal (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl hm hpc wl0 wm0 r0
       rdi0 e466_489a e466_489a_cov (PAi.weighted he (by decide) hA rfl (o := 0) (by decide)
-        (not_eval_true hc.1))).mono fun _ h ↦ .inr (.inl h)
+        (not_eval_true hc.1))).mono fun _ ⟨g', h, ha⟩ ↦ .inr (.inl ⟨g', h, ha.pre r⟩)
   · -- the next slot
     obtain ⟨g', hB, hs⟩ := slot_next (B := c457) he (t := 1) (by decide) hA rfl rfl rfl rfl rfl rfl
       (by decide) (by decide) (by decide) (.inr ⟨rfl, by decide, by decide⟩) hm hpc wm1
@@ -252,18 +253,18 @@ theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       (not_eval_false hc.2.2.1) hc.2.1 hc.1
     exact .done _ (.inr (.inr (.inr ⟨g', hB, h1, h2⟩)))
   · -- the pair's second weight nonzero: `malloc(32)`
-    exact (first_malloc (B := c489) he hmal (by decide) hA rfl rfl rfl rfl rfl rfl hm hpc wl5 wm5 r5
+    exact (first_malloc (B := c489) he hmal (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl hm hpc wl5 wm5 r5
       rdi5 e466_489b e466_489b_cov (PAi.weighted he (by decide) hA rfl (o := 1) (by decide)
-        hc.1)).mono fun _ h ↦ .inr (.inl h)
+        hc.1)).mono fun _ ⟨g', h, ha⟩ ↦ .inr (.inl ⟨g', h, ha.pre r⟩)
 
 /-- **From `c489`**: a null block stops (`handle_error`); otherwise the block (`c491`). -/
 theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (g 69 = 0 ∧ FailStop st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w489_ok
   refine At2.walk hp hA w489s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r0 w489_rdi (.inr rfl) hpc).mono fun _ h ↦ .inl ⟨(zero_of hc.1), h⟩,
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c491) he (t := 1) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e489_491 e489_491_cov hc.1)), trivial⟩
 
@@ -412,7 +413,7 @@ in phase `b` (`c507`), or out of the table: table `0`'s groups (`c616`) or table
 table `0` without a weighted slot). -/
 theorem c491_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit1 Stp c k st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   have hP := hA.p
   have hv : (c491.envAt k g st.data).vars = g := rfl
