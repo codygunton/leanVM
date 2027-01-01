@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WRegs
-import ProverX64V3Clmul.Runtime.Threads.Pool.SiteC
+import ProverX64V3Clmul.Runtime.Threads.Pool.WFoot
 
 /-!
 # The paths not walked, from the pool's side (threads, step 2)
@@ -19,8 +19,8 @@ the bytes kept and what those paths may leave buffered:
 - `offHyp_of`: `OffHyp` at `F := OffFs p sp Bo`, the buffer at the run's start from an empty buffer;
 - `parkBack_of_off`: PoolJoins' `ParkBack` from `OffHyp`'s parking premise; `DrainHyp`, `workerHyp_of`: `WorkerHyp` with
   `off := worker_off`;
-- `off_footAt`, `workers_hoff`: `workers_hC`'s `hoff`, the footprint on a path not walked: its writes and buffer
-  from `OffHyp` within the frame and `Bo`; its reads are not tracked by the walks (`hrd`, open).
+- `off_footAt`: the footprint on a path not walked (`pool_feet`'s): its writes and buffer from `OffHyp` within the
+  frame and `Bo`; its reads are not tracked by the walks (`hrd`, open).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -470,7 +470,7 @@ theorem workerHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv
     WorkerHyp k r p sp cura q56 cv T i N :=
   ⟨H.nwF, apart, H.frame, H.mapF, H.mapG, mapE, D.drain, worker_off H, D.drainW, lw, H.xF, H.xown, H.kx, D.drainX⟩
 
-/-! ## The footprint on a path not walked (`workers_hC`'s `hoff`) -/
+/-! ## The footprint on a path not walked -/
 
 /-- **On a path not walked, the worker's steps keep every byte outside its frame and `Bo`**: from the run's start, on
 the worker's start (`StartOffTo` keeps `F`, whose outside is the frame and `Bo`; its step at `m` needs its statement
@@ -516,28 +516,6 @@ theorem off_footAt {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv :
     ?_⟩
   exact (off_foot H n₀ hfrom m hm (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst' m' h1 (by omega))
     (fun m' h ↦ hN m' (by omega)) hmN).mono hWo
-
-/-- **`workers_hC`'s `hoff`**: each worker `1 ≤ j < T` by `off_footAt`, from its `OffHyp` (its `Bo j`), `hWw`'s frame
-and `Bo` in `Wo`, `hst`, and its reads on such a path (`hrd`, open). -/
-theorem workers_hoff {k : Nat} {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T N Ns : Nat}
-    {sp cura q56 cv : Nat → BitVec 64} {Bo F : Nat → BitVec 64 → Prop}
-    (H : ∀ j, 1 ≤ j → j < T → OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) (cv j) j (Bo j) (F j) T N Ns)
-    {Wo Ro : Nat → Nat → BitVec 64 → Prop} {a b : Nat} (hbN : b ≤ N)
-    (hWw : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b →
-      ∀ q, InRange (wframe (sp j)) 80 q ∨ Bo j q ∨ InRange (entryAt p) 8 q → Wo j m q)
-    (hst : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b → ¬ ∃ n₀, n₀ ≤ m ∧ StopAt r j n₀)
-    (hrd : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b →
-      (∃ n₀, n₀ ≤ m ∧ OffFrom k r p (sp j) (cura j) (q56 j) (cv j) (Bo j) j n₀ ∧
-        ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
-      IS r j m → ∀ t, (r.s m).thr j = some t →
-        ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → Ro j m q) :
-    ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b →
-      (∃ n₀, n₀ ≤ m ∧ OffFrom k r p (sp j) (cura j) (q56 j) (cv j) (Bo j) j n₀ ∧
-        ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
-      FootAt r j m (Wo j m) (Ro j m) := fun j m hj hjT ha hb h ↦
-  off_footAt (H j hj hjT) (fun q hq ↦ hWw j m hj hjT ha hb q (hq.imp id .inl)) (hst j m hj hjT ha hb)
-    (fun m' hm' j' h1 h2 h' ↦ hst j' m h1 h2 ha hb ⟨m', by omega, h'⟩) (by omega)
-    (by have := (H j hj hjT).hNs; omega) (hrd j m hj hjT ha hb h) h
 
 end
 

@@ -3,7 +3,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.FeetL
 /-!
 # A site's dispatch inside the footprint table: one induction over time (threads, step 2)
 
-The site's window machinery (`site_keeps`: the dispatch's threads in `drain` keep one another's bytes) and the pool's
+The site's joint rely (`site_rely_at`: the dispatch's threads in `drain` keep one another's bytes) and the pool's
 footprint table (`pool_feet_at`: every thread within its place's footprint) each need the other's conclusion below
 the move: a worker out of `drain` is within its footprint by where it stands (`WPos`), which needs `drain`'s safety up
 to the move (`DrainHyp`), which needs `drain`'s rely, which needs the others' footprints. Here they are one induction:
@@ -21,6 +21,7 @@ to the move (`DrainHyp`), which needs `drain`'s rely, which needs the others' fo
   `drain` in the window being its entry of the dispatch (`hent`); at its exit a worker is within `exited` and what
   `drain` left (`ret_foot`, from `Ex` at its last move in `drain`: `hexit`).
 
+- `WorkerWords`, `words_in`, `words_not_own`: the words a worker's `drain` keeps are its own, off its claims' stack;
 - `site_feet`: the table at a site's window, with the counter's bound and each thread's `drain` safe.
 -/
 
@@ -34,18 +35,68 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
+/-- **A worker's own words**: its stack, its thread-local block, its `Thread`'s count. -/
+def WorkerWords (L : PoolLayout) (j : Nat) (q : BitVec 64) : Prop :=
+  InRange (L.stack j).1 (L.stack j).2 q ∨ InRange (L.tls j).1 (L.tls j).2 q ∨ InRange (L.record j) 8 q
+
+/-- **The words a worker's `drain` keeps are its own**: the loop frame's two words lie in its stack (`StackIn` of
+`ParkLayAt`), `CURRENT` in its thread-local block (`ParkFeet.hcT`), the count at its `Thread`. -/
+theorem words_in {k : Nat} {r : Run (arch lib Call Spawn)} {L : PoolLayout} {rt : Runtime} {j num N : Nat}
+    {sp0 : BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt j num N sp0 Wf) {q : BitVec 64}
+    (hq : FWordByte (sp0 - 376#64) q ∨
+      XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
+    WorkerWords L j q := by
+  rcases hq with hq | hq | hq
+  · have Y := P.hY
+    unfold ParkLayAt at Y
+    have hs := Y.stack
+    have hn := Y.nwS
+    refine .inl ?_
+    simp only [StackIn, NoWrap, InRange, wframe] at hs hn ⊢
+    rcases hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
+  · exact .inr (.inl (P.hcT q hq))
+  · rw [BitVec.add_sub_cancel] at hq
+    exact .inr (.inr hq)
+
+/-- **The words a worker's `drain` keeps are off its claims' stack** (`Own`, below `drain`'s entry RSP `sp - 8`, in
+the worker's stack: `hOwn`): the loop frame's words above that RSP, `CURRENT` and the count apart from the stack
+(`ParkLayAt`'s `aCura`, `aCount`). -/
+theorem words_not_own {x : MachineData} {S : Nat} {L : PoolLayout} {rt : Runtime} {j num : Nat}
+    {sp0 : BitVec 64} (Y : ParkLayAt L rt j num sp0) (hx : rspOf x = (sp0 - 376#64) - 8#64) (hS : S + 200 < 2 ^ 64)
+    (hOwn : ∀ q, Own x S q → InRange (L.stack j).1 (L.stack j).2 q) {q : BitVec 64}
+    (hq : FWordByte (sp0 - 376#64) q ∨
+      XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
+    ¬ Own x S q := by
+  unfold ParkLayAt at Y
+  intro ho
+  rcases hq with hq | hq | hq
+  · simp only [FWordByte, Own, InRange, frame, hx] at hq ho
+    rcases hq with hq | hq <;> bv_omega
+  · obtain ⟨hnw, hap, -⟩ := Y.aCura
+    have hnS := Y.nwS
+    have hs := hOwn q ho
+    simp only [Apart, NoWrap, InRange] at hnw hap hnS hs hq
+    bv_omega
+  · rw [BitVec.add_sub_cancel] at hq
+    obtain ⟨hnw, hap, -⟩ := Y.aCount
+    have hnS := Y.nwS
+    have hs := hOwn q ho
+    simp only [Apart, NoWrap, InRange] at hnw hap hnS hs hq
+    bv_omega
+
 /-- **The footprint table at a site's window, as one induction with the site's** (`pool_feet_at` at the site's
 pieces, within the horizon `m < b`, no worker at a stop entry before `b`: `hNS`). The pool's premises are
-`pool_feet_at`'s; the site's are `site_dispatch`'s (the layout `hl`, the counter `hc0`, `hm0`, `hroom`, the entries
-`E`, thread 0's phase `Q`, `hAq`, `hBq`, the apartness `hCo`, `hCr`, `hB0`, `hBc`, `hCc`, the library `hAC` …), at
-`Wo`/`Ro` a worker's own footprint and reads (`WorkerOwn`, `RoW`) and thread 0's (`Wo0`, `Ro0`). What
-`site_dispatch` asked of the threads out of `drain` (`hC`) now comes from the table; left are:
+`pool_feet_at`'s; the site's are `site_rely_at`'s and `entry_rd`'s (the layout `hl`, the counter `hc0`, `hm0`,
+`hroom`, the entries `E`, thread 0's phase `Q`, `hAq`, `hBq`, the apartness `hCo`, `hCr`, `hB0`, `hBc`, `hCc`, the
+library `hAC` …), at `Wo`/`Ro` a worker's own footprint and reads (`WorkerOwn`, `RoW`) and thread 0's (`Wo0`, `Ro0`).
+What a thread out of `drain` writes and reads comes from the table; left are:
 - `hent`: a worker at `drain`'s entry in the window is a thread of the dispatch entering there, with its data;
 - `hexit`: a worker at its exit in the window came back from the dispatch's `drain` and took no step since; `hmX`,
   `hXR`: `exited` mapped on its view and among its reads;
 - `h0o`: thread 0, out of `drain` and `Q` before `b`, within `Wo0` and what its `drain` left, reading `Ro0`;
-- `hFw`, `hKd`, `hKl`: a worker's `drain` keeps the pool's words (`F`), its loop frame's words and `CURRENT` and the
-  count (`FWordByte`, `XB`: off `drain`'s frame, the counter, its stack and the claims' bytes, the library's never).
+- `hFw`, `hXsp`, `hS200`, `hOwnS`, `hcw`, `hWw`: a worker's `drain` keeps the pool's words (`F`), its loop frame's
+  words, `CURRENT` and the count (`FWordByte`, `XB`: its own words, `words_in`, off its claims' stack,
+  `words_not_own`, off the counter and the claims' bytes; the library's never, by `ParkFeet`).
 The table's pieces are named by their equations (`eDw`, `eW0`, `eRt`, `eR0`, `eEx`, `eWo`, `eRo`). Every thread is
 within the table at every move with `Ex`, the counter does not fall or wrap in the window (`CtrUp`), each thread of
 the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. -/
@@ -196,14 +247,13 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)
     (h0o : ∀ m, m < b → ¬ InD r D n X AtStop b 0 m → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro0 m))
-    -- a worker's `drain` keeps the pool's words, its loop frame's words, `CURRENT` and the count
+    -- a worker's `drain` keeps the pool's words (`F`) and its own (`WorkerWords`): entered at RSP `sp - 8`, its
+    -- claims' stack in its stack, the counter and the claims' bytes off its words
     (hFw : ∀ j, 1 ≤ j → j < L.T → D j → F j = WordByte L.p)
-    (hKd : ∀ j, 1 ≤ j → j < L.T → D j → ∀ q, FWordByte (sp0 j - 376#64) q ∨
-        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
-      ¬ InRange (frame (X j)) 88 q ∧ ¬ InRange ctr 8 q ∧ ¬ Own (X j) S q ∧ ∀ c, ¬ W c q)
-    (hKl : ∀ j, 1 ≤ j → j < L.T → ∀ k q, FWordByte (sp0 j - 376#64) q ∨
-        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
-      ¬ Call.own (r.s k).lib q) :
+    (hXsp : ∀ j, 1 ≤ j → j < L.T → D j → rspOf (X j) = (sp0 j - 376#64) - 8#64) (hS200 : S + 200 < 2 ^ 64)
+    (hOwnS : ∀ j, 1 ≤ j → j < L.T → D j → ∀ q, Own (X j) S q → InRange (L.stack j).1 (L.stack j).2 q)
+    (hcw : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange ctr 8 q → ¬ WorkerWords L j q)
+    (hWw : ∀ j, 1 ≤ j → j < L.T → ∀ c q, W c q → ¬ WorkerWords L j q) :
     (∀ j m, FootAt r j m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m)
       (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) ∧
     CtrUp r ctr a b ∧
@@ -282,7 +332,22 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       · exact .inl ⟨rfl, ho⟩
       · exact absurd hi hin
       · exact .inr ⟨h1, h2, ho⟩
-  -- the site's pieces, as `site_dispatch`'s
+  -- the words a worker's `drain` keeps: off what `drain` writes, and the library's never
+  have hKd : ∀ j, 1 ≤ j → j < L.T → D j → ∀ q, FWordByte (sp0 j - 376#64) q ∨
+        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+      ¬ InRange (frame (X j)) 88 q ∧ ¬ InRange ctr 8 q ∧ ¬ Own (X j) S q ∧ ∀ c, ¬ W c q := fun j hj hjT hD q hq ↦
+    have hno := words_not_own (hPF0 j hj hjT).hY (hXsp j hj hjT hD) hS200 (hOwnS j hj hjT hD) hq
+    have hw := words_in (hPF0 j hj hjT) hq
+    ⟨fun hf ↦ hno (own_fr (hl.geo j) hf), fun hc ↦ hcw j hj hjT q hc hw, hno, fun c hc ↦ hWw j hj hjT c q hc hw⟩
+  have hKl : ∀ j, 1 ≤ j → j < L.T → ∀ k q, FWordByte (sp0 j - 376#64) q ∨
+        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+      ¬ Call.own (r.s k).lib q := fun j hj hjT k q hq ↦ by
+    have P := hPF0 j hj hjT
+    rcases words_in P hq with h | h | h
+    · exact P.hOA _ q ⟨j, hjT, .inl h⟩
+    · exact P.hOA _ q ⟨j, hjT, .inr (.inl h)⟩
+    · exact P.hcown k q h
+  -- the site's pieces: none of the dispatch's bytes the library's
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
   have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by

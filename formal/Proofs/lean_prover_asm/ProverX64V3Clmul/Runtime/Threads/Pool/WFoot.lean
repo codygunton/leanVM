@@ -4,7 +4,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Site0Run
 # A worker back from `drain`, within its footprint (threads, step 2)
 
 Between `drain`'s end and its exit (205, `WPos.ret`) a worker's buffer still names what `drain` wrote. In a
-dispatch that is `WrE` (`site_dispatch`'s `hC` allows it beside `Wo`): from the worker's footprint at its last move
+dispatch that is `WrE` (the table's `Dw` at a site, `site_feet`): from the worker's footprint at its last move
 in `drain` (`wrE_after`), kept while it takes no step (`bufIn_still`).
 
 - `bufIn_still`: a buffer clause stays while the thread takes no step;
@@ -52,7 +52,7 @@ include hsys hsp in
 /-- **A worker at a walked place of its loop is within its footprint** (`foot_seg`, `foot_load`, `foot_join`): it
 writes only its loop frame, `Bo` and the entry word, and reads only its loop frame and the pool's two words; or it
 stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked), whose footprints come from
-`drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. Of `WorkerHyp` it needs only the generation and the
+`drain`'s (`site_feet`), `ret_foot` and the paths not walked. Of `WorkerHyp` it needs only the generation and the
 entry word mapped at `m` (`hmG`, `hmE`). -/
 theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
@@ -87,7 +87,7 @@ variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : C
   {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
 
 include hsys hsp in
-/-- **A worker at its exit, back from `drain`, is within its footprint** (`site_dispatch`'s `hC` at `WPos.ret`):
+/-- **A worker at its exit, back from `drain`, is within its footprint** (`site_feet`'s `hret` at `WPos.ret`):
 worker `i` of the dispatch entered `drain` at `n i` and it first ended at `e`; from `e` to `m` it takes no step and at
 `m` it stands at the exit (205). Given its footprint at its last move in `drain` (`hfd`: `WrD` at `e - 1`), it reads
 and writes only `exited` (within `Wo i m`), its buffer naming only what `drain` left (`WrE`). -/

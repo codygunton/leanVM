@@ -19,7 +19,7 @@ every stack, and claims on disjoint task ranges apart.
 - `ctrUp_feet`: the counter not falling and not wrapping (`CtrUp`, from `ctrUp_of`), and mapped, from the movers'
   footprints and their `lock xadd`s (`XOn`);
 - `site_keep_step`: one thread's rely at one move from the mover's footprint and `CtrUp` up to the move after;
-- `site_keeps`: the joint induction at the site, with `CtrUp` as a fact of the moves before each moment.
+- `site_rely_at`: that step at the site's footprints, for the joint induction (`Pool/SiteFeet.lean`'s `site_feet`).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -323,7 +323,7 @@ theorem ctrUp_feet (hl : DispLay X job J R W cell S ctr) {a M T : Nat}
   · have := ctr_mapped (r := r) hm0 (M := M) hmv (m - a) (by omega)
     rwa [show a + (m - a) = m by omega] at this
 
-/-- **The joint rely of thread `i` at one move** (`site_keeps`' step): needing its rely at the move `m` (in `drain`
+/-- **The joint rely of thread `i` at one move**: needing its rely at the move `m` (in `drain`
 since `n i`, in the window from `a`), not its step, thread `i` keeps `KC i m` on its view, no other thread reads
 `SW i m` (`NoRd`), and the rest of `relyR` holds (`RelyRest`), given the counter not falling or wrapping up to
 `m + 1` when another thread moves (`hc`), mapped at `m` (`hm`), `i`'s buffer naming no byte of it at `m` (`hb`), and
@@ -395,11 +395,13 @@ theorem wrS_ctr (hl : DispLay X job J R W cell S ctr) {In Kp : Nat → Nat → P
   · exact absurd hq (hBc j q hb)
   · exact absurd hq (hl.ctrX j ▸ hnc)
 
-/-- **Thread `i`'s rely at one move of the window** (`site_keeps`' step, `site_keep_step` at the site's footprints):
+/-- **Thread `i`'s rely at one move of the window** (`site_keep_step` at the site's footprints, `site_feet`'s step):
 needing it at `m` (`Kp i m`), not its step, thread `i` keeps `KC i m`, no other thread reads `SW i m`, and the rest of
 `relyR` holds, given every thread within its footprint (`WrS`, `RdS`) with its `lock xadd`s in `drain` (`XOn`) at
-the window's moves before `m` (`hGm`) and the mover, if another thread, at `m` (`hf`); the rest is `site_keeps`'
-premises. -/
+the window's moves before `m` (`hGm`) and the mover, if another thread, at `m` (`hf`): the counter's bound up to
+`m + 1` from them (`ctrUp_feet`); each thread's buffer at its entry (`hbuf`, apart from the others' `KC`: `hB0`, and
+the counter: `hBc`), a thread out of `drain` writing within `Wo` apart from every `KC` and the counter (`hCo`, `hCc`)
+and reading within `Ro` apart from every `SW` (`hCr`), the library keeping none of them (`hlib`, `hlc`). -/
 theorem site_rely_at (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
     (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks) (hm0 : Mapped (r.s a).mem ctr 8)
     (hroom : job.tasks + 4096 * (T + 2) ≤ 2 ^ 64)
@@ -477,138 +479,6 @@ theorem site_rely_at (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
     (fun hw q hq hw' ↦ (wrS_ctr hl hBc hCc ham hmb hq hw').2) hKo hRo (hlib i m hi) (hlc m)
     (hJs (m + 1) (by omega) (by omega)) h0
 
-/-- **The joint rely of a dispatch's threads at a site, in the window `[a, b)`.** `In j m`: thread `j` is in `drain`
-at the move `m`; `Kp i m` (`In` and after): thread `i` needs `KC i m` (its `KR` and its claims' bytes) kept at `m`,
-and `SW i m` not read (`NoRd`); `Q j m`: thread `j` is, out of `drain`, in a phase whose footprint holds given a rely
-`Rq` of its own (the dispatcher at its site's code). Given
-
-- `hA`: a thread in `drain` with that rely up to `M` writes within `WrD` and reads within `RdAt` up to `M` (from
-  `drain_safe_rd` and `foot_in_drain`), and of its `lock xadd`s only the last starts past the tasks (`XOn`);
-- `hAq`, `hBq`: a thread in `Q` with its rely `Rq` up to `M`, and every thread within its footprint before the move,
-  is within its footprint up to `M`, and its rely at a move holds when the mover, if another thread, is within its
-  footprint;
-- `hC`, `hCo`, `hCr`: a thread out of `drain` writes within some `Wo` (beside what its buffer may still hold of
-  `drain`, `WrE`) apart from every `KC` and reads within some `Ro` apart from every `SW`;
-- `hB0`: what a thread's buffer held at its entry is apart from every other thread's `KC`;
-- `hlib`: `KC` holds no byte the library keeps on a mover's view (a flush of `i`'s own keeps its view: `self_keeps`,
-  from `h0`, one value per byte in each group of the start's buffers);
-- the layout (`DispLay`);
-- the counter: mapped and at most `job.tasks` at the window's start `a` (`hm0`, `hc0`), room for `T + 2` batches
-  past the tasks (`hroom`), the threads in `drain` below `T` (`hInT`), named by no buffer at a thread's entry
-  (`hbuf`, `hBc`) and by no write out of `drain` (`hCc`), and no byte the library keeps (`hlc`);
-- the job's bytes `J` unmapped by no entry, and mapped in memory, in the window (`hJs`);
-
-the counter does not fall or wrap in the window (`CtrUp`, by `ctrUp_of`), each thread `i` has that rely at each
-move of `Kp i` not its step, with the rest of `relyR` (`RelyRest`: the counter stays mapped and does not fall on its
-view, as no buffer names it; its stack stays mapped, being kept; `J` stays mapped by `hJs`), each thread in `Q` its
-rely `Rq`, and every thread is within its footprint at every move of the window (`WrS`, `RdS`). -/
-theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
-    (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks) (hm0 : Mapped (r.s a).mem ctr 8)
-    (hroom : job.tasks + 4096 * (T + 2) ≤ 2 ^ 64)
-    {In Kp Q : Nat → Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop}
-    {Wo Ro : Nat → Nat → BitVec 64 → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop}
-    (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
-    (hbuf : ∀ j m, Kp j m → BufIn r j (n j) (B j))
-    (hInKp : ∀ j m, In j m → Kp j m)
-    (hKp : ∀ j m, Kp j m → a ≤ n j ∧ n j ≤ m ∧ m < b)
-    (hQ : ∀ j m, Q j m → ¬ In j m ∧ a ≤ m ∧ m < b)
-    (hInT : ∀ j m, In j m → j < T)
-    (hrun : ∀ i m, Kp i m → ∃ t, (r.s m).thr i = some t ∧ t.mode = .run)
-    (hA : ∀ j M, (∀ m, m < M → In j m → ¬ IS r j m →
-        Lift.Keeps (KC r j (n j) (X j) job R W (cell j) S (wk j) m)
-          ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
-        NoRd r j (n j) (X j) W S (wk j) m ∧
-        RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → In j m →
-        FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m) (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧
-        XOn r j (X j) job (n j) (m + 1))
-    (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
-        Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r In Kp n X W S wk B Wo j' m') (RdS r In n X job R W S wk Ro j' m')) → Q j m →
-        FootAt r j m (fun q ↦ Wo j m q ∨ (Kp j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
-    (hBq : ∀ i m, Q i m → ¬ IS r i m →
-      (r.who m ≠ i → FootAt r (r.who m) m (WrS r In Kp n X W S wk B Wo (r.who m) m)
-        (RdS r In n X job R W S wk Ro (r.who m) m)) →
-      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (hC : ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r In Kp n X W S wk B Wo j' m') (RdS r In n X job R W S wk Ro j' m')) →
-      ¬ In j m → ¬ Q j m →
-      FootAt r j m (fun q ↦ Wo j m q ∨ (Kp j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
-    (hCo : ∀ i j m, Kp i m → ¬ In j m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
-    (hCr : ∀ i j m, Kp i m → ¬ In j m → j ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
-    (hB0 : ∀ i j m, Kp i m → Kp j m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
-    (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
-    (hCc : ∀ j m, a ≤ m → m < b → ¬ In j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
-    (hlib : ∀ i m, Kp i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
-      ¬ Call.own (r.s (m + 1)).lib q)
-    (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
-    (h0 : BufsOk (r.s 0)) :
-    CtrUp r ctr a b ∧
-    (∀ i m, Kp i m → ¬ IS r i m →
-      Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m)
-        ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) ∧
-      NoRd r i (n i) (X i) W S (wk i) m ∧
-      RelyRest (X i) J S ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
-    (∀ i m, Q i m → ¬ IS r i m →
-      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
-    ∀ j m, a ≤ m → m < b →
-      FootAt r j m (WrS r In Kp n X W S wk B Wo j m) (RdS r In n X job R W S wk Ro j m) := by
-  let Wr := WrS r In Kp n X W S wk B Wo
-  let Rd := RdS r In n X job R W S wk Ro
-  let Rl : Nat → Nat → DataMem → DataMem → Prop := fun i m d d' ↦
-    Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m) d d' ∧ NoRd r i (n i) (X i) W S (wk i) m ∧
-      RelyRest (X i) J S d d'
-  -- the rely of a thread in `drain` or in `Q`
-  let Rl' : Nat → Nat → DataMem → DataMem → Prop := fun i m d d' ↦ (In i m → Rl i m d d') ∧ (Q i m → Rq i m d d')
-  -- a thread's footprint at a move `m` of the window, and in `drain` its `lock xadd`s up to `m` (`XOn`)
-  let Ft : Nat → Nat → Prop := fun j m ↦ a ≤ m → m < b →
-    FootAt r j m (Wr j m) (Rd j m) ∧ (In j m → XOn r j (X j) job (n j) (m + 1))
-  -- in the window, the counter is written only at a `lock xadd` of the mover in `drain`
-  have hwc : ∀ j m q, a ≤ m → m < b → InRange ctr 8 q → Wr j m q → In j m ∧ ∃ v b, XaddAt r j m ctr v b :=
-    fun _ _ _ h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 h2 hq hw
-  -- the counter's bound, and its bytes mapped, need only each mover's footprint
-  have hG : ∀ M, (∀ m, a ≤ m → m < M → Ft (r.who m) m) → M ≤ b →
-      CtrUp r ctr a M ∧ ∀ m, a ≤ m → m ≤ M → Mapped (r.s m).mem ctr 8 := fun M hF hMb ↦
-    ctrUp_feet hl hc0 hm0 hroom (In := In) (n := n) (Wr := Wr) (Rd := Rd)
-      (fun j m h ↦ ⟨hInT j m h, (hKp j m (hInKp j m h)).2.1⟩) (fun m h1 h2 ↦ (hF m h1 h2 h1 (by omega)).1)
-      (fun m q h1 h2 hq hw ↦ hwc _ m q h1 (by omega) hq hw) (fun m h1 h2 hin ↦ (hF m h1 h2 h1 (by omega)).2 hin)
-      hlc
-  have hA' : ∀ j M, (∀ m, m < M → (In j m ∨ Q j m) → ¬ IS r j m →
-      Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → (∀ j m', m' < m → Ft j m') → (In j m ∨ Q j m) → Ft j m := by
-    intro j M hk m hm hGm hj _ _
-    rcases hj with hj | hq
-    · have h := hA j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inl h2) h3).1 h2) m hm hj
-      exact ⟨h.1.mono (fun _ h ↦ .inl ⟨hj, h⟩) fun _ h ↦ .inl ⟨hj, h⟩, fun _ ↦ h.2⟩
-    · obtain ⟨hnq, -, hmb⟩ := hQ j m hq
-      exact ⟨(hAq j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inr h2) h3).2 h2) m hm
-        (fun j' m' h1 h2 ↦ (hGm j' m' h2 h1 (by omega)).1) hq).mono
-        (fun _ h ↦ .inr ⟨hnq, h⟩) fun _ h ↦ .inr ⟨hnq, h⟩, fun h ↦ absurd h hnq⟩
-  have hC' : ∀ j m, (∀ j m', m' < m → Ft j m') → ¬ (In j m ∨ Q j m) → Ft j m := fun j m hGm hj h1 h2 ↦
-    ⟨(hC j m h1 h2 (fun j' m' g1 g2 ↦ (hGm j' m' g2 g1 (by omega)).1) (fun h ↦ hj (.inl h))
-      fun h ↦ hj (.inr h)).mono (fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩)
-      fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩, fun h ↦ absurd (.inl h) hj⟩
-  have hB' : ∀ i m, (∀ j m', m' < m → Ft j m') → Kp i m → ¬ IS r i m →
-      (r.who m ≠ i → Ft (r.who m) m) →
-      Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
-    fun i m hGm hi hn hf ↦
-    have hm := hKp i m hi
-    site_rely_at hl hc0 hm0 hroom hJs hbuf hInKp hKp hInT hrun hCo hCr hB0 hBc hCc hlib hlc h0
-      (fun j m' h1 h2 ↦ hGm j m' h2 h1 (by omega)) hi hn fun hw ↦ hf hw (by omega) hm.2.2
-  have hB'' : ∀ i m, (∀ j m', m' < m → Ft j m') → (In i m ∨ Q i m) → ¬ IS r i m →
-      (r.who m ≠ i → Ft (r.who m) m) →
-      Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
-    fun i m hGm _ hn hf ↦ ⟨fun hIn ↦ hB' i m hGm (hInKp i m hIn) hn hf, fun hq ↦
-      hBq i m hq hn fun hw ↦ (hf hw (hQ i m hq).2.1 (hQ i m hq).2.2).1⟩
-  have hF : ∀ j m, Ft j m := fun j m ↦
-    feet_upto (In := fun j m ↦ In j m ∨ Q j m) (Rl := Rl') (Gm := fun M ↦ ∀ j m, m < M → Ft j m) (fun _ h ↦ h)
-      hA' hC' hB'' (m + 1) j m (Nat.lt_succ_self m)
-  exact ⟨(hG b (fun m _ _ ↦ hF _ m) (Nat.le_refl b)).1,
-    fun i m hi hn ↦ hB' i m (fun j m' _ ↦ hF j m') hi hn fun _ ↦ hF _ m,
-    fun i m hq hn ↦ (hB'' i m (fun j m' _ ↦ hF j m') (.inr hq) hn fun _ ↦ hF _ m).2 hq,
-    fun j m h1 h2 ↦ (hF j m h1 h2).1⟩
-
 /-- **`relyR` from `KC` kept** and the rest. -/
 theorem relyR_of_keeps {i n m wk' : Nat} {x : MachineData} {cell' : BitVec 64}
     {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂) (hrest : RelyRest x J S d₁ d₂) :
@@ -625,7 +495,7 @@ theorem relyC_of_keeps {i n m wk' m₀ v b₀ w : Nat} {x : MachineData}
     (hk q (.inr ⟨m₀, v, b₀, w, hn, hm, hx, hwb, hq.elim id id⟩)).symm⟩
 
 /-- **No other thread reads what thread `i`'s claim's library calls write** (`hnr`): from the footprints at every
-move (`site_keeps`), those in `drain` apart by `rdAt_apart`, those out of it by `hCr`. -/
+move (`site_feet`), those in `drain` apart by `rdAt_apart`, those out of it by `hCr`. -/
 theorem site_noRead (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp r ctr a b)
     {In Kp : Nat → Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     (hIn : ∀ j m, In j m → a ≤ n j ∧ n j ≤ m ∧ m < b)

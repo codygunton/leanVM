@@ -439,7 +439,7 @@ frame words `cura` (at `sp + 16`) and `q56` (at `sp + 56`), `T` threads:
 - `mapF`, `mapG`, `mapE`: its loop frame, the generation and the entry word are mapped on its view;
 - `drain`: from each entry of `drain`, joined there, its buffer naming only its loop frame, `drain` is safe
   (`drain_safe`) up to every moment up to the horizon `N`, before the first stop entry of a worker, up to which the
-  pool's invariant holds and before which `drain` has not ended (the site's obligation: `drain_of_window`);
+  pool's invariant holds and before which `drain` has not ended (the site's obligation: `site_feet`'s `hDr`);
 - `off` (OPEN, the paths not walked: from the worker's start through `__tls_get_addr`, the thread handle and the
   `OnceLock` to the spin, 0-54; the parking, 69-188, with `Thread::new`, `pthread_setspecific` and the futex): from
   the start and from each parking, until the worker first stands again at 55, 66 or 195 and while it has not stood

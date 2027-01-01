@@ -354,7 +354,7 @@ up to the next opening, after which a worker's `drain` runs a job that is not th
   and `Kb` (the layout, `hap0` for thread 0 and `hapW` for the workers), the library owning none of them (`hlib`,
   K4), `DTORS` changing only from `0` (`hD`, K1) and mapped (`hmap`, K2);
 - **the phases with their own rely** (`In'`, `Rl'`: `drain`, thread 0 at its site's code) by `hA`, `hB`
-  (`site_keeps`' parts);
+  (a site's: `site_feet`);
 - **a fact `Ex j m` of each thread and move, carried beside** (`FeetBelow`): given by `hA` in those phases, by `hEo`
   out of them (a site's: a thread in `drain` within `drain`'s own footprint, so that the premises below the move
   can hold the counter's bound);

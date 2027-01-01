@@ -4,7 +4,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Window
 /-!
 # Thread 0 through a dispatch window (threads, step 2)
 
-`site_dispatch`'s phase `Q` for thread 0, the dispatcher: from the moment `s` after its store to the entry word
+`site_feet`'s phase `Q` for thread 0, the dispatcher: from the moment `s` after its store to the entry word
 (`QuietOpen.opens`, `open_start`) up to its entry of `drain` at `n 0`, and from the moment `e₀` at which `drain` has
 ended up to the window's end `b`. Its rely there is what the others do to its view (`OthersOpen`, `OthersWait`).
 
@@ -20,8 +20,8 @@ ended up to the window's end `b`. Its rely there is what the others do to its vi
 - `others_wait`, `hent_of_pool`: `site0_rely`'s `hent` from the pool's invariant: at a move that is not thread 0's
   step, thread 0 with no entry on the pool's words, an open entry word stays open (a join has room: `JoinsBounded`),
   a closed one stays, and a closed one with `exited` its joins keeps `exited` (no worker is joined, so none exits);
-- `site0_q`: `site_dispatch`'s `hAq` for thread 0;
-- `site0_apart`: `site_dispatch`'s `hCo`, `hCr`, `hCc` for thread 0 from the layout: the bytes it may write (`Z`)
+- `site0_q`: `site_feet`'s `hAq` for thread 0;
+- `site0_apart`: `site_feet`'s `hCo`, `hCr`, `hCc` for thread 0 from the layout: the bytes it may write (`Z`)
   apart from every other thread's `KR`, from the claims' bytes and from the counter, those it may read (`Zr`) apart
   from the claims' bytes and the other threads' stacks.
 -/
@@ -147,7 +147,7 @@ theorem wait_enter {T : Nat} {wp : BitVec 64} {slot priv : BitVec 64 → Prop}
   · show reg t.st.data .rdi = reg mc .rdi
     rw [← hxm.2]; exact congrArg (·.get64 .rdi) hregs
 
-/-- **`site_dispatch`'s `hBq` for thread 0, from the others' footprints**: at a move `m` that is not its step, the
+/-- **`site_feet`'s `hBq` for thread 0, from the others' footprints**: at a move `m` that is not its step, the
 mover within its footprint (writes `Wr m`), where thread 0 runs (its rely is asked only there: `OpenPos` and
 `WaitPos` say it runs, so `site0_q` takes the rely under that condition). In the opening (`[s, n₀)`) the mover
 writes no byte of `OpenKeep` nor does the library own one after the move (`hKo`, `hLo`), the pool's, the array's,
@@ -324,7 +324,7 @@ theorem WrE.mono {j n m m' : Nat} {x : MachineData} {W : Claim → BitVec 64 →
 variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
   {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
 
-/-- **`site_dispatch`'s `hCo`, `hCr` and `hCc` for thread 0, from the layout**: what it writes at any move lies in
+/-- **`site_feet`'s `hCo`, `hCr` and `hCc` for thread 0, from the layout**: what it writes at any move lies in
 `Z`, apart from the `KR` of every other thread of the dispatch, from every claim's bytes and from the counter; what it
 reads lies in `Zr`, apart from every claim's bytes and from the other threads' stacks (`Own`). -/
 theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
@@ -343,7 +343,7 @@ theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat 
     · exact hRO i q hi.1 (Ne.symm h0i) (hRZ m q hro) h
 
 include hsys hsp in
-/-- **`site_dispatch`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to
+/-- **`site_feet`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to
 its entry of `drain` at `n 0` (`hnd`: not there before), and from `e₀`, where `drain` has first ended (`hnE`; thread
 0 stands there in `QuietWait`'s `I`: `hI`), up to the window's end `b`, before which it is not at its `out` (`hnout`;
 `b` its first arrival there, `first_after`), where no state of its wait is at a place of the library (`hIl`).
