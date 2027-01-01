@@ -116,7 +116,7 @@ theorem span_leaf {m : MachineData} (h1 : 40 ≤ (rspOf m).toNat) {v : BitVec 64
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
     have h4 : (rspOf m - BitVec.ofNat 64 40).toNat + 0 ≤ q.toNat := h4
     have h5 : q.toNat < (rspOf m - BitVec.ofNat 64 40).toNat + 40 := h5
-    exact (inRange_iff (p := q) (a := rspOf m - BitVec.ofNat 64 40) (n := 40) (by rw [hb]; omega)).mpr (by omega)
+    exact (inRange_iff (a := q) (x := rspOf m - BitVec.ofNat 64 40) (n := 40) (by rw [hb]; omega)).mpr (by omega)
   · refine saved_of (fun r ↦ reg st'.data r = reg m r) (fun r hr ↦ ?_) hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
