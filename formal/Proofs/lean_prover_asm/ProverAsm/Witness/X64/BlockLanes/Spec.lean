@@ -91,6 +91,27 @@ theorem blockLanesInto_alloc [Host] {k kL : Nat}
   (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (slot := none) (fun h ↦ by cases h) σ depth m
     (blockLanesPre_none hpre)).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, blockLanesIntoPost_of h3⟩
 
+/-- **`block_lanes_into` without a slot returns or stops after its `malloc` or a `calloc` answered `0`**
+(`BlFail`), from its placement and its callees'. -/
+theorem blockLanesInto_named [Host] {k kL : Nat}
+    (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
+    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
+    (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') (σ : RtState) (depth : Nat) :
+    ∀ m, BlockLanesIntoPre rt S σ depth m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
+      rspOf st.data = rspOf m + 8#64 ∧ BlockLanesIntoPost rt S σ depth m st.data) ∨
+        BlFail ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ st)
+      ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := by
+  intro m hpre
+  have hpre' := blockLanesPre_none hpre
+  have hx := ok_of_pre hpre' hS hl hc
+  have hentry : Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel = Host.addrOf (k + 0) :=
+    hp.label (j := 0) rfl
+  rw [hentry, Nat.add_zero]
+  exact (bl_runN hp hx hms hcs hfs (ProverAsm.Witness.X64.BlockLanes.blLanes_spec hpL hc) hlin
+    (fun h ↦ by cases h) (bl_slice_spec hp)).mono fun _ h ↦
+      h.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, blockLanesIntoPost_of h3⟩
+
 /-- **`block_lanes_into`'s contract without a slot**, from its placement and its callees'. -/
 theorem blockLanesInto_spec [Host] {k kL : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)

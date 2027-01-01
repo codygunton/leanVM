@@ -120,8 +120,26 @@ def tsvField (s : String) : String := (s.replace "\t" " ").replace "\n" " "
 /-- The key is one of `RtPre` as a whole, whose clause `rt.Inv` no check reads: the output has a line of its own for it. -/
 def invIn (key : String) : Bool := !key.contains '&' && ["RtPre", "rt"].contains ((key.splitOn ".").getLastD "")
 
+/-- The recorded stop is what the request asks for: the place, the arrival, the stop before it, and the other threads still if it asks for that. -/
+def StopReq.madeFor (q : StopReq) (s : Stop) : Bool :=
+  (if q.ret then s.ret else !s.ret && s.sym.any (fun n ↦ q.sym.any fun m ↦ n.contains m) && (match q.directive, q.off with
+    | some d, _ => s.directive == some d
+    | none, o => s.off == some (o.getD 0))) &&
+    s.nth == q.nth && s.after == q.after && s.sameThread == q.sameThread && (!q.alone || s.alone)
+
+/-- The stop `id` of the record, and each one that it comes after, is what the row asks for. -/
+def Row.madeFor (r : Row) (c : Ctx) : Nat → String → Bool
+  | 0, _ => false
+  | n + 1, id => match r.stops.find? (·.id == id) with
+    | none => true
+    | some q => (c.stop id).any q.madeFor && q.after.all (r.madeFor c n)
+
+/-- The record as the row may read it. A stop that was recorded for another request with the same id (an older text of the row) is `not recorded`. -/
+def Row.ctx (r : Row) (c : Ctx) : Ctx := { c with stop := fun id ↦ if r.madeFor c (r.stops.length + 1) id then c.stop id else none }
+
 /-- **The output**: one TSV line per premise: row id, trace, premise, verdict, reason or values, the chosen ghosts. -/
 def Row.lines (r : Row) (trace : String) (c : Ctx) : List String :=
+  let c := r.ctx c
   r.premises.flatMap fun p ↦
     let (v, ghosts) := p.check c
     let (word, why) := match v with

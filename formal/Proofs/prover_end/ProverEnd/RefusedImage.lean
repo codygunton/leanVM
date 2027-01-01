@@ -45,7 +45,7 @@ theorem prove_published_of_execute_refused_image {V : Hrk.Seen} {Q : Hrk.Retries
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     -- The random bytes: the contracts of the five functions that ask for them, in the place of a contract of `start`. They allow a refusal.
     (hL : HrkLibc Q b.rt.budget eno V)
     -- `hT0`: `TABLES` is not at address 0.
@@ -71,7 +71,7 @@ theorem prove_run_of_execute_refused_image {md : ProverX64V3Clmul.Execute.SegRun
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     -- The random bytes: the contracts of the five functions that ask for them, in the place of a contract of `start`. They allow a refusal.
     (hL : HrkLibc Q b.rt.budget eno V)
     -- `hT0`: `TABLES` is not at address 0.

@@ -13,7 +13,7 @@ terms the run's pieces give them.
 - `claimModel`: the model's state after a claim, from the slot's; `claimVal` is it as a slot's.
 - `NewOut`: an empty slot's new blocks, at the return.
 - `ClaimOut`: the return's memory and runtime state.
-- `Closure1Run`: on every claim, from `JobSpec`'s precondition, a stop or a return with `ClaimOut`.
+- `Closure1Run`: on every claim, from `JobSpec`'s precondition, a stop in `Stp` or a return with `ClaimOut`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -77,17 +77,24 @@ structure ClaimOut [Kraken.Labels] (rt : Runtime) (S : Nat) (E : SkipEnv) (M : S
   tot : ∀ i < 65, TotAt m'.dmem pl.buf i ((claimModel M (slotAbs m.dmem E c.worker) c).2 i)
 
 /-- **Closure1's run** on every claim, from `JobSpec`'s precondition with the runtime at `σ` and
-the scratches holding `lines`: a stop, or the return with `ClaimOut` at some `σ'` and placement. -/
-def Closure1Run [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (E : SkipEnv)
+the scratches holding `lines`: a stop in `Stp`, or the return with `ClaimOut` at some `σ'` and placement. -/
+def Closure1Run [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (E : SkipEnv)
     (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop) (WitFp Keep : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) : Prop :=
   let J := SkipJ E M WitFp Keep
-  ∀ c, ClaimOf M.T M.tasks c → ∀ σ lines, SpecOrStop (skipJob E M vt).entry
+  ∀ c, ClaimOf M.T M.tasks c → ∀ σ lines, ProverAsm.Contract.Commit.Room.SpecVia Stp (skipJob E M vt).entry
     (fun m ↦ ClaimPre S (skipJob E M vt) E.cell (SkipInv E M WitInv WitFp Keep) J Ready c m ∧
       HeapPre S σ M.T tbs off lines (skipHeap E M) m ∧ RtAt rt σ m.dmem ∧
       TlsScratch σ M.T tbs off lines m.dmem ∧ ∀ p, J p ∨ scratchRet m S p → OffRt σ M.T tbs off lines p)
     (fun m m' ↦ ∃ σ' pl, ClaimOut rt S E M σ σ' pl c m m')
 
 end
+
+/-- A run with its stops in `Stp` is one with its stops in a larger set. -/
+public theorem Closure1Run.mono [Host] {Stp Stp' : MachineState → Prop} {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {E : SkipEnv} {M : SkipModel} {vt : BitVec 64} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
+    {Ready : Claim → DataMem → Prop} (h : Closure1Run Stp rt S tbs off E M vt WitInv WitFp Keep Ready)
+    (hs : ∀ st, Stp st → Stp' st) : Closure1Run Stp' rt S tbs off E M vt WitInv WitFp Keep Ready :=
+  fun c hc σ lines m hm ↦ (h c hc σ lines m hm).mono fun _ h ↦ h.imp_right (hs _)
 
 end ProverX64V3Clmul.KeccakGkr.Skip

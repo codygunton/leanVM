@@ -137,7 +137,7 @@ theorem Ok.blockLanesPre (hx : Ok x) {b : BitVec 64} {m : MachineData} {σ : RtS
         exact hx.gotOff l hl i hi (e' ▸ hb j hj)
   have apPad : ∀ {o : Nat}, o + 24 ≤ 232 → Apart (x.fr + BitVec.ofNat 64 o) 24 b 2560000 := fun h ↦
     apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
-      padClean (hx.stackClean ((hx.frSub h (by decide)).2.2 i hi)) (e ▸ inRange_add hj)
+      padClean (hx.stackClean ((hx.frSub h (by decide)).2.2 i hi)) (e ▸ Tramp.Run.inRange_add hj)
   refine ⟨hx.rtPre hr hk hrtσ hown, by rw [hr]; omega, hdf, hrsi, hx.depthPos, hx.depthDvd, ?_, ?_, ?_, ⟨?_, ?_⟩, htab,
     (htab (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)
       (List.mem_append_right _ (List.mem_singleton_self _))).1.1, fun r hr' i hi ↦ ?_⟩
@@ -154,7 +154,7 @@ theorem Ok.blockLanesPre (hx : Ok x) {b : BitVec 64} {m : MachineData} {σ : RtS
     · rw [hrdi]; exact area (by decide) (by decide)
     · rw [hrdx]; exact area (by decide) (by decide)
     · refine ⟨⟨hbW, apart_of_ne (show 0 < 2560000 by decide) (by omega) fun i hi j hj e ↦ ?_⟩, fun i hi ↦ ?_, hbG⟩
-      · exact padClean (hx.stackClean (hx.calleeRet hr (inRange_add hj))) (e ▸ inRange_add hi)
+      · exact padClean (hx.stackClean (hx.calleeRet hr (Tramp.Run.inRange_add hj))) (e ▸ Tramp.Run.inRange_add hi)
       · exact hrtσ.2.1.1 (b, 2560000) (by rw [hlive]; exact List.mem_cons_self) i hi
   · simp only [slotRegions, Option.toList_some, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
       List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil,
@@ -197,7 +197,7 @@ theorem lanesNow {b : BitVec 64} {m m' : MachineData} {σ σ' : RtState} {ptr : 
       · exact hown _ h
       · exact own_or_unm hk h
       · exact h.elim
-    · exact hrt.block (List.mem_singleton_self _) (inRange_add hi)
+    · exact hrt.block (List.mem_singleton_self _) (Tramp.Run.inRange_add hi)
 
 /-- **The padding block**: `block_lanes_into` with the extent's slot, or `malloc`'s failure. -/
 theorem t344_step (hp : Placed code k) (hx : Ok x) (hbl : BlockLanesSpec x.rt x.S') {g : Nat → BitVec 64}

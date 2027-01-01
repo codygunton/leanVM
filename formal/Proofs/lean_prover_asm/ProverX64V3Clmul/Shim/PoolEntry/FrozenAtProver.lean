@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 
 - `code_at_prover`: the functions of the pinned prover (`ListPlaced`) have each list of code of `P05Fixed`;
 - **`premises_at_prover`**: from these functions, the library's contracts at the least stack `rt.budget`, `LibDf`, `rt.budget + 51888` bytes for a worker and `rt.budget + 124488` for the build, there are stacks at which
-  every premise of `P05BuildProgressFixed` and `P05TableFillReturnFixed` holds that speaks of no state. These two bounds are those of the prover (`ProveLibrary`);
+  every premise of `P05BuildProgressFixed` and `P05TableFillReturnFixed` holds that speaks of no state. These two bounds are those of the prover (`ProveLibraryDf`);
 - `tausFit_at_prover`: the build's start in a call of the prover (`Handoff.Entry`) has `TausFit`.
 
 - **`BuildMet`, `FillMet`**: all premises of the clause on the build, and of the clause on a fill, at one state. `BuildMet.run`, `FillMet.run`: with them the clause says what the run from this state does;

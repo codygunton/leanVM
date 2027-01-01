@@ -12,7 +12,6 @@ The trusted contracts of `TOPOLOGY`'s and `POOL`'s setups allow a stop at any en
 
 - `TopologyInitIn.up`, `PoolInitIn.up`: they hold with more stack;
 - `PoolInitIn.hole`, `SetupsEnd.hole`: `POOL`'s where the runtime owns the hole too, as at the build's dispatch;
-- `topoSetupStops_of`: `TOPOLOGY`'s, in the form that a dispatch's slow path takes (`TopoSetupStops`);
 - **`setupsEnd_of`**: from both at the stack `rt.budget`, `SetupsEnd Et Ep`. They are premises added to the trusted contracts, not in their place.
 -/
 
@@ -57,12 +56,6 @@ theorem PoolInitEnds.hole (h : PoolInitEnds rt S tb off) (d : DataMem) : PoolIni
 theorem SetupsEnd.hole (hN : SetupsEnd Et Ep rt tb off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hS : rt.budget ≤ S) (h : PoolInitSpec rt S tb off) (d : DataMem) :
     PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) S tb off := (hN.pool hS h (hdk.up hS).pool).hole d
 
-/-- **The slow path's contract with its ends in `E`**, from the setup's with these ends. -/
-theorem topoSetupStops_of (hdk : DfKept) (h : TopologyInitIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
-  obtain rfl := hI.tls0
-  refine (Eventually.dfKept hdk (h σ m ⟨h1, rfl, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics, hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno,
-    hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp (fun ⟨hpc, hsp, σ', T, hpost⟩ ↦ ⟨hpc, hsp, ⟨σ', T, hpost⟩, h'.2.trans hdf⟩) id
-
 /-- **The slow path's contract with its ends in `E`**, from the setup's with these ends and the flag. -/
 theorem topoSetupStops_df (h : TopologyInitDfIn E rt S tb) : TopoSetupStops E rt S tb := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hI⟩ ↦ by
   obtain rfl := hI.tls0
@@ -79,7 +72,6 @@ theorem setupsEnd_of (hT : TopologyInitDfIn Et rt rt.budget tb) (hP : PoolInitIn
 
 end
 
-#guard_axioms topoSetupStops_of
 #guard_axioms SetupsEnd.hole
 #guard_axioms setupsEnd_of
 

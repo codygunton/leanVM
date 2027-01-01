@@ -278,7 +278,7 @@ theorem callIn (hx : x.Ok) (ht : t < x.y.gs.length) {cap : Nat} {st : MachineSta
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 (64 * x.y.m t)) (hv : Vk x bs0 d0 t V cap (64 * x.y.m t) st.data.dmem) (hcap : 64 * x.y.m t ≤ cap) :
     CallIn x.rt x.S x.S' x.R x.W x.m0 ((V, 24 * cap) :: bs0) (x.y.row t).toList st.data := by
   have hlen := row_len (t := t) x.y
-  have hm := hx.lay.ne t ht
+  have hm := (hx.lay.ne ht).1
   have hm' : (x.y.sl t).length = x.y.m t := rfl
   have hlt := hv.cap_lt
   have hroom := hx.room
@@ -316,7 +316,8 @@ theorem callIn (hx : x.Ok) (ht : t < x.y.gs.length) {cap : Nat} {st : MachineSta
     exact (hx.got.1 g hg').1.of_agree fun i hi ↦ hF.fix _ (.inr ⟨g, hg', by revert g; decide, inRange_of_lt _ hi⟩)
 
 /-- **From the complete row to the finished task**: `BitFold::new`'s two calls of `malloc`, and `free`. -/
-theorem full_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hs : x.start ≤ t) (ht : t < x.stop) (hd0 : Mapped d0 (x.y.outA t) 56)
+theorem full_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn)
+    (hst : ∀ s, ClaimNull (foldCalls k kn) s → x.stp s) (hs : x.start ≤ t) (ht : t < x.stop) (hd0 : Mapped d0 (x.y.outA t) 56)
     (hold : ∀ b ∈ bs0, ∀ q, InRange b.1 b.2 q → ¬ x.Fix q) {st : MachineState} (h : AtFull x k bs0 d0 t V j st) (next : ∀ T N s, AtDone x k bs0 d0 t T N s → x.Go End n (x.y.nB t N :: x.y.tB t T :: bs0) s) :
     x.Go End (n + 3) ((V, 24 * (64 * 2 ^ j)) :: bs0) st := by
   have ht' : t < x.y.gs.length := Nat.lt_of_lt_of_le ht hx.le
@@ -354,7 +355,13 @@ theorem full_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.
     have : s.pc = Host.addrOf kn := h3.1.trans ((hpn.label (j := 0) (by rfl)).trans (by rw [Nat.add_zero]))
     rw [← this]
   rw [hpc]
-  refine new_go (k := n + 1) hpn C hx.stops (fun _ _ ↦ trivial) fun s' T N O ↦ ?_
+  have hrows : (x.y.row t).toList.length = 8 * ((x.y.row t).toList.length / 8) ∧ (x.y.row t).toList.length / 8 ∈ BitFold.chunkCounts := by
+    have := hx.lay.count t ht'
+    change x.y.m t ∈ _ at this
+    rw [row_len]
+    simp only [BitFold.chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at this ⊢
+    omega
+  refine new_go (k := n + 1) hpn C hrows (fun st h ↦ hst st (h.mono fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))) (fun _ _ ↦ trivial) fun s' T N O ↦ ?_
   have hfold := O.fold
   rw [hrdi, Array.toArray_toList] at hfold
   have hT := O.blockT

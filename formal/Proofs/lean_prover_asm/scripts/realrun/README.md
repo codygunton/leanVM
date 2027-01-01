@@ -12,7 +12,7 @@ run is a wrong text or a bug.** One that holds is evidence on these runs, not a 
 ```
 
 First build the Lean program: `lake build realrun` in `lean_prover_asm`; `./run.py --help` has all commands. The answers: `holds`, `FAILS`, `not checked` (what no run can show: a contract over all states, a
-free predicate, a ghost with no chosen value), `not reached` (the run has no such state), `not recorded` (the record was made without this stop).
+free predicate, a ghost with no chosen value), `not reached` (the run has no such state), `not recorded` (the record was made without this stop, or for another place, order or `alone` than the row asks for now).
 
 **The records** are outside the repository, in `$REALRUN_RECORDS` (or `~/.cache/leanvm-realrun`). They hold a process's whole memory and never enter Git; the program starts with an empty environment.
 `traces.json` has the three standard traces, which every row is checked on, and special ones, for a text that needs a failure, a stop or a cold start. `guests/guests.sh` writes their inputs; the folder `elf/` has

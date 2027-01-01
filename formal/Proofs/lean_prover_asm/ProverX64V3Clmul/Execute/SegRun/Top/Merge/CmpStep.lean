@@ -23,7 +23,7 @@ call's stack (`limC`, the callee's scratch stack), off the frame's words the fac
   (`failBP_failB`); `BcmpP` at `cBcmp`: `BlkP` and EAX zero exactly when `StartOk` holds;
 - `cmp_fail`, `cmp_call`: a failed check's leaf, the call's; `cmp_walk`: the step.
 
-`bcmp`'s contract (`BcmpSpec`) does not state the direction flag: `DfKept` keeps it (`spec_dfm`).
+`bcmp`'s contract is `BcmpSpecDf`, which states the direction flag at the return; `BcmpSpec` does not.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -69,12 +69,6 @@ theorem wordAt4_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) 
   exact (wordOf_lt_pow _ _ _).trans_eq (by norm_num)
 
 end
-
-/-- A contract keeps its precondition's direction flag on a host whose steps keep it. -/
-theorem spec_dfm [Host] (hdk : DfKept) {l : Int64} {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (h : Spec l Pc Qc) :
-    Spec l Pc (fun m m' ↦ Qc m m' ∧ m'.df = m.df) := fun m hm ↦
-  (Eventually.dfKept hdk (h m hm)).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, h4⟩
 
 section
 
