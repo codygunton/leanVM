@@ -39,7 +39,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
     (hn : n₀ ≠ 0) :
     ∃ t, (r.s n₀).thr i = some t ∧ ParkAt k sp p cura q56 t.st ((r.s n₀).view (arch lib Call Spawn) i) := by
   rcases h with h | ⟨t, ht, hw, hr, h64, -⟩
-  · exact absurd h hn
+  · exact absurd h.1 hn
   · exact ⟨t, ht, parkAt_of hw hr h64⟩
 
 /-- **`drain` keeps the fixed registers**: entered in a state whose registers are `x`'s, with `WRegs`, at its return
@@ -47,7 +47,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
 what the view holds there (`h16`, `h56`: `drain` writes below the loop's frame, the others not in it). -/
 theorem wregs_drain [Host] {sp cura q56 : BitVec 64} {st₀ : MachineState} {d₀ : DataMem} {x : MachineData}
     (hw : WRegs sp cura q56 st₀ d₀) (hx : st₀.data.regs = x.regs) {J : DataMem → Prop} {t : Thr MachineState}
-    {d : DataMem} (hend : DrainWalk.EndsAt x J t d) (hns : ¬ AtStop t.st)
+    {d : DataMem} (hend : DrainWalk.EndsAt x J AtStop t d) (hns : ¬ AtStop t.st)
     (h16 : WordAt d (sp + 16#64) 8 cura.toNat) (h56 : WordAt d (sp + 56#64) 8 q56.toNat) :
     WRegs sp cura q56 t.st d := by
   rcases hend with ⟨-, -, h3, h4, -⟩ | hs

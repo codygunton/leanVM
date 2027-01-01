@@ -158,16 +158,13 @@ theorem foot_seg (hsys : lib (Kraken.label! "syscall"))
 
 /-- A place of the loop that `oneStep` checks is no library place. -/
 theorem nolib_of_oneStep {k j : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {S S' : NativeRustcX64.Sym.SState}
-    (h : DrainWalk.oneStep Closure0Closure1Closure12.code j S S' = true) : ¬ lib (Host.addrOf (k + j)) := fun hl ↦ by
-  obtain ⟨dd, hd, hz⟩ := DrainWalk.oneStep_placed hp h
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
+    (hlib : LibOffProg lib) {S S' : NativeRustcX64.Sym.SState}
+    (h : DrainWalk.oneStep Closure0Closure1Closure12.code j S S' = true) : ¬ lib (Host.addrOf (k + j)) :=
+  hlib _ k j hp (DrainWalk.oneStep_lt h)
 
 /-- **A load of a pool word reads only that word**, on the thread's own state and view. -/
 theorem reads_load {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {p : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hlib : LibOffProg lib) {p : BitVec 64} (hnw : NoWrap p poolBytes)
     {j o : Nat} {S' : NativeRustcX64.Sym.SState}
     (hj : DrainWalk.oneStep Closure0Closure1Closure12.code j (tWordRo o) S' = true) (ho : o + 8 ≤ poolBytes)
     (hz : BitVec.ofNat 64 o + BitVec.ofInt 64 (-(o : Int)) = 0#64) {l : MachineState} {V : DataMem}
@@ -184,7 +181,7 @@ theorem reads_load {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
 reads only the generation or the entry word, and its buffer names only `B` (within `Wo`). -/
 theorem foot_load (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
-    (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     {p sp : BitVec 64} (hnw : NoWrap p poolBytes) {i m j : Nat} {t : Thr MachineState} {B Wo : BitVec 64 → Prop}
     (ht : (r.s m).thr i = some t) (hr : t.mode = .run) (hj : j ∈ [63, 191, 195, 207]) (hw : WReg k sp p j t.st)
     (hmG : Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 0) 8)
