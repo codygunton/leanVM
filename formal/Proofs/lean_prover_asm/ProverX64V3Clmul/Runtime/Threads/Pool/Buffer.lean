@@ -47,7 +47,7 @@ noncomputable def wordEnts (p : BitVec 64) (b : List (List Ent)) : List Ent :=
 
 open Classical in
 /-- **The buffer clause** of the pool at `p` with the threads below `T`. -/
-structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent G) :
+structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) {G : Type} (S : Sys MachineState DataMem Ent G) :
     Prop where
   workers : ∀ j, j ≠ 0 → ∀ g ∈ S.buf j, ∀ e ∈ g, ¬ OnWords p e
   one : ∀ g ∈ S.buf 0, (g.filter fun e ↦ decide (OnWords p e)).length ≤ 1
@@ -130,19 +130,19 @@ theorem flush_split {S S' : Sys MachineState DataMem Ent G} {j : Nat} (h : Flush
     · have hp : S.pop (arch lib Call Spawn) j = S := by simp only [Sys.pop, hb]
       rw [hp, hb]
       exact ⟨rfl, fun _ _ ↦ rfl, fun g' h ↦ ⟨g', h, .refl _⟩, .inl ⟨rfl, rfl⟩⟩
-    · have hp : S.pop (arch lib Call Spawn) j = ⟨S.mem, S.thr, fun j' ↦ if j' = j then rest else S.buf j'⟩ := by
+    · have hp : S.pop (arch lib Call Spawn) j = ⟨S.mem, S.thr, fun j' ↦ if j' = j then rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ⟨g', List.mem_cons_of_mem _ (by simpa using h), .refl _⟩,
         .inl ⟨rfl, by simp⟩⟩
     · have hp : S.pop (arch lib Call Spawn) j =
-          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then rest else S.buf j'⟩ := by
+          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]; rfl
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ⟨g', List.mem_cons_of_mem _ (by simpa using h), .refl _⟩,
         .inr ⟨[], e, rest.flatten, by simp, by simp, rfl, fun a h ↦ absurd h List.not_mem_nil⟩⟩
     · have hp : S.pop (arch lib Call Spawn) j =
-          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then (e' :: g) :: rest else S.buf j'⟩ := by
+          ⟨Ent.apply S.mem e, S.thr, fun j' ↦ if j' = j then (e' :: g) :: rest else S.buf j', S.lib⟩ := by
         simp only [Sys.pop, hb]; rfl
       rw [hp]
       refine ⟨rfl, fun j' h ↦ by simp [h], fun g' h ↦ ?_,
@@ -202,7 +202,7 @@ theorem isZ_on {p : BitVec 64} {e : Ent} (h : IsZ (exitedAt p) e ∨ IsZ (entryA
 
 open Classical in
 /-- The words' entries of a thread 0 buffer in the clause are plain stores of `0`. -/
-theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S : Sys MachineState DataMem Ent G}
+theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {G : Type} {S : Sys MachineState DataMem Ent G}
     (hc : BufC J T p S) {e : Ent} (he : e ∈ wordEnts p (S.buf 0)) : IsZ (exitedAt p) e ∨ IsZ (entryAt p) e := by
   rcases hc.shape with h | ⟨e', h, hz, -⟩ | ⟨e₁, e₂, h, h₁, h₂⟩ | ⟨e', h, hz⟩ <;> rw [h] at he
   · cases he

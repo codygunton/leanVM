@@ -62,7 +62,8 @@ theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {j n : Nat} {x : MachineData} {cell : BitVec 64} {wk : Nat} {F : BitVec 64 → Prop}
     (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (E : SiteEntry r j n x job Inv J R cell S wk T F) {M : Nat} (hnM : n ≤ M)
+    (E : SiteEntry r j n x job Inv J R cell S wk T F) (hg : ∀ k, siteLg Call x J S (r.s k).lib) {M : Nat}
+    (hnM : n ≤ M)
     (hk : ∀ m, n ≤ m → m < M → ¬ IS r j m →
       Lift.Keeps (KC r j n x job R W cell S wk m)
         ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
@@ -72,7 +73,7 @@ theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc
     SafeRd r j n (F := F) x job (SiteJ Inv J cell wk x S) (siteW x W S wk) (siteRd x R W S wk) M := by
   obtain ⟨t, ht, hr, hat⟩ := E.thr
   exact site_drain_rd (tb := t.tb) sh hrun hC0 hA hlibM hsp hp hlib E.g hT hT4 hroom E.ha E.hsc E.hx E.hal E.hs
-    E.fFr E.fCtr hst E.hf E.htop E.hjob E.hdf htn E.hta E.hsl E.hJ hsys hspL r j n M hnM
+    E.fFr E.fCtr hst E.hf E.htop E.hjob E.hdf htn E.hta E.hsl E.hJ hsys hspL r hg j n M hnM
     (fun m h1 h2 hIS _ ↦ relyR_of_keeps (hk m h1 h2 hIS).1 (hrest m h1 h2 hIS))
     (fun m₀ v b w hn hx hwb m h1 h2 hIS _ ↦
       relyC_of_keeps (hk m (by omega) h2 hIS).1 (hrest m (by omega) h2 hIS) hn h1 hx hwb)
@@ -120,6 +121,7 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
     (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
+    (hg : ∀ j, D j → ∀ k, siteLg Call (X j) J S (r.s k).lib)
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
     (hrest : ∀ j m, KpD D n b j m → ¬ IS r j m →
       RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j))
@@ -132,7 +134,7 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (hB0 : ∀ i j m, KpD D n b i m → InD r D n X b j m → j ≠ i →
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
-      ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
+      ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
     (∀ j M, D j → n j ≤ M → M ≤ b →
       SafeRd r j (n j) (F := F j) (X j) job (SiteJ Inv J (cell j) (wk j) (X j) S) (siteW (X j) W S (wk j))
@@ -156,11 +158,11 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     have hin : ∀ m', n j ≤ m' → m' < m + 1 → InD r D n X b j m' := fun m' h1 h2 ↦
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
     refine rd_foot (entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom htn hst hsys hspL (sh j hD) (hrun j hD) (E j hD)
-      (by omega) (fun m' h1 h2 hIS ↦ hk m' (by omega) (hin m' h1 h2) hIS)
+      (hg j hD) (by omega) (fun m' h1 h2 hIS ↦ hk m' (by omega) (hin m' h1 h2) hIS)
       (fun m' h1 h2 hIS ↦ hrest j m' (hInKp j m' (hin m' h1 h2)) hIS)) hne (hbuf j hD) hnm
   obtain ⟨hK, hF⟩ := site_keeps hl hc hInKp hKp hrunK hAd hC hCo hCr hB0 hlb h0
   exact ⟨fun j M hD hnM hMb ↦ entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom htn hst hsys hspL (sh j hD) (hrun j hD)
-    (E j hD) hnM (fun m h1 h2 hIS ↦ hK j m ⟨hD, h1, by omega⟩ hIS)
+    (E j hD) (hg j hD) hnM (fun m h1 h2 hIS ↦ hK j m ⟨hD, h1, by omega⟩ hIS)
     (fun m h1 h2 hIS ↦ hrest j m ⟨hD, h1, by omega⟩ hIS), hF⟩
 
 end

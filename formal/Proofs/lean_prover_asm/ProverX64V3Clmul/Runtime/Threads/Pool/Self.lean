@@ -23,12 +23,12 @@ def GroupOk (g : List Ent) : Prop :=
   ∀ e ∈ g, ∀ e' ∈ g, ∀ x ∈ e.bytes, ∀ y ∈ e'.bytes, x.1 = y.1 → x.2 = y.2
 
 /-- **One value per byte in each group of each buffer.** -/
-def BufsOk (S : Sys MachineState DataMem Ent G) : Prop := ∀ j, ∀ g ∈ S.buf j, GroupOk g
+def BufsOk {G : Type} (S : Sys MachineState DataMem Ent G) : Prop := ∀ j, ∀ g ∈ S.buf j, GroupOk g
 
 theorem GroupOk.sublist {g g' : List Ent} (hg : GroupOk g) (h : g'.Sublist g) : GroupOk g' :=
   fun e he e' he' ↦ hg e (h.subset he) e' (h.subset he')
 
-theorem bufsOk_nil {S : Sys MachineState DataMem Ent G} (h : ∀ j, S.buf j = []) : BufsOk S :=
+theorem bufsOk_nil {G : Type} {S : Sys MachineState DataMem Ent G} (h : ∀ j, S.buf j = []) : BufsOk S :=
   fun j g hg ↦ by rw [h j] at hg; cases hg
 
 /-! ## Bytes under a list of entries -/
@@ -163,17 +163,12 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A step's entries are one group.** -/
-theorem moves_groupOk {tb : BitVec 64} {s : MachineState × DataMem} {l : MachineState} {es : List Ent}
-    (h : Moves (arch lib Call Spawn) tb s (l, es)) : GroupOk es := by
-  refine h.2 (fun s' ↦ GroupOk s'.2) ?_
+theorem moves_groupOk {tb : BitVec 64} {g g' : G} {s : MachineState × DataMem} {l : MachineState} {es : List Ent}
+    (h : Moves (arch lib Call Spawn) tb g s g' (l, es)) : GroupOk es := by
+  refine h.2 (fun _ s' ↦ GroupOk s'.2) ?_
   rcases h.1 with ⟨hl, hc⟩ | ⟨hl, hc⟩
-  · refine .inl ⟨hl, ?_⟩
-    have e : (fun st : MachineState ↦ ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2))
-          (Call.fenced tb (view s.1 s.2)) es → GroupOk (st, es).2) =
-        fun st ↦ ∀ es, LibEntries s.2 st.data.dmem (Call.wr tb (view s.1 s.2)) (Call.fenced tb (view s.1 s.2)) es →
-          (fun _ ↦ True) (st, es) :=
-      funext fun _ ↦ propext ⟨fun _ _ _ ↦ trivial, fun _ _ he ↦ libEntries_groupOk he⟩
-    rw [e]; exact hc
+  · refine .inl ⟨hl, (congrArg (Call.call tb g (view s.1 s.2)) (funext fun _ ↦ funext fun _ ↦
+      propext ⟨fun _ _ _ ↦ trivial, fun _ _ he ↦ libEntries_groupOk he⟩)).mpr hc⟩
   · refine .inr ⟨hl, ?_⟩
     refine stepS.mono (fun st _ ws _ cs hcs ↦ ?_) hc
     refine groupOk_of_val (m' := st.data.dmem) fun e he x hx ↦ ?_

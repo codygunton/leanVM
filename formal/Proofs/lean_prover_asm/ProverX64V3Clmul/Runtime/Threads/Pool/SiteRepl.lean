@@ -48,9 +48,8 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hmc : Mapped x.dmem (ctrAt x) 8)
-    (hlm : ∀ q, replJ env c q ∨ Own x (replStack Smc) q ∨ InRange (ctrAt x) 8 q → ¬ Call.mem x.dmem q)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) {i n : Nat} (hi : 1 ≤ i) (hTi : i < T) {t : Thr MachineState}
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) {i n : Nat} (hi : 1 ≤ i) (hTi : i < T) {t : Thr MachineState}
     (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hlw : WordsOff r p i) (hd : AtDrain kw sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)))
     (hxd : (view t.st ((r.s n).view (arch lib Call Spawn) i)).data = x) (hjn : JoinedH r p i n) {M : Nat}
@@ -79,11 +78,11 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
       show (⟨_, t.st.pc⟩ : MachineState) = ⟨_, _⟩
       rw [hpc]; rfl
     · rw [hV]
-      exact ⟨fun _ _ ↦ rfl, hmc, Nat.le_refl _, fun _ _ ↦ id, hlm⟩
+      exact ⟨fun _ _ ↦ rfl, hmc, Nat.le_refl _, fun _ _ ↦ id⟩
   rw [hxd]
   exact ⟨_, repl_drain_safe hpr hbud hC0 hA hlibM hsp hp hlib g hT0 hT4 hroom ha hsc hx hal hs
     (fun _ hq ↦ words_not_frame g (by rw [hrdi]; exact hq)) (fun _ hq ↦ words_not_ctr g (by rw [hrdi]; exact hq))
-    hst hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM
+    hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     (worker_keepOn hi hTi hpool hlw hjn hsite hoth) hkeepC hnr t ht htb hr hat⟩
 
 end

@@ -60,7 +60,7 @@ theorem keep_other {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some
     (hn : ¬ IS r i m) {K : BitVec 64 → Prop}
     (hstep : r.who m ≠ i → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) →
       Lift.Keeps K ((r.s m).view (arch lib Call Spawn) (r.who m)) ((r.s (m + 1)).view (arch lib Call Spawn) (r.who m)))
-    (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
+    (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.own (r.s (m + 1)).lib q)
     (hflush : r.who m ≠ i → ∀ e ∈ ((r.s m).buf (r.who m)).flatten, ∀ y ∈ e.bytes, ¬ K y.1)
     (hself : r.who m = i → Flush (arch lib Call Spawn) i (r.s m) (r.s (m + 1)) →
       Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :

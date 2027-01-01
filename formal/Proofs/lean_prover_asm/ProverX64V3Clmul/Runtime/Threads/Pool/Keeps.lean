@@ -95,7 +95,7 @@ theorem direct_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
 /-- **A locked step from any memory**: a thread at a draining instruction that `step1Acc` takes from its memory to
 ends of `P`, changing at most the `8` bytes at `a`, steps to such an end, which memory is after the step. -/
@@ -111,7 +111,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
   have hv : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb]
   have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t (S.view (arch lib Call Spawn) i) (view t.st S.mem) :=
     ⟨by rw [hv]; rfl, by rw [hv]; rfl⟩
-  have hst : StepAt lib Call Spawn t.tb (fun _ ↦ False) (fun d₁ d₂ ↦ d₂ = d₁) (view t.st S.mem)
+  have hst : StepAt lib Call Spawn t.tb (fun _ ↦ False) (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) (view t.st S.mem)
       (fun st ↦ P st ∧ SameOutside S.mem st.data.dmem (InRange a 8)) := stepAt_any hl fun d hd ↦ by
     subst hd
     refine stepS.mono ?_ (stepS_of_step1Acc (Kraken.Effects.AllAcc.post
@@ -119,7 +119,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
     rintro st _ _ ⟨⟨hP, hs'⟩, -⟩
     exact ⟨⟨⟨hP, hs'⟩, rfl, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h⟩,
       changed_of _ fun q _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hs' q hc).symm)⟩
-  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat hst).2 S' hs
+  obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat trivial hst).2 S' hs
   obtain ⟨ld, lpc⟩ := l
   have e : ld = m₁ := heq.trans (by rw [hR])
   subst e

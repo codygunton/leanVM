@@ -28,7 +28,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 open ProverAsm.Threads.DrainWalk (wordOf_tr in_lt)
 
 /-- **The pool's invariant**: the buffer clause and the settled pool. -/
-def PoolInv (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent G) : Prop :=
+def PoolInv (J : Nat → Prop) (T : Nat) (p : BitVec 64) {G : Type} (S : Sys MachineState DataMem Ent G) : Prop :=
   BufC J T p S ∧ Settled J T p S
 
 /-- **An invariant along a run, by strong induction**: it holds at the start, and at each moment once it has held up
@@ -47,7 +47,7 @@ theorem inv_run {M : Type} (s : Nat → M) (P : M → Prop) (h0 : P (s 0))
   exact fun m ↦ this m m (Nat.le_refl _)
 
 section
-variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64}
+variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64} {G : Type}
 
 /-- **The same state with a status that agrees** keeps the invariant. -/
 theorem poolInv_congr {S : Sys MachineState DataMem Ent G} (h : ∀ j, 1 ≤ j → (J' j ↔ J j)) (hi : PoolInv J T p S) :
@@ -144,7 +144,7 @@ theorem direct_bufs (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
 /-- **The pool's invariant at moment `m` of a run**, with the history status of the workers. -/
 abbrev PoolAt (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T m : Nat) : Prop :=
@@ -196,8 +196,8 @@ theorem get_foldl_put_off (q : BitVec 64) :
 open Classical in
 /-- **What a step lands at once is the library's**: a byte that the library does not keep in the stepping thread's
 view is as it was in memory. -/
-theorem landed_off {l : MachineState} {v m : DataMem} {es : List Ent} {q : BitVec 64} (hq : ¬ Call.mem v q) :
-    ((arch lib Call Spawn).view m ((arch lib Call Spawn).landed l v es)).get? q = m.get? q := by
+theorem landed_off {l : MachineState} {g : G} {m : DataMem} {es : List Ent} {q : BitVec 64} (hq : ¬ Call.own g q) :
+    ((arch lib Call Spawn).view m ((arch lib Call Spawn).landed l g es)).get? q = m.get? q := by
   unfold Arch.view
   show (List.foldl Ent.apply m _).get? q = _
   rw [foldl_apply]
@@ -213,7 +213,7 @@ on the bytes the library keeps in the thread's view (which a library call lands 
 was empty and is empty after (so its view is memory, before and after). -/
 theorem step_bufs {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
     (∀ j, j ≠ i → S'.buf j = S.buf j ∨ S'.buf j = []) ∧
-      ((∀ q, ¬ Call.mem (S.view (arch lib Call Spawn) i) q → S'.mem.get? q = S.mem.get? q) ∨
+      ((∀ q, ¬ Call.own S'.lib q → S'.mem.get? q = S.mem.get? q) ∨
         (S.buf i = [] ∧ S'.buf i = [])) := by
   cases h with
   | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun q hq ↦ landed_off hq⟩
@@ -231,7 +231,7 @@ theorem step_bufs {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (a
 thread's view is memory before and after. -/
 theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m i : Nat}
     (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m)
-    (hlw : ∀ q, WordByte p q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) i) q) :
+    (hlw : ∀ q, WordByte p q → ¬ Call.own (r.s (m + 1)).lib q) :
     WordsSame r p m := by
   obtain ⟨-, hmem⟩ := step_bufs hs
   have hk := hq.1
@@ -250,8 +250,8 @@ theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m 
 
 /-- **The pool's two words are no library bytes** on thread `i`'s view, at every moment: the pool is the program's
 memory, not the C library's (an internal premise of the pool line, from the site's layout). -/
-def WordsOff (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i : Nat) : Prop :=
-  ∀ m q, WordByte p q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) i) q
+def WordsOff (r : Run (arch lib Call Spawn)) (p : BitVec 64) (_i : Nat) : Prop :=
+  ∀ m q, WordByte p q → ¬ Call.own (r.s m).lib q
 
 /-- **A worker stays joined while its steps are quiet on the words**: from its join through the rest of its loop
 to `drain` and every step of `drain`, up to its exit. -/
@@ -274,7 +274,7 @@ theorem poolInv_worker {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m i : 
     (hlw : WordsOff r p i) (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
   have hbo := (step_bufs hs).1
   have hbuf := hq.2
-  refine poolInv_same (wordsSame_of_quietAt hs hq (hlw m)) (hbo 0 (by omega)) (fun j hj0 e he ↦ ?_) hinv
+  refine poolInv_same (wordsSame_of_quietAt hs hq (hlw (m + 1))) (hbo 0 (by omega)) (fun j hj0 e he ↦ ?_) hinv
   by_cases hji : j = i
   · subst hji
     exact (hbuf e he).imp id fun h ⟨x, hx, hw⟩ ↦ h x hx hw
@@ -387,7 +387,7 @@ theorem wseg [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb sp : BitVec 64}
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {F : BitVec 64 → Prop}
     (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (WAcc sp) Q s) : Eventually (Lift.StepAt lib Call Spawn tb F (RW sp)) Q s :=
+    (h : Eventually (WAcc sp) Q s) : Eventually (Lift.StepAt lib Call Spawn tb F (RW sp) (fun _ ↦ True)) Q s :=
   Lift.eventually_stepAt hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
     (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
 
@@ -444,9 +444,9 @@ theorem quietAt_of_stepAt (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g
     {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i m : Nat} {t : Thr MachineState} {s : MachineState}
     {tb : BitVec 64} {R : DataMem → DataMem → Prop} {mid : MachineState → Prop} (ht : (r.s m).thr i = some t)
     (htb : t.tb = tb) (hr : t.mode = .run) (hat : Lift.At R t ((r.s m).view (arch lib Call Spawn) i) s)
-    (hst : Lift.StepAt lib Call Spawn tb (WordByte p) R s mid) (hIS : Lift.IS r i m) :
+    (hst : Lift.StepAt lib Call Spawn tb (WordByte p) R (fun _ ↦ True) s mid) (hIS : Lift.IS r i m) :
     Lift.QuietAt r i (WordByte p) m := by
-  obtain ⟨l, -, hview, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat hst).2 _ hIS.2
+  obtain ⟨l, -, hview, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat trivial hst).2 _ hIS.2
   exact ⟨hview ▸ hk, hbuf⟩
 
 /-- **`drain`'s rely for a joined worker, up to `M`** (`drain_safe`'s `hkeep`; `drain_ends`' with `M` every moment):

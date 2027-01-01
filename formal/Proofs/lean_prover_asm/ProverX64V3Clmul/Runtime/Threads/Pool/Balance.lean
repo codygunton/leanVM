@@ -69,11 +69,11 @@ noncomputable def joinedAny (J : Nat → Prop) (T : Nat) : Nat :=
   (joinedSet J T).card
 
 /-- **The balance of joins**: the joins the entry word counts are the exits and the workers now joined. -/
-def Balance (J : Nat → Prop) (T : Nat) (P : BitVec 64) {B : Type} (S : Sys MachineState DataMem B) : Prop :=
+def Balance (J : Nat → Prop) (T : Nat) (P : BitVec 64) {B G : Type} (S : Sys MachineState DataMem B G) : Prop :=
   joins (wordsAt S.mem P).entry = (wordsAt S.mem P).exited + joinedAny J T
 
 section
-variable {J J' : Nat → Prop} {T : Nat} {P : BitVec 64} {B : Type} {S S' : Sys MachineState DataMem B} {i : Nat}
+variable {J J' : Nat → Prop} {T : Nat} {P : BitVec 64} {B G : Type} {S S' : Sys MachineState DataMem B G} {i : Nat}
 
 /-! ## Counting the joined workers -/
 

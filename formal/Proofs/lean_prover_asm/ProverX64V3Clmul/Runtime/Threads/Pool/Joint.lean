@@ -36,7 +36,7 @@ only bytes of `Wr`. -/
 structure FootAt (r : Run (arch lib Call Spawn)) (j m : Nat) (Wr Rd : BitVec 64 → Prop) : Prop where
   wr : IS r j m → QuietAt r j (fun q ↦ ¬ Wr q) m
   rd : IS r j m → ∀ t, (r.s m).thr j = some t →
-    ∀ q, Reads lib Call t.tb t.st ((r.s m).view (arch lib Call Spawn) j) q → Rd q
+    ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → Rd q
   buf : BufIn r j m Wr
 
 /-- **A move by another thread within its footprint keeps `K` on thread `i`'s view**, `K` apart from the mover's
@@ -45,7 +45,7 @@ buffers starting with one value per byte in each group). -/
 theorem keep_feet {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some t) (hr : t.mode = .run)
     (hn : ¬ IS r i m) {K Wr Rd : BitVec 64 → Prop} (hf : r.who m ≠ i → FootAt r (r.who m) m Wr Rd)
     (hK : r.who m ≠ i → ∀ q, K q → ¬ Wr q)
-    (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
+    (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
     Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   keep_other hi hr hn (fun hw hs q hq ↦ ((hf hw).wr ⟨rfl, hs⟩).1 q (hK hw q hq)) hlib

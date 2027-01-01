@@ -265,7 +265,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' s
     cases e
     exact hn
   cases hs with
-  | @exec _ l es ht' _ _ _ _ _ hm _ =>
+  | @exec _ _ l es ht' _ _ _ _ _ hm _ =>
     rw [ht] at ht'; cases ht'
     have hstep : stepS Host.exe (view t.st (S.view (arch lib Call Spawn) 0)) fun st _ ws ↦
         ∀ cs, Changed (ntAt t.st.pc) (S.view (arch lib Call Spawn) 0) st.data.dmem ws cs →
@@ -281,7 +281,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' s
       obtain ⟨e, he, hz⟩ := store_group hnw hal hc
       exact ⟨e, by simpa using he, hz⟩
     obtain ⟨e, he, hz⟩ : ∃ e, es = [e] ∧ IsZ a e :=
-      hm.2 (fun x ↦ ∃ e, x.2 = [e] ∧ IsZ a e) (.inr ⟨by rw [hpc]; exact hl, hstep⟩)
+      hm.2 (fun _ x ↦ ∃ e, x.2 = [e] ∧ IsZ a e) (.inr ⟨by rw [hpc]; exact hl, hstep⟩)
     subst he
     have hl' : ¬ lib t.st.pc := by rw [hpc]; exact hl
     rw [Lift.landed_nolib hl', Lift.held_nolib hl']
@@ -291,7 +291,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' s
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs'.1) (hpc ▸ hl)
+  | spawn _ ht' _ _ _ hs' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs'.1) (hpc ▸ hl)
 
 /-- **Thread 0's step at an opening's `movq $0, d(%r)`** in a run: a plain store (`Store0`) of one entry, the
 whole word at `a` with `0`. -/

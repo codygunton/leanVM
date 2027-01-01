@@ -160,7 +160,7 @@ theorem sw_kc {i n m wk' : Nat} {x : MachineData} {cell' : BitVec 64} {q : BitVe
 def NoRd (r : Run (arch lib Call Spawn)) (i n : Nat) (x : MachineData) (W : Claim → BitVec 64 → Prop) (S wk m : Nat) :
     Prop :=
   r.who m ≠ i → ∀ t', (r.s m).thr (r.who m) = some t' → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) →
-    ∀ q, SW r i n x W S wk m q → ¬ Reads lib Call t'.tb t'.st ((r.s m).view (arch lib Call Spawn) (r.who m)) q
+    ∀ q, SW r i n x W S wk m q → ¬ Reads lib Call t'.tb (r.s m).lib t'.st ((r.s m).view (arch lib Call Spawn) (r.who m)) q
 
 /-- **`NoReadOn` of a claim from `NoRd`** at the moves after its `lock xadd`. -/
 theorem noReadOn_of_noRd {i n m₀ v b₀ w M : Nat} {x : MachineData} {wk' : Nat} {F : BitVec 64 → Prop}
@@ -202,7 +202,7 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp
     (hCr : ∀ i j m, Kp i m → ¬ In j m → j ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
     (hB0 : ∀ i j m, Kp i m → In j m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hlib : ∀ i m, Kp i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
-      ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
+      ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
     (∀ i m, Kp i m → ¬ IS r i m →
       Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m)
@@ -242,24 +242,23 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp
   exact ⟨fun i m hi hn ↦ hB' i m hi hn fun _ ↦ hF _ m, hF⟩
 
 /-- The rest of `relyR`, past its agreement on `KR`: the counter data and not falling, `J` and the stack staying
-mapped, and `J`, the stack and the counter no library bytes. -/
-def RelyRest (Lm : DataMem → BitVec 64 → Prop) (x : MachineData) (J : BitVec 64 → Prop) (S : Nat)
+mapped. -/
+def RelyRest (x : MachineData) (J : BitVec 64 → Prop) (S : Nat)
     (d₁ d₂ : DataMem) : Prop :=
   Mapped d₂ (ctrAt x) 8 ∧ wordOf d₁ (ctrAt x) 8 ≤ wordOf d₂ (ctrAt x) 8 ∧
-    (∀ q, J q ∨ Own x S q → (d₁.get? q).isSome → (d₂.get? q).isSome) ∧
-    ∀ q, J q ∨ Own x S q ∨ InRange (ctrAt x) 8 q → ¬ Lm d₂ q
+    (∀ q, J q ∨ Own x S q → (d₁.get? q).isSome → (d₂.get? q).isSome)
 
 /-- **`relyR` from `KC` kept** and the rest. -/
-theorem relyR_of_keeps {Lm : DataMem → BitVec 64 → Prop} {i n m wk' : Nat} {x : MachineData} {cell' : BitVec 64}
-    {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂) (hrest : RelyRest Lm x J S d₁ d₂) :
+theorem relyR_of_keeps {i n m wk' : Nat} {x : MachineData} {cell' : BitVec 64}
+    {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂) (hrest : RelyRest x J S d₁ d₂) :
     relyR x job J R cell' S d₁ d₂ :=
   ⟨fun q hq ↦ (hk q (.inl (hq.elim id id))).symm, hrest⟩
 
 /-- **`relyC v w` from `KC` kept** after the `lock xadd` that claimed the tasks from `v` to `v + b`, and the rest:
 the `hkeepC` of `drain_safe`. -/
-theorem relyC_of_keeps {Lm : DataMem → BitVec 64 → Prop} {i n m wk' m₀ v b₀ w : Nat} {x : MachineData}
+theorem relyC_of_keeps {i n m wk' m₀ v b₀ w : Nat} {x : MachineData}
     {cell' : BitVec 64} {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂)
-    (hrest : RelyRest Lm x J S d₁ d₂) (hn : n ≤ m₀) (hm : m₀ < m) (hx : XaddAt r i m₀ (ctrAt x) v b₀)
+    (hrest : RelyRest x J S d₁ d₂) (hn : n ≤ m₀) (hm : m₀ < m) (hx : XaddAt r i m₀ (ctrAt x) v b₀)
     (hwb : w ≤ v + b₀) : relyC x job J R W cell' S wk' v w d₁ d₂ :=
   ⟨relyR_of_keeps hk hrest, fun q hq ↦
     (hk q (.inr ⟨m₀, v, b₀, w, hn, hm, hx, hwb, hq.elim id id⟩)).symm⟩

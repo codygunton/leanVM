@@ -125,7 +125,7 @@ theorem load_stepAt {tb : BitVec 64} {F : BitVec 64 → Prop} {s : MachineState}
     (hl : ¬ lib s.pc) (h1 : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe s P)
     (h2 : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ False) Host.exe s fun _ ↦ True)
     (hmem : ∀ st, P st → st.data.dmem = s.data.dmem) :
-    StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) s P :=
+    StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) s P :=
   Lift.stepAt_any hl fun d hd ↦ by
     subst hd
     refine stepS.mono ?_ (stepS_of_step1Acc (allAcc_and h1 h2))
@@ -141,7 +141,7 @@ theorem load_at {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     {tb : BitVec 64} {F : BitVec 64 → Prop} {j : Nat} (hj : j ∈ [63, 191, 195, 207]) {st : MachineState}
     {d : DataMem} (hw : WReg k sp p j st) (hmG : Mapped d (p + BitVec.ofNat 64 0) 8)
     (hmE : Mapped d (p + BitVec.ofNat 64 256) 8) :
-    StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) (view st d)
+    StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) (view st d)
       (fun st' ↦ WReg k sp p (j + 1) st' ∧ st'.data.dmem = d) := by
   have hpc : view st d = ⟨(view st d).data, Host.addrOf (k + j)⟩ := by
     show (⟨_, st.pc⟩ : MachineState) = _; rw [hw.1]; rfl
@@ -257,8 +257,8 @@ inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m
   /-- In a segment of its loop, not joined, on the way to a cut. -/
   | free (t : Thr MachineState) (s : MachineState) (mid : MachineState → Prop) :
       (r.s m).thr i = some t → t.mode = .run → At (RW sp) t ((r.s m).view (arch lib Call Spawn) i) s →
-      StepAt lib Call Spawn t.tb (WordByte p) (RW sp) s mid →
-      (∀ s', mid s' → Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp)) (CutF k sp p) s') →
+      StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True) s mid →
+      (∀ s', mid s' → Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True)) (CutF k sp p) s') →
       ¬ JoinedH r p i m → WPos k r p sp i m
   /-- At a load of a pool word, not joined. -/
   | load (t : Thr MachineState) (j : Nat) :
@@ -272,8 +272,8 @@ inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m
   /-- After a successful join, joined, on the way into `drain`. -/
   | into (t : Thr MachineState) (s : MachineState) (mid : MachineState → Prop) :
       (r.s m).thr i = some t → t.mode = .run → At (RW sp) t ((r.s m).view (arch lib Call Spawn) i) s →
-      StepAt lib Call Spawn t.tb (WordByte p) (RW sp) s mid →
-      (∀ s', mid s' → Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp)) (AtDrain k sp p) s') →
+      StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True) s mid →
+      (∀ s', mid s' → Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True)) (AtDrain k sp p) s') →
       JoinedH r p i m → WPos k r p sp i m
   /-- In `drain` since its entry at `n`, joined there, quiet since, not ended. -/
   | drain (n : Nat) (t₀ : Thr MachineState) :
@@ -306,13 +306,13 @@ theorem rw_trans {a b c : DataMem} (h₁ : RW sp a b) (h₂ : RW sp b c) : RW sp
 include hlib hnw W in
 /-- A run of the loop's frame is a run within `RW` keeping the two words. -/
 theorem wseg' {tb : BitVec 64} {Q : MachineState → Prop} {s : MachineState} (h : Eventually (WAcc sp) Q s) :
-    Eventually (StepAt lib Call Spawn tb (WordByte p) (RW sp)) Q s :=
+    Eventually (StepAt lib Call Spawn tb (WordByte p) (RW sp) (fun _ ↦ True)) Q s :=
   wseg hlib (fun _ hq ↦ words_not_wframe W.apart hnw W.nwF hq) h
 
 /-- **Ready from a segment to a cut**, not joined. -/
 theorem ready_seg {m : Nat} {t : Thr MachineState} {s : MachineState} (ht : (r.s m).thr i = some t)
     (hr : t.mode = .run) (hat : At (RW sp) t ((r.s m).view (arch lib Call Spawn) i) s)
-    (he : Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp)) (CutF k sp p) s) (hn : ¬ JoinedH r p i m) :
+    (he : Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True)) (CutF k sp p) s) (hn : ¬ JoinedH r p i m) :
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp i m := by
   cases he with
   | step _ mid hs hrest => exact .free t s mid ht hr hat hs hrest hn
@@ -388,7 +388,7 @@ include W in
 /-- **Ready on the way into `drain`**, joined. -/
 theorem ready_into {m : Nat} {t : Thr MachineState} {s : MachineState} (ht : (r.s m).thr i = some t)
     (hr : t.mode = .run) (hat : At (RW sp) t ((r.s m).view (arch lib Call Spawn) i) s)
-    (he : Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp)) (AtDrain k sp p) s) (hj : JoinedH r p i m) :
+    (he : Eventually (StepAt lib Call Spawn t.tb (WordByte p) (RW sp) (fun _ ↦ True)) (AtDrain k sp p) s) (hj : JoinedH r p i m) :
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp i m := by
   cases he with
   | step _ mid hs hrest => exact .into t s mid ht hr hat hs hrest hj
@@ -419,7 +419,7 @@ theorem ready_off {m n₀ : Nat} (hle : n₀ ≤ m) (hfrom : OffFrom k r i n₀)
 /-- A quiet step leaves every status. -/
 theorem joinedH_quiet (hlw : WordsOff r p i) {m : Nat} (hIS : IS r i m) (hq : Lift.QuietAt r i (WordByte p) m) :
     JoinedH r p i (m + 1) ↔ JoinedH r p i m :=
-  let ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 hq (hlw m)
+  let ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 hq (hlw (m + 1))
   joinedH_same he hx
 
 /-- The status after a move that is quiet if it is the worker's step. -/
@@ -433,12 +433,12 @@ include hsys hsp in
 /-- **A worker's step within a rely, in the run**: quiet on the words, its state after it an end of the step. -/
 theorem stepAt_run {R : DataMem → DataMem → Prop} {m : Nat} {t : Thr MachineState} {s : MachineState}
     {mid : MachineState → Prop} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
-    (hat : At R t ((r.s m).view (arch lib Call Spawn) i) s) (hs : StepAt lib Call Spawn t.tb (WordByte p) R s mid)
+    (hat : At R t ((r.s m).view (arch lib Call Spawn) i) s) (hs : StepAt lib Call Spawn t.tb (WordByte p) R (fun _ ↦ True) s mid)
     (hIS : IS r i m) :
     Lift.QuietAt r i (WordByte p) m ∧ ∃ l m₁, (r.s (m + 1)).thr i = some { t with st := l } ∧
       mid ⟨m₁, l.pc⟩ ∧ At R { t with st := l } ((r.s (m + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ ∧
       (r.s (m + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧ l.data = { m₁ with dmem := l.data.dmem } := by
-  obtain ⟨l, hl, hview, ⟨m₁, hm₁, hR₁, heq₁⟩, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht rfl hr hat hs).2 _ hIS.2
+  obtain ⟨l, hl, hview, ⟨m₁, hm₁, hR₁, heq₁⟩, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht rfl hr hat trivial hs).2 _ hIS.2
   refine ⟨⟨hview ▸ hk, hbuf⟩, l, m₁, hl, hm₁, ?_, hview, heq₁⟩
   rw [hview]
   refine ⟨?_, hR₁⟩

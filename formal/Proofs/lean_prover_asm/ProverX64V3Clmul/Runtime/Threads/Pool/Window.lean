@@ -169,7 +169,7 @@ theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
   · have hw0 : r.who m ≠ 0 := fun h ↦ h0 ⟨h, h ▸ hst⟩
     obtain ⟨ht0, hb0⟩ := step_other hst (Ne.symm hw0) hlive
     rcases hwork (by omega) hst with hqt | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, -, -, -, -, hn⟩
-    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) m)
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1))
       exact same ht0 hb0 he hx
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, -, -⟩ | ⟨-, hmem⟩⟩ :=
         join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst

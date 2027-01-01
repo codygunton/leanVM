@@ -23,11 +23,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 open ProverAsm.Threads.DrainWalk (wordOf_tr in_lt)
 
 /-- **The pool is settled**: the balance of joins holds, or the entry word is closed and no worker is joined. -/
-def Settled (J : Nat → Prop) (T : Nat) (p : BitVec 64) {B : Type} (S : Sys MachineState DataMem B) : Prop :=
+def Settled (J : Nat → Prop) (T : Nat) (p : BitVec 64) {B G : Type} (S : Sys MachineState DataMem B G) : Prop :=
   Balance J T p S ∨ (Closed (wordsAt S.mem p).entry ∧ joinedAny J T = 0)
 
 section
-variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64} {B : Type} {S S' : Sys MachineState DataMem B} {i : Nat}
+variable {J J' : Nat → Prop} {T : Nat} {p : BitVec 64} {B G : Type} {S S' : Sys MachineState DataMem B G} {i : Nat}
 
 open Classical in
 theorem not_joined_of_zero (h : joinedAny J T = 0) (hi : 1 ≤ i) (hT : i < T) : ¬ J i :=
@@ -119,8 +119,8 @@ theorem settled_flush_closed {J : Nat → Prop} {T : Nat} {p : BitVec 64}
 omit [Host] in
 /-- **The opening's store of `0` to the entry word, landed after its store of `0` to `exited`**: both words `0`, no
 worker joined, so the balance holds. -/
-theorem settled_zero {J : Nat → Prop} {T : Nat} {p : BitVec 64} {B : Type}
-    {S : Sys MachineState DataMem B} (he : (wordsAt S.mem p).entry = 0) (hx : (wordsAt S.mem p).exited = 0)
+theorem settled_zero {J : Nat → Prop} {T : Nat} {p : BitVec 64} {B G : Type}
+    {S : Sys MachineState DataMem B G} (he : (wordsAt S.mem p).entry = 0) (hx : (wordsAt S.mem p).exited = 0)
     (h0 : joinedAny J T = 0) : Settled J T p S :=
   .inl (by simp [Balance, joins, he, hx, h0])
 
@@ -134,7 +134,7 @@ theorem plain_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib s
     (h : Step (arch lib Call Spawn) i S S') :
     S'.mem = S.mem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } := by
   cases h with
-  | @exec _ l _ ht' _ _ _ _ _ _ _ =>
+  | @exec _ _ l _ ht' _ _ _ _ _ _ _ =>
     rw [ht] at ht'; cases ht'
     exact ⟨by simp only [Sys.set]; rw [Lift.landed_nolib hl]; rfl, fun j hj ↦ by simp [Sys.set, hj], l,
       by simp only [Sys.set, ite_true]⟩
@@ -145,7 +145,7 @@ theorem plain_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib s
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
 end
 
