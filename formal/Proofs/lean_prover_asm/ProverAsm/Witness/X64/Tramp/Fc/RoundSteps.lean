@@ -466,7 +466,7 @@ theorem c730_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
         (hx.blockOff (blk (g 34, 102400) (by simp) _ (Run.inRange_add hj))).2.2.2 (e ▸ below i hi),
       apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
         (hx.blockOff (blk (g 34, 102400) (by simp) _ (Run.inRange_add hj))).2.2.1 (e ▸ slotB i hi),
-      ⟨fun l hl ↦ ?_, by simp⟩, hdf⟩
+      ⟨fun l hl ↦ ?_, by simp⟩, hdf, by omega⟩
     · rw [show st.data.regs.get64 .r14 = g 38 from hA.m.regs .r14 (.var 38) rfl,
         BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · have h := fw (o := 96) (j := 40) (by simp [c730, base, roundWords, copyWords])

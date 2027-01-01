@@ -96,7 +96,7 @@ theorem head_go (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have hpc' : Stop.Ok env k st1 (.call "calloc" c49.i) := hpc
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by rw [hrdi, hrsi]; rfl
   refine ⟨⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩, .calloc
-    (hx.heapCall hrsp (hA.kept.trans (hm.kept_ro hA.wf)).off (by call_rule hm.df.trans hdf))
+    (hx.heapCall hrsp (hA.kept.trans (hm.kept_ro hA.wf)).off (hm.df.trans hdf))
     hpc'.1 (by rw [hn]; decide) fun st2 bs' hq ↦ cont _ st2 bs' (calloc_ret (A := head) (B := c49) (σc := []) (j := 32)
       (lim := [(4, 0, 8)]) (S := wHead.S0) (H' := Hh x) (P' := P49 x bs') hx hA
       (fun r b n hr i hi ↦ regions_fixed hx hA rfl rfl hb hr hi) hb hm hpc' hrsp hq wHead_call rfl rfl rfl (by decide)

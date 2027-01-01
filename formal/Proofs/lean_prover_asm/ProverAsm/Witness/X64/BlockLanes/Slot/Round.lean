@@ -136,7 +136,8 @@ variable [Host] {k : Nat}
 
 /-- **A round with a slot.** -/
 theorem slotRound_spec {rt : Runtime} (hp : Placed code k) (hlin : LinearSpec) {S : Nat} (hcpy : MemcpySpec rt S)
-    {m : MachineData} {st u base D : BitVec 64} {stride r : Nat} (h : SRoundOk S m st u base D stride r) :
+    {m : MachineData} {st u base D : BitVec 64} {stride r : Nat} (h : SRoundOk S m st u base D stride r)
+    (hdat : rt.DataOk (SRoundW S st u (rspOf m) D) m.dmem) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bRoundEnd) ∧
       SRoundPost S m s.data st u D) ⟨m, Host.addrOf (k + 460)⟩ := by
   obtain ⟨hF, hBle, hBm, hu, h13, hstM, hstNw, huM, huNw, hap, hFB, hlt, hdf⟩ := id h.inp
@@ -245,7 +246,7 @@ theorem slotRound_spec {rt : Runtime} (hp : Placed code k) (hlin : LinearSpec) {
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢
         rcases ha with rfl | rfl <;> simp
     · exact hm3.df.trans h2.df
-  refine (roundCopy_spec hp hcpy hcopy).bind fun s4 ⟨hpc4, h4⟩ ↦ ?_
+  refine (roundCopy_spec hp hcpy hcopy (by omega) (dataOk_sub hdat (fun p hp' ↦ by rw [hsame3, h2.same p fun h ↦ hp' (.inl h)]) fun _ ↦ .inr)).bind fun s4 ⟨hpc4, h4⟩ ↦ ?_
   obtain ⟨d4, pc4⟩ := s4
   simp only at hpc4
   subst hpc4

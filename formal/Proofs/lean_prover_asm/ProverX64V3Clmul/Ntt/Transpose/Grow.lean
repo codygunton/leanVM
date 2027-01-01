@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Regrow
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -135,7 +136,7 @@ theorem LineIn.all {l : BitVec 64 × Nat} : LineIn X64.Conf.all x l :=
 
 /-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
 grown, or to a stop. -/
-theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
+theorem c98_c379 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hres : ReserveLinesSpec x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel))
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
@@ -195,7 +196,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
         (by omega) hp)
   have hcellb : ∀ p, InRange (x.cell + 8#64) 16 p → InRange x.cell scratchCellBytes p := fun p h ↦ cell8_sub hcnw h
   have hpre : ReservePreFor lineBytes lineBytes true x.rt x.S σ1 (hdrOf l) st1.data := by
-    refine ⟨hm.df.trans hdf, RtPre.mono (hx.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (by omega), ⟨?_, ?_⟩,
+    refine ⟨.of_sub h16 hrsp1 (by decide) (hm.df.trans hdf), RtPre.mono (hx.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (by omega), ⟨?_, ?_⟩,
       ?_, ?_, fun _ ↦ ⟨?_, ?_⟩, ?_, fun p hp ↦ ?_, fun s hs' i hi hin ↦ ?_⟩
     · rw [hrdi, show (hdrOf l).cap.toNat = l.2 from by
         show (BitVec.ofNat 64 l.2).toNat = l.2; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl64]]
