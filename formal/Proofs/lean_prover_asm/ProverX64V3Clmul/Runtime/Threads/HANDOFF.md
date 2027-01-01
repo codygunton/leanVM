@@ -296,7 +296,10 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    (`DispLay`, the loop frames apart for `hB0`/`hBc`), and thread 0's entry buffer (its site code after the bump).
 3. `hC`/`hCo`/`hCr`/`hCc`: thread 0's site code between bump and close (not walked); the workers out of `drain`:
    extend `WPos`'s `BufIn` (loop frame) to `free`/`load`/`join`/`ret` and read the footprint off each place (loop
-   frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5.
+   frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5. Also owed to PoolOff's
+   `worker_off`: its premise `hpark` (`ParkAt`, `Pool/Park.lean`) at 69: RSP, R14, RBX (`syscall`), RBP
+   (`__errno_location`), R13 = the word at `64(%rsp)`, the frame words `16`/`48`/`56(%rsp)`, carried through `WPos`
+   (walks keep them; `drain` keeps the callee-saved by `EndedT`, the loop frame by `W.frame` and its footprint).
 4. `JoinsBounded`: as in the eighth part; needs R12/R13 across `drain` (callee-saved, `EndedT`) and the parking path.
    The loop's shape (asm 233734-234067): R13 `0` before the first load (`xorl %r13d, %r13d`); every load of the
    generation is `movq (%r14), %r12; cmpq %r13, %r12`, and only `jne` reaches the entry word's load and the join
