@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 /-!
 # C9.06 draft
 
-`ProverFv.Draft.C9.CarrylessStores` (draft `C9Kernels.lean`, text only). The symbolic value of the emitted carry-less stores of `keccak_gkr`: a statement on the model alone (an environment of symbolic registers), no stop and no premise on a state of a run.
+`Deployment.C9.Target.CarrylessStores`. The symbolic value of the emitted carry-less stores of `keccak_gkr`: a statement on the model alone (an environment of symbolic registers), no stop and no premise on a state of a run.
 
 The variables, and how each is read from the record:
 
@@ -40,7 +40,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 def rowD9_06 : Row where
   id := "C9.06d"
-  thm := "ProverFv.Draft.C9.CarrylessStores"
+  thm := "Deployment.C9.Target.CarrylessStores"
   work := ["C9.06d"]
   stops := []
   premises := [

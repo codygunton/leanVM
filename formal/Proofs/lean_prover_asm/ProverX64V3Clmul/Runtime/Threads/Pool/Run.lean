@@ -287,6 +287,19 @@ theorem ownOff_of {Bl : G → BitVec 64 → Nat → Prop} {Img : BitVec 64 → P
     exact (hAC g hok).1 a n hB _ hq
   · exact (hAC g hok).2 q hq
 
+/-- **Bytes of live blocks, of the image or of the threads' own are never the library's** (`ownOff_of`,
+`OwnApart`): `site0_rely`'s `hLo` and `hLw`, and the like, from the layout. -/
+theorem notOwn_of {r : Run (arch lib Call Spawn)} {Bl : G → BitVec 64 → Nat → Prop} {Img Th Z : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hZ : ∀ k q, Z q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q) :
+    ∀ k q, Z q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
+  rcases hZ k q hq with h | h | h
+  · exact ownOff_of hAC (hok k) (.inl h)
+  · exact ownOff_of hAC (hok k) (.inr h)
+  · exact hTh _ q h
+
 /-- **`WordsOff` from the pool being a live block or image bytes** in every state of the run, each in order. -/
 theorem wordsOff_of_live {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i : Nat} {Bl : G → BitVec 64 → Nat → Prop}
     {Img : BitVec 64 → Prop}

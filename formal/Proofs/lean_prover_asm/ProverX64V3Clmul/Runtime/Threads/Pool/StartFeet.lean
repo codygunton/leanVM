@@ -20,7 +20,8 @@ dropped inside `pool()`, before the first dispatch, and `unpark` takes no clone)
 - `startKeeps_move`, `startR_move`: one move of another thread within a footprint keeps the start's bytes and the
   count, so meets `StartR`;
 - `start_foot`, `countOn_of_keeps`: a start within its footprint from its `Quiet`, the count from its bytes kept;
-- `StartRl`, `feet_starts`: the joint induction with the starting workers as a phase.
+- `StartRl`, `startRl_move`, `feet_starts`: the start's rely at one move from the mover's footprint; the joint
+  induction with the starting workers as a phase.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -125,8 +126,8 @@ def DtorsMapped (r : Run (arch lib Call Spawn)) (i m : Nat) : Prop :=
 /-- **`StartMove` from the whole pool's footprints**: the mover within its footprint `Wf (r.who m) m` (the table of
 POOL-INV, `feet_starts`), which is apart from the start's kept bytes and the count (`hap`), the library owning none
 of them nor `DTORS` (`hlib`). -/
-theorem startMove_of_feet {Wf : Nat → Nat → BitVec 64 → Prop} {i m : Nat} {K : BitVec 64 → Prop} {tp : BitVec 64}
-    (hf : r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (fun _ ↦ True))
+theorem startMove_of_feet {Wf Rf : Nat → Nat → BitVec 64 → Prop} {i m : Nat} {K : BitVec 64 → Prop}
+    {tp : BitVec 64} (hf : r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (Rf (r.who m) m))
     (hap : ∀ j, j ≠ i → ∀ q, StartK K tp q → ¬ Wf j m q)
     (hlib : ∀ q, StartK K tp q ∨ DtorsB q → ¬ Call.own (r.s (m + 1)).lib q) : StartMove r i K tp m :=
   fun hw ↦ ⟨_, _, hf hw, hap _ hw, hlib⟩
@@ -205,20 +206,44 @@ theorem startR_mono {K K' : BitVec 64 → Prop} {tp : BitVec 64} {d d' : DataMem
     (hK : ∀ q, K q → K' q) : StartR K tp d d' :=
   ⟨fun q hq ↦ h.1 q (hK q hq), h.2⟩
 
+/-- **The start's rely at one move from the mover's footprint**: the mover within `Wf`, apart from the start's kept
+bytes `K`, its count `tp` and `Kb` (`hap`), the library owning none of them nor `DTORS` (`hlib`, K4), `DTORS`
+changing only from `0` (`hD`, K1) and mapped after (`hmap`, K2). -/
+theorem startRl_move (h0 : BufsOk (r.s 0)) {i m : Nat} (hthr : ((r.s 0).thr i).isSome) (hn : ¬ IS r i m)
+    {K Kb : BitVec 64 → Prop} {tp : BitVec 64} {Wf Rf : Nat → Nat → BitVec 64 → Prop}
+    (hmv : r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (Rf (r.who m) m))
+    (hap : ∀ j, j ≠ i → ∀ q, StartK K tp q ∨ Kb q → ¬ Wf j m q)
+    (hlib : ∀ q, (StartK K tp q ∨ Kb q) ∨ DtorsB q → ¬ Call.own (r.s (m + 1)).lib q)
+    (hD : DtorsOnce r i m) (hmap : DtorsMapped r i (m + 1)) :
+    StartRl K tp Kb ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+  -- the start's kept bytes at this move: `K` and `Kb`
+  have e1 : ∀ q, StartK (fun q ↦ K q ∨ Kb q) tp q → StartK K tp q ∨ Kb q :=
+    fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+  have e2 : ∀ q, StartK K tp q ∨ Kb q → StartK (fun q ↦ K q ∨ Kb q) tp q :=
+    fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+  have hM : StartMove r i (fun q ↦ K q ∨ Kb q) tp m :=
+    startMove_of_feet hmv (fun j hw q hq ↦ hap j hw q (e1 q hq)) fun q hq ↦ hlib q (hq.imp (e1 q) id)
+  have hthr' := thr_some_run r hthr m
+  have hk := startKeeps_move h0 hthr' hn hM
+  exact ⟨startR_mono (startR_move h0 hthr' hn hM hD hmap) fun _ h ↦ .inl h, fun q hq ↦ hk q (e2 q hq)⟩
+
 /-- **The joint induction with the workers' starts** (POOL-INV): every thread `j` is within its footprint
-`Wf j m` at every move (`FootAt`, reads not tracked). Phases:
+`Wf j m`, reading within `Rf j m`, at every move (`FootAt`; a start's reads are `hRs`, which its walks do not track),
+with a fact `Ex j m` of its own carried beside (a site's: a thread in `drain` within `drain`'s own footprint, and its
+`lock xadd`s, so that `Gm` can hold the counter's bound). Phases:
 
 - a start (`St j`, not ended up to `m`, `NoEnd` shrinking with `m`): its footprint is what `F j` leaves out
-  (`hWs`), from its statement (`hSafe`: its rely `StartRl` at each move up to `m` gives its steps' `Quiet` up to
-  `m + 1`; from `StartSafe`: `Pool/Table.lean`'s `startIn_of_safe`), its buffer at the run's start naming no
-  byte of `F j`; its rely from the others' footprints apart from its kept bytes, its count and `Kb j m` (`hap`),
+  (`hWs`, and `Ex` by `hEs` out of `In'`), from its statement (`hSafe`: its rely `StartRl` at each move up to `m`
+  gives its steps' `Quiet` up to `m + 1`; from `StartSafe`: `Pool/Table.lean`'s `startIn_of_safe`), its buffer at
+  the run's start naming no byte of `F j`; its rely from the others' footprints apart from its kept bytes, its count
+  and `Kb j m` (`hap`),
   the library owning none of them nor `DTORS` (`hlib`, K4), `DTORS` changing only from `0` (`hD`, K1) and mapped
   (`hmap`, K2);
-- another phase with its own rely (`In'`, `Rl'`: `drain`), as `feet_upto`'s `hA`, `hB`;
+- another phase with its own rely (`In'`, `Rl'`: `drain`), as `feet_upto`'s `hA`, `hB`, a start in it included;
 - out of both, within the footprint given `Gm` (`hC`: a walked place, a path not walked, thread 0). -/
 theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Nat → BitVec 64 → Prop}
     {Kb : Nat → Nat → BitVec 64 → Prop}
-    {tp : Nat → BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop}
+    {tp : Nat → BitVec 64} {Wf Rf : Nat → Nat → BitVec 64 → Prop} {Ex : Nat → Nat → Prop}
     {In' : Nat → Nat → Prop} {Rl' : Nat → Nat → DataMem → DataMem → Prop} {Gm : Nat → Prop}
     (h0 : BufsOk (r.s 0)) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hne : ∀ j m k, NoEnd j m → k ≤ m → NoEnd j k)
@@ -226,44 +251,38 @@ theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Na
         ((r.s k).view (arch lib Call Spawn) j) ((r.s (k + 1)).view (arch lib Call Spawn) j)) →
       Lift.Quiet r j (F j) 0 (m + 1))
     (hb0 : ∀ j, St j → BufIn r j 0 fun q ↦ ¬ F j q)
-    (hWs : ∀ j m, St j → NoEnd j m → ∀ q, ¬ F j q → Wf j m q)
+    (hWs : ∀ j m, St j → NoEnd j m → ∀ q, ¬ F j q → Wf j m q) (hEs : ∀ j m, St j → NoEnd j m → ¬ In' j m → Ex j m)
+    (hRs : ∀ j m, St j → NoEnd j m → IS r j m → ∀ t, (r.s m).thr j = some t →
+      ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → Rf j m q)
     (hap : ∀ i j m, St i → NoEnd i m → j ≠ i → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ Wf j m q)
     (hlib : ∀ i m, St i → NoEnd i m → ∀ q, (StartK (K i) (tp i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
-    (hG : ∀ M, (∀ j m, m < M → FootAt r j m (Wf j m) (fun _ ↦ True)) → Gm M)
+    (hG : ∀ M, (∀ j m, m < M → FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m) → Gm M)
     (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
         Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → Gm m → In' j m → FootAt r j m (Wf j m) (fun _ ↦ True))
-    (hC : ∀ j m, Gm m → ¬ (St j ∧ NoEnd j m) → ¬ In' j m → FootAt r j m (Wf j m) (fun _ ↦ True))
-    (hB : ∀ i m, Gm m → In' i m → ¬ IS r i m → (r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (fun _ ↦ True)) →
+      ∀ m, m < M → Gm m → In' j m → FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m)
+    (hC : ∀ j m, Gm m → ¬ (St j ∧ NoEnd j m) → ¬ In' j m → FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m)
+    (hB : ∀ i m, Gm m → In' i m → ¬ IS r i m →
+      (r.who m ≠ i → FootAt r (r.who m) m (Wf (r.who m) m) (Rf (r.who m) m) ∧ Ex (r.who m) m) →
       Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
-    ∀ M j m, m < M → FootAt r j m (Wf j m) (fun _ ↦ True) := by
-  refine feet_upto (r := r) (Ft := fun j m ↦ FootAt r j m (Wf j m) (fun _ ↦ True))
+    ∀ M j m, m < M → FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m := by
+  refine feet_upto (r := r) (Ft := fun j m ↦ FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m)
     (In := fun j m ↦ (St j ∧ NoEnd j m) ∨ In' j m)
     (Rl := fun j m d d' ↦ ((St j ∧ NoEnd j m) → StartRl (K j) (tp j) (Kb j m) d d') ∧
       (In' j m → Rl' j m d d')) hG ?_ (fun j m hg hn ↦ hC j m hg (fun h ↦ hn (.inl h)) fun h ↦ hn (.inr h)) ?_
   · intro j M hrely m hm hg hin
-    by_cases hs : St j ∧ NoEnd j m
-    · have hq := hSafe j m hs.1 hs.2 fun k hk hn ↦
-        have hsk : St j ∧ NoEnd j k := ⟨hs.1, hne j m k hs.2 hk⟩
-        (hrely k (by omega) (.inl hsk) hn).1 hsk
-      exact (start_foot hq (hb0 j hs.1)).mono (hWs j m hs.1 hs.2) fun _ h ↦ h
-    · exact hA j M (fun m' hm' hin' hn ↦ (hrely m' hm' (.inr hin') hn).2 hin') m hm hg (hin.resolve_left hs)
+    by_cases hi : In' j m
+    · exact hA j M (fun m' hm' hin' hn ↦ (hrely m' hm' (.inr hin') hn).2 hin') m hm hg hi
+    have hs : St j ∧ NoEnd j m := hin.resolve_right hi
+    have hq := hSafe j m hs.1 hs.2 fun k hk hn ↦
+      have hsk : St j ∧ NoEnd j k := ⟨hs.1, hne j m k hs.2 hk⟩
+      (hrely k (by omega) (.inl hsk) hn).1 hsk
+    have hf := (start_foot hq (hb0 j hs.1)).mono (hWs j m hs.1 hs.2) fun _ h ↦ h
+    exact ⟨⟨hf.wr, hRs j m hs.1 hs.2, hf.buf⟩, hEs j m hs.1 hs.2 hi⟩
   · intro i m hg hin hn hmv
-    refine ⟨fun hs ↦ ?_, fun h' ↦ hB i m hg h' hn hmv⟩
-    -- the start's kept bytes at this move: `K i` and `Kb i m`
-    have e1 : ∀ q, StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q → StartK (K i) (tp i) q ∨ Kb i m q :=
-      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
-    have e2 : ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q :=
-      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
-    have hM : StartMove r i (fun q ↦ K i q ∨ Kb i m q) (tp i) m :=
-      startMove_of_feet hmv (fun j hw q hq ↦ hap i j m hs.1 hs.2 hw q (e1 q hq))
-        fun q hq ↦ hlib i m hs.1 hs.2 q (hq.imp (e1 q) id)
-    have hthr' := thr_some_run r (hthr i hs.1) m
-    have hk := startKeeps_move h0 hthr' hn hM
-    exact ⟨startR_mono (startR_move h0 hthr' hn hM (hD i m hs.1) (hmap i (m + 1) hs.1)) fun _ h ↦ .inl h,
-      fun q hq ↦ hk q (e2 q hq)⟩
+    exact ⟨fun hs ↦ startRl_move h0 (hthr i hs.1) hn (fun hw ↦ (hmv hw).1) (hap i · m hs.1 hs.2) (hlib i m hs.1 hs.2)
+      (hD i m hs.1) (hmap i (m + 1) hs.1), fun h' ↦ hB i m hg h' hn hmv⟩
 
 end
 
