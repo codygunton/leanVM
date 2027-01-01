@@ -30,7 +30,8 @@ One premise places the code (`CodePlaced commitCode`). The runtime's contracts a
   return (`BcmpSpecDf`). `BcmpSpec` in `Contracts` does not say so. `layersMore_of`: `RunLayersPre` gives `LayersMore`;
   `runLayers_spec_field`: so the field holds with `RunLayersPre` alone, with `BcmpSpecDf`.
 
-**The fields `transform`, `rows` and `commit` have no proof here.**
+**The fields `rows` and `commit` have no proof here.** `transform`'s contract is not a field of `Theorems`
+(`TheoremsSw.transform`).
 -/
 
 namespace ProverAsm.Commit.X64

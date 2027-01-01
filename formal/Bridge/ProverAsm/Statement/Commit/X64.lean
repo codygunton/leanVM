@@ -713,12 +713,12 @@ blocks' calls keep (the Merkle builder: the block's own finished rows, and memor
 progress, other claims possibly mid-block, this block not begun). It restricts the calls the contract covers
 to the ones the dispatch makes, which the pool's readiness (`claimReady`, kept by the other claims' steps) and
 the window's (`SinkJob.Ready`) carry. The sink is still specified on every call it gets only because the
-dispatch hands each block exactly its finished rows `blockRows` (the transform's calls, `TransformSpec`) and
+dispatch hands each block exactly its finished rows `blockRows` (the transform's calls, `TransformPre`) and
 `claimReady` states `Pre` of exactly those rows: a `Pre` that pins `xs` to other rows would leave the real calls
 unspecified. `Fresh` holds the bytes where the model places the blocks a call allocates and where `Same`
 may rename them (the Merkle builder's flags' block). The memory the runtime could hand out at a call is among
-them (`SinkSpec`), and the caller's memory that the effect must keep is not (`TransformSpec`: the window's
-words). -/
+them (`SinkSpec`), and the caller's memory that the effect must keep is not (the window's words, which `transform`'s
+contract keeps off `Fresh`). -/
 structure SinkJob where
   Inv : DataMem → Prop
   Done : DataMem → Nat → Prop
@@ -1218,33 +1218,6 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
         (if deferred = true then beforeDeepAt a.N a.start deep a.lane (a.firstRow + r) l
           else codewordAt a.N a.start a.lane (a.firstRow + r) l).toBytes
 
-/-- **`transform`'s contract**, for a lane-major message and a sink, on a pool of `T` threads whose dispatcher's
-`WORKER_ID` is at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`: for a sink
-that meets its contract (with `Ss` bytes of stack, the job's bytes `J` and heap `H`) and whose calls keep its
-invariant, its done blocks and the other aligned blocks' fit and `Pre` (`SinkJob.Steps`), and whose calls compose
-(`SinkJob.Composes`), the bytes `Fresh` where its model places the blocks it allocates apart from the window's
-words, which a claim hands the sink and its effect must keep. The window's words are a live block of the
-caller's (`commit_keeping`'s window buffer, one of the blocks it holds), never memory the runtime could hand
-out, so a `Fresh` of that memory alone (`TransformPre`) can avoid them. Among `transform`'s
-obligations toward the sink's contract: each call hands the sink its block's finished rows (its `Pre`), in the
-window or the calling worker's scratch line, off the calling worker's stack, none of the runtime's, apart from
-its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline gives the stack, `J` and `H`
-clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`).
-
-**Not provable as written, not to be used.** `TransformPre` does not say facts that the code needs (the proof side's
-`TransformMore`: `IN_TASK`'s and `SCRATCH`'s `tls_index`es, the jump table `.LJTI627_0`, the job's bytes off what the
-pool uses, and more), and it asks for the sink's code between the threads as `SinkAdmissible`, which the Merkle sink
-does not meet (the proof side's `SinkAdmissibleOnce` splits the initializer's call). Its users: the field `transform`
-of `Theorems` and of the proof side's `TheoremsSw` (`ProverAsm.Commit.X64.TheoremsSw.of_old`, which takes it from
-`Theorems`, and `TheoremsSw.of_runtime`). No proof gives it;
-the commitment's proof takes `TransformSpecOnce InHole`. It is to be repaired in a change of its own. -/
-def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
-    SinkSpec rt Ss a.sink j J H →
-    j.Steps → j.Composes J H → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
-    SpecOrStop (Kraken.label! transformLabel) (TransformPre Host.exe rt S Ss σ T pool wp cell sc a j J H)
-      (TransformPost rt S σ T pool wp cell sc a j H)
-
 /-! ## `AdditiveNttF64::rows` -/
 
 /-- The regions of `rows`'s arguments: the result, the codeword and its buffer, the message, the positions, the
@@ -1697,10 +1670,9 @@ structure Frames where
 /-- **The x86-64 contracts of the NTT and the commitment**, on any host placing the pinned functions
 (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local storage at `tb`, its
 `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`, its `IN_TASK` at `tb + addrOf inTaskDtpoffLabel`), the
-inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say.
-
-**Not provable as written.** Its field `transform` is `TransformSpec`, which is not provable as written (see there), so
-no proof gives the record until a change of its own repairs `TransformSpec`. -/
+inlined steps at `commitAt` and `oodAt` with their arguments where `commitLoc` and `oodLoc` say. `transform`'s
+contract is not here: its precondition needs the proof side's definitions (`TransformSpecOnceTo`), and the proof side's
+record (`ProverAsm.Commit.X64.TheoremsSw`) has it. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : ∀ [Host], Int64 × Int64)
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   /-- `twiddle` is the specification's twiddle. -/
@@ -1709,9 +1681,6 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
   runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
-  /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
-  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    TransformSpec rt F.transform F.sink cell tb F.scratchOff
   /-- `rows` reads the codeword's rows. -/
   rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     RowsSpec rt F.rows cell tb F.scratchOff
