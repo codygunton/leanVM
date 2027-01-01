@@ -34,7 +34,7 @@ theorem PadDone.keep {depth : Nat} {b : BitVec 64} {d d' : DataMem} (h : PadDone
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ p, InRange b 2560000 p → ¬ W p) :
     PadDone depth b d' := fun i hi ↦
   (h i hi).of_sameOutside hs fun j hj _ ↦ hW _ (by
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_add (by omega))
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact Tramp.Run.inRange_add (by omega))
 
 /-- No heap part. -/
 abbrev Hn : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
@@ -202,7 +202,7 @@ theorem Ok.freeEff (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn A P g st (rtRel x.o
     (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hmem) (fun i hi h ↦ ?_),
     fun {c} hc p hp ↦ hx.blockNotRc hrtσ hlive hrt hr (List.mem_cons_of_mem _ hc) hp fun h ↦ ?_, fun st2 hpost ↦ ?_⟩
   · rw [show st1.data.regs.get64 .rdi = _ from hrdi] at h
-    exact (hx.stackClean (hx.calleeRet hr h)).notNew ((hG _ (inRange_add hi)).imp_left .inl)
+    exact (hx.stackClean (hx.calleeRet hr h)).notNew ((hG _ (Tramp.Run.inRange_add hi)).imp_left .inl)
   · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
     exact Tramp.Round.not_inRange_apart (hap c hc) hat.2.1 (hats c hc).2.1 hj h
   · obtain ⟨σ', hrp, hrt2⟩ := Tramp.RtNow.free (tls0 _ _) (tls0 _ _) hlive hown hthr hborn hk1 hh noCell
