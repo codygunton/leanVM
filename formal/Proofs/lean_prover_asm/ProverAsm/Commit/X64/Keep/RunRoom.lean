@@ -23,38 +23,35 @@ public section
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`commit_keeping` from one start, with the room of the heap** (3267 to 3673). The runtimes:
-
-- `rt1` at the start, and `R W` after `new`, `standard` and the window's `malloc` (`KeepCallees`);
-- `R i` with `i` windows left: `transform` takes it from `R (i + 1)` to `R i` (`TransformTo`);
-- `rtF` after `finish`.
-
-`rt` has the weakest invariant. The premises of `transform` and of the sink's code hold there. `W` is at least the count
-of the windows. The end has `CommitEnd` at `rtF` and the direction flag clear. -/
-theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
-    {rt1 rtF : Runtime} {F : Prop} {Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
+/-- **`commit_keeping` from one start, the way to the first window a parameter** (3267 to 3673): `hto` is the run from the start to the
+head of the loop over the windows (`cL`), with its own stops `Stp0`, for each `J` that holds there. The rest of the run stops in `Stp`. The
+runtimes are those of `keep_run_room`. -/
+theorem keep_run_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
+    {rtF : Runtime} {Stp0 Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hwF : Weaker (R 0) rtF) {lanes W Sf Sm Sx Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (hc : KeepCallees rt1 (R W) F S lanes m0)
+    (hto : ∀ {J : JPins → JRel}, JStart (R W) σ0 T pool wp cell lanes sc m0 J → Eventually (step1 Host.exe) (fun s =>
+      (∃ pin, (∃ σ d, PinStart (R W) σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+        ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL (R W) σ0 T pool wp cell sc m0 (J pin)) g s
+          (relK σ0 T sc m0)) ∨ Stp0 s) ⟨m0, Host.addrOf (k + 3267)⟩)
     (hW : ∀ g, FlagOk T m0 g → 2 ^ (g 38).toNat ≤ W)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
-    (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    (h1 : CommitPre (R W) S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ KeepStop F m0 s ∨ Stp s)
+      CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ Stp0 s ∨ Stp s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
   have hR' : ∀ {a b}, a ≤ b → Weaker (R b) (R a) := fun {a b} hab => by
     induction hab with
     | refl => exact .rfl
     | step _ ih => exact (hR _).trans ih
-  have h1 := h.weak hc.weaker
   have h2 := h1.weak (hw W)
   obtain ⟨cx, hcx⟩ := exists_keepCtx h2 hl0 hl
-  refine (keep_to_windows hp h hc
+  refine (hto
     (J := fun pin => HoleJ m0 (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin))
     (JStart.hole (jStart fun _ _ _ hps => keepModel_start h1 hS hcx hps))).bind fun s hs =>
       hs.elim (fun ⟨pin, hps, g, hL⟩ => ?_) fun hs => .done _ (.inr (.inl hs))
@@ -91,10 +88,36 @@ theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
         (b_of_pin h1 hps).2 (keepLog_cut h1) b st done hb hw hM.2⟩))
     (fun _ _ _ _ _ h => h.2) hs).mono fun _ hs => hs.imp_right .inr
 
-end
+/-- **`commit_keeping` from one start, with the room of the heap** (3267 to 3673). The runtimes:
+
+- `rt1` at the start, and `R W` after `new`, `standard` and the window's `malloc` (`KeepCallees`);
+- `R i` with `i` windows left: `transform` takes it from `R (i + 1)` to `R i` (`TransformTo`);
+- `rtF` after `finish`.
+
+`rt` has the weakest invariant. The premises of `transform` and of the sink's code hold there. `W` is at least the count
+of the windows. The end has `CommitEnd` at `rtF` and the direction flag clear. -/
+theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
+    {rt1 rtF : Runtime} {F : Prop} {Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
+    (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hwF : Weaker (R 0) rtF) {lanes W Sf Sm Sx Sr Ss : Nat}
+    {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (hc : KeepCallees rt1 (R W) F S lanes m0)
+    (hW : ∀ g, FlagOk T m0 g → 2 ^ (g 38).toNat ≤ W)
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
+    (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
+    (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
+    (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+      CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ KeepStop F m0 s ∨ Stp s)
+      ⟨m0, Host.addrOf (k + 3267)⟩ :=
+  keep_run_from hp hw hR hwF (fun hJ => keep_to_windows hp h hc hJ) hW hSf hfree hSm hmc hSx hfin hSr hl0 hl htr (h.weak hc.weaker) ho hopen
 
 end
 
+end
+
+#guard_axioms keep_run_from
 #guard_axioms keep_run_room
 
 end ProverAsm.Commit.X64.Keep
