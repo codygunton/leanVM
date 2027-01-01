@@ -101,35 +101,33 @@ theorem claim_src (hE : Entry rt S σ0 a m0) {i : Nat} (hi : i < a.rest.length) 
     refine List.mem_append_right _ (List.mem_map.mpr ⟨(a.claimPtrs[i], a.rest[i]), ?_, by simp⟩)
     exact List.mem_iff_getElem.mpr ⟨i, by simp [hi, hi2], by simp⟩
 
-/-- **The seven words of a claim are written** into its slot: the next claim is copied. -/
-theorem store (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} (hA : AtC a m0 k A P g st) {Sy : SState}
-    (hm : Match (A.envAt k g st.data) Sy st1.data) (hA2 : A.rs = loopRs ∧ A.born = [7])
-    (hck : (writesWithin Sy [dF, (7, 0, 56)] && cutOk A && limOk A [dF, (7, 0, 56)]) = true) {vs : List Sym} (hf : foundAll 7 vs Sy = true) {p : BitVec 64} {cl : StackPoint}
-    (hv : vs.map (·.eval (A.envAt k g st.data)) = (claimWords p cl).map (BitVec.ofNat 64)) (hw : ∀ w ∈ claimWords p cl, w < 2 ^ 64) {c : Nat} {ps : List (BitVec 64 × StackPoint)} (hi : ps.length < a.rest.length)
-    (hLc : (Whir.ladderShape a.μ a.ρ).length ≤ c) (h54 : g 54 = off (g 45) (56 * ps.length)) (hH : HeapAt rt S σ0 m0 [] (copyBlocks a g c (ps ++ [(p, cl)])) (slotText (g 45) ps ++ (ptText (ps ++ [(p, cl)]) ++ ladText a g)) st.data) :
+/-- **The seven words of a claim are written** into its slot, region `r`: the next claim is copied. -/
+theorem store (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {r c : Nat} {ps : List (BitVec 64 × StackPoint)} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} (hA : AtC a m0 k A P g st) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hA2 : (A.regions g)[r]? = some (off (g 45) (56 * ps.length), 56) ∧ A.born = [r])
+    (hck : (writesWithin Sy [dF, (r, 0, 56)] && cutOk A && limOk A [dF, (r, 0, 56)]) = true) {vs : List Sym} (hf : foundAll r vs Sy = true) {p : BitVec 64} {cl : StackPoint}
+    (hv : vs.map (·.eval (A.envAt k g st.data)) = (claimWords p cl).map (BitVec.ofNat 64)) (hw : ∀ w ∈ claimWords p cl, w < 2 ^ 64) (hi : ps.length ≤ a.rest.length)
+    (hLc : (Whir.ladderShape a.μ a.ρ).length ≤ c) (hH : HeapAt rt S σ0 m0 [] (copyBlocks a g c (ps ++ [(p, cl)])) (slotText (g 45) ps ++ (ptText (ps ++ [(p, cl)]) ++ ladText a g)) st.data) :
     HeapAt rt S σ0 m0 [] (copyBlocks a g c (ps ++ [(p, cl)])) (copyText a g (ps ++ [(p, cl)])) st1.data := by
   simp only [Bool.and_eq_true] at hck
   obtain ⟨⟨hww, hcA⟩, hl⟩ := hck
-  have r7 : (A.envAt k g st.data).regions[7]? = some (off (g 45) (56 * ps.length), 56) := by
-    show (A.regions g)[7]? = _
-    rw [Cut.regions_get, hA2.1]; show some (g 54, 56) = _; rw [h54]
+  have r7 : (A.envAt k g st.data).regions[r]? = some (off (g 45) (56 * ps.length), 56) := hA2.1
   obtain ⟨⟨τ, h⟩, -, hpw⟩ := id hH
   have hx : (g 45, 56 * (a.rest.length + 1)) ∈ copyBlocks a g c (ps ++ [(p, cl)]) := List.mem_cons_self
   have bw : NoWrap (g 45) (56 * (a.rest.length + 1)) := (h.rtAt.2.1.2.2 _ (h.mem_live hx)).2.1
   have e7 : (off (g 45) (56 * ps.length)).toNat = (g 45).toNat + 56 * ps.length := by
     unfold NoWrap at bw; rw [off]; exact toNat_add_ofNat _ _ (by omega)
-  have hb : BornIn A g (copyBlocks a g c (ps ++ [(p, cl)])) := fun r hr b n hrn => by
+  have hb : BornIn A g (copyBlocks a g c (ps ++ [(p, cl)])) := fun r' hr b n hrn => by
     rw [hA2.2, List.mem_singleton] at hr
     subst hr
-    have hrn' : (A.envAt k g st.data).regions[7]? = some (b, n) := hrn
+    have hrn' : (A.envAt k g st.data).regions[_]? = some (b, n) := hrn
     rw [r7] at hrn'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrn')
     exact ⟨_, hx, fun i hi' => by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_lt (by omega)⟩
   have hlim := rangeOk_of hA hcA hb hl
   -- a byte of the held blocks that is not in the slot is not written
   have keep : ∀ b ∈ copyBlocks a g c (ps ++ [(p, cl)]), ∀ q, InRange b.1 b.2 q → (q.toNat < (g 45).toNat + 56 * ps.length ∨ (g 45).toNat + 56 * ps.length + 56 ≤ q.toNat) →
-      ¬ InLim (A.envAt k g st.data) [dF, (7, 0, 56)] q := by
-    rintro b hb' q hq hne ⟨r, hr, x, n, hrx, h1, h2⟩
+      ¬ InLim (A.envAt k g st.data) [dF, (r, 0, 56)] q := by
+    rintro b hb' q hq hne ⟨r', hr, x, n, hrx, h1, h2⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
     · have hl0 : ∀ q ∈ [dF], RangeOk A g ([] : List (BitVec 64 × Nat)) q := fun q hq => by
@@ -331,7 +329,7 @@ theorem bytesOf_eq {d : DataMem} {p : BitVec 64} {bs : List UInt8} {n : Nat} (h 
 
 omit [Host] in
 /-- What the copy holds so far is in its blocks. -/
-theorem copy_in {g : Nat → BitVec 64} {c : Nat} {ps : List (BitVec 64 × StackPoint)} (hi : ps.length ≤ a.rest.length) (hc : (Whir.ladderShape a.μ a.ρ).length ≤ c) : ∀ t ∈ copyText a g ps, ∃ x ∈ copyBlocks a g c ps, TxtIn t x := by
+theorem copy_in {g : Nat → BitVec 64} {c : Nat} {ps : List (BitVec 64 × StackPoint)} (hi : ps.length ≤ a.rest.length + 1) (hc : (Whir.ladderShape a.μ a.ρ).length ≤ c) : ∀ t ∈ copyText a g ps, ∃ x ∈ copyBlocks a g c ps, TxtIn t x := by
   intro t ht
   rcases List.mem_append.mp ht with ht | ht
   · obtain ⟨i, hi', rfl⟩ := List.mem_mapIdx.mp ht
@@ -373,9 +371,9 @@ theorem slot_step (hp : NativeRustcX64.Placed code k) (hS : 336 ≤ S) (hE : Ent
     rw [hG.g58, hG.g59, l32, l40, l48]
     simp [claimWords, ProverAsm.Statement.limbWords]
   refine hA.walk hp w216 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · have hst := store hE hS hA hm ⟨rfl, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) hi hC.lad.size.2.2 hG.g54 hH'
+  · have hst := store hE hS hA hm ⟨by rw [Cut.regions_get]; exact congrArg (fun x => some (x, 56)) hG.g54, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) (Nat.le_of_lt hi) hC.lad.size.2.2 hH'
     exact .done _ (after_store hE hS hn hA hm (by decide +kernel) hC' hi hG.g51 hG.g52 hG.g53 hG.g54 hst (b := true) hcd.1 hpc e221c (by decide +kernel))
-  · have hst := store hE hS hA hm ⟨rfl, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) hi hC.lad.size.2.2 hG.g54 hH'
+  · have hst := store hE hS hA hm ⟨by rw [Cut.regions_get]; exact congrArg (fun x => some (x, 56)) hG.g54, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) (Nat.le_of_lt hi) hC.lad.size.2.2 hH'
     exact .done _ (after_store hE hS hn hA hm (by decide +kernel) hC' hi hG.g51 hG.g52 hG.g53 hG.g54 hst (b := false) hcd.1 hpc e198c (by decide +kernel))
 
 /-- **From `malloc`'s answer for a point**: to the next claim, or the stop. -/
@@ -428,7 +426,7 @@ theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg)
     · have h2 := hpm i hi
       rw [Option.isNone_iff_eq_none.mp h1] at h2; cases h2
     · cases h1
-  · exact copy_in (Nat.le_of_lt hG.lt) hC.lad.size.2.2 t ht
+  · exact copy_in (Nat.le_succ_of_le (Nat.le_of_lt hG.lt)) hC.lad.size.2.2 t ht
   · rw [hrdi, hbytes] at h; exact h
   · exact (slot_step hp hS hE hn h).mono fun _ h => .inl h
 
@@ -467,7 +465,7 @@ theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) 
     have hv : [Sym.load 6 16 8, .lit 8, .load 6 16 8, .load 6 24 8, .load 6 32 8, .load 6 40 8, .load 6 48 8].map (·.eval (c198.envAt k g st.data)) = (claimWords 8 cl).map (BitVec.ofNat 64) := by
       show [(c198.envAt k g st.data).load 6 16 8, 8#64, (c198.envAt k g st.data).load 6 16 8, (c198.envAt k g st.data).load 6 24 8, (c198.envAt k g st.data).load 6 32 8, (c198.envAt k g st.data).load 6 40 8, (c198.envAt k g st.data).load 6 48 8] = _
       rw [l16, l24, l32, l40, l48]; rfl
-    have hst := store hE hS hA hm ⟨rfl, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) hi hC.lad.size.2.2 h54 hH'
+    have hst := store hE hS hA hm ⟨by rw [Cut.regions_get]; exact congrArg (fun x => some (x, 56)) h54, rfl⟩ (by decide +kernel) (by decide +kernel) hv (src_words hs) (Nat.le_of_lt hi) hC.lad.size.2.2 hH'
     first
     | exact .done _ (.inl (after_store hE hS hn hA hm (by decide +kernel) hC' hi h51 h52 h53 h54 hst (b := true) hcd.1 hpc e221b (by decide +kernel)))
     | exact .done _ (.inl (after_store hE hS hn hA hm (by decide +kernel) hC' hi h51 h52 h53 h54 hst (b := false) hcd.1 hpc e198b (by decide +kernel)))
