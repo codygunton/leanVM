@@ -38,7 +38,7 @@ def symOf (c : List Directive) : Label := match c.head? with
 theorem okA : fnOk (symOf ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code) ".LClosure6Closure0Closure1" 1000003 8192 ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code = true := by decide +kernel
 theorem okB : fnOk (symOf ProverX64V3Clmul.Bus.ExpandClosure2.code) ".LExpandClosure2" 1000003 8192 ProverX64V3Clmul.Bus.ExpandClosure2.code = true := by decide +kernel
 theorem okC : fnOk (symOf ProverX64V3Clmul.Bus.FoldAndMessageClosure0Closure1.code) ".LFoldAndMessageClosure0Closure1" 1000003 8192 ProverX64V3Clmul.Bus.FoldAndMessageClosure0Closure1.code = true := by decide +kernel
-theorem okD : fnOk (symOf ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code) ".LClosure0Closure0Closure02" 1000003 8192 ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code = true := by decide +kernel
+theorem okD : fnOk (symOf ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code) ".LBusClosure0Closure0Closure02" 1000003 8192 ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code = true := by decide +kernel
 theorem okE : fnOk (symOf ProverX64V3Clmul.Field.MultilinearMleEval.code) ".LMultilinearMleEval" 1000003 8192 ProverX64V3Clmul.Field.MultilinearMleEval.code = true := by decide +kernel
 theorem okF : fnOk (symOf ProverX64V3Clmul.Field.MultilinearPackedEq.code) ".LMultilinearPackedEq" 1000003 8192 ProverX64V3Clmul.Field.MultilinearPackedEq.code = true := by decide +kernel
 theorem okG : fnOk (symOf ProverX64V3Clmul.Field.MultilinearFoldLadder.code) ".LMultilinearFoldLadder" 1000003 8192 ProverX64V3Clmul.Field.MultilinearFoldLadder.code = true := by decide +kernel
@@ -48,7 +48,7 @@ theorem okI : fnOk (symOf ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code)
 def fnA : Fn := ⟨symOf ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code, ".LClosure6Closure0Closure1", 1000003, 8192, _, okA⟩
 def fnB : Fn := ⟨symOf ProverX64V3Clmul.Bus.ExpandClosure2.code, ".LExpandClosure2", 1000003, 8192, _, okB⟩
 def fnC : Fn := ⟨symOf ProverX64V3Clmul.Bus.FoldAndMessageClosure0Closure1.code, ".LFoldAndMessageClosure0Closure1", 1000003, 8192, _, okC⟩
-def fnD : Fn := ⟨symOf ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code, ".LClosure0Closure0Closure02", 1000003, 8192, _, okD⟩
+def fnD : Fn := ⟨symOf ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code, ".LBusClosure0Closure0Closure02", 1000003, 8192, _, okD⟩
 def fnE : Fn := ⟨symOf ProverX64V3Clmul.Field.MultilinearMleEval.code, ".LMultilinearMleEval", 1000003, 8192, _, okE⟩
 def fnF : Fn := ⟨symOf ProverX64V3Clmul.Field.MultilinearPackedEq.code, ".LMultilinearPackedEq", 1000003, 8192, _, okF⟩
 def fnG : Fn := ⟨symOf ProverX64V3Clmul.Field.MultilinearFoldLadder.code, ".LMultilinearFoldLadder", 1000003, 8192, _, okG⟩

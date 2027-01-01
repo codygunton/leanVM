@@ -40,11 +40,13 @@ def tblWords : List Write := [⟨1, 0, 8, .lit tab0⟩, ⟨1, 8, 8, .lit tab1⟩
 
 def tblL : Label := ".LCPI358_0"
 
-/-- **The reduction's table** is among the bytes that the code reads. -/
-structure TblIn [Kraken.Labels] (x : Cx) : Prop where
-  obj : Obj x (Kraken.label! tblL).toBitVec 32
-  al : (Kraken.label! tblL).toBitVec.toNat % 32 = 0
-  bytes : BytesAt x.m0.dmem (Kraken.label! tblL).toBitVec (reduceNibbles ++ reduceNibbles)
+/-- **The reduction's table**, at the label `l`, is among the bytes that the code reads. -/
+structure TblAt [Kraken.Labels] (l : Label) (x : Cx) : Prop where
+  obj : Obj x (Kraken.label! l).toBitVec 32
+  al : (Kraken.label! l).toBitVec.toNat % 32 = 0
+  bytes : BytesAt x.m0.dmem (Kraken.label! l).toBitVec (reduceNibbles ++ reduceNibbles)
+
+abbrev TblIn [Kraken.Labels] (x : Cx) : Prop := TblAt tblL x
 
 end
 
@@ -125,7 +127,7 @@ private theorem tbl_bytes : ∀ w ∈ tblWords, ∀ i < w.n, (reduceNibbles ++ r
   decide +kernel
 
 /-- The table's words, in region `1`. -/
-theorem TblIn.words {x : Cx} (h : TblIn x) (hb : bs[1]? = some ((Kraken.label! tblL).toBitVec, 32)) (hd : ∀ q, x.R q → d.dmem.get? q = x.m0.dmem.get? q) :
+theorem TblAt.words {x : Cx} {lb : Label} (h : TblAt lb x) (hb : bs[1]? = some ((Kraken.label! lb).toBitVec, 32)) (hd : ∀ q, x.R q → d.dmem.get? q = x.m0.dmem.get? q) :
     ∀ w ∈ tblWords, ∀ i < w.n, d.dmem.get? ((p.env bs d).base w.r + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (p.env bs d)) i) := by
   intro w hw i hi
   have h1 := tbl_bytes w hw i hi
