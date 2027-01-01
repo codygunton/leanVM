@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.RunEntry
 /-!
 # C6.02: `segments::finish`'s entry, from the segments' join
 
-`Deployment.Executor.RealFinishEntry`. Three stops of one call of `segments::run`: its entry (the state `c.m0`), directive 2028 (after a setup of the pool) and directive 2131 (`AtRan`: the segments have run). `RunEntry.lean` reads them. The stacks of the model are free: chosen by the row.
+`Deployment.C6.Target.RealFinishEntry`. Three stops of one call of `segments::run`: its entry (the state `c.m0`), directive 2028 (after a setup of the pool) and directive 2131 (`AtRan`: the segments have run). `RunEntry.lean` reads them. The stacks of the model are free: chosen by the row.
 What the walk's model state and the decoded plan decide is open: the model's run of the segments, the steps, the links. The run with one thread has no segments and does not reach the second stop.
 -/
 
@@ -30,7 +30,7 @@ def rowC6_02 : Row :=
   let e : StopReq := { id := "segments_run@0", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 0 }
   let w : StopReq := { id := RunE.setupId, sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2028, after := some e.id, sameThread := true }
   let a : StopReq := { id := "segments_run@2131", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2131, after := some e.id, sameThread := true }
-  { id := "C6.02", thm := "Deployment.Executor.RealFinishEntry", work := ["C6.02"], stops := [e, w, a]
+  { id := "C6.02", thm := "Deployment.C6.Target.RealFinishEntry", work := ["C6.02"], stops := [e, w, a]
     premises := List.flatten [
       ["MergeLib.alloc", "MergeLib.free", "MergeLib.bcmp", "MergeLib.memcpy", "MergeLib.bcmpDf", "MergeLib.args", "MergeLib.grow", "MergeLib.link", "MergeLib.conflict", "MergeLib.spread", "MergeLib.outDrop", "MergeLib.errDrop", "MergeLib.rehash", "MergeLib.reserve"].map fun k ↦ .notChecked k "a contract over all states",
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Execute.SegmentsRun.code,

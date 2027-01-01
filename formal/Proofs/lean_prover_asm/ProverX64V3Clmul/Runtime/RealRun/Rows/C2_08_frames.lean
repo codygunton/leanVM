@@ -84,7 +84,7 @@ def rowC2_08_new : Row :=
       le' e "le#4" fun s ↦ (136, 8 * ((s.reg .r8).toNat - (s.reg .rcx).toNat)),
       retIsAt c.id "+ [conclusion] the next entry of keccak_f" newCode 83,
       atStop c.id "+ [conclusion] RDI = RSP + 136, and the state is zero" (fun s ↦ s.reg .rdi == s.reg .rsp + 136#64 && bytesB s (s.reg .rdi) (List.replicate 200 0)) argsText] ++
-      take rowC5_02 "pre.NewPre." "NewPre." }
+      take rowC5_02 "NewPre." "NewPre." }
 
 def rowC2_08_leaf : Row :=
   let e := symOf leafCode
