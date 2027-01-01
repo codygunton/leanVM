@@ -20,13 +20,13 @@ public section
 
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
-theorem ListPlaced.of_layout (hX : lay.structuralOkExt spec X = true) (h : proverFunctions ⊆ spec.codeFns) :
+theorem ListPlaced.of_layout (hX : lay.structuralOkExt spec X = true) (h : proverFunctions ⊆ spec.codeFns) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ListPlaced :=
   Runtime.X64.listPlaced_of_layout hX h
 
 theorem MorePlaced.of_layout (hX : lay.structuralOkExt spec X = true)
-    (h : ∀ f ∈ proverFunctionsMore, f ∈ spec.codeFns ∨ ∃ a szs, x64CodeFlatSec a f.2 szs ∈ X) :
+    (h : ∀ f ∈ proverFunctionsMore, f ∈ spec.codeFns ∨ ∃ a szs, x64CodeFlatSec a f.2 szs ∈ X) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     MorePlaced :=
   Runtime.X64.morePlaced_of_layout hX h

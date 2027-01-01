@@ -100,7 +100,7 @@ section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 /-- **The stop entries of a checked layout but `_Unwind_Resume` have different addresses**, if the layout has the C library's `abort`. -/
-theorem stops_inj_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (ha : (layoutAddr spec lay X "abort").isSome) :
+theorem stops_inj_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (ha : (layoutAddr spec lay X "abort").isSome) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     StopsInj := by
   have some {s : Kraken.Label} (h1 : s ∈ stopEntries) (h2 : s ≠ "_Unwind_Resume") : (layoutAddr spec lay X s).isSome := by
@@ -113,7 +113,7 @@ theorem stops_inj_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsA
   exact fun s h1 h1' l h2 h2' e ↦ stop_unique hX h s h1 (some h1 h1') l (some h2 h2') e
 
 /-- **All 42**, if the layout has the two that are the library's too. -/
-theorem stops_injAll_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (hs : ∀ s ∈ importedStops, (layoutAddr spec lay X s).isSome) :
+theorem stops_injAll_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (hs : ∀ s ∈ importedStops, (layoutAddr spec lay X s).isSome) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     StopsInjAll := by
   have some {s : Kraken.Label} (h1 : s ∈ stopEntries) : (layoutAddr spec lay X s).isSome := by

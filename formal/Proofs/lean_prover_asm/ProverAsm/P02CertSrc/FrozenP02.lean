@@ -192,7 +192,7 @@ private theorem code_mem (F : LinkedFileFacts bs fs ts Xs k top) {g : FnAt} (hg 
 
 /-- In the certificate's own host each label of the layout is at its address. -/
 theorem main_label (hM : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) Xs)
-    {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) :
+    {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM Lb Rf tp
     Kraken.label! l = Int64.ofNat (s.vaddr + secOffset s j) := by
   let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM Lb Rf tp

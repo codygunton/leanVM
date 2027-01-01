@@ -343,7 +343,7 @@ theorem WholeTable.noRelas {al : Label → Nat} {w : (Label × List UInt8) × Na
 
 /-- **Each whole table's label is at the table's address** on the host of the cut layout. -/
 theorem whole_addr (hX : lay.structuralOkExt spec X = true) {w : (Label × List UInt8) × Nat}
-    (h : ∃ t ∈ spec.rodataSecs.zip lay.rodataAddrs, t.1.1 = w.1.1 ∧ t.2 = w.2) :
+    (h : ∃ t ∈ spec.rodataSecs.zip lay.rodataAddrs, t.1.1 = w.1.1 ∧ t.2 = w.2) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf w.1.1).toNat = w.2 := by
   obtain ⟨t, ht, e1, e2⟩ := h
@@ -353,7 +353,7 @@ theorem whole_addr (hX : lay.structuralOkExt spec X = true) {w : (Label × List 
 
 /-- **`tablesIn_of_verify` for the whole tables**, from a specification that has them cut. -/
 theorem tablesIn_of_cut {al : Label → Nat} {W : AtAddrs} (hok : verifyX64Elf spec bs lay = .ok ())
-    (hX : lay.structuralOkExt spec X = true) (h : wholesOk al spec lay W = true) :
+    (hX : lay.structuralOkExt spec X = true) (h : wholesOk al spec lay W = true) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ TablesIn f (W.map (·.1)) ∧
       ∀ w ∈ W, WholeTable al f w ∧ (addrOf w.1.1).toNat = w.2 := by

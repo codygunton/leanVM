@@ -40,7 +40,7 @@ layout's `@DTPOFF` of `SCRATCH`. -/
 theorem processAt_any (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
-    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) :
+    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessHeld proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m := by

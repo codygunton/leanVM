@@ -71,7 +71,7 @@ theorem linkedPlaces_of_nat [Kraken.Labels] {A : Label → Option Nat}
 variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr ConstExpr)} {k top : Nat}
 
 /-- **`h_places` in main's host.** -/
-theorem places_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+theorem places_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     Frozen.LinkedPlaces := by
   let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp

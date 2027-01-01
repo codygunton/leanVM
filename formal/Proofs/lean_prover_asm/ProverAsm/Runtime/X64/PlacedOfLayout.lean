@@ -36,7 +36,7 @@ theorem structuralOkExt_of_verify {bs : ByteArray} (hok : verifyX64Elf spec bs l
   exact verifyX64Elf_structuralOk hok
 
 /-- A function of the specification is in the program. -/
-theorem placed_of_mem (hX : lay.structuralOkExt spec X = true) {f : String × Program} (hf : f ∈ spec.codeFns) :
+theorem placed_of_mem (hX : lay.structuralOkExt spec X = true) {f : String × Program} (hf : f ∈ spec.codeFns) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Placed f.2 k := by
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
@@ -45,14 +45,14 @@ theorem placed_of_mem (hX : lay.structuralOkExt spec X = true) {f : String × Pr
 
 /-- A function that is a section of `X` is in the program. -/
 theorem placed_of_section (hX : lay.structuralOkExt spec X = true) {F : Program} {a : Nat} {szs : List Nat}
-    (hs : x64CodeFlatSec a F szs ∈ X) :
+    (hs : x64CodeFlatSec a F szs ∈ X) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Placed F k := by
   obtain ⟨k, hk, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX (List.mem_append_right (lay.rawSections spec) hs)
   exact ⟨k, hk⟩
 
 /-- **`ListPlaced` on the host of a checked layout** whose specification has the functions of `proverFunctions`. -/
-theorem listPlaced_of_layout (hX : lay.structuralOkExt spec X = true) (h : proverFunctions ⊆ spec.codeFns) :
+theorem listPlaced_of_layout (hX : lay.structuralOkExt spec X = true) (h : proverFunctions ⊆ spec.codeFns) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k :=
   fun _ hf ↦ placed_of_mem hX (h hf)
@@ -60,7 +60,7 @@ theorem listPlaced_of_layout (hX : lay.structuralOkExt spec X = true) (h : prove
 /-- **`MorePlaced` on the host of a checked layout**: each function of `proverFunctionsMore` is in the specification, or
 it is a section of `X`. -/
 theorem morePlaced_of_layout (hX : lay.structuralOkExt spec X = true)
-    (h : ∀ f ∈ proverFunctionsMore, f ∈ spec.codeFns ∨ ∃ a szs, x64CodeFlatSec a f.2 szs ∈ X) :
+    (h : ∀ f ∈ proverFunctionsMore, f ∈ spec.codeFns ∨ ∃ a szs, x64CodeFlatSec a f.2 szs ∈ X) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ f ∈ proverFunctionsMain, ∃ k, Placed f.2 k :=
   fun f hf ↦ (h f (List.mem_append_left _ hf)).elim (placed_of_mem hX) fun ⟨_, _, hs⟩ ↦ placed_of_section hX hs

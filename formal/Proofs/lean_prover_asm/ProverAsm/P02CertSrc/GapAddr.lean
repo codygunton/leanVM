@@ -42,7 +42,7 @@ theorem raw_gap {fs : List FnAt} {ts : List TabAt} {X Y : List (FlatSec Instr Co
 theorem gap_addr {spec : X64ElfSpec} {lay : X64ElfLayout} {X B Y : List (FlatSec Instr ConstExpr)} {A : KTree}
     (hX : lay.structuralOkExt spec X = true) (hr : lay.rawSectionsExt spec X = B ++ Y) (hA : passOk A 0 (codeTab B) = true)
     (hnew : ∀ e ∈ codeTab Y, A.get e.1 = none) (hn : ((codeTab Y).map (·.1)).Nodup) {l : _root_.Label} {a : Nat}
-    (h : (labelKey l, a) ∈ codeTab Y) (ha : a < 2 ^ 64) :
+    (h : (labelKey l, a) ∈ codeTab Y) (ha : a < 2 ^ 64) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (ProverAsm.Runtime.addrOf l).toNat = a := by
   refine labelAt_addr hX (codeTab_at ?_) ha

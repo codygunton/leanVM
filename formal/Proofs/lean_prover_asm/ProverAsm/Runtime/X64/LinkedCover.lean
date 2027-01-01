@@ -67,7 +67,7 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 
 /-- **A label is at its address in the layout**, at any place of a section. -/
 theorem labelAt_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat} (h : LabelAt spec lay X l a)
-    (ha : a < 2 ^ 64) :
+    (ha : a < 2 ^ 64) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = a := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -92,7 +92,7 @@ theorem cover_of_span {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
   have h0 : secOffset s 0 = 0 := rfl
   exact cover_of_section hs (hT s rest hp) (j := 0) (by rw [hp]; rfl) (by omega)
 
-theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover spec lay X T r) :
+theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover spec lay X T r) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, -⟩ := h
@@ -104,7 +104,7 @@ theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover 
 /-- **An object in the sections `T` is apart from one with a section of its own that is not in `T`.** -/
 theorem cover_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Cover spec lay X T r)
     (h' : Span spec lay X r'.1 (r'.2.1 + r'.2.2)) (hT : ∀ s, T s → ∀ rest, s.prog ≠ .label r'.1 :: rest)
-    (h0 : 0 < r'.2.2) :
+    (h0 : 0 < r'.2.2) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, hTs, h1, h2⟩, hx⟩ := h
@@ -142,7 +142,7 @@ private theorem mem_group_word {g : List (Label × List UInt8) × List (Label ×
 /-- Two regions that are apart on the numbers of the layout are apart. -/
 private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : Label → Nat} {r r' : Rg}
     (hr : LabelAt spec lay X r.1 (A r.1)) (hr' : LabelAt spec lay X r'.1 (A r'.1)) (h : A r.1 + r.2.1 + r.2.2 < 2 ^ 64)
-    (h' : A r'.1 + r'.2.1 + r'.2.2 < 2 ^ 64) (hn : NumOff A r r') :
+    (h' : A r'.1 + r'.2.1 + r'.2.2 < 2 ^ 64) (hn : NumOff A r r') {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     Apart r.at.1 r.at.2 r'.at.1 r'.at.2 := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -162,7 +162,7 @@ private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : La
 /-- **Two objects in sections of two kinds `T` and `U` are apart**, if no section is of both kinds. -/
 theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {r r' : Rg}
     (h : Cover spec lay X T r) (h' : Cover spec lay X U r') (hTU : ∀ s, T s → ¬ U s) (h0 : 0 < r.2.2)
-    (h0' : 0 < r'.2.2) :
+    (h0' : 0 < r'.2.2) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, hx⟩ := h
@@ -190,7 +190,7 @@ theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
 /-- **`GroupApart` from the numbers of the layout.** -/
 theorem groupApart_of_num (hX : lay.structuralOkExt spec X = true)
     {g : List (Label × List UInt8) × List (Label × Nat)} {A : Label → Nat}
-    (hA : ∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) (h : GroupNum A g) :
+    (hA : ∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) (h : GroupNum A g) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     GroupApart g := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -219,7 +219,7 @@ theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
     (hT : ∀ s, T s ∨ U s → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (hTU : ∀ s, T s → ¬ U s)
     (h0 : ∀ s ∈ I.statics, 0 < s.2)
     (ha : ∀ a ∈ I.aligns, ∃ v, LabelAt spec lay X a.1 v ∧ v < 2 ^ 64 ∧ v % a.2 = 0)
-    (hg : ∀ g ∈ I.groups, ∃ A : Label → Nat, (∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) ∧ GroupNum A g) :
+    (hg : ∀ g ∈ I.groups, ∃ A : Label → Nat, (∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) ∧ GroupNum A g) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkOk I := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp

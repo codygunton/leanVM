@@ -55,7 +55,7 @@ theorem proverCodeOk_of_mem (h : proverFunctions ⊆ spec.codeFns)
 
 /-- **The linked-file premises of Prove's run, from the one check**: the bodies of `ListPlaced` and `MorePlaced` (the check covers `proverFunctionsMore`, with its last function, the start of a thread),
 `LinkedFacts`, and the body of `LayoutSecs`. -/
-theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) :
+theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (∀ f ∈ proverFunctions, ∃ k, NativeRustcX64.Placed f.2 k) ∧
       (∀ f ∈ proverFunctionsMain, ∃ k, NativeRustcX64.Placed f.2 k) ∧

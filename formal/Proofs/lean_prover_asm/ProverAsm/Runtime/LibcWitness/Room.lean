@@ -58,7 +58,7 @@ theorem mallocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) {
     fun _ ⟨p1, p2, ⟨⟨σ', hA, hR⟩, _⟩, p3⟩ => ?_
   rw [h2] at hA hR
   obtain ⟨hne, -, h', hle, hI⟩ := hR h hi (by unfold blockRoom at hr; omega)
-  exact ⟨p1, p2, ⟨⟨σ', (allocated_room hA hI hle hr).because fun h ↦ absurd h hne⟩, hne⟩, p3⟩
+  exact ⟨p1, p2, ⟨⟨σ', Allocated.because (allocated_room hA hI hle hr) fun h ↦ absurd h hne⟩, hne⟩, p3⟩
 
 theorem callocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept)
     (hms : Spec (Kraken.label! "memset") MemsetPre MemsetPost) {n : Nat} (a : Nat) (hn : 0 < n) :
@@ -68,7 +68,7 @@ theorem callocTo_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept)
     fun _ ⟨p1, p2, ⟨⟨_, _, hz⟩, hR⟩, p3⟩ => ?_
   rw [h2] at hz hR
   obtain ⟨hne, σ', hA, hI⟩ := hR h hi (by unfold blockRoom at hr; omega)
-  exact ⟨p1, p2, ⟨⟨σ', (allocated_room hA hI (Nat.le_refl _) hr).because fun h ↦ absurd h hne, hz⟩, hne⟩, p3⟩
+  exact ⟨p1, p2, ⟨⟨σ', Allocated.because (allocated_room hA hI (Nat.le_refl _) hr) fun h ↦ absurd h hne, hz⟩, hne⟩, p3⟩
 
 /-- `free` keeps the room: the bump word stays. -/
 theorem free_room (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) (r : Nat) : FreeSpec (wrtR B r) S := by

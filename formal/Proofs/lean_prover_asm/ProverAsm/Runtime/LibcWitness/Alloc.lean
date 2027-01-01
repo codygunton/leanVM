@@ -67,7 +67,7 @@ theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots 
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 /-- The reason of a null answer, changed: only a null answer needs the new one. -/
-theorem Allocated.because [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
+theorem _root_.ProverAsm.Runtime.Allocated.because [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {align : BitVec 64 → Prop} {why why' : Prop} (h : Allocated rt S σ σ' m m' p n align why) (hw : p = 0 → why') :
     Allocated rt S σ σ' m m' p n align why' :=
   ⟨h.1, h.2.1.imp_left fun ⟨h1, h2, _⟩ ↦ ⟨h1, h2, hw h1⟩, h.2.2⟩
@@ -407,7 +407,7 @@ theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
 
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
 theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (hR : Host.refuses := by trivial) : MallocSpec (wrt B) S := fun σ m h =>
-  (malloc_room hp hdf σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3.because fun _ ↦ hR⟩, h4⟩
+  (malloc_room hp hdf σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', Allocated.because h3 fun _ ↦ hR⟩, h4⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
 theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S := by
@@ -610,7 +610,7 @@ theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
 /-- **`calloc` meets its contract**, for the witness's runtime. -/
 theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) (hR : Host.refuses := by trivial) : CallocSpec (wrt B) S := fun σ m h =>
-  (calloc_fits hp hdf hmemset σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, h5⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3.because fun _ ↦ hR, h5⟩, h4⟩
+  (calloc_fits hp hdf hmemset σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, h5⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', Allocated.because h3 fun _ ↦ hR, h5⟩, h4⟩
 
 end
 

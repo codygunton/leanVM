@@ -49,7 +49,7 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 numbers. -/
 theorem execLink_of_layout (hX : lay.structuralOkExt spec X = true) {p t : Label} {a b : Nat}
     (hp : headAddr (lay.rawSectionsExt spec X) p = some a) (ha : 0 < a)
-    (ht : headAddr (lay.rawSectionsExt spec X) t = some b) (hb : 0 < b) (h8 : b % 8 = 0) :
+    (ht : headAddr (lay.rawSectionsExt spec X) t = some b) (hb : 0 < b) (h8 : b % 8 = 0) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf p ≠ 0 ∧ (addrOf t).toNat % 8 = 0 ∧ 0 < (addrOf t).toNat := by
   have e1 := headAddr_addr hX hp
@@ -63,7 +63,7 @@ theorem execLink_of_layout (hX : lay.structuralOkExt spec X = true) {p t : Label
 theorem layoutSecs_of_layout (hX : lay.structuralOkExt spec X = true) {lp lq lv : Label} {a b : Nat}
     (hp : Span spec lay X lp 0) (hq : Span spec lay X lq 288) (hv : Span spec lay X lv 32)
     (ha : headAddr (lay.rawSectionsExt spec X) lp = some a) (h0 : 0 < a)
-    (hb : headAddr (lay.rawSectionsExt spec X) lq = some b) (h0' : 0 < b) :
+    (hb : headAddr (lay.rawSectionsExt spec X) lq = some b) (h0' : 0 < b) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ p q v, flatSecsOk (lay.flatLayoutExt spec X) (lay.sortedSectionsExt spec X) 0 = true ∧
       p ∈ lay.sortedSectionsExt spec X ∧ q ∈ lay.sortedSectionsExt spec X ∧ v ∈ lay.sortedSectionsExt spec X ∧
@@ -84,7 +84,7 @@ theorem objects_of_layout (hX : lay.structuralOkExt spec X = true) {I J : Image}
     (hJ : ∀ r ∈ roRg J, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hI : ∀ r ∈ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hr : ∀ l ∈ runtimeSyms, Span spec lay X (gotLabel l) 8)
-    (ha : ∀ a ∈ J.aligns, ∃ v, headAddr (lay.rawSectionsExt spec X) a.1 = some v ∧ v % a.2 = 0) :
+    (ha : ∀ a ∈ J.aligns, ∃ v, headAddr (lay.rawSectionsExt spec X) a.1 = some v ∧ v % a.2 = 0) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0) ∧ (∀ r ∈ J.readOnly, NoWrap r.1 r.2) ∧
       (∀ r ∈ J.readOnly, GotApart r.1 r.2) ∧

@@ -133,7 +133,7 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 /-- **At each `leaq` of a `tls_index` of a section with `SecCode`, the host has the pair**, with the sizes 7 and 5, at the address `vaddr + secOffset s j`; and the file's 12 bytes there
 are the linker's. -/
 theorem SecCode.pair_site (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
-    (h : SecCode f adr s) {l : Label} (hl : l.endsWith "@TLSLD" = true) {j : Nat} (hj : s.prog[j]? = (accessPair l)[0]?) :
+    (h : SecCode f adr s) {l : Label} (hl : l.endsWith "@TLSLD" = true) {j : Nat} (hj : s.prog[j]? = (accessPair l)[0]?) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, (TlsPair.pairCode l).IsInfixAt Host.prog k ∧ Host.layout.size k = 7 ∧ Host.layout.size (k + 1) = 5 ∧
       Host.addrOf k = Int64.ofNat (s.vaddr + secOffset s j) ∧
@@ -170,7 +170,7 @@ open ProverAsm.Runtime.TlsPair ProverX64V3Clmul.Runtime ProverAsm.Statement Nati
 and from the machine at the 12 bytes. -/
 theorem SecCode.relaxed_refines (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     (h : SecCode f adr s) {l : Label} (hl : l.endsWith "@TLSLD" = true) {j : Nat} (hj : s.prog[j]? = (accessPair l)[0]?)
-    {rt : Runtime} {S : Nat} {σ : RtState} {tp : BitVec 64} :
+    {rt : Runtime} {S : Nat} {σ : RtState} {tp : BitVec 64} {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Host.addrOf k = Int64.ofNat (s.vaddr + secOffset s j) ∧
       (∀ bs, f.vaddrToSlice s.vaddr s.byteLen = some bs → (bs.extract (secOffset s j) (secOffset s j + 12)).data.toList = relaxedBytes) ∧

@@ -87,14 +87,14 @@ private theorem fn_sec {g : FnAt} (hg : g ∈ fs) : fnSec g ∈ (layOf fs ts).ra
   rw [raw_secs]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨g, hg, rfl⟩)
 
-private theorem main_places (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+private theorem main_places (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     Frozen.FnsPlaced fs := fun g hg ↦ by
   obtain ⟨m, hP, ha, -⟩ := X64ElfLayout.structuralOkExt_addrOf_size hX (fn_sec hg)
   exact ⟨m, hP, ha⟩
 
 /-- **Each label of the layout is resolved in its host.** -/
-theorem label_of_layout (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+theorem label_of_layout (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ∀ l v, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some v → Kraken.Labels.label? l = some (Int64.ofNat v) := by
   intro l v hv

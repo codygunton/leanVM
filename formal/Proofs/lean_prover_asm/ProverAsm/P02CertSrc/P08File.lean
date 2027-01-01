@@ -41,7 +41,7 @@ section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 theorem find_placed (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {code}
-    (hc : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = code)) = true) :
+    (hc : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = code)) = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, NativeRustcX64.Placed code k := by
   obtain ⟨hl, hm, -⟩ := proverLayout_facts hX h
@@ -52,14 +52,14 @@ theorem find_placed (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk
   · obtain ⟨k, hk⟩ := hm f hf
     exact ⟨k, of_decide_eq_true e ▸ hk⟩
 
-theorem build_link (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) :
+theorem build_link (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
     BuildRunLink := by
   let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨-, -, hlf, -⟩ := proverLayout_facts hX h
   exact ⟨hlf.build, hlf.path⟩
 
-theorem layout_secs (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) :
+theorem layout_secs (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ szs secs p q v, LayoutSecs szs secs p q v := by
   let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -67,7 +67,7 @@ theorem layout_secs (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk
   exact ⟨_, _, p, q, v, ⟨h1, h2, h3, h4, e1, e2, e3, p1, p2, l1, l2⟩⟩
 
 theorem label_ne_zero (hX : lay.structuralOkExt spec X = true) {l : Label}
-    (ht : ∃ a, layoutAddr spec lay X l = some a ∧ 0 < a) :
+    (ht : ∃ a, layoutAddr spec lay X l = some a ∧ 0 < a) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf l ≠ 0 := by
   let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -107,7 +107,7 @@ theorem file_of_layout (hX : lay.structuralOkExt spec X = true) (hl : proverLayo
 
 /-- **`LabelsAlone` for all the stop entries**, if the two imported ones have an address in the layout. -/
 theorem labelsAlone_stopLabels (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
-    (h : stopsApart spec lay X = true) (hi : ∀ s ∈ importedStops, (layoutAddr spec lay X s).isSome = true) :
+    (h : stopsApart spec lay X = true) (hi : ∀ s ∈ importedStops, (layoutAddr spec lay X s).isSome = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
     LabelsAlone stopLabels := by
   let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -150,7 +150,7 @@ theorem file_of_lib {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : Li
     (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true)
     (hst : ∀ s ∈ importedStops, s ∈ imps ∧ s ∉ wk)
     (htop : (∃ a, layoutAddr (specOf fs ts) (layOf fs ts) Xs topologyLabel = some a ∧ 0 < a) ∧ ∃ a, layoutAddr (specOf fs ts) (layOf fs ts) Xs poolLabel = some a ∧ 0 < a)
-    (hne : (∀ i ∈ imps, labelKey i ≠ labelKey topologyLabel) ∧ ∀ i ∈ imps, labelKey i ≠ labelKey poolLabel) :
+    (hne : (∀ i ∈ imps, labelKey i ≠ labelKey topologyLabel) ∧ ∀ i ∈ imps, labelKey i ≠ labelKey poolLabel) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose Lb Rf tp
     ∃ kp ke kl, FileFacts kp ke kl := by
   obtain ⟨-, hstops⟩ := hL.choose_spec
@@ -175,7 +175,7 @@ theorem file_of_lib {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : Li
 /-- **`LabelsAlone poolEnds` for the linked file with the library**: the three functions of std at which `POOL`'s setup can end are each alone at their address in the host of `Xs ++ lib`. -/
 theorem ends_of_lib {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr ConstExpr)}
     {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)} {imps wk : List Kraken.Label}
-    (hL : LibraryFacts fs ts Xs E lib) (h : LibAddrs imps wk E lib) (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true) :
+    (hL : LibraryFacts fs ts Xs E lib) (h : LibAddrs imps wk E lib) (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose Lb Rf tp
     LabelsAlone poolEnds := by
   obtain ⟨-, hstops⟩ := hL.choose_spec
@@ -202,7 +202,7 @@ theorem topo_of_lib {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr
     (hL : LibraryFacts fs ts Xs E lib) (h : LibAddrs imps wk E lib) (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true)
     (hE : ∀ l ∈ topoRequests, ∃ a, (l, some a) ∈ E)
     (hno1 : ProverX64V3Clmul.Execute.ExecOnce.noLabels Prove.CpuProve.code (topoStd ++ imps) = true)
-    (hno2 : ProverX64V3Clmul.Execute.ExecOnce.noLabels Prove.CpuProveExecution.code (topoStd ++ imps) = true) :
+    (hno2 : ProverX64V3Clmul.Execute.ExecOnce.noLabels Prove.CpuProveExecution.code (topoStd ++ imps) = true) {Lb Rf tp} :
     letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose Lb Rf tp
     ∀ {kp ke : Nat}, Placed Prove.CpuProve.code kp → Placed Prove.CpuProveExecution.code ke →
       ProverX64V3Clmul.Execute.ExecOnce.TopoEndsOff kp ke := by

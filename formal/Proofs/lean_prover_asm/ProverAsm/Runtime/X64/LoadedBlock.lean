@@ -222,7 +222,7 @@ the first bytes and what stays for the process. `hoff`: the layout's `@DTPOFF` o
 theorem processAt_first (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
-    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) :
+    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) {Lb Rf tp} :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessLeft proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m ∧
