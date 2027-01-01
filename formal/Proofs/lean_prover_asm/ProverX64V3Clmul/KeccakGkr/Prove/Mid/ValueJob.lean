@@ -100,7 +100,7 @@ def VJc [Kraken.Labels] (E : VEnv) (M : VModel) (cell : BitVec 64) (p : BitVec 6
 
 /-- **The job's invariant**, the `tls_index`'s offset word `dtp`: memory holds the pointer chain,
 the `tls_index`, `eq`'s and `sums`' entries; the regions do not wrap around; the accumulators are
-data memory apart from the bytes the job reads; the tasks' steps do not overflow a word. -/
+data memory apart from the bytes the job reads; each task's steps have their entries in both tables. -/
 structure VInv [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) (d : DataMem) : Prop where
   env : WordsAt d E.env 2 fun j ↦ [E.view, E.run].getD j 0
   view : WordsAt d E.view 3 fun j ↦ [E.slots, 1#64, BitVec.ofNat 64 M.T].getD j 0
@@ -119,7 +119,7 @@ structure VInv [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) (d : DataMem)
     NoWrap E.eq (24 * M.eqLen) ∧ NoWrap E.sums (48 * M.sumsLen) ∧ NoWrap E.slots (128 * M.T)
   slotsMapped : Mapped d E.slots (128 * M.T)
   slotsApart : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p
-  steps : M.tasks * M.chunk < 2 ^ 64
+  steps : M.tasks * M.chunk ≤ M.eqLen ∧ M.tasks * M.chunk ≤ M.sumsLen
 
 /-- The invariant states `WORKER_ID`'s `tls_index` as `WorkerTls` has it, for the dispatch's offset
 word. -/
@@ -204,13 +204,9 @@ theorem vNoRace [Kraken.Labels] {E : VEnv} {M : VModel} (hnw : NoWrap E.slots (1
   h'.elim (fun hr ↦ hap p (slotByte_inRange hnw hc hs) hr)
     fun ⟨hc', hs'⟩ ↦ slot_apart hnw hc hc' hcc.1 hs hs'
 
-/-- **The invariant reads no accumulator.** -/
-theorem vInvFrame [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) :
-    InvFrame (VInv dtp E M) (vW E M) := by
-  intro d d' hI hk hs
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11⟩ := hI.noWrap
-  have hag : ∀ p, VRd E M p → d'.get? p = d.get? p := fun p hp ↦
-    hs p fun ⟨_, hc, hsl⟩ ↦ hI.slotsApart p (slotByte_inRange n11 hc hsl) hp
+/-- **The invariant needs only the bytes the job reads**, and that the accumulators are data memory. -/
+theorem VInv.of_rd [Kraken.Labels] {dtp : Nat} {E : VEnv} {M : VModel} {d d' : DataMem} (hI : VInv dtp E M d)
+    (hag : ∀ p, VRd E M p → d'.get? p = d.get? p) (hm : Mapped d' E.slots (128 * M.T)) : VInv dtp E M d' := by
   -- A word inside a region of read bytes reads the same.
   have hW : ∀ {a : BitVec 64} {n o v : Nat}, (∀ i < n, VRd E M (a + BitVec.ofNat 64 i)) →
       o + 8 ≤ n → WordAt d (a + BitVec.ofNat 64 o) 8 v → WordAt d' (a + BitVec.ofNat 64 o) 8 v :=
@@ -218,7 +214,8 @@ theorem vInvFrame [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) :
   have hW0 : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, VRd E M (a + BitVec.ofNat 64 i)) →
       8 ≤ n → WordAt d a 8 v → WordAt d' a 8 v := fun hR ho hw ↦
     hw.of_agree fun i hi ↦ hag _ (hR _ (by omega))
-  have hM : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → Mapped d' a n := fun h i hi ↦ hk _ (h i hi)
+  have hM : ∀ {a : BitVec 64} {n : Nat}, (∀ i < n, VRd E M (a + BitVec.ofNat 64 i)) → Mapped d a n → Mapped d' a n := fun hR h i hi ↦ by
+    rw [hag _ (hR i hi)]; exact h i hi
   have rEnv : ∀ i < 16, VRd E M (E.env + BitVec.ofNat 64 i) := fun i hi ↦ .inl (inRange_of_lt _ hi)
   have rView : ∀ i < 24, VRd E M (E.view + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inl (inRange_of_lt _ hi))
@@ -240,17 +237,23 @@ theorem vInvFrame [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) :
     .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (inRange_of_lt _ hi)))))))))
   refine ⟨fun j hj ↦ hW rEnv (by omega) (hI.env j hj),
     fun j hj ↦ hW rView (by omega) (hI.view j hj),
-    ⟨hW rRun (o := 16) (by decide) hI.run.1, hM hI.run.2⟩, hW0 rRef (by decide) hI.foldRef,
+    ⟨hW rRun (o := 16) (by decide) hI.run.1, hM rRun hI.run.2⟩, hW0 rRef (by decide) hI.foldRef,
     fun j hj ↦ hW rFold (by omega) (hI.fold j hj), hW0 rChunk (by decide) hI.chunk,
-    ⟨hW rAi (o := 8) (by decide) hI.ai.1, hW rAi (o := 16) (by decide) hI.ai.2.1, hM hI.ai.2.2⟩,
-    ⟨hM hI.tls.1, hW rTls (o := 8) (by decide) hI.tls.2⟩, fun t ht j hj ↦ ?_, fun t ht j hj ↦ ?_,
-    hI.noWrap, hM hI.slotsMapped, hI.slotsApart, hI.steps⟩
+    ⟨hW rAi (o := 8) (by decide) hI.ai.1, hW rAi (o := 16) (by decide) hI.ai.2.1, hM rAi hI.ai.2.2⟩,
+    ⟨hM rTls hI.tls.1, hW rTls (o := 8) (by decide) hI.tls.2⟩, fun t ht j hj ↦ ?_, fun t ht j hj ↦ ?_,
+    hI.noWrap, hm, hI.slotsApart, hI.steps⟩
   · have h := hI.eq t ht j hj
     rw [add_add] at h ⊢
     exact hW rEq (by omega) h
   · have h := hI.sums t ht j hj
     rw [add_add] at h ⊢
     exact hW rSums (by omega) h
+
+/-- **The invariant reads no accumulator.** -/
+theorem vInvFrame [Kraken.Labels] (dtp : Nat) (E : VEnv) (M : VModel) :
+    InvFrame (VInv dtp E M) (vW E M) := fun _ _ hI hk hs ↦
+  hI.of_rd (fun p hp ↦ hs p fun ⟨_, hc, hsl⟩ ↦ hI.slotsApart p (slotByte_inRange hI.noWrap.2.2.2.2.2.2.2.2.2.2 hc hsl) hp)
+    fun i hi ↦ hk _ (hI.slotsMapped i hi)
 
 /-- **Concurrent claims commute.** -/
 theorem vCommute [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64}
