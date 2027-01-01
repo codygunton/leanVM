@@ -23,8 +23,7 @@ public import ProverX64V3Clmul.BitFold.Spec
 - `c3`: `slot_weights` at its entry (`b3`): `SwPre`, by `swPremise` (lemma `swPre_of`); the shape's `nLog` and `depth` are RSI and RDX, `first` and `count` R8 and R9, the claim is read at RCX, `X` and `lines` are
   the record's dispatch, `D` its written bytes.
 
-**`Entry.rdX` and `SwPre.s32A` FAIL on each trace**: they ask that `spill32` (`.LCPI758_0`) is none of the dispatch's shared bytes, but the linker merges it with the trampoline's constant (`fillConst`, `.LCPI759_0`), which is one of them. With
-`AreaRo`, as `EqTabPre` and `FillTabPre` ask it, they hold (the two lines `+`).
+The linker merges `spill32` with the trampoline's constant, one of the dispatch's shared bytes: `Entry.s32` and `SwPre.s32A` ask that it is apart only from what the dispatch writes.
 
 What the theorem claims besides (not premises; no run decides it): the scan reaches the cut at 702 or a stop; `BitFold::new` and `slot_weights` return with their posts.
 -/
@@ -159,9 +158,7 @@ def rowD9_09 : Row where
     swPremise "c3:SwPre.disp" "b3" "disp",
     swPremise "c3:SwPre.stackX" "b3" "stackX",
     swPremise "c3:SwPre.there" "b3" "there",
-    onStop "b3" "c3:SwPre.dW" [] fun _ ↦ true,
-    proveRdXRoPremise "+ c1:Entry.rdX, spill32 only apart from X.W" "entry",
-    swS32RoPremise "+ c3:SwPre.s32A as AreaRo" "b3"
+    onStop "b3" "c3:SwPre.dW" [] fun _ ↦ true
     ]
 
 end

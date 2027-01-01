@@ -153,11 +153,23 @@ theorem proveVt_of {l tramp : Label} (h : proveVtB s rd l tramp = true) : ProveV
   simp only [proveVtB, Bool.and_eq_true] at h
   exact ⟨vtableSlot_of h.1.1, noWrap_of h.1.2, fun i hi ↦ inRd_of h.2 hi⟩
 
+theorem roBytes_of {R : Rec} {S : Nat} {h : ProverAsm.Statement.TranscriptTier.PsHeap} {r : BitVec 64 × Nat} (hf : fits s.dataRegions = true)
+    (hb : roBytesB R s (S + proveFrame) ((s.reg .rdi, 48) :: (s.reg .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: h.blocks) r = true) {p : BitVec 64} (hp : InRange r.1 r.2 p) :
+    RoByte S (s.σP R) (s.disp R) s.scratches.lines h s.data p := by
+  simp only [roBytesB, Bool.and_eq_true] at hb
+  obtain ⟨⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5⟩ := hb
+  have hp' : InRegions [r] p := ⟨r, List.mem_singleton_self _, hp⟩
+  have h3 := regionsApart_of b3 p hp'
+  rw [inRegions_cons, inRegions_cons, not_or, not_or] at h3
+  unfold RoByte
+  rw [Stop.reg_data, Stop.reg_data]
+  exact ⟨offOwn_of b1 hp, offStack_of b2 p hp', h3.1, h3.2.1, h3.2.2, fun hw ↦ regionsApart_of b4 p hp' (w_in hf hw), gotApart_byte (regionsApart_of b5) hp'⟩
+
 /-- **The parts give `ProvePre`**, for a runtime whose invariant holds. -/
 theorem provePre_of {R : Rec} {S : Nat} {v : PsView} {rt : Runtime} (h : (proveParts R s S v).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) : Entry (proveCall R s rt S v) := by
   simp only [proveParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨a1, a2, a3, a4, a5, ⟨⟨a6, a7⟩, a8⟩, a9, b1, ⟨-, b2⟩, b3, b4, ⟨⟨⟨b5, b6⟩, b7⟩, b8⟩, b9, ⟨⟨⟨c1, c2⟩, c3⟩, ⟨⟨c4, c5⟩, c6⟩⟩, d1, d2, ⟨d3, d4⟩, d5, d6, ⟨d7, d8, d9⟩, ⟨⟨e1, e2⟩, e3⟩, e4, e5, e6, e7, e8, e9, ⟨f1, f2⟩, f3,
-    ⟨f4, f5⟩, ⟨f6, f7⟩, ⟨f8, f9⟩, g1, g2, ⟨g3, g4⟩, g5, g6, g7, g8, g9⟩ := h
+    ⟨⟨⟨f4, fn⟩, fr⟩, f5⟩, ⟨f6, f7⟩, ⟨f8, f9⟩, g1, g2, ⟨g3, g4⟩, g5, g6, g7, g8, g9⟩ := h
   have hf := fits_of_mapped d1
   have hksl : (ksOf s (s.reg .rcx) (s.reg .r8).toNat).length = (s.reg .r8).toNat := by simp [ksOf]
   exact {
@@ -222,7 +234,7 @@ theorem provePre_of {R : Rec} {S : Nat} {v : PsView} {rt : Runtime} (h : (proveP
       exact hq
     rdX := fun q hq ↦ ⟨fun hs ↦ regionsApart_of f1 q hq (shared_in hf hs), gotApart_byte (regionsApart_of f2) hq⟩
     one := constR_of f3
-    s32 := ⟨constR_of f4, f5⟩
+    s32 := ⟨⟨wordAt_of f4, noWrap_of fn, fun i hi ↦ roBytes_of hf fr (inRange_add (by decide : 32 < 2 ^ 64) hi)⟩, f5⟩
     s16 := ⟨constR_of f6, f7⟩
     table := ⟨constR_of f8, f9⟩
     eqStack := of_decide_eq_true g1

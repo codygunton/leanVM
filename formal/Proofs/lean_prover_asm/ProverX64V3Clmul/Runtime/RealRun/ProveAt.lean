@@ -105,7 +105,7 @@ def proveRc : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, Pr
 
 /-- The constants and the vtables that are read bytes. -/
 def proveConsts : List (BitVec 64 × Nat) :=
-  [(addrOf oneConst, 16), (addrOf spill32, 32), (addrOf spill16, 16), (addrOf ProverX64V3Clmul.KeccakGkr.SlotWeights.tableLabel, 16), (addrOf redLabel, 16), (addrOf permLabel, 512)] ++
+  [(addrOf oneConst, 16), (addrOf spill16, 16), (addrOf ProverX64V3Clmul.KeccakGkr.SlotWeights.tableLabel, 16), (addrOf redLabel, 16), (addrOf permLabel, 512)] ++
     ProverX64V3Clmul.KeccakGkr.FoldGroup.chunkCounts.map (fun N ↦ (addrOf (ProverX64V3Clmul.KeccakGkr.FoldGroup.maskLabel N), 1)) ++ [(addrOf foldsVt, 48), (addrOf sumsVt, 48), (addrOf vVt, 48)]
 
 /-- **`Rd`**, as regions. -/
@@ -134,6 +134,10 @@ noncomputable def proveCall (R : Rec) (s : Stop) (rt : Runtime) (S : Nat) (v : P
 /-- `ConstAt`, without the clause on `Rd`, which `proveRd` gives (`inside`). -/
 def constRB (s : Stop) (rd : List (BitVec 64 × Nat)) (l : Label) (n v : Nat) : Bool := wordAtB s (addrOf l) n v && noWrapB (addrOf l) n && insideB (addrOf l) n rd
 
+/-- `RoByte` for the bytes of `r`, `n` the stack with the frame, `rs` the opening, the transcript and its blocks. -/
+def roBytesB (R : Rec) (s : Stop) (n : Nat) (rs : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Bool :=
+  offOwnB R s r && offStackB s n [r] && regionsApartB [r] rs && regionsApartB [r] (dW R s) && regionsApartB [r] runtimeGotRanges
+
 def proveVtB (s : Stop) (rd : List (BitVec 64 × Nat)) (l tramp : Label) : Bool := vtableSlotB s l 40 tramp && noWrapB (addrOf l) 48 && insideB (addrOf l) 48 rd
 
 /-- **The fields of `ProvePre`**, `S` the callees' stack. -/
@@ -152,7 +156,7 @@ def proveParts (R : Rec) (s : Stop) (S : Nat) (v : PsView) : Parts :=
     ("rd", fun _ ↦ rd.all (offOwnB R s) && offStackB s n rd && regionsApartB rd (out :: ps :: bl)), ("rdMap", fun _ ↦ rd.all fun r ↦ mappedAtB s r.1 r.2),
     ("pool", fun _ ↦ decide (s.threadCount < 2) || poolAtB s), ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s n), ("there", fun _ ↦ thereB R s),
     ("objX", fun _ ↦ regionsApartB (out :: proveRc :: ps :: bl) sh), ("rdX", fun _ ↦ regionsApartB rd sh && regionsApartB rd runtimeGotRanges),
-    ("one", fun _ ↦ constRB s rd oneConst 16 1), ("s32", fun _ ↦ constRB s rd spill32 32 spill32Word && al spill32 32), ("s16", fun _ ↦ constRB s rd spill16 16 spillWord && al spill16 16),
+    ("one", fun _ ↦ constRB s rd oneConst 16 1), ("s32", fun _ ↦ wordAtB s (addrOf spill32) 32 spill32Word && noWrapB (addrOf spill32) 32 && roBytesB R s n (out :: ps :: bl) (addrOf spill32, 32) && al spill32 32), ("s16", fun _ ↦ constRB s rd spill16 16 spillWord && al spill16 16),
     ("table", fun _ ↦ constRB s rd ProverX64V3Clmul.KeccakGkr.SlotWeights.tableLabel 16 spillWord && al ProverX64V3Clmul.KeccakGkr.SlotWeights.tableLabel 16),
     ("eqStack", fun _ ↦ proveRoomB nLog S),
     ("nLog59", fun _ ↦ decide (nLog < 59)), ("t220", fun _ ↦ constRB s rd redLabel 16 spillWord && al redLabel 16), ("perm", fun _ ↦ constRB s rd permLabel 512 permValue),
@@ -173,7 +177,7 @@ def proveText (R : Rec) (s : Stop) [Kraken.Labels] : String :=
     committed: {(s.reg .r8).toNat} words; Rd: {(proveRd s).length} regions; {s.poolText R}"
 
 /-- The fields that need each worker's record. -/
-def proveNeedsRecords : List String := ["disp", "there", "stackX", "objX", "rdX"]
+def proveNeedsRecords : List String := ["disp", "there", "stackX", "objX", "rdX", "s32"]
 
 /-- **The field `p` of `ProvePre`** at the stop `id`. -/
 def provePremise (key id p : String) : Premise :=
@@ -183,13 +187,6 @@ def provePremise (key id p : String) : Premise :=
       else match psOf s (s.reg .rdx) with
         | none => (.fails s!"no ProverState at {(s.reg .rdx).toNat}", t)
         | some v => (verdictOf (((proveParts c.rcd s (buildStack s - proveFrame) v).lookup p).any (· ())) (proveWhy c.rcd s p), t) }
-
-/-- **`rdX` with the constants only apart from what the dispatch writes**: `spill32` and the trampoline's constant are one object in the linked prover. All other read regions as in `rdX`. -/
-def proveRdXRoPremise (key id : String) : Premise :=
-  { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
-      let one := (addrOf ProverX64V3Clmul.Mle.FillDbl.spill32, 32)
-      if decide (2 ≤ s.threadCount) && !s.startedB then (.notChecked "a worker has not started: its record is not known", "")
-      else (verdictOf (regionsApartB ((proveRd s).filter (· != one)) (dSh c.rcd s) && regionsApartB (proveRd s) runtimeGotRanges && regionsApartB [one] (dW c.rcd s)) (proveWhy c.rcd s "rdX"), proveText c.rcd s) }
 
 end
 
