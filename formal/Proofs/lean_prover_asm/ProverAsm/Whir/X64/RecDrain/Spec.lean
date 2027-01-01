@@ -99,11 +99,11 @@ theorem recDrainSpecTo {Stp : MachineState → Prop} (hp : Placed code k)
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (entry_step hp runs_step1 hpre hS) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (post_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (loops_end hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.mono (ex_step hp hpre hS hA)
+  refine Eventually.bind (post_step hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (loops_end hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.mono (ex_step hp runs_step1 hpre hS hA)
     fun st' ⟨hpc, hrsp, hsv, hdf, hk, ⟨σ1, hrt, hlive⟩, hso⟩ =>
       .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_, fun _ hb => nomatch hb⟩
   · have hNL : ∀ a, ¬NewLive σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>

@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Hole
-public import ProverAsm.Whir.X64.RecDrain.Kit
+public import ProverAsm.Whir.X64.RecDrain.Confined
 public import ProverAsm.Whir.X64.FoldRows.Vars
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -38,7 +38,7 @@ def PP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Pr
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- The entry's ghosts. -/
 abbrev g0 (m0 : MachineData) : Nat → BitVec 64 := entryG m0 112 labs
@@ -160,9 +160,25 @@ theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → Bit
   rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
   omega
 
+/-- The entry is within the claim's bytes. -/
+theorem entry_in (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → BitVec 64} (h17 : g 17 = g0 m0 17) (h5 : g 5 = g0 m0 5) (h18 : g 18 = g0 m0 18) :
+    entry.In (RdC S m0 P c) (WrC S m0 P c) g := by
+  intro r b n hr i hi
+  have h3 : r < 3 := by have := regions_lt (B := entry.toCut) hr; simpa [entry, Cut2.entry, Cut.entry, labs] using this
+  have e : entry.regions g = entry.regions (g0 m0) := by
+    show [(g 17, 120), (g 5, 16), (g 18, 16)] = [(g0 m0 17, 120), (g0 m0 5, 16), (g0 m0 18, 16)]
+    rw [h17, h5, h18]
+  rw [e, show (entry.regions (g0 m0))[r]? = _ from entry_regs0 (k := 0) (d := m0) hpre h3] at hr
+  obtain ⟨h1, h2⟩ := regs0_in hpre hS (ro := ro0) (by decide) hr i hi
+  refine ⟨h1, fun hn => h2 fun hm => hn ?_⟩
+  have hm : r ∈ [1, 2, 3, 4, 5, 6, 7, 8] := hm
+  show r ∈ [1, 2]
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hm ⊢
+  omega
+
 /-- **From the entry to `pre`.** -/
-theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
-    Eventually (step1 Host.exe)
+theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
+    Eventually tr
       (fun st => ∃ g, At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA0 := entry_at (k := k) hpre hS
@@ -182,7 +198,7 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     obtain ⟨h1, h2⟩ := entry_lim hpre hS h17 h
     obtain ⟨h1', h2', -⟩ := frame_ok hpre hS h1 h2
     exact ⟨h1', h2', frame_stack hpre hS h1 h2⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (entry_in hpre hS h17 h5 h18) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E0 := entry.envAt k (gE m0 P c) m0 with hE0
   have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 112)]) (by decide +kernel)

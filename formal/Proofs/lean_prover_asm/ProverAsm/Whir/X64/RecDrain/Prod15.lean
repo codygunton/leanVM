@@ -58,20 +58,20 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **The row's product**: its coefficients. -/
-theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem h15_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, -⟩ := hA.p
   have hc : Std0 h15 = true := by decide +kernel
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
   set E0 := h15.envAt k g st.data with hE0
   obtain ⟨⟨p0, p1, p2⟩, e0, e1, e2⟩ := row_limbs (env := E0) hpre hkr hRw hRB rfl rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w15 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (row_in hpre hS hA hc hb (by decide +kernel) rfl hRw hRB) (cuts := cuts) (jt := jumpTable code) w15 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have g60 : ∀ i < 60, gOf σ115 E0 i = g i := fun i hi => gOf_lt (by decide) hi
   obtain ⟨hLp', hRw', hRB', hAcc', hb'⟩ := front_keep g60 hLp hRw hRB hAcc hb
@@ -84,10 +84,10 @@ theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
       n15_c0 p0 p1 p2 e0 e1 e2, n15_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩, rfl, rfl⟩
 
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
-theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l115_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hc : Std0 l115 = true := by decide +kernel
@@ -99,7 +99,7 @@ theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     shuf_spill hv6 hj ((hv6 j (by omega)).trans hx) (nib_lt x)
   have hs0 := hsh 0 (by decide) (g 62) (shr64 _ (by decide))
   have hs1 := hsh 1 (by decide) (g 63) (shr64 _ (by decide))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wL115 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL115 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have g60 : ∀ i < 60, gOf σL2 E0 i = g i := fun i hi => gOf_lt (by decide) hi
   obtain ⟨hLp', hRw', hRB', hAcc', hb'⟩ := front_keep g60 hLp hRw hRB hAcc hb
@@ -115,10 +115,10 @@ theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
 
 /-- **A row's product added**: the next row, or the next chunk with the chunk's sum the slot's value,
 or that sum written back after the claim's last chunk. -/
-theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem l215_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧
         (-(g' 48)).toNat + 1 = (-(g 48)).toNat) ∨
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ (g' 30).toNat = (g 30).toNat + 1) ∨
@@ -170,7 +170,7 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
       i < 10 → (regs0 m0 P c)[i]? = some (b, n) → (B.envAt k g' d).base i = b :=
     fun {B g' d} hB e17 e5 e18 hb' {i b n} hi h => Env.base_eq (n := n)
       (show (B.regions g')[i]? = _ by rw [regions_eq hB (e17.trans h17) (e5.trans h5) (e18.trans h18) hb' hi, h])
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wL215 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL215 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · -- the next row
     have hR : ¬rowsOf P.p.length t - j - 1 = 0 := by

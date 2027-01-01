@@ -83,14 +83,14 @@ theorem cur_some {o : Option E} {g : Nat → BitVec 64} (h : Cur o g) (h1 : ¬(g
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **A chunk's first row**, at `.LBB677_8` (a value in the slot) or at `.LBB677_15` (none): the chunk's
 bounds checks do not fail, as it is a range of `p`'s rows and `eq` is at least as long. -/
-theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem oh_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p
@@ -202,7 +202,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       rw [Env.base_eq (n := 24) (env := B.envAt k (gOf σR E0) st'.data) h11, add64, e45, e53,
         show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, BitVec.sub_add_cancel]
       rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOh
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wOh
     ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
     fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,

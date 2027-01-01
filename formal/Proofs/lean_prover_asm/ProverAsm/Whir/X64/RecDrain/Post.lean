@@ -101,7 +101,7 @@ theorem iS_eval (w : Nat) :
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- The rows' count is below `2^60`. -/
 theorem n_lt (hpre : Pre rt S P c σ0 m0) : P.p.length < 2 ^ 60 := by
@@ -142,10 +142,10 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
 
 /-- **The slot taken**: the chunks' loop head at the claim's first chunk. The slot's bounds check does not fail, as the claim's worker is one of
 the pool's. -/
-theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩ := hA.p
   have hc : Std0 post = true := by decide +kernel
@@ -164,7 +164,7 @@ theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
   have hw : ∀ {i : Nat} {b : BitVec 64} {n off v : Nat}, 0 < i → i < 9 → (regs0 m0 P c)[i]? = some (b, n) →
       off + 8 ≤ n → WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v → E0.load i off 8 = BitVec.ofNat 64 v :=
     fun hi0 hi hbi hoff hwd => region_word hpre hS hc h17 h5 h18 hb hkr hi0 hi hbi hoff hwd
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the worker's slot is one of the view's `T`
     have hT := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
