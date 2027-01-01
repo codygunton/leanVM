@@ -67,7 +67,8 @@ def rowsCallsPremises (e : String) : List Premise :=
         s!"not placed: {((proverFunctions ++ proverFunctionsMore).filter fun F ↦ !placedB F.2).map (·.1)}")
       s!"{proverFunctions.length} + {proverFunctionsMore.length} functions",
     atHost e "RowsCalls.cxa" (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
-      fun _ _ ↦ "__cxa_thread_atexit_impl is at 0" ]
+      fun _ _ ↦ "__cxa_thread_atexit_impl is at 0",
+    .notChecked "RowsCalls.bcmp" "a contract over all states: BcmpSpecDf S0, bcmp's contract for every entry, with the direction flag clear at its return" ]
 
 /-- A premise on the committed witness `w`, with the verdict of `v` on the packet's ghosts at the stop `e`. -/
 def witnessK (e k : String) (pk : Stop → PacketG) (v : PacketG → Verdict) : Premise :=
