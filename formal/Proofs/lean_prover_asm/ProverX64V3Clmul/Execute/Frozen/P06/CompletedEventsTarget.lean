@@ -38,6 +38,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 
 **The ends.** The launch comes with the pool's state. With no pool the stops inside the setup have names. One of them, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
 
+From the launch to the join a dispatch stops only at a failed allocation (`JoinedOrAbort`): no claim panics.
+
 `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem.
 
 `Frozen.P06.completedEvents` is another text, kept as a record. It lacks facts of this list, and neither text gives the other. `Frozen.P06.frozen_completedEvents_of` has each fact that it lacks as a named hypothesis. -/
@@ -64,11 +66,11 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
     c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
     ShortTexts c → EventsRoom c.plan →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st) ∧
+    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st) ∧
     -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
     ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st →
       Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
+        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
 
 theorem completedEvents_eq [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
     Deployment.P06.Target.completedEvents fns rt libcStack workerStack tls cell off = Frozen.P06.P06EventsFixed fns rt libcStack workerStack tls cell off := rfl

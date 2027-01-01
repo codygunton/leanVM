@@ -164,6 +164,10 @@ def ReserveStop [Host] (c : Prop) (rt : Runtime) (S : Nat) : Prop :=
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ReservePostFor 1 1 rt S σ h m st.data) ∨ AllocStopIf c st) ⟨m, Kraken.label! reserveSym⟩
 
+/-- `ReserveSpec` is the case with no condition. -/
+theorem ReserveStop.of_spec [Host] {rt : Runtime} {S : Nat} (h : ReserveSpec rt S) : ReserveStop False rt S := fun σ v m hm _ ↦
+  (h σ v m hm).mono fun _ hs ↦ hs.imp_right fun hs ↦ .dead hs id
+
 /-- `ReserveStop` for each condition. -/
 def ReserveGrowSpec [Host] (rt : Runtime) (S : Nat) : Prop := ∀ c, ReserveStop c rt S
 

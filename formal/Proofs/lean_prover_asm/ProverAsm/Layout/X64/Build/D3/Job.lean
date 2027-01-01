@@ -23,7 +23,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout (WordsHole)
 open ProverAsm.Layout.X64.Build.Disp
-open ProverAsm.Witness.X64.Tramp.Run (RunEnv rdTables run_dispatch run_end)
+open ProverAsm.Witness.X64.Tramp.Run (RunEnv rdTables run_dispatch run_end runCalls)
 open ProverAsm.Witness.X64.Lanes (tableAddr InTables)
 
 @[expose] public section
@@ -308,7 +308,7 @@ theorem RunOk.inputs [Kraken.Labels] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ
   decodeInputs_congr e.inp (by have := K.ok.inpNoWrap; unfold NoWrap at this; omega) _ _ fun p hp ↦
     hag p (.inr (.inr ⟨(e.inp, 200 * e.nInputs), by simp [RunEnv.rs], hp⟩))
 
-/-- **`run`'s job at the site.** Its claims stop only where the allocator fails (`AtStop`). -/
+/-- **`run`'s job at the site.** Its claims stop only where one of their two `calloc`s failed (`runCalls`). -/
 theorem run_jobAt {k i : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code k) {kL kLin S'' Sd : Nat}
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
@@ -318,7 +318,7 @@ theorem run_jobAt {k i : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.RunClosure
     (hbud : rt.budget ≤ S'') (hd : DrainSpecMachine rt Sd cell sc.off) (hhu : HoleUnmapped s.dmem) :
     JobAt (site3At i) rt S σ0 T pool wp cell sc m0 l fr σ Sd (forEachJob runTrampoline e.data (addrOf runVtableLabel)
         e.nBlocks) e.J
-      (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs)) e.eff (InRange e.col (8 * (e.slots * e.n))) FailStop s := by
+      (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs)) e.eff (InRange e.col (8 * (e.slots * e.n))) (ClaimNull (runCalls k)) s := by
   refine ⟨hdata, rfl, htasks.symm, ?_, K.byte, fun _ _ _ hq ↦ .inl (.inr hq), fun c q _ hq ↦ K.writes hq, fun q hq ↦
       .inl (hl q hq), ?_, ?_⟩
   · have h1 := K.ok.colNoWrap

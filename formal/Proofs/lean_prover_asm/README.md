@@ -142,6 +142,7 @@ python3 -I scripts/image-gen.py          # writes Contract/Prove/ImageObjectsAll
 scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, which the build reads; first scripts/image-gen.py
 scripts/decoder-gen.py                   # writes ProverAsm/Runtime/X64/Decoder/Gen/, which the build reads
 scripts/claim-stack-gen.py               # writes ProverAsm/Runtime/X64/Spawn/{ClaimStackData,ClaimStackOk,WorkerChain}.lean, which the build reads
+scripts/rows-gen.py                      # writes ProverX64V3Clmul/Runtime/RealRun/Rows.lean, the list of the real-run rows, which the build reads
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
 run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
@@ -281,7 +282,8 @@ the literals stand for (`FileTab`): the layout, the stop entries, both images an
 `matchX64Program` (`ProverAsm.P02Cert.CodeAll`). `ProverAsm/P02CertSrc/` holds the hand-written lemmas of the code clause, among them `CodeMain.lean`, which accepts the linker's 12 bytes at a relaxed
 thread-local pair beside the old text. The certificate says nothing on whether the literals are the file that ships, or on a process.
 
-`ProverAsm.P02Cert.Lists` says that each function of the two lists of pinned functions is in the file's host (`ListPlaced`, `MorePlaced`), and in the one with the C library.
+`ProverAsm.P02Cert.Lists` says that each function of the two lists of pinned functions is in the file's host (`ListPlaced`, `MorePlaced`), and in the one with the C library. `ProverAsm.P02Cert.StaticPlaces` says the same of two
+premises on static addresses, `StaticsGot` and `WriterImage`.
 
 The library is `ProverAsm.P02Cert.Library.library` and `library_names` (from the premise `LibAddrs`, the recorded addresses of the 62 imports; the layout, the addresses, the stop entries and the names with it) and the two entry calls are `ProverAsm.P02Cert.Sites.entry_calls`.
 
