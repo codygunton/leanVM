@@ -8,6 +8,7 @@ import ProverAsm.Runtime.LibcWitness.Pinned.Drain
 import ProverAsm.Runtime.LibcWitness.Threads.Refuse
 import ProverAsm.Runtime.X64.PoolInit.Library
 import ProverAsm.Runtime.X64.Topology.All
+import ProverAsm.Witness.ColdRandom
 import ProverAsm.Witness.PlacedLists
 import ProverAsm.Heavy
 
@@ -60,7 +61,7 @@ attribute [local instance high] hostS
 /-- **The code and the library of both setups are on the host**, for each budget from `2400` bytes on that a thread's stack can hold. -/
 theorem parts_budget {B kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (h2 : B ≤ 2096688) (off : Nat) : SetupParts (wrt B) tbP off kl StartRefused :=
   let ⟨Sp, S0, k0, k1, St, lib, h⟩ := StopLib.poolLibrary_kl (B := B) hl (by omega) h2
-  ⟨StopLib.setupCodeS, topology_ne, ⟨_, _, 0, bumpW, setupLibcS B 0, h1⟩, ⟨Sp, S0, k0, k1, St, lib, refAttrs, noKeys, h off⟩⟩
+  ⟨StopLib.setupCodeS, topology_ne, ⟨0, bumpW, setupLibcS B 0, h1⟩, ⟨Sp, S0, k0, k1, St, lib, refAttrs, noKeys, h off⟩⟩
 
 /-- **The runtime's contracts hold on the host**, with the pinned setups of `TOPOLOGY` and of `POOL`. -/
 theorem contractsS {B Sw kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (hw : B ≤ Sw) (hs : StackLeft (wrt B) 416 Sw 0) (off : Nat) : RuntimeContracts (wrt B) B Sw tbP (tbP + addrOf workerIdDtpoffLabel) off := by
@@ -72,15 +73,14 @@ theorem contractsS {B Sw kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (hw : 
   have C := cContracts (B := B) (S := 16) hlib Place.All.lib_flags hmc hms
   exact runtimeContracts_of_library ⟨StopLib.placedS (f := Place.Pool1.fParallelPoolClosure0) (StopLib.inPool1 _ (by simp [Place.Pool1.fns])), ⟨_, hon⟩, hl⟩
     ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩ (by decide) (by decide) (by omega)
-    ⟨Nat.le_refl _, StopLib.currentS B, fun _ ↦ trivial⟩ rfl (Topo.topology_init_ends StopLib.setupCodeS (setupLibcS B 0) h1 topology_ne).init.spec
+    ⟨Nat.le_refl _, StopLib.currentS B, fun _ ↦ trivial⟩ rfl ((Topo.topology_init_ends StopLib.setupCodeS (setupLibcS B 0) h1 topology_ne).init.spec fun _ h ↦ h.imp TopoStop.stop fun _ ↦ id)
     (fun _ _ _ ↦ drain_code hlib Place.All.lib_flags hmc hms hon hdr StopLib.topology_wrapS) hw StopLib.poolS_ne (StopLib.spawnS hs off)
 
 /-- **The premises that speak of no state hold together**, for each place `off` of the scratch, with no premise left. What this does not show is in the module's text. -/
 theorem library_premises : ∃ kl, ∀ off, ∃ V, LibraryPremises (wrt 2400) 54288 tbP off kl bumpW V := by
   obtain ⟨kl, hl⟩ := StopLib.loopS
-  obtain ⟨V, hV⟩ := (setupLibcS 2400 2400).keys
   obtain ⟨_, hge⟩ := StopLib.getenv_in
-  exact ⟨kl, fun off ↦ ⟨V, {
+  exact ⟨kl, fun off ↦ ⟨_, {
     list := PlacedLists.list_of fun _ h ↦ StopLib.placedS h
     more := PlacedLists.more_of fun _ h ↦ StopLib.placedS h
     link := CallHost.build_run_link StopLib.hostFactsS StopLib.windowsS
@@ -90,7 +90,7 @@ theorem library_premises : ∃ kl, ∀ off, ∃ V, LibraryPremises (wrt 2400) 54
     worker := by decide
     df := StopLib.dfKeptS
     getenv := getenv_anyHost hge _ _
-    random := hV.calls
+    random := kernelCalls_of StopLib.dfKeptS StopLib.kernelS (ColdCall.ownsBump 2400) 2400
     parts := parts_budget hl (by decide) (by decide) off }⟩⟩
 
 end

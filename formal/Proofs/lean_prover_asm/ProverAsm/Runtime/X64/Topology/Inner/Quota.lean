@@ -140,7 +140,7 @@ theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E 
       ∃ σ' P' C', Q rt S σ0 take R m0 8 σ' P' C' E L D N [] st'.data ∧ E.toNat + j ≤ C'.toNat ∧
         (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∀ i < E.toNat,
           st'.data.dmem.get? (P' + BitVec.ofNat 64 i) = st.data.dmem.get? (P + BitVec.ofNat 64 i)) ∨
-      TopoStop st') st := by
+      TopoOut rt st') st := by
   have hS := D'.res.2
   have hg : reg m0 .rdi ∈ hd m0 := List.mem_cons_self
   obtain ⟨ho, hob⟩ := h.st.gOut e.c hS hg
@@ -155,7 +155,7 @@ theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E 
   · rw [hsi, hdx]; exact hlt
   · rw [hsi]; exact h.le
   · rw [hdx]; exact fun h ↦ absurd h (by omega)
-  refine h2.imp (fun ⟨h2, h3, σ', c2, P2, ef, w1, w2, h4, h5⟩ ↦ ?_) id
+  refine h2.imp (fun ⟨h2, h3, σ', c2, P2, ef, w1, w2, h4, h5⟩ ↦ ?_) .stop
   obtain ⟨C2, rfl⟩ := word_bv w1
   rw [hdi] at w1 w2
   rw [hsi, hdx] at h4

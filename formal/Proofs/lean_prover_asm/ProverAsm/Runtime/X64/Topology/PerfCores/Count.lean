@@ -55,6 +55,10 @@ sym_walk w626 := run code jumpTargets [635, 637] 626 frameS
 
 public section
 
+/-- What the count's run reaches: a count, or an end. -/
+@[expose] def CountEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+    (st : MachineState) : Prop := Counted rt S k σ0 tb R m0 st ∨ TopoOut rt st
+
 section
 variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk} {m0 : MachineData}
   {ex : List (Nat × BitVec 64)} {st : MachineState}
@@ -143,7 +147,7 @@ theorem e612_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data)
     (h13 : 1 ≤ (reg st.data .r13).toNat) (hpc : st.pc = Host.addrOf (k + 546)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (step1 Host.exe) (CountEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "sysconf" ∈ topoLibcSyms := by simp [topoLibcSyms]
   refine Cr.step (j := 550) (ex' := []) hp w546 he hS1 hC [] [(gotAddr "sysconf", 8)] hpc (by decide +kernel) rfl
@@ -156,7 +160,7 @@ theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
     subst hw
     exact he.libc_known hC.body hl
   have hC1 := h.cr 0 rfl
-  refine Eventually.bind (Spec.apply (hsy σ) h.pc.1 ⟨hC1.callPre he hS, congrArg BitVec.toNat (h.hm.regs .rdi _ rfl)⟩)
+  refine CallSpec.go (hsy σ) h.pc.1 ⟨hC1.callPre he hS, congrArg BitVec.toNat (h.hm.regs .rdi _ rfl)⟩ (fun _ ↦ .inr)
     fun st2 ⟨g1, g2, g3⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := g3.eff
   have hC2 := hC1.call he hS ef g2 (L' := []) (.refl _) (fun _ h ↦ h.elim) (ex' := [])
@@ -167,8 +171,9 @@ theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
     exact h13
   refine Cr.step0 (j := 0) (ex' := []) hp w550 he hS1 hC2 (g1.trans h.pc.2) (by decide +kernel) ⟨hC2.fr.rsp, trivial⟩
     trivial [] (by decide +kernel) rfl (fun _ h ↦ h) (by decide +kernel)
-    ⟨fun st3 h3 ↦ e616_run hp hes he hS (h3.cr 8 rfl) h3.pc, fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
-  · have h0 := ne64 (not_true h3.hc.1)
+    ⟨fun st3 h3 ↦ (e616_run hp hes he hS (h3.cr 8 rfl) h3.pc).mono fun _ h ↦ .inl h, fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
+  · refine Eventually.mono (p := Counted rt S k σ0 tb R m0) ?_ fun _ h ↦ .inl h
+    have h0 := ne64 (not_true h3.hc.1)
     have e14 : reg st3.data .r14 = reg st2.data .rax := h3.hm.regs .r14 _ rfl
     refine e612_run hp he hS1 (h3.cr 8 rfl) ?_ ?_ ?_ h3.pc
     · rw [show reg st3.data .r13 = reg st2.data .r13 from h3.hm.regs .r13 _ rfl]
@@ -176,7 +181,7 @@ theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
     · rw [e14]
       exact Nat.pos_of_ne_zero fun h ↦ h0 (BitVec.eq_of_toNat_eq h)
     · exact (reg st3.data .r14).isLt
-  · refine e626_run hp he hS1 (h3.cr 8 rfl) ?_ h3.pc
+  · refine Eventually.mono (p := Counted rt S k σ0 tb R m0) (e626_run hp he hS1 (h3.cr 8 rfl) ?_ h3.pc) fun _ h ↦ .inl h
     rw [show reg st3.data .rax = (Kraken.label! ".Lanon.d74135bdccc798679365a46b1d65ca28.446").toBitVec from
       h3.hm.regs .rax _ rfl, he.img.2.2.2.2.2.2.1 _ (by simp [topoMessages])]
     decide
@@ -185,7 +190,7 @@ theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
 theorem e531_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data) (hpc : st.pc = Host.addrOf (k + 531)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (step1 Host.exe) (CountEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   have hl : "sched_getaffinity" ∈ topoLibcSyms := by simp [topoLibcSyms]
@@ -216,8 +221,8 @@ theorem e531_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
       rw [h3]
       decide
   have hout := hC1.outOk he hS (o := 328) (n := 128) (by decide) (by decide)
-  refine Eventually.bind (Spec.apply (haf σ) h.pc.1 ⟨hC1.callPre he hS, by rw [hdx, hsi]; exact hout.1,
-    by rw [hdx, hsi]; exact hout.2⟩) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
+  refine CallSpec.go (haf σ) h.pc.1 ⟨hC1.callPre he hS, by rw [hdx, hsi]; exact hout.1,
+    by rw [hdx, hsi]; exact hout.2⟩ (fun _ ↦ .inr) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := g3.eff
   rw [hdx, hsi] at ef
   have hfb : ∀ i < fsz + 8, (fr fsz m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - fsz + i :=
@@ -255,13 +260,13 @@ theorem e531_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
   have h13''' : 1 ≤ (reg st4.data .r13).toNat := by rw [hk.regs .r13 rfl]; exact h13''
   rcases h4 with h4 | ⟨h4, h5, h6⟩
   · exact e546_run hp hes hsy he hS hC4 h13''' h4
-  · exact e612_run hp he hS1 hC4 h13''' h5 h6 h4
+  · exact (e612_run hp he hS1 hC4 h13''' h5 h6 h4).mono fun _ h ↦ .inl h
 
 /-- **The affinity count**, from directive `526`: the cgroup file's buffer is live. -/
 theorem count_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {cap p : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) [(112, cap), (120, p)] st.data)
-    (hpc : st.pc = Host.addrOf (k + 526)) : Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 526)) : Eventually (step1 Host.exe) (CountEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   have hcap : (Sym.load 0 112 8).eval (cenv m0 [] [(gotAddr "free", 8)] st.data (Host.addrOf (k + 531)).toBitVec) =

@@ -120,7 +120,7 @@ theorem publication_own_ends
   rw [hc] at A hap hld htab hret
   exact called ⟨hic, hs, hc, hret, A, hap, hld, htab⟩
 
-/-- **The published run in one given execution of Prove.** `TOPOLOGY`'s setup may stop at any stop entry, in the call that `r` makes (`TopoOwn`); `POOL`'s only at the named ends of `SetupEndOn`. -/
+/-- **The published run in one given execution of Prove.** `TOPOLOGY`'s setup may end at any end of its contract (`TopologyInitEnd`), in the call that `r` makes (`TopoOwn`); `POOL`'s only at the named ends of `SetupEndOn`. -/
 theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : PthreadKeys} {W : MachineState → Prop}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)

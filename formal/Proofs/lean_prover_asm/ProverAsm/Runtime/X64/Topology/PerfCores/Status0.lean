@@ -66,9 +66,9 @@ theorem read_call {o j n : Nat} {l : Label} (hr : ReadStrSpec rt S' tb) (he : En
       (Kraken.label! l).toBitVec)
     (hdx : (reg st.data .rdx).toNat = n) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Res rt S σ0 tb R m0 o st'.data) ∨ TopoStop st') st :=
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Res rt S σ0 tb R m0 o st'.data) ∨ TopoOut rt st') st :=
         by
-  refine (stop_apply (hr σ) hpc.1 ⟨hC.io he hS (.refl _), by rw [hdi]; exact hC.outN he hS h8 (by omega), by
+  refine (TopoOrOut.call (hr σ) hpc.1 ⟨hC.io he hS (.refl _), by rw [hdi]; exact hC.outN he hS h8 (by omega), by
     rw [hsi, hdx]; exact hC.imgC he hS (own_img hl)⟩).mono fun st' h ↦ h.imp (fun ⟨g1, g2, σ', g3⟩ ↦ ?_) id
   rw [hdi] at g3
   have back : ∀ {gv}, Eff rt S' σ σ' (fun q ↦ InRange (HashSet.fr fsz m0 + BitVec.ofNat 64 o) 24 q ∨ IoG q) [] gv

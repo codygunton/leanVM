@@ -116,7 +116,7 @@ structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb a :
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     Eff rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 16 p ∨ OsfG p) [] [] m0 st.data ∧
-      FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoStop st
+      FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoOut rt st
 
 /-- The environment of a walk. -/
 abbrev EO [Kraken.Labels] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=
@@ -349,7 +349,7 @@ theorem from25 (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S0 tb) (h
   have hdx : reg st'.data .rdx = a := (hm.regs .rdx (.reg .rdx) rfl).trans hdx1
   have hL : (q, len m0 + 1) ∈ blk m0 q := List.mem_singleton_self _
   have hcb := hB.blk hf.pre hf.take_off hrsp hS hL
-  refine Eventually.bind (TopoOrStop.call (hop σ) hpc'.1 ⟨hM2.io he.io (fun _ hp ↦ ws_named he hp) hf hS (by decide),
+  refine Eventually.bind (TopoOrOut.call (hop σ) hpc'.1 ⟨hM2.io he.io (fun _ hp ↦ ws_named he hp) hf hS (by decide),
     by rw [hdi]; exact ⟨⟨hB.callerBytes hf.pre hrsp hS he.out.1.1 fun _ _ ↦ not_inBlks_nil, he.out.1.2⟩, he.out.2⟩,
     by rw [hdi, hdx]; exact opts_ok he hS hM2, len m0, by
       rw [hsi]

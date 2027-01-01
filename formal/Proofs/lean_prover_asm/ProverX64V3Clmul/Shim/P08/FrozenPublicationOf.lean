@@ -160,8 +160,8 @@ def CountsAt8 [Host] (c : Call) : Prop :=
 /-- **The call of `execute_with` passes no exit**: its contract by steps of the machine is one by `Clean` steps. -/
 def ExecutorFirst [Host] (c : Call) : Prop :=
   ∀ (C : Callees (EntryTypes RunTrace Unit)) (Z : BitVec 64 → Prop),
-    ExecuteWithShared ColdStop (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m →
-    ExecuteWithSharedBy c.Clean ColdStop (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m
+    ExecuteWithShared (ColdStop c.rt) (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m →
+    ExecuteWithSharedBy c.Clean (ColdStop c.rt) (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m
 
 /-- **`memcpy` passes no exit.** -/
 def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.Clean (c.S - 1024)
@@ -298,6 +298,10 @@ end
 section
 variable [Host]
 
+/-- A stop inside a setup does not speak of the runtime's budget. -/
+private theorem setupStop_budget {rt : Runtime} {L : Nat} {st : MachineState} (h : DispKit.SetupStop (rt.withBudget L) st) : DispKit.SetupStop rt st :=
+  h.imp_left fun ⟨h1, h2⟩ ↦ ⟨TopologyInitEnd.imp (rt := rt.withBudget L) (rt' := rt) id (fun _ h ↦ h) h1, h2⟩
+
 /-- **The fixed text of the publication**, from the landed proofs and the named premises. The module's text says of what kind each is. -/
 theorem frozen_p08_of
     -- The linked file.
@@ -350,7 +354,7 @@ theorem frozen_p08_of
   unfold PublicationCalleesPlaced at hbody
   have hret := h_returnOutside c H
   have hexec : ∀ C : Callees (EntryTypes RunTrace Unit), (∀ p, OnceRuns C (oneRun (Execute.ExecOnce.serialExec (Block := Unit) program y es) ⟨y.2.2.toList⟩) x p) →
-      ExecuteWithSharedBy c.Clean ColdStop (publishVocab tb tlsOff σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (rt.withBudget c.lib) (S - 1024) x (fun q ↦ callMine S m q ∨ HeldMem σ Hm q) σ m := fun C hC ↦ by
+      ExecuteWithSharedBy c.Clean (ColdStop rt) (publishVocab tb tlsOff σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (rt.withBudget c.lib) (S - 1024) x (fun q ↦ callMine S m q ∨ HeldMem σ Hm q) σ m := fun C hC ↦ by
     refine h_executorFirst c H C _ fun σ' H' program' bl' m' hm' ↦ ?_
     obtain ⟨_, hkm⟩ : ∃ k, Placed Execute.ExecuteMemMem.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
     obtain ⟨_, hps⟩ : ∃ k, Placed Execute.SegmentsRun.code k := hbody _ (by simp only [List.mem_cons, true_or, or_true])
@@ -360,7 +364,7 @@ theorem frozen_p08_of
         have h1 : Execute.ExecOnce.segRunFrame = 5136 := rfl
         have h2 : Execute.ExecOnce.frameSize = 2896 := rfl
         omega) ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩))) hser hC σ' H' program' bl' m' hm'
-    exact Eventually.monoR (DispKit.eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr h.setupStop
+    exact Eventually.monoR (DispKit.eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr (setupStop_budget h.setupStop)
   have hcopy : Shim.CpuProve.MemcpyBy c.Clean (S - 1024) := h_memcpyFirst c H (a7.memcpy.up (show Sr ≤ S - 1024 by
     have h1 : Sr ≤ c.lib := Nat.le_max_left _ _
     omega))
@@ -419,14 +423,18 @@ theorem frozen_p08_of
   exact hal _ _ ebl (runTo_trans hto2 hto118) (.inr (.inr ⟨hpc, rfl⟩)) B.exec
 
 /-- **Without `h_returnOutside` the text fails**: a call that meets the text's premises and returns to `cpu::prove`'s entry is at an exit before its first step. -/
-theorem not_p08_of_return (hs : LabelsAlone stopLabels) (hs' : LabelsAlone ProverX64V3Clmul.Execute.ExecOnce.poolEndLabels) {c : Call} (H : c.Premises) (hr : retOf c.m = Host.addrOf c.kp) : ¬ P08ExecutionPublication := fun h ↦ by
+theorem not_p08_of_return (hs : LabelsAlone stopLabels) (hs' : LabelsAlone ProverX64V3Clmul.Execute.ExecOnce.setupEndLabels) {c : Call} (H : c.Premises) (hr : retOf c.m = Host.addrOf c.kp) : ¬ P08ExecutionPublication := fun h ↦ by
   have h0 := h c.kp c.kx c.ko c.ke c.S c.Sr c.Sd c.Si c.Sl c.rt c.σ c.tb c.tlsOff c.x c.program c.bl c.y c.es c.m H.prove H.executeWith H.executeOnce H.execution H.callees H.entry H.calls H.stack H.rate H.valid H.made H.pre H.completed
   obtain ⟨e1, e2⟩ := entry_clear hs H.prove
+  have off := ProverX64V3Clmul.Execute.ExecOnce.entry_off_ends H.prove hs'
   cases h0 with
   | done _ h =>
-    rcases h with (⟨l, hl, e⟩ | ⟨⟨l, hl, e⟩, -⟩ | ⟨_, -, h⟩) | ⟨e, -⟩
+    rcases h with (⟨l, hl, e⟩ | ⟨⟨l, hl, e⟩ | ⟨l, hl, e, -⟩ | ⟨e, -, -, -⟩ | ⟨e, -⟩, -⟩ | ⟨_, -, h⟩) | ⟨e, -⟩
     · exact e1 l (List.mem_append_right _ hl) e
     · exact e1 l (List.mem_append_left _ hl) e
+    · exact off ⟨_, List.mem_append_right _ hl, e⟩
+    · exact off ⟨_, by simp [ProverX64V3Clmul.Execute.ExecOnce.setupEndLabels], e⟩
+    · exact off ⟨_, by simp [ProverX64V3Clmul.Execute.ExecOnce.setupEndLabels], e⟩
     · exact ProverX64V3Clmul.Execute.ExecOnce.poolInitEnd_off_entry H.prove hs hs' rfl h
     · exact e2 e
   | step _ _ h _ => exact h.1 (by rw [← hr]; exact List.mem_cons_self)

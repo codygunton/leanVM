@@ -13,8 +13,9 @@ import all Kraken.X64.Semantics
 # `quota_v1` in `perf_cores`: the parents
 
 From directive `1597`: while the path starts with the mount point, the two quota files of the directory are read and the
-path's last name is dropped. The loop ends, for the mount point has a byte other than `/` and `.`: so has the path that
-starts with it, and `PathBuf::pop` makes such a path shorter (`parents_run`). `free_run`: the blocks are freed.
+path's last name is dropped. If the mount point has a byte other than `/` and `.`, the loop ends: so has the path that
+starts with it, and `PathBuf::pop` makes such a path shorter (`parents_run`). If it has none, the loop may not end, and
+the run stops at the first call of `starts_with` (`TopologyInitEnd.mount`). `free_run`: the blocks are freed.
 -/
 
 namespace ProverAsm.Runtime.Topo.PerfCores
@@ -57,6 +58,19 @@ public section
 section
 variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 : MachineData} {u : JU}
   {v : JV} {C P E D Q N : BitVec 64} {st : MachineState}
+
+omit [Host] in
+/-- **The bytes of a path with no name** are `/` or `.`. -/
+theorem noName_byte {d : DataMem} {p : BitVec 64} {n i : Nat} (h : ¬ PathOrd d p n) (hi : i < n) :
+    ∃ c, d.get? (p + BitVec.ofNat 64 i) = some c ∧ (c = 47 ∨ c = 46) := by
+  have h1 : bt d (p + BitVec.ofNat 64 i) = 47 ∨ bt d (p + BitVec.ofNat 64 i) = 46 :=
+    Classical.byContradiction fun h2 ↦ h ⟨i, hi, fun h3 ↦ h2 (.inl h3), fun h3 ↦ h2 (.inr h3)⟩
+  unfold bt at h1
+  cases hc : d.get? (p + BitVec.ofNat 64 i) with
+  | none => rw [hc] at h1; exact absurd h1 (by decide)
+  | some c =>
+    rw [hc] at h1
+    exact ⟨c, rfl, h1.imp (fun h ↦ UInt8.toNat_inj.mp h) fun h ↦ UInt8.toNat_inj.mp h⟩
 
 /-- **The end**: the text, the path and the cgroup's path are freed. -/
 theorem free_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
@@ -101,9 +115,9 @@ theorem pop_run (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' �
     (h : JS rt S σ0 tb R m0 u v 0 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M)
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 24) {n : Nat} (hn : E.toNat ≤ n)
     (hpc : st.pc = Kraken.label! popLabel ∧ retOf st.data = Host.addrOf (k + 1611)) :
-    Eventually (step1 Host.exe) (fun st' ↦ TopoStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
   refine (h.pv.pop hpo he hS hpc hdi).mono fun st1 h1 ↦ h1.symm.imp id fun ⟨g1, g2, E', g3, g4, g5, _⟩ ↦ ?_
-  have hJ := h.move he g3 (g2.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h)) (g1.2 _ rfl)
+  have hJ := h.move g3 (g1.2 _ rfl)
       (g1.2 _ rfl)
   have e15 := (g1.2 .r15 rfl).trans h15
   by_cases h2 : E'.toNat < n
@@ -119,10 +133,10 @@ theorem pop_run (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' �
 theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JS rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h15 : reg st.data .r15 = v.M) {n : Nat} (hn : E.toNat ≤ n)
     (hpc : st.pc = Host.addrOf (k + 1632)) :
-    Eventually (step1 Host.exe) (fun st' ↦ TopoStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st := by
   have hm : ∀ {st1 : MachineState}, JS rt S σ0 tb R m0 u v 8 C P E D Q N st1.data → reg st1.data .r15 = v.M →
       (st1.pc = Host.addrOf (k + 1605) ∨ st1.pc = Host.addrOf (k + 1608) ∨ st1.pc = Host.addrOf (k + 1645)) →
-      Eventually (step1 Host.exe) (fun st' ↦ TopoStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
+      Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
     intro st1 h1 e15 hs
     have go : ∀ {i : Nat} {lv : List Leaf} (_ : run code jumpTargets [] i frameS = some lv)
         (_ : st1.pc = Host.addrOf (k + i)) (_ : retsTo 1611 lv = true)
@@ -130,7 +144,7 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
         (_ : (lv.all fun lf ↦ decide (lf.S.reg .rsp = some (.ptr 0 ((0 : Nat) : Int))) &&
           decide (lf.S.reg .rdi = some (.ptr 0 ((24 : Nat) : Int))) && keepsAll [.r12, .r14, .r15] lf.S &&
           decide (lf.stop = .call popLabel 1611)) = true),
-        Eventually (step1 Host.exe) (fun st' ↦ TopoStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st')
+        Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st')
             st1 := by
       intro i lv hw hs hj hl ho
       refine h1.pv.go0 hp hw he (by omega) hs 1611 hj [(0, 0, 8)] hl rfl (by decide +kernel)
@@ -142,8 +156,7 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
         h2.hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp r3 r hx))
       have hc := h2.pc
       rw [r4] at hc
-      exact pop_run hpo he hS (h1.move he (h2.pv rfl 0 r1) (h2.same0.sub fun _ h ↦ List.mem_append_right _
-        (List.mem_append_right _ h)) (r _ (by simp)) (r _ (by simp))) ((r _ (by simp)).trans e15) (h2.hm.regs .rdi _ r2)
+      exact pop_run hpo he hS (h1.move (h2.pv rfl 0 r1) (r _ (by simp)) (r _ (by simp))) ((r _ (by simp)).trans e15) (h2.hm.regs .rdi _ r2)
         hn hc
     rcases hs with hs | hs | hs
     · exact go w1605 hs (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -154,10 +167,10 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
       reg st1.data .r15 = v.M → (w = .W32 ∨ w = .W64) → ProverX64V3Clmul.Pool.TopologyPerfCores.code[i]? = some (divDir
           w .rcx) → reg st1.data .rdx = 0#64 →
       low w (reg st1.data .rcx) ≠ 0 → st1.pc = Host.addrOf (k + i) → (i = 1604 ∨ i = 1644) →
-      Eventually (step1 Host.exe) (fun st' ↦ TopoStop st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
+      Eventually (step1 Host.exe) (fun st' ↦ TopoOut rt st' ∨ ∃ μ < 2 * n + 1, AtHead rt S k σ0 tb R m0 u v μ st') st1 := by
     intro i w st1 h1 e15 hw hd hdx hcx hs hi
     refine Eventually.bind (div_run hp hw hd hdx hcx hs) fun st2 ⟨g1, g2⟩ ↦ ?_
-    refine hm (h1.move he (h1.pv.kp g2 rfl) (fun q _ ↦ by rw [g2.mem]) (g2.regs _ rfl) (g2.regs _ rfl))
+    refine hm (h1.move (h1.pv.kp g2 rfl) (g2.regs _ rfl) (g2.regs _ rfl))
       ((g2.regs _ rfl).trans e15) ?_
     rcases hi with rfl | rfl
     · exact .inl g1
@@ -174,7 +187,7 @@ theorem e1632_run (hp : NativeRustcX64.Placed code k) (hpo : PopSpec rt S') (he 
   refine h.pv.go0 hp w1632 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   all_goals
-    have hJ := h.move he (h1.pv rfl 8 rfl) (h1.same0.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+    have hJ := h.move (h1.pv rfl 8 rfl)
       (h1.hm.regs .r12 _ rfl) (h1.hm.regs .r14 _ rfl)
     have e15 := (h1.hm.regs .r15 _ rfl).trans h15
   · exact hm hJ e15 (.inr (.inl h1.pc))
@@ -200,10 +213,17 @@ theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
   refine h.pv.go0 hp w1611 he (by omega) hpc 1618 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
-  have hJ := h.move he hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+  have hJ := h.move hv
     (h1.hm.regs .r12 _ rfl) (h1.hm.regs .r14 _ rfl)
   have ebp : reg st1.data .rbp = P := (h1.hm.regs .rbp _ rfl).trans (h.pv.ld (by simp))
   have e15 := (h1.hm.regs .r15 _ rfl).trans h15
+  by_cases ho0 : PathOrd st1.data.dmem v.M v.K.toNat
+  swap
+  · have e2 : reg st1.data .rdx = v.M := (h1.hm.regs .rdx _ rfl).trans h15
+    have e3 := congrArg BitVec.toNat ((h1.hm.regs .rcx _ rfl).trans h.r12)
+    refine .done _ (.inl (.inr (.mount h1.pc.1 fun i hi ↦ ?_)))
+    rw [e2]
+    exact noName_byte ho0 (Nat.lt_of_lt_of_eq hi e3)
   refine Eventually.bind (hv.starts hst he hS h1.pc ((h1.hm.regs .rdi _ rfl).trans (h.pv.ld (by simp)))
     ((h1.hm.regs .rsi _ rfl).trans (h.pv.ld (by simp))) (q := v.M) (n := v.K.toNat) ((h1.hm.regs .rdx _ rfl).trans h15)
     (congrArg BitVec.toNat ((h1.hm.regs .rcx _ rfl).trans h.r12)) fun σ hC ↦ hJ.mt.caller he hS hC fun _ h ↦
@@ -211,17 +231,16 @@ theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
   rcases h2 with ⟨g1, g2, g3, g4, g5⟩ | h2
   swap
   · exact .done _ (.inl (.inr h2))
-  have hJ2 := hJ.move he g3 (g2.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h)) (g1.2 _ rfl)
+  have hJ2 := hJ.move g3 (g1.2 _ rfl)
       (g1.2 _ rfl)
   have ebp2 := (g1.2 .rbp rfl).trans ebp
   have e152 := (g1.2 .r15 rfl).trans e15
   refine g3.go0 hp w1618 he (by omega) g1.1 1625 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
-  · exact (e1646_run hp hfr he hS (hJ2.move he (h3.pv rfl 8 rfl) (h3.same0.sub fun _ h ↦ List.mem_append_right _
-      (List.mem_append_right _ h)) (h3.hm.regs .r12 _ rfl) (h3.hm.regs .r14 _ rfl)) ((h3.hm.regs .r15 _ rfl).trans e152)
+  · exact (e1646_run hp hfr he hS (hJ2.move (h3.pv rfl 8 rfl) (h3.hm.regs .r12 _ rfl) (h3.hm.regs .r14 _ rfl)) ((h3.hm.regs .r15 _ rfl).trans e152)
       ((h3.hm.regs .rbp _ rfl).trans ebp2) h3.pc).mono fun _ h ↦ .inl h
   -- The path starts with the mount point, so it has a byte other than `/` and `.`.
-  have ho1 : PathOrd st1.data.dmem P E.toNat := g5 (al_one h3.hc.1 g4) hJ.mt.ord
+  have ho1 : PathOrd st1.data.dmem P E.toNat := g5 (al_one h3.hc.1 g4) ho0
   have ho : PathOrd st.data.dmem P E.toNat := by
     obtain ⟨σ, hC⟩ := h.pv.cr
     have hle := h.pv.le
@@ -231,7 +250,7 @@ theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
   subst hμ
   -- The two files.
   have hv3 := h3.pv rfl 0 rfl
-  have hJ3 := hJ2.move he hv3 (h3.same0.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+  have hJ3 := hJ2.move hv3
     (h3.hm.regs .r12 _ rfl) (h3.hm.regs .r14 _ rfl)
   refine Eventually.bind (hv3.quota hqr he hS h3.pc (h3.hm.regs .rdi _ rfl) (h3.hm.regs .rsi _ rfl) (bs := quotaName)
     (h3.hm.regs .rdx _ rfl) (congrArg BitVec.toNat (h3.hm.regs .rcx _ rfl)) (by simp [topoImageOwn, quotaName])
@@ -239,12 +258,12 @@ theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
   rcases h4 with ⟨f1, f2, C4, P4, E4, D4, Q4, N4, f3, f4⟩ | h4
   swap
   · exact .done _ (.inl (.inr h4))
-  have hJ4 := hJ3.move he f3 f2 (f1.2 _ rfl) (f1.2 _ rfl)
+  have hJ4 := hJ3.move f3 (f1.2 _ rfl) (f1.2 _ rfl)
   have e154 := (f1.2 .r15 rfl).trans ((h3.hm.regs .r15 _ rfl).trans e152)
   refine f3.go0 hp w1625 he (by omega) f1.1 1632 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st5 h5 ↦ ?_, trivial⟩
   have hv5 := h5.pv rfl 0 rfl
-  have hJ5 := hJ4.move he hv5 (h5.same0.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+  have hJ5 := hJ4.move hv5
     (h5.hm.regs .r12 _ rfl) (h5.hm.regs .r14 _ rfl)
   refine Eventually.bind (hv5.quota hqr he hS h5.pc (h5.hm.regs .rdi _ rfl) (h5.hm.regs .rsi _ rfl) (bs := periodName)
     (h5.hm.regs .rdx _ rfl) (congrArg BitVec.toNat (h5.hm.regs .rcx _ rfl)) (by simp [topoImageOwn, periodName])
@@ -252,7 +271,7 @@ theorem parent_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
   rcases h6 with ⟨d1, d2, C6, P6, E6, D6, Q6, N6, d3, d4⟩ | h6
   swap
   · exact .done _ (.inl (.inr h6))
-  exact (e1632_run hp hpo he hS (hJ5.move he d3 d2 (d1.2 _ rfl) (d1.2 _ rfl))
+  exact (e1632_run hp hpo he hS (hJ5.move d3 (d1.2 _ rfl) (d1.2 _ rfl))
     ((d1.2 .r15 rfl).trans ((h5.hm.regs .r15 _ rfl).trans e154)) (n := E.toNat) (by omega) d1.1).mono fun _ h ↦
       h.imp .inr id
 
@@ -269,8 +288,7 @@ theorem parents_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
     ⟨fun st1 h1 ↦ ?_, trivial⟩
   exact loop (fun μ s ↦ AtHead rt S k σ0 tb R m0 u v μ s)
     (fun _ _ hs ↦ parent_run hp hfr hpo hst hqr hn1 hn2 he hS hs) (n := 2 * E.toNat + 1)
-    ⟨h1.pc, C, P, E, D, Q, N, h.move he (h1.pv rfl 8 rfl) (h1.same0.sub fun _ h ↦ List.mem_append_right _
-      (List.mem_append_right _ h)) (h1.hm.regs .r12 _ rfl) (h1.hm.regs .r14 _ rfl),
+    ⟨h1.pc, C, P, E, D, Q, N, h.move (h1.pv rfl 8 rfl) (h1.hm.regs .r12 _ rfl) (h1.hm.regs .r14 _ rfl),
       (h1.hm.regs .r15 _ rfl).trans (h.pv.ld (by simp)), .inl rfl⟩
 
 end

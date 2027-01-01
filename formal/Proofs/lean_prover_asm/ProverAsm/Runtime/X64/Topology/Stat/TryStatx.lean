@@ -95,7 +95,7 @@ def Res [Kraken.Labels] (d : DataMem) (a : BitVec 64) : Prop :=
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     Eff rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 176 p ∨ IoG p) [] [] m0 st.data ∧
-      Res st.data.dmem (reg m0 .rdi)) ∨ TopoStop st
+      Res st.data.dmem (reg m0 .rdi)) ∨ TopoOut rt st
 
 /-- The path, at a state of the body. -/
 def Path (S : Nat) (σ0 : RtState) (m0 m : MachineData) : Prop :=
@@ -241,8 +241,8 @@ theorem from142 (hp : NativeRustcX64.Placed code k) (hsx : StatxSpec rt S0 c) (h
         (hm.regs .r15 (.reg .r15) rfl).trans r15, trivial⟩
   have hsi : reg st'.data .rsi = 0 := hm.regs .rsi (.lit 0) rfl
   have h8 : reg st'.data .r8 = 0 := hm.regs .r8 (.lit 0) rfl
-  refine Eventually.bind (Spec.apply (hsx σ) (sx_pc he h0 hpc'.1)
-    ⟨sx_linked he (by omega) h0 hB, (hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, .inr ⟨hsi, h8⟩⟩)
+  refine CallSpec.go (hsx σ) (sx_pc he h0 hpc'.1)
+    ⟨sx_linked he (by omega) h0 hB, (hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, .inr ⟨hsi, h8⟩⟩ (fun _ ↦ .inr)
     fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once ho
   have hM2 := hM1.call hf ef h2 hS (L' := []) (.refl _) (fun p hp ↦ absurd h8 hp.1) (fun _ _ _ hp ↦ hp.1 h8) (b := 264)
@@ -271,8 +271,8 @@ theorem from151 (hp : NativeRustcX64.Placed code k) (hsy : StatxSyscallSpec rt S
     rfl
   have hdx : reg st'.data .rdx = 0 := hm.regs .rdx (.lit 0) rfl
   have h9 : reg st'.data .r9 = 0 := hm.regs .r9 (.lit 0) rfl
-  refine Eventually.bind (Spec.apply (hsy σ) hpc'.1
-    ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, hdi, .inr ⟨hdx, h9⟩⟩)
+  refine CallSpec.go (hsy σ) hpc'.1
+    ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, hdi, .inr ⟨hdx, h9⟩⟩ (fun _ ↦ .inr)
     fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once ho
   have hM2 := hM1.call hf ef h2 hS (L' := []) (.refl _) (fun p hp ↦ absurd h9 hp.1) (fun _ _ _ hp ↦ hp.1 h9) (b := 264)
@@ -399,10 +399,10 @@ theorem from27 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
   have h8 : reg st'.data .r8 = frm 304 m0 + BitVec.ofNat 64 8 := (hm.regs .r8 (.ptr 0 8) rfl).trans (ptr_frm 8)
   have hbuf := (hf.frm_out hM1.body (hM1.rsp.trans (BitVec.add_zero _)) hS (o := 8) (n := 256) (by decide)
     (by decide)).1
-  refine Eventually.bind (Spec.apply (hsx σ) (sx_pc he h0 hpc'.1)
+  refine CallSpec.go (hsx σ) (sx_pc he h0 hpc'.1)
     ⟨sx_linked he (by omega) h0 hB, (hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, .inl (by
       rw [hsi, h8]
-      exact ⟨(hpa.walk hf (by decide) hs).at_call hf hM1 hS, hbuf⟩)⟩) fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
+      exact ⟨(hpa.walk hf (by decide) hs).at_call hf hM1 hS, hbuf⟩)⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once ho
   rw [h8] at ef
   exact from34 hp herr hsx hsy he hS (h1.trans hpc'.2) (hM1.call hf ef h2 hS (L' := []) (.refl _)
@@ -430,10 +430,10 @@ theorem from105 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt
   have h9 : reg st'.data .r9 = frm 304 m0 + BitVec.ofNat 64 8 := (hm.regs .r9 (.ptr 0 8) rfl).trans (ptr_frm 8)
   have hbuf := (hf.frm_out hM1.body (hM1.rsp.trans (BitVec.add_zero _)) hS (o := 8) (n := 256) (by decide)
     (by decide)).1
-  refine Eventually.bind (Spec.apply (hsy σ) hpc'.1
+  refine CallSpec.go (hsy σ) hpc'.1
     ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, hdi, .inl (by
       rw [hdx', h9]
-      exact ⟨(hpa.walk hf (by decide) hs).at_call hf hM1 hS, hbuf⟩)⟩) fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
+      exact ⟨(hpa.walk hf (by decide) hs).at_call hf hM1 hS, hbuf⟩)⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once ho
   rw [h9] at ef
   exact from112 hp herr hsx hsy he hS (h1.trans hpc'.2) (hM1.call hf ef h2 hS (L' := []) (.refl _)

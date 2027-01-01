@@ -113,9 +113,9 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m0 : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (T : Nat) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
     ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
-      (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
+      (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops (OnceStop c.rt) c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
         Contracts c.rt 1312 tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
-      Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
+      Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop c.rt st) (t j) ∧
       SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
   obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
@@ -142,7 +142,7 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
   have F : LaunchLib (e0.withW W) off 7440 := .of_contracts hR (ProverX64V3Clmul.DispKit.LibDf.of_contracts E.df hR).pool htb
     (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) E.loaded.tableAt J.counts.own (gpowNew_of_contracts hR E.segCode n3)
     (workerPlaced_of_codes E.segCode E.extra hal') (by decide) E.worker n5 ⟨W, rfl⟩
-  have h2 : ProverX64V3Clmul.DispKit.SetupStops OnceStop ((wrt 1312).withBudget 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl
+  have h2 : ProverX64V3Clmul.DispKit.SetupStops (OnceStop ((wrt 1312).withBudget 1312)) ((wrt 1312).withBudget 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold fun _ ↦ .inl
   have hS : 1312 ≤ (e0.withW W).S := n2
   have hx : LoopBy (e0.withW W).x0 := loopBy_seed
   have hx' : ShortBy (e0.withW W).x0 := ShortBy.start E.valid E.made

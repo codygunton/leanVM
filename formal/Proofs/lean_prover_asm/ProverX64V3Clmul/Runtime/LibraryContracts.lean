@@ -49,14 +49,12 @@ open ProverAsm.Statement.X64 (proverDirs)
 @[expose] public section
 
 /-- **What a C library has**: `stack`, the bytes of stack that each function needs at most; `kept`, the bytes that it keeps of a new thread's stack; its
-thread attributes and keys; what is known of a call that is repeated; the open `/proc/self/mountinfo`; and the address of the thread's `errno`. -/
+thread attributes and keys; and the address of the thread's `errno`. -/
 structure LibraryShape (rt : Runtime) where
   stack : Nat
   kept : Nat
   attrs : Attrs
   keys : PthreadKeys
-  retries : Retries rt
-  mounts : MountInfo rt
   errno : BitVec 64
 
 /-- **The contracts of the C library and the kernel, and the premises on the threads**, for calls with `rt.budget` bytes of stack and workers with `Sw`. `tb`: the
@@ -69,7 +67,7 @@ structure LibraryContracts [Host] (rt : Runtime) (L : LibraryShape rt) (Sw : Nat
   library : LibraryAt rt L.stack tb
   /-- `bcmp` returns with the direction flag clear. -/
   flag : BcmpSpecDf L.stack
-  kernel : SetupLibc L.retries L.mounts L.stack tb L.errno
+  kernel : SetupLibc rt L.stack tb L.errno
   threads : SpawnExternal rt (L.stack + 400) L.stack off L.attrs L.keys Sw L.kept StartRefused
   drain : ∀ S, rt.budget ≤ S → S ≤ Sw → DrainSpec rt S (tb + addrOf workerIdDtpoffLabel) off
   fits : RuntimeFits rt rt.budget
@@ -165,8 +163,8 @@ variable {rt : Runtime} {L : LibraryShape rt} {Sw off : Nat} {tb : BitVec 64}
 
 /-- **`TOPOLOGY`'s setup**, proved from the contracts of `sched_getaffinity`, `sysconf`, the file calls, the random bytes, the allocator and the memory functions. It returns with
 the direction flag clear. -/
-theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitDfIn AtStop rt rt.budget tb := fun σ m hm ↦
-  (topology_init_ends (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology σ m hm).mono fun _ ↦ Or.imp_right fun h ↦ ⟨h.1, h.1⟩
+theorem LibraryContracts.topologySetup (C : LibraryContracts rt L Sw tb off) (h : ListPlaced) : TopologyInitDfIn (TopologyInitEnd AtStop rt) rt rt.budget tb := fun σ m hm ↦
+  (topology_init_ends (setupCode_of_list h) C.kernel (by have := C.room; omega) C.topology σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop fun _ ↦ id)
 
 /-- **`POOL`'s setup**, proved from the contracts of the thread functions, the allocator and `memcpy`, and the premise `threads.worker` on a new thread's start: it returns with the pool ready, or it is at an end of
 `PoolInitEnd`. The direction flag is clear at the return. -/

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.ThreadRefused
 public import ProverAsm.Runtime.X64.PoolInit.WorkerEnds
+import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Heavy
 
 /-!
@@ -117,7 +118,7 @@ theorem poolInitIn_known (hfew : FewThreads s0) (hb : initStack Sc ≤ rt.budget
   · exact .done _ (.inr (.inr hr))
   have hT := hfew m T hr hm.2.2.2.2.1
   obtain rfl : σ.tls 0 = tb := hm.2.1
-  exact poolInit_or hp0 hp.closure (onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
+  exact poolInit_or hp0 hp.closure (OnceWalk.onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
     { alloc := fun st h ↦ .inl (.inl (allocAbort_of_stop h)), empty := fun h ↦ absurd h hP, cap := fun h ↦ absurd h (Nat.not_le.mpr hT) }
     (fun hT2 ↦ spawnTurn_ends hp H hS hS' hmal hre hmc hcxa (hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT2).1) σ m hm
 

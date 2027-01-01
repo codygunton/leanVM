@@ -291,14 +291,20 @@ theorem WorkerImage.down {σ : RtState} {tb : BitVec 64} {m : MachineData} (hs :
   ⟨fun r hr => let ⟨a, b, c⟩ := h.1 r hr
     ⟨a, b, fun p hp => ⟨fun h' => (c p hp).1 (scratch_mono hs hle h'), (c p hp).2⟩⟩, h.2⟩
 
+/-- An end of `TOPOLOGY`'s setup, with more stops, and for a runtime whose `errno` is at the same address. -/
+theorem TopologyInitEnd.imp {Stp Stp' : MachineState → Prop} {rt rt' : Runtime} {st : MachineState} (h1 : Stp st → Stp' st) (h2 : ∀ e, ErrnoAt rt e → ErrnoAt rt' e) :
+    TopologyInitEnd Stp rt st → TopologyInitEnd Stp' rt' st
+  | .stop h => .stop (h1 h)
+  | .request ⟨l, hl, hpc, t, ht, h0, h⟩ => .request ⟨l, hl, hpc, t, ht, h0, h.imp_right fun ⟨e, he, h⟩ => ⟨e, h2 e he, h⟩⟩
+  | .mounts h t ht h0 hr => .mounts h t ht h0 hr
+  | .mount h hn => .mount h hn
+
 theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle : S ≤ S') :
-    TopologyInitSpec rt S' tb := fun σ =>
-  SpecOrStop.weaken (h σ)
-    (fun _ ⟨a, tl, mp, nw, ns, ga, w, sr, sk, u, ov, ri, ti, er, r⟩ =>
-      ⟨RtPre.down hle a, tl, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga, w,
-        StaticsReady.down a.1 hle sr, StaticsReady.down a.1 hle sk, u, OnceVtable.down a.1 hle ov, RandomInit.down a.1 hle ri,
-        TopoImage.down a.1 hle ti, OnceErrnoSlot.down a.1 hle er, r⟩)
-    fun _ _ hm ⟨σ', T, a, b⟩ => ⟨σ', T, RtPost.up hm.1.1 hle a, b⟩
+    TopologyInitSpec rt S' tb := fun σ m ⟨a, tl, mp, nw, ns, ga, w, sr, sk, u, ov, ri, ti, er, r⟩ =>
+  (h σ m ⟨RtPre.down hle a, tl, mp, nw, fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga, w,
+      StaticsReady.down a.1 hle sr, StaticsReady.down a.1 hle sk, u, OnceVtable.down a.1 hle ov, RandomInit.down a.1 hle ri,
+      TopoImage.down a.1 hle ti, OnceErrnoSlot.down a.1 hle er, r⟩).mono
+    fun _ hs => hs.imp_left fun ⟨p1, p2, σ', T, x, y⟩ => ⟨p1, p2, σ', T, RtPost.up a.1 hle x, y⟩
 
 theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb off) (hle : S ≤ S') :
     PoolInitSpec rt S' tb off := fun σ T m hm => by

@@ -39,7 +39,7 @@ structure Stk where
   (mem opn cstr statx fstat errno read grow fing probe utf8 free close : Nat)
 
 /-- **What the proof takes**: its callees' contracts, and that their stacks are within the function's. -/
-structure Deps [Host] {rt : Runtime} (Rt : Retries rt) (S : Nat) (tb e : BitVec 64) (s : Stk) : Prop where
+structure Deps [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) (s : Stk) : Prop where
   /-- The C library's. -/
   mem : MemcpySpec s.mem ∧ 560 + s.mem ≤ S
   /-- Proof: `Topology/Stat`. -/
@@ -53,7 +53,7 @@ structure Deps [Host] {rt : Runtime} (Rt : Retries rt) (S : Nat) (tb e : BitVec 
   /-- The C library's. -/
   errno : ErrnoLocationSpec rt s.errno e ∧ 560 + s.errno ≤ S
   /-- The C library's. -/
-  read : ReadAnySpec Rt s.read e ∧ 560 + s.read ≤ S
+  read : ReadAnySpec rt s.read e ∧ 560 + s.read ≤ S
   /-- Proof: `grow_alloc_spec` (`GrowAlloc.lean`). -/
   grow : GrowAllocSpec rt s.grow ∧ 560 + s.grow ≤ S
   /-- Proof: `finishGrow_spec` (`Read/FinishGrow.lean`). -/
@@ -79,7 +79,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
       WordAt st.data.dmem (reg m0 .rdi) 8 (2 ^ 64 - 1) ∧
       ∃ v, IoErrOk v ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 v.toNat) ∨
     ∃ p cap len, Eff rt S σ0 σ' (fun q ↦ InRange (reg m0 .rdi) 24 q ∨ IoG q) [] (bufBlk p cap) m0 st.data ∧
-      VecAt st.data.dmem (reg m0 .rdi) p cap len ∧ cap < 2 ^ 64 - 1 ∧ StrAt st.data.dmem p len) ∨ TopoStop st
+      VecAt st.data.dmem (reg m0 .rdi) p cap len ∧ cap < 2 ^ 64 - 1 ∧ StrAt st.data.dmem p len) ∨ TopoOut rt st
 
 end
 
@@ -93,7 +93,7 @@ theorem oom_ok : IoErrOk (BitVec.ofNat 64 163208757251) := by
 theorem lt8 (x : BitVec 64) : x.toNat < 256 ^ 8 := Nat.lt_of_lt_of_eq x.isLt (by decide)
 
 section
-variable [Host] {rt : Runtime} {S k d : Nat} {s : Stk} {σ0 σ : RtState} {tb e : BitVec 64} {Rt : Retries rt}
+variable [Host] {rt : Runtime} {S k d : Nat} {s : Stk} {σ0 σ : RtState} {tb e : BitVec 64}
   {R L : List Blk} {m0 m : MachineData} {P C N : BitVec 64} {ex : List (Nat × BitVec 64)}
   {ws : List (Nat × Nat × BitVec 64)} {st : MachineState}
 
@@ -141,7 +141,7 @@ theorem at449 (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data) (hF : F
       by omega, hs.of_agree fun _ _ ↦ h4 _⟩⟩
 
 /-- **The file closed.** -/
-theorem at446 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data)
+theorem at446 (D : Deps rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data)
     (hF : Fn st.data.dmem L ws) (hpc : st.pc = Host.addrOf (k + 446)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.goS (n := 1) (l := "close") c hp w446 (by unfold Slot; decide +kernel) rfl hpc 449 [] ws [(0, 0, 8)] (hr0 h)
@@ -149,7 +149,7 @@ theorem at446 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L
   have hS := D.close.2
   have h1 := hf.state 0 rfl rfl
   have hF1 := hF.keep h fun q hq ↦ hf.blk c h.body rfl (h.body.zone q hq)
-  refine Eventually.bind (Spec.apply (D.close.1 σ) hf.pc.1 (h1.call0 c hS).1) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
+  refine CallSpec.go (D.close.1 σ) hf.pc.1 (h1.call0 c hS).1 (fun _ ↦ .inr) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := g3.toEff
   have hG : ∀ p, (fun _ ↦ False) p → CallG 560 (hd m0) m0 [] [] p := fun _ h ↦ h.elim
   exact at449 hp c (h1.call c hS ef g2 (L' := L) (.refl _) [] [] hG [] ws rfl rfl
@@ -157,7 +157,7 @@ theorem at446 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L
     (hF1.keep h1 fun q hq ↦ h1.call_blk c hS ef hG (ks := kept 560 []) rfl rfl hq not_inBlks_nil) (g1.trans hf.pc.2)
 
 /-- **An error written**, and the bytes' block freed. -/
-theorem free_err (D : Deps Rt S tb e s) {v : BitVec 64} (hv : IoErrOk v) (hC : C.toNat ≠ 0)
+theorem free_err (D : Deps rt S tb e s) {v : BitVec 64} (hv : IoErrOk v) (hC : C.toNat ≠ 0)
     (h : St rt S 560 σ0 [] R (hd m0) m0 0 σ (bufBlk P C.toNat) [] [(0, 0, neg1), (0, 8, v)] st.data)
     (hdi : reg st.data .rdi = P) (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + 440)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -169,7 +169,7 @@ theorem free_err (D : Deps Rt S tb e s) {v : BitVec 64} (hv : IoErrOk v) (hC : C
     ⟨fun st2 hf ↦ at446 hp c D (hf.state 8 rfl rfl) hF hf.pc, trivial⟩
 
 /-- **After the check for UTF-8.** -/
-theorem at418 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
+theorem at418 (D : Deps rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (hbx : reg st.data .rbx = N)
     (herr : (reg st.data .r12).setWidth 8 ≠ 0#8 → IoErrOk (reg st.data .r14)) {w : Nat}
     (hw : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 8) 8 w) (hs : w = 0 → StrAt st.data.dmem P N.toNat)
@@ -248,7 +248,7 @@ theorem at418 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (
       (.inl ⟨by rw [hC]; rfl, _, hval, rfl⟩) hf.pc
 
 /-- **The bytes are read**, or the reads failed. -/
-theorem at412 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
+theorem at412 (D : Deps rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi)
     (herr : (reg st.data .r12).setWidth 8 ≠ 0#8 → IoErrOk (reg st.data .r14))
     (hpc : st.pc = Host.addrOf (k + 412)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -269,7 +269,7 @@ theorem at412 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (
   exact herr
 
 /-- **No memory for more bytes.** -/
-theorem at410 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
+theorem at410 (D : Deps rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (hpc : st.pc = Host.addrOf (k + 410)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
   h.go0 (n := 1) c hp w410 hpc 0 (exW P C N) [] [] (hr0 h) ⟨fun st1 hf ↦ at412 hp c D (hf.state 8 rfl rfl) hle

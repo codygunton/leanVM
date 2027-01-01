@@ -12,13 +12,13 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 **The premise on the caller** (`ProgramCall`): a `Program` is in memory, and `cpu::prove` is called on an input for which the statement's executor halts, with hints within the limit and a rate of 1 to 4. One modeled execution `r` of this call is given (`Trace`). `ExecutorAtProgram` says what the executor does in it: the first arrival at `execute_once`, the call of `segments::run`, each pass of the model's run with its walks, its launch and the join, and the whole call in order.
 
-- **`executor_at_caller`**: `callerShape`, a program with function ranges and source lines. By reading, a compiled program has both tables. A stop inside a setup is in a call of it that `r` makes (`TopoOwn`, `PoolOwn`), and can be any stop entry in `TOPOLOGY`'s, a named end (`PoolInitEnd`) in `POOL`'s;
+- **`executor_at_caller`**: `callerShape`, a program with function ranges and source lines. By reading, a compiled program has both tables. A stop inside a setup is in a call of it that `r` makes (`TopoOwn`, `PoolOwn`), at a named end of its contract (`TopologyInitEnd`, any stop entry among them; `PoolInitEnd`);
 - **`executor_at_caller_warm`**: the same with the pool set up at the call. **A failed allocation is the only stop** (`ColdOrAbort.warm`). `executor_at_caller_set`: with both `TOPOLOGY` and `POOL` set up (`SetupsSet`), as a caller may know it;
 - `executor_at_program_on`: for each layout `shape`, and any ends of the two setups, asked only where the pool is not set up.
 
 The places of the single functions are no premise: `ListPlaced` gives them, and the conclusion names them (`ExecutorPlaced`). No instance picks the layout: `shimShape` is no instance in this file.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **What is asked of the caller.** `ProgramCall`: the arguments, the `Program` in the layout, the shared memory, the image and the tables. `ProgramOf`, `Spelled`: the program in memory is the input's. `owned Lw`: the blocks that the witness's vectors own are live and apart. The stack `T`. No theorem gives this for a Rust caller. That they do not exclude each other: `caller_ends_together` (`CallerEndsTogether.lean`), on a model. That the pool is set up is a premise of the last two forms.
 

@@ -53,7 +53,7 @@ theorem callees_plain {Block : Type}
     -- The call of `cpu::prove`, and the program's serial run.
     {Hm : DataMem → BitVec 64 → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProgramApart bl m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es) :
-    LegCallees (step1 Host.exe) (fun _ ↦ step1 Host.exe) Block ColdStop (fun _ ↦ AllocAbort) ke b x tb off Hm σ program m y es := by
+    LegCallees (step1 Host.exe) (fun _ ↦ step1 Host.exe) Block (ColdStop b.rt) (fun _ ↦ AllocAbort) ke b x tb off Hm σ program m y es := by
   obtain ⟨m1, hser⟩ := hcomp.serial
   have b1 := B.build
   have b2 := B.once
@@ -86,14 +86,14 @@ theorem publication_plain
     -- The call of `cpu::prove`, and the program's serial run.
     {Hm : DataMem → BitVec 64 → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProgramApart bl m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es) :
-    Eventually (step1 Host.exe) (fun out ↦ ColdStop out ∨ ∃ P ebl kbl, PagesOf (publishedRun program y es) P ∧ PublishedWords kp b.rt σ x bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl out ∧
+    Eventually (step1 Host.exe) (fun out ↦ ColdStop b.rt out ∨ ∃ P ebl kbl, PagesOf (publishedRun program y es) P ∧ PublishedWords kp b.rt σ x bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl out ∧
         ((publishedRun program y es).unconstrainedReads = [] → Eventually (step1 Host.exe) (fun layout ↦ ∃ σL,
           LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout ∧
           Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ := by
   have hrate : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
-  have K : LegStepsBy (step1 Host.exe) (fun _ ↦ step1 Host.exe) kp ke m (step1 Host.exe) (step1 Host.exe) (fun _ ↦ step1 Host.exe) ColdStop fun _ ↦ AllocAbort :=
+  have K : LegStepsBy (step1 Host.exe) (fun _ ↦ step1 Host.exe) kp ke m (step1 Host.exe) (step1 Host.exe) (fun _ ↦ step1 Host.exe) (ColdStop b.rt) fun _ ↦ AllocAbort :=
     legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
   have h := publication_nested hke hkp L (Nat.le_trans (by omega) B.build) hv hρ A hap hcomp (callees_plain (Block := Unit) hf hl hm hke L E B hge h1 h2 h3 hv hρ A hap hld hcomp) K
   refine Eventually.monoR h fun _ ↦ Or.imp_right fun ⟨P, ebl, kbl, hP, w, h⟩ ↦ ⟨P, ebl, kbl, hP, w, fun hu ↦ ?_⟩

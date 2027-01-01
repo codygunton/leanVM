@@ -63,7 +63,7 @@ def CStrNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`try_statx`**, with what `exists` needs of the error. `TryStatxSpec` follows (`TryStatxOsSpec.weaken`). -/
 def TryStatxOsSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! tryStatxLabel)
+  ∀ σ, TopoOrOut rt (Kraken.label! tryStatxLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 176 ∧ CStrAt σ S m (reg m .rdx))
     (fun m m' ↦ ∃ σ', Eff rt S σ σ' (fun p ↦ InRange (reg m .rdi) 176 p ∨ IoG p) [] [] m m' ∧
       (WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∨ WordAt m'.dmem (reg m .rdi) 8 1 ∨
@@ -89,7 +89,7 @@ def cstrStatLabel : Label :=
 
 /-- **`run_with_cstr_allocating::<FileAttr>(out, p, n)`**, for a path of at least 384 bytes. -/
 def CStrStatSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! cstrStatLabel) (fun m ↦ AttrPre rt S σ tb m ∧ 384 ≤ (reg m .rdx).toNat)
+  ∀ σ, TopoOrOut rt (Kraken.label! cstrStatLabel) (fun m ↦ AttrPre rt S σ tb m ∧ 384 ≤ (reg m .rdx).toNat)
     (AttrPost rt S σ)
 
 /-- `std::sys::fs::metadata`. -/
@@ -97,7 +97,7 @@ def metadataLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std3sys2fs8metadata"
 
 /-- **`metadata(out, p, n)`** of the path of `n` bytes at `p`. -/
 def MetadataSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! metadataLabel) (AttrPre rt S σ tb) (AttrPost rt S σ)
+  ∀ σ, TopoOrOut rt (Kraken.label! metadataLabel) (AttrPre rt S σ tb) (AttrPost rt S σ)
 
 /-! ## `decode_error_kind` -/
 
@@ -124,7 +124,7 @@ def fsExistsLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std3sys2fs6exists"
 /-- **`exists(out, p, n)`** (RDI, RSI, RDX): the byte at `out` is `0`, and the next one the answer, or it is `1` and an
 error is at `8`. -/
 def FsExistsSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! fsExistsLabel)
+  ∀ σ, TopoOrOut rt (Kraken.label! fsExistsLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 16 ∧ CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat)
     (fun m m' ↦ ∃ σ', Eff rt S σ σ' (fun p ↦ InRange (reg m .rdi) 16 p ∨ IoG p) [] [] m m' ∧
       ((WordAt m'.dmem (reg m .rdi) 1 0 ∧ ∃ b ≤ 1, WordAt m'.dmem (reg m .rdi + 1#64) 1 b) ∨
@@ -137,7 +137,7 @@ def bufferCapacityLabel : Label := "_RNvNtCs8ZKwes1zzDd_3std2fs24buffer_capacity
 
 /-- **`buffer_capacity_required(fd)`** (EDI), an `Option<usize>` in RAX and RDX: any size. -/
 def BufferCapacitySpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! bufferCapacityLabel) (IoOk rt S σ tb [])
+  ∀ σ, TopoOrOut rt (Kraken.label! bufferCapacityLabel) (IoOk rt S σ tb [])
     (fun m m' ↦ ∃ σ', Eff rt S σ σ' IoG [] [] m m' ∧ (reg m' .rax).toNat ≤ 1)
 
 end

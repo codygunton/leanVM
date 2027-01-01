@@ -206,7 +206,7 @@ theorem ColdLibs.fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
 
 /-- **A stop that a run from `s` reaches inside the setup**, as runs: from `s` to the setup's entry, and from there to the
 stop. -/
-theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : SetupStop e ∧ ∃ m' : MachineData,
+theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : SetupStop rt e ∧ ∃ m' : MachineData,
     ProverX64V3Clmul.DispKit.RunTo Host.exe s ⟨m', Kraken.label! poolInitLabel⟩ ∧
       ProverX64V3Clmul.DispKit.RunTo Host.exe ⟨m', Kraken.label! poolInitLabel⟩ e := by
   obtain ⟨_, _, h1, m1, -, r1, r2⟩ := h

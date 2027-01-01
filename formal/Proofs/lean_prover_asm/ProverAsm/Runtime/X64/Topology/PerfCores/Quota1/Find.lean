@@ -34,6 +34,7 @@ sym_walk w1477 := run code jumpTargets [1483, 1502] 1477
 sym_walk w1483 := run code jumpTargets [1488, 1504] 1483
   (wst [840, 1] [1] [(.rsp, .ptr 0 8)] [] [] [(.load 0 56 8, 1, 0)])
 sym_walk w1488 := run code jumpTargets [1520, 1561] 1488 frameS
+sym_walk w1498 := run code jumpTargets [1483, 1504] 1498 frameS
 sym_walk w1502 := run code jumpTargets [1504] 1502 frameS
 sym_walk w1504 := run code jumpTargets [1509, 1514, 1580] 1504 frameS
 sym_walk w1509 := run code jumpTargets [1514] 1509
@@ -90,11 +91,9 @@ theorem e1537_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_,
       fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   all_goals first
-    | exact (e1555_run hp hfr he hS (h.walk he h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl)
-        (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)) ((h1.hm.regs .rbp _ rfl).trans hb) h1.pc).mono
+    | exact (e1555_run hp hfr he hS (h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (by decide)) ((h1.hm.regs .rbp _ rfl).trans hb) h1.pc).mono
           fun _ h ↦ .inr (.inl h)
-    | exact .done _ (.inl ⟨h1.pc, v, C, P, E, D, Q, N, (h.walk he h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl)
-        (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)).1⟩)
+    | exact .done _ (.inl ⟨h1.pc, v, C, P, E, D, Q, N, (h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (by decide)).1⟩)
     | -- The destructor of a boxed error: there is none.
       refine absurd (boxed h1.hc.2.1 h1.hc.1) ?_
       have h5 := h1.hc.2.2.1
@@ -122,11 +121,11 @@ theorem e1530_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.go0 hp w1530 he (by omega) hpc 1537 (by decide +kernel) [(0, 0, 8), (0, 40, 48)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pvE 0 (.bin .add .W64 (.reg .rbx) (.reg .r13)) _ rfl (by decide +kernel) (ev _) e1
-  have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+  have hJ := h.walk h1 (fun _ ↦ rfl) hv (by decide)
   refine Eventually.bind (hv.fsExists hex he hS h1.pc (h1.hm.regs .rdi _ rfl) ((h1.hm.regs .rsi _ rfl).trans hb)
     ((h1.hm.regs .rdx _ rfl).trans (ev _))) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
-  · exact e1537_run hp hfr he hS (hJ.ret he g1 g3 (g2.sub fun _ h ↦ List.mem_append_right _ h))
+  · exact e1537_run hp hfr he hS (hJ.ret g1 g3)
       ((g1.2 .rbp rfl).trans ((h1.hm.regs .rbp _ rfl).trans hb)) g4 g1.1
   · exact .done _ (.inr (.inr h2))
 
@@ -138,7 +137,7 @@ theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.goS hp w1520 he (by omega) hpc (.inl (by simp [runtimeSyms])) 1527 (by decide +kernel) [(0, 0, 8)]
     (by decide +kernel) rfl (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
-  have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+  have hJ := h.walk h1 (fun _ ↦ rfl) hv (by decide)
   have hsi : reg st1.data .rsi = v.rp := (h1.hm.regs .rsi _ rfl).trans (h.1.pv.ld (by simp))
   have hbp : reg st1.data .rbp = P := (h1.hm.regs .rbp _ rfl).trans (h.1.pv.ld (by simp))
   have hdi : reg st1.data .rdi = P + BitVec.ofNat 64 E.toNat := by
@@ -155,11 +154,10 @@ theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     obtain ⟨b, h2, h3⟩ := h.1.rest_in hi
     exact hC.apart2 (tk := bufBlk P C.toNat) (.refl _) hq ⟨b, List.mem_append_right _ (List.mem_append_right _
       (List.mem_append_right _ h2)), h3⟩
-  · have hJ2 := hJ.ret he g1 g3 g2
+  · have hJ2 := hJ.ret g1 g3
     refine g3.go0 hp w1527 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
       ⟨fun st3 h3 ↦ ?_, trivial⟩
-    exact e1530_run hp hfr hex he hS (hJ2.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
-        (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide))
+    exact e1530_run hp hfr hex he hS (hJ2.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (by decide))
       ((h3.hm.regs .rbp _ rfl).trans ((g1.2 .rbp rfl).trans hbp))
       ((h3.hm.regs .r13 _ rfl).trans ((g1.2 .r13 rfl).trans ((h1.hm.regs .r13 _ rfl).trans h13))) hle h3.pc
 
@@ -173,16 +171,15 @@ theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.go0 hp w1561 he (by omega) hpc 1568 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
-  have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+  have hJ := h.walk h1 (fun _ ↦ rfl) hv (by decide)
   refine Eventually.bind (hv.reserve hre he hS h1.pc (h1.hm.regs .rdi _ rfl) ((h1.hm.regs .rsi _ rfl).trans h13)
     (congrArg BitVec.toNat ((h1.hm.regs .rdx _ rfl).trans h.2.1)) (h1.hm.regs .rcx _ rfl) (h1.hm.regs .r8 _ rfl) hlt
     (JS.big_rest h.1)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, C', P', g3, g4, _⟩ | h2
-  · have hJ2 := hJ.ret he g1 g3 g2
+  · have hJ2 := hJ.ret g1 g3
     refine g3.go0 hp w1568 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
       ⟨fun st3 h3 ↦ ?_, trivial⟩
-    exact e1520_run hp hfr hex hcp he hS (hJ2.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
-        (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide))
+    exact e1520_run hp hfr hex hcp he hS (hJ2.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (by decide))
       ((h3.hm.regs .r13 _ rfl).trans (g3.ld (by simp))) (by omega) g4 h3.pc
   · exact .done _ (.inr (.inr h2))
 
@@ -202,7 +199,7 @@ theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.go0 hp w1514 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   all_goals
-    have hJ := h.walk he h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (h1.same0.sub fun _ h ↦ List.mem_append_right _ h)
+    have hJ := h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl)
       (by decide)
     have e13 := (h1.hm.regs .r13 _ rfl).trans h13
   · have h2 := gt64 h1.hc.1
@@ -212,8 +209,7 @@ theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     rw [es, eb] at h2
     refine hJ.1.pv.go0 hp w1528 he (by omega) h1.pc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
       ⟨fun st3 h3 ↦ ?_, trivial⟩
-    exact e1530_run hp hfr hex he hS (hJ.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
-      (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)) ((h3.hm.regs .rbp _ rfl).trans (hJ.1.pv.ld (by
+    exact e1530_run hp hfr hex he hS (hJ.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (by decide)) ((h3.hm.regs .rbp _ rfl).trans (hJ.1.pv.ld (by
       simp)))
       ((h3.hm.regs .r13 _ rfl).trans e13) (by omega) h3.pc
   · have h2 := le_max h1.hc.2.1
@@ -236,8 +232,8 @@ theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     ?_) [(0, 40, 48), (1, 0, 1)] (by decide +kernel) rfl (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   · rw [add64, h.1.pv.ld (o := 32) (x := P) (by simp), ofNat_self]
     exact congrArg (P + ·) h13
-  · exact e1514_run hp hfr hex hcp hre he hS (h.walk he h1 (fun _ ↦ rfl) (h1.pvE 8 (.bin .add .W64 (.reg .r13) (.lit 1))
-      _ rfl (by decide +kernel) (ev _ _) e1) (h1.sameW h.1.pv hlt) (by decide)) ((h1.hm.regs .r13 _ rfl).trans (ev _ _))
+  · exact e1514_run hp hfr hex hcp hre he hS (h.walk h1 (fun _ ↦ rfl) (h1.pvE 8 (.bin .add .W64 (.reg .r13) (.lit 1))
+      _ rfl (by decide +kernel) (ev _ _) e1) (by decide)) ((h1.hm.regs .r13 _ rfl).trans (ev _ _))
       ((h1.hm.regs .rax _ rfl).trans hax) h1.pc
 
 /-- **Is a `/` needed?** -/
@@ -249,7 +245,7 @@ theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.go0 hp w1504 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   all_goals
-    have hJ := h.walk he h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (h1.same0.sub fun _ h ↦ List.mem_append_right _ h)
+    have hJ := h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl)
       (by decide)
     have e13 := (h1.hm.regs .r13 _ rfl).trans h13
     have eax := (h1.hm.regs .rax _ rfl).trans hax
@@ -258,23 +254,73 @@ theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     refine hJ.1.pv.go0 hp w1580 he (by omega) h1.pc 1587 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
       (by decide +kernel) ⟨fun st2 h3 ↦ ?_, trivial⟩
     have hv := h3.pv rfl 0 rfl
-    have hJ1 := hJ.walk he h3 (fun _ ↦ rfl) hv (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+    have hJ1 := hJ.walk h3 (fun _ ↦ rfl) hv (by decide)
     refine Eventually.bind (hv.reserve (n := 1) hre he hS h3.pc (h3.hm.regs .rdi _ rfl) ((h3.hm.regs .rsi _ rfl).trans
       e13) (congrArg BitVec.toNat (h3.hm.regs .rdx _ rfl)) (h3.hm.regs .rcx _ rfl) (h3.hm.regs .r8 _ rfl)
       (by rw [h2]; exact Nat.lt_succ_self _) fun h ↦ absurd h (by decide)) fun st3 h4 ↦ ?_
     rcases h4 with ⟨g1, g2, C', P', g3, g4, _⟩ | h4
-    · have hJ2 := hJ1.ret he g1 g3 g2
+    · have hJ2 := hJ1.ret g1 g3
       refine g3.go0 hp w1587 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
         ⟨fun st4 h5 ↦ ?_, trivial⟩
-      exact e1509_run hp hfr hex hcp hre he hS (hJ2.walk he h5 (fun _ ↦ rfl) (h5.pv rfl 8 rfl)
-          (h5.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide))
+      exact e1509_run hp hfr hex hcp hre he hS (hJ2.walk h5 (fun _ ↦ rfl) (h5.pv rfl 8 rfl) (by decide))
         ((h5.hm.regs .r13 _ rfl).trans (g3.ld (by simp))) ((h5.hm.regs .rax _ rfl).trans (g3.ld (by simp))) (by omega)
             h5.pc
     · exact .done _ (.inr (.inr h4))
   · refine e1509_run hp hfr hex hcp hre he hS hJ e13 eax (Nat.lt_of_le_of_ne hle fun h2 ↦ ?_) h1.pc
     exact of_decide_eq_false (eq64.symm.trans h1.hc.1) (hax.trans ((BitVec.eq_of_toNat_eq h2).symm.trans h13.symm))
 
-/-- **After the mount point**: does the rest start with a `/`? -/
+/-- **Does the rest start with a `/`?** Then the path starts anew. -/
+theorem e1483_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+    (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+    (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hn : 0 < v.rl.toNat)
+    (hpc : st.pc = Host.addrOf (k + 1483)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+  have hrp : InBlks (pL C P D Q (v.B u)) v.rp := by
+    obtain ⟨b, h2, h3⟩ := h.1.rest_in hn
+    rw [show v.rp + BitVec.ofNat 64 0 = v.rp from BitVec.add_zero _] at h3
+    exact ⟨b, List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_append_right _ h2))), h3⟩
+  refine h.1.pv.goR hp w1483 he (by omega) hpc 0 (by decide +kernel) hrp
+    (fun ret ↦ alias0 (h.1.pv.ld (by simp))) [] (by decide +kernel) rfl (by decide +kernel)
+    ⟨fun st2 h3 ↦ ?_, fun st2 h3 ↦ ?_, trivial⟩
+  all_goals
+    have hJ1 := h.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
+      (by decide)
+    have eax := (h3.hm.regs .rax _ rfl).trans (h.1.pv.ld (o := 24) (x := C) (by simp))
+  · exact e1504_run hp hfr hex hcp hre he hS hJ1 ((h3.hm.regs .r13 _ rfl).trans h13) eax h3.pc
+  -- It does: the path starts anew.
+  refine hJ1.1.pv.go0 hp w1488 he (by omega) h3.pc 0 (by decide +kernel) [(0, 40, 48)] (by decide +kernel) rfl
+    (by decide +kernel) ⟨fun st3 h4 ↦ ?_, fun st3 h4 ↦ ?_, trivial⟩
+  all_goals
+    have hJ2 := hJ1.walk h4 (fun _ ↦ rfl) (h4.pvE 8 (.lit 0) 0#64 rfl (by decide +kernel) rfl (Nat.zero_le _)) (by decide)
+    have ea : ∀ ret, ((Sym.reg .rax).eval (cenv m0 [] [] st2.data ret)).toNat = C.toNat := fun _ ↦
+      congrArg BitVec.toNat eax
+    have eb : ∀ ret, ((Sym.reg .rbx).eval (cenv m0 [] [] st2.data ret)).toNat = v.rl.toNat := fun _ ↦
+      congrArg BitVec.toNat hJ1.2.1
+  · have h5 := ule64 h4.hc.1
+    rw [ea, eb] at h5
+    exact e1520_run hp hfr hex hcp he hS hJ2 (h4.hm.regs .r13 _ rfl) hn
+      (by rw [show (0#64).toNat = 0 from rfl, Nat.zero_add]; exact h5) h4.pc
+  · have h5 := ugt64 h4.hc.1
+    rw [ea, eb] at h5
+    exact e1561_run hp hfr hex hcp hre he hS hJ2 (h4.hm.regs .r13 _ rfl)
+      (by rw [show (0#64).toNat = 0 from rfl, Nat.zero_add]; exact h5) h4.pc
+
+/-- **After an empty mount point**: the path is empty. -/
+theorem e1498_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+    (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+    (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E)
+    (hpc : st.pc = Host.addrOf (k + 1498)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+  refine h.1.pv.go0 hp w1498 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
+    ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
+  all_goals
+    have hJ := h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (by decide)
+    have e13 := (h1.hm.regs .r13 _ rfl).trans h13
+  · have hn : v.rl ≠ 0 := fun h2 ↦ ne64 (not_true h1.hc.1) (h.2.1.trans h2)
+    exact e1483_run hp hfr hex hcp hre he hS hJ e13
+      (Nat.pos_of_ne_zero fun h3 ↦ hn (BitVec.eq_of_toNat_eq h3)) h1.pc
+  · exact e1504_run hp hfr hex hcp hre he hS hJ e13 ((h1.hm.regs .rax _ rfl).trans (h.1.pv.ld (by simp))) h1.pc
+
+/-- **After a mount point that is not empty.** -/
 theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (h0 : 0 < E.toNat)
@@ -293,59 +339,27 @@ theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       BitVec.add_assoc]
     rfl
   all_goals
-    have hJ := h.walk he h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl) (h1.same0.sub fun _ h ↦ List.mem_append_right _ h)
+    have hJ := h.walk h1 (fun _ ↦ rfl) (h1.pv rfl 8 rfl)
       (by decide)
     have e13 := (h1.hm.regs .r13 _ rfl).trans h13
   · refine hJ.1.pv.go0 hp w1502 he (by omega) h1.pc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
       ⟨fun st2 h3 ↦ ?_, trivial⟩
-    exact e1504_run hp hfr hex hcp hre he hS (hJ.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
-        (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)) ((h3.hm.regs .r13 _ rfl).trans e13)
+    exact e1504_run hp hfr hex hcp hre he hS (hJ.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (by decide)) ((h3.hm.regs .r13 _ rfl).trans e13)
       ((h3.hm.regs .rax _ rfl).trans (hJ.1.pv.ld (by simp))) h3.pc
   · have hn : v.rl ≠ 0 := fun h2 ↦ ne64 h1.hc.1 (h.2.1.trans h2)
     have hn : 0 < v.rl.toNat := Nat.pos_of_ne_zero fun h3 ↦ hn (BitVec.eq_of_toNat_eq h3)
-    have hrp : InBlks (pL C P D Q (v.B u)) v.rp := by
-      obtain ⟨b, h2, h3⟩ := hJ.1.rest_in hn
-      rw [show v.rp + BitVec.ofNat 64 0 = v.rp from BitVec.add_zero _] at h3
-      exact ⟨b, List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-        (List.mem_append_right _ h2))), h3⟩
-    refine hJ.1.pv.goR hp w1483 he (by omega) h1.pc 0 (by decide +kernel) hrp
-      (fun ret ↦ alias0 (hJ.1.pv.ld (by simp))) [] (by decide +kernel) rfl (by decide +kernel)
-      ⟨fun st2 h3 ↦ ?_, fun st2 h3 ↦ ?_, trivial⟩
-    all_goals
-      have hJ1 := hJ.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (h3.same0.sub fun _ h ↦ List.mem_append_right _ h)
-        (by decide)
-      have eax := (h3.hm.regs .rax _ rfl).trans (hJ.1.pv.ld (o := 24) (x := C) (by simp))
-    · exact e1504_run hp hfr hex hcp hre he hS hJ1 ((h3.hm.regs .r13 _ rfl).trans e13) eax h3.pc
-    -- It does: the path starts anew.
-    refine hJ1.1.pv.go0 hp w1488 he (by omega) h3.pc 0 (by decide +kernel) [(0, 40, 48)] (by decide +kernel) rfl
-      (by decide +kernel) ⟨fun st3 h4 ↦ ?_, fun st3 h4 ↦ ?_, trivial⟩
-    all_goals
-      have hJ2 := hJ1.walk he h4 (fun _ ↦ rfl) (h4.pvE 8 (.lit 0) 0#64 rfl (by decide +kernel) rfl (Nat.zero_le _))
-        (h4.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
-      have ea : ∀ ret, ((Sym.reg .rax).eval (cenv m0 [] [] st2.data ret)).toNat = C.toNat := fun _ ↦
-        congrArg BitVec.toNat eax
-      have eb : ∀ ret, ((Sym.reg .rbx).eval (cenv m0 [] [] st2.data ret)).toNat = v.rl.toNat := fun _ ↦
-        congrArg BitVec.toNat hJ1.2.1
-    · have h5 := ule64 h4.hc.1
-      rw [ea, eb] at h5
-      exact e1520_run hp hfr hex hcp he hS hJ2 (h4.hm.regs .r13 _ rfl) hn
-        (by rw [show (0#64).toNat = 0 from rfl, Nat.zero_add]; exact h5) h4.pc
-    · have h5 := ugt64 h4.hc.1
-      rw [ea, eb] at h5
-      exact e1561_run hp hfr hex hcp hre he hS hJ2 (h4.hm.regs .r13 _ rfl)
-        (by rw [show (0#64).toNat = 0 from rfl, Nat.zero_add]; exact h5) h4.pc
+    exact e1483_run hp hfr hex hcp hre he hS hJ e13 hn h1.pc
 
 /-- **The mount point is copied** into the empty path. -/
 theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st.data) (h13 : reg st.data .r13 = 0#64) (hb : reg st.data .rbp = P)
-    (hK : v.K.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1468)) :
+    (h0 : 0 < v.K.toNat) (hK : v.K.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1468)) :
     Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
-  have h0 := h.1.mt.pos
   refine h.1.pv.goS hp w1468 he (by omega) hpc (.inl (by simp [runtimeSyms])) 1474 (by decide +kernel) [(0, 0, 8)]
     (by decide +kernel) rfl (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
-  have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+  have hJ := h.walk h1 (fun _ ↦ rfl) hv (by decide)
   have hsi : reg st1.data .rsi = v.M := (h1.hm.regs .rsi _ rfl).trans (h.1.pv.ld (by simp))
   have hdi : reg st1.data .rdi = P + BitVec.ofNat 64 0 := by
     refine (h1.hm.regs .rdi _ rfl).trans (add64.trans ?_)
@@ -357,7 +371,7 @@ theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       exact hJ.1.mt.caller he hS hC fun _ h ↦ List.mem_append_right _ (List.mem_append_right _
         (List.mem_append_left _ h))) (fun i hi ↦ by rw [hsi]; exact hJ.1.mnt_off he i hi))
     fun st2 ⟨g1, g2, g3⟩ ↦ ?_
-  have hJ2 := hJ.ret he g1 g3 g2
+  have hJ2 := hJ.ret g1 g3
   have h13' : reg st2.data .r13 = 0#64 := (g1.2 .r13 rfl).trans ((h1.hm.regs .r13 _ rfl).trans h13)
   have ev : ∀ ret, (Sym.bin .add .W64 (.reg .r12) (.reg .r13)).eval (cenv m0 [] [] st2.data ret) = v.K := fun ret ↦
     add64.trans (by
@@ -368,9 +382,8 @@ theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   · have h4 : v.K = 0 := (ev _).symm.trans (of_decide_eq_true (eq64.symm.trans h3.hc.1))
     rw [h4] at h0
     exact absurd h0 (Nat.lt_irrefl _)
-  · exact e1477_run hp hfr hex hcp hre he hS (hJ2.walk he h3 (fun _ ↦ rfl)
-      (h3.pvE 8 (.bin .add .W64 (.reg .r12) (.reg .r13)) _ rfl (by decide +kernel) (ev _) hK)
-      (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)) ((h3.hm.regs .r13 _ rfl).trans (ev _)) h0 h3.pc
+  · exact e1477_run hp hfr hex hcp hre he hS (hJ2.walk h3 (fun _ ↦ rfl)
+      (h3.pvE 8 (.bin .add .W64 (.reg .r12) (.reg .r13)) _ rfl (by decide +kernel) (ev _) hK) (by decide)) ((h3.hm.regs .r13 _ rfl).trans (ev _)) h0 h3.pc
 
 /-- **The path grows** for the mount point. -/
 theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
@@ -381,18 +394,17 @@ theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   refine h.1.pv.go0 hp w1570 he (by omega) hpc 1577 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
-  have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
+  have hJ := h.walk h1 (fun _ ↦ rfl) hv (by decide)
   refine Eventually.bind (hv.reserve hre he hS h1.pc (h1.hm.regs .rdi _ rfl) (h1.hm.regs .rsi _ rfl)
     (congrArg BitVec.toNat ((h1.hm.regs .rdx _ rfl).trans h.1.r12)) (h1.hm.regs .rcx _ rfl) (h1.hm.regs .r8 _ rfl)
     (by omega) (Mnt.big h.1.mt)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, C', P', g3, g4, _⟩ | h2
-  · have hJ2 := hJ.ret he g1 g3 g2
+  · have hJ2 := hJ.ret g1 g3
     refine g3.go0 hp w1577 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
       ⟨fun st3 h3 ↦ ?_, trivial⟩
-    exact e1468_run hp hfr hex hcp hre he hS (hJ2.walk he h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl)
-        (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)) ((h3.hm.regs .r13 _ rfl).trans (g3.ld (by
+    exact e1468_run hp hfr hex hcp hre he hS (hJ2.walk h3 (fun _ ↦ rfl) (h3.pv rfl 8 rfl) (by decide)) ((h3.hm.regs .r13 _ rfl).trans (g3.ld (by
             simp)))
-      ((h3.hm.regs .rbp _ rfl).trans (g3.ld (by simp))) (by omega) h3.pc
+      ((h3.hm.regs .rbp _ rfl).trans (g3.ld (by simp))) (by omega) (by omega) h3.pc
   · exact .done _ (.inr (.inr h2))
 
 end

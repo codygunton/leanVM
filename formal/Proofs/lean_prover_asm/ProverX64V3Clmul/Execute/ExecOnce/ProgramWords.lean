@@ -28,7 +28,7 @@ The run, its lanes, their blocks and the page count `P` are the same at 23, 69 a
 **Weaker than `P08ExecutionPublication`:**
 - `program_words` has the serial run's page count or one more (`PagesOf`); the text has the serial run's count. `N` is the choice: `program_words_exact` (`ProgramPages.lean`) has the exact count (`PagesExact`), under a condition on the serial run;
 - the text has no stop between 23 and 69. Here `r` comes from 23 to 69 in each case (`AfterPublished` has the words at 69 always); a listed stop before 69 is at a state inside the call of `memcpy`, which returns.
-  This place is said only under `LabelsAlone stopLabels` and `LabelsAlone poolEndLabels`, facts on the loaded file;
+  This place is said only under `LabelsAlone stopLabels` and `LabelsAlone setupEndLabels`, facts on the loaded file;
 - the text says that 23, 69, 118 and 112 are the first arrivals at their exits (`Before`). Here only their order on `r`, and no listed stop before them. The text speaks of a run by `Eventually`, this file of each execution `r`; that step is not in this file;
 - with the ends `TopoOwn`, `PoolOwn` a listed stop can be the entry of a setup that does not return. That state is no `ColdStop`; for ends that are stop entries it is one;
 - the stack for `layout_of` is `T - 3968` for the call's stack `T`. `program_words_at` (`ProgramWordsAt.lean`) has each smaller `Sl`, if the library's bounds hold at `Sl + 3968`;
@@ -63,9 +63,9 @@ inductive AfterPublished [ProverAsm.Model.End.Repr.CallShape] [Host] (N : Prover
       (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
       (next : BuildWordsOn ke (execStack b) b.rt σ tb off x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d) (r z) ∨
         ((r z).pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc (r d).data (r z).data) ∨ Ly (r d).data d z) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
-  /-- **69 at `d`, and the first listed stop at `n`.** No result of the call (118, or a return with an error: `ResultAt`) is at or before the stop. If the stop is before 69, it is at a state inside the call of `memcpy`, which returns (`inCopy`). `LabelsAlone stopLabels`: no other label of the loaded program is at a stop entry; `poolEndLabels`: nor at one of three functions of std at which `POOL`'s setup can end. -/
+  /-- **69 at `d`, and the first listed stop at `n`.** No result of the call (118, or a return with an error: `ResultAt`) is at or before the stop. If the stop is before 69, it is at a state inside the call of `memcpy`, which returns (`inCopy`). `LabelsAlone stopLabels`: no other label of the loaded program is at a stop entry; `setupEndLabels`: nor at one of three functions of std at which `POOL`'s setup can end. -/
   | stopped {n d : Nat} {σL : RtState} (order : p ≤ n ∧ p ≤ d) (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
-      (inCopy : LabelsAlone stopLabels → LabelsAlone poolEndLabels → n < d → InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n) (stop : ListedStop Et Ep b tb off (r n)) (first : CleanTo r Et Ep b tb off c n)
+      (inCopy : LabelsAlone stopLabels → LabelsAlone setupEndLabels → n < d → InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n) (stop : ListedStop Et Ep b tb off (r n)) (first : CleanTo r Et Ep b tb off c n)
       (before : NoneYet (ResultAt r Unit N kp ke b tb off H0 x σ program bl m c tp) n) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
 
 /-- **The publication of the serial run `y`, `es` in the call of `cpu::prove` at the place `c` of `r`** (see the module's docstring). -/
@@ -155,7 +155,7 @@ theorem program_words_on [shape : ProverAsm.Model.End.Repr.CallShape] {y : WalkS
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
-    -- They are stop entries, the setup's own entry, or for `POOL` the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
+    -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
   publishedCall_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hl hkp hke ht hp hv hM I.pre hcomp (program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
@@ -180,7 +180,7 @@ theorem program_words {y : WalkState GPow} {es : List Emit}
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
-    -- They are stop entries, the setup's own entry, or for `POOL` the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
+    -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
   program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp

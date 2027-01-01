@@ -92,7 +92,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (m0 :
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' p' cap' n' q' cap2' n2',
     Eff rt S σ0 σ' (QuotaG m0) take (bufBlk p' cap' ++ bufBlk q' cap2') m0 st.data ∧
       VecAt st.data.dmem (reg m0 .rdi) p' cap' n' ∧ VecAt st.data.dmem (reg m0 .rsi) q' cap2' n2' ∧
-      Fin p n m0.dmem st.data.dmem p' n') ∨ TopoStop st
+      Fin p n m0.dmem st.data.dmem p' n') ∨ TopoOut rt st
 
 end
 
@@ -206,11 +206,11 @@ omit hp in
 /-- `close`. -/
 theorem close_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D N ex st.data) {j : Nat}
     (hpc : st.pc = Kraken.label! "close" ∧ retOf st.data = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
       ∃ σ', Q rt S σ0 take R m0 8 σ' P C E L D N [] st'.data ∧
-        ∀ q, InBlks (bl P C L D) q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
+        ∀ q, InBlks (bl P C L D) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∨ TopoOut rt st') st := by
   have hS := D'.close.2
-  refine (Spec.apply (D'.close.1 σ) hpc.1 (h.st.call0 e.c hS).1).mono fun st' ⟨h1, h2, h3⟩ ↦ ?_
+  refine (CallSpec.out (rt := rt) (D'.close.1 σ) hpc.1 (h.st.call0 e.c hS).1).mono fun st' h1 ↦ h1.imp_left fun ⟨h1, h2, h3⟩ ↦ ?_
   obtain ⟨σ', ef⟩ := h3.toEff
   exact ⟨h1.trans hpc.2, σ', h.callN e hS ef h2 [] (fun _ h ↦ h.elim) []⟩
 
@@ -254,7 +254,7 @@ theorem at221 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N e
   refine h.st.goS (n := 2) (l := "close") e.c hp w221 (by unfold Slot; decide +kernel) rfl hpc 224 [] (hw P C E L D N)
     [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hk := h.keep e hf rfl
-  refine Eventually.bind (close_call e D' (h.leaf hf (d := 0) rfl rfl rfl rfl) hf.pc) fun st2 ⟨h1, σ', h2, h3⟩ ↦ ?_
+  refine Eventually.bind (close_call e D' (h.leaf hf (d := 0) rfl rfl rfl rfl) hf.pc) fun st2 hq ↦ hq.elim (fun ⟨h1, σ', h2, h3⟩ ↦ ?_) fun hq ↦ .done _ (.inr hq)
   exact at224 hp e D' h2 (hF.keep fun i hi ↦ (h3 _ (h.path' hi)).trans
     (hk _ (h.path' hi))) (hstr.of_agree fun i hi ↦
       (h3 _ (h.line (Nat.lt_of_lt_of_le hi h.le2))).trans (hk _ (h.line (Nat.lt_of_lt_of_le hi h.le2)))) h1
@@ -270,7 +270,7 @@ theorem at194 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N e
       (st1.pc = Kraken.label! "close" ∧ retOf st1.data = Host.addrOf (k + 208)) →
       Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st1 := fun {lf st1} hf h1 hpc1 ↦ by
     have hk := h.keep e hf rfl
-    refine Eventually.bind (close_call e D' h1 hpc1) fun st2 ⟨h2, σ', h3, h4⟩ ↦ ?_
+    refine Eventually.bind (close_call e D' h1 hpc1) fun st2 hq ↦ hq.elim (fun ⟨h2, σ', h3, h4⟩ ↦ ?_) fun hq ↦ .done _ (.inr hq)
     exact at208 hp e h3 (hF.keep fun i hi ↦ (h4 _ (h.path' hi)).trans
       (hk _ (h.path' hi))) h2
   refine h.st.goS (n := 2) (l := "close") e.c hp w194 (by unfold Slot; decide +kernel) rfl hpc 208 [] (hw P C E L D N)
@@ -304,7 +304,7 @@ theorem at187 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
   obtain ⟨hf1, hf2⟩ := h1.st.fOut e.c hS (o := 432) (n := 4) (by decide) (by decide) (by decide)
   have sub : ∀ {a : BitVec 64} {n : Nat}, OffB (bl P C L D) a n → OffB (bufBlk L D.toNat) a n :=
     fun h i hi ⟨b, hb, hp⟩ ↦ h i hi ⟨b, h1.memL b hb, hp⟩
-  refine Eventually.bind (stop_apply (D'.read.1 σ L D.toNat) hf.pc.1
+  refine Eventually.bind (TopoOrOut.call (D'.read.1 σ L D.toNat) hf.pc.1
     ⟨⟨h1.st.ioOk e.c hS hL, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩) fun st2 h2 ↦ ?_
   · rw [hsi]; exact ho
   · rw [hsi]; exact sub hob

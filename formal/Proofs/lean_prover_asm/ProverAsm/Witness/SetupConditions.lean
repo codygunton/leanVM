@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The conditions of the two setups in a process with no pool, and their named ends (x86-64)
 
-A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contract lets the setup of `TOPOLOGY` stop at any stop entry, and gives `POOL`'s six named ends (`PoolInitEnd`). `SetupConditions` lists what the named ends take, in two groups:
+A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts give `TOPOLOGY`'s setup the ends of `TopologyInitEnd`, any stop entry among them, and `POOL`'s six named ends (`PoolInitEnd`). `SetupConditions` lists what the named ends take, in two groups:
 
 - `SetupSystem`, **the system**, on the possible runs from each entry of a setup that a run from `s0` comes to. For `TOPOLOGY`'s entry: no range of `2 ^ 61` bytes of memory, no range of `2 ^ 56` CPUs in the kernel's list. For `POOL`'s entry: fewer than
   `2 ^ 56` processors, thread ids left, a thread's attributes taken. Nothing is asked of the states before a setup, nor of a run that calls none (`SetupSystem.of_runs`: the same conditions on all runs from `s0` give it);
@@ -17,7 +17,7 @@ A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contract l
 
 **`SetupConditions.ends`**: with them a setup that a run from `s0` calls stops only at an end with a name:
 
-- `TOPOLOGY`'s at a `TopoEnd`: a call in the setup's code, std's inlined code too, for a failed allocation, for a kernel that gives no random bytes, or for a line of `/proc/self/cgroup` with an empty path, on which Rust's standard library panics;
+- `TOPOLOGY`'s at a `TopoEnd`: a call in the setup's code, std's inlined code too, for a failed allocation, for a kernel that gives no random bytes, or for a line of `/proc/self/cgroup` with an empty path, on which Rust's standard library panics. Or at an end that is no stop (`TopologyInitEnd`): a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name;
 - `POOL`'s at a `PoolSetupEnd`: a failed allocation, a refused thread, or an end of a new thread's own start, in `W`.
 
 `namedSetupStop_of` gives these ends for a stop inside a setup.
@@ -62,7 +62,7 @@ structure SetupParts [Host] (rt : Runtime) (tb : BitVec 64) (off kl : Nat) (W : 
   /-- `TOPOLOGY` is not at the address 0. -/
   topology : addrOf topologyLabel ≠ 0
   /-- `TOPOLOGY`'s setup: the C library and the kernel. -/
-  libc : ∃ (R : Retries rt) (M : MountInfo rt) (Sc : Nat) (e : BitVec 64), SetupLibc R M Sc tb e ∧ 2400 + Sc ≤ rt.budget
+  libc : ∃ (Sc : Nat) (e : BitVec 64), SetupLibc rt Sc tb e ∧ 2400 + Sc ≤ rt.budget
   /-- `POOL`'s setup: its placed code, its stacks and the library. -/
   pool : ∃ (Sp S0 k0 k1 St lib : Nat) (A : Attrs) (K : PthreadKeys), PoolLibrary rt Sp S0 k0 k1 kl St lib tb off A K W
 
@@ -73,7 +73,7 @@ structure SetupConditions [Host] (rt : Runtime) (tb : BitVec 64) (off kl : Nat) 
 
 /-- **A stop inside a setup that the run from `s0` calls, at an end with a name.** -/
 abbrev NamedSetupStop [Host] (rt : Runtime) (tb : BitVec 64) (off kl : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop :=
-  SetupStopOf TopoEnd (PoolSetupEnd kl W s0) rt tb off s0 st
+  SetupStopOf (TopologyInitEnd TopoEnd rt) (PoolSetupEnd kl W s0) rt tb off s0 st
 
 end
 
@@ -96,15 +96,15 @@ theorem PoolSetupEnd.earlier {s1 : MachineState} (h : PoolSetupEnd kl W s1 st) (
   h.imp_right (.imp_left (.imp (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩) (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩)))
 
 /-- **The two setups end by name on the runs from `s0`.** The ends of a setup at an entry or at a state that no such run comes to are any. -/
-theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet TopoEnd s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by
-  obtain ⟨⟨ht0, hp0⟩, hC, ht, ⟨R, M, Sc, e, hL, hS⟩, ⟨Sp, S0, k0, k1, St, lib, A, K, P⟩⟩ := h
+theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet (TopologyInitEnd TopoEnd rt) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by
+  obtain ⟨⟨ht0, hp0⟩, hC, ht, ⟨Sc, e, hL, hS⟩, ⟨Sp, S0, k0, k1, St, lib, A, K, P⟩⟩ := h
   constructor
   · intro S Rd hb hRd _ _ σ m hm
     by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! topologyInitLabel⟩
     · have H := topoSetupStops_df ((topology_init_ends hC hL hS ht).up hb) σ m
         ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
       refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun st ⟨h, h1⟩ ↦ h.imp_right fun h ↦ .inl ?_
-      exact h.real ((ht0 m hr).memory st h1) ((ht0 m hr).cpus st h1)
+      exact h.imp (·.real ((ht0 m hr).memory st h1) ((ht0 m hr).cpus st h1)) fun _ ↦ id
     · exact .done _ (.inr (.inr hr))
   · intro S hb _ _ σ T m hm
     by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩
@@ -114,7 +114,7 @@ theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd
     · exact .done _ (.inr (.inr hr))
 
 /-- **A stop inside a setup is at a state of a run from `s0`**, so it is at an end with a name. -/
-theorem namedSetupStop_of (h : SetupStopOf (OrUnmet TopoEnd s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off s0 st) : NamedSetupStop rt tb off kl W s0 st :=
+theorem namedSetupStop_of (h : SetupStopOf (OrUnmet (TopologyInitEnd TopoEnd rt) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off s0 st) : NamedSetupStop rt tb off kl W s0 st :=
   h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.met (.refl s0)⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.met (.refl s0)⟩
 
 end

@@ -117,7 +117,8 @@ def OneMorePage (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit)) 
 
 /-- **An end of the first stretch that is not 23**, in the run from the call `s0`: a failed allocation, or a named end inside a setup. The setup's ends are said at `exitHost A`, so the run to them steps from no address of `A`:
 
-- `TOPOLOGY`'s, a `TopoEnd`: a failed allocation, a kernel that gives no random bytes, or a line of `/proc/self/cgroup` with an empty path;
+- `TOPOLOGY`'s, a `TopologyInitEnd TopoEnd`: a failed allocation, a kernel that gives no random bytes, or a line of `/proc/self/cgroup` with an empty path; or no stop:
+  a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name;
 - `POOL`'s, a `PoolSetupEnd`: a failed allocation, a refused thread, or an end of a new thread's own start, in `W`. -/
 def NamedStop [Host] (A : List Int64) (rt : Runtime) (tb : BitVec 64) (off kl : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AtAllocFailure st ∨ @NamedSetupStop (exitHost A) rt tb off kl W s0 st
 
@@ -238,7 +239,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
     have h := run_of_exitHost h
     rwa [e] at h
   have K := Execute.ExecOnce.legSteps_of (tc := fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (tr := fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (tr' := CleanStep [Host.addrOf (ke + 69), retOf m, Host.addrOf (kp + 67)])
-    (tr₃ := CleanStep [Host.addrOf (ke + 118), Host.addrOf (ke + 112), retOf m, Host.addrOf (kp + 67)]) (Stp := fun st ↦ (AllocAbort st ∨ @DispKit.SetupStopOf (exitHost (exitAddrs kp ke (retOf m))) (@OrUnmet (exitHost (exitAddrs kp ke (retOf m))) (@TopoEnd (exitHost (exitAddrs kp ke (retOf m)))) ⟨m, Host.addrOf kp⟩)
+    (tr₃ := CleanStep [Host.addrOf (ke + 118), Host.addrOf (ke + 112), retOf m, Host.addrOf (kp + 67)]) (Stp := fun st ↦ (AllocAbort st ∨ @DispKit.SetupStopOf (exitHost (exitAddrs kp ke (retOf m))) (@OrUnmet (exitHost (exitAddrs kp ke (retOf m))) (@TopologyInitEnd (exitHost (exitAddrs kp ke (retOf m))) (@TopoEnd (exitHost (exitAddrs kp ke (retOf m)))) rt) ⟨m, Host.addrOf kp⟩)
       (@OrUnmet (exitHost (exitAddrs kp ke (retOf m))) (@DispKit.PoolSetupEnd (exitHost (exitAddrs kp ke (retOf m))) kl W ⟨m, Host.addrOf kp⟩) ⟨m, Host.addrOf kp⟩) rt tb off ⟨m, Host.addrOf kp⟩ st) ∨
       ¬ DispKit.Runs (@Host.exe (exitHost (exitAddrs kp ke (retOf m)))) ⟨m, Host.addrOf kp⟩ st) (Ly := fun _ ↦ AllocAbort) (m := m) hkp hke (by
       rw [show (reg m .r9).toNat = x.rho from A.pre.2.2.2.2.2.2.2.2.2.1]

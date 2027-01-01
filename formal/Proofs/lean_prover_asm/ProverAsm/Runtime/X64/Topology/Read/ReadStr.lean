@@ -69,7 +69,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : 
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' p' cap' len',
     Eff rt S σ0 σ' (fun q ↦ InRange v 24 q ∨ IoG q) (bufBlk p cap) (bufBlk p' cap') m0 st.data ∧
       VecAt st.data.dmem v p' cap' len' ∧ StrAt st.data.dmem p' len' ∧
-      (reg st.data .rax ≠ 0#64 → IoErrOk (reg st.data .rdx))) ∨ TopoStop st
+      (reg st.data .rax ≠ 0#64 → IoErrOk (reg st.data .rdx))) ∨ TopoOut rt st
 
 end
 
@@ -191,7 +191,7 @@ theorem from48 (hp : NativeRustcX64.Placed code k) (hte : ToEndSpec rt Se) (hu :
   have hfd := s1.body.callerBytes he.ctx.pre s1.rsp0 hSe he.fdc he.fdo
   have hfb : OffB (bufBlk p1 cap1) fd 4 := fun i hi hq ↦ not_zone he.fdc he.fdo i hi (s1.body.zone _ hq)
   -- `default_read_to_end`.
-  refine Eventually.bind (Inner.stop_apply (hte σ p1 cap1 0) f.pc.1 ⟨hio.1, ?_, ?_⟩) fun st2 hq ↦ ?_
+  refine Eventually.bind (TopoOrOut.call (hte σ p1 cap1 0) f.pc.1 ⟨hio.1, ?_, ?_⟩) fun st2 hq ↦ ?_
   · rw [hdi, hsi]
     refine ioArgs hio hvo hvb fun r hr ↦ ?_
     rw [List.mem_singleton] at hr
@@ -478,7 +478,7 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (hbc : BufferCapacitySpec rt S
   generalize reg m0 .rsi = v at he s1 hbx ⊢
   generalize reg m0 .rdi = fd at he h14
   -- `buffer_capacity_required`.
-  refine Eventually.bind (Inner.stop_apply (hbc σ0) hpc.1
+  refine Eventually.bind (TopoOrOut.call (hbc σ0) hpc.1
     (s1.ioOk he.ctx hSb (tk := []) (L' := bufBlk p cap) (.refl _))) fun st1 hq ↦ ?_
   rcases hq with ⟨g1, g2, σ1, e, -⟩ | hstop
   swap

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Pinned.WithPool
 import ProverAsm.Heavy
+import ProverAsm.Runtime.Mono
 
 /-!
 # The model runtime with another offset of `CURRENT`
@@ -192,11 +193,15 @@ theorem CxaThreadAtexitSpec.moved (h : CxaThreadAtexitSpec rt S) (cur : BitVec 6
   have ⟨hp, g⟩ := hp.of_moved
   (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
 
+/-- `errno` is where it was. -/
+theorem ErrnoAt.moved {e : BitVec 64} (h : ErrnoAt rt e) (cur : BitVec 64) : ErrnoAt (currentAt rt cur) e :=
+  h.imp fun _ h _ m ⟨hp, h1⟩ ↦ h _ m ⟨hp.of_moved.1, h1⟩
+
 /-- `TOPOLOGY`'s setup reads the dispatcher's block only, which does not move. -/
 theorem TopologyInitSpec.moved (h : TopologyInitSpec rt S tb) (cur : BitVec 64) : TopologyInitSpec (currentAt rt cur) S tb :=
   fun _ m ⟨hp, h1⟩ ↦
   have ⟨hp, g⟩ := hp.of_moved
-  (h _ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp_left fun ⟨e1, e2, _, T, ha, hk⟩ ↦ ⟨e1, e2, _, T, ha.moved g, hk⟩
+  (h _ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp (fun ⟨e1, e2, _, T, ha, hk⟩ ↦ ⟨e1, e2, _, T, ha.moved g, hk⟩) (.imp id fun _ h ↦ h.moved cur)
 
 end
 

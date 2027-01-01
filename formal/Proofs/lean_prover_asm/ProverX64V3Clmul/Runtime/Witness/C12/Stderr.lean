@@ -103,7 +103,7 @@ theorem ioStopSource_outer : (∃ k kf ks ka ki, EprintOuter k kf ks ka ki) ∧ 
   obtain ⟨ko, h4⟩ := setupCodeS.mount.openC
   obtain ⟨ki, h5⟩ := setupCodeS.mount.intr
   obtain ⟨kc, h6⟩ := setupCodeS.once
-  exact ⟨diagnosticReturnFrame_outer, V, k, kn, kd, ko, ki, kc, h1, h2, h3, h4, h5, h6, fun _ ht ↦ hV.calls.on ht⟩
+  exact ⟨diagnosticReturnFrame_outer, V, k, kn, kd, ko, ki, kc, h1, h2, h3, h4, h5, h6, hV⟩
 
 #guard_axioms diagnosticReturnFrame_outer
 #guard_axioms ioStopSource_outer

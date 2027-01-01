@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The ends of the two setups on one given execution, with `POOL`'s named (x86-64)
 
-**`setupsEnd_known`**: on one execution `r` a stop inside `POOL`'s setup is one of `SetupEndOn`: a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`, each at its place in `r`. A stop inside `TOPOLOGY`'s setup is any stop entry, with its call in `r`
+**`setupsEnd_known`**: on one execution `r` a stop inside `POOL`'s setup is one of `SetupEndOn`: a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`, each at its place in `r`. An end inside `TOPOLOGY`'s setup is any end of its contract (`TopologyInitEnd`), with its call in `r`
 (`TopoOwn`).
 
 **Open**: the premises, above all the bound on the threads (`hfew`) and the contract of a new thread's start (`SpawnExternal`). No theorem gives them for a process. The case `other` of the sets.

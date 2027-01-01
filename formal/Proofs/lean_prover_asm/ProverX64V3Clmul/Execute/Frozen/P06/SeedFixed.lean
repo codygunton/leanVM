@@ -151,13 +151,19 @@ private theorem SeedLinked.random (h : SeedLinked fns) : ProverX64V3Clmul.Shim.S
     exact h.code.2 f hf
   constructor <;> exact P _ (by simp only [startCode, randomCode, List.mem_append, List.mem_cons, true_or, or_true])
 
+/-- The named ends of `TOPOLOGY`'s setup do not speak of the runtime's budget. -/
+private theorem topologyEnd_budget {Stp : MachineState → Prop} {st : MachineState} (h : TopologyInitEnd Stp (rt.withBudget libcStack) st) : TopologyInitEnd Stp rt st :=
+  TopologyInitEnd.imp (rt := rt.withBudget libcStack) (rt' := rt) id (fun _ h ↦ h) h
+
+private theorem topologySpec_budget {S : Nat} (h : TopologyInitSpec (rt.withBudget libcStack) S tls) : TopologyInitSpec rt S tls := fun σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right topologyEnd_budget
+
 /-- The setups' ends with a larger stack for the library. -/
 private theorem setupsEnd_up {Et Ep : MachineState → Prop} (h : SetupsEnd Et Ep rt tls off) (hS : rt.budget ≤ libcStack) : SetupsEnd Et Ep (rt.withBudget libcStack) tls off where
-  topo h1 := h.topo (Nat.le_trans hS h1)
+  topo h1 hRd hs hc := h.topo (Nat.le_trans hS h1) hRd (topologySpec_budget hs) fun σ m hm ↦ (hc σ m hm).mono fun _ h ↦ h.imp_right topologyEnd_budget
   pool h1 := h.pool (Nat.le_trans hS h1)
 
 private theorem setupStop_down {Et Ep : MachineState → Prop} {s0 st : MachineState} (h : SetupStopOf Et Ep (rt.withBudget libcStack) tls off s0 st) (hS : rt.budget ≤ libcStack) : SetupStopOf Et Ep rt tls off s0 st :=
-  h.imp (fun ⟨S, h1, h2⟩ ↦ ⟨S, Nat.le_trans hS h1, h2⟩) fun ⟨S, h1, h2⟩ ↦ ⟨S, Nat.le_trans hS h1, h2⟩
+  h.imp (fun ⟨S, h1, h2, h3⟩ ↦ ⟨S, Nat.le_trans hS h1, topologySpec_budget h2, h3⟩) fun ⟨S, h1, h2⟩ ↦ ⟨S, Nat.le_trans hS h1, h2⟩
 
 /-! ## The text holds -/
 
@@ -216,7 +222,7 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
   have henv : EnvLookupSite (rt'.withBudget libcStack) (S + segRunFrame) off :=
     envLookup_once (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) hG hstart
       hRC (Nat.le_refl _) h3
-  let Et := OrUnmet TopoEnd ⟨m, Host.addrOf k⟩
+  let Et := OrUnmet (TopologyInitEnd TopoEnd rt') ⟨m, Host.addrOf k⟩
   let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
   have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st

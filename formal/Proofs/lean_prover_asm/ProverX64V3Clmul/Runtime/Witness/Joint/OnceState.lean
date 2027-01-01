@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.ExecuteOnce
 import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughOnce
+import ProverX64V3Clmul.Runtime.OnRun
 import ProverX64V3Clmul.Runtime.TraceBack
 
 /-!
@@ -33,7 +34,7 @@ variable [Host] {k ks ke km Sw kp cd T : Nat} {σ : RtState} {x : ProverAsm.Stat
 
 /-- **`execute_once`'s contract in the call** (`once_closed`). -/
 theorem ExecPremises.onceClosed (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es) :
-    ExecuteOnceSharedIn OnceStop (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+    ExecuteOnceSharedIn (OnceStop ((wrt 1312).withBudget 1312)) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m :=
   once_closed E.once E.seg E.spread E.code E.segCode E.extra E.start E.loaded E.made E.valid E.serial E.runtime E.df E.env (Nat.le_refl _) E.worker (by decide)
     join_onceStop fun _ ↦ .inl
@@ -73,7 +74,7 @@ theorem p08_once_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x 
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf (t j).data ∧ rspOf st.data = rspOf (t j).data + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ m m.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) σ H
-          program true (t j).data st.data) ∨ OnceStop st) (t j) := by
+          program true (t j).data st.data) ∨ OnceStop ((wrt 1312).withBudget 1312) st) (t j) := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim

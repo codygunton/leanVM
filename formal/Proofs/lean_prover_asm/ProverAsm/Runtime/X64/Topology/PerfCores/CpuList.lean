@@ -71,7 +71,7 @@ def ListEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (
   (st.pc = Host.addrOf (k + 2374) ∧ ∃ σ cap q, Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ Lx)
       ((88, reg st.data .rsi) :: (72, cap) :: (80, q) :: ws) st.data ∧ (reg st.data .rsi).toNat ≤ cap.toNat) ∨
     (st.pc = Host.addrOf (k + 1333) ∧ ∃ σ cap q, Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ Lx)
-      ((72, cap) :: (80, q) :: ws) st.data ∧ reg st.data .rdi = q) ∨ TopoStop st
+      ((72, cap) :: (80, q) :: ws) st.data ∧ reg st.data .rdi = q) ∨ TopoOut rt st
 
 /-- What one part's run reaches: the list's end, or a later part. -/
 def PartEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
@@ -130,7 +130,7 @@ theorem byte_zero [Kraken.Labels] {env : Env} {r o : Nat} {x : UInt8}
 theorem e2691_run [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState} (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hw : BigCpuRange st.data) (hpc : st.pc = Host.addrOf (k + 2691)) :
-    Eventually (step1 Host.exe) TopoStop st :=
+    Eventually (step1 Host.exe) (TopoOut rt) st :=
   Cr.step0 (j := 2697) (ex' := []) hp w2691 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ nomatch h) (by decide +kernel)
     ⟨fun st' h ↦ .done _ (.of_call .cpuRange hp h.pc (by

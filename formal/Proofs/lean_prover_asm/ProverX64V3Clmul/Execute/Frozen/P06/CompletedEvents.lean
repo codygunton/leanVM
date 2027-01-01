@@ -105,7 +105,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
          c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
          ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
        ClaimRoom libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
-       Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
+       Eventually (step1 Host.exe) (fun warm ↦ ColdStop c.rt warm ∨
          ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
            Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st)))
 
@@ -184,7 +184,7 @@ def ColdGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls : BitVec 64
         c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
         ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
       ClaimRoom libcStack workerStack Sd (c.S + WalkMem.walkFrame) → X c Sd line →
-      Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
+      Eventually (step1 Host.exe) (fun warm ↦ ColdStop c.rt warm ∨
         ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
           Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st
 

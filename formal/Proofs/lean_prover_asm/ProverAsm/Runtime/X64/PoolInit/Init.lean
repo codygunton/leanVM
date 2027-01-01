@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.OnceSlot
+public import ProverAsm.Runtime.X64.OnceState
 public import ProverAsm.Runtime.X64.PoolInit.Many
 public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure0
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure0
@@ -87,12 +88,6 @@ def PoolInitSpecAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat
 def PoolInitOrAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) (E : MachineState → Prop) : Prop :=
   ∀ σ, Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolInitLabel) (InitPre rt S σ T tb off)
     (fun m m' ↦ PoolInitPost rt S tb off σ T m m' ∧ m'.df = false)
-
-/-- **`Once::call` for a closure whose run may end in `E`**: `OnceCallSpec` at one set, which need not be of stop entries. -/
-def OnceCallOr [Host] (rt : Runtime) (S : Nat) (E : MachineState → Prop) : Prop :=
-  ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → MachineData → Prop),
-    (∀ m, P m → Fmt.SpecOr (step1 Host.exe) E f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)) →
-    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! onceCallLabel) (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 /-- The setup's stack: the closure's, `Once::call`'s and its own 48 bytes. -/
 abbrev initStack (Sc : Nat) : Nat := Sc + 736 + onceFrame + 48

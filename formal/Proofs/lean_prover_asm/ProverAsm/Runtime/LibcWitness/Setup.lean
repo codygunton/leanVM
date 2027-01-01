@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.LibcWitness.Host
 public import ProverAsm.Runtime.LibcWitness.Steps
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.Topology.PerfCores.Contract
 
 /-!
 # The two setups on the witness host
@@ -77,9 +78,9 @@ theorem std_topo {p : BitVec 64} (h : StdByte p) : ¬ InRange topoW 24 p := fun 
   unfold StdByte at h
   omega
 
-/-- **`TOPOLOGY`'s setup meets its contract**, for the witness's runtime, with `TOPOLOGY` at
+/-- **`TOPOLOGY`'s setup returns with its postcondition**, for the witness's runtime, with `TOPOLOGY` at
 `topoW`: it writes two performance workers. -/
-theorem topologyInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : TopologyInitSpec (wrt B) S tb := by
+theorem topologyInit_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : Topo.TopologyInitIn (fun _ ↦ False) (wrt B) S tb := by
   have htopo := host_topo
   rintro σ m ⟨hpre, -, hmap, -, hstk, hga, -, -, -, hstd, -, hrnd, -⟩
   replace hstk := fun p hp => (hstk p hp).1
@@ -136,6 +137,9 @@ theorem topologyInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} :
 
 
 /-! ## One block more -/
+
+/-- **So it meets its contract.** -/
+theorem topologyInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : TopologyInitSpec (wrt B) S tb := (topologyInit_returns hp).spec fun _ h ↦ h.elim
 
 /-- `HeapInv` without the bump word and the threads: what each allocation keeps while the bump word is not written yet. -/
 structure HeapCore (σ : RtState) (d : DataMem) (h : Nat) (xs hs : List Nat) : Prop where

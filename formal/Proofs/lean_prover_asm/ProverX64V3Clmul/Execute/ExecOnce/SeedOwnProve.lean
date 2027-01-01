@@ -115,7 +115,7 @@ inductive SeedOwnEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block
 /-- **`SeedOwnEndOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SeedOwnEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
-  SeedOwnEndOf AtStop (PoolStops b tb off) C₀ b tb off S k ks ke Hm x st
+  SeedOwnEndOf (TopoStops b) (PoolStops b tb off) C₀ b tb off S k ks ke Hm x st
 
 end
 

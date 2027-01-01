@@ -78,7 +78,7 @@ def FileRes (d : DataMem) (o : BitVec 64) : Prop :=
 /-- **`open_c(out, path, opts)`** (RDI, RSI, RDX) for reading: the path is a string of the caller's that ends in a zero
 byte. -/
 def OpenCSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! openCLabel)
+  ∀ σ, TopoOrOut rt (Kraken.label! openCLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 16 ∧ OptsOk σ S tb m (reg m .rdx) (reg m .rdi) ∧
       ∃ n, CallerBytes σ S m (reg m .rsi) (n + 1) ∧ OffNamed tb (reg m .rsi) (n + 1) ∧
         m.dmem.get? (reg m .rsi + BitVec.ofNat 64 n) = some 0)
@@ -93,7 +93,7 @@ def cstrOpenLabel : Label :=
 options. Its callers pass paths of 384 bytes or more, and `CString::new` was compiled for these: it
 reads 16 bytes at an aligned address before it compares with the length. -/
 def CStrOpenSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ a, TopoOrStop (Kraken.label! cstrOpenLabel)
+  ∀ σ a, TopoOrOut rt (Kraken.label! cstrOpenLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 16 ∧ 384 ≤ (reg m .rdx).toNat ∧
       CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat ∧
       CallerBytes σ S m (reg m .rcx) 8 ∧ Apart (reg m .rdi) 16 (reg m .rcx) 8 ∧ OffNamed tb (reg m .rcx) 8 ∧
@@ -109,7 +109,7 @@ def tryStatxLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys2fs4unix9try_statx
 /-- **`try_statx(out, fd, path, flags)`** (RDI, ESI, RDX, ECX), `out` 176 bytes: the tag `-1`, the kernel does not have
 the call; `1`, the attributes follow; `2`, an error at `8`. -/
 def TryStatxSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! tryStatxLabel)
+  ∀ σ, TopoOrOut rt (Kraken.label! tryStatxLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 176 ∧ CStrAt σ S m (reg m .rdx))
     (fun m m' ↦ ∃ σ', Eff rt S σ σ' (fun p ↦ InRange (reg m .rdi) 176 p ∨ IoG p) [] [] m m' ∧
       (WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∨ WordAt m'.dmem (reg m .rdi) 8 1 ∨
@@ -146,7 +146,7 @@ def probeFileLabel : Label :=
 /-- **`small_probe_read::<File>(fd, v)`** (EDI, RSI): RAX is `0`, and RDX, at most 32, bytes were read and appended; or
 RAX is `1`, RDX an error, and the `Vec` is as it was. -/
 def ProbeFileSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ p cap len, TopoOrStop (Kraken.label! probeFileLabel) (fun m ↦ VecIn rt σ S tb m (reg m .rsi) p cap len)
+  ∀ σ p cap len, TopoOrOut rt (Kraken.label! probeFileLabel) (fun m ↦ VecIn rt σ S tb m (reg m .rsi) p cap len)
     (fun m m' ↦ ∃ σ' p' cap' len', Eff rt S σ σ' (fun q ↦ InRange (reg m .rsi) 24 q ∨ OsfG q) (bufBlk p cap)
         (bufBlk p' cap') m m' ∧ VecAt m'.dmem (reg m .rsi) p' cap' len' ∧
       ((reg m' .rax = 0#64 ∧ len' = len + (reg m' .rdx).toNat ∧ (reg m' .rdx).toNat ≤ 32) ∨
@@ -159,7 +159,7 @@ def fileReadLabel : Label :=
 /-- **`read_to_string(file, v)`** (RDI the address of the descriptor, RSI) into a `String` that is empty: afterwards it
 is a string; RAX is `0`, or RDX is an error. -/
 def FileReadSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ p cap, TopoOrStop (Kraken.label! fileReadLabel)
+  ∀ σ p cap, TopoOrOut rt (Kraken.label! fileReadLabel)
     (fun m ↦ VecIn rt σ S tb m (reg m .rsi) p cap 0 ∧ CallerBytes σ S m (reg m .rdi) 4 ∧
       Apart (reg m .rsi) 24 (reg m .rdi) 4 ∧ OffB (bufBlk p cap) (reg m .rdi) 4 ∧ OffNamed tb (reg m .rdi) 4)
     (fun m m' ↦ ∃ σ' p' cap' len', Eff rt S σ σ' (fun q ↦ InRange (reg m .rsi) 24 q ∨ IoG q) (bufBlk p cap)
@@ -174,7 +174,7 @@ def readStrLabel : Label := "_RNvNvNtCs8ZKwes1zzDd_3std2fs14read_to_string5inner
 /-- **`fs::read_to_string(out, p, n)`** (RDI, RSI, RDX) of the path of `n` bytes at `p`: an error, the word at `out`
 `-1`; or a `String`, whose capacity is less. -/
 def ReadStrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, TopoOrStop (Kraken.label! readStrLabel)
+  ∀ σ, TopoOrOut rt (Kraken.label! readStrLabel)
     (fun m ↦ IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 24 ∧ CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat)
     (fun m m' ↦ ∃ σ',
       (Eff rt S σ σ' (fun q ↦ InRange (reg m .rdi) 24 q ∨ IoG q) [] [] m m' ∧
@@ -195,7 +195,7 @@ def QuotaG [Kraken.Labels] (m : MachineData) (q : BitVec 64) : Prop :=
 directory `path`, through the buffer `line`. The name has 3 to `2 ^ 61 - 1` bytes, none of them `/`. Afterwards the path's
 bytes are the first ones of what it was, or it has at most one byte. RAX and RDX are any words. -/
 def QuotaReadSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ p cap n q cap2 n2, TopoOrStop (Kraken.label! quotaReadLabel)
+  ∀ σ p cap n q cap2 n2, TopoOrOut rt (Kraken.label! quotaReadLabel)
     (fun m ↦ IoOk rt S σ tb (bufBlk p cap ++ bufBlk q cap2) m ∧
       OutN σ S tb m (reg m .rdi) 24 ∧ OffB (bufBlk p cap ++ bufBlk q cap2) (reg m .rdi) 24 ∧
       OutN σ S tb m (reg m .rsi) 24 ∧ OffB (bufBlk p cap ++ bufBlk q cap2) (reg m .rsi) 24 ∧

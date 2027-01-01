@@ -335,7 +335,7 @@ theorem cold_setup_df {k : Nat} (hp : NativeRustcX64.Placed code k) (hpool : Poo
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop c.rt st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
@@ -351,7 +351,7 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop c.rt st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧

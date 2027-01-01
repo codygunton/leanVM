@@ -28,7 +28,7 @@ variable [Host]
 /-- **`TOPOLOGY`'s setup ends in `E` only**, at each stack of at least `rt.budget` where it has its trusted contract. -/
 structure TopoEnds (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) : Prop where
   run : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, rt.budget ≤ S → (∀ σ m, TopoInitPre rt S Rd σ m → TopoSetupIn S σ tb m) → TopologyInitSpec rt S tb →
-    TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn E rt S Rd (InStatics (topoStatics tb))
+    TopoInitIn (TopologyInitEnd AtStop rt) rt S Rd (InStatics (topoStatics tb)) → TopoInitIn E rt S Rd (InStatics (topoStatics tb))
 
 /-- **`POOL`'s setup ends in `E` only**, at each stack of at least `rt.budget` where it has its trusted contract. -/
 structure PoolEnds (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
@@ -67,7 +67,7 @@ theorem SetupsFrom.later {d' : DataMem} (h : SetupsFrom tp d Et Ep rt tb off) (h
 theorem PoolEnds.poolIn (h : PoolEnds Stp rt tb off) (hS : rt.budget ≤ S) (hdk : DfKept) (hp : PoolInitSpec rt S tb off) : PoolInitIn Stp rt S tb off := h.run hS hp (.of_spec hdk hp)
 
 /-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `Stp`. -/
-theorem TopoEnds.topoCold {I : Image} {line : BitVec 64 × Nat} (h : TopoEnds Stp rt tb) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn AtStop rt S tb) (hspec : TopologyInitSpec rt S tb)
+theorem TopoEnds.topoCold {I : Image} {line : BitVec 64 × Nat} (h : TopoEnds Stp rt tb) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb) (hspec : TopologyInitSpec rt S tb)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) : TopoInitIn Stp rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
   h.run hbS (fun σ m ⟨h1, _, _, _, _, hdf, hal, h, ht, hs⟩ ↦ by
     have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩

@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # The stops of `POOL`'s setup (x86-64)
 
-`SetupStop`: a stop entry that a run of one of the two setups reaches; `ColdStop`: an allocation failure, or a `SetupStop`;
+`SetupStop`: an end of one of the two setups that a run of it reaches; `ColdStop`: an allocation failure, or a `SetupStop`;
 `poolInit_cold`: `POOL`'s setup with the stops `ColdStop`.
 -/
 
@@ -19,23 +19,20 @@ open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
-/-- **One step can lead from `a` to `b`**: `b` is in each set that the step surely reaches. -/
-def StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 exe a Q → Q b
-
 /-- **A run can lead from `a` to `b`.** -/
 inductive RunTo (exe : Executable) : MachineState → MachineState → Prop
   | refl (a : MachineState) : RunTo exe a a
   | step {a b c : MachineState} : StepTo exe a b → RunTo exe b c → RunTo exe a c
 
-/-- **A stop inside one of the two setups**: a stop entry that a run from the entry of `TOPOLOGY`'s setup reaches, or a named end of `POOL`'s setup (`PoolInitEnd`), with a run from
+/-- **A stop inside one of the two setups**: an end of `TOPOLOGY`'s setup (`TopologyInitEnd`) that a run from its entry reaches, or a named end of `POOL`'s setup (`PoolInitEnd`), with a run from
 its entry. -/
-def SetupStop [Host] (st : MachineState) : Prop :=
-  (AtStop st ∧ ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st) ∨
+def SetupStop [Host] (rt : Runtime) (st : MachineState) : Prop :=
+  (TopologyInitEnd AtStop rt st ∧ ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st) ∨
     ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! poolInitLabel⟩ st ∧ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st
 
 /-- **The ends of a run in a process with no pool** that are no return: an allocation failure, or a stop inside a
 setup. -/
-def ColdStop [Host] (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStop st
+def ColdStop [Host] (rt : Runtime) (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStop rt st
 
 end
 
@@ -64,17 +61,17 @@ theorem eventually_runTo {exe : Executable} {Q : MachineState → Prop} {s : Mac
 variable [Host]
 
 /-- **`TOPOLOGY`'s setup, its stops in `ColdStop`.** -/
-theorem callOrStop_cold {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop AtStop (Kraken.label! topologyInitLabel) P Q) :
-    CallOrStop ColdStop (Kraken.label! topologyInitLabel) P Q := fun m hm ↦
+theorem callOrStop_cold {rt : Runtime} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop (TopologyInitEnd AtStop rt) (Kraken.label! topologyInitLabel) P Q) :
+    CallOrStop (ColdStop rt) (Kraken.label! topologyInitLabel) P Q := fun m hm ↦
   (eventually_runTo (h m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr (.inl ⟨hs, m, hr.2⟩)
 
 /-- **`POOL`'s setup, its ends in `ColdStop`.** -/
-theorem PoolInitEnds.cold {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitEnds rt S tb off) : PoolInitIn ColdStop rt S tb off := fun σ T m hm ↦
+theorem PoolInitEnds.cold {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitEnds rt S tb off) : PoolInitIn (ColdStop rt) rt S tb off := fun σ T m hm ↦
   (eventually_runTo (h σ T m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr (.inr ⟨m, hr.2, hs⟩)
 
 /-- **The same from `PoolInitSpec`.** -/
 theorem poolInit_cold (hdk : DfKept) {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitSpec rt S tb off) :
-    PoolInitIn ColdStop rt S tb off := (PoolInitEnds.of_spec hdk h).cold
+    PoolInitIn (ColdStop rt) rt S tb off := (PoolInitEnds.of_spec hdk h).cold
 
 end
 

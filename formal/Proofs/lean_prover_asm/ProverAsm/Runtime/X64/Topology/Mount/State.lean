@@ -17,7 +17,6 @@ and holds the live blocks `L`. RSP is `d` above the frame's base, RBP `648`, and
 - `Fm.step`: a walk, by its leaves (`FmLeaf`). No walk writes a block of the function's or the runtime's memory
   (`FmLeaf.zone`).
 - `Fm.ret`: a call's return (`Bk`).
-- `MountInfo.with`'s two directions: `with_ok`, `with_eff`.
 -/
 
 namespace ProverAsm.Runtime.Topo.Mount
@@ -75,10 +74,10 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (Eff rt S σ0 σ' (FindMountG m0) [] [] m0 st.data ∧ WordAt st.data.dmem (reg m0 .rdi) 8 (2 ^ 64 - 2)) ∨
     ∃ q n i j, Eff rt S σ0 σ' (FindMountG m0) [] (bufBlk q n) m0 st.data ∧ n < 2 ^ 64 - 2 ∧
-      VecAt st.data.dmem (reg m0 .rdi) q n n ∧ PathBack.PathOrd st.data.dmem q n ∧ i ≤ j ∧
+      VecAt st.data.dmem (reg m0 .rdi) q n n ∧ i ≤ j ∧
       j ≤ (reg m0 .rdx).toNat ∧
       WordAt st.data.dmem (reg m0 .rdi + 24#64) 8 (reg m0 .rsi + BitVec.ofNat 64 i).toNat ∧
-      WordAt st.data.dmem (reg m0 .rdi + 32#64) 8 (j - i)) ∨ TopoStop st
+      WordAt st.data.dmem (reg m0 .rdi + 32#64) 8 (j - i)) ∨ TopoOut rt st
 
 /-- A walk's environment. -/
 abbrev fenv (m0 : MachineData) (Ws Rs : List Blk) (m : MachineData) (ret : BitVec 64) : Env := wenv fsz m0 Ws Rs m ret
@@ -773,27 +772,11 @@ theorem once_eff {G : BitVec 64 → Prop} (h : OncePost rt S' σ G m m1) : ∃ �
   exact ⟨σ', rtPost_mono h1 (fun _ h ↦ .inl h) fun _ h ↦ h.elim, fun p hp ↦ (h2 p hp).imp id .inl,
     fun R hR ↦ ⟨[], by rw [h3]; exact hR⟩, fun _ hb ↦ (nomatch hb), h4, h5, fun _ h ↦ .inl (h3 ▸ h)⟩
 
-/-! ## The open file -/
-
-variable {M : MountInfo rt} {fd : BitVec 32} {bs : List UInt8} {tk gv : List Blk} {G : BitVec 64 → Prop} {σ' : RtState}
-
-theorem with_ok (h : CallOk rt S' σ tk m) (hr : M.Rest σ m.dmem fd bs) : CallOk (M.with fd bs) S' σ tk m :=
-  ⟨⟨⟨h.1.1.1, ⟨h.1.1.2.1, hr⟩, h.1.1.2.2⟩, h.1.2⟩, h.2⟩
-
-theorem with_eff (h : Eff (M.with fd bs) S' σ σ' G tk gv m m1) :
-    Eff rt S' σ σ' G tk gv m m1 ∧ M.Rest σ' m1.dmem fd bs :=
-  ⟨⟨⟨h.post.1, h.post.2.1.1, h.post.2.2⟩, h.own, h.live, h.fresh, h.hole, h.df, h.new⟩, h.post.2.1.2⟩
-
 end
 
 section
 variable [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {R L : List Blk}
   {m0 m : MachineData} {ex : List (Nat × BitVec 64)} {Ws : List Blk} {env : Env} {lf : Leaf} {st : MachineState}
-
-/-- A walk leaves the rest of the open file. -/
-theorem FmLeaf.rest {M : MountInfo rt} {fd : BitVec 32} {bs : List UInt8}
-    (h : FmLeaf rt S σ0 R m0 σ L ex m Ws env k lf st) (hr : M.Rest σ m.dmem fd bs) : M.Rest σ st.data.dmem fd bs :=
-  M.frame _ _ _ _ _ hr fun p hp ↦ h.zone p (h.body.own p hp)
 
 /-- A walk leaves the bytes of a block. -/
 theorem FmLeaf.bytes (h : FmLeaf rt S σ0 R m0 σ L ex m Ws env k lf st) {p : BitVec 64} {n o : Nat} {T : List UInt8}

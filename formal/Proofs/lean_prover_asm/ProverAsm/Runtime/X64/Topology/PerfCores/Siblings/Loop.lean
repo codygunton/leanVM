@@ -42,7 +42,7 @@ theorem e2454_run (hp : NativeRustcX64.Placed code k) (hh : HashOneSpec S') (hre
     (hS : fsz + S' ≤ S) (h : Kk rt S σ0 tb R m0 P K st.data) (hpc : st.pc = Host.addrOf (k + 2454)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2465) ∧ (∃ σ ctrl t, 1 ≤ t.growth ∧
       Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st'.data) ∧ reg st'.data .rbx = K.ks ∧ reg st'.data .rbp = K.l ∧
-        reg st'.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) ∨ TopoStop st') st := by
+        reg st'.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) ∨ TopoOut rt st') st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, ctrl, t, hH⟩, hbx, hbp, h14⟩ := h
   have hsip : (sipInitLabel, 32) ∈ topoImageOwn ++ topoImageCallees := by decide +kernel
@@ -210,7 +210,7 @@ theorem cpu_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : 
     (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2387) ∧
-      Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨ TopoStop st') st := by
+      Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨ TopoOut rt st') st := by
   refine Eventually.bind (e2391_run hp hc.format he hS hi hn h hpc) fun s1 h1 ↦ ?_
   rcases h1 with ⟨g1, c, p, l, c0, hl, h1⟩ | h1
   swap

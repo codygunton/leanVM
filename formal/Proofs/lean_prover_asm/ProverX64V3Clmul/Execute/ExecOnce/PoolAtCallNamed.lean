@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 
 - `CallEnds.start_mono`, `PublicationEnds.start_mono`: what is known at 118 may be replaced by what follows from it;
 - **`PoolAtCall.setup_program`, `PoolAtCall.setup_prove`**: from `pool_at_program` and `pool_at_prove`, with their premise on the setups;
-- **`pool_at_prove_known`**: Prove, with the ends of the setup by name everywhere (`SetupEndOn`). Two of its premises have no supplier for a process: few threads at each entry of the setup (`hfew`), and the contract of a new thread's start (`SpawnExternal`). `TOPOLOGY`'s setup ends at any stop entry; it does not run in the build.
+- **`pool_at_prove_known`**: Prove, with the ends of the setup by name everywhere (`SetupEndOn`). Two of its premises have no supplier for a process: few threads at each entry of the setup (`hfew`), and the contract of a new thread's start (`SpawnExternal`). `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`); it does not run in the build.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

@@ -26,6 +26,9 @@ open ProverX64V3Clmul.Runtime.FindMountpoint (code jumpTargets)
 abbrev Rg0 (m0 m : MachineData) : Prop :=
   reg m .rbx = reg m0 .rdx ∧ reg m .r12 = reg m0 .rsi ∧ reg m .r14 = reg m0 .rdi
 
+/-- The path std opens. -/
+def mountInfoPath : List UInt8 := "/proc/self/mountinfo".toUTF8.toList ++ [0]
+
 /-- `/proc/self/mountinfo`, as the image has it. -/
 def pathBytes : List UInt8 :=
   [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 109, 111, 117, 110, 116, 105, 110, 102, 111]
@@ -62,32 +65,31 @@ theorem Fm.ioOk (h : Fm rt S σ0 R m0 0 σ L ex m) (he : Ent rt S σ0 tb m0) (hS
 end
 
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k j : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R L : List Blk} {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **From `128`**: the line's buffer is there, or the run stops. -/
-theorem at128 (c : Cx Rt M S S0 k σ0 tb e R m0) {B f : BitVec 64} {fd : BitVec 32} {bs : List UInt8}
-    (hf : f.toNat / 2 ^ 32 = fd.toNat) (hi : MountInfoOk bs)
+theorem at128 (c : Cx rt Q S S0 k σ0 tb e R m0) {B f : BitVec 64}
     (h : Fm rt S σ0 R m0 8 σ (newBlk (reg st.data .rax) 256 ++ [(B, 8192)]) [(584, f)] st.data)
-    (hr : M.Rest σ st.data.dmem fd bs) (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
-    (hpc : st.pc = Host.addrOf (k + 128)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
+    (hpc : st.pc = Host.addrOf (k + 128)) : Eventually (step1 Host.exe) Q st := by
   refine Fm.step0 (j := 757) c.hp w128 c.he c.hS' h hpc rfl [(0, 0, 8), (0, 480, 496), (0, 504, 520), (0, 528, 536),
     (0, 552, 560), (0, 592, 600)] (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩
-  · exact .done _ (.inr (.of_call .mountLine c.hp l.pc (one_ne (l.hm.regs .rdi _ rfl))))
+  · exact .done _ (c.hQ _ (.inr (TopoOut.of_call .mountLine c.hp l.pc (one_ne (l.hm.regs .rdi _ rfl)))))
   have hne : reg st.data .rax ≠ 0 := ne64 l.hc.1
   have h1 := l.fm 8 rfl rfl
   obtain ⟨p, hp⟩ : ∃ p, p = reg st.data .rax := ⟨_, rfl⟩
   rw [← hp] at hne h1
   rw [newBlk, ite_eq_right hne] at h1
-  have hw : ({ p := p, cap := 256, B := B, f := f, fd := fd, bs := bs, P := 0, C := [] } : W).Ok :=
-    ⟨Nat.succ_pos 255, hf, Nat.zero_le _⟩
+  have hw : ({ p := p, cap := 256, B := B, f := f, P := 0, C := [] } : W).Ok :=
+    ⟨Nat.succ_pos 255, Nat.zero_le _⟩
   have h2 := ((((((((h1.perm (L' := [(B, 8192), (p, 256)]) (List.Perm.swap _ _ _)).add
     (l.word 592 (.reg .r14) (by decide) rfl hg.2.2)).add (l.word 552 (.reg .rax) (by decide) rfl hp.symm)).add
     (l.word 528 (.reg .r15) (by decide) rfl h15)).add (l.word 512 (.reg .rax) (by decide) rfl hp.symm)).add
     (l.word 504 (.lit 256) (x := BitVec.ofNat 64 256) (by decide) rfl rfl)).add
     (l.word 488 (.reg .r12) (by decide) rfl hg.2.1)).add (l.word 480 (.reg .rbx) (by decide) rfl hg.1))
-  refine at139 c (w := { p := p, cap := 256, B := B, f := f, fd := fd, bs := bs, P := 0, C := [] }) (i := 0) (T := [])
-    hw hi (Nat.zero_le _) ⟨h2.sub (by simp), l.rest hr, fun _ h ↦ absurd h (Nat.not_lt_zero _),
+  refine at139 c (w := { p := p, cap := 256, B := B, f := f, P := 0, C := [] }) (i := 0) (T := [])
+    hw (Nat.zero_le _) ⟨h2.sub (by simp), fun _ h ↦ absurd h (Nat.not_lt_zero _),
       fun _ h ↦ absurd h (Nat.not_lt_zero _), fun q hq ↦ ?_⟩ (l.hm.regs .rcx _ rfl) l.pc
   rw [List.mem_singleton] at hq
   subst hq
@@ -99,24 +101,18 @@ end
 
 @[expose] public section
 
-/-- **What `open_c` answers**: an error, or the descriptor `fd` in the word at `436`. -/
-def Opened {rt : Runtime} (M : MountInfo rt) (σ : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
-  (WordAt d (fb m0 + BitVec.ofNat 64 432) 4 1 ∧ ∃ v, IoErrOk v ∧ WordAt d (fb m0 + BitVec.ofNat 64 440) 8 v.toNat) ∨
-    (WordAt d (fb m0 + BitVec.ofNat 64 432) 4 0 ∧ ∃ (fd : BitVec 32) (bs : List UInt8),
-      WordAt d (fb m0 + BitVec.ofNat 64 436) 4 fd.toNat ∧ MountInfoOk bs ∧ M.Rest σ d fd bs)
-
 end
 
 public section
 
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k j : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R L : List Blk} {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **From `86`**: the file is open, or the read buffer is freed and the result is none. -/
-theorem at86 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0 R m0 8 σ [(B, 8192)] [] st.data)
-    (ho : Opened M σ m0 st.data.dmem) (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
-    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+theorem at86 (c : Cx rt Q S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0 R m0 8 σ [(B, 8192)] [] st.data)
+    (ho : FileRes st.data.dmem (fb m0 + BitVec.ofNat 64 432)) (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
+    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (step1 Host.exe) Q st := by
   refine Fm.step0 (j := 0) c.hp w86 c.he c.hS' h hpc rfl [] (by decide +kernel) rfl (fun _ h ↦ h) rfl
     ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩ <;> have h1 := l.fm 8 rfl rfl <;>
     have hz : ∀ o, o + 8 ≤ fsz + 8 → ∀ y < 8, st1.data.dmem.get? (fb m0 + BitVec.ofNat 64 (o + y)) =
@@ -126,49 +122,27 @@ theorem at86 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0
       (l.hm.regs .r14 _ rfl).trans hg.2.2⟩ <;>
     have h151 := (l.hm.regs .r15 _ rfl).trans h15
   · -- The file is open.
-    rcases ho with ⟨t1, -⟩ | ⟨-, fd, bs, t1, hi, hr⟩
-    · refine absurd l.hc.1 ?_
-      show (!(CmpOp.apply .eq .W32 ((Sym.load 0 432 4).eval _) (BitVec.ofNat 64 1))) ≠ true
-      rw [show (Sym.load 0 432 4).eval _ = BitVec.ofNat 64 1 from
-        load_word (a := fb m0 + BitVec.ofNat 64 432) rfl t1]
-      decide
-    have t2 : WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 436) 4 fd.toNat := t1.of_agree fun y hy ↦ by
-      rw [addr_add]
-      exact hz 436 (by decide) y (by omega)
     refine Fm.stepS (j := 128) c.hp w117 c.he c.hS' h1 (h1.rt_slot c.he (by simp [runtimeSyms])) l.pc rfl [(0, 0, 8),
       (0, 432, 480), (0, 588, 592)] (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st2 l2 ↦ ?_, trivial⟩
-    have ev : ∀ Rs ret, (Sym.load 0 436 4).eval (fenv m0 [] Rs st1.data ret) = BitVec.ofNat 64 fd.toNat := fun _ _ ↦
-      load_word (a := fb m0 + BitVec.ofNat 64 436) rfl t2
-    have hfd := fd.isLt
-    have t3 := word_written l2.hm (r := 0) (o := 588) (n := 4) (b := fb m0) (sz := fsz + 8) rfl (by decide)
-      (v := .load 0 436 4) (by decide +kernel) (by rw [ev, nlit (by omega)]; omega)
-    rw [ev, nlit (by omega)] at t3
     have h2 := l2.fm 0 rfl rfl
     obtain ⟨f, f1⟩ := h2.anyWord c.he c.hS' (o := 584) (by decide)
-    have hf : f.toNat / 2 ^ 32 = fd.toNat := by
-      have h3 := word_high f1 (BitVec.isLt _)
-      rw [addr_add] at h3
-      exact h3.2.symm.trans t3.2
-    have hr2 : M.Rest σ st2.data.dmem fd bs := l2.rest (l.rest hr)
-    have hok := with_ok (h2.callOk c.he c.hS (tk := []) (L' := [(B, 8192)]) (.refl _)) hr2
     have a1 : (reg st2.data .rdi).toNat = 256 := congrArg BitVec.toNat (l2.hm.regs .rdi _ rfl)
-    refine Eventually.bind (Spec.apply (malloc_with c.hD.file.malloc fd bs σ) l2.pc.1
-      ⟨hok.1.1, by rw [a1]; decide, h2.fr.df⟩) fun st3 ⟨p1, p2, ⟨σ', ha⟩, p3⟩ ↦ ?_
+    refine Eventually.bind (Spec.apply (c.hD.malloc σ) l2.pc.1
+      ⟨(h2.callPre c.he c.hS).1, by rw [a1]; decide, h2.fr.df⟩) fun st3 ⟨p1, p2, ⟨σ', ha⟩, p3⟩ ↦ ?_
     rw [a1] at ha
-    obtain ⟨ef, hr3⟩ := with_eff (Eff.of_allocated ha p3)
-    have b := (h2.add f1).ret0 c.he c.hS l2.pc.2 p1 p2 ef (List.Perm.refl _) rfl
-    exact at128 c hf hi b.fm hr3 ⟨(b.sv .rbx rfl).trans ((l2.hm.regs .rbx _ rfl).trans hg1.1),
+    have b := (h2.add f1).ret0 c.he c.hS l2.pc.2 p1 p2 (Eff.of_allocated ha p3) (List.Perm.refl _) rfl
+    exact at128 c b.fm ⟨(b.sv .rbx rfl).trans ((l2.hm.regs .rbx _ rfl).trans hg1.1),
       (b.sv .r12 rfl).trans ((l2.hm.regs .r12 _ rfl).trans hg1.2.1),
       (b.sv .r14 rfl).trans ((l2.hm.regs .r14 _ rfl).trans hg1.2.2)⟩
       ((b.sv .r15 rfl).trans ((l2.hm.regs .r15 _ rfl).trans h151)) b.pc
   · -- An error.
-    rcases ho with ⟨-, v, hv, t1⟩ | ⟨t1, -⟩
-    rotate_left
+    rcases ho with t1 | ⟨-, v, hv, t1⟩
     · refine absurd l.hc.1 ?_
       show (!(CmpOp.apply .eq .W32 ((Sym.load 0 432 4).eval _) (BitVec.ofNat 64 1))) ≠ false
       rw [show (Sym.load 0 432 4).eval _ = BitVec.ofNat 64 0 from
         load_word (a := fb m0 + BitVec.ofNat 64 432) rfl t1]
       decide
+    rw [show (8#64) = BitVec.ofNat 64 8 from rfl, addr_add] at t1
     have h1' := h1.add (o := 440) (x := v) (t1.of_agree fun y hy ↦ by
       rw [addr_add]
       exact hz 440 (by decide) y hy)
@@ -197,9 +171,9 @@ omit [Host] in
 theorem path_str : mountInfoPath.take 20 = pathBytes ∧ mountInfoPath.length = 21 := by decide +kernel
 
 /-- **From `14`**: the path and the options are written, and the file is opened. -/
-theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
+theorem at14 (c : Cx rt Q S S0 k σ0 tb e R m0)
     (h : Fm rt S σ0 R m0 8 σ (newBlk (reg st.data .rax) 8192) [] st.data) (hg : Rg0 m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) Q st := by
   have hfz : fsz = 656 := rfl
   have hSf := c.hS'
   have hr1 := c.he.stk.1
@@ -315,17 +289,18 @@ theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
       rw [addr_add, h3]
       exact (show ∀ j < 6, 1 ≤ j → some (UInt8.ofNat ((BitVec.ofNat 64 1).toNat / 256 ^ j)) = some 0 by
         decide +kernel) (i - 8) (by omega) (by omega)
-  refine Eventually.bind (stop_apply (c.hD.opens σ) l.pc.1 ⟨h1.ioOk c.he c.hS, by
+  have hcs := (out 8 21 (by decide) (by decide) (by decide)).1
+  refine Eventually.bind (TopoOrOut.call (c.hD.opens σ) l.pc.1 ⟨h1.ioOk c.he c.hS, by
     rw [a1]; exact ⟨out 432 16 (by decide) (by decide) (by decide), c.he.frame_named hSf (by decide)⟩, by
     rw [a1, a3]
     refine ⟨(out 408 16 (by decide) (by decide) (by decide)).1, c.he.frame_named hSf (by decide), .inr ?_, hopt⟩
     rw [fr_off c.he.stk hSf (by decide), fr_off c.he.stk hSf (by decide)]
-    omega, by
-    rw [a2, hpl]; exact (out 8 21 (by decide) (by decide) (by decide)).1, by
-    rw [a2, hpl]; exact c.he.frame_named hSf (by decide), by rw [a2]; exact hpath⟩) fun st2 hq ↦ ?_
+    omega, 20, by rw [a2]; exact hcs, by rw [a2]; exact c.he.frame_named hSf (by decide), by
+    rw [a2]
+    exact (hpath 20 (by omega)).trans (congrArg some (by decide +kernel : mountInfoPath[20]'(by decide +kernel) = 0))⟩) fun st2 hq ↦ ?_
   rcases hq with ⟨p1, p2, σ', ef, hres⟩ | hq
   rotate_left
-  · exact .done _ (.inr hq)
+  · exact .done _ (c.hQ _ (.inr hq))
   rw [a1] at ef hres
   have b := h1.ret c.he c.hS l.pc.2 p1 p2 ef (List.Perm.refl _) (ex' := []) (fun p hp ↦ .inl ?_) (fun _ h ↦ nomatch h)
       rfl
@@ -334,7 +309,6 @@ theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
       (b.sv .r12 rfl).trans ((l.hm.regs .r12 _ rfl).trans hg.2.1),
       (b.sv .r14 rfl).trans ((l.hm.regs .r14 _ rfl).trans hg.2.2)⟩
       ((b.sv .r15 rfl).trans ((l.hm.regs .r15 _ rfl).trans hB.symm)) b.pc
-    simp only [addr_add] at hres
     exact hres
   · rcases hp with hp | hp
     · obtain ⟨y, hy, rfl⟩ := inRange_off hp
@@ -352,8 +326,8 @@ theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
       exact (c.he.osf.2.2 y hy).2 (hq ▸ frame_scr c.he.stk hSf (by omega))
 
 /-- **The entry**: the read buffer. -/
-theorem at0 (c : Cx Rt M S S0 k σ0 tb e R m0) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+theorem at0 (c : Cx rt Q S S0 k σ0 tb e R m0) :
+    Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hk0 : KeptOff (Zone σ0 [] m0) m0.dmem m0.dmem := kept_start
   have hB0 : Body rt σ0 [] (WrF S m0) R m0 σ0 [] m0 := Body.start c.he.pre c.hR
   have hl : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -390,12 +364,17 @@ theorem at0 (c : Cx Rt M S S0 k σ0 tb e R m0) :
   exact at14 c hL ⟨(b.sv .rbx rfl).trans (hm.regs .rbx _ rfl), (b.sv .r12 rfl).trans (hm.regs .r12 _ rfl),
     (b.sv .r14 rfl).trans (hm.regs .r14 _ rfl)⟩ b.pc
 
-/-- **`find_mountpoint`** meets its contract. `S0` is the stack of each callee. -/
-theorem find_mount_spec (hp : NativeRustcX64.Placed code k) (hD : MountDeps Rt M S0 tb e) (h24 : 24 ≤ S0) (hS : 656 + S0 ≤ S) :
+/-- **`find_mountpoint`** meets its contract. `S0` is the stack of each callee. From its entry the run comes to its end, or an execution calls `read` for ever, which is an end at the entry. -/
+theorem find_mount_spec (hp : NativeRustcX64.Placed code k) (hD : MountDeps rt S0 tb e) (h24 : 24 ≤ S0) (hS : 656 + S0 ≤ S) :
     FindMountSpec rt S tb := by
   rintro σ0 m0 ⟨h1, h2, h3⟩
-  rw [show Kraken.label! findMountLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  exact at0 (R := σ0.live) (tb := tb) (e := e) ⟨⟨h1, h2, h3⟩, List.Perm.refl _, hS, h24, hp, hD⟩
+  have c : Cx rt (fun s ↦ Goal rt S σ0 m0 s ∨ AtRead rt S k σ0 σ0.live m0 s) S S0 k σ0 tb e σ0.live m0 :=
+    ⟨⟨h1, h2, h3⟩, List.Perm.refl _, hS, h24, hp, hD, fun _ ↦ .inl, fun _ ↦ .inr⟩
+  have hpc : Kraken.label! findMountLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  refine (reads_end (Cut := AtRead rt S k σ0 σ0.live m0) (fun _ h ↦ h.1) (fun _ ↦ after_read c) (by rw [hpc]; exact at0 c)).mono fun s hs ↦ ?_
+  rcases hs with hs | ⟨rfl, t, ht, h0, hr⟩
+  · exact hs
+  · exact .inr (.mounts rfl t ht h0 hr)
 
 #guard_axioms find_mount_spec
 

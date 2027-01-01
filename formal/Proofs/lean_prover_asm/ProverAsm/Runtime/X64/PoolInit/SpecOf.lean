@@ -64,7 +64,7 @@ theorem poolInitEnds_of_spawn (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitEnds rt (initStack Sc) tb off := fun σ T m hm ↦ by
   obtain rfl : σ.tls 0 = tb := hm.2.1
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (poolInit_or (E := fun st ↦ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st ∨ ¬ Runs Host.exe ⟨m, Kraken.label! poolInitLabel⟩ st)
-    hp0 hp.closure (onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
+    hp0 hp.closure (OnceWalk.onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
     { alloc := fun _ h ↦ .inl (.alloc h), empty := fun h ↦ absurd h hP, cap := fun hT _ h1 h2 ↦ .inl (.capacity h1 (by unfold threadCap at hT; omega) h2) }
     (fun hT2 ↦ spawnTurn_named_ends hp H hS hS' hmal hre hmc hcxa (hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT2).1) σ m hm)).mono fun _ ⟨h, hr⟩ ↦ ?_
   exact h.imp_right fun h ↦ h.resolve_right fun hn ↦ hn hr

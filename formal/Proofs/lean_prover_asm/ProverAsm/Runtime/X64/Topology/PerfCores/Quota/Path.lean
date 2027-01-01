@@ -392,7 +392,7 @@ theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : L
     (hw : run code jumpTargets cuts i frameS = some [⟨cs, S1, .call l j⟩]) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hl : S1.reg .rdi = some (.lit 1))
     (hlim : ([⟨cs, S1, .call l j⟩].all fun lf : Leaf ↦ writesWithin lf.S [(0, 0, 8)]) = true) :
-    Eventually (step1 Host.exe) TopoStop st :=
+    Eventually (step1 Host.exe) (TopoOut rt) st :=
   Cr.step0 (j := j) (ex' := []) hp hw he hS hC hpc (by simp [retsTo]) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)] hlim rfl
     (fun _ h ↦ nomatch h) (by decide +kernel) ⟨fun st' h ↦ .done _ (.of_call c (by rw [hc]; exact hp) (by rw [hc]; exact h.pc)
       (hy _ (one_ne (h.hm.regs .rdi _ hl)))), trivial⟩
@@ -434,7 +434,7 @@ theorem PV.pop (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : PopSpe
         (E'.toNat = E.toNat → ¬ PathOrd st.data.dmem P E.toNat) ∧
         ∀ s, 0 < s → s + 4 ≤ E.toNat → bt st.data.dmem (P + BitVec.ofNat 64 s) = 47 →
           (∀ i, s < i → i < E.toNat → bt st.data.dmem (P + BitVec.ofNat 64 i) ≠ 47) → E'.toNat ≤ s) ∨
-              TopoStop st') st := by
+              TopoOut rt st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hS1 : fsz ≤ S := by omega
   have hc := (hC.bufC (o := 0) (n := E.toNat) he hS mem_path (by omega)).1
@@ -442,7 +442,7 @@ theorem PV.pop (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : PopSpe
   have hO := hC.outOk he hS (o := 24) (n := 24) (by decide) (by decide)
   refine (stop_apply (hs σ P C.toNat E.toNat) hpc.1 ⟨hC.callOk he hS (tk := []) (.refl _), by rw [hdi]; exact hO,
     by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle, hc, fun h0 ↦ ?_⟩).mono
-    fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, n', e, hv, hn, h3, h4, _⟩ ↦ ?_) id
+    fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, n', e, hv, hn, h3, h4, _⟩ ↦ ?_) .stop
   · rw [hdi]
     refine apart_of_off (by decide) h0 hO.1.2.1 hc.2.1 fun i hi hq ↦ ?_
     exact hC.offB he hS1 (fun _ h ↦ h) (o := 24) (n := 24) (by decide) i hi
@@ -465,12 +465,12 @@ theorem PV.starts (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Sta
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
       PV rt S σ0 tb R m0 B ws 8 C P E D Q N st'.data ∧ (reg st'.data .rax).toNat % 2 ^ 8 ≤ 1 ∧
         ((reg st'.data .rax).toNat % 2 ^ 8 = 1 → PathOrd st.data.dmem q n → PathOrd st.data.dmem P E.toNat)) ∨
-          TopoStop st') st := by
+          TopoOut rt st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hc := (hC.bufC (o := 0) (n := E.toNat) he hS mem_path (by omega)).1
   rw [BitVec.add_zero] at hc
   refine (stop_apply (hs σ) hpc.1 ⟨hC.callOk he hS (tk := []) (.refl _), by rw [hdi, hsi]; exact hc,
-    by rw [hdx, hcx]; exact hq σ hC⟩).mono fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, e, h3, h4⟩ ↦ ?_) id
+    by rw [hdx, hcx]; exact hq σ hC⟩).mono fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, e, h3, h4⟩ ↦ ?_) .stop
   rw [hdi, hsi, hdx, hcx] at h4
   obtain ⟨hC1, hk⟩ := hC.callF he hS e h2 (.refl _) [] (fun _ h ↦ h.elim) (fun _ h ↦ h)
     (pcOk_in (in24 hwk) (by decide +kernel))
@@ -487,11 +487,11 @@ theorem PV.fsExists (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : F
         (WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 0 ∨
           (WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 1 ∧
             ∃ v : BitVec 64, IoErrOk v ∧ WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 v.toNat))) ∨
-          TopoStop st') st := by
+          TopoOut rt st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hc := (hC.bufC (o := 0) (n := E.toNat) he hS mem_path (by omega)).1
   rw [BitVec.add_zero] at hc
-  refine (stop_apply (hs σ) hpc.1 ⟨hC.io he hS (tk := []) (.refl _),
+  refine (TopoOrOut.call (hs σ) hpc.1 ⟨hC.io he hS (tk := []) (.refl _),
     by rw [hdi]; exact hC.outN he hS (by decide) (by decide), by rw [hsi, hdx]; exact hc⟩).mono
     fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, σ', e, h3⟩ ↦ ?_) id
   rw [hdi] at e h3
@@ -516,7 +516,7 @@ theorem PV.reserve (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Re
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
       ∃ C' P', PV rt S σ0 tb R m0 B ws 8 C' P' E D Q N st'.data ∧ E.toNat + n ≤ C'.toNat ∧
         ∀ i < C.toNat, st'.data.dmem.get? (P' + BitVec.ofNat 64 i) = st.data.dmem.get? (P + BitVec.ofNat 64 i)) ∨
-          TopoStop st') st := by
+          TopoOut rt st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   refine (hC.reserve hs he hS hpc (o := 24) (ex' := (40, E) :: (vecW 72 D Q N ++ ws)) (by decide) hdi (by rw [hsi]) hdx
     hcx hr8 hlt hle hbig (.refl _) (by simp) (by simp) (fun q hq ↦ ?_)
@@ -586,7 +586,7 @@ theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Quot
     (h47 : ∀ b ∈ bs, b ≠ 47) :
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB B st.data st'.data ∧
       ∃ C' P' E' D' Q' N', PV rt S σ0 tb R m0 B ws 8 C' P' E' D' Q' N' st'.data ∧
-        (E'.toNat ≤ E.toNat ∨ E'.toNat ≤ 1)) ∨ TopoStop st') st := by
+        (E'.toNat ≤ E.toNat ∨ E'.toNat ≤ 1)) ∨ TopoOut rt st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hS1 : fsz ≤ S := by omega
   have hpm : (pL C P D Q B).Perm ((bufBlk P C.toNat ++ bufBlk Q D.toNat) ++ B) := by rw [List.append_assoc]
@@ -603,7 +603,7 @@ theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Quot
     refine apart_of_off (by decide) (by omega) (hC.outOk he hS h8 (by omega)).1.2.1 hnw fun i hi hq ↦ ?_
     rw [addr_add] at hq
     exact he.frame_named hS1 (o := o + i) (by omega) (.inl ⟨_, hr, hq⟩)
-  refine (stop_apply (hs σ P C.toNat E.toNat Q D.toNat N.toNat) hpc.1 ⟨hC.io he hS hpm, by rw [hdi]; exact hO1,
+  refine (TopoOrOut.call (hs σ P C.toNat E.toNat Q D.toNat N.toNat) hpc.1 ⟨hC.io he hS hpm, by rw [hdi]; exact hO1,
     by rw [hdi]; exact hC.offB he hS1 hsb (by decide), by rw [hsi]; exact hO2,
     by rw [hsi]; exact hC.offB he hS1 hsb (by decide), ?_,
     by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle,

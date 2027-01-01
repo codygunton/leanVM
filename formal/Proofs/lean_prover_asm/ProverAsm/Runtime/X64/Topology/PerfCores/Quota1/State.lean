@@ -13,7 +13,7 @@ point and asks whether the directory exists (`Quota1/Find.lean`). From the one t
 parent up to the mount point (`Quota1/Parents.lean`).
 
 - `Mnt`: the mount point, `K` bytes at `M`: a constant of the image, or a block of `kb` bytes, which is freed if its
-  capacity `cr` is positive. It has a byte other than `/` and `.`.
+  capacity `cr` is positive. It may be empty.
 - `JS`: the state while it is held: the path, the text, and in the registers the mount point's length and capacity and
   the length of the rest `rp` of the cgroup's path.
 - `TryEnd`: what one place reaches: the directory at `1597`, none at `1442`, or a stop.
@@ -51,16 +51,15 @@ abbrev JV.B (v : JV) (u : JU) : List Blk := bufBlk v.M v.kb ++ u.B
 abbrev JV.ws (v : JV) (u : JU) : List (Nat × BitVec 64) := (56, v.rp) :: (64, v.M) :: u.ws
 
 /-- **A mount point.** -/
-structure Mnt [Kraken.Labels] (m : MachineData) (v : JV) : Prop where
+structure Mnt [Kraken.Labels] (v : JV) : Prop where
   cap : (v.cr.toNat = v.kb ∧ v.kb < 2 ^ 63) ∨ (v.cr = 18446744073709551615#64 ∧ v.kb = 0)
   at_ : v.K.toNat ≤ v.kb ∨ ∃ n, (v.M, n) ∈ topoImageReads ∧ v.K.toNat ≤ n
-  ord : PathOrd m.dmem v.M v.K.toNat
 
 /-- **The state while a mount point is held.** -/
 structure JS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (u : JU) (v : JV) (d : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop where
   pv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) d C P E D Q N m
-  mt : Mnt m v
+  mt : Mnt v
   r12 : reg m .r12 = v.K
   r14 : reg m .r14 = v.cr
   rest : ∃ o : Nat, v.rp = u.ag + BitVec.ofNat 64 o ∧ o + v.rl.toNat ≤ u.cg.toNat
@@ -87,7 +86,7 @@ def Miss [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R :
 /-- What one place reaches. -/
 def TryEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData) (u : JU)
     (i : Nat) (st : MachineState) : Prop :=
-  MountFound rt S k σ0 tb R m0 u st ∨ Miss rt S k σ0 tb R m0 u i st ∨ TopoStop st
+  MountFound rt S k σ0 tb R m0 u st ∨ Miss rt S k σ0 tb R m0 u i st ∨ TopoOut rt st
 
 /-- **The two file names' bytes** at the entry: "cpu.cfs_quota_us" and "cpu.cfs_period_us". -/
 def quotaName : List UInt8 := [99, 112, 117, 46, 99, 102, 115, 95, 113, 117, 111, 116, 97, 95, 117, 115]
@@ -102,7 +101,7 @@ variable [Kraken.Labels] {rt : Runtime} {S S' d : Nat} {σ0 σ : RtState} {tb : 
   {m0 m m' : MachineData} {u : JU} {v : JV} {C P E D Q N : BitVec 64} {ex : List (Nat × BitVec 64)}
 
 /-- A mount point of `2 ^ 61` bytes is in a block. -/
-theorem Mnt.big (h : Mnt m v) (h1 : 2 ^ 61 ≤ v.K.toNat) : ∃ b ∈ pL C P D Q (v.B u), 2 ^ 61 ≤ b.2 := by
+theorem Mnt.big (h : Mnt v) (h1 : 2 ^ 61 ≤ v.K.toNat) : ∃ b ∈ pL C P D Q (v.B u), 2 ^ 61 ≤ b.2 := by
   rcases h.at_ with h2 | ⟨n, h2, h3⟩
   · exact ⟨(v.M, v.kb), List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (mem_buf (by omega)))),
       by simp only; omega⟩
@@ -117,10 +116,6 @@ theorem JS.big_rest (h : JS rt S σ0 tb R m0 u v d C P E D Q N m) (h1 : 2 ^ 61 �
   ⟨(u.ag, u.cg.toNat), List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (mem_buf (by omega))))), by simp only; omega⟩
 
-theorem Mnt.pos (h : Mnt m v) : 0 < v.K.toNat :=
-  let ⟨i, hi, _⟩ := h.ord
-  Nat.lt_of_le_of_lt (Nat.zero_le i) hi
-
 omit [Kraken.Labels] in
 theorem JU.wk (u : JU) : ∀ q ∈ u.ws, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -134,18 +129,8 @@ theorem JV.wk (v : JV) (u : JU) : ∀ q ∈ v.ws u, q.1 ∈ PerfCores.wk := fun 
   · simp
   · exact u.wk q hq
 
-/-- **The mount point through a stretch** that leaves its block as it is. -/
-theorem Mnt.move {d' : Nat} {σ' : RtState} {L' : List Blk} {ex' : List (Nat × BitVec 64)} (h : Mnt m v)
-    (he : Ent rt S σ0 tb m0) (hC : Cr rt S σ0 tb R m0 d σ L ex m) (hC' : Cr rt S σ0 tb R m0 d' σ' L' ex' m')
-    (hb : ∀ b ∈ bufBlk v.M v.kb, b ∈ L) (hk : SameB (bufBlk v.M v.kb) m m') : Mnt m' v := by
-  refine ⟨h.cap, h.at_, (pathOrd_eq fun i hi ↦ ?_).mpr h.ord⟩
-  rcases h.at_ with h1 | ⟨n, h1, h2⟩
-  · exact hk _ (hC.in_buf hb (by omega))
-  · exact (he.img_get hC'.body h1 (i := i) (by simp only; omega)).trans
-      (he.img_get hC.body h1 (i := i) (by simp only; omega)).symm
-
 /-- The mount point as a callee's bytes. -/
-theorem Mnt.caller (h : Mnt m v) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 0 σ L ex m)
+theorem Mnt.caller (h : Mnt v) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 0 σ L ex m)
     (hb : ∀ b ∈ bufBlk v.M v.kb, b ∈ L) : CallerBytes σ S' m v.M v.K.toNat := by
   rcases h.at_ with h1 | ⟨n, h1, h2⟩
   · have := (hC.bufC (o := 0) (n := v.K.toNat) he hS hb (by omega)).1
@@ -166,15 +151,11 @@ theorem JS.mnt_off (h : JS rt S σ0 tb R m0 u v d C P E D Q N m) (he : Ent rt S 
     exact he.named_zone (.inl ⟨_, h1, Hrk.inRange_at (he.img.1 _ h1).2.1 (show i < n by omega)⟩)
       (hC.body.zone _ ⟨b, mem_path _ h3, h4⟩)
 
-/-- **The state after a stretch** that keeps the mount point's block and registers. -/
+/-- **The state after a stretch** that keeps the mount point's registers. -/
 theorem JS.move {d' : Nat} {C' P' E' D' Q' N' : BitVec 64} (h : JS rt S σ0 tb R m0 u v d C P E D Q N m)
-    (he : Ent rt S σ0 tb m0) (hv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) d' C' P' E' D' Q' N' m')
-    (hk : SameB (v.B u) m m') (h12 : reg m' .r12 = reg m .r12) (h14 : reg m' .r14 = reg m .r14) :
-    JS rt S σ0 tb R m0 u v d' C' P' E' D' Q' N' m' := by
-  obtain ⟨σ, hC⟩ := h.pv.cr
-  obtain ⟨σ', hC'⟩ := hv.cr
-  exact ⟨hv, h.mt.move he hC hC' (fun _ h ↦ List.mem_append_right _ (List.mem_append_right _
-    (List.mem_append_left _ h))) (hk.sub fun _ h ↦ List.mem_append_left _ h), h12.trans h.r12, h14.trans h.r14, h.rest⟩
+    (hv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) d' C' P' E' D' Q' N' m') (h12 : reg m' .r12 = reg m .r12)
+    (h14 : reg m' .r14 = reg m .r14) : JS rt S σ0 tb R m0 u v d' C' P' E' D' Q' N' m' :=
+  ⟨hv, h.mt, h12.trans h.r12, h14.trans h.r14, h.rest⟩
 
 /-- A byte of the cgroup's path is one of the function's. -/
 theorem JS.rest_in (h : JS rt S σ0 tb R m0 u v d C P E D Q N m) {i : Nat} (hi : i < v.rl.toNat) :
@@ -222,22 +203,21 @@ variable [Host] {rt : Runtime} {S k j : Nat} {σ0 : RtState} {tb : BitVec 64} {R
   {v : JV} {C P E D Q N C' P' E' : BitVec 64} {st st' : MachineState}
 
 /-- The state after a walk. -/
-theorem JB.walk (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (he : Ent rt S σ0 tb m0) {d : Nat} {Ws : List Blk}
+theorem JB.walk (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) {d : Nat} {Ws : List Blk}
     {lim : List (Nat × Nat × Nat)} {env : Env} {lf : Leaf}
     (h1 : PLf rt S σ0 tb R m0 (v.B u) (v.ws u) C P E D Q N Ws lim env k st.data lf st')
     (henv : ∀ r, env.regs r = reg st.data r) (hv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) d C P E' D Q N st'.data)
-    (hk : SameB (bufBlk Q D.toNat ++ v.B u) st.data st'.data) (hr : keepsAll [.r12, .r14, .rbx, .r15] lf.S = true) :
+    (hr : keepsAll [.r12, .r14, .rbx, .r15] lf.S = true) :
     JB rt S σ0 tb R m0 u v d C P E' D Q N st'.data := by
   have e : ∀ r ∈ [Reg64.r12, .r14, .rbx, .r15], reg st'.data r = reg st.data r := fun r hx ↦
     (h1.hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp hr r hx))).trans (henv r)
-  exact ⟨h.1.move he hv (hk.sub fun _ h ↦ List.mem_append_right _ h) (e _ (by simp)) (e _ (by simp)),
+  exact ⟨h.1.move hv (e _ (by simp)) (e _ (by simp)),
     (e _ (by simp)).trans h.2.1, (e _ (by simp)).trans h.2.2⟩
 
 /-- The state after a call. -/
-theorem JB.ret {d : Nat} (h : JB rt S σ0 tb R m0 u v d C P E D Q N st.data) (he : Ent rt S σ0 tb m0)
-    (hr : Ret k j st st') (hv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) 8 C' P' E' D Q N st'.data)
-    (hk : SameB (bufBlk Q D.toNat ++ v.B u) st.data st'.data) : JB rt S σ0 tb R m0 u v 8 C' P' E' D Q N st'.data :=
-  ⟨h.1.move he hv (hk.sub fun _ h ↦ List.mem_append_right _ h) (hr.2 _ rfl) (hr.2 _ rfl),
+theorem JB.ret {d : Nat} (h : JB rt S σ0 tb R m0 u v d C P E D Q N st.data)
+    (hr : Ret k j st st') (hv : PV rt S σ0 tb R m0 (v.B u) (v.ws u) 8 C' P' E' D Q N st'.data) : JB rt S σ0 tb R m0 u v 8 C' P' E' D Q N st'.data :=
+  ⟨h.1.move hv (hr.2 _ rfl) (hr.2 _ rfl),
     (hr.2 _ rfl).trans h.2.1, (hr.2 _ rfl).trans h.2.2⟩
 
 end

@@ -37,12 +37,12 @@ open ProverAsm.Runtime
 flag clear, return with it clear. An assumption, for the C library's `bcmp` in any case. -/
 structure LibDf [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop where
   bcmp : BcmpSpecDf S
-  topology : Topo.TopologyInitDfIn AtStop rt S tb
+  topology : Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb
   pool : PoolInitEnds rt S tb off
 
 /-- **The two setups return with the flag clear**, at the stacks `St` and `Sp`. -/
 abbrev SetupsDf [Host] (rt : Runtime) (St Sp : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
-  Topo.TopologyInitDfIn AtStop rt St tb ∧ PoolInitEnds rt Sp tb off
+  Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt St tb ∧ PoolInitEnds rt Sp tb off
 
 end
 
@@ -51,10 +51,10 @@ public section
 variable [Host] {rt : Runtime} {S off : Nat} {tb : BitVec 64}
 
 /-- **`TOPOLOGY`'s contract with the flag, on a host where every step keeps the flag.** -/
-theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.of_kept (hk : DfKept) (ht : TopologyInitSpec rt S tb) : Topo.TopologyInitDfIn AtStop rt S tb :=
+theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.of_kept (hk : DfKept) (ht : TopologyInitSpec rt S tb) : Topo.TopologyInitDfIn (TopologyInitEnd AtStop rt) rt S tb :=
   fun σ m hm ↦ (Eventually.dfKept hk (ht σ m hm)).mono fun _ h ↦
     h.1.imp (fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v⟩ ↦
-      ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, h.2.trans hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩) fun h ↦ ⟨h, h⟩
+      ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, h.2.trans hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩) id
 
 /-- **`TOPOLOGY`'s contract with named ends and the flag, on a host where every step keeps the flag.** -/
 theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.of_in {Stp : MachineState → Prop} (hk : DfKept) (ht : Topo.TopologyInitIn Stp rt S tb) :
@@ -123,7 +123,8 @@ theorem LibDf.up (h : LibDf rt S tb off) (hle : S ≤ S') : LibDf rt S' tb off :
   ⟨h.bcmp.up hle, h.topology.up hle, h.pool.up hle⟩
 
 /-- **`LibDf` for the runtime with another budget**: no contract in it reads the budget. -/
-theorem LibDf.withBudget (h : LibDf rt S tb off) : LibDf (rt.withBudget b) S tb off := ⟨h.bcmp, h.topology, h.pool⟩
+theorem LibDf.withBudget (h : LibDf rt S tb off) : LibDf (rt.withBudget b) S tb off :=
+  ⟨h.bcmp, fun σ m hm ↦ (h.topology σ m hm).mono fun _ h ↦ h.elim .inl fun h ↦ .inr (TopologyInitEnd.imp (rt := rt) id (fun _ h ↦ h) h), h.pool⟩
 
 end
 

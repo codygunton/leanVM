@@ -67,12 +67,12 @@ theorem prove_run_room_causes
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ AtStop st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md AtStop (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopoStops b) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_pool_causes hLc hmd (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
-/-- **`prove_run_room` within the limit, with the cause of each listed stop** (`hfit`): at the entry of a failed allocation (`AllocAbort`), or a stop entry inside the
+/-- **`prove_run_room` within the limit, with the cause of each listed stop** (`hfit`): at the entry of a failed allocation (`AllocAbort`), or an end of `TopologyInitEnd` inside the
 setup of `TOPOLOGY`, or an end of `RoomEnd` inside `POOL`'s setup. As in `prove_run_fit`, the first stop is the first of this narrow list, so it stands beside `prove_run_room`.
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 Limit: the contract of `start` (`hstart`) is a premise. By reading the source, it has no end for a refused request for random bytes: coverage of a real process is not established. -/
@@ -99,9 +99,9 @@ theorem prove_run_room_alloc
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut .alloc (fun st ↦ AtStop st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop .alloc AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        AllocAbort q ∨ SetupStopOf AtStop (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨ ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧
+      RunOut .alloc (fun st ↦ TopoStops b st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop .alloc (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        AllocAbort q ∨ SetupStopOf (TopoStops b) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨ ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧
           PoolStopInOf (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_run_pool_causes (md := .alloc) hasAlloc_alloc hfit (poolInitIn_room hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h, h1⟩ ↦ ⟨l, hl, h, fun q hq ↦ (h1 q hq).allocOnly⟩
 
@@ -130,9 +130,9 @@ theorem prove_run_room
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut md (fun st ↦ AtStop st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop md AtStop (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
-        RunStop md AtStop (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
+      RunOut md (fun st ↦ TopoStops b st ∨ OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop md (TopoStops b) (OrUnmet (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
+        RunStop md (TopoStops b) (RoomEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_room_causes hasAlloc_cause hmd hfew hids hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end

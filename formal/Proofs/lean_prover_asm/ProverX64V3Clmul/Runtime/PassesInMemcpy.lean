@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverAsm.Runtime.LibcWitness.Host
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution

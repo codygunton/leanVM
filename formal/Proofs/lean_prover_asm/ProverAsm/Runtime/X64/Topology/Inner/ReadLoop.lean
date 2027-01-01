@@ -9,7 +9,7 @@ import all ProverAsm.Runtime.X64.Topology.Inner.ReadWalks
 
 std's `default_read_to_end`, inlined. `Lp` is the state at the head of a round (`216`, or `226` for one more probe): the
 `Vec` has `N` of `C` bytes at `P`. A round grows the `Vec` if fewer than 32 bytes are free (`at245`), then reads into
-the free bytes (`Rd`, `reads`). A read that fails with `EINTR` is repeated: `Retries` bounds these results. Each other
+the free bytes (`Rd`, `reads`). A read that fails with `EINTR` is repeated: `ask_loop`: one that fails so for ever is an end of the setup. Each other
 round makes the `Vec` longer, of fewer than `2 ^ 63` bytes, so the rounds end (`rounds`). Nothing is assumed of
 the file.
 
@@ -82,7 +82,7 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S k d n : Nat} {s : Stk} {σ0 σ σ' : RtState} {tb e : BitVec 64} {Rt : Retries rt}
+variable [Host] {rt : Runtime} {S k d n : Nat} {s : Stk} {σ0 σ σ' : RtState} {tb e : BitVec 64}
   {R : List Blk} {m0 m m1 : MachineData} {P C N M X : BitVec 64} {st : MachineState}
 
 omit [Host] in
@@ -201,7 +201,7 @@ theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (
     exact neg1_ne
 
 /-- **After a read** of RAX bytes. -/
-theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M X st.data)
+theorem at329 (D : Deps rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M X st.data)
     (hc : (reg st.data .rax).toNat ≤ (reg st.data .r13).toNat) (more : More rt S k σ0 R m0 N.toNat)
     (hpc : st.pc = Host.addrOf (k + 329)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hroom := h.room
@@ -259,18 +259,19 @@ theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M X st.dat
 /-! ## A read that fails -/
 
 /-- **After a failure**: read again if `errno` is `EINTR`, else the reads end with an error. -/
-theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem failed (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (h : Rd rt S σ0 R m0 8 σ P C N M X st.data) (h12 : reg st.data .r12 = P + BitVec.ofNat 64 N.toNat)
     (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e) (hpc : st.pc = Host.addrOf (k + 313))
+    {Q : MachineState → Prop} (hQ : ∀ s, Goal rt S σ0 m0 s → Q s)
     (again : ∀ st', st'.pc = Host.addrOf (k + 304) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data → Interrupted st.data.dmem e →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   -- What follows once `OS_FUNCTIONS` is std's table.
   have from318 : ∀ st', st'.pc = Host.addrOf (k + 318) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data →
       WordAt st'.data.dmem osf 8 (la hrkOsTable).toNat →
       reg st'.data .r15 = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := fun st1 hpc1 h1 h121 ho1 hosf h15 ↦ by
+      Eventually (step1 Host.exe) Q st' := fun st1 hpc1 h1 h121 ho1 hosf h15 ↦ by
     obtain ⟨t1, t2⟩ := c.tab_rd h1.st.body
     refine h1.st.go c hp w318 [] [(osf, 8), (la hrkOsTable, 24)] hpc1 322 (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)]
       (hr0 h1.st) (fun _ h ↦ nomatch h) .nil (fun r hr ↦ ?_) ⟨rfl, rfl, trivial⟩ (fun w hw ↦ ?_) trivial trivial
@@ -311,8 +312,8 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
       have hle : N.toNat ≤ C.toNat := by
         have := h.room
         omega
-      refine at412 hp c D (((hf5.state 8 rfl rfl).fadd w1).sub (fun q hq ↦ ?_) fun _ h ↦ h) hle
-        ((hf5.hm.regs .r13 _ rfl).trans (h4.st.fl (o := 456) (by simp))) (fun _ ↦ ?_) hf5.pc
+      refine (at412 hp c D (((hf5.state 8 rfl rfl).fadd w1).sub (fun q hq ↦ ?_) fun _ h ↦ h) hle
+        ((hf5.hm.regs .r13 _ rfl).trans (h4.st.fl (o := 456) (by simp))) (fun _ ↦ ?_) hf5.pc).mono hQ
       · simp only [exW, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
         rcases hq with rfl | rfl | rfl <;> simp
       · unfold IoErrOk
@@ -359,20 +360,21 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
 
 /-! ## The read -/
 
-/-- **The read**, by the results that std may still repeat. -/
-theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
-    (more : More rt S k σ0 R m0 N.toNat) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
+/-- **The read.** One that fails with `EINTR` is made again (`ask_loop`). -/
+theorem reads (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+    (more : More rt S k σ0 R m0 N.toNat) : ∀ σ (st : MachineState),
       Rd rt S σ0 R m0 8 σ P C N M X st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
       st.pc = Host.addrOf (k + 304) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-  intro σ st hn h h12 hpc
+  intro σ st h h12 hpc
+  refine ask_loop (l := "read") (by decide) (errnoAt D.errno.1) (a := Host.addrOf (k + 310)) (sp := fr 560 m0 + 8#64)
+    (Inv := fun s ↦ ∃ σ, Rd rt S σ0 R m0 8 σ P C N M X s.data ∧ reg s.data .r12 = P + BitVec.ofNat 64 N.toNat ∧ s.pc = Host.addrOf (k + 304))
+    (fun _ h ↦ .inr h) ?_ ⟨σ, h, h12, hpc⟩
+  clear h h12 hpc
+  intro st ⟨σ, h, h12, hpc⟩
   refine h.st.goS (n := 1) (l := "read") c hp w304 (by unfold Slot; decide +kernel) rfl hpc 310
     (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D.read.2
   have h1 := h.leaf hf (d := 0) rfl rfl (by decide +kernel)
-  have hn1 := Rt.frame _ _ _ _ hn (hf.own c h.st.body rfl fun _ h ↦ nomatch h)
   have hdx : reg st1.data .rdx = reg st1.data .r13 :=
     (hf.hm.regs .rdx (.reg .r13) rfl).trans (hf.hm.regs .r13 (.reg .r13) rfl).symm
   have hsi : reg st1.data .rsi = P + BitVec.ofNat 64 N.toNat := (hf.hm.regs .rsi _ rfl).trans h12
@@ -380,12 +382,17 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   have hroom := h1.room
   have hb : (P, C.toNat) ∈ bufBlk P C.toNat := mem_buf (by omega)
   have hblk := h1.st.blkC c hS hb hroom
-  refine Eventually.bind (Spec.apply (D.read.1 σ) hf.pc.1 ⟨(h1.st.call0 c hS).1, by rw [hdx]; exact hpos, by
-    rw [hdx, hsi]; exact hblk⟩) fun st2 ⟨g1, g2, g3, g4⟩ ↦ ?_
+  have hsp : rspOf st1.data + 8#64 = fr 560 m0 + 8#64 := by rw [h1.st.rsp0]
+  refine .done _ (.inr ⟨hf.pc.1, hf.pc.2, hsp, Eventually.bind ((D.read.1 σ).out (rt := rt) hf.pc.1 ⟨(h1.st.call0 c hS).1, by rw [hdx]; exact hpos, by
+    rw [hdx, hsi]; exact hblk⟩) fun st2 h2 ↦ ?_⟩)
+  rcases h2 with ⟨g1, g2, g3, g4⟩ | h2
+  swap
+  · exact .done _ (.inl (.inr h2))
+  refine .done _ (.inr ⟨g1.trans hf.pc.2, g2.trans hsp, ?_⟩)
   rw [hdx, hsi] at g3
   unfold CountOk at g4
   rw [hdx] at g4
-  obtain ⟨σ1, e1, hag⟩ := Read.eff_of_io g3
+  obtain ⟨σ1, e1⟩ := Read.eff_of_io g3
   have e2 := eff_hold (L := bufBlk P C.toNat) e1 fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := inRange_off hq
     rw [addr_add]
@@ -403,7 +410,7 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   · -- A count.
     have hne := of_decide_eq_false (eq64.symm.trans (not_true hf3.hc.1))
     have h4 := h3.leaf hf3 (d := 8) rfl rfl (by decide +kernel)
-    refine at329 hp c D h4 ?_ more hf3.pc
+    refine (at329 hp c D h4 ?_ more hf3.pc).mono fun _ ↦ .inl
     rw [show reg st3.data .rax = reg st2.data .rax from hf3.hm.regs .rax _ rfl,
       show reg st3.data .r13 = reg st2.data .r13 from hf3.hm.regs .r13 _ rfl, h13]
     exact g4.resolve_left fun h ↦ hne (h.trans hneg.symm)
@@ -414,17 +421,16 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     refine Eventually.bind (h4.st.errnoC c D.errno.1 D.errno.2 hf3.pc rfl)
       fun st5 ⟨⟨r1, r2⟩, r3, r4, r5, r6, _⟩ ↦ ?_
     refine failed hp c D hi (h4.back r3 r2) (((r3 .r12 rfl).trans (hf3.hm.regs .r12 _ rfl)).trans h123) r4 r5 r1
-      fun st6 q1 q2 q3 q4 hin ↦ ?_
+      (fun _ ↦ .inl) fun st6 q1 q2 q3 q4 hin ↦ ?_
     have hin2 : Interrupted st2.data.dmem e := by
       unfold Interrupted at hin ⊢
       exact (wordOf_congr fun i hi ↦ (ho4.trans r6) _ (r5.2.2 i hi)).symm.trans hin
-    obtain ⟨n', hn', hl⟩ := hag ⟨hax, hin2⟩ n hn1
-    exact ih n' hn' σ1 st6 (Rt.frame _ _ _ _ hl fun q hq ↦ ((ho4.trans r6).trans q4) q hq) q2 q3 q1
+    exact .done _ (.inr ⟨.inr (.inl ⟨rfl, hax, hin2⟩), σ1, q2, q3, q1⟩)
 
 /-! ## The size of the read, and the growth -/
 
 /-- The address and the size, at most `2 ^ 63 - 1`. -/
-theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at296 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 296)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w296 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 448, 456)] (hr0 h.st)
@@ -445,11 +451,10 @@ theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   have h1 : Rd rt S σ0 R m0 8 σ P C N M (reg st.data .rcx) st1.data :=
     ⟨(hf.state 8 rfl rfl).fadd (hf.fw 448 (.reg .rcx) 8 (lt8 _) (by decide) (by decide +kernel)), h.hM,
       (hf.hm.regs .rbx _ rfl).trans h.rbx, (hf.hm.regs .r14 _ rfl).trans h.r14, p2', by omega, h.ini⟩
-  obtain ⟨n, hn⟩ := Rt.total _ _ h1.st.body.at_.1
-  exact reads hp c D hi more n σ st1 hn h1 h12 hf.pc
+  exact reads hp c D hi more σ st1 h1 h12 hf.pc
 
 /-- The size, at most the next read's. -/
-theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at290 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 290)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w290 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 440, 448)] (hr0 h.st)
@@ -467,7 +472,7 @@ theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 /-- **At least 32 bytes are free.** The slice up to the end of the initialized bytes is in the block, so its check
 passes. -/
-theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at274 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hfree : 32 ≤ C.toNat - N.toNat)
     (hpc : st.pc = Host.addrOf (k + 274)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -527,7 +532,7 @@ theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     exact at296 hp c D hi more (mk hf rfl rfl rfl rfl rfl (by decide +kernel) (by omega) (by omega)) hf.pc
 
 /-- **The new block**, of `X` bytes at `q`, is the `Vec`'s. -/
-theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem blocked (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) {q X : BitVec 64}
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (h14 : reg st.data .r14 = N)
@@ -557,7 +562,7 @@ theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pr
   rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **The growth succeeded**: the word at `8` is `0`. -/
-theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem grown (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) {q X : BitVec 64}
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hw : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 8) 8 0) (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat)
@@ -575,7 +580,7 @@ theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     ((hf.hm.regs .r14 _ rfl).trans h14) ((hf.hm.regs .r15 _ rfl).trans h15) hf.pc
 
 /-- **Fewer than 32 bytes free**: the `Vec` grows. AL says whether they are. -/
-theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at245 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hal : (reg st.data .rax).setWidth 8 = 0#8 → 32 ≤ C.toNat - N.toNat) (hpc : st.pc = Host.addrOf (k + 245)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -666,7 +671,7 @@ theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 omit hp in
 /-- **`small_probe_read`**: at most 32 bytes more, or an error. -/
-theorem probe (D : Deps Rt S tb e s) {j : Nat}
+theorem probe (D : Deps rt S tb e s) {j : Nat}
     (h : St rt S 560 σ0 [] R (hd m0) m0 0 σ (bufBlk P C.toNat) (exL P C N M) [] st.data) (hle : N.toNat ≤ C.toNat)
     (hsi : reg st.data .rsi = fr 560 m0 + BitVec.ofNat 64 488)
     (hpc : st.pc = Kraken.label! probeFileLabel ∧ retOf st.data = Host.addrOf (k + j)) :
@@ -674,7 +679,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
       St rt S 560 σ0 [] R (hd m0) m0 8 σ' (bufBlk P' C'.toNat) (exL P' C' N' M) [] st'.data ∧ N'.toNat ≤ C'.toNat ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ((reg st'.data .rax = 0#64 ∧ N'.toNat = N.toNat + (reg st'.data .rdx).toNat) ∨
-        (reg st'.data .rax = 1#64 ∧ IoErrOk (reg st'.data .rdx) ∧ N'.toNat = N.toNat))) ∨ TopoStop st') st := by
+        (reg st'.data .rax = 1#64 ∧ IoErrOk (reg st'.data .rdx) ∧ N'.toNat = N.toNat))) ∨ TopoOut rt st') st := by
   have hS := D.probe.2
   have a8 : fr 560 m0 + BitVec.ofNat 64 488 + 8#64 = fr 560 m0 + BitVec.ofNat 64 496 := addr_add _ 488 8
   have a16 : fr 560 m0 + BitVec.ofNat 64 488 + 16#64 = fr 560 m0 + BitVec.ofNat 64 504 := addr_add _ 488 16
@@ -685,7 +690,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
     h.frm.saved (496, P) (List.mem_append_left _ (by simp))
   have w3 : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 504) 8 N.toNat :=
     h.frm.saved (504, N) (List.mem_append_left _ (by simp))
-  refine Eventually.mono (stop_apply (D.probe.1 σ P C.toNat N.toNat) hpc.1
+  refine Eventually.mono (TopoOrOut.call (D.probe.1 σ P C.toNat N.toNat) hpc.1
     ⟨h.ioOk c hS (L' := []) (by rw [List.append_nil]), by rw [hsi]; exact ho, by rw [hsi]; exact hob, by
       rw [hsi]
       exact ⟨w1, by rw [a8]; exact w2, by rw [a16]; exact w3, hle⟩⟩) fun st2 h2 ↦ ?_
@@ -704,7 +709,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
     hr.imp (fun h ↦ ⟨h.1, h.2.1⟩) id⟩
 
 /-- **One more probe**, when the first allocation is full. -/
-theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at226 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
     (hpc : st.pc = Host.addrOf (k + 226)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w226 hpc 230 (exL P C N M) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
@@ -782,7 +787,7 @@ theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 /-! ## The rounds -/
 
-theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
+theorem at216 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hpc : st.pc = Host.addrOf (k + 216)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have room : ∀ {st1 : MachineState}, reg st1.data .rax = (Sym.bin .merge .W8 (.reg .rax) (.ite (.cmp .ult .W64
@@ -803,7 +808,7 @@ theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
       fun st1 hf ↦ at226 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) hf.pc, trivial⟩
 
 /-- **The rounds end**: each makes the `Vec` longer, and a block has fewer than `2 ^ 63` bytes. -/
-theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
+theorem rounds (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
     ∀ μ σ P C N M (st : MachineState), 2 ^ 63 - N.toNat = μ → Lp rt S σ0 R m0 8 σ P C N M st.data →
       (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →
         Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by

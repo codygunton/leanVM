@@ -22,9 +22,6 @@ open NativeRustcX64
 
 @[expose] public section
 
-/-- **`r` is a return of the call entered with `c`.** -/
-def BackFrom (c : MachineData) (r : MachineState) : Prop := r.pc = retOf c ∧ rspOf r.data = rspOf c + 8#64
-
 /-- **At each place at which `t` is in `st`, a call: `t` comes to a later place with `P`, or no later place is a return of this call.** -/
 def CallThen (t : Nat → MachineState) (st : MachineState) (P : MachineState → Prop) : Prop :=
   ∀ i, t i = st → (∃ j, i < j ∧ P (t j)) ∨ ∀ j, i < j → ¬ BackFrom st.data (t j)
