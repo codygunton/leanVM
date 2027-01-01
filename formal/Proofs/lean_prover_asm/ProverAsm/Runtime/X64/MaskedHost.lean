@@ -105,6 +105,7 @@ end
   prog := maskProg M
   layout := maskLayout M
   library := .none _ _
+  refuses := H.refuses
   addr_determines_offset j k h := by
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h

@@ -13,6 +13,7 @@ was refused. It follows from the same theorem at a second host.
 - `Host.second B no why`: the program of the first host with data at the addresses `B`, and its library without the answers `no`. `why` is what a null answer proves there.
 - `Exec r`: `r` is an execution beside the library. `Exec.second`: an execution that comes to `B` first at its place `j`, and has no answer in `no` before `j`, is one of the second host, in
   which it stands still from `j` on.
+- `ends_at_first`: a function that ends at the addresses `B`, ends at the first place of the execution there.
 - **`ends_with_cause`**: a function that ends at the addresses `B` in success, or in a failure that only a null answer allows, ends in success, or has a null answer on the way.
 
 An answer is not asked for: in a state where the first library has only null answers, the second has none. An execution is at no such state.
@@ -130,6 +131,29 @@ theorem Answers.second {entry : Int64} {P : MachineData → Prop} {Q Q' : Machin
   have ⟨h1, h2, h3⟩ := h m hm t ht.1
   ⟨h1, h2, hQ m t hm ht.2 h1 h2 h3⟩
 
+/-- **The first arrival.** A function that ends at the addresses `B`, by its theorem at the program with data there, ends at the first place of `r` at `B`; or `r` comes to a place with `G`. -/
+theorem ends_at_first {r : Nat → MachineState} (hr : @Exec K r) (hE : ∀ a, B a → ¬ (@Host.library K).entry a) {i : Nat} {Z : MachineState → Prop} {G : Nat → Prop} (hZ : ∀ st, Z st → B st.pc) {no why}
+    (hno : ∀ j, (∀ a, i ≤ a → a < j → ¬ B (r a).pc) → ∀ a, i ≤ a → a < j → (@Host.library K).entry (r a).pc → ¬ no (r a) (r (a + 1)))
+    (t : Eventually (@Host.step (K.second B no why)) (fun st ↦ Z st ∨ Comes r i G st) (r i)) : (∃ j, i ≤ j ∧ (∀ a, i ≤ a → a < j → ¬ B (r a).pc) ∧ Z (r j)) ∨ ∃ j, i ≤ j ∧ G j := by
+  by_cases hex : ∃ j, i ≤ j ∧ B (r j).pc
+  swap
+  · have hf : ∀ a, i ≤ a → ¬ B (r a).pc := fun a h h' ↦ hex ⟨a, h, h'⟩
+    obtain ⟨n, -, h⟩ := @Exec.meets (K.second B no why) _ (hr.second_off (no := no) (why := why) hf fun a h ↦ hno (a + 1) (fun b h _ ↦ hf b h) a h (Nat.lt_succ_self a)) _ _ t 0 rfl
+    exact h.elim (fun h ↦ absurd (hZ _ h) (hf _ (Nat.le_add_right _ _))) fun h ↦ .inr (h _ (Nat.le_add_right _ _) rfl)
+  classical
+  have hj := Nat.find_spec hex
+  have hmin : ∀ a, i ≤ a → a < Nat.find hex → ¬ B (r a).pc := fun a h1 h2 h3 ↦ Nat.find_min hex h2 ⟨h1, h3⟩
+  generalize Nat.find hex = j at hj hmin
+  obtain ⟨hij, hB⟩ := hj
+  obtain ⟨n, -, h⟩ := @Exec.meets (K.second B no why) _ (hr.second (no := no) (why := why) hE hB hmin (hno j hmin)) _ _ t 0 (by rw [Nat.add_zero, Nat.min_eq_left hij])
+  rcases h with h | h
+  · refine .inl ⟨j, hij, hmin, ?_⟩
+    by_cases hn : i + n < j
+    · rw [Nat.min_eq_left hn.le] at h
+      exact absurd (hZ _ h) (hmin _ (Nat.le_add_right _ _) hn)
+    · rwa [Nat.min_eq_right (by omega)] at h
+  · exact .inr (h _ (by omega) rfl)
+
 /-- **The cause of a failure.** `t1`: with data at the addresses `B`, where the function ends, it ends in success (`Ok`) or in a failure (`Fail`), or `r` comes to a place with `G`. `t2`: the same
 theorem where no answer in `no` is given; there is no failure. Then in the execution `r` from its place `i`: the function ends in success; or it ends in a failure, and on the way the library gave an
 answer in `no`; or `r` comes to a place with `G`. The place `j` is the first one at `B`. -/
@@ -137,36 +161,16 @@ theorem ends_with_cause {r : Nat → MachineState} (hr : @Exec K r) (hE : ∀ a,
     (hfail : ∀ st, Fail st → B st.pc) {why : Prop} (t1 : Eventually (@Host.step (K.second B (fun _ _ ↦ False) why)) (fun st ↦ Ok st ∨ Fail st ∨ Comes r i G st) (r i))
     (t2 : Eventually (@Host.step (K.second B no False)) (fun st ↦ Ok st ∨ Comes r i G st) (r i)) :
     (∃ j, i ≤ j ∧ (∀ a, i ≤ a → a < j → ¬ B (r a).pc) ∧ (Ok (r j) ∨ Fail (r j) ∧ ∃ a, i ≤ a ∧ a < j ∧ (@Host.library K).entry (r a).pc ∧ no (r a) (r (a + 1)))) ∨ ∃ j, i ≤ j ∧ G j := by
-  by_cases hex : ∃ j, i ≤ j ∧ B (r j).pc
+  have t1' := eventually_weaken _ _ (fun st ↦ (Ok st ∨ Fail st) ∨ Comes r i G st) _ (fun _ h ↦ h.elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) .inr) t1
+  rcases ends_at_first hr hE (fun _ h ↦ h.elim (hok _) (hfail _)) (fun _ _ _ _ _ _ h ↦ h) t1' with ⟨j, hij, hmin, h⟩ | h
   swap
-  · have hf : ∀ a, i ≤ a → ¬ B (r a).pc := fun a h h' ↦ hex ⟨a, h, h'⟩
-    obtain ⟨n, -, h⟩ := @Exec.meets (K.second B (fun _ _ ↦ False) why) _ (hr.second_off (no := fun _ _ ↦ False) (why := why) hf fun _ _ _ h ↦ h) _ _ t1 0 rfl
-    rcases h with h | h | h
-    · exact absurd (hok _ h) (hf _ (Nat.le_add_right _ _))
-    · exact absurd (hfail _ h) (hf _ (Nat.le_add_right _ _))
-    · exact .inr (h _ (Nat.le_add_right _ _) rfl)
-  classical
-  have hj := Nat.find_spec hex
-  have hmin : ∀ a, i ≤ a → a < Nat.find hex → ¬ B (r a).pc := fun a h1 h2 h3 ↦ Nat.find_min hex h2 ⟨h1, h3⟩
-  generalize Nat.find hex = j at hj hmin
-  obtain ⟨hij, hB⟩ := hj
-  have h0 : r (min (i + 0) j) = r i := by rw [Nat.add_zero, Nat.min_eq_left hij]
-  have at_ : ∀ n, B (r (min (i + n) j)).pc → r (min (i + n) j) = r j := fun n h ↦ by
-    by_cases hn : i + n < j
-    · rw [Nat.min_eq_left hn.le] at h
-      exact absurd h (hmin _ (Nat.le_add_right _ _) hn)
-    · rw [Nat.min_eq_right (by omega)]
-  have le : ∀ n, i ≤ min (i + n) j := fun n ↦ by omega
-  by_cases hno : ∃ a, i ≤ a ∧ a < j ∧ (@Host.library K).entry (r a).pc ∧ no (r a) (r (a + 1))
-  · obtain ⟨n, -, h⟩ := @Exec.meets (K.second B (fun _ _ ↦ False) why) _ (hr.second (no := fun _ _ ↦ False) (why := why) hE hB hmin fun _ _ _ _ h ↦ h) _ _ t1 0 h0
-    rcases h with h | h | h
-    · exact .inl ⟨j, hij, hmin, .inl (at_ n (hok _ h) ▸ h)⟩
-    · exact .inl ⟨j, hij, hmin, .inr ⟨at_ n (hfail _ h) ▸ h, hno⟩⟩
-    · exact .inr (h _ (le n) rfl)
-  · obtain ⟨n, -, h⟩ := @Exec.meets (K.second B no False) _ (hr.second (no := no) (why := False) hE hB hmin fun a h1 h2 h3 h4 ↦ hno ⟨a, h1, h2, h3, h4⟩) _ _ t2 0 h0
-    rcases h with h | h
-    · exact .inl ⟨j, hij, hmin, .inl (at_ n (hok _ h) ▸ h)⟩
-    · exact .inr (h _ (le n) rfl)
+  · exact .inr h
+  by_cases hn : ∃ a, i ≤ a ∧ a < j ∧ (@Host.library K).entry (r a).pc ∧ no (r a) (r (a + 1))
+  · exact .inl ⟨j, hij, hmin, h.imp id fun h ↦ ⟨h, hn⟩⟩
+  have hB := h.elim (hok _) (hfail _)
+  rcases ends_at_first hr hE hok (fun j' hmin' a h1 h2 h3 h4 ↦ hn ⟨a, h1, Nat.lt_of_lt_of_le h2 (Nat.le_of_not_lt fun h ↦ hmin' j hij h hB), h3, h4⟩) t2 with ⟨j', hij', hmin', h'⟩ | h
+  · exact .inl ⟨j', hij', hmin', .inl h'⟩
+  · exact .inr h
 
 end
 
@@ -174,6 +178,7 @@ end
 
 #guard_axioms Exec.second
 #guard_axioms Exec.second_off
+#guard_axioms ends_at_first
 #guard_axioms ends_with_cause
 
 end NativeRustcX64

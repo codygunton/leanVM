@@ -200,12 +200,12 @@ theorem answer_exists {Hm : Int64 → Host} {Out : Int64 → Int64} {rt : Runtim
     subst ho
     exact absurd ⟨_, hd he, hr⟩ hex
 
-/-- **The contract of the abstract `drain` can be met** beside each program `K` with no code at `drain`'s entry. -/
+/-- **The contract of the abstract `drain` can be met**, with an answer to each call, beside each program `K` with no code at `drain`'s entry. -/
 theorem lib_exists [K : Host] {Hm : Int64 → Host} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hoff : ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → Host.addrOf k = Kraken.label! drainLabel → IsData d)
     (hl : ∀ out, @Kraken.label! (@instLabelsOfHost (Hm out)) drainLabel = Kraken.label! drainLabel)
-    (h : ∀ st, ∃ t, DrainAns Hm Out rt S cell off st t) : ∃ L : Lib, DrainOutAt L Hm Out rt S cell off :=
-  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns Hm Out rt S cell off, live := fun s _ _ ↦ h s, off := hoff },
+    (h : ∀ st, ∃ t, DrainAns Hm Out rt S cell off st t) : ∃ L : Lib, L.Live ∧ DrainOutAt L Hm Out rt S cell off :=
+  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns Hm Out rt S cell off, off := hoff }, fun s _ _ ↦ h s,
     fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he _ ho hop ↦ ⟨(@Opens.pc (Hm out) _ _ _ _ _ _ _ _ hop).trans (hl out), fun _ ht ↦ ht T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop⟩⟩
 
 /-! ## Two workers -/
@@ -246,9 +246,9 @@ theorem two_answer : ∃ (_ : End) (st : MachineState) (t : MachineState), Opens
   obtain ⟨t, ht⟩ := answer_exists (Hm := fun _ ↦ host) (Out := fun _ ↦ sa 15) (rt := wrt 64) (S := 512) (off := 0) (cell := widCell) (drain_from_opens hp libc_flags hL) st
   exact ⟨E, st, t, hst, ht, ht _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpr (fun u hu ↦ two_dead u (hu.resolve_left id)) rfl hst⟩
 
-/-- **The library itself**: beside the witness's program with data in the place of the model library there is an abstract library that meets `drain`'s contract for that site, for each number
+/-- **The library itself**: beside the witness's program with data in the place of the model library there is an abstract library that has an answer to each call and meets `drain`'s contract for that site, for each number
 of workers, each job and each state of the runtime. -/
-theorem two_library : ∃ k, ∃ L : @Lib (host.mask (MallocStep.Body k libc.length)),
+theorem two_library : ∃ k, ∃ L : @Lib (host.mask (MallocStep.Body k libc.length)), HostLib.Live L ∧
     @DrainOutAt (host.mask (MallocStep.Body k libc.length)) L (fun _ ↦ host) (fun _ ↦ sa 15) (wrt 64) 512 widCell 0 := by
   obtain ⟨k, hp⟩ := host_libc
   obtain ⟨_, hL⟩ := host_lib 64

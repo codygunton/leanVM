@@ -1547,6 +1547,7 @@ sizes, and labels. -/
     rw [addrOf_map_stripSized, addrOf_map_stripSized] at haddr
     rw [sizeBefore_map_stripSized, sizeBefore_map_stripSized]
     exact h.addr_determines_offset j k haddr
+  refuses := h.refuses
   library :=
     { h.library with
       off := fun k d hd hk he => by

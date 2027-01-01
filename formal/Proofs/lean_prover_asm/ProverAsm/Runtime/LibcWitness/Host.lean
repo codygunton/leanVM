@@ -34,25 +34,25 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime
 direction flag. -/
 theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept := by
   have e : stripZmmsDfHost h = h := by
-    obtain ⟨prog, layout, had, L⟩ := h
+    obtain ⟨prog, layout, had, L, R⟩ := h
     change prog.all noZmmsDf = true at hall
-    have hp : stripProg zmmsDfKeep ⟨prog, layout, had, L⟩ = prog := by
+    have hp : stripProg zmmsDfKeep ⟨prog, layout, had, L, R⟩ = prog := by
       apply List.ext_getElem?
       intro i
-      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had, L⟩ i]
+      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had, L, R⟩ i]
       cases hd : prog[i]? with
       | none => rfl
       | some d =>
         have hno : noZmmsDf d = true := List.all_eq_true.mp hall d (List.mem_of_getElem? hd)
         simp [stripWith, zmmsDfKeep, hno]
-    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had, L⟩ q) layout := by
+    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had, L, R⟩ q) layout := by
       intro q hq
       subst hq
       cases layout
       rfl
-    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'} {x : HostLib p l} {x' : HostLib p' l'},
-        p = p' → HEq l l' → x.entry = x'.entry → x.ans = x'.ans → Host.mk p l a x = Host.mk p' l' a' x' := by
-      rintro p p' l l' a a' ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ hpp hll h1 h2
+    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'} {x : HostLib p l} {x' : HostLib p' l'} {R : Prop},
+        p = p' → HEq l l' → x.entry = x'.entry → x.ans = x'.ans → Host.mk p l a x R = Host.mk p' l' a' x' R := by
+      rintro p p' l l' a a' ⟨_, _, _⟩ ⟨_, _, _⟩ R hpp hll h1 h2
       subst hpp
       cases hll
       cases h1
