@@ -20,13 +20,16 @@ open NativeRustcX64
 
 /-- **`Placed F k`** on the record's host, and `sym`'s code in the memory at the stop `stop`. -/
 def placedAt (name : String) (F : List Directive) (sym stop : String) : List Premise :=
-  [placedPremise name F, { codeAt sym stop with name := s!"{name}: the code in memory" }]
+  [placedPremise name F, { codeAt sym stop with name := s!"+ {name}: the code in memory" }]
 
 /-- A state premise whose check `check` is to come (`Check.lean`). -/
 def needs (name check : String) : Premise := Premise.notChecked name s!"needs {check} (C1210Producer)"
 
 /-- A contract: a premise over all states, which no run decides. -/
 def contract (name : String) : Premise := Premise.notChecked name "a contract over all states: no run decides it"
+
+/-- A premise that holds by the row's choice of the stop or of a ghost: `how` says which. -/
+def byChoice (key how : String) : Premise := { name := key, check := fun _ ↦ (.holds, s!"holds by the row's choice: {how}") }
 
 /-- A premise of the model alone (a runtime ghost, a Lean proof), which no record holds. -/
 def model (name why : String) : Premise := Premise.notChecked name why

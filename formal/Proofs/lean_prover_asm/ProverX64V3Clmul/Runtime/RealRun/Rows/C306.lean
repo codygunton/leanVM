@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import ProverX64V3Clmul.Runtime.RealRun.State
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
@@ -39,28 +40,37 @@ def c306 : Row where
   thm := "Deployment.C3.Target.C306GrindSearch"
   stops := [{ id := "grind_site", sym := some whirRecursiveSym, directive := some 3209 }]
   premises :=
-    placedAt "Placed Whir.WhirRecursiveProverWithPreparedBasis.code k" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code
+    placedAt "Placed" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code
       whirRecursiveSym "grind_site" ++
-    placedAt "Placed Transcript.ProverStateGrind.code kg" ProverX64V3Clmul.Transcript.ProverStateGrind.code
+    placedAt "Placed#2" ProverX64V3Clmul.Transcript.ProverStateGrind.code
       "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState5grind" "grind_site" ++
-    placedAt "Placed Transcript.FiatShamirStateDuplex.code kd" ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code
+    placedAt "Placed#3" ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code
       "_RNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtB4_15FiatShamirState6duplex" "grind_site" ++
-    placedAt "Placed Keccak.LanesFirstNonce.code kn" ProverX64V3Clmul.Keccak.LanesFirstNonce.code
+    placedAt "Placed#4" ProverX64V3Clmul.Keccak.LanesFirstNonce.code
       "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" "grind_site" ++
-    placedAt "Placed Transcript.FiatShamirProverFiatShamirStateClosure0.code kc"
+    placedAt "Placed#5"
       ProverX64V3Clmul.Transcript.FiatShamirProverFiatShamirStateClosure0.code
       "_RNCINvCsbEINLP2WzYj_8parallel10find_firstNCNCNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtBM_15FiatShamirState5grinds_00E0BM_"
       "grind_site" ++
-    placedAt "Placed Runtime.ReserveFiatShamir.code kr" ProverX64V3Clmul.Runtime.ReserveFiatShamir.code
+    placedAt "Placed#6" ProverX64V3Clmul.Runtime.ReserveFiatShamir.code
       "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul"
       "grind_site" ++
-    placedAt "Placed Runtime.FinishGrowFiatShamir.code kf" ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code
+    placedAt "Placed#7" ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code
       "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul"
-      "grind_site" ++ [
-    contract "RuntimeContracts rt S0 Sw tb cell off",
-    model "S0 + 80 ≤ S, S ≤ Sw, grindClaimStack ≤ S" "the stacks of the model's runtime: chosen, not recorded",
-    needs "Grind.StaticsGot: each static, and each of std's start statics, apart from the GOT slots" "staticsGotB on the host's labels",
-    needs "¬ ThreadRo (tb + addrOf inTaskDtpoffLabel), tb = fs_base at site" "threadRoB on the host's labels, tb from the stop's thread"]
+      "grind_site" ++ contractsOf "RuntimeContracts" ++ [
+    model "RuntimeContracts.Contracts.RuntimeFits" "free: rt.budget and S0, the model's stacks: chosen, no run fixes them",
+    eqCellK "RuntimeContracts.Contracts.eq_cell",
+    model "le" "free: S0, S, the stacks of the model's runtime: chosen, not recorded",
+    model "le#2" "free: S, Sw, the stacks of the model's runtime: chosen, not recorded",
+    model "le#3" "free: S, the stack of the model's runtime: chosen; grindClaimStack is a constant of the model",
+    atHost "grind_site" "StaticsGot" (fun h _ ↦ letI : Host := h; staticsGotB) (fun _ _ ↦ "a static overlaps a GOT slot (staticsGotB)"),
+    needs "not_ThreadRo" "threadRoB on the host's labels, tb := fs_base of the stop's thread",
+    model "c1:mem" "free: i, a variable of the conclusion c1 (the grind call at each directive in [3209, 7697])"] ++
+    ["tbs", "off"].map (fun k ↦ model s!"c3:{k}" "a premise of the conclusion c3, grind's contract over all states: no run decides it") ++
+    (["PsCallPre", "RcAt", "TablesAt", "forall", "ground", "NoPanics", "PoolReady", "forall#2", "NoWrap", "NoWrap#2", "NoWrap#3", "ScratchPre",
+      "VtableSlotAt", "Mapped", "NoWrap#4", "WordAt", "WordAt#2", "not_PoolReads", "GotApart", "RegionsApart", "RodataSafe", "forall#3", "forall#4",
+      "StartReady", "forall#5", "forall#6"].map fun k ↦
+      model s!"c3:pre.GrindPre.{k}" "a premise of the conclusion c3, grind's contract over all states: no run decides it")
 
 end
 

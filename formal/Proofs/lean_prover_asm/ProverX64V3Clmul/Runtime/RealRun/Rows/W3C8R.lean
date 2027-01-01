@@ -42,7 +42,7 @@ namespace W3C8R
 `MorePlaced`), `cell` the thread's `WORKER_ID`; the library's contracts are over all states; `RuntimeFits rt S0` is on the model's stack. -/
 def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts" ++ [
   .notChecked "BusCalls.contracts.Contracts.RuntimeFits" "free: rt and S0, the C library's stack (RuntimeFits rt S0)",
-  W3C7R.eqCellK "BusCalls.contracts.Contracts.eq_cell",
+  eqCellK "BusCalls.contracts.Contracts.eq_cell",
   atHost stop "BusCalls.code" (fun h _ ↦ letI : Host := h;
       ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
     (fun h _ ↦ letI : Host := h;

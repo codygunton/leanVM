@@ -87,8 +87,7 @@ def callKeys : List (String × String) := [("ListPlaced", "hl"), ("MorePlaced", 
 /-- The premises that the two share, at the stop `call`, by P.09's names; `B`: the name of the library's premise. -/
 def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contracts" ++ [
   stackLe s!"{B}.contracts.Contracts.RuntimeFits" (fun _ ↦ callBudget) fun _ ↦ callS + 5136 + 2896,
-  atHost "call" s!"{B}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
-    (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+  eqCellK s!"{B}.contracts.Contracts.eq_cell",
   placedPremise "Placed" ProverX64V3Clmul.Prove.LeanvmProverProve.code, codeAt proveSym "call",
   placedPremise "Placed#2" ProverX64V3Clmul.Prove.CpuProveExecution.code, codeAt "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call",
   atHost "call" "ListPlaced" (fun h _ ↦ letI : Host := h; proverFunctions.all fun F ↦ placedB F.2)

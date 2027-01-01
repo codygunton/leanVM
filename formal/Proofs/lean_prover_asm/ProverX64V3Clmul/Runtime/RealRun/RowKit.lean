@@ -29,6 +29,11 @@ def contractsOf (key : String) : List Premise :=
     "CxaThreadAtexitSpec", "TopologyInitSpec", "PoolInitSpec", "DrainSpec", "OnceCallSpec"].map ("Contracts." ++ ·) ++ ["forall", "forall#2"]).map fun k ↦
     .notChecked s!"{key}.{k}" "a contract over all states"
 
+/-- `cell = tb + addrOf workerIdDtpoffLabel`: it holds by the row's choice of the two, `tb := sc.tbs 0` and `cell := Stop.workerIdCell`, which is
+`tbs 0 + addrOf workerIdDtpoffLabel` by its definition (`Pool.lean`). -/
+def eqCellK (key : String) : Premise :=
+  { name := key, check := fun _ ↦ (.holds, "holds by the row's choice of cell and tb: tb := sc.tbs 0, cell := Stop.workerIdCell = tbs 0 + addrOf workerIdDtpoffLabel") }
+
 /-- The premise `p`, which checks all of its statement's premise but `what`: when it holds, its ghosts say `partly: what not checked`. -/
 def Premise.partly (what : String) (p : Premise) : Premise :=
   { p with check := fun c ↦ match p.check c with

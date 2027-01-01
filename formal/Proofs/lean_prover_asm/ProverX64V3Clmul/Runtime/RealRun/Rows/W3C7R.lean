@@ -64,11 +64,6 @@ def buildStackK (stop : String) : List Premise := [
   stackK "BuildStack.site" stop (max budget (ProverAsm.Statement.Keccak.linearStack - 1328) + 2728 + 768)
     "max rt.budget (linearStack - 1328) + 3496"]
 
-/-- `cell = tb + addrOf workerIdDtpoffLabel`: it holds by the row's choice of the two, `tb := sc.tbs 0` and `cell := Stop.workerIdCell`, which is
-`tbs 0 + addrOf workerIdDtpoffLabel` by its definition (`Pool.lean`). -/
-def eqCellK (key : String) : Premise :=
-  ⟨key, [], fun _ ↦ (.holds, "holds by the row's choice of cell and tb: tb := sc.tbs 0, cell := Stop.workerIdCell = tbs 0 + addrOf workerIdDtpoffLabel")⟩
-
 /-- `BuildCalls rt Sw tb cell sc.off` (`Bundles.lean`) under the key `K`, at the stop `stop`: the prover's code placed (`ListPlaced`, `MorePlaced`: `proverFunctions`, `proverFunctionsMain`),
 `bcmp` and the setups clearing the flag (`LibDf`, a contract), the build's read-only data apart (`BuildRunLink`), `cell` the thread's `WORKER_ID`,
 `__cxa_thread_atexit_impl` linked (its label not `0`); the library's contracts are over all states; `RuntimeFits` and the workers' stack are on the
