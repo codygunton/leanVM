@@ -52,11 +52,14 @@ include hsys hsp in
 /-- **A worker at a walked place of its loop is within its footprint** (`foot_seg`, `foot_load`, `foot_join`): it
 writes only its loop frame, `Bo` and the entry word, and reads only its loop frame and the pool's two words; or it
 stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked), whose footprints come from
-`drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. -/
+`drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. Of `WorkerHyp` it needs only the generation and the
+entry word mapped at `m` (`hmG`, `hmE`). -/
 theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat} (Wh : WorkerHyp k r p sp cura q56 T i)
+    {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {i : Nat}
     {Bo : BitVec 64 → Prop} {m : Nat}
+    (hmG : Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 0) 8)
+    (hmE : Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
     (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) :
     FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q)
       (fun q ↦ InRange (wframe sp) 80 q ∨ InRange (p + BitVec.ofNat 64 0) 8 q ∨
@@ -66,10 +69,10 @@ theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h))
       fun q h ↦ .inl h).mono (fun _ h ↦ h) fun _ h ↦ .inl h)
   | load t j ht hr hj hw _ _ hb _ =>
-    exact .inl ((foot_load hsys hsp hp hlib hnw ht hr hj hw (Wh.mapG m) (Wh.mapE m) hb
+    exact .inl ((foot_load hsys hsp hp hlib hnw ht hr hj hw hmG hmE hb
       fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)).mono (fun _ h ↦ h) fun _ h ↦ .inr h)
   | join t ht hr hw _ _ _ hb _ =>
-    exact .inl ((foot_join hsys hsp hp hl201 hnw ht hr hw (Wh.mapE m) hb
+    exact .inl ((foot_join hsys hsp hp hl201 hnw ht hr hw hmE hb
       (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)) fun q h ↦ .inr (.inr h)).mono (fun _ h ↦ h)
       fun _ h ↦ .inr (.inr h))
   | into t s mid ht hr hat hs _ hb _ =>

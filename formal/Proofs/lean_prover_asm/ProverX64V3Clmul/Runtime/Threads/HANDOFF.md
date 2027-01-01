@@ -764,9 +764,10 @@ visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{kecc
 
 **Left:**
 1. ~~`StartSafe` asks a fair run~~: resolved, a-thstart `d3b8883898` dropped `r.Fair` (no stage used it); `startOff_of_safe` holds on every run.
-2. The others' `KeepOn … 0 0 M` and `CountOn … 0 M` for the start from the pool's rely: no rely of the whole pool says yet that the other threads keep a starting worker's `StartKept` bytes; today `worker_keepOn` is per site (`hoth`). Inside the pool's induction the rely is known only up to `M`, so `OffHyp.start` may have to take `StartOff` conditional on the rely up to `M`.
-3. `ParkLay` and `ParkRun` at `L` from the pool's setup (the layout and the run's mappings).
-4. **`StartHyp.wr` and `dtors` could not both be met** by any rely while `wr` quantified over every `X ⊆ StartWr`: an `X` holding some bytes of std's `DTORS` word breaks monotonicity (d₁ = [1,0,…], d₂ = [0,1,0,…], X = {byte 1} := 0 gives e₁ nonzero, e₂ zero). **Done** (Main's ruling, merge commit of fork main `5c2a6aff40`): `wr` takes `DtorsWhole X` (all or none of the word's 8 bytes). The start's write sets are apart from the word: a frame by `StartStackApart` (`off_dtors`), a thread-local word by `StartWordsApart.tls_dtors`, a library call's frame by the new premise `hDs` of `got_lib`/`plt_tls` (the thread's stack apart from `DTORS`; no caller yet). `adv_at15` takes `StartWordsApart`. Next: the rely `Keeps K ∧ (d'.dtors = d.dtors ∨ WordAt d dtors 8 0) ∧ mapped` meets every field (`lib` given that `Lg`'s states own no byte of `K`, the `DTORS` word or the count); from it the start's `KeepOn`.
+2. The others' `KeepOn`/`CountOn` for the start: item 5 below. 3. `ParkLay`/`ParkRun` at `L`: item 6 below.
+4. **`StartHyp.wr` and `dtors` could not both be met** by any rely while `wr` quantified over every `X ⊆ StartWr`: an `X` holding some bytes of std's `DTORS` word breaks monotonicity (d₁ = [1,0,…], d₂ = [0,1,0,…], X = {byte 1} := 0 gives e₁ nonzero, e₂ zero). **Done** (Main's ruling, merge commit of fork main `5c2a6aff40`): `wr` takes `DtorsWhole X` (all or none of the word's 8 bytes). The start's write sets are apart from the word: a frame by `StartStackApart` (`off_dtors`), a thread-local word by `StartWordsApart.tls_dtors`, a library call's frame by the new premise `hDs` of `got_lib`/`plt_tls` (the thread's stack apart from `DTORS`; no caller yet). `adv_at15` takes `StartWordsApart`. **The rely** (`488a2ab95f`, `Pool/StartRely.lean`): `StartR K tp` (the others keep `K`, keep `DTORS` unless it was `0`, keep `DTORS` and the count mapped) meets `StartHyp` for any `W` (`startR_hyp`), given that `Lg`'s states own none of `K`, `DTORS` and the count.
+5. **Left for the start's `KeepOn … 0 0 M` at `R := StartR (StartKept …) tp`** (per move of another thread, on the starting worker's view): it keeps `StartKept` (no other thread writes the worker's stack, block of thread-local storage, box, closure data, the workers' array and length, its record and `Once` word, the handle's id and name, the image's words: `Pool.keep_other` reduces it to the mover's own view and buffer); `DTORS` changes only from `0` (std's `lazy_init` `lock cmpxchg`); `DTORS` and the count stay mapped. And `CountOn … 0 M`: the others only drop references to the handle (the `JoinHandle`, dropped once). Both are facts of the whole pool's invariant (no such invariant yet covers a starting worker's bytes); inside the pool's induction they are known only up to the induction's `M`.
+6. **`ParkLay` at `L`** (`s := L.stack i`, `cur := L.record i`, `wp := L.wp`, `tb := (L.tls i).1`, `off := L.errnoOff`) is layout: an obligation of the end theorem on `L`, as `IdleView.idle` (ruling (c)), proved with `L` fixed by the setup's real layout. `ParkRun` at `L`: the library's contracts from `LibModel`, the rest (the frame its own, the mappings, `CURRENT` and the count at each parking) from the pool's invariant.
 
 **Merge of fork main `5c2a6aff40`** (a-thstart with ATEXIT-END's `ProcAbort lib`, lane B's `fold_group` without a stop):
 - **One stop set, `EndStop lib := ProcAbort lib ∨ Spawn.StartRefused`** (`Design/X64.lean`): `DrainEnds`' ends of the process, `PanicStop lib := AtStop ∧ ¬ EndStop lib`, and `Pool.StopBefore`.
@@ -793,6 +794,220 @@ the job's kind, with their sites (fork main `6c1dcf93c8`, `git grep`; paths belo
 - **`OnceJob`**: 11. `g_powers` (C12.12, `ProverX64V3Clmul/Shim/C12/PowersSafeStatement.lean`, `ProverAsm/Runtime/ClaimOnce.lean`).
 - **`posix_memalign` in `finish_grow`, own kits**: 12. transpose (`ProverX64V3Clmul/Ntt/Transpose/Job.lean`, `JobEnd.lean`); 13. gathered and rebuild (`Ntt/GatheredRun/Seg0-3.lean`, `Ntt/Rebuild/Job.lean`); 14. the built rows (`Ntt/BuiltRows/Job.lean`).
 - Also allocating inside claims, through the above: `segments::run`'s per-segment walks (`ProverX64V3Clmul/Execute/SegWalk/*/Lift.lean`, 14 files, `AllocKit`).
+
+## Step 2, twenty-second part (worker `ThreadPool21`, branch `a-threads3`; the changed modules built, not `all`)
+
+The design is `drafts/live/POOL-INV.md` on Lucy, approved by Main: a footprint per thread and move (`FootAt`, reads
+not tracked), its place deciding which, and named clauses K1 to K7 and `Thread0Off`/`Thread0Writes`.
+
+**Done:**
+- **Merge of fork main `107db3c96c`** (`cb3a601116`). No Threads module changed, and `fix-place-index` changed
+  nothing.
+- **(a), the start's rely from the others** (`dfa259259f`, `dfc27413f0`, `Pool/StartFeet.lean`):
+  - `startR_move`: one move of another thread meets `StartR`. It needs the mover within a footprint apart from
+    `StartKept` and the count (`StartMove`), `DtorsOnce` (K1) and `DtorsMapped` (K2).
+  - `start_keepOn` and `start_countOn` (constant `o`, K3) give the rely up to `M`.
+  - `startOff_of_moves` is `StartOff … 0` from `StartSafe`, asking `StartMove` only before the start's first end
+    (`startSafeAt_of_noEnd`).
+  - `feet_starts` is `feet_upto` with the starting workers as a phase: a start's footprint (what `F` leaves out,
+    `start_foot`) comes from `StartSafe` given its rely (`start_quiet`), and its rely from the others' footprints
+    (`startMove_of_feet`). `keep_other_any` and `thr_some_run` are `keep_other` for a thread in any mode.
+- **`ParkHyp`, `ParkRun` and `ParkPool` ask `CURRENT` and the count from the parking `n₀` on** (`b0d9bf0326`, a new
+  parameter). Before its own start a worker has neither, and a worker may start inside the run.
+- **(b) and (c)** (`35b418e457`, `Pool/ParkL.lean`):
+  - (c) `ParkLayAt L rt i num sp0` is `ParkLay` at the loop's data `L` fixes, an obligation of the end theorem on `L`;
+    `parkPool_at` pairs it with `ParkRun`.
+  - (b) `parkRun_of` builds `ParkRun` from four sources: `LibModel` (futex and `errno` contracts); `OwnApart`
+    (`ParkLg`); the footprints (the frame its own, the array word kept: `keeps_move_feet`, `keeps_run`); and
+    `ParkInv` (K2 mappings, K7 `CURRENT`/count from the parking).
+
+**Left, named (none reaches a row):**
+1. K1 `DtorsOnce`: the start's half is a guarantee `StartSafe` does not state (ThreadStart17's line); thread 0's half
+   is sequential.
+2. `OnceClean` (K6, per claim) and `Thread0Writes` (beside `RunsMine`, sequential).
+3. Layout, obligations of the end theorem on `L`/`H`: `Thread0Off` (a), `ParkLayAt`, and the apartness that `hap`,
+   `hapS` and `hapA` ask of the footprint table.
+4. K2 and K7 (`ParkInv`, `DtorsMapped`): mappings from `AllocCalls` (`block_run`); K7's count needs the parking
+   path's own count balance, not yet an invariant.
+5. Instantiating the footprint table `Wf` for every place (`wpos_foot`, `off_footAt`, `ret_foot`, `foot_in_drain`,
+   thread 0's) into `feet_starts`' `hC`/`hA` in one theorem over the run.
+
+## Step 2, twenty-third part (worker `ThreadPool22`, branch `a-threads3`; the changed modules built, not `all`)
+
+The design stays `drafts/live/POOL-INV.md` on Lucy (updated: the plan owner's points on buffers at moment 0, the
+box, and K3's lines in the pinned assembly).
+
+**Done:**
+- **Merge of fork main `30c2ed7bb7`** (`25a5fb0b28`): `Threads/Instance.lean` and KeccakGkr; `fix-place-index`
+  changed nothing.
+- **The footprint table as one theorem** (`6e013fd97f`, `Pool/Table.lean`): `pool_feet`, every thread within
+  `PoolWf` at every move, up to the first stop `Ms` (from it, every byte).
+  - A worker's footprint is the union of its places' (`WorkerFoot`: frame, `Bo`, entry word, `exited`, `drain`'s
+    `Dw`). Its place comes from `WPos` (`hpos`, `wpos_upto`'s) and its footprint from `wpos_foot` (which now takes
+    the two mappings at `m`, not all of `WorkerHyp`), `off_footAt` (the run's start, a worker not in its start:
+    `hOff`), the new `off_foot_park` (from a parking: only `OffHyp.park`, `OffPark`), `hret` (`ret_foot`'s) and
+    `drain`'s phase (`In'`, with `hA`/`hB`).
+  - A worker in its start at moment 0 (`StartIn`) keeps its start's footprint until it first comes back to its loop.
+    `start_quiet_to` gives its steps quiet given its rely up to the move, by `worker_off_start_to` on `StartOffTo`
+    (`Pool/Off.lean`: `StartOff` up to `N`; `startPcOff_to`; the unbounded forms are corollaries).
+  - `feet_starts` takes the start's rely as `StartRl K tp Kb`, with bytes `Kb` kept at each move.
+  - Thread 0 is within `W0` (`h0F`: `Site0`/`JointSite` in a dispatch, `Thread0Off` outside).
+- **Merge of a-thstart `ac3ec78f79`** (`27098a03ad`), the plan owner's point 2 on the box: `StartKept` has no box,
+  and `StartSafe` asks `BoxOn`/`BoxNotLib`. `startIn_of_safe` takes the rely with `BoxKb` (the box while
+  `BoxLive`). `StartFeet` drops the lemmas that `feet_starts` and `pool_feet` supersede (`startOff_of_moves`,
+  `start_quiet`, `start_keepOn`, `start_countOn`, `startSafeAt_of_noEnd`, `quiet_of_startSafeAt`).
+- **K2 and K7** (`ff03a905a9`, `Pool/ParkL.lean`): `parkInv_of` gives `ParkInv` from three things:
+  - the parking bytes mapped at 0 and staying mapped (`StaysMapped` on `ParkMapB`, K2; the sources are in its
+    docstring);
+  - `CURRENT` at the parking, kept from there on (`wordAt_from`);
+  - the count's balance along the parking path (`ParkCount`: a base `x ≥ 2` plus the clone `ParkHeld` holds
+    between 83 and 89).
+- **The layout apartness as one obligation** (`ffd0f71161`, `Pool/Table.lean`): `PoolApart L p sp Bo K tp box`
+  sits beside `ParkLayAt` and `Thread0Off` (a). `hapW_of`, `hapS_of` and `hapA_of` derive from it `pool_feet`'s
+  `hapW` and `parkRun_of`'s `hapS`/`hapA` before the first stop.
+- **K3 in the pinned assembly** (POOL-INV, plan owner's point 3): the `JoinHandle`'s drop in `pool()` (239181-239190),
+  the array entry (233778-233790), `unpark` without a clone (28206-28223), the worker's `CURRENT` (406639, 406695,
+  406745), line numbers of `Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`.
+- Row drafts (`drafts/targets/C12PoolRow.lean`, `drafts/live/C12-POOL-ROW-DRAFT.lean`, G): comments only.
+
+**Left, named (none reaches a row):**
+1. `ParkCount`'s proof (walk the parking path: `step83`, `step89`; the others keep the count, K3) and
+   `StaysMapped` (from `OwnApart`, the live blocks of `AllocCalls`, no `munmap` of a stack; the program's stores
+   write values).
+2. `CURRENT` kept from the parking on (`hkc`): needs a footprint of worker `i` after its start, apart from its
+   `CURRENT` (the table's `Bo i` holds `StartWr i`, which holds the whole thread-local block).
+3. **Finding**: `ParkHyp`'s `frame`/`arr` are asked at every moment, but the table holds only before the first stop.
+   To use `parkRun_of` with `pool_feet`, `ParkHyp` should ask them up to the first stop.
+4. The table's premises that are invariants up to the move: `hpos` (`wpos_upto` with the pool's invariant, whose
+   `WorkerHyp` needs `OffHyp` up to the move, not for every `M`), `hret` (`ret_foot` in the window), `h0F`, and
+   `hA`/`hB` (`site_keeps`' parts for `drain` and thread 0's site).
+5. As before: K1 `DtorsOnce`, `OnceClean`, `Thread0Writes`, `Thread0Off` (a), `ParkLayAt`, `PoolApart`, and the
+   apartness of `drain`'s writes and of thread 0's footprint from the starts' kept bytes (`hDw`, `h0S`, `h0A`).
+6. Merged after this part's work: a-thstart `567ca33459` (Atom.lean: bounded `step_upto_le`/`run_upto_le`,
+   `step_upto2`) and `acba620368` (`BoxNotLib` covers the moment after a step from a live box); every module that
+   imports `Atom` or `Start/Statement` was built.
+
+## Step 2, twenty-fourth part (worker `ThreadPool23`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Merge of fork main `76d7cde063`** (`181337f83a`); `fix-place-index` changed nothing.
+- **The parking path asks the others only before the first stop** (`900de9def0`; its message was cut short, and
+  `1cdd36f078`'s completes it).
+  - `ParkHyp`/`ParkRun` take the thread count `T`. `frame` and `arr` hold where `NoStopBefore r T (m + 1)`.
+  - The bound runs through every consumer: `park_run` and the rest of Off, `OffHyp`/`OffPark`/`OffBuf` (with
+    `T`), `WorkerHyp.off`, `wpos_step`/`wpos_upto`/`worker_wstep`, `ParkBack`, the joins' lemmas, `off_footAt`.
+  - `pool_feet`'s cutoff is the run's first stop itself (`PoolWf r T`), so `Ms` and `hns` are gone.
+  - `parkRun_of` takes the footprints (`hapS`, `hapA`, and now `hapC`) only there, as `hapS_of`/`hapA_of` give them.
+- **`DrainEnds` strengthened at `out`** (trusted, `1cdd36f078`, `c5868be7b8`), as recorded below.
+- **K7, the `Thread`'s count, proved along the parking path** (`ba5c12872e`).
+  - The old `ParkHeld` (pc in (83, 89]) was wrong: the clone is held through the parker's loop (154, 160, 177)
+    and its futex and `errno` calls.
+  - `PT` carries the held bit (`heldJ`). `PPos` carries the count's base `x` and at each position
+    `Cnt … x h m` (the count on the view is `x + h.toNat`). Segments keep `FC F cur`.
+  - `cut_step` does +1 at 83 (`Start.rmw_mem`, `cnt_inc`) and −1 at 89 (`cnt_dec`; `x + 1 ≥ 3`, so no
+    `drop_slow`); every other step keeps the count.
+  - `ParkHyp.count` is gone. New fields: `cnt0` (K7's base at the parking), `kc` (K3, before the first stop),
+    `cown` (K4), `capart` (layout). `capart` comes from `ParkLay.cnt`, which joins `PoolApart`'s end-theorem
+    obligation.
+  - `ParkHeld`/`ParkCount` are deleted and `ParkInv` has no count.
+- **Merged a-thstart `2508e353c3`** (BoxLive's range `≤ 66 ∨ 83–97`; stages 8 to 10).
+- Pages on Lucy: `DRAIN-ENDS.md` (what `DrainEnds` still needs; §6, the one theorem "DrainSpecMachine's premises +
+  DispatchAt ⇒ DrainEnds" with the ~24–28 site functions) and `DRAINENDS-OUT.diff`.
+
+**Left, in Main's order** (replicate's site to the end first; items of `DRAIN-ENDS.md` §1):
+1. K2 `StaysMapped`. No lemma on mappedness exists yet; every use takes it as a premise. It needs three things:
+   (a) a fact of the model, that a program step and a flush keep every byte mapped (a store writes a value;
+   `Ent`'s `none` arises only from library calls);
+   (b) `LibCalls.frame`, for unowned bytes outside `wr`;
+   (c) a named obligation for the bytes in a call's `wr` (the contracts write values), unless each contract
+   says so.
+2. `CURRENT` kept from the parking (narrow `Bo i` after the start).
+3. `pool_feet`'s `hpos`, `hret`, `hA`/`hB`, `h0F`, and the cycle `pool_feet` ↔ `OffPark` (the joint induction over
+   time: `ParkHyp` up to the move).
+4. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model (Main, by name).
+5. `JOBS-NO-PANIC.md` (FrozenP08, on Lucy) is now the table of the 71 sites: 40 have it, 31 do not yet.
+
+## Step 2, twenty-fifth part (worker `ThreadPool24`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Merge of fork main `5afccc9918`** (`935cc28f77`); `fix-place-index` changed nothing.
+- **K2, `StaysMapped` replaced by a proof** (`60c7596067`, new `Pool/Mapped.lean`).
+  - (a) a step of the program keeps every byte of data memory (`step1_kept`) and its entries give their bytes the
+    values at its end (`moves_end`); a flush lands an entry of a buffer.
+  - (b) a library call changes nothing off its `wr` and the library's bytes (`moves_frame`, from `LibCalls.frame`).
+  - (c) the bytes in `wr`: every contract the pool's threads call under keeps data memory outside the library's bytes
+    (`libCallAt_kept`: `__errno_location`, the futex, the start's calls, the allocator, all through `SavedOff`;
+    `tlsCall_kept`; `memCallIn_kept`). Only `FatalEnd` does not, and it ends at a stop. So no new obligation: which
+    contract a library step of the run is under is each thread's fact, one premise per move (`LibKeepsAt`).
+  - `mapInv_run`: `X` mapped in memory at the start, no buffered entry unmapping it (`MapInv`), none of it the
+    library's, stays so while each library step keeps it mapped; `MapInv.view` on every view.
+  - `ParkInv`, `ParkRun`, `ParkHyp` ask the mappings and the accesses' `AccOk` only before the first stop
+    (`NoStopBefore r T m`), as `frame` and `arr`. `parkInv_of` takes `MapInv`, `hown`, `LibKeepsAt`.
+- **`CURRENT` kept along the parking path** (`8797973bc3`).
+  - The load at 80 writes nothing: a walk from `tAtRo` (the bytes read-only; `Park.lean`'s `acc_nowr`) gives a step
+    with no write (`accRo_cut`), so `step80` keeps any `F`, `CURRENT` included; `aCura` asks no `F` off it.
+  - `ppos_run` carries `CURRENT` at each moment (`cur_next`): an own step keeps it (`curF`: it is in `F`;
+    `curown`), another move by `kcur`. `ParkHyp.cura` (every moment from the parking) is gone; `cura0`, `kcur`,
+    `curF`, `curown` in its place.
+  - The narrowing of `Bo` after the start: a parking keeps `OffFp` of its own writes (`ParkWr`), not of the worker's
+    `Bo` (which holds `StartWr`, so `CURRENT`). `ParkBo` is gone, `PoolBo` is `StartWr ∨ ParkWr`; `parkHyp_of` takes
+    no `Bo`; `offHyp_of` asks `Bo` to hold `ParkWr`. The table's `Bo j` is unchanged: the others' footprints need
+    only be off worker `i`'s `CURRENT` (`hapCur`), and `i`'s own steps are the parking path's.
+  - `parkRun_of` gives `cura0`, `kcur`, `curown` from `hc0`, `hapCur` and `hcT` (`CURRENT` in the thread-local block,
+    so `OwnApart`). Layout: `ParkLay.cur`, `ParkPool.curap`; `PoolApart.cnt`, `PoolApart.cur` with `hapC_of` and
+    `hapCur_of`.
+
+- **The joint induction over time, the parking half** (`5372c8ab3f`, `acc52349fc`, `c939366826`, and the commit of
+  `offPark_at`). A horizon `N` on what comes from the others' footprints:
+  - `ParkHyp`, `ParkRun`/`ParkPool`: the others' moves at `m` (`frame`, `kc`, `kcur`) for `m < N`, the array word
+    at `m` (kept by the moves before `m`) for `m ≤ N`. `OffHyp`, `OffPark`, `OffBuf` (`m ≤ N`), `WorkerHyp.off`,
+    `ParkBack`, `JoinsBounded` carry `N`; every lemma down to `poolInv_run_gen` takes the moment below `N`.
+  - A worker's own step at `N` needs no move of the others at `N`: `ppos_quiet`, `ppos_quiet_run`, `park_quiet`
+    (quiet up to `m ≤ N`); `off_quiet`, `off_footAt`, `off_foot_park` hold up to `N`.
+  - `pool_feet` now asks `hOff` and `hPk` **per move**: at the horizon `M` from the footprints below `M`, used at the
+    move `M`. So the table no longer needs the parkings' premises at every moment.
+  - `offPark_at` (`ParkL`): `hPk`'s `OffPark … T N` from the footprints below `N` (`parkRun_of` with `hf` below `N`),
+    the layout (`ParkLayAt`, `hapS`/`hapA`/`hapC`/`hapCur`, which `hapS_of`… give from `PoolApart`), K2 (`hI`) and,
+    per parking, the count's base and `CURRENT`'s value there (`hpk`).
+
+**Left, in Main's order:**
+1. The joint induction, the rest:
+   - `hOff`'s `OffHyp … M`: `OffHyp.frame` and the start's frame (`worker_off_start`, `start_buf`, `StartOffTo`) still
+     ask every moment; give them the horizon as `ParkHyp.frame`, then an `offHyp_at` as `offPark_at`.
+   - `hpos`: `wpos_upto` with `M ≤ N` needs `WorkerHyp … N` (its `frame` and `drain` still ask every moment: horizon
+     them as `off`), `OffBuf … N` (from `off_foot`), `JoinsBounded … N` and `PoolAt` up to `M` (`poolInv_run_gen`
+     with `N := M`, its `ParkBack … M` from `parkBack_of_off`).
+   - `hpk`'s per-parking facts: the count's base (K7's) and `CURRENT`'s value at each parking, from the start's store
+     at 35 and the loop's and `drain`'s footprints off `CURRENT` between parkings (the start line gives the store).
+2. `hret`, `hA`/`hB`, `h0F`: site facts (`ret_foot` in the window; `drain_safe`, `site_keeps`; `Site0`/`JointSite`,
+   `Thread0Off`), given at replicate's site (items 7–12).
+3. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
+
+## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
+
+- **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
+  `drafts/live/DRAINENDS-OUT.diff`). It takes the site's invariant `I` (`QuietWait`'s). At `out`, thread 0's state,
+  with its view as memory, is in `I` (registers, DF, place). The wait is over (`Waited L.p j`, `j < entryClosed`;
+  `L.p` is `DrainSpecMachine`'s `reg m .rdi`). `Post` holds of the view. A later form may take the site's
+  `QuietWait … J out I` as a premise, once the statement gains `J`, `slot`, `m`.
+- **Plan owner's ruling: no claim panics.** This is each job's obligation, proved before the lift. A panic is no end
+  of `DrainEnds`, so LIB-STEP's `DrainDone` stop branch names only `EndStop` (Main added this to `LIB-STEP.md`).
+  The jobs and sites whose no-panic proof is still missing. This is agent 611611's list of 1 Jan; `CLAIMS-ENDS.md`
+  part 2 is older. The exact table over all 71 sites will be `drafts/live/JOBS-NO-PANIC.md` (FrozenP08).
+  - done, only named refused allocations left as ends: transpose, gathered, lanes, deep, hand-over, both `rows`
+    jobs, `from_committed`, `RowsSums`, `StepSums`, `RecDrain` (on main); `OpenFolds`, `SlotSlices` with
+    `BitFold::new`, `Skip`, `Witness::layer` (land40); earlier: grind, `fill_eq`, `g_powers`, `replicate`, D2, the
+    back jobs, the append jobs, the count and fix passes, D3, the fills within `OpsFit`, C2.06;
+  - no proof at all: `OpenStepSumsClosure02`, `OpenAtInstanceClosure1`, `ProverPartClosure1`, `ProverSumsClosure1`,
+    `ProverSumsClosure12`;
+  - under way (`ClaimsEnds`): `mle_eval_par`'s and `absorb`'s jobs;
+  - not yet listed: WHIR, Bus, `table_sumcheck`, `build_leaves`/fill, the executor's claims (within `eventsFit`;
+    outside it `LimitStop`'s panic is not refuted);
+  - the sites with no `DispatchAt` (35) or with `PoolThere` as a premise with no producer (4), `SITES-71.md`, have
+    no sequential site proof yet, so no no-panic proof either: WitnessProve 788/1057/1447; OpenOpen
+    165/599/1008/1451/2142; ProverProveLayer 647/2597/5233/7140; LeafProveBalance 2499; TableSumcheckProve
+    2258/4253/5176; GkrProveProductsWith 771/3563/3879/5758/6815/8044; DeepPassWithMessage 98; StackOpen
+    307/649/2383; WhirRecursiveProver (10 sites); WhirRoundMsgLsb 293; WhirFoldLsb 85; WhirFoldAndMsgLsb 350.
 
 ## Next, in the coordinator's order
 
@@ -1685,3 +1900,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   each, 71 sites; generator-friendly).
 - The positive example (a fair run with `T = 2`, a late worker writing its record while thread 0 mallocs, writes and
   frees; all of `Between`'s premises) on the library witness (`Start/Witness.lean`).
+
+**Beside `RunsMine`, a separate obligation `Thread0Writes`** (POOL-INV, Main's ruling; sequential, open, named):
+thread 0's writes outside a dispatch lie within `Mine L H`, the pool words it owns and the runtime's bytes. `StepMine`
+does not give it: it says the step writes and buffers no `IdleW` byte, and a box, closure or name copy handed to
+`pthread_create`, or an image word of `StartImage`, is neither idle nor held. It is what keeps a late worker's
+`StartKept` from thread 0 (with its layout half, `StartKept i` apart from `Mine L H`, an obligation on `L` and `H`).
