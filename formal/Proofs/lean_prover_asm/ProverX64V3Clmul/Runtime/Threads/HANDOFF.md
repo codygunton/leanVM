@@ -1130,13 +1130,19 @@ So the table needs a read part (`PoolRd`: a walked place's reads are `wpos_foot`
 the paths not walked and a worker's start have no tracked reads today: `workers_hC`'s `hrd` and `start_foot`'s `True`,
 named premises until their walks track reads, the start's from the start line).
 
+- **The table's reads** (the commit after `bd1fa805cb`): `PoolRd Hz T Ro R0` (thread 0 `R0`, a worker `Ro`, every
+  byte past the horizon); `feet_starts` takes a read table `Rf` and a start's reads `hRs`; `startMove_of_feet`,
+  `startRl_move` any read table; `pool_feet` concludes `FootAt … (PoolWf …) (PoolRd …)`, asking a walked place's reads
+  in `Ro` (`hRw`: the loop frame, the generation, the entry word) and, named since their walks do not track reads, a
+  start's (`hRs`) and a path not walked' (`hrd`, as `workers_hC`'s); `hret` and `h0F` give reads `Ro j m`, `R0 m`.
+  `ParkFeet` still takes the footprints without reads (`mono`).
+
 **Left, in Main's order:**
-1. The read part of the table (`PoolRd`, `FootAt … (PoolWf …) (PoolRd …)` through `feet_starts`/`pool_feet`/
-   `pool_feet_at`; `start_foot`'s reads and the paths not walked' reads as named premises).
-2. The joint induction at replicate as above: `hA`, `hB` (split `site_keeps`' keep step), `hDr` (`entry_rd`,
+1. The joint induction at replicate as above: `hA`, `hB` (split `site_keeps`' keep step), `hDr` (`entry_rd`,
    `drainW_of_window`/`drainX` at `K := XB …`: `hKf` from `ParkLayAt`'s `aCura`/`aCount` (the words off the worker's
    stack) and `drain`'s stack inside `L.stack i`; `hKc`, `hKw` layout; `hKl` = `ParkFeet.xown`), `hret`, `h0F`, the
-   horizon `Hz`; then replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
+   horizon `Hz`, `Ro`/`R0` (`drain`'s `RdAt`, thread 0's window `Ro 0`); then replicate's items 7–12 (`DRAIN-ENDS.md`
+   §1), then POOL's setup in the thread model.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
