@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AW
 public import ProverAsm.Commit.X64.Absorb.AExit
-public import ProverAsm.Commit.X64.Absorb.OnceInit
+public import ProverAsm.Commit.X64.Absorb.OnceLive
 public import ProverAsm.Heavy
 
 /-!
@@ -10,7 +10,7 @@ public import ProverAsm.Heavy
 
 The cut tree's chunks' loop as a table of cuts (`anode`, `afact`), each step strictly decreasing `aμ`: per
 chunk left `L = 2 cut + 6`, per level left of the chunk's climb two (`absorb_loop`, from chunk `0`'s head to
-the call of `complete`, `IntoComplete`). `absorb_spec`: from the entry through the block's checks and claim to
+the call of `complete`, `IntoComplete`). `absorb_spec`, with its stops: from the entry through the block's checks and claim to
 the flag's swap (`to_xchg`), the uncut tree's leaves or the cut tree's loop to `complete`'s call (`cS_into`),
 `complete` (`IntoComplete.run`), then the return (`absorb_exit`); `#guard_axioms` checks its axioms.
 -/
@@ -103,7 +103,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **The chunks' loop**: from chunk `0`'s head, every chunk's leaves, climb and tops, to the cut tree's call
-of `complete`, every return in its contract at `cC`, or a stop. -/
+of `complete`, every return in its contract at `cC`. -/
 theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
     (hleaf : LeafHashSpec rt Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh)
@@ -112,10 +112,10 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete rt Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (IntoComplete rt Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
-          (rtRel σ0.own)) s)
+          (rtRel σ0.own)))
       s0 := by
   have h33 : (g 33).toNat = 0 := hA.p.2.1.1
   refine Cfg.spec2 anode (fun _ _ _ => False) (afact rt S lanes σ0 st np up ups fp done first xs m0) (aμ st xs)
@@ -168,32 +168,51 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     have e46 := hP.2.1.1
     exact Eventually.mono (cM_next hp h hC hS hSc (kc := (g 46).toNat - 1) (g := g) { hA with p := hP })
       fun s' h' => by
-        rcases h' with h' | ⟨g', h'⟩ | h'
-        · exact .inl (.inl h')
+        rcases h' with ⟨g', h'⟩ | h'
         · have e := h'.p.2.1.1
           refine .inr ⟨0, g', { h' with p := afact_H.2 (by rw [e]; exact h'.p) }, ?_⟩
           simp only [aμ]; rw [e, ← e46]; omega
-        · exact .inl (.inr h')
+        · exact .inl h'
 
 /-- **To the claim's swap**: from `absorb`'s entry through the block's checks and claim (`OnceLock`'s
-initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop. -/
+initialization the first time) to `cX`, the block's flag's `xchgb`. It stops only in `Stp`, as the initializer's closure
+does, or on a block that is not `Whole`. -/
 theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+    (hS : fsz ≤ S) {ki So : Nat} {Stp : MachineState → Prop}
+    (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
+    (hcall : OnceCallSpec rt (So + Once.closureFrame))
+    (hcl : ∀ n, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt So σ0 n Stp) (hSo : OnceInit.initStack So + fsz ≤ S) :
+    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ (Stp s ∨ ¬ Whole st first xs fp)) ∨
+      ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   refine (aentry_step hp h hS).bind fun s ⟨g, hA⟩ => ?_
   refine (c4_step hp h hS hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs.1)
-  refine (c8_step hp h hS honce hSr hA).bind fun s hs => ?_
-  rcases hs with hs | ⟨g, hA | hA⟩
-  · exact .done _ (.inl hs)
-  · exact (cO_step hp h hS hA).bind fun s ⟨g, hA⟩ => (c13_step hp h hS hA).mono fun _ h => h.imp_left And.left
-  · exact (c13_step hp h hS hA).mono fun _ h => h.imp_left And.left
+  · exact .done _ (.inl (hs.imp_right .inr))
+  refine (c8_callR liftL_step1 hp h hS hSo hA).bind fun s hs => ?_
+  rcases hs with hs | ⟨g, hA⟩ | ⟨n, hpc, hpre, hc, hnle, hres⟩
+  · exact .done _ (.inl (hs.imp_right .inr))
+  · exact (claim_tailR liftL_step1 hp h hS (.inr hA)).mono fun _ h => h.imp_left (And.imp_right .inr)
+  obtain ⟨mi, pc⟩ := s
+  subst hpc
+  have hz : reg mi .rsi ≠ 0 := by
+    rw [hc.rsi]
+    obtain ⟨h1, h2⟩ := stack_facts (apre_rt h)
+    have h3 : 16528 ≤ (rspOf m0).toNat := Nat.le_trans hS h1
+    show rspOf m0 - BitVec.ofNat 64 16528 + BitVec.ofNat 64 24 ≠ 0
+    generalize rspOf m0 = r at h2 h3 ⊢
+    bv_omega
+  obtain ⟨-, ⟨K, hNK, hK62⟩, -⟩ := apre_b h
+  have hn63 : n < 2 ^ 63 := Nat.lt_of_le_of_lt (hnle.trans (hNK ▸ Nat.pow_le_pow_right (by decide) hK62)) (by decide)
+  refine (OnceInit.once_init_stops hpi hcall (hcl n hn63 hpre.2.2.2.2.2.2.2.2.1) hz hpre).bind fun s hs => ?_
+  rcases hs with hs | hs
+  · obtain ⟨g, hA⟩ := hres s hs
+    exact (claim_tailR liftL_step1 hp h hS (.inl hA)).mono fun _ h => h.imp_left (And.imp_right .inr)
+  · exact .done _ (.inl (hs.imp_right .inl))
 
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
-the call of `complete`, every return in its contract at `cC`, or a stop. -/
+the call of `complete`, every return in its contract at `cC`. -/
 theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
     (hleaf : LeafHashSpec rt Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh)
@@ -201,10 +220,10 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete rt Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (IntoComplete rt Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
-          (rtRel σ0.own)) s)
+          (rtRel σ0.own)))
       s0 := by
   refine (cS_step hp h hS hSl hleaf hA).bind fun s hs => ?_
   rcases hs with ⟨g, hA | hA⟩
@@ -213,38 +232,33 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       absorb_loop hp h hC hS hleaf hSl hhm hSh hmc hSm hSc hA
 
 /-- **`MerkleBuilder::absorb` meets its contract**, given the contracts of the functions it calls, each with its
-stack below `absorb`'s frame: `OnceLock::initialize` (`initStack So` bytes; `once_init_spec`, from its code and
+stack below `absorb`'s frame: `OnceLock::initialize` (`initStack So` bytes; `once_init_stops`, from its code and
 its closure's, placed at `ki` and `kc`, `Once::call`'s contract and `calloc`'s), `LeafHasher::hash` (`Sl`),
 `hash_many_from_state_uninit` (`Sh`), `memcpy` (`Sm`) and `MerkleBuilder::complete` (`Sc`), and a batch width
-between `1` and `512` (`complete`'s climb; `Merkle.Theorems` discharges it, x86v3's `Lane::WIDTH` is `4`). -/
+between `1` and `512` (`complete`'s climb; `Merkle.Theorems` discharges it, x86v3's `Lane::WIDTH` is `4`).
+On a block that it takes, it stops only at the null answer of the closure's `calloc` (`Once.boxCalls`). -/
 theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {ki kc So Sl Sh Sm Sc : Nat}
     (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
     (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec rt Sl)
     (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh) (hSh : hashManyStack Sh + fsz ≤ S)
-    (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec rt Sc lanes) (hSc : Sc + fsz ≤ S) :
-    AbsorbSpec rt S lanes := by
+    (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S) (hcomp : Complete.CompleteRuns rt Sc lanes) (hSc : Sc + fsz ≤ S) :
+    AbsorbSpecTo rt S lanes (ClaimNull (Once.boxCalls kc)) := by
   intro σ0 st np up ups fp done first xs m0 h0
   have hF := h0.2.2.2.2.2.1
   have h := AbsorbPre.weak h0
   have hS : fsz ≤ S := by omega
   have hlab : Kraken.label! absorbLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  refine (to_xchg hp h hS
-    (OnceInit.once_init_spec hpi hcall (Once.closure_spec hpc hcal)) hSo).bind fun s hs => ?_
+  refine (to_xchg hp h hS hpi hcall (fun _ hn h0 => Once.closure_at_spec hpc hcal hn h0) hSo).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inr hs)
+  · exact .done _ (.inr (hs.imp_right (Or.imp_right .inl)))
   refine (cX_step hp h hS hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inr hs)
+  · exact .done _ (.inr (hs.imp_right fun hc => .inr (.inr hc)))
   refine (cS_into hp h (hashedOk_of_flags h hF hl0 hl hA.p) hS hleaf hSl hhm hSh hmc hSm hSc hA).bind fun s hs => ?_
-  rcases hs with hs | hs
-  · exact .done _ (.inr hs)
-  refine (hs.run hcomp).bind fun s hs => ?_
-  rcases hs with ⟨g, hA⟩ | hs
-  · exact (absorb_exit hp h hF hS hl0 hl hA).mono fun _ h => .inl h
-  · exact .done _ (.inr hs)
+  exact (hs.run hcomp).bind fun s ⟨g, hA⟩ => (absorb_exit hp h hF hS hl0 hl hA).mono fun _ h => .inl h
 
 end
 

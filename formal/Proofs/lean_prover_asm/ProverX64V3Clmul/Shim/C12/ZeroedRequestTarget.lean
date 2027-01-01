@@ -27,7 +27,10 @@ abbrev RequestAt [Host] (k i a : Nat) (m : MachineData) (st : MachineState) : Pr
 size is at most `16`. There are three calls and seven ways to them; each clause walks the pinned code from a directive before the call.
 
 **Limits.** Only the first entry of the wrapper is spoken of: a later call can have another request, and `zeroedWrapperRequestAt_of_first` has the premise that a statement on each later entry needs. The clause for directive `4636` starts at the entry of the WHIR function, in a given execution, and takes that the function's own steps write none of the runtime's memory and that its calls return by their contracts
-(`WhirRun`), that R10 is at least 2 at `4636`, and `standard`'s contract. The proof of the WHIR function has to give these. -/
+(`WhirRun`), that R10 is at least 2 at `4636`, and `standard`'s contract. The proof of the WHIR function has to give these.
+
+**The ends.** The clause for directive `4636` has as one end a stop inside `standard`. `q` is any condition: if `standard` stops under `q` only at a failed allocation, so does this run (`AllocStopIf`). C4.01 proves that premise for
+`q = True`, and for `q = False` it is `StandardSpec`. -/
 def zeroedWrapperRequestAt : Prop :=
   ∀ [Host] {k : Nat},
     -- `Witness::prove`: the pads
@@ -46,12 +49,13 @@ def zeroedWrapperRequestAt : Prop :=
         (st.pc = Host.addrOf (k + 7525) → Eventually (step1 Host.exe) (fun st' ↦
           st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨ RequestAt k 4888 1 st.data st') st)) ∧
       -- the same call, by the fourth way, from the function's entry
-      (∀ {rt : Runtime} {S : Nat} {σ₀ : RtState}, StandardSpec rt S → ∀ {t : Nat → MachineState}, Trace t → ∀ {i : Nat},
+      (∀ {rt : Runtime} {S : Nat} {σ₀ : RtState} {q : Prop},
+        (∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) → ∀ {t : Nat → MachineState}, Trace t → ∀ {i : Nat},
         (t i).pc = Kraken.label! ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.entryLabel → WhirEntry rt S σ₀ (t i).data →
         ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ → (t n).pc = Host.addrOf (k + 4636) →
           2 ≤ (reg (t n).data .r10).toNat →
           Eventually (step1 Host.exe) (fun st' ↦
-            st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨ st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
+            st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨ st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AllocStopIf q st' ∨
             st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨ st'.pc = Kraken.label! rustAllocLabel ∨
             st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨ ∃ m' : MachineData, RequestAt k 4888 1 m' st') (t n)) ∧
       -- the WHIR prover: `vec![0; len]`

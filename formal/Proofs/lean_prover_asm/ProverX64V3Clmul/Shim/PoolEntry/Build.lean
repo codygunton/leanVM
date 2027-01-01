@@ -128,7 +128,7 @@ theorem p05_buildProgress_lacks : P05BuildProgressWith (ProgressLacks rt S Sw) r
   have hC := contracts_up hrc.1 h1
   have hf : FillsRun AtStop (rt.withBudget S) Sbuild k T p wp cell tb sc :=
     S4.fills_run (Sr := Sr) (Sp := Sp) hpk hs.lib hSf hC.2.2.2.2.2.2.2.2.1 hNC hSp L.paddingKept (fillsSpecOn_withBudget hfs)
-  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA hRes hBL htb hoff h1 h2 h3 h4 L.sortHole hf)
+  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA (.of_spec hRes) (.of_spec hBL) htb hoff h1 h2 h3 h4 (.of_spec L.sortHole) hf)
     hC.2.2.2.2.2.2.2.2.2.2.2.1 hC.2.2.1 hC.1 hcpyM (buildPreAt_withBudget.2 hpre.held.1) (tausFit_of_buildPre hpre L.tablesPlaced) hpre.held.2).mono fun st hx ↦ ?_
   rcases hx with hx | ⟨hpc, hq⟩
   · exact .inr hx

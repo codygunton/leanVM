@@ -925,8 +925,15 @@ up to the first stop
 entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
 nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's
 own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
-named abort or at a thread-local key refused (a panic's stop entry is NO end, so a job whose claims can panic does not meet it), reaching `out`
-with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
+named abort or at a thread-local key refused. A panic is no end: a job whose claims can panic does not meet this.
+Thread 0 reaches `out`
+in a state of the site's invariant `I` (its registers, its direction flag and its place, with its view as memory),
+the wait over (`Waited`: `Pool::entry` closed after some `j` joins and `Pool::exited` at `j`, on its view), and
+`Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own. `I` is the site's `QuietWait`
+invariant, the `I` of `QuietWait Host.exe (reg m .rdi) slot m J out I` in the site's sequential proof, in which
+`DrainSpecMachine` ends too. A later form may take that `QuietWait` as a premise, once the statement gains `J`,
+`slot` and `m`. `L.p` is the pool's address, `DrainSpecMachine`'s `reg m .rdi` at the site's call of `drain` (the
+site passes `POOL` in RDI), so `Waited L.p j` is `DrainSpecMachine`'s `Waited (reg m .rdi) j`;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`) and up to the
 first state in which a thread stands at a stop entry or an end of the process (the safety clause's set, that state
 included: after it nothing is said of any thread), the other
@@ -939,11 +946,13 @@ them, so no use of it can choose fewer; and `L` is tied to the real threads: eac
 word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
 (`LibModel rt Call lib L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
-    (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
+    (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) (EndStop lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
-      (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
+      (fun S ↦ ∃ t, S.thr 0 = some t ∧ I (view t.st (S.view (arch lib Call Spawn) 0)) ∧
+        (∃ j < entryClosed, Waited L.p j (S.view (arch lib Call Spawn) 0)) ∧ Post (S.view (arch lib Call Spawn) 0))
+      (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
 (M1)... -/

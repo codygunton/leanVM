@@ -88,55 +88,65 @@ def tCuts : List Nat :=
   [8, 9, 14, 15, 18, 19, 24, 29, 35, 36, 37, 40, 49, 53, 56, 58, 59, 60, 62, 63, 66, 68, 69, 72, 74, 82, 85, 86, 90,
     93, 97, 99, 104]
 
+/-- The directives where the box is no longer live (`BoxLive`): 67 to 82 (after its `free` at 66, to the return) and
+98 on (the stops and the code after them; the code has 136 directives). The walks before the free cut there too. That
+changes none of their leaves but the stops' (the `ud2` and the abort now end at their labels 98 and 100, before any
+step there), so each of their steps stands at a directive up to 66 or from 83 to 97. -/
+def tOff : List Nat := List.range' 67 16 ++ List.range' 98 38
+
+/-- The cuts of the walks before the box's `free`: `tCuts` and `tOff`. -/
+def tCutsB : List Nat := tCuts ++ tOff
+
 end
 
 set_option Elab.async false
 
 /-! The code between the cuts. -/
 
-sym_walk wHead := run ThreadStart.code ThreadStart.jumpTargets tCuts 0 tEntry
-sym_walk wInc := run ThreadStart.code ThreadStart.jumpTargets tCuts 10 tFr
-sym_walk wCur := run ThreadStart.code ThreadStart.jumpTargets tCuts 16 tFr
-sym_walk wId := run ThreadStart.code ThreadStart.jumpTargets tCuts 20 tFr
-sym_walk wKey := run ThreadStart.code ThreadStart.jumpTargets tCuts 25 tFr
-sym_walk wSpec := run ThreadStart.code ThreadStart.jumpTargets tCuts 30 tFr
-sym_walk wName := run ThreadStart.code ThreadStart.jumpTargets tCuts 38 tFr
-sym_walk wCopy := run ThreadStart.code ThreadStart.jumpTargets tCuts 41 tFrA
-sym_walk wSelf := run ThreadStart.code ThreadStart.jumpTargets tCuts 50 tFrA
-sym_walk wSetn := run ThreadStart.code ThreadStart.jumpTargets tCuts 54 tFr
-sym_walk wNamed := run ThreadStart.code ThreadStart.jumpTargets tCuts 57 tFr
-sym_walk wDrop := run ThreadStart.code ThreadStart.jumpTargets tCuts 61 tFr
-sym_walk wFree := run ThreadStart.code ThreadStart.jumpTargets tCuts 64 tFr
+sym_walk wHead := run ThreadStart.code ThreadStart.jumpTargets tCutsB 0 tEntry
+sym_walk wInc := run ThreadStart.code ThreadStart.jumpTargets tCutsB 10 tFr
+sym_walk wCur := run ThreadStart.code ThreadStart.jumpTargets tCutsB 16 tFr
+sym_walk wId := run ThreadStart.code ThreadStart.jumpTargets tCutsB 20 tFr
+sym_walk wKey := run ThreadStart.code ThreadStart.jumpTargets tCutsB 25 tFr
+sym_walk wSpec := run ThreadStart.code ThreadStart.jumpTargets tCutsB 30 tFr
+sym_walk wName := run ThreadStart.code ThreadStart.jumpTargets tCutsB 38 tFr
+sym_walk wCopy := run ThreadStart.code ThreadStart.jumpTargets tCutsB 41 tFrA
+sym_walk wSelf := run ThreadStart.code ThreadStart.jumpTargets tCutsB 50 tFrA
+sym_walk wSetn := run ThreadStart.code ThreadStart.jumpTargets tCutsB 54 tFr
+sym_walk wNamed := run ThreadStart.code ThreadStart.jumpTargets tCutsB 57 tFr
+sym_walk wDrop := run ThreadStart.code ThreadStart.jumpTargets tCutsB 61 tFr
+sym_walk wFree := run ThreadStart.code ThreadStart.jumpTargets tCutsB 64 tFr
 sym_walk wClos := run ThreadStart.code ThreadStart.jumpTargets tCuts 67 tFr
 sym_walk wAfter := run ThreadStart.code ThreadStart.jumpTargets tCuts 70 tFr
 sym_walk wFree2 := run ThreadStart.code ThreadStart.jumpTargets tCuts 73 tFr
 sym_walk wEnd := run ThreadStart.code ThreadStart.jumpTargets tCuts 75 tFr
-sym_walk wKey2 := run ThreadStart.code ThreadStart.jumpTargets tCuts 87 tFr
-sym_walk wLazy := run ThreadStart.code ThreadStart.jumpTargets tCuts 91 tFr
-sym_walk wSpec2 := run ThreadStart.code ThreadStart.jumpTargets tCuts 94 tFr
+sym_walk wKey2 := run ThreadStart.code ThreadStart.jumpTargets tCutsB 87 tFr
+sym_walk wLazy := run ThreadStart.code ThreadStart.jumpTargets tCutsB 91 tFr
+sym_walk wSpec2 := run ThreadStart.code ThreadStart.jumpTargets tCutsB 94 tFr
 
-/-! The accesses at the cuts, each one instruction. -/
+/-! The accesses at the cuts, each one instruction. Those before the box's `free` cut at `tOff` too. -/
 
-sym_walk box8 := run ThreadStart.code ThreadStart.jumpTargets [9] 8 (tBox .rdi)
+sym_walk box8 := run ThreadStart.code ThreadStart.jumpTargets (9 :: tOff) 8 (tBox .rdi)
 sym_walk inc9 := run ThreadStart.code ThreadStart.jumpTargets [10] 9 tArc
-sym_walk tls15 := run ThreadStart.code ThreadStart.jumpTargets [16] 15 (tTls ProverAsm.Runtime.currentDtpoffLabel 8)
-sym_walk tls18 := run ThreadStart.code ThreadStart.jumpTargets [19] 18 (tTls idDtpoffLabel 8)
+sym_walk tls15 := run ThreadStart.code ThreadStart.jumpTargets (16 :: tOff) 15
+  (tTls ProverAsm.Runtime.currentDtpoffLabel 8)
+sym_walk tls18 := run ThreadStart.code ThreadStart.jumpTargets (19 :: tOff) 18 (tTls idDtpoffLabel 8)
 sym_walk id19 := run ThreadStart.code ThreadStart.jumpTargets [20] 19 tArc
 sym_walk dtors24 := run ThreadStart.code ThreadStart.jumpTargets [25] 24 tDtors
-sym_walk cur35 := run ThreadStart.code ThreadStart.jumpTargets [36] 35 tAt
-sym_walk box36 := run ThreadStart.code ThreadStart.jumpTargets [37] 36 (tBox .rbx)
+sym_walk cur35 := run ThreadStart.code ThreadStart.jumpTargets (36 :: tOff) 35 tAt
+sym_walk box36 := run ThreadStart.code ThreadStart.jumpTargets (37 :: tOff) 36 (tBox .rbx)
 sym_walk name37 := run ThreadStart.code ThreadStart.jumpTargets [38] 37 tArc
 sym_walk len40 := run ThreadStart.code ThreadStart.jumpTargets [41] 40 tArc
-sym_walk idRo19 := run ThreadStart.code ThreadStart.jumpTargets [20] 19 tArcRo
-sym_walk nameRo37 := run ThreadStart.code ThreadStart.jumpTargets [38] 37 tArcRo
-sym_walk lenRo40 := run ThreadStart.code ThreadStart.jumpTargets [41] 40 tArcRo
-sym_walk box58 := run ThreadStart.code ThreadStart.jumpTargets [59] 58 (tBox .rbx)
-sym_walk box59 := run ThreadStart.code ThreadStart.jumpTargets [60] 59 (tBox .rbx)
+sym_walk idRo19 := run ThreadStart.code ThreadStart.jumpTargets (20 :: tOff) 19 tArcRo
+sym_walk nameRo37 := run ThreadStart.code ThreadStart.jumpTargets (38 :: tOff) 37 tArcRo
+sym_walk lenRo40 := run ThreadStart.code ThreadStart.jumpTargets (41 :: tOff) 40 tArcRo
+sym_walk box58 := run ThreadStart.code ThreadStart.jumpTargets (59 :: tOff) 58 (tBox .rbx)
+sym_walk box59 := run ThreadStart.code ThreadStart.jumpTargets (60 :: tOff) 59 (tBox .rbx)
 sym_walk dec60 := run ThreadStart.code ThreadStart.jumpTargets [61] 60 tArc
-sym_walk box62 := run ThreadStart.code ThreadStart.jumpTargets [63] 62 (tBox .rbx)
+sym_walk box62 := run ThreadStart.code ThreadStart.jumpTargets (63 :: tOff) 62 (tBox .rbx)
 sym_walk vt69 := run ThreadStart.code ThreadStart.jumpTargets [70] 69 tVt
 sym_walk call68 := run ThreadStart.code ThreadStart.jumpTargets [69] 68 tVtCall
-sym_walk id85 := run ThreadStart.code ThreadStart.jumpTargets [86] 85 tAt
+sym_walk id85 := run ThreadStart.code ThreadStart.jumpTargets (86 :: tOff) 85 tAt
 sym_walk dtors86 := run ThreadStart.code ThreadStart.jumpTargets [87] 86 tDtors
 
 end ProverAsm.Threads.Start.ThreadStart
