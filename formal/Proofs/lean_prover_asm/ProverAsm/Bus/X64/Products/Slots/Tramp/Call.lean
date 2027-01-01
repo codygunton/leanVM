@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Slots.Tramp.Head
+public import ProverAsm.Bus.X64.Products.TrampKit
 public import ProverAsm.Runtime.X64.GotSlots
 
 /-!
@@ -76,21 +77,8 @@ variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks
 /-- The closure's GOT slots at the claim's start, off its stack and off `areas`. -/
 theorem Ctx.gotAt (hx : Ctx n S S' y cell tasks P inputs W O c m) (hg : GotIn O m.dmem) {areas : List (BitVec 64 × Nat)}
     (ha : ∀ x ∈ areas, NoWrap x.1 x.2 ∧ 0 < x.2 ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange x.1 x.2 (gotAddr l + BitVec.ofNat 64 i)) :
-    GotAt m S areas ["memcpy", "memset"] := by
-  have h1 := hx.rsp_ge
-  have h2 := hx.rsp_lt
-  have hstk : (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64 := by rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  refine ⟨fun l hl ↦ ?_, hg.2⟩
-  have hl' : l ∈ runtimeSyms := (show ["memcpy", "memset"].Sublist runtimeSyms by decide).subset hl
-  obtain ⟨hw, hnw, -⟩ := hg.1 l hl
-  refine ⟨fun i hi ↦ ?_, hnw, apart_symm (apart_of_not_inRange hstk (by omega) (by decide) fun i hi h ↦
-      hx.offGot _ (.inr h) l hl' i hi (by simp [InRange])), fun x hx' ↦
-    apart_symm (apart_of_not_inRange (ha x hx').1 (ha x hx').2.1 (by decide) fun i hi ↦ (ha x hx').2.2 l hl' i hi)⟩
-  simp only [Int.toBytes_length] at hi
-  have hv := Sym.toBytes_setWidth (Kraken.Labels.label! l).toBitVec 8 i hi
-  simp only [BitVec.setWidth_eq] at hv
-  rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi), Option.some.injEq] at hv
-  rw [hw.get? hi, hv, Sym.byteOf, Nat.pow_mul]
+    GotAt m S areas ["memcpy", "memset"] :=
+  gotAt_of_words hx.rsp_ge hx.rsp_lt (fun l hl ↦ ⟨(hg.1 l hl).1, (hg.1 l hl).2.1⟩) hg.2 (fun q h ↦ hx.offGot q (.inr h)) ha
 
 /-- A byte of a GOT slot is none that the claim writes. -/
 theorem Ctx.got_off (hx : Ctx n S S' y cell tasks P inputs W O c m) {l : Label} (hl : l ∈ runtimeSyms)

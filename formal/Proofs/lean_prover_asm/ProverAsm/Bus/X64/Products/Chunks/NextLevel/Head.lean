@@ -263,7 +263,7 @@ theorem head_call (hp : Placed code k)
   have hfn := hx.fb_toNat
   have := hx.st.1; have := hx.st.2.1; have := hx.S12376
   have hW : ∀ w ∈ y.words, WordAt st.data.dmem w.1 8 w.2 := fun w hw ↦
-    hl.done.wordAt (fits hx.len4) hx.inv hw fun _ hi ↦ hx.word_off hw hi
+    hl.done.wordAt (fits hx.len4) hx.inv.2.2.1 (hx.inv.1 _ hw) fun _ hi ↦ hx.word_off hw hi
   have hJ : ∀ {x : BitVec 64} {v : Nat}, (x, v) ∈ y.words → ∀ i < 8, JF y inputs (x + BitVec.ofNat 64 i) :=
     fun hw _ hi ↦ word_J hw hi
   have hNW : ∀ {x : BitVec 64} {v : Nat}, (x, v) ∈ y.words → NoWrap x 8 := fun hw ↦ (hx.inv.1 _ hw).2.1
