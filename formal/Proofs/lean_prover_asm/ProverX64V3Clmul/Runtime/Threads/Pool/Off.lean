@@ -1381,17 +1381,18 @@ theorem ppos_run (h0 : PPos k r i f rt cur wp tb off F n₀ n₀) :
 
 end Steps
 
-/-- **The parking path gives back** (`ParkBackAt`), from the parking at `n₀` (`ParkAt`, the remembered generation
-`f.w64` R13 there), under `ParkHyp` with `F` the generation: PoolJoins' `ParkBack` for one parking. -/
-theorem park_back_r13 {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
-    {cur wp tb off : BitVec 64} (H : ParkHyp Call k r i f rt cur wp tb off (InRange f.p 8)) {n₀ : Nat}
+/-- **The parking path from the parking at `n₀`** (`ParkAt`, the remembered generation `f.w64` R13 there), under
+`ParkHyp`: up to every `m` with no stop entry and no way back, the worker's steps keep `F`, and it stands somewhere
+at `m + 1`. -/
+theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F) {n₀ : Nat}
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
-      ParkBackAt k r f i n₀ t₀ m := by
+      (Lift.IS r i m → Lift.QuietAt r i F m) ∧ PPos k r i f rt cur wp tb off F n₀ (m + 1) := by
   intro m hm hst hbk
   obtain ⟨hpc, hrsp, h14, hbx, hbp, h64, h16, h56, hdf⟩ := hpark
-  have h0 : PPos k r i f rt cur wp tb off (InRange f.p 8) n₀ n₀ :=
+  have h0 : PPos k r i f rt cur wp tb off F n₀ n₀ :=
     .here t₀ ht₀ hr₀ htb (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀, h16, h56, hw ▸ h64⟩⟩ ⟨by decide, hw.symm⟩)
   have hb0 : ¬ Back k r i n₀ := fun ⟨t', ht', hb⟩ ↦ by
     rw [ht₀] at ht'; cases ht'
@@ -1402,16 +1403,44 @@ theorem park_back_r13 {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : P
     · subst e; exact hb0 hb
     · exact hbk m' e (by omega) hb⟩
   rw [show n₀ + (m + 1 - n₀) = m + 1 by omega] at hpos
-  refine ⟨fun hIS ↦ (hq m hm (by omega) hIS).2, fun hB ↦ ?_⟩
+  exact ⟨fun hIS ↦ hq m hm (by omega) hIS, hpos⟩
+
+/-- **The parking path gives back** (`ParkBackAt`), from the parking at `n₀`, under `ParkHyp` with `F` the
+generation: PoolJoins' `ParkBack` for one parking. -/
+theorem park_back_r13 {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} (H : ParkHyp Call k r i f rt cur wp tb off (InRange f.p 8)) {n₀ : Nat}
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+      ParkBackAt k r f i n₀ t₀ m := by
+  intro m hm hst hbk
+  obtain ⟨hq, hpos⟩ := park_run H ht₀ hr₀ htb hpark hw m hm hst hbk
+  refine ⟨fun hIS ↦ (hq hIS).2, fun hB ↦ ?_⟩
   obtain ⟨t, ht, hr, hat, h13, h195⟩ := ppos_back H hpos hB
-  have hpa : PAt k f 66 (view t.st (Vw r i (m + 1))) ∨ PAt k f 195 (view t.st (Vw r i (m + 1))) := hat
   have key : ∀ {j}, PAt k f j (view t.st (Vw r i (m + 1))) → rspOf t.st.data = f.sp ∧ PK f (view t.st (Vw r i (m + 1))) :=
     fun h ↦ ⟨h.rsp, h.pk⟩
-  obtain ⟨hrsp', hpk⟩ := hpa.elim key key
+  obtain ⟨hrsp', hpk⟩ := hat.elim key key
   obtain ⟨w16, w56, w64⟩ := hpk.fw
   refine ⟨t, ht, hr, hrsp', hpk.r14, hpk.rbx, hpk.rbp, hpk.df, h13.trans hw, w16, w56, hw ▸ w64, fun e ↦ ?_⟩
   obtain ⟨hne, l, hl1, hl2, hl⟩ := h195 e
   exact ⟨hne, l, hl1, by omega, hl⟩
+
+/-- **`WorkerHyp.off` from a parking** (`OffFrom`'s second case): under `ParkHyp` with `F` the pool's two words, the
+parking at `n₀` of the loop with RSP `sp` and pool `p`, up to every `m` with no way back and no stop entry, the worker's
+steps keep the two words, and back at `m + 1` it runs with the loop's RSP and the pool in R14. -/
+theorem worker_off_park {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} (H : ParkHyp Call k r i f rt cur wp tb off (WordByte f.p)) {n₀ : Nat}
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
+      (Lift.IS r i m → Lift.QuietAt r i (WordByte f.p) m) ∧
+      (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = f.sp ∧
+        reg t.st.data .r14 = f.p) := by
+  intro m hm hbk hst
+  obtain ⟨hq, hpos⟩ := park_run H ht₀ hr₀ htb hpark hw m hm hst hbk
+  refine ⟨hq, fun hB ↦ ?_⟩
+  obtain ⟨t, ht, hr, hat, -⟩ := ppos_back H hpos hB
+  rcases hat with h | h <;> exact ⟨t, ht, hr, h.rsp, h.pk.r14⟩
 
 end
 
