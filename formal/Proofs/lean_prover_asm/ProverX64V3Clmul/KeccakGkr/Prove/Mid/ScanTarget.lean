@@ -23,7 +23,7 @@ def WeightScanAndBitTables [Host] (rt : Runtime) (S : Nat) : Prop :=
   Prove.Scan702Stmt Prove.ScanH ∧
     (∀ k, Placed ProverX64V3Clmul.Field.BitFoldNew.code k → MallocSpec rt S → MemsetSpec rt S → MemcpySpec rt S →
       ProverX64V3Clmul.BitFold.NewSpec rt S) ∧
-    (∀ k Sc σ (X : ProverX64V3Clmul.Mle.FillTab.Disp) lines (sh : Shape) (c : KeccakClaim)
+    (∀ k Sc σ (X : ProverX64V3Clmul.Mle.FillTab.Disp) lines (sh : ProverAsm.Model.KeccakGkr.Shape) (c : KeccakClaim)
       pp wp first count (st : MachineState),
       Placed OpenSlotWeights.code k → ProverX64V3Clmul.Mle.EqTab.EqTableSpec rt Sc X → MallocSpec rt S →
       FreeSpec rt (S + SlotWeights.frameBytes) → st.pc = Host.addrOf k →
