@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Exit
 public import ProverAsm.Transcript.X64Tier.Grown
+public import ProverAsm.Runtime.X64.ReserveFs
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Transcript.X64Tier.Grind.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -118,24 +119,33 @@ abbrev RetCaseG (c : Call) (σ1 : RtState) (m : MachineData) (st2 : MachineState
   st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ReservePostFor 1 1 c.rt c.S σ1 c.h.proof m st2.data
 
 /-- **The call of `do_reserve_and_handle`** from `ground`'s leaf, as the leaf needs it: at the entry
-`m` of the callee (return address at `k + 499`, RDX `24`, RDI at the proof's `Vec`, its precondition
+`m` of the callee (return address at `k + 499`, RDX `24`, RDI at the proof's `Vec`, RSI its length, fewer than 24 bytes free, its precondition
 on the runtime `σ1` after the hit path's dispatches), given that every return goes on to `grind`'s
 return, the run reaches the return of `grind` or `W`. `HCallG.of_spec` is the call as `ReserveSpec`
-has it (`W` the stops). -/
+has it (`W` the stops), `HCallG.of_stop` as `ReserveStop` has it. -/
 def HCallG (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
   ∀ (σ1 : RtState) (m : MachineData), retOf m = Host.addrOf (k + 499) → reg m .rdx = 24#64 →
-    reg m .rdi = c.ps + BitVec.ofNat 64 proofOff → ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof m →
+    reg m .rdi = c.ps + BitVec.ofNat 64 proofOff → (reg m .rsi).toNat = c.proof.length → c.h.proof.cap.toNat < c.proof.length + 24 →
+    ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof m →
     (∀ st2, RetCaseG c σ1 m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
     Eventually (step1 Host.exe) (fun s => Ret c s ∨ W s) ⟨m, Kraken.Labels.label! reserveSym⟩
 
 /-- `ReserveSpec`: the stops are `AtStop`. -/
 theorem HCallG.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCallG AtStop c k :=
-  fun σ1 m _ _ _ hpre K => (hR σ1 c.h.proof m hpre).bind fun st2 h2 =>
+  fun σ1 m _ _ _ _ _ hpre K => (hR σ1 c.h.proof m hpre).bind fun st2 h2 =>
     h2.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
+/-- `ReserveStop`: for a proof that is short where `q` holds, the stops are `AllocStopIf q`. -/
+theorem HCallG.of_stop {c : Call} {k : Nat} {q : Prop} (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q c.rt c.S)
+    (hq : q → c.proof.length < 2 ^ 61) : HCallG (AllocStopIf q) c k :=
+  fun σ1 m _ hdx _ hsi hlt hpre K => (hR σ1 c.h.proof m hpre fun h => by
+    have := hq h
+    rw [hsi, hdx, show (24#64 : BitVec 64).toNat = 24 from rfl]
+    omega).bind fun st2 h2 => h2.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
 
 theorem HCallG.mono {c : Call} {k : Nat} {W W' : MachineState → Prop} (hW : ∀ s, W s → W' s)
     (h : HCallG W c k) : HCallG W' c k :=
-  fun σ1 m h1 h2 h3 h4 K => (h σ1 m h1 h2 h3 h4 K).mono fun _ h => h.imp id (hW _)
+  fun σ1 m h1 h2 h3 h4 h5 h6 K => (h σ1 m h1 h2 h3 h4 h5 h6 K).mono fun _ h => h.imp id (hW _)
 
 end
 
@@ -157,9 +167,10 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
     ∃ σ1, ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof st1.data ∧
       retOf st1.data = Host.addrOf (k + 499) ∧ reg st1.data .rdx = 24#64 ∧
       reg st1.data .rdi = c.ps + BitVec.ofNat 64 proofOff ∧
+      (reg st1.data .rsi).toNat = c.proof.length ∧ c.h.proof.cap.toNat < c.proof.length + 24 ∧
       ∀ st2, RetCaseG c σ1 st1.data st2 →
         ∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2 (rtRel c.R) := by
-  obtain ⟨hm, -, hpc⟩ := hl
+  obtain ⟨hm, hcond, hpc⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrsp, hlimS, hok, hcov, hfw⟩ := reserve_leafS
   obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
@@ -189,7 +200,7 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
   -- The proof's length the walk loads.
   have hlive0 : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
     hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
-  have hlen := (hdr_loads (E := env) (vec_now he htail hold hA.kept hlive0) (Env.base_eq hb1)).2.2
+  obtain ⟨hcap, -, hlen⟩ := hdr_loads (E := env) (vec_now he htail hold hA.kept hlive0) (Env.base_eq hb1)
   -- The runtime, the pool and the proof's `Vec` at the call.
   obtain ⟨hdf1, -, hold1, hit1, -, -, htail1, σ1, lines1, hrt1⟩ :=
     Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ hk1 hm.df hs1 hW (g' := g) rfl
@@ -198,6 +209,17 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
   have hvec1 := vec_now he htail1 hold1 hk01 hlive
   have hle := hvec1.1.2.2.2
   have hcapLt := c.h.proof.cap.isLt
+  have hfull : c.h.proof.cap.toNat < c.proof.length + 24 := by
+    have hcond := hcond.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcap, hlen, Bool.or_eq_true] at hcond
+    have hd : (c.h.proof.cap - BitVec.ofNat 64 c.proof.length).toNat = c.h.proof.cap.toNat - c.proof.length := by
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : c.proof.length < 2 ^ 64)]
+      omega
+    have h23 : (c.h.proof.cap - BitVec.ofNat 64 c.proof.length).toNat ≤ 23 := by
+      rcases hcond with h | h
+      · exact Nat.le_of_lt (of_decide_eq_true h)
+      · rw [eq_of_beq h]; decide
+    omega
   -- The registers at the call.
   have hrsp1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [show rspOf st1.data = _ from (hm.regs .rsp (.ptr 0 0) hrsp).trans (eval_ptr (sz := 680) hb0 0)]
@@ -285,7 +307,7 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
       rw [hrdi1] at hin
       exact he.gotPs l hl i hi (InRange.of_off hin (by decide) he.ps_nw)
   -- The call's interface; its returns.
-  refine ⟨σ1, hpre, hpc.2, (hm.regs .rdx _ hrdx).trans rfl, hrdi1, fun st2 ⟨hpc2, hsp2, hq⟩ => ?_⟩
+  refine ⟨σ1, hpre, hpc.2, (hm.regs .rdx _ hrdx).trans rfl, hrdi1, hrsi1, hfull, fun st2 ⟨hpc2, hsp2, hq⟩ => ?_⟩
   refine ⟨_, At2.call_result (Qc := fun m m' => ReservePostFor 1 1 c.rt c.S σ1 c.h.proof m m')
     (hA.relax_rt fun _ h => Call.R0_R h) hm rfl (σ := []) (res := []) (resM := []) (p := 2)
     (lim := limR) (clim := climR) (cp := [])
@@ -647,11 +669,11 @@ theorem reserve_leaf (hp : Placed code k) {W : MachineState → Prop} (hH : HCal
         wGround.S0, .call reserveSym 499⟩ st1) :
     Eventually (step1 Host.exe) (DoneW W c) st1 := by
   have hpcl : st1.pc = Kraken.label! reserveSym := hl.2.2.1
-  obtain ⟨σ1, hpre, hret, hrdx, hrdi, hcont⟩ := reserve_call he hA hl
+  obtain ⟨σ1, hpre, hret, hrdx, hrdi, hrsi, hfull, hcont⟩ := reserve_call he hA hl
   obtain ⟨d, p⟩ := st1
   simp only at hpcl
   subst hpcl
-  exact hH σ1 d hret hrdx hrdi hpre fun st2 hr => (hcont st2 hr).elim fun _ hA' => grown_push he hp hA' kP
+  exact hH σ1 d hret hrdx hrdi hrsi hfull hpre fun st2 hr => (hcont st2 hr).elim fun _ hA' => grown_push he hp hA' kP
 
 end
 
