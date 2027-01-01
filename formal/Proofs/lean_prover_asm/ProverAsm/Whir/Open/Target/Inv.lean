@@ -131,27 +131,38 @@ end
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {f f' : Nat} {k : Nat} {A : Cut2} {s0 st st' : MachineState}
-  {m0 : MachineData} {own : List (BitVec 64 × Nat)} {s : Sponge} {ws ws' : List (Nat × Nat)} {L : List (Nat × Nat)} {l : Label} {vs : List (BitVec 64)} {rs : List (BitVec 64 × Nat)}
+  {m0 : MachineData} {own : List (BitVec 64 × Nat)} {s : Sponge} {ws ws' : List (Nat × Nat)} {L : List (Nat × Nat)} {l : Label} {vs : List (BitVec 64)} {rs : List (BitVec 64 × Nat)} {N : Nat}
 
 local notation "G" => ghosts m0 openFrame (gotAddr l :: vs)
 
-/-- What the template `A` of a walk asks besides the state: its regions are the frame, the GOT slot of `l` and `rs`. -/
-structure GotTmpl (S : Nat) (m0 : MachineData) (A : Cut2) (l : Label) (vs : List (BitVec 64)) (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+/-- **The stack arguments too**, where a walk did not see them: they are off the stack. -/
+theorem frSame_args {N : Nat} (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0) (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 16) (hS : openFrame + 8 ≤ S)
+    {d d' : DataMem} (h : FrSame m0 openFrame (openFrame + 8 + N) L d d') (hq : ∀ q, ¬ scratchRet m0 S q → d'.get? q = d.get? q) : FrSame m0 openFrame (openFrame + 8 + 16) L d d' := fun i hi hr ↦ by
+  by_cases h0 : i < openFrame + 8 + N
+  · exact h i h0 hr
+  · refine hq _ fun hx ↦ ?_
+    have h1 := H.slot_nat (F := openFrame) hAr.wrap (by omega) hi
+    have h2 := H.stkR.mp hx
+    have h3 := H.rsp
+    omega
+
+/-- What the template `A` of a walk asks besides the state: its regions are the frame with `N` bytes of stack arguments, the GOT slot of `l` and `rs`. -/
+structure GotTmpl (N S : Nat) (m0 : MachineData) (A : Cut2) (l : Label) (vs : List (BitVec 64)) (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   sym : l ∈ runtimeSyms
-  regions : A.regions (ghosts m0 openFrame (gotAddr l :: vs)) = frameReg m0 openFrame 16 :: (gotAddr l, 8) :: rs
-  seen : ∀ r ∈ rs, Seen S m0 16 d r
+  regions : A.regions (ghosts m0 openFrame (gotAddr l :: vs)) = frameReg m0 openFrame N :: (gotAddr l, 8) :: rs
+  seen : ∀ r ∈ rs, Seen S m0 N d r
   apart : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
   got : ∀ r ∈ rs, Apart (gotAddr l) 8 r.1 r.2
 
-variable (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0) (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 16)
-  (hg : ∀ i < 16, GotApart (off (off (rspOf m0) 8) i) 1) (hS : openFrame + 8 ≤ S)
+variable (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0) (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 N)
+  (hg : ∀ i < N, GotApart (off (off (rspOf m0) 8) i) 1) (hS : openFrame + 8 ≤ S)
 include H hAr hg hS
 
-theorem GotTmpl.all (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) :
-    (∀ r ∈ (gotAddr l, 8) :: rs, Seen S m0 16 st.data.dmem r) ∧ ((gotAddr l, 8) :: rs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
+theorem GotTmpl.all (hT : GotTmpl N S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) :
+    (∀ r ∈ (gotAddr l, 8) :: rs, Seen S m0 N st.data.dmem r) ∧ ((gotAddr l, 8) :: rs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
   ⟨fun r hr ↦ (List.mem_cons.mp hr).elim (fun e ↦ e ▸ got_seen H hg h hT.sym) (hT.seen r), List.pairwise_cons.mpr ⟨hT.got, hT.apart⟩⟩
 
-theorem GotTmpl.places (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) : Places st.data.dmem (A.regions G) := by
+theorem GotTmpl.places (hT : GotTmpl N S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) : Places st.data.dmem (A.regions G) := by
   obtain ⟨h1, h2⟩ := hT.all H hAr hg hS h
   refine ⟨fun r hr ↦ ?_, ?_⟩
   · rw [hT.regions] at hr
@@ -160,7 +171,7 @@ theorem GotTmpl.places (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept 
     exact List.pairwise_cons.mpr ⟨fun r hr ↦ frameReg_apart H hAr hS (h1 r hr), h2⟩
 
 /-- **A walk from a template with a GOT slot.** RSP and the slot need no proof. -/
-theorem got_walk (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) {code : List Directive}
+theorem got_walk (hT : GotTmpl N S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) {code : List Directive}
     (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hpc : st.pc = Host.addrOf (k + A.i)) {regs : List (Reg64 × Sym)} {words : List Write}
     (hAr' : A.regs = (.rsp, .ptr 0 8) :: regs) (hregs : ∀ p ∈ regs, reg st.data p.1 = p.2.eval (A.envAt k G st.data)) (hAw : A.words = ⟨1, 0, 8, .label l⟩ :: words)
     (hwords : ∀ w ∈ words, w.n = 8 ∧ WordAt st.data.dmem ((A.envAt k G st.data).base w.r + BitVec.ofNat 64 w.off) 8 (w.v.eval (A.envAt k G st.data)).toNat)
@@ -190,10 +201,10 @@ theorem got_walk (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt S �
     · exact hwords w hw'
 
 /-- **A leaf that writes only the frame.** -/
-theorem frame_leaf' (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) {lf : Leaf}
+theorem frame_leaf' (hT : GotTmpl N S m0 A l vs rs st.data.dmem) (h : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st.data) {lf : Leaf}
     (hl : lf.Holds (A.envAt k G st.data) k st') {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = openFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true)
     (hlim : frameLim openFrame lim = true) :
-    CallKept rt S σ T pool wp tb cell sc f' (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st'.data ∧ FrSame m0 openFrame (openFrame + 8 + 16) (frOf lim) st.data.dmem st'.data.dmem ∧
+    CallKept rt S σ T pool wp tb cell sc f' (a.owned ++ a.psBufs.blocks) a.ps m0 σ' sc.lines own st'.data ∧ FrSame m0 openFrame (openFrame + 8 + N) (frOf lim) st.data.dmem st'.data.dmem ∧
       ∀ q, ¬ scratchRet m0 S q → st'.data.dmem.get? q = st.data.dmem.get? q := by
   obtain ⟨h1, h2⟩ := hT.all H hAr hg hS h
   have hl' := List.all_eq_true.mp hlim
@@ -202,17 +213,18 @@ theorem frame_leaf' (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : CallKept rt 
   exact ⟨h3, h4, fun q hq ↦ h5 q hq fun p hp' h0 ↦ absurd (hl' p hp').1 h0⟩
 
 /-- **`Hold` at such a leaf.** -/
-theorem Hold.leaf (hT : GotTmpl S m0 A l vs rs st.data.dmem) (h : Hold rt S σ T pool wp tb cell sc a m0 openFrame σ' own s ws st.data) {lf : Leaf}
+theorem Hold.leaf (hAr' : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 16) (hT : GotTmpl N S m0 A l vs rs st.data.dmem) (h : Hold rt S σ T pool wp tb cell sc a m0 openFrame σ' own s ws st.data) {lf : Leaf}
     (hl : lf.Holds (A.envAt k G st.data) k st') {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = openFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true)
     (hlim : frameLim openFrame lim = true) (hs : ∀ w ∈ ws', w ∈ ws) (hc : clearAll (frOf lim) ws' = true) :
     Hold rt S σ T pool wp tb cell sc a m0 f' σ' own s ws' st'.data ∧ FrSame m0 openFrame (openFrame + 8 + 16) (frOf lim) st.data.dmem st'.data.dmem ∧ OwnSame own st.data.dmem st'.data.dmem := by
-  obtain ⟨h1, h2, h3⟩ := frame_leaf' H hAr hg hS hT h.kept hl hsp ho hw hlim
+  obtain ⟨h1, h2', h3⟩ := frame_leaf' H hAr hg hS hT h.kept hl hsp ho hw hlim
+  have h2 := frSame_args H hAr' hS h2' h3
   have hos : OwnSame own st.data.dmem st'.data.dmem := fun b hb q hq ↦ h3 q (h.kept.own_stk H hb hq)
   exact ⟨h.step h1 h.taken h2 (fun b hb ↦ hos b (h.taken b hb)) (fun q hq ↦ h3 q fun hx ↦ H.stk_blocks hx ⟨_, List.mem_cons_self, hq⟩) hs hc, h2, hos⟩
 
 omit H hAr hg hS in
 /-- A word of the frame at a leaf, with its value. -/
-theorem leaf_ofr (hT : GotTmpl S m0 A l vs rs st.data.dmem) {lf : Leaf} (hl : lf.Holds (A.envAt k G st.data) k st') (o : Nat) (v : Sym) {x : BitVec 64} {n : Nat}
+theorem leaf_ofr (hT : GotTmpl N S m0 A l vs rs st.data.dmem) {lf : Leaf} (hl : lf.Holds (A.envAt k G st.data) k st') (o : Nat) (v : Sym) {x : BitVec 64} {n : Nat}
     (h : hasWord A lf.S 0 (o + 8) v = true) (hx : v.eval (A.envAt k G st.data) = x) (hn : x.toNat = n) : OfrWord m0 o n st'.data := by
   have := tmpl_word (st := st) hT.regions hl h
   rw [hx, hn] at this

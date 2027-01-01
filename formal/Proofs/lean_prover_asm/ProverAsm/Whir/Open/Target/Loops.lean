@@ -76,9 +76,9 @@ def l8 : Cut2 where
 /-- **1833**: the first power, 20, 21 and 30, for the products. -/
 def l9 : Cut2 where
   i := 1833
-  rs := [(17, 18088)]
+  rs := [(17, 18072)]
   regs := (.rsp, .ptr 0 8) :: (.rax, .var 22) :: keepT
-  vregs := [(.mm0, [.var 36, .var 37])]
+  vregs := [(.mm5, [.var 34, .var 35]), (.mm0, [.var 36, .var 37])]
   words := [fw 192 (.var 20), fw 200 (.var 21)]
   bounds := [al 192]
 
