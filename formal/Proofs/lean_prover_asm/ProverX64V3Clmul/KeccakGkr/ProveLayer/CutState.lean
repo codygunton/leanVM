@@ -289,6 +289,8 @@ structure RoundCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r
   bound : FW m0 m 696 tw.bound.length ∧ ElemsAt m.dmem P.bound tw.bound.length fun i ↦ tw.bound.getD i 0
   table : TableOk a m0 h tw padsW m
   quad : QuadOk m0 tw.quad m
+  /-- A pass over quads of rows leaves two rounds at least, so the quad's round has a coordinate. -/
+  quadLt : tw.quad.isSome → r + 1 < a.claim.point.length
   before : x.rs.length = r ∧ x.st.rest = a.claim.point.drop r
   rep : TailRep x.s tw ts ∧ RepArr x.s padsW pads
   inv : TailInv (roundData a x.s) pads x.st ts base

@@ -68,9 +68,6 @@ end
 
 public section
 
-theorem LSt.mono' [Kraken.Labels] {dc : DispCtx} {r : Nat} {X Y : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} {σ : RtState} (h : LSt dc r X dr m0 σ m) (hs : ∀ q, Y q → X q) :
-    LSt dc r Y dr m0 σ m := ⟨h.fr, fun q hq ↦ h.off q (hs q hq), h.rsp, h.df, h.stk, h.rt, fun q hq ↦ h.keep q (hs q hq), h.low, h.frame, h.hole⟩
-
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState}
 
 /-- **A walk with the run**: every leaf is at one of `Ts`. -/
@@ -117,7 +114,7 @@ theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     obtain ⟨b, n, hbn, hle⟩ := hrg ha
     rw [Env.base_eq hbn]
     exact ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm.bytesAt_write hbn hle (wroteAt_get hb))
-  · refine (L0.mono' (Y := KeepBut c σc st.data.dmem (fun _ ↦ False) (T.Heap (LEnv st.data c.dc rs ro ret))) fun q hq ↦ hq.1).writesD (D := T.Heap (LEnv st.data c.dc rs ro ret))
+  · refine (L0.sub (X' := KeepBut c σc st.data.dmem (fun _ ↦ False) (T.Heap (LEnv st.data c.dc rs ro ret))) fun q hq ↦ hq.1).writesD (D := T.Heap (LEnv st.data c.dc rs ro ret))
       (fun ab hab ↦ List.mem_singleton.mp hab ▸ List.mem_cons_self ..) ((hm.regs .rsp _ h3).trans ?_) (hm.df.trans hdf) hk hs (fun q hq ↦ ?_) fun j hj ho ↦ ?_
     · show Env.base _ 0 + BitVec.ofInt 64 (T.rsp : Int) = _
       rw [Env.base_eq (b := c.l) (n := 74480) rfl, BitVec.ofInt_natCast]
