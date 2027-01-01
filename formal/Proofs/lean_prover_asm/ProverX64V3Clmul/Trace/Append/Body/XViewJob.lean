@@ -118,7 +118,7 @@ theorem XHead.wayView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
         refine (keepLow q (fun hp ↦ ?_) fun hl ↦ h4 (hP.low_scr hl)).trans (w0.stat q hq)
         obtain ⟨b, hb, hin, -⟩ := hP.poolBlk hT q hp
         exact h3 ⟨b, hb, hin⟩
-      ro := fun q hq ↦ (keepLow q (fun hp ↦ ((E.ready.2.2.2 hT).2.2 q hq).1 hp)
+      ro := fun q hq ↦ (keepLow q (fun hp ↦ ((E.ready.2.2.2.1 hT).2.2 q hq).1 hp)
         fun hl ↦ (E.shared.2.2.2.2.1 hT q hq).1 (hP.low_scr hl)).trans (w0.ro q hq)
       rt := RtAt.of_same w0.rt hK hs (fun q hq ho ↦ by
           rcases hE.own q ho with h1 | h1 | h1 <;> rcases hq with hp | hl

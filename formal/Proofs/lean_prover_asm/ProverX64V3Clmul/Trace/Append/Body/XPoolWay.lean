@@ -85,7 +85,7 @@ theorem PoolWayNew.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
       len := w.len.of_agree fun i hi ↦
         hs _ (wordOff (by unfold poolWorkersLen; omega) (by unfold poolWorkersLen; omega) i hi)
       stat := fun q hq ↦ (hs q fun hw ↦ ?_).trans (w.stat q hq)
-      ro := fun q hq ↦ (hs q fun hw ↦ ((E.ready.2.2.2 hT).2.2 q hq).1 (pm hw)).trans (w.ro q hq)
+      ro := fun q hq ↦ (hs q fun hw ↦ ((E.ready.2.2.2.1 hT).2.2 q hq).1 (pm hw)).trans (w.ro q hq)
       rt := RtAt.of_same w.rt hk hs own fun l hl i hi hq ↦ PP.got l hl i hi (pm hq)
       tls := fun i hi ↦ ?_ }
   · rcases hq with ⟨t, ht⟩ | hq | hq
@@ -382,7 +382,7 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
     intro q hq
     have h' := E.shared.2.2.2.2.1 hT q hq
     have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
-    have rdy := (E.ready.2.2.2 hT).2.2 q hq
+    have rdy := (E.ready.2.2.2.1 hT).2.2 q hq
     have hn : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
       rintro ((h5 | h5 | ⟨i, hi, h5⟩) | ⟨rg, hrg, hin⟩)
       · exact h'.2.1 h5

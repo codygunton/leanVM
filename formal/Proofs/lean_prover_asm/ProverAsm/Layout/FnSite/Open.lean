@@ -163,7 +163,7 @@ theorem readOnly (h : Caller C rt S Sd σ0 T pool wp cell sc rs entry m0 F) (hT 
   rcases hq with hq | hq | hq | hq
   · have hb := pb (.inl hq)
     exact ⟨E.poolBytes_mapped hT hb, fun hx ↦ (PP.statics q hx).1 hq, (E.shared.2.2.2.1 q hb).1⟩
-  · exact ⟨(E.shared.2.2.2.2.2 hT).1 q (.inr hq), ((E.ready.2.2.2 hT).2.2 q hq).1, (E.shared.2.2.2.2.1 hT q hq).1⟩
+  · exact ⟨(E.shared.2.2.2.2.2 hT).1 q (.inr hq), ((E.ready.2.2.2.1 hT).2.2 q hq).1, (E.shared.2.2.2.2.1 hT q hq).1⟩
   · exact ⟨(E.vt q hq).1, fun hx ↦ h.vtFree q hq (.inl hx), (E.vt q hq).2.2.1⟩
   · have hb := pb (.inr hq)
     exact ⟨E.poolBytes_mapped hT hb, fun hx ↦ (PP.statics q hx).2 hq, (E.shared.2.2.2.1 q hb).1⟩

@@ -201,7 +201,7 @@ theorem Here.ro (hT : 2 ≤ F.T) {q : BitVec 64} (hq : ThreadRo q) : m1.dmem.get
   have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
   obtain ⟨c1, c2, c3, c4⟩ := H.pre.clean hm h1 h2 h4 fun ⟨r, hr, hin⟩ ↦ absurd (h5 r hr hin) List.not_mem_nil
   refine (H.same2 c1 c2 c3 c4).trans (H.after.same q ⟨hm, ⟨h2, h3, fun i hi hin ↦ h4 (inScratch_regions (sc := F.sc) hi hin)⟩,
-    c3, c4, fun hT ↦ (E.ready.2.2.2 hT).2.2 q hq⟩ (H.pre.pool.roPass hT q hq))
+    c3, c4, fun hT ↦ (E.ready.2.2.2.1 hT).2.2 q hq⟩ (H.pre.pool.roPass hT q hq))
 
 /-- **From `L567` to the call**, for the pool. -/
 theorem Here.since (hT : 2 ≤ F.T) : CallSince F.T F.p F.wp F.rs0 F.σ F.lines F.d σ' l2 m1.dmem := by

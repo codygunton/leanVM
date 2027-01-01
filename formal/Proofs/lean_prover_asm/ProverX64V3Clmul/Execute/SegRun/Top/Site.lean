@@ -162,7 +162,7 @@ theorem PoolSite.quiet_pool (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hq 
 
 /-- `IN_TASK`'s byte is none of them. -/
 theorem PoolSite.it_pool (h : PoolSite c P σ l tb lv d) : ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d (site c P σ l d).it :=
-  h.pool_off (fun hT ↦ ⟨(h.ready.1.2.1 hT).itApart, (h.ready.2.2.2 hT).1⟩) (fun hs ↦ (h.ctx.stat (.inl hs)).it (BarFix.self _))
+  h.pool_off (fun hT ↦ ⟨(h.ready.1.2.1 hT).itApart, (h.ready.2.2.2.1 hT).1⟩) (fun hs ↦ (h.ctx.stat (.inl hs)).it (BarFix.self _))
     fun hc ↦ (h.ctx.stat (.inr hc)).it (BarFix.self _)
 
 omit [Host] in

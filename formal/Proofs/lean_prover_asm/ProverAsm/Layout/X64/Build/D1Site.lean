@@ -267,7 +267,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have hro : ∀ q, ThreadRo q → (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet mE (S + 2880) q ∧ ¬ InRange pool poolBytes q := fun q hq ↦ by
     obtain ⟨a1, a2, -⟩ := E.shared.2.2.2.2.1 hT q hq
     refine ⟨by rw [← ed]; exact (E.shared.2.2.2.2.2 hT).1 q (.inr hq), a2, a1, fun hin ↦ ?_⟩
-    exact ((E.ready.2.2.2 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
+    exact ((E.ready.2.2.2.1 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
   -- The view of `drain`'s call.
   have hfrag : Quiet.Frag code k := by
     have := Quiet.Frag.of_placed hp 0 code.length

@@ -581,8 +581,8 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
     fun b hb => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)), ?_, by rw [BitVec.toNat_ofNat]; omega,
     ⟨2 ^ 64 - 1, by unfold entryClosed; decide, at_ (a := 16) (o := 256) st.en⟩, fun _ => ?_, fun q hq => ?_,
     ⟨by simp [pool2σ, poolBytes], by simp [pool2σ, workerBytes], fun i hi' ho => absurd ho (honce i hi'), fun i h1 h2 => ?_⟩,
-    fun i h1 h2 => ?_, ⟨⟨fun q hq w hw hin => ?_, fun w h1 h2 => ?_⟩, fun i h1 h2 h3 => ?_⟩, fun q _ hu => by rw [hunm q hu]; exact hu, fun b hb hn q hq => .inl ?_⟩,
-    fun q hq ho => ?_⟩
+    fun i h1 h2 => ?_, ⟨⟨fun q hq w hw hin => ?_, fun w h1 h2 => ?_⟩, fun i h1 h2 h3 => ?_⟩, fun q _ hu => by rw [hunm q hu]; exact hu, (fun b hb hn q hq => .inl ?_),
+    fun i _ hi' ho => absurd ho (honce i hi')⟩, fun q hq ho => ?_⟩
   · -- Memory changed only in the runtime's memory, `POOL` and `COUNTER`.
     refine hout q (fun hr => hq (.inr (.inr (.inl (.inl (by rw [host_pool]; exact hr)))))) (fun hr => ?_) (fun hr => ?_)
       fun hr => hq (.inr (.inr (.inl (.inr ⟨by decide, _, counter_mem _, by rw [host_counter]; exact hr⟩))))
@@ -1098,10 +1098,10 @@ theorem PoolPost.ofFill {σ σa : RtState} {T : Nat} {m ma m' : MachineData} {σ
     rw [Option.isNone_iff_eq_none.mp hq] at this
     cases this
   have hsrc : ∀ q, σa.own q ∨ (ma.dmem.get? q).isNone → σ.own q ∨ (m.dmem.get? q).isNone := fun q hq => hq.imp (ho q) (hn q)
-  obtain ⟨⟨a1, a2, a3, a4, a5, a6, a7⟩, b, c, d, e, al, cl, su, f, g, w, s, hh, n⟩ := h
+  obtain ⟨⟨a1, a2, a3, a4, a5, a6, a7⟩, b, c, d, e, al, cl, su, f, g, w, s, hh, n, wi⟩ := h
   refine ⟨⟨⟨fun g hg => (a1.1 g hg).trans (hsv.1 g hg), fun p hp h => a1.2 p (fun h' => hp (h'.imp_left (ho p))) (hsv.2 p h)⟩, a2, a3, fun q hq => ?_, fun q hq => ?_, a6, a7⟩, b.trans ht,
     fun q hq => hsrc q (c q hq), fun x hx => d x (hl ▸ hx), e, al, cl, fun h2 => ht ▸ su h2, fun q hq => ?_, g, fun i h1 h2 => ?_, s, fun q h1 h2 => ?_,
-    fun x hx hx' q hq => hsrc q (n x hx (by rw [hl]; exact hx') q hq)⟩
+    fun x hx hx' q hq => hsrc q (n x hx (by rw [hl]; exact hx') q hq), wi⟩
   · refine (a4 q ?_).trans (hso q fun h => hq (.inl h))
     rw [ht]
     rintro (h | h | h | h)
@@ -1269,7 +1269,10 @@ theorem poolInit_alloc (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} (σ 
 
 /-- **`POOL`'s setup meets its contract**, for the witness's runtime. -/
 theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : PoolInitSpec (wrt B) S tb 0 := fun σ T m hpre =>
-  (poolInit_alloc hp σ T m hpre).mono fun _ h => h.imp_right fun h => .alloc (.inl h)
+  (poolInit_alloc hp σ T m hpre).mono fun _ h => h.imp
+    (fun ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, w⟩ =>
+      ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, w, a12, a13, a14⟩)
+    fun h => .alloc (.inl h)
 
 /-- **With two performance workers and room in the heap, the setup returns.** -/
 theorem pool2_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {m : MachineData} {h : Nat} (hpre : PoolInitPre (wrt B) S tb σ 2 m)

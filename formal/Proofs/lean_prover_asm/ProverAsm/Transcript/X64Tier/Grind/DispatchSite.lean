@@ -103,7 +103,7 @@ theorem late_off (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st
       · exact h2 (.inr (.inl hs))
       · exact h3 hs
     · rw [he, h.itEq] at hq
-      exact (h.ready.2.2.2 h.two).1 hq
+      exact (h.ready.2.2.2.1 h.two).1 hq
   · have ha : InRange wp (workerBytes * T) q := by
       have hnw := (PoolAt.array PP.pool).2
       have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
@@ -187,7 +187,7 @@ theorem Pub.ro (hM : Pub S (rspOf st.data) p wp T st.data.dmem d) (h : DispatchP
     {q : BitVec 64} (hq : ThreadRo q) : d.get? q = st.data.dmem.get? q := by
   have h2 := h.hi
   have hfb : frameBytes = 672 := rfl
-  refine hM.same q fun hw ↦ (DispCall.preW_cases h hw).elim (fun ⟨a, b⟩ ↦ ?_) ((h.ready.2.2.2 h.two).2.2 q hq).1
+  refine hM.same q fun hw ↦ (DispCall.preW_cases h hw).elim (fun ⟨a, b⟩ ↦ ?_) ((h.ready.2.2.2.1 h.two).2.2 q hq).1
   exact (h.threadRo q hq).1.2.2 (inArea h.lo h2 a (by omega))
 
 /-- **From the dispatch to the published job** nothing was handed out and no worker started. -/

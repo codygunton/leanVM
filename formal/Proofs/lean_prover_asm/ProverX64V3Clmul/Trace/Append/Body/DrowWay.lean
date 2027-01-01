@@ -146,7 +146,7 @@ theorem PoolWayNew.of_winLow (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T
         hq.imp_right fun hq ↦ hq.imp_right fun hq ↦ .inr (.inl hq)
       exact (hP.fixed q (.inl (CallG.fixed_of hF'))).2.2.2.1 (hP.low_scr hl)
   · rcases hW q hw with hp | hl
-    · exact ((E.ready.2.2.2 hT).2.2 q hq).1 (pm hp)
+    · exact ((E.ready.2.2.2.1 hT).2.2 q hq).1 (pm hp)
     · exact (E.shared.2.2.2.2.1 hT q hq).1 (hP.low_scr hl)
   · obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := w.tls i hi
     refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ hs q ?_) fun j hj ↦ hk _ (t1.2.2.2.2.2.2.2.1 j hj), t2, t3, t4, t5,

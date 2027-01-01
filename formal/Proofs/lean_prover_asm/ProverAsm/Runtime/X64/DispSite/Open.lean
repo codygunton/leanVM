@@ -128,7 +128,7 @@ theorem Pt.ro_pool (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
   intro hin
   rcases hq with hq | hq | hq | hq
   · exact (PP.statics q hin).1 hq
-  · exact ((E.ready.2.2.2 P.two).2.2 q hq).1 hin
+  · exact ((E.ready.2.2.2.1 P.two).2.2 q hq).1 hin
   · exact P.vt q hq (.inl (.inl hin))
   · exact (PP.statics q hin).2 hq
 

@@ -46,7 +46,7 @@ structure SiteG where
 runtime's bytes may be unmapped, owned or a line's; the live blocks that are no line stay live, and a new one is of the
 runtime's bytes; the threads are the same. With two threads or more the pool is between two dispatches again, and its
 workers' array has changed only as `CallSince` says. -/
-structure RtReach (T : Nat) (p wp : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
+structure RtReach [Kraken.Labels] (T : Nat) (p wp : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
     (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d' : DataMem) : Prop where
   kept : KeptOff (RtMem σ T lines d) d d'
   own : ∀ q, σ'.own q → RtMem σ T lines d q

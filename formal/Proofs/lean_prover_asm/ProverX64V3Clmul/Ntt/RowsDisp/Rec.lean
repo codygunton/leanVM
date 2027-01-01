@@ -474,7 +474,7 @@ theorem poolSite {m : MachineData} (h : c.Rec O σ ls m.dmem) (hp : Pre X c) (hi
   ro := fun q hq => by
     obtain ⟨a1, a2, -, a4, -⟩ := hp.entry.shared.2.2.2.2.1 hT q hq
     exact h.same hp a2 a1 a4 ((hp.entry.shared.2.2.2.2.2 hT).1 q (.inr hq))
-      (fun e => hp.itRo hT (e ▸ hq)) (fun hx => (hro q hx).1 hq) fun _ => (hp.entry.ready.2.2.2 hT).2.2 q hq
+      (fun e => hp.itRo hT (e ▸ hq)) (fun hx => (hro q hx).1 hq) fun _ => (hp.entry.ready.2.2.2.1 hT).2.2 q hq
   vt := fun q hq => by
     obtain ⟨a1, a2, a3, a4⟩ := hp.entry.vt q hq
     obtain ⟨b1, b2, b3⟩ := hp.vtOff hT q hq

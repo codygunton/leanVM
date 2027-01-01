@@ -390,7 +390,7 @@ theorem dispAt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
   refine ⟨?pub, ?pool, h.ready.1.2.2.2.1, ⟨h.tlsWord, h.tlsMapped, (h.regions.2.1 _ h.tlsMem.1).1.1⟩, h.vt,
     h.constAt, ?own, ?mapped, ?apart, ?linesApart, ?constCell, h.ready.2.1, rfl, rfl, h.ready.1.2.2.2.2.1,
     fun j hj hw ↦ h.work_not hw (.inr (.inr h.constMem.1)) (inRange_add_of_lt hj), ?cellsApart,
-    fun q hq i hi ↦ h.ids hq hi, fun hT ↦ by rw [hX]; exact (h.ready.2.2.2 hT).1⟩
+    fun q hq i hi ↦ h.ids hq hi, fun hT ↦ by rw [hX]; exact (h.ready.2.2.2.1 hT).1⟩
   case pub =>
     rw [hX]
     exact { topo := h.ready.1.1, inTask := h.inTask, cellW := hw0, w0 := hlt, topoNw := h.shared.2.1,
@@ -640,9 +640,9 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
           exact h.ready.1.2.2.2.2.2.2.2.1 i hi,
         h.ready.1.2.2.2.2.2.2.2.2.of_agree fun i hi ↦ hkeep _ (.inr (.inr (inRange_add_of_lt hi)))⟩, h.ready.2.1,
         fun hT q hq ↦ h.ready.2.2.1 hT q (ProverAsm.Runtime.lateMem_threads hthr hq),
-        fun hT ↦ ⟨fun hq ↦ (h.ready.2.2.2 hT).1 (ProverAsm.Runtime.lateMem_threads hthr hq),
-          fun i h0 hi ↦ by rw [hthr.1]; exact (h.ready.2.2.2 hT).2.1 i h0 hi,
-          fun q hr ↦ have H := (h.ready.2.2.2 hT).2.2 q hr
+        fun hT ↦ ⟨fun hq ↦ (h.ready.2.2.2.1 hT).1 (ProverAsm.Runtime.lateMem_threads hthr hq),
+          fun i h0 hi ↦ by rw [hthr.1]; exact (h.ready.2.2.2.1 hT).2.1 i h0 hi,
+          fun q hr ↦ have H := (h.ready.2.2.2.1 hT).2.2 q hr
             ⟨fun hq ↦ (poolMem_since hT (hsi hT) hq).elim H.1 fun hs ↦ H.2 (.inl hs),
               fun hq ↦ H.2 (ProverAsm.Runtime.lateMem_threads hthr hq)⟩⟩⟩,
       fun q hq ↦ poolMem_thr hq.1 (hsi hq.1) hq,

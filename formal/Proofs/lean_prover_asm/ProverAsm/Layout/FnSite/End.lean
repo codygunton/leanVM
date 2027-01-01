@@ -431,7 +431,7 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
         · exact hnp ⟨hT, .inr (.inl hx)⟩
         · rcases hq with hq | hq | hq | hq
           · exact (hlo q hx).2.2.1 hq
-          · exact ((E.ready.2.2.2 hT).2.2 q hq).2 hx
+          · exact ((E.ready.2.2.2.1 hT).2.2 q hq).2 hx
           · exact h.vtFree q hq (lateMem_net hT hx)
           · exact (hlo q hx).2.2.2 hq
       have nr : ¬ RtMem σ T l o.data.dmem q := by

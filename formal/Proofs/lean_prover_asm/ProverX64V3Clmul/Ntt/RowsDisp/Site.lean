@@ -523,7 +523,7 @@ theorem since (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) 
 theorem ro (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (hp : Pre X c)
     {q : BitVec 64} (hq : ThreadRo q) : d.get? q = c.m0.dmem.get? q := by
   refine (h.far hX hp ((hS.facts hp).ro q hq).2.1 fun hin => ?_).trans (hS.ro q hq)
-  exact ((hS.ready.2.2.2 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
+  exact ((hS.ready.2.2.2.1 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
 
 /-- The `call` slot of the job's vtable is the entry's. -/
 theorem vtSame (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (hp : Pre X c)

@@ -233,8 +233,9 @@ theorem Pub.arr (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : Bi
   exact P.near.same q fun hn ↦ hn.elim hc.2.1 fun hn ↦ hn.elim hc.2.2 fun hn ↦ h.arr_not_pool hT hq hn.2
 
 /-- **From the pass's start to the published job**: the pass gave the runtime nothing, and no worker's thread started. -/
-theorem Pub.since (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) : CallSince F.T F.p F.wp [] F.σ F.lines F.d F.σ F.lines d := by
-  refine .write P.near.kept (PoolAt.array (h.poolPre hT).pool).2 fun q hq ↦ hq.elim (fun hq ↦ ?_) (P.arr h hT)
+theorem Pub.since (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hid : ∀ q, IdMem F.T F.σ.tls q → d.get? q = F.d.get? q) :
+    CallSince F.T F.p F.wp [] F.σ F.lines F.d F.σ F.lines d := by
+  refine .write P.near.kept (PoolAt.array (h.poolPre hT).pool).2 (fun q hq ↦ hq.elim (fun hq ↦ ?_) (P.arr h hT)) hid
   have e : q = F.p + BitVec.ofNat 64 (poolWorkers + (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat) := by
     rw [← ProverAsm.Runtime.add_ofNat_add_ofNat, BarFix.at_off]
   have hlt : (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat < 8 := hq
@@ -472,7 +473,17 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
   clear_value m
   have hDP := hP1.drainPre h hx hT rfl hrspm hrdi hdfm
   have E := hx.entry h hT
-  have hL := hP1.since h hT
+  -- The workers' numbers: a pass writes no worker's `WORKER_ID` (`SharedApart`, `PoolReady`).
+  have hid : ∀ q, IdMem F.T F.σ.tls q → m.dmem.get? q = F.d.get? q := fun q ⟨i, h0, hi, hq⟩ ↦ by
+    rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+    refine hP1.near.same q fun hn ↦ ?_
+    have hlate : LateMem F.σ F.T F.tbs q := .inr ⟨i, h0, hi, hq⟩
+    rcases hn with hn | hn | hn
+    · exact (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))).1 (h.stack.low q hn)
+    · obtain rfl := BarFix.one hn
+      exact (E.ready.2.2.2.1 hT).1 hlate
+    · exact (E.ready.2.2.1 hT q hlate).1 hn.2
+  have hL := hP1.since h hT hid
   have hL0 := P0.since h hT
   let K := waitCtx F.p m
   have hKS : ∀ q, ¬ K.Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
@@ -484,19 +495,9 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     exact P.pool _ (by omega) (by unfold PubOff; omega)
   have hwp := (PoolAt.workers hpz).1
   have hwl := (PoolAt.workers hpz).2
-  -- The workers' numbers: the array is as at the pass's start, and a pass writes no worker's `WORKER_ID` (`SharedApart`, `PoolReady`).
-  have hid : WorkerIdsSet F.T F.wp F.tbs F.d → WorkerIdsSet F.T F.wp F.tbs m.dmem := fun hw ↦
-    WorkerIdsSet.of_agree hw (fun i _ hi ho ↦ ho.of_agree fun _ hk ↦ (hP1.arr h hT (onceAddr_in hi hk)).symm)
-      fun i h0 hi _ q hq ↦ hP1.near.same q fun hn ↦ by
-        have hlate : LateMem F.σ F.T F.tbs q := .inr ⟨i, h0, hi, hq⟩
-        rcases hn with hn | hn | hn
-        · exact (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))).1 (h.stack.low q hn)
-        · obtain rfl := BarFix.one hn
-          exact (E.ready.2.2.2.1 hT).1 hlate
-        · exact (E.ready.2.2.1 hT q hlate).1 hn.2
   have hthere : PoolThere F.Sd F.T F.tbs F.off F.cell F.σ F.lines (F.jobOf j) F.wp m :=
     poolThere_of_since (sc := F.sc) hT E hL hSO (fun q hq ↦ (hx.vtOff q hq).1.pool hT) (fun _ hb _ _ ↦ hb) (hword hP1 (by decide) hwp)
-      (hword hP1 (by decide) hwl) (fun q hq ↦ hP1.near.still (h.ro hT hq)) hid
+      (hword hP1 (by decide) hwl) (fun q hq ↦ hP1.near.still (h.ro hT hq))
   -- The site at the opening.
   have hrt0 := P0.near.rtAt h
   have hKOk : KO.Ok := Open.ctx_ok_of (K := KO) hrt0 hthere hrdi hrspm rfl rfl hpp.workers (fun q hq ↦ (hloc q hq).2.1)

@@ -334,7 +334,7 @@ theorem grindPre_step_held (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell �
   · exact .inr (.inl (.inr (InRange.of_off (o := 8) hq (by decide) htn)))
   · rcases ProverAsm.Commit.X64.Ood.poolReads_back hD hq with hq | ⟨hT, hq⟩
     · exact hitt hq
-    · refine (hready.2.2.2 hT).1 ?_
+    · refine (hready.2.2.2.1 hT).1 ?_
       rwa [htb]
   · obtain ⟨h1, h2⟩ := hvp r hr
     have hk : ∀ i < r.2, H (r.1 + BitVec.ofNat 64 i) := fun i hi => by

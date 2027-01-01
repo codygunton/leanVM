@@ -43,7 +43,7 @@ theorem Disp.shared_of_ro (hT : 2 ≤ X.T) (hq : ThreadRo q) : X.Shared lines d 
 
 /-- **The dispatch does not write the words that only the threads' code reads.** -/
 theorem Disp.There.ro_not_W (h : X.There σ lines d) (hD : DispAt X σ lines d) (hT : 2 ≤ X.T) (hq : ThreadRo q) : ¬ X.W lines d q := by
-  obtain ⟨n1, n2⟩ := (h.ready.2.2.2 hT).2.2 q hq
+  obtain ⟨n1, n2⟩ := (h.ready.2.2.2.1 hT).2.2 q hq
   rintro (hw | hw | ⟨i, hi, hl⟩)
   · exact hw.2.elim n1 fun hl ↦ n2 ((Disp.late_iff hD.thr).mp hl)
   · exact h.itRo (Runtime.eq_of_inRange_one hw ▸ hq)
@@ -157,7 +157,7 @@ theorem Disp.There.next_give (h : X.There σ lines m.dmem) {rs : List (BitVec 64
     (hlive : ∀ b ∈ σ.live, 0 < b.2 → b ∉ rs → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
     (hro : ∀ q, ThreadRo q → d.get? q = m.dmem.get? q) : X.There σ' lines' d := by
   have F := since_facts (sc := ⟨X.tbs, X.off, lines⟩) hT E L fun b hb hne hnr ↦ hlive b hb (E.rt.2.2.1.2.2 b hb).2.2.2.2.1 hnr hne
-  obtain ⟨r1, r2, r3⟩ := E.ready.2.2.2 hT
+  obtain ⟨r1, r2, r3⟩ := E.ready.2.2.2.1 hT
   have hlo := E.ready.2.2.1
   have hpp := hD.pool hT
   refine ⟨h.itE, ⟨⟨hD.pub.topo, fun hT ↦ ?_, hD.w0E ▸ hD.pub.cellW, hD.tls, hD.cellE, E.ready.1.2.2.2.2.2.1, fun _ ↦ F.live, ?_, ?_⟩, hD.cellsGot,

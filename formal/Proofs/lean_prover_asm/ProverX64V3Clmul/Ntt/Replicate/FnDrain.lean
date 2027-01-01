@@ -111,7 +111,7 @@ theorem job_free (h : X.Pre rt) (hS : 176 ≤ X.S) {q : BitVec 64} (hq : replJ X
 /-- **The words that only the threads' code reads are none that the run may change.** -/
 theorem ro_not_chg (h : X.Pre rt) (hT : 2 ≤ X.T) {q : BitVec 64} (hq : ThreadRo q) : ¬ X.Chg q := by
   obtain ⟨h1, h2, -, h4, h5⟩ := h.shared.2.2.2.2.1 hT q hq
-  obtain ⟨n1, n2⟩ := (h.ready.2.2.2 hT).2.2 q hq
+  obtain ⟨n1, n2⟩ := (h.ready.2.2.2.1 hT).2.2 q hq
   have hm := (h.shared.2.2.2.2.2 hT).1 q (.inr hq)
   rintro ((hx | hx | hx | ⟨-, hx⟩) | hx | ⟨-, hx | ⟨i, -, hi, hx⟩⟩)
   · exact h1 (Trace.scratchRet_of_scratch hx)
