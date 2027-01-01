@@ -390,7 +390,7 @@ theorem memalign_call (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) 
         rw [FinishGrow.rsp_sub (by rw [hb]; omega), hb]
       rw [NativeRustcX64.Sym.inRange_iff (by rw [hl]; omega), hl, toNat_add_ofNat _ _ (by rw [hb]; omega), hb]
       exact in_stack h0 hS (by omega)
-  rcases hcase with ⟨hz, q, hp, hng, hw, hH, hal, hlv⟩ | ⟨hz, hp, -⟩
+  rcases hcase with ⟨hz, q, hp, hng, hw, hH, hal, hlv⟩ | ⟨hz, hp, -, hr'⟩
   · refine fin _ (fun _ h => h) hp hng (.inr ⟨hz, q, ?_, ?_⟩)
     · have := W8.of_wordAt hw
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, hrdi] at this

@@ -65,7 +65,7 @@ theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := 
       rw [show Host.exe = Host.prog.toExecutable from rfl,
         Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd hz)]
       exact Iff.rfl
-    exact ⟨fun h ↦ raw.1 ((h rfl).resolve_left fun hx ↦ NativeRustcX64.Sym.Cfg.instr_off hd hx.1).2, fun h _ ↦ .inr ⟨NativeRustcX64.Sym.Cfg.instr_off hd, raw.2 h⟩⟩
+    exact ⟨fun h ↦ raw.1 ((h rfl).resolve_left fun hx ↦ NativeRustcX64.Sym.instr_off hd hx.1).2, fun h _ ↦ .inr ⟨NativeRustcX64.Sym.instr_off hd, raw.2 h⟩⟩
   intro h
   unfold DfKept at h
   have := (key _).mp (h ⟨({ fsBase := Host.tp } : MachineData), Host.addrOf k⟩ (fun _ ↦ True) ((key _).mpr trivial))
