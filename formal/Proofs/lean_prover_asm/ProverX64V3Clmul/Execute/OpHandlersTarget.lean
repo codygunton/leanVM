@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 
 `ArithSetOpcodes` (XOR, MUL, SET), `DerefJumpOpcodes` and `KeccakOpcode`: each handler makes the model's step in both walks, with its row.
 
-**Open**: JUMP's row before its target (`C6.15:JumpRowBeforeTarget`) and the order inside KECCAK's handler (`C6.16:KeccakBodyOrder`).
+JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`). **Open**: the order inside KECCAK's handler (`C6.16:KeccakBodyOrder`).
 
 `Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
 -/
