@@ -6,9 +6,11 @@ public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Walks
 public import ProverAsm.Runtime.X64.TableLone
 public import ProverAsm.Model.HashTable.Rehash
+public import ProverAsm.Runtime.X64.CallRule
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The seeds' `reserve_rehash`, x86v3clmul: the proof
@@ -341,7 +343,7 @@ theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Pl
   have hsk := stackOk_down he.stack hf0.stk hf0.rsp0 hS2
   -- The call.
   refine AllocFn.call (k₂ := 0) (k := 1) (S' := rt.budget + 64) (R' := fun _ ↦ False) (W' := InRange (fr 112 m0 + BitVec.ofNat 64 32) 32)
-    (cs := []) (rest := []) (capFn hpc' (Nat.le_refl _) hstop) hc.pc ⟨hsk, hf0.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
+    (cs := []) (rest := []) (capFn hpc' (Nat.le_refl _) hstop) hc.pc ⟨hsk, (by call_rule hf0.fm.df), fun l hl hne ↦ ?_, hdi ▸ hnw,
       fun q hq ↦ hdi ▸ hq, fun q hq ↦ ?_, by omega, by omega, by omega, rfl⟩
     ⟨fun _ h ↦ h.elim, fun q hq ↦ ?_, fun q hq ↦ hf0.down he.stack hS2 hq⟩ (fun q ⟨_, h, _⟩ ↦ nomatch h) fun cs' st2 hpc2 hrsp hreg hQ hfr ↦ ?_
   · obtain ⟨h1, h2, h3⟩ := he.got l hl hne

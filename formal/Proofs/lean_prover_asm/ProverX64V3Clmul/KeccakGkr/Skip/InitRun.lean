@@ -212,7 +212,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     (hWN : NoWrap W (24 * n))
     (hW : ∀ p, InRange W (24 * n) p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
-    (hdf : st.data.df = false) :
+    (hdf : st.data.df = false) (hal : F.toNat % 16 = 0) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       1600 ≤ n ∧ ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
       st'.pc = Host.addrOf (k + b35Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rax = wb 2 ∧
@@ -287,7 +287,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     fun p hp ↦ hW p (by unfold InRange at hp ⊢; omega)
   -- `b9` to `b16`: the first vector.
   refine (alloc_step hmal (c := 0) (by decide) (copy0_goal hp) h0 hf1
-    (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (by call_rule (hdf1.trans hdf) hfr hfrN)
+    (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (.of (by rw [hrsp1, BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega) (hdf1.trans hdf)) hfr hfrN
     hWN' hW').bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, b0, hpc2, hrsp2, hrax2, hcs2, hdf2, hf2, hl2, hfp2, hlive2, hv0, -⟩
   · exact .done _ (.inl h2)

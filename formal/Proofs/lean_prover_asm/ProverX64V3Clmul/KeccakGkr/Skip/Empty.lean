@@ -97,7 +97,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     ProverX64V3Clmul.Runtime.inRange_iff hfrN
   -- `b7` to `b34`: the weight vectors.
   refine (init_run hp hmal h0 hf hV hpc hrsp hj hS hfr hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn
-    hapR hapI hWN hW hdf).bind fun s1 h1 ↦ ?_
+    hapR hapI hWN hW hdf (by omega)).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hn16, σ1, wb, hpc1, hrsp1, hrax1, hrbx1, hcs1, hdf1, hF1, hl1, hv1, hap1,
     hh0, hh1, hk1⟩
   · exact .done _ (.inl h1)

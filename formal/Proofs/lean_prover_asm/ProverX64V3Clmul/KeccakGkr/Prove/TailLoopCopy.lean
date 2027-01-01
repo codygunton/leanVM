@@ -112,12 +112,11 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A : Cut2} (hAc : D
     rw [hm.regs .rsp _ hrsp]; exact eval_ptr hb0' 8
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ DataRule c.rt (CopyMem c.S st1.data) st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp8, toNat_add_ofNat _ _ (by omega)]; omega, ?_⟩, ?_, ?_,
-      ?_, ?_, ?_, ?_⟩, hpre.1, .of_rt (by call_rule hdf1) hpre fun q hq ho ↦ (he.born_off (hrun1.frame.2.2.2.2.1 q ho)).1 (by
-        have hq' := hq
-        rw [hdst, hn456] at hq'
-        obtain ⟨i, hi, e⟩ : ∃ i < 456, q = fa c 1048 + BitVec.ofNat 64 i := ⟨_, hq', by
-          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-        rw [e, add_add_ofNat]; exact he.frame_stack (by omega))⟩
+      ?_, ?_, ?_, ?_⟩, hpre.1, .of_rt (by call_rule hdf1) hpre fun q hq ho ↦ by
+        rw [hdst, hn456] at hq
+        have h := he.frame_stack (i := 1048 + (q - fa c 1048).toNat) (by have : (q - fa c 1048).toNat < 456 := hq; omega)
+        rw [← add_add_ofNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm (c.base + _), BitVec.sub_add_cancel] at h
+        exact (he.born_off (hrun1.frame.2.2.2.2.1 q ho)).1 h⟩
     · rw [hrsp8, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact fa_mapped he hk01 (by norm_num)
     · rw [hdst, hn456]; exact fa_mapped he hk01 (by norm_num)

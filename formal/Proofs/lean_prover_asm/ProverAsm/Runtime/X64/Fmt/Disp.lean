@@ -232,7 +232,7 @@ theorem ent_rdi (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {n : Nat} (hn : 0 
     AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH (Cut2.entry F [(5, n)] [] [] 0 [1]) (fun _ d ↦ d.df = false)
       (entryG m0 F []) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In)) := by
   refine entryV (rest := [(5, n)]) (labs := []) (lw := []) (ret := 0) (ro := [1]) (rs0 := [(reg m0 .rdi, n)])
-    hw.rt hF hw.off hw.stk (rdi_regs F n) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df
+    hw.rt hF hw.off hw.stk (rdi_regs F n) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df.df
   · intro x hx
     rw [List.mem_singleton] at hx
     subst hx
@@ -255,7 +255,7 @@ theorem ent_fmt (hc : FCtx rt S σ0 L a b0 (reg m0 .rdi) m0) (hF : F ≤ S) (ret
   have hrs := entry_regs (m0 := m0) (F := F) (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)]) (lw := fmtWords)
     (ret := ret) (ro := [1, 2]) (by decide)
   refine entryV (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)]) (lw := fmtWords) (ret := ret) (ro := [1, 2])
-    (rs0 := [(reg m0 .rdi, 24), (addrOf strWriteVtLabel, 32)]) hw.rt hF hw.off hw.stk hrs ?_ ?_ ?_ ?_ hw.df
+    (rs0 := [(reg m0 .rdi, 24), (addrOf strWriteVtLabel, 32)]) hw.rt hF hw.off hw.stk hrs ?_ ?_ ?_ ?_ hw.df.df
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
@@ -441,7 +441,7 @@ theorem prefix_spec {tr : Steps} [TakesV tr]
       ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In)) :=
     entryV (rest := []) (labs := []) (lw := []) (ret := 17) (ro := []) (rs0 := []) hw.rt hF hw.off
       hw.stk (entry_regs (by decide)) (fun _ h ↦ by cases h) (fun _ _ _ _ _ _ h ↦ by cases h)
-      (fun _ _ _ h ↦ by cases h) (fun _ h ↦ by cases h) hw.df
+      (fun _ _ _ h ↦ by cases h) (fun _ h ↦ by cases h) hw.df.df
   have hv3 : (prefixEnt.envAt k (entryG m0 48 []) m0).vars 3 = 4294967295#64 := (hA.fixed.regs .rdx).trans hdx
   have hv2 : (prefixEnt.envAt k (entryG m0 48 []) m0).vars 2 = 0#64 := (hA.fixed.regs .rcx).trans hcx
   have h2 : (cZero (.var 2)).eval (prefixEnt.envAt k (entryG m0 48 []) m0) = true := by

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Inv
 public import ProverX64V3Clmul.Execute.SegRun.Worker.WalkIn
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The segment worker under a run (x86-64): the bytes that it takes
@@ -110,7 +111,7 @@ structure OutDropIn [Kraken.Labels] {T : Type} (ρ : RunCfg) (K : WalkKit T) (S 
 /-- **The output's drop under the run `ρ`** (`OutDropSpec`). -/
 def OutDropE [Host] {T : Type} (ρ : RunCfg) (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (g : SegOut) bl, ρ.SpecStop (Kraken.label! ExecuteRunVec2.entryLabel)
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
+    (fun m ↦ (RtPre rt S σ m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ ProverAsm.Statement.TranscriptTier.Disjoint bl ∧ OutPlace σ m S bl) ∧ OutDropIn ρ K S σ bl m)
     (fun m m' ↦ ∃ σ', RtPostRel rt S σ σ' (InRegions bl) (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false ∧ HoleKept m m')
@@ -152,21 +153,26 @@ theorem malloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "malloc
   exact hρ.ok.malloc _ hb σ
 
 theorem calloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "calloc")
-    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false) (fun m m' ↦ CallocPost c.rt c.S σ m m' ∧ m'.df = false) := by
+    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) (fun m m' ↦ CallocPost c.rt c.S σ m m' ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.calloc _ hb σ
 
 theorem free (hρ : On ρ c) (σ : RtState) (n : Nat) : ρ.Fn c.S (Kraken.label! "free")
-    (fun m ↦ RtPre c.rt c.S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m c.S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false ∧
+    (fun m ↦ RtPre c.rt c.S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m c.S (reg m .rdi + BitVec.ofNat 64 i)) ∧ CallRule m ∧
       ∀ q, InRange (reg m .rdi) n q → ¬ ρ.Frozen m.dmem q) (fun m m' ↦ FreePost c.rt c.S σ n m m' ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.free _ hb σ n
 
 theorem memcpy (hρ : On ρ c) : ρ.Fn c.S (Kraken.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m c.S ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → ρ.Rd m.dmem q) ∧
-      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → ρ.Wr m.dmem q) (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false) := hρ.ok.memcpy _ (hρ.rt ▸ hρ.budget)
+    (fun m ↦ (MemcpyPre m ∧ StackOk m c.S ∧ DataRule c.rt (CopyMem c.S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → ρ.Rd m.dmem q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → ρ.Wr m.dmem q) (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false) := by
+  have hb := hρ.budget
+  rw [hρ.rt] at hb
+  have h := hρ.ok.memcpy _ hb
+  rw [hρ.rt] at h
+  exact h
 
 end On
 

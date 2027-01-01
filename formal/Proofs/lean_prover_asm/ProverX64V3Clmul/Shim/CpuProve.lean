@@ -10,9 +10,11 @@ public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `cpu::prove` from its callees' contracts
@@ -2022,14 +2024,14 @@ theorem errRun_step_at {rt0 : Runtime} {B : List HeapBlock → List HeapBlock �
       (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h) hk1
     have hfr1' : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a := hrt1.2.2.2
     have hlm := hrt1.2.1.2.2 _ hkin
-    have hPc : FreePre rt Sc σ1 (200 * (g 20).toNat) st1.data ∧ st1.data.df = false :=
+    have hPc : FreePre rt Sc σ1 (200 * (g 20).toNat) st1.data ∧ CallRule st1.data :=
       ⟨⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, .inr ⟨by rw [hrdi]; exact hkin,
         by rw [hrdi]; exact hlm.1, by rw [hrdi]; exact hlm.2.1,
         fun i hi h ↦ by
           rw [hrdi] at h
           exact stack_not_fr hpre.1 (scratchRet_callee hpre.1 hS hrsp h)
             (owned_fr hO (b := (g 21, 200 * (g 20).toNat))
-              (List.mem_append_right _ (by rw [hkb]; exact List.mem_singleton_self _)) hi)⟩⟩, hm.df.trans hdf⟩
+              (List.mem_append_right _ (by rw [hkb]; exact List.mem_singleton_self _)) hi)⟩⟩, (by call_rule hm.df.trans hdf)⟩
     have hres1 := hresult hm (by heavy_decide) (by heavy_decide)
     -- The buffer's bytes were the runtime's or not data memory at the entry.
     have hbuf : ∀ a, InRange (g 21) (200 * (g 20).toNat) a → σ0.own a ∨ Unm m0 a := fun a h ↦ by

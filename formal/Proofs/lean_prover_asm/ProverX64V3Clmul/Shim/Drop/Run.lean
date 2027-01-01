@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Calib.Run
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverX64V3Clmul.Runtime.Ghost.Acc
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A drop glue's run: the blocks it frees, in order, and its frame
@@ -894,7 +896,7 @@ theorem free_callR {n : Nat} (hfree : FreeFn ρ rt Sf σ n) {R : MachineState �
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine Eventually.bindR (hfree m ⟨⟨hpre, hlive, hoff, hdf, hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  refine Eventually.bindR (hfree m ⟨⟨hpre, hlive, hoff, (by call_rule hdf), hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
   · exact cont st' σ' h1 h2 hpost.regs h4 (Frame.of_postRel hpost fun _ h ↦ h) hl hhk

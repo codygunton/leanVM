@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.PlaceValue.Facts
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `place_value` (x86-64): the steps past the entry
@@ -361,7 +363,7 @@ theorem bytes_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine Eventually.bindR (At2.callR hA hm hpc (hE.mallocFn hbud σ').spec
     ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk, Call.n]; omega,
-      hm.df.trans hP.df⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
+      (by call_rule hm.df.trans hP.df)⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
     (σ := fillσ c.cc.val) (res := [(.rax, 31)]) (resM := []) (p := 13) (lim := limB c.cc.val)
     (clim := []) (cp := []) (H' := noH) (P' := Pb c)
     (Rc := rtFoot c σ' st1.data (fun _ ↦ False)) hok

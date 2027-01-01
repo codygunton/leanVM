@@ -151,7 +151,7 @@ theorem Entry.of [Kraken.Labels] {c : Ctx C} (ok : C.Ok)
     (h : TablePre C.esz (bytesE C.enc) C.hash C.pools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0)
     (stk : c.E.OnStk c.n c.m0) (hin : TblIn c.E c.σ c.n C.esz C.pools c.ctrl c.t.mask c.m0) : Entry c :=
   let ⟨hdf, ⟨hs, hi, hl, hscr, hgot, hgo⟩, htab, hrep, hlive, hpool, hdisj, hown, hhg, _⟩ := h
-  ⟨ok, hdf, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg, stk, hin.hdr, hin.pools, hin.thaw⟩
+  ⟨ok, hdf.df, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg, stk, hin.hdr, hin.pools, hin.thaw⟩
 
 end
 

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Trace.Append.Table
 public import ProverX64V3Clmul.Trace.Append.Resize
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverAsm.Runtime.ThereOf
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `RowSet::append`'s precondition in its caller's terms (x86-64)
@@ -150,7 +151,7 @@ structure AppendCallPre (rt : Runtime) (S Sw Sd : Nat) (C : CallG) (m : MachineD
   rdi : reg m .rdi = C.sf
   rsi : reg m .rsi = C.pp
   rdx : reg m .rdx = BitVec.ofNat 64 C.P
-  df : m.df = false
+  df : CallRule m
   P64 : C.P < 2 ^ 64
   frameLo : S + 8 ≤ C.F.toNat
   frameHi : C.F.toNat + 224 ≤ 2 ^ 64

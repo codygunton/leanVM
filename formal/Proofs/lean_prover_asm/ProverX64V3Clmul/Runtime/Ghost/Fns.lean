@@ -32,34 +32,34 @@ def Thaw (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) (X : BitVec 64 
 
 /-- `malloc`. -/
 def MallocFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) : Prop :=
-  E.Fn S (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+  E.Fn S (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
 
 /-- `free` of a live block. -/
 def FreeFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) : Prop :=
   E.Fn S (Kraken.label! "free")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false ∧
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ CallRule m ∧
       ∀ q, InRange (reg m .rdi) n q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false)
 
 /-- `memcpy`. -/
 def MemcpyFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ DataRule E.rt (CopyMem S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memmove`. -/
 def MemmoveFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memmove")
-    (fun m ↦ (MemmovePre S m ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ (MemmovePre S m ∧ DataRule E.rt (CopyMem S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `memset`. -/
 def MemsetFn [Host] (E : RunCfg) (S : Nat) : Prop :=
   E.Fn S (Kraken.label! "memset")
-    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
+    (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ DataRule E.rt (CopyMem S m) m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 end
@@ -81,22 +81,22 @@ theorem MallocFn.spec {rt : Runtime} {S : Nat} {σ : RtState} (h : MallocFn E rt
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := h
 
 theorem FreeFn.spec {rt : Runtime} {S n : Nat} {σ : RtState} (h : FreeFn E rt S σ n) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "free")
-    (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false ∧
+    (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ CallRule m ∧
       ∀ q, InRange (reg m .rdi) n q → ¬ E.Frozen m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false) := h
 
 theorem MemcpyFn.spec {S : Nat} (h : MemcpyFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memcpy")
-    (fun m ↦ ((MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ ((MemcpyPre m ∧ StackOk m S ∧ DataRule E.rt (CopyMem S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) := h
 
 theorem MemmoveFn.spec {S : Nat} (h : MemmoveFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memmove")
-    (fun m ↦ ((MemmovePre S m ∧ CallRule m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
+    (fun m ↦ ((MemmovePre S m ∧ DataRule E.rt (CopyMem S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) := h
 
 theorem MemsetFn.spec {S : Nat} (h : MemsetFn E S) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "memset")
-    (fun m ↦ ((MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
+    (fun m ↦ ((MemsetPre m ∧ StackOk m S ∧ DataRule E.rt (CopyMem S m) m) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q) ∧ E.OnStk S m)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) := h
 
 theorem RunCfg.Ok.mallocFn (h : E.Ok) {S : Nat} (hS : E.rt.budget ≤ S) (σ : RtState) : MallocFn E E.rt S σ := h.malloc S hS σ

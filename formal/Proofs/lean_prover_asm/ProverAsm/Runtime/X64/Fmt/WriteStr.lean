@@ -2,8 +2,10 @@ module
 
 public import ProverAsm.Runtime.X64.Fmt.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `<String as fmt::Write>::write_str`, by its cuts
@@ -343,8 +345,12 @@ theorem copy_step {tr : Steps} [TakesV tr]
     have h1 := hWp.rt.1.2.1
     rw [scratchRet_iff hWp.rt.1, toNat_add_ofNat _ _ (by omega)]
     omega
-  have hP : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-    refine ⟨?_, hWp.rt.1, hr1.df⟩
+  have hP : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ DataRule rt (CopyMem Sm st1.data) st1.data := by
+    refine ⟨?_, hWp.rt.1, .of_rt (by call_rule hr1.df) hWp.rt fun q hq ↦ ?_⟩
+    rotate_left
+    · rw [hdi, hdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      exact (hr1.str.buf_ok hr1.rt.1.1 (hdst i hi)).2.1
     unfold MemcpyPre
     simp only [hdi, hsi, hdx]
     refine ⟨StackOk.down hWp.rt.1 (Nat.zero_le _), fun i hi ↦ (hr1.str.buf_ok hr1.rt.1.1 (hdst i hi)).1,

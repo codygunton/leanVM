@@ -989,7 +989,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
       ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl, fun i hi ↦ by
         rw [hrspm, BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
-        exact hwm.1 _ (hc.lowMapped _ (hF.frame_low (by omega)))⟩, (by call_rule hm'.df.trans hdf)⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+        exact hwm.1 _ (hc.lowMapped _ (hF.frame_low (by omega)))⟩, (.of (by rw [hrspm, hF.fb]; have := hc.frame.al; have := hc.frame.lo; omega) (hm'.df.trans hdf))⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
     obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
     have hw2 : Woken wp T (wakeSt F Sw) d1 st2.data.dmem := hwm.of_st hsv.2 fun q hq' ↦ hso q fun hs ↦ hq' (by
       unfold scratch at hs

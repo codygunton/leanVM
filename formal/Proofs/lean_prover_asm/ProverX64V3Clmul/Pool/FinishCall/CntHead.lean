@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Copy
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The count pass's head in `segments::run`: `IN_TASK` cleared, the buffer allocated and filled (x86-64)
@@ -339,7 +341,7 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
       · unfold scratchRet at hq; rw [hrsp1] at hq
         exact h.got l hl i hi (wakeSt_stk hF hsa hq)
     refine call_leaf (env := env) hpc1 (halloc σ)
-      ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, hm'.df.trans hdf⟩ ?_
+      ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, (by call_rule hm'.df.trans hdf)⟩ ?_
     rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, hdf2⟩
     rw [hdi] at hres
     obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2, hth2⟩ := hpost

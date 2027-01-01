@@ -81,7 +81,7 @@ theorem free_gives (he : Entry c) (hX : XOff c X R) (hfree : FreeSpec Lr.rt c.S)
     {d : MachineData} (hrt : RtX c X Lr σ' ([b] ++ bl') d) (hpre : RtPre Lr.rt c.S σ' d)
     (hdf : d.df = false) (hrsp : rspOf d = c.fr.base) (hrdi : reg d .rdi = b.1) : Gives c Lr "free" σ' [b] d := by
   obtain ⟨hl, hm, hn, h0, -⟩ := hrt.block (List.mem_append_left _ List.mem_cons_self)
-  refine ⟨_, _, hfree σ' b.2, ⟨⟨hpre, .inr ?_⟩, (by have hsp1 : rspOf _ = rspOf c.m0 - BitVec.ofNat 64 frameSize := hrsp; call_rule hdf)⟩, fun m' hq ↦ ?_⟩
+  refine ⟨_, _, hfree σ' b.2, ⟨⟨hpre, .inr ?_⟩, (by call_rule hdf)⟩, fun m' hq ↦ ?_⟩
   · rw [hrdi]
     exact ⟨hl, hm, hn, fun i hi hs ↦ src_off_stack he hX (hrt.src b (List.mem_append_left _ List.mem_cons_self) i hi)
       (he.ok.scratch_sub hrsp hs)⟩

@@ -205,7 +205,7 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
         Nat.mod_eq_of_lt (by omega)]
     have hmem1 : M st1.data.dmem := hM _ _ (fun _ ha ↦ held_leaf he hrs hA hm hW hrt ha) hP.mem
     refine (At2.call (B := hsRet) (P' := PHsRet c g0 bl M K) (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc
-      (hmal σ') ⟨hpre, by rw [hdi]; omega, (by have hsp1 : rspOf _ = rspOf c.m0 - BitVec.ofNat 64 frameSize := hrsp1; call_rule hdf1)⟩ rfl (σ := []) (res := [(.rax, 53)]) (resM := [])
+      (hmal σ') ⟨hpre, by rw [hdi]; omega, (by call_rule hdf1)⟩ rfl (σ := []) (res := [(.rax, 53)]) (resM := [])
       (p := 12) (lim := lim0) (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False)
       hk1 fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨σ'', hpost, hcase, hh⟩, hdf2⟩ := hq

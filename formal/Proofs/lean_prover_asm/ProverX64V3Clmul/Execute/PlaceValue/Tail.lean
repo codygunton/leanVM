@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.Execute.PlaceValue.Facts
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `place_value` (x86-64): the tail call of `free`
@@ -204,7 +206,7 @@ theorem free_call_E {E : RunCfg} (hE : E.Ok) {S n : Nat} (hb : E.rt.budget ≤ S
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine Eventually.bindR ((hE.freeFn hb σ n).spec d ⟨⟨hpre, hlive, hoff, hdf, hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  refine Eventually.bindR ((hE.freeFn hb σ n).spec d ⟨⟨hpre, hlive, hoff, (by call_rule hdf), hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
   · exact cont st' σ' h1 h2 hpost.regs h4 (Frame.of_postRel hpost fun _ h ↦ h) hl hhk

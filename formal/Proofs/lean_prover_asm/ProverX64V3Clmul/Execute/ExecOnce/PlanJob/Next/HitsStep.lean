@@ -256,7 +256,7 @@ theorem s_hits (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) (h
       rw [hR1 _ (he.names _ (hsr i hi'))]
       exact hnm.bytes i hi
     refine .step _ (RetOf (fun m m' ↦ BcmpPost c.S m m' ∧ m'.df = false) st'.data) (.inr (.inr (.inr (.inr
-      ⟨c.S, hbud, hpc.1, ⟨hso, ?_, ?_, ?_, ?_⟩, (by have hsp1 : rspOf _ = rspOf c.m0 - BitVec.ofNat 64 frameSize := hsp; call_rule hm.df.trans hph.base.df), ?_, ?_, fun _ h ↦ h⟩)))) fun st2 ⟨q1, q2, ⟨q3, q4, q5⟩, q6⟩ ↦ ?_
+      ⟨c.S, hbud, hpc.1, ⟨hso, ?_, ?_, ?_, ?_⟩, (by call_rule hm.df.trans hph.base.df), ?_, ?_, fun _ h ↦ h⟩)))) fun st2 ⟨q1, q2, ⟨q3, q4, q5⟩, q6⟩ ↦ ?_
     · rw [e1, e3, ← hsz]; exact mapped_read he hR1 hpr
     · rw [e2, e3]; exact mapped_read he hR1 fun i hi ↦ he.names _ (hsr i hi)
     · rw [e1, e3, ← hsz]; exact hpn

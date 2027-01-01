@@ -264,8 +264,8 @@ theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
     · exact .done _ (.inr (.inr hs))
 
 /-- **A task's chunks**, from a chunk's head: the task's end, or a stop entry. -/
-theorem chunks_run {rt : Runtime} (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec rt x.S') (hms : MemcpySpec rt x.S') :
+theorem chunks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat < n →
       At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (fun st' ↦
@@ -288,8 +288,8 @@ theorem chunks_run {rt : Runtime} (hp : Placed code k) (hdk : DfKept) (hx : Ok x
     · exact .done _ (.inr hs)
 
 /-- **The claim's tasks**, from the task loop's head: the claim's end, or a stop entry. -/
-theorem tasks_run {rt : Runtime} (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec rt x.S') (hms : MemcpySpec rt x.S') :
+theorem tasks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, x.stop - (g 22).toNat ≤ n →
       At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (ClaimEnd x) st
@@ -315,8 +315,8 @@ theorem tasks_run {rt : Runtime} (hp : Placed code k) (hdk : DfKept) (hx : Ok x)
     · exact .done _ (.inr hs)
 
 /-- **The trampoline on a claim**: from its entry, the claim's end (`ClaimEnd`), or a stop entry. -/
-theorem trampoline_run {rt : Runtime} (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
-    (hps : ProductsIntoSpec rt x.S') (hms : MemcpySpec rt x.S') :
+theorem trampoline_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
+    (hps : ProductsIntoSpec x.rt x.S') (hms : MemcpySpec x.rt x.S') :
     Eventually (step1 Host.exe) (ClaimEnd x) ⟨x.m0, Host.addrOf (k + entry.i)⟩ :=
   (to_head hp hx).bind fun _ ⟨_, hA, _⟩ ↦ tasks_run hp hdk hx hfs hps hms _ le_rfl hA
 

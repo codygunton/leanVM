@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Over.Held
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Segment::over` (x86-64): the call of the overlay's `reserve_rehash`
@@ -152,7 +154,7 @@ theorem tablePre (h : OH c σ m.dmem ctrl g mp) (G : c.Geo) (hrsp : rspOf m = c.
   have hpS : ∀ q, InRange (addrOf overRehashPoolLabel) 16 q → c.Core q := fun q hq ↦ .inr (.inr hq)
   unfold TablePre
   simp only [hrdi]
-  refine ⟨hdf, h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b hb, (h.blk hb).1,
+  refine ⟨(by call_rule hdf), h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b hb, (h.blk hb).1,
     (h.blk hb).2.1⟩, fun p hp ↦ ?_, ?_, ?_, fun l hl i hi hp ↦
       G.gotSelf l hl i hi (inRange_part G.selfNw (by decide) hp), trivial⟩
   · rw [overRehashPools, List.mem_singleton] at hp
