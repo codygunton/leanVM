@@ -37,7 +37,7 @@ structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (of
   worker : S0 + 51888 ≤ Sw
 
 /-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
-def busStack (S0 : Nat) : Nat := S0 + 65536
+def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-! ## What a cut keeps of the call -/
 
@@ -167,14 +167,16 @@ def RoundLoopHead [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off
 /-- **The three trees' proof**: the whole run of `prove_products_with`.
 
 At the return the transcript is the specification's after the whole walk (`productsA`): the roots, and for each layer its rounds and its children. The result holds the point and the three trees' values there.
+The caller then has two blocks of this call, the proof's `pv` and the point's `z`: each is in the list once, so they are apart.
 An odd depth has one step of one level, and it is the first; each other step has two levels (`leftAt_succ`). The leaves' blocks are taken.
 
 The one other end is a refused allocation. In particular the code's assertion that the push and the pull tree have one root does not fail. The cut is the return, so the run comes to it once. -/
 def ProductsReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
   FromProducts rt S0 Sw tb cell offS (fun g ↦ 0 < g.D) fun _ S σ T pool wp sc g m0 st ↦
-    ∃ σ' own point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' own st ∧
-      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (reg m0 .rdx) g.ps sp bytes ∧
-      VecHeld own st.data.dmem (reg m0 .rdi) point ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
+    ∃ σ' pv, ∃ z : TranscriptTier.VecHdr, ∃ point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' (pv.block 1 ++ z.block 24) st ∧
+      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧
+      sp.ground = none ∧ TranscriptTier.ProverStateAt σ' st.data.dmem (reg m0 .rdx) sp (g.ps.proof ++ bytes) g.ps.openings { g.ps.heap with proof := pv } ∧
+      VecEAt st.data.dmem (reg m0 .rdi) z.ptr point ∧ UsizeAt st.data.dmem (reg m0 .rdi) z.cap.toNat ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
 
 end
 
