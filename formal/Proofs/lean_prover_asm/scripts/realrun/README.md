@@ -56,7 +56,7 @@ same record. The answer is `not checked`, reason `by theorem THEOREM; NOTE`; the
 **A statement that is only a draft.** `./run.py draft FILE…` compiles the draft's text (and the drafts that it imports, from the same folder) into `RECORDS/scratch`, outside the repository, for this checkout alone; then `new-row` and
 `complete` find its constants. The row's file names the constant as text only, so it can be committed. Never commit the draft with it.
 
-**After a merge** with a conflict in `RealRun/Rows.lean`: take either side and run `./run.py index`, which writes the list from the files.
+`RealRun/Rows.lean`, the list of the rows, is written from the files in `Rows/` (`scripts/rows-gen.py`) before each build. It is not in git.
 
 ## The kernel's own writes
 

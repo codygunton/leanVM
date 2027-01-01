@@ -13,7 +13,7 @@ depends CONSTANT ... [--roots FILE]   the statements that rest on these constant
                           reaches. The statements are the names in FILE, one in a line; without it the constants of all rows. Needs the compiled modules; about two minutes
 draft FILE ...            compiles a draft of a statement outside the repository, so that `new-row` and `complete` find its constants
 modules                   the modules that `complete` needs, as arguments of the build
-index                     writes RealRun/Rows.lean from the files in Rows/ (after a merge conflict in it: `git checkout --theirs` it, then `index`)
+index                     writes RealRun/Rows.lean, the list of the rows, from the files in Rows/ (`scripts/rows-gen.py`; git ignores it); each build and the commands that read rows do it too
 test                      the tool's own test: known false premises must fail, and the true ones hold
 
 --rows A,B: these rows alone (a row `test:...` is shown only if it is named). --own NAME: the records of RECORDS/w/NAME, of one worker, in the place of the shared ones, which only
@@ -37,7 +37,8 @@ def lean(*a, ok=(0,)):
     return p.stdout
 
 def fresh():
-    """Refuses a program that is older than its sources: a build of the modules alone does not link it again."""
+    """Writes the list of the rows, and refuses a program that is older than its sources: a build of the modules alone does not link it again."""
+    index()
     p = subprocess.run([LAKE, 'build', '--no-build', 'realrun'], cwd=PKG, capture_output=True, text=True)
     if p.returncode: die(f'{EXE} is not of these sources (lake build realrun)\n{p.stdout[-600:]}{p.stderr[-600:]}')
 
@@ -265,38 +266,8 @@ end ProverX64V3Clmul.Runtime.RealRun.Rows
     open(path, 'w').write(text); index(); print(f'{path}: {len(o)} lines to fill, {len(j["premises"])} keys')
 
 def index():
-    l = []
-    for f in sorted(glob.glob(RR + '/Rows/*.lean')):
-        l += [(os.path.basename(f)[:-5], d if not many else '*' + d) for d, many in re.findall(r'^def ([^\s:]+) : (List )?Row\b', open(f).read(), re.M)]
-    l.sort(key=lambda x: x[0] != 'Host'); mods = dict.fromkeys(m for m, _ in l); nl = chr(10)
-    open(RR + '/Rows.lean', 'w').write(f"""module
-
-public import ProverX64V3Clmul.Runtime.RealRun.Load
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
-{nl.join('public import ProverX64V3Clmul.Runtime.RealRun.Rows.' + (m if re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', m) else f'«{m}»') for m in mods)}
-
-/-!
-# The rows of the real-run check
-
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
--/
-
-namespace ProverX64V3Clmul.Runtime.RealRun
-
-@[expose] public section
-
-/-- **The rows.** -/
-def rows : List Row := ([
-{(',' + nl).join('  Rows.' + d for _, d in l if d[0] != '*')}]{''.join(' ++' + nl + '  Rows.' + d[1:] for _, d in l if d[0] == '*')}).map Rows.Row.named
-
-/-- Each definition of rows, and its rows (`cli/CheckHash.lean`). -/
-def rowDefs : List (String × List Row) := [
-{(',' + nl).join(f'  ("ProverX64V3Clmul.Runtime.RealRun.Rows.{d.lstrip("*")}", ' + (f'Rows.{d[1:]}' if d[0] == '*' else f'[Rows.{d}]') + ')' for _, d in l)}]
-
-end
-
-end ProverX64V3Clmul.Runtime.RealRun
-""")
+    """Writes the list of the rows (`scripts/rows-gen.py`)."""
+    subprocess.run([sys.executable, '-I', PKG + '/scripts/rows-gen.py'], check=True, stdout=subprocess.DEVNULL)
 
 def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
