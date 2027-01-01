@@ -45,9 +45,9 @@ def xorEnd : Nat := b0Offset + ProverX64V3Clmul.Trace.Append.Tbl.iEnd .xor
 def appendContracts : List Premise :=
   [ .notChecked "ClaimDrains" "a contract over all states",
     .notChecked "FreeSpec" "a contract over all states",
-    .notChecked "GrowOneSpecFor" "a contract over all states",
+    .notChecked "GrowOneStopFor" "a contract over all states",
     .notChecked "MallocSpec" "a contract over all states",
-    .notChecked "ReserveSpecFor" "a contract over all states",
+    .notChecked "ReserveStopFor" "a contract over all states",
     .notChecked "le" "free: Sd, a stack of the model, chosen by the row",
     .notChecked "le#2" "free: rt.budget and Sd, chosen by the row" ]
 
