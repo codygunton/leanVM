@@ -158,6 +158,14 @@ def vTramp : Label :=
 /-- `AtInstance::value`'s closure's vtable. -/
 def vVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.12"
 
+/-- **A byte of a constant that the dispatch may read too**: what `ProvePre` asks of a read byte (`rd`, `rdX`), but apart only
+from what the dispatch writes (`X.W`), not from the rest of its shared bytes. The linker merges equal constants: `.LCPI758_0`
+(`spill32`) and `.LCPI759_0` (`fillConst`, the trampoline's constant, a shared byte) are one object in the linked prover. -/
+def RoByte (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (h : PsHeap) (m : MachineData)
+    (p : BitVec 64) : Prop :=
+  ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧ ¬ InRange (reg m .rdx) psSize p ∧
+    ¬ InRegions h.blocks p ∧ ¬ X.W lines m.dmem p ∧ GotApart p 1
+
 /-- **`Witness::prove`'s precondition**: the model's witness `w`, `committed`, `output`, the
 transcript's sponge `sp`, proof `pf` and openings `os` in the heap `h`; `Rd` holds the bytes the
 function only reads; the dispatch's parameters `X`, its workers' scratches `lines`, `Sc` bytes of
@@ -221,9 +229,10 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   objX : ∀ q, InRange (reg m .rdi) 48 q ∨ InRange rcAddr rcSize q ∨ InRange (reg m .rdx) psSize q ∨
     InRegions h.blocks q → ¬ X.Shared lines m.dmem q
   rdX : ∀ q, Rd q → ¬ X.Shared lines m.dmem q ∧ GotApart q 1
-  /-- `fill_eq_doubling`'s constants and `slot_weights`' reduction table. -/
+  /-- `fill_eq_doubling`'s constants and `slot_weights`' reduction table; `spill32` may be the trampoline's constant
+  (`RoByte`). -/
   one : ConstAt Rd m.dmem oneConst 16 1
-  s32 : ConstAt Rd m.dmem spill32 32 spill32Word ∧
+  s32 : ConstAt (RoByte S σ X lines h m) m.dmem spill32 32 spill32Word ∧
     (ProverAsm.Runtime.addrOf spill32).toNat % 32 = 0
   s16 : ConstAt Rd m.dmem spill16 16 spillWord ∧
     (ProverAsm.Runtime.addrOf spill16).toNat % 16 = 0
