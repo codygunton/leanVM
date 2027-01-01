@@ -888,15 +888,21 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 omit [Host] in
-/-- **The panic stops**: the stop entries (`AtStop`) that are not a named abort (`AbortStop`). A thread at one is not
-counted as an end: most are panics, which the pool catches while the other threads run on; C `abort`, reached only
-after a panic (std's `abort_internal`), does end the process but is left here on purpose, so that no run ending in
-it meets `Ends`. -/
-def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ AbortStop st
+/-- **The ends of the process**: a named abort (`AbortStop`), or the C library ending the process (`FatalStop lib`:
+`abort` called from the library's places, as `__cxa_thread_atexit_impl` without memory for its record). -/
+def ProcAbort [Kraken.Labels] (st : MachineState) : Prop := AbortStop st ∨ FatalStop lib st
+
+omit [Host] in
+/-- **The panic stops**: the stop entries (`AtStop`) that are not an end of the process (`ProcAbort`). A thread at one
+is not counted as an end: most are panics, which the pool catches while the other threads run on; C `abort` called
+from the program (std's `abort_internal`, reached only after a panic) does end the process but is left here on
+purpose, so that no run ending in it meets `Ends`. -/
+def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ ProcAbort lib st
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
-the stop entries split into the named aborts (`AbortStop`) and the panic stops (`PanicStop`): up to the first stop
+the stop entries split into the ends of the process (`ProcAbort`: the named aborts and the C library's fatal end) and
+the panic stops (`PanicStop`): up to the first stop
 entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
 nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's
 own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
@@ -915,7 +921,7 @@ def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
-    Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
+    Ends (arch lib Call Spawn) (ProcAbort lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
