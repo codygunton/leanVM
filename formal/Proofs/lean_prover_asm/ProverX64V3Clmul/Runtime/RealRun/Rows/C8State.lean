@@ -176,9 +176,14 @@ def roundFacts (e : Expect) (b s : Stop) (n : Nat) : List (String × Bool) :=
     sameTranscript s (xF b 960) sp proof ++ [(s!"RBX is the round {r}", s.reg .rbx == BitVec.ofNat 64 r), ("the challenges", sameEs s (g 2184) st.rs),
       (s!"the push layer (step {j})", storesB (layerOf s (g 1808)) st.fold.t₀), ("the pull layer", storesB (layerOf s (g 1912)) st.fold.t₁), ("the count layer", storesB (layerOf s (g 2016)) st.fold.t₂)]
 
-/-- The state at the arrival `n`, and as a control that at the next arrival: its lanes, its proof and its three layers are other ones. `groups`: whether the last fold left the layers in groups. -/
-def roundAt (x : String) (n : Nat) (groups : Bool := false) : Premise := onState s!"the state at arrival {n} at the rounds' loop" x (more := ["p"]) fun e _ b s ↦
-  (if groups then "the layers are in groups" else "the layers are in rows", (List.range 3).all fun t ↦ (word s (s.reg .rsp + BitVec.ofNat 64 (1848 + 104 * t)) != 0) == groups) :: roundFacts e b s n ++ [fitsNot "the state at the next arrival" [0, 3, 6, 7, 8] (roundFacts e b s (n + 1))]
+/-- Whether the last fold leaves the layers in groups at the arrival `n`: it folded at least `verticalRows` rows. -/
+def inGroups (D n : Nat) : Bool := (roundNo D n).any fun (j, r) ↦ decide (1 ≤ r ∧ ProverAsm.Model.Gkr.verticalRows ≤ 2 ^ (D - leftAt D j - (r - 1)))
+
+/-- The state at the arrival `n`, and as a control that at the next arrival: its lanes, its proof and its three layers are other ones. Also whether the layers are kept in groups or in rows. -/
+def roundAt (x : String) (n : Nat) : Premise := onState s!"the state at arrival {n} at the rounds' loop" x (more := ["p"]) fun e _ b s ↦
+  let g := inGroups (busDepth e.W.layout) n
+  (if g then "the layers are in groups" else "the layers are in rows", (List.range 3).all fun t ↦ (word s (s.reg .rsp + BitVec.ofNat 64 (1848 + 104 * t)) != 0) == g) :: roundFacts e b s n ++
+    [fitsNot "the state at the next arrival" [0, 3, 6, 7, 8] (roundFacts e b s (n + 1))]
 
 /-- **C8.05 at the return**: the transcript, the point and the three values. -/
 def productsReturn : Premise := onState "the state at the products' return" "p=ret" (more := ["p"]) fun e _ b s ↦ run e (busAt e.W.layout e.W.cols 1) fun st sp proof ↦
@@ -259,10 +264,13 @@ def rowC8States : Row := W3.Row.gid {
   id := "C8.01:states"
   thm := "ProverAsm.Bus.X64.Stages.sidesRun_eq"
   work := ["C8.01", "C8.02", "C8.04", "C8.05", "C8.06", "C8.07", "C8.08", "C8.09", "C8.10"]
-  stops := [atCall, atBalance, atD "p" productsCode 0, afterDn "r1" productsCode 5159 "p" 1, afterDn "r2" productsCode 5159 "p" 2, afterDn "r9" productsCode 5159 "p" 9, afterDn "r28" productsCode 5159 "p" 28, afterDn "r40" productsCode 5159 "p" 40, retOf "p",
+  stops := [atCall, atBalance, atD "p" productsCode 0, afterDn "r1" productsCode 5159 "p" 1, afterDn "r2" productsCode 5159 "p" 2, afterDn "r9" productsCode 5159 "p" 9, afterDn "r22" productsCode 5159 "p" 22, afterDn "r28" productsCode 5159 "p" 28, afterDn "r40" productsCode 5159 "p" 40, retOf "p",
     atD "d" leafCode 5321, retOf "b", atD "t" tableCode 0, afterDn "t0" tableCode 1303 "t" 1, afterDn "t5" tableCode 1303 "t" 6, atD "t9" tableCode 5066, retOf "t"]
-  premises := [busStart, leavesAt, roundAt "r1" 1, roundAt "r2" 2, roundAt "r9" 9, roundAt "r28" 28 true, roundAt "r40" 40 true, productsReturn, productsResult, sidesEnd, balanceReturn, tableCallAt, tableRoundAt "t0" 0 false, tableRoundAt "t5" 5 false,
+  premises := [busStart, leavesAt, roundAt "r1" 1, roundAt "r2" 2, roundAt "r9" 9, roundAt "r22" 22, roundAt "r28" 28, roundAt "r40" 40, productsReturn, productsResult, sidesEnd, balanceReturn, tableCallAt, tableRoundAt "t0" 0 false, tableRoundAt "t5" 5 false,
     tableRoundAt "t9" 0 true, tableReturn] }
+
+/-- The same on a run whose trees have the even depth 16. -/
+def rowC8StatesEven : Row := { rowC8States with id := "C8.01:statesEven", traces := ["plain160"] }
 
 end
 

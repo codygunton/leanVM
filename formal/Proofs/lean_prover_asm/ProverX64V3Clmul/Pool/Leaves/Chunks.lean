@@ -27,13 +27,13 @@ theorem grpOf_eq {y : LeavesJob} {t : Nat} (h : (task y t).1 < y.groups.length) 
   simp [grpOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
 
 /-- After a task's last chunk, the output is the task's. -/
-theorem lvAt_last {y : LeavesJob} {t : Nat} {d0 d : DataMem} (h : LvAt y d0 (stC y t (nchOf y t)).1 d) :
-    ∀ p, y.Out p → d.get? p = (leavesTask y t d0).get? p := by
+theorem lvAt_last {y : LeavesJob} {O : BitVec 64 → Prop} {t : Nat} {d0 d : DataMem} (h : LvAt y O d0 (stC y t (nchOf y t)).1 d) :
+    ∀ p, O p → d.get? p = (leavesTask y t d0).get? p := by
   intro p hp
   rw [h p hp, leavesTask_eq, taskLv_eq]
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem ro_grp : ∀ r < grp.rs.length, r ∉ grp.ro → r = 0 := by decide
@@ -41,10 +41,10 @@ omit [Host] in
 theorem ro_block : ∀ r < block.rs.length, r ∉ block.ro → r = 0 := by decide
 
 /-- **A chunk's head**: the group's entry, or a refused allocation. -/
-theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem chunk_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
-      g' 22 = g 22 ∧ g' 28 = g 28) ∨ AllocStop st') st := by
+    Eventually ρ.tr (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
+      g' 22 = g 22 ∧ g' 28 = g 28) ∨ Stp st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ci, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
@@ -76,7 +76,7 @@ theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
     rw [hrows]; exact len_eval (by omega)
   have hgrp : (task x.y t).1 < x.y.groups.length := by
     rw [task_eq htl]; exact hx.room.1 _ (List.getElem_mem htl)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wChunk ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkA hρ.acc hp hA (hρ.cut hx hA (l := [(20, 32), (81, 16), (23, 24), (82, 16), (83, 16), (27, 72)]) rfl (by decide) (by decide) (by decide) rfl ⟨hρ.ro (by decide) f20 (hx.rgC), ⟨hρ.ro (by decide) f81 (hx.rgTv), ⟨hρ.ro (by decide) f23 (hx.rgTask htl), ⟨hρ.ro (by decide) f82 (hx.rgGv), ⟨hρ.ro (by decide) f83 (hx.rgCv), ⟨hρ.ro (by decide) f27 (hx.rgPv), trivial⟩⟩⟩⟩⟩⟩) (cuts := cuts) (jt := jumpTable code) wChunk ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the group past the groups' `Vec`: none
     have h1 : (!CmpOp.apply .ult .W64 (g 24) ((Sym.load 7 8 8).eval env)) = true := hc.1
@@ -318,9 +318,9 @@ theorem stC_empty {y : LeavesJob} {t ci : Nat} (h : (grpOf y t).length = 0) (hci
 
 /-- What a group's entry reaches: a chunk's end (`ChunkEnd`, at a cut of the chunk's end), or the
 group's first block. -/
-theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem grp_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH grp (Pg x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually ρ.tr (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
       (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
         (g 28).toNat) ∨
@@ -360,7 +360,7 @@ theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       StAt x t (stC x.y t ci) st'.data → st'.data.df = false → ChunkEnd x g ci st'.data :=
     fun st' h0 hrt' hst' hdf' ↦ ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩,
       ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩, hne, hrt', by rw [stC_empty h0 hci]; exact hst', hdf'⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wGrp ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkA hρ.acc hp hA (hρ.cut hx hA (l := [(20, 32), (81, 16), (23, 24), (82, 16), (83, 16), (27, 72), (30, 16)]) rfl (by decide) (by decide) (by decide) rfl ⟨hρ.ro (by decide) f20 (hx.rgC), ⟨hρ.ro (by decide) f81 (hx.rgTv), ⟨hρ.ro (by decide) f23 (hx.rgTask htl), ⟨hρ.ro (by decide) f82 (hx.rgGv), ⟨hρ.ro (by decide) f83 (hx.rgCv), ⟨hρ.ro (by decide) f27 (hx.rgPv), ⟨hρ.ro (by decide) f30 (hx.rgGrp hgrp), trivial⟩⟩⟩⟩⟩⟩⟩) (cuts := cuts) (jt := jumpTable code) wGrp ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the empty group, the task's last chunk
     have h0 : (grpOf x.y t).length = 0 := by

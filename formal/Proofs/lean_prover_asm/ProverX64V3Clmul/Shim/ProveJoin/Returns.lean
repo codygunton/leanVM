@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.ErrorReturns
+import ProverX64V3Clmul.Shim.ProveJoin.ProofReturns
 import ProverX64V3Clmul.Execute.ExecOnce.CallRet
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
 import ProverAsm.Commit.X64.Ood.Entry.Data
@@ -70,10 +71,10 @@ inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : N
   /-- 19: a grind found no nonce, and the specification's prover makes no proof. -/
   | grind {c f : Nat} {m : MachineData} (core : CoreCall r b c f n m) (taken : x.RateOk) (halts : ∃ ex, x.execution = .ok ex) (none : x.proof = none) (tag : fieldOf (r f).data.dmem (reg m .rdi) 0 = errTag 4)
       (status : status (r n).data = 19) (written : OutputWritten (r n).data.dmem b.outp 0 0)
-  /-- 0 with the proof, or 3 with its length only. That the buffer is then as at the entry is C11.04. -/
+  /-- 0 with the proof, or 3 with its length only and the buffer as at the entry (`ProofWritten`, the end of C11.04). -/
   | proof {c f : Nat} {m : MachineData} {bytes : List UInt8} (core : CoreCall r b c f n m) (taken : x.RateOk) (halts : ∃ ex, x.execution = .ok ex)
       (tag : fieldOf (r f).data.dmem (reg m .rdi) 0 = 2 ^ 64 - 1 ∧ fieldOf (r f).data.dmem (reg m .rdi) 3 = bytes.length)
-      (written : OutputWritten (r n).data.dmem b.outp bytes.length 0 ∧ if b.cap < bytes.length then status (r n).data = 3 else status (r n).data = 0 ∧ BytesAt (r n).data.dmem b.buf bytes)
+      (written : ProofWritten b bytes (r n).data)
 
 /-- C11.06, Prove · **Each execution of a legal call comes to a return with its cause, or to an end with a name.** No way has the status 1 or 2. -/
 def ProveReturnsClassified [Host] : Prop :=
@@ -110,7 +111,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
     obtain ⟨_, _, _, _, _, _, _, -, -, -, rbl, hr, -⟩ := hf
     exact ⟨rbl, hr⟩
   obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := B.call.known
-  obtain ⟨n, hfn, ⟨h1, h2, h3, h4, -, h6⟩, ⟨hrate, hb, r', rfl, hr, hw⟩, ⟨_, _, _, k⟩, -, -⟩ := (return_from_ret_kept (Q := fun _ ↦ True) P.legal P.objects P.link.path P.entry hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
+  obtain ⟨n, hfn, ⟨h1, h2, h3, h4, -, h6⟩, ⟨hrate, hb, r', rfl, hr, hw⟩, ⟨_, _, _, k⟩, -, hs⟩ := (return_from_ret_kept (Q := fun _ ↦ True) P.legal P.objects P.link.path P.entry hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
     Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 (fun h ↦ ⟨h, trivial⟩) ⟨f1, f2, hf⟩).along_trace P.trace rfl
   have core : CoreCall r b c f n m := ⟨⟨B.order.trans hz, hfn⟩, hc, B.call.ret, f1, f2⟩
@@ -126,7 +127,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
     by_cases h : b.cap < bytes.length
     · rw [ite_eq_left h] at hW
       rw [hW] at hr
-      exact ⟨hr.2, by rw [ite_eq_left h]; exact hr.1⟩
+      exact ⟨hr.2, by rw [ite_eq_left h]; exact ⟨hr.1, hs B.call.buffer bytes hres h⟩⟩
     · rw [ite_eq_right h] at hW
       rw [hW] at hr
       exact ⟨hr.2, by rw [ite_eq_right h]; exact ⟨hr.1, hw bytes (by rw [hW])⟩⟩

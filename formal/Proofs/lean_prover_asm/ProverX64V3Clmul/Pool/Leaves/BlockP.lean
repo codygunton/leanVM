@@ -36,7 +36,7 @@ abbrev tk (g : Nat → BitVec 64) : Nat := (g 22).toNat
 stages' slots. -/
 def BP (ci j : Nat) (lv : Levels) (s1 s4 s16 : Array (Option E)) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  BlockCtx x g ci j ∧ Rt x d ∧ d.df = false ∧ LvAt x.y (bef x (tk g)) lv d.dmem ∧
+  BlockCtx x g ci j ∧ Rt x d ∧ d.df = false ∧ LvAt x.y x.W (bef x (tk g)) lv d.dmem ∧
     SlotsAt d.dmem (stage x) s1 ∧ SlotsAt d.dmem (stage4 x) s4 ∧ SlotsAt d.dmem (stage16 x) s16
 
 /-- The stages before block `j`'s chunk, their first `len`, `len / 4`, `len / 16` slots. -/
@@ -163,15 +163,13 @@ theorem σOf_fst (S : SState) (rs : List (Reg64 × Nat)) : (σOf S rs).map Prod.
 section
 variable [Host] {x : Ctx}
 
-theorem Ok.outMapped (hx : Ok x) {p : BitVec 64} (hp : x.y.Out p) : ¬ Unm x.m0 p := by
-  obtain ⟨l, hl, s, hs, hin⟩ := hp
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
-  have := (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).1 i hi
-  intro hu; unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
+theorem Ok.outMapped (hx : Ok x) {p : BitVec 64} (hp : x.W p) : ¬ Unm x.m0 p := fun hu ↦ by
+  have := hx.outMap p hp
+  unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
 /-- **A step's write misses the output.** -/
 theorem Ok.stepW_out (hx : Ok x) {lo hi : Nat} (hh : hi ≤ fsz + 8) {a : BitVec 64}
-    (h : StepW x lo hi a) : ¬ x.y.Out a := fun ho ↦ by
+    (h : StepW x lo hi a) : ¬ x.W a := fun ho ↦ by
   have hfb := hx.frameNoWrap
   unfold NoWrap at hfb
   rcases h with ⟨h1, h2⟩ | h | h | h
@@ -217,7 +215,7 @@ theorem Ok.slots_stepW (hx : Ok x) {lo hi o : Nat} {d d' : DataMem}
 
 /-- **The output's bytes survive a step's write.** -/
 theorem Ok.lvAt_stepW (hx : Ok x) {lo hi : Nat} (hh : hi ≤ fsz + 8) {d0 d d' : DataMem} {lv : Levels}
-    (h : LvAt x.y d0 lv d) (hs : SameOutside d d' (StepW x lo hi)) : LvAt x.y d0 lv d' := fun p hp ↦
+    (h : LvAt x.y x.W d0 lv d) (hs : SameOutside d d' (StepW x lo hi)) : LvAt x.y x.W d0 lv d' := fun p hp ↦
   (hs p fun hw ↦ hx.stepW_out hh hw hp).trans (h p hp)
 
 /-- The callee's stack at a call from RSP the frame's base is in a step's write. -/
