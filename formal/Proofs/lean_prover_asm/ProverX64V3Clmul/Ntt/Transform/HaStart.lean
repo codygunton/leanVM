@@ -96,10 +96,20 @@ theorem Call.LateM.rtCall {σ2 : RtState} {m2 : MachineData} (h : c.LateM it σ 
     · exact hx
     · exact ProverAsm.Runtime.not_none_of_some hm hx
   have hready := h.ready hp hsh hin
+  -- The workers' `WORKER_ID`s: mapped, none of the runtime's, off the stack.
+  have ids : ∀ q, IdMem c.T c.sc.tbs q → m2.dmem.get? q = m.dmem.get? q := fun q hq => hpost.frame q fun hx => by
+    obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off (c.idMem_poolBytes (d := c.m0.dmem) hq)
+    have hg := not_gone a2 (hp.ids_off hq).2.2.1 a4
+    obtain ⟨i, -, hi, hq'⟩ := hq
+    rcases hx with hx | hx | hx | hx
+    · exact hg (hC.own q hx)
+    · exact a1 (hstk q hx)
+    · exact hx
+    · exact ProverAsm.Runtime.not_none_of_some (PoolReady.tlsByte hready hi (.inr (.inl hq'))).1 hx
   have hR2 : PoolReady σ2 c.T c.pool c.wp c.cell { c.sc with lines := ls } m2.dmem :=
     PoolReady.of_agree hready hpost.threads hpost.rtAt.2.1 (fun q h1 h2 => hpost.keep.getRt h1 h2) reads
       (fun b hb => by rw [hlive]; exact hb) (fun b hb => by rw [hlive] at hb; exact hb)
-      fun q hq => (hpost.owns q hq).imp_right fun hx => hx.elim id False.elim
+      (fun q hq => (hpost.owns q hq).imp_right fun hx => hx.elim id False.elim) ids
   have there : ∀ q, PoolMem c.pool c.wp c.T m.dmem q → (m.dmem.get? q).isSome := fun q hq =>
     PoolReady.reads_mapped hready (.inl (.inl hq))
   refine ⟨⟨hpost.rtAt, hR2.1.2.2.2.1, fun q hq => ?_, hC.lines,
@@ -107,7 +117,7 @@ theorem Call.LateM.rtCall {σ2 : RtState} {m2 : MachineData} (h : c.LateM it σ 
     fun b hb hne => by rw [hlive]; exact hC.live b hb hne, fun b hb => by rw [hlive] at hb; exact hC.fresh b hb,
     fun q hg hm => hpost.keep.getRt (fun ho => hg (hC.own q ho)) (hC.kept q hg hm),
     fun p h1 h2 => hhk p h1 (hC.hole p h1 h2), fun q hq => ?_, fun hT => (hC.woken hT).trans (Woken.of_kept
-      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩))⟩,
+      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩)), hR2.2.2.2.2⟩,
     fun hT => (h.words hT).keep fun q hq => reads q (.inl (.inl ⟨hT, .inl hq⟩)) (there q ⟨hT, .inl hq⟩),
     fun b hb => h.new b (by rw [hlive] at hb; exact hb)⟩
   · rcases hpost.owns q hq with hx | hx | hx
@@ -250,10 +260,11 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
     ⟨fun q hg hm => L.kept q (fun hx => hg (.inl hx)) hm, fun q hq => .inl (L.own q hq),
       fun i hi q hq => .inl (L.lines i hi q hq), L.threads,
       (h.words hT).2.2.2.1.2.trans (hPR.1.2.1 hT).words.2.2.2.1.2.symm, fun i hi hw =>
-        (L.woken hT).started (fun q hq => L.mem q (hp.fixed_offS hsh hin (.inr (.inr ⟨hT, hq⟩)))) hi hw⟩,
+        (L.woken hT).started (fun q hq => L.mem q (hp.fixed_offS hsh hin (.inr (.inr ⟨hT, hq⟩)))) hi hw,
+      fun _ => L.ids_tls hp⟩,
     fun q hq => ?_, fun q hq => ?_, fun q hq => L.kept q (hp.stk_gone hs hq) (hp.stk_some hq)⟩
   · obtain ⟨a1, a2, -, a4, a5⟩ := hSA.2.2.2.2.1 hT q hq
-    obtain ⟨p1, p2⟩ := (hPR.2.2.2 hT).2.2 q hq
+    obtain ⟨p1, p2⟩ := (hPR.2.2.2.1 hT).2.2 q hq
     exact L.mem q (hp.far_lateS a1 (not_gone a2 ((hSA.2.2.2.2.2 hT).1 q (.inr hq)) a4) a4
       (fun hx => absurd (a5 _ hwr hx) (nw hx)) (fun hx => absurd (a5 _ hsrc hx) (ns hx))
       (fun e => hs.itRo hT (e ▸ hq)) fun hT => hp.quiet_late hT p1 p2)

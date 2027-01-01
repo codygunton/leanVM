@@ -142,6 +142,19 @@ theorem Ret.reads (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T poo
   · have hr : InRegions (sc.regions T) q := Ood.inScratch_regions hi (.inl hq)
     exact h.get hm (PoolReady.tlsByte hP hi (.inl hq)).2 (hmore.dispatch.2.1 q hr) (fun hx => hscr q hr (hin hx)) hrt.1
 
+/-- **A worker's `WORKER_ID` keeps its value**: it is a worker's byte (`WorkerMem`), in none of the call's regions. -/
+theorem Ret.ids (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
+    {q : BitVec 64} (hq : IdMem T sc.tbs q) : st.data.dmem.get? q = m0.dmem.get? q := by
+  obtain ⟨-, -, hrt, hP, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsh⟩ := hpre
+  obtain ⟨i, -, hi, hx⟩ := hq
+  obtain ⟨h1, h2, -, h4⟩ := hsh.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+  refine h.get (PoolReady.tlsByte hP hi (.inr (.inl hx))).1 h2 h1 (fun hr => h4 ?_) hrt.1
+  obtain ⟨r, hr, hx⟩ : InRegions (rowsRegions m0 msg.length ps.length ev tb N ++
+      Statement.tableRegions runLayersTables) q :=
+    ⟨(reg m0 .rdi, 24), List.mem_append_left _ (by
+      rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self), hr⟩
+  exact ⟨r, List.mem_append_right _ hr, hx⟩
+
 /-- **The result meets the contract.** -/
 theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (hS : 608 ≤ S)
@@ -168,12 +181,13 @@ theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool
     PoolReady.of_agree_lines hP hrt.threads hrt.1.2.1
       (fun i hi q hq => hkeep q (PoolReady.tlsByte hP hi (.inr hq)).1 (PoolReady.tlsByte hP hi (.inr hq)).2)
       (fun q hq _ => hreads q hq) (fun _ _ _ hb => hsub _ hb) (fun b hb _ => hsub b hb)
-      (fun q _ ho => hrt.2 q ho) fun b hb => by
+      (fun q _ ho => hrt.2 q ho) (fun b hb => by
         by_cases hb0 : b ∈ σ0.live
         · exact .inl hb0
         · refine .inr fun i hi q hq hin => ?_
           rw [hnew b hb hb0] at hin
-          exact hold (PoolReady.tlsByte hP hi hq).1 (PoolReady.tlsByte hP hi hq).2 hin
+          exact hold (PoolReady.tlsByte hP hi hq).1 (PoolReady.tlsByte hP hi hq).2 hin)
+      fun q hq => h.ids hpre hq
   have hbytes : ∀ q, InRange p (8 * (n * ps.length)) q → RtMem σ0 T sc.lines m0.dmem q := fun q hq => by
     obtain ⟨j, hj, rfl⟩ := InRange.exists hq
     exact (hnb.2.2 j hj).1.imp id .inl

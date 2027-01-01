@@ -272,8 +272,10 @@ theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
     (HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ha =>
       have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
-      hA.kept.getRt (hF.byte hf).1 (inFrag_isSome h hS hf)) (fun a ha => ?_) fun a ha _ =>
-    not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
+      hA.kept.getRt (hF.byte hf).1 (inFrag_isSome h hS hf)) (fun a ha => ?_) (fun a ha _ =>
+    not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha))))
+    fun a ha => not_idMem h (by omega) hrt
+      (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own h.2.2.2.1.1 hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf,
@@ -299,6 +301,15 @@ theorem call_notPool (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   · exact not_poolReads h (by omega) hrt (.inr (.inr (hG a hg)))
   · rw [Option.isNone_iff_eq_none.mp hu] at hm
     cases hm
+
+/-- **A runtime call's writes miss the workers' `WORKER_ID` words**: its stack below the frame, and its gift `G` in frame
+slots the fragment writes. -/
+theorem call_notId (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} {d1 : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d1)
+    (hrsp : rspOf d1 = Fragment.fragBase m0) {G : BitVec 64 → Prop} (hG : ∀ a, G a → SlotW m0 a) :
+    ∀ a, scratch d1 Sr a ∨ G a → ¬ IdMem T sc.tbs a := fun a ha ↦ ha.elim
+  (fun hs ↦ not_idMem h (by omega) hrt (.inr (.inl (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1)))
+  fun hg ↦ not_idMem h (by omega) hrt (.inr (.inr (hG a hg)))
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, its gift `G` in the callee's

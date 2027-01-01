@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XJobBytes
 public import ProverX64V3Clmul.Trace.Append.Body.XDrainK2
 public import ProverX64V3Clmul.Trace.Append.Body.XDrainK1
 public import ProverX64V3Clmul.Trace.Append.Body.XLock
+import ProverAsm.Runtime.DispatchRt
 
 /-!
 # The `XOR` job's `JobOk` and invariant at `drain`'s call, from the head, the window and the wake (x86-64)
@@ -103,9 +104,14 @@ theorem XHead.wayView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
     keepLow q (fun hp ↦ hq (.inl hp)) fun hl ↦ hq (.inr hl)
   have hdr : ∀ {q}, InRegions ((C.hc0 .xor).block 24) q → InRegions (C.sfBlks ++ C.Bp) q := fun ⟨b, hb, hin⟩ ↦
     ⟨b, List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb)), hin⟩
+  -- A worker's `WORKER_ID`: none of the pool's memory (in no live block) and off the frame's stack, so the head's.
+  have idV : ∀ q, IdMem C.T σ'.tls q → md.dmem.get? q = mL.dmem.get? q := fun q ⟨i, h0, hi, hx⟩ ↦ by
+    rw [w0.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    exact keepLow q (ProverAsm.Runtime.PoolReady.idMem_off E.ready h.la ⟨i, h0, hi, hx⟩)
+      fun hl ↦ (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))).1 (hP.low_scr hl)
   exact
-    { since := w0.since.trans (CallSince.write hK (PoolAt.array PP.pool).2 fun q hq ↦
-        hq.elim (wkAgree (.inl rfl) q) (arrView q))
+    { since := w0.since.trans (CallSince.write hK (PoolAt.array PP.pool).2 (fun q hq ↦
+        hq.elim (wkAgree (.inl rfl) q) (arrView q)) idV)
       live := w0.live
       new := w0.new
       workers := w0.workers.of_agree fun i hi ↦ wkAgree (.inl rfl) _ (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
@@ -118,7 +124,7 @@ theorem XHead.wayView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
         refine (keepLow q (fun hp ↦ ?_) fun hl ↦ h4 (hP.low_scr hl)).trans (w0.stat q hq)
         obtain ⟨b, hb, hin, -⟩ := hP.poolBlk hT q hp
         exact h3 ⟨b, hb, hin⟩
-      ro := fun q hq ↦ (keepLow q (fun hp ↦ ((E.ready.2.2.2 hT).2.2 q hq).1 hp)
+      ro := fun q hq ↦ (keepLow q (fun hp ↦ ((E.ready.2.2.2.1 hT).2.2 q hq).1 hp)
         fun hl ↦ (E.shared.2.2.2.2.1 hT q hq).1 (hP.low_scr hl)).trans (w0.ro q hq)
       rt := RtAt.of_same w0.rt hK hs (fun q hq ho ↦ by
           rcases hE.own q ho with h1 | h1 | h1 <;> rcases hq with hp | hl

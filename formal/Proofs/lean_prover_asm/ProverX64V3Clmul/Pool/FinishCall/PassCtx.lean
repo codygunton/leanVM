@@ -173,6 +173,21 @@ theorem PassCtx.pool_clean (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : BitVec 64} (
   exact ⟨notRt_of_free (sc := F.sc) (E.poolBytes_mapped hT (.inl (.inl hq))) h2 h4, fun hs ↦ h1 (h.stack.low q hs),
     fun hi ↦ (h.poolPre hT).itApart (BarFix.one hi ▸ hq)⟩
 
+/-- **A worker's `WORKER_ID` is none of the runtime's memory, the stack's or `IN_TASK`**: it is of the pool's threads' bytes,
+and the threads may write it, which they do not `IN_TASK`. -/
+theorem PassCtx.id_clean (h : F.PassCtx rt) {q : BitVec 64} (hq : IdMem F.T F.tbs q) :
+    ¬ RtMem F.σ F.T F.lines F.d q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q := by
+  obtain ⟨i, h0, hi, hx⟩ := hq
+  have hT : 2 ≤ F.T := by omega
+  obtain ⟨_, E⟩ := h.ex hT
+  have hb : PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q := .inr (.inl ⟨i, hi, .inr hx⟩)
+  obtain ⟨h1, h2, -, h4⟩ := E.shared.2.2.2.1 q hb
+  have hl : LateMem F.σ F.T F.tbs q := .inr ⟨i, h0, hi, hx⟩
+  exact ⟨notRt_of_free (sc := F.sc) (E.poolBytes_mapped hT hb) h2 h4, fun hs ↦ h1 (h.stack.low q hs),
+    fun hit ↦ by
+      obtain rfl := BarFix.one hit
+      exact (E.ready.2.2.2.1 hT).1 hl⟩
+
 /-! ## Places -/
 
 theorem PassCtx.sitePlace (h : F.PassCtx rt) (hT : 2 ≤ F.T) : SitePlace F.S F.R F.p where

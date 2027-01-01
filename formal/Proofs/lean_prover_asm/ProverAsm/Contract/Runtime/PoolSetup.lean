@@ -51,7 +51,7 @@ def PoolInitPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb : BitVec 6
     (rspOf m).toNat % 16 = 8
 
 /-- `PoolInitSpec`'s postcondition at the runtime `σ'`, the pool `p` and its workers `wp`. The workers' blocks of
-thread-local storage are `σ'.tls`. -/
+thread-local storage are `σ'.tls`. The workers' own numbers (`WorkerIdsSet`) come last here, so that the clauses before keep their places. -/
 def PoolInitPost (rt : Runtime) (S off : Nat) (σ : RtState) (T : Nat) (m m' : MachineData) (σ' : RtState)
     (p wp : BitVec 64) : Prop :=
   RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ' (PoolWrites (σ.tls 0) T) m m' ∧
@@ -62,7 +62,8 @@ def PoolInitPost (rt : Runtime) (S off : Nat) (σ : RtState) (T : Nat) (m m' : M
     (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
       (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
     PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m
+    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧
+    WorkerIdsSet T wp σ'.tls m'.dmem
 
 end
 
@@ -72,7 +73,12 @@ public section
 theorem poolInitSpec_iff [Host] {rt : Runtime} {S off : Nat} {tb : BitVec 64} :
     PoolInitSpec rt S tb off ↔ ∀ σ T m, PoolInitPre rt S σ T tb off m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolInitPost rt S off σ T m st.data σ' p wp) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
-      ⟨m, Kraken.label! poolInitLabel⟩ := Iff.rfl
+      ⟨m, Kraken.label! poolInitLabel⟩ := by
+  refine ⟨fun h σ T m hm ↦ (h σ T m hm).mono fun _ hst ↦ hst.imp_left ?_, fun h σ T m hm ↦ (h σ T m hm).mono fun _ hst ↦ hst.imp_left ?_⟩
+  · rintro ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, w, a12, a13, a14⟩
+    exact ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, w⟩
+  · rintro ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, w⟩
+    exact ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, w, a12, a13, a14⟩
 
 variable [Kraken.Labels]
 
@@ -103,7 +109,7 @@ theorem PoolInitPost.threads (h : PoolInitPost rt S off σ T m m' σ' p wp) (hu 
 before. -/
 theorem PoolInitPost.off_live (h : PoolInitPost rt S off σ T m m' σ' p wp) {q : BitVec 64} (hm : (m.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) : ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hnew⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hnew, -⟩ := h
   intro b hb hq
   by_cases hb0 : b ∈ σ.live
   · exact hl b hb0 hq

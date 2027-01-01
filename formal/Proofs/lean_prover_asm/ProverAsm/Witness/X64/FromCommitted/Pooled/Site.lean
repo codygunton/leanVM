@@ -70,7 +70,7 @@ theorem threadRo (hc : c.Pre) (hT : 2 ≤ c.T) (h : ThreadRo q) :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := hc
   obtain ⟨h1, h2, -, h4, h5⟩ := hSA.2.2.2.2.1 hT q h
   exact ⟨h1, h2, (hSA.2.2.2.2.2 hT).1 q (.inr h), h4, fun hx ↦ it_not_ro (h5 _ Fn.Pre.it_mem hx),
-    (hP.2.2.2 hT).2.2 q h⟩
+    (hP.2.2.2.1 hT).2.2 q h⟩
 
 /-- **What a dispatch reads and nobody writes** is before the tasks as at the entry. -/
 theorem ro_same (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hq : ReadOnly c.cell fromCommittedVtableLabel q) :
@@ -140,7 +140,9 @@ theorem pt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hS : Sd +
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, -⟩ := hc
     exact hPF.1.1
   refine ⟨hT, ⟨_, entryOk hc⟩, by omega, by omega, by omega, fun q h1 h2 ↦ ?_, .of_agree (fun q hn hm ↦ ?_) (fun q ho ↦ .inl (h.past.own ho))
-    (fun i hi q hx ↦ .inl (.inr (.inr ⟨i, hi, hx⟩))) h.past.rt.2.2.2.2.2.2.2 hanw arr, fun b hb hn _ ↦ ?_, h.past.rt.1, hP'.1.2.2.2.1,
+    (fun i hi q hx ↦ .inl (.inr (.inr ⟨i, hi, hx⟩))) h.past.rt.2.2.2.2.2.2.2 hanw arr
+    (fun q ⟨i, h0, hi, hx⟩ ↦ h.pool q (.inr (.inr (.inr ⟨i, h0, hi, by rwa [← (hP.1.2.2.2.1 i hi).2.2.2.2.1]⟩)))),
+    fun b hb hn _ ↦ ?_, h.past.rt.1, hP'.1.2.2.2.1,
     ⟨W.1, W.2.1, W.2.2.1, W.2.2.2.2.2, W.2.2.2.1, W.2.2.2.2.1⟩, fun q hq ↦ ro_same h hc hT hq, fun q hq ↦ (hc.reg vt_mem (vt_in hq)).2.2.2.2,
     hgp, fun x hx ↦ ?_⟩
   · exact (Fn.stk_iff hc.2.2.1.1 (by omega)).2.2.1.2 (by omega)

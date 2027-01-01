@@ -300,9 +300,32 @@ theorem rel_core (hp : Placed code k) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact (R.words _ (by omega) (by omega)).trans (hP2 _ (by omega) (by omega))
   have hkZ : KeptOff (RtMem σ' T sc.lines o.data.dmem) o.data.dmem st6.data.dmem := fun q h1 h2 ↦ R.kept q (hsM q h2 h1)
+  -- The workers' numbers: through the view (off the pool and the stack), the drain (`DrainEnd.ids`) and the release.
+  have hwpm : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8 wp.toNat := by
+    rw [hrdi]
+    refine h.workers.of_agree fun i hi ↦ ?_
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have e : (pool + BitVec.ofNat 64 (poolWorkers + i)).toNat = pool.toNat + (poolWorkers + i) :=
+      toNat_add_ofNat _ _ (by unfold poolWorkers; omega)
+    have hin : InRange pool poolBytes (pool + BitVec.ofNat 64 (poolWorkers + i)) :=
+      inRange_ofLt (by unfold poolWorkers poolBytes; omega)
+    refine hW _ fun hq ↦ ?_
+    rcases hq with hq | hq | hq
+    · exact (hpb _ (hpl hin)).2.1 ((hsc _).2 (by have := hrow hq; omega))
+    · rw [Sym.inRange_iff (by omega), e] at hq; unfold poolWorkers at hq; omega
+    · rw [in_iff (by omega) (by decide), e] at hq; unfold poolWorkers at hq; omega
+  have etb : ∀ i < T, σ'.tls i = sc.tbs i := fun i hi ↦ by rw [L.threads.1]; exact (ht0 i hi).2.2.2.2.1
+  have hidB : ∀ q, IdMem T sc.tbs q → ¬ InRange pool poolBytes q ∧ ¬ scratchRet mE (S + 2880) q :=
+    fun q ⟨i, h0, hi, hx⟩ ↦ ⟨(hlo q (Or.inr ⟨i, h0, hi, hx⟩)).1, (hpb q (.inr (.inl ⟨i, hi, .inr hx⟩))).2.1⟩
+  have hids6 : WorkerIdsSet T wp σ'.tls o.data.dmem → WorkerIdsSet T wp σ'.tls st6.data.dmem := fun h0 ↦
+    have hm : WorkerIdsSet T wp sc.tbs m.dmem := (h0.congr_tbs etb).of_same
+      (fun _ q hq ↦ hkeep q (fun hin ↦ hap q hin hq) fun hx ↦ (hpb q (hal hq)).2.1 ((hsc q).2 (by omega)))
+      fun q hq ↦ hkeep q (hidB q hq).1 fun hx ↦ (hidB q hq).2 ((hsc q).2 (by omega))
+    ((hend.ids wp hwpm hm).of_same (fun _ q hq ↦ hR q fun hin ↦ hap q hin hq) fun q hq ↦ hR q (hidB q hq).1).congr_tbs
+      fun i hi ↦ (etb i hi).symm
   have lz : ∀ {rs : List (BitVec 64 × Nat)}, CallSince T pool wp rs σ' sc.lines o.data.dmem σ1 lines1 st6.data.dmem :=
     ⟨fun q hn hm ↦ hkZ q (fun hx ↦ hn (.inl hx)) hm, fun q hq ↦ .inl ((hrm q).1 (hown2 q hq)), fun w hw q hq ↦ .inl ((hrm q).1 (hnl2 w hw q hq)), hthr2,
-      wordOf_congr hwords, fun i hi ho ↦ hwkn.started harr0 hi ho⟩
+      wordOf_congr hwords, fun i hi ho ↦ hwkn.started harr0 hi ho, hids6⟩
   have L6 : CallSince T pool wp a.taken σ sc.lines mE.dmem σ1 lines1 st6.data.dmem := L.trans lz
   have hlv6 : ∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∉ a.taken → b ∈ σ1.live := fun b hb hne hn ↦ hlv2 b (h.live b hb hne hn) hne
   have hpo : ∀ q, InRange pool poolBytes q → OffRt σ' T sc.tbs sc.off sc.lines q ∧ (o.data.dmem.get? q).isSome := fun q hin ↦ by

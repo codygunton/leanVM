@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Ood.Entry.Geo
 public import ProverAsm.Runtime.BarFix
+public import ProverAsm.Runtime.FragmentCall
 
 /-!
 # A quiet piece of `prove_execution` before the commitment
@@ -211,8 +212,11 @@ theorem Quiet.dispatchRt (a : Quiet rt S σ slots pv m σ' m')
       (fun i hi q hq => (a.byte (PoolReady.tlsByte hP hi (.inr hq))).1.1)
       (fun q hq _ => a.reads hs hP hF hq)
       (fun _ _ _ hb => a.live _ hb) (fun b hb _ => a.live b hb) (fun q _ ho => a.own q ho)
-      fun b hb => (a.newLive b hb).imp_right fun hb i hi q hq hin =>
-        (a.byte (PoolReady.tlsByte hP hi hq)).2 ⟨b, hb, hin⟩
+      (fun b hb => (a.newLive b hb).imp_right fun hb i hi q hq hin =>
+        (a.byte (PoolReady.tlsByte hP hi hq)).2 ⟨b, hb, hin⟩)
+      -- a worker's `WORKER_ID`: safe, off the stack and the frame
+      fun q hq => a.get hF.2.1 hF.1 hs (let ⟨_, _, hi, hx⟩ := hq; PoolReady.tlsByte hP hi (.inr (.inl hx)))
+        (Fragment.idMem_off hF hq).2.1 (Fragment.idMem_offFrag hF hq)
   refine ⟨⟨a.inv, a.liveApart, a.got⟩, fun b hb _ _ => a.live b hb, hP', fun q hq => ?_, fun i hi q hq => ?_,
     fun b hb hnb q hq => ?_, fun q hq => ?_, a.threads⟩
   · exact .inl ((a.poolMem hs hP hF).mp hq)

@@ -101,7 +101,8 @@ theorem keep_word {o v : Nat} (ho : o ∈ keepOffs)
     (hw : WordAt d.dmem (fb m + BitVec.ofNat 64 o) 8 v) : WordAt d'.dmem (fb m + BitVec.ofNat 64 o) 8 v :=
   hw.of_agree fun _ ht ↦ he _ (inRange_ofNat ht (by have := keepOffs_le o ho; omega))
 
-/-- **The turn across a change** that keeps the frame's words and the pool's bytes: the common part. -/
+/-- **The turn across a change** that keeps the frame's words, the pool's bytes and the started workers' `WORKER_ID`s: the
+common part. -/
 theorem TurnAt.change {R' : List Topo.Blk}
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) (hdf : d'.df = false)
     (hf : Fr rt σ σ2 (VT Sc σ c P tb m) m d') (hh : HoleKept d d')
@@ -109,7 +110,9 @@ theorem TurnAt.change {R' : List Topo.Blk}
     (hu : ∀ q, PoolUses p wp T i tbs off d.dmem q → d'.dmem.get? q = d.dmem.get? q ∧ ¬ σ2.own q)
     (hst : SameThreads σ1 σ2) (hth : ThreadsAt σ m σ2 d'.dmem off i)
     (hl : σ2.live.Perm (B' ++ R')) (hR : ∀ b ∈ R, b ∈ R')
-    (hb : ∀ q, InBlks B' q → NewAt σ m σ2 d'.dmem q ∧ ¬ PoolUses p wp T i tbs off d.dmem q) :
+    (hb : ∀ q, InBlks B' q → NewAt σ m σ2 d'.dmem q ∧ ¬ PoolUses p wp T i tbs off d.dmem q)
+    (hid : ∀ j, 0 < j → j < i → ∀ q, InRange (tbs j + addrOf workerIdDtpoffLabel) 8 q →
+      d'.dmem.get? q = d.dmem.get? q) :
     TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs B' R' d' := by
   have hwp : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦
     (hu q (.inl (.inr (.inl hq)))).1
@@ -117,7 +120,7 @@ theorem TurnAt.change {R' : List Topo.Blk}
       WordAt d'.dmem (fb m + BitVec.ofNat 64 o) 8 v := fun ho hw ↦ keep_word ho (fun q hq ↦ hkw q ⟨_, ho, hq⟩) hw
   exact ⟨hdf, hf, hi.hole.trans hh, hk (by decide) hi.w40, hk (by decide) hi.w136, hk (by decide) hi.w152,
     hk (by decide) hi.w160, fun x hx ↦ hk (saves_keep x hx) (hi.sv x hx), hl,
-    hi.made.step (σb := { σ2 with live := R' }) hu hR hst.2, hst.1.trans hi.tls, hth, fun q hq ↦ ⟨(hb q hq).1, fun hq' ↦ (hb q hq).2
+    hi.made.step (σb := { σ2 with live := R' }) hu hR hst.2 hid, hst.1.trans hi.tls, hth, fun q hq ↦ ⟨(hb q hq).1, fun hq' ↦ (hb q hq).2
       (hq'.imp_left (poolBytes_congr hi.made.wNw hwp))⟩⟩
 
 /-- A byte of the frame's kept words is the stack's, data memory and none of the runtime's. -/
@@ -148,9 +151,12 @@ theorem TurnAt.step (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P
       · obtain ⟨r, hr, hin⟩ := h3
         exact (hs.std r hr).2.2 l hl j hj hin
       · exact (hold _ h3).1.elim hg.2.1 (not_isNone_of_isSome hg.1)
-  refine hi.change hdf hf hh (fun q hq ↦ hw q fun hq' ↦ ?_) (fun q hq ↦ ?_) ⟨rfl, rfl⟩ (hi.threads.write fun q hq _ _ hnl ↦
+  have hkm : ∀ q, (σ.own q ∨ (m.dmem.get? q).isNone) → (d.dmem.get? q).isSome → ¬ σ1.own q → ¬ InLive σ1 q →
+      d'.dmem.get? q = d.dmem.get? q := fun q hq _ _ hnl ↦
     hw q fun hq' ↦ (hW q hq').elim (fun h3 ↦ hq.elim (turnW_mine h hs h3).2.2 (not_isNone_of_isSome (turnW_mine h hs h3).2.1))
-      fun ⟨b, hb, hin⟩ ↦ hnl ⟨b, hi.live.mem_iff.mpr (List.mem_append_left _ hb), hin⟩) hi.live (fun _ h ↦ h) fun q hq ↦ ?_
+      fun ⟨b, hb, hin⟩ ↦ hnl ⟨b, hi.live.mem_iff.mpr (List.mem_append_left _ hb), hin⟩
+  refine hi.change hdf hf hh (fun q hq ↦ hw q fun hq' ↦ ?_) (fun q hq ↦ ?_) ⟨rfl, rfl⟩ (hi.threads.write hkm) hi.live
+    (fun _ h ↦ h) (fun q hq ↦ ?_) fun j h0 hj q hq ↦ hi.threads.keep_ids hkm j h0 hj q (by rw [hi.tls]; exact hq)
   · obtain ⟨-, h1, h2⟩ := keep_mine h hq
     rcases hW q hq' with (⟨-, h3⟩ | h3) | h3
     · obtain ⟨o, ho, hq⟩ := hq
@@ -211,11 +217,14 @@ theorem TurnAt.call (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P
       exact hn.elim h5 (not_isNone_of_isSome h4)⟩
   have hin : ∀ q, InBlks take q → InLive σ1 q := fun q ⟨b, hb, hq⟩ ↦
     ⟨b, hi.live.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hb)), hq⟩
-  have hth : ThreadsAt σ m σ2 d'.dmem off i := hi.threads.step (Z := Zone σ1 take d) he.post.threads.1
-    (fun q g1 g2 g3 g4 ↦ hkeep q g2 g3 (hnew q g1).1 (hnew q g1).2 fun h' ↦ g4 (hin q h')) he.new
+  have hkm : ∀ q, (σ.own q ∨ (m.dmem.get? q).isNone) → (d.dmem.get? q).isSome → ¬ σ1.own q → ¬ InLive σ1 q →
+      d'.dmem.get? q = d.dmem.get? q ∧ ¬ σ2.own q := fun q g1 g2 g3 g4 ↦
+    hkeep q g2 g3 (hnew q g1).1 (hnew q g1).2 fun h' ↦ g4 (hin q h')
+  have hth : ThreadsAt σ m σ2 d'.dmem off i := hi.threads.step (Z := Zone σ1 take d) he.post.threads.1 hkm he.new
     fun q hz ↦ ⟨hzone q hz, hz.imp_right fun h' ↦ h'.imp_right (hin q)⟩
   refine ⟨lk ++ R, hi.change he.df hf he.hole (fun q hq ↦ ?_) (fun q hq ↦ ?_) he.post.threads hth ?_
-    (fun _ hb ↦ List.mem_append_right _ hb) fun q hq ↦ ?_⟩
+    (fun _ hb ↦ List.mem_append_right _ hb) (fun q hq ↦ ?_) fun j h0 hj q hq ↦
+      hi.threads.keep_ids (fun q g1 g2 g3 g4 ↦ (hkm q g1 g2 g3 g4).1) j h0 hj q (by rw [hi.tls]; exact hq)⟩
   · obtain ⟨h2, h3, h4⟩ := keep_mine h hq
     refine (hkeep q (hi.fr.off q h4 h3) (frame_own hi.fr h3 h4) (fun hq' ↦ ?_) (fun hq' ↦ ?_) fun hq' ↦
       (htk q hq').1.1.elim h4 (not_isNone_of_isSome h3)).1
@@ -260,7 +269,8 @@ theorem TurnAt.spawnInv (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs [] R
     (h7 : MinDefault d.dmem) (h8 : 2 ≤ i → Settled tb d.dmem) :
     SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs d :=
   ⟨hi.df, h1, h2, h3, hi.fr, hi.hole, hi.w40, hi.w136, hi.w152, hi.w160, hi.sv, h4, h5, h6, h7, h8,
-    hi.made.step (fun _ hq ↦ ⟨rfl, (hi.made.uses hq).2.1⟩) (fun _ hb ↦ hi.live.mem_iff.mpr hb) rfl, hi.tls, hi.threads⟩
+    hi.made.step (fun _ hq ↦ ⟨rfl, (hi.made.uses hq).2.1⟩) (fun _ hb ↦ hi.live.mem_iff.mpr hb) rfl fun _ _ _ _ _ ↦ rfl,
+    hi.tls, hi.threads⟩
 
 end
 

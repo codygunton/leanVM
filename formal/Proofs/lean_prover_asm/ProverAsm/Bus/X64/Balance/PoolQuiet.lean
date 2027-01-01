@@ -54,7 +54,7 @@ theorem pool_quiet (h : BalanceEntry rt S σ0 a m0) (hp : BalancePool S σ0 T po
     (hrt : RtAt rt σ0 m0 σ st.data) (hlive : ∀ b ∈ σ0.live, b ∈ σ.live) (hnew : LiveNew σ0 m0 σ) :
     PoolReady σ T pool wp cell sc st.data.dmem := by
   refine PoolReady.of_agree_lines hp.ready hrt.threads hrt.2.1.1 (fun i hi q hq => ?_) (fun q hq hm => ?_)
-    (fun _ _ _ hb => hlive _ hb) (fun b hb _ => hlive b hb) (fun q _ ho => hrt.2.2 q ho) fun b hb => ?_
+    (fun _ _ _ hb => hlive _ hb) (fun b hb _ => hlive b hb) (fun q _ ho => hrt.2.2 q ho) (fun b hb => ?_) fun q hq => ?_
   · obtain ⟨hm, ho⟩ := PoolReady.tlsByte hp.ready hi (.inr hq)
     exact hA.kept.getRt ho hm
   · -- a byte that a dispatch reads is as at the entry
@@ -77,6 +77,17 @@ theorem pool_quiet (h : BalanceEntry rt S σ0 a m0) (hp : BalancePool S σ0 T po
     rcases hnew b hb h0 q hx with h1 | h1
     · exact ho h1
     · unfold Unm at h1; rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
+  · -- a worker's `WORKER_ID` word is as at the entry
+    obtain ⟨i, -, hi, hq'⟩ := hq
+    obtain ⟨h1, h2, -, h4⟩ := hp.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq'⟩))
+    have h3 : ¬InRegions (preRs m0 a) q := fun ⟨r, hr, hx⟩ => h4 ⟨r, List.mem_append_right _ hr, hx⟩
+    have hm := (PoolReady.tlsByte hp.ready hi (.inr (.inl hq'))).1
+    refine byte_kept h hS hA hrs hl hd (fun ⟨r, hr, hx⟩ => h3 ⟨r, ?_, hx⟩) h2 h1
+      (not_out_of h2 (fun ⟨r, hr, hx⟩ => h3 ⟨r, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr), hx⟩) h1 hm) hm
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ List.mem_cons_self
 
 /-- **A cut over `Quiet` is one over `Out`**, when its regions begin with the start's and each other one is born. -/
 theorem quiet_widen (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
