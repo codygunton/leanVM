@@ -20,7 +20,7 @@ the linked test programs (`wave0.elf`, and `twice.elf` of `guests/twice.c`). `FO
 `record.py --stop PLACE` makes a single record.
 
 **Several workers at once.** `RECORDS/TRACE` is shared: all stops of all rows on the main branch, and only its owner writes it (`record --shared`). For a new stop, `record --own NAME --rows A,B` writes
-`RECORDS/w/NAME/TRACE` with the stops of these rows, and `check --own NAME --rows A,B` reads it. A row whose stops the shared record has needs no record of its own. The answers of all go to one pair of files,
+`RECORDS/w/NAME/TRACE` with the stops of these rows, and `check --own NAME --rows A,B` reads it. A row whose stops the shared record has needs no record of its own. `check` reads each record with the image for the checkout's own function lists, so a list that changed since the run makes no record old; a record of another program is refused. The answers of all go to one pair of files,
 `RECORDS/results.tsv` (a line for each premise, with the time) and `RECORDS/rows.tsv` (row, work IDs, theorem, `passed` | `partly` | `failed` | `nothing to run` | `not yet run`, score, traces that fail, traces not
 reached, number of premises not checkable, time, keys). A row whose keys are not `ok` has not `passed`.
 
