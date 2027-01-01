@@ -272,11 +272,17 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
   `SafeRd` up to the window's end `b` gives `SafeAt` up to every `M` before which `drain` has not ended, given
   `hend`: the worker's `drain` ends before `b`). `repl_room`: `tasks + 4096 (T + 2) ≤ 2^64` holds at `replicate`'s
   site for `T ≤ 2^48` (`tasks = chunks · replicas ≤ replicas · msg_len`, the window's words, `< 2^61` by `winNw`).
+- **The library owns no live block and no image byte** (`57323a7ea3`, trusted, approved by the plan owner, option
+  (b)): `AllocCalls rt A C B K Img` (`Img` the program's image, loaded segments and `.bss`, a parameter the row
+  instantiates from the checked ELF) says that in a state in order no byte of a live block and none of `Img` is the
+  library's; the witness keeps live blocks apart and off its owned bytes (`WLib.disj`, `.bo`). `ownOff_of`,
+  `wordsOff_of_live` derive `WordsOff`; `site_dispatch` takes `hlive` (each dispatch byte a live block, image, or a
+  thread's own: `OwnApart`), `hAC`, `hok` instead of `hlo`.
 
 **Left, in order** (all internal premises, none in an end statement):
-1. **`WordsOff` and `hlo`: a statement decision, asked of Main.** Nothing trusted keeps `own g'` off the pool's
-   words or the job's live heap bytes (only `OwnApart (ThreadsOwn L)`); options: `DrainEnds`' `OwnApart` over the
-   pool's bytes and `L.statics`, or a `LibCalls` invariant "own holds no byte of a live block or of the image".
+1. What `WordsOff`/`hlive` now rest on: the pool block live in every state (leaked, never freed), the job's window
+   live through the dispatch, `ok` along the run (`ok_keep` gives it for every call, `Spawn` does not), and
+   `WorkerHyp.lw` to be given by `wordsOff_of_live`.
 2. The window's premises at `replicate`'s site: `hend` (from `joined_blocks_run`: thread 0's wait ends only when
    every joined worker exited, and the window ends at the next opening), `hJs`, `hm0`, `hc0`, the layout
    (`DispLay`, the loop frames apart for `hB0`/`hBc`), and thread 0's entry buffer (its site code after the bump).
@@ -284,6 +290,11 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    extend `WPos`'s `BufIn` (loop frame) to `free`/`load`/`join`/`ret` and read the footprint off each place (loop
    frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5.
 4. `JoinsBounded`: as in the eighth part; needs R12/R13 across `drain` (callee-saved, `EndedT`) and the parking path.
+   The loop's shape (asm 233734-234067): R13 `0` before the first load (`xorl %r13d, %r13d`); every load of the
+   generation is `movq (%r14), %r12; cmpq %r13, %r12`, and only `jne` reaches the entry word's load and the join
+   (`.LBB576_40`); after the exit (`lock incq 384`) and after a closed entry word (`js .LBB576_8`) comes
+   `movq %r12, %r13`, so a worker joins again only on a generation value it has not joined on; the spin stores R13
+   to `64(%rsp)` before the parking path. Each window's joins per worker: at most one per generation value read.
 5. The walks 0-54 (ThreadStart's `Start/Walks.lean` has 0..51) and 69-188 (the parking path: `Arc` refcounts at
    asm listing lines 102/105/108, `drop_slow` 113, `ThreadId` 142, `Thread::new` 150, `pthread_setspecific` 157/208,
    the parker's `cmpxchgl` 176, the futex `syscall` 195/198, `lazy_init` 204) for `WorkerHyp.off`/`.stop`.
