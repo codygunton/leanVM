@@ -311,6 +311,23 @@ theorem dispatchRt_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contr
     {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (h : DispatchRt rt σ σ' pool wp cell T sc freed lines m m') :
     DispatchRt rt' σ σ' pool wp cell T sc freed lines m m' := ⟨⟨hw _ _ h.1.1, h.1.2⟩, h.2⟩
 
+/-- RSP at the call of `sample_vec`, and RDI: the address of the challenges' `Vec`. -/
+theorem sv_entry {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
+    (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data) :
+    rspOf st1.data = Fragment.fragBase m0 ∧ reg st1.data .rdi = frameAt m0 320 := by
+  have hb0 : (c0.envAt k (startG m0) st.data).base 0 = Fragment.fragBase m0 := Fragment.base17 hA
+  obtain ⟨rdi, -, -, rsp⟩ := w0_regs
+  constructor
+  · have := hm.regs _ _ rsp
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact this.trans (BitVec.add_zero _)
+  · have := hm.regs _ _ rdi
+    simp only [Sym.eval] at this
+    rw [hb0] at this
+    exact this.trans (Fragment.fragBase_add m0 (j := 328) (by omega))
+
 /-- **`sample_vec`'s call to `cS`**: from `w0`'s leaf at the call, `sample_vec`'s contract (with `Sr + 8 ≤ S` bytes
 of stack) returns at `cS` with `PS`, or the run stops. -/
 theorem sv_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')

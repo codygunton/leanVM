@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Grow
+public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Blocks
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SeamsKeep
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Values
 public import ProverAsm.Model.KeccakGkr.Open.StepSums
@@ -16,9 +17,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 /-!
 # `step_sums`' folds: from a complete row to the group's `BitFold` in the output
 
-- `Vk.row`: the vector holds the row's bytes, as `BitFold::new` reads them.
-- `fold_step`: to the call of `BitFold::new`; `fold_go`: the call; `free_go`: the call of `free` for the vector; `store_go`: the `BitFold` to the
-  group's place in the output.
+- `store_go`: the `BitFold` from the frame to the output; `free_go`: the call of `free` for the vector.
 - `full_go`: all of it, three segment ends.
 -/
 
@@ -33,15 +32,14 @@ open LeanVM.Parameters (E)
 
 @[expose] public section
 
-/-- The chunks of group `t`'s `BitFold`. -/
-def Lay.nc (y : Lay) (t : Nat) : Nat := (y.row t).size / 8
-
-/-- The blocks of its tables and of its nibbles' entries. -/
-def Lay.tB (y : Lay) (t : Nat) (T : BitVec 64) : BitVec 64 × Nat := (T, tableBytes * y.nc t)
-def Lay.nB (y : Lay) (t : Nat) (N : BitVec 64) : BitVec 64 × Nat := (N, entryBytes * (24 * y.nc t))
+/-- **The head of the loop on the tasks**, task `t` next. -/
+structure AtHead [Host] (x : Ctx 1) (k t : Nat) (st : MachineState) : Prop extends At x k 17 [] st where
+  r15 : reg st.data .r15 = BitVec.ofNat 64 t
+  rdi : reg st.data .rdi = x.y.clo
+  r12 : reg st.data .r12 = third
 
 /-- **After `BitFold::new`**: the result in the frame (`155`), and the vector still there; `159` when it is freed. -/
-structure AtNew [Host] (x : Ctx) (k p : Nat) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (st : MachineState) : Prop
+structure AtNew [Host] (x : Ctx 1) (k p : Nat) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (st : MachineState) : Prop
     extends At x k p (taskL x t) st where
   r15 : reg st.data .r15 = BitVec.ofNat 64 t
   r12 : reg st.data .r12 = third
@@ -51,14 +49,9 @@ structure AtNew [Host] (x : Ctx) (k p : Nat) (bs0 : List (BitVec 64 × Nat)) (d0
   kp : ∀ q, AllocRd x.S x.R x.W x.m0 bs0 q → ¬ scratchRet x.m0 x.S q → (d0.get? q).isSome → st.data.dmem.get? q = d0.get? q
 
 /-- **A finished task**: the next one's head (`17`) or the epilogue (`176`), with the group's `BitFold` in the output. -/
-structure AtDone [Host] (x : Ctx) (k : Nat) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (st : MachineState) : Prop where
-  next : t + 1 = x.stop ∧ At x k 176 [] st ∨ t + 1 ≠ x.stop ∧ At x k 17 [] st ∧ reg st.data .r15 = BitVec.ofNat 64 (t + 1) ∧ reg st.data .rdi = x.y.clo ∧
-    reg st.data .r12 = third
-  fold : FoldAt st.data.dmem (x.y.outA t) (x.y.row t) T N
-  outM : Mapped st.data.dmem (x.y.outA t) 56
-  blockT : NewBlock x.S x.R x.W x.m0 bs0 st.data.dmem T (tableBytes * x.y.nc t)
-  blockN : NewBlock x.S x.R x.W x.m0 (x.y.tB t T :: bs0) st.data.dmem N (entryBytes * (24 * x.y.nc t))
-  kp : ∀ q, AllocRd x.S x.R x.W x.m0 bs0 q → ¬ scratchRet x.m0 x.S q → (d0.get? q).isSome → ¬ InRange (x.y.outA t) 56 q → st.data.dmem.get? q = d0.get? q
+structure AtDone [Host] (x : Ctx 1) (k : Nat) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (st : MachineState) : Prop
+    extends DoneT x bs0 d0 t T N st.data.dmem where
+  next : t + 1 = x.stop ∧ At x k 176 [] st ∨ t + 1 ≠ x.stop ∧ AtHead x k (t + 1) st
 
 end
 
@@ -68,66 +61,8 @@ sym_walk w159 := run code jt [17, 176] 159 s159
 
 public section
 
-/-- A `BitFold` whose 56 bytes are copied, its blocks as they were. -/
-theorem foldAt_move {d d' : DataMem} {a a' T N : BitVec 64} {ws : Array E} (h : FoldAt d a ws T N)
-    (ha : ∀ u < 56, d'.get? (a' + BitVec.ofNat 64 u) = d.get? (a + BitVec.ofNat 64 u)) (hT : AgreeOn d d' T (6216 * (ws.size / 8)))
-    (hN : AgreeOn d d' N (64 * (24 * (ws.size / 8)))) : FoldAt d' a' ws T N := by
-  have w : ∀ {o n : Nat}, o + 8 ≤ 56 → ProverAsm.Statement.Commit.UsizeAt d (a + BitVec.ofNat 64 o) n →
-      ProverAsm.Statement.Commit.UsizeAt d' (a' + BitVec.ofNat 64 o) n := fun {o n} ho h ↦ ⟨h.1, fun u hu ↦ by
-    have hu' : u < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hu
-    rw [add_off, ha _ (by omega), ← add_off]
-    exact h.2 u hu⟩
-  have w0 : ∀ {n : Nat}, ProverAsm.Statement.Commit.UsizeAt d a n → ProverAsm.Statement.Commit.UsizeAt d' a' n := fun {n} h ↦ by
-    have := w (o := 0) (n := n) (by decide) (by rwa [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero a])
-    rwa [show a' + BitVec.ofNat 64 0 = a' from BitVec.add_zero a'] at this
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  refine ⟨w0 h0, w (by decide) h1, w (by decide) h2, w (by decide) h3, w (by decide) h4, w (by decide) h5, w (by decide) h6, fun j hj v hv u hu ↦ ?_,
-    fun e he hh hh' i hi ↦ (hN _ (by omega)).trans (h8 e he hh hh' i hi)⟩
-  have hu' : u < 24 := by rwa [ProverX64V3Clmul.KeccakGkr.Prove.length_eToBytes] at hu
-  have := h7 j hj v hv u hu
-  rw [← this, add_off]
-  exact hT _ (by omega)
-
-theorem NewBlock.kept [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {n : Nat}
-    (h : NewBlock S R W m bs d p n) (hm : ∀ i < n, (d'.get? (p + BitVec.ofNat 64 i)).isSome) : NewBlock S R W m bs d' p n := { h with mapped := hm }
-
 section
-variable [Kraken.Labels] {x : Ctx} {bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64}
-
-omit [Kraken.Labels] in
-/-- The row's elements, one by one. -/
-theorem row_el (y : Lay) {u : Nat} (hu : u < 64 * y.m t) : (y.row t).getD u 0 = y.el t u := by
-  have := ProverAsm.Model.KeccakGkr.groupRow_getD y.wt (y.sl t) (i := u / 64) (z := u % 64) (by unfold Lay.m at hu; omega) (Nat.mod_lt _ (by decide))
-  rw [Nat.div_add_mod] at this
-  exact this
-
-omit [Kraken.Labels] in
-theorem row_len (y : Lay) : (y.row t).toList.length = 64 * y.m t := by
-  rw [Array.length_toList]
-  exact ProverAsm.Model.KeccakGkr.size_groupRow _ _
-
-/-- **The vector holds the row.** -/
-theorem Vk.row {cap : Nat} {d : DataMem} (h : Vk x bs0 d0 t V cap (64 * x.y.m t) d) : BytesAt d V ((x.y.row t).toList.flatMap E.toBytes) := fun u hu ↦ by
-  have hl : ((x.y.row t).toList.flatMap E.toBytes).length = 24 * (64 * x.y.m t) := by rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, row_len]
-  have hu' : u < 24 * (64 * x.y.m t) := hl ▸ hu
-  rw [h.bytes u hu']
-  have hq : u / 24 < (x.y.row t).toList.length := by rw [row_len]; omega
-  have e := ProverAsm.Bus.X64.BalanceCallees.FoldHalves.flatMap_toBytes_getElem (x.y.row t).toList hq (b := u % 24) (Nat.mod_lt _ (by decide))
-  have e' : ((x.y.row t).toList.flatMap E.toBytes)[u] = (x.y.row t).toList[u / 24].toBytes[u % 24]'(by
-      rw [ProverAsm.Bus.X64.LayoutTables.E_toBytes_length]; omega) := by
-    rw [← e]; congr 1; omega
-  have er : (x.y.row t).toList[u / 24] = x.y.el t (u / 24) := by
-    rw [← row_el x.y (by omega), Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [← Array.length_toList]; exact hq)]
-    simp
-  rw [e']
-  unfold Lay.rb eB
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [ProverAsm.Bus.X64.LayoutTables.E_toBytes_length]; omega), Option.getD_some]
-  simp only [er]
-
-end
-
-section
-variable [Host] {k kn : Nat} {x : Ctx} {bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V T N : BitVec 64} {j : Nat}
+variable [Host] {k kn : Nat} {x : Ctx 1} {bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V T N : BitVec 64} {j : Nat}
   {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat}
 
 /-- **The `BitFold` to the output**, and the loop's test. -/
@@ -201,13 +136,13 @@ theorem store_go (hx : x.Ok) (hp : Placed code k) (hs : x.start ≤ t) (ht : t <
       rw [this, add_off, ← hf0 u hu]
   refine W.walk hp w159 (ret := 0) h.pc hm ⟨trivial, trivial, trivial⟩ ⟨fun s ⟨h1, c1, h3⟩ ↦ .done _ ?_, fun s ⟨h1, c1, h3⟩ ↦ .done _ ?_, trivial⟩
   · obtain ⟨f1, f2, f3, f4, f5⟩ := fin h1 (by decide +kernel) (by decide +kernel)
-    refine ⟨.inr ⟨fun e ↦ ?_, ⟨h3, h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df, f1⟩, (h1.regs .r15 (.bin .add .W64 (.reg .r15) (.lit 1)) (by decide +kernel)).trans inc,
-      (h1.regs .rdi (.load 0 48 8) (by decide +kernel)).trans e48, (h1.regs .r12 (.reg .r12) (by decide +kernel)).trans h.r12⟩, f2, fun u hu ↦ h1.kept_ro W.wf _ (R.mapped u hu), f3, f4, f5⟩
+    refine ⟨⟨f2, fun u hu ↦ h1.kept_ro W.wf _ (R.mapped u hu), f3, f4, f5⟩, .inr ⟨fun e ↦ ?_, ⟨h3, h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df, f1⟩, (h1.regs .r15 (.bin .add .W64 (.reg .r15) (.lit 1)) (by decide +kernel)).trans inc,
+      (h1.regs .rdi (.load 0 48 8) (by decide +kernel)).trans e48, (h1.regs .r12 (.reg .r12) (by decide +kernel)).trans h.r12⟩⟩
     have := c1.1
     simp only [SBool.eval, inc, e56, e, CmpOp.apply] at this
     simp at this
   · obtain ⟨f1, f2, f3, f4, f5⟩ := fin h1 (by decide +kernel) (by decide +kernel)
-    refine ⟨.inl ⟨?_, ⟨h3, h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df, f1⟩⟩, f2, fun u hu ↦ h1.kept_ro W.wf _ (R.mapped u hu), f3, f4, f5⟩
+    refine ⟨⟨f2, fun u hu ↦ h1.kept_ro W.wf _ (R.mapped u hu), f3, f4, f5⟩, .inl ⟨?_, ⟨h3, h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df, f1⟩⟩⟩
     have := c1.1
     simp only [SBool.eval, inc, e56, CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq] at this
     exact ofNat_inj (by omega) hstop this
@@ -266,54 +201,6 @@ theorem free_go (hx : x.Ok) (hp : Placed code k) {cap : Nat} {st : MachineState}
     blockT := NewBlock.kept h.blockT fun u hu ↦ by rw [sT u hu]; exact h.blockT.mapped u hu,
     blockN := NewBlock.kept h.blockN fun u hu ↦ by rw [sN u hu]; exact h.blockN.mapped u hu,
     kp := fun q hq hn hm ↦ (own q (hq.more fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hn).trans (h.kp q hq hn hm) }
-
-omit [Host] in
-/-- A block is one for a claim with fewer blocks. -/
-theorem NewBlock.fewer [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {n : Nat}
-    (h : NewBlock S R W m bs d p n) (hs : ∀ b ∈ bs', b ∈ bs) : NewBlock S R W m bs' d p n := { h with off := fun q hq hr ↦ h.off q hq (hr.more hs) }
-
-/-- **The call of `BitFold::new`**, for a claim whose vector `(V, 24 cap)` holds the row. -/
-theorem callIn (hx : x.Ok) (ht : t < x.y.gs.length) {cap : Nat} {st : MachineState} {l : List (Nat × BitVec 64)} (hF : Fm x l st.data.dmem) (hrsp : rspOf st.data = x.B)
-    (hdf : st.data.df = false) (hrdi : reg st.data .rdi = x.B + BitVec.ofNat 64 104) (hrsi : reg st.data .rsi = V)
-    (hrdx : reg st.data .rdx = BitVec.ofNat 64 (64 * x.y.m t)) (hv : Vk x bs0 d0 t V cap (64 * x.y.m t) st.data.dmem) (hcap : 64 * x.y.m t ≤ cap) :
-    CallIn x.rt x.S x.S' x.R x.W x.m0 ((V, 24 * cap) :: bs0) (x.y.row t).toList st.data := by
-  have hlen := row_len (t := t) x.y
-  have hm := (hx.lay.ne ht).1
-  have hm' : (x.y.sl t).length = x.y.m t := rfl
-  have hlt := hv.cap_lt
-  have hroom := hx.room
-  obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
-  have hnS : newStack x.S' = 6560 + x.S' := by unfold newStack BitFold.newFrame; rfl
-  have lo : (rspOf st.data - BitVec.ofNat 64 (newStack x.S')).toNat = x.B.toNat - newStack x.S' := by rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  have nwS : NoWrap (rspOf st.data - BitVec.ofNat 64 (newStack x.S')) (newStack x.S' + 8) := by unfold NoWrap; omega
-  have b104 := hx.fr_at (i := 104) (by decide)
-  have nwO : NoWrap (x.B + BitVec.ofNat 64 104) outBytes := by unfold NoWrap outBytes; omega
-  have ino : ∀ q, InRange (x.B + BitVec.ofNat 64 104) outBytes q → scratchRet x.m0 x.S q := fun q hq ↦ by
-    obtain ⟨u, hu, rfl⟩ := addr_of_range ((Sym.inRange_iff nwO).1 hq).1 ((Sym.inRange_iff nwO).1 hq).2
-    rw [add_off]; exact hx.fr_stk (by have : u < 56 := hu; omega)
-  have gotno : ∀ g ∈ runtimeSyms, ∀ i < 8, ¬ scratchRet x.m0 x.S (gotAddr g + BitVec.ofNat 64 i) := fun g hg i hi hs ↦
-    hx.got.2 _ hs g hg i hi (BitFold.start_in (by decide))
-  refine { budget := hx.budget, stack := hx.stackOk hrsp hroom hF.stk, sub := fun q hq ↦ (hx.low hrsp hroom hq).1, df := hdf, align := ?_, rdx := ?_, w := ?_, wOff := ?_, wRd := ?_,
-           out := ?_, outOff := ?_, outWr := ?_, outGot := ?_, outW := ?_, got := ?_, gotNw := fun g hg ↦ (hx.got.1 g hg).2,
-           gotOff := fun g hg i hi hs ↦ gotno g hg i hi (hx.low hrsp hroom hs).1 }
-  · have := hx.align; rw [hrsp]; omega
-  · rw [hrdx, hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  · rw [hrsi]; exact hv.row
-  · rw [hrsi, hlen]
-    have := hv.nw
-    unfold NoWrap at this
-    refine ⟨by unfold NoWrap; omega, apart_of_off (by omega) (by omega) (fun u hu hs ↦ hv.stk (by omega) (hx.low hrsp hroom hs).1) nwS⟩
-  · rw [hrsi, hlen]
-    exact fun u hu ↦ .inr (.inr (.inr (.inr ⟨_, List.mem_cons_self, inRange_of_lt _ (by show u < 24 * cap; omega)⟩)))
-  · rw [hrdi]; exact fun u hu ↦ by rw [add_off]; exact hF.map hx _ (by have : u < 56 := hu; omega)
-  · rw [hrdi]; exact ⟨nwO, .inr (by rw [lo, b104]; omega)⟩
-  · rw [hrdi]; exact fun u hu ↦ .inr (.inl (ino _ (inRange_of_lt _ hu)))
-  · rw [hrdi]; exact fun g hg i hi hq ↦ gotno g hg i hi (ino _ hq)
-  · rw [hrdi, hrsi, hlen]
-    exact (apart_of_off (by omega) (by decide) (fun u hu hq ↦ hv.stk (by omega) (ino _ hq)) nwO).symm
-  · intro g hg
-    have hg' := BitFold.gotSyms_sub hg
-    exact (hx.got.1 g hg').1.of_agree fun i hi ↦ hF.fix _ (.inr ⟨g, hg', by revert g; decide, inRange_of_lt _ hi⟩)
 
 /-- **From the complete row to the finished task**: `BitFold::new`'s two calls of `malloc`, and `free`. -/
 theorem full_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn)

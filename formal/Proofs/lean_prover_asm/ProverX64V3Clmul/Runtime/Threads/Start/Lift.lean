@@ -6,17 +6,38 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Access
 /-!
 # The start's segments as steps within the rely (threads, a thread's start)
 
-A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in `StartKeptB`) and that
-the thread alone writes (`StartHyp.wr`, `X` in `StartWr`), none of `F`, is a run of `StepAt` steps
+A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in the kept bytes `Kp`)
+and that the thread alone writes (`StartHyp.wr`, `X` in `StartWr`), none of `F`, is a run of `StepAt` steps
 (`eventually_stepAt_start`): the other threads' moves leave `X` as it is, so the thread's view agrees with its own
 memory there. The frame segments of the loop head (`Start/Segs.lean`) and of `thread_start` (`Start/TSegs.lean`) are
 such runs, the frame being in the thread's stack (`frame_stepAt`).
+
+The kept bytes `Kp` are those of a span of the start (`KeptIn`): `StartKeptB` while the box is live (`KeptIn.b`, the
+default of the lemmas' last argument), `StartKept` after the box's free (`KeptIn.a`).
 -/
 
 namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Lift (StepAt)
+
+/-- **The bytes the others keep, over a span of the start**: they hold the thread's stack and are among the bytes kept
+while the box is live (so the start reads them within `StartRd`). Before the box's free they are `StartKeptB`
+(`KeptIn.b`), after it `StartKept` (`KeptIn.a`). -/
+structure KeptIn [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+    (Kp : BitVec 64 → Prop) : Prop where
+  stk : ∀ q, InRange (L.stack i).1 (L.stack i).2 q → Kp q
+  sub : ∀ q, Kp q → StartKeptB L i box tp dp p wp np nl num q
+
+/-- The bytes kept while the box is live. -/
+theorem KeptIn.b [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
+    KeptIn L i box tp dp p wp np nl num (StartKeptB L i box tp dp p wp np nl num) :=
+  ⟨fun _ h ↦ .inl h, fun _ h ↦ h⟩
+
+/-- The bytes kept after the box's free. -/
+theorem KeptIn.a [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
+    KeptIn L i box tp dp p wp np nl num (StartKept L i box tp dp p wp np nl num) :=
+  ⟨fun _ h ↦ .inl h, fun _ h ↦ h.toB⟩
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -39,31 +60,34 @@ theorem eventually_stepAt_start {K W Rd Wr : BitVec 64 → Prop} {wl : List (Bit
 thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segments (`HAcc`, 128 bytes) and
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
 theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
-    {n : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    {n : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1AccP (InRange b n) (InRange b n)) Q s) :
+    (h : Eventually (step1AccP (InRange b n) (InRange b n)) Q s)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
-  eventually_stepAt_start hlib hy (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) (.apart hD) hwl hF h
+  eventually_stepAt_start hlib hy (fun q hq ↦ hKi.stk q (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq))
+    (.apart hD) hwl hF h
 
 /-- **A frame segment that also reads kept bytes is a run within `R`**: its steps read the `n` bytes at `b` and the `m`
 bytes at `a`, and write only the frame, which is in the thread's stack, none of `F`, listed in `wl`; `R` keeps the `m`
-bytes (`StartKeptB`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
+bytes (`Kp`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
 theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
-    {n m : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    {n m : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → Kp q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n)) Q s) :
+    (h : Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n)) Q s)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   eventually_stepAt_start hlib hy
-    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ .inl (hst q h)) (hK q)) fun h ↦ .inl (hst q h))
+    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ hKi.stk q (hst q h)) (hK q)) fun h ↦ hKi.stk q (hst q h))
     (fun q hq ↦ .inl (hst q hq)) (.apart hD) hwl hF h
 
 /-- **A confined run on kept bytes is a run within `R` that reads atomically** (`eventually_stepAt_start` with
@@ -81,17 +105,18 @@ theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (B
 `frameRo_stepAt` with `AtomAt`): it reads the frame and the `m` bytes at `a` (kept), and writes the frame alone. -/
 theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} {W' : BitVec 64 → Prop}
-    (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → Kp q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n)) Q s) :
+    (h : Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange a m q) (InRange b n)) Q s)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     Eventually (Lift.StepA lib Call Spawn tb F W' (fun q ↦ InRange b n q ∨ InRange a m q) R Lg) Q s :=
   eventually_stepA_start hlib hy
-    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ .inl (hst q h)) (hK q)) fun h ↦ .inl (hst q h))
+    (fun q hq ↦ hq.elim (fun h ↦ h.elim (fun h ↦ hKi.stk q (hst q h)) (hK q)) fun h ↦ hKi.stk q (hst q h))
     (fun q hq ↦ .inl (hst q hq)) (.apart hD) hwl hF h
 
 /-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,

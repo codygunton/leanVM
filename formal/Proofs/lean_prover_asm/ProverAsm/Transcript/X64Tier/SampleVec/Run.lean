@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Transcript.X64Tier.SampleVec.Loop
 public import ProverAsm.Heavy
+public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
+import ProverAsm.Runtime.X64.Reach
 
 /-!
 # `ProverState::sample_vec` on x86-64
@@ -690,6 +692,28 @@ theorem loop_spec (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤
 /-! ## The contract -/
 
 /-- **`sample_vec`'s run from the runtime `rt0` to `rt`**: from its entry it returns as `CallPost`, or it is at the stop
+of a failed allocation, with its reason `F` at the return `r` of `malloc`, or at a stop `Stp` of that call; `malloc` and `duplex` meet their contracts, with `N` bytes of stack:
+its frame, and `malloc`'s or `duplex`'s below it. -/
+theorem sampleVec_runVia {rt0 : Runtime} {F Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt0 rt)
+    (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocVia rt0 rt F Stp Sm (24 * nOf m0))
+    (hD : DuplexSpec) (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N)
+    (h0 : CallPre rt0 N σ sp pf os ph m0) :
+    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨
+      (∃ r, r.pc = Host.addrOf (k + 22) ∧ F r ∧ Reaches r st ∧ FailStop st) ∨ Stp st) ⟨m0, Kraken.label! sampleVecSym⟩ := by
+  have hN : frameSize ≤ N := by omega
+  have h := h0.weak hw
+  have hl : Kraken.label! sampleVecSym = Host.addrOf k := hp.label (j := 0) rfl
+  rw [hl]
+  refine Eventually.bind (edgeE h hp (at_entry h hN)) fun _ ⟨_, hE⟩ ↦ ?_
+  refine Eventually.bind (edgeP (Pre.rtPre h0).2.1 h hSm hp hmal hE) fun st1 hP ↦
+    hP.elim (fun hP ↦ hP.elim (fun hd ↦ .done _ (.inl hd)) fun ⟨_, hM⟩ ↦ ?_) fun hs ↦ .done _ (.inr (.inr hs))
+  have e : st1 = ⟨st1.data, Host.addrOf (k + 22)⟩ := by rw [← show st1.pc = Host.addrOf (k + 22) from hM.pc]
+  refine Eventually.bind (eventually_reaches (edgeM (Full := F st1) (Sm := Sm) h hN hp ⟨hM.pc, hM.fixed, hM.wf, hM.m, hM.kept, hM.frame, hM.outer, hM.born,
+    by rw [e]; exact hM.p⟩)) fun _ ⟨hM', hr⟩ ↦ hM'.elim (fun hf ↦ .done _ (.inr (.inl ⟨st1, hM.pc, hf.1, hr, hf.2⟩))) fun ⟨_, hS⟩ ↦ ?_
+  exact Eventually.bind (edgeS h hN hp hS) fun _ ⟨_, hH⟩ ↦
+    (loop_spec h hSm hD hND hp hH).mono fun _ hd ↦ .inl hd
+
+/-- **`sample_vec`'s run from the runtime `rt0` to `rt`**: from its entry it returns as `CallPost`, or it is at the stop
 of a failed allocation, which only `Full` allows; `malloc` and `duplex` meet their contracts, with `N` bytes of stack:
 its frame, and `malloc`'s or `duplex`'s below it. -/
 theorem sampleVec_runTo {rt0 : Runtime} {Full : Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt0 rt)
@@ -697,18 +721,9 @@ theorem sampleVec_runTo {rt0 : Runtime} {Full : Prop} (hw : ProverAsm.Contract.C
     (hD : DuplexSpec) (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N)
     (h0 : CallPre rt0 N σ sp pf os ph m0) :
     Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨
-      (Full ∧ AllocStop st)) ⟨m0, Kraken.label! sampleVecSym⟩ := by
-  have hN : frameSize ≤ N := by omega
-  have h := h0.weak hw
-  have hl : Kraken.label! sampleVecSym = Host.addrOf k := hp.label (j := 0) rfl
-  rw [hl]
-  refine Eventually.bind (edgeE h hp (at_entry h hN)) fun _ ⟨_, hE⟩ ↦ ?_
-  refine Eventually.bind (edgeP (Pre.rtPre h0).2.1 h hSm hp hmal hE) fun _ hP ↦
-    hP.elim (fun hd ↦ .done _ (.inl hd)) fun ⟨_, hM⟩ ↦ ?_
-  refine Eventually.bind (edgeM h hN hp hM) fun _ hM' ↦
-    hM'.elim (fun hf ↦ .done _ (.inr hf)) fun ⟨_, hS⟩ ↦ ?_
-  exact Eventually.bind (edgeS h hN hp hS) fun _ ⟨_, hH⟩ ↦
-    (loop_spec h hSm hD hND hp hH).mono fun _ hd ↦ .inl hd
+      (Full ∧ AllocStop st)) ⟨m0, Kraken.label! sampleVecSym⟩ :=
+  (sampleVec_runVia (F := fun _ ↦ Full) (Stp := fun _ ↦ False) hw hp (fun hn ↦ (hmal hn).via) hD hSm hND h0).mono fun _ h ↦
+    h.imp_right fun h ↦ h.elim (fun ⟨_, _, hF, _, hf⟩ ↦ ⟨hF, .inr hf⟩) False.elim
 
 /-- **`sample_vec`'s run**: from its entry it returns as `CallPost`, or it is at the stop of a failed allocation,
 `malloc` and `duplex` meeting their contracts, with `N` bytes of stack: its frame, and `malloc`'s or `duplex`'s
@@ -737,6 +752,7 @@ theorem sampleVec_spec (hp : Placed code k) (hmal : MallocSpec rt Sm) (hD : Dupl
 
 end
 
+#guard_axioms ProverAsm.Transcript.X64Tier.SampleVec.sampleVec_runVia
 #guard_axioms ProverAsm.Transcript.X64Tier.SampleVec.sampleVec_specIn
 #guard_axioms ProverAsm.Transcript.X64Tier.SampleVec.sampleVec_spec
 

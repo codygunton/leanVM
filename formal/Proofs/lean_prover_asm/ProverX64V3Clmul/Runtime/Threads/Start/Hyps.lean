@@ -33,12 +33,12 @@ structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
   sys : lib (Kraken.label! "syscall")
   startLib : ∀ pc, StartPc pc → lib pc
   memLib : ∀ pc, MemPc pc → lib pc
-  tlsLib : lib (Kraken.label! "__tls_get_addr@PLT")
+  tlsLib : lib (Kraken.label! "__tls_get_addr")
   freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
   spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
+    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -46,7 +46,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
 
 theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
-    Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := fun e ↦ by
+    Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := fun e ↦ by
   have hd := h.libApart.1
   simp [e] at hd
 
@@ -73,6 +73,20 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   ∀ k, n ≤ k → k ≤ M → ∀ v, v ≠ 0 →
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
+
+/-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
+`M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the
+box's 24 bytes at `box` are a block of `B` in the library's state, in the form of `between_jobs`' `LiveHeld` for the
+one block `(box, 24)`. What `free`'s contract asks of the block it takes (the box, at 66). An internal premise of
+`start_safe`, discharged at the pool's setup from `AllocCalls`: the `Box<ThreadInit>` is allocated by the spawning
+thread (thread 0, in std's `spawn_unchecked_`, and handed to `pthread_create`), and stays live in `B` until
+`thread_start`'s `free` at 66. -/
+def BoxBlock [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (n M : Nat) :
+    Prop :=
+  ∀ k, n ≤ k → k ≤ M → (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) →
+    ∀ p m, (p, m) ∈ [(box, 24)] → B (r.s k).lib p m
 
 /-- **No other thread reads the thread's stack, the box or its `errno` word while it starts** (from `n` up to `M`,
 while thread `i`'s steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the
