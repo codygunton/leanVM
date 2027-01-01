@@ -191,7 +191,7 @@ theorem fin (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
   have hd := hrt.rtAt.2.1.2.1
   unfold LiveDisjoint at hd
   rw [hlv, List.pairwise_cons] at hd
-  refine ⟨e1, e2, hdf, .inr ⟨r, σr, g 34, hr, ⟨rtPost_saved e3 fun _ h => h, hrt.rtAt.1, hrt.rtAt.2.1, ?_,
+  refine ⟨e1, e2, hdf, hrt.hole, .inr ⟨r, σr, g 34, hr, ⟨rtPost_saved e3 fun _ h => h, hrt.rtAt.1, hrt.rtAt.2.1, ?_,
     fun x h => ?_, hrt.rtAt.2.2, hrt.threads⟩, fun x h => hrt.own x h, hlv, ⟨⟨hnb.1, hnb.2.1,
     fun s hs => ⟨?_, (hnb.2.2 s hs).2,
       newBlk_not_stack hC hnb hs⟩⟩, by rw [hlv]; exact List.mem_cons_self, fun hmem => ?_⟩, hne, hal, u0, u8, u16, u24,

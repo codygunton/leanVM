@@ -66,7 +66,7 @@ theorem step_other {S S' : Sys MachineState DataMem Ent G} {i j : Nat} (h : Step
   | wake =>
     refine ⟨?_, rfl⟩
     simp only [hj, ↓reduceIte]
-    split <;> simpa using hl
+    (split <;> try split) <;> simpa using hl
   | spurious => simp [Sys.set, hj, hl]
   | resume => simp [Sys.set, hj, hl]
   | spawn j' _ _ _ hn =>

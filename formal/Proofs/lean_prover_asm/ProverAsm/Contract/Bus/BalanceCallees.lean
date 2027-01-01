@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.JobSpecTo
 public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Model.Bus.Leaves.Apart
 public import ProverAsm.Runtime.GPowersSite
@@ -360,15 +361,29 @@ slot the closure copies out of its stages is written (`Model.Bus.Leaves.group_wr
 `build_leaves`' groups meet it (`Model.Bus.Leaves.buildLeaves_groupsFilled`). -/
 def LeavesFilled (y : LeavesJob) : Prop := ∀ grp ∈ y.groups, GroupFilled grp
 
+/-- **Where the job's blocks and columns are, and how large**: a task's group is one of the groups; a block's side is one of the three, its
+terms are few enough for `fill`'s buffer, and every real row of it is in the columns that its terms read (else a bounds check of the Rust
+fails); each block's 88 bytes, its terms, the columns' slice and words are among `inputs`, the terms not wrapping around
+(`Callees.FillRoom`). -/
+def LeavesRoom (y : LeavesJob) : Prop :=
+  (∀ t ∈ y.tasks, t.1 < y.groups.length) ∧
+    (∀ grp ∈ y.groups, ∀ blk ∈ grp, blk.side < 3 ∧ blk.terms.size < 96076792050570582 ∧
+      ∀ t ∈ blk.terms, ∀ i ∈ Callees.srcCols t.1, ∀ z < blk.rows, z < (y.cols.getD i []).length) ∧
+    (∀ g (h : g < y.groups.length), (∀ i < 88 * y.groups[g].length, y.inputs (off (y.bps g) i)) ∧
+      ∀ j (hj : j < y.groups[g].length), NoWrap (y.tps g j) (48 * y.groups[g][j].terms.size) ∧
+        ∀ i < 48 * y.groups[g][j].terms.size, y.inputs (off (y.tps g j) i)) ∧
+    (∀ i < 16 * y.cols.length, y.inputs (off y.cp i)) ∧
+    ∀ i (h : i < y.cols.length), ∀ t < 8 * y.cols[i].length, y.inputs (off (y.cs.getD i 0) t)
+
 /-- A claim's effect: its tasks in order. -/
 def leavesEff (y : LeavesJob) : Claim → DataMem → DataMem := loopEff (leavesTask y)
 
 /-- **`build_leaves`' job meets the pool's contract** with `S` bytes of stack, on every pool, job and readiness: a
-claim writes its tasks' slots (`leavesEff`), stopping where the Rust panics (an index out of bounds, a slice past a
-stage), each group's first block not `onto` (`LeavesFilled`). -/
+claim writes its tasks' slots (`leavesEff`), each group's first block not `onto` (`LeavesFilled`), the blocks and columns placed and sized
+as `LeavesRoom` says. Its one other end is a refused allocation (`AllocStop`), `fill`'s of its coefficients' buffer. -/
 def BuildLeavesJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
-  ∀ T tbs y vt Ready, LeavesFilled y →
-    JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq (fun _ ↦ [])
+  ∀ T tbs y vt Ready, LeavesFilled y → LeavesRoom y →
+    JobSpecTo AllocStop rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq (fun _ ↦ [])
 
 end ProverAsm.Contract.Bus.BalanceCallees
 

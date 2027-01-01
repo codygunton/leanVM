@@ -25,9 +25,9 @@ def machineTypes : List Name := [`Host, `NativeRustcArm.Host, `Kraken.Labels, `P
 
 /-- What is not reported: the witnesses, and declarations that name an empty machine for a check of the kernel. -/
 def allowed : List Name := [`ProverAsm.Witness, `ProverAsm.Runtime.LibcWitness, `ProverAsm.Runtime.Witness, `ProverX64V3Clmul.Runtime.Witness, `ProverX64V3Clmul.Pool.FinishCall.WitnessTwo,
-  `ProverX64V3Clmul.Mle.MleEval.Witness, `ProverX64V3Clmul.DropGlue.VecVec.Witness, `ProverX64V3Clmul.Ntt.Transpose.Witness, `ProverX64V3Clmul.KeccakGkr.SlotSlices.Sat, `ProverX64V3Clmul.KeccakGkr.OpenFolds.Sat,
+  `ProverX64V3Clmul.Mle.MleEval.Witness, `ProverX64V3Clmul.DropGlue.VecVec.Witness, `ProverX64V3Clmul.Ntt.Transpose.Witness, `ProverX64V3Clmul.Ntt.DeepMsg.State, `ProverX64V3Clmul.KeccakGkr.SlotSlices.Sat, `ProverX64V3Clmul.KeccakGkr.OpenFolds.Sat,
   `ProverX64V3Clmul.KeccakGkr.OpenFolds2.Sat, `ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSitesSat, `ProverAsm.Transcript.X64Tier.Grind.DispatchWitness,
-  `ProverEnd.ColdRun, `ProverEnd.ColdRunRefused, `ProverEnd.ProveEntry,
+  `ProverEnd.ColdRun, `ProverEnd.ColdRunRefused, `ProverEnd.ProveEntry, `ProverEnd.PacketCallHolds,
   -- examples that a premise is needed
   `ProverAsm.Runtime.X64.Spawn.MinStackAbsentCounter, `ProverAsm.Runtime.X64.Spawn.StackBudgetCounter,
   -- the conditions of a leaf read no label: each host has them where the machine with no label has
@@ -44,6 +44,9 @@ partial def isMachine : Expr → Bool
   | .forallE _ d b _ => (d.getAppFn.constName? matches some ``Nat | some ``BitVec | some ``Int64) && isMachine b
   | .mdata _ e => isMachine e
   | e => (e.getAppFn.constName?.map machineTypes.contains).getD false
+
+/-- A module of examples, by the last part of its name: a state on a model machine that meets a job's premises (`Sat`, `Example`), or entries that a text refuses (`Wrong`). -/
+def isExample (m : Name) : Bool := [`Sat, `Example, `Wrong].any (m.componentsRev.head? == some ·)
 
 structure Mod where
   name : Name
@@ -116,7 +119,7 @@ def main (args : List String) : IO UInt32 := do
     bad := new.foldl (·.insert ·) bad
     again := !new.isEmpty
   let all := bad
-  let hits := onMods mods fun m ↦ if allowed.any (·.isPrefixOf m.name) then #[] else m.constants.filterMap fun c ↦
+  let hits := onMods mods fun m ↦ if isExample m.name || allowed.any (·.isPrefixOf m.name) then #[] else m.constants.filterMap fun c ↦
     if c.name.isInternalDetail || allowed.any (·.isPrefixOf c.name) then none else
       let ns := mentions all c
       if ns.isEmpty then none else some s!"{m.name}: {privateToUserName c.name}: {ns.toList.map privateToUserName}"

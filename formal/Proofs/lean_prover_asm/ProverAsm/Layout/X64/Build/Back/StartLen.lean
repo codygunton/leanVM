@@ -7,7 +7,7 @@ public import ProverAsm.Layout.X64.Frag.Kit
 # The memory's length at the build's start (118 to 152) (x86-64)
 
 `start_stop`: with a memory whose length is no power of two, the build's start stops (`log_mem`'s `assert!`, the `panic`
-at 1289).
+at 1289). The instruction at 1856 may be another one (`PlacedBut`): the run does not come to it.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -24,7 +24,7 @@ public section
 /-- **A memory whose length is no power of two stops the build at its start.** -/
 theorem start_stop [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
-    {m0 : MachineData} (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    {m0 : MachineData} (hp : PlacedBut 1856 code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hne : ¬ ∃ κ, a.mem.len = 2 ^ κ) : Eventually (step1 Host.exe) AtStop ⟨m0, Host.addrOf (k + 118)⟩ := by
   have hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0)
@@ -40,10 +40,11 @@ theorem start_stop [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T 
     have hl := (ProverAsm.Layout.X64.Frag.log2_of_popcnt hx).1
     rw [hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.args.1.1.2.1.1] at hl
     exact hne ⟨_, hl⟩
-  refine At2.walk (cuts := cuts1) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
+  refine At2.walkB (cuts := cuts1) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
   obtain ⟨r0, r3, -⟩ := stops1_rsp
-  refine ⟨fun s hl ↦ stop_leaf hp hA hrs hl.1 r0 (by decide) hl.2.2, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
-    fun s hl ↦ stop_leaf hp hA hrs hl.1 r3 (by decide) hl.2.2, trivial⟩
+  have hs : ∀ d ∈ stopSites, WalkFrom code k jt [] d := fun d hd ↦ hp.walkFrom ((by decide +kernel : ∀ d ∈ stopSites, d ∉ near1856) d hd)
+  refine ⟨fun s hl ↦ stop_leafOf hs hA hrs hl.1 r0 (by decide) hl.2.2, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
+    fun s hl ↦ stop_leafOf hs hA hrs hl.1 r3 (by decide) hl.2.2, trivial⟩
   · obtain ⟨-, ⟨-, -, hx⟩, -⟩ := hl
     exact (pow (Eq.mp (Bool.not_eq_false' _) hx.1)).elim
   · obtain ⟨-, ⟨-, -, hx⟩, -⟩ := hl

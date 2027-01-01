@@ -163,6 +163,9 @@ private theorem thread_cells : (∀ c ∈ warmLocals, (c.1, startOf Place.All.ce
     ∀ a ∈ warmLocals, ∀ b ∈ warmLocals, a ≠ b → startOf Place.All.cellsAt a.1 + a.2 ≤ startOf Place.All.cellsAt b.1 ∨ startOf Place.All.cellsAt b.1 + b.2 ≤ startOf Place.All.cellsAt a.1 := by
   constructor <;> decide +kernel
 
+/-- The thread-locals of the host are in the thread's block, apart. -/
+theorem threads2 : WarmProve.ThreadFacts (PlaceCells.startOf Place.All.cellsAt) := ⟨fun l hl ↦ ⟨cells2 (thread_cells.1 l hl).1, (thread_cells.1 l hl).2⟩, thread_cells.2⟩
+
 /-- The list at a legal call of the model host. -/
 private theorem entry_of {b : ProverX64V3Clmul.Shim.Ctx} {R M : BitVec 64 → Prop} {off S0 Sw : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr}
     (h : LegalCall b wInput R tbP (tbP + addrOf workerIdDtpoffLabel) off M t) (I : ProveInput b wInput R) (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
@@ -223,8 +226,7 @@ theorem prove_entry_warm : ∃ rt S0 Sw S n σ0 o W R buf cap init ra ke k ka kn
   obtain rfl : B = 1312 := hB
   obtain ⟨ke, hke⟩ := prove2
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
-  have hT : WarmProve.ThreadFacts (PlaceCells.startOf Place.All.cellsAt) := ⟨fun l hl ↦ ⟨cells2 (thread_cells.1 l hl).1, (thread_cells.1 l hl).2⟩, thread_cells.2⟩
-  obtain ⟨-, hTop, hU, -, -, -, hIn, -, hI, -⟩ := LaterCall.premisesL hostFacts2 hT hX hke
+  obtain ⟨-, hTop, hU, -, -, -, hIn, -, hI, -⟩ := LaterCall.premisesL hostFacts2 threads2 hX hke
   let b : ProverX64V3Clmul.Shim.Ctx := { LaterCall.bL ke Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) with rt := wrt 1312 }
   have hI' : LegalCall b wInput _ tbP _ _ _ none := { hI with hyp := { hI.hyp with rt := hI.hyp.rt } }
   have I' : ProveInput b wInput _ := { inMem hIn with rt := hIn.rt }
