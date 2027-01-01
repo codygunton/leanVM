@@ -51,7 +51,9 @@ def rowC5_01 : Row :=
       [atStop a.id "le#2" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ oodStack)) (fun _ ↦ "") "S = 40000"],
       [.notChecked "le#3" "free: Sr, a stack of the model, chosen by the row"],
       [atStop a.id "At2656.msgNe" (fun s ↦ decide ((commitMsg s).1 ≠ 0#64)) frameText, allOf "At2656.sizes" (commitSizesPremises a.id)],
-      Start.at2656Premises a.id, Start.tablesPlace a.id,
+      Start.at2656Premises a.id,
+      [.notChecked "+ At2656.commit: rt.Inv" "free: rt.Inv, a free predicate (the RtPre inside At2656.commit)"],
+      Start.tablesPlace a.id,
       Start.layoutKeys a.id ["LBlocksVecAt", "LBlocksVecAt#2", "LBlocksVecAt#3", "exists", "UsizeAt", "UsizeAt#2", "Words6At", "Words6At#2"],
       [Start.layoutStill a.id] ] }
 

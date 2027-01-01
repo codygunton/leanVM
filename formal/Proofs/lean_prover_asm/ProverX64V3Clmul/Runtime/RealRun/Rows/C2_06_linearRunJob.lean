@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.State
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
@@ -104,12 +105,20 @@ def linHoleK (name : String) : Premise :=
       if held.isEmpty then (.notReached ids, "")
       else (.holds, s!"s: prove_execution's state after the head; holds at {held}; the other of {ids} is not reached") }
 
+/-- A premise on the job's environment `e` and the state `s` after the head: the theorem `at3_head` gives `HeadEnd` and `RunOk` (with `e := env3 (rspOf m0) inp col pad nInputs nLog padLen`, read from the build's frame and registers: `At3.*`) from the entry of C2.06:run.
+`only`: the entry's premises that the key needs (`toNat`: `HeadEnd.rbx` and `At3.rbx`; `forall`: `At3.colB`); none: all but the two contracts. It never counts as `holds`: the steps of the head are the theorem's. -/
+def linByHead (key : String) (only : List String := []) : Premise :=
+  .byTheorem key "ProverAsm.Layout.X64.Build.D3.at3_head" "the head's steps (1856 to 1892 or 2003) are the theorem's, not the record's"
+    (c206Run.premises.filter fun p ↦ if only.isEmpty then not (["DrainSpecMachine", "LoneLib"].contains p.name) else only.contains p.name)
+
 def rowC2_06_linearRunJob : Row where
   id := "C2.06:linearRunJob"
   thm := "Deployment.C2.Target.runJobClaims"
   work := ["C2.06:linearRunJob"]
   stops := [{ id := linBuild, sym := some linProveSym, directive := some 118 },
     { id := linJob, sym := some linRunSym, directive := some 0, after := some linBuild },
+    { id := "pe_build", sym := some proveExecutionSym, directive := some 118 },
+    { id := "pe_cut", sym := some proveExecutionSym, directive := some 1856, after := some "pe_build", sameThread := true },
     { id := linTest, sym := some linProveSym, directive := some 1892, after := some linBuild, sameThread := true },
     { id := linTest2, sym := some linProveSym, directive := some 2003, after := some linBuild, sameThread := true }]
   premises := [
@@ -130,20 +139,18 @@ def rowC2_06_linearRunJob : Row where
         -- `RunOk.inv` [plain]: e.Inv s.dmem
         -- `RunOk.cellOff` [plain]: ∀ i < 8, ¬InRange e.col (8 * (e.slots * e.n)) (cell + ofNat 64 i) ∧ ¬e.Rd (cell + ofNat 64 i)
         -- `RunOk.byte` [plain]: ∀ (q : BitVec 64), e.J q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬FrW site3 (rspOf m0) q
-      .notChecked "RunOk.ok" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.inv" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.cellOff" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.byte" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
+      linByHead "RunOk.ok", linByHead "RunOk.inv", linByHead "RunOk.cellOff", linByHead "RunOk.byte",
       -- `data` [plain]: e.data = rspOf m0 + 928#64
-      .notChecked "data" "open: needs e : RunEnv read from the build's frame at +928: no check yet",
+      linByHead "data",
       -- `slots` [plain]: e.slots = 50
-      .notChecked "slots" "open: needs e : RunEnv read from the build's frame at +928: no check yet",
+      linByHead "slots",
       -- `toNat` [plain]: (reg s rbx).toNat = e.nBlocks
-      .notChecked "toNat" "open: needs e.nBlocks read from the build's frame: no check yet",
+      linByHead "toNat" ["At3.rbx"],
       -- `forall` [plain]: ∀ (q : BitVec 64), InRange e.col (8 * (e.slots * e.n)) q → LooseF σ0 T sc fr m0 q
-      .notChecked "forall" "open: needs LooseF (the column is loose in the pool's model): no check yet",
+      linByHead "forall" ["At3.colB"],
+      .notChecked "+ RunOk, data, slots, toNat, forall: rt.Inv" "free: rt.Inv, a free predicate (BuildPreAt and At3 take it)",
       -- `le` [plain]: rt.budget ≤ S''
-      .notChecked "le" "free: S'' (the model's stack, chosen)",
+      atStop linBuild "le" (fun _ ↦ decide (2048 ≤ runStack)) (fun _ ↦ "") s!"rt.budget = 2048, S'' = {runStack}",
       -- `DrainSpecMachine` [contract]: DrainSpecMachine rt Sd cell sc.off
       .notChecked "DrainSpecMachine" "a contract over all states",
       -- `HoleUnmapped` [plain]: HoleUnmapped s.dmem

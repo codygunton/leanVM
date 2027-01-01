@@ -136,7 +136,7 @@ def rowC6_01 : Row :=
   let s : StopReq := { id := "walk_segment@0", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsSegment.code), directive := some 0 }
   { id := "C6.01", thm := "Deployment.Executor.RowEmission", work := ["C6.01"], stops := [e, s]
     premises := List.flatten [
-      [placedP "c1:Placed" ProverX64V3Clmul.Execute.ExecuteMem.code, .notChecked "c1:forall" "a contract over all states", .notChecked "c1:Held" "free: K, whose Held is RowsHeld by choice", RunE.openP "c1:forall#2" "a statement on the model: the steps before the walk are of the program", RunE.openP "c1:WalkIn" "a statement on the model: a Stop::At names one of the run's streams"],
+      [placedP "c1:Placed" ProverX64V3Clmul.Execute.ExecuteMem.code, .notChecked "c1:forall" "a contract over all states", .notChecked "c1:Held" "free: K, whose Held is RowsHeld by choice", RunE.openP "c1:forall#2" "a statement on the model: the steps before the walk are of the program", RunE.openP "c1:WalkIn.stopIn" "a statement on the model: a Stop::At names one of the run's streams", RunE.openP "c1:WalkIn.sizes" "a statement on the model: the run's lists are within its steps"],
       [C601.walkP e.id "rt" "",
         C601.walkP e.id "df" "",
         C601.walkP e.id "align" "",

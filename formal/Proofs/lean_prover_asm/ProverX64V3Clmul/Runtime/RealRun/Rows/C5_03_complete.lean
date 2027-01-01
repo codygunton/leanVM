@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Commit.X64.Complete.Cuts
+public import ProverX64V3Clmul.Runtime.RealRun.RegionsParts
 
 /-!
 # C5.03:complete: 
@@ -57,7 +58,7 @@ def rowC5_03_complete : Row :=
       atStop s_f "pre.CompletePre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       builderPK s_f "pre.CompletePre.NodesBound" (·.reg .rdi) fun _ v ↦ nodesBoundB v.st,
       builderPK s_f "pre.CompletePre.forall" (·.reg .rdi) fun s v ↦ (builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st).all fun r ↦ noWrapB r.1 r.2 && apartB r.1 r.2 (s.reg .rsp - BitVec.ofNat 64 c503cS) (c503cS + 8),
-      .notChecked "pre.CompletePre.Pairwise" "open: Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) (builderRegions (reg m ",
+      builderPK s_f "pre.CompletePre.Pairwise" (·.reg .rdi) fun s v ↦ allApartB (builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st),
       atStop s_f "pre.CompletePre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: level := (reg m rsi).toNat",
       atStop s_f "pre.CompletePre.toNat#2" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: first := (reg m rdx).toNat",
       atStop s_f "pre.CompletePre.toNat#3" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: n := (reg m rcx).toNat",
@@ -67,8 +68,13 @@ def rowC5_03_complete : Row :=
       builderPK s_f "pre.CompletePre.le#2" (·.reg .rdi) fun s v ↦ decide ((s.reg .rdx).toNat + (s.reg .rcx).toNat ≤ v.st.width (s.reg .rsi).toNat),
       builderPK s_f "pre.CompletePre.CompleteOk" (·.reg .rdi) fun s v ↦ completeOkB LeanVM.Semantics.keccakF1600 64 v.st (s.reg .rsi).toNat (s.reg .rdx).toNat (s.reg .rcx).toNat,
       atHost s_f "pre.CompletePre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c503cS absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.CompletePre.forall#2" "open: ∀ r ∈ builderRegions (reg m rdi) np up ups fp st, ApartTables r.1 r.2 ",
-      .notChecked "pre.CompletePre.GotAt" "open: GotAt m S (builderRegions (reg m rdi) np up ups fp st) [\"memcpy\"]",
+      atHost s_f "pre.CompletePre.forall#2" (fun h s ↦ letI : Host := h
+          let v := bviewAt (·.reg .rdi) s
+          (builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st).all fun r ↦ apartTablesB r.1 r.2 absorbTables)
+        (fun _ s ↦ s!"rsp {s.reg .rsp}") "the builder's ghosts, read off its words",
+      gotAtK s_f "pre.CompletePre.GotAt" c503cS (fun s ↦
+        let v := bviewAt (·.reg .rdi) s
+        builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st) ["memcpy"],
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderComplete.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

@@ -97,7 +97,7 @@ theorem fold32_pre {ws : List E} {cs : List K} (hw : ws.length = 256) (hc : cs.l
     have := rgN (A := 0x20030000) (n := 1536) h (by decide); omega
   have nw : ∀ (a : BitVec 64) (n : Nat), a.toNat + n ≤ 2 ^ 64 → NoWrap a n := fun _ _ h ↦ h
   have u : ∀ (a : BitVec 64) (v : Nat), v < 2 ^ 64 → (a, 8, Commit.w v) ∈ esFold ws cs → UsizeAt (mFold ws cs).dmem a v := fun _ _ hv h ↦ fold_usize hc hv h
-  refine ⟨0x20010000#64, hs.rtPre factsS hD rfl |>.1, rfl, by rw [hw], ⟨?_, ?_, ?_, nw 0x20002000#64 56 (by decide), nw 0x20010000#64 49152 (by decide), ?_⟩, ⟨?_, ?_⟩, by rw [hc]; rfl, rfl, ⟨rfl, show (0x20100008#64).toNat + 24 ≤ 2 ^ 64 by decide, ?_, ?_, rfl, ?_⟩,
+  refine ⟨0x20010000#64, hs.rtPre factsS hD rfl |>.1, ⟨by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, rfl⟩, by rw [hw], ⟨?_, ?_, ?_, nw 0x20002000#64 56 (by decide), nw 0x20010000#64 49152 (by decide), ?_⟩, ⟨?_, ?_⟩, by rw [hc]; rfl, rfl, ⟨rfl, show (0x20100008#64).toNat + 24 ≤ 2 ^ 64 by decide, ?_, ?_, rfl, ?_⟩,
     by decide, ?_, ?_, ?_, dT_mapped hD (A := 0x20030000) (by decide), by unfold NoWrap; decide, ?_, ?_, ?_, ?_⟩
   · exact u 0x20002020#64 0x20010000 (by decide) (by simp [esFold])
   · exact u 0x20002028#64 768 (by decide) (by simp [esFold])
@@ -137,17 +137,28 @@ theorem fold32_pre {ws : List E} {cs : List K} (hw : ws.length = 256) (hc : cs.l
     have h2 := hs.inside (q := p) (by unfold scratch at h; unfold scratchRet; exact Nat.lt_of_lt_of_le h (by omega))
     omega
 
+/-- The C library's fixed bytes are in place there, and off what the call writes. -/
+theorem fold32_data {ws : List E} {cs : List K} (hc : cs.length = 256) {S : Nat} (hS : S ≤ 65536) : (wrt 64).DataOk (FoldWr S 0x20030000#64 (mFold ws cs)) (mFold ws cs).dmem := by
+  have hr := (mFold_stack ws cs hS).rtPre factsS (data_fold ws hc) rfl
+  refine fun q b hb ↦ ⟨(hb _ _ hr.2.1).2, fun hq ↦ ?_⟩
+  have h0 := (ProverAsm.Witness.TwoState.own_at (hb _ _ hr.2.1).1).1
+  rcases hq with ⟨h, -⟩ | h
+  · rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl, show (0x20100008#64).toNat = 0x20100008 from rfl] at h
+    omega
+  · have := rgN (A := 0x20030000) (n := 1536) h (by decide)
+    omega
+
 end
 
-/-- **C9.10, the instance `32`, on the joint host**: its code is placed, `memset` meets its contract, the stacks fit, and a state with any weights and any committed words meets `FoldGroupPre`, with RSP 8 modulo 16 as at each
-entry; so the call returns with the fold or stops. -/
+/-- **C9.10, the instance `32`, on the joint host**: its code is placed, `memset` meets its contract, the stacks fit, and a state with any weights and any committed words meets `FoldGroupPre`, with the
+C library's fixed bytes in place; so the call returns with the fold. -/
 theorem fold32_joint (ws : List E) (cs : List K) (hw : ws.length = 256) (hc : cs.length = 256) : ∃ (k : Nat) (m : MachineData),
     32 ∈ chunkCounts ∧ PlacedN 32 k ∧ frame 32 + 64 ≤ frame 64 + 64 ∧ MemsetSpec (wrt 64) 64 ∧
-    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧ (rspOf m).toNat % 16 = 8 ∧
-    FoldGroupSpec 32 (frame 64 + 64) := by
+    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧ (∀ s ∈ [0, 1, 2, 3], s * 64 + 0 + 64 ≤ cs.length) ∧
+    (wrt 64).DataOk (FoldWr (frame 64 + 64) 0x20030000#64 m) m.dmem ∧ FoldGroupSpec (wrt 64) 32 (frame 64 + 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS (f := Place.KeccakGkr1.fFoldGroup32) (Place.Lists.in_KeccakGkr1 (List.mem_of_getElem? (show Place.KeccakGkr1.fns[5]? = some Place.KeccakGkr1.fFoldGroup32 from rfl))) (by decide +kernel)
-  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
+  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), by rw [hc]; decide, fold32_data hc (by decide), foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
 
 #guard_axioms fold32_joint
 

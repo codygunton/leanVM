@@ -74,11 +74,6 @@ theorem foldArgs_of (hN : N ∈ chunkCounts) (h1 : (s.reg .rsp).toNat + 24 ≤ 2
   · exact ⟨(arr (by decide)).1, (arr (by decide)).2, rfl, by rw [show foldOut s 32 = BitVec.ofNat 64 (foldWord s (s.reg .rsp) 8) from rfl, out]; exact w8⟩
   · exact ⟨by rw [hl]; exact h4 rfl, (arr (by decide)).1, (arr (by decide)).2, w8, by rw [show foldOut s 64 = BitVec.ofNat 64 (foldWord s (s.reg .rsp) 16) from rfl, out]; exact w16⟩
 
-/-- Each slot's 64 words are inside `committed`, for the ghosts of `foldGroupPre_of`. -/
-theorem foldSlots_of (h : foldSlotsB s N = true) : ∀ x ∈ foldSlots s N, x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (foldCs s).length := fun x hx ↦ by
-  rw [foldCs, ksOf, List.length_map, List.length_range]
-  exact of_decide_eq_true (List.all_eq_true.mp h x hx)
-
 /-- **`FoldGroupPre N S`** from `foldParts`. -/
 theorem foldGroupPre_of [Kraken.Labels] {S : Nat} (h : (foldParts N S s).all (·.2 ()) = true) : FoldGroupPre N S (foldWs s N) (foldCs s) (s.reg .rcx).toNat (foldSlots s N) (foldStart s N) (foldOut s N) s.data := by
   simp only [foldParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
@@ -103,7 +98,7 @@ theorem foldGroupPre_of [Kraken.Labels] {S : Nat} (h : (foldParts N S s).all (·
   have outR : ∀ {p}, InRange (foldOut s N) outBytes p → InRegions [(foldOut s N, outBytes)] p := fun h ↦ ⟨_, List.mem_singleton_self _, h⟩
   refine ⟨foldNib s, ?_⟩
   simp only [Stop.reg_data]
-  refine ⟨stack_of a1, by rw [callRuleB, Bool.and_eq_true, decide_eq_true_eq] at a2; exact ⟨by rw [Stop.rsp_data]; exact a2.1, df_of a2.2⟩, by rw [foldWs, List.length_map, List.length_range], ⟨?_, ?_, ?_, noWrap_of a6, noWrap_of a7, fun e he h hh i hi ↦ nibbles_of a8 he hh hi⟩, ksAt_self a9 (noWrap_of b0), hcs.symm, trivial,
+  refine ⟨stack_of a1, callRule_of a2, by rw [foldWs, List.length_map, List.length_range], ⟨?_, ?_, ?_, noWrap_of a6, noWrap_of a7, fun e he h hh i hi ↦ nibbles_of a8 he hh hi⟩, ksAt_self a9 (noWrap_of b0), hcs.symm, trivial,
     foldArgs_of hN (of_decide_eq_true b1) b2 ?_ (of_decide_eq_true b4), fun x hx ↦ of_decide_eq_true (List.all_eq_true.mp b5 x hx), ?_, wordAt_of b7, noWrap_of b8, mappedAt_of b9, noWrap_of c0, by rw [Stop.rsp_data]; exact apart_of c1,
     fun p hp ↦ ?_, fun p hp hd ↦ regionsApart_of c4 p (args hp) (data hd), fun p hp hs ↦ offStack_of c5 p (outR hp) ?_⟩
   · rw [foldNib, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (foldWord_lt hf _ _)]
@@ -132,5 +127,4 @@ end
 
 end ProverX64V3Clmul.Runtime.RealRun
 
-#guard_axioms ProverX64V3Clmul.Runtime.RealRun.foldSlots_of
 #guard_axioms ProverX64V3Clmul.Runtime.RealRun.foldGroupPre_of

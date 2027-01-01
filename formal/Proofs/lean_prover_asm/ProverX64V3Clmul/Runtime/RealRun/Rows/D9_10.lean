@@ -26,7 +26,7 @@ The variables, and how each is read from the record:
 (the inputs) at `KECCAK_DEPTH` 12: 8 + 8 + 8 + 1, 8 + 1 and 6 times 8 + 2. A group of four needs slots whose 64 weights are all zero, so a challenge that is exactly 0 or 1: a chance of about 2^-187. This is read from the Rust,
 not proved. So the row stays `partly`; the instance's premises hold together in the built state of `fold32_joint` (`Runtime/Witness/Joint/FoldGroup.lean`), for any weights and any committed words.
 
-`forall`: each slot's 64 words are inside `committed`, by `foldSlotsPremise` (lemma `foldSlots_of`), for the ghosts of `foldPremise`.
+Each slot's 64 words inside `cs` is `foldInsideB` (lemma `foldInside_of`).
 
 What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, without a panic.
 -/
@@ -50,7 +50,7 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
     { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
     .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
     met (foldPremise s!"{c}:FoldGroupPre" e N),
-    met (foldSlotsPremise s!"{c}:forall" e N),
+    met (atStop e s!"{c}:forall" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's"),
     .notChecked s!"{c}:DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def rowD9_10 : Row where

@@ -179,7 +179,7 @@ def line(row, work, thm, ls, state, t, names=()):   # the last field: check_hash
     res = result(ls); never = {n for n, why in names if why and not why.startswith('by theorem ') and not (n.startswith('+ ') and not why.startswith(FREE))}; late = [l for l in ls if l[3] == 'not checked' and not l[4].startswith('free: ') and (l[2] not in never if names else l[4].startswith(OPEN))]
     if state != 'ok' or late: res[0] = dict([('passed', 'partly'), ('nothing to run', 'not yet run')]).get(res[0], res[0])   # a missing or an open premise is no pass
     if state.startswith('stale text'): res[0] = 'stale text'
-    return [row, work, thm, *res, str(len({l[2] for l in ls if l[3] == 'not checked'})), t, state, ','.join(sorted({l[4][11:].split('; ')[0] for l in ls if l[4].startswith('by theorem ')})), next((l[7] for l in ls if len(l) > 7), '')]
+    return [row, work, thm, *res, str(len({l[2] for l in ls if l[3] == 'not checked'})), t, state, ','.join(sorted({l[4][11:].split('; ')[0] for l in ls if l[4].startswith('by theorem ')})), *next((l[7:10] for l in ls if len(l) > 9), [''] * 3)]
 
 def again():
     """All rows of results.tsv, of all checkouts, judged anew by this version."""
@@ -187,7 +187,7 @@ def again():
     for r in rs:
         mine = [l for l in ls if l[0] == r[0]]; names = list(dict.fromkeys((l[2], re.sub(r'^(by theorem [^;]*).*', r'\1', l[4]) if l[3] == 'not checked' else '') for l in mine if l[1] == mine[0][1])); s = judge(r[2], names, js[r[2]])[0]
         if 'is not compiled here' in js[r[2]].get('error', ''): s = 'not compiled here'
-        k = dict(state=s, **text(r[2])); state[r[0]] = k; s = stale(k) or s; out.append(line(r[0], r[1], r[2], mine, s, r[8], here.get(r[0], {}).get('names', ())) + (r[12:14] or ['', ''])); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
+        k = dict(state=s, **text(r[2])); state[r[0]] = k; s = stale(k) or s; out.append(line(r[0], r[1], r[2], mine, s, r[8], here.get(r[0], {}).get('names', ()))); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
     save_keys(state); merge('rows.tsv', out, 1)
 
 def forget(ids):
@@ -342,7 +342,11 @@ def record(names, rows, folder):
             subprocess.run(['rm', '-rf', out], check=True); os.rename(out + '.new', out)
             if folder == R: subprocess.run(['chmod', '-R', 'a-w', out], check=True)   # the shared ones
 
-def lines(where, rows): return [l.split('\t') for l in lean('--check', where, *rows, ok=(0, 1)).splitlines()]
+PARALLEL = 8   # a record of `recursion` takes about 3 GB in each process
+def lines(where, rows):
+    """The answers of the rows, each row in a process of its own: one row can take minutes."""
+    ids = [d for l in lean('--defs').splitlines() for d in l.split('\t')[1].split(',') if not rows or d in rows[1].split(',')]
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as ex: return [l.split('\t') for o in ex.map(lambda i: lean('--check', where, '--rows', i, ok=(0, 1)), ids) for l in o.splitlines()]
 
 class current:
     """The record in `folder` with the image for this checkout's function lists: the image is made from the program alone, so a list that got a function since the run makes no record old. For another program it is."""
@@ -387,12 +391,12 @@ def origin():
     return git('rev-parse', 'HEAD') + ('+' if git('status', '--porcelain', '--', 'ProverX64V3Clmul/Runtime/RealRun') else ''), {i: at.get(l.split('\t')[0].split('.')[-1], '') for l in lean('--defs').splitlines() for i in l.split('\t')[1].split(',')}
 
 def check(names, rows, folder):
-    t = now(); H_ = hashes(); all_ = [l + [t, H_.get(l[0], '')] for n in names for l in checked(folder, n, rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
+    t = now(); H_ = hashes(); commit, at = origin(); all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n in names for l in checked(folder, n, rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}
     out = [line(row, info[row]['work'], info[row]['thm'], [l for l in old if l[0] == row], (stale(keys[row]) or keys[row]['state']) if row in keys else 'not compared: run.py complete', t, info[row]['names']) for row in dict.fromkeys(l[0] for l in show)]
-    commit, at = origin(); out = [o + [commit, at.get(o[0], '')] for o in out]; merge('rows.tsv', out, 1); print()
+    merge('rows.tsv', out, 1); print()
     for o in out: print(f'{o[0]}: {o[3]} {o[4]}' + (f', FAILS in {o[5]}' if o[5] else '') + (f', not reached or not recorded in {o[6]}' if o[6] else '') + f'; not checkable by a run: {o[7]}; keys: {o[9]}')
     return any(l[3] == 'FAILS' and not l[0].startswith('test:') for l in all_)
 

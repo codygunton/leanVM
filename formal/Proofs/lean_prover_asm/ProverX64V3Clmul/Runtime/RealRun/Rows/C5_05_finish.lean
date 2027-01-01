@@ -57,7 +57,9 @@ def rowC5_05_finish : Row :=
       builderAtK s_f "pre.FinishPre.BuilderAt" (·.reg .rsi),
       atStop s_f "pre.FinishPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rsi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.FinishPre.Mapped#2" (fun s ↦ mappedAtB s ((s.reg .rdi)) (cutTreeBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.FinishPre.Regions" "open: Regions σ m S ((reg m rdi, cutTreeBytes) :: builderRegions (reg m rsi)",
+      regionsK s_f "pre.FinishPre.Regions" c505S (fun _ s ↦
+        let v := bviewAt (·.reg .rsi) s
+        (s.reg .rdi, cutTreeBytes) :: builderRegions (s.reg .rsi) v.np v.up v.ups v.fp v.st),
       builderLiveK s_f "pre.FinishPre.forall" (·.reg .rsi),
       builderPK s_f "pre.FinishPre.exists" (·.reg .rsi) fun s v ↦ flagsAtB s v,
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderFinish.code)) s_f with name := "+ the code of placement 1 in memory" }] }

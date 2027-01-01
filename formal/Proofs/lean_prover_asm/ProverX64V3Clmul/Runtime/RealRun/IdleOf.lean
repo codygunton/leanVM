@@ -23,6 +23,7 @@ def layoutAt (s : Stop) : PoolLayout where
   tls _ := (0, 0)
   stack i := (BitVec.ofNat 64 ((s.threads[i]?.map (·.stackLo)).getD 0), (s.threads[i]?.map fun t ↦ t.stackHi - t.stackLo).getD 0)
   record := s.threadRec
+  tp := s.tbs
   errnoOff := 0
   statics _ := False
 

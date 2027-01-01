@@ -15,7 +15,7 @@ All ghosts are read from the record at the stop:
 - `cs`: the RDX words at RSI. `n`: RCX. `slots`, `start`, `out`: the registers and stack words that `FoldArgs N` names.
 - `S` and `Sm`: the statement has one pair for the four instances: `Sm` = 2048 bytes for `memset`, `S = frame 64 + Sm`.
 
-`foldParts`: `FoldGroupPre` by its clauses; the lemma is `foldGroupPre_of` (`FoldGroupAtOf.lean`). `foldSlotsB`: each slot's 64 words inside `cs` (`foldSlots_of`).
+`foldParts`: `FoldGroupPre` by its clauses; the lemma is `foldGroupPre_of` (`FoldGroupAtOf.lean`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -75,11 +75,11 @@ def foldParts (N S : Nat) (s : Stop) : Parts :=
 
 end
 
-/-- Each slot's 64 words from `start` are inside `committed`. -/
-def foldSlotsB (s : Stop) (N : Nat) : Bool := (foldSlots s N).all fun x ↦ decide (x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat)
+/-- Each slot's 64 words are inside `committed`. -/
+def foldInsideB (s : Stop) (N : Nat) : Bool := (foldSlots s N).all fun x ↦ decide (x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat)
 
-def foldSlotsPremise (key id : String) (N : Nat) : Premise :=
-  atStop id key (foldSlotsB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, words {(s.reg .rdx).toNat}") "slots, n, start, cs as in FoldGroupPre"
+theorem foldInside_of {s : Stop} {N : Nat} (h : foldInsideB s N = true) : ∀ x ∈ foldSlots s N, x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat :=
+  fun x hx ↦ of_decide_eq_true (List.all_eq_true.1 h x hx)
 
 /-- `FoldGroupPre N foldS` at the stop `id`. -/
 def foldPremise (key id : String) (N : Nat) : Premise :=

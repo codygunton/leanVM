@@ -64,6 +64,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6Walks
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_03
@@ -88,6 +89,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_09
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.ExecuteStops
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
@@ -185,6 +187,7 @@ def rows : List Row := ([
   Rows.rowC5_06,
   Rows.rowC5_07,
   Rows.rowC5_08,
+  Rows.rowC6Walks,
   Rows.rowC6_01,
   Rows.rowC6_02,
   Rows.rowC6_03,
@@ -213,6 +216,7 @@ def rows : List Row := ([
   Rows.rowD9_09,
   Rows.rowD9_10,
   Rows.dfKeptRow,
+  Rows.rowExecuteStops,
   Rows.mallocRow,
   Rows.memcpyRow,
   Rows.memsetRow,
@@ -340,6 +344,7 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_06", [Rows.rowC5_06]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_07", [Rows.rowC5_07]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_08", [Rows.rowC5_08]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6Walks", [Rows.rowC6Walks]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_01", [Rows.rowC6_01]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_02", [Rows.rowC6_02]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_03", [Rows.rowC6_03]),
@@ -368,6 +373,7 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowD9_09", [Rows.rowD9_09]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowD9_10", [Rows.rowD9_10]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.dfKeptRow", [Rows.dfKeptRow]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowExecuteStops", [Rows.rowExecuteStops]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.mallocRow", [Rows.mallocRow]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.memcpyRow", [Rows.memcpyRow]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.memsetRow", [Rows.memsetRow]),
