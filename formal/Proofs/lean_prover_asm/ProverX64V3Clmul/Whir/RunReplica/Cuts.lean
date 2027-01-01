@@ -118,10 +118,12 @@ def cJ (pad : Nat) : Cut2 :=
     [(.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 51) (.lit 8)), 15, 0),
       (.bin .add .W64 (.var 35) (.bin .mul .W64 (.bin .add .W64 (.var 51) (.lit 1)) (.lit 8)), 15, 8)] [alignFact 13 32]
 
-/-- The registers and the words of the loop over a step's blocks: `62` a block's elements, `63` half of them, `64` the words of a half, `54` the place of the
+/-- The words of half a block. -/
+def hw3 : Sym := .bin .add .W64 (.var 63) (.bin .mul .W64 (.var 63) (.lit 2))
+/-- The registers and the words of the loop over a step's blocks: `62` a block's elements, `63` half of them, `54` the place of the
 block in `plan`, `55` the end of the step's blocks. -/
 def blockR (pad : Nat) : List (Reg64 × Sym) :=
-  spR pad ++ [(.r10, .var 62), (.r14, .var 3), (.r15, .var 54), (.rdx, .var 64), (.r9, .var 65), (.r11, .var 66), (.r13, .var 67)]
+  spR pad ++ [(.r10, .var 62), (.r14, .var 3), (.r15, .var 54), (.rdx, hw3), (.r9, .var 65), (.r11, .var 66), (.r13, .var 67)]
 def blockW (pad : Nat) : List Write :=
   stepsW pad ++ [⟨0, 184, 8, .var 50⟩, ⟨0, 392, 8, .bin .add .W64 (.var 51) (.lit 1)⟩, ⟨0, 112, 8, .var 55⟩, ⟨0, 16, 8, .var 62⟩, ⟨0, 72, 8, .var 63⟩,
     ⟨0, 160, 8, .var 68⟩, ⟨0, 152, 8, .var 69⟩, ⟨0, 104, 8, .var 70⟩, ⟨0, 80, 8, .var 71⟩, ⟨0, 48, 8, .var 72⟩, ⟨0, 192, 8, .var 73⟩, ⟨0, 64, 8, .var 66⟩,
@@ -158,7 +160,7 @@ def cV (pad : Nat) : Cut2 :=
 /-- **After the steps.** -/
 def cR (pad : Nat) : Cut2 := (L pad).cut 505 [] [] (spR pad) [] (pushW pad)
 
-def cuts : List Nat := [10, 633, 638, 644, 650, 655, 660, 665, 669, 674, 679, 686, 692, 24, 25, 33, 34, 38, 85, 195, 199, 224, 341, 351, 467, 505, 515, 556, 587, 612]
+def cuts : List Nat := [10, 633, 638, 644, 650, 655, 660, 665, 669, 674, 679, 686, 692, 24, 25, 33, 34, 38, 85, 195, 199, 224, 341, 351, 467, 505, 556, 587, 612]
 
 end
 

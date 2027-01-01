@@ -261,7 +261,7 @@ theorem Ok.limF (h : Ok L.F x) (hA : Shape L rxA ownA A) (hf : Fixed x.m0 L.F g)
 off the ranges `own` (`lim`) are as they were. -/
 theorem step (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) (hsA : Shape L rxA ownA A) (hoA : OwnOk x ownA g)
     (hsB : Shape L rx own B) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
-    {lim : List (Nat × Nat × Nat)} (hok : edge L σ A B S lim = true) (hlim : ∀ r ∈ lim, ∀ b n, (A.regions g)[r.1]? = some (b, n) → r.2.1 + r.2.2 ≤ n)
+    {lim : List (Nat × Nat × Nat)} (hok : edge L σ A B S lim = true) (hlim : ∀ r ∈ lim, ∀ b n, (A.regions g)[r.1]? = some (b, n) → r.2.2 ≤ n)
     (hx : ∀ p ∈ rx, Reg x.Fix (gOf σ (A.envAt k g st.data) p.1) p.2) (ho : OwnOk x own (gOf σ (A.envAt k g st.data)))
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
