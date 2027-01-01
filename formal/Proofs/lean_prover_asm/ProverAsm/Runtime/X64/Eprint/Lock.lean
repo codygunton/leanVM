@@ -463,7 +463,7 @@ theorem lock_waits_again (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hE :
   · exact .done _ (leaf_wait H hS hp h4 hwf4 hr4 hB4.df rfl (by decide +kernel) (by decide +kernel) (fun _ ↦ hB4.two) fun _ ↦ hB4.limit)
 
 /-- **With a held lock an execution of this model stays in the function**, for a futex wait that keeps the caller's memory if it returns. -/
-theorem lock_stuck {t : Nat → MachineState} {p : Nat} (ht : Trace t) (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
+theorem lock_stuck {t : Nat → MachineState} {p : Nat} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hE : ErrnoLocationSpec rt S0 e) (hW : ∀ σ, CallSpec (CallThen t) "syscall" (WaitPre rt S0 σ mu) (WaitPost rt S0 σ))
     (h0 : WordAt m0.dmem mu 4 1 ∨ WordAt m0.dmem mu 4 2) (hs : t p = ⟨m0, Kraken.label! entryLabel⟩) : LockStuck t rt S S0 σ0 mu m0 p := by
   by_cases hb : ∃ i, p ≤ i ∧ AtWait rt S S0 σ0 mu m0 (t i) ∧ ∀ j, i < j → ¬ BackFrom (t i).data (t j)
@@ -471,14 +471,14 @@ theorem lock_stuck {t : Nat → MachineState} {p : Nat} (ht : Trace t) (H : Lock
   refine .inr fun N ↦ ?_
   induction N with
   | zero =>
-    obtain ⟨i, h1, h2⟩ := (lock_waits H hS hp h0).along_trace ht hs
+    obtain ⟨i, h1, h2⟩ := (lock_waits H hS hp h0).along_trace ht hbase hs
     exact ⟨i, Nat.zero_le _, h1, h2⟩
   | succ N ih =>
     obtain ⟨i, h1, h2, h3⟩ := ih
     obtain ⟨k', σ, g1, g2, g3, g4, g5, g6⟩ := id h3
     have hi : t i = ⟨(t i).data, Kraken.label! "syscall"⟩ := congrArg (fun q ↦ (⟨(t i).data, q⟩ : MachineState)) g2
     rcases hW σ _ g5 i hi with ⟨j, h4, h5, h6, h7⟩ | hn
-    · obtain ⟨l, h8, h9⟩ := (lock_waits_again H hS hE g1 g3 g4 g6 ⟨h5, h6⟩ h7).along_trace ht rfl
+    · obtain ⟨l, h8, h9⟩ := (lock_waits_again H hS hE g1 g3 g4 g6 ⟨h5, h6⟩ h7).along_trace ht hbase rfl
       exact ⟨l, by omega, by omega, h9⟩
     · exact absurd ⟨i, h2, h3, hn⟩ hb
 

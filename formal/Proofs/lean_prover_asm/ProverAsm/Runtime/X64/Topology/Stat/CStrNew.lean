@@ -229,7 +229,7 @@ theorem from76 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
     (hpc : st.pc = Host.addrOf (k + 76)) (hax : reg st.data .rax = q) (hdx : (reg st.data .rdx).toNat = len m0 + 1)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0)
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
-  refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) w76 ⟨trivial, trivial⟩ hpc
+  refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil w76 ⟨trivial, trivial⟩ hpc
     (cutN_ok he hS hM.body (body_ok hM)) [(0, 0, 8), (1, 0, 32)] lim_ok (by decide +kernel)
     ⟨fun st' hh hB hs ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc'⟩ := hh

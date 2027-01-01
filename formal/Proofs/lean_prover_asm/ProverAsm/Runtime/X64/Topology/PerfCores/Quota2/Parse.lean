@@ -41,7 +41,7 @@ def ParseEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) 
 
 /-- **The first space is found**: it is at `i` of the first `n` bytes of the text at R12, and RBX and RBP add up to it.
 -/
-structure LS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure LS [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (C P E D Q N : BitVec 64) (e i n : Nat) (m : MachineData) : Prop where
   fb : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e m
   r12 : reg m .r12 = Q

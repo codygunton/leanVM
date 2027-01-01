@@ -58,7 +58,7 @@ def YKeep (S : Nat) (m0 : MachineData) (Y : (Nat → BitVec 64) → MachineData 
 
 /-- After `flush` (`fl`): `Pfk`, the shift (ghost 48), the flushed message with the old block at
 3712 (ghost 33), the new block (ghost 49). -/
-structure Pfl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+structure Pfl [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pfk S inputs r dst i m0 g d where
   sh : (g 48).toNat = eq.loBits - 3
@@ -66,7 +66,7 @@ structure Pfl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r :
   nb : (g 49).toNat = (vpreM inputs r eq i (g 31).toNat).block
 
 /-- The message's block current (`mq`): `Pfk`, the shift (ghost 48), the message `vpreM`. -/
-structure Pmq [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+structure Pmq [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pfk S inputs r dst i m0 g d where
   sh : (g 48).toNat = eq.loBits - 3

@@ -51,7 +51,7 @@ abbrev JV.B (v : JV) (u : JU) : List Blk := bufBlk v.M v.kb ++ u.B
 abbrev JV.ws (v : JV) (u : JU) : List (Nat × BitVec 64) := (56, v.rp) :: (64, v.M) :: u.ws
 
 /-- **A mount point.** -/
-structure Mnt [Kraken.Labels] (v : JV) : Prop where
+structure Mnt [Host] (v : JV) : Prop where
   cap : (v.cr.toNat = v.kb ∧ v.kb < 2 ^ 63) ∨ (v.cr = 18446744073709551615#64 ∧ v.kb = 0)
   at_ : v.K.toNat ≤ v.kb ∨ ∃ n, (v.M, n) ∈ topoImageReads ∧ v.K.toNat ≤ n
 
@@ -68,7 +68,7 @@ structure JS [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R
 def JR (v : JV) (m : MachineData) : Prop := reg m .rbx = v.rl ∧ reg m .r15 = BitVec.ofNat 64 (8 * v.i)
 
 /-- **The state between the calls**, while a mount point is held. -/
-def JB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def JB [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (u : JU) (v : JV) (d : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop :=
   JS rt S σ0 tb R m0 u v d C P E D Q N m ∧ JR v m
 

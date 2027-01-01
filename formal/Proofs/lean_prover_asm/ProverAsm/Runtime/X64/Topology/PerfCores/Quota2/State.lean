@@ -47,7 +47,7 @@ def Cpu (d : DataMem) (P : BitVec 64) (e : Nat) : Prop :=
   1 ≤ e ∧ bt d (P + BitVec.ofNat 64 e) = 47 ∧ ∀ i, e < i → i < e + 8 → bt d (P + BitVec.ofNat 64 i) ≠ 47
 
 /-- **The state while the path ends in `/cpu.max`.** -/
-structure FB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure FB [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (ws : List (Nat × BitVec 64)) (d : Nat) (C P E D Q N : BitVec 64) (e : Nat) (m : MachineData) : Prop where
   pv : PV rt S σ0 tb R m0 l.B ws d C P E D Q N m
   cpu : Cpu m.dmem P e

@@ -77,7 +77,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
 
 omit [Host] in
 /-- The words of a result in the frame, added to those kept. -/
-theorem Cr.addRes [Kraken.Labels] {L : List Blk} {v : JV} {m : MachineData}
+theorem Cr.addRes [Host] {L : List Blk} {v : JV} {m : MachineData}
     (h : Cr rt S σ0 tb R m0 8 σ L (pW C P E D Q N u.ws) m)
     (h1 : WordAt m.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 8 v.cr.toNat)
     (h2 : WordAt m.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 v.M.toNat)

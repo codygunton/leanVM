@@ -272,7 +272,7 @@ theorem cstr_ok (hf : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ0 
   ⟨len m0, hM.body.blk hf.pre hf.take_off (hM.rsp.trans (BitVec.add_zero _)) hS (List.mem_singleton_self _), hz⟩
 
 /-- `try_statx`'s result in the frame. -/
-def Got [Host] (m0 : MachineData) (d : DataMem) : Prop :=
+def Got (m0 : MachineData) (d : DataMem) : Prop :=
   WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 (2 ^ 64 - 1) ∨ WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 1 ∨
     (WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 2 ∧
       ∃ v, OsErr d v ∧ WordAt d (frm 256 m0 + BitVec.ofNat 64 16) 8 v.toNat)
@@ -365,7 +365,7 @@ theorem from10 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   obtain ⟨hq, ⟨ht, hl, hz⟩ | ht⟩ := hr
-  · refine walkI h.1 hf hp hM.body none wins_nil (Lb := Lb) (Rf := Rf) (tp := tp) none (fun _ hx ↦ nomatch hx) q (BitVec.ofNat 64 (len m0 + 1)) 28 w10
+  · refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) q (BitVec.ofNat 64 (len m0 + 1)) 28 w10
       hpc rfl (body_ok hM) trivial ⟨⟨_, _, rfl, rfl, by rw [lit_nat (by decide)]; exact ht⟩, ⟨_, q, rfl, rfl, hq⟩,
         ⟨_, BitVec.ofNat 64 (len m0 + 1), rfl, rfl, by rw [len_val hn]; exact hl⟩, trivial⟩ [(0, 0, 8)]
       ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel) ⟨fun st' hh hB hs _ ↦ ?_, trivial⟩
