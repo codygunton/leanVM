@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C11_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_09Start
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_18Io
@@ -92,7 +93,9 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Blocked
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8R
 
 /-!
 # The rows of the real-run check
@@ -119,6 +122,7 @@ def rows : List Row := ([
   Rows.c1210,
   Rows.c1213,
   Rows.rowC12_04,
+  Rows.rowC12_09Start,
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
   Rows.rowC1218Io,
@@ -210,16 +214,6 @@ def rows : List Row := ([
   Rows.p0910,
   Rows.windowRow,
   Rows.w3C701StackLog,
-  Rows.w3C703,
-  Rows.w3C703Windows,
-  Rows.w3C704,
-  Rows.w3C705,
-  Rows.w3C706,
-  Rows.w3C707,
-  Rows.w3C806,
-  Rows.w3C806Mle,
-  Rows.w3C807,
-  Rows.w3C807Slot,
   Rows.w3C1001,
   Rows.w3C1002,
   Rows.w3C1003,
@@ -241,6 +235,13 @@ def rows : List Row := ([
   Rows.w3C702Inputs,
   Rows.w3C702,
   Rows.w3C709,
+  Rows.w3C702At339,
+  Rows.w3C703,
+  Rows.w3C703Windows,
+  Rows.w3C704,
+  Rows.w3C705,
+  Rows.w3C706,
+  Rows.w3C707,
   Rows.w3C801,
   Rows.w3C802,
   Rows.w3C804,
@@ -251,7 +252,11 @@ def rows : List Row := ([
   Rows.w3C808,
   Rows.w3C809,
   Rows.w3C810Column,
-  Rows.w3C810]).map Rows.Row.named
+  Rows.w3C810,
+  Rows.w3C806,
+  Rows.w3C806Mle,
+  Rows.w3C807,
+  Rows.w3C807Slot]).map Rows.Row.named
 
 end
 

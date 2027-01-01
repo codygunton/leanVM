@@ -13,9 +13,10 @@ same contract with its region `memRd`/`memWr` (the stack at the runtime's budget
 
 - `memIn`: a call by `MemCallIn` has its region `memRd`/`memWr` within `Rd`/`Wr`, so the budget's stack is inside
   the caller's own, and is the same call with that region;
-- `memRet`: such a call returns, to a state built here (`retWith`);
+- `memRet`: such a call returns, to a state built here (`retWith`); `memCallIn_frame`: it changes only its `Wr`;
 - `stepAt_mem`: such a call is a step within any rely `R` that gives agreement on `Rd` and `Wr` and survives equal
-  writes in `Wr`, as `Lift.stepAt_of_acc` is for an instruction.
+  writes in `Wr`, from any state of the library that owns no byte of `Wr`, as `Lift.stepAt_of_acc` is for an
+  instruction.
 
 `LibApart`: the entries of the C library that the model must tell apart are apart: `memcpy` and `memmove` (one class:
 glibc resolves both to one function), `bcmp`, `memset`, `__tls_get_addr` and `syscall`. The label table does not give
@@ -140,6 +141,24 @@ theorem memCallIn_mono {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : Machine
   · exact .inr (.inr (.inl ⟨S, h0, h1, h2, h3, h4, h5, h6, fun s hs ↦ hPQ s (h7 s hs)⟩))
   · exact .inr (.inr (.inr ⟨S, h0, h1, h2, h4, h5, h6, fun s hs ↦ hPQ s (h7 s hs)⟩))
 
+/-- **A call changes only its `Wr`.** -/
+theorem memCallIn_frame {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} {P : MachineState → Prop}
+    (h : MemCallIn rt Rd Wr st P) :
+    MemCallIn rt Rd Wr st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem Wr := by
+  rcases h with ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩ |
+    ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩
+  · refine .inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩
+    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
+    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
+  · refine .inr (.inl ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩)
+    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
+    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
+  · refine .inr (.inr (.inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
+    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
+    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
+  · refine .inr (.inr (.inr ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
+    exact hr.2.2.1.2.1 q fun h ↦ hq (hw q h)
+
 /-! ## Returns -/
 
 /-- A return from `m`: RAX `rax`, RSP 8 above, memory `dm`, at the return address. -/
@@ -252,47 +271,48 @@ end
 /-! ## The step -/
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
-  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop}
 
 /-- **A call of `memcpy`, `memmove`, `memset` or `bcmp` is a step within `R`**, the library's calls being
 `MemCalls`, when `R` gives agreement on the caller's `Rd` and `Wr` and holds again after equal writes in `Wr`, the
-bytes of `Wr` are listed, and none is a byte of `F`. That the call reads `memRd` unchanged while it runs, and that no
-other thread reads `memWr` meanwhile, is `Atomic`'s: the rely `R` that the others keep gives the first
-(`Ag Rd Wr` on every move of theirs). `LibApart` is an OPEN premise, for P.02's certificate to prove from the checked
-layout. -/
+bytes of `Wr` are listed, none is a byte of `F`, and no state of the library in `Lg` owns one. The call leaves the
+library's state as it is. That the call reads `memRd` unchanged while it runs, and that no other thread reads
+`memWr` meanwhile, is `Atomic`'s: the rely `R` that the others keep gives the first (`Ag Rd Wr` on every move of
+theirs). `LibApart` is an OPEN premise, for P.02's certificate to prove from the checked layout. -/
 theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
+    {wl : List (BitVec 64)} (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
-    (h : MemCallIn rt Rd Wr s P) : StepAt lib Call Spawn tb F R s P := by
+    (h : MemCallIn rt Rd Wr s P) : StepAt lib Call Spawn tb F R Lg s P := by
   obtain ⟨hpc, hrd, hwr, hin⟩ := memIn hA h
-  obtain ⟨hcr, hcw, hiff, -⟩ := hC tb s hpc
-  refine .inr ⟨hlib _ hpc, hA.ne.2.2.2.2.2.1 _ hpc, fun d hd ↦ ?_⟩
-  obtain ⟨hcr', hcw', hiff', -⟩ := hC tb (view s d) hpc
+  refine .inr ⟨hlib _ hpc, hA.ne.2.2.2.2.2.1 _ hpc, fun g d hg hd ↦ ?_⟩
+  obtain ⟨hcr, hcw, hiff, -⟩ := hC tb g s hpc
+  obtain ⟨-, hcw', hiff', -⟩ := hC tb g (view s d) hpc
   have hag := hAg _ _ hd
-  -- the call from `s`, its writes in `memWr`, from the view
-  have hv := Call.agree tb s _ d (Call.frame tb s P ((hiff P).2 hin)) fun q hq ↦ hag q (by
-    rw [hcr, hcw] at hq
-    exact hq.imp (hrd q) (hwr q))
-  have hv2 := Call.frame tb (view s d) _ hv
-  have hwv : ∀ q, ¬ Wr q → ¬ Call.wr tb (view s d) q := fun q hq hw ↦ hq (hwr q (by rw [hcw'] at hw; exact hw))
-  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwr q (by rw [hcw'] at hq; exact hq)), ?_,
-    ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
-    fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ ((hiff' _).1 hv2))⟩
+  -- the call from `s`, within its contract's frame, from the view
+  have hv := Call.agree tb g s _ d
+    ((hiff fun _ st' ↦ P st' ∧ SameOutside s.data.dmem st'.data.dmem (memWr rt s)).2 (memCallIn_frame hin))
+    fun q hq ↦ hag q (by rw [hcr, hcw] at hq; exact hq.imp (hrd q) (hwr q))
+  have hv2 := memCallIn_frame ((hiff' _).1 hv)
+  have hwv : ∀ q, Call.wr tb g (view s d) q → Wr q := fun q hq ↦ hwr q (by rw [hcw'] at hq; exact hq)
+  refine ⟨fun g' st' o hs ↦ hsp _ _ _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwv q hq),
+    fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
+    fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ hv2)⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
-    exact ⟨st', fun Q hQ ↦ hst' Q ((hiff' Q).1 hQ)⟩
+    exact ⟨g, st', fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
   rintro st' ⟨⟨s₁, ⟨hP, hso1⟩, hpc', hdata, hag1⟩, hso2⟩
-  refine hQ st' ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q (by
-    rw [hcw] at hw; exact hw))) (fun q hq ↦ hso2 q (hwv q hq)) fun q hq ↦ ?_, hdata⟩
-    fun q hq ↦ hso2 q (hwv q (hF q hq))
-  by_cases hc : Call.rd tb s q ∨ Call.wr tb s q
-  · exact hag1 q hc
-  · have hwe : Call.wr tb (view s d) = Call.wr tb s := hcw'.trans hcw.symm
-    have h1 : s₁.data.dmem.get? q = s.data.dmem.get? q := hso1 q fun h' ↦ hc (.inr h')
-    have h2 : st'.data.dmem.get? q = d.get? q := hso2 q (by rw [hwe]; exact fun h' ↦ hc (.inr h'))
+  refine hQ g st' (fun _ h ↦ h) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
+    (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q hw)) (fun q hq ↦ hso2 q fun hw ↦ hq (hwr q hw)) fun q hq ↦ ?_, hdata⟩
+    fun q hq ↦ hso2 q fun hw ↦ hq.elim (fun h ↦ hF q h (hwr q hw)) fun h ↦ hM g hg q (hwr q hw) h.1
+  by_cases hc : memRd rt s q ∨ memWr rt s q
+  · exact hag1 q (by rw [hcr, hcw]; exact hc)
+  · have h1 : s₁.data.dmem.get? q = s.data.dmem.get? q := hso1 q fun h' ↦ hc (.inr h')
+    have h2 : st'.data.dmem.get? q = d.get? q := hso2 q fun h' ↦ hc (.inr h')
     rw [h1, h2]
     exact hag q hq
 
@@ -303,17 +323,18 @@ the others. -/
 theorem atomAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib : ∀ pc, MemPc pc → lib pc)
     {Rd Wr : BitVec 64 → Prop}
     (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) {s : MachineState} {P : MachineState → Prop}
-    (h : MemCallIn rt Rd Wr s P) : AtomAt lib Call tb Wr R s := by
+    (h : MemCallIn rt Rd Wr s P) : AtomAt lib Call tb Wr Rd R Lg s := by
   obtain ⟨hpc, hrd, hwr, -⟩ := memIn hA h
-  intro d _
-  obtain ⟨hcr, hcw, -⟩ := hC tb (view s d) hpc
-  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hAg _ _ hR q (.inl ?_), fun _ q hq _ ↦ hwr q ?_⟩
-  · rcases hq with ⟨-, hq, -⟩ | ⟨hl, -⟩
+  intro g d _ _
+  obtain ⟨hcr, hcw, -⟩ := hC tb g (view s d) hpc
+  have hr : ∀ q, Reads lib Call tb g s d q → Rd q := fun q hq ↦ by
+    rcases hq with ⟨-, hq⟩ | ⟨hl, -⟩
     · rw [hcr] at hq
       exact hrd q hq
     · exact absurd (hlib _ hpc) hl
-  · rw [hcw] at hq
-    exact hq
+  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hAg _ _ hR q (.inl (hr q hq)), fun _ q hq _ ↦ hwr q ?_, hr⟩
+  rw [hcw] at hq
+  exact hq
 
 omit [Host] in
 /-- Every address, listed. -/
@@ -323,15 +344,17 @@ theorem mem_allAddrs (q : BitVec 64) : q ∈ (List.range (2 ^ 64)).map (BitVec.o
 /-- **A run of the sequential proofs is a run within `R` that reads atomically** (`step1In` to `step1Acc`,
 `MemCallIn` by `stepAt_mem` and `atomAt_mem`): each step of a run under `RunStepIn` within `Rd` and `Wr` is a step
 within any rely `R` that gives agreement on `Rd` and `Wr` and holds again after equal writes in `Wr`, none of whose
-bytes is in `F`; it reads only bytes of `Rd`, and its library calls write only bytes of `Wr`. The library's places
-hold none of the program's code. `LibApart` is an OPEN premise, for P.02's certificate. -/
+bytes is in `F` and none of which a state of the library in `Lg` owns; it reads only bytes of `Rd`, and its library
+calls write only bytes of `Wr`. The library's places hold none of the program's code. `LibApart` is an OPEN premise,
+for P.02's certificate. -/
 theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart)
     (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
-    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr R) Q s := by
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
   induction h with
   | done s hq => exact .done s hq
   | step s mid hs _ ih =>
@@ -341,7 +364,7 @@ theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApa
         rw [hlib _ hl] at hs
         exact ih s hs
       · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
-    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hW (fun q _ ↦ mem_allAddrs q) hF hs,
+    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hM hRo hW (fun q _ ↦ mem_allAddrs q) hF hs,
         atomAt_mem hC hA hlibM hAg hs⟩ ih
 
 end

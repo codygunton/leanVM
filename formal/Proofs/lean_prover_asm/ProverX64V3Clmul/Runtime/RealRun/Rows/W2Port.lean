@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Builder
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Runtime.RealRun.Alloc
+public import ProverX64V3Clmul.Runtime.RealRun.PsCall
+public import ProverX64V3Clmul.Runtime.RealRun.StartReserve
 
 /-!
 # The keyed checks of the builder, the sponge and the `ProverState`
@@ -98,6 +100,48 @@ def regionsRoK (e k : String) (S : Nat) (rs ts : Host → Stop → List (BitVec 
 def gotAtK (e k : String) (S : Nat) (rs : Stop → List (BitVec 64 × Nat)) (syms : List String) : Premise :=
   { name := k, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (gotAtB s S (rs s) syms) (argsText s), s!"S = {S}") }
+
+/-- `PsCallPre rt n σ ps sponge proof openings h extra m`: the ghosts are the ones read off the structure at `ps` (`psOf`, `fsOf`). -/
+def psCallPreK (e k : String) (n : Nat) (ps : Stop → BitVec 64) (extra : Host → Stop → List (BitVec 64 × Nat)) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (psCallPreB c.rcd s n (ps s) (extra h s)) (argsText s), s!"S = {n}; {psCallText s (ps s)}; {s.σText c.rcd}") }
+
+/-- `InitPre S iv pi m`: the IV and the public input are the words `ivOf` and `piOf` read. -/
+def initPreK (e k : String) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (initPreB s libStackW2) (argsText s), s!"S = {libStackW2}; iv: the four words at rbp + 184; pi: words 0, 1, 3, 4 at r9") }
+
+/-- The header the `RawVecInner` at RDI holds: its capacity and pointer. -/
+def rawVecHdr (s : Stop) : ProverAsm.Statement.TranscriptTier.VecHdr := hdrOf s (s.reg .rdi)
+
+/-- `RawVecAt m.dmem (reg m rdi) h`, `h` read off the words. -/
+def rawVecK (e k : String) : Premise :=
+  atStop e k (fun s ↦ rawVecAtB s (s.reg .rdi) (rawVecHdr s)) argsText "h: the capacity at rdi and the pointer at rdi + 8"
+
+/-- `BlocksLive σ m.dmem (h.block size)`, `h` read off the `RawVecInner` at RDI. -/
+def rawVecBlocksK (e k : String) (size : Nat) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ (verdictOf (blocksLiveB c.rcd s ((rawVecHdr s).block size)) (argsText s), "σ from stop.live") }
+
+/-- `Disjoint ((reg m rdi, 16) :: stackRegion m S :: h.block size)`. -/
+def rawVecDisjointK (e k : String) (S size : Nat) : Premise :=
+  atStop e k (fun s ↦ disjointB ((s.reg .rdi, 16) :: (s.reg .rsp - BitVec.ofNat 64 S, S + 8) :: (rawVecHdr s).block size))
+    argsText s!"S = {S}"
+
+/-- `(reg m rsi).toNat ≤ h.cap.toNat`. -/
+def rawVecLeK (e k : String) : Premise :=
+  atStop e k (fun s ↦ decide ((s.reg .rsi).toNat ≤ (rawVecHdr s).cap.toNat)) argsText
+
+/-- `max 8 (max (2 * h.cap.toNat) ((reg m rsi).toNat + (reg m rdx).toNat)) < 2 ^ 63`. -/
+def reserveLtK (e k : String) : Premise :=
+  atStop e k (fun s ↦ decide (max 8 (max (2 * (rawVecHdr s).cap.toNat) ((s.reg .rsi).toNat + (s.reg .rdx).toNat)) < 2 ^ 63)) argsText
+
+/-- `∃ staged rowBytes image, LeafHasherAt ..` with `LeafHashPre`'s bounds and `rowsLen = count * rowBytes`. -/
+def leafHasherK (e k : String) : Premise :=
+  atStop e k (fun s ↦ leafHasherB s (s.reg .rdi) (s.reg .rdx).toNat (s.reg .r8).toNat) argsText
+    "staged, row_bytes, image: read off the hasher's words"
 
 end
 

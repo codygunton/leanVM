@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure0
+public import ProverX64V3Clmul.Runtime.RealRun.GPowers
 
 /-!
 # C12.12: 
@@ -46,15 +47,23 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
+/-- A check at `drain`'s entry on the job's ghosts read off the memory (`gJobOf`): the verdict and the values. -/
+def gJobK (name : String) (f : Host → Stop → GJobView → Bool × String) : Premise :=
+  { name, stops := ["c1212_drain"]
+    check := fun c ↦ c.at "c1212_drain" fun s ↦ c.onHost fun h ↦
+      let g := gJobOf s; let r := f h s g; (verdictOf r.1 r.2, gJobText g) }
+
 def rowC12_12 : Row :=
   { id := "C12.12", thm := "Deployment.C12.Target.powersClaimsSafe", work := ["C12.12"]
     stops := [{ id := "c1212_site", sym := some "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution", off := some 1315 }, { id := "c1212_drain", sym := some "_RNvCsbEINLP2WzYj_8parallel5drain", directive := some 0, after := some "c1212_site", sameThread := true }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Pool.Closure0Closure0.code),
       .notChecked "le" "free: the stacks of the model (S): chosen, no run fixes them",
-      .notChecked "lt" "open: 0 < T",
-      .notChecked "lt#2" "open: 0 < n",
-      .notChecked "le#2" "open: 8 * n ≤ cap",
+      gJobK "lt" fun h s _ ↦ letI : Host := h; (decide (0 < s.threadCount), s!"T = {s.threadCount}"),
+      gJobK "lt#2" fun _ _ g ↦ (decide (0 < g.n), s!"n = {g.n}"),
+      gJobK "le#2" fun _ s g ↦ match liveSizeOf s g.base with
+        | some cap => (decide (8 * g.n ≤ cap), s!"8 * n = {8 * g.n}, cap = {cap} (traced)")
+        | none => (false, s!"base {g.base.toNat} is not a traced live block"),
       { name := "mem", stops := ["c1212_drain"]
         check := fun c ↦ c.at "c1212_drain" fun s ↦
           let w := fun (a : BitVec 64) ↦ BitVec.ofNat 64 (wordVal s a 8)
@@ -68,25 +77,13 @@ def rowC12_12 : Row :=
               s!"base = {base.toNat}, cap = {cap} (traced), n = {n}")
           | none => (.fails (s!"base = {base.toNat} (n = {n}) is not a traced live block; rdi = {(s.reg .rdi).toNat}, " ++
               s!"data = {data.toNat}, e = {e.toNat}, v = {v.toNat}, pc = {s.pc}"), "") },
-      .notChecked "JobAt.Ne" "open: (gPowersJob data vt n).data ≠ 0",
-      .notChecked "JobAt.WordAt" "open: WordAt m.dmem (reg m rdi + ofNat 64 poolJob) 8 (gPowersJob data vt n).",
-      .notChecked "JobAt.WordAt#2" "open: WordAt m.dmem (reg m rdi + ofNat 64 (poolJob + 8)) 8 (gPowersJob data ",
-      .notChecked "JobAt.WordAt#3" "open: WordAt m.dmem (reg m rdi + ofNat 64 (poolJob + 16)) 8 (gPowersJob data",
-      .notChecked "JobAt.VtableSlotAt" "open: VtableSlotAt m.dmem (gPowersJob data vt n).vtable vtableCall (gPowersJ",
-      .notChecked "GPowersInv.WordAt" "open: WordAt m.dmem data 8 e.toNat",
-      .notChecked "GPowersInv.WordAt#2" "open: WordAt m.dmem (e + 8#64) 8 v.toNat",
-      .notChecked "GPowersInv.WordAt#3" "open: WordAt m.dmem v 8 base.toNat",
-      .notChecked "GPowersInv.WordAt#4" "open: WordAt m.dmem (v + 8#64) 8 4096",
-      .notChecked "GPowersInv.WordAt#5" "open: WordAt m.dmem (v + 16#64) 8 n",
-      .notChecked "GPowersInv.le" "open: v.toNat + 24 ≤ 2 ^ 64",
-      .notChecked "GPowersInv.Mapped" "open: Mapped m.dmem base (8 * n)",
-      .notChecked "GPowersInv.lt" "open: base.toNat + 8 * n < 2 ^ 64",
-      .notChecked "GPowersInv.WordAt#6" "open: WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord",
-      .notChecked "GPowersInv.eq_hMod" "open: (addrOf gPowersConst).toNat % 16 = 0",
-      .notChecked "GPowersInv.forall" "open: ∀ a ∈ gPowersWords data e v, a.toNat + 8 ≤ 2 ^ 64 ∧ ∀ i < 8, ¬InRange ",
-      .notChecked "GPowersInv.forall#2" "open: ∀ i < 16, ¬InRange base (8 * n) (addrOf gPowersConst + ofNat 64 i)",
+      gJobK "JobAt.Ne & JobAt.WordAt & JobAt.WordAt#2 & JobAt.WordAt#3 & JobAt.VtableSlotAt" fun h s g ↦
+        letI : Host := h; (jobAtB s g, gJobText g),
+      gJobK ("GPowersInv.WordAt & GPowersInv.WordAt#2 & GPowersInv.WordAt#3 & GPowersInv.WordAt#4 & GPowersInv.WordAt#5 & " ++
+          "GPowersInv.le & GPowersInv.Mapped & GPowersInv.lt & GPowersInv.WordAt#6 & GPowersInv.eq_hMod & " ++
+          "GPowersInv.forall & GPowersInv.forall#2") fun h s g ↦ letI : Host := h; (gPowersInvB s g, gJobText g),
       .notChecked "WorkerIdsOk" "open: WorkerIdsOk S T tbs off cell σ lines m",
-      .notChecked "forall" "open: ∀ i < 8, ¬InRange base (8 * n) (cell + ofNat 64 i) ∧ ¬GPowersR data e ",
+      gJobK "forall" fun h s g ↦ letI : Host := h; (cellApartB s.workerIdCell g, s!"cell {s.workerIdCell.toNat}; {gJobText g}"),
       .notChecked "Placed#2.room" "open: ∀ w < T, S ≤ (stk w).toNat ∧ (stk w).toNat + 8 ≤ 2 ^ 64 ∧ (stk w).toNa",
       .notChecked "Placed#2.new" "open: ∀ w < T, ∀ (q : BitVec 64), InRange (stk w - ofNat 64 S) (S + 8) q → (",
       .notChecked "Placed#2.same" "open: ∀ (q : BitVec 64), (∀ w < T, ¬InRange (stk w - ofNat 64 S) (S + 8) q) ",
