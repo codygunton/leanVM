@@ -226,6 +226,7 @@ theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks k
       ImageSource S σ' T cell sc commit.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) pv 8 commit.data ∧
       WordsKept m commit.data ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' commit.data ∧ ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧
       PacketRun (commitStage (transformCalls kg kc) k kn ks kf) Eo k kc rt S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) pv
         (proveCommitLoc.logN m) commit) ⟨m, Host.addrOf (k + 2656)⟩ := by
   have hC := CommitCode.of_placed hP
@@ -256,7 +257,7 @@ theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks k
     have hl := (by decide +kernel : ∀ o ∈ keptWords, ∀ i < 8, (8 ≤ o + i ∧ o + i < 2888) ∧ ∀ s ∈ lateSlots, o + i < s.1 ∨ s.1 + s.2 ≤ o + i) o ho i hi
     rw [show frameAt m o + BitVec.ofNat 64 i = frameAt m (o + i) from addr_add _ _ _]
     exact hfr _ hl.1 hl.2⟩
-  refine .inr ⟨rfl, σ', pv, hmsg, hlog, hrate, hc, hI', he, hkept, ?_⟩
+  refine .inr ⟨rfl, σ', pv, hmsg, hlog, hrate, hc, hI', he, hkept, hst, ?_⟩
   rw [← hlog]
   have hlen := announcedBytes_length m
   rw [← hlog] at hmle
