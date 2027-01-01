@@ -242,6 +242,31 @@ theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
     fun a ↦ hm1.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by rw [hmem] at hw; exact List.not_mem_nil hw), hm1.df⟩
   simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine, h0] at hc
 
+/-- **`calloc`'s result tested, a failure with RAX `0`**: `stageB`, the stop at `handle_error` taken only when
+`calloc` answered `0`. -/
+theorem stageBN (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8)) {F : BitVec 64}
+    (hF : rspOf st.data = F + 8#64) (hmap : Mapped st.data.dmem F 520) (hnw : NoWrap F 520)
+    {R : MachineState → Prop} (stop : ∀ st', FailStop st' → reg st.data .rax = 0 → R st')
+    (cont : ∀ st', AfterB k st.data st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  let env := Env.ofMachine st.data [(F, 520)] (fun _ ↦ 0) (Host.addrOf (k + 105)).toBitVec
+  have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
+  have hm : Match env backK st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hF, trivial⟩ trivial trivial trivial
+  obtain ⟨hmem, hrsp, hkr⟩ := wB_ok
+  refine walk_then hp wB hwf.toWFRo ⟨rfl, trivial, trivial⟩ hpc hm
+    ⟨fun st' hl ↦ .done _ (stop _ ⟨hl.2.2.1, by
+        rw [show reg st'.data .rdi = _ from hl.1.regs .rdi _ wB_rdi]
+        show BitVec.ofNat 64 8 ≠ 0
+        decide⟩ ?_), fun st' hl ↦ cont st' ?_, trivial⟩
+  · obtain ⟨-, ⟨hc, -⟩, -⟩ := hl
+    simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine] at hc
+    exact hc
+  obtain ⟨hm1, ⟨hc, -⟩, hpc1⟩ := hl
+  refine ⟨hpc1, fun h0 ↦ ?_, fun q hq ↦ hm1.regs _ _ (hkr q hq), (hm1.regs _ _ hrsp).trans hF.symm,
+    fun a ↦ hm1.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by rw [hmem] at hw; exact List.not_mem_nil hw), hm1.df⟩
+  simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine, h0] at hc
+
 /-- **The loop**: from its start, the buffer at `p` (RAX) of zeros, the frame at `F` and the tables at their labels,
 apart, the machine reaches the stores to `out` with the row in the buffer (`AfterC`). -/
 theorem stageC (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 10)) {F p : BitVec 64}
@@ -409,11 +434,12 @@ omit [Host] in
 /-- `KeccakTable::padding`'s tables have `32`-byte alignment. -/
 theorem keccakPadding_align : ∀ t ∈ keccakPaddingTables, ProverAsm.Statement.tableAlign t.1 = 32 := by decide
 
-/-- **`KeccakTable::padding`'s run**: from `Table::padding`'s precondition with `S` bytes of stack, `Sc + 512` of
-them `calloc`'s and the frame's, the function returns with `PadPost` of the row's bytes or reaches `handle_error`. -/
-theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+/-- **`KeccakTable::padding`'s run, its failure named**: from `Table::padding`'s precondition with `S` bytes of stack,
+`Sc + 512` of them `calloc`'s and the frame's, the function returns with `PadPost` of the row's bytes or reaches
+`handle_error` after its `calloc` answered `0`. -/
+theorem keccakPadding_runN (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 512 ≤ S) (σ : RtState) :
-    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PadPost rt Sc 512 σ 137 padBytes) := by
+    SpecOrCalloc (Host.addrOf k) (PaddingPre rt S σ .keccak) (PadPost rt Sc 512 σ 137 padBytes) := by
   intro m hpre
   obtain ⟨hrt, -, hdf, hom, hreg, htabs⟩ := hpre
   obtain ⟨htabs, hnown⟩ := htabs rfl
@@ -436,12 +462,13 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   have htab : ∀ t ∈ padTabs, ProverAsm.Statement.TableAt m S t := fun t ht ↦ htabs t (by
     simp only [padTabs, List.mem_append] at ht ⊢
     exact ht.imp id fun h ↦ List.mem_of_mem_take h)
-  refine stageA hp hst (by omega) hom hnw hap hgot fun st hA ↦ ?_
+  refine (eventually_reaches (stageA hp hst (by omega) hom hnw hap hgot (R := AfterA k m)
+    fun st hA ↦ .done _ hA)).bind fun st ⟨hA, hr1⟩ ↦ ?_
   have hpre1 : RtPre rt Sc σ st.data :=
     RtPre.of_push (j := 512) (RtPre.mono hrt (by omega)) hA.rsp hA.kept hA.same
   have hN : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = 1096 := by rw [hA.rdi, hA.rsi]; rfl
-  refine Eventually.bind (Spec.apply (hcal σ) hA.pc ⟨hpre1, by rw [hN]; decide, hA.df.trans hdf⟩)
-    fun st2 ⟨hpc2, hrsp2, hcp, hdf2⟩ ↦ ?_
+  refine (eventually_reaches (Spec.apply (hcal σ) hA.pc ⟨hpre1, by rw [hN]; decide, hA.df.trans hdf⟩)).bind
+    fun st2 ⟨⟨hpc2, hrsp2, hcp, hdf2⟩, hr2⟩ ↦ ?_
   obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   rw [hN] at halloc hzero
   have hsv2 := hrtp.1
@@ -460,8 +487,11 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
       unfold scratch InRange at hs; unfold InRange at hq; rw [hA.rsp] at hs; unfold stackBelow at hs hq; bv_omega
   have hmapF2 : Mapped st2.data.dmem (stackBelow m 512) 520 := fun i hi ↦
     hkp _ (hstk _ (inRange_add (by omega) hi)).1 (hstk _ (inRange_add (by omega) hi)).2
-  refine stageB hp (hpc2.trans hA.ret) (F := stackBelow m 512) (by rw [hrsp2, hA.rsp]) hmapF2
-    (by unfold NoWrap; omega) (fun st' h ↦ .inr h) fun st3 hB ↦ ?_
+  refine (eventually_reaches (stageBN (R := fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+      PadPost rt Sc 512 σ 137 padBytes m s.data) ∨ (FailStop s ∧ reg st2.data .rax = 0))
+    hp (hpc2.trans hA.ret) (F := stackBelow m 512) (by rw [hrsp2, hA.rsp]) hmapF2
+    (by unfold NoWrap; omega) (fun _ h h0 ↦ .inr ⟨h, h0⟩) fun st3 hB ↦ ?_)).mono fun s ⟨h, hr3⟩ ↦
+      h.imp id fun ⟨hf, h0⟩ ↦ ⟨hf, _, st, st2, ⟨hr1, hA.pc, rfl⟩, hr2, hpc2, hrsp2, h0, trivial, hr3⟩
   rcases halloc with ⟨h0, -⟩ | ⟨-, hand, -, -⟩
   · exact absurd h0 hB.rax
   set F := stackBelow m 512 with hFdef
@@ -554,15 +584,27 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   · rw [hD.same _ fun h ↦ hap' _ h (inRange_of_noWrap hnwP (by omega))]
     exact hC.row i hi
 
-/-- **`KeccakTable::padding` meets `Table::padding`'s contract** with `S` bytes of stack, `Sc + 512` of them
-`calloc`'s and the frame's. -/
-theorem keccakPadding_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+/-- **`KeccakTable::padding`'s run**: `keccakPadding_runN` without the cause. -/
+theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 512 ≤ S) (σ : RtState) :
-    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) := by
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PadPost rt Sc 512 σ 137 padBytes) :=
+  (keccakPadding_runN hp hcal hS σ).fail
+
+/-- **`KeccakTable::padding` meets `Table::padding`'s contract, its failure named**, with `S` bytes of stack,
+`Sc + 512` of them `calloc`'s and the frame's. -/
+theorem keccakPadding_specN (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+    (hS : Sc + 512 ≤ S) (σ : RtState) :
+    SpecOrCalloc (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) := by
   intro m hpre
-  refine (keccakPadding_run hp hcal hS σ m hpre).mono fun st h ↦
+  refine (keccakPadding_runN hp hcal hS σ m hpre).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [padding_size]; decide)
       (by rw [padding_size]; decide) (by rw [padding_size]; exact h.2.2)⟩) id
+
+/-- **`KeccakTable::padding` meets `Table::padding`'s contract**: `keccakPadding_specN` without the cause. -/
+theorem keccakPadding_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+    (hS : Sc + 512 ≤ S) (σ : RtState) :
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) :=
+  (keccakPadding_specN hp hcal hS σ).fail
 
 end
 
@@ -574,6 +616,26 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverX64V3Clmul
 open ProverAsm.Statement.Build.X64
 
 public section
+
+/-- **`Table::padding`'s contract, its failure named**, for every table, the five functions placed, with `S` bytes of
+stack, `Sc + 512` of them `calloc`'s and the frame's: a stop is at `handle_error` after the function's `calloc`
+answered `0`. -/
+theorem paddingSpecN [Host] {k1 k2 k3 k4 k5 : Nat} (h1 : Placed TablePadding3.code k1)
+    (h2 : Placed TablePadding4.code k2) (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4)
+    (h5 : Placed TablePadding.code k5) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 512 ≤ S) :
+    ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ,
+      SpecOrCalloc (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
+  intro v kind hv σ
+  by_cases hk : kind = .keccak
+  · subst hk
+    simp only [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables, List.zip_cons_cons,
+      List.zip_nil_left, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false, reduceCtorEq, and_false,
+      false_or, and_true] at hv
+    subst hv
+    rw [show keccakVtable.padding = TablePadding.entryLabel from rfl, h5.label TablePadding.entry_at,
+      (by decide +kernel : TablePadding.entryOffset = 0), Nat.add_zero]
+    exact Keccak.keccakPadding_specN h5 hcal hS σ
+  · exact callocPadding_specN h1 h2 h3 h4 hcal (by omega) v kind hv hk σ
 
 /-- **`Table::padding`'s contract** for every table, the five functions placed, with `S` bytes of stack, `Sc + 512`
 of them `calloc`'s and the frame's. -/
@@ -595,6 +657,7 @@ theorem paddingSpec [Host] {k1 k2 k3 k4 k5 : Nat} (h1 : Placed TablePadding3.cod
 
 end
 
+#guard_axioms paddingSpecN
 #guard_axioms paddingSpec
 
 end ProverAsm.Layout.X64.Tables

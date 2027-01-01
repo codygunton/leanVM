@@ -5,6 +5,8 @@ public import ProverAsm.Contract.Prove.WarmEnd
 public import ProverAsm.Contract.Prove.ColdEnv
 public import ProverAsm.Layout.X64.Build.NamedRun
 public import ProverAsm.Layout.X64.Build.S4.Fills
+public import ProverAsm.Layout.X64.Build.CalleeEnds
+public import ProverAsm.Layout.X64.Tables.KeccakPadding
 import ProverAsm.Heavy
 
 /-!
@@ -18,18 +20,19 @@ or at a named stop of the build's stage (`buildStage`, `StageStop`) from the sta
 - a callee's stops, as its own ends (`StageStop.sub`). After 1856 the build's own code makes no allocation that may
   fail and its `resume_unwind`s are refuted by the drain contract, so every stop there is a callee's.
 
-**What it waits on.** A callee's ends are its row's. Each is `False` now (`SubSite.none`), so the callees' contracts
-are hypotheses in the form with their own ends, and hold only once their rows give the ends:
+**What it waits on.** A callee's ends are its row's, and its contract in the form with its own ends is a hypothesis
+of `stopsAfter1856_of`:
 
-- `ReserveE`: `do_reserve_and_handle` of `split_stack`'s pairs (`reserveSub`; its failed allocations are in
-  `finish_grow`);
-- `SortE`: `ipnsort` (`sortSub`);
-- `BlockLanesE`: `block_lanes_into` (`blockLanesSub`);
-- `PaddingE`: the tables' `padding` functions (`paddingSubs`);
+- `ReserveE`: `do_reserve_and_handle` of `split_stack`'s pairs (`reserveSub`: `finish_grow`'s failed `malloc` or
+  `realloc`), proved from the code (`ReserveE.of_placed`);
+- `SortE`: `ipnsort` (`sortSub`), which stops nowhere, proved (`SortE.of_placed`);
+- `PaddingE`: the tables' `padding` functions (`paddingSubs`: their failed `calloc`), proved (`PaddingE.of_placed`);
+- `BlockLanesE`: `block_lanes_into` (`blockLanesSub`), its ends still `False`;
 - `SiteNamed`: D3's site, `witness::run`'s dispatch, whose claims allocate (`claimsSub`, a thread-model end of lane
   B's claims rows).
 
-The statement `StopsAfter1856` (the draft) is this theorem once those are given: it is not proved until then.
+`stopsAfter1856_placed` discharges the first three from the placed code; it waits on the last two. The statement
+`StopsAfter1856` (the draft) is not proved until they are given.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -49,7 +52,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 /-- The tables' `padding` functions' contract with their own ends (`paddingSubs`). -/
 def PaddingE [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ,
-    SpecE (SubSite.none v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind)
+    SpecE (paddingSub v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind)
 
 end
 
@@ -62,8 +65,17 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd Sf Sm : Nat} {σ : RtState} {tb : Bit
 
 /-- The padding functions' contract with their ends gives it with the stops `Stp` of a stage that lists them. -/
 theorem PaddingS.of_sub [StopOkC G Stp a]
-    (hd : ∀ p ∈ tableKinds, SubSite.none p.1.padding ∈ G.subs) (h : PaddingE rt S) : S4.PaddingS Stp rt S :=
+    (hd : ∀ p ∈ tableKinds, paddingSub p.1.padding ∈ G.subs) (h : PaddingE rt S) : S4.PaddingS Stp rt S :=
   fun v kind hv σ m hm ↦ StopOkC.spec (G := G) (a := a) (hd _ hv) (h v kind hv σ) m hm
+
+/-- **The padding functions with their own ends**, from their placed code (`FillsCode`) and `calloc`'s contract: a
+stop is their `calloc` answering `0`, then `handle_error`. -/
+theorem PaddingE.of_placed {Sc : Nat} (hfc : S4.FillsCode) (hcal : CallocSpec rt Sc) (hS : Sc + 512 ≤ S) :
+    PaddingE rt S := by
+  obtain ⟨⟨_, p3⟩, ⟨_, p4⟩, ⟨_, p2⟩, ⟨_, p5⟩, ⟨_, p1⟩⟩ := hfc.pad
+  intro v kind hv σ m hm
+  exact (ProverAsm.Layout.X64.Tables.paddingSpecN p3 p4 p2 p5 p1 hcal hS v kind hv σ m hm).mono fun _ h ↦
+    h.imp_right fun ⟨hf, e, ha⟩ ↦ ⟨e, .lib List.mem_cons_self hf ha⟩
 
 /-- **118 to 2656 from the start, with the cuts at 1856, 2009 and 2624, every stop in `Stp` named** (`StopOkC G`):
 the build's failed allocations, D3's site's stops (`SiteNamed`), the fills' (`FillsRunP`), the callees' (`ReserveS`,
@@ -185,9 +197,43 @@ theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
   obtain ⟨σ', lines, W, E, D⟩ := F.endAt_of_post hE' hQ hs hrate hh hlt
   exact ⟨_, σ', lines, W, E, D, hE'.2⟩
 
+/-- **C7.08:stopsAfter1856, part 1, with the reserve's, the sort's and the paddings' ends from their code.**
+`stopsAfter1856_of` with `ReserveE`, `SortE` and `PaddingE` proved from the placed callees (`Callees1856`, the
+tables' `padding` functions in `FillsCode`) and the allocator's contracts: the reserve's stops are `finish_grow`'s
+failed `malloc` or `realloc`, the paddings' their failed `calloc`, and the sort has none. It waits on
+`block_lanes_into`'s ends (`BlockLanesE`) and D3's claims (`SiteNamed`). The reserve takes its stack at `Sc`, 128
+bytes above the allocator's `Sr`; the paddings at `Sp`, 512 above; the sort at `Ss`, at least 13,696 bytes. -/
+theorem stopsAfter1856_placed {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn kr kf kb kl : Nat}
+    (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode)
+    (hcs : Callees1856 kr kf kb kl kn)
+    {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
+    (hs : SeedIn S σ T pool wp tb sc iv pi w m)
+    (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
+      b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56))
+    (hSc : Sr + 128 ≤ Sc) (hSc8 : Sc + 8 ≤ S) (hSo : 13696 ≤ Ss) (hSs : Ss + 8 ≤ S) (hSpr : Sr + 512 ≤ Sp)
+    (hSp : Sp + 8 ≤ S) (hbl : BlockLanesE (holeRt rt m.dmem) Sc)
+    (hsite : SiteNamed (fun e ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ e ∨
+        ¬ Runs Host.exe ⟨m, Host.addrOf (cd + 118)⟩ e) (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp
+      (tb + addrOf workerIdDtpoffLabel) sc ((onFoot a m).mappedIn m.dmem) cd tb m) :
+    Eventually (step1 Host.exe) (fun st ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ st ∨
+      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
+        EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a W Q iv pi w hold
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } a W.q.toList
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ :=
+  stopsAfter1856_of F hL hspan C hcode hpA hfc hs hrate hh hlt (by omega) hSc8 hSs hSp
+    (ReserveE.of_placed hcs.reserve hcs.grow (malloc_hole C.malloc) (realloc_hole C.realloc) hSc)
+    (SortE.of_placed hcs.sort hSo) hbl (PaddingE.of_placed hfc (calloc_hole C.calloc) hSpr) hsite
+
 end
 
 #guard_axioms PaddingS.of_sub
+#guard_axioms PaddingE.of_placed
+#guard_axioms stopsAfter1856_placed
 #guard_axioms build_nestedC
 #guard_axioms stopsAfter1856_of
 
