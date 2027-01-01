@@ -1404,8 +1404,10 @@ not yet proved, but `repl_lockGen`):
   `Dw`: `hDwF`), thread 0 out of `[s, e)` within `W0` (`Wo0`: `hW0g`; `Dw 0`: `hDwF`), thread 0's flush in `[s, e)`
   by `hb0g` (its buffer off the generation), the generation none of the library's (`hlF`).
 - **Premises, all internal** (no trusted change). Gone: `honce`, `hlw0`, `hlw`, `hDw0`. New, with routes:
-  - `hpre`, `hca`, `hone`: `genOnce_of`'s, as the thirty-third part routes them (the previous window's `GenSite`;
-    the entry word closed at `a`; `OpenOnceGen` per site from `repl_lockGen` and the walk's shape);
+  - `hpre`, `hca`, `hone`: `genOnce_of`'s at a moment `w` (the previous window's `GenSite` up to `w`; the entry word
+    closed at `w`; `OpenOnceGen` per site from `repl_lockGen` and the walk's shape). `w` is NOT `a`: `OpenWindow`
+    has the entry word open at `a` whenever it opens before `b`, so `Closed` at `a` would make the premises say the
+    window never opens. Take `w := a - 1`, the move landing the opening's store to the entry word;
   - `hb0g` (in `hsiteQ`'s form): discharged by `site0_gen` (`Site0Run.lean`, from `site0_pos`) with `e := n 0`,
     which asks `hWg` (`priv` and the return slot off the generation: as `site0_keep`'s `hWa`, `priv` empty at
     `replicate`, the slot below the frame);
@@ -1415,7 +1417,9 @@ not yet proved, but `repl_lockGen`):
     apartness, the pool off the claims' bytes);
   - `hW0g` (`Wo0` off the generation out of `[s, e)`): by the choice of `Wo0` (the futex's and `OpenW` only in the
     opening);
-  - `hBog` (`Bo` off the generation): `PoolBo`'s accesses are `AccIn` (apart from the pool) or in the stack.
+  - `hBog` (`Bo` off the generation): at `Bo := PoolBo`, `poolBo_gen` (`SiteFeet.lean`; the parking path's writes
+    by `parkWr_gen` from `ParkLayAt`), left only the start's writes off the generation (`hwS`, as `startWr_offFs`'s
+    `hw` for the words).
 
 **Open in item 2 (`hsite`/`hent0` before `s`):** `OpenWindow` makes the run per window (the entry word closed
 before `a`), so "before `s`" is `[0, a)` (thread 0's code from the previous site's end: POOL's setup) and `[a, s)`.

@@ -90,7 +90,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
-    {s e : Nat} (hpre : GenSite r L.p a) (hca : Closed (wordsAt (r.s a).mem L.p).entry)
+    {s e w : Nat} (hpre : GenSite r L.p w) (hca : Closed (wordsAt (r.s w).mem L.p).entry)
     (hone : OpenOnceGen r L.p s e)
     (hb0g : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
@@ -111,7 +111,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q)
     (hDwF : ∀ u m q, D u →
       WrD r (th u) (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ FG L.p q)
-    (hW0g : ∀ m q, a ≤ m → m < b → (m < s ∨ e ≤ m) → Wo0 m q → ¬ GenByte L.p q)
+    (hW0g : ∀ m q, w ≤ m → m < b → (m < s ∨ e ≤ m) → Wo0 m q → ¬ GenByte L.p q)
     (hBog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q)
     (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
