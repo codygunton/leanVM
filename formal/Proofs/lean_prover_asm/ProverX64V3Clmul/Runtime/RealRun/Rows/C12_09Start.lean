@@ -320,9 +320,7 @@ def rowC12_09Start : Row where
       .notChecked "mode" "a statement on the model: the thread's mode",
       .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
       .notChecked "le#2" "free: o (the other threads' references at n, at most x0)",
-      .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup",
-      .notChecked "BoxOn" "a statement on the model: the other threads' moves on the live box, discharged at the pool's setup",
-      .notChecked "BoxNotLib" "a statement on the model: the library's bytes while the box is live, discharged at the pool's setup"] ++
+      .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup"] ++
     startChecks "thread_start#1" "loop@51=<thread_start#1" ++
     (startChecks "thread_start#7" "loop@51=<thread_start#7").map fun p ↦
       { p with name := (if p.name.startsWith "+ " then p.name else "+ " ++ p.name) ++ " (the seventh worker)" }
