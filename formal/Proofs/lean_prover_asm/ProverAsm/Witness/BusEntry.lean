@@ -799,7 +799,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     rodataSafeE _ (by decide +kernel) (mapped_regions_append (fun r hr ↦ tlsMappedE r (by
       simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
       exact .inr hr)) mappedProductsVtE),
-    regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), scratchPreE _ (by decide +kernel)⟩
+    regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), scratchPreE _ (by decide +kernel),
+    fun q hq ↦ regionsApart_of [(0x6000, 8)] _ (by decide +kernel) q ⟨_, List.mem_singleton_self _, workerMemE hq⟩⟩
 
 /-! ## `table_sumcheck::prove` -/
 
