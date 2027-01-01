@@ -2379,20 +2379,32 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `HkAccess` narrowed to `SPAWN_HOOKS`' 9 bytes (the start's `startTlsWords` region); `lcall_upto_k` takes any
     count `v`; `LzRun.dtors_box` renamed `box_dtors` (Stage13 has `dtors_box`). New `Start/Stage18.lean`
     (`adv_atHooks`, `facts_callA`, `FactsOff.or`, `closure_tr`, `ret_tr`, `callEnd_kept`).
-- **Worker `ThreadStart26`** (the gate list = ThreadStart25's plus `Start.Stage18`, `/tmp/ts26-gate.txt` on Lucy;
-  built green before the commit; `realrun` and the row rebuilt; `run.py complete --rows C12_09Start` ok, 37 keys;
-  `all` not run):
-  - Done: `Stage18` green (`adv_atHooks`: stage 18 → 19). `callEnd_kept` no longer takes the frame's no-wrap.
-  - Note: `not_callStk`'s `n` must be given (`(n := …)`) when its range argument comes last; `bv_omega` sees an
-    unassigned `?n` as an atom otherwise.
+- **Worker `ThreadStart26`** (the gate list = ThreadStart25's plus `Start.Stage18`, `Start.HkCallees`,
+  `Start.Stage20`, `Start.Stage21`, `Start.Stage22`: `/tmp/ts26-gate3.txt` on Lucy; built green before each commit;
+  `realrun` and the row rebuilt; `run.py complete --rows C12_09Start` ok, 37 keys; `all` not run):
+  - Pushed: 01b627c6b6 (`Stage18`: `adv_atHooks`, stage 18 → 19), 715b093c63 (`Stage20`: `adv_atHk92`, stage 20 →
+    21, the hooks from `register`'s return to the shim's 24; `HkCallees`: `sd_run` (`SpawnHooks::drop` of no hooks,
+    whole), `drop0_run` (`drop_glue` of an empty slice, whole); `HkF` and its `frame`/`same`/`cell`), f3e541afa8
+    (`Stage21`: `adv_atSh24`, stage 21 → 22, the shim to the loop head's TLS call at 11, `frO_upto`; `Stage22`:
+    `adv_atHd11`, stage 22 → 23, the loop head's TLS call back at 12, RAX the block; `factsD_frame`,
+    `factsD_callA`), then `StageKit`: `wordO_upto`, `roO_upto_st` (any places `Ok₀` of the program that are places
+    of the start; `word_upto`, `ro_upto_st` are them at `CodePc`). `startStages` 24; new `StartAt` constructors
+    `atHk92` (20), `atSh24` (21), `atHd11` (22), `atHd12` (23). `hdTls11` now cuts at `12 :: hOff` (its places
+    `HeadPc`).
+  - Note: `not_callStk`'s `n` must be given (`(n := …)`) when its range argument comes last. A stage proof past ~15
+    pieces times out (200000 heartbeats): split it (`hk_dropped` carries `adv_atHk92`'s part after the drop).
   - Coming: agent `LibModel` rewrites `StartLibs`/`lib`'s premises (`HostLib.off`); build nothing new on
     `LibOffProg`'s present form; after it lands, merge main and adapt. Every premise of `start_safe` must be shown
     true at P.02's host or at the record before proofs rest on it.
-  - **Left**: `register` (91, `Register.head/tail` walks, then `__cxa_thread_atexit_impl` via
-    `StartCalls`), 92/93 → 19, 19–24 (`tls19/21`, `SpawnHooks::drop` 23 by `HooksDrop.wEntry`), 24 → 72
-    (`hkDropped_run`, `vec0_run`, `data33_run`, `hkVec0_run`), the drop glue at 72, `hkEnd0_run`, the return to the
-    shim's 24, `shLoop_run`, the loop head (TLS at 11), `initialize`, `Once::call`, `start_safe`, `#print axioms`,
-    `once_mem`, `once_buf` (owed to the pool line).
+  - **Left**: stage 19 (`register`: the direct call at 91, `Register.head/tail` walks (`register_call`, 56 bytes
+    below the call's RSP), then `__cxa_thread_atexit_impl` through the GOT by `StartCalls`; its contract has
+    `FatalEnd`, so the library call's `P` must hold at a `FatalStop` too: a variant of `lcall_upto_k` whose end is
+    `LibBack` or `EndBy` with `StartEnd.fatal` is needed; back at the hooks' 92 = `StartAt.atHk92`); stage 23 on
+    (`atHd12`: `tls12`/`tls13` by `wordO_upto` at `HeadPc`, a `tls_apart` for `WORKER_ID`/`IN_TASK` like
+    `hooks_apart`, carry `WORKER_ID = num` and `IN_TASK = 1`; `sArr` reads the frame and the pool's words (a mixed
+    walk as `Stage16`'s `frun_upto` + `eventually_stepP_ok`); `tls24`, `inc27` (the count to `2 + c`), `once31`,
+    the cold path to `initialize` at 247, `Once::call`, the closure, `dec39`, `got48/49`, the end at 51
+    (`StartEnd.ready`)); `start_safe`, `#print axioms`, `once_mem`, `once_buf` (owed to the pool line).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
