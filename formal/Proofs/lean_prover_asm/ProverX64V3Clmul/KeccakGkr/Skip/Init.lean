@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Copy12
 public import ProverX64V3Clmul.KeccakGkr.Skip.Calls
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # An empty slot's weights: the allocations and the copies (x86-64)
@@ -58,7 +60,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
   have hWM : Mapped st.data.dmem W 38400 := fun i hi ↦
     (hW _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)).2.1
   have hF8 : F - 8#64 + 8#64 = F := BitVec.sub_add_cancel _ _
-  refine malloc_call hmal hpc hpre (by rw [hrdi]; decide) hdf
+  refine malloc_call hmal hpc hpre (by rw [hrdi]; decide) (by call_rule hdf)
     fun st1 σ1 hpc1 hrsp1 hsv1 hdf1 hf1 ha ↦ ?_
   have hpc1' : st1.pc = Host.addrOf kT := hpc1.trans hret
   have hrsp1' : rspOf st1.data = F := by rw [hrsp1, hrsp, hF8]

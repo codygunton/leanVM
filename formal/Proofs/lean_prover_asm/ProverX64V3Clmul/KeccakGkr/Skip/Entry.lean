@@ -478,7 +478,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   have hdf3 : st3.data.df = false := hm3.df.trans (hdf2.trans (hdf1.trans hdf))
   refine call_then hpc3 hspec ⟨hpre3, by rw [hrdi3]; exact mapped_congr' hk13 htlsM,
-    by rw [hrdi3]; exact htlsN, (by call_rule hdf3)⟩ fun st4 hpc4 hrsp4 ⟨⟨σ', hpost, hkl, hrax, hhole⟩, hdf4⟩ ↦ ?_
+    by rw [hrdi3]; exact htlsN, .of (by rw [hrsp3]; omega) hdf3⟩ fun st4 hpc4 hrsp4 ⟨⟨σ', hpost, hkl, hrax, hhole⟩, hdf4⟩ ↦ ?_
   have hsv4 := hpost.1.1
   -- The call keeps the bytes of the entry's stack from the frame's base up.
   have hkeep4 : ∀ p, scratchRet m S p → G.toNat ≤ p.toNat → (st3.data.dmem.get? p).isSome →

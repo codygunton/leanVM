@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Fixed
 public import ProverAsm.Runtime.X64.AllocCut
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `from_committed`'s trampoline: its calls of `calloc`
@@ -45,7 +46,7 @@ theorem Ok.calleeRet (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64
 
 /-- **The claim at a call into the allocator**, RSP at the frame region's base. -/
 theorem Ok.heapCall (hx : Ok x) {st : MachineState} (hrsp : rspOf st.data = x.fr - 8#64)
-    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : st.data.df = false) : HeapCall x.rt x.S x.S' x.m0 st := by
+    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : CallRule st.data) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨-, h2, -, h4⟩ := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack

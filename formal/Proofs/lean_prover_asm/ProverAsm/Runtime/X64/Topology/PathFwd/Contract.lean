@@ -62,7 +62,7 @@ before the first component, `2` after), `back` at `2`, the root flag `h`, set at
 structure NextPre (S : Nat) (p : BitVec 64) (n f h : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
   le : 32 ≤ S
-  df : CallRule m
+  df : m.df = false
   out : Off S m (reg m .rdi) 24
   self : Off S m (reg m .rsi) 59
   path : Off S m p n

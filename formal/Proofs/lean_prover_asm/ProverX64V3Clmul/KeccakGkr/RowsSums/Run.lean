@@ -43,6 +43,7 @@ structure Prol.Ok (D : Prol) : Prop where
   regV : ∀ p ∈ D.rg, ∀ x d, p.2 (Cx.withMem x d) = p.2 x
   wordV : ∀ w ∈ D.fw, ∀ x d, w.2 (Cx.withMem x d) = w.2 x
   pos : 16 ≤ D.fsz
+  al : D.fsz % 16 = 0
 
 /-- A claim on the row closure `src`, `n` rows, the constant at `lc`. -/
 structure Fits [Kraken.Labels] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where

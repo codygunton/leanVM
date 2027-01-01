@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.Ghost.Rt
 public import ProverX64V3Clmul.Runtime.Ghost.Bound
 public import ProverX64V3Clmul.Runtime.Ghost.Step
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The allocator's calls of a ghost run (x86-64)
@@ -354,7 +356,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
       exact not_both (live_apart hpre.2.2.1.2.1 _ hb _ hl fun e ↦ hn (e ▸ hb')) (Nat.le_of_lt (hpre.2.2.1.2.2 b hb).2.2.2.2.2)
         (Nat.le_of_lt (hpre.2.2.1.2.2 b' hl).2.2.2.2.2) hq hq'
   have call : ∀ {S' σ}, rt.budget ≤ S' → (∀ q, scratchRet gd S' q → scratchRet m S q) → RtPre (ghostRt rt S tb R W X m) S' σ gd →
-      gd.df = false → HeapCall rt S S' m ⟨{ gd with dmem := d }, gpc⟩ := fun hb hsub hpre hdf ↦
+      CallRule gd → HeapCall rt S S' m ⟨{ gd with dmem := d }, gpc⟩ := fun hb hsub hpre hdf ↦
     ⟨hb, ⟨hpre.1.1, hpre.1.2.1, fun i hi ↦ by
       have h1 : d.get? (rspOf gd - BitVec.ofNat 64 _ + BitVec.ofNat 64 i) = gd.dmem.get? _ :=
         hs.rd _ (.inr (.inr (.inl (hsub _ (range_at _ hi)))))
@@ -375,7 +377,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
   cases h with
   | @malloc S' σ budget sub pc pre back =>
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat) :: bs else bs,
-      .malloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
+      .malloc (call budget sub pre.1 (by call_rule pre.2.2)) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
@@ -386,7 +388,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
         (fun _ h ↦ .inl h) (new_shared hb) (hx _ List.mem_cons_self) hrel.2.2.1 (hl ▸ List.mem_cons_self), hal, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
   | @calloc S' σ budget sub pc pre back =>
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat * (reg gd .rsi).toNat) :: bs else bs,
-      .calloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
+      .calloc (call budget sub pre.1 (by call_rule pre.2.2)) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
     obtain ⟨hc, hcase⟩ := hcb
     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, hz, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
@@ -405,7 +407,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     have hb₀ : (reg gd .rdi, n0) ∈ bs := (List.mem_append.mp hb₁).resolve_right own
     have he₀ : (bs ++ H).erase (reg gd .rdi, n0) = bs.erase (reg gd .rdi, n0) ++ H := List.erase_append_left _ hb₀
     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rsi).toNat) :: bs.erase (reg gd .rdi, n0) else bs,
-      .realloc (call budget sub pre.1 pre.2.2.2) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
+      .realloc (call budget sub pre.1 (by call_rule pre.2.2.2)) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
     rcases hcase with ⟨h0, hc, rfl⟩ | ⟨hc, hb, hal, hby, rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
@@ -438,7 +440,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
     have hp := perm pre.1
     have hb₀ : (reg gd .rdi, n) ∈ bs := (List.mem_append.mp (hp.mem_iff.mp pre.2.1)).resolve_right own
     have he₀ : (bs ++ H).erase (reg gd .rdi, n) = bs.erase (reg gd .rdi, n) ++ H := List.erase_append_left _ hb₀
-    refine ⟨fun _ _ ↦ bs.erase (reg gd .rdi, n), .free (call budget sub pre.1 pre.2.2) pc hb₀ rfl fun st' hc ↦ ?_⟩
+    refine ⟨fun _ _ ↦ bs.erase (reg gd .rdi, n), .free (call budget sub pre.1 (by call_rule pre.2.2)) pc hb₀ rfl fun st' hc ↦ ?_⟩
     refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
     obtain ⟨e1, e2, e3, e4⟩ := erase_facts pre.1.2.2.1 hp pre.2.1
     obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := ghost_ret (bs₀ := (bs ++ H).erase (reg gd .rdi, n)) (bs' := (bs ++ H).erase (reg gd .rdi, n))

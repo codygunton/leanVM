@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Comps
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The start of `_starts_with` and `_strip_prefix`
@@ -98,7 +99,7 @@ theorem TwoPre.of (h : TwoPaths rt S σ m) : TwoPre S m := by
   obtain ⟨⟨⟨⟨h1, -, -, -, h2, h3⟩, h4, -⟩, -, -⟩, hp, hq⟩ := h
   have hb : "bcmp" ∈ runtimeSyms := by decide
   obtain ⟨w1, w2, -⟩ := h2.1 _ hb
-  exact ⟨h1, h4, ⟨hp.1, hp.2.1, fun i hi ↦ (hp.2.2 i hi).2⟩, ⟨hq.1, hq.2.1, fun i hi ↦ (hq.2.2 i hi).2⟩,
+  exact ⟨h1, (by call_rule h4), ⟨hp.1, hp.2.1, fun i hi ↦ (hp.2.2 i hi).2⟩, ⟨hq.1, hq.2.1, fun i hi ↦ (hq.2.2 i hi).2⟩,
     ⟨w1.1, w2, h3 _ hb⟩, w1⟩
 
 /-- The runtime's side of a function that writes nothing for its caller. -/
@@ -201,7 +202,7 @@ theorem entry_walk {code : List Directive} {jt : List (Nat × Nat)} (hp : Native
     have h2 := ho.1 0 hn
     rw [z] at h1 h2
     exact ⟨h1, h2⟩
-  refine In.walk hp F (st := ⟨m0, l⟩) (.start F h.df) [] (entRs m0 a b) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h) hw
+  refine In.walk hp F (st := ⟨m0, l⟩) (.start F h.df.df) [] (entRs m0 a b) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h) hw
       0 [] hchk ?_ ?_ hk
     (fun E hE ↦
       ⟨((hE.ptr (r := 0) (o := f) rfl rfl).trans fr_top).symm, ?_⟩) (fun E hE ↦ ?_) (fun _ _ _ hw ↦ nomatch hw)

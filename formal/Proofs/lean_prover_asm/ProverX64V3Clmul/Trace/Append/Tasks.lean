@@ -409,6 +409,8 @@ theorem frame_load [Kraken.Labels] {env : Env} {F : BitVec 64} (hb : env.base 0 
 176 bytes from the slot not wrapping around. -/
 structure FrameFit (S : Nat) (F : BitVec 64) : Prop where
   lo : S + 8 ≤ F.toNat
+  /-- RSP is aligned at the calls. -/
+  al : F.toNat % 16 = 0
   hi : F.toNat + 176 ≤ 2 ^ 64
 
 theorem FrameFit.fb {S : Nat} {F : BitVec 64} (h : FrameFit S F) : (F - 8#64).toNat = F.toNat - 8 := by
@@ -1311,7 +1313,7 @@ theorem grow_pre {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K 
     have := cap_pos h0
     show 0 < 32 * h.cap.toNat
     omega
-  refine ⟨(by call_rule hdf), ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
+  refine ⟨.of (by rw [hrsp, hfb]; have := hy.frame.al; have := hy.frame.lo; omega) hdf, ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
     fun q hq ↦ (hl.lowOk q (hsl q hq)).2.1, hl.rt.2.2, fun l hl' i hi hin ↦ hy.got l hl' i hi ?_⟩,
     ⟨by rw [hrdi]; exact hcap, by rw [hrdi, show slot F 56 + 8#64 = slot F 64 by
       unfold slot; rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]]; exact hptr⟩,

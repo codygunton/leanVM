@@ -29,7 +29,7 @@ public section
 /-- **`bcmp` meets the contract with the flag**, on a host where every step keeps the flag. -/
 theorem bcmpDf_spec [Host] {k S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hdf : DfKept) :
     BcmpSpecDf S :=
-  spec_df hdf fun m hm _ ↦ bcmp_spec hp m hm
+  spec_df' hdf (fun _ h ↦ h.2.df) fun m hm ↦ bcmp_spec hp m hm.1
 
 /-- **On each host that places the library.** -/
 theorem bcmpDf_anyHost [h : Host] {k S : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k)

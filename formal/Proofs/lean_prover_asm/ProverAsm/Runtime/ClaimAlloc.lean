@@ -50,7 +50,7 @@ structure HeapCall (rt : Runtime) (S S' : Nat) (m : MachineData) (st : MachineSt
   budget : rt.budget ≤ S'
   stack : StackOk st.data S'
   sub : ∀ q, scratchRet st.data S' q → scratchRet m S q
-  df : st.data.df = false
+  df : CallRule st.data
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: its own bytes, with the blocks `bs`, are as they were, off the
 callee's stack and the bytes `X` that the callee writes for it. -/
@@ -602,19 +602,19 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
     | @tls S' hat hpc idx nw hn =>
       obtain ⟨hp, hs⟩ := hpre hat
       refine .inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp,
-        fun j hj ↦ hst.2 _ (plM _ (.inl (idx _ (inRange_ofNat hj (by decide))))).1, nw, (by call_rule hat.df),
+        fun j hj ↦ hst.2 _ (plM _ (.inl (idx _ (inRange_ofNat hj (by decide))))).1, nw, hat.df,
         fun q hq ↦ hRd q (hq.elim (fun h ↦ wr_rd q (hs q h)) fun h ↦ .inl (idx q h)), fun q hq ↦ hWr q (hs q hq), fun st' hret ↦ ?_⟩)))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hax, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb hax
     | @cxa S' hat hpc hdso hn =>
       obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, (by call_rule hat.df), hdso,
+      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hat.df, hdso,
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb
     | @malloc S' hat hpc hpos hn =>
       obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, (by call_rule hat.df),
+      refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, hat.df,
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hcase, hhole⟩, hdf'⟩ := hret
       rcases hcase with ⟨hax, hlive⟩ | ⟨hax, hH, hal, hlive⟩
@@ -629,7 +629,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
           fun d' hb hnb _ ↦ hn _ _ hb (.inr ⟨hnb, hal, rfl⟩)
     | @calloc S' hat hpc hpos hn =>
       obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, (by call_rule hat.df),
+      refine .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, hat.df,
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))))
       obtain ⟨hpc', hsp', ⟨σ', ⟨hpost, hcase, hhole⟩, hz⟩, hdf'⟩ := hret
       rcases hcase with ⟨hax, hlive⟩ | ⟨hax, hH, hal, hlive⟩
@@ -650,7 +650,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
       have hmap : Mapped st1.data.dmem (reg st1.data .rdi) 8 := fun j hj ↦ hst.2 _ (plM _ (wr_rd _ (hob j hj))).1
       refine .inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, ⟨hp, hal, hmap, nw,
         fun j hj ↦ ⟨(plM _ (wr_rd _ (hob j hj))).2, (out _ (inRange_ofNat hj (by decide))).2⟩,
-        fun l hl j hj hin ↦ hWgot _ (hout _ hin) l hl j hj (BarFix.self _), hpos⟩, (by call_rule hat.df),
+        fun l hl j hj hin ↦ hWgot _ (hout _ hin) l hl j hj (BarFix.self _), hpos⟩, hat.df,
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun q hq ↦ hWr q (hout q hq), fun st' hret ↦ ?_⟩)))))
       obtain ⟨hpc', hsp', ⟨σ', hcase, hhole⟩, hdf'⟩ := hret
       rcases hcase with ⟨hax, p, hpost, hng, hwd, hH, hmod, hlive⟩ | ⟨hax, hpost, hlive⟩
@@ -673,7 +673,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
       have hl := hg1.1.2.1.2.2 _ (live _ (bs_tok _ hbm))
       have hin : ∀ q, InRange (reg st1.data .rdi) n q → AllocWr D.S W m0 bs q := fun q hq ↦ .inr (.inr ⟨_, hbm, hq⟩)
       refine .inr (.inl (RtCuts.free_in (n := n) (X := AllocWr D.S W m0 bs) hat.budget hpc hw hg hst.2 hst.1
-        (fun q hq ↦ hq.elim (fun h ↦ hs q (BarFix.toRet h)) (hin q)) (bs_tok _ hbm) hl.2.2.1 hp (by call_rule hat.df) hl.1 hl.2.1
+        (fun q hq ↦ hq.elim (fun h ↦ hs q (BarFix.toRet h)) (hin q)) (bs_tok _ hbm) hl.2.2.1 hp hat.df hl.1 hl.2.1
         (fun j hj h ↦ (hown.rd _ (.inr (.inr (.inl (hat.sub _ h))))).2.2 ⟨_, bs_tok _ hbm, inRange_ofNat hj
           (by have := hl.2.2.2.1; omega)⟩) (fun q hq ↦ ?_) fun σ' st' hret cut ↦ ?_))
       · have : AllocWr D.S W m0 bs q := hq.elim (hs q) (hin q)
@@ -698,7 +698,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
       have hin : ∀ q, InRange (reg st1.data .rdi) n0 q → AllocWr D.S W m0 bs q := fun q hq ↦ .inr (.inr ⟨_, hbm, hq⟩)
       refine .inr (.inr (.inl ⟨S', γ.rt, n0, ⟨hat.budget, rfl⟩, hpc, hp, live _ (bs_tok _ hbm), hl.1, hl.2.1,
         fun j hj h ↦ (hown.rd _ (.inr (.inr (.inl (hat.sub _ h))))).2.2 ⟨_, bs_tok _ hbm, inRange_ofNat hj
-          (by have := hl.2.2.2.1; omega)⟩, hpos, (by call_rule hat.df), fun q hq ↦ ?_, fun st' hret ↦ ?_⟩))
+          (by have := hl.2.2.2.1; omega)⟩, hpos, hat.df, fun q hq ↦ ?_, fun st' hret ↦ ?_⟩))
       · have : AllocWr D.S W m0 bs q := hq.elim (hs q) (hin q)
         exact ⟨hRd q (wr_rd q this), hWr q this⟩
       obtain ⟨hpc', hsp', ⟨σ', hcase, hhole⟩, hdf'⟩ := hret

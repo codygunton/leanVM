@@ -161,7 +161,7 @@ theorem s41 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hms : Me
     exact hin q (by omega) (by unfold fsz; omega)
   have hPc : (MemsetPre st1.data ∧ StackOk st1.data x.Sf ∧ CallRule st1.data) ∧ (∀ q, scratchRet st1.data x.Sf q → x.Rd q ∧ x.Wr q) ∧
       ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q → x.Wr q := by
-    refine ⟨⟨⟨⟨Nat.zero_le _, hst1.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_⟩, hst1, (by call_rule hm.df.trans hB.df)⟩, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+    refine ⟨⟨⟨⟨Nat.zero_le _, hst1.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_⟩, hst1, h.rule hA.fixed hr1 (hm.df.trans hB.df)⟩, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
     · rw [hr1, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmp i (by omega)
     · rw [hrdi, hrdx]

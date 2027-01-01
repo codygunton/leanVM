@@ -231,7 +231,7 @@ theorem pair_safe : Safe D Post GInv gfp where
     have wr : ∀ q, scratch r.m0 512 q → (gfp x C w).wr q := fun q hq ↦ ⟨r, hr, .inl hq⟩
     obtain ⟨ow, oq⟩ := once_word h w
     -- An allocation ends the segment.
-    have alloc : ∀ (k' t : Nat) (on : Option OnceRun) (m1 : MachineData), k' = k → RtPre (wrt 64) 64 C.gh.rt m1 → reg m1 .rdi = 64#64 → m1.df = false →
+    have alloc : ∀ (k' t : Nat) (on : Option OnceRun) (m1 : MachineData), k' = k → RtPre (wrt 64) 64 C.gh.rt m1 → reg m1 .rdi = 64#64 → CallRule m1 →
         (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) → on = r.once →
         (∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
           Seg C x w r k' on ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 t (reg m' .rax))) →
@@ -241,7 +241,7 @@ theorem pair_safe : Safe D Post GInv gfp where
             ∃ x', GInv x' C' ∧ ∀ v, v ≠ w → (∀ q, (gfp x C v).rd q → (gfp x' C' v).rd q) ∧ ∀ q, (gfp x C v).wr q → (gfp x' C' v).wr q := by
       rintro _ t _ m1 rfl h2 h3 h4 h5 rfl h6
       have h64 : (reg m1 .rdi).toNat = 64 := by rw [h3]; rfl
-      refine .inr (.inr (.inr (.inl ⟨64, C.gh.rt, ⟨Nat.le_refl _, rfl⟩, rfl, h2, by rw [h64]; decide, (by call_rule h4),
+      refine .inr (.inr (.inr (.inl ⟨64, C.gh.rt, ⟨Nat.le_refl _, rfl⟩, rfl, h2, by rw [h64]; decide, h4,
         fun q hq ↦ ⟨rd q (scr_ret (h5 q hq)), wr q (h5 q hq)⟩, fun st' ⟨e1, e2, ⟨σ', hA⟩, e4⟩ ↦ ?_⟩)))
       dsimp only at hA
       rw [h64] at hA

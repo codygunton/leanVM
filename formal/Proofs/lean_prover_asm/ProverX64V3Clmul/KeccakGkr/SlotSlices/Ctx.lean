@@ -10,6 +10,7 @@ public import ProverAsm.Runtime.LibcWitness.Steps
 public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' claims: the claim's bytes and its walks
@@ -226,7 +227,7 @@ theorem low {m : MachineData} (h : rspOf m = x.B) {q : BitVec 64} (hq : scratch 
   rw [hx.stk_iff, hx.fr_iff]
   omega
 
-theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : st.data.df = false)
+theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : CallRule st.data)
     (hm : ∀ q, scratchRet x.m0 x.S q → (st.data.dmem.get? q).isSome) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
   have e' : (rspOf st.data - BitVec.ofNat 64 x.S').toNat = x.B.toNat - x.S' := by
@@ -511,7 +512,7 @@ theorem Ctx.Ok.memset (hx : x.Ok) {st : MachineState} {p : BitVec 64} {n : Nat} 
       st2.data.df = false → (∀ i < n, ¬ scratch st.data x.S' (p + BitVec.ofNat 64 i) → st2.data.dmem.get? (p + BitVec.ofNat 64 i) = some 0) →
       SameOutside st.data.dmem st2.data.dmem (fun q ↦ InRange p n q ∨ scratch st.data x.S' q) → Kept st.data.dmem st2.data.dmem →
       Eventually (x.tr bs) P st2) : Eventually (x.tr bs) P st := by
-  have H := hx.heapCall hrsp hdf hstk
+  have H := hx.heapCall hrsp (by call_rule hdf) hstk
   have hst : StackOk st.data 0 := by
     obtain ⟨-, h1, h2⟩ := H.stack
     refine ⟨Nat.zero_le _, h1, fun i hi ↦ ?_⟩

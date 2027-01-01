@@ -81,6 +81,8 @@ variable [Kraken.Labels]
 /-- **What the loop takes** at its start. -/
 structure SFix (rt : Runtime) (C : SCtx) : Prop where
   frame : FrameFit C.S C.R
+  /-- RSP is aligned at the calls. -/
+  al : C.R.toNat % 16 = 0
   sr : C.Sr ≤ C.S
   sm : C.Sm ≤ C.S
   lowOk : ∀ q, stk C.R C.S q → ¬ C.Born q
@@ -516,8 +518,12 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec rt C.Sm
       wakeSt_stk hF hsx (inRange_add (by omega) hi)
     exact hk01 _ (hs.stkMap h hq)
   have hbn := hblkNw hn0
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data C.Sm ∧ st1.data.df = false := by
-    refine ⟨⟨hstOk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hstOk h.sm, hm1.df.trans hdf⟩
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data C.Sm ∧ DataRule rt (CopyMem C.Sm st1.data) st1.data := by
+    refine ⟨⟨hstOk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hstOk h.sm, .of_inv (.of (by rw [hrsp1, hfb]; have := h.al; have := h.frame.lo; omega) (hm1.df.trans hdf))
+      (rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦ hstkB q (hretStk q hw) (hs.own q ho)) fun q hq ho ↦ by
+        rcases hq with hq | hq
+        · rw [hdst, hnT] at hq; exact hdOwn q hq ho
+        · unfold scratchRet at hq; rw [hrsp1] at hq; exact hstkB q (wakeSt_stk hF h.sm hq) (hs.own q ho)⟩
     · rw [hdst, hnT]
       intro i hi
       have := hk01 _ (hblkM hn0 (200 * len + i) (by omega))
@@ -785,7 +791,7 @@ theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat �
   have hpre : ReservePreFor 200 8 true rt C.Sr σ hh st1.data := by
     rw [ReservePreFor]
     simp only [hrdi]
-    refine ⟨(by call_rule hm1.df.trans hdf), ⟨hstOk, rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦
+    refine ⟨.of (by rw [hrsp1, hfb]; have := h.al; have := h.frame.lo; omega) (hm1.df.trans hdf), ⟨hstOk, rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦
         hstkB q (hretStk q hw) (hs.own q ho), LiveApart.of_kept hs.rt.2.1 hk01,
       fun q hq ho ↦ hstkB q (hscr q hq).1 (hs.own q ho),
       GotSlots.of_sameOutside hs.rt.2.2 hso1 fun l hl i hi hq ↦ h.got l hl i hi (hretStk _ hq),

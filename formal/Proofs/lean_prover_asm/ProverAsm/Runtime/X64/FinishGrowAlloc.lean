@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Runtime.X64.AllocFrame
 public import ProverAsm.Runtime.X64.FinishGrow
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.FinishGrow
 import ProverAsm.Runtime.X64.Reserve
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` in a claim
@@ -251,7 +253,7 @@ theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Writ
     h.off _ ⟨_, by rw [hcs]; exact List.mem_singleton_self _, inRange_base_add hi⟩ (.inr (hw.imp_right .inl))
   rw [AllocGo]
   refine .done _ (.inr ⟨.refl _, .realloc (S' := rt.budget)
-    (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (stack_mapped h.stack hq)) (hm.df.trans hA.p)) hpc.1
+    (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (stack_mapped h.stack hq)) (by call_rule hm.df.trans hA.p)) hpc.1
     (b := (reg m0 .rdx, size * (reg m0 .rsi).toNat)) (by rw [hcs]; exact List.mem_singleton_self _) hrdi1
     (by rw [hrsi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq ↦ ⟨trivial, ?_⟩⟩)
   rcases hq with ⟨h0, hq, rfl⟩ | ⟨hq, hnew, hal, hby, rfl⟩
@@ -291,7 +293,7 @@ theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write
   rw [AllocGo]
   refine .done _ (.inr ⟨.refl _, .malloc (S' := rt.budget)
     (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (own_mapped hA.kept (.inr (.inr (.inl hq))) (stack_mapped h.stack hq)))
-      (hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
+      (by call_rule hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
   rcases hres with ⟨h0, rfl⟩ | ⟨hnew, hal, rfl⟩
   · obtain ⟨g', hA'⟩ := ret_at h hS hA (mid_regions hA) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
     exact cont g' st2 _ hA'

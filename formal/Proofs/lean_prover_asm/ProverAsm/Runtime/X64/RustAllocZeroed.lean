@@ -978,7 +978,7 @@ theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code
     (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
   rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩
   rw [show Kraken.label! rustAllocZeroedLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  exact Eventually.mono (entry_step hp hcal hpm hms hS hpre hn (by call_rule hdf.df hj h16)) fun _ h => h
+  exact Eventually.mono (entry_step hp hcal hpm hms hS hpre hn hdf hj h16) fun _ h => h
 
 end
 

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head8Mem
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Facts the slot loops of `fold_group`'s heads share
@@ -244,9 +246,9 @@ theorem memset_leaf {env : Env} {k i S' : Nat} {st : MachineState}
       apply BitVec.eq_of_toNat_eq
       rw [addN (by omega), hBS, addN (by omega)]
       omega] at this
-  have hPc : MemsetPre st.data ∧ StackOk st.data S' ∧ st.data.df = false := by
+  have hPc : MemsetPre st.data ∧ StackOk st.data S' ∧ CallRule st.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp]; omega, fun j hj ↦ ?_⟩, ?_, ?_, ?_⟩,
-      ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, by rw [hrsp]; exact fun j hj ↦ hM j (by omega)⟩, hdf⟩
+      ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, by rw [hrsp]; exact fun j hj ↦ hM j (by omega)⟩, (by call_rule hdf)⟩
     · rw [hrsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hMB j (by omega)
     · rw [hdst, hlen]

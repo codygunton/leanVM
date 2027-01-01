@@ -400,7 +400,11 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hopen : QuietOpen Host.exe rt Sd X.T X.wp σc K.Slot (fun _ ↦ False) st0 m JO
       (Open.bound (KO.seen openFin (Host.addrOf (k + 202)) st0.data) openFin code k openHead 60) := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h0.pc hSat rfl rfl (by omega) hpp.align (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
+    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h0.pc hSat rfl rfl (by omega) hpp.align (by
+        show (fb m0 + 8#64).toNat % 16 = 0
+        have h1 := hpre.rsp16
+        obtain ⟨_, _, _, _, h2, _⟩ := hpre.geo
+        rw [hF9]; omega) (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h0.shut
   have hKok : K.Ok := ⟨hr14m, show Reg64.r14 ≠ .rsp from nofun, by
     show X.p.toNat + (poolExited + 8) ≤ 2 ^ 64

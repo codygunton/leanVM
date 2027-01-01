@@ -110,9 +110,9 @@ theorem allocRd_stk {q : BitVec 64} (h : scratchRet m0 S q) : AllocRd S R W m0 b
 
 omit [Kraken.Labels] in
 /-- **The state at a call of the allocator** from the frame's base, with `S'` bytes of stack. -/
-theorem heapAt {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) :
+theorem heapAt {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) (hc : CallRule st.data) :
     HeapCall rt S S' m0 st :=
-  ⟨hb, stackOk_down h0 h.stk h.rsp0 hS, fun _ hq ↦ h.down h0 hS hq, h.fm.df⟩
+  ⟨hb, stackOk_down h0 h.stk h.rsp0 hS, fun _ hq ↦ h.down h0 hS hq, hc⟩
 
 /-- **The frame after a call of the allocator.** -/
 theorem Frm.back {S' : Nat} {st' : MachineState} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hS : F + S' ≤ S)

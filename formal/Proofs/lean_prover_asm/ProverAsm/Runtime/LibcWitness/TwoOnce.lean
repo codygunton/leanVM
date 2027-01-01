@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.TwoInv
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The segments of the job with one `Once`
@@ -206,7 +208,7 @@ theorem rg64 {b : BitVec 64} {n : Nat} (h : b.toNat + n ≤ 2 ^ 64) {q : BitVec 
 theorem seg_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 5) :
     r.once = none ∧ ∃ m1, (∀ (Rd Wr : BitVec 64 → Prop) (post : MachineState → Prop), (∀ q, scratch r.m0 512 q → Wr q) →
         post ⟨m1, Kraken.label! "malloc"⟩ → Eventually (step1In Host.exe Rd Wr) post r.st) ∧
-      RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ m1.df = false ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
+      RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ CallRule m1 ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
       SameOutside C.mem m1.dmem D.Local ∧
       ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
         Seg C x w r 4 none ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 r.c.start (reg m' .rax)) := by
@@ -216,6 +218,8 @@ theorem seg_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = som
   obtain ⟨c, m0, left, st, once⟩ := r
   dsimp only at hl hrc hs2 hsp hsp' hloc
   subst hl
+  have hm16 := hR.mod
+  dsimp only at hm16
   obtain ⟨h1, h2, h3, h4, h4', h5, h6, h7, h8⟩ := hR
   dsimp only at h1 h2 h3 h4 h4' h5 h6 h7 ⊢
   have hent : once = none ∧ st = ⟨{ m0 with dmem := st.data.dmem }, Host.addrOf jobAt⟩ := by
@@ -242,7 +246,7 @@ theorem seg_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = som
     · have := zoneR hs2 (hq.resolve_left hl)
       rw [hsame q hl]; exact (h.prot q (prot_low (by omega))).1
   have hpre := rtPre_at h (n := 64) hs2 (fun q hq ↦ hsame q fun hl ↦ hq (.inl hl)) hmz (by omega) (by omega) hscr
-  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, c4.trans h5, fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
+  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, .of (by rw [r1]; omega) (c4.trans h5), fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
   · rw [hst]
     exact hrun Rd Wr post (fun q hq ↦ hW q ((scr0_iff hsp hsp').2 (by have := rg64 (by omega) hq; omega))) hpost
   · have := (scr_iff (by omega) (by omega)).1 hq
@@ -494,7 +498,7 @@ theorem seg_done {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = so
 theorem seg_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 3) {o : OnceRun} (ho : r.once = some o) :
     ∃ m1, (∀ (Rd Wr : BitVec 64 → Prop) (post : MachineState → Prop), (∀ q, scratch r.m0 512 q → Wr q) →
         post ⟨m1, Kraken.label! "malloc"⟩ → Eventually (step1In Host.exe Rd Wr) post r.st) ∧
-      RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ m1.df = false ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
+      RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ CallRule m1 ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
       SameOutside C.mem m1.dmem D.Local ∧
       ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
         Seg C x w r 2 (some o) ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 3 (reg m' .rax)) := by
@@ -532,7 +536,7 @@ theorem seg_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = s
     · have := zoneR hs2 (hq.resolve_left hl)
       rw [hsame q hl]; exact (h.prot q (prot_low (by omega))).1
   have hpre := rtPre_at h (n := 64) hs2 (fun q hq ↦ hsame q fun hl ↦ hq (.inl hl)) hmz (by omega) (by omega) hscr
-  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, c4.trans d5, fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
+  refine ⟨m1, fun Rd Wr post hW hpost ↦ ?_, hpre, c2, (by call_rule c4.trans d5), fun q hq ↦ ?_, hsame, fun σ' m' al hrsp hA hdf ↦ ?_⟩
   · obtain ⟨sd, spc⟩ := st
     dsimp only at d1 hrun hin ⊢
     subst d1

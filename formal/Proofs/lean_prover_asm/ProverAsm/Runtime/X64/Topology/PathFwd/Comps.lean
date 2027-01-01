@@ -217,7 +217,7 @@ theorem next_call (hN : NextSpec S') (F : Fn S f lo NoG rs m0) (hI : In S f NoG 
   have pre : NextPre S' (p + BitVec.ofNat 64 s) (n - s) t h st.data :=
     { stk := hI.stack F hsp hS
       le := h32
-      df := (by call_rule hI.df)
+      df := hI.df
       out := by rw [hdi]; exact hI.frameOff F hsp hS ha.1 (by decide) (by omega)
       self := by rw [hsi]; exact hI.frameOff F hsp hS hc.1 (by decide) (by omega)
       path := hI.off F hsp hS oP

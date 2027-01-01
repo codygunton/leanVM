@@ -69,9 +69,9 @@ theorem pre_base [Kraken.Labels] {rt : Runtime} {S L : Nat} {σ : RtState} {xs :
       (reg m0 .r9 = 0 ∧ rm = [] ∨ reg m0 .r9 ≠ 0 ∧ rm = [(reg m0 .r9, 32)]) := by
   obtain ⟨hrt, hdf, hv, hn, -, hms, -, -, ha, hend⟩ := hpre
   rcases ha with ⟨h0, hreg⟩ | ⟨h0, hma, hreg⟩
-  · exact ⟨[], ⟨hrt, hv, hn, hms, fun x hx => absurd hx List.not_mem_nil, hreg, (by call_rule.df hdf), hend⟩, .inl ⟨h0, rfl⟩⟩
+  · exact ⟨[], ⟨hrt, hv, hn, hms, fun x hx => absurd hx List.not_mem_nil, hreg, hdf, hend⟩, .inl ⟨h0, rfl⟩⟩
   · exact ⟨[(reg m0 .r9, 32)], ⟨hrt, hv, hn, hms, fun x hx => by rw [List.mem_singleton.mp hx]; exact hma, hreg,
-      (by call_rule hdf), hend⟩, .inr ⟨h0, rfl⟩⟩
+      hdf, hend⟩, .inr ⟨h0, rfl⟩⟩
 
 theorem frameCut_ss : FrameCut ss := ⟨rfl, fun _ hq => List.mem_singleton.mp hq⟩
 theorem frameCut_x : FrameCut x := ⟨rfl, fun _ hq => List.mem_singleton.mp hq⟩
