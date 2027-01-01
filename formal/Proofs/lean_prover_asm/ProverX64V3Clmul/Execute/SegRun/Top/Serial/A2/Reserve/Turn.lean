@@ -169,8 +169,11 @@ theorem RsvAt.push (hR : RsvAt X hm x) (hX : X.Ok) {A : Cut2} {P : (Nat → BitV
   have hnw : NoWrap (X.c.R - 8#64) 2456 := hX.layout.noWrap _ (List.mem_of_getElem? (i := 0) rfl)
   have hs := ret_leaf hA.wf h0 hnw hm1 hw
   have hs1 : SameOutside st.data.dmem st1.data.dmem (InRange (X.c.R - 8#64) 8) := fun q hq ↦ hs q hq
-  refine ⟨hr1, C.push (hR.grow hX) (hr1.trans resM_base.symm) (hm1.kept_ro hA.wf) (by rw [resM_base]; exact hs1),
-    hh.trans (HoleKept.of_sameOutside hs1 fun q hq ↦ ?_)⟩
+  have hG := hR.grow hX
+  have hb : rspOf st1.data = stackBelow (resM X.c X.d0 x.used) growFrame := hr1.trans resM_base.symm
+  have hs2 : SameOutside st.data.dmem st1.data.dmem (InRange (stackBelow (resM X.c X.d0 x.used) growFrame) 8) := by rw [resM_base]; exact hs1
+  have C1 := C.push hG hb (hm1.kept_ro hA.wf) hs2
+  refine ⟨hr1, C1, hh.trans (HoleKept.of_sameOutside hs1 fun q hq ↦ ?_)⟩
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
   exact hA.wf.mapped 0 _ _ h0 i (by omega)
 
