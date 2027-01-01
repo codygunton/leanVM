@@ -40,13 +40,20 @@ theorem dataRule_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
   obtain ⟨hs, h2, h3⟩ := call_base (m := mCpy) no_data rfl rfl
   have hoff : ∀ q, InRange 0x20002000#64 296 q → ¬ scratchRet mCpy (64 + 8) q ∧ ¬ sT.own q := fun q hq ↦
     area_off hs (A := 0x20002000) (n := 296) (by decide) (by decide) hq
-  have h := ProverX64V3Clmul.Shim.ProveExec.build_copy (rt := wrt 64) (S := 64) (σ := sT) (st := ⟨mCpy, Host.addrOf (k + 2631)⟩) hk rfl h2 rfl h3
-    (show 0 < (296#64).toNat by decide) (dT_mapped no_data (A := 0x20002000) (n := 296) (by decide)) (dT_mapped no_data (A := 0x20003000) (n := 296) (by decide))
-    (show NoWrap 0x20002000#64 296 by unfold NoWrap; decide) (show NoWrap 0x20003000#64 296 by unfold NoWrap; decide)
-    (show Apart 0x20002000#64 296 0x20003000#64 296 by unfold Apart; decide)
-    (fun q hq ↦ hq.elim (hoff q) fun hq ↦ area_off hs (A := 0x20003000) (n := 296) (by decide) (by decide) hq) cj.memcpy
-  refine ⟨k, sT, mCpy, hk, h2, wrt_fixes 64 (by decide) (by decide), step1_mono (hs := h) fun c ⟨e, _, hpre, ed, _, en, _⟩ ↦ ⟨e.pc, e.ret, en, hpre, ?_⟩⟩
-  refine .of_rt (.of_push h3 e.rsp (e.df.trans rfl)) (e.rtPre h2) fun q hq ↦ (hoff q ?_).2
+  refine ⟨k, sT, mCpy, hk, h2, wrt_fixes 64 (by decide) (by decide),
+    step1_mono (got_edge (S := 64) (l := "memcpy") hk (by decide) (by decide +kernel) memcpy_ok h2 rfl) fun c e ↦ ?_⟩
+  have ed : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
+  have es : reg c.data .rsi = 0x20003000#64 := e.args .rsi (by simp)
+  have en : reg c.data .rdx = 296#64 := e.args .rdx (by simp)
+  have hpre : MemcpyPre c.data := by
+    unfold MemcpyPre
+    rw [ed, es, en, e.rsp]
+    exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono (e.stack h2.1) (Nat.zero_le _),
+      fun i hi ↦ e.kept _ (dT_mapped no_data (A := 0x20002000) (n := 296) (by decide) i hi),
+      fun i hi ↦ e.kept _ (dT_mapped no_data (A := 0x20003000) (n := 296) (by decide) i hi),
+      by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold Apart; decide,
+      show Apart 0x20002000#64 296 (0x20100000#64 - 8#64) 8 by unfold Apart; decide⟩
+  refine ⟨e.pc, e.ret, by rw [en]; rfl, hpre, .of_rt (.of_push h3 e.rsp (e.df.trans rfl)) (e.rtPre h2) fun q hq ↦ (hoff q ?_).2⟩
   rw [ed, en] at hq
   exact hq
 
