@@ -22,7 +22,8 @@ to the move (`DrainHyp`), which needs `drain`'s rely, which needs the others' fo
   `drain` left (`ret_foot`, from `Ex` at its last move in `drain`: `hexit`).
 
 - `WorkerWords`, `words_in`, `words_not_own`: the words a worker's `drain` keeps are its own, off its claims' stack;
-- `site_feet`: the table at a site's window, with the counter's bound and each thread's `drain` safe.
+- `site_feet`: the table at a site's window, with the counter's bound and each thread's `drain` safe;
+- `site_apart`: its `hCo`, `hCr`, `hCc` from the layout, thread 0's as `site0_apart`, a worker's own footprint's.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -489,6 +490,40 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   exact (ctrUp_feet (T := L.T) hl hc0 hm0 hroom (In := InD r D n X AtStop b) (n := n)
     (fun j _ h ↦ ⟨hDT j h.1, h.2.1⟩) (fun m _ h2 ↦ hcv _ m h2 (hF _ m))
     (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 h2 hq hw) (fun m _ _ hin ↦ (exE _ m (hF _ m).2 hin).2) hlc).1
+
+/-- **`site_feet`'s `hCo`, `hCr` and `hCc` from the layout**, at its `Wo`/`Ro`: thread 0's by `site0_apart`'s
+premises (what it writes lies in `Z`, what it reads in `Zr`), a worker's own footprint (`WorkerOwn`) apart from every
+other thread's `KR` of the dispatch, from the claims' bytes and from the counter (`hOK`, `hOW`, `hOc`), and its reads
+out of `drain` (`RoW`) apart from the claims' bytes and the other threads' stacks (`hRW`, `hRO`). -/
+theorem site_apart {X : Nat → MachineData} {job : Job} {R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
+    {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat} {r : Run (arch lib Call Spawn)}
+    {D : Nat → Prop} {n : Nat → Nat} {b T : Nat} {p : BitVec 64} {sp : Nat → BitVec 64}
+    {Bo : Nat → BitVec 64 → Prop} {Wo0 Ro0 : Nat → BitVec 64 → Prop} {RoW : Nat → Nat → BitVec 64 → Prop}
+    {Z Zr : BitVec 64 → Prop} (hWZ : ∀ m q, Wo0 m q → Z q) (hRZ : ∀ m q, Ro0 m q → Zr q)
+    (hZK : ∀ i q, D i → i ≠ 0 → Z q → ¬ KR (X i) job R (cell i) S q) (hZW : ∀ c q, Z q → ¬ W c q)
+    (hZc : ∀ q, Z q → ¬ InRange ctr 8 q) (hZrW : ∀ c q, Zr q → ¬ W c q)
+    (hZrO : ∀ i q, D i → i ≠ 0 → Zr q → ¬ Own (X i) S q)
+    (hOK : ∀ i j q, D i → j ≠ i → 1 ≤ j → j < T → WorkerOwn p (sp j) (Bo j) q → ¬ KR (X i) job R (cell i) S q)
+    (hOW : ∀ j c q, 1 ≤ j → j < T → WorkerOwn p (sp j) (Bo j) q → ¬ W c q)
+    (hOc : ∀ j q, 1 ≤ j → j < T → WorkerOwn p (sp j) (Bo j) q → ¬ InRange ctr 8 q)
+    (hRW : ∀ j m c q, 1 ≤ j → j < T → RoW j m q → ¬ W c q)
+    (hRO : ∀ i j m q, D i → j ≠ i → 1 ≤ j → j < T → RoW j m q → ¬ Own (X i) S q) :
+    let Wo := fun j m q ↦ (j = 0 ∧ Wo0 m q) ∨ (1 ≤ j ∧ j < T ∧ WorkerOwn p (sp j) (Bo j) q)
+    let Ro := fun j m q ↦ (j = 0 ∧ Ro0 m q) ∨ (1 ≤ j ∧ j < T ∧ RoW j m q)
+    (∀ i j m, KpD D n b i m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q) ∧
+    (∀ i j m, KpD D n b i m → j ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q) ∧
+    (∀ j m q, InRange ctr 8 q → ¬ Wo j m q) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro i j m hi hji q hK (⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+    · exact kc_apart (P := Z) (fun q hq ↦ hZK i q hi.1 (Ne.symm hji) hq) hZW q hK (hWZ m q hw)
+    · exact kc_apart (P := WorkerOwn p (sp j) (Bo j)) (fun q hq ↦ hOK i j q hi.1 hji h1 h2 hq)
+        (fun c q hq ↦ hOW j c q h1 h2 hq) q hK hw
+  · rintro i j m hi hji q ⟨_, _, _, _, -, -, -, -, hs⟩ (⟨rfl, hro⟩ | ⟨h1, h2, hro⟩)
+    · exact hs.elim (hZrW _ q (hRZ m q hro)) (hZrO i q hi.1 (Ne.symm hji) (hRZ m q hro))
+    · exact hs.elim (hRW j m _ q h1 h2 hro) (hRO i j m q hi.1 hji h1 h2 hro)
+  · rintro j m q hq (⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+    · exact hZc q (hWZ m q hw) hq
+    · exact hOc j q h1 h2 hw hq
 
 end
 
