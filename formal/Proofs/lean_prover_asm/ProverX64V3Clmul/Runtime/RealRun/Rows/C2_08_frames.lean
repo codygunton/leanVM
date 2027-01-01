@@ -10,6 +10,7 @@ public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelDrain
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirProverFiatShamirStateClosure0
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirProverFiatShamirStateShim
 public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
+public import ProverAsm.Commit.X64.Complete.Cuts
 
 /-!
 # C2.08: the callee's state at the stable Keccak calls, on a record
@@ -21,7 +22,7 @@ One row for each part of `Deployment.C2.Target.C208CallMatrix` but the placed ca
 - `C2.08:leaf` (`C208LeafHasherFrames`): the entry of `LeafHasher::hash`, with the premises of the row C2.04:normal and a digest to write. The conclusion is checked at the next entry of `hash_many_from_state_uninit` on the thread.
 - `C2.08:complete` (`C208CompleteFrames`): the entry of `complete` (`PreC`), with the checks of the row C5.03:complete, and the heads of its two climbs (44 and 147). The cuts' ghosts are not recorded.
 - `C2.08:confined` (`C208ConfinedFrames`): the entries of the four callees, with the checks of the rows of `keccak_f`, C2.03, C2.04:normal and C2.06.
-- `C2.08:grind` (`C208GrindFnCall`): `drain` with grind's job published: the first entry `x` of `drain` after the entry of `ProverState::grind`, on any thread of the pool, and on that thread the states `u` at the first quotient (40, after the 32-bit division; 35 is the 64-bit one) and at a later one (77; 71); the other threads stand still from `x` to 40, or they may take all tasks first. `v` is the counter's word at `u`, `T` is R12 over 4.
+- `C2.08:grind` (`C208GrindFnCall`): `drain` with grind's job published: the first entry `x` of `drain` after the entry of `ProverState::grind`, on any thread of the pool, and on that thread the states `u` at the first quotient (40, after the 32-bit division; 35 is the 64-bit one) and at a later one (77; 71); the other threads stand still from `x` to 77: one of them may take all tasks, or move the counter after this thread has read it. The job is the text's `grindJob`: 512 tasks and the vtable `grindVtableLabel`. `v` is the counter's word at `u`, `T` is R12 over 4.
 
 Variables: the stacks `S`, `Sr` and the runtime are the model's, as in the rows named above. `nl`, `rw`, `dw`, `lw` are RSI, RDX, RCX and R8; `staged`, `rowBytes` and `image` are read off the hasher.
 -/
@@ -49,6 +50,12 @@ def grindSym : String := "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10
 
 def le' (id key : String) (f : Stop → Nat × Nat) : Premise :=
   atStop id key (fun s ↦ decide ((f s).1 ≤ (f s).2)) fun s ↦ s!"{(f s).1} > {(f s).2}"
+
+/-- `S` of `C2.08:complete`: room for the frame, `hash_many_from_state_uninit` and a library of `libStackW2` bytes (`PreC.stack`). -/
+def completeS : Nat := 8192
+
+/-- What a `DataRule` line leaves out. -/
+def noDataOk (c : String) : Premise := .notChecked s!"+ {c}DataRule: rt.DataOk" "free: a predicate of the model's runtime; the line of DataRule checks the calling rule alone"
 
 /-- The next entry of `l` on the thread of `prev`. -/
 def nextCall (l prev : String) : StopReq := { id := s!"{l}=<{prev}", sym := some l, after := some prev, sameThread := true }
@@ -86,7 +93,7 @@ def rowC2_08_leaf : Row :=
     premises := [placedPremise "Placed" leafCode,
       leafHasherK e "LeafHasherAt",
       atStop e "lt" (fun s ↦ decide (0 < (s.reg .r8).toNat)) fun s ↦ s!"r8 = {(s.reg .r8).toNat}",
-      .notChecked "MemsetSpec" "a contract over all states", .notChecked "MemcpySpec" "a contract over all states",
+      .notChecked "MemsetSpec" "a contract over all states", .notChecked "MemcpySpec" "a contract over all states", noDataOk "",
       { name := "+ [conclusion] the next entry of hash_many: R8 is the digests, RCX the hasher's state, by its tag", stops := [e, c.id]
         check := fun x ↦ x.at e fun s ↦ x.at c.id fun a ↦
           let staged := decide (wordVal s (s.reg .rdi) 4 = 1)
@@ -104,17 +111,19 @@ def rowC2_08_complete : Row :=
     (["fixed", "wf", "m", "kept", "frame", "outer", "born", "p"].map fun f ↦ .notChecked s!"{k}.{f}" "open: the cut's ghosts g are not recorded")
   let rs := fun (key : String) (f : Host → Stop → List (BitVec 64 × Nat) → Bool) ↦ ({ name := key, stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦
     let v := bviewAt (·.reg .rdi) s
-    (verdictOf (f h s ((ProverAsm.Contract.Commit.Merkle.builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st).filter (0 < ·.2))) (argsText s), bviewText v) } : Premise)
+    (verdictOf (f h s (ProverAsm.Contract.Commit.Merkle.builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st)) (argsText s), s!"S = {completeS}; {bviewText v}") } : Premise)
   let one := fun old new ↦ take rowC5_03_complete s!"pre.CompletePre.{old}" s!"PreC.{new}"
   { id := "C2.08:complete", thm := "Deployment.C2.Target.C208CompleteFrames", work := ["C2.08"], stops := rowC5_03_complete.stops ++ [h1, h2]
     premises := [placedPremise "Placed" completeCode] ++
-      one "StackOk" "stackOk" ++ one "BuilderAt" "b" ++ one "Mapped" "pmap" ++ one "NodesBound" "nodesBound" ++ one "TablesAt" "tables" ++
-      [callRuleK e "PreC.data",
-      rs "PreC.offRs" fun _ s r ↦ r.all fun x ↦ offStackRangeB s libStackW2 x.1 x.2,
+      one "BuilderAt" "b" ++ one "Mapped" "pmap" ++ one "NodesBound" "nodesBound" ++
+      [callRuleK e "PreC.data", noDataOk "PreC.data, ",
+      atStop e "PreC.stackOk" (fun s ↦ stackB s completeS) argsText s!"S = {completeS}",
+      atHost e "PreC.tables" (fun h s ↦ letI : Host := h; tablesAtB s completeS ProverAsm.Contract.Commit.Merkle.absorbTables) (fun _ ↦ argsText) s!"S = {completeS}",
+      rs "PreC.offRs" fun _ s r ↦ r.all fun x ↦ offStackRangeB s completeS x.1 x.2,
       rs "PreC.pw" fun _ _ r ↦ decide (r.Pairwise fun a b ↦ apartB a.1 a.2 b.1 b.2 = true),
       rs "PreC.apartTables" fun h _ r ↦ letI : Host := h; r.all fun x ↦ ProverAsm.Contract.Commit.Merkle.absorbTables.all fun t ↦ apartB x.1 x.2 (addrOf t.1) t.2.length,
-      rs "PreC.got" fun h s r ↦ letI : Host := h; gotAtB s libStackW2 r ["memcpy"],
-      .notChecked "PreC.stack" "free: S and S0, the model's stacks"] ++ cut "c1:At2" h1 44 ++ cut "c2:At2" h2 147 }
+      rs "PreC.got" fun h s r ↦ letI : Host := h; gotAtB s completeS r ["memcpy"],
+      { name := "PreC.stack", check := fun _ ↦ (verdictOf (decide (ProverAsm.Commit.X64.Complete.fsz + hashManyStack libStackW2 ≤ completeS)) "", s!"S = {completeS}, S0 = {libStackW2}") }] ++ cut "c1:At2" h1 44 ++ cut "c2:At2" h2 147 }
 
 def rowC2_08_confined : Row :=
   { id := "C2.08:confined", thm := "Deployment.C2.Target.C208ConfinedFrames", work := ["C2.08"]
@@ -122,7 +131,7 @@ def rowC2_08_confined : Row :=
     premises := [placedPremise "Placed" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code,
       placedPremise "Placed#2" ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code,
       placedPremise "Placed#3" leafCode, placedPremise "Placed#4" ProverX64V3Clmul.Keccak.WitnessXor.code,
-      .notChecked "c2:le" "free: rt.budget and S, chosen by the row", .notChecked "c3:le" "free: rt.budget and S, chosen by the row"] ++
+      .notChecked "c2:le" "free: rt.budget and S, chosen by the row", .notChecked "c3:le" "free: rt.budget and S, chosen by the row", noDataOk "c2: ", noDataOk "c3: "] ++
       take keccakFRow "pre.KeccakFPre." "c1:pre.KeccakFPre." ++ take rowC2_03 "pre.HashManyPre." "c2:HashManyPre." ++
       take rowC2_04_normal "pre.LeafHashPre." "c3:LeafHashPre." ++ take rowC2_06 "pre.LinearPre." "c4:LinearPre." }
 
@@ -130,10 +139,19 @@ def rowC2_08_grind : Row :=
   let d := symOf drainCode
   let x : StopReq := { id := s!"{d}<{grindSym}", sym := some d, after := some grindSym }
   let u1 := { afterD "u1" drainCode 40 x.id with id := s!"{d}@40=<{x.id}", alone := true }
-  let u2 := { afterD "u2" drainCode 77 x.id with id := s!"{d}@77=<{x.id}" }
+  let u2 := { afterD "u2" drainCode 77 x.id with id := s!"{d}@77=<{x.id}", alone := true }
   let job := fun (s : Stop) (o : Nat) ↦ wordVal s (s.reg .rdi + BitVec.ofNat 64 (poolJob + o)) 8
-  let two := fun (key : String) (f : Host → Stop → Stop → Bool) (v : Stop → Stop → String) ↦
-    ({ name := key, stops := [x.id, u1.id], check := fun c ↦ c.at x.id fun s ↦ c.at u1.id fun u ↦ c.onHost fun h ↦ (verdictOf (f h s u) (v s u), "u: the state at 40") } : Premise)
+  let at' := fun (us : List String) (key : String) (f : Host → Stop → Stop → Bool) (v : Stop → Stop → String) ↦
+    ({ name := key, stops := x.id :: us
+       check := fun c ↦ c.at x.id fun s ↦
+         let rs := us.map fun i ↦ (c.at i fun u ↦ c.onHost fun h ↦ (verdictOf (f h s u) s!"{i}: {v s u}", "")).1
+         ((rs.find? fun r ↦ match r with | .holds => false | _ => true).getD .holds, if us.length = 1 then "u: the state at 40" else "u: the states at 40 and at 77") } : Premise)
+  let two := at' [u1.id, u2.id]
+  let first := at' [u1.id]
+  let tasks : Nat := 512
+  let vt := fun (h : Host) ↦ letI : Host := h; addrOf ProverAsm.Statement.TranscriptTier.grindVtableLabel
+  let atPc := fun (q key : String) (i : Nat) ↦ atHost q key (fun h s ↦ letI : Host := h; match placeOf drainCode with
+    | some k => decide (Int64.ofNat s.pc = Host.addrOf (k + i)) | none => false) fun _ s ↦ s!"pc {s.pc}"
   let show' := fun (s u : Stop) ↦ s!"x: {argsText s}; u: rsp {u.reg .rsp} rbx {u.reg .rbx} r12 {u.reg .r12} r14 {u.reg .r14} r15 {u.reg .r15} rcx {u.reg .rcx} rax {u.reg .rax}"
   let ctr := fun (s u : Stop) ↦ wordVal u (s.reg .rdi + BitVec.ofNat 64 poolCounter) 8
   { id := "C2.08:grind", thm := "Deployment.C2.Target.C208GrindFnCall", work := ["C2.08"]
@@ -153,21 +171,21 @@ def rowC2_08_grind : Row :=
       two "At.rbx" (fun _ s u ↦ u.reg .rbx == s.reg .rdi) show',
       two "At.r12" (fun _ _ u ↦ decide ((u.reg .r12).toNat % 4 = 0) && decide (0 < (u.reg .r12).toNat)) fun _ u ↦ s!"r12 {u.reg .r12}",
       two "At.r14" (fun _ s u ↦ decide ((u.reg .r14).toNat = job s 0)) show',
-      two "At.r15" (fun _ s u ↦ decide ((u.reg .r15).toNat = job s 16)) show',
+      two "At.r15" (fun _ s u ↦ decide ((u.reg .r15).toNat = tasks ∧ job s 16 = tasks)) show',
       two "At.df" (fun _ _ u ↦ dfB u) fun _ _ ↦ "df is set",
       two "At.ctr" (fun _ s u ↦ mappedAtB u (s.reg .rdi + BitVec.ofNat 64 poolCounter) 8) show',
       two "At.saves" (fun _ s u ↦ [(32, Reg64.rbx), (40, .r12), (48, .r13), (56, .r14), (64, .r15), (72, .rbp)].all (fun p ↦ wordAtB u (s.reg .rsp - 80#64 + BitVec.ofNat 64 p.1) 8 (s.reg p.2).toNat) &&
         wordVal u (s.reg .rsp) 8 == wordVal s (s.reg .rsp) 8) show',
-      two "Quot.lt" (fun _ s u ↦ decide (ctr s u < job s 16)) fun s u ↦ s!"counter {ctr s u}, tasks {job s 16}",
-      two "Quot.rcx" (fun _ s u ↦ decide ((u.reg .rcx).toNat = job s 16 - ctr s u)) fun s u ↦ s!"{show' s u}; counter {ctr s u}, tasks {job s 16}",
-      two "Quot.rax" (fun _ s u ↦ decide ((u.reg .rax).toNat ≤ job s 16 - ctr s u)) show',
-      two "Quot.pos" (fun _ s u ↦ decide ((u.reg .r12).toNat ≤ job s 16 - ctr s u → 1 ≤ (u.reg .rax).toNat)) show',
-      atStop u1.id "c1:Or" (fun _ ↦ true) (fun _ ↦ "") "the stop is at directive 40, by its request",
-      two "c1:reg" (fun _ s u ↦ decide ((u.reg .r13).toNat = job s 8)) fun _ u ↦ s!"r13 {u.reg .r13}",
-      two "c1:VtableSlotAt" (fun h s u ↦ letI : Host := h; wordAtB u (BitVec.ofNat 64 (job s 8) + 40#64) 8 (Kraken.label! ProverAsm.Statement.TranscriptTier.grindClaimSym).toBitVec.toNat && noWrapB (BitVec.ofNat 64 (job s 8)) 48) show',
-      two "c1:Apart" (fun _ s _ ↦ apartB (s.reg .rsp - 80#64) 88 (BitVec.ofNat 64 (job s 8) + 40#64) 8) show',
-      two "c1:Apart#2" (fun _ s _ ↦ apartB (s.reg .rdi) poolBytes (BitVec.ofNat 64 (job s 8) + 40#64) 8) show',
-      atStop u2.id "c2:Or" (fun _ ↦ true) (fun _ ↦ "") "the stop is at directive 77, by its request",
+      two "Quot.lt" (fun _ s u ↦ decide (ctr s u < tasks)) fun s u ↦ s!"counter {ctr s u}, tasks {tasks}",
+      two "Quot.rcx" (fun _ s u ↦ decide ((u.reg .rcx).toNat = tasks - ctr s u)) fun s u ↦ s!"{show' s u}; counter {ctr s u}, tasks {tasks}",
+      two "Quot.rax" (fun _ s u ↦ decide ((u.reg .rax).toNat ≤ tasks - ctr s u)) show',
+      two "Quot.pos" (fun _ s u ↦ decide ((u.reg .r12).toNat ≤ tasks - ctr s u → 1 ≤ (u.reg .rax).toNat)) show',
+      atPc u1.id "c1:Or" 40,
+      first "c1:reg" (fun h s u ↦ u.reg .r13 == vt h && decide (job s 8 = (vt h).toNat)) fun s u ↦ s!"r13 {u.reg .r13}, the pool's vtable {job s 8}",
+      first "c1:VtableSlotAt" (fun h _ u ↦ letI : Host := h; wordAtB u (vt h + 40#64) 8 (Kraken.label! ProverAsm.Statement.TranscriptTier.grindClaimSym).toBitVec.toNat && noWrapB (vt h) 48) show',
+      first "c1:Apart" (fun h s _ ↦ apartB (s.reg .rsp - 80#64) 88 (vt h + 40#64) 8) show',
+      first "c1:Apart#2" (fun h s _ ↦ apartB (s.reg .rdi) poolBytes (vt h + 40#64) 8) show',
+      atPc u2.id "c2:Or" 77,
       atHost u2.id "c2:reg" (fun h s ↦ letI : Host := h; s.reg .r13 == (Kraken.label! ProverAsm.Statement.TranscriptTier.grindClaimSym).toBitVec) fun _ s ↦ s!"r13 {s.reg .r13}",
       atStop u2.id "c2:reg#2" (fun s ↦ s.reg .rbp == 1#64) fun s ↦ s!"rbp {s.reg .rbp}"] }
 

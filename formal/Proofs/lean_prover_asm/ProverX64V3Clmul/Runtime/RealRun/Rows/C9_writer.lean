@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverAsm.Witness.X64.Tramp.Interfaces
 public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Contract.KeccakGkr.BlockLanes
+public import ProverAsm.Model.KeccakGkr.Witness.Equiv
 
 /-!
 # C9.03 and C9.04: the committed Keccak witness's writers, on a record
@@ -62,6 +63,21 @@ def tabR [Kraken.Labels] (t : Tab) : BitVec 64 × Nat := (addrOf t.1, t.2.1.leng
 def tablesInB [Kraken.Labels] (s : Stop) (ts : List Tab) : Bool :=
   ts.all fun t ↦ bytesB s (addrOf t.1) t.2.1 && noWrapB (addrOf t.1) t.2.1.length && decide ((addrOf t.1).toNat % t.2.2 = 0)
 
+/-- `PadLanes.padVal`: slot `k` of the padding block is lane `k mod 25` of the zero state after `depth · (k / 25)` rounds, in each of its 512 instances (`padVal_of`). -/
+def padValB (s : Stop) (x : Wr) : Bool :=
+  (List.range x.slots).all fun k ↦
+    let w := LeanVM.Semantics.Keccak.lane (LeanVM.Prover.roundsOf 0 (x.depth * (k / 25)) LeanVM.Prover.zeroState) (k % 25)
+    (List.range 512).all fun i ↦ wordAtB s (x.pad + BitVec.ofNat 64 (8 * (512 * k + i))) 8 w.toNat
+
+/-- **The check gives `PadLanes.padVal`**: the words of the model's padding block. -/
+theorem padVal_of {s : Stop} {x : Wr} {shape : ProverAsm.Model.KeccakGkr.Witness.Shape} (hv : shape.Valid) (hd : shape.depth = x.depth) (hs : shape.slots = x.slots) (h : padValB s x = true) :
+    ∀ k < x.slots, ∀ i < 512, ProverAsm.Runtime.WordAt s.data.dmem (x.pad + BitVec.ofNat 64 (8 * (512 * k + i))) 8
+      ((ProverAsm.Model.KeccakGkr.Witness.blockLanesInto shape.depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (k * 512 + i)).toNat := by
+  intro k hk i hi
+  simp only [padValB, List.all_eq_true, List.mem_range] at h
+  rw [ProverAsm.Model.KeccakGkr.Witness.blockLanesInto_col hv (fun _ h ↦ by cases h) _ (by omega) hi, hd]
+  exact wordAt_of (h k hk i hi)
+
 /-- The ranges are apart. -/
 def allOffB (rs rs' : List (BitVec 64 × Nat)) : Bool := regionsApartB (rs.filter (0 < ·.2)) (rs'.filter (0 < ·.2))
 
@@ -112,6 +128,7 @@ def rowC9_03 : Row :=
       .notChecked "c2:rt" "free: rt := x.rt", .notChecked "c2:S" "free: S := x.S",
       placedPremise "c2:Placed" runCode, placedPremise "c2:Placed#2" ProverX64V3Clmul.Keccak.WitnessXor.code,
       wg "c2:Ok.rdi & c2:Ok.rsi & c2:Ok.rdx & c2:Ok.words" (fun _ _ s x ↦ x.places.all fun r ↦ mappedAtB s r.1 r.2) "x is read from RDI, RSI, RDX and the closure's words, so these hold by the choice where the words are data memory",
+      .notChecked "+ c1:pre.BlockLanesPre.RtPre: rt.Inv" "free: the runtime's invariant", .notChecked "+ c2:LonePre.rt: rt.Inv" "free: the runtime's invariant",
       w "c2:Ok.claim" fun _ _ _ x ↦ decide (x.start < x.stop),
       w "c2:Ok.stack" fun _ _ s _ ↦ stackB s stkS,
       w "c2:Ok.align" fun _ _ s _ ↦ decide ((s.reg .rsp).toNat % 16 = 8),
@@ -131,8 +148,8 @@ def rowC9_03 : Row :=
       .notChecked "c2:Ok.mineW" "free: x.W, chosen with the column",
       w "c2:Ok.colMapped" fun _ _ s x ↦ mappedAtB s x.colR.1 x.colR.2,
       w "c2:Ok.slotsPos" fun _ _ _ x ↦ decide (0 < x.slots),
-      wg "c2:Ok.padOk" (fun h _ s x ↦ letI : Host := h; x.padR.all fun r ↦ r.1 != 0 && decide (x.padLen = 512 * x.slots) && noWrapB r.1 r.2 && mappedAtB s r.1 r.2 && allOffB [r] [x.colR, stk s] && gotApartB r.1 r.2)
-        "but the lanes' values, which are not compared with the model's",
+      wg "c2:Ok.padOk" (fun h _ s x ↦ letI : Host := h; x.padR.all fun r ↦ r.1 != 0 && decide (x.padLen = 512 * x.slots) && noWrapB r.1 r.2 && mappedAtB s r.1 r.2 && allOffB [r] [x.colR, stk s] && gotApartB r.1 r.2 && padValB s x)
+        "the words by padVal_of; without padding blocks nothing is asked",
       w "c2:Ok.inpNoWrap" fun _ _ _ x ↦ noWrapB x.inpR.1 x.inpR.2,
       w "c2:Ok.inpMapped" fun _ _ s x ↦ mappedAtB s x.inpR.1 x.inpR.2,
       w "c2:Ok.inpOff" fun h _ s x ↦ letI : Host := h; allOffB [x.inpR] [x.colR, stk s] && gotApartB x.inpR.1 x.inpR.2,
