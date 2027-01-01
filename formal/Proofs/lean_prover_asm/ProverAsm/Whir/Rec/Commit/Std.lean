@@ -1,7 +1,8 @@
 module
 
 public import ProverAsm.Whir.Rec.Commit.Part1
-public import ProverAsm.Contract.Whir.RecImage
+public import ProverAsm.Whir.Rec.Commit.Callees
+public import ProverAsm.Whir.Rec.Kit.Cuts
 public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
@@ -29,7 +30,7 @@ theorem standard_tables : ∀ t ∈ standardTables, t ∈ recTables ++ calleeTab
 
 theorem standard_pos : ∀ t ∈ standardTables, 0 < t.2.length := by heavy_decide
 
-theorem standard_callee : standardLabel ∈ recCallees := by decide +kernel
+theorem standard_callee : standardLabel ∈ recCallees := callee_mem 2499 (by decide +kernel) (by decide +kernel)
 
 /-- The rows' evaluations take fewer bytes than their tables. -/
 theorem evals_lt {N : Nat} (h1 : 1 ≤ N) (hN : N ≤ 63) : 8 * (nttEvals N).length < tableBytes * N := by
@@ -115,10 +116,10 @@ theorem Mid.alloc (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   · rcases List.mem_append.mp hb' with h1 | h1
     · exact .inr (List.mem_filter.mpr ⟨(hb b h1).1, decide_eq_true (hb b h1).2⟩)
     · exact .inl ⟨h1, List.not_mem_nil⟩
-  · exact List.nodup_append.mpr ⟨hbs, how.nodup, fun x hx y hy e ↦ (hb x hx).2 (e ▸ how.live y hy)⟩
+  · exact List.nodup_append.mpr ⟨hbs, own_nodup how h.kept.la, fun x hx y hy e ↦ (hb x hx).2 (e ▸ how.live y hy)⟩
 
 /-- **The call of `standard`.** -/
-theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0)
+theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0)
     (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 8) (R0 : RoAt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 readOnly)
     (hspec : ∀ σ dim, SpecOrAbort (Kraken.label! standardLabel) (StandardPre rt Sr σ dim) (StandardPost rt Sr σ dim)) (hSr : Sr + (recFrame + 8) ≤ S)
     (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 (recFrame + 8) σ' lines' own L st.data) (hpc : st.pc = Kraken.label! standardLabel) (hr : Reaches s0 st)
