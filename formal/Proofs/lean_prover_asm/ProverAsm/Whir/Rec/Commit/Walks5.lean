@@ -89,19 +89,19 @@ def atI : Cut2 where
   words := []
   ret := 3072
 
-/-- **The chunks are done** (block `_471`, directive 3072). Region `1`: `IN_TASK`. -/
+/-- **The chunks are done** and `IN_TASK` is clear again (directive 3074). -/
 def atO4 : Cut2 where
-  i := 3072
-  rs := [(17, 7840), (31, 1)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .ptr 1 0), (.r14, .var 26), (.r15, .var 25)]
+  i := 3074
+  rs := [(17, 7840)]
+  regs := [(.rsp, .ptr 0 8), (.r14, .var 26), (.r15, .var 25)]
   words := [fw 16 (.var 27), fw 96 (.var 37)]
 
-/-- The sum over two slots (directive 3101): RAX the first. -/
+/-- The sum over two slots (directive 3101): RAX the first. Region `1`: the two slots, each its tag and its three words. -/
 def atS2 : Cut2 where
   i := 3101
-  rs := [(30, 256)]
-  regs := [(.rax, .ptr 0 0), (.rcx, .var 33), (.r11, .var 41), (.rbp, .var 40), (.r13, .var 42)]
-  words := []
+  rs := [(17, 7840), (30, 256)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .ptr 1 0), (.rcx, .var 33), (.r11, .var 41), (.rbp, .var 40), (.r13, .var 42)]
+  words := [⟨1, 0, 1, .var 50⟩, ⟨1, 8, 8, .var 51⟩, ⟨1, 16, 8, .var 52⟩, ⟨1, 24, 8, .var 53⟩, ⟨1, 128, 1, .var 54⟩, ⟨1, 136, 8, .var 55⟩, ⟨1, 144, 8, .var 56⟩, ⟨1, 152, 8, .var 57⟩]
 
 /-- After the loop (directive 3120). -/
 def atS : Cut2 where
@@ -115,7 +115,7 @@ def atS1 : Cut2 where
   i := 3169
   rs := [(17, 7840), (30, 32)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 1 0), (.r14, .var 40), (.r11, .var 41), (.r13, .var 42)]
-  words := []
+  words := [⟨1, 0, 1, .var 50⟩, ⟨1, 8, 8, .var 51⟩, ⟨1, 16, 8, .var 52⟩, ⟨1, 24, 8, .var 53⟩]
 
 /-- **The sum is made** (block `_492`, directive 3184): R14, R11, R13; RSI is not zero where there is a block to free. -/
 def atE : Cut2 where
@@ -173,7 +173,7 @@ sym_walk wE := run code jtO cutsO atE.i atE.S
 sym_walk wE1 := run code jtO cutsO atE1.i atE1.S
 sym_walk wE2 := run code jtO cutsO atE2.i atE2.S
 sym_walk wE3 := run code jtO cutsO atE3.i atE3.S
-sym_walk wE4 := run code jtO cutsO atE4.i atE4.S
+sym_walk wE4 := run code jtO (3209 :: cutsO) atE4.i atE4.S
 
 end
 
