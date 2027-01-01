@@ -77,6 +77,7 @@ plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` am
     else if l ∈ openJobTables.map (·.1) then 0x6800
     else if l ∈ openJumps.flatMap (fun j ↦ j.1 :: j.2) then 0x6900
     else if l = claimOnceVtableLabel then 0x6A00
+    else if l = gotLabel "__errno_location" then 0x6A40
     else if l = scratchDtpoffLabel then 0x30C00
     else if l ∈ runtimeSyms then 0x1000
     else if l = workerIdDtpoffLabel then -0x400
@@ -302,7 +303,9 @@ def groups : List (List Ent) := [
     -- (every entry `0`)
     (0x6800, 16, ProverAsm.Statement.Commit.X64.reduceShuffleBytes), (0x6900, 16, z 16),
     -- the `call_mut` slot of the claim's `Once` vtable at `0x6A00`, holding its closure
-    (0x6A20, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64)],
+    (0x6A20, 8, wordBytes (Kraken.label! claimOnceClosureLabel).toUInt64),
+    -- the GOT slot of `__errno_location`, which `Once::call` loads
+    (0x6A40, 8, z 8)],
   -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
   -- `μ` and `ρ`; its point; the
   -- codeword's unused words.
@@ -368,7 +371,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)] ++ vtLay 0xE0000 vtW.length,
   [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8), (0x6800, 16), (0x6900, 16),
-    (0x6A20, 8)],
+    (0x6A20, 8), (0x6A40, 8)],
   [(off aData 168, 8), (off (off aData 168) 8, 8), (off (off aData 168) 16, 8), (off (off aData 168) 24, 8),
     (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
@@ -1092,12 +1095,14 @@ theorem openRo_mapped : ∀ r ∈ openRo, Mapped dm r.1 r.2 := by
   unfold openRo at hr
   rcases List.mem_append.1 hr with hr | hr
   · rcases List.mem_append.1 hr with hr | hr
-    · have : r = (0x6800, 16) ∨ r = (0x6900, 16) ∨ r = (tlsW, 16) ∨ r = (0x6A20, 8) := by revert r; decide
-      rcases this with rfl | rfl | rfl | rfl
+    · have : r = (0x6800, 16) ∨ r = (0x6900, 16) ∨ r = (tlsW, 16) ∨ r = (0x6A20, 8) ∨ r = (0x6A40, 8) := by
+        revert r; decide
+      rcases this with rfl | rfl | rfl | rfl | rfl
       · exact mapped_of (hold 17 (by decide) 6 (by decide)) 16 (by decide)
       · exact mapped_of (hold 17 (by decide) 7 (by decide)) 16 (by decide)
       · exact mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide)
       · exact mapped_of (hold 17 (by decide) 8 (by decide)) 8 (by decide)
+      · exact mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide)
     · simp only [ProverAsm.Statement.vtableRegions, ProverAsm.Statement.dispatchVtables, List.map_map,
         List.mem_map] at hr
       obtain ⟨v, hv, rfl⟩ := hr
@@ -1128,6 +1133,9 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), jobTablesAt mO rfl (by decide), jumpsW,
     tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide +kernel) openRo_mapped,
     scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, claimOnceVtableAt_dm,
+    ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸
+        mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide),
+      noWrap_of (by decide), by unfold scratchRet InRange; decide⟩,
     by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   · exact regionsRo_of mO S0 _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · exact scratchPre _ (by decide +kernel)

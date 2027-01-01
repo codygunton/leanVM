@@ -21,7 +21,8 @@ open ProverX64V3Clmul.Pool.FinishCall (FinG)
 names the real row-field addresses and cell deltas, not a map from cells to unique rows.
 The dispatcher contract is needed on pooled paths; `PassEnd` includes `FixOut` and
 keeps bytes outside the named writes, including untouched fields of aliasing rows.
-The counts of one part are apart, as each row's field is listed once: a count that is listed twice gets both deltas. -/
+The counts of one part are apart, as each row's field is listed once: a count that is listed twice gets both deltas.
+The only other end is a failed allocation (`AllocAbort`). -/
 def FinishMemoryFixup [Host] (F : FinG) (rt : Runtime) (k kt : Nat)
     (sb : BitVec 64 → Prop) (st : MachineState) : Prop :=
   Placed SegmentsRun.code k → Placed ExecuteRunClosure02.code kt →
@@ -30,7 +31,7 @@ def FinishMemoryFixup [Host] (F : FinG) (rt : Runtime) (k kt : Nat)
   st.pc = Host.addrOf (k + 3625) → reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
   (∀ i < F.L, (F.fx i).Pairwise fun f g ↦ Apart f.1 4 g.1 4) →
   (∀ i < F.L, ∀ f ∈ F.fx i, wordOf F.d f.1 4 + f.2 < 2 ^ 32) →
-  Eventually (step1 Host.exe) (fun out ↦ AtStop out ∨
+  Eventually (step1 Host.exe) (fun out ↦ AllocAbort out ∨
     (out.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt out.data ∧
       ∀ i < F.L, ∀ f ∈ F.fx i, WordAt out.data.dmem f.1 4 (wordOf F.d f.1 4 + f.2))) st
 
@@ -66,7 +67,7 @@ end
 
 theorem FinishMemoryFixup_holds [Host] (F : FinG) (rt : Runtime) (k kt : Nat) (sb : BitVec 64 → Prop) (st : MachineState) :
     FinishMemoryFixup F rt k kt sb st := fun hp hpT hd h208 hb hF hx hpc hr hdf hm ha hlt ↦
-  (FinG.first_pass (Stp := AtStop) hp hpT hd h208 hb hF hx hpc hr hdf hm).mono fun _ h ↦ h.imp_right fun ⟨h1, h2⟩ ↦
+  (FinG.first_pass (Stp := AllocAbort) hp hpT hd h208 hb hF hx hpc hr hdf hm).mono fun _ h ↦ h.imp_right fun ⟨h1, h2⟩ ↦
     ⟨h1, h2, fun i hi f hf ↦ fix_word hx h2 hi (ha i hi) hf (hlt i hi f hf)⟩
 
 /-- **The two premises on the counts hold at `finish`'s start** (`AtFin`, where `finish_frame` ends), for the values `F` of its memory: each part's counts are apart, and no

@@ -38,8 +38,8 @@ this dispatch's `drain` at `e` and took no step since (`hret`), `exited` in `Wo`
 worker is past a stop entry (`hst`); on a path not walked its footprint is PoolOff's (`hoff`). -/
 theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat}
-    (Wh : WorkerHyp k r p sp cura q56 T i) {Bo : BitVec 64 → Prop}
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i N : Nat}
+    (Wh : WorkerHyp k r p sp cura q56 T i N) {Bo : BitVec 64 → Prop}
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b m : Nat} (hpos : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) (hmb : m < b)
     (hnin : ¬ InD r D n X AtStop b i m)
@@ -62,7 +62,7 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
     (hoff : (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
       FootAt r i m (Wo i m) (Ro i m)) :
     FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b i m ∧ WrE r i (n i) (X i) W S (wk i) (B i) m q)) (Ro i m) := by
-  rcases wpos_foot hsys hsp hp hlib hl201 hnw Wh hpos with h | h | h | h | h
+  rcases wpos_foot hsys hsp hp hlib hl201 hnw (Wh.mapG m) (Wh.mapE m) hpos with h | h | h | h | h
   · exact h.mono (fun q h ↦ .inl (hWw q h)) hRw
   · exact absurd (hdr h) hnin
   · obtain ⟨t, ht, hr, hw⟩ := h
@@ -80,13 +80,13 @@ premises; a thread from `T` on takes no step and holds no buffer (`hnone`). -/
 theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat}
     {sp cura q56 : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
-    (hWh : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j)
-    (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j))
+    (hWh : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j N)
+    (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j) T N)
     (hb0 : ∀ j, 1 ≤ j → j < T → BufIn r j 0 (fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q))
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
-    {a b : Nat} (hpool : ∀ m' ≤ b, PoolAt r p T m')
+    {a b : Nat} (hbN : b ≤ N) (hpool : ∀ m' ≤ b, PoolAt r p T m')
     (hnone : ∀ j m, T ≤ j → a ≤ m → m < b → ¬ IS r j m ∧ (r.s m).buf j = [])
     (hWw : ∀ j m, 1 ≤ j → j < T → a ≤ m → m < b →
       ∀ q, InRange (wframe (sp j)) 80 q ∨ Bo j q ∨ InRange (entryAt p) 8 q → Wo j m q)
@@ -115,7 +115,9 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
   by_cases hjT : j < T
   · exact worker_hC hsys hsp hl hp hlib hl201 hl205 hnw (hWh j hj hjT)
       (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) (hb0 j hj hjT) hl201 hl205 hmapE hmapX hj hjT
-        hpool m (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
+        (M := m) (fun m' h ↦ hpool m' (by omega))
+        (fun m' hm' j' h1 h2 h ↦ hst j' m h1 h2 ha hb ⟨m', by omega, h⟩) (by omega) m (Nat.le_refl _))
+      hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
       (hret j m hj hjT ha hb) (hmX j m hj hjT ha hb) (hXW j m hj hjT ha hb) (hXR j m hj hjT ha hb)
       (hst j m hj hjT ha hb) (hoff j m hj hjT ha hb)
   · obtain ⟨hnis, hbe⟩ := hnone j m (by omega) ha hb

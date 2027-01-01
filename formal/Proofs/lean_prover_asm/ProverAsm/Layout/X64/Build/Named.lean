@@ -42,12 +42,13 @@ def GaveVia (s : LibSite) (c r st : MachineState) : Prop :=
     rspOf r.data = rspOf c.data + 8#64 ∧ s.fails (reg r.data .rax) ∧ s.why c r ∧ Runs Host.exe r st
 
 /-- **What the stops `Stp` of a run of the build hold, with the failed call named**: a failed call of the stage `G`
-at a state that is no stop, a named end of a callee of `G` entered at a state that is no stop, and the panics as in
-`StopOk`. -/
+at a state that is no stop, a named end of a callee of `G` entered at a state that is no stop, a claim's stop in a dispatch
+of `G` that the run came to at a state that is no stop, and the panics as in `StopOk`. -/
 class StopOkC (G : Stage) (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop
     extends PanicOk Stp a where
   fail : ∀ s ∈ G.libs, ∀ c r st, ¬ Stp c → GaveVia s c r st → s.exit st → Stp st
   sub : ∀ d ∈ G.subs, ∀ c st, ¬ Stp c → c.pc = Kraken.label! d.entry → Runs Host.exe c st → d.Ends c st → Stp st
+  claim : ∀ d ∈ G.disps, ∀ c st, ¬ Stp c → c.pc = d.start → Runs Host.exe c st → ClaimNull d.calls st → Stp st
 
 end
 
@@ -55,12 +56,13 @@ public section
 
 variable [Host] {G : Stage} {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
 
-/-- **`StopOk` gives `StopOkC`** for a stage whose calls all end at a failed allocation, and whose callees' ends are
-failed allocations: it asks more of `Stp`. -/
+/-- **`StopOk` gives `StopOkC`** for a stage whose calls all end at a failed allocation, whose callees' ends are
+failed allocations, and that has no dispatch whose claims may fail: it asks more of `Stp`. -/
 theorem StopOkC.of_stopOk [h : StopOk Stp a] (hx : ∀ s ∈ G.libs, ∀ st, s.exit st → FailStop st)
-    (hy : ∀ d ∈ G.subs, ∀ c st, d.Ends c st → FailStop st) : StopOkC G Stp a :=
+    (hy : ∀ d ∈ G.subs, ∀ c st, d.Ends c st → FailStop st) (hz : G.disps = [] := by rfl) : StopOkC G Stp a :=
   { panic := h.panic, fail := fun s hs _ _ st _ _ he ↦ h.fail st (hx s hs st he),
-    sub := fun d hd c st _ _ _ he ↦ h.fail st (hy d hd c st he) }
+    sub := fun d hd c st _ _ _ he ↦ h.fail st (hy d hd c st he),
+    claim := fun _ hd ↦ absurd (hz ▸ hd) List.not_mem_nil }
 
 /-- **The named stops of `G` from `s0`, or a state that no run from `s0` reaches, meet `StopOkC`**, with the facts of
 the arguments that refute the panics. -/
@@ -76,6 +78,11 @@ theorem named_stopOkC (s0 : MachineState) (hf : StopFacts a) :
     by_cases hr : Runs Host.exe s0 st
     · have h0 : Runs Host.exe s0 c := Classical.byContradiction fun hn ↦ hc (.inr hn)
       exact .inl (.sub hd (Runs.reaches h0) hpc he)
+    · exact .inr hr
+  claim := fun d hd c st hc hpc hcs he ↦ by
+    by_cases hr : Runs Host.exe s0 st
+    · have h0 : Runs Host.exe s0 c := Classical.byContradiction fun hn ↦ hc (.inr hn)
+      exact .inl (.claim hd (Runs.reaches h0) hpc (Runs.reaches hcs) he)
     · exact .inr hr
 
 /-- **A contract with the run to its return**: the post also has RSP 8 above, and the run from the entry to the

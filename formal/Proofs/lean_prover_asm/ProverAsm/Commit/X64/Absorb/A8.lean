@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.Bytes
 
 The block's checks: `n` a power of two, `first` a multiple of it, `first + n ≤ N` (`Block`, the add exact
 since `first ≤ N`). Then the flags: initialized (the `Once` word `0`, the flags `fp`), to `c13`; or not (the
-word `3`), and `OnceLock::initialize` (`OnceInitSpec`) makes `N >> log2 n` fresh clear flags, to `cO`. At
+word `3`), and `OnceLock::initialize` (`OnceInitPost`) makes `N >> log2 n` fresh clear flags, to `cO`. At
 both the builder's `OnceLock` holds the flags (`OnceAt`), since from the claim on its bytes are dirty.
 -/
 
@@ -202,12 +202,6 @@ structure InitCall (σ0 : RtState) (m0 m : MachineData) : Prop where
   rdi : reg m .rdi = off (reg m0 .rdi) 288
   rsi : reg m .rsi = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 24
   kept : KeptOff σ0.own m0.dmem m.dmem
-
-/-- **`OnceLock::initialize`'s contract under `tr`**, on no flags, where `absorb` calls it with the runtime at `σ0`. -/
-def OnceR (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop)
-    (Sr : Nat) : Prop :=
-  ∀ n m, OnceInitPre rt Sr σ0 n none m → InitCall σ0 m0 m →
-    Eventually tr (fun s ↦ RetOf (OnceInitPost rt Sr σ0 n none) m s ∨ AtStop s) ⟨m, Kraken.label! onceInitLabel⟩
 
 /-- **A byte the function only reads, after a leaf** from a cut whose dirty ranges lie in the frame, the
 leaf's writes in the frame. -/
@@ -567,39 +561,6 @@ theorem c8_callR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     refine ⟨.inr (.inr hXf), hown i hi, xa_off h hXf, ?_⟩
     rw [xa_leaf h hS hA rfl hm e13_ww hxk _ hXf]
     exact hv i hi
-
-/-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic. Under any step relation that
-takes `absorb`'s own steps there (`LiftL`) and in which `initialize` meets its contract (`OnceR`). -/
-theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sr : Nat}
-    (honce : OnceR rt σ0 m0 tr Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
-      (rtRel σ0.own)) :
-    Eventually tr (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st
-        fp done first xs) g' s (rtRel σ0.own) ∨
-        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp
-          done first xs) g' s (rtRel σ0.own)) s0 := by
-  refine (c8_callR hlift hp h hS hSr hA).bindR fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩ | ⟨n, hpc, hpre, hc, -, hres⟩
-  · exact .done _ (.inl hs.1)
-  · exact .done _ (.inr ⟨g, .inr hA⟩)
-  · obtain ⟨mi, pc⟩ := s
-    subst hpc
-    exact (honce n mi hpre hc).monoR fun s' h => h.elim (fun h => .inr ((hres s' h).imp fun _ => .inl)) .inl
-
-/-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic (`c8_stepR`). -/
-theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
-    {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
-      (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st
-        fp done first xs) g' s (rtRel σ0.own) ∨
-        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp
-          done first xs) g' s (rtRel σ0.own)) s0 :=
-  c8_stepR liftL_step1 hp h hS (fun n m hm _ => honce σ0 n none m hm) hSr hA
 
 end
 

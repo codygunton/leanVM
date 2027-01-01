@@ -90,7 +90,7 @@ def AtEnd (k : Nat) (x : Ctx) (t : Nat) (bs : List (BitVec 64 × Nat)) (st : Mac
   bs = [] ∧ ∃ g, At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.Oth) ∧ (g 25).toNat = t
 
 /-- **From the head of a block task to its first round**, which there is when `depth < 24`. -/
-theorem to_linear (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hd : x.depth < 24)
+theorem to_linear (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hd : x.depth < 24)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth))
     (hw : (g 25).toNat < x.written) : GoTo x tb stop (AtRound k x (g 25).toNat) 2 [] st := by
   refine Go.call (G := fun bs' st2 ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25)
@@ -214,7 +214,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
       rw [GoTo, AllocGo]
       exact .done _ (.inr ⟨⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩, rfl, g', h, by rw [e]⟩)
     obtain ⟨σ, hσ⟩ := hl
-    have all := (AllocGo.lone L h0 _ _ σ s hσ (task_go (tb := tb) (fun _ ↦ FailStop.atStop) hp hx hls hlin hA fun _ _ ↦ atEnd)).monoR
+    have all := (AllocGo.lone L h0 _ _ σ s hσ (task_go (tb := tb) (fun _ h ↦ (runCalls_fail h).atStop) hp hx hls hlin hA fun _ _ ↦ atEnd)).monoR
       fun s' h ↦ h.imp_right (fin s')
     have later := Visits.bind (all.monoR fun _ h ↦ h.imp_right (·.2))
     refine ⟨later.1, fun h h1 h2 ↦ ?_⟩
@@ -223,7 +223,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
     · exact later.2 h h1 h2
     refine ⟨stop_bind (all.monoR fun _ h ↦ h.imp_right (·.1)), fun h3 h4 ↦ ?_⟩
     -- the first call of `linear`
-    refine (AllocGo.lone L h0 _ _ σ s hσ (to_linear (fun _ ↦ FailStop.atStop) hp hx hls h4 hA h3)).bindR fun s1 h ↦ ?_
+    refine (AllocGo.lone L h0 _ _ σ s hσ (to_linear (fun _ h ↦ (runCalls_fail h).atStop) hp hx hls h4 hA h3)).bindR fun s1 h ↦ ?_
     rcases h with h | ⟨σ1, _, hl1, g1, rfl, hA1, e1⟩
     · exact .done _ (.inl h)
     obtain ⟨hin, hpre, after⟩ := c586_site hx hA1

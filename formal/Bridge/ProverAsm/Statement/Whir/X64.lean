@@ -310,12 +310,13 @@ def openVtables : List (Label × Label) :=
 (`openJobTables`), their jump tables (`openJumps`), the `tls_index`es of `IN_TASK`, `SCRATCH` (which
 `transform`'s and `rows`' jobs read) and `WORKER_ID` (which jobs' trampolines read), the `call_mut` slot of the
 vtable that `MerkleBuilder::absorb` hands to `Once::call` when the recursive prover's commitments first claim a block
-(`claimOnceSlot`), the vtables of the jobs that it and its callees publish (`drain` reads their `call` slot after the
-call wrote its frame), and `grind`'s closure vtable, as `pcsOpenRo` has them. -/
+(`claimOnceSlot`) and the GOT slot of `__errno_location`, which that `Once::call` loads, the vtables of the jobs that it
+and its callees publish (`drain` reads their `call` slot after the call wrote its frame), and `grind`'s closure vtable,
+as `pcsOpenRo` has them. -/
 def openRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tableRegions openJobTables ++ jumpRegions openJumps ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-    [ProverAsm.Statement.Commit.X64.claimOnceSlot] ++
+    [ProverAsm.Statement.Commit.X64.claimOnceSlot, (gotAddr "__errno_location", 8)] ++
     vtableRegions (dispatchVtables (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables)) ++
     [(addrOf TranscriptTier.grindVtableLabel, 48)]
 
@@ -429,7 +430,8 @@ the stack, the scratches, the regions and the blocks (`SharedApart`, which the r
 needs). What the jobs read and no code writes (`openRo`: their constants at their labels, aligned, `TablesAt`; their
 jump tables, `JumpTab`; the `tls_index`es of `SCRATCH` and `WORKER_ID` with offset `0`, `TlsIndexAt`, and
 `IN_TASK`'s; the `call_mut` slot of the claim's `Once` vtable holding its closure, `ClaimOnceVtableAt`, as in
-`CommitPre`; the jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
+`CommitPre`; the GOT slot of `__errno_location`, which `Once::call` loads, `OnceErrnoSlot`, as `OncePre` asks it; the
+jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
 regions and the blocks and from the scratches, but may share bytes (`RegionsRo`: the linker merges equal constants and
 may make one `tls_index` for the module); the workers' scratches are off the stack, which the dispatches need.
 `SCRATCH`'s `@DTPOFF` is `sc.off` (`ScratchDtpoff`: `transform`'s jobs reach the scratch through `__tls_get_addr`
@@ -464,7 +466,8 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     TablesAt m S openJobTables ∧ (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧
     TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
+    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧
+    CxaThreadAtexitLinked
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script
@@ -520,7 +523,7 @@ structure Frames where
 functions (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local
 storage at `tb`, its `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`), with the stack of
 `openStack F.calls` bytes. The parameters are free until the end theorem fixes them from the
-ingested code, as `Commit.X64.Theorems`'s. -/
+ingested code. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `open_batch_mixed_whir_stacked` writes the specification's ring switch and opening. -/
   «open» : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
