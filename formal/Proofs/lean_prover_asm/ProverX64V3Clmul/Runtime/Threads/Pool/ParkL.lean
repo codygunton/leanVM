@@ -22,9 +22,11 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
   - the count's base at the parking (`cnt0`, K7: the array's handle and `CURRENT`'s reference) and no library state
     owning the count (K4). Along the parking path the count is then that base plus the clone the path holds, by the
     path's own steps (`Pool/Off.lean`'s `PPos`, `cut_step`: its `lock incq` at 83 and `lock decq` at 89);
+  - `CURRENT` the `Thread` plus 16 at the parking (`hc0`), the other threads' footprints off it (`hapCur`: only the
+    worker writes its `CURRENT`, in its start) and no library state owning it (it is in the worker's thread-local
+    block, `hcT`, so `OwnApart`); the path's own steps only load it (`ParkHyp.curF`);
   - a named clause of the whole pool's invariant (`ParkInv`): the parking path's bytes mapped before the first stop
-    (K2, `parkInv_of` from `Pool/Mapped.lean`'s `mapInv_run`), and from the parking on `CURRENT` is the `Thread` plus
-    16 (only the worker writes its `CURRENT`, in its start).
+    (K2, `parkInv_of` from `Pool/Mapped.lean`'s `mapInv_run`).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -58,7 +60,7 @@ theorem parkPool_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num n₀ T : Na
       BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ T := by
   unfold ParkLayAt at Y
   exact P.pool (s := L.stack i) ⟨Y.nwP, Y.nwS, Y.stack, Y.pool, Y.aFlag, Y.aCura, Y.aCount, Y.aPark, Y.aErrno,
-    Y.palign, Y.cur2, Y.al, Y.cnt⟩
+    Y.palign, Y.cur2, Y.al, Y.cnt, Y.cur⟩
 
 /-! ## (b) the run at `L` -/
 
@@ -103,14 +105,13 @@ variable (Call) in
 mapped on its view at every moment before the first stop entry of a worker of the `T` threads (K2: the loop frame
 and the stack budget below it, the pool's length and generation, the parked flag, `CURRENT`, the `Thread`'s count
 and parker, the `errno` word; nothing is said after the first stop, where a thread may call the library outside
-its contracts), and from the parking `n₀` on `CURRENT` the `Thread` plus 16 (only the worker writes its `CURRENT`,
-in its start). The count is not here: the parking path's positions carry it (`Pool/Off.lean`'s `Cnt`). -/
+its contracts). `CURRENT` and the count are not here: the parking path carries them (`Pool/Off.lean`'s `ppos_run`,
+`Cnt`). -/
 structure ParkInv (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime) (cur wp tb off : BitVec 64)
-    (n₀ T : Nat) : Prop where
+    (T : Nat) : Prop where
   mapF : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp) 80
   len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
   gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
-  cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
   mFlag : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
   mCura : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) f.cura 8
   mCount : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) cur 8
@@ -140,32 +141,18 @@ def ParkMapB (f : PF) (rt : Runtime) (cur wp tb off q : BitVec 64) : Prop :=
     InRange (wp + f.q56 * 8#64 + 16#64) 1 q ∨ InRange f.cura 8 q ∨ InRange cur 8 q ∨ InRange (cur + 40#64) 4 q ∨
     InRange (tb + off) 4 q ∨ InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget q
 
-/-- A word kept at every move from `n₀` on keeps its value from `n₀` on. -/
-theorem wordAt_from {i n₀ : Nat} {a : BitVec 64} {v : Nat} (h0 : WordAt (Vw r i n₀) a 8 v)
-    (hk : ∀ m, n₀ ≤ m → Lift.Keeps (InRange a 8) (Vw r i m) (Vw r i (m + 1))) :
-    ∀ m, n₀ ≤ m → WordAt (Vw r i m) a 8 v := by
-  intro m hm
-  induction m, hm using Nat.le_induction with
-  | base => exact h0
-  | succ m hm ih => exact ih.of_agree fun j hj ↦ hk m hm _ (LibcWitness.inRange_ofNat hj (by decide))
-
 variable (Call) in
 /-- **`ParkInv` from the pool's clauses**: the mappings (K2, `mapped_upto`) from the parking bytes mapped in memory
 at the run's start with no buffered entry unmapping them (`h0`), none of them the library's (`hown`), each library
-step before the first stop keeping them mapped (`hL`); `CURRENT` from its value at the parking and kept from there
-on (only the worker writes its `CURRENT`, in its start: `hkc`, from the footprints from `n₀` on,
-`keeps_move_feet`). -/
-theorem parkInv_of {i n₀ T : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64}
+step before the first stop keeping them mapped (`hL`). -/
+theorem parkInv_of {i T : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64}
     (h0 : MapInv (ParkMapB f rt cur wp tb off) (r.s 0))
     (hown : ∀ m q, ParkMapB f rt cur wp tb off q → ¬ Call.own (r.s m).lib q)
     (hL : ∀ m, NoStopBefore r T (m + 1) → LibKeepsAt lib Call Spawn r (ParkMapB f rt cur wp tb off) m)
-    (hb : rt.budget ≤ 2 ^ 64) (hc0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat)
-    (hkc : ∀ m, n₀ ≤ m → Lift.Keeps (InRange f.cura 8) (Vw r i m) (Vw r i (m + 1))) :
-    ParkInv Call r i f rt cur wp tb off n₀ T where
+    (hb : rt.budget ≤ 2 ^ 64) : ParkInv Call r i f rt cur wp tb off T where
   mapF _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inl h
   len _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inl h)
   gen _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inl h))
-  cura := wordAt_from hc0 hkc
   mFlag _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inl h)))
   mCura _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inr (.inl h))))
   mCount _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inl h)))))
@@ -181,8 +168,9 @@ off `L.stack i` (`hapS`); the count kept by the others, no footprint and no libr
 `hcown`, K3 and K4), and its base at the parking (`hcnt0`, K7); the array word's value from its value at the run's
 start, no footprint and no library state holding it (`hapA`, `hlibA`); the rest from `ParkInv`. The footprints and
 their apartness are asked only
-before the first stop entry of a worker (`NoStopBefore r L.T`), as `pool_feet` gives them (`PoolWf`, with `hapS_of`
-and `hapA_of`). -/
+before the first stop entry of a worker (`NoStopBefore r L.T`), as `pool_feet` gives them (`PoolWf`, with `hapS_of`,
+`hapA_of`, `hapC_of` and `hapCur_of`). `CURRENT` from its value at the parking (`hc0`), kept by the others
+(`hapCur`), in the worker's thread-local block (`hcT`), so no library state owns it. -/
 theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f : PF} {cur : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
     (herr : lib (Kraken.label! "__errno_location"))
@@ -202,7 +190,10 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     (hapC : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange cur 8 q → ¬ Wf j m q)
     (hcown : ∀ m q, InRange cur 8 q → ¬ Call.own (r.s m).lib q)
     (hcnt0 : ∃ x, WordAt (Vw r i n₀) cur 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63)
-    (I : ParkInv Call r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T) :
+    (hc0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat)
+    (hapCur : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange f.cura 8 q → ¬ Wf j m q)
+    (hcT : ∀ q, InRange f.cura 8 q → InRange (L.tls i).1 (L.tls i).2 q)
+    (I : ParkInv Call r i f rt cur L.wp (L.tls i).1 L.errnoOff L.T) :
     ParkRun Call k r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T := by
   obtain ⟨_, _, hC⟩ := hLM
   have hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64 := by
@@ -212,6 +203,7 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     fun q h ↦ hstk q (stackR_of hnf (.inr h))
   have hown : ∀ g q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Call.own g q :=
     fun g q h ↦ hOA g q ⟨i, hiT, .inl h⟩
+  have hcurown : ∀ g q, InRange f.cura 8 q → ¬ Call.own g q := fun g q h ↦ hOA g q ⟨i, hiT, .inr (.inl (hcT q h))⟩
   exact {
     hp, hlib, hsys, herr, hne, hsp, hns, stops
     FC := hC.futex
@@ -231,7 +223,13 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     arr := fun m hN ↦ harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet h0
       (thr_some_run r hthr0 m') (hf _ m') (hapA _ m' fun x hx ↦ hN x (by omega)) (hlibA m')) m (Nat.le_refl _) _
       (LibcWitness.inRange_ofNat hj (by decide))
-    cura := I.cura
+    cura0 := hc0
+    kcur := fun m _ hN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
+      (fun hw hs q' hq' ↦ ((hf _ m).wr ⟨rfl, hs⟩).1 q' ⟨hapCur _ m hN hw q' hq', hcurown _ q' hq'⟩)
+      (fun _ q' hq' ↦ hcurown _ q' hq')
+      (fun hw e he y hy hq' ↦ hapCur _ m hN hw _ hq' ((hf _ m).buf e he y hy))
+      (fun _ hfl ↦ self_keeps h0 hfl) q hq
+    curown := fun m q hq ↦ hcurown _ q hq
     cnt0 := hcnt0
     kc := fun m _ hN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
       (fun hw hs q' hq' ↦ ((hf _ m).wr ⟨rfl, hs⟩).1 q' ⟨hapC _ m hN hw q' hq', hcown _ q' hq'⟩)

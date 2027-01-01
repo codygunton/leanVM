@@ -167,7 +167,9 @@ and the data the setup fixes for each worker (its loop RSP `sp`, its `Bo`, its s
 `tp`, its box `box`), beside `ParkLayAt` and `Thread0Off` (a): each worker's own footprint (`WorkerOwn`) is apart
 - from every other worker's kept bytes, count and box (`kept`: `pool_feet`'s `hapW`, with `hapW_of`);
 - from every other worker's stack (`stack`: `parkRun_of`'s `hapS`, `hapS_of`);
-- from the pool's array word (`arr`: `parkRun_of`'s `hapA`, `hapA_of`).
+- from the pool's array word (`arr`: `parkRun_of`'s `hapA`, `hapA_of`);
+- from every other worker's `Thread`'s count (`cnt`: `parkRun_of`'s `hapC`, `hapC_of`) and its `CURRENT` (`cur`:
+  `parkRun_of`'s `hapCur`, `hapCur_of`).
 What `drain` writes (`Dw`) and thread 0's footprint (`W0`) are not layout: the sites' obligations and `Thread0Off`
 give their apartness. -/
 structure PoolApart (L : PoolLayout) (p : BitVec 64) (sp : Nat → BitVec 64) (Bo K : Nat → BitVec 64 → Prop)
@@ -177,6 +179,9 @@ structure PoolApart (L : PoolLayout) (p : BitVec 64) (sp : Nat → BitVec 64) (B
   stack : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (L.stack i).1 (L.stack i).2 q →
     ¬ WorkerOwn p (sp j) (Bo j) q
   arr : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (p + BitVec.ofNat 64 576) 8 q → ¬ WorkerOwn p (sp j) (Bo j) q
+  cnt : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (L.record i) 8 q → ¬ WorkerOwn p (sp j) (Bo j) q
+  cur : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+    ¬ WorkerOwn p (sp j) (Bo j) q
 
 /-- **`pool_feet`'s `hapW` from `PoolApart`**: the start's bytes kept at `m` beyond `StartK` are the box's (`hKb`),
 and `drain`'s writes are apart from them (`hDw`, the sites' obligation). -/
@@ -217,6 +222,37 @@ theorem hapA_of {r : Run (arch lib Call Spawn)} {L : PoolLayout} {p : BitVec 64}
   · exact hM hm
   · exact h0A m q hm hq hw
   · exact (workerFoot_cases hw).elim (A.arr j h1 h2 q hq) (hDA j m q hm hq)
+
+/-- **`parkRun_of`'s `hapC` before the first stop, from `PoolApart`**: thread 0's footprint and `drain`'s writes apart
+from worker `i`'s `Thread`'s count (`h0C`, `hDC`). -/
+theorem hapC_of {r : Run (arch lib Call Spawn)} {L : PoolLayout} {p : BitVec 64} {sp : Nat → BitVec 64}
+    {Bo K : Nat → BitVec 64 → Prop} {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box)
+    {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop} {i : Nat}
+    (h0C : ∀ m q, NoStopBefore r L.T (m + 1) → InRange (L.record i) 8 q → ¬ W0 m q)
+    (hDC : ∀ j m q, NoStopBefore r L.T (m + 1) → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q) :
+    ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.record i) 8 q →
+      ¬ PoolWf r L.T p sp Bo Dw W0 j m q := by
+  rintro j m hm hji q hq (hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+  · exact hM hm
+  · exact h0C m q hm hq hw
+  · exact (workerFoot_cases hw).elim (A.cnt i j hji h1 h2 q hq) (hDC j m q hm hji hq)
+
+/-- **`parkRun_of`'s `hapCur` before the first stop, from `PoolApart`**: thread 0's footprint and `drain`'s writes
+apart from worker `i`'s `CURRENT` (`h0U`, `hDU`). -/
+theorem hapCur_of {r : Run (arch lib Call Spawn)} {L : PoolLayout} {p : BitVec 64} {sp : Nat → BitVec 64}
+    {Bo K : Nat → BitVec 64 → Prop} {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box)
+    {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop} {i : Nat}
+    (h0U : ∀ m q, NoStopBefore r L.T (m + 1) →
+      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
+    (hDU : ∀ j m q, NoStopBefore r L.T (m + 1) → j ≠ i →
+      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q) :
+    ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i →
+      ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+      ¬ PoolWf r L.T p sp Bo Dw W0 j m q := by
+  rintro j m hm hji q hq (hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
+  · exact hM hm
+  · exact h0U m q hm hq hw
+  · exact (workerFoot_cases hw).elim (A.cur i j hji h1 h2 q hq) (hDU j m q hm hji hq)
 
 /-- **The footprint table as one theorem over the run** (POOL-INV): every thread is within `PoolWf` at every move.
 Before the first stop entry of a worker (`NoStopBefore`):
