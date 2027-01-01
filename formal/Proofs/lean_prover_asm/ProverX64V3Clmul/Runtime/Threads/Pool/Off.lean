@@ -1631,6 +1631,38 @@ theorem ppos_back {m : Nat} (h : PPos k r i f rt cur wp tb off F x n₀ m) (hB :
     rw [ht] at ht'; cases ht'
     exact absurd (hfa.1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
 
+/-- **Back at the way back, the count is its base**: at 66 and 195 the path holds no clone (`PT.back66`,
+`PT.back195`), so the count is `x` (`Cnt … false`). -/
+theorem ppos_back_cnt {m : Nat} (h : PPos k r i f rt cur wp tb off F x n₀ m) (hB : Back k r i m) :
+    Cnt r i cur x false m := by
+  obtain ⟨t', ht', hbp⟩ := hB
+  have hbp : BackPc k t'.st.pc := hbp
+  cases h with
+  | seg _ t s mid ht hr htb hat hs _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd ((at_regs hat).1 ▸ hbp) (not_back_nb H.hp hs.2)
+  | here hh t ht hr htb hpt hc =>
+    rw [ht] at ht'; cases ht'
+    cases hpt with
+    | cut j h1 h2 _ =>
+      exfalso
+      have hpc : t'.st.pc = Host.addrOf (k + j) := h1.pc
+      rw [hpc] at hbp
+      rcases cutRegs_mem h2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hbp
+    | ecall h1 => exact absurd (h1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.herr)
+    | fut h1 => exact absurd (h1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
+    | stop h => exact absurd hbp (not_back_stop H.hp H.stops h)
+    | ud2 h =>
+      have hpc : t'.st.pc = Host.addrOf (k + 283) := h
+      rw [hpc] at hbp
+      exact absurd hbp (not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide))
+    | back66 _ _ e => subst e; exact hc
+    | back195 _ _ _ _ e => subst e; exact hc
+  | wait t ht _ _ _ hfa _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd (hfa.1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
+
 /-- **Not at the way back at the run's start, on the parking path** (`PPos … 0 0`) unless at 66: 195 as a place of the
 path needs a generation read before moment 0, and a segment or another place of the path is at no place of the way
 back (`ppos_back`). A worker at 66 at moment 0 is at a place of its loop, not of the parking path. -/
@@ -1681,20 +1713,21 @@ theorem ppos_quiet_run (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) (h0 : PPos k r i f
 
 end Steps
 
-/-- **Where the parking path starts**: at the parking at `n₀`, a place of it (69) with the count's base `x`, not at
-the way back. -/
+/-- **Where the parking path starts**: at the parking at `n₀`, a place of it (69) with the count's base `x` (the
+count there), not at the way back. -/
 theorem park_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
     {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
     (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13)
     (hN : NoStopBefore r T n₀) :
-    ∃ x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i f rt cur wp tb off F x n₀ n₀ ∧ ¬ Back k r i n₀ := by
+    ∃ x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i f rt cur wp tb off F x n₀ n₀ ∧ Cnt r i cur x false n₀ ∧
+      ¬ Back k r i n₀ := by
   obtain ⟨hpc, hrsp, h14, hbx, hbp, h64, h16, h56, hdf⟩ := hpark
   obtain ⟨x, hx0, hx, hx63⟩ := H.cnt0
   refine ⟨x, hx, hx63, .here false t₀ ht₀ hr₀ htb
     (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀ hN, h16, h56, hw ▸ h64⟩⟩ ⟨by decide, hw.symm⟩ rfl) hx0,
-    fun ⟨t', ht', hb⟩ ↦ ?_⟩
+    hx0, fun ⟨t', ht', hb⟩ ↦ ?_⟩
   rw [ht₀] at ht'; cases ht'
   rw [hpc] at hb
   exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hb
@@ -1709,7 +1742,7 @@ theorem park_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} 
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
       NoStopBefore r T (m + 1) → m ≤ N → Lift.IS r i m → Lift.QuietAt r i F m := by
   intro m hm hst hbk hN hmN
-  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  obtain ⟨x, hx, hx63, h0, -, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
   exact ppos_quiet_run H hx hx63 h0 hb0 m hm hbk hst hN hmN
 
 /-- **The parking path from the parking at `n₀`** (`ParkAt`, the remembered generation `f.w64` R13 there), under
@@ -1725,7 +1758,7 @@ theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
       NoStopBefore r T (m + 1) → m < N →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧ ∃ x, PPos k r i f rt cur wp tb off F x n₀ (m + 1) := by
   intro m hm hst hbk hN hmN
-  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  obtain ⟨x, hx, hx63, h0, -, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
   obtain ⟨hpos, hq, -⟩ := ppos_run H hx hx63 h0 (m + 1 - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega), fun hb ↦ by
     rcases Nat.eq_or_lt_of_le h1 with e | e
     · subst e; exact hb0 hb
@@ -1753,6 +1786,28 @@ theorem park_back {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {
   refine ⟨t, ht, hr, hrsp', hpk.r14, hpk.rbx, hpk.rbp, hpk.df, h13.trans hw, w16, w56, hw ▸ w64, fun e ↦ ?_⟩
   obtain ⟨hne, l, hl1, hl2, hl⟩ := h195 e
   exact ⟨hne, l, hl1, by omega, hl⟩
+
+/-- **The parking path gives back the count and `CURRENT`**: from the parking at `n₀`, back at the way back at
+`m + 1` (no stop entry and no way back on the way, before the first stop, below the horizon), the count is what it
+was at the parking (the path's clone dropped, `ppos_back_cnt`) and `CURRENT` the `Thread` plus 16 (`ppos_run`). -/
+theorem park_back_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
+    (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+      NoStopBefore r T (m + 1) → m < N → Back k r i (m + 1) →
+      ∃ x, WordAt (Vw r i n₀) cur 8 x ∧ WordAt (Vw r i (m + 1)) cur 8 x ∧
+        WordAt (Vw r i (m + 1)) f.cura 8 (cur + 16#64).toNat := by
+  intro m hm hst hbk hN hmN hB
+  obtain ⟨x, hx, hx63, h0, hc0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  obtain ⟨hpos, -, hc⟩ := ppos_run H hx hx63 h0 (m + 1 - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega), fun hb ↦ by
+    rcases Nat.eq_or_lt_of_le h1 with e | e
+    · subst e; exact hb0 hb
+    · exact hbk m' e (by omega) hb⟩) (fun m' h ↦ hN m' (by omega)) (by omega)
+  rw [show n₀ + (m + 1 - n₀) = m + 1 by omega] at hpos hc
+  have hcb := ppos_back_cnt H hpos hB
+  exact ⟨x, by simpa [Cnt] using hc0, by simpa [Cnt] using hcb, hc⟩
 
 /-- **The parking path gives back** (`ParkBackAt`), under `ParkHyp` with `F` the generation: PoolJoins' `ParkBack`
 for one parking. -/
