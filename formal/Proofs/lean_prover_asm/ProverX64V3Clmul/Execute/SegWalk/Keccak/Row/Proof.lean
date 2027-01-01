@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 From the row's entry (8143) under `RowPre` the row's piece is `RowKit`'s over the frame
 (`RC.Loc` from `RowPre`'s `MidL`, `keep_word` for the words it reloads), table `5` (`keccakT`):
 the drain and the row's push (`RowKit.DC.row_runG` with `keccakD`, `keccakR`), the new chunk by
-`push_mut` (`mid_run`), to the back edge (9534) or a stop entry. At the back edge, `Next`: the
+`push_mut` (`mid_run`), to 8256, where the row is there and the pc not yet advanced (`row_cut`), or to the back edge (9534) or a stop entry. At the back edge, `Next`: the
 handler's `OpStep` from its entry is `MidL`'s (to the row's entry, `keccak_steps` pushed) then
 the row's (`end_factsL`), composed by `OpStep.trans_rows`, `keccak_steps`' block carried over;
 `keccak_steps` kept by the row (`lanesStep_agree`, `OpStep.keeps`).
@@ -30,6 +30,7 @@ open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
+open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 open ProverX64V3Clmul.Execute.SegWalk.Loop (LanesStep)
 
 public section
@@ -60,29 +61,37 @@ theorem not_segW {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs} {s 
         have := Nat.mod_lt kc (show 0 < pageCells by decide)
         simp only [cellBytes] at *; omega) hin)
 
-/-- **`KECCAK`'s row** (8143 → 9534): `Machine::row(5)`, the `Krow` pushed to table `5`, the pc
-advanced. -/
-theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
-    {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) : RowSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes v s m hpre hside M hrm
-  obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, hLS, hBL, hAr, hLoff, hLT, hNO⟩ :=
-    M.step
+/-- **The row's piece over the frame** (`RC.Loc`), from `RowPre`'s `MidL`. -/
+theorem row_loc {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState} {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
+    {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData} (hpre : Pre c mo tail b8 cap out x flags la hk ks) (M : RowPre c la hk ks lanes v s m)
+    {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr} (hRA : RowsAt σ' m.dmem c.R s.seg c.rs) (hOn : SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m)
+    (hFr : FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb') (hlk : ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) (hoff : RowsOff c h' s tb') :
+    (⟨c, fw c, s, m, σ', h', tb'⟩ : RC).Loc :=
   have HO := hpre.toOpPre
+  { mid := M.toOpEnd
+    rows := hRA
+    on := hOn
+    fr := hFr
+    lk := hlk
+    off := hoff
+    own := M.own
+    ownPaged := HO.ownPaged
+    align := M.align
+    segW := M.segW
+    pendW := keep_word HO M.toOpEnd (by decide) (by decide) hpre.frameW.pendW
+    fixW := keep_word HO M.toOpEnd (by decide) (by decide) hpre.frameW.fixW
+    pcW := keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.pc32 }
+
+/-- **The drain and the row's push** (8143) to a cut after it. -/
+theorem row_to {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk hk' : VecHdr} {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
+    {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData}
+    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1 1) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
+    (hOS : OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s tb'
+      (rowBlocks c.rs ++ hk'.block lanesBytes) c.m0 m)
+    (P : (⟨c, fw c, s, m, σ', h', tb'⟩ : RC).Loc) {B : Cut2} (Z : RowTo keccakT B) :
+    Eventually ρ.tr (fun st ↦ (∃ g, (⟨⟨c, fw c, s, m, σ', h', tb'⟩, keccakT, keccakOk, s, rfl⟩ : DC).At k B
+      (⟨⟨c, fw c, s, m, σ', h', tb'⟩, keccakT, keccakOk, s, rfl⟩ : DC).qEnd g st) ∨ ρ.Stp st) ⟨m, Host.addrOf (k + 8143)⟩ := by
   let r : RC := ⟨c, fw c, s, m, σ', h', tb'⟩
-  have P : r.Loc :=
-    { mid := M.toOpEnd
-      rows := hRA
-      on := hOn
-      fr := hFr
-      lk := hlk
-      off := hoff
-      own := M.own
-      ownPaged := HO.ownPaged
-      align := M.align
-      segW := M.segW
-      pendW := keep_word HO M.toOpEnd (by decide) (by decide) hpre.frameW.pendW
-      fixW := keep_word HO M.toOpEnd (by decide) (by decide) hpre.frameW.fixW
-      pcW := keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.pc32 }
   let d : DC := ⟨r, keccakT, keccakOk, s, rfl⟩
   have hTr : d.T = keccakT := rfl
   have Pd : d.Loc := P
@@ -107,8 +116,51 @@ theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
       ⟨⟨r.σ, r.h, r.tb, P.seg, trivial⟩,
         (RC.loads (k := k) (B := tagCut keccakT) (more := []) rfl (RC.gE_gh P _) P.on.held).plen⟩
   have hU : Under ρ k d.ctx := hp.later hpre.readsOff hOS M.ranges hrm
-  refine (DC.row_runG hU.ok hU.full hU.hin rfl Pd hU.code hTr keccakD keccakR hC.fixup hrl
-    (mid_run hU Pd hTr hrl hC.budget hC.krowPushMut) hA).monoR fun st hst ↦ ?_
+  exact (DC.row_runG hU.ok hU.full hU.hin rfl Pd hU.code hTr keccakD keccakR Z hC.fixup hrl
+    (mid_run hU Pd hTr hrl hC.budget hC.krowPushMut) hA)
+
+/-- **The row that the push makes has the words `v`**, at any cut after it. -/
+theorem row_new {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState} {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
+    {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData} (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m)
+    {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr} (P : (⟨c, fw c, s, m, σ', h', tb'⟩ : RC).Loc) {d' : DataMem} {xT : RowTable}
+    (hNew : ∀ fs, (⟨⟨c, fw c, s, m, σ', h', tb'⟩, keccakT, keccakOk, s, rfl⟩ : DC).Src fs → RowNew m.dmem d' c.rs (Function.update c.rs 5 xT) 5 fs) :
+    RowNew c.m0.dmem d' c.rs (Function.update c.rs 5 xT) 5 (kFields c.pc c.fp c.cnt v) :=
+  have HO := hpre.toOpPre
+  (rowNew_fields (fun t ht ↦ mapped_byte P.fr.mapped (RC.Loc.frame_byte P (by omega)).2) M.rowP
+    (hNew _ (krow_src (r := ⟨⟨c, fw c, s, m, σ', h', tb'⟩, keccakT, keccakOk, s, rfl⟩) P rfl M.rowP (lt_trans (Nat.lt_succ_self _) hside.pcNext) hside.cntLt
+      (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.fp32)
+      (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.cnt)))).from_entry
+    HO.rows.tables M.rowsKept
+
+/-- **The row is pushed** (8143 → 8256): the tables with the row, its words `v`; the pc not yet advanced. -/
+theorem row_cut {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr} {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
+    {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData}
+    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1 1) :
+    Eventually ρ.tr (fun st ↦ ρ.Stp st ∨ (st.pc = Host.addrOf (k + 8256) ∧ ∃ σ' rs', RowsAt σ' st.data.dmem c.R (s.row 5).seg rs' ∧
+      RowNew c.m0.dmem st.data.dmem c.rs rs' 5 (kFields c.pc c.fp c.cnt v))) ⟨m, Host.addrOf (k + 8143)⟩ := by
+  obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, -⟩ := M.step
+  have P := row_loc hpre M hRA hOn hFr hlk hoff
+  refine (row_to hp hC hpre hside M hrm hOS P keccakIn).monoR fun st hst ↦ ?_
+  rcases hst with ⟨g, hE⟩ | hst
+  · obtain ⟨b, σc, xT, -, RA, -, -, hNew⟩ := DC.end_factsL (r := ⟨⟨c, fw c, s, m, σ', h', tb'⟩, keccakT, keccakOk, s, rfl⟩) P hE
+    rw [DC.sR_eq] at RA
+    exact .inr ⟨hE.pc, σc, _, RA, row_new hpre hside M P hNew⟩
+  · exact .inl hst
+
+/-- **`KECCAK`'s row** (8143 → 9534): `Machine::row(5)`, the `Krow` pushed to table `5`, the pc
+advanced. -/
+theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
+    {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) : RowSpec ρ k c la hk ks := by
+  intro mo tail b8 cap out x flags lanes v s m hpre hside M hrm
+  obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, hLS, hBL, hAr, hLoff, hLT, hNO⟩ :=
+    M.step
+  have HO := hpre.toOpPre
+  let r : RC := ⟨c, fw c, s, m, σ', h', tb'⟩
+  have P : r.Loc := row_loc hpre M hRA hOn hFr hlk hoff
+  let d : DC := ⟨r, keccakT, keccakOk, s, rfl⟩
+  have hTr : d.T = keccakT := rfl
+  have Pd : d.Loc := P
+  refine (row_to hp hC hpre hside M hrm hOS P keccakR.toRow).monoR fun st hst ↦ ?_
   rcases hst with ⟨g, hE⟩ | hst
   swap
   · exact .inr hst
@@ -116,13 +168,7 @@ theorem row_spec {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr}
   obtain ⟨hg, hdf, -⟩ := hE.p
   obtain ⟨b, σc, xT, -, RA, OS, hTA, hNew⟩ := DC.end_factsL Pd hE
   -- the row's fields
-  have hrow : RowNew c.m0.dmem st.data.dmem c.rs (Function.update c.rs 5 xT) 5
-      (kFields c.pc c.fp c.cnt v) :=
-    (rowNew_fields (fun t ht ↦ mapped_byte P.fr.mapped (RC.Loc.frame_byte P (by omega)).2) M.rowP
-      (hNew _ (krow_src Pd hTr M.rowP (lt_trans (Nat.lt_succ_self _) hside.pcNext) hside.cntLt
-        (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.fp32)
-        (keep_word HO M.toOpEnd (by decide) (by decide) HO.opLocals.cnt)))).from_entry
-      HO.rows.tables M.rowsKept
+  have hrow := row_new hpre hside M P hNew
   have hsR : d.sR = s.row 5 := d.sR_eq
   rw [hsR] at RA OS
   have hrs : (endCut keccakT).rs = rs0 ++ [] := rfl

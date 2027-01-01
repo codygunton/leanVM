@@ -348,7 +348,8 @@ def TableArgs.freed (a : TableArgs) (T : Nat) (sc : Scratches) : BitVec 64 → P
 workers' scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 24 bytes at RDI mapped; at
 RSI the six `TableInput`s, input
 `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
-its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
+its columns, and from one to fewer than `2^52` columns (`expand`'s job divides a scratch of `2048` bytes a column into
+rows, and panics on a table with no column or if the scratch's size overflows); at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
 `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the vtables, the counter and the round constants none
 of the runtime's or the pool's (`RodataSafe`, the `tls_index` among them); the direction flag clear and RSP `8` modulo `16`
@@ -379,6 +380,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
       (a.ts.getD i default)) ∧
     (∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
+    (∀ t ∈ a.ts, t.cols ≠ [] ∧ t.cols.length < 2 ^ 52) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
     VtablesAt m.dmem (tableVtables ++ fillEqVtables) ∧

@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Heavy
 public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
 public import ProverAsm.Runtime.X64.DispSite.End
+public import ProverAsm.Runtime.X64.DispSite.On
+public import ProverAsm.Runtime.X64.PlacedBut
 public import ProverAsm.Runtime.X64.DispSite.Site
 
 /-!
@@ -46,10 +48,10 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
   writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
   wr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
   run : ∀ {o : MachineState} {m : MachineData} {slot : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
-    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop →
+    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0)) out J₀ I stop →
         (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
     (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
-    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
+    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0)) stop stk mem) J R W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem }
           σ' l') ∧
@@ -366,7 +368,7 @@ theorem past_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell 
       · exact hn (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
 
 /-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims, with the opening and the end of the wait on the way. -/
-theorem site_visits (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem site_visitsOf (hC : SiteB C) {f : List Directive} (hp : Placed f k) (hf : (C.on f).Ok) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
     (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
@@ -392,7 +394,7 @@ theorem site_visits (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt
     omega)
   have hscr : ∀ {q}, scratchRet (entryM m0) (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat +
       2888 := entry_scratch h
-  refine (ProverAsm.Runtime.X64.DispSite.site_visits hC.toOk (hC.code ▸ hp) Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
+  refine (ProverAsm.Runtime.X64.DispSite.site_visits_on hf hp Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
       P hent hJ)).mono fun o ⟨O, ho⟩ ↦ ⟨O, ho.mono fun w hw ↦ hw.imp_right fun ⟨hw, hs⟩ ↦ ⟨hw, hs.mono fun st ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩⟩⟩
   have past := past_of hC h hS8 hSd hT hv P hJ.wr E
   obtain ⟨-, s2, -, s4, -⟩ := E.step
@@ -443,6 +445,49 @@ theorem site_visits (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt
   exact Prod.ext (BitVec.eq_of_toNat_eq (word (c := 16) (by decide) u1.2.2.1 t1.2.2.1)) (word (c := 8) (by decide)
       u1.2.1 t1.2.1)
 
+/-- `site_visitsOf` where the function is placed. -/
+theorem site_visits (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
+    (hT : 2 ≤ T)
+    {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
+    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
+    (hpc : s.pc = Host.addrOf (k + C.start))
+    (hrsp : rspOf s.data = rspOf m0) (hdf : s.data.df = false) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd +
+    drainFrame)
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+    {Wr : BitVec 64 → Prop}
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = Kraken.label! tr)
+    (hJ : JobAt C rt S σ0 T pool wp cell sc m0 l fr σ Sd job J R W eff Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun o ↦ ProverAsm.Runtime.X64.DispSite.AtOpen C k rt σ0 T pool wp cell sc (entryM m0) a.taken (rspOf m0) l σ s.data o ∧
+      Eventually (step1 Host.exe) (fun w ↦ stop w ∨
+        ProverAsm.Runtime.X64.DispSite.JoinAt C k rt T pool wp sc (rspOf m0) l σ Sd job J eff Wr s.data o w ∧
+        Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
+          (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ Sd job J eff Wr s.data σ1 l1 st) w) o) s :=
+  site_visitsOf hC hp (hC.code ▸ hC.toOk) h hT hv P hpc hrsp hdf hSd hbud hst hent hJ
+
+/-- `site_visitsOf` where the function is placed but for its directive `c`: the checks hold whatever `c` is (`hX`). -/
+theorem site_visitsB (hC : SiteB C) {c : Nat} (hX : ∀ d, (C.on (List.set code c d)).Ok)
+    (hp : PlacedBut c code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
+    (hT : 2 ≤ T)
+    {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
+    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
+    (hpc : s.pc = Host.addrOf (k + C.start))
+    (hrsp : rspOf s.data = rspOf m0) (hdf : s.data.df = false) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd +
+    drainFrame)
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+    {Wr : BitVec 64 → Prop}
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = Kraken.label! tr)
+    (hJ : JobAt C rt S σ0 T pool wp cell sc m0 l fr σ Sd job J R W eff Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun o ↦ ProverAsm.Runtime.X64.DispSite.AtOpen C k rt σ0 T pool wp cell sc (entryM m0) a.taken (rspOf m0) l σ s.data o ∧
+      Eventually (step1 Host.exe) (fun w ↦ stop w ∨
+        ProverAsm.Runtime.X64.DispSite.JoinAt C k rt T pool wp sc (rspOf m0) l σ Sd job J eff Wr s.data o w ∧
+        Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
+          (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ Sd job J eff Wr s.data σ1 l1 st) w) o) s := by
+  rcases hp with hp | ⟨-, d, -, hp⟩
+  · exact site_visits hC hp h hT hv P hpc hrsp hdf hSd hbud hst hent hJ
+  · exact site_visitsOf hC hp (hX d) h hT hv P hpc hrsp hdf hSd hbud hst hent hJ
+
 /-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
 theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
@@ -460,6 +505,26 @@ theorem site_run (hC : SiteB C) (hp : Placed code k) (h : BuildPreAt .none rt₀
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
       Sd job J eff Wr s.data σ1 l1 st) s :=
   (site_visits hC hp h hT hv P hpc hrsp hdf hSd hbud hst hent hJ).bind fun _ h ↦ h.2.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦
+    h.2.mono fun _ h ↦ .inr h
+
+/-- `site_run` where the function is placed but for its directive `c`. -/
+theorem site_runB (hC : SiteB C) {c : Nat} (hX : ∀ d, (C.on (List.set code c d)).Ok)
+    (hp : PlacedBut c code k) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
+    (hT : 2 ≤ T)
+    {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables) {s : MachineState}
+    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
+    (hpc : s.pc = Host.addrOf (k + C.start))
+    (hrsp : rspOf s.data = rspOf m0) (hdf : s.data.df = false) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd +
+    drainFrame)
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+    {Wr : BitVec 64 → Prop}
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = Kraken.label! tr)
+    (hJ : JobAt C rt S σ0 T pool wp cell sc m0 l fr σ Sd job J R W eff Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
+      Sd job J eff Wr s.data σ1 l1 st) s :=
+  (site_visitsB hC hX hp h hT hv P hpc hrsp hdf hSd hbud hst hent hJ).bind fun _ h ↦ h.2.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦
     h.2.mono fun _ h ↦ .inr h
 
 end

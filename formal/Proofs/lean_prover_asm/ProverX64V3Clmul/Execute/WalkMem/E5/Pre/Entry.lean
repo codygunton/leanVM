@@ -500,7 +500,8 @@ at 3730; or `OpPost`'s error branch for a cell past `MAX_CELLS`. -/
 theorem cells_from (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2}
     {fl : KeccakFlags} {pb : Nat} {m0 : MachineData} (h0 : On c s L m0) {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
+    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' →
+      Runtime.FailStop (OpFails c s (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s.mem (keccakOffsets mo tail b8 cap out xs) s.r.fp → R st')
     (hdone : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 3730) →
       CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out 17 st'.data →
       Eventually (step1 Host.exe) R st') :
@@ -521,7 +522,8 @@ theorem cells_ok (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hbaby : BabyBlocksPos) {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2}
     {fl : KeccakFlags} (h : OpPre c s L (.keccak mo tail b8 cap out xs fl) m)
     {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m st' → R st')
+    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m st' →
+      Runtime.FailStop (OpFails c s (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s.mem (keccakOffsets mo tail b8 cap out xs) s.r.fp → R st')
     (hgo : ∀ (st : MachineState) (pb : Nat), st.pc = Host.addrOf (k + 3736) → PlaceByte fl pb →
       CellsDone c s L m (keccakOffsets mo tail b8 cap out xs) fl pb out st.data →
       Eventually (step1 Host.exe) R st) :

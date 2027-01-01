@@ -29,6 +29,9 @@ set_option Elab.async false
 
 sym_walk wE := run code jt [6768] E.i E.S
 
+-- Both sides of the test of the base, without the call.
+sym_walk wEB := run code jt [6756, 6768] E.i E.S
+
 sym_walk wA := run code jt [10506, 6768] 6764 A.S
 
 public section
@@ -43,6 +46,16 @@ theorem wE_leaves : run code jt [6768] E.i E.S = some
     [⟨[((cellLt (cellS 33)).not, true)], wE.S0, .call execErrorNewLabel 6764⟩,
       ⟨[((cellLt (cellS 33)).not, false)], wE.S1, .at 6768⟩] := by
   rw [wE]; rfl
+
+/-- **The test of the base** (6260): past `MAX_CELLS` to 6756, else to 6768. -/
+theorem wEB_leaves : run code jt [6756, 6768] E.i E.S = some
+    [⟨[((cellLt (cellS 33)).not, true)], wEB.S0, .at 6756⟩,
+      ⟨[((cellLt (cellS 33)).not, false)], wEB.S1, .at 6768⟩] := by
+  rw [wEB]; rfl
+
+theorem ok_test : (writesWithin wEB.S0 [] = true ∧ wEB.S0.reg .rsp = some (.ptr 0 8) ∧ wEB.S0.reg .r15 = some (.var 15)) ∧
+    writesWithin wEB.S1 [] = true ∧ wEB.S1.reg .rsp = some (.ptr 0 8) ∧ wEB.S1.reg .r15 = some (.var 15) ∧ wEB.S1.reg .rcx = some (cellS 33) := by
+  decide +kernel
 
 theorem wA_leaves : run code jt [10506, 6768] 6764 A.S = some
     [⟨[(niche, true)], wA.S0, .at 10506⟩, ⟨[(niche, false)], wA.S0, .at 6768⟩] := by

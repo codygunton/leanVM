@@ -38,7 +38,7 @@ theorem _root_.ProverAsm.Threads.LibApart.ne (h : LibApart) :
     Kraken.label! "memcpy" ≠ Kraken.label! "memset" ∧
     Kraken.label! "memcpy" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memmove" ≠ Kraken.label! "memset" ∧
     Kraken.label! "memmove" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memset" ≠ Kraken.label! "bcmp" ∧
-    (∀ pc, MemPc pc → pc ≠ Kraken.label! "syscall") ∧ (∀ pc, MemPc pc → pc ≠ Kraken.label! "__tls_get_addr@PLT") := by
+    (∀ pc, MemPc pc → pc ≠ Kraken.label! "syscall") ∧ (∀ pc, MemPc pc → pc ≠ Kraken.label! "__tls_get_addr") := by
   obtain ⟨h1, h2⟩ := h
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
     and_true] at h1 h2

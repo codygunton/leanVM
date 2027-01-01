@@ -109,6 +109,10 @@ theorem red_mulSumSpec (formula : Nat → List (List A × List A)) (k : Nat) {c 
 
 variable [DecidableEq A] [Kraken.Labels] {F : List (Nat × Fact A)} {env : Env}
 
+omit [Kraken.Labels] in
+theorem accInv_congr {S S' : Nat → E} (h : ∀ k < 4, S k = S' k) (hI : AccInv F g S) : AccInv F g S' :=
+  fun k hk c hc => h k hk ▸ hI k hk c hc
+
 /-- A new accumulator word: the old one and the increment's terms `spec`. -/
 theorem acc_word (hR : R.Ok) (hF : FactsHold R F env.vars)
     (hload : ∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2))

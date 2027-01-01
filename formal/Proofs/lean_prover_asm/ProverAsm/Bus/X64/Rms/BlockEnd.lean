@@ -8,8 +8,8 @@ public meta import ProverAsm.Bus.X64.Rms.Block
 /-!
 # `round_message_scalar`'s window: a block's end
 
-At the block's end (`e715`) the code checks the block's index against `hi`'s length (a panic
-otherwise), reduces the block's sums and reads `hi[block]` (`x802`, region 5), then multiplies the
+At the block's end (`e715`) the code checks the block's index against `hi`'s length (it is
+below, `pair_bounds`), reduces the block's sums and reads `hi[block]` (`x802`, region 5), then multiplies the
 sums by it (`c834`, `c875`). `QX`: the run's invariant with its totals `T` and run's sums `Sr` named
 (`RunCore`), and the facts over `endArith` of `hi[block]`, the block's sums, `Sr` and `T`.
 -/
@@ -28,19 +28,19 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A block's end's arithmetic: `hi[block]`, the block's sums from `p0` to `e`, the run's sums
-`Sr`, the totals `T`. -/
-def endA (eq : SplitEq) (values : Array E) (p0 e : Nat) (T Sr : Msg) : Arith RB :=
-  endArith 5 (eq.hi.getD (p0 / 2 ^ eq.loBits) 0) (sumAt eq values p0 e) (fun k => Sr (Fin.ofNat 4 k))
+/-- A block's end's arithmetic: `hi[block]` (region `hR`), the block's sums from `p0` to `e`, the
+run's sums `Sr`, the totals `T`. -/
+def endA (hR : Nat) (eq : SplitEq) (values : Array E) (p0 e : Nat) (T Sr : Msg) : Arith RB :=
+  endArith hR (eq.hi.getD (p0 / 2 ^ eq.loBits) 0) (sumAt eq values p0 e) (fun k => Sr (Fin.ofNat 4 k))
     (fun k => T (Fin.ofNat 4 k))
 
 /-- **A block's end** from `p0` to `e`, with the facts `F`. -/
 def QX (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 e j' : Nat) (T Sr : Msg) (F : List (Nat × Fact RB)) (g : Nat → BitVec 64)
     (_ : MachineData) : Prop :=
-  RunCore R fullPairs index identity eq values m0 p0 j' T Sr g ∧ BlkW eq p0 g ∧ (g 33).toNat = e ∧
+  RunCore R fullPairs index identity eq values m0 p0 j' T Sr g ∧ BlkW 33 eq p0 g ∧ (g 33).toNat = e ∧
     p0 / 2 ^ eq.loBits < eq.hi.size ∧ g 105 = hiA m0 + BitVec.ofNat 64 (24 * (p0 / 2 ^ eq.loBits)) ∧
-    FactsHold (endA eq values p0 e T Sr) F g
+    FactsHold (endA 5 eq values p0 e T Sr) F g
 
 /-- `endA` past `hi[block]`'s load. -/
 def endAN (eq : SplitEq) (values : Array E) (p0 e : Nat) (T Sr : Msg) : Arith RB :=
@@ -77,11 +77,11 @@ theorem qx_next {R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : S
     {m0 : MachineData} {p0 e j' : Nat} {T Sr : Msg} {F F' : List (Nat × Fact RB)} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : ∀ j ∈ qxG, g' j = g j)
     (hX : QX R fullPairs index identity eq values m0 p0 e j' T Sr F g d)
-    (hF : FactsHold (endA eq values p0 e T Sr) F' g') :
+    (hF : FactsHold (endA 5 eq values p0 e T Sr) F' g') :
     QX R fullPairs index identity eq values m0 p0 e j' T Sr F' g' d' := by
   obtain ⟨hC, hW, h33, hb, h105, -⟩ := hX
   have ha : ∀ j ∈ allG, g' j = g j := fun j hj => h j (List.mem_append_left _ hj)
-  exact ⟨hC.congr fun j hj => ha j (invG_allG j hj), hW.congr ha, by rw [ha 33 (by decide)]; exact h33, hb,
+  exact ⟨hC.congr fun j hj => ha j (invG_allG j hj), hW.congr (by decide) ha, by rw [ha 33 (by decide)]; exact h33, hb,
     by rw [h 105 (by decide)]; exact h105, hF⟩
 
 theorem qxG_lt : ∀ j ∈ qxG, j < 300 := by decide +kernel
@@ -95,28 +95,26 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 /-- Where the block's end goes. -/
 @[expose] def BEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 : Nat) (g0 : Nat → BitVec 64) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g j' T Sr, AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 (g0 33).toNat j' T Sr Fx802) g st ∧
+  ∃ g j' T Sr, AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 (g0 33).toNat j' T Sr Fx802) g st ∧
     g 42 = g0 42
 
 /-- **The block's end**: `hi`'s length checked, the block's sums reduced, `hi[block]` read. -/
-theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
+theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st) :
     Eventually (step1 Host.exe) (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
-  have hS' : 728 ≤ S := by omega
   obtain ⟨hR, hW, hacc⟩ := hA.p.2
   obtain ⟨j', T, Sr, hC, hT, hSr⟩ := hR.core
   have hB := hC.lb
   have hAd : ∀ q ∈ e715.dirty, q = (0, 0, 728) := fun q hq => by simpa [e715, mkL, dirtyB] using hq
-  refine At2.walk hp hA (cuts := [x802.i, p953.i]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (p953_step hp (to_pnc hI hS hA rfl hAd rfl hm hpc e715_953 rfl)).mono fun _ h => .inl h
-  · have c := hc.1
-    beta_reduce at c
-    change (!CmpOp.apply .ult .W64 (g 45) (g 31)) = false at c
-    rw [ult64, hB.hiN, hW.blk] at c
-    simp only [Bool.not_eq_false', decide_eq_true_eq] at c
-    have ht := t715_802
+  have c := (pair_bounds hI (lt_of_lt_of_le hR.pe hR.eW)).2.2
+  refine At2.walk hp hA (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · have c' : (!CmpOp.apply .ult .W64 (g 45) (g 31)) = true := hc.1
+    rw [ult64, hB.hiN, hW.blk] at c'
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c'
+    exact absurd c c'
+  · have ht := t715_802
     simp only [Bool.and_eq_true] at ht
     obtain ⟨hl, hkp⟩ := ht
     set σ := σE w715.S1 x802 5 37
@@ -129,9 +127,9 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hdrop : x802.rs.drop 5 = [(105, 24)] := rfl
     have hred := redOk_lanes (env := env) hacc red715
-    refine .done _ (.inr ⟨_, j', T, Sr, rstep (B := x802) hI hS' hA rfl rfl hAd (List.mem_singleton_self _) rfl rfl rfl
+    refine .done _ ⟨_, j', T, Sr, rstep (B := x802) hI hS hA rfl rfl hAd (List.mem_singleton_self _) rfl rfl rfl
       hm hpc e715_802
-      (fresh_obj hI hS' hk hf rfl rfl (by decide) (by decide) rfl (by
+      (fresh_obj hI hS hk hf rfl rfl (by decide) (by decide) rfl (by
         rw [hdrop]; intro q hq; simp only [List.mem_singleton] at hq; subst hq
         refine ⟨?_, by decide⟩
         rw [g105]
@@ -144,8 +142,8 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         rw [base_of (j := 105) (n := 24) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g105]
         exact hiAt_val (by show gOf σ env 40 = _; rw [kv 40 (by decide)]; exact hB.hiP)
           (by show (gOf σ env 45).toNat = _; rw [kv 45 (by decide)]; exact hW.blk))
-      ⟨hC.congr fun j hj => kv j (invG_allG j hj), hW.congr kv, by rw [kv 33 (by decide)], c, g105, ?_⟩,
-      kv 42 (by decide)⟩)
+      ⟨hC.congr fun j hj => kv j (invG_allG j hj), hW.congr (by decide) kv, by rw [kv 33 (by decide)], c, g105, ?_⟩,
+      kv 42 (by decide)⟩
     -- the facts: the block's sums reduced, the run's sums, the totals
     intro q hq
     simp only [Fx802, List.mem_append, List.mem_map] at hq
@@ -171,8 +169,8 @@ theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   set σ := σE we1.S0 c834 5 300
   have low : ∀ j < 300, gOf σ (x802.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (lookup_none_of_keys (σE_keys (by decide)) hj)
-  have hl : ∀ r o q, (endA eq values p0 e T Sr).load r o = some q →
-      (x802.envAt k g st.data).load r o 8 = lwk q.2.1 ((endA eq values p0 e T Sr).val q.1 q.2.2) := by
+  have hl : ∀ r o q, (endA 5 eq values p0 e T Sr).load r o = some q →
+      (x802.envAt k g st.data).load r o 8 = lwk q.2.1 ((endA 5 eq values p0 e T Sr).val q.1 q.2.2) := by
     intro r o q h
     simp only [endA, endArith] at h
     split at h
@@ -190,7 +188,7 @@ theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   refine .done _ ⟨_, rstep (B := c834) hI hS hA rfl rfl (fun q hq => by simpa [x802, mkL, dirtyB] using hq)
     (List.mem_singleton_self _) rfl rfl rfl hm hpc edgeE1 (fresh2_none (by decide)) (fun q hq => by cases hq)
     (qx_next (fun j hj => low j (qxG_lt j hj)) hX
-      (factsOk_inv (endArith_ok 5 _ _ _ _) (R := endA eq values p0 e T Sr) factsE1 hF hl)),
+      (factsOk_inv (endArith_ok 5 _ _ _ _) (R := endA 5 eq values p0 e T Sr) factsE1 hF hl)),
     low 42 (by decide)⟩
 
 /-- **The second half of the products.** -/
