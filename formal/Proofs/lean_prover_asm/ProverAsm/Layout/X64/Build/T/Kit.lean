@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.PlacedBut
 
 /-!
 # Cuts of the build whose frame is in their facts (x86-64)
@@ -510,9 +511,9 @@ theorem oldTo_spec {n : Nat} {tgt : Nat → Option Tgt} {lf : Leaf} {t : Tgt} (h
     (rw [hs] at h; simp only [ht, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h; exact h)
 
 /-- **A walk that `walkT` accepts**, from the cut or from a state in the middle of its code. -/
-theorem AtT.walk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
+theorem AtT.walkOf {cuts : List Nat} {i : Nat} (hp : WalkFrom code k jt cuts i) (hA : AtT k m0 A P g st) {lim : List (Nat × Nat × Nat)}
     {stp : Bool} {tgt : Nat → Option Tgt}
-    {chk : Leaf → Bool} {i : Nat} {S : SState} (hw : walkT A cuts lim stp tgt chk i S = true)
+    {chk : Leaf → Bool} {S : SState} (hw : walkT A cuts lim stp tgt chk i S = true)
     (hpc : st1.pc = Host.addrOf (k + i))
     (hm : Match (A.envAt k g st.data) S st1.data) {R : MachineState → Prop}
     (cont : ∀ lf, chk lf = true → LeafIs A lim stp tgt lf → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
@@ -524,7 +525,7 @@ theorem AtT.walk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat}
   · cases hw
   rename_i lv hr
   have hall := List.all_eq_true.1 hw
-  refine walk_cases hp hr hA.wf (fun lf hl ↦ ?_) hpc hm fun lf hl ↦ cont lf (leafT_is (hall lf hl)).1
+  refine hp hr hA.wf (fun lf hl ↦ ?_) hpc hm fun lf hl ↦ cont lf (leafT_is (hall lf hl)).1
       (leafT_is (hall lf hl)).2
   have key : ∀ {r : Nat}, r = A.ret → (A.envAt k g st.data).ret = (Host.addrOf (k + r)).toBitVec := fun h ↦
       by rw [h]; rfl
@@ -536,6 +537,29 @@ theorem AtT.walk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat}
   · have h : stop = _ := h
     subst h; trivial
   · rcases h with h | h <;> (have h : stop = _ := h; subst h; exact key h2)
+
+/-- `AtT.walkOf` where the function is placed. -/
+theorem AtT.walk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
+    {stp : Bool} {tgt : Nat → Option Tgt}
+    {chk : Leaf → Bool} {i : Nat} {S : SState} (hw : walkT A cuts lim stp tgt chk i S = true)
+    (hpc : st1.pc = Host.addrOf (k + i))
+    (hm : Match (A.envAt k g st.data) S st1.data) {R : MachineState → Prop}
+    (cont : ∀ lf, chk lf = true → LeafIs A lim stp tgt lf → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
+    Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st1 :=
+  hA.walkOf (hp.walkFrom i) hw hpc hm cont
+
+/-- `AtT.walkOf` where the function is placed but for the directive `c`, to which the walk does not come. -/
+theorem AtT.walkB {c : Nat} (hp : PlacedBut c code k) (hA : AtT k m0 A P g st) {cuts : List Nat} [F : FenceAt c code jt cuts] {lim : List (Nat × Nat × Nat)}
+    {stp : Bool} {tgt : Nat → Option Tgt}
+    {chk : Leaf → Bool} {i : Nat} {S : SState} (hw : walkT A cuts lim stp tgt chk i S = true)
+    (hpc : st1.pc = Host.addrOf (k + i))
+    (hm : Match (A.envAt k g st.data) S st1.data) {R : MachineState → Prop}
+    (cont : ∀ lf, chk lf = true → LeafIs A lim stp tgt lf → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
+    Eventually (step1 Host.exe) R st')
+    (hi : i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) :
+    Eventually (step1 Host.exe) R st1 :=
+  hA.walkOf (hp.walkFrom hi) hw hpc hm cont
 
 end
 

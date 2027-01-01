@@ -89,7 +89,7 @@ theorem edge_sg (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
     fun _ _ _ ↦ hP _ he rfl h1 h2⟩
 
 /-- **The padding block's lanes freed**, if any (2009 to 2022). -/
-theorem start_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2009 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS)
@@ -141,7 +141,7 @@ theorem blocks_ghost (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prove
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
 
 /-- **The `Blocks`' buffer freed**, if any (2022 to 2027). -/
-theorem f1_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem f1_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hL : a.LanesHeld)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)

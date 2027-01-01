@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.Back.MemFacts
 public import ProverAsm.Layout.X64.Build.Back.MemWalks
 public import ProverAsm.Layout.X64.Build.Back.FreshExt
@@ -311,7 +312,7 @@ theorem open4 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildL
         exact C.slot_ne hc3 hc1 hi hi (.inl fun e ↦ hne (by rw [e])) (inR _ hk) hin
 
 /-- **To cell `i`** (2348 to 2361). -/
-theorem cell_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem cell_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024)
     (H : Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st) :
@@ -326,7 +327,7 @@ theorem cell_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
   have G1 : G4 wins ba g1 := fun c hc ↦ (f2 _ (by simp; omega)).trans (G c hc)
   have k64 := (f2 264 (by decide)).trans h64
   have k65 := (f2 265 (by decide)).trans h65
-  refine AtT.walk hp hA1 m3_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA1 m3_ok hA1.pc hA1.m fun lf hc hlf st' hl ↦ ?_
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   rw [chkM3, Bool.or_eq_true] at hc
@@ -432,7 +433,7 @@ theorem cell_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
   · exact sl 3 (by decide)
 
 /-- **Cell `i` is written** (2361 to 2379). -/
-theorem cell_write (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem cell_write (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Cell4 rt S σ0 T pool wp cell sc a cd tb
     m0
@@ -440,7 +441,7 @@ theorem cell_write (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     Eventually (step1 Host.exe) (fun st' ↦ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         i st') st := by
   obtain ⟨g, hA, G, h64, h65, hi, h66, h67, h72⟩ := H
-  refine AtT.walk hp hA m4_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA m4_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   obtain ⟨hcs, hun⟩ := cells_at h hS8 hA.p.past
   rw [chkM4, Bool.or_eq_true] at hc
   rcases hc with hc | hx
@@ -541,7 +542,7 @@ theorem cell_write (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
       (ks 265 (by decide)).trans h65, hi⟩
 
 /-- **After a cell** (2379): the next one, or the end. -/
-theorem cell_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem cell_next (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote4 rt S σ0 T pool wp cell sc a cd tb
     m0
@@ -556,7 +557,7 @@ theorem cell_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
   have hlast : nextC.eval (c2379.envAt cd g st.data) = !decide (a.mem.len = i + 1) :=
     congrArg (!·) (eq_eval (E := c2379.envAt cd g st.data) (x := .var 24) (y := .bin .add .W64 (.var 265) (.lit 1)) h24
         a65 hlt (by omega))
-  refine AtT.walk hp hA m5_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA m5_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   have co := fun {c : SBool} {v : Bool} (hq : lf.conds.contains (c, v) = true) ↦
       mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hq)
   simp only [chkM5, Bool.and_eq_true, Bool.or_eq_true] at hc
@@ -589,7 +590,7 @@ theorem cell_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
       rw [hs'] at hs <;> cases hs
 
 /-- **The loop over a small memory's cells.** -/
-theorem cells_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem cells_run (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024) :
     ∀ (k i : Nat) {st : MachineState},
