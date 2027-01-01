@@ -52,33 +52,35 @@ def noBytes : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
 
 section
 variable {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {g : G} {st : MachineState}
-  {Q : G → MachineState → Prop} {off tb : BitVec 64}
+  {Q : G → MachineState → Prop} {lib : Int64 → Prop} {off tb : BitVec 64}
 
 theorem startIn_atexit (h : LibCallAt rt C "__cxa_thread_atexit_impl" noBytes (fun _ ↦ InRange (tb + off) 4)
-    noBytes (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel) (startKeep C B K g) g st Q) :
-    StartCallIn rt C off tb B K g st Q := .inl h
+    noBytes (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel)
+    (fun g' m m' ↦ startKeep C B K g g' m m' ∧ (reg m' .rax).setWidth 32 = 0) g st Q)
+    (hf : FatalEnd rt C lib (fun _ ↦ InRange (tb + off) 4) g st Q) :
+    StartCallIn rt C lib off tb B K g st Q := .inl ⟨h, hf⟩
 
 theorem startIn_self (h : LibCallAt rt C "pthread_self" noBytes noBytes noBytes (fun _ ↦ True)
-    (startKeep C B K g) g st Q) : StartCallIn rt C off tb B K g st Q := .inr (.inl h)
+    (startKeep C B K g) g st Q) : StartCallIn rt C lib off tb B K g st Q := .inr (.inl h)
 
 theorem startIn_setname (h : LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) noBytes noBytes
     (fun m ↦ Mapped m.dmem (reg m .rsi) 16 ∧ NoWrap (reg m .rsi) 16 ∧
       ∃ i < 16, m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = some 0) (startKeep C B K g) g st Q) :
-    StartCallIn rt C off tb B K g st Q := .inr (.inr (.inl h))
+    StartCallIn rt C lib off tb B K g st Q := .inr (.inr (.inl h))
 
 theorem startIn_setspecific (h : LibCallAt rt C "pthread_setspecific" noBytes (fun _ ↦ InRange (tb + off) 4) noBytes
-    (fun m ↦ K g (keyOf m)) (startKeep C B K g) g st Q) : StartCallIn rt C off tb B K g st Q :=
+    (fun m ↦ K g (keyOf m)) (startKeep C B K g) g st Q) : StartCallIn rt C lib off tb B K g st Q :=
   .inr (.inr (.inr (.inl h)))
 
 theorem startIn_keyDelete (h : LibCallAt rt C "pthread_key_delete" noBytes noBytes noBytes (fun m ↦ K g (keyOf m))
     (fun g' m m' ↦ LiveKept B K (· = keyOf m) g g' ∧ (∀ q, C.own g q → C.own g' q) ∧ (reg m' .rax).setWidth 32 = 0)
-    g st Q) : StartCallIn rt C off tb B K g st Q := .inr (.inr (.inr (.inr (.inl h))))
+    g st Q) : StartCallIn rt C lib off tb B K g st Q := .inr (.inr (.inr (.inr (.inl h))))
 
 theorem startIn_keyCreate (h : LibCallAt rt C "pthread_key_create" noBytes (fun m ↦ InRange (reg m .rdi) 4) noBytes
     (fun m ↦ Mapped m.dmem (reg m .rdi) 4 ∧ NoWrap (reg m .rdi) 4 ∧ GotApart (reg m .rdi) 4 ∧
       ∀ q, InRange (reg m .rdi) 4 q → ¬ scratchRet m rt.budget q)
     (fun g' m m' ↦ startKeep C B K g g' m m' ∧ ((reg m' .rax).setWidth 32 = 0 →
-      ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ K g' n ∧ ¬ K g n)) g st Q) : StartCallIn rt C off tb B K g st Q :=
+      ∃ n, WordAt m'.dmem (reg m .rdi) 4 n ∧ K g' n ∧ ¬ K g n)) g st Q) : StartCallIn rt C lib off tb B K g st Q :=
   .inr (.inr (.inr (.inr (.inr h))))
 
 end
@@ -156,10 +158,10 @@ theorem stepAt_lib {rt : Runtime} {Rl Wl Rel : G → MachineData → BitVec 64 �
 theorem stepAt_start {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    {s : MachineState} {P : MachineState → Prop} (hS : StartCalls rt Call off B K) (hst : StartPc s.pc)
+    {s : MachineState} {P : MachineState → Prop} (hS : StartCalls rt Call lib off B K) (hst : StartPc s.pc)
     (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! l)
     (hin : ∀ g st Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g st Q →
-      StartCallIn rt Call off tb B K g st Q)
+      StartCallIn rt Call lib off tb B K g st Q)
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
     (hpre : ∀ g d, Lg g → R s.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view s d).data)
     (hW0 : ∀ q, libWr rt (startW (tb + off) s.pc) s.data q → Wr q)

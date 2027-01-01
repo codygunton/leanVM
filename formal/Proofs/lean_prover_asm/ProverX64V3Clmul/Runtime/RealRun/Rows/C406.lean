@@ -13,6 +13,12 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.ReplicateClosure1Closure0
 public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
+public import Bridge.ProverX64V3Clmul.Code.Ntt.StageFill
+public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64RunLayers
+public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
+public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure3
+public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure4
+public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 
 /-!
 # C4.06: 
@@ -42,7 +48,7 @@ What the theorem claims; look for a premise that hides in it (an existence, a di
 
 - claim Eventually (step1 exe) (fun sel => c.MidEnd k c.inTask sel ∧ Eventually (step1 exe) (fun st => AtStop st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 rdi) st.data.dmem) sel) mid
 
-`AtM` is the state at `mid`: no check yet.
+`AtM` is the state at `mid`: no check yet. The entry's keys are checked as in C4.04 (`W2Ntt.lean`), `TransformPreOnce.CallerMem` and `DispatchOff` by `callerMemParts` and `dispatchOffParts`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -59,7 +65,7 @@ def rowC406 : Row :=
   { id := "C4.06", thm := "ProverFV.Draft.C4.DeepAndHandOver", work := ["C4.06"]
     stops := [{ id := s_t, sym := some c_t }, { id := s_m, sym := some c_m, directive := some 842, after := some s_t, sameThread := true }]
     premises := [
-      .notChecked "exe" "c.exe is the host's executable by construction of the record",
+      atStop s_t "exe" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.exe := the host's executable",
       atStop s_t "a" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.a = keepArgs mCommit msg b w buf",
       atStop s_t "exists" (fun _ ↦ true) (fun _ ↦ "") "chosen: ∃ cx flags, c.j = readJobP cx σ0 c.T sc0 4 mCommit msg pin f",
       atStop s_t "J" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.J = readJ mCommit 4 pin",
@@ -74,51 +80,32 @@ def rowC406 : Row :=
       placedPremise "Parts.register" (ProverX64V3Clmul.Runtime.Register.code),
       placedPremise "Parts.alloc" (ProverX64V3Clmul.Std.AllocGlobal2.code),
       placedPremise "Parts.finish" (ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code),
-      .notChecked "Parts.numeric" "open: ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt",
+      atHost s_t "Parts.numeric" (fun h _ ↦ letI : Host := h
+        placedB ProverX64V3Clmul.Ntt.StageFill.code && placedB ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code &&
+        placedB ProverX64V3Clmul.Ntt.RunLayersClosure2.code && placedB ProverX64V3Clmul.Ntt.RunLayersClosure3.code &&
+        placedB ProverX64V3Clmul.Ntt.RunLayersClosure4.code && placedB ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code)
+        (fun _ _ ↦ "a numeric function is not placed") "ks kl k0 k1 k2 kt: placeOf of stage fill, run_layers, its closures 2 to 4, twiddle",
       .notChecked "Parts.tls" "a contract over all states",
       .notChecked "Parts.tlm" "a contract over all states",
       .notChecked "Parts.lib" "a contract over all states",
       .notChecked "Parts.drain" "a contract over all states",
       .notChecked "Parts.drainRepl" "a contract over all states",
       .notChecked "Parts.memcpy" "a contract over all states",
-      .notChecked "Parts.tlmStack" "free: the stacks of the model (St, c.S, tlmStack): chosen, no run fixes them",
-      .notChecked "Parts.claimStack" "free: the stacks of the model (Sg, c.S): chosen, no run fixes them",
-      .notChecked "Parts.replRoom" "open: c.rt.budget ≤ Sr",
-      .notChecked "Parts.replTls" "free: the stacks of the model (Sc, c.S): chosen, no run fixes them",
-      .notChecked "Parts.replBound" "free: the stacks of the model (Sr, c.S, drainFrame, replStack): chosen, no run fixes them",
-      .notChecked "Parts.sinkStack" "free: the stacks of the model (Sg, Ss): chosen, no run fixes them",
-      .notChecked "Parts.room" "open: c.rt.budget + 2384 ≤ Sg",
-      .notChecked "Entry.pre.pre.Ready" "open: c.j.Ready c.a.firstRow c.a.windowRows (c.a.blockLog c.T) (blockRows c.",
-      .notChecked "Entry.pre.pre.forall" "open: ∀ (p : BitVec 64), scratchRet c.m0 c.S p → ¬c.J p",
-      .notChecked "Entry.pre.pre.forall#2" "open: ∀ i < 8 * (c.a.windowRows * c.a.numNtts), ¬c.J (off c.a.w i)",
+      .notChecked "Entry.pre.pre.Ready" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "Entry.pre.pre.forall" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "Entry.pre.pre.forall#2" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
       .notChecked "Entry.pre.pre.forall#3" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "Entry.pre.pre.exists" "a contract over all states",
-      .notChecked "Entry.itOk" "open: c.ItOk c.inTask",
-      .notChecked "Entry.arg" "open: ∀ (q : BitVec 64), InRange (off (rspOf c.m0) 8) 8 q → ¬c.σ.own q ∧ ¬sc",
-      .notChecked "Entry.offShared" "open: c.OffShared c.inTask",
-      .notChecked "Entry.pub" "open: c.PubShared c.inTask",
-      .notChecked "Entry.tp" "open: c.TpShared c.inTask",
-      .notChecked "Entry.inl" "open: c.InlShared c.inTask",
-      .notChecked "Entry.tls" "open: c.ScratchTls c.inTask",
-      .notChecked "Entry.inTaskTls" "open: c.InTaskTls c.inTask",
-      .notChecked "Entry.pass" "open: c.PassShared c.inTask",
-      .notChecked "Entry.caller" "open: c.CallerOff c.inTask",
-      .notChecked "Entry.callerPool" "open: c.CallerPool c.inTask",
-      .notChecked "Entry.mid" "open: c.MidRo c.inTask",
-      .notChecked "Entry.sink" "open: c.SinkOff c.inTask",
-      .notChecked "Entry.vt" "open: ∀ v ∈ transformVtables, c.VtOff c.inTask v.1",
-      .notChecked "Entry.clear" "open: get? c.m0.dmem c.inTask = some 0",
       .notChecked "TransformPreOnce.forall" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "TransformPreOnce.forall#2" "open: ∀ (q : BitVec 64), JobByte c.J c.H c.m0.dmem q → ¬(2 ≤ c.T ∧ LateMem c",
-      .notChecked "TransformPreOnce.forall#3" "open: ∀ (q : BitVec 64), HeapAt c.H c.m0.dmem q → ¬DispatchReads c.pool c.wp",
+      .notChecked "TransformPreOnce.forall#2" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnce.forall#3" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
       .notChecked "TransformPreOnce.forall#4" "free: c.j, a law over all memories (the job is free)",
       .notChecked "TransformPreOnce.forall#5" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "TransformPreOnce.DispatchOff" "open: DispatchOff c.S c.σ c.T c.pool c.wp c.sc c.m0",
-      .notChecked "TransformPreOnce.JobOff" "open: JobOff c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0",
-      .notChecked "TransformPreOnce.InTaskOff" "open: InTaskOff (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) c.a c.j c.J c.H c.m0",
+      partsPremise "TransformPreOnce.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"S = {tfS}",
+      .notChecked "TransformPreOnce.JobOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnce.InTaskOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
       .notChecked "TransformPreOnce.exists" "a contract over all states",
       .notChecked "TransformPreOnce.SinkAdmissibleOnce" "a contract over all states",
-      .notChecked "TransformPreOnce.CallerMem" "open: CallerMem c.S c.σ c.T c.pool c.wp c.cell c.sc c.a (c.sc.tbs 0 + addrOf",
+      partsPremise "TransformPreOnce.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"S = {tfS}",
       .notChecked "SinkSpec" "a contract over all states",
       atStop s_t "Steps" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.j.Steps",
       .notChecked "Composes.refl" "free: c.j, a law over all memories (the job is free)",
@@ -136,8 +123,8 @@ def rowC406 : Row :=
       .notChecked "Composes.preSame" "free: c.j, a law over all memories (the job is free)",
       .notChecked "Composes.step" "free: c.j, a law over all memories (the job is free)",
       .notChecked "forall" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "AtM" "open: c.AtM k c.inTask c842 (fun x => True) mid",
-] ++ transformEntry s_t ++ [codeAt c_t s_t] }
+      .notChecked "AtM" "open: no check written: At2 at directive 842 (the frame's ghosts g, MidAt, the pool's LateM and RowsD on the state mid)",
+] ++ tfStackPremises s_t "Parts." ++ transformEntry s_t ++ [codeAt c_t s_t] }
 
 end
 

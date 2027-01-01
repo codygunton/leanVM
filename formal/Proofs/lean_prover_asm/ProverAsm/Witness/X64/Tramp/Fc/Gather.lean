@@ -12,22 +12,21 @@ public import Elf.X64.Sym.Div
 
 After the inputs' allocation (directive `52`), `from_committed`'s trampoline reads its
 environment's closure `c` (frame word `72`): the committed column's words `cm` and its length
-`len`, and `n` (through `&n`, the closure's word `16`). It checks `25 n ≤ len` (`slice_index_fail`
-otherwise) and `n ≠ 0` (`panic_fmt`), divides `25 n` by `n` for `chunks_exact` (a 32- or 64-bit
-`div`, `step_div`), checks that block `t` (RBX) is inside a slot (`512 t + 512 ≤ n`,
-`slice_index_fail` otherwise), and gathers the lanes (`gOuter_spec`).
+`len`, and `n` (through `&n`, the closure's word `16`). It checks `25 n ≤ len` and `n ≠ 0`,
+divides `25 n` by `n` for `chunks_exact` (a 32- or 64-bit `div`, `step_div`), checks that block `t` (RBX) is inside a slot (`512 t + 512 ≤ n`), and gathers
+the lanes (`gOuter_spec`). No check fails: a slot has `n` words, and block `t` is in it.
 
 - `G0Ok m c np inp cm n len t`: the machine state at `52`;
 - `gather_spec`: the machine reaches the gather's end (`120`) with word `l` of input `i` the
   column's word `l n + 512 t + i`, memory outside the inputs as it was, the callee-saved registers
-  and the direction flag kept; or a stop entry.
+  and the direction flag kept.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
 open ProverAsm.Witness.X64.Lanes (Tpl)
-open ProverAsm.Runtime (AtStop WordAt)
+open ProverAsm.Runtime (WordAt)
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
 
 @[expose] public section
@@ -70,6 +69,12 @@ end
   .bin .add .W64 (.bin .add .W64 nS (.bin .mul .W64 nS (.lit 4)))
     (.bin .mul .W64 (.bin .add .W64 nS (.bin .mul .W64 nS (.lit 4))) (.lit 4))
 
+/-- The panics' conditions: `25 n` past the column's length, no chunk size, block `t`'s start past a slot's end, and a slot's rest below `512`. -/
+@[expose] public def overC : SBool := .and (.not (.cmp .ult .W64 n25S (.load 1 8 8))) (.not (.cmp .eq .W64 n25S (.load 1 8 8)))
+@[expose] public def zeroC : SBool := .cmp .eq .W64 (.bin .and .W64 nS nS) (.lit 0)
+@[expose] public def pastC : SBool := .cmp .ult .W64 nS (.bin .shl .W64 (.reg .rbx) (.lit 9))
+@[expose] public def shortC : SBool := .cmp .ult .W64 (.bin .sub .W64 nS (.bin .shl .W64 (.reg .rbx) (.lit 9))) (.lit 512)
+
 /-- The registers at the inner loop's head for lane `0`. -/
 @[expose] public def At103 (S : SState) : Bool :=
   S.reg .rax == some (.bin .mul .W64 nS (.lit 8)) && S.reg .rcx == some nS &&
@@ -82,7 +87,7 @@ end
 
 theorem wG1_leaves : ∃ c1 c2 c3 c4 c5 c6 c7 c8,
     run code (jumpTable code) [69, 78, 915, 921] gStart g0T.S =
-      some [⟨c1, wG1.S0, .at 915⟩, ⟨c2, wG1.S1, .at 921⟩, ⟨[c3, c4, c5], wG1.S2, .at 78⟩,
+      some [⟨(overC, true) :: c1, wG1.S0, .at 915⟩, ⟨(zeroC, true) :: c2, wG1.S1, .at 921⟩, ⟨[c3, c4, c5], wG1.S2, .at 78⟩,
         ⟨[c6, c7, c8], wG1.S3, .at 69⟩] ∧
       c3 = (.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 n25S nS) (.lit 32)) (.lit 0), true) := by
   exact ⟨_, _, _, _, _, _, _, _, wG1, rfl⟩
@@ -95,12 +100,9 @@ theorem wG1_S3 : wG1.S3.reg .rax = some n25S ∧ wG1.S3.reg .rcx = some nS ∧
     wG1.S3.reg .rdx = some (.lit 0) ∧ wG1.S3.mem = [] ∧ wG1.S3.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
-theorem wG1_stops : wG1.S0.reg .rsp = some (.ptr 0 0) ∧ wG1.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
-
 theorem wG2a_leaves : ∃ c1 c2 c3 c4,
     run code (jumpTable code) [giAt, gEnd, 915] 70 (divS wG1.S3) =
-      some [⟨c1, wG2a.S0, .at 915⟩, ⟨c2, wG2a.S1, .at 915⟩, ⟨c3, wG2a.S2, .at giAt⟩,
+      some [⟨(pastC, true) :: c1, wG2a.S0, .at 915⟩, ⟨(shortC, true) :: c2, wG2a.S1, .at 915⟩, ⟨c3, wG2a.S2, .at giAt⟩,
         ⟨[c4], wG2a.S3, .at gEnd⟩] ∧
       c4 = (.or (.cmp .ult .W64 nS (.bin .sub .W64 n25S (.var 92)))
         (.cmp .eq .W64 nS (.bin .sub .W64 n25S (.var 92))), false) := by
@@ -108,17 +110,14 @@ theorem wG2a_leaves : ∃ c1 c2 c3 c4,
 
 theorem wG2b_leaves : ∃ c1 c2 c3 c4,
     run code (jumpTable code) [giAt, gEnd, 915] 79 (divS wG1.S2) =
-      some [⟨[c1], wG2b.S0, .at gEnd⟩, ⟨c2, wG2b.S1, .at 915⟩, ⟨c3, wG2b.S2, .at 915⟩,
+      some [⟨[c1], wG2b.S0, .at gEnd⟩, ⟨(pastC, true) :: c2, wG2b.S1, .at 915⟩,
+        ⟨(shortC, true) :: c3, wG2b.S2, .at 915⟩,
         ⟨c4, wG2b.S3, .at giAt⟩] ∧
       c1 = (.and (.not (.cmp .ult .W64 nS (.bin .sub .W64 n25S (.var 92))))
         (.not (.cmp .eq .W64 nS (.bin .sub .W64 n25S (.var 92)))), true) := by
   exact ⟨_, _, _, _, wG2b, rfl⟩
 
 theorem wG2_at : At103 wG2a.S2 = true ∧ At103 wG2b.S3 = true := by decide +kernel
-
-theorem wG2_rsp : wG2a.S0.reg .rsp = some (.ptr 0 0) ∧ wG2a.S1.reg .rsp = some (.ptr 0 0) ∧
-    wG2b.S1.reg .rsp = some (.ptr 0 0) ∧ wG2b.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
 
 theorem code_69 : code[69]? = some (divDir .W64 .rcx) := by decide +kernel
 theorem code_78 : code[78]? = some (divDir .W32 .rcx) := by decide +kernel
@@ -136,7 +135,8 @@ variable [Kraken.Labels]
 /-- **The gather's start** (directive `52`): the frame's first 80 bytes, and the 8 bytes below RSP;
 the frame's words `72` (the closure `c`), `64` (`4096 t + 24`) and `32` (the inputs); the closure's
 words (the column `cm`, its length `len`, `&n`) and `n`; RBX the task `t`; block `t` inside a slot;
-the inputs' 102400 bytes and the column's `25 n` words mapped, not wrapping, apart. -/
+the inputs' 102400 bytes and the column's `25 n` words mapped, not wrapping, apart; the column's
+length at least `25 n`. -/
 public structure G0Ok (m : MachineData) (c np inp cm : BitVec 64) (n len t : Nat) : Prop where
   frame : Mapped m.dmem (rspOf m) 80
   frameNoWrap : NoWrap (rspOf m) 80
@@ -154,6 +154,8 @@ public structure G0Ok (m : MachineData) (c np inp cm : BitVec 64) (n len t : Nat
   wn : WordAt m.dmem np 8 n
   rbx : m.regs.get64 .rbx = BitVec.ofNat 64 t
   t : 512 * (t + 1) ≤ n
+  lenLe : 25 * n ≤ len
+  lenLt : len < 2 ^ 64
   inpMap : Mapped m.dmem inp 102400
   inpNoWrap : inp.toNat + 102400 ≤ 2 ^ 64
   colMap : Mapped m.dmem cm (200 * n)
@@ -240,13 +242,13 @@ public theorem single_infix {code' : List Directive} {k' i : Nat} {d : Directive
   rw [Nat.add_zero, hc i hi, hd]
   rfl
 
-/-- The gather's end, from lane `0`'s start or a stop. -/
+/-- The gather's end, from lane `0`'s start. -/
 @[expose] public def GatherPost (m : MachineData) (inp cm : BitVec 64) (n t : Nat)
     (k : Nat) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + gEnd) ∧ GCellsFrom st.data.dmem m.dmem inp cm n t 0 ∧
+  st.pc = Host.addrOf (k + gEnd) ∧ GCellsFrom st.data.dmem m.dmem inp cm n t 0 ∧
     SameOutside m.dmem st.data.dmem (InRange inp 102400) ∧
     (∀ r ∈ [Reg64.rbx, .rsp, .rbp, .r12, .r13, .r14, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧
-    Kept m.dmem st.data.dmem ∧ st.data.df = m.df) ∨ AtStop st
+    Kept m.dmem st.data.dmem ∧ st.data.df = m.df
 
 /-- **What the gather accesses**: the inputs and the 8 bytes below the frame; it only reads the frame's first 80 bytes, the closure's words,
 `n` and the column. -/
@@ -265,22 +267,6 @@ theorem g0_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m : MachineData} {c 
     ProverAsm.Runtime.roIn (show 2 ∈ [0, 1, 2] by decide) h.nw, trivial⟩
 
 variable {Rd Wr : BitVec 64 → Prop}
-
-/-- A leaf at a stop call, RSP the start's and memory kept. -/
-theorem g0_stop (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
-    {c np inp cm : BitVec 64} {n len t : Nat} (h : G0Ok m c np inp cm n len t) {S : SState}
-    (hrsp : S.reg .rsp = some (.ptr 0 0)) {st : MachineState}
-    (hm : Match (g0Env m c np) S st.data) (hpc : st.pc = Host.addrOf (k + i))
-    (hin : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
-    Eventually (step1Acc Rd Wr Host.exe) (GatherPost m inp cm n t k) st := by
-  have hr : rspOf st.data = rspOf m := by
-    show st.data.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp]; show rspOf m + BitVec.ofInt 64 0 = _; simp
-  obtain ⟨d, pc⟩ := st
-  simp only at hpc hr
-  subst hpc
-  refine (stop_at hp hi (m := d) (by rw [hr]; exact fun j hj ↦ hm.kept_ro (g0_wf h) _ (h.below j hj))
-    (by rw [hr]; exact h.belowNoWrap) (by rw [hr]; exact hin)).monoR fun st hs ↦ .inr hs
 
 /-- The inner loop's head for lane `0`, from a leaf whose state has `At103`. -/
 theorem g0_go {m : MachineData} {c np inp cm : BitVec 64} {n len t : Nat}
@@ -348,12 +334,63 @@ theorem lt32_of_shr {n : Nat} (h25 : 25 * n < 2 ^ 64)
   have h2 := (Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _)).mp this
   omega
 
+/-- **No check of the gather fails**: the column has its `25` slots, and block `t` is inside each. -/
+theorem g0_checks {m : MachineData} {c np inp cm : BitVec 64} {n len t : Nat} (h : G0Ok m c np inp cm n len t) :
+    overC.eval (g0Env m c np) = false ∧ zeroC.eval (g0Env m c np) = false ∧ pastC.eval (g0Env m c np) = false ∧
+      shortC.eval (g0Env m c np) = false := by
+  obtain ⟨-, -, -, -, l18, -, l20⟩ := g0_loads h
+  have hnS : nS.eval (g0Env m c np) = BitVec.ofNat 64 n := l20
+  have ht := h.t; have hl := h.lenLe; have hlt := h.lenLt
+  have eb : (Sym.reg .rbx).eval (g0Env m c np) = BitVec.ofNat 64 t := h.rbx
+  have eo : (Sym.bin .shl .W64 (.reg .rbx) (.lit 9)).eval (g0Env m c np) = BitVec.ofNat 64 (512 * t) := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit .W64 9 (by decide)] at eb ⊢
+    rw [eb]
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    omega
+  have hult : ∀ {a b : Nat}, b ≤ a → a < 2 ^ 64 → (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) = false := fun {a b} h1 h2 ↦ by
+    rw [BitVec.ult, decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt h1 h2)]
+    omega
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have e8 : (Sym.load 1 8 8).eval (g0Env m c np) = BitVec.ofNat 64 len := l18
+    show (!(CmpOp.apply .ult .W64 (n25S.eval _) ((Sym.load 1 8 8).eval _)) && !(CmpOp.apply .eq .W64 (n25S.eval _) ((Sym.load 1 8 8).eval _))) = false
+    rw [n25_eval hnS, e8]
+    simp only [CmpOp.apply, low_W64]
+    rcases Nat.lt_or_eq_of_le hl with h1 | h1
+    · have : (BitVec.ofNat 64 (25 * n)).ult (BitVec.ofNat 64 len) = true := by
+        rw [BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt (Nat.lt_trans h1 hlt)]
+        exact h1
+      rw [this]; rfl
+    · rw [h1]; simp
+  · show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (nS.eval _) (nS.eval _)) _ = false
+    rw [hnS]
+    simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, Sym.eval, beq_eq_false_iff_ne]
+    intro h0
+    have := congrArg BitVec.toNat h0
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)] at this
+    simp at this
+    omega
+  · show CmpOp.apply .ult .W64 (nS.eval _) ((Sym.bin .shl .W64 (.reg .rbx) (.lit 9)).eval _) = false
+    rw [hnS, eo]
+    simp only [CmpOp.apply, low_W64]
+    exact hult (by omega) (by omega)
+  · show CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (nS.eval _) ((Sym.bin .shl .W64 (.reg .rbx) (.lit 9)).eval _)) _ = false
+    rw [hnS, eo]
+    have e : BitVec.ofNat 64 n - BitVec.ofNat 64 (512 * t) = BitVec.ofNat 64 (n - 512 * t) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+        Nat.mod_eq_of_lt (show 512 * t < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n - 512 * t < 2 ^ 64 by omega)]
+      omega
+    simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, e]
+    exact hult (by omega) (by omega)
+
 /-- **The gather**: from directive `52`, the machine reaches the gather's end with the block's
-inputs gathered from the column, or a stop entry. -/
+inputs gathered from the column. The checks of the two slices and of the chunks' length do not fail. -/
 public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm : BitVec 64}
     {n len t : Nat} (h : G0Ok m c np inp cm n len t) (hin : GatherIn Rd Wr m c np inp cm n) :
     Eventually (step1Acc Rd Wr Host.exe) (GatherPost m inp cm n t k) ⟨m, Host.addrOf (k + gStart)⟩ := by
   obtain ⟨-, -, -, -, -, -, l20⟩ := g0_loads h
+  obtain ⟨hover, hzero, hpast, hshort⟩ := g0_checks h
   have hnS : nS.eval (g0Env m c np) = BitVec.ofNat 64 n := l20
   have hn25 : 25 * n < 2 ^ 64 := by have := h.colNoWrap; have := h.t; omega
   have hn0 : 512 ≤ n := by have := h.t; omega
@@ -370,7 +407,7 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     simp only at hpc hd hkeep hgo
     subst hpc
     refine (gOuter_spec hp 24 (by omega) hgo hin.inputs hin.col).monoR fun st ⟨hpc2, hc2, hs2, hr2, hk2, hd2⟩ ↦
-      .inl ⟨hpc2, by rw [← hd]; exact hc2, fun a ha ↦ ?_, fun r hr ↦ (hr2 r hr).trans (hkeep r hr),
+      ⟨hpc2, by rw [← hd]; exact hc2, fun a ha ↦ ?_, fun r hr ↦ (hr2 r hr).trans (hkeep r hr),
         by rw [← hd]; exact hk2, hd2.trans (hm.df.trans rfl)⟩
     rw [hs2 a fun h' ↦ ha (region_inp h.inpNoWrap h'), hd]
   -- The gather's end before lane `0`: `n ≤ 25 n` refutes it.
@@ -387,8 +424,8 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, hw1, hc3⟩ := wG1_leaves
   subst hc3
   refine ProverAsm.Runtime.walk_thenIn hp hw1 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (g0_match h)
-    ⟨fun st hl ↦ g0_stop hp (by decide) h wG1_stops.1 hl.1 hl.2.2 hin.below,
-      fun st hl ↦ g0_stop hp (by decide) h wG1_stops.2 hl.1 hl.2.2 hin.below, fun st hl ↦ ?_,
+    ⟨fun st hl ↦ absurd (hover.symm.trans hl.2.1.1) Bool.false_ne_true,
+      fun st hl ↦ absurd (hzero.symm.trans hl.2.1.1) Bool.false_ne_true, fun st hl ↦ ?_,
       fun st hl ↦ ?_, trivial⟩
   · -- The 32-bit `div`.
     obtain ⟨hm, ⟨hcs, -⟩, hpc⟩ := hl
@@ -434,8 +471,8 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     subst hd1
     refine ProverAsm.Runtime.walk_thenIn hp hw2 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩
       (by rw [hps, Nat.add_assoc]) hms ⟨fun st hl ↦ ?_,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.1 hl.1 hl.2.2 hin.below,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.2 hl.1 hl.2.2 hin.below,
+        fun st hl ↦ absurd (hpast.symm.trans hl.2.1.1) Bool.false_ne_true,
+        fun st hl ↦ absurd (hshort.symm.trans hl.2.1.1) Bool.false_ne_true,
         fun st hl ↦ h103 wG2_at.2 st hl.1 hl.2.2, trivial⟩
     exfalso
     obtain ⟨-, ⟨hcs, -⟩, -⟩ := hl
@@ -472,8 +509,8 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     subst hd4
     refine ProverAsm.Runtime.walk_thenIn hp hw2 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩
       (by rw [hps, Nat.add_assoc]) hms
-      ⟨fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.1 hl.1 hl.2.2 hin.below,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.1 hl.1 hl.2.2 hin.below,
+      ⟨fun st hl ↦ absurd (hpast.symm.trans hl.2.1.1) Bool.false_ne_true,
+        fun st hl ↦ absurd (hshort.symm.trans hl.2.1.1) Bool.false_ne_true,
         fun st hl ↦ h103 wG2_at.1 st hl.1 hl.2.2, fun st hl ↦ ?_, trivial⟩
     exfalso
     obtain ⟨-, ⟨hcs, -⟩, -⟩ := hl

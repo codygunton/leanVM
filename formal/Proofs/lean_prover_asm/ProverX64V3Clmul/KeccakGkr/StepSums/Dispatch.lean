@@ -138,13 +138,13 @@ theorem SiteBytes.jobOk [Kraken.Labels] {y : Layout} {D : ProverAsm.Runtime.Disp
 
 include C
 
-/-- **The sums' dispatch from its opening**: it stops, or the site is at `out` in a state of its own invariant, the wait over, memory as `DrainEnd`
-says, and the buffer as all the tasks leave it. -/
-theorem dispatch (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (hS : stackRoom L rt.budget S)
-    (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
-    (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
-    (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+/-- **The sums' dispatch from its opening**, for any set of stops `Stp` of the site: it stops there, or the site is at `out` in a state of its own
+invariant, the wait over, memory as `DrainEnd` says, and the buffer as all the tasks leave it. -/
+theorem dispatch {Stp : MachineState → Prop} (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced)
+    (hS : stackRoom L rt.budget S) (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
+    (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I Stp) (hinv : Inv y m.dmem)
+    (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv Stp stk mem)) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
       Woken T wp σ.thr m.dmem st.data.dmem ∧
       ∀ q, InRange y.buf (24 * y.N) q → st.data.dmem.get? q = (tasksRun y.task y.tasks m.dmem).get? q) o := by
@@ -202,12 +202,12 @@ theorem dispatch (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L =
     · exact o4.2.2 i hi (.inr h)
 
 /-- **The sums of a dispatch on a buffer of zeros** are the model's `stepSums`. -/
-theorem dispatch_sums (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced)
+theorem dispatch_sums {Stp : MachineState → Prop} (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced)
     (hS : stackRoom L rt.budget S) (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
-    (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
-    (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem))
+    (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I Stp) (hinv : Inv y m.dmem)
+    (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv Stp stk mem))
     (hz : ∀ q, InRange y.buf (24 * y.N) q → m.dmem.get? q = some 0) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
       Woken T wp σ.thr m.dmem st.data.dmem ∧
       y.sums.size = y.N ∧ ∀ e < y.N, F192At (fun _ ↦ True) st.data.dmem (y.elA e) (y.sums.getD e 0)) o := by
@@ -226,14 +226,14 @@ variable [Host] {k : Nat}
 
 /-- **`step_sums::<1>`'s trampoline**, `open`'s, on a claim of its job. -/
 theorem claimRun1 (hp : Placed OpenStepSumsClosure03.code k) (hF : FoldsPlaced) (rt : Runtime) {S T : Nat} (hS : stackRoom L1 rt.budget S)
-    (y : Layout) (hK : y.K = 1) (htr : OpenStepSumsClosure03.code[0]? = some (.label y.tramp)) (cell : BitVec 64) :
-    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop :=
+    (y : Layout) (hK : y.K = 1) (htr : OpenStepSumsClosure03.code[0]? = some (.label y.tramp)) (cell : BitVec 64) {stop : MachineState → Prop} :
+    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) stop :=
   claimRun K1.tramp hp (.inl rfl) hF rt hS y hK htr cell
 
 /-- **`step_sums::<2>`'s trampoline**, `Witness::prove`'s, on a claim of its job. -/
 theorem claimRun2 (hp : Placed OpenStepSumsClosure04.code k) (hF : FoldsPlaced) (rt : Runtime) {S T : Nat} (hS : stackRoom L2 rt.budget S)
-    (y : Layout) (hK : y.K = 2) (htr : OpenStepSumsClosure04.code[0]? = some (.label y.tramp)) (cell : BitVec 64) :
-    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop :=
+    (y : Layout) (hK : y.K = 2) (htr : OpenStepSumsClosure04.code[0]? = some (.label y.tramp)) (cell : BitVec 64) {stop : MachineState → Prop} :
+    ClaimRunIn rt S T (job y) cell (Inv y) (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) stop :=
   claimRun K2.tramp hp (.inr rfl) hF rt hS y hK htr cell
 
 end
