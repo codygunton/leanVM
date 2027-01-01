@@ -53,11 +53,11 @@ theorem joinedAny_zero_iff {J : Nat → Prop} {T : Nat} : joinedAny J T = 0 ↔ 
   exact ⟨fun h j h1 h2 hj ↦ h h2 ⟨h1, hj⟩, fun h j hj ⟨h1, hJ⟩ ↦ h j h1 hj hJ⟩
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A step of thread `i` leaves every other live thread alive and its buffer as it was.** -/
-theorem step_other {S S' : Sys MachineState DataMem Ent} {i j : Nat} (h : Step (arch lib Call Spawn) i S S')
+theorem step_other {S S' : Sys MachineState DataMem Ent G} {i j : Nat} (h : Step (arch lib Call Spawn) i S S')
     (hj : j ≠ i) (hl : S.thr j ≠ none) : S'.thr j ≠ none ∧ S'.buf j = S.buf j := by
   cases h with
   | exec => simp [Sys.set, hj, hl]
@@ -75,7 +75,7 @@ theorem step_other {S S' : Sys MachineState DataMem Ent} {i j : Nat} (h : Step (
     · simp [h, hj, hl]
 
 /-- **A step of thread `i` leaves it alive.** -/
-theorem step_self {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
+theorem step_self {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
     S'.thr i ≠ none := by
   cases h <;> simp [Sys.set]
 
@@ -92,7 +92,7 @@ theorem joinedAny_zero_next {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m
 open Classical in
 /-- **A flush, on the words**: the words and thread 0's entries on them as they were, or thread 0's first entry on
 the words lands. -/
-theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent} {j : Nat}
+theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent G} {j : Nat}
     (hc : BufC J T p S) (h : Flush (arch lib Call Spawn) j S S') :
     S'.thr = S.thr ∧
       ((wordEnts p (S'.buf 0) = wordEnts p (S.buf 0) ∧ (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry ∧
@@ -138,7 +138,7 @@ theorem flush_words {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys Mac
 /-- **A move that is not a step of thread 0, while the pool is closed and quiet** and thread 0's entries on the words
 are stores of `0` to `exited`: thread 0 stays alive, no worker joins, the entry word stays; the words and thread 0's
 entries on them are as they were, or its first one lands. -/
-theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
@@ -210,7 +210,7 @@ theorem cw_of_wait {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m : Nat} (
   ⟨hlive, h0, hcl, hinv.2.elim (fun hb ↦ site_quiet hb hw) (·.2)⟩
 
 section
-variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
   {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
   (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)

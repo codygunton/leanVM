@@ -238,14 +238,14 @@ theorem claimPre {k v w r : Nat} {st : MachineState} (g : Geo x) (hs : SiteLay x
 
 /-! ## The claims -/
 
-variable {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k : Nat}
+variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64} {k : Nat}
   {rt : Runtime} {stop : MachineState → Prop}
 
 /-- **`Hyp.claim` at the site**, from the claims' `ClaimRunIn`. -/
 theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
@@ -310,7 +310,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
 /-- **`drain`'s `Hyp` at the site.** -/
 theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
@@ -376,7 +376,7 @@ for P.02's certificate. -/
 theorem site_drain_ends (sh : Shape T job Inv J R eff W)
     (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
@@ -386,7 +386,7 @@ theorem site_drain_ends (sh : Shape T job Inv J R eff W)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i n : Nat)
     (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
       relyR Call.mem x job J R cell S ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
@@ -411,7 +411,7 @@ for P.02's certificate. -/
 theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
@@ -421,7 +421,7 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR Call.mem x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
@@ -442,7 +442,7 @@ the thread's stack). -/
 theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
@@ -452,7 +452,7 @@ theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i F (relyR Call.mem x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
@@ -477,7 +477,7 @@ is a locked step, which drains its buffer). -/
 theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
@@ -486,7 +486,7 @@ theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
     (hkeep : Lift.KeepOn r i (keepF x J S) (relyR Call.mem x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →

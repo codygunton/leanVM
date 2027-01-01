@@ -23,8 +23,8 @@ open ProverAsm.Threads.Lift (IS)
 open ProverAsm.Runtime.DrainWalk (Geo)
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)} {job : Job} {Inv : DataMem → Prop} {J R : BitVec 64 → Prop}
   {eff : Claim → DataMem → DataMem} {W : Claim → BitVec 64 → Prop} {S T : Nat} {rt : Runtime}
   {stop : MachineState → Prop} {k : Nat}
@@ -55,11 +55,11 @@ structure SiteEntry (r : Run (arch lib Call Spawn)) (j n : Nat) (x : MachineData
 /-- **One thread's `drain` up to `M`, its rely from `KC` kept**, `NoRd` and the rest of `relyR` (`RelyRest`) at
 each move from its entry up to `M` that is not its step (`site_drain_rd`). -/
 theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {j n : Nat} {x : MachineData} {cell : BitVec 64} {wk : Nat} {F : BitVec 64 → Prop}
     (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
     (E : SiteEntry r j n x job Inv J R cell S wk T F) {M : Nat} (hnM : n ≤ M)
@@ -110,11 +110,11 @@ falling in the window `[a, b)` (`CtrUp`), what their buffers held at their entri
 (`h0`): each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread
 is within its footprint at every move. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
-    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp r ctr a b)
     {D : Nat → Prop} {n : Nat → Nat} {F B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     (sh : ∀ j, D j → Shape T job Inv J R eff W)

@@ -26,8 +26,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Lift (IS QuietAt)
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)}
 
 /-- **Thread `j` at the move `m` writes only `Wr` and reads only `Rd`**: its step, if it takes one, keeps every byte

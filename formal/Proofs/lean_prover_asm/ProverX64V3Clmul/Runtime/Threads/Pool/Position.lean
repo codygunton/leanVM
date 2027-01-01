@@ -34,8 +34,8 @@ open ProverAsm.Threads.DrainWalk (mem_bytesOf in_lt allAcc_and oneStep_placed on
 open ProverAsm.Threads.Lift (StepAt At IS)
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-! ## Places by the registers -/
 
@@ -293,7 +293,7 @@ inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m
 
 section
 variable {k : Nat} {r : Run (arch lib Call Spawn)} {p sp : BitVec 64} {T i : Nat}
-  (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+  (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
   (hnw : NoWrap p poolBytes) (W : WorkerHyp k r p sp T i)
 
@@ -550,7 +550,7 @@ end
 /-- **Every worker's step is a `WStep`** once the pool's invariant has held up to it: the premise of
 `poolInv_run_workers`, and of the opening windows' moves (`Pool/Window.lean`). -/
 theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
@@ -568,7 +568,7 @@ the start, every step is by a thread below `T`, thread 0's steps keep it (the si
 has its premises (`WorkerHyp`, its loop RSP `sp i`), and the entry word stays below `2^63 - 1` (`JoinsBounded`,
 OPEN, internal). -/
 theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)

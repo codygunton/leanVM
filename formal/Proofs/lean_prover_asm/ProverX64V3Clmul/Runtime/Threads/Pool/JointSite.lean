@@ -51,8 +51,8 @@ theorem regionsW_common {Reg : Nat → BitVec 64 → Prop} {n : Nat}
   · exact absurd ht'.2 (hd t t' ht.1 ht'.1 e q ht.2)
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)}
 
 /-- **What thread `i`, in `drain` since `n`, needs kept at the move `m`**: its `KR`, and the bytes of each claim it

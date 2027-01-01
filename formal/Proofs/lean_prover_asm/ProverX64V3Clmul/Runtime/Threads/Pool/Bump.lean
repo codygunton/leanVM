@@ -137,8 +137,8 @@ end
 /-! ## In the relation: both keep the invariant -/
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m j : Nat} {rr : Reg64} {t : Thr MachineState}
 
 omit [Host] in
@@ -150,7 +150,7 @@ theorem gen_apart {n : Nat} (hn : n < 8) :
 
 /-- **Thread 0's bump of the generation keeps the invariant**: a locked step at `lock incq (%r)`, `r` the pool,
 changes only the generation, apart from both words, and leaves every buffer. -/
-theorem bump_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem bump_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hj : Host.prog[j]? = some (lockIncq rr)) (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)))
     (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j)
     (hl : ¬ lib (Host.addrOf j)) (hb : reg t.st.data rr = p) (hnw : p.toNat + 8 ≤ 2 ^ 64)
@@ -170,7 +170,7 @@ theorem bump_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o
   exact poolInv_same hws (.inl (hbuf 0)) (fun j _ e he ↦ .inl (by rwa [hbuf j] at he)) hinv
 
 /-- **The bump that ends a generated opening keeps the invariant** (`bump_step0` at its `lock incq`). -/
-theorem opening_bump (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem opening_bump (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {o : List Directive × Nat × Reg64} (ho : o ∈ openings) {kF : Nat} (hpF : Placed o.1 kF)
     (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1))) (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run)
     (hpc : t.st.pc = Host.addrOf (kF + (o.2.1 + 3))) (hl : ¬ lib (Host.addrOf (kF + (o.2.1 + 3))))
@@ -187,7 +187,7 @@ theorem exited_of_entry {d d' : DataMem} (hso : SameOutside d d' (InRange (entry
 /-- **Thread 0's close keeps the invariant**: a locked step at `lock cmpxchgq %rcx, 256(%r)`, `r` the pool, RCX
 counting the joins RAX counts and closed. A failure changes nothing; a success leaves `exited` and the joins and
 closes the entry word; thread 0's buffer is empty, the others as they were, no worker's status changes. -/
-theorem close_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem close_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hrr : rr ≠ .rax ∧ rr ≠ .rcx) (hj : Host.prog[j]? = some (closeD rr)) (hw : r.who m = 0)
     (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1))) (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run)
     (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j)) (hb : reg t.st.data rr = p)

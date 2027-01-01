@@ -48,8 +48,8 @@ end
 /-! ## The opening's stores of `0` keep the invariant -/
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m : Nat} {e : Ent}
 
 /-- **A plain store by thread 0 at `m`**, as the relation takes it (`plain_step`, `Store0` of `stepS`'s entries):
@@ -211,8 +211,8 @@ end
 /-! ## Thread 0's store, in the relation -/
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- At the store's address the only instruction is the store. -/
 theorem at_store {j : Nat} {rr : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero rr d)) {k : Nat}
@@ -231,8 +231,8 @@ theorem at_store {j : Nat} {rr : Reg64} {d : Int64} (hj : Host.prog[j]? = some (
 
 /-- **A step of thread 0 at an opening's `movq $0, d(%r)`** to the 8-aligned word at `a`, data on its view: a plain
 store (`Store0`) of one entry, the whole word with `0`. -/
-theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    {S S' : Sys MachineState DataMem Ent} {j : Nat} {rr : Reg64} {d : Int64}
+theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    {S S' : Sys MachineState DataMem Ent G} {j : Nat} {rr : Reg64} {d : Int64}
     (hj : Host.prog[j]? = some (storeZero rr d)) (hs : Step (arch lib Call Spawn) 0 S S') {t : Thr MachineState}
     (ht : S.thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))
     {a : BitVec 64}
@@ -295,7 +295,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
 
 /-- **Thread 0's step at an opening's `movq $0, d(%r)`** in a run: a plain store (`Store0`) of one entry, the
 whole word at `a` with `0`. -/
-theorem store_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+theorem store_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {m j : Nat} {rr : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero rr d))
     (hw : r.who m = 0) (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1))) {t : Thr MachineState}
     (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))

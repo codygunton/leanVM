@@ -23,12 +23,12 @@ def GroupOk (g : List Ent) : Prop :=
   ∀ e ∈ g, ∀ e' ∈ g, ∀ x ∈ e.bytes, ∀ y ∈ e'.bytes, x.1 = y.1 → x.2 = y.2
 
 /-- **One value per byte in each group of each buffer.** -/
-def BufsOk (S : Sys MachineState DataMem Ent) : Prop := ∀ j, ∀ g ∈ S.buf j, GroupOk g
+def BufsOk (S : Sys MachineState DataMem Ent G) : Prop := ∀ j, ∀ g ∈ S.buf j, GroupOk g
 
 theorem GroupOk.sublist {g g' : List Ent} (hg : GroupOk g) (h : g'.Sublist g) : GroupOk g' :=
   fun e he e' he' ↦ hg e (h.subset he) e' (h.subset he')
 
-theorem bufsOk_nil {S : Sys MachineState DataMem Ent} (h : ∀ j, S.buf j = []) : BufsOk S :=
+theorem bufsOk_nil {S : Sys MachineState DataMem Ent G} (h : ∀ j, S.buf j = []) : BufsOk S :=
   fun j g hg ↦ by rw [h j] at hg; cases hg
 
 /-! ## Bytes under a list of entries -/
@@ -159,8 +159,8 @@ theorem libEntries_groupOk {m m' : DataMem} {W : BitVec 64 → Prop} {fd : Bool}
   rfl
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A step's entries are one group.** -/
 theorem moves_groupOk {tb : BitVec 64} {s : MachineState × DataMem} {l : MachineState} {es : List Ent}
@@ -188,7 +188,7 @@ theorem moves_groupOk {tb : BitVec 64} {s : MachineState × DataMem} {l : Machin
 
 /-! ## Along a run -/
 
-theorem bufsOk_step {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arch lib Call Spawn) i S S')
+theorem bufsOk_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (arch lib Call Spawn) i S S')
     (hok : BufsOk S) : BufsOk S' := by
   intro j g hg
   cases h with
@@ -214,7 +214,7 @@ theorem bufsOk_step {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (a
     · cases hg
     · exact hok j g hg
 
-theorem bufsOk_flush {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Flush (arch lib Call Spawn) i S S')
+theorem bufsOk_flush {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Flush (arch lib Call Spawn) i S S')
     (hok : BufsOk S) : BufsOk S' := by
   obtain ⟨-, hoth, hsub, -⟩ := flush_split h
   intro j g hg
@@ -237,7 +237,7 @@ theorem bufsOk_run (r : Run (arch lib Call Spawn)) (h0 : BufsOk (r.s 0)) : ∀ m
 
 /-- **A flush of thread `i`'s own leaves its view**: the entry that lands passed only entries of older groups with no
 common byte (`Ent.Pass`) or entries of its own group, which give its bytes its values (`GroupOk`). -/
-theorem flush_self {S S' : Sys MachineState DataMem Ent} {i : Nat} (hok : BufsOk S)
+theorem flush_self {S S' : Sys MachineState DataMem Ent G} {i : Nat} (hok : BufsOk S)
     (h : Flush (arch lib Call Spawn) i S S') (q : BitVec 64) :
     (S'.view (arch lib Call Spawn) i).get? q = (S.view (arch lib Call Spawn) i).get? q := by
   obtain ⟨-, -, -, ⟨hm, hb⟩ | ⟨A, e, B, hb, hb', hm, hpass⟩⟩ := flush_split h

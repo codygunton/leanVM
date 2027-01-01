@@ -43,12 +43,12 @@ theorem foldl_apply_agree {q : BitVec 64} (es : List Ent) {m m' : DataMem} (h : 
   exact foldl_put_agree _ h
 
 section
-variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
-  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)}
 
 omit [Host] in
-theorem view_eq [Host] (S : Sys MachineState DataMem Ent) (i : Nat) :
+theorem view_eq [Host] (S : Sys MachineState DataMem Ent G) (i : Nat) :
     S.view (arch lib Call Spawn) i = ((S.buf i).flatten).foldl Ent.apply S.mem := rfl
 
 /-! ## Another thread's move -/
