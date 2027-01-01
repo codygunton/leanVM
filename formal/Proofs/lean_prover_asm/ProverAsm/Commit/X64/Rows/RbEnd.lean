@@ -44,6 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sn N start deep maxG nl n : Nat} 
   {ls : Nat → BitVec 64 × Nat} {bs : List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {g : Nat → BitVec 64}
   {st1 st : MachineState} {ev tb : BitVec 64}
 
+omit [Host] in
 theorem offBr2_off {i : Nat} (h : offBr2 i = true) : br2Site.Off i := by
   have h := List.all_eq_true.mp h
   exact ⟨fun w hw => by simpa using h w (List.mem_append_left _ hw), fun w hw => by simpa using h w (List.mem_append_right _ hw)⟩
@@ -237,8 +238,22 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
     rw [hbs] at hb
     simp only [btL, bl, Tag2.tlL, List.mem_cons, List.not_mem_nil, or_false] at hb hn ⊢
     tauto) (fun b hb => by cases hb)
-  have hs3' : Since rt S σ0 T pool wp cell sc m0 σ3 ls2 [(g 40, 8 * (n * ps.length))] _ st3.data :=
-    ⟨hs3.disp, hs3.kept, hs3.same, hs3.new⟩
+  have hs3' : Since rt S σ0 T pool wp cell sc m0 σ3 ls2 [(g 40, 8 * (n * ps.length))] (InRange (reg m0 .rdi) 24)
+      st3.data :=
+    ⟨hs3.disp, hs3.kept, hs3.same.mono fun q hq => by
+      rcases hq with hq | hq | hq
+      · exact .inl hq
+      · rcases h2.wr q hq with hq | hq | hq | ⟨i, hi, hq⟩
+        · exact .inr hq
+        · exact .inl (.inr (.inl hq))
+        · exact .inl (.inr (.inr (.inl hq)))
+        · exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hq⟩)))))
+      · exact .inr hq, hs3.new⟩
+  have hscr : ∀ q, scratch m0 S q → scratchRet m0 S q := fun q h => by
+    unfold scratch at h
+    unfold scratchRet
+    unfold InRange at *
+    omega
   have holive := h2.live _ hoB
   obtain ⟨hm1, hm2, hm3, hm4, hm5, -⟩ := hla2.2.2 _ holive
   -- the output stays
@@ -251,12 +266,7 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
     rcases hq with hq | hq | hq | hq | hq
     · exact hmi.2.1 hq
     · refine hmi.2.2.1 ?_
-      have hq : scratch m0 S (g 40 + BitVec.ofNat 64 i) := hq
-      show scratchRet m0 S _
-      unfold scratch at hq
-      unfold scratchRet
-      unfold InRange at *
-      omega
+      exact hscr _ hq
     · obtain ⟨j, hj, he⟩ := InRange.exists hq
       have he : g 40 + BitVec.ofNat 64 i = reg m0 .rdi + BitVec.ofNat 64 j := he
       have b1 : NoWrap (g 40) (8 * (n * ps.length)) := b1
@@ -277,22 +287,72 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
     exact (hnb (outB n ps.length g) (by simp)).2.1
   refine ⟨hE.pc.trans (ProverX64V3Clmul.Runtime.retOf_congr rfl fun i hi => ?_), hE.rsp, ?_⟩
   · -- the return address is the entry's
-    have hk := hA.fixed.ret
-    have h0 := h.cut.fixed.ret
-    sorry
-  · refine hs3'.post (fun q hq => ?_) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
+    have hC0 := h.site.ctx
+    have hstk : scratchRet m0 S (rspOf m0 + BitVec.ofNat 64 i) := by
+      obtain ⟨hS0, hS1⟩ := hC0.stack
+      have hlo := rsp_sub (x := rspOf m0) hS0
+      have hat := Sym.toNat_add_ofNat (rspOf m0) i (by omega)
+      show InRange _ _ _
+      rw [inRange_iff (by omega)]
+      omega
+    obtain ⟨hm, ho⟩ := stack_ok hC0 hstk
+    refine h2.since.same _ fun hq => ?_
+    rcases hq with hq | hq
+    · exact ret_off h.site.pre h.site.more hC0 hi hq
+    · rcases h2.wr _ hq with hq | hq | hq | ⟨j, hj, hq⟩
+      · obtain ⟨j, hj, he⟩ := InRange.exists hq
+        rw [he] at hstk
+        exact (h.arm0.mine h.site.stack (x := (reg m0 .rdi, 24)) List.mem_cons_self hj).2.2.1 hstk
+      · exact ho hq
+      · exact not_none_of_some hm hq
+      · exact h.site.more.dispatch.2.1 _ (Ood.inScratch_regions hj (.inr hq)) hstk
+  · refine hs3'.post (fun q hq => .inl hq) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
       ((h2.notOld hoB).imp id fun hx => by
         obtain ⟨i, hi, he⟩ := List.mem_map.mp hx
         exact ⟨i, List.mem_range.mp hi, he.symm⟩)
       (fun i hi => ⟨h2.new _ hoB i hi, (h2.block hoB (inRange_lt hi)).2.2.2.2.1⟩)
       ⟨hrows.1, fun j hj => ?_⟩ hE.cap hE.ptr hE.len
-    · sorry
-    · rw [hout j (by rwa [Twiddle.length_flatMap_toBytes, length_rowsOut] at hj)]
-      exact hrows.2 j hj
+    rw [hout j (by rwa [Twiddle.length_flatMap_toBytes, length_rowsOut] at hj)]
+    exact hrows.2 j hj
 
 end BtSite
 
+/-- **`rows` of a codeword that is not kept**, from the entry to the return or to a failed allocation. `kb` and `kl` are
+the places of the closure of `Rebuild::run` and of `stage_fill`, `kd` that of the last dispatch's closure. -/
+theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hfree : FreeSpec rt Sr) (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
+    (hnext : NextSpec rt Sn) (hSn : Sn + 608 ≤ S) (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
+    (hkb : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure02.code kb)
+    (hkl : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.StageFill.code kl)
+    (hent : Kraken.label! runSite.tramp = Host.addrOf (kb + 0))
+    (hkd : NativeRustcX64.Placed (ProverX64V3Clmul.Ntt.BuiltRows.Arm.built).code kd)
+    (hent2 : Kraken.label! br2Site.tramp = Host.addrOf (kd + 0)) (hb1 : rt.budget + 448 ≤ Sd)
+    (hb2 : rt.budget + N0 + 368 ≤ Sd) (hb3 : 504 ≤ Sd)
+    (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hmore : RowsMore S σ0 T pool wp sc N n ps m0)
+    (h2 : UsizeAt m0.dmem (reg m0 .rdx) 2)
+    (hok : ∀ deep maxG nl, Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0 →
+      RebuildOk N start deep maxG nl n msg.length) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+  obtain ⟨deep, maxG, nl, hW⟩ := Rebuilt.of_pre hpre hmore h2
+  have hN : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
+    obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre
+    exact ⟨ev, tb, hN⟩
+  obtain ⟨ev, tb, hN⟩ := hN
+  refine (rebuild_site hp hmal hres hSr hnext hSn hpre hmore hW (hok _ _ _ hW)).bind fun st1 h1 => ?_
+  rcases h1 with h1 | ⟨L, cap, cs, g, σ, h1⟩
+  · exact .done _ (.inr h1)
+  refine (built_site hp hmal hfree hres hSr hN hE hkb hkl hent hb1 hb2 hb3 h1).bind fun st2 h2 => ?_
+  rcases h2 with h2 | ⟨σf, d1, X, val, cap, parts, ls, bs, W, g, σ, h2, hbs⟩
+  · exact .done _ (.inr h2)
+  refine (h2.run hp hN hE hkd hent2).bind fun st3 h3 => ?_
+  rcases h3 with h3 | h3
+  · exact .done _ (.inr h3)
+  exact (h2.fin hbs hp hfree hSr h3).mono fun _ => .inl
+
 end
+
+#guard_axioms rows_rebuilt
 
 end
 
