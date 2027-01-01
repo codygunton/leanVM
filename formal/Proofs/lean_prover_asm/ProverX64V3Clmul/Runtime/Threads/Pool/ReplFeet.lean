@@ -75,8 +75,11 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
-    (hT32 : L.T < 2 ^ 32) (hgen : GenSite r L.p) (h0P : PoolAt r L.p L.T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
+    (hT32 : L.T < 2 ^ 32)
+    (hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
+      GenSite r L.p M) (h0P : PoolAt r L.p L.T 0)
+    (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
+      (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
     -- the workers at `L`
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →

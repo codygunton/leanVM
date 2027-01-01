@@ -1080,7 +1080,7 @@ theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
 
 /-- **The pool's invariant along a run, the workers' places tracked, up to the first stop**: it holds at every
 moment `M` before which no worker has stood at a stop entry (`NoStopBefore`), when it holds at the start, every step
-is by a thread below `T`, thread 0's steps keep it (the sites' obligation), every worker `i` has its premises up to
+is by a thread below `T`, thread 0's steps below `N` keep it (the sites' obligation), every worker `i` has its premises up to
 the horizon `N` (`WorkerHyp`, its loop RSP `sp i`, its frame words `cura i`, `q56 i`; then up to `M ≤ N`), and the
 entry word stays below `2^63 - 1` (`JoinsBounded`, OPEN, internal). -/
 theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
@@ -1090,7 +1090,7 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat} (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (sp cura q56 cv : Nat → BitVec 64)
     (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
@@ -1098,7 +1098,7 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
       Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0) :
     ∀ M, NoStopBefore r T M → M ≤ N → PoolAt r p T M := fun M hM hMN ↦
   poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT (fun i h1 h2 ↦ (hW i h1 h2).lw) hMN
-    (fun m _ ↦ hsite m)
+    (fun m hm ↦ hsite m (by omega))
     (fun m hm hpool hi hs ↦ worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 m hpool
       (fun n₀ hn ↦ hM n₀ (by omega)) (by omega) hi hs) (fun m hm j h1 h2 ↦ hM m hm j h1 h2) M (Nat.le_refl _)
 

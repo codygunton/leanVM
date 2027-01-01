@@ -277,7 +277,7 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
 to `N`: a worker's step that changes the entry word is a `WStep` (`worker_wstep`), so its join at 201 from an open
 word (`join_step`); and `worker_joins_le`. -/
 theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
+    (hgen : GenSite r p N) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
     JoinsUpTo r p T N where
   four j hj1 hjT _ M hMN hopen :=
     worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen hj1 hjT hopen

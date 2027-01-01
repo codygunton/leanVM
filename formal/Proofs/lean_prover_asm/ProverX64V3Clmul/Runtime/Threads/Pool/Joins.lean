@@ -54,16 +54,17 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 def GenMoves (r : Run (arch lib Call Spawn)) (p : BitVec 64) (s : Nat) : Prop :=
   (wordsAt (r.s (s + 1)).mem p).gen ≠ (wordsAt (r.s s).mem p).gen
 
-/-- **The sites' premise on the generation and the entry word** (OPEN, the sites' obligation):
+/-- **The sites' premise on the generation and the entry word** (OPEN, the sites' obligation), at the moves below
+the horizon `N` (a site's window: after it thread 0 runs other code):
 - `once`: between two moves of the generation the entry word was closed: only thread 0 moves it, by the bump of an
   opening, after the opening's `0` landed on the entry word and before its close;
 - `entry0`: thread 0's own steps change the entry word only to a closed one (its close; the opening's store of `0`
   is buffered and lands by a flush);
 - `start`: an entry word open at the start is `0`. -/
-structure GenSite (r : Run (arch lib Call Spawn)) (p : BitVec 64) : Prop where
-  once : ∀ s s', s < s' → GenMoves r p s → GenMoves r p s' →
+structure GenSite (r : Run (arch lib Call Spawn)) (p : BitVec 64) (N : Nat) : Prop where
+  once : ∀ s s', s < s' → s' < N → GenMoves r p s → GenMoves r p s' →
     ∃ c, s < c ∧ c ≤ s' ∧ Closed (wordsAt (r.s c).mem p).entry
-  entry0 : ∀ s, r.who s = 0 → Step (arch lib Call Spawn) 0 (r.s s) (r.s (s + 1)) →
+  entry0 : ∀ s, s < N → r.who s = 0 → Step (arch lib Call Spawn) 0 (r.s s) (r.s (s + 1)) →
     (wordsAt (r.s (s + 1)).mem p).entry ≠ (wordsAt (r.s s).mem p).entry → Closed (wordsAt (r.s (s + 1)).mem p).entry
   start : ¬ Closed (wordsAt (r.s 0).mem p).entry → (wordsAt (r.s 0).mem p).entry = 0
 
@@ -880,7 +881,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
 /-- **How the entry word moves**, where the pool's invariant held up to the move, below the horizon: it stays, or
 closes, or opens to `0` (the opening's store landing), or, open, is one more by a worker's join. -/
-theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m')
+theorem entry_moves (hgen : GenSite r p N) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m')
     (hns : ∀ m' ≤ m, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') (hmN : m < N) :
     (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry ∨
       Closed (wordsAt (r.s (m + 1)).mem p).entry ∨
@@ -893,7 +894,7 @@ theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt
   · rcases Nat.eq_zero_or_pos (r.who m) with h0 | h1
     · by_cases hch : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry
       · exact .inl hch
-      · exact .inr (.inl (hgen.entry0 m h0 (h0 ▸ hs) hch))
+      · exact .inr (.inl (hgen.entry0 m hmN h0 (h0 ▸ hs) hch))
     · have hTm := hT m hs
       rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 m hpool
           (fun n₀ h j h1 h2 ↦ hns n₀ (by omega) j h1 h2) hmN h1 hs with
@@ -923,7 +924,7 @@ open Classical in
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
 /-- **The entry word counts joins since it last opened**: open at `M`, it has been open since some `w`, and is at
 most the number of workers' joins from `w` to `M`. -/
-theorem entry_le_joins (hgen : GenSite r p) :
+theorem entry_le_joins (hgen : GenSite r p N) :
     ∀ M, M ≤ N → (∀ m' ≤ M, PoolAt r p T m') → (∀ m' ≤ M, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') →
       ¬ Closed (wordsAt (r.s M).mem p).entry →
       ∃ w ≤ M, (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) ∧
@@ -969,7 +970,7 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW hx0 in
 /-- **A worker joins at most four times while the entry word stays open**: the generation moves at most once then
 (`GenSite.once`), and on either side of the move no three joins (`gen_moves_between`). -/
 theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) {j : Nat}
+    (hgen : GenSite r p N) {j : Nat}
     (hj1 : 1 ≤ j) (hjT : j < T) {w M : Nat} (hopen : ∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry)
     (hpool : ∀ m' ≤ M, PoolAt r p T m') (hns : ∀ m' ≤ M, ¬ StopAt r j m') (hN : NoStopBefore r T M) (hMN : M ≤ N) :
     ((Finset.Ico w M).filter fun s ↦ JoinsAt r p j s).card ≤ 4 := by
@@ -988,9 +989,9 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp
     intro s s' h1 h2 h3 h4 hs hs'
     by_contra hne
     rcases Nat.lt_or_gt_of_ne hne with h | h
-    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s s' h hs hs'
+    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s s' h (by omega) hs hs'
       exact hopen c (by omega) (by omega) hc
-    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s' s h hs' hs
+    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s' s h (by omega) hs' hs
       exact hopen c (by omega) (by omega) hc
   by_cases hm : ∃ s, w ≤ s ∧ s < M ∧ GenMoves r p s
   · obtain ⟨s₀, h1, h2, hs₀⟩ := hm
@@ -1021,7 +1022,7 @@ invariant held up to the moment and no worker has stood at a stop entry, is at m
 `2^63 - 1`. -/
 theorem joinsBounded_of (hT32 : T < 2 ^ 32)
     (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) : JoinsBounded r p T N := by
+    (hgen : GenSite r p N) : JoinsBounded r p T N := by
   intro M hMN hpool hns hopen
   obtain ⟨w, -, hw, hle⟩ :=
     entry_le_joins hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 hgen M hMN.le hpool hns hopen
@@ -1043,11 +1044,11 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
 /-- **The pool's invariant along a run, up to the first stop, the joins bounded**: `poolInv_run_loop` with
 `JoinsBounded` from `joinsBounded_of`. What stays: fewer than `2^32` threads, the parking path's `ParkBack` (from
 PoolOff's theorem with `ParkAt` at each parking), the sites' `GenSite` and their keeping of the invariant (`hsite`),
-and the workers' `WorkerHyp`. -/
+both below the horizon `N`, and the workers' `WorkerHyp`. -/
 theorem poolInv_run_gen (hT32 : T < 2 ^ 32)
     (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) (h0 : PoolAt r p T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hgen : GenSite r p N) (h0 : PoolAt r p T 0)
+    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1)) :
     ∀ M, NoStopBefore r T M → M ≤ N → PoolAt r p T M :=
   poolInv_run_loop hsys hsp hp hlib hl201 hl205 r hnw hmapE hmapX

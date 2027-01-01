@@ -114,6 +114,9 @@ What a thread out of `drain` writes and reads comes from the table; left are:
 - `hFw`, `hXsp`, `hS200`, `hOwnS`, `hcw`, `hWw`: a worker's `drain` keeps the pool's words (`F`), its loop frame's
   words, `CURRENT` and the count (`FWordByte`, `XB`: its own words, `words_in`, off its claims' stack,
   `words_not_own`, off the counter and the claims' bytes; the library's never, by `ParkFeet`).
+Thread 0's premises on the pool, `hgen` (`GenSite` up to the horizon `M`) and `hsite` (its step at `m` keeps
+`PoolAt`), are asked within the window and see the table below (at `hsite`, the move `m` included): thread 0's
+steps in `drain` are within `drain`'s footprint, and its phases' positions follow from its rely there.
 The table's pieces are named by their equations (`eDw`, `eW0`, `eRt`, `eR0`, `eEx`, `eWo`, `eRo`). Every thread is
 within the table at every move with `Ex`, the counter does not fall or wrap in the window (`CtrUp`), each thread of
 the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. -/
@@ -161,8 +164,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
-    (hT32 : L.T < 2 ^ 32) (hgen : GenSite r L.p) (h0P : PoolAt r L.p L.T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
+    (hT32 : L.T < 2 ^ 32)
+    (hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
+      GenSite r L.p M) (h0P : PoolAt r L.p L.T 0)
+    (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
+      (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
     -- the workers at `L`
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →

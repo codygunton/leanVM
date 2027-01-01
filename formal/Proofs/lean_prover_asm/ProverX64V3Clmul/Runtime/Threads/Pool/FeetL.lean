@@ -53,7 +53,9 @@ and, at every moment, each worker's frame and generation mapped (`mapF`, `mapG`)
 buffer empty at the run's start (`hb0e`), its parkings running with its block (`hpk`), the parking path's writes in
 `Bo` (`hBo`), the words at a walked place at moment 0 (`x0w`) and off its frame and the pool's words (`xF`); the pool's
 invariant at the start, kept by thread 0 (`h0P`, `hsite`, `hgen`), fewer than `2 ^ 32` threads (`hT32`), each step by
-a thread below `L.T` (`hT`). The rest is `pool_feet`'s. -/
+a thread below `L.T` (`hT`). Thread 0's premises on the pool (`hgen` at each horizon `M`, `hsite` at each move `m`)
+are asked within `Hz` and see the footprints below (up to the move `m` included): thread 0's steps in `drain` are
+within `drain`'s footprint by the table. The rest is `pool_feet`'s. -/
 theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} {rt : Runtime} {Hz : Nat → Prop}
     (hHz : ∀ m, Hz m → NoStopBefore r L.T (m + 1)) (hHd : ∀ m, Hz (m + 1) → Hz m)
     (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
@@ -71,8 +73,11 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
-    (hT32 : L.T < 2 ^ 32) (hgen : GenSite r L.p) (h0P : PoolAt r L.p L.T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
+    (hT32 : L.T < 2 ^ 32)
+    (hgen : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M → GenSite r L.p M)
+    (h0P : PoolAt r L.p L.T 0)
+    (hsite : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) → Hz m →
+      (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
     -- the workers at `L`
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
@@ -227,12 +232,13 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
           poolInv_run_gen hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
             (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
             (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w) hT32
-            (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen h0P hsite m'
+            (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) (hgen (m + 1) hg hM) h0P
+            (fun m'' hm'' ↦ hsite m'' (fun j l h ↦ hg j l (by omega)) (hz_le hHd hM (by omega))) m'
             (fun x hx ↦ hHz (m + 1) hM x (by omega)) hm'
         exact joinsUpTo_of hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
           (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
           (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w)
-          (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen hpool (hHz (m + 1) hM)
+          (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) (hgen (m + 1) hg hM) hpool (hHz (m + 1) hM)
   have hbelow : ∀ M M', M' ≤ M → FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M →
       FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M' :=
     fun _ _ h hg j m hm ↦ hg j m (by omega)
@@ -256,7 +262,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         have hm : Hz m := hHd m hM
         exact wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (hH1 m hg hM)
           (hW1 m hg hM fun m' hm' ↦ hFJ m' (hbelow _ _ hm'.le hg) (hz_le hHd hM hm'.le))
-          hT32 hgen h0P hsite (hHz m hm) j hj hjT
+          hT32 (hgen (m + 1) hg hM) h0P
+          (fun m'' hm'' ↦ hsite m'' (fun j' l h ↦ hg j' l (by omega)) (hz_le hHd hM (by omega))) (hHz m hm) j hj hjT
     · -- `hOff`: `offHyp_at` at the horizon `M`; a worker not in its start at moment 0 is on the parking path
       exact fun M hg hM j hj hjT hs ↦
         ⟨_, hH M hg hM j hj hjT (M + 1) (Nat.le_succ M) fun hW0 ↦ .inr (hPS0 j hj hjT hs hW0)⟩
