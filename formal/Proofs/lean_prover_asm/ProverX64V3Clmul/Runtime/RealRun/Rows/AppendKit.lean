@@ -189,7 +189,7 @@ def appCallPre (e : String) : List Premise :=
     appP e (k "rdi") (fun _ s ↦ decide (s.reg .rdi = sf s)) "sf := rdi",
     appP e (k "rsi") (fun _ s ↦ decide (s.reg .rsi = pp s)) "pp := rsi",
     appP e (k "rdx") (fun _ s ↦ decide (s.reg .rdx = BitVec.ofNat 64 (nP s))) "P := rdx",
-    appP e (k "df") (fun _ s ↦ dfB s),
+    appP e (k "df") (fun _ s ↦ callRuleB s),
     appP e (k "P64") (fun _ s ↦ decide (nP s < 2 ^ 64)),
     appP e (k "frameLo") (fun _ s ↦ decide (appS + 8 ≤ (Fr s).toNat)),
     appP e (k "frameHi") (fun _ s ↦ decide ((Fr s).toNat + 224 ≤ 2 ^ 64)),
