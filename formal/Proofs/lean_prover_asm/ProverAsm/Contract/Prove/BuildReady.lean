@@ -169,7 +169,7 @@ theorem frame_of_warm (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T 
     (hstk : StackOk m1 S) (hs : ∀ q, scratch m1 S q ∨ Fragment.InFrag m1 2888 q → scratchRet mx Sx q)
     (hmem : ∀ q, Fragment.InFrag m1 2888 q → (m1.dmem.get? q).isSome ∧ ¬ σ1.own q ∧ GotApart q 1)
     (hlive : StackOffLive σ1 (Fragment.fragBase m1) (2888 + 8)) :
-    FragmentFrame σ1 pool wp cell T sc S 2888 [] m1 := by
+    FragmentFrame σ1 pool wp cell T sc S 2888 [] m1 [] := by
   have hret : ∀ q, scratchRet m1 S q → scratchRet mx Sx q := fun q hq ↦ hs q (by
     by_contra hn
     exact not_scratchRet_of hstk h8 hnw (fun hx ↦ hn (.inl hx)) (fun hx ↦ hn (.inr hx)) hq)

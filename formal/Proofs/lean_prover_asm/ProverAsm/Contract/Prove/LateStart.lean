@@ -223,7 +223,7 @@ theorem slots_apart (hnw : NoWrap (rspOf m) 2888) {o k o' k' : Nat} (ho : o + k 
   omega
 
 /-- **A slot of the frame above the callees' return address.** -/
-theorem slot_ok (hF : FragmentFrame σ pool wp cell T sc S 2888 [] m) (hstk : StackOk m S) (hS : 8 ≤ S) {o k : Nat}
+theorem slot_ok (hF : FragmentFrame σ pool wp cell T sc S 2888 [] m []) (hstk : StackOk m S) (hS : 8 ≤ S) {o k : Nat}
     (h8 : 8 ≤ o) (ho : o + k ≤ 2888) (h0 : 0 < k) : RegOk S σ T pool wp cell sc m (frameAt m o, k) := by
   have hin : ∀ q, InRange (frameAt m o) k q → Fragment.InFrag m 2888 q := fun q hq ↦ hF.inFrag_slot ho hq
   obtain ⟨e, hw⟩ := slot_num hF.2.1 ho h0
@@ -257,7 +257,7 @@ structure LateState (rt : Runtime) (me : MachineData) (S : Nat) (σ : RtState) (
   df : m.df = false
   align : (rspOf m).toNat % 16 = 0
   ready : PoolReady σ T pool wp cell sc m.dmem
-  frame : FragmentFrame σ pool wp cell T sc S 2888 [] m
+  frame : FragmentFrame σ pool wp cell T sc S 2888 [] m []
   image : HeldTo me S σ T sc m
   hole : HoleUnmapped m.dmem
   inTask : ProverAsm.Runtime.WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
