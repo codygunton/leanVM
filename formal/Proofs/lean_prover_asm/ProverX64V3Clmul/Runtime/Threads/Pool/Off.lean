@@ -171,6 +171,84 @@ theorem ret_pat {pc : Int64} {j : Nat} {s l : MachineState} {X : BitVec 64 → P
 end
 
 
+/-! ## The errno call -/
+
+/-- The worker's stack at a parking: the runtime's stack budget below its loop frame, and the frame. -/
+def StackR (f : PF) (rt : Runtime) (q : BitVec 64) : Prop :=
+  InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) (rt.budget + 80) q
+
+/-- **The rely of a call from the parking path**: the other threads keep the worker's stack. -/
+def RE (f : PF) (rt : Runtime) (d₁ d₂ : DataMem) : Prop := ∀ q, StackR f rt q → d₂.get? q = d₁.get? q
+
+section
+variable {k : Nat} {f : PF}
+
+omit [Host] in
+theorem stackR_of {rt : Runtime} (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+    {q : BitVec 64} (h : InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget q ∨ InRange (wframe f.sp) 80 q) :
+    StackR f rt q := by
+  unfold StackR InRange at *
+  rcases h with h | h <;> bv_omega
+
+/-- **The call of `__errno_location`** (176, back at 177) from the parking path, by `ErrnoCalls`, within `RE`: it writes
+only the stack below the frame, and returns to 177 with RAX the thread's `errno` word, the callee-saved registers
+kept. -/
+theorem errno_stepAt {rt : Runtime} {off tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop}
+    (hE : ErrnoCalls rt Call off) (hl : lib (Kraken.label! "__errno_location"))
+    (hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall") {s : MachineState}
+    (hc : PCall k f.sp (Kraken.label! "__errno_location") 177 s) (hpk : PK f s)
+    (hsp : ∀ g d g' st' o, Lg g → RE f rt s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
+    (hLg : ∀ g, Lg g → Call.ok g ∧ ∀ q, StackR f rt q → ¬ Call.own g q)
+    (hstk : Mapped s.data.dmem (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget) (hal : f.sp.toNat % 16 = 0)
+    (hnb : rt.budget ≤ (wframe f.sp).toNat) (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+    (hF : ∀ q, F q → ¬ InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget q) :
+    Lift.StepAt lib Call Spawn tb F (RE f rt) Lg s (fun st' ↦ PAt k f 177 st' ∧ reg st'.data .rax = tb + off ∧
+      ∀ g, calleeSaved g = true → reg st'.data g = reg s.data g) := by
+  have hrsp : rspOf s.data = wframe f.sp := hc.2.2.1
+  refine Start.stepAt_errno (Wr := InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget)
+    (wl := DrainWalk.bytesOf (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget) hE (by rw [hc.1]; exact hl)
+    (by rw [hc.1]; exact hne) hc.1
+    hsp (fun g d hg hd ↦ ?_) (fun q hq ↦ by rw [← hrsp]; exact hq) (fun _ hq ↦ DrainWalk.mem_bytesOf hq) hF
+    (fun g hg q hq ↦ (hLg g hg).2 q (stackR_of hnf (.inl hq))) (fun g d g' st' hg hd hret ↦ ?_)
+    (fun _ _ _ ↦ rfl) (fun g' d₁ d₂ d₃ hg h12 h3 q hq ↦ (h3 q ((hLg g' hg).2 q hq)).trans (h12 q hq))
+  · -- the call's premises on the view
+    refine ⟨(hLg g hg).1, ⟨?_, ?_, fun i hi ↦ ?_⟩, hpk.df, ?_, fun q hq ↦ ?_, trivial⟩
+    · show rt.budget ≤ (rspOf s.data).toNat; rw [hrsp]; exact hnb
+    · show (rspOf s.data).toNat + 8 ≤ 2 ^ 64; rw [hrsp]; omega
+    · show (d.get? (rspOf s.data - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i)).isSome
+      rw [hrsp]
+      have hin : StackR f rt (wframe f.sp - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i) := by
+        unfold StackR InRange; bv_omega
+      rw [hd _ hin]
+      by_cases hib : i < rt.budget
+      · exact hstk i hib
+      · have e : wframe f.sp - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i =
+            wframe f.sp + BitVec.ofNat 64 (i - rt.budget) := by bv_omega
+        rw [e]; exact hpk.mapped _ (by omega)
+    · show (rspOf s.data).toNat % 16 = 8; rw [hrsp]; simp only [wframe]; bv_omega
+    · rcases hq with hq | hq | hq
+      · refine (hLg g hg).2 q ?_
+        have : InRange (rspOf s.data - BitVec.ofNat 64 rt.budget) (rt.budget + 8) q := hq
+        rw [hrsp] at this
+        unfold StackR InRange at *; bv_omega
+      · exact hq.elim
+      · exact hq.elim
+  · -- the return
+    obtain ⟨hpc, hr8, hso, hsv, -, hdf, rfl, hax⟩ := hret
+    obtain ⟨hc', hpk'⟩ := pcall_view hc hpk (fun q hq ↦ hd q (stackR_of hnf (.inr hq)))
+    refine ⟨ret_pat hc' hpk' hpc hr8 (fun g hg ↦ hsv.1 g hg) hdf hso fun q hq hf ↦ ?_, hax,
+      fun g hg ↦ hsv.1 g hg⟩
+    rcases hq with (hq | hq) | hq | hq
+    · have : InRange (rspOf s.data - BitVec.ofNat 64 rt.budget) rt.budget q := hq
+      rw [hrsp] at this
+      unfold InRange at *; bv_omega
+    · exact hq
+    · exact (hLg _ hg).2 q (stackR_of hnf (.inr hf)) hq
+    · exact (hLg _ hg).2 q (stackR_of hnf (.inr hf)) hq
+
+end
+
+
 /-! ## The futex wait -/
 
 /-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
