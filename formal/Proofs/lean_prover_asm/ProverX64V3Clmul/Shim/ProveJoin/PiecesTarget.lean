@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ProveJoin.ToPacketTarget
 import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 import ProverAsm.Runtime.X64.BuildStage
+import ProverAsm.Witness.X64.Tramp.Run.Stops
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Heavy
 
@@ -38,7 +39,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 - `b`: the entry's state, the runtime, the stack; `tb`, `off`: the thread's block of thread-local storage and the place of `SCRATCH` in it; `M`, `t`: what an earlier call keeps;
 - `Sw`, `S`, `Sc`: the stacks of a worker, of `execute_once`'s callees and of the walk;
-- `cd`, `ka`, `ko`, `kr`, `ke`: the places of `prove_execution`, `__rust_alloc`, `execute_once`, `segments::run` and the memory walk; `kn` to `kh`: those of `CommitPlaces`. -/
+- `cd`, `ka`, `kR`, `ko`, `kr`, `ke`: the places of `prove_execution`, `__rust_alloc`, the claim of `witness::run`'s dispatch, `execute_once`, `segments::run` and the memory walk; `kn` to `kh`: those of `CommitPlaces`. -/
 structure PacketCall where
   b : ProverX64V3Clmul.Shim.Ctx
   x : ProverAsm.Statement.Input
@@ -55,6 +56,7 @@ structure PacketCall where
   Sc : Nat
   cd : Nat
   ka : Nat
+  kR : Nat
   ko : Nat
   kr : Nat
   ke : Nat
@@ -77,6 +79,7 @@ structure PacketCall.Legal (c : PacketCall) : Prop where
   shim : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.b.k
   body : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code c.cd
   alloc : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code c.ka
+  blocks : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code c.kR
   once : Placed ExecuteExecuteOnce.code c.ko
   run : Placed SegmentsRun.code c.kr
   walk : Placed ExecuteMem.code c.ke
@@ -106,11 +109,11 @@ def failed (l : Label) : SubSite := SubSite.place l AllocAbort
 
 /-- **The stages before the build**: `start`, `execute_with` and `layout_of`, and the two setups with a failed allocation as the stop of `TOPOLOGY`'s. -/
 def frontStages : List Stage :=
-  [⟨[], [failed ProverX64V3Clmul.Shim.startLabel, failed executeWithLabel, failed ProverAsm.Contract.Bus.Callees.layoutOfLabel]⟩,
-    ⟨[], [⟨topologyInitLabel, fun _ => TopologyInitEnd AllocAbort⟩, ⟨poolInitLabel, PoolInitEnd⟩]⟩]
+  [⟨[], [failed ProverX64V3Clmul.Shim.startLabel, failed executeWithLabel, failed ProverAsm.Contract.Bus.Callees.layoutOfLabel], []⟩,
+    ⟨[], [⟨topologyInitLabel, fun _ => TopologyInitEnd AllocAbort⟩, ⟨poolInitLabel, PoolInitEnd⟩], []⟩]
 
 /-- **All stages of a call of Prove to 3748.** -/
-def PacketCall.stages (c : PacketCall) : List Stage := frontStages ++ buildStage c.cd c.ka :: commitStages c.cd c.kn c.ks c.kf c.kg c.kc c.kv c.kh
+def PacketCall.stages (c : PacketCall) : List Stage := frontStages ++ buildStage (ProverAsm.Witness.X64.Tramp.Run.runCalls c.kR) c.cd c.ka :: commitStages c.cd c.kn c.ks c.kf c.kg c.kc c.kv c.kh
 
 /-- **A named stop** of the call, for the run from `s0`. -/
 def PacketCall.Stop (c : PacketCall) (s0 st : MachineState) : Prop := ∃ G ∈ c.stages, StageStop G s0 st

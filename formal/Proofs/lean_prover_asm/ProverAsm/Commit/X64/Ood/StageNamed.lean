@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 
 - `transcriptStage` is the stage of `prove_execution` from 2656 to 3267: the drop of the trace, which has no stop, and the start of the transcript. Its one
   callee that may stop is the growth of the proof (`growStage`).
-- `oodStage` is the stage from 3673 to 3748: `add_root`, `sample_vec`, `mle_eval_par` and the growth of the proof. The ends of `mle_eval_par` are a parameter `M`.
+- `oodCallStage` is the stage from 3673 to 3748: `add_root`, `sample_vec`, `mle_eval_par` and the growth of the proof. The ends of `mle_eval_par` are a parameter `M`.
 
 Each contract below has the stops "a named stop of the stage for the run from `s0`, or a state that no run from `s0` reaches" (`Tied`).
 -/
@@ -31,12 +31,12 @@ open ProverAsm.Contract.Commit.MleEvalPar
 public section
 
 /-- **From 2656 to 3267**: the growth of the proof, `finish_grow` at `kh`. -/
-@[expose] def transcriptStage [Host] (kh : Nat) : Stage := ⟨[], [SubSite.stage reserveSym (growStage kh)]⟩
+@[expose] def transcriptStage [Host] (kh : Nat) : Stage := ⟨[], [SubSite.stage reserveSym (growStage kh)], []⟩
 
 /-- **From 3673 to 3748**: `add_root` (3676), whose stop is one of the growth of the proof; `sample_vec` (3680) at `kv`; `mle_eval_par` (3689) with the ends `M`;
 and the growth of the proof for the claimed value. `finish_grow` is at `kh`. -/
-@[expose] def oodStage [Host] (kh kv : Nat) (M : SubSite) : Stage :=
-  ⟨[], [SubSite.stage addRootSym (transcriptStage kh), SubSite.stage sampleVecSym (sampleStage kv), M, SubSite.stage reserveSym (growStage kh)]⟩
+@[expose] def oodCallStage [Host] (kh kv : Nat) (M : SubSite) : Stage :=
+  ⟨[], [SubSite.stage addRootSym (transcriptStage kh), SubSite.stage sampleVecSym (sampleStage kv), M, SubSite.stage reserveSym (growStage kh)], []⟩
 
 /-- **`mle_eval_par` with its ends `M`**: from each call with its precondition it returns with its postcondition, or the run from the call has an end of `M`. -/
 @[expose] def MleEnds [Host] (M : SubSite) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off T len n : Nat) : Prop :=

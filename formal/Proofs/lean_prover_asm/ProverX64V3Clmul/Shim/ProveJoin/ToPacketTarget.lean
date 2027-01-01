@@ -54,7 +54,7 @@ def mleSub : SubSite := SubSite.place mleEvalParLabel AllocStop
 
 /-- **The stages from 2656 to 3748.** -/
 def commitStages (k kn ks kf kg kc kv kh : Nat) : List Stage :=
-  [transcriptStage kh, commitStage (transformCalls kg kc) k kn ks kf, oodStage kh kv mleSub]
+  [transcriptStage kh, commitStage (transformCalls kg kc) k kn ks kf, oodCallStage kh kv mleSub]
 
 /-- **The run from the end of the build to the packet**: the commitment's start at 3267, and from there `PacketRun`. `N`: the stops. -/
 def CommitRun (N : MachineState → Prop) (k kc : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (iv pi : LeanVM.Protocol.Digest256)

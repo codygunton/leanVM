@@ -14,7 +14,7 @@ returns, and 3748. Each stop on the way is a named stop of one of four stages fo
 
 - the growth of the proof in the transcript's start (`transcriptStage`);
 - the commitment (`commitStage`);
-- `add_root`, `sample_vec`, `mle_eval_par` and the growth of the proof (`oodStage`).
+- `add_root`, `sample_vec`, `mle_eval_par` and the growth of the proof (`oodCallStage`).
 
 The premises are the placed code, the library's contracts, the facts at 2656 (`At2656` and the loaded image), and two contracts that are not proved here: the drop of
 the trace (`DropTraceSpecNoStop`), and `mle_eval_par` with named ends (`MleEnds`).
@@ -89,7 +89,7 @@ theorem announcedBytes_length [Kraken.Labels] (m : MachineData) : (announcedByte
 
 /-- **From the rooted state to the packet**: `ood_sample` with its cuts, the stops named. -/
 theorem rooted_to_packet {N : MachineState → Prop} {k kv kh kr kx Sr S : Nat} {M : SubSite} {s0 : MachineState}
-    (hN : ∀ s, StageStop (oodStage kh kv M) s0 s → N s)
+    (hN : ∀ s, StageStop (oodCallStage kh kv M) s0 s → N s)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hpv : Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv)
     (hpx : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx) (hpr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hph : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh) {rt : Runtime} {S0 : Nat}
@@ -131,11 +131,11 @@ theorem rooted_to_packet {N : MachineState → Prop} {k kv kh kr kx Sr S : Nat} 
   have hlog : proveOodLoc.logN m = proveCommitLoc.logN m0 := hw.1
   have hl : (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)).length = 224 := by
     rw [List.length_append, ProverAsm.Commit.X64.Finish.length_digestBytes, hlen]
-  have hrun := ood_cutsIn (sc := { sc with lines := lines }) (Stp := Tied (oodStage kh kv M) s0) (B := fun _ => True) hp .rfl .rfl .rfl hS hSr
+  have hrun := ood_cutsIn (sc := { sc with lines := lines }) (Stp := Tied (oodCallStage kh kv M) s0) (B := fun _ => True) hp .rfl .rfl .rfl hS hSr
     (by simp only [ProverAsm.Statement.TranscriptTier.duplexStack]; omega)
-    (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx) (sampleVec_tied (by simp [oodStage]) hpv hpx hmal hS0 hSd)
-    (mleEvalPar_tied (by simp [oodStage]) (hmle _ hlog))
-    (fun σ v hc hlt => reserveIn_full (reserveFull_tied (by simp [oodStage]) hpr hph hmal hre (by omega)) σ v (by rw [hc]; exact hlt) (by omega)) hpre
+    (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx) (sampleVec_tied (by simp [oodCallStage]) hpv hpx hmal hS0 hSd)
+    (mleEvalPar_tied (by simp [oodCallStage]) (hmle _ hlog))
+    (fun σ v hc hlt => reserveIn_full (reserveFull_tied (by simp [oodCallStage]) hpr hph hmal hre (by omega)) σ v (by rw [hc]; exact hlt) (by omega)) hpre
   dsimp only
   rw [show zOf (rootObserved sponge (commitRoot m0 msg)) m = sampledN (rootObserved sponge (commitRoot m0 msg)) (proveCommitLoc.logN m0) by rw [← hlog],
     hfa, hfa, show proveOodLoc.stack m = proveCommitLoc.msg m0 from hmsg] at hrun
@@ -156,7 +156,7 @@ theorem rooted_to_packet {N : MachineState → Prop} {k kv kh kr kx Sr S : Nat} 
 
 /-- **From the commitment's start to the packet**, the stops named. -/
 theorem commit_to_packet {N : MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} {s0 : MachineState}
-    (hN1 : ∀ s, StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s → N s) (hN2 : ∀ s, StageStop (oodStage kh kv M) s0 s → N s)
+    (hN1 : ∀ s, StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s → N s) (hN2 : ∀ s, StageStop (oodCallStage kh kv M) s0 s → N s)
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced commitCode) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
     (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
@@ -198,7 +198,7 @@ theorem commit_to_packet {N : MachineState → Prop} {k kn ks kf kg kc kv kh : N
   refine .inr ⟨c1, c2, ?_⟩
   obtain ⟨m1, pc⟩ := root
   obtain rfl : pc = _ := c1
-  refine from_reached h3 (ood_entry_msgIn hp .rfl (addRoot_tied (G := oodStage kh kv M) (s0 := s0) List.mem_cons_self hpa hpx hpr hkh hmal hrea (Nat.le_refl _) (by omega))
+  refine from_reached h3 (ood_entry_msgIn hp .rfl (addRoot_tied (G := oodCallStage kh kv M) (s0 := s0) List.mem_cons_self hpa hpx hpr hkh hmal hrea (Nat.le_refl _) (by omega))
     (by show 72 + 8 + max ProverAsm.Statement.TranscriptTier.duplexStack (S0 + 80) + 8 ≤ S; simp only [ProverAsm.Statement.TranscriptTier.duplexStack]; omega)
     h e c2 c3) fun rooted h4 hs => ?_
   rcases hs with ⟨d1, ⟨d2, d3⟩, -⟩ | hs
@@ -209,7 +209,7 @@ theorem commit_to_packet {N : MachineState → Prop} {k kn ks kf kg kc kv kh : N
 /-- **From the build's end to the packet**, the stops named. The run may come from an earlier state `s0`. -/
 theorem build_to_packet {N : MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} {s0 : MachineState}
     (hN0 : ∀ s, StageStop (transcriptStage kh) s0 s → N s)
-    (hN1 : ∀ s, StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s → N s) (hN2 : ∀ s, StageStop (oodStage kh kv M) s0 s → N s)
+    (hN1 : ∀ s, StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s → N s) (hN2 : ∀ s, StageStop (oodCallStage kh kv M) s0 s → N s)
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced commitCode) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
     (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
