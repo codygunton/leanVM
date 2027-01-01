@@ -366,7 +366,8 @@ theorem Call.EndAt.clear (hp : Pre c)
   have eH : c.H s1.dmem = c.H s.dmem := eH
   have itQ := (hp.wd_quiet hit hin hs hc hcp (.inr (.inr (self_one it)))).1
   obtain ⟨d, e1, e2⟩ := h.sink
-  refine ⟨p2, p3.trans h.df, by rw [p4]; exact h.flag, h.late.write p6 p7 fun q hq => ?_, fun hT =>
+  refine ⟨p2, p3.trans h.df, by rw [p4]; exact h.flag,
+    h.late.write p6 p7 (fun q hq => ?_) (fun q hq => by rw [eq_one hq]; exact itQ.ids), fun hT =>
       (h.words hT).keep fun q hq => same fun e => hcp.it (.inl (.inl ⟨hT, .inl (e ▸ hq)⟩)), by rw [eH]; exact h.new,
       fun b hb => h.heap b (by rw [← eH]; exact hb), fun q ⟨b, hb, hx⟩ => h.grown q ⟨b, by rw [← eH]; exact hb, hx⟩,
       h.order, ⟨d, e1, fun q hq => ?_⟩, h.half, fun q hq => (same fun e => hc.itStack ?_).trans (h.ret q hq),
