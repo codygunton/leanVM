@@ -39,24 +39,13 @@ theorem _root_.ProverAsm.Threads.LibApart.ne (h : LibApart) :
     Kraken.label! "memcpy" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memmove" ≠ Kraken.label! "memset" ∧
     Kraken.label! "memmove" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memset" ≠ Kraken.label! "bcmp" ∧
     (∀ pc, MemPc pc → pc ≠ Kraken.label! "syscall") ∧ (∀ pc, MemPc pc → pc ≠ Kraken.label! "__tls_get_addr@PLT") := by
-  obtain ⟨h1, h2, -⟩ := h
+  obtain ⟨h1, h2⟩ := h
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
     and_true] at h1 h2
   obtain ⟨⟨a1, a2, a3, a4⟩, ⟨b1, b2, b3⟩, ⟨c1, c2⟩, d1, -⟩ := h1
   obtain ⟨m1, m2, m3, m4⟩ := h2
   refine ⟨a2, a1, m2, m1, fun e ↦ b1 e.symm, ?_, ?_⟩ <;>
     rintro pc (rfl | rfl | rfl | rfl) <;> first | assumption | exact fun e ↦ by simp_all
-
-/-- No allocator is at the entry of a memory function. -/
-theorem _root_.ProverAsm.Threads.LibApart.alloc (h : LibApart) : ∀ pc, MemPc pc → ¬ AllocPc pc := by
-  intro pc hm ha
-  obtain ⟨-, -, h3⟩ := h
-  have h1 : pc ∈ [Kraken.label! "malloc", Kraken.label! "calloc", Kraken.label! "realloc",
-      Kraken.label! "posix_memalign"] := by
-    rcases ha with e | e | e | e <;> simp [e]
-  have h2 : pc ∈ [Kraken.label! "memcpy", Kraken.label! "memmove", Kraken.label! "memset", Kraken.label! "bcmp"] := by
-    rcases hm with e | e | e | e <;> simp [e]
-  exact h3 pc h1 h2
 
 /-! ## The stack below a budget -/
 
