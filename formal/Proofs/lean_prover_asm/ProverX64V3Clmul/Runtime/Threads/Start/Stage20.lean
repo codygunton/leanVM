@@ -96,6 +96,26 @@ theorem factsD_call {rt : Runtime} {sp : BitVec 64}
   exact ⟨common_trX hX hoff common htm hmap hcnt hD, record_trX hX hoff record,
     wa_tr current (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hc0 q hq)) (hXt _ hc0 q hq)⟩
 
+/-- **After a walk on a frame of the start's stack region** (the `len` bytes at `b`), the facts of a stage from the
+hooks on but the closure's copy (`factsD_call`). -/
+theorem factsD_frame {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tls i).1)
+    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
+    (hfr : ∀ q, InRange b len q → StackReg rt sp q) {d d' : DataMem}
+    (hso : SameOutside d d' (InRange b len)) (hfm : Mapped d' b len)
+    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d) (record : StartRecord d p wp num)
+    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
+  have hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
+    by_cases hf : InRange b len (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
+    · obtain ⟨he, hlt⟩ := LibcWitness.eq_add_of_inRange hf
+      rw [he]; exact hfm _ hlt
+    · rw [hso _ hf]; exact common.stack.mapped j hj
+  exact factsD_call htls hwa (fun q hq _ ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)) hmap
+    (mp_tr common.handle.cnt (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
+    (mp_tr common.dtors (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf)) common record current
+
 /-- **The facts the hooks carry**: the common facts, the worker's record, `CURRENT` and the copy of the closure. -/
 def HkF (rt : Runtime) (sp tp p wp np : BitVec 64) (L : PoolLayout) (i nl num : Nat) (d : DataMem) : Prop :=
   StartCommon rt sp (L.tls i).1 tp p wp np nl d ∧ StartRecord d p wp num ∧
@@ -112,16 +132,9 @@ theorem HkF.frame (htls : StartTlsIn L i (L.tls i).1)
     (hfr : ∀ q, InRange b len q → StackReg rt sp q)
     (hcp : ∀ q, InRange (sp - 248#64 + 64#64) 56 q → ¬ InRange b len q) {d d' : DataMem}
     (hso : SameOutside d d' (InRange b len)) (hfm : Mapped d' b len) (h : HkF rt sp tp p wp np L i nl num d) :
-    HkF rt sp tp p wp np L i nl num d' := by
-  have hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
-    by_cases hf : InRange b len (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
-    · obtain ⟨he, hlt⟩ := LibcWitness.eq_add_of_inRange hf
-      rw [he]; exact hfm _ hlt
-    · rw [hso _ hf]; exact h.1.stack.mapped j hj
-  obtain ⟨c, r, cu⟩ := factsD_call htls hwa (fun q hq _ ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)) hmap
-    (mp_tr h.1.handle.cnt (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
-    (mp_tr h.1.dtors (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf)) h.1 h.2.1 h.2.2.1
-  exact ⟨c, r, cu, closure_tr h.2.2.2 fun q hq ↦ hso q (hcp q hq)⟩
+    HkF rt sp tp p wp np L i nl num d' :=
+  have ⟨c, r, cu⟩ := factsD_frame htls hwa hap hfr hso hfm h.1 h.2.1 h.2.2.1
+  ⟨c, r, cu, closure_tr h.2.2.2 fun q hq ↦ hso q (hcp q hq)⟩
 
 /-- **After steps that change no byte**, the hooks' facts on `d'`. -/
 theorem HkF.same (htls : StartTlsIn L i (L.tls i).1)

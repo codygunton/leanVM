@@ -35,6 +35,35 @@ theorem FactsOff.or {X Y : BitVec 64 → Prop} (h₁ : FactsOff L i box tp dp p 
     fun q hq hx ↦ hx.elim (h₁.words q hq) (h₂.words q hq), fun q hq hx ↦ hx.elim (h₁.name q hq) (h₂.name q hq),
     fun q hq hx ↦ hx.elim (h₁.image q hq) (h₂.image q hq)⟩
 
+/-- **The common facts, the worker's record and `CURRENT` after the box's free, carried to `d'` across a library
+call**: the kept bytes (`StartKept`) off the stack and the `errno` word as at `d`, the stack, the count and `DTORS`
+mapped. The box, freed, is not kept, and none of the facts' regions meets it (`factsOff_box`). -/
+theorem factsD_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tls i).1)
+    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
+    {d d' : DataMem}
+    (hoff : ∀ q, StartKept L i box tp dp p wp np nl num q → StartOff L i box tp dp p wp np nl num q →
+      ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q → d'.get? q = d.get? q)
+    (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) (hcnt : Mapped d' tp 8)
+    (hD : Mapped d' (addrOf dtorsKeyLabel) 8)
+    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d) (record : StartRecord d p wp num)
+    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
+  have hX := (factsOff_errno hwa).or (factsOff_box hba hwa)
+  have hoffX : ∀ q, KO L i box tp dp p wp np nl num q →
+      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) → d'.get? q = d.get? q := fun q hq hx ↦
+    hq.1.cases.elim (fun hk ↦ hoff q hk hq.2 fun he ↦ hx (.inl he)) fun hb ↦ absurd (.inr hb) hx
+  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tls i).1 (addrOf w.1)) w.2 q →
+      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) := fun w hw q hq hx ↦
+    hx.elim ((errno_pairs hwa).1 w hw q hq) fun hb ↦
+      (hwa.reads _ List.mem_cons_self _ (List.mem_map_of_mem hw) q hq).1 hb
+  have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
+  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+    mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
+      fun q hq ↦ hoffX q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
+  exact ⟨common_trX hX hoffX common htm hmap hcnt hD, record_trX hX hoffX record,
+    wa_tr current (by decide) fun q hq ↦ hoffX q (ko_tls (htls _ hc0 q hq)) (hXt _ hc0 q hq)⟩
+
 /-- **The facts of a stage after the box's free, carried to `d'` across a library call**: the kept bytes
 (`StartKept`) off the stack and the `errno` word as at `d`, the stack, the count and `DTORS` mapped. The box, freed,
 is not kept, and none of the facts' regions meets it (`factsOff_box`). -/
@@ -50,29 +79,15 @@ theorem facts_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tl
     (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
     StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ HooksTls d' (L.tls i).1 ∧ StartRecord d' p wp num ∧
       WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
-  have hX := (factsOff_errno hwa).or (factsOff_box hba hwa)
-  have hoffX : ∀ q, KO L i box tp dp p wp np nl num q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) → d'.get? q = d.get? q := fun q hq hx ↦
-    hq.1.cases.elim (fun hk ↦ hoff q hk hq.2 fun he ↦ hx (.inl he)) fun hb ↦ absurd (.inr hb) hx
-  have hb0 : [(spawnHooksDtpoffLabel, 9)].length = 1 := rfl
-  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tls i).1 (addrOf w.1)) w.2 q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) := fun w hw q hq hx ↦
-    hx.elim ((errno_pairs hwa).1 w hw q hq) fun hb ↦
-      (hwa.reads _ List.mem_cons_self _ (List.mem_map_of_mem hw) q hq).1 hb
+  obtain ⟨c, r, cu⟩ := factsD_callA htls hwa hba hoff hmap hcnt hD common record current
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
-  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
-    mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
-      fun q hq ↦ hoffX q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
-  exact ⟨common_trX hX hoffX common htm hmap hcnt hD,
-    ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoffX q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
-        (hXt _ hh0 q (in_wide hq (by decide))),
-      wa_tr hooks.2 (by decide) fun q hq ↦
-        hoffX q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))
-          (hXt _ hh0 q (in_sub (o := 8) hq (by decide) (by decide)))⟩,
-    record_trX hX hoffX record,
-    wa_tr current (by decide) fun q hq ↦ hoffX q (ko_tls (htls _ hc0 q hq)) (hXt _ hc0 q hq)⟩
+  have hk : ∀ q, InRange (blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel)) 9 q → d'.get? q = d.get? q :=
+    fun q hq ↦
+      have hko : KO L i box tp dp p wp np nl num q := ko_tls (htls _ hh0 q hq)
+      hoff q (hko.1.cases.resolve_right fun hb ↦ tls_box hwa hh0 q hb hq) hko.2 ((errno_pairs hwa).1 _ hh0 q hq)
+  exact ⟨c, ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hk q (in_wide hq (by decide)),
+    wa_tr hooks.2 (by decide) fun q hq ↦ hk q (in_sub (o := 8) hq (by decide) (by decide))⟩, r, cu⟩
 
 end
 
