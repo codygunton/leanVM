@@ -83,6 +83,9 @@ abbrev Entry [Kraken.Labels] (c : Call) : Prop :=
   ProvePre c.rt c.S c.σ c.X c.Sc c.lines c.Rd c.w c.committed c.output c.sp c.pf c.os c.h
     c.m0
 
+/-- A byte of a constant that the dispatch may read too (`RoByte`), at the entry. -/
+abbrev Ro [Kraken.Labels] (c : Call) : BitVec 64 → Prop := RoByte c.S c.σ c.X c.lines c.h c.m0
+
 /-- The entry's ghosts. -/
 abbrev gE [Kraken.Labels] (c : Call) : Nat → BitVec 64 := entryG c.m0 2008 (gotLabs gotS)
 
@@ -212,6 +215,11 @@ theorem notStack_of_apart {b : BitVec 64} {n i : Nat} (hnw : NoWrap b n)
   unfold Apart at ha
   rw [he.stack_iff, toNat_add_ofNat _ _ (by omega)]
   omega
+
+/-- A read byte is a `Ro` byte. -/
+theorem ro {p : BitVec 64} (hp : c.Rd p) : Ro c p := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := he.rd p hp
+  exact ⟨h1, h2, h3, h4, h5, fun hw ↦ (he.rdX p hp).1 (.inl hw), (he.rdX p hp).2⟩
 
 /-- The frame's region is apart from the opening and the transcript. -/
 theorem frame_apart : Apart c.base 2016 (reg c.m0 .rdi) 48 ∧

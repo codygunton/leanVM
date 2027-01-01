@@ -78,22 +78,36 @@ theorem stk152 (he : Entry c) {d : MachineData}
   rw [he.stack_iff, toNat_add_ofNat _ _ (by omega), hs]
   omega
 
+/-- **A block of the run and bytes that no code writes** are apart. -/
+theorem apart_blk_ro {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+    {sp : Sponge} {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {b : Region}
+    (hb : b ∈ bl) (hpos : 0 < b.2) {a : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hrd : ∀ i < n, Ro c (a + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome) :
+    Apart b.1 b.2 a n :=
+  apart_of_bytes hpos hn fun i hi hin ↦ (h.roByte (hrd i hi).1 (hrd i hi).2).2 b hb hin
+
 /-- **A block of the run and read bytes** are apart. -/
 theorem apart_blk_rd (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region}
     {sp : Sponge} {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {b : Region}
     (hb : b ∈ bl) (hpos : 0 < b.2) {a : BitVec 64} {n : Nat} (hn : 0 < n)
     (hrd : ∀ i < n, c.Rd (a + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome) :
     Apart b.1 b.2 a n :=
-  apart_of_bytes hpos hn fun i hi hin ↦ (h.rdByte he (hrd i hi).1 (hrd i hi).2).2 b hb hin
+  apart_blk_ro h hb hpos hn fun i hi ↦ ⟨he.ro (hrd i hi).1, (hrd i hi).2⟩
+
+/-- **`fill_eq_doubling`'s stack and bytes that no code writes** are apart. -/
+theorem apart_stk_ro (he : Entry c) {d : MachineData}
+    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {a : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hrd : ∀ i < n, Ro c (a + BitVec.ofNat 64 i)) :
+    Apart (rspOf d - BitVec.ofNat 64 152) 160 a n :=
+  apart_of_bytes (by decide) hn fun i hi hin ↦ by
+    obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
+    exact (hrd i hi).2.1 (he' ▸ stk152 he hr1 hj)
 
 /-- **`fill_eq_doubling`'s stack and read bytes** are apart. -/
 theorem apart_stk_rd (he : Entry c) {d : MachineData}
     (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {a : BitVec 64} {n : Nat} (hn : 0 < n)
     (hrd : ∀ i < n, c.Rd (a + BitVec.ofNat 64 i)) :
-    Apart (rspOf d - BitVec.ofNat 64 152) 160 a n :=
-  apart_of_bytes (by decide) hn fun i hi hin ↦ by
-    obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
-    exact (he.rd _ (hrd i hi)).2.1 (he' ▸ stk152 he hr1 hj)
+    Apart (rspOf d - BitVec.ofNat 64 152) 160 a n := apart_stk_ro he hr1 hn fun i hi ↦ he.ro (hrd i hi)
 
 /-- **A block of the run and `fill_eq_doubling`'s stack** are apart. -/
 theorem apart_blk_stk (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region}
@@ -103,10 +117,16 @@ theorem apart_blk_stk (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : Li
   apart_of_bytes hpos (by decide) fun i hi hin ↦ h.stackByte he (stk152 he hr1 hi) b hb hin
 
 /-- A constant's bytes: read bytes, data memory at the entry. -/
-theorem constAt_rd {d : DataMem} {l : Label} {n v : Nat} (h : ConstAt c.Rd d l n v) (i : Nat)
-    (hi : i < n) : c.Rd (addrOf l + BitVec.ofNat 64 i) ∧
+theorem constAt_rd {R : BitVec 64 → Prop} {d : DataMem} {l : Label} {n v : Nat} (h : ConstAt R d l n v) (i : Nat)
+    (hi : i < n) : R (addrOf l + BitVec.ofNat 64 i) ∧
       (d.get? (addrOf l + BitVec.ofNat 64 i)).isSome :=
   ⟨h.2.2 i hi, h.1.1 i hi⟩
+
+/-- A constant that no code writes, along the run. -/
+theorem constAt_ro {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {σc : RtState} {d : MachineData}
+    (h : RunAt c lines bl sp σc d) {l : Label} {n v : Nat} (hc : ConstAt (Ro c) c.m0.dmem l n v) :
+    WordAt d.dmem (addrOf l) n v :=
+  hc.1.of_agree fun i hi ↦ h.ro_get (hc.2.2 i hi) (hc.1.1 i hi)
 
 /-- A constant along the run. -/
 theorem constAt_run (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region}
@@ -259,7 +279,7 @@ theorem c199_step_df (hp : Placed WitnessProve.code k) (he : Entry c)
     have h384 : 24 * 2 ^ r.length = 384 := by rw [hrl]; rfl
     have hst := (hrun1.rtPre he hr1).1
     refine ⟨fun i hi ↦ ?_, ?_, ?_, ?_, ?_, ?_, constAt_run he hrun1 he.one, he.one.2.1,
-      constAt_run he hrun1 he.s32.1, he.s32.2, he.s32.1.2.1, constAt_run he hrun1 he.s16.1,
+      constAt_ro hrun1 he.s32.1, he.s32.2, he.s32.1.2.1, constAt_run he hrun1 he.s16.1,
       he.s16.2, he.s16.1.2.1, ProverX64V3Clmul.Runtime.StackOk.mono hst (by
         have := he.eqStack; have := he.hSc
         unfold Mle.FillTab.stackFor SlotWeights.frameBytes at *; omega), ?_, fun _ ↦ ?_, ?_,
@@ -285,11 +305,11 @@ theorem c199_step_df (hp : Placed WitnessProve.code k) (he : Entry c)
     · rw [hrdx, h384]
       exact apart_blk_rd he hrun1 hmb (show 0 < 384 by decide) (by decide) (constAt_rd he.one)
     · rw [hrdx, h384]
-      exact apart_blk_rd he hrun1 hmb (show 0 < 384 by decide) (by decide) (constAt_rd he.s32.1)
+      exact apart_blk_ro hrun1 hmb (show 0 < 384 by decide) (by decide) (constAt_rd he.s32.1)
     · rw [hrdx, h384]
       exact apart_blk_rd he hrun1 hmb (show 0 < 384 by decide) (by decide) (constAt_rd he.s16.1)
     · exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (constAt_rd he.one i hi).1
-    · exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (constAt_rd he.s32.1 i hi).1
+    · exact apart_stk_ro he hr1 (by decide) fun i hi ↦ (constAt_rd he.s32.1 i hi).1
     · exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (constAt_rd he.s16.1 i hi).1
   have hg : ∀ d2, gC [] [] [] env d2 = g := fun _ ↦ funext fun _ ↦ rfl
   refine (At2.call hA hm hpc (hfd r) hpre rfl (σ := []) (res := []) (resM := []) (p := 8)
