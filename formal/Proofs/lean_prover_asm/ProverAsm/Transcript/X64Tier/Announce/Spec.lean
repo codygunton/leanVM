@@ -21,7 +21,7 @@ open ProverAsm.Runtime ProverAsm.Contract.Transcript NativeProver.Transcript
 open ProverAsm.Statement.Commit.X64 (frameAt frameWord)
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open ProverAsm.Runtime.X64.ReserveFs (ReserveGrowSpec)
+open ProverAsm.Runtime.X64.ReserveFs (ReserveFull)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 @[expose] public section
@@ -243,14 +243,14 @@ theorem start_step (hp : Placed code k) (hS : 16 ≤ S) (h : AnnouncePre rt S σ
     omega
 
 /-- Runs one after the other, each to its goal or a stop. -/
-theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ AllocStop st) st)
-    (f : ∀ st, P st → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st :=
+theorem ev_then {P Q Stp : MachineState → Prop} {st : MachineState}
+    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ Stp st) st)
+    (f : ∀ st, P st → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ Stp st) st) :
+    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ Stp st) st :=
   h.bind fun st1 h1 => h1.elim (f st1) fun hs => .done _ (.inr hs)
 
 /-- **One scalar**, the new sponge and proof as variables. -/
-theorem one_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 16 ≤ S) (hb : Base rt S σ m) {j : Nat}
+theorem one_step {Stp : MachineState → Prop} (hp : Placed code k) (hRS : ReserveFull Stp rt Sr) (hSr : Sr + 16 ≤ S) (hb : Base rt S σ m) {j : Nat}
     {v : Nat → BitVec 64} {s : Site} {T1 T2 TR TW : SState} (ok : SiteOk s T1 T2 TR TW) (hwf : s.wf = true)
     (hw : WordsHold m v s.words m) {σ1 : RtState} {pv : VecHdr} {proof : List UInt8} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s.i)) (hst : St rt S σ m σ1 sponge proof pv st.data)
@@ -259,7 +259,7 @@ theorem one_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 
     Eventually (step1 Host.exe) (fun st' ↦ (∃ s' p' σ' pv', st'.pc = Host.addrOf (k + s.iN) ∧
       St rt S σ m σ' s' p' pv' st'.data ∧ RegsHold m v (rspR :: s.regsN) st'.data ∧
       s' = observed sponge (sizeE (v s.val)) ∧ p' = proof ++ (sizeE (v s.val)).toBytes ∧ s'.ground = none ∧
-      s'.pending.length = s.n + 1 ∧ p'.length = 24 * (j + 1)) ∨ AllocStop st') st := by
+      s'.pending.length = s.n + 1 ∧ p'.length = 24 * (j + 1)) ∨ Stp st') st := by
   have h4 := (Site.wf_spec hwf).1
   refine (store_step hp hRS (by omega) hSr hb ok hwf hw hpc hst hr hg hn).mono fun st' h => h.imp_left
     fun ⟨p1, ⟨σ', pv', h1⟩, h2⟩ =>
@@ -286,13 +286,13 @@ omit [Host] in
 theorem wf7 : s7.wf = true := by decide +kernel
 
 /-- **The eight scalars**, from the state before the first (3014) to 3265. -/
-theorem sites_step (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 16 ≤ S)
+theorem sites_step {Stp : MachineState → Prop} (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveFull Stp rt Sr) (hSr : Sr + 16 ≤ S)
     (hSd : duplexStack + 16 ≤ S) (hb : Base rt S σ m) {v : Nat → BitVec 64} (hw : WordsHold m v [w6, w7] m)
     (hg : sponge.ground = none) (hn : sponge.pending = []) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3014))
     (hst : St rt S σ m σ sponge [] ⟨0, 1⟩ st.data) (hr : RegsHold m v (rspR :: s0.regs) st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 3265) ∧
       After rt S σ m v (announced sponge [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27])
-        (announcedBytes [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27]) r8 st'.data) ∨ AllocStop st') st := by
+        (announcedBytes [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27]) r8 st'.data) ∨ Stp st') st := by
   have hw7 : WordsHold m v [w7] m := fun w hm => hw w (List.mem_cons_of_mem _ hm)
   have n0 : sponge.pending.length = 0 := by rw [hn]; rfl
   refine ev_then (one_step hp hRS hSr hb ok0 wf0 hw hpc hst hr hg n0 (j := 0) rfl (by decide))
@@ -423,8 +423,8 @@ theorem end_step (hp : Placed code k) (hb : Base rt S σ m) {v : Nat → BitVec 
   · exact (hst.same.trans hs).mono fun _ h => h
 
 /-- **The announcement meets its contract**, with `prove_execution`'s code placed. -/
-theorem announce_spec (hp : Placed code k) (rt : Runtime) (S Sr : Nat) :
-    AnnounceSpec rt S Sr (Host.addrOf (k + 3004)) (Host.addrOf (k + 3267)) := by
+theorem announce_spec (hp : Placed code k) (Stp : MachineState → Prop) (rt : Runtime) (S Sr : Nat) :
+    AnnounceSpec Stp rt S Sr (Host.addrOf (k + 3004)) (Host.addrOf (k + 3267)) := by
   intro hSd hSr hD hRS σ sponge m h
   have hS : 16 ≤ S := by omega
   have hnw := h.base.noWrap

@@ -22,6 +22,7 @@ namespace ProverAsm.Bus.X64.Products.Tramp
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
+open ProverAsm.Contract.Commit.Room (SpecVia)
 
 public section
 
@@ -38,27 +39,21 @@ theorem slotBytes_eq {y : SlotView} {val : Nat → List E} {c : Claim} {d dT : D
 
 variable [Host]
 
-/-- A contract that may stop, its precondition strengthened and its postcondition weakened. -/
-theorem specOrStop_mono {entry : Int64} {P P' : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}
-    (h : SpecOrStop entry P Q) (hP : ∀ m, P' m → P m) (hQ : ∀ m m', P' m → Q m m' → Q' m m') :
-    SpecOrStop entry P' Q' := fun m hm ↦
-  (h m (hP m hm)).mono fun _ h' ↦ h'.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, hQ m _ hm c⟩) id
-
 /-- **A slot trampoline's contract** (`SlotJobSpec`): `tc` placed at `k` and the job's trampoline;
 under `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around), its procedure linkage table entry a jump through its GOT
 slot (`PltJmp`); the slots `tc`'s (`stride`, `k` values of `4/3 n` words); the closure's contract on
 the tasks with `S'` bytes of stack, `S' + fr n ≤ S`, and its outputs as `OutsOk` says. -/
 theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin 6}
-    (hentry : trampoline i = tc.entry) {rt : Runtime} {S S' dtp : Nat} {cell tb : BitVec 64}
+    (hentry : trampoline i = tc.entry) {Stp : MachineState → Prop} {rt : Runtime} {S S' dtp : Nat} {cell tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
     (hcell : tb + addrOf dtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
     (hS : S' + fr (3 * tc.m3) ≤ S) {y : SlotView} (hstride : y.stride = tc.stride)
     (hk : 3 * y.k = 4 * (3 * tc.m3)) {vt : BitVec 64} {tasks : Nat} {P : DataMem → Prop}
     {inputs W : BitVec 64 → Prop} {val : Nat → List E} {out : Nat → DataMem → DataMem}
     {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
-    (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
-    SlotJobSpec rt S dtp cell i y vt tasks P inputs val out W := by
+    (hcl : SlotTaskSpec Stp rt S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
+    SlotJobSpec Stp rt S dtp cell i y vt tasks P inputs val out W := by
   rintro tbs - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
     -, hrt, hts, hoff⟩
   have hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m :=
@@ -79,6 +74,21 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
   rw [← hmem2] at hinv' hlive' hgot'
   have hT : MemOk (3 * tc.m3) S σ m st2.data.dmem := by rw [hmem2]; exact hT1
   set dT := st2.data.dmem with hdT
+  have hdd : rt.DataOk (ClaimW y S W m) dT := Runtime.DataOk.of_inv hinv' fun p hp ho ↦ by
+    have hjs : scratchRet m S p ∨ JS y cell inputs W p :=
+      hp.imp id fun h ↦ h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (.inr (.inr h))
+    rcases hown' p ho with h | h
+    · exact (hx.offRt p hjs.symm).1 h
+    · refine absurd h ?_
+      rw [Option.isNone_iff_eq_none]
+      intro hn
+      rcases hjs with h | h
+      · have hi := hst.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat h
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel, hn] at hi
+        exact absurd hi (by decide)
+      · have hi := hx.JS_mapped h
+        rw [hn] at hi
+        exact absurd hi (by decide)
   have hbx2 : reg st2.data .rbx = BitVec.ofNat 64 c.stop := by rw [hkeep2 .rbx (by simp), hbx1, hrdx']
   have hr152 : reg st2.data .r15 = BitVec.ofNat 64 c.start := by rw [hkeep2 .r15 (by simp), hr151, hrsi']
   have hr142 : reg st2.data .r14 = y.data := by rw [hkeep2 .r14 (by simp), hr141]
@@ -93,20 +103,20 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
   have hafter : ∀ st4, (FirstAt tc S y val out c m dT st4 ∧
       (st4.pc = Host.addrOf (k + tc.o 9) ∧ c.start + 1 < c.stop ∨
         (st4.pc = Host.addrOf (k + tc.o 6) ∨ st4.pc = Host.addrOf (k + tc.o 12)) ∧
-          c.start + 1 = c.stop)) ∨ AtStop st4 →
-      Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st4 := by
+          c.start + 1 = c.stop)) ∨ Stp st4 →
+      Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ Stp st) st4 := by
     rintro st4 (⟨hF, ⟨hpc4, hlt⟩ | ⟨hpc4 | hpc4, heq⟩⟩ | hs)
     · exact Eventually.bind (first_b9 hp hx hok hT hF hpc4 hlt) fun st5 h5 ↦
-        loop_run hp hcl hok hx hrt hT _ _ st5 rfl h5
+        loop_run hp hcl hok hx hrt hT hdd _ _ st5 rfl h5
     · exact (first_b6 hp hx hok hT hF hpc4 heq).mono fun _ h ↦ .inl h
     · exact .done _ (.inl (hF.epi hpc4 heq))
     · exact .done _ (.inr hs)
-  have hepi : Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st2 := by
+  have hepi : Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ Stp st) st2 := by
     by_cases htag : wordOf dT (y.slot c.worker) 8 % 2 = 1
     · refine Eventually.bind (b23_run hp hx hstride hT (Host.addrOf (k + tc.o 4 + (tc.b 4).length)).toBitVec
         hpc2 hsp2 hr122 hr142 hrax2 hbxN hr15N) fun st3 ⟨hm3, hpc3⟩ ↦ ?_
       rw [ite_eq_left_of_eq_true _ _ (eq_true htag)] at hpc3
-      refine Eventually.bind (head_set hp hcl hok hx hrt hT hstride hrax2 hbx2 hr152 htag hm3 hpc3
+      refine Eventually.bind (head_set hp hcl hok hx hrt hT hdd hstride hrax2 hbx2 hr152 htag hm3 hpc3
         (hm3.df.trans hdfB)) fun st4 h4 ↦ hafter st4 ?_
       rcases h4 with ⟨hF, h | ⟨hpc, he⟩⟩ | hs
       · exact .inl ⟨hF, .inl h⟩
@@ -115,7 +125,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     · refine Eventually.bind (b23_run hp hx hstride hT (Host.addrOf (k + tc.o 7 + (tc.b 7).length)).toBitVec
         hpc2 hsp2 hr122 hr142 hrax2 hbxN hr15N) fun st3 ⟨hm3, hpc3⟩ ↦ ?_
       rw [ite_eq_right_iff.mpr fun h ↦ absurd h htag] at hpc3
-      refine Eventually.bind (head_clear hp hcl hok hx hrt hT hstride hrax2 hbx2 hr152 htag hm3 hpc3
+      refine Eventually.bind (head_clear hp hcl hok hx hrt hT hdd hstride hrax2 hbx2 hr152 htag hm3 hpc3
         (hm3.df.trans hdfB)) fun st4 h4 ↦ hafter st4 ?_
       rcases h4 with ⟨hF, h | ⟨hpc, he⟩⟩ | hs
       · exact .inl ⟨hF, .inl h⟩

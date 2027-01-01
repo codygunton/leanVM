@@ -14,7 +14,7 @@ row is reduced by exactly one claim, each run by one of the workers, and memory 
 `pool_dispatch` establishes at the real call (`PoolCall`); `mle_rows_once` gives the rest.
 
 **Open**: `pool_path`'s own premises at `mle_eval_par`'s entry (`Base`, `Ent`, `EntJ`, `EntryOk`, the read-only bytes `hro`,
-`AtGo 220`), which `mleEvalPar_spec_libc` derives from its precondition, and `MleDrain`, from `drain`'s contract
+`AtGo 220`), which `mleEvalPar_in_libc` derives from its precondition, and `MleDrain`, from `drain`'s contract
 (`mleDrain_of`; `Runtime/Witness/Joint/RowsOnce.lean` on the joint host).
 -/
 
