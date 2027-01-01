@@ -367,6 +367,11 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
   rcTrans v w a b c' h₁ h₂ := ⟨(rely_ok g).trans _ _ _ h₁.1 h₂.1,
     fun q hq ↦ (h₁.2 q hq).trans (h₂.2 q hq)⟩
   claim v w r st hC hI hJ := site_claim (tb := tb) sh hrun hC0 hA hlibM hlib hsp g hs hC hI hJ
+  wcCtr v w r st hC hI hJ q hq hc := by
+    obtain ⟨hco, -, -⟩ := claimPre g hs hC hI hJ
+    rcases hq with h | h
+    · exact (hs.ctr q hc).1 (sh.wJ _ _ q hJ.inv hco h)
+    · exact (hs.own q h).2.2.2.2 hc
 
 /-- **`drain` at the site in a fair run**: a thread at `drain`'s entry reaches `drain`'s return with `SiteJ` of its
 view, or a stop entry, in every fair run in which the other moves keep `relyR` from `n` on, and `relyC v w` once the

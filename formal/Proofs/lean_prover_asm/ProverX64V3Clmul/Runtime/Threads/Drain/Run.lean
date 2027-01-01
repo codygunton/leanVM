@@ -295,6 +295,9 @@ structure Hyp [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
   claim : ∀ v w r st, Calls k x job T v w r st → Inv x job st.data.dmem → J st.data.dmem →
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ Wc v w q) (Wc v w) (Rdc v w) (Rc v w) Lg)
       (fun st' ↦ (Back x job st st' ∧ J st'.data.dmem) ∨ stop st') st
+  /-- A claim writes no byte of the counter. -/
+  wcCtr : ∀ v w r st, Calls k x job T v w r st → Inv x job st.data.dmem → J st.data.dmem →
+    ∀ q, Wc v w q → ¬ InRange (ctrAt x) 8 q
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -636,7 +639,8 @@ theorem xadd_mem (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop Lg) 
     (hpc : t.st.pc = Host.addrOf (k + 48) ∨ t.st.pc = Host.addrOf (k + 84)) (hb : reg t.st.data .rbx = reg x .rdi)
     (hmap : Mapped (S.view (arch lib Call Spawn) i) (ctrAt x) 8) :
     ∃ t', S'.thr i = some t' ∧ (reg t'.st.data .rsi).toNat = wordOf S.mem (ctrAt x) 8 ∧
-      WordAt S'.mem (ctrAt x) 8 ((wordOf S.mem (ctrAt x) 8 + (reg t.st.data .rsi).toNat) % 2 ^ 64) := by
+      WordAt S'.mem (ctrAt x) 8 ((wordOf S.mem (ctrAt x) 8 + (reg t.st.data .rsi).toNat) % 2 ^ 64) ∧
+      S.buf i = [] ∧ S'.buf i = [] := by
   have hl : ¬ lib t.st.pc := by
     rcases hpc with e | e <;> rw [e]
     · exact not_lib hy.hlib hy.hp ok48
@@ -668,18 +672,43 @@ theorem xadd_mem (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop Lg) 
     have := congrArg (fun m : MachineData ↦ reg m .rsi) heq
     exact this
   have hrsi' : reg m₁ .rsi = BitVec.ofNat 64 (wordOf S.mem (ctrAt x) 8) := hrsi
-  refine ⟨_, hl', ?_, ?_⟩
+  refine ⟨_, hl', ?_, ?_, hb0, hb1⟩
   · show (reg l.data .rsi).toNat = _
     rw [hreg, hrsi', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf8_lt _ _)]
   · rw [← hv1, hview, ← hm₁]
     exact hw
 
 /-- **Thread `i` claims the tasks from `v` to `v + b` at `m`**: it steps at `m`, and the step is a `lock xadd` of the
-counter's word at `c` (`xadd_mem`), which holds `v` in memory before and `v + b` after. -/
+counter's word at `c` (`xadd_mem`), which holds `v` in memory before and `v + b` after. The step drains: the
+thread's buffer is empty before it and after it, so it buffers no entry on the counter. `b` is the batch, from 1 to
+4096. -/
 structure XaddAt (r : Run (arch lib Call Spawn)) (i m : Nat) (c : BitVec 64) (v b : Nat) : Prop where
   is : Lift.IS r i m
   before : wordOf (r.s m).mem c 8 = v
   after : WordAt (r.s (m + 1)).mem c 8 ((v + b) % 2 ^ 64)
+  pre : (r.s m).buf i = []
+  post : (r.s (m + 1)).buf i = []
+  batch : 1 ≤ b ∧ b ≤ 4096
+
+/-- **A `lock xadd` changes the counter**: no step of thread `i` that keeps the counter's bytes on its view is one. -/
+theorem XaddAt.not_quiet {r : Run (arch lib Call Spawn)} {i m : Nat} {c : BitVec 64} {v b : Nat}
+    {F : BitVec 64 → Prop} (hx : XaddAt r i m c v b) (hq : Lift.QuietAt r i F m) (hF : ∀ q, InRange c 8 q → F q) :
+    False := by
+  have h0 : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, Arch.view, hx.pre]
+  have h1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by
+    simp [Sys.view, Arch.view, hx.post]
+  have he : wordOf (r.s (m + 1)).mem c 8 = wordOf (r.s m).mem c 8 := wordOf_tr fun j hj ↦ by
+    have hin : InRange c 8 (c + BitVec.ofNat 64 j) := by
+      unfold InRange
+      simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
+      have := c.isLt
+      omega
+    have := hq.1 _ (hF _ hin)
+    rwa [h0, h1] at this
+  have hv := wordOf8_lt (r.s m).mem c
+  rw [hx.after.2, hx.before] at he
+  have := hx.batch
+  omega
 
 /-- **The tiling**: of two claims of the counter, the later starts where the earlier ended or after, while the
 counter does not fall between them. -/
@@ -765,7 +794,7 @@ theorem xlift_of (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop Lg) 
     rcases hpre.2.2.2.2.2 with ⟨e, -⟩ | ⟨e, -⟩
     · exact .inl e
     · exact .inr e
-  obtain ⟨t', ht', hv', hw'⟩ := xadd_mem hy hsys hsp hIS.2 htm hr hpcx ((hreg .rbx).trans hpre.1.rbx)
+  obtain ⟨t', ht', hv', hw', hb0, hb1⟩ := xadd_mem hy hsys hsp hIS.2 htm hr hpcx ((hreg .rbx).trans hpre.1.rbx)
     (hy.rely.ctr _ _ hatm.2).1
   obtain rfl : t' = { t with st := l } := Option.some.inj (ht'.symm.trans hl)
   have hrsi : reg l.data .rsi = reg m₁ .rsi := by
@@ -778,7 +807,8 @@ theorem xlift_of (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop Lg) 
     refine ⟨?_, hR₁⟩
     show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
     rw [← heq₁]
-  exact ⟨_, _, ⟨hIS, hv.symm, by rw [hv]; exact hw'⟩, ⟨by omega, hq', _, hl, htb, hr, hat'⟩, hev⟩
+  exact ⟨_, _, ⟨hIS, hv.symm, by rw [hv]; exact hw', hb0, hb1, hpre.2.1⟩, ⟨by omega, hq', _, hl, htb, hr, hat'⟩,
+    hev⟩
 
 include hsys hsp hg hfair in
 /-- **A `lock xadd` in the run**: thread `i` claims the tasks from `v`, at least `lo`, to `v + b` (`XaddAt`), `b` the
@@ -991,18 +1021,74 @@ def RdOn (x : MachineData) (job : Job) (Rdc : Nat → Nat → BitVec 64 → Prop
   ∀ j, a ≤ j → j < b → Lift.IS r i j → ∀ t, (r.s j).thr i = some t →
     ∀ q, Reads lib Call t.tb (r.s j).lib t.st ((r.s j).view (arch lib Call Spawn) i) q → RdAt r i n x job Rdc j q
 
+/-! ## Which of `drain`'s `lock xadd`s may start past the tasks -/
+
+/-- No `lock xadd` of the counter by thread `i` from `a` up to `b`. -/
+def NoX (x : MachineData) (a b : Nat) : Prop :=
+  ∀ j v b', a ≤ j → j < b → ¬ XaddAt r i j (ctrAt x) v b'
+
+/-- Every `lock xadd` of the counter by thread `i` from `a` up to `b` starts below the tasks. -/
+def XU (x : MachineData) (job : Job) (a b : Nat) : Prop :=
+  ∀ j v b', a ≤ j → j < b → XaddAt r i j (ctrAt x) v b' → v < job.tasks
+
+/-- **Only the last `lock xadd` may start at or past the tasks**: of two by thread `i` from `a` up to `b`, the
+earlier starts below `job.tasks` (after a `lock xadd` that finds no task left, `drain` ends). So each thread runs the
+counter past the tasks at most once in its `drain`. -/
+def XOn (x : MachineData) (job : Job) (a b : Nat) : Prop :=
+  ∀ j j' v b₁ v' b₂, a ≤ j → j < j' → j' < b → XaddAt r i j (ctrAt x) v b₁ → XaddAt r i j' (ctrAt x) v' b₂ →
+    v < job.tasks
+
+section
+variable {x : MachineData} {job : Job}
+
+theorem noX_none {a b : Nat} (h : ∀ j, a ≤ j → j < b → ¬ Lift.IS r i j) : NoX r i x a b :=
+  fun j _ _ h1 h2 hx ↦ h j h1 h2 hx.is
+
+/-- Steps that keep the counter's bytes take no `lock xadd` (`XaddAt.not_quiet`). -/
+theorem noX_quiet {F₂ : BitVec 64 → Prop} {a b : Nat} (h : Lift.Quiet r i F₂ a b)
+    (hF : ∀ q, InRange (ctrAt x) 8 q → F₂ q) : NoX r i x a b :=
+  fun j _ _ h1 h2 hx ↦ hx.not_quiet (h j h1 h2 hx.is) hF
+
+theorem NoX.trans {a b c : Nat} (h₁ : NoX r i x a b) (h₂ : NoX r i x b c) : NoX r i x a c :=
+  fun j v b' h1 h2 ↦ (Nat.lt_or_ge j b).elim (h₁ j v b' h1) fun h ↦ h₂ j v b' h h2
+
+theorem XU.noX {a b c : Nat} (h₁ : XU r i x job a b) (h₂ : NoX r i x b c) : XU r i x job a c :=
+  fun j v b' h1 h2 hx ↦ (Nat.lt_or_ge j b).elim (fun h ↦ h₁ j v b' h1 h hx) fun h ↦ absurd hx (h₂ j v b' h h2)
+
+/-- A `lock xadd` at `m` that starts below the tasks extends `XU`. -/
+theorem XU.step {a m v b' : Nat} (h : XU r i x job a m) (hx : XaddAt r i m (ctrAt x) v b') (hv : v < job.tasks) :
+    XU r i x job a (m + 1) := fun j v' b'' h1 h2 hx' ↦ by
+  rcases Nat.lt_or_ge j m with h' | h'
+  · exact h j v' b'' h1 h' hx'
+  · obtain rfl : j = m := by omega
+    rw [← hx'.before, hx.before]
+    exact hv
+
+theorem XU.xOn {a b : Nat} (h : XU r i x job a b) : XOn r i x job a b :=
+  fun j _ v b₁ _ _ h1 h2 h3 hx _ ↦ h j v b₁ h1 (by omega) hx
+
+/-- `XOn` up to `b`: every `lock xadd` before `m` started below the tasks, none after `m`. -/
+theorem XU.xOn_last {a m b : Nat} (h : XU r i x job a m) (h₂ : NoX r i x (m + 1) b) : XOn r i x job a b :=
+  fun j j' v b₁ v' b₂ h1 h2 h3 hx hx' ↦ by
+    rcases Nat.lt_or_ge m j' with h' | h'
+    · exact absurd hx' (h₂ j' v' b₂ (by omega) h3)
+    · exact h j v b₁ h1 (by omega) hx
+
+end
+
 /-- **`SafeFoot` with what the steps read**: thread `i` runs `drain` at `M`, or ended it at some `n'` up to `M`, its
-steps up to there writing only what `drain` may (`FootOn`) and reading only what it may (`RdOn`). -/
+steps up to there writing only what `drain` may (`FootOn`) and reading only what it may (`RdOn`), and only its last
+`lock xadd` starting at or past the tasks (`XOn`). -/
 def SafeRd (x : MachineData) (job : Job) (J : DataMem → Prop) (Wc Rdc : Nat → Nat → BitVec 64 → Prop) (M : Nat) :
     Prop :=
-  (RunsAt r i n (F := F) M ∧ FootOn r i n x Wc n M ∧ RdOn r i n x job Rdc n M) ∨
+  (RunsAt r i n (F := F) M ∧ FootOn r i n x Wc n M ∧ RdOn r i n x job Rdc n M ∧ XOn r i x job n M) ∨
     ∃ n', n ≤ n' ∧ n' ≤ M ∧ Lift.Quiet r i F n n' ∧ Lift.AtomOn r i n n n' ∧ FootOn r i n x Wc n n' ∧
-      RdOn r i n x job Rdc n n' ∧
+      RdOn r i n x job Rdc n n' ∧ XOn r i x job n n' ∧
       ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧ EndsAt x J t' ((r.s n').view (arch lib Call Spawn) i)
 
 theorem foot_of_rd {x : MachineData} {job : Job} {J : DataMem → Prop} {Wc Rdc : Nat → Nat → BitVec 64 → Prop}
     {M : Nat} (h : SafeRd r i n (F := F) x job J Wc Rdc M) : SafeFoot r i n (F := F) x J Wc M :=
-  h.imp (fun ⟨h1, h2, _⟩ ↦ ⟨h1, h2⟩) fun ⟨n', h1, h2, h3, h4, h5, _, h6⟩ ↦ ⟨n', h1, h2, h3, h4, h5, h6⟩
+  h.imp (fun ⟨h1, h2, _⟩ ↦ ⟨h1, h2⟩) fun ⟨n', h1, h2, h3, h4, h5, _, _, h6⟩ ↦ ⟨n', h1, h2, h3, h4, h5, h6⟩
 
 section
 variable {x : MachineData} {job : Job} {Rdc : Nat → Nat → BitVec 64 → Prop}
@@ -1063,21 +1149,22 @@ and true of every byte `drain` may not write (its frame's complement), runs at `
 kept `F` from `n` and wrote only what `drain` may. -/
 theorem pos_foot (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
     {F₂ : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q) (hW : ∀ j q, ¬ WrAt r i n x Wc j q → F₂ q)
+    (hFc : ∀ q, InRange (ctrAt x) 8 q → F₂ q)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat} {Rd : BitVec 64 → Prop}
     (h : Eventually (StepA lib Call Spawn tb F₂ (fun _ ↦ False) Rd R Lg) Q s) (hp : PosA r i n tb F R s m)
     (hmM : m ≤ M) :
-    (RunsAt r i n (F := F) M ∧ FootOn r i n x Wc m M ∧ Lift.ReadOn r i Rd m M) ∨
+    (RunsAt r i n (F := F) M ∧ FootOn r i n x Wc m M ∧ Lift.ReadOn r i Rd m M ∧ NoX r i x m M) ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ PosA r i n tb F R s' m' ∧ FootOn r i n x Wc m m' ∧
-        Lift.ReadOn r i Rd m m' := by
+        Lift.ReadOn r i Rd m m' ∧ NoX r i x m m' := by
   obtain ⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩ := hp
   obtain ⟨k, hk, hkM, hqk, hak, hrk, t', s', ht', htb', hr', hat', ⟨hQ, hfk⟩ | ⟨rfl, mid, hs⟩⟩ :=
     Lift.run_upto hsys hsp r i htr m n (fun k _ ↦ hg k) h M m t (Nat.le_refl _) hmM hfr quiet_nil ht htb hr hat
       (keepOn_restart r i n hF (hkeep.mono hn (Nat.le_refl _)) hq) Lift.noReadOn_none
   · exact .inr ⟨k, s', hk, hkM, hQ,
       ⟨⟨by omega, quiet_restart r i n hF hq hqk, t', ht', htb', hr', hat'⟩, hfk, ha.trans hak⟩,
-      foot_of_quiet r i n hqk (fun j _ q hq ↦ hW j q hq), hrk⟩
+      foot_of_quiet r i n hqk (fun j _ q hq ↦ hW j q hq), hrk, noX_quiet r i hqk hFc⟩
   · exact .inl ⟨runs_of hsys hsp r i n hg (quiet_restart r i n hF hq hqk) (ha.trans hak) ht' htb' hr' hat'
-      (stepA_anti hF hs), foot_of_quiet r i n hqk (fun j _ q hq ↦ hW j q hq), hrk⟩
+      (stepA_anti hF hs), foot_of_quiet r i n hqk (fun j _ q hq ↦ hW j q hq), hrk, noX_quiet r i hqk hFc⟩
 
 end
 
@@ -1102,17 +1189,20 @@ theorem drain_safe_rd (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop
     (hat : Lift.At R t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeRd r i n (F := F) x job J Wc Rdc M := by
   have hWr : ∀ j q, ¬ WrAt r i n x Wc j q → ¬ InRange (frame x) 88 q := fun _ _ h h' ↦ h (.inl h')
+  have hCf : ∀ q, InRange (ctrAt x) 8 q → ¬ InRange (frame x) 88 q := fun _ hc hf ↦ frame_not_ctr hy.g hf hc
   have fin : ∀ {s : MachineState} {m : Nat}, m ≤ M → Ends x J stop s → PosA r i n tb F R s m →
-      FootOn r i n x Wc n m → RdOn r i n x job Rdc n m → SafeRd r i n (F := F) x job J Wc Rdc M :=
-    fun hmM he hp hft hrd ↦ .inr ⟨_, hp.1.1, hmM, hp.1.2.1, hp.2.2, hft, hrd, ends_at_m r i n hy hst he hp.1⟩
+      FootOn r i n x Wc n m → RdOn r i n x job Rdc n m → XOn r i x job n m →
+      SafeRd r i n (F := F) x job J Wc Rdc M :=
+    fun hmM he hp hft hrd hxo ↦
+      .inr ⟨_, hp.1.1, hmM, hp.1.2.1, hp.2.2, hft, hrd, hxo, ends_at_m r i n hy hst he hp.1⟩
   have loop : ∀ N lo (u : MachineState) m, job.tasks - lo < N → PreX k x job T J lo u →
-      PosA r i n tb F R u m → FootOn r i n x Wc n m → RdOn r i n x job Rdc n m → m ≤ M →
+      PosA r i n tb F R u m → FootOn r i n x Wc n m → RdOn r i n x job Rdc n m → XU r i x job n m → m ≤ M →
       SafeRd r i n (F := F) x job J Wc Rdc M := by
     intro N
     induction N with
     | zero => intro _ _ _ h; omega
     | succ N ih =>
-      intro lo u m hN hpre hp hft hrd hmM
+      intro lo u m hN hpre hp hft hrd hxu hmM
       obtain ⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩ := hp
       -- the `lock xadd`, which writes only the counter
       have hxs := xstep hy (Fx := fun q ↦ ¬ InRange (ctrAt x) 8 q) (Fs := fun q ↦ ¬ InRange (frame x) 88 q)
@@ -1125,9 +1215,11 @@ theorem drain_safe_rd (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop
       · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM hnoM
         exact .inl ⟨runs_of hsys hsp r i n hg (quiet_restart r i n hy.fCtr hq hqM) (ha.trans haM) hte htb hr hate
           (stepA_anti hy.fCtr hxs), foot_trans r i n hft fun j h1 h2 hj ↦ absurd hj (hnoM j h1 h2),
-          rd_trans r i n hrd (rd_own r i n hrM)⟩
+          rd_trans r i n hrd (rd_own r i n hrM), (hxu.noX r i (noX_none r i hnoM)).xOn r i⟩
       obtain ⟨v, s1, hxa, hp1, hev⟩ := xlift_of hsys hsp r i n hy hpre htb hr (by omega) hIS
         (quiet_restart r i n hy.fCtr hq hq1) htm hatm hl hview hev hR₁ heq₁
+      -- every `lock xadd` before the one at `m1` started below the tasks
+      have hxu1 : XU r i x job n m1 := hxu.noX r i (noX_none r i hno1)
       have hft1 : FootOn r i n x Wc n (m1 + 1) := foot_trans r i n hft fun j h1 h2 hj ↦ by
         rcases Nat.lt_or_ge j m1 with h | h
         · exact absurd hj (hno1 j h1 h)
@@ -1135,13 +1227,16 @@ theorem drain_safe_rd (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop
           exact quietAt_anti r i (fun q hq hc ↦ hq (.inr (.inl ⟨hc, v, _, hxa⟩))) (hq1 j h1 h2 hj)
       have hrd1 : RdOn r i n x job Rdc n (m1 + 1) := rd_trans r i n hrd (rd_own r i n hr1)
       have hp1' : PosA r i n tb F R s1 (m1 + 1) := ⟨hp1, Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩
-      rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr hev hp1' (by omega) with
-        ⟨hrun, hf2, hr2'⟩ | ⟨m2, s2, hm2, hm2M, hQ2, hp2, hf2, hr2'⟩
-      · exact .inl ⟨hrun, foot_trans r i n hft1 hf2, rd_trans r i n hrd1 (rd_own r i n hr2')⟩
+      rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr hCf hev hp1' (by omega) with
+        ⟨hrun, hf2, hr2', hx2⟩ | ⟨m2, s2, hm2, hm2M, hQ2, hp2, hf2, hr2', hx2⟩
+      · exact .inl ⟨hrun, foot_trans r i n hft1 hf2, rd_trans r i n hrd1 (rd_own r i n hr2'), hxu1.xOn_last r i hx2⟩
       have hft2 := foot_trans r i n hft1 hf2
       have hrd2 := rd_trans r i n hrd1 (rd_own r i n hr2')
       rcases hQ2 with he | ⟨hlov, w, r', hC, hr', hI, hJ2, hw, hwb⟩
-      · exact fin hm2M he hp2 hft2 hrd2
+      · exact fin hm2M he hp2 hft2 hrd2 (hxu1.xOn_last r i hx2)
+      -- a call on tasks from `v`: the `lock xadd` at `m1` started below the tasks
+      have hxu2 : XU r i x job n m2 :=
+        (hxu1.step r i hxa (Nat.lt_of_lt_of_le hC.lt hC.le)).noX r i hx2
       -- the claim, within `Rc v w` from `m2` up to `M`, keeping every byte outside `Wc v w`
       obtain ⟨⟨-, hq2, t2, ht2, htb2, hr2, hv2, hR2⟩, hfr2, ha2⟩ := hp2
       have hag := hy.rely.ag _ _ hR2
@@ -1168,29 +1263,36 @@ theorem drain_safe_rd (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc Rdc J stop
         .inr fun hw' ↦ hq (.inr (.inr ⟨m1, v, _, w, by omega, by omega, hxa, hwb, hw'⟩)))
       have hrd3 : RdOn r i n x job Rdc n m3 :=
         rd_trans r i n hrd2 (rd_claim r i n (by omega) hxa hwb (by omega) hrc)
+      -- the claim writes no byte of the counter, so it takes no `lock xadd`
+      have hxu3 : XU r i x job n m3 := hxu2.noX r i (noX_quiet r i hq3 fun q hc ↦
+        .inr (hy.wcCtr v w r' _ hC0 hI0 (hy.jR _ _ hR2 hJ2) q · hc))
       rcases hend with ⟨hres, hfr3⟩ | ⟨rfl, mid, hs3⟩
       swap
       · exact .inl ⟨runs_of hsys hsp r i n hg hq3' (ha2.trans ha3) ht3 htb3 hr3 hat3 (stepA_anti hFc hs3), hft3,
-          hrd3⟩
+          hrd3, hxu3.xOn r i⟩
       have hp3 : PosA r i n tb F R s3 m3 :=
         ⟨⟨by omega, hq3', t3, ht3, htb3, hr3, hat3.1, hy.rcR _ _ _ _ hat3.2⟩, hfr3, ha2.trans ha3⟩
       rcases hres with ⟨hB, hJ3⟩ | hs3
-      · rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr
+      · rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr hCf
             (to_next hy (fun _ h ↦ h) hC0 hr' hI0 (Nat.le_trans hw (hy.rely.ctr _ _ hR2).2) hB hJ3) hp3 hm3M with
-          ⟨hrun, hf4, hr4⟩ | ⟨m4, s4, -, hm4M, hQ4, hp4, hf4, hr4⟩
-        · exact .inl ⟨hrun, foot_trans r i n hft3 hf4, rd_trans r i n hrd3 (rd_own r i n hr4)⟩
+          ⟨hrun, hf4, hr4, hx4⟩ | ⟨m4, s4, -, hm4M, hQ4, hp4, hf4, hr4, hx4⟩
+        · exact .inl ⟨hrun, foot_trans r i n hft3 hf4, rd_trans r i n hrd3 (rd_own r i n hr4),
+            (hxu3.noX r i hx4).xOn r i⟩
         rcases hQ4 with he | hpre'
         · exact fin hm4M he hp4 (foot_trans r i n hft3 hf4) (rd_trans r i n hrd3 (rd_own r i n hr4))
+            ((hxu3.noX r i hx4).xOn r i)
         · exact ih w s4 m4 (by have := hC.lt; have := hC.le; omega) hpre' hp4 (foot_trans r i n hft3 hf4)
-            (rd_trans r i n hrd3 (rd_own r i n hr4)) hm4M
-      · exact fin hm3M (.inr hs3) hp3 hft3 hrd3
-  rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr (to_first hy (fun _ h ↦ h) hf htop hjob hdf htn hta hsl hJ)
+            (rd_trans r i n hrd3 (rd_own r i n hr4)) (hxu3.noX r i hx4) hm4M
+      · exact fin hm3M (.inr hs3) hp3 hft3 hrd3 (hxu3.xOn r i)
+  rcases pos_foot hsys hsp r i n hg hy.rely.trans hkeep hy.fFr hWr hCf
+      (to_first hy (fun _ h ↦ h) hf htop hjob hdf htn hta hsl hJ)
       ⟨⟨Nat.le_refl _, quiet_nil, t, ht, htb, hr, hat⟩, ⟨Nat.le_refl _, .inl rfl⟩, Lift.AtomOn.nil⟩ hnM with
-    ⟨hrun, hf1, hr1⟩ | ⟨m1, s1, -, hm1M, hQ1, hp1, hf1, hr1⟩
-  · exact .inl ⟨hrun, hf1, rd_own r i n hr1⟩
+    ⟨hrun, hf1, hr1, hx1⟩ | ⟨m1, s1, -, hm1M, hQ1, hp1, hf1, hr1, hx1⟩
+  · exact .inl ⟨hrun, hf1, rd_own r i n hr1, (XU.noX r i (fun _ _ _ h1 h2 ↦ absurd h2 (by omega)) hx1).xOn r i⟩
+  have hxu1 : XU r i x job n m1 := XU.noX r i (fun _ _ _ h1 h2 ↦ absurd h2 (by omega)) hx1
   rcases hQ1 with he | hpre
-  · exact fin hm1M he hp1 hf1 (rd_own r i n hr1)
-  · exact loop _ 0 s1 m1 (Nat.lt_succ_self _) hpre hp1 hf1 (rd_own r i n hr1) hm1M
+  · exact fin hm1M he hp1 hf1 (rd_own r i n hr1) (hxu1.xOn r i)
+  · exact loop _ 0 s1 m1 (Nat.lt_succ_self _) hpre hp1 hf1 (rd_own r i n hr1) hxu1 hm1M
 
 include hsys hsp hg in
 /-- **`drain` up to a moment, with what it writes** (`drain_safe_rd` without the reads). -/

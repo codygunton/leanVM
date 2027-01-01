@@ -81,15 +81,17 @@ theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc
     t ht rfl hr hat
 
 /-- **A thread still in `drain` at `m` is within its footprint there**, from `SafeRd` up to `m + 1`: an end of
-`drain` at or before `m` would be a moment where it has `Ended`. -/
+`drain` at or before `m` would be a moment where it has `Ended`. Of its `lock xadd`s up to `m`, only the last starts
+past the tasks (`XOn`). -/
 theorem rd_foot {j n m : Nat} {x : MachineData} {wk : Nat} {F B : BitVec 64 → Prop} {J' : DataMem → Prop}
+    (hc : ∀ m' q, WrAt r j n x (siteW x W S wk) m' q → InRange (ctrAt x) 8 q → ∃ v b, XaddAt r j m' (ctrAt x) v b)
     (h : SafeRd r j n (F := F) x job J' (siteW x W S wk) (siteRd x R W S wk) (m + 1))
     (hne : ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j x n') (h0 : BufIn r j n B) (hnm : n ≤ m) :
-    FootAt r j m (WrD r j n x W S wk B m) (RdAt r j n x job (siteRd x R W S wk) m) := by
-  rcases h with ⟨-, hft, hrd⟩ | ⟨n', h1, h2, -, -, hft, hrd, t', ht', hr', hend⟩
-  · exact foot_in_drain h0 hft hrd hnm (Nat.lt_succ_self m)
+    FootAt r j m (WrD r j n x W S wk B m) (RdAt r j n x job (siteRd x R W S wk) m) ∧ XOn r j x job n (m + 1) := by
+  rcases h with ⟨-, hft, hrd, hxo⟩ | ⟨n', h1, h2, -, -, hft, hrd, hxo, t', ht', hr', hend⟩
+  · exact ⟨foot_in_drain hc h0 hft hrd hnm (Nat.lt_succ_self m), hxo⟩
   · rcases Nat.lt_or_ge m n' with h | h
-    · exact foot_in_drain h0 hft hrd hnm h
+    · exact ⟨foot_in_drain hc h0 hft hrd hnm h, fun a b v b₁ v' b₂ h1 h2 h3 ↦ hxo a b v b₁ v' b₂ h1 h2 (by omega)⟩
     · exact absurd (ended_of ht' hr' hend) (hne n' h1 h)
 
 /-- Thread `j` of the dispatch `D` is in `drain` at `m`: from its entry `n j`, within the window, not yet where
@@ -103,21 +105,24 @@ def KpD (D : Nat → Prop) (n : Nat → Nat) (b j m : Nat) : Prop := D j ∧ n j
 
 variable {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat} {ctr : BitVec 64}
 
-/-- **A dispatch's threads at a site, together.** The threads `D`, thread `j` entering `drain` at `n j` with `X j`
-(`SiteEntry`, its claims a confined walk with the site's `Shape`), their layout (`DispLay`), the counter not
-falling in the window `[a, b)` (`CtrUp`), what their buffers held at their entries (`B`, apart from the others'
-`KC`: `hB0`), the rest of `relyR` at each move (`hrest`), what the threads out of `drain` write and read (`hC`,
-`hCo`, `hCr`), no kept byte the library's (`hlib`), and one value per byte in each group of the start's buffers
-(`h0`): each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread
-is within its footprint at every move. -/
+/-- **A dispatch's threads at a site, together.** The threads `D`, below `T` (`hDT`), thread `j` entering `drain` at
+`n j` with `X j` (`SiteEntry`, its claims a confined walk with the site's `Shape`), their layout (`DispLay`), the
+counter at most the tasks at the window's start `a` (`hc0`) with room for `T + 2` batches past them (`hroom`), what
+their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the counter: `hBc`), the rest
+of `relyR` at each move (`hrest`), what the threads out of `drain` write and read (`hC`, `hCo`, `hCr`, and never the
+counter: `hCc`), no kept byte and no byte of the counter the library's (`hlb`, `hlc`), and one value per byte in each
+group of the start's buffers (`h0`): the counter does not fall or wrap in the window (`CtrUp`), each thread of the
+dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread is within its footprint at
+every move. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
+    (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 * (T + 2) ≤ 2 ^ 64)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hst : ∀ s, stop s → AtStop s)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp r ctr a b)
+    (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
     {D : Nat → Prop} {n : Nat → Nat} {F B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    (hDT : ∀ j, D j → j < T)
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
     (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
@@ -133,9 +138,13 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
       ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
     (hB0 : ∀ i j m, KpD D n b i m → InD r D n X b j m → j ≠ i →
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
+    (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
+    (hCc : ∀ j m, ¬ InD r D n X b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q)
+    (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
+    CtrUp r ctr a b ∧
     (∀ j M, D j → n j ≤ M → M ≤ b →
       SafeRd r j (n j) (F := F j) (X j) job (SiteJ Inv J (cell j) (wk j) (X j) S) (siteW (X j) W S (wk j))
         (siteRd (X j) R W S (wk j)) M) ∧
@@ -143,6 +152,8 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
       (fun q ↦ (InD r D n X b j m ∧ WrD r j (n j) (X j) W S (wk j) (B j) m q) ∨ (¬ InD r D n X b j m ∧ Wo j m q))
       (fun q ↦ (InD r D n X b j m ∧ RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m q) ∨
         (¬ InD r D n X b j m ∧ Ro j m q)) := by
+  have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
+    Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
   have hInKp : ∀ j m, InD r D n X b j m → KpD D n b j m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   have hKp : ∀ j m, KpD D n b j m → a ≤ n j ∧ n j ≤ m ∧ m < b := fun j _ h ↦ ⟨ha j h.1, h.2⟩
   -- a thread in `drain` at `m`, with its rely at the moves of `drain` before `M > m`, is within its footprint
@@ -152,16 +163,18 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
         NoRd r j (n j) (X j) W S (wk j) m) →
       ∀ m, m < M → InD r D n X b j m →
         FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m)
-          (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) := by
+          (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧ XOn r j (X j) job (n j) (m + 1) := by
     intro j M hk m hm hj
     obtain ⟨hD, hnm, hmb, hne⟩ := hj
     have hin : ∀ m', n j ≤ m' → m' < m + 1 → InD r D n X b j m' := fun m' h1 h2 ↦
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
-    refine rd_foot (entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom htn hst hsys hspL (sh j hD) (hrun j hD) (E j hD)
+    refine rd_foot (fun _ _ hw hq ↦ wrAt_ctr hl hw hq)
+      (entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom' htn hst hsys hspL (sh j hD) (hrun j hD) (E j hD)
       (hg j hD) (by omega) (fun m' h1 h2 hIS ↦ hk m' (by omega) (hin m' h1 h2) hIS)
       (fun m' h1 h2 hIS ↦ hrest j m' (hInKp j m' (hin m' h1 h2)) hIS)) hne (hbuf j hD) hnm
-  obtain ⟨hK, hF⟩ := site_keeps hl hc hInKp hKp hrunK hAd hC hCo hCr hB0 hlb h0
-  exact ⟨fun j M hD hnM hMb ↦ entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom htn hst hsys hspL (sh j hD) (hrun j hD)
+  obtain ⟨hc, hK, hF⟩ := site_keeps hl hc0 hroom hInKp hKp (fun j _ h ↦ hDT j h.1) hrunK hAd hC hCo hCr hB0 hBc hCc
+    hlb hlc h0
+  exact ⟨hc, fun j M hD hnM hMb ↦ entry_rd hC0 hA hlibM hsp hp hlib hT hT4 hroom' htn hst hsys hspL (sh j hD) (hrun j hD)
     (E j hD) (hg j hD) hnM (fun m h1 h2 hIS ↦ hK j m ⟨hD, h1, by omega⟩ hIS)
     (fun m h1 h2 hIS ↦ hrest j m ⟨hD, h1, by omega⟩ hIS), hF⟩
 
