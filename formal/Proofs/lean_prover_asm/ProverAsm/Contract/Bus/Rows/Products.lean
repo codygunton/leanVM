@@ -71,7 +71,7 @@ An odd depth has one step of one level, and it is the first; each other step has
 The one other end is a refused allocation. In particular the code's assertion that the push and the pull tree have one root does not fail. The cut is the return, so the run comes to it once. -/
 def ProductsReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
   FromProducts rt S0 Sw tb cell offS (fun g ↦ 0 < g.D) fun _ S σ T pool wp sc g m0 st ↦
-    ∃ σ' pv z point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' (pv.block 1 ++ z.block 24) st ∧
+    ∃ σ' pv, ∃ z : TranscriptTier.VecHdr, ∃ point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' (pv.block 1 ++ z.block 24) st ∧
       transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧
       sp.ground = none ∧ TranscriptTier.ProverStateAt σ' st.data.dmem (reg m0 .rdx) sp (g.ps.proof ++ bytes) g.ps.openings { g.ps.heap with proof := pv } ∧
       VecEAt st.data.dmem (reg m0 .rdi) z.ptr point ∧ UsizeAt st.data.dmem (reg m0 .rdi) z.cap.toNat ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values

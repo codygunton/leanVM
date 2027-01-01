@@ -87,13 +87,15 @@ def DrawsHeld (own : List (BitVec 64 × Nat)) (m0 : MachineData) (s : BusState) 
 /-- The product of a tree's leaves, its root. -/
 def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
-/-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows. -/
+/-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows; and the jobs'
+vtables are none of the words that the pool's threads write, so they stay across each dispatch. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
   root : rootOf g.D (g.P 1) = rootOf g.D (g.P 0)
   threads : FewThreads T
   proof : g.ps.proof.length < 2 ^ 32
+  vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
 
 /-! ## The rows -/
 
