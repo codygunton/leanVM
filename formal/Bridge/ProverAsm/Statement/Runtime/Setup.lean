@@ -494,7 +494,8 @@ def Hrk.Asks (e : BitVec 64) (l : Label) (m : MachineData) : Prop :=
 /-- **The functions of the C library by which `TOPOLOGY`'s setup asks the system.** -/
 def topoRequests : List Label := topoLibcSyms ++ ["read", "open64", "getrandom", "syscall", "statx"]
 
-/-- **`__errno_location`, called from the state `m`, returns `e`**: if the machine enters it with the registers, the stack and the memory of `m`, each run comes back to `m`'s return address with RAX `e`. -/
+/-- **`__errno_location`, called from the state `m`, returns `e`**: if the machine enters it with the registers, the stack and the memory of `m`, each run comes back to `m`'s return address with RAX `e`.
+The first return is not asked for: where the code after the return address comes to it again on every run, a later RAX could be named too. -/
 def ErrnoFrom [Host] (m : MachineData) (e : BitVec 64) : Prop :=
   Eventually (step1 Host.exe) (fun st ↦ BackFrom m st ∧ reg st.data .rax = e) ⟨m, Kraken.label! "__errno_location"⟩
 
@@ -519,7 +520,7 @@ def Topo.PathFwd.startsWithLabel : Label := "_RNvMs16_NtCs8ZKwes1zzDd_3std4pathN
 - `stop`: a stop in `Stp`; the contract has the stop entries there (`AtStop`);
 - `request`: a request to the system without an answer (`Unanswered`);
 - `mounts`: the machine enters `find_mountpoint`, and there is an execution from here that after each place enters `read` once more for this search: a file without an end. Each of these calls returns to directive 155 of
-  `find_mountpoint`, the place after its own call of `read`, and is made with the 656 bytes of this call's frame on the stack. The kernel's `/proc/self/mountinfo` ends;
+  `find_mountpoint`, the place after its own call of `read`, and is made with the 656 bytes of this call's frame on the stack. A later call of the same function at the same stack height would count as well. The kernel's `/proc/self/mountinfo` ends;
 - `mount`: std tests whether a cgroup's path starts with a mount point that has no name in it, only `/` and `.` bytes, such as `/`. Where a cgroup v1 `cpu` hierarchy is mounted there, std can take the parent
   of the path for ever (`cgroups::quota_v1` in `library/std/src/sys/thread/unix.rs`): `/` is its own parent and starts with `/`. A run that comes to this test counts as ended here, also if it would return.
 
