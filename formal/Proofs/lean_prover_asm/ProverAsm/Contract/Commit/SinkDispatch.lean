@@ -256,7 +256,7 @@ theorem SinkLeft.late_real (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (E : E
       NewLiveIn D.σ σ' D.T D.lines lines' (P.H d') ∧ JobHeap σ' D.T D.tbs D.off lines' P.H d' ∧
       (∀ q, HeapAt P.H d' q → HeapAt P.H D.m.dmem q ∨ P.j.Fresh q) ∧
       HoleKept D.m { D.m with dmem := d' } ∧ KeptOff (RtMem D.σ D.T D.lines D.m.dmem) D.m.dmem d' ∧
-      Woken D.T D.wp D.σ.thr D.m.dmem d' ∧
+      Woken D.T D.wp D.σ.thr D.m.dmem d' ∧ (WorkerIdsSet D.T D.wp D.tbs D.m.dmem → WorkerIdsSet D.T D.wp D.tbs d') ∧
       bs.Perm ((List.range D.job.tasks).map fun i ↦ P.first + i * 2 ^ P.k) ∧
       SinkRel P.j (fun q ↦ (G q ∨ DispFree D q) ∧ ¬ JobByte P.J P.H d' q) d' (runBlocks P.j P.blk bs e) := by
   have Jp := J.place E Pl
@@ -282,8 +282,14 @@ theorem SinkLeft.late_real (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (E : E
     obtain ⟨a1, a2, a3, a4⟩ := h6 q hq
     exact late_same E ht hl a1 a2 a3 a4
   obtain ⟨eH, hiff⟩ := jobByte_same (M := d) (M' := d') J.reads hlate
+  -- the workers' numbers: none of the claims', kept by them (`L.ids`)
+  have idk : ∀ q, IdMem D.T D.tbs q → d.get? q = D.m.dmem.get? q := fun q hq ↦ by
+    have hI := E.id_of hq
+    have hs := Pl.off (E.loc q (.inr (.inl hI))).2 (E.cell q hI)
+    exact (hd.eq hs fun h ↦ (E.bar q (.inl (.inl (counts_pool h)))).2.1 hI).trans ((L.ids q hI).trans (Pl.eq hs))
   refine ⟨lines', bs, g1, fun b hb ho ↦ ?_, fun b hb ↦ ?_, fun q ⟨x, hx, hin⟩ ↦ ?_,
-    fun q hq hn ↦ hl.hole q hq (h4 q hq hn), g2, ?_, hperm,
+    fun q hq hn ↦ hl.hole q hq (h4 q hq hn), g2, ?_,
+    fun hw ↦ hl.ids (hw.of_same (fun _ q hq ↦ L.array E J Pl hd hq) idk), hperm,
     d2, b1, fun q hq ↦ ?_⟩
   · rw [eH]
     exact h2 b (by rw [← hl.live]; exact hb) ho
@@ -361,6 +367,7 @@ theorem sink_end (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot p
       NewLiveIn σ γ.rt T lines lines' (P.H d') ∧ JobHeap γ.rt T tbs off lines' P.H d' ∧
       (∀ q, HeapAt P.H d' q → HeapAt P.H m.dmem q ∨ P.j.Fresh q) ∧
       HoleKept m { m with dmem := d' } ∧ KeptOff (RtMem σ T lines m.dmem) m.dmem d' ∧ Woken T wp σ.thr m.dmem d' ∧
+      (WorkerIdsSet T wp tbs m.dmem → WorkerIdsSet T wp tbs d') ∧
       bs.Perm ((List.range job.tasks).map fun i ↦ P.first + i * 2 ^ P.k) ∧
       SinkRel P.j (fun q ↦ (G q ∨
         DispFree (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) q) ∧

@@ -121,10 +121,20 @@ theorem Call.Late.rtCall {σ σ2 : RtState} {ls : Nat → BitVec 64 × Nat} {m m
     · exact hx
     · exact ProverAsm.Runtime.not_none_of_some hm hx
   have hready := h.ready hp hsh hin
+  -- The workers' `WORKER_ID`s: mapped, none of the runtime's, off the stack.
+  have ids : ∀ q, IdMem c.T c.sc.tbs q → m2.dmem.get? q = m.dmem.get? q := fun q hq => hpost.frame q fun hx => by
+    obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off (c.idMem_poolBytes (d := c.m0.dmem) hq)
+    have hg := not_gone a2 (hp.ids_off hq).2.2.1 a4
+    obtain ⟨i, -, hi, hq'⟩ := hq
+    rcases hx with hx | hx | hx | hx
+    · exact hg (hC.own q hx)
+    · exact a1 (hstk q hx)
+    · exact hx
+    · exact ProverAsm.Runtime.not_none_of_some (PoolReady.tlsByte hready hi (.inr (.inl hq'))).1 hx
   have hR2 : PoolReady σ2 c.T c.pool c.wp c.cell { c.sc with lines := ls } m2.dmem :=
     PoolReady.of_agree hready hpost.threads hpost.rtAt.2.1 (fun q h1 h2 => hpost.keep.getRt h1 h2) reads
       (fun b hb => by rw [hlive]; exact hb) (fun b hb => by rw [hlive] at hb; exact hb)
-      fun q hq => (hpost.owns q hq).imp_right fun hx => hx.elim id False.elim
+      (fun q hq => (hpost.owns q hq).imp_right fun hx => hx.elim id False.elim) ids
   have there : ∀ q, PoolMem c.pool c.wp c.T m.dmem q → (m.dmem.get? q).isSome := fun q hq =>
     PoolReady.reads_mapped hready (.inl (.inl hq))
   refine ⟨⟨⟨hpost.rtAt, hR2.1.2.2.2.1, fun q hq => ?_, hC.lines,
@@ -132,7 +142,7 @@ theorem Call.Late.rtCall {σ σ2 : RtState} {ls : Nat → BitVec 64 × Nat} {m m
     fun b hb hne => by rw [hlive]; exact hC.live b hb hne, fun b hb => by rw [hlive] at hb; exact hC.fresh b hb,
     fun q hg hm => hpost.keep.getRt (fun ho => hg (hC.own q ho)) (hC.kept q hg hm),
     fun p h1 h2 => hhk p h1 (hC.hole p h1 h2), fun q hq => ?_, fun hT => (hC.woken hT).trans (Woken.of_kept
-      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩))⟩,
+      fun q hq => reads q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) (there q ⟨hT, .inr (.inl hq)⟩)), hR2.2.2.2.2⟩,
     hC.out.keep hp hrl fun q hq => hpost.frame q fun hx => ?_⟩,
     fun hT => (h.words hT).keep fun q hq => reads q (.inl (.inl ⟨hT, .inl hq⟩)) (there q ⟨hT, .inl hq⟩),
     fun b hb => h.new b (by rw [← hlive]; exact hb)⟩

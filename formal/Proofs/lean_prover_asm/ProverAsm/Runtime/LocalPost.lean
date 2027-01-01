@@ -38,16 +38,18 @@ theorem drainEnd_of_runs [Kraken.Labels] {D : Disp} {U : Prop} {W : Claim → Bi
     {eff : Claim → DataMem → DataMem} {γ : Ghost} {m' : MachineData}
     (hr : RunsLocal eff W D.T D.job.tasks D.m.dmem)
     (h : LocalReal D U W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) γ m'.dmem)
-    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false) :
+    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false)
+    (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat) :
     ∃ lines', DrainEnd D.S D.T D.job D.first eff (CellsLate D.σ D.wp D.T D.tbs D.off) D.rt D.σ D.tbs D.off D.lines
       D.m m' γ.rt lines' := by
-  obtain ⟨⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, -⟩ := h
+  obtain ⟨⟨cs, gs, lines', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, -, hid⟩ := h
   have hgs : cs.flatMap gs = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc ↦ (h2 c hc).1.1
   rw [hgs] at h4
   obtain ⟨r1, r2⟩ := hr cs h1.claimOf h1.pairwise
-  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ absurd h List.not_mem_nil, h4, h5, ⟨hregs, h6⟩, hdf⟩
+  refine ⟨lines', ⟨cs, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ absurd h List.not_mem_nil, h4, h5, ⟨hregs, h6⟩, hdf,
+    DrainEnd.ids_of hwp hid⟩
   by_cases hw : ∃ c ∈ cs, W c q
   · obtain ⟨c, hcs, hw⟩ := hw
     rw [r2 c hcs q hw]

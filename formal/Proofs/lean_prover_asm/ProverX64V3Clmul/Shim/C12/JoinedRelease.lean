@@ -101,7 +101,7 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
   refine hrun.mono fun u hu ↦ ?_
   rcases hu with hfalse | ⟨hpcu, hIu, ⟨j, hj, hwj⟩, γ, hγ⟩
   · exact hfalse.elim
-  obtain ⟨hres, hrtu, hthr, ⟨ls, htlsu, hoffu⟩, hmapu, hkeep, hfix, hwok, hlivep, hthrl⟩ := hγ
+  obtain ⟨hres, hrtu, hthr, ⟨ls, htlsu, hoffu⟩, hmapu, hkeep, hfix, hwok, hidsu, hlivep, hthrl⟩ := hγ
   rw [hrdi] at hwj
   have hpcu' : u.pc = Host.addrOf (k + D.un) := by
     rw [hpcu, show k + K.back + w = k + D.un by omega]
@@ -201,14 +201,23 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
       ⟨entryClosed + j, by omega, hwj'.1⟩⟩
   have hag : ∀ q, PoolFixed T wp c.X.cell q → st'.data.dmem.get? q = before.get? q := fun q hq ↦
     (hW q (hfixW q hq)).trans (hfix q hq)
+  have harrW : ∀ q, InRange wp (workerBytes * T) q → ¬ (q = c.X.it ∨ InRange p poolBytes q) := by
+    rintro q hq (rfl | hq')
+    · exact hpp.itApart ⟨hT, .inr (.inl hq)⟩
+    · have h1 := inRange_toNat hwpNw hq
+      have h2 := inRange_toNat hnw hq'
+      omega
   have hwk : 2 ≤ T → Woken T wp σ.thr before st'.data.dmem := fun _ ↦
-    hwok.trans (Woken.of_kept fun q hq ↦ hW q (by
-      rintro (rfl | hq')
-      · exact hpp.itApart ⟨hT, .inr (.inl hq)⟩
-      · have h1 := inRange_toNat hwpNw hq
-        have h2 := inRange_toNat hnw hq'
-        omega))
-  have hready' := ProverAsm.Runtime.PoolReady.carry hready hthr hrt'.2.1 hrt'.2.2 htls' hlivep hthrl hpw' hag hwk
+    hwok.trans (Woken.of_kept fun q hq ↦ hW q (harrW q hq))
+  -- A worker's `WORKER_ID` is not `IN_TASK` (what the threads may write is off it) and in no live block, as the `Pool` is.
+  have hidW : ∀ q, IdMem T c.X.tbs q → ¬ (q = c.X.it ∨ InRange p poolBytes q) := by
+    rintro q ⟨i, h0, hi, hin⟩ (rfl | hq)
+    · rw [hitE] at hin
+      exact (hready.2.2.2.1 hT).1 (.inr ⟨i, h0, hi, hin⟩)
+    · exact (hready.1.2.2.2.1 i hi).2.2.2.2.2.2 q (.inr (.inl hin)) _ (hready.1.2.2.2.2.2.2.1 hT).1 hq
+  have hids : WorkerIdsSet T wp c.X.tbs before → WorkerIdsSet T wp c.X.tbs st'.data.dmem := fun hw ↦
+    (hidsu hw).of_same (fun _ q hq ↦ hW q (harrW q hq)) fun q hq ↦ hW q (hidW q hq)
+  have hready' := ProverAsm.Runtime.PoolReady.carry hready hthr hrt'.2.1 hrt'.2.2 htls' hlivep hthrl hpw' hag hwk hids
   -- The results stay, and late activity leaves them.
   have hout' : ∀ i < expected.length, ¬ (out + BitVec.ofNat 64 i = c.X.it ∨ InRange p poolBytes (out + BitVec.ofNat 64 i)) :=
     fun i hi h ↦ h.elim (hout _ (inRange_add hi)).1 (hout _ (inRange_add hi)).2

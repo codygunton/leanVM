@@ -17,7 +17,7 @@ are from the start.
 
 - `keep_dispatch`: a dispatch changes no byte of the cuts' regions but the slot of `drain`'s return address.
 - `done_past`: `Past` after the dispatch, from `Along` before the publication and `AtDone`.
-- `done_front`: the dispatch's end is at `c339`.
+- `done_front`: the dispatch's end is at `c339` (`c339F`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -74,6 +74,17 @@ theorem inline_front (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prove
 omit [Host] in
 theorem move_ok : moveOk cP chgD = true := by decide +kernel
 
+omit [Host] in
+theorem dirtyFD_sub : ∀ q ∈ dirtyFD, ∃ d ∈ dirtyD, d.1 = q.1 ∧ d.2.1 ≤ q.2.1 ∧ q.2.2 ≤ d.2.2 := by decide
+
+/-- **`c339F` widened to `c339`**, where S2 begins: its dirty ranges grow to `dirtyD`. -/
+theorem AtB.wide339 {it : BitVec 64} {P : (Nat → BitVec 64) → MachineData → Prop} {e : MachineState}
+    (hA : AtB k σ0 T sc a it m0 c339F P g e) : AtB k σ0 T sc a it m0 c339 P g e :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept,
+    hA.frame.mono fun _ hx ↦ hx.imp_left fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦
+      let ⟨d, hd, hdq, l, r⟩ := dirtyFD_sub q hq
+      ⟨d, hd, b, sz, by rw [hdq]; exact hb, by omega, by omega⟩, hA.outer, hA.born, hA.p⟩
+
 /-- A cut's regions are regions of the start. -/
 theorem regionsD_elem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {Out : BitVec 64 → Prop} {H : (Nat →
     BitVec 64) → BitVec 64 → Prop}
@@ -103,6 +114,51 @@ theorem regionsD_mem {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     (hr : (A.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) :=
   ⟨_, regionsD_elem hA hrs hl hg h87 hr, inR _ hi⟩
+
+/-- **The `Layout`'s 208 bytes at `2432(%rsp)` at `c339F` are the start's**: they are outside `dirtyFD`, in the cuts'
+regions and data memory at the start. -/
+theorem layout339 {cold : Option Nat} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {e : MachineState}
+    (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F P g e)
+    (hB : PB k (tb + addrOf inTaskDtpoffLabel) m0 g e.data) (h87 : g 87 = addrOf ".LCPI325_0") {i : Nat}
+    (hi : i < 208) :
+    e.data.dmem.get? (frameAt m0 2432 + BitVec.ofNat 64 i) = m0.dmem.get? (frameAt m0 2432 + BitVec.ofNat 64 i) := by
+  have h8 : 8 ≤ (rspOf m0).toNat := h.frame.1
+  have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
+  have hfb := Fragment.fragBase_toNat (m := m0) h8
+  have h0 : (c339F.regions g)[0]? = some (Fragment.fragBase m0, 2888 + 8) := Fragment.region0 hA rfl e.data
+  have hq : frameAt m0 2432 + BitVec.ofNat 64 i = Fragment.fragBase m0 + BitVec.ofNat 64 (2440 + i) := by
+    rw [Fragment.fragBase_add m0 (show 8 ≤ 2440 + i by omega), show 2440 + i - 8 = 2432 + i by omega]
+    exact ProverAsm.Runtime.add_ofNat_add _ _ _
+  have hqn : (Fragment.fragBase m0 + BitVec.ofNat 64 (2440 + i)).toNat = (rspOf m0).toNat - 8 + 2440 + i := by
+    rw [toNat_add_ofNat _ _ (by omega), hfb]; omega
+  rw [hq]
+  refine hA.frame _ ?_
+  rintro (⟨d, hd, b, sz, hb, h1, h2⟩ | hx | hx | hx)
+  · simp only [c339F, dirtyFD, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hd
+    rcases hd with rfl | rfl | rfl | rfl
+    all_goals first
+      | (have hb : (c339F.regions g)[0]? = some (b, sz) := hb
+         rw [h0] at hb
+         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+         dsimp only at h1 h2
+         omega)
+      | (have hb : (c339F.regions g)[4]? = some (b, sz) := hb
+         have h4 : (c339F.regions g)[4]? = some (g 56, 1) := rfl
+         rw [h4] at hb
+         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+         have := hA.wf.disjointOf 0 4 _ _ _ _ (show 0 ∉ roD by decide) (by decide) h0 h4
+         dsimp only at h1 h2
+         rw [hfb] at this
+         omega)
+  · exact hx
+  · exact hx (regionsD_mem hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 h0 (i := 2440 + i) (by omega))
+  · refine unm_none hx (BarFix.mapped h.frame.2.2.1 ?_)
+    rw [← hq]
+    show InRange (rspOf m0) 2888 (rspOf m0 + BitVec.ofNat 64 2432 + BitVec.ofNat 64 i)
+    rw [ProverAsm.Runtime.add_ofNat_add]
+    exact inRange_offset (by omega)
 
 /-- **A byte that code which dispatches may not write from the start, it may not write from a later point either**,
 before the first dispatch. -/
@@ -308,7 +364,7 @@ theorem done_same {q : BitVec 64} (hq : InRegions (keptRegions (tb + addrOf inTa
 /-- **The dispatch's end is at `c339`.** -/
 theorem done_front (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e := by
   obtain ⟨⟨⟨hB, -⟩, h23⟩, hTT, h87⟩ := id hA.p
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -335,16 +391,16 @@ theorem done_front (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP 
     have e : (rspOf m0 + BitVec.ofNat 64 c).toNat = (rspOf m0).toNat + c := toNat_add_ofNat _ _ (by omega)
     rw [Sym.inRange_iff (by rw [e]; omega), e]
   have dirt : ∀ {q : BitVec 64}, (rspOf m0).toNat - 8 ≤ q.toNat → q.toNat < (rspOf m0).toNat + 128 →
-      InLim (c339.envAt k g e.data) c339.dirty q := fun h1 h2 ↦
+      InLim (c339F.envAt k g e.data) c339F.dirty q := fun h1 h2 ↦
     ⟨(0, 0, 480), List.mem_append_left _ List.mem_cons_self, _, _, h0, by rw [hfb]; show _ + 0 ≤ _; omega,
         by rw [hfb]; show _ < _ + 480; omega⟩
-  refine hA.move (B := c339) (C := chgD) rfl rfl rfl rfl rfl rfl rfl rfl move_ok D.pc (fun p hp ↦ ?_)
+  refine hA.move (B := c339F) (C := chgD) rfl rfl rfl rfl rfl rfl rfl rfl move_ok D.pc (fun p hp ↦ ?_)
       (fun r b n hb i hi hC ↦ ?_)
     (fun r b n hb i hi ↦ ?_) D.since.kept.rel (fun q hq ↦ ?_) ⟨?_, h23, hTT, h87, D.words, σ1, done_past h hT hr R D,
         ?_⟩
-  · simp only [c339, List.mem_cons, List.not_mem_nil, or_false] at hp
+  · simp only [c339F, c339, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl
-    · refine D.rsp.trans ((eval_ptr (env := c339.envAt k g e.data) h0 8).trans ?_).symm
+    · refine D.rsp.trans ((eval_ptr (env := c339F.envAt k g e.data) h0 8).trans ?_).symm
       rw [Fragment.fragBase_add m0 (Nat.le_refl 8)]
       exact BitVec.add_zero _
     · exact D.rbp
@@ -392,13 +448,16 @@ theorem done_front (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP 
 
 end
 
+omit [StopOk Stp a] in
 /-- **From the build's start (118) to `split_stack`'s start (339), or to `g_powers`' publication (230)**, or a stop, for
-a pool that is
-ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
-theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S)
+a pool that is ready or not set up, with `g_powers`' failed allocation named: a null block of `malloc` (186) is a stop
+of `Stp` with its call (`StopOkC`), for the stage `G` that lists it. The publication is reached only with two threads
+or more and more than `4096` words. -/
+theorem front_openC {G : Stage} [StopOkC G Stp a]
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
-    Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PFAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
       2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
         (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
@@ -406,7 +465,7 @@ theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp 
   have hS8 : 8 ≤ S := by omega
   have fromZ : ∀ {g st}, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ (PZ rt S σ0 k
       (tb + addrOf inTaskDtpoffLabel) m0) g st →
-      Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
         (PFAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
         2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
           (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA ↦
@@ -423,24 +482,38 @@ theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp 
   have hst : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0)
       ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (start_at h hS8 (fun q hq hx ↦ hq (let ⟨r, hr, hin⟩ := hx; ⟨r, List.mem_append_left _ hr, hin⟩)) rfl).toRel
-  refine (c0_step (Stp := Stp) hp h hSr hmal hst).bind fun s hs ↦ ?_
-  rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩ | hs
-  · refine (cM_step (Stp := Stp) hp h hS8 hA).bind fun s hs ↦ ?_
-    rcases hs with ⟨g, hA⟩ | hs
-    · exact fromZ hA
-    · exact .done _ (.inr hs)
+  refine (s1_named (Stp := Stp) hG hp h hSr hmal hst).bind fun s hs ↦ ?_
+  rcases hs with ⟨g, hA⟩ | hs
   · exact fromZ hA
   · exact .done _ (.inr hs)
 
+/-- **From the build's start (118) to `split_stack`'s start (339), or to `g_powers`' publication (230)**, or a stop, for
+a pool that is
+ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
+theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
+      (PFAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+      2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
+        (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+            Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp a :=
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
+  front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) List.mem_cons_self hp h hSr hmal htls
+    hplt
+
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
-every length, or a stop. -/
-theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+every length, or a stop; at 339 the `Layout`'s bytes at `2432(%rsp)` as at the start (`c339F`). -/
+theorem front_runF (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
         (hSd : Sd + drainFrame + 8 ≤ S)
     (hbud : rt.budget ≤ Sd + drainFrame) :
-    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
           Stp e) ⟨m0, Host.addrOf (k + 118)⟩ := by
   have hS8 : 8 ≤ S := by omega
@@ -453,10 +526,26 @@ theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       (d1_run hp hpT h hd h40 hSd hbud hT ho).mono fun e ⟨σ1, lines1, D⟩ ↦ .inl ⟨g, done_front h hS8 hT hr R D hA⟩
   · exact .done _ (.inr hs)
 
-end
+/-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
+every length, or a stop. -/
+theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
+    (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
+        (hSd : Sd + drainFrame + 8 ≤ S)
+    (hbud : rt.budget ≤ Sd + drainFrame) :
+    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+          Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  (front_runF (Stp := Stp) hp hpT h hSr hmal htls hplt hd h40 hSd hbud).mono fun _ hs ↦
+    hs.imp_left fun ⟨g, hA⟩ ↦ ⟨g, hA.wide339⟩
 
 end
 
+end
+
+#guard_axioms ProverAsm.Layout.X64.Build.front_openC
+#guard_axioms ProverAsm.Layout.X64.Build.front_runF
 #guard_axioms ProverAsm.Layout.X64.Build.front_open
 #guard_axioms ProverAsm.Layout.X64.Build.front_run
 

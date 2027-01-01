@@ -167,7 +167,8 @@ theorem Call.LateM.ready (h : c.LateM it σ ls d) (hp : Pre c) (hsh : c.OffShare
 theorem Call.LateM.write (h : c.LateM it σ ls d) (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it)
     (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hk : Kept d d')
     (hw : SameOutside d d' (c.WS it)) : c.LateM it σ ls d' :=
-  ⟨h.core.write hk hw fun _ hq => (hp.ws_quiet hit hin hs hc hcp hq).1, fun hT =>
+  ⟨h.core.write hk hw (fun _ hq => (hp.ws_quiet hit hin hs hc hcp hq).1)
+    fun _ hq => c.not_idMem (hp.ws_quiet hit hin hs hc hcp hq).2.1, fun hT =>
     (h.words hT).keep fun q hq => hw q fun hx =>
       (hp.ws_quiet hit hin hs hc hcp hx).2.1 (.inl (.inl ⟨hT, .inl hq⟩)), h.new⟩
 
@@ -267,7 +268,7 @@ theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh :
         (have ⟨_, a2, _, a4⟩ := h4 q (.inr (.inr ⟨hT, hq⟩)); not_gone a2 hm (cells a4)) hm)
       fun hT q hq => by
         obtain ⟨a1, a2, -, a4, a5⟩ := h5 hT q hq
-        obtain ⟨p1, p2⟩ := (hPR.2.2.2 hT).2.2 q hq
+        obtain ⟨p1, p2⟩ := (hPR.2.2.2.1 hT).2.2 q hq
         refine L.mem q (hp.far_lateS a1 (not_gone a2 ((h6 hT).1 q (.inr hq)) a4) a4
           (fun hx => absurd (a5 _ hwr hx) (nw hx)) (fun hx => absurd (a5 _ hsrc hx) (ns hx))
           (fun e => hs.itRo hT (e ▸ hq)) fun _ hx => ?_)

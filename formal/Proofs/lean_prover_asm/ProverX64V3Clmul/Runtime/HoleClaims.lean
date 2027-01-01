@@ -43,7 +43,7 @@ theorem dispatchAt_unhole (h : DispatchAt (holeRt rt d0) S T tbs off job cell (w
     tls := tlsScratch_unhole h.tls
     cells := h.cells
     loc := fun q hq ↦ offRt_unhole (h.loc q hq)
-    there := ⟨th.two, th.align, th.array, th.live, th.start, th.made, ids, fun q hq ↦ ⟨offRt_unhole (th.far q hq).1, (th.far q hq).2⟩,
+    there := ⟨th.two, th.align, th.array, th.live, th.start, th.made, ids, th.vals, fun q hq ↦ ⟨offRt_unhole (th.far q hq).1, (th.far q hq).2⟩,
       th.apart, th.late, th.ro, fun q hq ↦ ⟨not_own_of_withHole (th.vtable q hq).1, (th.vtable q hq).2⟩⟩
     room := h.room
     entry0 := h.entry0
@@ -76,6 +76,7 @@ theorem drainEnd_hole [Kraken.Labels] {c : Nat} {eff : Claim → DataMem → Dat
   hole := h.hole
   saved := ⟨h.saved.1, fun q hq ↦ h.saved.2 q fun hr ↦ hq (rtMem_mono_hole hr)⟩
   df := h.df
+  ids := h.ids
 
 /-- **The pool's dispatches with the hole owned.** -/
 theorem claimDrains_hole {S : Nat} {cell : BitVec 64} {off : Nat} (hd : ClaimDrains rt S cell off) :

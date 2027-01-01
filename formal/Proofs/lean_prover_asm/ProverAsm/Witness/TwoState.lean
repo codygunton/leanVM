@@ -406,7 +406,9 @@ theorem pool_readyT (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
   refine ProverAsm.Runtime.PoolReady.of_agree_lines (pool_ready hF hT) ⟨rfl, rfl⟩ (rtAt hF hD).2.1
     (fun i hi q hq => dT_some hD ?_)
     (fun q hq _ => ?_) (fun _ _ h => absurd h (Nat.lt_irrefl 0)) (fun b hb _ => List.mem_cons_of_mem _ hb)
-    (fun _ _ h => .inl h.1) fun b hb => ?_
+    (fun _ _ h => .inl h.1) (fun b hb => ?_) fun q ⟨i, _, hi, hx⟩ => by
+      have := byte i hi q (.inr (.inl hx))
+      exact dT_off hD (by unfold Area; omega) (by omega) (by omega)
   · have := byte i hi q (.inr hq)
     omega
   · have : q.toNat < 0x5000000 ∨ (0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000428) ∨

@@ -36,7 +36,7 @@ section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st st1
       : MachineState}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 /-- The pairs' count and capacity at a cut of the loop. -/
@@ -453,17 +453,28 @@ theorem cWinV12_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T poo
     · rw [List.getElem?_eq_none (by show (rsB rsWin).length ≤ r; exact hge)] at hrb
       cases hrb
 
+/-- **From the join to `c1038`**, with the windows' allocation `hleg`, or a stop. -/
+theorem wins_endL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
+    (hleg : WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k) (hfree : FreeSpec rt Sr)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+        st2) ∨
+        Stp st2) st :=
+  (join_winsL hp h hS8 hleg hA).bind fun _ h1 => h1.elim
+    (fun ⟨_, h1⟩ => (cWinV12_step hp h hS8 hSr hfree h1).mono fun _ h => .inl h)
+    fun h => .done _ (.inr h)
+
 /-- **From the join to `c1038`**, or a stop (the windows' allocation failed). -/
-theorem wins_end (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem wins_end [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b
     (X907 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
         st2) ∨
         Stp st2) st :=
-  (join_wins (Stp := Stp) hp h hS8 hSr hal hA).bind fun _ h1 => h1.elim
-    (fun ⟨_, h1⟩ => (cWinV12_step hp h hS8 hSr hfree h1).mono fun _ h => .inl h)
-    fun h => .done _ (.inr h)
+  wins_endL hp h hS8 hSr (wleg hp h hS8 hSr hal) hfree hA
 
 end
 

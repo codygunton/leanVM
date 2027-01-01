@@ -132,7 +132,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
   · -- `PoolReady`: the bytes it reads are off the stack.
     refine PoolReady.of_agree hpr ⟨rfl, rfl⟩
       ⟨hla.1, hla.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hla.2.2 b hb).1 i hi), (hla.2.2 b hb).2⟩⟩ (fun q _ ↦ hk q)
-      (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) fun q hq ↦ .inl hq
+      (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) (fun q hq ↦ .inl hq)
+      fun q ⟨i, _, hi, hq⟩ ↦ ag q (hsa.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))).1
     rcases hq with hq | ⟨i, hi, hq⟩
     · exact (hsa.2.2.2.1 q (.inl hq)).1
     · exact hss q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩

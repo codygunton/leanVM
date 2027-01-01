@@ -36,7 +36,7 @@ theorem cPush_alookup (n : Nat) : (cPush n).aliases.lookup inTaskS = some (4, 0)
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- **From `do_reserve_and_handle`'s return** (`cRv n`): to the push `cPush n`. -/
 theorem cRv_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
@@ -50,8 +50,7 @@ theorem cRv_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fRv at hf
-  rcases Bool.or_eq_true _ _ |>.mp hf with hs | hE
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
+  have hE := hf
   · unfold edgeTo atI at hE
     simp only [Bool.and_eq_true, beq_iff_eq] at hE
     obtain ⟨⟨hs, hσ⟩, hpB⟩ := hE
@@ -120,8 +119,6 @@ theorem cPush_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fP at hf
-  rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hpair⟩ := hf
     unfold edgeTo atI at hE

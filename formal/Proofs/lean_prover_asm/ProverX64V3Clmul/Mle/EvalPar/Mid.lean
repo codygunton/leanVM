@@ -467,7 +467,8 @@ theorem Mid.call (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc �
         · exact hb.elim ho (KeccakGkr.not_isNone_of_isSome hm)) hll hnew,
     fun hT' ↦ FillTab.since_next ((h.since hT').step_to
       (hfr.1.mono fun q hq ↦ .inl (hq.elim .inl FillTab.gf_iff.mp)) (PoolAt.array (h.disp.pool hT').pool).2
-      fun q hq ↦ hkeep q (Disp.shared_of_workers hT' hq)) hfr h.newLines,
+      (fun q hq ↦ hkeep q (Disp.shared_of_workers hT' hq))
+      fun q hq ↦ hkeep q (h.disp.shared_of_id ((h.since hT').threads.1 ▸ hq))) hfr h.newLines,
     h.saves.of_agree fun q hq ↦ ?_, h.hole.trans hhk⟩
   have hq0 : scratchRet m0 S q := by
     rw [hb0.scratchRet_iff]

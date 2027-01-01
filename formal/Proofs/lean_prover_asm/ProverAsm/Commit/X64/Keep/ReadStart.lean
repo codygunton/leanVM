@@ -302,7 +302,7 @@ theorem read_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     · exact frame_not_reads h (hF.inFrag_slot (o := 296) (n := 8) (by decide) hin) (shared_reads hrt hp)
     · refine off ?_ (hX.errno _ hin)
       by_cases hT : 2 ≤ T
-      · have hro := (h.2.2.2.2.1.2.2.2 hT).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))
+      · have hro := (h.2.2.2.2.1.2.2.2.1 hT).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))
         exact fun hp => hp.elim hro.1 fun hl => hro.2 hl.2
       · exact (hR.errno (by omega) _ hin).2.2.2.2.1
 

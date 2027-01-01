@@ -520,7 +520,8 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     (wordOf_hold 0 (by decide) 7 (by decide) (by decide)).trans (by decide)⟩, tlsScratch, by decide,
     by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩,
     ProverAsm.Witness.Commit.cellsGot_one (g := 0x6500) (cell := 0x6000) (c := scratchCell tbW 0x30C00) (by decide +kernel) rfl (by decide +kernel)
-      (by decide) (by decide) (by decide) (.inl (by decide)), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
+      (by decide) (by decide) (by decide) (.inl (by decide)), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
+      fun i h0 hi _ ↦ absurd hi (by omega)⟩
   · rw [addr_topology]
     exact ⟨hw 0 (by decide) 8 (by decide), (wordOf_hold 0 (by decide) 0 (by decide) (by decide)).trans (by decide)⟩
   · rw [addr_topology]

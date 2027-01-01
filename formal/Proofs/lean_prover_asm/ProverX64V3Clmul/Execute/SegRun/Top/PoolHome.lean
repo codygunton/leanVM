@@ -125,7 +125,7 @@ theorem ctx (h : PoolHome c P σ l d) (so : Sofar c σ lv tb d) (hs : (site c P 
       itOff := ⟨i2, i3, fun i hi hx ↦ i5 (inScratch_regions (sc := ⟨P.tbs, P.off, l⟩) hi hx)⟩
       itStk := fun hs ↦ i4 ((stk_iff c d _).1 hs)
       stat := fun {q} hq ↦ h.still (.inl (static_poolBytes hq)) (h.itOff q (hq.imp_right .inl)) (hst hq)
-      ro := fun hT q hq ↦ h.still (.inr (.inr (.inr ⟨hT, .inl hq⟩))) (h.itOff q (.inr (.inr ⟨hT, hq⟩))) fun hT ↦ (h.ready.2.2.2 hT).2.2 q hq }
+      ro := fun hT q hq ↦ h.still (.inr (.inr (.inr ⟨hT, .inl hq⟩))) (h.itOff q (.inr (.inr ⟨hT, hq⟩))) fun hT ↦ (h.ready.2.2.2.1 hT).2.2 q hq }
 
 /-- **`PoolSite` from the pool at home.** The call's objects and `TABLE` are none of the pool's bytes and of the threads' read-only words, its read-only
 objects none of the pool's bytes, its blocks none that the pool needs. -/

@@ -125,12 +125,12 @@ theorem P244.regh {g g' : Nat → BitVec 64} {d : MachineData} (h : P244 c g d)
   rw [hcl, hvs, hk 52 (by decide), hk 51 (by decide)]
   exact hV.congr fun i hi ↦ hk i (by simp at hi; omega)
 
-/-- A `FillTab.Area` of positive size with `S + 128` bytes of stack: an `AreaX` of `slot_weights`
+/-- A `FillTab.AreaRo` of positive size with `S + 128` bytes of stack: an `Area` of `slot_weights`
 with `S`, `D` the bytes the dispatch may write. -/
-theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
+theorem area_of_ro {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
     (hS : S + SlotWeights.frameBytes = S0) {σ : RtState} {m : MachineData} {a : BitVec 64}
-    {n : Nat} (hn : 0 < n) (h : Mle.FillTab.Area S0 σ X lines m a n) :
-    SlotWeights.AreaX S σ X lines (X.W lines m.dmem) m a n := by
+    {n : Nat} (hn : 0 < n) (h : Mle.FillTab.AreaRo S0 σ X lines m a n) :
+    SlotWeights.Area S σ (X.W lines m.dmem) m a n := by
   subst hS
   have hap : Apart (rspOf m - BitVec.ofNat 64 (S + SlotWeights.frameBytes))
       (S + SlotWeights.frameBytes + 8) a n := by
@@ -140,9 +140,15 @@ theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
     rw [← he']
     unfold scratchRet
     exact inRange_of_lt _ hi
-  exact ⟨⟨h.1, h.2.1, hap, h.2.2.2.1,
-    fun i hi ↦ ⟨(h.2.2.2.2 i hi).1, fun hw ↦ (h.2.2.2.2 i hi).2 (.inl hw)⟩⟩,
-    fun i hi ↦ (h.2.2.2.2 i hi).2⟩
+  exact ⟨h.1, h.2.1, hap, h.2.2.2.1, h.2.2.2.2⟩
+
+/-- A `FillTab.Area` of positive size with `S + 128` bytes of stack: an `AreaX` of `slot_weights`
+with `S`, `D` the bytes the dispatch may write. -/
+theorem areaX_of_fill {X : Disp} {lines : Nat → BitVec 64 × Nat} {S S0 : Nat}
+    (hS : S + SlotWeights.frameBytes = S0) {σ : RtState} {m : MachineData} {a : BitVec 64}
+    {n : Nat} (hn : 0 < n) (h : Mle.FillTab.Area S0 σ X lines m a n) :
+    SlotWeights.AreaX S σ X lines (X.W lines m.dmem) m a n :=
+  ⟨area_of_ro hS hn h.ro, fun i hi ↦ (h.2.2.2.2 i hi).2⟩
 
 /-- **A block of the run as a `FillTab.Area`** at a call from the frame. -/
 theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
@@ -533,9 +539,9 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
           rw [hptL]; exact hpA.2
         one := constAt_run he hrun1 he.one
         oneA := hAr (by decide) (rdArea he hrun1 hr1 he.one.2.1 (constAt_rd he.one))
-        s32 := constAt_run he hrun1 he.s32.1
+        s32 := constAt_ro hrun1 he.s32.1
         s32Al := he.s32.2
-        s32A := hAr (by decide) (rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1))
+        s32A := area_of_ro hSS (by decide) (roArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1))
         s16 := constAt_run he hrun1 he.s16.1
         s16Al := he.s16.2
         s16A := hAr (by decide) (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1))

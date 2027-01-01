@@ -355,7 +355,10 @@ theorem pool_post (hF : HostFacts G C) (hT : ThreadFacts C) : PoolReady σP 2 pE
   refine ProverAsm.Runtime.PoolReady.of_agree_lines (pool_readyT hF hT data_commit) ⟨rfl, rfl⟩ (rt_post hF).2.1
     (fun i hi q hq => post_some ?_) (fun q hq _ => reads_kept hF hT hq) (fun _ _ h => absurd h (Nat.lt_irrefl 0))
     (fun b hb _ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
-    (fun _ _ h => .inl (own_post h).1) fun b hb => ?_
+    (fun _ _ h => .inl (own_post h).1) (fun b hb => ?_) fun q ⟨i, _, hi, hx⟩ => post_off (by
+      have := byte i hi q (.inr (.inl hx))
+      unfold Written
+      omega)
   · have := byte i hi q (.inr hq)
     omega
   · rw [live_post] at hb
