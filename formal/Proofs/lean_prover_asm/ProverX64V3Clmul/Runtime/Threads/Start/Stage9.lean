@@ -268,7 +268,7 @@ theorem facts_call {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp 
   have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
-  exact ⟨common_trX hX hoff common htm hmap hcnt hD, box_trX hX hoff boxW,
+  exact ⟨common_trX hX hoff common htm hmap hcnt hD, box_trX hX hoff (errno_box hwa) boxW,
     ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
         (hXt _ hh0 q (in_wide hq (by decide))),
       wa_tr hooks.2 (by decide) fun q hq ↦

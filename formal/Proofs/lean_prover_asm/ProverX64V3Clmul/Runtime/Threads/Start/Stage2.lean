@@ -44,6 +44,13 @@ theorem errno_pairs (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
     fun r hr q hq ↦ h1 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ hr _ List.mem_cons_self q hq,
     fun q hq ↦ hb3 _ List.mem_cons_self _ List.mem_cons_self _ List.mem_cons_self q hq⟩
 
+/-- **The thread's `errno` word is off the box** (`StartWordsApart.reads`). -/
+theorem errno_box (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
+    ∀ q, InRange box 24 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q := fun q hq he ↦
+  (hw.reads [((L.tls i).1 + L.errnoOff, 4)]
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+    ((L.tls i).1 + L.errnoOff, 4) List.mem_cons_self q he).1 hq
+
 /-- **The thread's `errno` word is off every fact's region** (`StartWordsApart`: its block is apart from the
 thread-local words', the record's and the handle's, and off the box, the closure's data, the workers' array, the name
 and the image's words). -/
@@ -57,8 +64,7 @@ theorem factsOff_errno (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
         ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q :=
     hw.reads [((L.tls i).1 + L.errnoOff, 4)] hm ((L.tls i).1 + L.errnoOff, 4) List.mem_cons_self
   exact
-    { box := fun q hq he ↦ (hr q he).1 hq
-      dp := fun q hq he ↦ (hr q he).2.1 hq
+    { dp := fun q hq he ↦ (hr q he).2.1 hq
       workers := fun q hq he ↦ (hr q he).2.2.1 hq
       handle := hrec (wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8) List.mem_cons_self
       once := hrec (onceAddr wp num, 4) (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -176,7 +182,7 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   exact StartAt.at15 hpl (common_trX hX hoff common htm hmap3 hcnt3 hD3) hpc1 (hrsp1.trans rsp)
     ((hsv1 .rbp rfl).trans rbp) ((hsv1 .rbx rfl).trans rbx) ((hsv1 .r15 rfl).trans r15) hrax hdf1
-    (box_trX hX hoff boxW) (fresh_trX hoff htls hXt tls) (record_trX hX hoff record) hc1
+    (box_trX hX hoff (errno_box hwa) boxW) (fresh_trX hoff htls hXt tls) (record_trX hX hoff record) hc1
 
 end
 
