@@ -883,7 +883,9 @@ box, and K3's lines in the pinned assembly).
    `hA`/`hB` (`site_keeps`' parts for `drain` and thread 0's site).
 5. As before: K1 `DtorsOnce`, `OnceClean`, `Thread0Writes`, `Thread0Off` (a), `ParkLayAt`, `PoolApart`, and the
    apartness of `drain`'s writes and of thread 0's footprint from the starts' kept bytes (`hDw`, `h0S`, `h0A`).
-6. a-thstart `567ca33459` (Atom.lean: bounded `step_upto_le`/`run_upto_le`, `step_upto2`) is not merged here yet.
+6. Merged after this part's work: a-thstart `567ca33459` (Atom.lean: bounded `step_upto_le`/`run_upto_le`,
+   `step_upto2`) and `acba620368` (`BoxNotLib` covers the moment after a step from a live box); every module that
+   imports `Atom` or `Start/Statement` was built.
 
 ## Next, in the coordinator's order
 
