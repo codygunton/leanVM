@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.Back.EndSteps
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The build's end (S6) (x86-64): the execution's move
@@ -166,8 +167,11 @@ theorem move_call (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
       q.toNat < (rspOf m0).toNat + 776 := fun hq ↦ by
     rw [Sym.inRange_iff (by rw [fN (by decide)]; omega), fN (by decide)] at hq
     exact ⟨h.frame.inFrag_iff.2 (by omega), by omega, by omega⟩
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, hpre.1, hm.df.trans HE.base.1⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, hpre.1, .of_rt (.of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans HE.base.1)) hpre fun q hq ↦ ?_⟩
+    swap
+    · rw [hrdi, hrdx] at hq
+      exact (P1.inFrag h hS8 (fin hq).1).2.1
     simp only [MemcpyPre, hrdi, hrsi, hrdx, show (BitVec.ofNat 64 296).toNat = 296 from rfl]
     refine ⟨ProverAsm.Runtime.LibcWitness.stackOk_zero hpre.1, fun i hi ↦ (P1.inFrag h hS8 (fin (inR _ hi)).1).2.2,
         fun i hi ↦ ?_, ?_, hnE, ?_, ?_⟩

@@ -59,6 +59,7 @@ structure CopyEnv [Kraken.Labels] (d0 : DataMem) (dst : Nat → BitVec 64) (s pa
   src : ∀ q, InRange s (64 * (8 * R)) q ∨ InRange pass 193 q → ¬ Stk q
   low : S ≤ b.toNat
   high : b.toNat + 520 ≤ 2 ^ 64
+  al : b.toNat % 16 = 8
   stk : ∀ q, InRange (b - BitVec.ofNat 64 S) (S + 520) q → Stk q
   smap : Mapped d0 (b - BitVec.ofNat 64 S) (S + 520)
   sacc : ∀ q, Stk q → Rd q ∧ Wr q
@@ -389,11 +390,11 @@ theorem copy_line (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3
   have loff : ∀ j < 64, ¬ InRange (b - BitVec.ofNat 64 S) (S + 8)
       (lineDst base I J (8 * i + q) + BitVec.ofNat 64 j) := fun j hj h' =>
     (E.lines.apart _ hln _ (lin j hj)).2.2 (E.stk _ (call_in h'))
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ CallRule s1.data ∧
       (∀ p, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Rd p) ∧
-      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratch s1.data S p → Wr p := by
+      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Wr p := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok,
-      hm.df.trans A.df, fun p hp => ?_, fun p hp => ?_⟩
+      .of (by rw [hsp]; exact E.al) (hm.df.trans A.df), fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
       exact fun j hj => hk1 _ (A.mem.kept _ (E.lines.dmap _ hln j hj))
@@ -425,7 +426,7 @@ theorem copy_line (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact (E.lines.acc _ hln p hp).2
-      · exact (E.sacc p (E.stk p (call_in (stkS p (BarFix.toRet hp))))).2
+      · exact (E.sacc p (E.stk p (call_in (stkS p hp)))).2
   have hcall := X64.memcpyR_claim (Rd := Rd) (Wr := Wr) hS s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memcpy"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)

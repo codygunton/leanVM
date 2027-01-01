@@ -180,7 +180,7 @@ theorem SrcIn.gatherEnv [κ.Win] {d : DataMem} {b : Nat} {buf : BitVec 64} (T : 
   refine ⟨T.win.pos, by rw [group_bytes X]; exact g2, fun i hi =>
     (H.foot _ (SrcCx.own_wr (.inr (.inl (hg _ (ProverAsm.Runtime.inRange_ofLt hi)))))).1,
     fun q hq => ⟨SrcCx.own_wr (.inr (.inl (hg q hq))), H.off T (.inr (hg q hq))⟩, fun i hi => ?_, fun i hi => ?_,
-    fun i hi q hq => ?_, c1, c2, c3, c4, fun q hq => SrcCx.stk_acc hq⟩
+    fun i hi q hq => ?_, c1, c2, fr_al H.pre.2.2.2.2.1, c3, c4, fun q hq => SrcCx.stk_acc hq⟩
   · rw [srcRow_eq]
     exact (H.row T (hx i hi) h1 h2).1
   · rw [srcRow_eq]

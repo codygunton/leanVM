@@ -197,7 +197,7 @@ theorem InLoop.env (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.tas
       fun j hj => (L.foot _ (hsj _ (ProverAsm.Runtime.inRange_ofLt hj))).1, h.passNw, fun j hj => ?_,
       fun c' hc' q hq => ⟨fun hq' => ?_, fun hq' => ?_, fun hq' => ?_⟩, L.inv.word 17 184 _ rfl,
       fun c' hc' q hq => ⟨.inr (.inr (.inl (hW c' hc' q hq))), .inl (hW c' hc' q hq)⟩, fun q hq => ?_⟩,
-    fun q hq hq' => ?_, by omega, by omega, hstk, fun j hj => ?_, fun q hq => ⟨.inr (.inr (.inr (.inl hq))),
+    fun q hq hq' => ?_, by omega, by omega, fr_al L.pre.2.2.2.2.1, hstk, fun j hj => ?_, fun q hq => ⟨.inr (.inr (.inr (.inl hq))),
       .inr (.inl hq)⟩, L.got.1, L.got.2, fun q hq => ⟨fun h' => hgo q hq (.inr (.inl h')),
         fun c' hc' h' => hgo q hq (.inl (hW c' hc' q h'))⟩, fun q hq => .inl (.inr ⟨"memcpy", by decide, hq⟩)⟩
   · -- the pass is data memory

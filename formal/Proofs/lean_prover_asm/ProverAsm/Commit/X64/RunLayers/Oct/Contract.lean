@@ -9,7 +9,7 @@ public import ProverAsm.Model.Ntt.Fused
 The closure `s0` of `AdditiveNttF64::run_layers` (`RunLayersClosure2`): the block `b` of a radix-8
 sweep, `self.radix8(layer, gb)` for the block's seven twiddles, then
 `butterfly_interleaved_fused_3layer` on its groups of eight rows, from `src` when there is one.
-`OctSpec` states it as `Model.Ntt.Fused`'s `runSchedule radix8Schedule` on each group with the
+`OctPost` states it as `Model.Ntt.Fused`'s `runSchedule radix8Schedule` on each group with the
 block's seven twiddles (`OctArgs.tws`), breadth-first, which `radix8_eq` proves `radix8`'s.
 -/
 
@@ -131,10 +131,6 @@ def OctPost (S : Nat) (a : OctArgs) (m m' : MachineData) : Prop :=
         kAt m.dmem (a.inPtr + BitVec.ofNat 64 (8 * (a.start + (i * a.e + r) * a.n + l))))).getD k 0) ∧
   SameOutside m.dmem m'.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m S p) ∧
   Saved m m' ∧ m'.df = false
-
-/-- **The radix-8 closure's contract**, at its label `oct`. -/
-def OctSpec [Host] (oct : Label) (S : Nat) : Prop :=
-  ∀ a, Spec (Kraken.Labels.label! oct) (OctPre S a) (OctPost S a)
 
 end
 

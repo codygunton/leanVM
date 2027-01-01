@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Layout
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What the closures of `run_layers` share: a row's tail through the frame
@@ -130,8 +131,8 @@ theorem memcpy_to_buf (C : Conf tr Rd Wr S m0 (blk a) (8 * be a) (offs a) Sr) {S
     rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
   have hdt : (fBase fsz m0 + BitVec.ofNat 64 bo).toNat = (fBase fsz m0).toNat + bo :=
     toNat_add_ofNat _ _ (by omega)
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-    refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), hb1.1⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ CallRule st1.data := by
+    refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), .of (by rw [hrsp1]; omega) hb1.1⟩
     have hs0 := stackOk_call h hS hrsp1 hk1 (n := 0) (by omega)
     simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
     refine ⟨hs0, fun i hi => hk1 _ ?_, fun i hi => hk1 _ (hxm i hi), ?_, ?_, ?_, ?_⟩
@@ -147,12 +148,12 @@ theorem memcpy_to_buf (C : Conf tr Rd Wr S m0 (blk a) (8 * be a) (offs a) Sr) {S
     obtain ⟨i, hi, rfl⟩ := offset_of_inRange hq
     exact hxR i hi) fun hq => (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).1
   have hin2 : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
-      scratch st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
+      scratchRet st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
     rw [hrdi1, hrdx1] at hq
     obtain ⟨i, hi, rfl⟩ := offset_of_inRange hq
     rw [addr_add]
     exact (frame_in C h hS _ (by omega)).2) fun hq =>
-      (C.stack q (scratchRet_of (scratch_call h hS hrsp1 (by omega) hq))).2
+      (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).2
   refine Eventually.monoR (hA.callR (B := B) hm hpc hmc ⟨hPc, hin1, hin2⟩ hBi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := [(4, bo, bo + 32)]) (cp := [])
     (Rc := fun x => scratch st1.data Sm x) hok fun st2 hq => ?_) fun s hs => ⟨_, hs⟩
@@ -303,8 +304,8 @@ theorem memcpy_to_blk (C : Conf tr Rd Wr S m0 (blk a) (8 * be a) (offs a) Sr) {S
   have hst : (blk a + BitVec.ofNat 64 o).toNat = (blk a).toNat + o := toNat_add_ofNat _ _ (by omega)
   have hdt : (fBase fsz m0 + BitVec.ofNat 64 bo).toNat = (fBase fsz m0).toNat + bo :=
     toNat_add_ofNat _ _ (by omega)
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-    refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), hb1.1⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ CallRule st1.data := by
+    refine ⟨?_, stackOk_call h hS hrsp1 hk1 (by omega), .of (by rw [hrsp1]; omega) hb1.1⟩
     have hs0 := stackOk_call h hS hrsp1 hk1 (n := 0) (by omega)
     simp only [MemcpyPre, hrdi1, hrsi1, hrdx1, hrsp1]
     refine ⟨hs0, fun i hi => hk1 _ ?_, fun i hi => hk1 _ ?_, ?_, ?_, ?_, ?_⟩
@@ -323,10 +324,10 @@ theorem memcpy_to_blk (C : Conf tr Rd Wr S m0 (blk a) (8 * be a) (offs a) Sr) {S
     rw [addr_add]
     exact (frame_in C h hS _ (by omega)).1) fun hq => (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).1
   have hin2 : ∀ q, InRange (NativeRustcX64.reg st1.data .rdi) (NativeRustcX64.reg st1.data .rdx).toNat q ∨
-      scratch st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
+      scratchRet st1.data Sm q → Wr q := fun q hq => hq.elim (fun hq => by
     rw [hrdi1, hrdx1] at hq
     exact (C.block _ (inRange_dst h hL0 hoL hq)).2) fun hq =>
-      (C.stack q (scratchRet_of (scratch_call h hS hrsp1 (by omega) hq))).2
+      (C.stack q (scratchRet_call h hS hrsp1 (by omega) hq)).2
   refine Eventually.monoR (hA.callR (B := B) hm hpc hmc ⟨hPc, hin1, hin2⟩ hBi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := []) (cp := [])
     (Rc := fun x => scratch st1.data Sm x ∨ InRange (blk a + BitVec.ofNat 64 o) L x) hok

@@ -247,7 +247,7 @@ theorem pro_head (hp : NativeRustcX64.Placed code k) (h : Site D t)
     show (reg m0 .rsi).toNat < (reg m0 .rdx).toNat
     rw [r.pre.2.1, r.pre.2.2.1]
     exact r.claim.1
-  have run17 := run_writes (rt := D.rt) ((c15_c16 (C := C) hp hx hi hb' h15).bindR fun _ ⟨_, h16⟩ =>
+  have run17 := run_writes (rt := D.rt.loose) ((c15_c16 (C := C) hp hx hi hb' h15).bindR fun _ ⟨_, h16⟩ =>
     c16_c17 (C := C) hp hx hi hb' h16)
   have run : Eventually C.tr (fun s =>
       (∃ g, At2 k (jctx D t c m0 γ.rt line c.start st.data.dmem).m0 176

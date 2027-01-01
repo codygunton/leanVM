@@ -48,6 +48,7 @@ structure ResizeAt [Kraken.Labels] (N S : Nat) (m0 : MachineData) (cell : BitVec
     (d : DataMem) (Rd Wr : BitVec 64 → Prop) : Prop where
   stk : StackOk m0 N
   room : S + 512 ≤ N
+  al : (rspOf m0).toNat % 16 = 8
   smap : ∀ q, scratchRet m0 N q → (d.get? q).isSome
   cmap : Mapped d cell scratchCellBytes
   cnw : NoWrap cell scratchCellBytes
@@ -422,9 +423,9 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     have : (q - (line.1 + BitVec.ofNat 64 (64 * len))).toNat < 64 * ((y.need + 7) / 8 - len - 1) := hq
     unfold lineBytes
     omega
-  have hpre : MemsetPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧ (∀ q, scratchRet s1.data S q → Rd q) ∧
-      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratch s1.data S q → Wr q := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_⟩, hsok, hm.df.trans A.df,
+  have hpre : MemsetPre s1.data ∧ StackOk s1.data S ∧ CallRule s1.data ∧ (∀ q, scratchRet s1.data S q → Rd q) ∧
+      ∀ q, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat q ∨ scratchRet s1.data S q → Wr q := by
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_⟩, hsok, .of_sub C.al (hsp.trans (fr_zero m0)) (by decide) (hm.df.trans A.df),
       fun q hq => (C.acc q (.inl (hstk q (hstkS q hq)))).1, fun q hq => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
@@ -445,7 +446,7 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     · rcases hq with hq | hq
       · rw [hdi, hdx] at hq
         exact (C.acc q (.inr (.inr (hz q hq)))).2
-      · exact (C.acc q (.inl (hstk q (hstkS q (BarFix.toRet hq))))).2
+      · exact (C.acc q (.inl (hstk q (hstkS q hq)))).2
   have hcall := X64.memsetR_claim (Rd := Rd) (Wr := Wr) hS s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memset"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
@@ -661,7 +662,7 @@ theorem ResizeAt.of (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.ta
     rw [BarFix.at_off]
     exact BarFix.self q
   have hloc : ∀ q, scratchRet m0 D.S q → D.Local q := fun q hq => LocalJob.scratch_local S.stk hco hq
-  exact ⟨S.pre.2.2.2.1, by omega, fun q hq => (hff q (.inr (.inl hq))).2.1, hs.2.2.2.2.2.2.2.2.1,
+  exact ⟨S.pre.2.2.2.1, by omega, S.pre.2.2.2.2.1, fun q hq => (hff q (.inr (.inl hq))).2.1, hs.2.2.2.2.2.2.2.2.1,
     hs.2.2.2.2.2.2.2.2.2, fun q hq hq' => hO.cell_loc hco.2.2 hq (hloc q hq'),
     fun q hq => ⟨fun hq' => hO.loc_src (hloc q hq') (src_iff.2 (hh q (hl q hq))),
       fun hq' => hO.cell_src hco.2.2 hq' (src_iff.2 (hh q (hl q hq)))⟩, g1, g2,

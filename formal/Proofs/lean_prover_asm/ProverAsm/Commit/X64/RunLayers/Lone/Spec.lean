@@ -7,8 +7,8 @@ public import ProverAsm.Commit.X64.RunLayers.Lone.MulTail
 /-!
 # The lone-layer closure's contract
 
-`lone_spec`: the closure `s2` of `run_layers` (`RunLayersClosure4.code`) meets `LoneSpec`, given
-`twiddle`'s and `memcpy`'s contracts. `lone_run` is the same for any step relation that has the steps within the
+`lone_run`: the closure `s2` of `run_layers` (`RunLayersClosure4.code`) goes from its entry to its postcondition `LonePost`,
+given `twiddle`'s and `memcpy`'s contracts, under any step relation that has the steps within the
 closure's bytes. From the entry, `entry_step`, `c10_step` and `c11_step` reach
 `c22`; from there the cuts `c22` to `c311` form a table (`Cfg.spec2`) whose steps go down in the
 measure `μ` (`Head.lean`) or end the closure.
@@ -141,16 +141,8 @@ theorem lone_run [Host] {tr : MachineState → (MachineState → Prop) → Prop}
   exact Cfg.spec2R node (fun _ => HB a) (fact S a m0) (μ a) (Q := Fin S a m0)
     (table_step C hp hmc hSm h) (j := 0) (c22_at h hS h22)
 
-/-- **The lone-layer closure's contract**, at the code's first label, given `twiddle`'s and
-`memcpy`'s contracts and 400 bytes of stack more than `memcpy` needs. -/
-theorem lone_spec [Host] {k S Sm : Nat} (hp : Placed code k) {lone : Label}
-    (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone)) (htw : TwiddleSpecT) (hmc : MemcpySpecDf Sm)
-    (hSm : Sm + 400 ≤ S) : LoneSpec lone S :=
-  fun _ _ h => lone_run hp hl .all (twR_all htw) (mcR_all hmc) hSm h
-
 end
 
 #guard_axioms lone_run
-#guard_axioms lone_spec
 
 end ProverAsm.Commit.X64.RunLayers.Lone

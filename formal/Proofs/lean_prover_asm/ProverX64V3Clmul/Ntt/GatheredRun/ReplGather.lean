@@ -111,10 +111,10 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
       (s + BitVec.ofNat 64 (i * (8 * n)) + BitVec.ofNat 64 j) := fun j hj h' =>
     (E.sacc _ (hin _ (ProverAsm.Runtime.inRange_ofLt hj))).2 (E.stk _ (call_in h'))
   have hpos : 0 < 8 * n := by omega
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ CallRule s1.data ∧
       (∀ p, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Rd p) ∧
-      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratch s1.data S p → Wr p := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, hdf,
+      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Wr p := by
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, .of (by rw [hsp]; exact E.al) hdf,
       fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
@@ -147,7 +147,7 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact (E.sacc p (hin p hp)).1
-      · exact (E.facc p (E.stk p (call_in (stkS p (BarFix.toRet hp))))).2
+      · exact (E.facc p (E.stk p (call_in (stkS p hp)))).2
   have hcall := X64.memcpyR_claim (Rd := Rd) (Wr := Wr) hS s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memcpy"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
