@@ -36,6 +36,15 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
+/-- **The array word at a moment below the horizon** (`parkRun_of`'s `arr`): its value at the run's start, no
+footprint below the horizon and no library state holding it. -/
+theorem ParkFeet.arr {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat}
+    {sp0 : BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf) {m : Nat}
+    (hmN : m ≤ N) (hN : NoStopBefore r L.T m) : WordAt (Vw r i m) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat :=
+  P.harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet P.h0 (thr_some_run r P.hthr0 m')
+    (P.hf _ m' (by omega)) (P.hapA _ m' (fun x hx ↦ hN x (by omega)) (by omega)) (P.hlibA m')) m
+    (Nat.le_refl _) _ (LibcWitness.inRange_ofNat hj (by decide))
+
 /-- **The footprint table at the pool's layout `L`** (`pool_feet` with `hpos`, `hOff`, `hPk` given), within the
 horizon `Hz` (closed downwards, before the first stop; a site takes it up to the next opening). Per worker, with
 nothing asked per move:
@@ -181,10 +190,10 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       (∀ j, 1 ≤ j → j < L.T →
         DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M) →
-      (∀ m ≤ M, PoolAt r L.p L.T m) ∧ ∀ j, 1 ≤ j → j < L.T →
+      (∀ m ≤ M, PoolAt r L.p L.T m) ∧ (∀ j, 1 ≤ j → j < L.T →
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
         (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
-        (Bo j) j M := by
+        (Bo j) j M) ∧ ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j M) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat := by
   have hapW := hapW_of hPA hKb hDw
   have hzb : ∀ M, Hz M → ∀ m < M, Hz m := fun M hM m h ↦ hz_le hHd hM h.le
   -- `ParkFeet` at the horizon `M`, its moments below within `Hz`, from the footprints below `M` and the layout
@@ -302,15 +311,18 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     fun _ j m _ ↦ htab j m
   have hJ : ∀ M, Hz M → JoinsUpTo r L.p L.T M := fun M hM ↦ hFJ M (hgAll M) hM
   refine ⟨htab, hJ, fun M hM hN hG hD1 ↦ ?_⟩
+  -- the array word at `M`: `ParkFeet` at the horizon `M`
+  have harr : ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j M) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat :=
+    fun j hj hjT ↦ (hPF M (hgAll M) hM j hj hjT).arr le_rfl hN
   cases M with
   | zero =>
-    refine ⟨fun m hm ↦ ?_, fun j hj hjT ↦ wpos_zero ((hb0e j hj hjT).mono offFs_out) (x0w j hj hjT)⟩
+    refine ⟨fun m hm ↦ ?_, fun j hj hjT ↦ wpos_zero ((hb0e j hj hjT).mono offFs_out) (x0w j hj hjT), harr⟩
     obtain rfl : m = 0 := by omega
     exact h0P
   | succ m =>
     exact ⟨hpoolOf m (hgAll _) hM hN hG hD1, wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT
       (hH1 m (hgAll _) hM) (hW1 m (hgAll _) hM hD1) hT32 hG h0P
-      (fun m'' hm'' ↦ hsite m'' (hgAll _) (hM m'' (by omega))) hN⟩
+      (fun m'' hm'' ↦ hsite m'' (hgAll _) (hM m'' (by omega))) hN, harr⟩
 
 end
 

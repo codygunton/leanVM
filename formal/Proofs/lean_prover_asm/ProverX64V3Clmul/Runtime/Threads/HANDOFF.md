@@ -1552,6 +1552,24 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, fortieth part (worker `ThreadPool39`, branch `a-threads3`; `site_feet` at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not
+`all`. No trusted change, no `sorry`.
+
+- **`site_feet` (and `repl_site_feet`) export the pool at `b`**: `PoolAt` up to `b`, each worker's `WPos` at `b`
+  and the array word at `b` (`pool_feet_at`'s third part now gives the array word too; `ParkFeet.arr` moved from
+  `Pool/StartAt.lean` to `Pool/FeetL.lean`). Inside: `hmvM`, `hgen` at `M ≤ b`; `drain`'s clauses `hDrL` at
+  `M ≤ b` (was inline in the `pool_feet_at` call).
+  - `GenSite` at `b`: `entry0` at the move `b - 1` needs **`hab : a ≤ b`** (new site premise): before `a - 1` the
+    entry word is closed by `OpenWindow`, which speaks only of moments below `b`.
+  - `DrainHyp` at `b`, a worker whose first arrival at `drain`'s entry is `b` itself: the dispatch's drains are
+    now those entered up to `b`: **`hDs` at `Drains … (b + 1)`, `hent` with `n' ≤ b`** (`drains_hent` at `b + 1`
+    gives it). `hKp` takes `Drains … b` back by `drains_le` for a drain entered before `b` (`hDsb`). A drain
+    entered at `b` is in `D` but in no `InD`/`KpD` (both ask `m < b`), so nothing else changed.
+- The StartIn re-basing (open item 4) is asked of `ThreadStart29` (its route: shifting `StartSafeAt`/`StartOffTo`
+  to `r.after b` from the facts on `r`, after its library merge and `start_safe`).
+
 ## Step 2, thirty-ninth part (worker `ThreadPool38`, branch `a-threads3`; the walked workers at `out`)
 
 Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not

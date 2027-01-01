@@ -176,9 +176,10 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env cp) m)
     (hDT : ∀ u, D u → th u < L.T)
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (b + 1)
+      u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
-    (hwin : OpenWindow r L.p a b)
+    (hwin : OpenWindow r L.p a b) (hab : a ≤ b)
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) L.T (replJob env cp) cl (ReplInv env cp Bv) (replJ env cp) (regionsEff
           (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) (fun _ ↦ (replR env cp)) stop)
@@ -222,7 +223,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       ¬ Wo j m q)
     -- a worker's arrival at `drain`'s entry in the window is a drain of the dispatch; `exited` at its exit; thread 0
     -- out of `drain` and `Q`
-    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
+    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' ≤ b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
         FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
@@ -249,16 +250,22 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
           u) (X u) (replStack Smc)) AtStop
         (siteW (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u)) (siteRd (X u) (replR env cp)
             (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u)) M) ∧
-    ∀ i m, Q i m → ¬ IS r i m →
-      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
+    (∀ i m, Q i m → ¬ IS r i m →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
+    (∀ m ≤ b, PoolAt r L.p L.T m) ∧
+    (∀ j, 1 ≤ j → j < L.T →
+      WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
+        (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
+        (Bo j) j b) ∧
+    ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j b) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
     eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 PS hone hb0g h0Q hmem0 hW0g
     hsiteQ hPF0 hPS0 mapF refused
     hb0e hpk hBo x0w
     xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDP hDC hDU hlib hD hmap hl hctr hz0 hJs
-    hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC
-    hok hTh
+    hDT hDs hnD hwin hab (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs))
+    E hAC hok hTh
     hlive hbuf ha0 hrunK hQ hAq hBq hCo hCr hB0 hBc hCc hent hmX h0o hFw hXsp hS200 hOwnS hcw hWw
 
 end

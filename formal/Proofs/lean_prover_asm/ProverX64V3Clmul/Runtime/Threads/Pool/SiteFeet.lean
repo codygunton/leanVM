@@ -461,9 +461,10 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     -- first arrivals at `drain`'s entry after a join), and the workers' joins before `b` fall in one stretch from
     -- `a` over which the entry word stays open
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (b + 1)
+      u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
-    (hwin : OpenWindow r L.p a b)
+    (hwin : OpenWindow r L.p a b) (hab : a ≤ b)
     (sh : ∀ u, D u → Shape L.T job Inv J R eff W)
     (hrun : ∀ u, D u → SeqOffLib.Claims lib rt S L.T job (cell u) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ u, D u → SiteEntry r (th u) (n u) (X u) job Inv J R (cell u) S (wk u) L.T (F u))
@@ -499,7 +500,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ¬ Wo j m q)
     -- a worker's arrival at `drain`'s entry in the window is a drain of the dispatch; `exited` at its exit; thread 0
     -- out of `drain` and `Q`
-    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
+    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' ≤ b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
         FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
@@ -523,8 +524,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (∀ u M, D u → n u ≤ M → M ≤ b →
       SafeRd r (th u) (n u) (F := F u) (X u) job (SiteJ Inv J (cell u) (wk u) (X u) S) AtStop
         (siteW (X u) W S (wk u)) (siteRd (X u) R W S (wk u)) M) ∧
-    ∀ i m, Q i m → ¬ IS r i m →
-      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+    (∀ i m, Q i m → ¬ IS r i m →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
+    (∀ m ≤ b, PoolAt r L.p L.T m) ∧
+    (∀ j, 1 ≤ j → j < L.T →
+      WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
+        (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
+        (Bo j) j b) ∧
+    ∀ j, 1 ≤ j → j < L.T → WordAt (Vw r j b) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat := by
   obtain ⟨hgs, h0P, hBog, hCW, htail⟩ := PS
   -- the generation's history before the window: none, the window starting at moment `0`
   have hpre : GenSite r L.p 0 :=
@@ -559,14 +566,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- thread 0's step in the window out of `Q` and `drain` changes the entry word only to a closed one: before `a - 1`
   -- it is closed (`OpenWindow`), at `a - 1` the move lands the counter's `0`, off the entry word, and from `a` on it
   -- leaves memory (`hmem0`)
-  have hent0 : ∀ m, m + 1 < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
+  have hent0 : ∀ m, m < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
       r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → Entry0At r L.p m := by
     intro m hmb hq hd hw hst he
     by_cases ham : a ≤ m
     · exact (he (by rw [hmem0 m ham (by omega) hq hd hw hst])).elim
     by_cases hm1 : m + 1 < a
     · obtain ⟨o, hao, hw⟩ := hwin
-      exact Classical.byContradiction fun hcl ↦ absurd (hw (m + 1) hmb hcl).1 (by omega)
+      exact Classical.byContradiction fun hcl ↦ absurd (hw (m + 1) (by omega) hcl).1 (by omega)
     obtain ⟨a₀, e, rfl, hz, hm⟩ := hz0
     obtain rfl : m = a₀ := by omega
     refine (he ?_).elim
@@ -693,11 +700,18 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
     hlo (m + 1) q (.inr (.inr (.inl h)))
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+  -- a drain entered before `b` is among the canonical ones up to `b`
+  have hDsb : ∀ u, D u → n u < b → Drains k r L.p (fun j ↦ sp0 j - 376#64)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u :=
+    fun u hD hub ↦ by
+      have h := drains_le (n0 := n 0) (m := b - 1) (hDs u hD) (by rw [← hnD u hD]; omega)
+      rwa [show b - 1 + 1 = b by omega] at h
   -- a drain is entered from `a` on: a worker's after its join, where the entry word is open (`drains_start`)
   have hKp : ∀ m, JoinsUpTo r L.p L.T m → ∀ u m', m' ≤ m → KpD D n b u m' → a ≤ n u ∧ n u ≤ m' ∧ m' < b :=
     fun m hFJ u m' hm' h ↦ ⟨by
       rw [hnD u h.1]
-      exact drains_start (n0 := n 0) hFJ hwin ha0 (hDs u h.1) (by rw [← hnD u h.1]; have := h.2.1; omega), h.2⟩
+      exact drains_start (n0 := n 0) hFJ hwin ha0 (hDsb u h.1 (by have := h.2; omega))
+        (by rw [← hnD u h.1]; have := h.2.1; omega), h.2⟩
   -- the drains entered by `m` lie in the canonical set up to `m + 1`, of at most `2^48` where the workers' joins
   -- below `m` are counted (`JoinsUpTo`)
   let Um : Nat → Finset Nat := fun m ↦ drainsSet k r L.p (fun j ↦ sp0 j - 376#64)
@@ -780,7 +794,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     · exact hDwF u m q hk.1 (Or.imp_right Or.inr hw) (.inr hq)
   -- the generation moves only at thread 0's steps in its opening: every other move is within a footprint off it
   -- (`gen_still`): thread 0's flush in the opening by `hb0g`, the others' by the table
-  have hmvM : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
+  have hmvM : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
       ∀ m, 0 ≤ m → m < M → GenMoves r L.p m → IS r 0 m ∧ s ≤ m ∧ m < e := by
     intro M hg hM m _ hmM hmv
     have hlg : ∀ q, GenByte L.p q → ¬ Call.own (r.s (m + 1)).lib q := fun q h ↦ hlF (m + 1) q (.inr h)
@@ -813,7 +827,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       exact (gen_still hf (fun _ h ↦ h) hlg hmv).elim
     · exact (htab hop hmv).elim
   -- `GenSite` at each horizon: `entry0` by thread 0's phase
-  have hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
+  have hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
       GenSite r L.p M := fun M hg hM ↦
     { once := genOnce_of hpre hCW.2.2.1 (hmvM M hg hM) hone
       entry0 := fun s hs hw hst ↦ by
@@ -826,8 +840,43 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
           exact (hk0D s u hg' hu hin ⟨hw, hst⟩).2
         · exact hent0 s (by omega) hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hw hst
       start := hgs }
+  -- `drain`'s clauses for a worker at each horizon `M ≤ b`: its arrivals up to `M` are drains of the dispatch
+  have hDrL : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
+      (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
+      DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M := by
+    intro M hg hM hFJ j hj hjT
+    have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) (fun j' m' h ↦ hg j' m' (by omega))
+      fun m hm ↦ hFJ m (by omega)
+    -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
+    have hkeep : ∀ n' t, (r.s n').thr j = some t →
+        AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+          (BitVec.ofNat 64 (3 * num j)) j n' →
+        ∀ m, n' ≤ m → m < M →
+        (∀ n'', n' ≤ n'' → n'' ≤ m →
+          ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
+        Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
+            XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
+          ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
+      intro n' t ht hat har m h1 h2 hne hIS
+      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
+      rw [← hX] at hne
+      exact keep_of_safeRd (hsf (m + 1) (by omega) u hD (by omega)) h1 hne hIS
+        (fun q hq ↦ have hk := hKd u hD hj hjT q hq
+          not_wrAt_of hk.1 (by rw [hl.ctrX u]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
+        (hKl (th u) hj hjT (m + 1))
+    refine ⟨fun n' t ht _ hat har _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+      hkeep n' t ht hat har m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+      hkeep n' t ht hat har m h1 h2 hne hIS q (.inr hq)⟩
+    obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
+    rw [← hX]
+    have h := hsf M' h2 u hD h1
+    rw [hFw u hD hj hjT] at h
+    exact ⟨_, safe_of_foot r (th u) (n u) (foot_of_rd r (th u) (n u) h)⟩
   -- the table, one induction with the site's
-  obtain ⟨hF, hFJb, -⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0) (num := num)
+  obtain ⟨hF, hFJb, hPb⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0)
+    (num := num)
     (Bo := Bo)
     (K := K) (Kb := Kb) (Dw := Dw) (W0 := W0) (St := St) (Ro := Rt) (R0 := R0) (Ex := Ex) (box := box)
     (In' := fun j m ↦ (∃ u, th u = j ∧ InD r D th n X AtStop b u m) ∨ Q j m)
@@ -837,7 +886,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h) (hp := hp) (hlibP := hlibP)
     (hl201 := hl201) (hl205 := hl205) (hsys := hsys) (hsp := hsp) (hst0 := hst0) (hnw := hnw) (h0 := h0)
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
-    (hT32 := hT32) (hgen := hgen) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
+    (hT32 := hT32) (hgen := fun M hg (hM : M < b) ↦ hgen M hg hM.le) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
     (hlw := fun _ _ _ m q h ↦ hlF m q (.inl h))
     (hsite := fun m hg (hmb : m < b) hpool hwk hw hs ↦ by
       by_cases hq : Q 0 m
@@ -857,35 +906,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hrd := fun j m hj hjT hm hoff hIS t ht q h ↦ by subst eRt; exact .inr (hrd j m hj hjT hm hoff hIS t ht q h))
     (hap0 := hap0) (hPA := hPA) (hKb := hKb) (hDw := hDw) (h0S := h0S) (h0A := h0A) (h0C := h0C) (h0U := h0U)
     (hDS := hDS) (hDA := hDA) (hDC := hDC) (hDU := hDU) (hlib := hlib) (hD := hD) (hmap := hmap)
-    (hDr := fun M hg (hM : M < b) hFJ j hj hjT ↦ by
-      have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) (fun j' m' h ↦ hg j' m' (by omega))
-        fun m hm ↦ hFJ m (by omega)
-      -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
-      have hkeep : ∀ n' t, (r.s n').thr j = some t →
-          AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-          FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-            (BitVec.ofNat 64 (3 * num j)) j n' →
-          ∀ m, n' ≤ m → m < M →
-          (∀ n'', n' ≤ n'' → n'' ≤ m →
-            ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
-          Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
-              XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
-            ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
-        intro n' t ht hat har m h1 h2 hne hIS
-        obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
-        rw [← hX] at hne
-        exact keep_of_safeRd (hsf (m + 1) (by omega) u hD (by omega)) h1 hne hIS
-          (fun q hq ↦ have hk := hKd u hD hj hjT q hq
-            not_wrAt_of hk.1 (by rw [hl.ctrX u]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
-          (hKl (th u) hj hjT (m + 1))
-      refine ⟨fun n' t ht _ hat har _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat har m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat har m h1 h2 hne hIS q (.inr hq)⟩
-      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
-      rw [← hX]
-      have h := hsf M' h2 u hD h1
-      rw [hFw u hD hj hjT] at h
-      exact ⟨_, safe_of_foot r (th u) (n u) (foot_of_rd r (th u) (n u) h)⟩)
+    (hDr := fun M hg (hM : M < b) hFJ ↦ hDrL M hg hM.le hFJ)
     (hdr := fun j m hj hjT (hmb : m < b) ⟨n', t₀, hnm, ht₀, hat, har, hne⟩ ↦ by
       obtain ⟨u, hD, hu, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat har
       rw [← hX] at hne
@@ -938,8 +959,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         subst hu
         exact hRl u m hg (hFJ hIn.2.2.1) (hInKp u m hIn) hn hmv, fun hq ↦
         hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hmv hw)⟩)
+  -- the pool's invariant, each worker's place and the array word at `b`, one move past the horizon
+  have hgb : FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex b := fun j m _ ↦ hF j m
   refine ⟨hF, ?_, fun u M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) (fun m hm ↦ hFJb m (by omega)) u hD h1,
-    fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m)⟩
+    fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m),
+    hPb b (fun _ h ↦ h) hNS (hgen b hgb le_rfl) (hDrL b hgb le_rfl fun m hm ↦ hFJb m hm)⟩
   -- the drains entered before `b`: in the set up to `b`, the joins below `b - 1` counted
   have hFb : JoinsUpTo r L.p L.T (b - 1) := by
     rcases Nat.eq_zero_or_pos b with h | h

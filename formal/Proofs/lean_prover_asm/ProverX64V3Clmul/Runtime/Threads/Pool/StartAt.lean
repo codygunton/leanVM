@@ -81,14 +81,6 @@ theorem wpos_out {k T i d : Nat} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 
 variable {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
   {Wf : Nat → Nat → BitVec 64 → Prop}
 
-/-- **The array word at a moment below the horizon** (`parkRun_of`'s `arr`): its value at the run's start, no
-footprint below the horizon and no library state holding it. -/
-theorem ParkFeet.arr (P : ParkFeet Call k r L rt i num N sp0 Wf) {m : Nat} (hmN : m ≤ N)
-    (hN : NoStopBefore r L.T m) : WordAt (Vw r i m) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat :=
-  P.harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet P.h0 (thr_some_run r P.hthr0 m')
-    (P.hf _ m' (by omega)) (P.hapA _ m' (fun x hx ↦ hN x (by omega)) (by omega)) (P.hlibA m')) m
-    (Nat.le_refl _) _ (LibcWitness.inRange_ofNat hj (by decide))
-
 /-- **The parking bytes mapped on the re-based run**, no stop entry before `d`. -/
 theorem ParkInv.after {f : PF} {cur wp tb off : BitVec 64} {T d : Nat}
     (I : ParkInv Call r i f rt cur wp tb off T) (hN : NoStopBefore r T d) :
