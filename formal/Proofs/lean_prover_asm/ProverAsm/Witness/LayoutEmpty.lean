@@ -126,10 +126,12 @@ theorem layoutK_eq (logBytecode logMem : Nat) (rows : Vector Nat 6) : layoutOf l
 
 /-! ## The layout of a run with no row -/
 
-/-- **The layout of a run with no row**: one instruction, two cells of memory. -/
-def L0 : LayoutRs := layoutK 0 1 (Vector.replicate 6 0)
+/-- **The layout of a run with no row**: one instruction, two cells of memory. Irreducible, so that no unifier evaluates it. -/
+@[irreducible] def L0 : LayoutRs := layoutK 0 1 (Vector.replicate 6 0)
 
-theorem l0_eq : layoutOf 0 1 (Vector.replicate 6 0) = L0 := layoutK_eq _ _ _
+theorem l0_eq : layoutOf 0 1 (Vector.replicate 6 0) = L0 := by
+  unfold L0
+  exact layoutK_eq _ _ _
 
 theorem l0_small : LayoutSmall L0 = true := by decide +kernel
 
