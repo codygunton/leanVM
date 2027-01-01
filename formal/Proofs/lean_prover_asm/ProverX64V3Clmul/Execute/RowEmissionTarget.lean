@@ -30,7 +30,8 @@ has (`WalkIn`, `WalkModel`).
 The first part takes three facts of the caller:
 - `K.Held = RowsHeld`: the kit reads the rows and the lanes as memory has them (`SeedCallAt.held`; `fixedKit _ rowsHeld`, `tightKit`). Of a kit whose
   `Held` says nothing the end is false;
-- the steps before the walk are of the program: none at the run's first walk (`es = []`, `AtFirstWalk`). The record has a count for each instruction only;
+- the steps before the walk are of the program: none at the run's first walk (`es = []`, `AtFirstWalk`). The record has a count for each instruction only.
+  A walk keeps this (`WalkMem.walkEmits_pc`), but no theorem states it yet at the later walks of `segments::run`: open;
 - `WalkMem.WalkIn stop x`: a `Stop::At` names one of the run's streams, and the run's lists are within its steps (`Serial.AtWalk.walkIn`, `walkIn_reached`). -/
 def RowEmission [Host] (K : ProverX64V3Clmul.Execute.WalkMem.MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   (∀ kw, Placed ExecuteMem.code kw →
