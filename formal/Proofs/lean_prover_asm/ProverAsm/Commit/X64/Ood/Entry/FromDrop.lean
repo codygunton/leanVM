@@ -69,6 +69,29 @@ theorem quiet_word (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, 
     rwa [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at this
   exact ⟨hF.isSome hstk hS h1, (hF.byte h1).1⟩
 
+/-- **A byte of the frame after a quiet piece** that does not write it. -/
+theorem quiet_byte (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888) (hstk : StackOk m S)
+    (hS : 8 ≤ S) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) {o : Nat} (ho : 8 ≤ o ∧ o < 2888)
+    (hoff : ∀ s ∈ slots, o < s.1 ∨ s.1 + s.2 ≤ o) : m'.dmem.get? (frameAt m o) = m.dmem.get? (frameAt m o) := by
+  have hnw : (rspOf m).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  have hN : (frameAt m o).toNat = (rspOf m).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hf : Fragment.InFrag m 2888 (frameAt m o) := by
+    have := inRange_add (Fragment.fragBase m) (show o + 8 < 2888 + 8 by omega)
+    rwa [Fragment.fragBase_add m (by omega), Nat.add_sub_cancel] at this
+  refine a.same _ ?_
+  rintro (hx | hx | hx | hx)
+  · exact (hF.byte hf).1 hx
+  · exact not_none_of_some (hF.isSome hstk hS hf) hx
+  · have e1 := Fragment.sub_toNat hstk.1
+    have h1 := hstk.1
+    unfold scratchRet at hx
+    rw [inRange_iff (by rw [e1]; omega), e1, hN] at hx
+    omega
+  · obtain ⟨s, hs', h2, h3⟩ := slots_frag hF.2.1 hF.1 hs hx
+    have := hoff s hs'
+    rw [hN] at h2 h3
+    omega
+
 /-- The announced sizes after a quiet piece that does not write their slots. -/
 theorem sizesOf_quiet (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888) (hstk : StackOk m S)
     (hS : 8 ≤ S) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
@@ -239,11 +262,13 @@ section
 variable [Host] {rt : Runtime} {S Sd Sr : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m : MachineData} {k : Nat} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
 
-/-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
-announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
-it is not 0. `Still`: what the code between the two states leaves alone. The last clause with it: where the proof's
-block comes from. -/
-theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+/-- The slots of the frame that the code from 2658 to 3267 writes: those of `committed_size` and of the transcript's
+start. -/
+def lateSlots : List (Nat × Nat) := (192, 32) :: (initSlots ++ announceSlots)
+
+/-- **From 2656 to the commitment, with the frame**: `drop_commit`, and each byte of the frame off `lateSlots` is as at
+2656. -/
+theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
@@ -262,7 +287,9 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
       StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
-        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
+        (announcedBytes (sizesOf m)) pv 8 st.data ∧
+      ∀ o, 8 ≤ o ∧ o < 2888 → (∀ s ∈ lateSlots, o < s.1 ∨ s.1 + s.2 ≤ o) →
+        st.data.dmem.get? (frameAt m o) = m.dmem.get? (frameAt m o)) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   have hstk := hRt.1
@@ -339,13 +366,48 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
   have hnw2 : NoWrap (rspOf m2) 2888 := e2.frame.2.1
   have hst1 := (a1.still no_slots.1 hel.frame.2.1 hel.frame.1).lent.trans a1.rsp (a2.still hso.1 hnw1 e1.frame.1)
   have hst := hst1.trans hrsp ((quiet_of_start hq).still start_slots.1 hnw2 e2.frame.1)
-  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, ⟨hst, fun q ⟨b, hb, hin⟩ =>
-    ((quiet_of_start hq).block b hb q hin).elim (hst1.own q) (hst1.gone q)⟩, hq, hc, ho⟩
+  refine ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, ⟨hst, fun q ⟨b, hb, hin⟩ =>
+    ((quiet_of_start hq).block b hb q hin).elim (hst1.own q) (hst1.gone q)⟩, hq, hc, ho, fun o ho' hoff => ?_⟩
+  have r1 := quiet_byte (quiet_of_start hq) start_slots.1 h2.2.2.2.1.1 hS e2.frame ho' fun s hs =>
+    hoff s (List.mem_cons_of_mem _ hs)
+  have r2 := quiet_byte a2 hso.1 hRt1.1 hS e1.frame ho' fun s hs => hoff s (List.mem_singleton.mp hs ▸ List.mem_cons_self)
+  have r3 := quiet_byte a1 no_slots.1 hstk hS hel.frame ho' fun _ hs => (by cases hs)
+  rw [show frameAt m2 o = frameAt m o by unfold frameAt; rw [hrsp]] at r1
+  rw [show frameAt m1 o = frameAt m o by unfold frameAt; rw [a1.rsp]] at r2
+  exact r1.trans (r2.trans r3)
+
+/-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
+announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
+it is not 0. `Still`: what the code between the two states leaves alone. The last clause with it: where the proof's
+block comes from. -/
+theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+    (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
+    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
+    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
+    (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
+    (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
+    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
+    (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
+    (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
+      rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
+      proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧
+        ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧
+      StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
+      CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
+      OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
+        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ :=
+  (drop_commit_frame hp hd hr hf hmal hre hdrop hSd hSx hSr h e htr hreg hb hl).mono fun _ hs => hs.imp_left
+    fun ⟨hpc, σ1, m1, σ', pv, h1, h2, h3, h4, h5, h6, h7, _⟩ => ⟨hpc, σ1, m1, σ', pv, h1, h2, h3, h4, h5, h6, h7⟩
 
 end
 
 end
 
+#guard_axioms drop_commit_frame
 #guard_axioms drop_commit
 
 end ProverAsm.Commit.X64.Ood.Entry

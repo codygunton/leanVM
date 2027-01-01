@@ -310,6 +310,24 @@ def record(names, rows, folder):
 
 def lines(where, rows): return [l.split('\t') for l in lean('--check', where, *rows, ok=(0, 1)).splitlines()]
 
+class current:
+    """The record in `folder` with the image for this checkout's function lists: the image is made from the program alone, so a list that got a function since the run makes no record old. For another program it is."""
+    def __init__(s, folder, n):
+        from record import image
+        s.dir = None; s.folder = folder; elf = os.path.realpath(f'{R}/elf/{T[n]["elf"]}'); sha = hashlib.sha256(open(elf, 'rb').read()).hexdigest()
+        if not os.path.exists(folder + '/record.json'): die(f'{folder}: no record')
+        if f'"binary_sha256": "{sha}"' not in open(folder + '/record.json').read(): die(f'{folder}: stale record, of another program than {elf}: record again')
+        s.image = image(elf)
+    def __enter__(s):
+        if open(s.image).read() == open(s.folder + '/image.json').read(): return s.folder
+        s.dir = tempfile.TemporaryDirectory(dir=R)
+        for f in os.listdir(s.folder): os.symlink(s.image if f == 'image.json' else f'{s.folder}/{f}', f'{s.dir.name}/{f}')
+        return s.dir.name
+    def __exit__(s, *_): s.dir and s.dir.cleanup()
+
+def checked(folder, n, rows):
+    with current(f'{folder}/{n}', n) as d: return lines(d, rows)
+
 def result(ls):
     """What rows.tsv says of a row, from its lines on the standard traces."""
     by = {n: {l[3] for l in ls if l[1] == n} for n in STANDARD}; bad = [n for n in STANDARD if 'FAILS' in by[n]]; late = [n for n in STANDARD if by[n] & {'not reached', 'not recorded'}]
@@ -318,7 +336,7 @@ def result(ls):
     return [word, f'{len(good)}/{len(STANDARD)}', ','.join(bad), ','.join(late)]
 
 def check(names, rows, folder):
-    t = now(); all_ = [l + [t] for n in names for l in lines(f'{folder}/{n}', rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
+    t = now(); all_ = [l + [t] for n in names for l in checked(folder, n, rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}

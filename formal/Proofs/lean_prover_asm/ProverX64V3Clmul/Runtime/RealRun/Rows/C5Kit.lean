@@ -38,7 +38,7 @@ def allOf (name : String) (ps : List Premise) : Premise :=
       | some r => (r.2.1, s!"{r.1}")
       | none =>
         match rs.find? fun r ↦ match r.2.1 with | .holds => false | _ => true with
-        | some r => (.notChecked s!"{r.1}: not decided", "")
+        | some r => (match r.2.1 with | .notReached ids => .notReached ids | _ => .notChecked s!"{r.1}: not decided", "")
         | none => (.holds, "") }
 
 /-- `CodePlaced commitCode`: each function of the list is placed on the record's host. -/

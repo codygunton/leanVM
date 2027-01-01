@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Commit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.EndState
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Bridge.ProverX64V3Clmul.Code.Field.MleEvalParClosure0
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqDoubling
@@ -26,7 +27,7 @@ public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateSampleVec
 The variables: `S0 = Sx = 2048` and `Sr = 4096` are chosen, and `S = 40000`, which is also enough for `commit_keeping`. `σ0`, `T`, `pool`, `wp`, `cell`, `sc` are of `Pool.lean`; `tb` is `sc.tbs 0`,
 `off` is `sc.off`, `rt` is free. `msg`, `sponge`, `proof`, `pv`, `p` are read off the frame (`Commit.lean`).
 
-**`CommitPost` is what `commit_keeping`'s theorem claims, a premise here.** Its parts that the two states decide are checked: the stack pointer, the live registers and slots, and `row_words`.
+**`CommitPost` is what `commit_keeping`'s theorem claims, a premise here.** `EndState.lean` compares the two states; the root and the tree's nodes are recomputed where the rows are few.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -65,7 +66,7 @@ def oodStack : Nat := 40000
 /-- The contracts and the numbers of `ood_sample`'s theorem, at the stop `e`. -/
 def oodLibc (e : String) : List Premise :=
   let libc := fun (k : String) ↦ Premise.notChecked k "a contract of the C library over all states"
-  oodCodes.mapIdx (fun i code ↦ placedAt (nthKey "Placed" i) e code) ++
+  oodCodes.mapIdx (fun i code ↦ ProverX64V3Clmul.Runtime.RealRun.placedAt (nthKey "Placed" i) e code) ++
     [ .notChecked "le" "free: rt.budget, the C library's stack; S0 = 2048 is chosen",
       libc "MallocSpec", libc "ReallocSpec", libc "PosixMemalignSpec", libc "FreeSpec", libc "TlsGetAddrSpec",
       .notChecked "PltJmp" "a contract of the linker's jump over all states", .notChecked "DrainSpec" "a contract over all states",
@@ -83,7 +84,7 @@ def commitStates (e x : String) : List Premise :=
   let two := fun (name : String) (f : Stop → Stop → Bool) (t : Stop → Stop → String) ↦
     ({ name, stops := [e, x], check := fun c ↦ c.at e fun a ↦ c.at x fun b ↦ (verdictOf (f a b) (t a b), "") } : Premise)
   commitPrePremises "CommitPre." e oodStack ++ oodEntryPremises "OodEntry." e oodStack ++
-    [ .notChecked "CommitPost" "the runtime's state after the call, the tables and the tree in memory: `commit_keeping`'s claim, checked in part below",
+    [ End.commitEnd e x "CommitPost" oodStack,
       two "+ CommitPost: RSP" (fun a b ↦ decide (b.reg .rsp = a.reg .rsp)) fun a b ↦ s!"{a.reg .rsp} and {b.reg .rsp}",
       two "+ CommitPost: RegsAt" (fun a b ↦ decide (b.reg .rbp = BitVec.ofNat 64 (a.frameWord 1696) ∧ b.reg .r13 = BitVec.ofNat 64 (a.frameWord 136) ∧
         b.reg .r14 = BitVec.ofNat 64 (a.frameWord 1840))) fun a b ↦ s!"rbp {b.reg .rbp}, r13 {b.reg .r13}, r14 {b.reg .r14}; {a.frameWord 1696} {a.frameWord 136} {a.frameWord 1840}",
@@ -100,7 +101,7 @@ def rowC1_07 : Row :=
 def rowC1_07Entry : Row :=
   let a := proveAt 3267; let b := proveAt 3673 (some a.id)
   { id := "C1.07:entry", thm := "Deployment.C1.Target.ood_entry_holds", work := ["C1.07"], stops := [a, b]
-    premises := placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code :: addRoot b.id "le" ++ commitStates a.id b.id }
+    premises := ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" b.id ProverX64V3Clmul.Prove.CpuProveExecution.code :: addRoot b.id "le" ++ commitStates a.id b.id }
 
 def rowC1_07Sample : Row :=
   let e := proveAt 3677

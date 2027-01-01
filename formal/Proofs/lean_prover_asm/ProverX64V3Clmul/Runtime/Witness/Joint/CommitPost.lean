@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Witness.CommitHost
+public import ProverAsm.Commit.X64.Keep.End
+public import ProverAsm.Contract.Prove.CommitSizes
 public import ProverAsm.Runtime.LibcWitness.HeapAlloc
 import ProverAsm.Heavy
 
@@ -13,7 +15,9 @@ commitment hold together.
 
 `mPost` is built: `mC`'s memory, three allocations of the library's `malloc` (`grantStep`: the evaluations and the
 tables of `standard(11)`, and the nodes of the tree), their bytes, and the result's words in the frame. The codeword is
-in the third arm of `CodewordAt` (tag `2`), which has no buffer. The bytes are the specification's: no code runs
+in the third arm of `CodewordAt` (tag `2`), which has no buffer. `commit_end_two` is the stronger end `CommitEnd` between the two states, and `commitSizes_two` the sizes at the start.
+
+The bytes are the specification's: no code runs
 here, and `mPost` is not shown to be the state in which a run of the commitment ends.
 -/
 
@@ -27,6 +31,7 @@ open ProverAsm.Witness.WarmProve
 open ProverAsm.Witness.EntryLoaded (nat_ofNat nat_add)
 open ProverAsm.Witness.Commit (Ent zs storeAll LayOk holdsAt_storeAll)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Commit.X64.Keep (CommitPostAt CommitEnd Made BlocksApart dataBlocks codewordBlock)
 
 @[expose] public section
 
@@ -282,7 +287,8 @@ theorem own_post {q : BitVec 64} (h : σP.own q) : sT.own q ∧ ¬ (0x10000520 �
     fun hq => h.1.2.1 (rgN' (A := 0x10000730 + 16) (n := 67584) hq (by decide)),
     fun hq => h.2.1 (rgN' (A := 0x10010F40 + 16) (n := 131040) hq (by decide))⟩
 
-theorem rt_post (hF : HostFacts G C) : RtAt (wrt 64) σP (dP3 G C) := by
+/-- The heap after the commitment. -/
+theorem heap_post (hF : HostFacts G C) : HeapAt σP (dP3 G C) 0x10030F30 := by
   obtain ⟨hi, ⟨l1, l2, l3⟩, hg⟩ := heap_alloc (G := G) (C := C) hF
   have hoff : ∀ q, (∀ r ∈ resLay, q.toNat < r.1.toNat ∨ r.1.toNat + r.2 ≤ q.toNat) → (dP3 G C).get? q = (dA G C).get? q := fun q h =>
     storeAll_off fun e he => by
@@ -292,7 +298,7 @@ theorem rt_post (hF : HostFacts G C) : RtAt (wrt 64) σP (dP3 G C) := by
       exact ⟨res_len e he, by omega, h2⟩
   have hblk : ∀ r ∈ resLay, (r.1.toNat = 0x10000520 ∧ r.2 = 528) ∨ (r.1.toNat = 0x10000740 ∧ r.2 = 67584) ∨
       (r.1.toNat = 0x10010F50 ∧ r.2 = 131040) ∨ 0x20000000 ≤ r.1.toNat := by decide +kernel
-  refine ⟨(wrt 64).inv_frame _ _ _ ⟨_, hi⟩ fun p hp => hoff p fun r hr => ?_, ⟨l1, l2, fun b hb =>
+  refine ⟨hi.frame fun p hp => hoff p fun r hr => ?_, ⟨l1, l2, fun b hb =>
     ⟨fun i hi => storeAll_kept _ _ (fun e he => by
       rw [res_len e he]
       have := res_place _ (res_at he)
@@ -306,6 +312,17 @@ theorem rt_post (hF : HostFacts G C) : RtAt (wrt 64) σP (dP3 G C) := by
     have := hblk r hr
     rw [e, nat_add (by omega)]
     omega
+
+/-- The runtime after the commitment. -/
+theorem rt_post (hF : HostFacts G C) : RtAt (wrt 64) σP (dP3 G C) := ⟨⟨_, (heap_post hF).1⟩, (heap_post hF).2⟩
+
+/-- The runtime after the commitment, with room for `r` more bytes. -/
+theorem rt_post_room (hF : HostFacts G C) {r : Nat} (hr : 0x10030F30 + r ≤ 0x1fffffe0) : RtAt (wrtR 64 r) σP (dP3 G C) :=
+  ⟨⟨_, (heap_post hF).1, hr⟩, (heap_post hF).2⟩
+
+/-- The runtime at the start, with room for `r` more bytes. -/
+theorem inv_start (hF : HostFacts G C) {r : Nat} (hr : 0x10000510 + r ≤ 0x1fffffe0) : (wrtR 64 r).Inv sT (mC G C).dmem :=
+  ⟨_, (heap_start hF).1, hr⟩
 
 omit [Kraken.Labels] [End] in
 theorem live_post : σP.live = (0x10010F50#64, 131040) :: (0x10000740#64, 67584) :: (0x10000520#64, 528) :: sT.live := rfl
@@ -368,9 +385,9 @@ theorem own_new (hF : HostFacts G C) {q : BitVec 64} (h : 0x10000510 ≤ q.toNat
     show q.toNat < 0x20000000
     omega)).1
 
-theorem dispatch_post (hF : HostFacts G C) (hT : ThreadFacts C) :
-    DispatchRt (wrt 64) sT σP pE wE cellW 2 (scW C) [] (scW C).lines (mC G C) (mPost G C) := by
-  refine ⟨rt_post hF, fun b hb _ _ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)), pool_post hF hT,
+theorem dispatch_post {rt : Runtime} (hrt : RtAt rt σP (dP3 G C)) (hF : HostFacts G C) (hT : ThreadFacts C) :
+    DispatchRt rt sT σP pE wE cellW 2 (scW C) [] (scW C).lines (mC G C) (mPost G C) := by
+  refine ⟨hrt, fun b hb _ _ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)), pool_post hF hT,
     fun q hq => .inl ((ProverX64V3Clmul.Runtime.poolMem_congr (fun a ha => reads_kept hF hT
       (.inl (.inl ⟨Nat.le_refl 2, .inr (.inl ha)⟩))) q).mp hq), fun i _ p h => absurd h (WarmProve.no_line (i := i)), fun b hb hn p hp => ?_, fun p hp => .inl (own_post hp).1, rfl, rfl⟩
   refine .inl (.inl (own_new hF ?_))
@@ -474,9 +491,9 @@ theorem written_ok (hF : HostFacts G C) {q : BitVec 64} (hw : Written q) : Dispa
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), reg h (by decide)⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), reg h (by decide)⟩
 
-/-- **`CommitPost` holds between `mC` and `mPost`.** -/
-theorem commit_post_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
-    CommitPost (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) (mC G C) (mPost G C) := by
+/-- **`CommitPostAt` holds between `mC` and `mPost`**, for a runtime whose invariant holds at the end. -/
+theorem commit_post_at {rt : Runtime} (hrt : RtAt rt σP (dP3 G C)) (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
+    CommitPostAt rt S sT σP 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) 0x10000520#64 0x10000740#64 0x10010F50#64 (mC G C) (mPost G C) := by
   obtain ⟨hlog, hrate, -⟩ := commit_sizes (G := G) (C := C)
   have w1992 : frameWord (mC G C) 1992 = 16 := hlog
   have w1832 : frameWord (mC G C) 1832 = 0x20003000 := word_commit (k := 1832) (v := 0x20003000) (hold_commit 3 (by decide))
@@ -509,11 +526,11 @@ theorem commit_post_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65
     fun q h1 h2 ho => (own_post ho).2.2.1 ⟨h1, h2⟩
   have fr3 := block_post (G := G) (C := C) hF hS (A := 0x10010F50) (n := 131040)
     List.mem_cons_self (by decide) (by decide) (by decide) fun q h1 h2 ho => (own_post ho).2.2.2 ⟨h1, h2⟩
-  unfold CommitPost
+  unfold CommitPostAt
   dsimp only
   rw [hlog, hrate, hlen, aRoot, aNtt, aCode, aRow, aTree, hres, hslots, show 16 - 6 + 1 = 11 from rfl,
     show rowWordsOf (1024 / 2 ^ (16 - 6)) = 8 by decide, show 1024 / 2 ^ (16 - 6) = 1 by decide, show 16 - 6 = 10 from rfl, hcut, wordC_eq]
-  refine ⟨σP, 0x10000520#64, 0x10000740#64, 0x10010F50#64, ?_, ?_, ?_, ?_, ?_, fun q hq => ?_, ?_, ?_, ?_, ?_, ?_, fun b hb => ?_, ?_, ?_, 131040, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, fun q hq => ?_, ?_, ?_, ?_, ?_, ?_, fun b hb => ?_, ?_, ?_, 131040, ?_, ?_⟩
   · as_aux_lemma => exact (show rspOf (mPost G C) = 0x20100000#64 from rfl).trans (show rspOf (mC G C) = 0x20100000#64 from rfl).symm
   · as_aux_lemma =>
     intro r hr
@@ -525,7 +542,7 @@ theorem commit_post_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65
     rcases hs with rfl | rfl
     · exact res_nat (i := 3) (a := 0x20100078#64) rfl (by decide)
     · exact res_nat (i := 4) (a := 0x201000A0#64) rfl (by decide)
-  · as_aux_lemma => exact ⟨(scW C).lines, dispatch_post hF hT⟩
+  · as_aux_lemma => exact ⟨(scW C).lines, dispatch_post hrt hF hT⟩
   · as_aux_lemma => exact fun p _ h => post_kept p h
   · as_aux_lemma =>
     refine post_off fun hw => hq ?_
@@ -553,10 +570,61 @@ theorem commit_post_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65
     exact ⟨⟨fr3.1.1, fr3.1.2.1, fun i hi => ⟨(fr3.1.2.2 i hi).1.elim (fun h => .inl h) fun h => h.elim (fun h => .inr (.inl h)) False.elim,
       (fr3.1.2.2 i hi).2⟩⟩, fr3.2.1, .inl fr3.2.2⟩
 
+/-- **`CommitPost` holds between `mC` and `mPost`.** -/
+theorem commit_post_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
+    CommitPost (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) (mC G C) (mPost G C) :=
+  ⟨_, _, _, _, commit_post_at (rt_post hF) hF hT hS⟩
+
+/-- The blocks of the `ProverData`: the table's two, and the tree's nodes. The codeword keeps none. -/
+theorem blocks_post : dataBlocks ⟨0x10000520#64, 0x10000740#64, 0x10010F50#64⟩ (dP3 G C) (frameAt (mC G C) 2720) =
+    [(0x10000520#64, 528), (0x10000740#64, 67584), (0x10010F50#64, 131040)] := by
+  have at_ : ∀ k, off (frameAt (mC G C) 2720) k = 0x20100000#64 + BitVec.ofNat 64 2720 + BitVec.ofNat 64 k := fun _ => rfl
+  unfold dataBlocks codewordBlock
+  have h0 : frameAt (mC G C) 2720 = 0x20100AA0#64 := (rfl : _ = 0x20100000#64 + BitVec.ofNat 64 2720).trans (by decide)
+  rw [(at_ 72).trans (by decide : _ = 0x20100AE8#64),
+    (at_ 96).trans (by decide : _ = 0x20100B00#64), (at_ 120).trans (by decide : _ = 0x20100B18#64), h0, ite_eq_left (res_nat (i := 6) (a := 0x20100AA0#64) (v := 2) rfl (by decide)).2,
+    (res_nat (i := 13) (a := 0x20100AE8#64) (v := 66) rfl (by decide)).2, (res_nat (i := 16) (a := 0x20100B00#64) (v := 11) rfl (by decide)).2,
+    (res_nat (i := 19) (a := 0x20100B18#64) (v := 4095) rfl (by decide)).2]
+  rfl
+
+/-- **`CommitEnd` holds between `mC` and `mPost`**: `CommitPost`, the three blocks made by the commitment and apart, and the hole left alone. -/
+theorem commit_end_two {rt : Runtime} (hrt : RtAt rt σP (dP3 G C)) (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
+    CommitEnd rt S sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) (mPost G C) := by
+  refine ⟨_, (scW C).lines, _, _, _, commit_post_at hrt hF hT hS, dispatch_post hrt hF hT, ?_, ?_, fun p hp h => ?_⟩
+  · rw [show (mPost G C).dmem = dP3 G C from rfl, blocks_post]
+    have made : ∀ A n, (BitVec.ofNat 64 A, n) ∈ σP.live → 0x10000510 ≤ A → A + n ≤ 0x10030F30 →
+        Made sT σP 2 (scW C) (scW C).lines (mC G C) (BitVec.ofNat 64 A, n) := fun A n hb h1 h2 =>
+      ⟨hb, fun i _ p h => absurd h (WarmProve.no_line (i := i)), fun p hp => .inl (own_new hF (by
+        have := rgN (A := A) (n := n) hp (by omega)
+        omega))⟩
+    intro b hb _
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl | rfl
+    · exact made 0x10000520 528 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) (by decide) (by decide)
+    · exact made 0x10000740 67584 (List.mem_cons_of_mem _ List.mem_cons_self) (by decide) (by decide)
+    · exact made 0x10010F50 131040 List.mem_cons_self (by decide) (by decide)
+  · rw [show (mPost G C).dmem = dP3 G C from rfl, blocks_post]
+    unfold BlocksApart Apart
+    decide
+  · have h62 : 2 ^ 62 ≤ p.toNat := hp.1
+    have e : (dP3 G C).get? p = (dT G C esC).get? p := post_off (by unfold Written; omega)
+    show ((dP3 G C).get? p).isNone
+    rw [e]
+    exact h
+
+/-- **The sizes at the start**: 1024 words, `log_n` 16, one lane block. -/
+theorem commitSizes_two : ProverAsm.Contract.Prove.CommitSizes (zs 1024) (mC G C) := by
+  have h1 : frameWord (mC G C) 1840 = 1024 := word_commit (k := 1840) (v := 1024) (hold_commit 4 (by decide))
+  have h2 : frameWord (mC G C) 1992 = 16 := word_commit (k := 1992) (v := 16) (hold_commit 5 (by decide))
+  have h3 : frameWord (mC G C) 2000 = 1 := word_commit (k := 2000) (v := 1) (hold_commit 6 (by decide))
+  have hl : (zs 1024).length = 1024 := List.length_replicate
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [h1, h2, h3, hl] <;> decide
+
 end
 
 end
 
 #guard_axioms commit_post_two
+#guard_axioms commit_end_two
 
 end ProverAsm.Witness.TwoState
