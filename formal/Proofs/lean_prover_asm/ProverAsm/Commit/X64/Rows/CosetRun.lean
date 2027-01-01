@@ -64,9 +64,6 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Sn N start deep maxG nl n : Nat} {σ0 : RtState} {lane : Nat → Array K}
   {msg : List K} {ps : List Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {i : Nat}
 
-/-- The ghosts that `next` leaves of the loop's. -/
-def keepI : List Nat := 41 :: 42 :: 52 :: 53 :: keepR
-
 sym_walk wNL := run code jtR cutsR 438 nL.S
 
 /-- **A call of `next`.** -/
@@ -173,48 +170,63 @@ theorem nL_step (hp : Placed code k) (hnext : NextSpec rt Sn) (hSn : Sn + 608 �
       · subst hg'
         exact Item.of_yes hy rfl (hw 152) (hw 160) (hw 248) (hw 376) (hw 384) (hw 392) (hw 400) (hw 408) (hw 416)
 
+omit [Host] in
+/-- The record's place from the offset that the code keeps, 40 bytes past it. -/
+theorem back40 {L t : Nat} {a : BitVec 64} (hL : BitVec.ofNat 64 40 + BitVec.ofNat 64 L = 0#64) :
+    a + BitVec.ofNat 64 (t + 40) + BitVec.ofNat 64 L = off a t := by
+  rw [BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_assoc (BitVec.ofNat 64 t), hL, BitVec.add_zero]
+
+omit [Host] in
+theorem ghostsKept_mono {σs : List (Nat × Sym)} {ex js js' : List Nat} (h : GhostsKept σs ex js = true)
+    (hs : ∀ j ∈ js', j ∈ js) : GhostsKept σs ex js' = true :=
+  List.all_eq_true.mpr fun j hj => List.all_eq_true.mp h j (hs j hj)
+
 /-- An edge to the store of the record. -/
 theorem to_nP {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {Sy : SState} {st1 : MachineState}
     (hS : 608 ≤ S) (hW : Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std1 c = true)
     (hrs : c.rs.length ≤ 7) (hm : Match (c.envAt k g st.data) Sy st1.data) (hpc : st1.pc = Host.addrOf (k + 427))
-    (hok : edgeOk2 [(33, .bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit 18446744073709551576))] c nP 7 Sy
+    {L₀ : Nat} (hL : BitVec.ofNat 64 40 + BitVec.ofNat 64 L₀ = 0#64)
+    (hgk : GhostsKept [(33, .bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit L₀))] []
+      ([24, 43, 44, 45, 46, 47, 48, 49, 50, 51] ++ keep7 ++ keepR) = true)
+    (hok : edgeOk2 [(33, .bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit L₀))] c nP 7 Sy
       [(0, 0, 608)] = true) (ht : LimB c [(0, 0, 608)] = true)
     (h : AtNG rt σ0 m0 N start deep maxG nl n ps i g st.data) :
     ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) nP (AtNP rt σ0 m0 N start deep maxG nl n ps i) g st1
       (rtRel σ0.own) := by
   obtain ⟨L, cap, cs, r, q, hP, hroom, h42, h52, h53⟩ := h
-  have h33 : (Sym.bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit 18446744073709551576)).eval (c.envAt k g st.data) =
+  have h33 : (Sym.bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit L₀)).eval (c.envAt k g st.data) =
       off (g 41) (48 * cs.length) := by
-    show g 41 + g 53 + BitVec.ofNat 64 18446744073709551576 = _
-    rw [h53, BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_assoc (BitVec.ofNat 64 (48 * cs.length)),
-      show BitVec.ofNat 64 40 + BitVec.ofNat 64 18446744073709551576 = 0#64 from by decide +kernel, BitVec.add_zero]
-    rfl
+    show g 41 + g 53 + BitVec.ofNat 64 L₀ = _
+    rw [h53]
+    exact back40 hL
   obtain ⟨h1, hs⟩ := hP.toRebC.leaf hW hS hA hc hrs hm (edgeOk2_within hok)
-    (g' := gOf [(33, .bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit 18446744073709551576))]
-      (c.envAt k g st.data)) fun j hj => ghostsKept_gOf (by decide +kernel) hj
+    (g' := gOf [(33, .bin .add .W64 (.bin .add .W64 (.var 41) (.var 53)) (.lit L₀))]
+      (c.envAt k g st.data)) fun j hj => ghostsKept_gOf hgk (List.mem_append_right _ hj)
   have hmr : (g 41, 48 * cap) ∈ L := hP.perm.mem_iff.mpr List.mem_cons_self
   obtain ⟨σ, -, -, hnb⟩ := h1.blks
   have hnb' := (hnb _ hmr).2.2.sub (o := 48 * cs.length) (n' := 48) (by dsimp only; omega) (by decide)
   refine ⟨_, to_edge (B := nP) hA hc hm hpc hok ht (by decide +kernel) rfl rfl
-    (by decide +kernel) rfl (fun p hp => ?_) (fresh_new hW.toArmPre hS (σ := σ) (gr := 33) (z := 48) (by decide)
-      (by decide +kernel) rfl rfl ((fix7 hA hc).kept fun j hj => ghostsKept_gOf (by decide +kernel) hj) ?_)
+    (ghostsKept_mono hgk fun _ hj =>
+      List.mem_append_left _ (List.mem_append_right _ hj)) rfl (fun p hp => ?_) (fresh_new hW.toArmPre hS (σ := σ) (gr := 33) (z := 48) (by decide)
+      (by decide +kernel) rfl rfl ((fix7 hA hc).kept fun j hj => ghostsKept_gOf hgk
+        (List.mem_append_left _ (List.mem_append_right _ hj))) ?_)
     ⟨L, cap, cs, r, q, { toRebC := h1
                          perm := hP.perm
                          cos := hP.cos
                          recs := ?_
                          rows := ?_
                          item := hP.item.move hs (hP.perm.mem_iff.mpr ?_) fun j hj =>
-                          ghostsKept_gOf (js := [24, 43, 44, 45, 46, 47, 48, 49, 50, 51]) (by decide +kernel) hj },
+                          ghostsKept_gOf hgk (List.mem_append_left _ (List.mem_append_left _ hj)) },
       hroom, h42, h52, h53, h33⟩⟩
   · obtain rfl := List.mem_singleton.mp hp
     show g 41 + g 53 = _ + BitVec.ofInt 64 40
     rw [Env.base_eq (show (nP.envAt k _ st1.data).regions[7]? = some ((Sym.bin .add .W64 (.bin .add .W64 (.var 41) (.var 53))
-      (.lit 18446744073709551576)).eval (c.envAt k g st.data), 48) from rfl), h33, h53, off, BitVec.ofNat_add,
+      (.lit L₀)).eval (c.envAt k g st.data), 48) from rfl), h33, h53, off, BitVec.ofNat_add,
       ← BitVec.add_assoc]
     rfl
   · show NewBlk σ0 m0 σ st1.data ((Sym.bin .add .W64 (.bin .add .W64 (.var 41) (.var 53))
-      (.lit 18446744073709551576)).eval (c.envAt k g st.data)) 48
+      (.lit L₀)).eval (c.envAt k g st.data)) 48
     rw [h33]
     exact hnb'
   · refine hP.recs.move fun t ht => hs (g 41, 48 * cap) hmr _ ?_
@@ -284,7 +296,8 @@ theorem nB_step (hp : Placed code k) (hres : ReserveStopFor AllocAbort pcsReserv
     change (!_) = true at h
     rw [eq_ev (env := nB.envAt k g st.data) (a := .var 52) (b := .var 42) h52 h42 (by omega) hcap, Bool.not_eq_true',
       decide_eq_false_iff_not] at h
-    exact .done _ (.inr (.inl (to_nP hS hW hA hc (by decide) hm hpc (by decide +kernel) (by decide +kernel)
+    exact .done _ (.inr (.inl (to_nP hS hW hA hc (by decide) hm hpc (L₀ := 18446744073709551576) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel)
       ⟨L, cap, cs, r, q, hP, by omega, h42, h52, h53⟩)))
   · obtain ⟨L, cap, cs, r, q, hP, hc0, hlen, h42, h52, h53⟩ := hsome ht.2.1
     have hi := hP.cos.get
@@ -362,8 +375,8 @@ theorem nG_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Rebuilt rt S σ0 N s
     Eventually (step1 Host.exe) (fun st' => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) nP
       (AtNP rt σ0 m0 N start deep maxG nl n ps i) g st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cutsR) (jt := jtR) wNG ⟨trivial, trivial⟩ ?_
-  exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (to_nP hS hW hA (by decide +kernel) (by decide) hm hpc (by decide +kernel)
-    (by decide +kernel) hA.p), trivial⟩
+  exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (to_nP hS hW hA (by decide +kernel) (by decide) hm hpc
+    (L₀ := 18446744073709551576) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hA.p), trivial⟩
 
 sym_walk wNP := run code jtR cutsR 427 nP.S
 

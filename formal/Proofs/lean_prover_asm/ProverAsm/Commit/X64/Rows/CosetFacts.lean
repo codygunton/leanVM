@@ -52,6 +52,9 @@ def fixR (N start deep maxG nl n cnt w : Nat) : List (Nat × BitVec 64) :=
 /-- The ghosts of `fixR`, with the block's. -/
 def keepR : List Nat := [24, 21, 22, 23, 25, 36, 38, 39, 40, 28, 57, 58]
 
+/-- The ghosts that `next` leaves of the loop's. -/
+def keepI : List Nat := 41 :: 42 :: 52 :: 53 :: keepR
+
 section
 variable [Host]
 
@@ -185,7 +188,7 @@ theorem RebC.move (h : RebC rt σ0 m0 N start deep maxG nl n ps L g d) {L2 : Lis
 
 /-- `RebI` where the bytes of its blocks are the same. -/
 theorem RebI.move (h : RebI rt σ0 m0 N start deep maxG nl n ps L cap cs i g d) (hs : SameBlks L d.dmem d'.dmem)
-    (hb : Blks rt σ0 m0 L d') (hdf : d'.df = false) (hg : ∀ j ∈ 41 :: 42 :: 52 :: 53 :: keepR, g' j = g j) :
+    (hb : Blks rt σ0 m0 L d') (hdf : d'.df = false) (hg : ∀ j ∈ keepI, g' j = g j) :
     RebI rt σ0 m0 N start deep maxG nl n ps L cap cs i g' d' := by
   have h41 : g' 41 = g 41 := hg 41 (by decide)
   have h24 : g' 24 = g 24 := hg 24 (by decide)
