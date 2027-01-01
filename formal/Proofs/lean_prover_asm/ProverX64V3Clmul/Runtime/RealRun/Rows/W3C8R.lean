@@ -10,7 +10,7 @@ The rows of `drafts/targets/C8.06.lean` and `C8.07.lean` as re-targeted to main'
 each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts compile by `run.py draft`, with `Bundles.lean`).
 
 Each statement has `prove_balance`'s entry `m₀` (stop `entry`), the prover's code and the runtime's contracts (`BusCalls`), and the state at a cut
-of the function: the sides loop's head `cD s` at 4805 (the arrival `s + 1`), a job's call `cJc s` at 5273, or a `Public` slot `zSp` at 5456. What a
+of the function: the sides loop's head `cD 0` at 4805, its fall-through `cDone` at 5321, a job's call `cJc s` at 5273, or a `Public` slot `zSp` at 5456. What a
 run shows of the cut: the place. The ghosts `g` and the cut's facts (`PDec`, `PJc`, `PZp`) are not recorded, so the cut's other clauses are not
 checked.
 
@@ -43,9 +43,9 @@ def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts"
   atHost stop "BusCalls.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
     (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
   atHost stop "BusCalls.code" (fun h _ ↦ letI : Host := h;
-      ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMore.all fun F ↦ placedB F.2)
+      ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
     (fun h _ ↦ letI : Host := h;
-      s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore).filter fun F ↦ !placedB F.2).map (·.1)}")
+      s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
     "the lists of P.10"]
 
 /-- `BalanceInputs rt S σ a m₀` and `BalancePool S σ T pool wp cell sc a m₀` at `entry`: the entry's registers and frame as C8.02's row checks
@@ -116,13 +116,13 @@ def w3C806Mle : Row := Row.gid {
     .notChecked "le" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)",
     ⟨"lt", [], fun _ ↦ (.holds, "s = 0: the first arrival at 5273 is side 0's first job")⟩] ++ cutK "At2" "call" 5273 }
 
-/-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's head at the fourth arrival (side 3). -/
+/-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's fall-through at 5321 (`C8Dec.cDone`, the three sides done). -/
 def w3C807 : Row := Row.gid {
   id := "C8.07"
   thm := "DeploymentDraft.C8_07.BytecodeShareReturn"
   work := ["C8.07"]
-  stops := [entryStop leafCode, afterDn "head3" leafCode 4805 "entry" 4]
-  premises := commonK ++ cutK "At2" "head3" 4805 }
+  stops := [entryStop leafCode, afterD "done" leafCode 5321 "entry"]
+  premises := commonK ++ cutK "At2" "done" 5321 }
 
 /-- **C8.07:slot, the public-slot MLE** (`PublicSlotMleCall`): the entry `m₀` and Share's cut at 5456 (`zSp`). -/
 def w3C807Slot : Row := Row.gid {

@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
 public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Df
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 
 /-!
@@ -57,21 +56,26 @@ def buildPreK (stop : String) : List Premise := [
 def stackK (key stop : String) (n : Nat) (what : String) : Premise :=
   atStop stop key (fun s ↦ decide (n ≤ buildStack s)) (fun s ↦ s!"{what} = {n} > S = {buildStack s}") s!"S := buildStack, rt.budget = {budget}"
 
-/-- `rt.budget + 128448 ≤ S` (`ProveLibrary.build`), at `rt.budget = budget`. -/
-def budgetK (key stop : String) : Premise := stackK key stop (budget + 128448) "rt.budget + 128448"
+/-- `BuildStack rt S` (`Bundles.lean`: the stack at 118 that main's segment theorems ask), by its parts, at `rt.budget = budget`. -/
+def buildStackK (stop : String) : List Premise := [
+  stackK "BuildStack.drain" stop (budget + 48 + ProverAsm.Runtime.drainFrame + 8) "rt.budget + 48 + drainFrame + 8",
+  stackK "BuildStack.lanes" stop (max budget (max 744 ProverAsm.Statement.Keccak.linearStack) + 1400 + 8) "max rt.budget (max 744 linearStack) + 1408",
+  stackK "BuildStack.sort" stop (13696 + 8) "13704",
+  stackK "BuildStack.site" stop (max budget (ProverAsm.Statement.Keccak.linearStack - 1328) + 2728 + 768)
+    "max rt.budget (linearStack - 1328) + 3496"]
 
-/-- `BuildCalls rt Sw tb cell sc.off` (`Bundles.lean`) under the key `K`, at the stop `stop`: the prover's code placed (`ListPlaced`, `MorePlaced`), the
-direction flag kept (`DfKept`, on the host's code), the build's read-only data apart (`BuildRunLink`), `cell` the thread's `WORKER_ID`,
+/-- `BuildCalls rt Sw tb cell sc.off` (`Bundles.lean`) under the key `K`, at the stop `stop`: the prover's code placed (`ListPlaced`, `MorePlaced`: `proverFunctions`, `proverFunctionsMain`),
+`bcmp` and the setups clearing the flag (`LibDf`, a contract), the build's read-only data apart (`BuildRunLink`), `cell` the thread's `WORKER_ID`,
 `__cxa_thread_atexit_impl` linked (its label not `0`); the library's contracts are over all states; `RuntimeFits` and the workers' stack are on the
 model's stacks, which no run fixes. -/
 def buildCallsK (K stop : String) : List Premise := contractsOf s!"{K}.contracts" ++ [
   .notChecked s!"{K}.contracts.Contracts.RuntimeFits" "free: rt.budget, the C library's stack (RuntimeFits rt rt.budget)",
   atHost stop s!"{K}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
     (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
-  atHost stop s!"{K}.code" (fun h _ ↦ letI : Host := h; ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMore.all fun F ↦ placedB F.2)
-    (fun h _ ↦ letI : Host := h; s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore).filter fun F ↦ !placedB F.2).map (·.1)}")
-    s!"{ProverAsm.Statement.X64.proverFunctions.length} + {ProverAsm.Statement.X64.proverFunctionsMore.length} functions",
-  { name := s!"{K}.df", check := fun c ↦ c.onHost fun h ↦ (dfKeptV h, "") },
+  atHost stop s!"{K}.code" (fun h _ ↦ letI : Host := h; ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
+    (fun h _ ↦ letI : Host := h; s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
+    s!"{ProverAsm.Statement.X64.proverFunctions.length} + {ProverAsm.Statement.X64.proverFunctionsMain.length} functions",
+  .notChecked s!"{K}.df" "a contract of the C library over all states (LibDf: bcmp and the two setups return with the direction flag clear)",
   .notChecked s!"{K}.worker" "free: rt.budget and Sw, the model's stacks (rt.budget + 51888 ≤ Sw)",
   atHost stop s!"{K}.link" (fun h _ ↦ letI : Host := h; linksB) (fun _ _ ↦ "linksB"),
   .notChecked s!"{K}.drain" "a contract over all states",
@@ -147,8 +151,8 @@ def fillStopsR (ts : List Nat) : List StopReq :=
     { id := s!"entry{t}", sym := some (fillSym t), after := some s!"pd{t}", sameThread := true }]
 
 /-- A fill row (C7.05 to C7.07, `FillCallFrom`): `t` the first of `ts` for the keys, the others' places as `+` checks; the conclusion's return
-address at each entry. `tkeys`: the text's constraint on `t`; `sf` and `bud`: the keys of `Sf + 8 ≤ S` and `rt.budget + 128448 ≤ S`. -/
-def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf bud : String) : Row where
+address at each entry. `tkeys`: the text's constraint on `t`; `sf`: the key of `Sf + 8 ≤ S`. -/ 
+def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf : String) : Row where
   id := id
   thm := thm
   work := [id]
@@ -157,7 +161,7 @@ def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf bud : 
     .notChecked sf "free: Sf, the fill's stack (Sf + 8 ≤ S)",
     .notChecked "FillStack.le" "free: Sf and rt.budget, the model's stacks (rt.budget + 72464 ≤ Sf)",
     .notChecked "FillStack.exists" "free: Sf, Sw and rt.budget, the model's stacks (a drain stack Sd ≤ Sw for each kind's jobs)"] ++
-    buildCallsK "BuildCalls" "build" ++ [budgetK bud "build"] ++ stopFactsK "build" ++ [
+    buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ [
     onLayout "TausFit" "build" (fun _ L ↦ (List.range 6).all fun t ↦ decide (L.taus.toList.getD t 0 < 64)) fun _ L ↦ s!"taus = {L.taus.toList}",
     .notChecked "PoolPlaced.scratch" "needs poolPlacedB: the shared words off the workers' scratches (no check of PoolPlaced yet)",
     .notChecked "PoolPlaced.starts" "needs poolPlacedB: StartApart of the workers' starts (no check of PoolPlaced yet)",
@@ -179,7 +183,7 @@ def w3C702At339 : Row := Row.gid {
   thm := "DeploymentDraft.C7_02.FirstPowersAt339"
   work := ["C7.02"]
   stops := [atD "build" proveCode 118]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ [budgetK "le" "build"] ++ stopFactsK "build" ++ buildPreK "build" }
+  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" }
 
 /-- **C7.03, carve and pad** (`CarveAndPad`): `BuildPre` at 118, the cut `c1038` (`AtB … (PE …)`), the first arrival after it. -/
 def w3C703 : Row := Row.gid {
@@ -187,7 +191,7 @@ def w3C703 : Row := Row.gid {
   thm := "DeploymentDraft.C7_03.CarveAndPad"
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "pad" proveCode 1038 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ [budgetK "le" "build"] ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
+  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118, the cut `c339` (`AtB … (PF …)`). -/
 def w3C703Windows : Row := Row.gid {
@@ -195,7 +199,7 @@ def w3C703Windows : Row := Row.gid {
   thm := "DeploymentDraft.C7_03.AllocatedWindows"
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "split" proveCode 339 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ [budgetK "le" "build"] ++ stopFactsK "build" ++ buildPreK "build" ++
+  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
     cutK "AtB" "split" 339 ++ [
     { name := "+ AtB.p: RSP at 339 is the build's (m₀ at 118)", stops := ["build", "split"], check := fun c ↦ c.at "build" fun s ↦ c.at "split" fun s' ↦
         (verdictOf (s'.reg .rsp == s.reg .rsp) s!"rsp {s'.reg .rsp} and {s.reg .rsp}", "") },
@@ -210,19 +214,19 @@ def w3C704 : Row := Row.gid {
   thm := "DeploymentDraft.C7_04.StatePrefixReturn"
   work := ["C7.04"]
   stops := [atD "build" proveCode 118, afterD "carved" proveCode 1552 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ [budgetK "le" "build"] ++ stopFactsK "build" ++ buildPreK "build" ++
+  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
     cutK "AtT" "carved" 1552 }
 
 /-- **C7.05, the ARITH fills** (`ArithFillAtBuildCall`), `t = 0` (XOR) by key, `t = 1` (MUL) by place. -/
 def w3C705 : Row := Row.gid (fillRowR "C7.05" "DeploymentDraft.C7_05.ArithFillAtBuildCall" [0, 1]
-  [⟨"lt", [], fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076")⟩] "le" "le#2")
+  [⟨"lt", [], fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076")⟩] "le")
 
 /-- **C7.06, SET, DEREF, JUMP** (`SetDerefJumpAtBuildCall`), `t = 2` by key, `t = 3, 4` by place. -/
 def w3C706 : Row := Row.gid (fillRowR "C7.06" "DeploymentDraft.C7_06.SetDerefJumpAtBuildCall" [2, 3, 4]
-  [⟨"le & le#2", [], fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076")⟩] "le#3" "le#4")
+  [⟨"le & le#2", [], fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076")⟩] "le#3")
 
 /-- **C7.07, KECCAK** (`KeccakFillAtBuildCall`), `t = 5`. -/
-def w3C707 : Row := Row.gid (fillRowR "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" [5] [] "le" "le#2")
+def w3C707 : Row := Row.gid (fillRowR "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" [5] [] "le")
 
 end
 
