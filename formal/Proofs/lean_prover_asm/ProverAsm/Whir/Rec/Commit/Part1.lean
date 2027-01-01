@@ -84,7 +84,7 @@ theorem readsC (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home') {
     (hn : a.levels[i + 1]? = some next) :
     Reads atC recFrame 8 S m0 st.data.dmem (gC a next m0 st.data i) [(off a.configBufs.folds (8 * (i + 1)), 8), (off a.configBufs.rates (8 * (i + 1)), 8)] := by
   obtain ⟨⟨-, h1⟩, ⟨-, h2⟩, h3⟩ := cfg_next hE H h hn
-  refine ⟨rfl, fun r hr ↦ ?_, List.pairwise_pair.mpr h3⟩
+  refine ⟨rfl, fun r hr ↦ ?_, List.pairwise_pair.mpr h3, by decide⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact h1
   · obtain rfl := List.mem_singleton.mp hr

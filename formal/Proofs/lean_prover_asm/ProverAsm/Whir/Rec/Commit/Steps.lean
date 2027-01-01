@@ -48,6 +48,15 @@ theorem Mid.trans (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f �
     Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ'' lines'' own' (L ++ L') m' :=
   ⟨h'.kept, h.frame.trans h'.frame, h.same.trans (h'.same.sub h.sub), fun b hb ↦ h'.sub b (h.sub b hb)⟩
 
+/-- **Fewer blocks followed.** -/
+theorem Mid.less (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) {own2 : List (BitVec 64 × Nat)} (h2 : ∀ b ∈ own2, b ∈ own1) :
+    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own2 f σ' lines' own L m := ⟨h.kept, h.frame, h.same.sub h2, fun b hb ↦ h.sub b (h2 b hb)⟩
+
+/-- Two stretches that follow the same blocks. -/
+theorem Mid.trans_keep (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) (h' : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own1 f' σ'' lines'' own' L' m') :
+    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ'' lines'' own' (L ++ L') m' :=
+  ⟨h'.kept, h.frame.trans h'.frame, h.same.trans h'.same, h'.sub⟩
+
 /-- **A word of the frame is kept.** -/
 theorem Mid.word (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f σ' lines' own' L m') {o v : Nat} (hw : FrWord m0 o v m) (hc : clear L o = true) (ho : o + 8 ≤ frN) : FrWord m0 o v m' :=
   h.frame.frWord hw hc ho
@@ -59,7 +68,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState} {A : Cut2} {g : Nat → BitVec 64}
 
 theorem reads0 (hrs : A.rs = [(17, recFrame + 16 + 8)]) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) : Reads A recFrame 8 S m0 st.data.dmem g [] := by
-  refine ⟨?_, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
+  refine ⟨?_, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil, by decide⟩
   show A.rs.map (fun r ↦ (g r.1, r.2)) = _
   rw [hrs]
   simp only [List.map_cons, List.map_nil, h17]

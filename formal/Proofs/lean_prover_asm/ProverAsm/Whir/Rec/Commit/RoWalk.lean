@@ -32,6 +32,7 @@ structure Reads (A : Cut2) (F n : Nat) (S : Nat) (m0 : MachineData) (d : DataMem
   rs : A.regions g = (rspOf m0 - BitVec.ofNat 64 (F + 8), F + 16 + n) :: ro
   ok : ∀ r ∈ ro, ReadOk S n m0 d r
   apart : ro.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+  al : F % 16 = 8
 
 end
 
@@ -49,7 +50,7 @@ theorem Reads.base (hA : Reads A F n S m0 st.data.dmem g ro) : (A.envAt k g st.d
 
 theorem Reads.ptr (hA : Reads A F n S m0 st.data.dmem g ro) (o : Nat) : (A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8) = slot m0 F o := by
   have h := ptr_slot (m0 := m0) (F := F) (n := n) (k := k) (A := { i := 0, rs := [(17, F + 16 + n)], regs := [], words := [] }) (g := fun _ ↦ rspOf m0 - BitVec.ofNat 64 (F + 8))
-    ⟨rfl, rfl, rfl, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩ rfl (d := st.data) o
+    ⟨rfl, rfl, hA.al, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩ rfl (d := st.data) o
   rw [← h]
   show _ = _ + BitVec.ofInt 64 ((o + 8 : Nat) : Int)
   rw [BitVec.ofInt_natCast]
@@ -72,7 +73,7 @@ theorem Reads.wf (hA : Reads A F n S m0 st.data.dmem g ro) (h : CallKept rt S σ
   have h2 := hAr.wrap
   have h3 := H.sub hS
   have hw := frame_wf (k := 0) H hAr h hS (A := { i := 0, rs := [(17, F + 16 + n)], regs := [], words := [] }) (g := fun _ ↦ rspOf m0 - BitVec.ofNat 64 (F + 8))
-    ⟨rfl, rfl, rfl, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩ rfl
+    ⟨rfl, rfl, hA.al, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩ rfl
   have hm : Mapped st.data.dmem (rspOf m0 - BitVec.ofNat 64 (F + 8)) (F + 16 + n) := hw.mapped 0 _ _ rfl
   have hn : NoWrap (rspOf m0 - BitVec.ofNat 64 (F + 8)) (F + 16 + n) := hw.noWrap 0 _ _ rfl
   have hf : ∀ r ∈ ro, Apart (rspOf m0 - BitVec.ofNat 64 (F + 8)) (F + 16 + n) r.1 r.2 := fun r hr ↦ by

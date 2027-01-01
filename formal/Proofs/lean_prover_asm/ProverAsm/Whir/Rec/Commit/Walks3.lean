@@ -43,7 +43,7 @@ def atJ2 : Cut2 where
   i := 2792
   rs := [(17, 7840)]
   regs := [(.rsp, .ptr 0 8), (.r15, .ptr 0 3144)]
-  words := [fw 784 (.lit 0), fw 752 (.lit 2)]
+  words := [fw 784 (.lit 0), fw 752 (.lit 2), fw 960 (.var 40), fw 968 (.var 41), fw 976 (.var 42), fw 984 (.var 43), fw 992 (.var 44), fw 1000 (.var 45), fw 1008 (.var 46), fw 1016 (.var 47), fw 1024 (.var 48), fw 1504 (.var 50), fw 1512 (.var 51), fw 1520 (.var 52), fw 1528 (.var 53), fw 1536 (.var 54), fw 1544 (.var 55), fw 288 (.var 60), fw 296 (.var 61), fw 304 (.var 62), fw 312 (.var 63), fw 320 (.var 64), fw 40 (.var 70), fw 224 (.var 71)]
   ret := 2818
 
 /-- The address of the tree's last node, as the code forms it from the nodes' address and their number. -/
