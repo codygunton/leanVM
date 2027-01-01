@@ -13,12 +13,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Statement.Keccak
 
-/-- C5.03 (complete) — `MerkleBuilder::complete`. The text was not fixed in advance: it repeats the landed statement.
+/-- C5.03 (complete): `MerkleBuilder::complete`. The text was not fixed in advance: it repeats the landed statement.
 Scope: "Merkle completion with a supplied HashManySpec and a valid stack."
 Covered: the statement is `complete`'s contract at the batch width `4`, from `hash_many_from_state_uninit`'s contract
-and a stack bound.
-
-`complete` has no stop (`CompleteRuns`). `CompleteSpec`, which allows any stop, follows (`CompleteRuns.spec`). -/
+and a stack bound. `complete` returns: it has no stop (`CompleteRuns`). -/
 def C503Complete [Host] : Prop :=
   ∀ {rt : Runtime} {k : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k → ∀ {S0 S : Nat}, HashManySpec rt S0 →
     ProverAsm.Commit.X64.Complete.fsz + hashManyStack S0 ≤ S → ProverAsm.Commit.X64.Complete.CompleteRuns rt S 4

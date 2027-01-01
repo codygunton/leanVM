@@ -15,7 +15,7 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedB
 **Variables**: `k` is the placement on the record's host; `st` is the state at the stop of the clause (the first arrival); `t i` is the state at the WHIR function's entry. `rt`, `σ₀`: the model's runtime, `σ₀ = Stop.σ`; `S`: the
 stack that `standard` has, chosen as all the stack's mapped bytes below the entry's frame (`whirS`); `t`: the trace, a contract.
 
-**Checked**: the placement and the code in memory, `Frame` at its stops, the `pc`s, and each part of `WhirEntry` but the runtime's invariant. **Not checked**: `StandardSpec`, `Trace`: contracts over all states.
+**Checked**: the placement and the code in memory, `Frame` at its stops, the `pc`s, and each part of `WhirEntry` but the runtime's invariant. **Not checked**: `standard`'s contract, `Trace`: contracts over all states.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -72,7 +72,7 @@ def rowC12_04 : Row where
      pcAt "wh4863" "c2:c1:c1:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 4863,
      pcAt "wh7035" "c2:c1:c2:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 7035,
      pcAt "wh7525" "c2:c1:c3:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 7525,
-     .notChecked "c2:c2:StandardSpec" "a contract over all states",
+     .notChecked "c2:c2:forall" "a contract over all states",
      .notChecked "c2:c2:Trace" "a contract over all states",
      .notChecked "+ hypothesis of the seventh way: WhirRun rt S k (t i).data t p σ₀ n σ" "no value on a record: it says that the function's own steps from the end of the prologue p to n write none of the runtime's memory, GOT slots or tables of standard and that each callee returns with CallOk; a record has states, not the steps between them",
      .notChecked "+ hypothesis of the seventh way: (t n).pc = addrOf (k + 4636) and 2 ≤ R10 at n" "a place n of the run that the conclusion's ∀ binds: the record has no state at 4636 that follows the entry, and R10 is read there",

@@ -38,7 +38,7 @@ private def WriterJoin [Host] (k : Nat) (rt : Runtime) (S T : Nat) (pool wp : Bi
     reg m .rdi = pool ∧ rspOf m = f - 8#64 ∧ retOf m = Host.addrOf (k + 1934) ∧
     DrainEnd S T job 0 env.eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off lines m { m with dmem := joined.data.dmem } σ' lines'
 
-/-- **C9.04: the committed column is written when the build goes on.** For every number of threads `T`. From the end of S3 (1856), the run goes to the end of D3 (2009), or stops. There every word of the
+/-- **C9.04: the committed column is written when the build goes on.** For every number of threads `T`. From the end of S3 (1856), the run goes to the end of D3 (2009), or to a failed allocation in a claim (`FailStop`). There every word of the
 committed column `b` is the model's `write_committed` of the steps' lanes, the padding blocks' words among them, and every other byte of the committed stack is as at 1856.
 
 On the way the run passes one of two places:
@@ -64,7 +64,7 @@ def CommittedWriterReturn [Host] : Prop :=
     let sh := ProverAsm.Model.KeccakGkr.Stage.toGkrShape (ProverAsm.Model.Orch.shape a.blocks.size)
     let n := sh.slots * sh.n
     let b := BitVec.ofNat 64 (wordOf st.data.dmem (rspOf st.data + 1680#64) 8)
-    let finish := fun e : MachineState ↦ AtStop e ∨ e.pc = Host.addrOf (k + 2009) ∧
+    let finish := fun e : MachineState ↦ FailStop e ∨ e.pc = Host.addrOf (k + 2009) ∧
       (∀ i < n, WordAt e.data.dmem (b + BitVec.ofNat 64 (8 * i)) 8 ((writeCommitted sh a.blocks (fun _ ↦ 0) 0 (fun _ ↦ 0)) i).toNat) ∧
       (∀ q, InRange (g 95) (8 * (g 94).toNat) q → ¬ InRange b (8 * n) q → e.data.dmem.get? q = st.data.dmem.get? q)
     (∃ off, b = g 95 + BitVec.ofNat 64 (8 * off) ∧ off + n ≤ (g 94).toNat) ∧
@@ -73,7 +73,7 @@ def CommittedWriterReturn [Host] : Prop :=
         reg site.data .rsi = 0#64 ∧ (reg site.data .rdx).toNat = sh.nBlocks ∧
         Eventually (step1 Host.exe) finish site) ∨
       (site.pc = Host.addrOf (k + 1921) ∧
-        Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨
+        Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨
           WriterJoin k rt Sd T pool wp sc sh a b site joined ∧
           Eventually (step1 Host.exe) finish joined) site)) st
 
@@ -163,10 +163,10 @@ theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
   refine (D3.run_visits hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3).mono fun v hv ↦ ?_
   rcases hv with ⟨⟨s1, hx, I⟩, hr⟩ | ⟨s1, O, hbx, K, hr⟩ | hv
   · exact .inl ⟨I.pc, by rw [I.rdi, I.rsp], I.rsi, by rw [I.rdx, hx]; rfl,
-      hr.mono fun _ h ↦ h.elim (fun h ↦ .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail h).atStop) fun ⟨_, _, h⟩ ↦ hfin h⟩
+      hr.mono fun _ h ↦ h.elim (fun h ↦ .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail h)) fun ⟨_, _, h⟩ ↦ hfin h⟩
   · refine .inr ⟨O.pub.pc, (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hr).mono fun w ⟨hw, hruns⟩ ↦ ?_⟩
     rcases hw with hw | ⟨⟨m, W, hgen⟩, hr⟩
-    · exact .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail hw).atStop
+    · exact .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail hw)
     refine .inr ⟨?_, hr.mono fun _ ⟨_, _, h⟩ ↦ hfin h⟩
     have hrsp : rspOf v.data = rspOf m0 := O.pub.rsp
     obtain ⟨σ1, l1, E⟩ := W.ends
