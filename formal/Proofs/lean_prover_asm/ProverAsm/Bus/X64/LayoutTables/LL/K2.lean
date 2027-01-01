@@ -142,7 +142,8 @@ theorem dn_pre (h : LayoutLimbPre rt S σ0 e o miss m0) (hSd : Sd + 544 ≤ S) {
   unfold DyingNextPre
   rw [hrsi, hrdi]
   refine ⟨callee_rtPre_rt hC hSd hrsp hk hrt, frame_mapped h hS hk (by decide), frame_mapped h hS hk (by decide), hit,
-    fun b hb => (hbl b hb).1, ⟨fun r hr => ?_, ?_⟩, got_at h hSd hrt hrsp fun a ha => ?_, hdf⟩
+    fun b hb => (hbl b hb).1, ⟨fun r hr => ?_, ?_⟩, got_at h hSd hrt hrsp fun a ha => ?_,
+    .of_sub (n := 544) h.1.2.2.1 hrsp (by decide) hdf⟩
   · simp only [List.mem_cons] at hr
     rcases hr with rfl | rfl | hr
     · exact fi
