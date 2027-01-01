@@ -163,6 +163,11 @@ RUNTIME = [
     ("_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCse17wdnk3MrT_7tracing4span4SpanECs1Q7I9Pn6ABD_14pcs_x86v3clmul", "SpanDrop"),
     ("_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCse17wdnk3MrT_7tracing4span11EnteredSpanECs1Q7I9Pn6ABD_14pcs_x86v3clmul",
      "EnteredSpanDrop"),
+    # The closure that `Once::call` runs for the initialization of the `OnceLock<Thread>` of a new thread (the `call_mut`
+    # slot, with the crate `parallel`).
+    ("_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtNtBc_6thread"
+     "6thread6ThreadE10initializeNCINvB1a_11get_or_initNCNvB1a_10try_insert0E0zE0E0CsbEINLP2WzYj_8parallel",
+     "ThreadCellInitClosure"),
     ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init", "LazyKeyLazyInit"),
 ]
 # Component functions whose `short_name` another directory's function has (`VecVec`), which would give that function's
