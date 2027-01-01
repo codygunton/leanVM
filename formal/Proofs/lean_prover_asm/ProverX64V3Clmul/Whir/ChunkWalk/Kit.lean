@@ -574,8 +574,8 @@ theorem walkL {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually tr R st') lv) : Eventually tr R st :=
   At2.walkR hl hp hA ((regs_of hC hP.con hx hw).cutIn h hA.fixed hsA) hrun hret cont
 
-/-- **What a leaf may write**: its frame, and the cut's own regions. -/
-theorem lim_own (h : Ok L.F x) (hsA : ShapeL L rxA wsA A) (hf : Fixed x.m0 L.F g) {q : BitVec 64}
+/-- **What a leaf may write**: its frame, and the first of the cut's own regions, `wsA`. -/
+theorem lim_ownP {more : List (Nat × Nat)} (h : Ok L.F x) (hsA : ShapeL L rxA (wsA ++ more) A) (hf : Fixed x.m0 L.F g) {q : BitVec 64}
     (hq : InLim (A.envAt k g st.data) ((0, 0, L.F) :: ownLim L rxA wsA) q) :
     scratch x.m0 x.S q ∧ InLim (A.envAt k g st.data) [(0, 0, L.F)] q ∨ ∃ p ∈ wsA, ∃ i < p.2, q = g p.1 + BitVec.ofNat 64 i := by
   rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, L.F)] ++ ownLim L rxA wsA) q from hq) with hq | hq
@@ -588,13 +588,21 @@ theorem lim_own (h : Ok L.F x) (hsA : ShapeL L rxA wsA A) (hf : Fixed x.m0 L.F g
     · rw [hsA.ro] at hro; simp at hro; simp only [List.length_append] at hi0; omega
     · simp only at e
       have h2 := (List.getElem?_eq_some_iff.mp hp').2
+      have hi1 : i < wsA.length := by omega
+      rw [List.getElem_append_left hi1] at h2
       have : p0 = p' := by rw [e0, ← h2]; congr 1; omega
       subst this
-      exact .inr ⟨p0, List.mem_of_getElem? hp', addr_of_range (by simpa using e1) (by simpa using e2)⟩
+      exact .inr ⟨p0, by rw [e0]; exact List.getElem_mem _, addr_of_range (by simpa using e1) (by simpa using e2)⟩
 
-/-- **An edge that writes the frame and the cut's own regions**, all of the claim's stack, and makes no element. -/
-theorem stepS (h : Ok L.F x) (hC : ConOk x L G) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st)
-    (hP : PB x L.N G dT a b Q g st.data) (hsA : ShapeL L rxA wsA A) (hsB : ShapeL L rx ws B) {S : SState}
+/-- **What a leaf may write**: its frame, and the cut's own regions. -/
+theorem lim_own (h : Ok L.F x) (hsA : ShapeL L rxA wsA A) (hf : Fixed x.m0 L.F g) {q : BitVec 64}
+    (hq : InLim (A.envAt k g st.data) ((0, 0, L.F) :: ownLim L rxA wsA) q) :
+    scratch x.m0 x.S q ∧ InLim (A.envAt k g st.data) [(0, 0, L.F)] q ∨ ∃ p ∈ wsA, ∃ i < p.2, q = g p.1 + BitVec.ofNat 64 i :=
+  lim_ownP (more := []) h (by rwa [List.append_nil]) hf hq
+
+/-- **An edge that writes the frame and the first of the cut's own regions, `wsA`**, all of the claim's stack, and makes no element: the other own regions may be elements. -/
+theorem stepP {more : List (Nat × Nat)} (h : Ok L.F x) (hC : ConOk x L G) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st)
+    (hP : PB x L.N G dT a b Q g st.data) (hsA : ShapeL L rxA (wsA ++ more) A) (hsB : ShapeL L rx ws B) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
     (hok : edgeS L rxA wsA σ A B S = true) (hst : ∀ p ∈ wsA, StReg L.F x (g p.1) p.2)
     (hx : ∀ p ∈ rx, RdReg x (gOf σ (A.envAt k g st.data) p.1) p.2) (hw : Own L.F x ws (gOf σ (A.envAt k g st.data)))
@@ -611,7 +619,7 @@ theorem stepS (h : Ok L.F x) (hC : ConOk x L G) {P : (Nat → BitVec 64) → Mac
     exact (h.scr _).2 ⟨this.1, by omega⟩
   have hg : x.J.Grown x.m0 x.S b b st.data.dmem st'.data.dmem :=
     grown_frame _ ((hm.sameOutside_within hA.wf hlim).mono fun q hq ↦ by
-      rcases lim_own h hsA hA.fixed hq with hq | ⟨p, hp, i, hi, rfl⟩
+      rcases lim_ownP h hsA hA.fixed hq with hq | ⟨p, hp, i, hi, rfl⟩
       · exact hq.1
       · exact hscr p hp i hi) (hm.kept_ro hA.wf)
   refine stepM h hC hA hP hsB hm hpc h1 h2 (fun q hq ↦ ?_) (Nat.le_refl _) hP.bn hg hx hw hal hbd hQ hM
@@ -620,17 +628,30 @@ theorem stepS (h : Ok L.F x) (hC : ConOk x L G) {P : (Nat → BitVec 64) → Mac
   rw [hsA.dirty] at hq
   rcases inLim_append.mp hq with hq | hq
   · exact .inl (cov hq)
-  · rcases lim_own h hsA hA.fixed hq with hq | ⟨p, hp, i, hi, rfl⟩
+  · rcases lim_ownP h hsA hA.fixed hq with hq | ⟨p, hp, i, hi, rfl⟩
     · exact .inl (cov hq.2)
     · exact .inr (.inr ((hst p hp).2.2 i hi))
 
-/-- **Bytes that a leaf keeps**: below the frame and in none of the cut's own regions. -/
-theorem unchanged (h : Ok L.F x) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st) (hsA : ShapeL L rxA wsA A)
+/-- **An edge that writes the frame and the cut's own regions**, all of the claim's stack, and makes no element. -/
+theorem stepS (h : Ok L.F x) (hC : ConOk x L G) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st)
+    (hP : PB x L.N G dT a b Q g st.data) (hsA : ShapeL L rxA wsA A) (hsB : ShapeL L rx ws B) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
+    (hok : edgeS L rxA wsA σ A B S = true) (hst : ∀ p ∈ wsA, StReg L.F x (g p.1) p.2)
+    (hx : ∀ p ∈ rx, RdReg x (gOf σ (A.envAt k g st.data) p.1) p.2) (hw : Own L.F x ws (gOf σ (A.envAt k g st.data)))
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data))) {M : (Nat → BitVec 64) → DataMem → Prop} (hM : M (gOf σ (A.envAt k g st.data)) st'.data.dmem) :
+    At2 k x.m0 L.F (x.Out L.F) noH B (fun g d ↦ PB x L.N G dT a b Q' g d ∧ M g d.dmem) (gOf σ (A.envAt k g st.data)) st' :=
+  stepP (more := []) h hC hA hP (by rwa [List.append_nil]) hsB hm hpc hok hst hx hw hal hbd hQ hM
+
+/-- **Bytes that a leaf keeps**: below the frame and in none of the own regions that it may write. -/
+theorem unchangedP {more : List (Nat × Nat)} (h : Ok L.F x) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st) (hsA : ShapeL L rxA (wsA ++ more) A)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {σ : List (Nat × Sym)} (hok : edgeS L rxA wsA σ A B S = true) {q : BitVec 64}
     (hq : q.toNat + L.F < (rspOf x.m0).toNat) (hn : ∀ p ∈ wsA, ∀ i < p.2, q ≠ g p.1 + BitVec.ofNat 64 i) : st'.data.dmem.get? q = st.data.dmem.get? q := by
   simp only [edgeS, Bool.and_eq_true] at hok
   refine hm.sameOutside_within hA.wf (edgeOkF_lim hok.1.1) q fun hl ↦ ?_
-  rcases lim_own h hsA hA.fixed hl with ⟨-, p, hp, bb, sz, hb, e1, -⟩ | ⟨p, hp, i, hi, e⟩
+  rcases lim_ownP h hsA hA.fixed hl with ⟨-, p, hp, bb, sz, hb, e1, -⟩ | ⟨p, hp, i, hi, e⟩
   · rw [List.mem_singleton] at hp
     subst hp
     rcases hsA.regions (g := g) hb with ⟨-, -, -, rfl, -⟩ | ⟨h0, -⟩ | ⟨i, h0, -⟩
@@ -639,6 +660,12 @@ theorem unchanged (h : Ok L.F x) {P : (Nat → BitVec 64) → MachineData → Pr
     · exact h0 rfl
     · simp only at h0; omega
   · exact hn p hp i hi e
+
+/-- **Bytes that a leaf keeps**: below the frame and in none of the cut's own regions. -/
+theorem unchanged (h : Ok L.F x) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st) (hsA : ShapeL L rxA wsA A)
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {σ : List (Nat × Sym)} (hok : edgeS L rxA wsA σ A B S = true) {q : BitVec 64}
+    (hq : q.toNat + L.F < (rspOf x.m0).toNat) (hn : ∀ p ∈ wsA, ∀ i < p.2, q ≠ g p.1 + BitVec.ofNat 64 i) : st'.data.dmem.get? q = st.data.dmem.get? q :=
+  unchangedP (more := []) h hA (by rwa [List.append_nil]) hm hok hq hn
 
 /-- The same for a leaf that writes the frame only. -/
 theorem unchangedB (h : Ok L.F x) {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH A P g st) (hsA : ShapeL L rxA wsA A)

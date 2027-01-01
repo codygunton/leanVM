@@ -172,13 +172,13 @@ theorem eCT : edgeS L [] loc σCT cC cT wC.S1 = true := by decide +kernel
 theorem eTF : edgeS L [] loc σTF cT cF wT.S2 = true := by decide +kernel
 theorem eFT : edgeS L [] (loc ++ [(54, 192)]) σFT cF cT wF.S1 = true := by decide +kernel
 theorem eFW : edgeS L [] (loc ++ [(54, 192)]) [] cF cW wF.S0 = true := by decide +kernel
-theorem eFG : edgeS L [] (loc ++ [(54, 192)]) σFG cF cG wF.S2 = true := by decide +kernel
-theorem eGF : edgeS L [(45, 24), (46, 16)] (loc ++ [(54, 192)]) σGF cG cF wG.S2 = true := by decide +kernel
-theorem eGP : edgeS L [(45, 24), (46, 16)] (loc ++ [(54, 192)]) σGP cG cP wG.S0 = true := by decide +kernel
-theorem ePA : edgeS L [(45, 24), (46, 16), (62, 192)] (loc ++ [(54, 192)]) σPA cP cA wP.S1 = true := by decide +kernel
+theorem eFG : edgeS L [] loc σFG cF cG wF.S2 = true := by decide +kernel
+theorem eGF : edgeS L [(45, 24), (46, 16)] loc σGF cG cF wG.S2 = true := by decide +kernel
+theorem eGP : edgeS L [(45, 24), (46, 16)] loc σGP cG cP wG.S0 = true := by decide +kernel
+theorem ePA : edgeS L [(45, 24), (46, 16), (62, 192)] loc σPA cP cA wP.S1 = true := by decide +kernel
 theorem eAJ : edgeS L [] loc σAJ cA cJ wA.S0 = true := by decide +kernel
 theorem eAV : edgeS L [] loc [] cA cV wA.S1 = true := by decide +kernel
-theorem eJK : edgeS L [(45, 24), (46, 16)] loc [] cJ cK wJ.S0 = true := by decide +kernel
+theorem eJK : edgeS L [(45, 24), (46, 16)] loc [] cJ cK wJ.S2 = true := by decide +kernel
 theorem eJM : edgeS L [(45, 24), (46, 16)] loc σJM cJ cM wJ.S0 = true := by decide +kernel
 theorem eMK : edgeS L [(45, 24), (46, 16), (62, 192)] loc σMK cM cK wM.S1 = true := by decide +kernel
 theorem eKV : edgeS L [] loc [] cK cV wK.S0 = true := by decide +kernel
@@ -223,6 +223,12 @@ theorem eXX : edgeS L [] [(42, allN)] σXX cX cX' wX.S0 = true := by decide +ker
 /-- **The return.** -/
 theorem eX : leaveOk L cL wL.S0 (.var 16) = true := by decide +kernel
 
+/-- The edges to a live pattern from the other leaves: a weight is live by its first limb, its second or its third. -/
+theorem eGP1 : edgeS L [(45, 24), (46, 16)] loc σGP cG cP wG.S1 = true := by decide +kernel
+theorem eGP2 : edgeS L [(45, 24), (46, 16)] loc σGP cG cP wG.S2 = true := by decide +kernel
+theorem eJM1 : edgeS L [(45, 24), (46, 16)] loc σJM cJ cM wJ.S1 = true := by decide +kernel
+theorem eJM2 : edgeS L [(45, 24), (46, 16)] loc σJM cJ cM wJ.S2 = true := by decide +kernel
+
 /-! ## The calls -/
 
 theorem cC01 : memsetOkO L [] 42 locN cC0 cC1 wC0.S0 = true := by decide +kernel
@@ -245,8 +251,15 @@ theorem netM : ∀ e < 8, ∀ l < 3, acEq 3 (sv σMK (100 + 6 * e + 2 * l)) (xo 
 theorem outV0 : ∀ e < 8, ∀ l < 3, acEq 3 (xo (.var 99) (sv σVO (200 + 3 * e + l)))
     (outV (sh4 ((List.range 4).map fun j ↦ uS (e / 4 * 4 + j) l 1) (e % 4)) (uS e l 0) (uS e l 1) (.var 99)) = true := by decide +kernel
 
+theorem storeO0 : stored wO.S0 14 192 (fun j ↦ oS (j / 3) (j % 3)) = true := by decide +kernel
 theorem storeO : stored wO.S1 14 192 (fun j ↦ oS (j / 3) (j % 3)) = true := by decide +kernel
 theorem storeF : stored wF.S0 14 192 (fun _ ↦ .lit 0) = true := by decide +kernel
+theorem storeF1 : stored wF.S1 14 192 (fun _ ↦ .lit 0) = true := by decide +kernel
+
+/-- **The products and the reduction leave the other ghosts.** -/
+theorem keepPA : ∀ j < 100, sv σPA j = .var j := by decide +kernel
+theorem keepMK : ∀ j < 100, sv σMK j = .var j := by decide +kernel
+theorem keepVO : ∀ j < 100, sv σVO j = .var j := by decide +kernel
 
 end
 
