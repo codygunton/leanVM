@@ -141,9 +141,9 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
         (replStack Smc) ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ (replJob env cp).tasks)
     (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env cp) m)
     (hDT : ∀ u, D u → th u < L.T)
-    {n0 : Nat} (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b n0 u)
-    (hnD : ∀ u, D u → n u = drN L.T u)
+    (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+    (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
     (hjw : ∀ j s, 1 ≤ j → j < L.T → s < b → JoinsAt r L.p j s →
       a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem L.p).entry)
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →

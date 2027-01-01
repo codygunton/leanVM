@@ -8,9 +8,9 @@ first arrival at `drain`'s entry after a join, in the window, is one of them (`h
 entered so far lie in a finite set of at most `2^48` (the counter's room, `repl_room`). Here they are built
 canonically:
 
-- `Drains`: thread 0's drain, entered at `n0`, and for each worker `j` and moment `n < b` at which it arrives at
-  `drain`'s entry for the first time after a join (`WArr`, `FirstArr`), the drain `j + n T`; `drTh`, `drN`, `drX`
-  read the thread, the moment and the entry's data back;
+- `Drains`: thread 0's drain `0`, and for each worker `j` and moment `n < b` at which it arrives at `drain`'s entry
+  for the first time after a join (`WArr`, `FirstArr`), the drain `j + n T`; `drTh`, `drN`, `drX` read the thread,
+  the moment (thread 0's `n0`) and the entry's data (thread 0's `X0`) back;
 - `drains_hent`, `drains_ge`, `drains_th`, `drains_le`: `hent`, `ha` (no worker joins before the window's start
   `a`), `hDT`, and a drain entered before `m + 1` is one of the window up to `m + 1`;
 - `drainsSet`, `drains_mem`, `drainsSet_card`: the finite set; its size is at most one more than the workers' joins
@@ -48,31 +48,31 @@ def WArr (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (sp cura q56 
   ∃ t, (r.s n).thr j = some t ∧ AtDrain k (sp j) p (view t.st ((r.s n).view (arch lib Call Spawn) j)) ∧
     FirstArr k r p (sp j) (cura j) (q56 j) j n
 
-/-- **The dispatch's drains**: thread 0's, entered at `n0`, and each worker's first arrival at `drain`'s entry after
-a join, before `b`. Drain `j + n T` is thread `j`'s, entered at `n`. -/
+/-- **The dispatch's drains**: thread 0's, drain `0`, and each worker's first arrival at `drain`'s entry after a
+join, before `b`. Drain `j + n T` (`j ≥ 1`) is thread `j`'s, entered at `n`. -/
 def Drains (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (sp cura q56 : Nat → BitVec 64)
-    (T b n0 u : Nat) : Prop :=
-  u = n0 * T ∨ ∃ j n, u = j + n * T ∧ 1 ≤ j ∧ j < T ∧ n < b ∧ WArr k r p sp cura q56 j n
+    (T b u : Nat) : Prop :=
+  u = 0 ∨ ∃ j n, u = j + n * T ∧ 1 ≤ j ∧ j < T ∧ n < b ∧ WArr k r p sp cura q56 j n
 
 /-- The thread of drain `u`. -/
 def drTh (T u : Nat) : Nat := u % T
 
-/-- The moment drain `u` is entered. -/
-def drN (T u : Nat) : Nat := u / T
+/-- The moment drain `u` is entered: thread 0's `n0`, a worker's its arrival. -/
+def drN (T n0 u : Nat) : Nat := if u = 0 then n0 else u / T
 
 /-- The data drain `u` is entered with: thread 0's `X0`, a worker's state on its view at its arrival. -/
-noncomputable def drX (r : Run (arch lib Call Spawn)) (T : Nat) (X0 : MachineData) (u : Nat) : MachineData :=
+noncomputable def drX (r : Run (arch lib Call Spawn)) (T n0 : Nat) (X0 : MachineData) (u : Nat) : MachineData :=
   if drTh T u = 0 then X0 else
-    ((r.s (drN T u)).thr (drTh T u)).elim X0
-      fun t ↦ (view t.st ((r.s (drN T u)).view (arch lib Call Spawn) (drTh T u))).data
+    ((r.s (drN T n0 u)).thr (drTh T u)).elim X0
+      fun t ↦ (view t.st ((r.s (drN T n0 u)).view (arch lib Call Spawn) (drTh T u))).data
 
 omit [Host] in
 theorem drTh_enc {T j n : Nat} (hj : j < T) : drTh T (j + n * T) = j := by
   rw [drTh, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
 
 omit [Host] in
-theorem drN_enc {T j n : Nat} (hj : j < T) : drN T (j + n * T) = n := by
-  rw [drN, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
+theorem drN_enc {T n0 j n : Nat} (hj1 : 1 ≤ j) (hj : j < T) : drN T n0 (j + n * T) = n := by
+  rw [drN, ite_eq_right (by omega), Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
 
 variable {k : Nat} {r : Run (arch lib Call Spawn)} {p : BitVec 64} {sp cura q56 : Nat → BitVec 64} {T b n0 : Nat}
 
@@ -80,48 +80,48 @@ variable {k : Nat} {r : Run (arch lib Call Spawn)} {p : BitVec 64} {sp cura q56 
 theorem drains_hent (X0 : MachineData) {j n' : Nat} {t : Thr MachineState} (hj : 1 ≤ j) (hjT : j < T) (hn : n' < b)
     (ht : (r.s n').thr j = some t) (hat : AtDrain k (sp j) p (view t.st ((r.s n').view (arch lib Call Spawn) j)))
     (har : FirstArr k r p (sp j) (cura j) (q56 j) j n') :
-    ∃ u, Drains k r p sp cura q56 T b n0 u ∧ drTh T u = j ∧ drN T u = n' ∧
-      drX r T X0 u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data := by
-  refine ⟨j + n' * T, .inr ⟨j, n', rfl, hj, hjT, hn, t, ht, hat, har⟩, drTh_enc hjT, drN_enc hjT, ?_⟩
+    ∃ u, Drains k r p sp cura q56 T b u ∧ drTh T u = j ∧ drN T n0 u = n' ∧
+      drX r T n0 X0 u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data := by
+  refine ⟨j + n' * T, .inr ⟨j, n', rfl, hj, hjT, hn, t, ht, hat, har⟩, drTh_enc hjT, drN_enc hj hjT, ?_⟩
   have h0 : j ≠ 0 := by omega
-  rw [drX, drTh_enc hjT, drN_enc hjT]
+  rw [drX, drTh_enc hjT, drN_enc hj hjT]
   simp only [h0, ↓reduceIte, ht, Option.elim_some]
 
 /-- **`site_feet`'s `ha`**: a drain is entered at or after `a`, when thread 0's is and no worker joins before `a`
 (before `b`). -/
-theorem drains_ge {a : Nat} (hT0 : 0 < T) (ha0 : a ≤ n0)
+theorem drains_ge {a : Nat} (ha0 : a ≤ n0)
     (hja : ∀ j s, 1 ≤ j → j < T → s < b → JoinsAt r p j s → a ≤ s) {u : Nat}
-    (hu : Drains k r p sp cura q56 T b n0 u) : a ≤ drN T u := by
+    (hu : Drains k r p sp cura q56 T b u) : a ≤ drN T n0 u := by
   rcases hu with rfl | ⟨j, n, rfl, hj, hjT, hn, -, -, -, s, hs, hjs, -⟩
-  · rw [drN, Nat.mul_div_cancel _ hT0]; exact ha0
-  · rw [drN_enc hjT]
+  · rw [drN, ite_eq_left rfl]; exact ha0
+  · rw [drN_enc hj hjT]
     have := hja j s hj hjT (by omega) hjs
     omega
 
 /-- **`site_feet`'s `hDT`**: a drain's thread is one of the `T`. -/
-theorem drains_th (hT0 : 0 < T) {u : Nat} (hu : Drains k r p sp cura q56 T b n0 u) : drTh T u < T := by
+theorem drains_th (hT0 : 0 < T) {u : Nat} (hu : Drains k r p sp cura q56 T b u) : drTh T u < T := by
   rcases hu with rfl | ⟨j, n, rfl, -, hjT, -⟩
-  · rw [drTh, Nat.mul_mod_left]; exact hT0
+  · rw [drTh, Nat.zero_mod]; exact hT0
   · rw [drTh_enc hjT]; exact hjT
 
 /-- **A drain entered by `m` is one of the window up to `m + 1`.** -/
-theorem drains_le {m : Nat} {u : Nat} (hu : Drains k r p sp cura q56 T b n0 u) (hm : drN T u ≤ m) :
-    Drains k r p sp cura q56 T (m + 1) n0 u := by
+theorem drains_le {m : Nat} {u : Nat} (hu : Drains k r p sp cura q56 T b u) (hm : drN T n0 u ≤ m) :
+    Drains k r p sp cura q56 T (m + 1) u := by
   rcases hu with rfl | ⟨j, n, rfl, hj, hjT, -, hw⟩
   · exact .inl rfl
-  · rw [drN_enc hjT] at hm
+  · rw [drN_enc hj hjT] at hm
     exact .inr ⟨j, n, rfl, hj, hjT, by omega, hw⟩
 
 open Classical in
 /-- **The dispatch's drains as a finite set**. -/
 noncomputable def drainsSet (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (sp cura q56 : Nat → BitVec 64)
-    (T b n0 : Nat) : Finset Nat :=
-  insert (n0 * T)
+    (T b : Nat) : Finset Nat :=
+  insert 0
     (((Finset.Ico 1 T ×ˢ Finset.range b).filter fun x ↦ WArr k r p sp cura q56 x.1 x.2).image
       fun x ↦ x.1 + x.2 * T)
 
 open Classical in
-theorem drains_mem {u : Nat} (hu : Drains k r p sp cura q56 T b n0 u) : u ∈ drainsSet k r p sp cura q56 T b n0 := by
+theorem drains_mem {u : Nat} (hu : Drains k r p sp cura q56 T b u) : u ∈ drainsSet k r p sp cura q56 T b := by
   rcases hu with rfl | ⟨j, n, rfl, hj, hjT, hn, hw⟩
   · exact Finset.mem_insert_self _ _
   · refine Finset.mem_insert_of_mem (Finset.mem_image.2 ⟨(j, n), ?_, rfl⟩)
@@ -133,9 +133,9 @@ open Classical in
 `b`) maps to the join before it, and two first arrivals after one join are one (`firstArr_tag`). -/
 theorem drainsSet_card {c : Nat}
     (hJ : ∀ j, 1 ≤ j → j < T → ((Finset.range (b - 1)).filter fun s ↦ JoinsAt r p j s).card ≤ c) :
-    (drainsSet k r p sp cura q56 T b n0).card ≤ 1 + (T - 1) * c := by
+    (drainsSet k r p sp cura q56 T b).card ≤ 1 + (T - 1) * c := by
   set A := (Finset.Ico 1 T ×ˢ Finset.range b).filter (fun x ↦ WArr k r p sp cura q56 x.1 x.2) with hA
-  have hd : drainsSet k r p sp cura q56 T b n0 = insert (n0 * T) (A.image fun x ↦ x.1 + x.2 * T) := rfl
+  have hd : drainsSet k r p sp cura q56 T b = insert 0 (A.image fun x ↦ x.1 + x.2 * T) := rfl
   have hmA : ∀ x ∈ A, (1 ≤ x.1 ∧ x.1 < T) ∧ x.2 < b := fun x hx ↦ by
     rw [hA, Finset.mem_filter, Finset.mem_product, Finset.mem_Ico, Finset.mem_range] at hx
     exact ⟨hx.1.1, hx.1.2⟩
@@ -173,8 +173,8 @@ theorem drainsSet_card {c : Nat}
         have := congrArg (drTh T) hxy
         rwa [drTh_enc hmx.1.2, drTh_enc hmy.1.2] at this
       have h2 : tag x = tag y := by
-        have := congrArg (drN T) hxy
-        rwa [drN_enc hmx.1.2, drN_enc hmy.1.2] at this
+        have := congrArg (drN T 0) hxy
+        rwa [drN_enc hmx.1.1 hmx.1.2, drN_enc hmy.1.1 hmy.1.2] at this
       have hsx := tag_spec x hx
       have hsy := tag_spec y hy
       rw [h2, h1] at hsx
@@ -182,7 +182,7 @@ theorem drainsSet_card {c : Nat}
   have hJc : J.card ≤ (Finset.Ico 1 T).card * c := card_biUnion_le_mul fun j hj ↦
     (Finset.card_image_le).trans (hJ j (Finset.mem_Ico.1 hj).1 (Finset.mem_Ico.1 hj).2)
   rw [Nat.card_Ico] at hJc
-  have hi := Finset.card_insert_le (n0 * T) (A.image fun x ↦ x.1 + x.2 * T)
+  have hi := Finset.card_insert_le 0 (A.image fun x ↦ x.1 + x.2 * T)
   have him := Finset.card_image_le (s := A) (f := fun x ↦ x.1 + x.2 * T)
   rw [hd]
   omega
@@ -192,8 +192,8 @@ open Classical in
 `b - 1`. -/
 theorem drains_card (hT32 : T < 2 ^ 32)
     (hJ : ∀ j, 1 ≤ j → j < T → ((Finset.range (b - 1)).filter fun s ↦ JoinsAt r p j s).card ≤ 5) :
-    (drainsSet k r p sp cura q56 T b n0).card ≤ 2 ^ 48 := by
-  have h := drainsSet_card (k := k) (sp := sp) (cura := cura) (q56 := q56) (n0 := n0) hJ
+    (drainsSet k r p sp cura q56 T b).card ≤ 2 ^ 48 := by
+  have h := drainsSet_card (k := k) (sp := sp) (cura := cura) (q56 := q56) hJ
   have h32 : (2 : Nat) ^ 32 = 4294967296 := by norm_num
   have h48 : (2 : Nat) ^ 48 = 281474976710656 := by norm_num
   omega

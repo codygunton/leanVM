@@ -1254,6 +1254,42 @@ thread 0's first `out`), then POOL's setup.
 **Next:** the `hent`/`hU` plan above; then replicate's items 7–12 against `site_feet` as in the twenty-ninth part's
 list (7: `site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`; 8; 9; 10–11; 12), then POOL's setup.
 
+## Step 2, thirty-first part (worker `ThreadPool30`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merges**: fork main `4e24845cd0` (`e94f61c08a`); a-thstart `af16639959` (`98fc1932dd`: `Lift.step_lib_nolib`,
+  `Lift.step_lib_post`; the HANDOFF conflict in the start line's section takes a-thstart's text). `Pool/` needed no
+  change for either.
+- **First arrivals** (`429e3e5659`). `EntArr k r p sp cura q56 i s n`: worker `i` stands at `drain`'s entry at `n`
+  by its own step, with `WRegs` and R12 as at its step at `s` (`r12At`). `FirstArr … i n`: a join at `s < n`, an
+  `EntArr` at `n`, none in `(s, n)`. `WPos.into` and `JPos.into` carry the join `sj` and "no `EntArr` in
+  `(sj, m]`", and walk to `DrainR … (r12At r i sj) true` (`into202` now keeps R12; `zf_eval`, `DrainR` moved to
+  `Position.lean`). `ready_into`/`ready_intoJ` first test the state (`arrive_or`): at `drain`'s entry with those
+  registers it is the first arrival, whatever the walk says; else the walk goes on, or its end contradicts. So
+  `WPos.drain`, `JPos.drain`, `RetFrom` (now with `cura q56`), `WLater`, `WorkerHyp`/`DrainHyp` (now with `q56`)
+  and `site_feet`'s `hent` take `FirstArr` instead of `Arr`.
+- **Canonical drains** (`Pool/Arrivals.lean`). `Drains … T b u`: `u = 0` (thread 0's) or `u = j + n T` with
+  `1 ≤ j < T`, `n < b` and `WArr` (worker `j`'s first arrival at `n`). `drTh T u = u % T`; `drN T n0 u` (`n0` for
+  `0`, else `u / T`); `drX r T n0 X0 u`. `drains_hent`, `drains_ge` (`a ≤ n0`, no worker joins before `a`),
+  `drains_th`, `drains_le`, `drains_mem` into `drainsSet … T b`, `drainsSet_card` (`≤ 1 + (T - 1) c` when each
+  worker joins at most `c` times below `b - 1`; `firstArr_tag`: two first arrivals after one join are one),
+  `drains_card` (`≤ 2^48` for `c = 5`, `T < 2^32`). `FourJoins r p T N` (at most four joins of a worker in a stretch
+  below `N` where the entry word stays open), `fourJoins_of` (`worker_joins_le`), `fourJoins_zero`,
+  `joins_window_le` (at most five before `B ≤ N`, the joins there in one open stretch from `a`).
+- **The count inside the induction.** The bound needs the workers' places, which need `drain`'s rely, which needs
+  the counter's room, which needs the count. So `pool_feet_at` now counts at each horizon by strong induction:
+  `hDr` at `M` gets `FourJoins` below `M`, `hB` at `m` gets it at `m`, and it concludes `FourJoins` at each
+  `M < b` as well. `site_rely_at` and `ctrUp_feet` ask `U` only up to the move. `site_feet` takes `hDs` (the drains
+  among `Drains`, thread 0's is drain `0`), `hnD` (`n u = drN L.T (n 0) u`), `hjw` (a worker's joins before `b`:
+  at or after `a`, the entry word open from `a` to them) and `hroom` (room for `2^48 + 2` batches, `repl_room hw
+  le_rfl`); `hU` and `U` are gone. At move `m` it uses `drainsSet … (m + 1)`.
+
+**Left of `site_feet`'s drain premises at replicate:** `hjw` (the window: thread 0's opening store lands at `a`,
+the entry word stays open until thread 0's close and closed until `b`; a join needs it open, `join_step`) and
+`a ≤ n0`; with `D := Drains`, `th := drTh`, `n := drN L.T n0`, `X := drX r L.T n0 X0` the rest is `drains_*`.
+
+**Next:** item 7 (`site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`), 8, 9 (with `hjw`), 10–12, POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;

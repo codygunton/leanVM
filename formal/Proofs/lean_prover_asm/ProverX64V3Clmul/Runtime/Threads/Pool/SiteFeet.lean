@@ -225,12 +225,12 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hl : DispLay th X job J R W cell S ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
     (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
     (hDT : ∀ u, D u → th u < L.T)
-    -- the dispatch's drains are among the canonical ones (`Drains`: thread 0's, entered at `n0`, and the workers'
+    -- the dispatch's drains are among the canonical ones (`Drains`: thread 0's, drain `0`, and the workers'
     -- first arrivals at `drain`'s entry after a join), and the workers' joins before `b` fall in one stretch from
     -- `a` over which the entry word stays open
-    {n0 : Nat} (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b n0 u)
-    (hnD : ∀ u, D u → n u = drN L.T u)
+    (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+    (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
     (hjw : ∀ j s, 1 ≤ j → j < L.T → s < b → JoinsAt r L.p j s →
       a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem L.p).entry)
     (sh : ∀ u, D u → Shape L.T job Inv J R eff W)
@@ -416,14 +416,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- the drains entered by `m` lie in the canonical set up to `m + 1`, of at most `2^48` where the workers' joins
   -- below `m` are counted (`FourJoins`)
   let Um : Nat → Finset Nat := fun m ↦ drainsSet k r L.p (fun j ↦ sp0 j - 376#64)
-    (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (m + 1) n0
+    (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (m + 1)
   have hUm : ∀ u m, D u → n u ≤ m → u ∈ Um m := fun u m hD h ↦
-    drains_mem (drains_le (hDs u hD) (by rw [← hnD u hD]; exact h))
+    drains_mem (drains_le (n0 := n 0) (hDs u hD) (by rw [← hnD u hD]; exact h))
   have hroomU : ∀ m, m ≤ b → FourJoins r L.p L.T m → job.tasks + 4096 * ((Um m).card + 2) ≤ 2 ^ 64 :=
     fun m hmb hFJ ↦ by
       have hc : (Um m).card ≤ 2 ^ 48 := drains_card (k := k) (sp := fun j ↦ sp0 j - 376#64)
         (cura := fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (q56 := fun j ↦ BitVec.ofNat 64 (3 * num j)) (b := m + 1) (n0 := n0) hT32 fun j hj hjT ↦
+        (q56 := fun j ↦ BitVec.ofNat 64 (3 * num j)) (b := m + 1) hT32 fun j hj hjT ↦
         joins_window_le hFJ (B := m + 1 - 1) (by omega) hj hjT fun s hs hjs ↦ hjw j s hj hjT (by omega) hjs
       exact Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 4096 (Nat.add_le_add_right hc 2)) _) hroom
   -- the `lock xadd`s of a thread in a drain, from `Ex`
