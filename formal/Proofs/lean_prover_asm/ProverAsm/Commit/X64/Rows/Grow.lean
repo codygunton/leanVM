@@ -41,7 +41,7 @@ theorem Blks.not_frame (hC : Ctx 608 S [] σ0 m0) {d : MachineData} (h : Blks rt
     cases h1
 
 /-- **The growth of the newest block**, from a leaf of a cut that writes no block. -/
-theorem grow_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) {l : Label} {size : Nat} (hz : 0 < size)
+theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) {l : Label} {size : Nat} (hz : 0 < size)
     (hres : ReserveSpecFor l size 8 true rt Sr)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std1 c = true) {M : Nat}
     (hstd : StdCut 608 M [1] [] σ0 S m0 c g) (hno : ∀ r, M ≤ r → (c.regions g)[r]? = none)
@@ -115,7 +115,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) {l : Label} 
   have aS : Apart p (size * cap) (rspOf st1.data - BitVec.ofNat 64 Sr) (Sr + 8) :=
     hapB (by omega) fun j hj => (callee_stack hC hSr hrsp (by unfold scratchRet; exact inRange_lt hj)).1
   have hPre : ReservePreFor size 8 true rt Sr σ1 ⟨BitVec.ofNat 64 cap, p⟩ st1.data := by
-    refine ⟨(df_leaf hm).trans hdf, callee_rtPre_rt hC hSr hrsp hk0 hrt1, ⟨?_, ?_⟩, ?_, ?_,
+    refine ⟨.of_sub h16 hrsp (by decide) ((df_leaf hm).trans hdf), callee_rtPre_rt hC hSr hrsp hk0 hrt1, ⟨?_, ?_⟩, ?_, ?_,
       fun _ => ⟨by rw [hcx]; rfl, by
         rw [hr8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
         have : size ≤ size * cap := Nat.le_mul_of_pos_right _ hcap
