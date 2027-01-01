@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ProveJoin.EachCommitTarget
 import ProverAsm.Contract.Prove.Handoff.RetainedNamed
 import ProverX64V3Clmul.Runtime.FirstArrival
+import ProverX64V3Clmul.Shim.ExecuteJoin.FirstReturn
 import ProverAsm.Heavy
 
 /-!
@@ -139,14 +140,15 @@ def EndFromPlace (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) (i 
 
 /-- **What is open of C5.08, for an execution `r` of the call `c`.**
 
-- `front`: if `r` comes to no start of the build, then it has an end with no call named (`EarlierEnd`: a return of Prove before, a failed allocation or a stop of a setup at some place, or no random bytes), and from this it must have a named end. Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
+- `front`: if `r` comes to no start of the build, then it has an end with no call named (`EarlierEnd`: a return of Prove before, a failed allocation or a stop of a setup at some place, or random bytes that are asked for again for ever), and from this it must have a named end. A refused request and one with no answer are named already (`random_end`). Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
   `layout_of`;
 - `cold`: for a build that finds no pool and has two threads or more, and a stop with no call named: `r` comes from the start to a named stop, or to the end of the build;
 - `pool`: from the start of the build, if `r` comes to its end, then it comes to an end with the pool against the entry (`PoolOf`);
 - `buffer`: the caller's buffer at 3748 is as at the entry. -/
 structure PacketOpen (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop where
   front : ∀ (Block : Type) (C₀ : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)), (∀ q s σ M hold a, ¬ StartPlace c r q s σ M hold a) →
-    @EarlierEnd (exitOf c.b) .alloc Block C₀ c.b c.tb c.off c.cd c.M c.t c.x anyAnswer e (inCall c r) → EndFromPlace c e r 0
+    @EarlierEnd (exitOf c.b) .alloc Block C₀ c.b c.tb c.off c.cd c.M c.t c.x anyAnswer e (inCall c r) →
+    (∀ i, ¬ @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∧ ¬ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i) → EndFromPlace c e r 0
   cold : ∀ q s σ M hold a j, StartPlace c r q s σ M hold a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
     @BuildStopOf (exitOf c.b) (@PoolOwn (exitOf c.b) (inCall c r) c.b.rt c.tb c.off) c.b.rt c.cd c.tb c.off (r s).data (r j) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r)
   pool : ∀ q s σ M hold a, StartPlace c r q s σ M hold a → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPool c r)
@@ -293,6 +295,23 @@ theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r)
   · exact .inr (letI : Host := exitOf c.b; .listed h)
   · exact .inr (letI : Host := exitOf c.b; .random h)
 
+/-- **Random bytes that `start` does not get are a named end**, if the system refused the request or does not answer it. -/
+theorem random_end (hr : c.Runs e r) {i : Nat}
+    (h : @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∨ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i) : EndFromPlace c e r 0 := by
+  have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
+  obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
+  have P : Halted (· = retOf (r 0).data) r (inCall c r) φ := P.congr fun _ ↦ by rw [h0]; exact List.mem_singleton
+  refine ⟨φ i, Nat.zero_le _, fun l hl ↦ P.off i l hl, ?_⟩
+  rcases h with ⟨a, h, m, mh, -, h2, -, -, h3⟩ | ⟨a, h, m, mh, -, h2, -, -, kh, ko, k1, k2, k3, k4, l, d, k5, k6, k7, k8⟩
+  · have h4 := ProverX64V3Clmul.Shim.ExecuteJoin.entropy_back P (by rw [h0]; exact hr.outside) (ProverX64V3Clmul.Shim.ExecuteJoin.entropy_unmask h3)
+    have h5 : (r (φ h)).data = mh := by
+      cases h4 with
+      | fatal _ _ e => rw [e]
+      | device _ _ e => rw [e]
+    exact .refused (P.mono h2) (h5.symm ▸ h4)
+  · have h5 : @ProverAsm.Statement.Closed.RandomRequest (exitOf c.b) (inCall c r) h i l := ⟨kh, ko, k1, k2, k4, by rw [k3], by rw [k7], by rw [k7]; exact k5, by rw [k3, k7]; exact k6⟩
+    exact .silent (ProverX64V3Clmul.Shim.ExecuteJoin.request_back P (ProverX64V3Clmul.Shim.ExecuteJoin.request_unmask h5)) (ProverX64V3Clmul.Shim.ExecuteJoin.silent_back P fun j hj _ ↦ by rw [k7]; exact k8 j hj)
+
 /-- **C5.08 from its four open pieces** (`PacketOpen`). -/
 theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c.Runs e r → PacketOpen c e r) : PacketReturn := by
   intro c L km ke kp kf hq e r hr
@@ -301,7 +320,10 @@ theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c
   by_cases hs : ∃ q s σ M hold a, StartPlace c r q s σ M hold a
   swap
   · have none : ∀ q s σ M hold a, ¬ StartPlace c r q s σ M hold a := fun q s σ M hold a h ↦ hs ⟨q, s, σ, M, hold, a, h⟩
-    obtain ⟨j, h1, h2, h3⟩ := O.front Unit noRun none ((front_each L hq hr noRun).resolve_left hs)
+    obtain ⟨j, h1, h2, h3⟩ : EndFromPlace c e r 0 := by
+      by_cases hx : ∃ i, @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∨ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i
+      · exact random_end hr hx.choose_spec
+      · exact O.front Unit noRun none ((front_each L hq hr noRun).resolve_left hs) fun i ↦ not_or.1 fun h ↦ hx ⟨i, h⟩
     exact ⟨j, h1, h2, .inl ⟨trivial, h3⟩⟩
   obtain ⟨q, s, σ, M, hold, a, hS⟩ := hs
   refine ⟨s, Nat.zero_le _, hS.2.1, .inr ⟨hS.2.2.2.1.trans (mask_addrOf _), ?_⟩⟩
@@ -335,6 +357,7 @@ end
 
 #guard_axioms buildStop_unmask
 #guard_axioms start_to_buildEnd
+#guard_axioms random_end
 #guard_axioms packetReturn_of_open
 
 end Deployment.C5.Target

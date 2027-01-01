@@ -194,11 +194,14 @@ omit H in
 private theorem listed (i j : Nat) {F : List (String × Program)} {f : String × Program} (hF : ProverAsm.Statement.X64.proverDirs[i]? = some F) (hf : F[j]? = some f) : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain :=
   List.mem_append_left _ (List.mem_flatten.2 ⟨F, List.mem_of_getElem? hF, List.mem_of_getElem? hf⟩)
 
-/-- A request for random bytes does not return to the return address of the call. -/
-private theorem site_off (hc : c.Legal) {kh ko : Nat} (h1 : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh) (h2 : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko) {l : Label} {a : Int64} (h : LeafSite kh ko l a) : a ≠ retOf c.m := by
+/-- **The address `a0` is in none of the prover's own code.** -/
+def OffCode (a0 : Int64) : Prop := ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, a0 ≠ Host.addrOf (k + i)
+
+/-- A request for random bytes does not return to an address that is not in the prover's code. -/
+private theorem site_off {a0 : Int64} (out : OffCode a0) {kh ko : Nat} (h1 : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh) (h2 : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko) {l : Label} {a : Int64} (h : LeafSite kh ko l a) : a ≠ a0 := by
   have l1 := random_length.1
-  have g1 := hc.outside _ (listed 4 25 rfl rfl) kh h1
-  have g2 := hc.outside _ (listed 10 10 rfl rfl) ko h2
+  have g1 := out _ (listed 4 25 rfl rfl) kh h1
+  have g2 := out _ (listed 10 10 rfl rfl) ko h2
   rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
   · exact (g1 33 (Nat.lt_trans (by decide) l1)).symm
   · exact (g1 68 (Nat.lt_trans (by decide) l1)).symm
@@ -231,9 +234,9 @@ omit H in
 private theorem stays_back (hi : Stays u i) : Stays r (φ i) := h.after (Q := fun s ↦ s.pc ≠ retOf (r (φ i)).data) fun b b1 b2 ↦ h.at_ i ▸ hi b b1 (notLeft_back h b2)
 
 omit H in
-private theorem silent_back (hi : Silent u j) : Silent r (φ j) := h.after (Q := fun s ↦ ¬ BackFrom (r (φ j)).data s) fun b b1 b2 ↦ h.at_ j ▸ hi b b1 (notLeft_back h b2)
+theorem silent_back (hi : Silent u j) : Silent r (φ j) := h.after (Q := fun s ↦ ¬ BackFrom (r (φ j)).data s) fun b b1 b2 ↦ h.at_ j ▸ hi b b1 (notLeft_back h b2)
 
-private theorem request_back {l : Label} (hi : RandomRequest u i j l) : RandomRequest r (φ i) (φ j) l := by
+theorem request_back {l : Label} (hi : RandomRequest u i j l) : RandomRequest r (φ i) (φ j) l := by
   obtain ⟨kh, ko, h1, h2, h3, h4, h5, h6, h7⟩ := hi
   rw [h.at_] at h4 h5 h6
   rw [h.at_, h.at_] at h7
@@ -249,9 +252,9 @@ private theorem callAt_back {A : Label → Int64 → Prop} (hA : ∀ l a, A l a 
   rw [h.at_] at h5 h6
   exact ⟨h1, φ p, φ q, h.mono h2, hpq, h.strict h4 hq, h5, h6⟩
 
-private theorem entropy_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) {V : Seen} {m : MachineData} (hi : EntropyAt u i V e m j) : EntropyAt r (φ i) V e m (φ j) := by
+theorem entropy_back (out : OffCode (retOf (r 0).data)) {V : Seen} {m : MachineData} (hi : EntropyAt u i V e m j) : EntropyAt r (φ i) V e m (φ j) := by
   have le : ∀ {kh ko : Nat}, Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh → Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko → ProverAsm.Runtime.Hrk.Seen.Le (V.placed u i (LeafSite kh ko) j) (V.placed r (φ i) (LeafSite kh ko) (φ j)) :=
-    fun h1 h2 ↦ ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ ↦ callAt_back h fun _ _ hs ↦ hr ▸ site_off hc h1 h2 hs
+    fun h1 h2 ↦ ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ ↦ callAt_back h fun _ _ hs ↦ site_off out h1 h2 hs
   cases hi with
   | fatal code openC entry pc ret cause =>
     rw [h.at_] at entry pc ret
@@ -301,7 +304,7 @@ private theorem end_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) (hi 
     exact .threads first (inside_back h inside) (stays_back h never) at_ fun ha ↦ ⟨(asked ha).1, h.noMemory (asked ha).2⟩
   | refused order at_ =>
     rw [h.at_] at at_
-    exact .refused (h.mono order) (entropy_back h hc hr at_)
+    exact .refused (h.mono order) (entropy_back h (hr ▸ hc.outside) at_)
   | silent request no => exact .silent (request_back h request) (silent_back h no)
   | again request no never =>
     obtain rfl := whole h never
@@ -324,13 +327,13 @@ private theorem inside_unmask {f : Label} (h : @Inside (H.mask N) u f i j) : Ins
   unfold Inside at h ⊢
   rwa [mask_inst] at h
 
-private theorem request_unmask {l : Label} (h : @RandomRequest (H.mask N) u i j l) : RandomRequest u i j l := by
+theorem request_unmask {l : Label} (h : @RandomRequest (H.mask N) u i j l) : RandomRequest u i j l := by
   obtain ⟨kh, ko, h1, h2, h3, h4, h5, h6, h7⟩ := h
   rw [mask_inst] at h4 h5
   rw [leafSite_mask] at h6
   exact ⟨kh, ko, placed_unmask random_noData.1 h1, placed_unmask random_noData.2 h2, h3, h4, h5, h6, h7⟩
 
-private theorem entropy_unmask {V : Seen} {m : MachineData} (h : @EntropyAt (H.mask N) u i V e m j) : EntropyAt u i V e m j := by
+theorem entropy_unmask {V : Seen} {m : MachineData} (h : @EntropyAt (H.mask N) u i V e m j) : EntropyAt u i V e m j := by
   have le : ∀ {kh ko : Nat}, ProverAsm.Runtime.Hrk.Seen.Le (@ProverAsm.Runtime.Hrk.Seen.placed (H.mask N) V u i (@LeafSite (H.mask N) kh ko) j) (V.placed u i (LeafSite kh ko) j) := fun {kh ko} ↦ by
     rw [leafSite_mask]
     refine ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ hx ↦ ?_
