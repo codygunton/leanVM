@@ -278,7 +278,7 @@ theorem fh_step {rt' : Runtime} {Full : Prop} (hw : Weaker rt rt') (hp : Placed 
     refine Eventually.mono (At2.call hA hm hpc (hreal σ0 (32 * lenOf st))
       ⟨hPc, hrdi ▸ np_live h, hrdi ▸ hmapnp, hrdi ▸ hnw,
         by rw [hrdi]; exact fun i hi hs => hX _ (xf_mem hi hnb) (callee_stack hrt hSr hrsp hs).1,
-        hrsi, (df_leaf hm).trans hdf⟩ rfl
+        hrsi, ProverAsm.Runtime.CallRule.sub h.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ rfl
       (σ := σfR) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 16)]) (clim := [])
       (cp := []) (B := fRv)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ InRange np (32 * lenOf st) a ∨

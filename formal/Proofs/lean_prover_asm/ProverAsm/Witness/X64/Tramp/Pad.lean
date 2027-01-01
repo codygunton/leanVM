@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.PadSlot
 import Mathlib.Tactic.Ring
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A task past the inputs (`PadSpec`)
@@ -581,7 +582,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
     rw [lsl, hsl] at hc1
     have h0 : slots = 0 := by simpa using hc1
-    have D0 := done0 (x := x) hwf hm S1c S1a S1b hdf
+    have D0 := done0 (x := x) hwf hm S1c S1a S1b (ProverAsm.Runtime.CallRule.df hdf)
     exact .done _ ⟨hpc, hpost (h0 ▸ D0)⟩
   · -- The slot loop.
     obtain ⟨hm, hc, hpc⟩ := hl
@@ -590,7 +591,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
     rw [lsl, hsl] at hc1
     have h0 : 0 < slots := Nat.pos_of_ne_zero (by simpa using hc1)
-    have D0 := done0 (x := x) hwf hm Q6 Q1 Q2 hdf
+    have D0 := done0 (x := x) hwf hm Q6 Q1 Q2 (ProverAsm.Runtime.CallRule.df hdf)
     have hk := hm.kept_ro hwf
     have hso := (hm.sameOutside_within hwf Q6)
     have wr : ∀ {o : Nat} {v : Sym} {w : BitVec 64}, o + 8 ≤ 1320 →
@@ -612,7 +613,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
       omega
     have h0' : SlotHead x 0 st.data := by
       refine ⟨(hm.regs _ _ Q1).trans (show x.F + BitVec.ofInt 64 8 = x.f from F_add_8),
-        hm.df.trans hdf, hm.regs _ _ Q3, ?_, ?_, ?_, h0, Nat.zero_le _,
+        hm.df.trans (ProverAsm.Runtime.CallRule.df hdf), hm.regs _ _ Q3, ?_, ?_, ?_, h0, Nat.zero_le _,
         fun i hi ↦ hk _ (hstk i hi), fun s' hs' i hi ↦ hk _ (hcolM s' hs' i hi), fun i hi ↦ hk _ (hpadM i hi), hgot'⟩
       · refine (hm.regs _ _ Q5).trans ?_
         show BinOp.apply .add .W64 (env.load 0 96 8) (env.load 3 0 8) = _

@@ -185,7 +185,7 @@ theorem sd_step {Stp : MachineState → Prop} (hp : Placed code k) (hdrift : Dri
       (List.range sizes.length) (reg m0 .rsi) st1.data := by
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
-      (Coarsen.df_leaf hm).trans hdf⟩
+      ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2.2 hrsp (by decide) ((Coarsen.df_leaf hm).trans hdf)⟩
   have hlm := hrt1.2.1.1.2.2 (g 26, 8 * sizes.length) (by rw [hbuf.2.1]; simp)
   refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))

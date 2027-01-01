@@ -214,7 +214,7 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **From the remainder's head**: the return when the digests are the groups', else input
 `n & !3`. -/
-theorem rem_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem rem_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' => Done S m0 st' ∨

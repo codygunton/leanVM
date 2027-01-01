@@ -56,7 +56,7 @@ def rowC302 : Row :=
       .notChecked "ReallocSpec" "a contract over all states",
       .notChecked "le" "S is the row's choice (libStackW2): the bound is arithmetic on chosen values",
       .notChecked "le#2" "Sr is a stack size of the model: chosen by the row",
-      .notChecked "StartPre.init" "needs initPreB: the IV's and the public input's buffers (TranscriptInit.lean), not written yet",
+      initPreK s_p "StartPre.init",
       proveFrameK s_p "StartPre.base",
       frameMappedK s_p "ProveSizes.logMem" [2104],
       frameMappedK s_p "ProveSizes.rows" [2056, 2064, 2072, 2080, 2088, 2096],

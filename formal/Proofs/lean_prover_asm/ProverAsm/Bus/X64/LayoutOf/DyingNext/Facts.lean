@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Live
 public import Elf.X64.Sym.Cfg.RtKeep
 
@@ -71,7 +72,7 @@ theorem pre_parts (hpre : DyingNextPre rt S σ0 fr m0) :
     RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rsi) 72 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧
       IterAt m0.dmem (reg m0 .rsi) fr ∧ (∀ b ∈ fr.blocks, b ∈ σ0.live) ∧
       Regions σ0 m0 S ((reg m0 .rsi, 72) :: (reg m0 .rdi, 24) :: fr.blocks) ∧
-      SlotsOwn σ0 S [(reg m0 .rsi, 72), (reg m0 .rdi, 24)] ["free"] m0 ∧ m0.df = false := by
+      SlotsOwn σ0 S [(reg m0 .rsi, 72), (reg m0 .rdi, 24)] ["free"] m0 ∧ ProverAsm.Runtime.CallRule m0 := by
   unfold DyingNextPre at hpre; exact hpre
 
 /-- The stack's bounds. -/

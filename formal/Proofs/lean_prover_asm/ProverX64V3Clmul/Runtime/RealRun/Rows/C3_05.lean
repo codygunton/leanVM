@@ -43,7 +43,8 @@ def rowC3_05 : Row :=
       placedPremise "Placed" (ProverX64V3Clmul.Transcript.ProverStateAddRoot.code),
       .notChecked "DuplexSpec" "a contract over all states",
       .notChecked "ReserveSpec" "a contract over all states",
-      .notChecked "pre.AddRootPre.PsCallPre" "open: PsCallPre rt (addRootStack S) σ (reg m rdi) sponge proof openings h [(",
+      psCallPreK s_f "pre.AddRootPre.PsCallPre" (addRootStack libStackW2) (·.reg .rdi)
+        (fun h s ↦ letI : Host := h; [(TranscriptTier.rcAddr, TranscriptTier.rcSize), (s.reg .rsi, digestSize)]),
       rcAtK s_f "pre.AddRootPre.RcAt",
       noGroundK s_f "pre.AddRootPre.ground" (·.reg .rdi),
       atStop s_f "pre.AddRootPre.BytesAt" (fun s ↦ let ra := s.reg .rsi; bytesB s ra (LeanVM.Protocol.KeccakHash.digestBytes #v[wordOf s ra 0, wordOf s ra 1, wordOf s ra 2, wordOf s ra 3])) argsText "root: its four words",

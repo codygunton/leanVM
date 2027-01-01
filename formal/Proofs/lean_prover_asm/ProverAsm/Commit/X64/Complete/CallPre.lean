@@ -1,12 +1,15 @@
 module
 
 public import ProverAsm.Commit.X64.Complete.Inv
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `MerkleBuilder::complete`: `hash_many_from_state_uninit`'s precondition
 
 A call of `hash_many_from_state_uninit` from the frame's base (`rspOf c.m0 - fsz`) on `m` nodes of level `j`
-from `f` into their parents' slots: its precondition (`call_pre`). Its stack lies in `complete`'s below the
+from `f` into their parents' slots: its precondition (`call_pre`). Its calling rule and the runtime's fixed bytes are
+the entry's (`PreC.data`): memory changed since only on the stack and in the builder's buffers, which take the call's
+stack and its output. Its stack lies in `complete`'s below the
 frame (`callee_apart`); the nodes it reads and writes are inside the nodes' buffer (`np_sub`), so apart from
 the stack, the tables and the GOT; the tables and the GOT slot are as at the entry (`fr_keep`: memory differs
 from the entry's only on the stack and in the builder's buffers).
@@ -107,14 +110,14 @@ theorem slots_in {h : Nat} (hN : c.N = 2 ^ h) {j i q : Nat} (hc : c.cut ≤ j) (
 
 /-- **`hash_many_from_state_uninit`'s precondition** on `m` nodes of level `j` from `f`, into their
 parents' slots, `ZERO_STATE` the state. -/
-theorem call_pre {rt : Runtime} {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
+theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
     {d : MachineData} (hF : c.Fr stc d) (hk : Kept c.m0.dmem d.dmem) (hdf : d.df = false)
     (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {j f m : Nat} (hc : c.cut ≤ j) (hj : j + 1 ≤ h)
     (hm : m % 2 = 0) (hm0 : 0 < m) (hfm : f + m ≤ 2 ^ (h - j))
     (hrdi : reg d .rdi = c.nodeAddr j f) (hrsi : (reg d .rsi).toNat = 32 * m) (hrdx : (reg d .rdx).toNat = 64)
     (hrcx : reg d .rcx = (Kraken.label! zeroStateTable.1).toBitVec)
     (hr8 : reg d .r8 = c.nodeAddr (j + 1) (f / 2)) (hr9 : (reg d .r9).toNat = 32 * (m / 2)) :
-    HashManyPre rt c.S0 d := by
+    HashManyPre c.rt c.S0 d := by
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hl : c.len = (2 * c.N) >>> c.cut - 1 := rfl
   have hidx : ∀ j' x, idx c.N c.cut j' x = flatStart c.N j' - flatStart c.N c.cut + x := fun _ _ => rfl
@@ -137,7 +140,20 @@ theorem call_pre {rt : Runtime} {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hs
   obtain ⟨-, zmap, znw, zap⟩ := hp.tables _ hz
   have hNB := hp.nodesBound
   have hnb : 32 * c.len < 2 ^ 63 := hNB
-  refine ⟨hdf, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  -- the bytes the call may write: on `complete`'s stack and in the nodes' buffer
+  have hnp : ∀ {a}, InRange c.np (32 * c.len) a → c.X a := fun ha => ⟨_, List.mem_cons_self, ha⟩
+  have hrule : DataRule c.rt (fun a ↦ scratchRet d (hashManyStack c.S0) a ∨ InRange (reg d .r8) (reg d .r9).toNat a) d :=
+    hp.data.sub (CallRule.sub hp.df hrsp (by decide) hdf)
+      (fun a ha => hF a fun hw => ha (by
+        rcases hw with hw | hw | ⟨j, hj, hw⟩
+        · exact .inl (Nat.lt_of_lt_of_le hw (Nat.le_add_right _ _))
+        · exact .inr (hnp (hp.slot_in hN hst hw))
+        · exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+            (List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))), hw⟩))
+      fun a ha => ha.elim (fun ha => .inl (callee_scratchRet hp.stackOk hp.stack hrsp ha)) fun ha => by
+        rw [hr8, hr9] at ha
+        exact .inr (hnp (hp.slots_in hN (by omega) hj (by omega) (by omega) ha))
+  refine ⟨hrule, callee_stackOk hp.stackOk hp.stack hrsp hk, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_⟩
   · -- the tables, as at the entry
     have ht' : t ∈ absorbTables := List.mem_cons_of_mem _ ht

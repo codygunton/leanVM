@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Finish.DropEntry
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `drop_in_place::<Progress>`: the return
@@ -154,7 +155,7 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
     rw [toNat_sub_ofNat hS0] at h2
     omega
   refine Eventually.mono (hfree σ (16 * ups.length) d
-    ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ (show Mapped d.dmem up (16 * ups.length) from fun i hi => (hrt.2.1.2.2 _ hlive).1 i hi), hrdi ▸ ⟨hoffU.1, hoffR⟩⟩⟩, hdf⟩) fun st' h => ?_
+    ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ (show Mapped d.dmem up (16 * ups.length) from fun i hi => (hrt.2.1.2.2 _ hlive).1 i hi), hrdi ▸ ⟨hoffU.1, hoffR⟩⟩⟩, ProverAsm.Runtime.CallRule.same hpre.2.1 hrsp hdf⟩) fun st' h => ?_
   obtain ⟨hpc', hrsp', ⟨σ', hal⟩, hdf'⟩ := h
   rw [hrdi] at hal
   have hpost : RtPostFree rt Sr σ σ' (InRange up (16 * ups.length)) d st'.data ∧

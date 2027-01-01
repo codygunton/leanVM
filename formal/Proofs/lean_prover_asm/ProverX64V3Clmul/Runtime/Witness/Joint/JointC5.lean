@@ -58,7 +58,7 @@ example (lanes : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderNe
 example : ∃ k kh kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k ∧
     Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh ∧
     Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ HashManySpec (wrt 64) 64 ∧
-    CompleteSpec (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 := by
+    CompleteSpec (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderComplete
   obtain ⟨kh, hh⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨kf, hf⟩ := placedS_Keccak_Keccak256KeccakF
@@ -75,7 +75,7 @@ at 64 bytes. So the callees' contracts that `absorb_spec` takes hold, from their
 at the batch width `4` on `absorbStack 64` bytes. -/
 example : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
     ProverAsm.Statement.Keccak.LeafHashSpec (wrt 64) 64 ∧ HashManySpec (wrt 64) 64 ∧
-    CompleteSpec (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 ∧ AbsorbSpec (wrt 64) (absorbStack 64) 4 := by
+    CompleteSpec (wrt 64) (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 ∧ AbsorbSpec (wrt 64) (absorbStack 64) 4 := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderAbsorb
   obtain ⟨_, hi⟩ := placedS_Commit_MerkleProgressClosure0
   obtain ⟨_, hc⟩ := placedS_Commit_MerkleProgressClosure02
@@ -214,7 +214,7 @@ theorem builderAt_B : BuilderAt (dT slotOf (startOf cellsAt) esB) pB 4 stOne npB
 
 /-- **`complete(0, 0, 1)`'s precondition holds** on the joint host: its one leaf is written, so the level climbs to the
 root. -/
-theorem completePre_B : ProverAsm.Contract.Commit.Merkle.CompletePre sC 4 stOne npB upB [uB] none 0 0 1 mB := by
+theorem completePre_B : ProverAsm.Contract.Commit.Merkle.CompletePre (wrt 64) sC 4 stOne npB upB [uB] none 0 0 1 mB := by
   have hD := data_B
   have hs := stack_B
   have hpre := hs.rtPre factsS hD mB_dmem
@@ -223,7 +223,16 @@ theorem completePre_B : ProverAsm.Contract.Commit.Merkle.CompletePre sC 4 stOne 
   have hgot := (ProverAsm.Bus.X64.gotAt_of_regions (syms := ["memcpy"]) hpre hreg (by decide)).1
   rw [show ([(pB, 328), (npB, 32), (upB, 16), (uB, 8)] : List (BitVec 64 × Nat)).filter (fun r => 0 < r.2) =
     [(pB, 328), (npB, 32), (upB, 16), (uB, 8)] from rfl] at hgot
-  refine ⟨hpre.1, rfl, by rw [mB_dmem]; exact builderAt_B,
+  have hrule : DataRule (wrt 64) (fun p ↦ scratchRet mB sC p ∨
+      ProverAsm.Statement.TranscriptTier.InRegions (ProverAsm.Contract.Commit.Merkle.builderRegions (reg mB .rdi) npB upB [uB] none stOne).tail p) mB := by
+    refine DataRule.of_inv (CallRule.of (show (0x20100008#64).toNat % 16 = 8 by decide) rfl) hpre.2.1 fun q hq ↦ hq.elim (hpre.2.2.2.1 q) ?_
+    rintro ⟨r, hr, hin⟩
+    have e : q = r.1 + BitVec.ofNat 64 (q - r.1).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    rw [e]
+    rw [show reg mB .rdi = pB from rfl, regions_B] at hr
+    exact (hreg.1 r (List.mem_of_mem_tail hr)).2.1 _ hin
+  refine ⟨hpre.1, hrule, by rw [mB_dmem]; exact builderAt_B,
     by rw [mB_dmem]; exact dT_mapped hD (A := 0x20010000) (n := 328) (by decide),
     by unfold ProverAsm.Contract.Commit.Merkle.NodesBound; decide, ?_, ?_, rfl, rfl, rfl, by decide, ⟨0, rfl⟩, rfl,
     by decide, ?_, hs.tables factsS hD mB_dmem fun t ht => ProverAsm.Contract.Prove.EntryImage.absorb_mem ht, ?_, ?_⟩
@@ -257,7 +266,7 @@ theorem completePre_B : ProverAsm.Contract.Commit.Merkle.CompletePre sC 4 stOne 
 end
 
 /-- **C5.03 (complete)'s precondition can hold on the joint host**: a state meets `CompletePre`. -/
-example : ∃ m, ProverAsm.Contract.Commit.Merkle.CompletePre sC 4 stOne npB upB [uB] none 0 0 1 m := by
+example : ∃ m, ProverAsm.Contract.Commit.Merkle.CompletePre (wrt 64) sC 4 stOne npB upB [uB] none 0 0 1 m := by
   obtain ⟨E⟩ := ProverAsm.Witness.WarmProve.end_exists
   exact ⟨mB, completePre_B⟩
 
