@@ -13,7 +13,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.DispKit (Runs)
 open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp
-open ProverX64V3Clmul.Prove.CpuProveExecution (code)
+open ProverAsm.Layout.X64.Build.S3 (c1856 split_win split_size)
+open ProverAsm.Model.Witness.Columns (Win qkeccakSlots_eq)
+open ProverAsm.Layout.X64.Build.Back (src_byte srcL)
 open ProverAsm.Model.KeccakGkr.Witness (writeCommitted)
 
 /-- **The dispatch of the `run` job**, from the store that opens it (`opened`, directive 1921) to the end of the site's wait (`joined`, 1951), which the run reaches from there.
@@ -29,7 +31,7 @@ private def WriterJoin [Host] (k : Nat) (rt : Runtime) (S T : Nat) (pool wp : Bi
   opened.pc = Host.addrOf (k + 1921) ∧ reg opened.data .rbp = pool ∧ JobAt pool job opened.data.dmem ∧
   joined.pc = Host.addrOf (k + 1951) ∧ rspOf joined.data = f ∧ Runs Host.exe opened joined ∧
   WordAt joined.data.dmem pool 8 ((wordOf opened.data.dmem pool 8 + 1) % 2 ^ 64) ∧ (∃ j, Waited pool j joined.data.dmem) ∧
-  code[1933]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label drainLabel) .after_current_instruction))))) ∧
+  ProverX64V3Clmul.Prove.CpuProveExecution.code[1933]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label drainLabel) .after_current_instruction))))) ∧
   ∃ (env : ProverAsm.Witness.X64.Tramp.Run.RunEnv) (m : MachineData) (σ σ' : RtState) (lines lines' : Nat → BitVec 64 × Nat),
     env.data = f + 928#64 ∧ env.shape = sh ∧ env.col = b ∧ env.n = sh.n ∧ env.slots = sh.slots ∧
     env.nInputs = a.blocks.size ∧ env.inp = a.blocksBuf ∧ env.nBlocks = sh.nBlocks ∧ env.Inv m.dmem ∧
@@ -52,7 +54,7 @@ def CommittedWriterReturn [Host] : Prop :=
   ∀ (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (a : BuildArgs)
     (m0 : MachineData) (g : Nat → BitVec 64) (st : MachineState) (kR kL kLin S'' Sd : Nat),
-    Placed code k → BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0 → a.LanesHeld →
+    Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k → BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0 →
     Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR → Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL →
     Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin → rt.budget ≤ S'' → S'' + 2728 ≤ Sd → Sd + 768 ≤ S →
     ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328 →
@@ -75,7 +77,7 @@ def CommittedWriterReturn [Host] : Prop :=
           Eventually (step1 Host.exe) finish joined) site)) st
 
 private theorem call1933 :
-    code[1933]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label drainLabel) .after_current_instruction))))) := by decide +kernel
+    ProverX64V3Clmul.Prove.CpuProveExecution.code[1933]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label drainLabel) .after_current_instruction))))) := by decide +kernel
 
 private theorem shape_at {n L : Nat} (h : ProverAsm.Model.Witness.Columns.nStepsLog n = L) :
     ProverAsm.Model.KeccakGkr.Stage.toGkrShape (ProverAsm.Model.Orch.shape n) = ⟨L, 12⟩ := by
@@ -94,22 +96,25 @@ private theorem word_at {sh : ProverAsm.Model.KeccakGkr.Witness.Shape} {col : Bi
   rfl
 
 theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
-  intro k rt S σ0 T pool wp cell tb sc a m0 g st kR kL kLin S'' Sd hp h hL hpR hpL hpLin hbud hS hSd hlin hd Lo hA
+  intro k rt S σ0 T pool wp cell tb sc a m0 g st kR kL kLin S'' Sd hp h hpR hpL hpLin hbud hS hSd hlin hd Lo hA
+  obtain ⟨h, hL⟩ := h.held
   have hS8 : 8 ≤ S := by omega
   obtain ⟨L, σ, hR, hV, h3⟩ := S3.at3_of h hL hS8 hA
   have hsh := shape_at hR.log
   rw [hsh]
   intro sh n b finish
   have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
-  have hn : n = 50 * 2 ^ L := rfl
+  have hn : n = 50 * 2 ^ L := by
+    show 25 * (24 / 12) * 2 ^ L = _
+    rfl
   have hb : b = g 204 := by
     show BitVec.ofNat 64 (wordOf st.data.dmem (rspOf st.data + 1680#64) 8) = _
     rw [h3.rsp, h3.colW.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  obtain ⟨hB, B, wins, w1, w2, w3, w4, σ', ba, P, hbm, rfl, -⟩ := hV
-  have hw3 : 50 * 2 ^ L ≤ (wins.getD 5 ProverAsm.Model.Witness.Columns.Win.empty).len := by
-    rw [← hR.steps, ← show LeanVM.Protocol.Verifier.qkeccakSlots = 50 from S3.qkeccakSlots_eq]; exact w3
+  obtain ⟨hB, B, wins, w1, w2, w3, w4, σ, ba, P, hbm, rfl, -⟩ := hV
+  have hw3 : 50 * 2 ^ L ≤ (wins.getD 5 Win.empty).len := by
+    rw [← hR.steps, ← show LeanVM.Protocol.Verifier.qkeccakSlots = 50 from qkeccakSlots_eq]; exact w3
   have hwin := (split_win w1 5).2
-  rw [show (ProverAsm.Model.Witness.Columns.bufs0 (g 94).toNat (ProverAsm.Model.Witness.Columns.stepsOf a)).q.size = (g 94).toNat from Array.size_replicate ..] at hwin
+  rw [show (ProverAsm.Layout.X64.Build.bufs0 (g 94).toNat (ProverAsm.Layout.X64.Build.stepsOf a)).q.size = (g 94).toNat from Array.size_replicate ..] at hwin
   have hL0 := Nat.two_pow_pos L
   have hqm : (g 95, 8 * (g 94).toNat) ∈ blocksE g ba B := by
     have hsz : B.q.size = (g 94).toNat := split_size w1
@@ -144,8 +149,8 @@ theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
     · rw [hb]
       have hcn := h3.colNoWrap
       unfold NoWrap at hcn
-      exact word_at (N := 50 * 2 ^ L) (by omega) hi fun q hq ↦ (E.column q hq).trans (by rw [hinp])
-    · rw [hb] at hc
+      exact word_at (N := 50 * 2 ^ L) (by omega) (hn ▸ hi) fun q hq ↦ (E.column q hq).trans (by rw [hinp])
+    · rw [hb, hn] at hc
       have ho := (hbm.byte hqm hq).2.1
       obtain ⟨n1, n2⟩ := S4.loose_nf h hS8 (loose_own (sc := sc) (T := T) (a := a) ho)
       refine E.same q (JobByte.fresh h P hqf.1 (fun i hi ↦ fresh_ne h hqf h94 hi) hq (looseF_own ho)) hc
@@ -166,15 +171,18 @@ theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
     obtain ⟨σ1, l1, E⟩ := W.ends
     have hjob : JobAt pool (forEachJob runTrampoline (rspOf m0 + 928#64) (addrOf runVtableLabel) (2 ^ L / 512)) v.data.dmem := by
       have he := vt_entry h (v := (runVtableLabel, runTrampoline)) (by decide)
-      refine ⟨fun h0 ↦ ?_, O.pub.data, O.pub.vtable, hbx ▸ O.pub.tasks, ⟨he.1.of_agree fun i hi ↦ ?_, he.2⟩⟩
+      refine ⟨fun h0 ↦ ?_, O.pub.data, O.pub.vtable, by
+        have ht := O.pub.tasks
+        rw [show reg s1 (site3At 1892).tk = reg s1 .rbx from rfl, hbx] at ht
+        exact ht, ⟨he.1.of_agree fun i hi ↦ ?_, he.2⟩⟩
       · have := congrArg BitVec.toNat (show rspOf m0 + 928#64 = 0#64 from h0)
         rw [BitVec.toNat_add] at this
         simp only [BitVec.toNat_ofNat] at this
         omega
-      · exact (O.fixed _ (.inr (.inr (.inl (inR _ hi))))).trans (by rw [entryM_dmem m0])
+      · exact (O.fixed _ (.inr (.inr (.inl (inR _ hi))))).trans (congrArg (fun d : DataMem ↦ d.get? _) (entryM_dmem m0))
     refine ⟨O.pub.pc, O.pub.pR, by rw [hrsp]; exact hjob, W.pc, W.rsp.trans hrsp.symm, hruns, hgen, W.waited, call1933,
       D3.env3 (rspOf m0) a.blocksBuf (g 204) (g 209) a.blocks.size L (g 208).toNat, m, σ, σ1, sc.lines, l1,
-      by rw [hrsp]; rfl, rfl, hb.symm, rfl, rfl, rfl, rfl, rfl, (K.move (d := m) W.jview).inv, W.rdim, by rw [hrsp]; exact W.rspm, W.ret, ?_⟩
+      by rw [hrsp]; rfl, rfl, hb.symm, rfl, show 50 = 25 * (24 / 12) from rfl, rfl, rfl, rfl, (K.move (d := m) W.jview).inv, W.rdim, by rw [hrsp]; exact W.rspm, W.ret, ?_⟩
     rw [hrsp]
     exact E.val
   · exact absurd rfl hv.1
