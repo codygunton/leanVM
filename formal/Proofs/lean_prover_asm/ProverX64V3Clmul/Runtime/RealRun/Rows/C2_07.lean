@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.Absorb.CodePlaced
 /-!
 # C2.07: the commitment's real sink
 
-`Deployment.C2.Target.C207Sink`. One stop: directive 3267 of `prove_execution` (`commit_keeping`'s start, the state `m` of `CommitPre`, as C5.04 has it). The variables:
+`Deployment.C2.C207Sink`. One stop: directive 3267 of `prove_execution` (`commit_keeping`'s start, the state `m` of `CommitPre`, as C5.04 has it). The variables:
 
 - `rt : Runtime`: free; `S = 40000`, `S0`, `Ss`: stacks of the model, chosen by the row; `σ`, `T`, `pool`, `wp`, `cell`, `sc`: of `Pool.lean`; `msg`: read off the frame (`Commit.lean`)
 - the first claim's other variables (`pin`, `σ`, `d`, `cx`, `a`, the state `m` of a call of the walk, `first`, `xs`, `w`, `k`): the ghosts of the sink's job and the arguments of a claim that a worker makes. **No stop of the main thread is that call**, so
@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 def rowC2_07 : Row :=
   let a := proveAt 3267
-  { id := "C2.07", thm := "Deployment.C2.Target.C207Sink", work := ["C2.07"], stops := [a]
+  { id := "C2.07", thm := "Deployment.C2.C207Sink", work := ["C2.07"], stops := [a]
     premises := List.flatten [
       [{ name := "CodePlaced", check := fun c ↦ c.onHost fun h ↦ letI : Host := h
         (verdictOf (ProverAsm.Commit.X64.Absorb.absorbCode.all placedB) "a function of absorbCode is not placed", s!"{ProverAsm.Commit.X64.Absorb.absorbCode.length} functions") }],

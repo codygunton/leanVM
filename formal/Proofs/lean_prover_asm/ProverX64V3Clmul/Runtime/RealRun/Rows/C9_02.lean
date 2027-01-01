@@ -6,7 +6,7 @@ public import ProverAsm.Witness.X64.BlockLanes.Pieces
 /-!
 # C9.02
 
-`Deployment.C9.Target.RoundZeroTranspose`: the two loops that slice a block's inputs into bits, placed anywhere, meet `SliceSpec rt k` and `BlSliceSpec k`. The row checks the preconditions, which are
+`ProverFv.Draft.C9.RoundZeroTranspose` (a draft, text only): the two loops that slice a block's inputs into bits, placed anywhere, meet `SliceSpec rt k` and `BlSliceSpec k`. The row checks the preconditions, which are
 inside the two contracts, at the first arrival at the loops:
 
 - `c1`, the stop `slice`: directive 98 of `witness::run`'s trampoline, a block with inputs. Without a KECCAK row no block has one, and the stop is not reached (the trace `plain`).
@@ -160,7 +160,7 @@ def rowC9_02 : Row :=
   let text := fun (s : Stop) ↦ s!"rsp {s.reg .rsp}, state {s.reg .r13}, inputs {sliceInputsOf s}, {s.reg .rbx} of them"
   let zext := fun (s : Stop) ↦ s!"rsp {s.reg .rsp}, state {s.reg .rbx}"
   { id := "C9.02"
-    thm := "Deployment.C9.Target.RoundZeroTranspose"
+    thm := "ProverFv.Draft.C9.RoundZeroTranspose"
     work := ["C9.02"]
     stops := [{ id := slice, sym := some run, directive := some 98 }, { id := zeros, sym := some bl, directive := some 62 }]
     premises := [

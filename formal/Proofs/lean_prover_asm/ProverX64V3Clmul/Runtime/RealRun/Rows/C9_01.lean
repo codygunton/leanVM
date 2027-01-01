@@ -7,7 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # C9.01
 
-`Deployment.C9.Target.StateCapacity`: at directive 1038 of `prove_execution`, where the build has carved the stack into the columns' windows, the window of `q_keccak` has room for the states of all KECCAK
+`ProverFv.Draft.C9.StateCapacity` (a draft, text only): at directive 1038 of `prove_execution`, where the build has carved the stack into the columns' windows, the window of `q_keccak` has room for the states of all KECCAK
 rows, and its bytes are mapped and not the runtime's. The row checks `BuildPre` at the build's start (118), and `XEnd` and `RtAt` at the first arrival of its thread at 1038.
 
 The variables, and how each is read from the record:
@@ -34,7 +34,7 @@ def rowC9_01 : Row :=
   let start := s!"{f}@118"; let carved := s!"{f}@1038=<{start}"
   let sizes := fun (s : Stop) ↦ s!"{usizeOf s (off (s.reg .rbx) 16)} blocks, {usizeOf s (off (off s.execPtr 56) 184)} rows"
   { id := "C9.01"
-    thm := "Deployment.C9.Target.StateCapacity"
+    thm := "ProverFv.Draft.C9.StateCapacity"
     work := ["C9.01"]
     stops := [{ id := start, sym := some f, directive := some 118 }, { id := carved, sym := some f, directive := some 1038, after := some start, sameThread := true }]
     premises := [
