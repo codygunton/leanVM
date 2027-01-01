@@ -176,7 +176,10 @@ def startStops (nth : Nat) : List StopReq :=
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
-    ("startRtSyms", startRtSymsR.all (slotBoundB s)), ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("startRtSyms", startRtSymsR.all (slotBoundB s)),
+    ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
+      mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
+    ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),

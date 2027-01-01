@@ -46,7 +46,7 @@ theorem boxInv_ok (hlib : LibOffProg lib) (hfree : lib (Kraken.label! glibcAlloc
     have hc := h.code
     obtain ⟨k, j, hp, -, hr, he⟩ := h
     exact ⟨.inr (.inl ⟨k, j, hp, hr, he⟩), fun e ↦ hlib.not_lib (CodePc.prog hc) (e ▸ hfree)⟩
-  call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrsp⟩)), hne⟩
+  call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨.inl fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrsp⟩)), hne⟩
 
 /-- **The guard of the stages before the free, from `StartSafe`'s premises**: while thread `i` stands at a state of
 `BoxInv`, the others keep `R` (`KeepOn`) and the box (`BoxOn`), and the library's state, in `Lg`, owns no byte of the

@@ -11,6 +11,9 @@ them as a run of the start's steps (`StepP`).
 -/
 
 namespace ProverAsm.Threads.Start
+/-- The start's copy of the stub is the certificate's. -/
+theorem tlsStub_eq : tlsStubCode = ProverAsm.P03.stubCode := rfl
+
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Lift (StepAt)
@@ -27,7 +30,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 from a state at its label whose `__tls_get_addr` GOT slot holds the function's address, it reads only the slot (kept
 bytes, `Kp`), writes nothing, and goes to `__tls_get_addr` with the data unchanged: a step within `R` that reads
 atomically. -/
-theorem stub_stepA {ks : Nat} (hstub : Placed ProverAsm.P03.stubCode ks) (hlib : LibOffProg lib) {Kp W' : BitVec 64 → Prop}
+theorem stub_stepA {ks : Nat} (hstub : Placed tlsStubCode ks) (hlib : LibOffProg lib) {Kp W' : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp W') (hgK : ∀ q, InRange (gotAddr "__tls_get_addr") 8 q → Kp q) {W : BitVec 64 → Prop}
     {s : MachineState} (hpc : s.pc = Kraken.label! "__tls_get_addr@PLT")
     (hw : WordAt s.data.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat) :
@@ -42,7 +45,7 @@ theorem stub_stepA {ks : Nat} (hstub : Placed ProverAsm.P03.stubCode ks) (hlib :
   refine Lift.stepA_of_acc (wl := []) (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hq.elim (hgK q) False.elim)).symm)
     (fun d₁ d₂ e₁ e₂ hR h₁ h₂ _ ↦ hy.wr (fun _ ↦ False) (fun _ h ↦ h.elim) .none d₁ d₂ e₁ e₂ hR h₁ h₂
       fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ _ h ↦ h) (hlib.not_lib hprog)
-    (Kraken.Effects.AllAcc.post (fun st hst ↦ ?_) (ProverAsm.P03.plt_step hstub hw))
+    (Kraken.Effects.AllAcc.post (fun st hst ↦ ?_) (ProverAsm.P03.plt_step (tlsStub_eq ▸ hstub) hw))
   rw [hst, BitVec.ofNat_toNat, BitVec.setWidth_eq, Int64.ofBitVec_toBitVec]
 
 /-- **A direct call of `__tls_get_addr` through the stub, from the site to its return**, as a run of the start's steps
@@ -53,7 +56,7 @@ thread's `errno` word may be written. `hStub` and `hLib` give the places and the
 the library's entry. -/
 theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off) (hlib : LibOffProg lib)
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
-    {ks : Nat} (hstub : Placed ProverAsm.P03.stubCode ks) (hp : Placed code k)
+    {ks : Nat} (hstub : Placed tlsStubCode ks) (hp : Placed code k)
     (hw : run code jt cuts j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
     (hi : j ∉ cuts) (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
     (hf : Mapped u.data.dmem b n)
