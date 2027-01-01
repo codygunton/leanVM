@@ -45,16 +45,25 @@ def ParkAt (k : Nat) (sp p cura q56 : BitVec 64) (st : MachineState) (d : DataMe
     WordAt d (sp + 64#64) 8 (reg st.data .r13).toNat ∧ WordAt d (sp + 16#64) 8 cura.toNat ∧
     WordAt d (sp + 56#64) 8 q56.toNat ∧ st.data.df = false
 
-/-- **What the parking path gives back**, from the parking at `n₀` (the thread `t₀` there) up to `m`, no stop
-entry and no way back on the way: its steps buffer no store to the generation; back at `m + 1` R13 is as at `n₀`,
-and back at 195 R12 differs from R13 and is the generation as read on the view at some `l` in `[n₀, m]`. -/
-def ParkBackAt (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i n₀ : Nat) (t₀ : Thr MachineState)
+/-- **What the parking path gives back**, from the parking at `n₀` (the thread `t₀` there, the parking's data `f`)
+up to `m`, no stop entry and no way back on the way: its steps buffer no store to the generation; back at `m + 1`
+(at 66 or 195) the worker runs with the loop's RSP, the pool in R14, RBX and RBP the addresses of `syscall` and
+`__errno_location`, the direction flag clear, R13 as at `n₀`, and on its view the frame words `16(%rsp)` (`f.cura`),
+`56(%rsp)` (`f.q56`) and `64(%rsp)` (R13 at `n₀`); at 195 R12 differs from R13 and is the generation as read on the
+view at some `l` in `[n₀, m]`. -/
+def ParkBackAt (k : Nat) (r : Run (arch lib Call Spawn)) (f : PF) (i n₀ : Nat) (t₀ : Thr MachineState)
     (m : Nat) : Prop :=
-  (Lift.IS r i m → ∀ e ∈ ((r.s (m + 1)).buf i).flatten, e ∈ ((r.s m).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ InRange p 8 y.1) ∧
-  (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ reg t.st.data .r13 = reg t₀.st.data .r13 ∧
+  (Lift.IS r i m → ∀ e ∈ ((r.s (m + 1)).buf i).flatten, e ∈ ((r.s m).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ InRange f.p 8 y.1) ∧
+  (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = f.sp ∧
+    reg t.st.data .r14 = f.p ∧ reg t.st.data .rbx = (Kraken.label! "syscall").toBitVec ∧
+    reg t.st.data .rbp = (Kraken.label! "__errno_location").toBitVec ∧ t.st.data.df = false ∧
+    reg t.st.data .r13 = reg t₀.st.data .r13 ∧
+    WordAt ((r.s (m + 1)).view (arch lib Call Spawn) i) (f.sp + 16#64) 8 f.cura.toNat ∧
+    WordAt ((r.s (m + 1)).view (arch lib Call Spawn) i) (f.sp + 56#64) 8 f.q56.toNat ∧
+    WordAt ((r.s (m + 1)).view (arch lib Call Spawn) i) (f.sp + 64#64) 8 (reg t₀.st.data .r13).toNat ∧
     (t.st.pc = Host.addrOf (k + 195) → reg t.st.data .r12 ≠ reg t.st.data .r13 ∧
       ∃ l, n₀ ≤ l ∧ l ≤ m ∧
-        reg t.st.data .r12 = BitVec.ofNat 64 (wordOf ((r.s l).view (arch lib Call Spawn) i) p 8)))
+        reg t.st.data .r12 = BitVec.ofNat 64 (wordOf ((r.s l).view (arch lib Call Spawn) i) f.p 8)))
 
 /-- **The worker's start** (`StartSafeAt`'s conclusion for the pool's words): thread `i` takes no step before
 `n_s`, stands there at `thread_start`'s entry with RSP `sp0` (its loop's RSP `sp0 − 376`), and from `n_s` its start is
@@ -361,6 +370,170 @@ theorem fut_ret_pat {k : Nat} {f : PF} {rt : Runtime} {off tb : BitVec 64} {g : 
   · exact herr q hq hf
   · exact hown q hf hq
   · exact hown q hf hq
+
+/-! ## Where a worker stands on its parking path -/
+
+section Pos
+variable {k : Nat} {f : PF}
+
+/-- **The bytes the parking path writes beyond its loop frame**: the parked flag, the `Thread`'s strong count, its
+parker's state, the thread's `errno` word and the stack budget below the frame (the calls' scratch). -/
+def ParkWr (f : PF) (rt : Runtime) (cur wp tb off q : BitVec 64) : Prop :=
+  InRange (wp + f.q56 * 8#64 + 16#64) 1 q ∨ InRange cur 8 q ∨ InRange (cur + 40#64) 4 q ∨ InRange (tb + off) 4 q ∨
+    InRange (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget q
+
+variable (Call) in
+/-- **The library's states the path's calls start from**: in order, owning none of the worker's stack and `errno`. -/
+def ParkLg (f : PF) (rt : Runtime) (tb off : BitVec 64) (g : G) : Prop :=
+  Call.ok g ∧ ∀ q, StackR f rt q ∨ InRange (tb + off) 4 q → ¬ Call.own g q
+
+/-- **The registers at each cut of the parking path** (`cur` the `Thread`, `wp` the workers' array). -/
+def CutRegs (f : PF) (cur wp tb off : BitVec 64) : Nat → MachineState → Prop
+  | 75, st => reg st.data .r13 = f.w64 ∧ reg st.data .rax = wp ∧ reg st.data .rdx = f.q56
+  | 80, st => reg st.data .r13 = f.w64 ∧ reg st.data .rax = f.cura
+  | 83, st => reg st.data .r13 = f.w64 ∧ reg st.data .r12 = cur + 16#64
+  | 86, st => reg st.data .r13 = f.w64 ∧ reg st.data .r12 = cur
+  | 89, st => reg st.data .r12 = cur
+  | 102, st => reg st.data .r13 = f.w64 ∧ reg st.data .rcx = wp ∧ reg st.data .rsi = f.q56
+  | 154, st => reg st.data .r12 = cur ∧ reg st.data .r13 = cur + 40#64
+  | 160, st => reg st.data .r12 = cur ∧ reg st.data .r13 = cur + 40#64 ∧ Z24 f st.data.dmem
+  | 177, st => reg st.data .r12 = cur ∧ reg st.data .r13 = cur + 40#64 ∧ Z24 f st.data.dmem ∧
+      reg st.data .rax = tb + off
+  | j, st => j ∈ [69, 72, 76, 95, 98, 103] ∧ reg st.data .r13 = f.w64
+
+/-- **Where a run of the parking path stops**, at the state `st`, the parking at `n₀`, by `m`: a cut with its
+registers, the calls of `__errno_location` and of the futex with their data, a stop entry, the `ud2`, or back at 66
+(R13 the remembered generation) or at 195 (R12 a generation read on the view since `n₀`, other than R13). -/
+inductive PT (r : Run (arch lib Call Spawn)) (i k : Nat) (f : PF) (cur wp tb off : BitVec 64) (n₀ m : Nat)
+    (st : MachineState) : Prop
+  | cut (j : Nat) : PAt k f j st → CutRegs f cur wp tb off j st → PT r i k f cur wp tb off n₀ m st
+  | ecall : PCall k f.sp (Kraken.label! "__errno_location") 177 st → PK f st → reg st.data .r12 = cur →
+      reg st.data .r13 = cur + 40#64 → Z24 f st.data.dmem → PT r i k f cur wp tb off n₀ m st
+  | fut : PCall k f.sp (Kraken.label! "syscall") 174 st → PK f st → reg st.data .r12 = cur →
+      reg st.data .r13 = cur + 40#64 → WaitArgs st.data → Z24 f st.data.dmem → PT r i k f cur wp tb off n₀ m st
+  | stop : AtStop st → PT r i k f cur wp tb off n₀ m st
+  | ud2 : st.pc = Host.addrOf (k + 283) → PT r i k f cur wp tb off n₀ m st
+  | back66 : PAt k f 66 st → reg st.data .r13 = f.w64 → PT r i k f cur wp tb off n₀ m st
+  | back195 : PAt k f 195 st → reg st.data .r13 = f.w64 → reg st.data .r12 ≠ reg st.data .r13 →
+      (∃ l, n₀ ≤ l ∧ l ≤ m ∧ reg st.data .r12 = BitVec.ofNat 64 (wordOf ((r.s l).view (arch lib Call Spawn) i) f.p 8)) →
+      PT r i k f cur wp tb off n₀ m st
+
+theorem PT.mono {r : Run (arch lib Call Spawn)} {i : Nat} {cur wp tb off : BitVec 64} {n₀ m m' : Nat}
+    (hm : m ≤ m') {st : MachineState} : PT r i k f cur wp tb off n₀ m st → PT r i k f cur wp tb off n₀ m' st
+  | .cut j h1 h2 => .cut j h1 h2
+  | .ecall h1 h2 h3 h4 h5 => .ecall h1 h2 h3 h4 h5
+  | .fut h1 h2 h3 h4 h5 h6 => .fut h1 h2 h3 h4 h5 h6
+  | .stop h => .stop h
+  | .ud2 h => .ud2 h
+  | .back66 h1 h2 => .back66 h1 h2
+  | .back195 h1 h2 h3 ⟨l, h4, h5, h6⟩ => .back195 h1 h2 h3 ⟨l, h4, by omega, h6⟩
+
+end Pos
+
+/-! ## From each step's end to the next stop of the parking path -/
+
+section Chain
+variable {k : Nat} {f : PF} {r : Run (arch lib Call Spawn)} {i : Nat} {cur wp tb off : BitVec 64} {n₀ m : Nat}
+  (hp : Placed Closure0Closure1Closure12.code k) (hnw : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+include hp hnw
+
+omit hp hnw in
+theorem panic_stop {st : MachineState} {j : Nat} (h : PCall k f.sp panicL j st) : AtStop st :=
+  ⟨"_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check", by simp [stopEntries], h.1⟩
+
+/-- After the length's load (70). -/
+theorem chain70 {u : MachineState} (hu : PAt k f 70 u) (h13 : reg u.data .r13 = f.w64) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 72 h1 ⟨by decide, h2.trans h13⟩)
+    fun h ↦ .stop (panic_stop h)) (prun70 hp hnw hu)
+
+/-- After the array's load (73). -/
+theorem chain73 {u : MachineState} (hu : PAt k f 73 u) (h13 : reg u.data .r13 = f.w64)
+    (hax : reg u.data .rax = wp) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4⟩ ↦ .cut 75 h1 ⟨h2.trans h13, h3.trans hax, h4⟩)
+    (prun73 hp hnw hu)
+
+/-- After the generation's load (77). -/
+theorem chain77 {u : MachineState} (hu : PAt k f 77 u) (h13 : reg u.data .r13 = f.w64) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 95 h1 ⟨by decide, h2.trans h13⟩)
+    fun ⟨h1, h2, h3⟩ ↦ .cut 80 h1 ⟨h2.trans h13, h3⟩) (prun77 hp hnw hu)
+
+/-- After `CURRENT`'s load (81), `CURRENT` the `Thread` plus 16, above 2. -/
+theorem chain81 {u : MachineState} (hu : PAt k f 81 u) (h13 : reg u.data .r13 = f.w64)
+    (h12 : reg u.data .r12 = cur + 16#64) (h2 : 2 < (cur + 16#64).toNat) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3⟩ ↦ .cut 83 h1 ⟨h3.trans h13, h2.trans h12⟩)
+    (prun81 hp hnw hu (by rw [h12]; exact h2))
+
+/-- After the count's `lock incq` (84). -/
+theorem chain84 {u : MachineState} (hu : PAt k f 84 u) (h13 : reg u.data .r13 = f.w64)
+    (h12 : reg u.data .r12 = cur + 16#64) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun h ↦ .ud2 h.pc)
+    fun ⟨h1, h2, h3⟩ ↦ .cut 86 h1 ⟨h3.trans h13, h2⟩) (prun84 hp hnw hu h12)
+
+/-- After the parker's `lock decl` (87). -/
+theorem chain87 {u : MachineState} (hu : PAt k f 87 u) (h12 : reg u.data .r12 = cur) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, by rw [h3, h12], h4⟩)
+    fun ⟨h1, h2⟩ ↦ .cut 89 h1 (h2.trans h12)) (prun87 hp hnw hu)
+
+/-- After the count's `lock decq` (90), ZF clear (the count was not 1). -/
+theorem chain90 {u : MachineState} (hu : PAt k f 90 u) (hz : u.data.status.zf = false) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 95 h1 ⟨by decide, h2⟩)
+    fun h ↦ absurd (h.symm.trans hz) (by decide)) (prun90 hp hnw hu)
+
+/-- After the length's load (96). -/
+theorem chain96 {u : MachineState} (hu : PAt k f 96 u) (h13 : reg u.data .r13 = f.w64) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 98 h1 ⟨by decide, h2.trans h13⟩)
+    fun h ↦ .stop (panic_stop h)) (prun96 hp hnw hu)
+
+/-- After the array's load (99). -/
+theorem chain99 {u : MachineState} (hu : PAt k f 99 u) (h13 : reg u.data .r13 = f.w64)
+    (hcx : reg u.data .rcx = wp) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4⟩ ↦ .cut 102 h1 ⟨h2.trans h13, h3.trans hcx, h4⟩)
+    (prun99 hp hnw hu)
+
+/-- After the generation's load on the way back (104), R12 the generation read at `l`. -/
+theorem chain104 {u : MachineState} (hu : PAt k f 104 u) (h13 : reg u.data .r13 = f.w64) {l : Nat}
+    (hl : n₀ ≤ l ∧ l ≤ m)
+    (h12 : reg u.data .r12 = BitVec.ofNat 64 (wordOf ((r.s l).view (arch lib Call Spawn) i) f.p 8)) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3⟩ ↦ h3.elim (fun ⟨h4, _⟩ ↦ .back66 h4 (h2.trans h13))
+    fun ⟨h4, h5⟩ ↦ .back195 h4 (h2.trans h13) (by rw [h1, h2]; exact h5) ⟨l, hl.1, hl.2, h1.trans h12⟩)
+    (prun104 hp hnw hu)
+
+/-- After the parker's `lock cmpxchgl` (155). -/
+theorem chain155 {u : MachineState} (hu : PAt k f 155 u) (h12 : reg u.data .r12 = cur)
+    (h13 : reg u.data .r13 = cur + 40#64) : Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2⟩ ↦ .cut 89 h1 (h2.trans h12))
+    fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, h3.trans h13, h4⟩) (prun155 hp hnw hu)
+
+/-- After the parker's load (161). -/
+theorem chain161 {u : MachineState} (hu : PAt k f 161 u) (h12 : reg u.data .r12 = cur)
+    (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) (ha : (cur + 40#64).toNat % 4 = 0) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩)
+    fun ⟨h1, h2, h3, h4, h5, h6⟩ ↦ .fut h1 h2 (h3.trans h12) (h4.trans h13) h5 h6)
+    (prun161 hp hnw hu hz (by rw [h13]; exact ha))
+
+/-- After the futex returns (174). -/
+theorem chain174 {u : MachineState} (hu : PAt k f 174 u) (h12 : reg u.data .r12 = cur)
+    (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩)
+    fun ⟨h1, h2, h3, h4, h5⟩ ↦ .ecall h1 h2 (h3.trans h12) (h4.trans h13) h5) (prun174 hp hnw hu hz)
+
+/-- After `errno`'s load (178). -/
+theorem chain178 {u : MachineState} (hu : PAt k f 178 u) (h12 : reg u.data .r12 = cur)
+    (h13 : reg u.data .r13 = cur + 40#64) (hz : Z24 f u.data.dmem) :
+    Eventually (WAcc f.sp) (PT r i k f cur wp tb off n₀ m) u :=
+  eventually_weaken _ _ _ _ (fun _ h ↦ h.elim (fun ⟨h1, h2, h3, h4⟩ ↦ .cut 160 h1 ⟨h2.trans h12, h3.trans h13, h4⟩)
+    fun ⟨h1, h2, h3⟩ ↦ .cut 154 h1 ⟨h2.trans h12, h3.trans h13⟩) (prun178 hp hnw hu hz)
+
+end Chain
 
 end
 
