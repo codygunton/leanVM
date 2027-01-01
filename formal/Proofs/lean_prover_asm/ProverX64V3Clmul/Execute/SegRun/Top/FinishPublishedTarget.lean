@@ -8,6 +8,8 @@ import ProverAsm.Heavy
 # C6.09: `finish`, from its first block to the end of the drops
 
 `FinishPublished`: from `finish`'s entry (directive 3625 of `segments::run`) every run comes to the tail's start (4690) with the dispatch merged and published, for the same steps, or to a stop.
+
+**No example of a state at `finish`'s entry is shown.** `Runtime.Witness.Joint.c609_host_joint` shows the premises on the host together.
 -/
 
 namespace Deployment.C6.Target

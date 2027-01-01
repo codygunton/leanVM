@@ -5,6 +5,8 @@ import ProverAsm.Heavy
 # C6.02: from the segments' join to `finish`
 
 `RealFinishEntry`: in `segments::run`, where the workers have joined (directive 2131) and the model's segments and their merge succeed, every run comes to `finish` (3625) with all that `finish` takes, or to a stop.
+
+**No example of a state at the join is shown.** `Runtime.Witness.Joint.c602_host_joint` shows the premises on the host together.
 -/
 
 namespace Deployment.C6.Target
