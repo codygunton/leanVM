@@ -15,7 +15,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 /-!
 # C3.06 on a record: the grind's search
 
-The theorem (`Deployment.C3.Target.C306GrindSearch`): on placed code and under the runtime's contracts, two call sites call `grind`, `grind` meets `GrindSpec`, and the search finds the least nonce. Its third claim has the call's
+The theorem (`Deployment.C3.Target.C306GrindSearch`): on placed code and under the runtime's contracts, two call sites call `grind`, `grind` meets `GrindAllocSpec`, and the search finds the least nonce. Its third claim has the call's
 precondition `GrindPre`, which the row checks.
 
 **Two stops**, each the first arrival: `grind_site`, directive 3209 of `recursive_prover_with_prepared_basis` (the first call of `grind`), and `grind_entry`, `grind`'s entry.

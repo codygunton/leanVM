@@ -66,7 +66,7 @@ theorem BlockLanesBeforePublication_holds [Host] {rt : Runtime} {S : Nat} : Bloc
     ProverAsm.Witness.X64.BlockLanes.Into.blockLanes_spec_placed h1 h2 h3 h4 h5 h6 h7 h8 h9 h10, ?_⟩
   intro k kLin tb x σ0 cs K hrt hS hp hkL hx hls hlin L h0
   subst hrt hS
-  refine ⟨ProverAsm.Witness.X64.Tramp.Run.run_go (fun _ ↦ FailStop.atStop) hp hx hls hlin, fun g h1 h2 ↦ ?_⟩
+  refine ⟨ProverAsm.Witness.X64.Tramp.Run.run_go (fun _ h ↦ (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail h).atStop) hp hx hls hlin, fun g h1 h2 ↦ ?_⟩
   obtain ⟨hf, hl⟩ := (ProverAsm.Witness.X64.Tramp.Run.run_visits L h0 hp hx hls hlin).2 g h1 h2
   have fence : ∀ s, ProverAsm.Witness.X64.Tramp.Run.FenceOf k g s → BlockFence k g s := fun s ⟨a, b, c⟩ ↦
     ⟨37, by decide +kernel, by decide +kernel, by decide +kernel, a, b, c⟩

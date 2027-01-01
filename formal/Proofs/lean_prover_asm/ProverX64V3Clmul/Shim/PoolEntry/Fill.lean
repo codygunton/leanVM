@@ -27,11 +27,11 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sf Sd : Nat} {cell tb : BitVec 64} {off : Nat}
 
-/-- **Each table's fill meets its contract.** -/
+/-- **Each table's fill meets its contract**, at the stops of its claims. -/
 theorem fillClause_placed (hb : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h : RuntimeContracts rt S Sw tb cell off) (h1 : S ≤ Sd) (h2 : Sd ≤ Sw)
     (h3 : S + 72464 ≤ Sf) (h4 : 72464 + Sd + drainFrame ≤ Sf) (hm : MemSpecs rt rt.budget) {v : ProverAsm.Statement.Build.X64.TableVtable}
-    {kind : ProverAsm.Model.Witness.Tables.TableKind} (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimAt rt Sd kind AtStop) :
-    FillClauseAt rt Sf cell tb off v.fill kind AtStop := by
+    {kind : ProverAsm.Model.Witness.Tables.TableKind} (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd kind Stp) :
+    FillClauseAt rt Sf cell tb off v.fill kind Stp := by
   have pl : ∀ {c}, c ∈ FillBodies → ∃ k, NativeRustcX64.Placed c k := fun hc ↦ hb _ (List.mem_append_right _ hc)
   have hbud : rt.budget ≤ Sd + drainFrame := by have := h.1.1.1; omega
   have hdr := h.2.1 Sd h1 h2
@@ -58,12 +58,12 @@ theorem fillClause_placed (hb : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h :
 /-- **The return of a table's fill, with `Entry` at the call.** -/
 theorem p05_tableFillReturn_entry : P05TableFillReturnWith Entry rt S Sw Sf Sd cell tb off := by
   intro hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a _ hoff m ⟨_, hP, hE⟩
-  exact fillReturn_of_clause (fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc a hoff m ⟨hE, hP⟩
+  exact fillReturn_of_clause (fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc a hoff inferInstance stopsOk_atStop m ⟨hE, hP⟩
 
 /-- **The return of a table's fill, with `FillGap` at the call.** -/
 theorem p05_tableFillReturn_gap : P05TableFillReturnWith FillGap rt S Sw Sf Sd cell tb off := by
   intro hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a _ hoff m ⟨hpre, hP, hg⟩
-  exact fillReturn_of_clause (fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc a hoff m ⟨entry_of_pre hpre hg, hP⟩
+  exact fillReturn_of_clause (fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc a hoff inferInstance stopsOk_atStop m ⟨entry_of_pre hpre hg, hP⟩
 
 end
 

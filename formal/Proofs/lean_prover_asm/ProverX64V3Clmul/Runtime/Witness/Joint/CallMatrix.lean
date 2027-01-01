@@ -73,7 +73,7 @@ theorem new_site : ∃ k m, Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderNew
   obtain ⟨⟨-, -, -, -, -, -, hmal, hcal, -⟩, -⟩ := stand_contracts (Nat.le_refl 64) 0
   exact ⟨k, mNew, hk, new_pre, (Deployment.C2.Target.C208ConstructorFrame_holds k (wrt 64) 0x1000 64 _ 1 1 1 18 mNew hk new_pre (by decide) hmal hcal (by decide) (by decide) (by decide) (by decide)).mono
-    fun _ h ↦ h.imp_left (·.1)⟩
+    fun _ h ↦ h.imp (·.1) fun h ↦ h.elim (·.atStop) And.left⟩
 
 /-- **All premises of `C208LeafHasherFrames` hold together**, for a hasher of rows in place, and so the run from there comes to the call of `hash_many_from_state_uninit`. -/
 theorem leaf_site : ∃ k m, Placed ProverX64V3Clmul.Commit.LeafHasherHash.code k ∧ Keccak.LeafHashPre (wrt 64) 64 m ∧ Keccak.LeafHasherAt m.dmem (reg m .rdi) false 0 0 ∧ 0 < (reg m .r8).toNat ∧

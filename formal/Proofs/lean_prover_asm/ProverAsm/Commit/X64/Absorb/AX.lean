@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.Absorb.C13
 /-!
 # `MerkleBuilder::absorb`: from the claim to the swap of the block's flag
 
-From `cO` to `c13` (`cO_step`), and from `c13` to `cX` (`c13_step`): the flags' count the blocks', the
+From `cO` to `c13` (`cO_stepR`), and from `c13` to `cX` (`c13_stepR`): the flags' count the blocks', the
 block's index `first >> log2 n` below it, else a panic. At `cX` the block's flag is region 3, born: a byte
 of the builder's flags' buffer or of the one `OnceLock::initialize` allocated (`OnceAt`), outer memory or
 not data memory at the entry.
@@ -92,16 +92,6 @@ theorem cO_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     ⟨(df_leaf hm).trans hdf, hsh, hbl,
       hon.of_same hrt (same_leaf hrt hS hA rfl hm eO13_ww) (hm.kept_ro hA.wf) (once_off h) rfl,
       fun a ha hm0 => (same_leaf hrt hS hA rfl hm eO13_ww a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩⟩
-
-/-- `cO_stepR` in the plain step. -/
-theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s =>
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  cO_stepR liftL_step1 hp h hS hA
 
 /-- **From `c13` to `cX`**, or a panic for a block that is not `Whole`. -/
 theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
@@ -264,16 +254,6 @@ theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     · rw [e 24 (by decide), ← heq]
       exact ProverAsm.Bus.X64.UsizeAt.of_eq hu8' fun i hi => hsame _ (hoff 296 i (by omega))
     · rw [e28]; exact low8_merge _ _
-
-/-- `c13_stepR` in the plain step. -/
-theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  c13_stepR liftL_step1 hp h hS hA
 
 /-- **From the claim's checks to the swap of the block's flag**: from `cO` or `c13` to `cX`, or a panic for a block
 that is not `Whole`. -/

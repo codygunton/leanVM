@@ -44,14 +44,14 @@ theorem absorb_spec_four (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.Mer
     (hpm : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km) {S S0 So : Nat}
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
     (hSo : OnceInit.initStack So + fsz ≤ S) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0)
-    (hS0 : leafHashStack S0 + fsz ≤ S) : AbsorbSpec rt S 4 := by
+    (hS0 : leafHashStack S0 + fsz ≤ S) : AbsorbSpecTo rt S 4 (ClaimNull (Once.boxCalls kc)) := by
   have hhm := ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hph hpf hmc
   have hb : Complete.fsz + hashManyStack S0 ≤ leafHashStack S0 ∧ S0 ≤ leafHashStack S0 := by
     simp only [Complete.fsz, leafHashStack]
     omega
   exact absorb_spec hp (by decide) (by decide) hpi hpc hcall hcal hSo
     (LeafHash.leaf_hash_correct hpl ⟨hhm, hms, hmc⟩) hS0 hhm (by omega) hmc (by omega)
-    (Complete.complete_spec hpm hhm le_rfl) (by omega)
+    (Complete.complete_runs hpm hhm le_rfl) (by omega)
 
 /-- **`absorb_spec_four` for `absorbStack S0` bytes**: every callee fits below `absorb`'s frame. -/
 theorem absorb_spec_stack (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
@@ -62,7 +62,7 @@ theorem absorb_spec_stack (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.Me
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf)
     (hpm : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km) {S0 : Nat}
     (hcall : OnceCallSpec rt (S0 + Once.closureFrame)) (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0)
-    (hmc : MemcpySpec rt S0) : AbsorbSpec rt (absorbStack S0) 4 :=
+    (hmc : MemcpySpec rt S0) : AbsorbSpecTo rt (absorbStack S0) 4 (ClaimNull (Once.boxCalls kc)) :=
   absorb_spec_four hp hpi hpc hpl hph hpf hpm hcall hcal
     (by
       simp only [absorbStack, OnceInit.initStack, Once.closureFrame, onceFrame, leafHashStack]
