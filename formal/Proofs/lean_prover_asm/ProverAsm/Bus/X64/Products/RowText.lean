@@ -37,7 +37,7 @@ structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (of
   worker : S0 + 51888 ≤ Sw
 
 /-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
-def busStack (S0 : Nat) : Nat := S0 + 65536
+def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-! ## What a cut keeps of the call -/
 
@@ -93,16 +93,16 @@ def TranscriptNow (own : List (BitVec 64 × Nat)) (σ' : RtState) (d : DataMem) 
 /-! ## The entry -/
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the
-scratches', and none that the pool's threads write (`WorkerMem`), as a worker can start during any dispatch. -/
+scratches'. -/
 def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
   let ro := vtableRegions (dispatchVtables vs)
-  RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro ∧ ∀ q, InRegions ro q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
+  RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro
 
 /-- The product of a tree's leaves, its root. -/
 def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
 /-- **The entry of `prove_products_with`**: the contract's precondition; the push and the pull tree have one root, which the code asserts; what the jobs read besides, the `tls_index` of `WORKER_ID` (four of
-the six trampolines read it) and their vtables. Conditions not shown together: no example state meets them yet. -/
+the six trampolines read it) and their vtables, which are none of the bytes that the pool's threads write (`vtablesOff`): a worker can start during any dispatch. Conditions not shown together: no example state meets them yet. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -112,6 +112,7 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   vtables : VtablesOff S σ T pool wp sc (g.regions m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) (gkrVtables ++ fillEqVtables) m
   threads : FewThreads T
   proof : g.ps.proof.length < 2 ^ 32
+  vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
 
 /-! ## The cuts -/
 
@@ -167,14 +168,16 @@ def RoundLoopHead [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off
 /-- **The three trees' proof**: the whole run of `prove_products_with`.
 
 At the return the transcript is the specification's after the whole walk (`productsA`): the roots, and for each layer its rounds and its children. The result holds the point and the three trees' values there.
+The caller then has two blocks of this call, the proof's `pv` and the point's `z`: each is in the list once, so they are apart.
 An odd depth has one step of one level, and it is the first; each other step has two levels (`leftAt_succ`). The leaves' blocks are taken.
 
 The one other end is a refused allocation. In particular the code's assertion that the push and the pull tree have one root does not fail. The cut is the return, so the run comes to it once. -/
 def ProductsReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
   FromProducts rt S0 Sw tb cell offS (fun g ↦ 0 < g.D) fun _ S σ T pool wp sc g m0 st ↦
-    ∃ σ' own point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' own st ∧
-      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (reg m0 .rdx) g.ps sp bytes ∧
-      VecHeld own st.data.dmem (reg m0 .rdi) point ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
+    ∃ σ' pv, ∃ z : TranscriptTier.VecHdr, ∃ point values sp bytes, Back rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) m0 σ' (pv.block 1 ++ z.block 24) st ∧
+      transcriptRun (productsA g.D g.P) g.ps.sponge = some ((point, values), sp, bytes) ∧
+      sp.ground = none ∧ TranscriptTier.ProverStateAt σ' st.data.dmem (reg m0 .rdx) sp (g.ps.proof ++ bytes) g.ps.openings { g.ps.heap with proof := pv } ∧
+      VecEAt st.data.dmem (reg m0 .rdi) z.ptr point ∧ UsizeAt st.data.dmem (reg m0 .rdi) z.cap.toNat ∧ values.length = 3 ∧ EsAt st.data.dmem (off (reg m0 .rdi) 24) values
 
 end
 
