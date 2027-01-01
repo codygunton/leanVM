@@ -217,6 +217,7 @@ structure AtStart (k : Nat) (st : MachineState) : Prop where
   input : reg st.data .rsi = reg c.m .rdi
   output : reg st.data .rdx = reg c.m .rsi
   same : ∀ q, ¬ InRange (rspOf c.m - BitVec.ofNat 64 c.n) c.n q → st.data.dmem.get? q = c.m.dmem.get? q
+  mapped : ∀ q, (c.m.dmem.get? q).isSome → (st.data.dmem.get? q).isSome
   pre : StartPreK c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x c.R c.buf c.cap st.data
   mask : PathMaskAt st.data.dmem
 
