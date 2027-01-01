@@ -41,7 +41,7 @@ def rowC2_03_confined : Row :=
       placedPremise "Placed" (ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code),
       placedPremise "Placed#2" (ProverX64V3Clmul.Keccak.Keccak256KeccakF.code),
       .notChecked "le" "free: the stacks of the model (S, rt.budget): chosen, no run fixes them",
-      dfK s_f "HashManyPre.df",
+      dfK s_f "HashManyPre.DataRule",
       atStop s_f "HashManyPre.StackOk" (fun s ↦ stackB s ((hashManyStack libStackW2))) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "HashManyPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((hashManyStack libStackW2)) hashManyTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "HashManyPre.eq_hMod" (fun s ↦ decide ((s.reg .r9).toNat % 32 = 0)) fun s ↦ s!"rsp {s.reg .rsp}",
@@ -53,7 +53,7 @@ def rowC2_03_confined : Row :=
       atStop s_f "HashManyPre.Apart" (fun s ↦ apartB ((s.reg .r8)) ((s.reg .r9).toNat) ((s.reg .rdi)) ((s.reg .rsi).toNat)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "HashManyPre.Apart#2" (fun s ↦ apartB ((s.reg .r8)) ((s.reg .r9).toNat) ((s.reg .rcx)) (200)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "HashManyPre.ApartTables" (fun h s ↦ letI : Host := h; apartTablesB ((s.reg .r8)) ((s.reg .r9).toNat) hashManyTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "HashManyPre.GotAt" "open: GotAt m (hashManyStack S) [(reg m r8, (reg m r9).toNat)] [\"memcpy\"]",
+      gotAtK s_f "HashManyPre.GotAt" ((hashManyStack libStackW2)) (fun s ↦ [((s.reg .r8), (s.reg .r9).toNat)]) ["memcpy"],
 { codeAt (symOf (ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Keccak.Keccak256KeccakF.code)) s_f with name := "+ the code of placement 2 in memory" }] }
 

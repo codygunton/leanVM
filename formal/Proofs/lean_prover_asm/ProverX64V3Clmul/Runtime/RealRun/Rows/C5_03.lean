@@ -8,6 +8,8 @@ public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure02
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Commit.X64.Absorb.Placed
+public import ProverAsm.Commit.X64.Absorb.Cuts
+public import ProverAsm.Commit.X64.Absorb.ASpec
 
 /-!
 # C5.03: 
@@ -50,7 +52,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 @[expose] public section
 
 /-- `S`: a choice, for the text asks `leafHashStack Sl + fsz ≤ S`. -/
-def c503S : Nat := 32768
+def c503S : Nat := ProverAsm.Commit.X64.Absorb.absorbStack libStackW2
+
+/-- What the row chooses for `So`, `Sl`, `Sh` and `Sm`, the library's stack (`libStackW2`); and for `Sc`, the stack of `complete`'s own row (C5.03:complete). -/
+def c503Sm : Nat := libStackW2
+def c503Sc : Nat := 8192
 
 def rowC5_03 : Row :=
   let c_f := symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)
@@ -65,15 +71,15 @@ def rowC5_03 : Row :=
       placedPremise "Placed#3" (ProverX64V3Clmul.Commit.MerkleProgressClosure02.code),
       .notChecked "OnceCallSpec" "a contract over all states",
       .notChecked "CallocSpec" "a contract over all states",
-      .notChecked "le#2" "open: initStack So + fsz ≤ S",
+      atStop s_f "le#2" (fun _ ↦ decide (ProverAsm.Commit.X64.OnceInit.initStack c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"So = {c503Sm}, S = {c503S}",
       .notChecked "LeafHashSpec" "a contract over all states",
-      .notChecked "le#3" "open: leafHashStack Sl + fsz ≤ S",
+      atStop s_f "le#3" (fun _ ↦ decide (leafHashStack c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sl = {c503Sm}, S = {c503S}",
       .notChecked "HashManySpec" "a contract over all states",
-      .notChecked "le#4" "open: hashManyStack Sh + fsz ≤ S",
+      atStop s_f "le#4" (fun _ ↦ decide (hashManyStack c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sh = {c503Sm}, S = {c503S}",
       .notChecked "MemcpySpec" "a contract over all states",
-      .notChecked "le#5" "open: Sm + fsz ≤ S",
+      atStop s_f "le#5" (fun _ ↦ decide (c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sm = {c503Sm}, S = {c503S}",
       .notChecked "CompleteSpec" "a contract over all states",
-      .notChecked "le#6" "open: Sc + fsz ≤ S",
+      atStop s_f "le#6" (fun _ ↦ decide (c503Sc + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sc = {c503Sc}, S = {c503S}",
       rtPreK s_f "pre.AbsorbPre.RtPre" 0 c503S,
       dfK s_f "pre.AbsorbPre.df",
       atStop s_f "pre.AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",

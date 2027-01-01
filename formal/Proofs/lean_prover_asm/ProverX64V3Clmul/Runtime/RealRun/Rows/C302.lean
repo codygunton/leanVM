@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
+public import ProverX64V3Clmul.Runtime.RealRun.ProveFrame
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
@@ -33,7 +34,7 @@ What the theorem claims; look for a premise that hides in it (an existence, a di
 
 - claim Eventually (step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
 
-`ProveSizes`: the ghosts `logMem`, `rows`, `ρ` are the frame words themselves; the check is that the words are mapped. `StartPre.base` is `ProveFrame` in one check: RSP modulo 16, `RtPre` but the runtime's invariant, the frame's 2888 bytes mapped, not wrapping and apart from the GOT slots, the round constants in place.
+`ProveSizes`: the ghosts `logMem`, `rows`, `ρ` are the frame words themselves; the check is that the words are mapped. `StartPre.base` is `ProveFrame` in one check (`proveFrameB`, `proveFrame_of`): RSP modulo 16, `RtPre` but the runtime's invariant, the frame's 2888 bytes mapped, not wrapping, not the runtime's and apart from the GOT slots, the round constants in place, not wrapping, not the runtime's and apart from the stack and the frame. `S = libStackW2 + 96` (`Sr + 96 ≤ S` and `duplexStack + 16 ≤ S`, a choice), for `StartPre.init` too.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -41,6 +42,21 @@ namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
+
+/-- `S`: `Sr + 96` for `Sr = libStackW2`, the stack that `malloc` and `realloc` are given. -/
+def c302S : Nat := libStackW2 + 96
+
+/-- `StartPre.init` at `S = c302S`. -/
+def initPreS (e k : String) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (initPreB s c302S) (argsText s), s!"S = {c302S}; iv: the four words at rbp + 184; pi: words 0, 1, 3, 4 at r9") }
+
+/-- `StartPre.base` (`ProveFrame`) at `S = c302S`, with its five clauses on the runtime's ownership and the round constants. -/
+def proveFrameS (e k : String) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (proveFrameB c.rcd s c302S) s!"rsp {s.reg .rsp}", s!"S = {c302S}; {s.σText c.rcd}") }
 
 def rowC302 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
@@ -54,10 +70,10 @@ def rowC302 : Row :=
       placedPremise "Placed#4" (ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code),
       .notChecked "MallocSpec" "a contract over all states",
       .notChecked "ReallocSpec" "a contract over all states",
-      .notChecked "le" "S is the row's choice (libStackW2): the bound is arithmetic on chosen values",
-      .notChecked "le#2" "Sr is a stack size of the model: chosen by the row",
-      initPreK s_p "StartPre.init",
-      proveFrameK s_p "StartPre.base",
+      atStop s_p "le" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ c302S)) argsText s!"S = {c302S}",
+      atStop s_p "le#2" (fun _ ↦ decide (libStackW2 + 96 ≤ c302S)) argsText s!"Sr = {libStackW2}, S = {c302S}",
+      initPreS s_p "StartPre.init",
+      proveFrameS s_p "StartPre.base",
       frameMappedK s_p "ProveSizes.logMem" [2104],
       frameMappedK s_p "ProveSizes.rows" [2056, 2064, 2072, 2080, 2088, 2096],
       frameMappedK s_p "ProveSizes.rate" [136],

@@ -157,7 +157,7 @@ def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
         j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); bad += bool(err)
-        if 'is not compiled here' not in j.get('error', ''): state[r] = dict(state=s, **text(x['thm']))
+        if not re.search('is not compiled here|no source declares it', j.get('error', '')): state[r] = dict(state=s, **text(x['thm']))
         print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if s == 'ok' else s))
         for e in err: print(f'  ERROR {e}')
         for e in odd: print(('  look: ' if re.search(': (free: |a statement on the model)', e) else '  OPEN ') + e)
@@ -172,7 +172,7 @@ def save_keys(state):
 def table(name): return [l.rstrip('\n').split('\t') for l in open(f'{R}/{name}')] if os.path.exists(f'{R}/{name}') else []
 
 FREE = ('free: ', 'a statement on the model', 'a contract ')
-OPEN = ('by theorem ', 'the check says true', 'the rest holds', 'holds of the masked state', 'open: ')   # the answers of a check that saw the record
+OPEN = ('by theorem ', 'the check says true', 'the rest holds', 'holds of the masked state', 'holds of the view', 'open: ')   # the answers of a check that saw the record
 
 def line(row, work, thm, ls, state, t, names=()):   # the last field: check_hash
     """The line of rows.tsv. `names`: the row's premises, with the reason of each that no run decides; any other `not checked` was decided on the record, and its row is no pass."""
@@ -187,7 +187,7 @@ def again():
     for r in rs:
         mine = [l for l in ls if l[0] == r[0]]; names = list(dict.fromkeys((l[2], re.sub(r'^(by theorem [^;]*).*', r'\1', l[4]) if l[3] == 'not checked' else '') for l in mine if l[1] == mine[0][1])); s = judge(r[2], names, js[r[2]])[0]
         if 'is not compiled here' in js[r[2]].get('error', ''): s = 'not compiled here'
-        k = dict(state=s, **text(r[2])); state[r[0]] = k; s = stale(k) or s; out.append(line(r[0], r[1], r[2], mine, s, r[8], here.get(r[0], {}).get('names', ()))); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
+        k = dict(state=s, **text(r[2])); state[r[0]] = k; s = stale(k) or s; out.append(line(r[0], r[1], r[2], mine, s, r[8], here.get(r[0], {}).get('names', ())) + (r[12:14] or ['', ''])); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
     save_keys(state); merge('rows.tsv', out, 1)
 
 def forget(ids):
@@ -380,13 +380,19 @@ def hashes():
     if p.returncode: die(f'cli/CheckHash.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
     by = dict(l.split('\t') for l in p.stdout.splitlines()); o = {i: by[d] for d, ids in defs for i in ids.split(',')}; json.dump(dict(mark=mark, rows=o), open(store, 'w')); return o
 
+def origin():
+    """The commit of this checkout, `+` after it if the check's code has changes that are not committed; and the file of each row."""
+    git = lambda *a: subprocess.run(['git', '-C', PKG, *a], capture_output=True, text=True).stdout.strip(); at = {}
+    for f in glob.glob(RR + '/Rows/*.lean'): at.update((d, os.path.relpath(f, PKG)) for d in re.findall(r'^def ([^\s:]+) : (?:List )?Row\b', open(f).read(), re.M))
+    return git('rev-parse', 'HEAD') + ('+' if git('status', '--porcelain', '--', 'ProverX64V3Clmul/Runtime/RealRun') else ''), {i: at.get(l.split('\t')[0].split('.')[-1], '') for l in lean('--defs').splitlines() for i in l.split('\t')[1].split(',')}
+
 def check(names, rows, folder):
     t = now(); H_ = hashes(); all_ = [l + [t, H_.get(l[0], '')] for n in names for l in checked(folder, n, rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}
     out = [line(row, info[row]['work'], info[row]['thm'], [l for l in old if l[0] == row], (stale(keys[row]) or keys[row]['state']) if row in keys else 'not compared: run.py complete', t, info[row]['names']) for row in dict.fromkeys(l[0] for l in show)]
-    merge('rows.tsv', out, 1); print()
+    commit, at = origin(); out = [o + [commit, at.get(o[0], '')] for o in out]; merge('rows.tsv', out, 1); print()
     for o in out: print(f'{o[0]}: {o[3]} {o[4]}' + (f', FAILS in {o[5]}' if o[5] else '') + (f', not reached or not recorded in {o[6]}' if o[6] else '') + f'; not checkable by a run: {o[7]}; keys: {o[9]}')
     return any(l[3] == 'FAILS' and not l[0].startswith('test:') for l in all_)
 

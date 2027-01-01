@@ -176,13 +176,13 @@ def startChecks (e g : String) : List Premise :=
       "box = RDI, tp dp p num wp x0 read from the box, the closure and the pool",
     atHost e "FreshTls" (fun h s ↦ letI : Host := h; freshTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base",
     atHost e "ThreadImage" (fun h s ↦ letI : Host := h; threadImageB s) (fun _ _ ↦ "a slot, vtable or index word"),
-    atStop e "StartStack" startStackB (fun s ↦ s!"sp {(s.reg .rsp).toNat}")
-      s!"rt.budget = {startBudget}, sp = RSP",
-    atHost e "StartTls" (fun h s ↦ letI : Host := h; startTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base",
-    atStop e "StartHandle" startHandleB (fun s ↦ s!"np {(npOf s).toNat}, nl {nlOf s}")
-      "np, nl = the handle's words at 24 and 32",
-    atStop e "StartRecord" startRecordB (fun s ↦ s!"num {numOf s}, wp {(wpOf s).toNat}")
-      "p wp num read from the closure and the pool",
+    { atStop e "StartStack" startStackB (fun s ↦ s!"sp {(s.reg .rsp).toNat}")
+        s!"rt.budget = {startBudget}, sp = RSP" with proved := false },
+    { atHost e "StartTls" (fun h s ↦ letI : Host := h; startTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base" with proved := false },
+    { atStop e "StartHandle" startHandleB (fun s ↦ s!"np {(npOf s).toNat}, nl {nlOf s}")
+        "np, nl = the handle's words at 24 and 32" with proved := false },
+    { atStop e "StartRecord" startRecordB (fun s ↦ s!"num {numOf s}, wp {(wpOf s).toNat}")
+        "p wp num read from the closure and the pool" with proved := false },
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)

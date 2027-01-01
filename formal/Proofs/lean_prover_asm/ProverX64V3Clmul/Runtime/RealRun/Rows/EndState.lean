@@ -11,7 +11,7 @@ public import Spec.Prover.Ntt
 # The commitment's end and the root's observation (C1.07, C5.06, C5.07)
 
 `CommitPost`, `CommitEnd` and `AtOodHeld` compare the state at `commit_keeping`'s start (3267) with a later one of the same call (3673, 3677). Their ghosts: the runtime's states are `Stop.σP` of each stop with the other threads' stacks as the
-runtime's (`Stop.quiet`), the lines those of each stop, `ev`, `tb`, `np` the buffers' addresses in the `ProverData` at `2720(%rsp)`. The later stop is read without the kernel's own writes since the start (`Stop.keepRseq`).
+runtime's (`Stop.quiet`), the lines those of each stop, `ev`, `tb`, `np` the buffers' addresses in the `ProverData` at `2720(%rsp)`. Where the kernel's own writes since the start make a premise false, the answer says so (`Stop.offRseq`).
 
 - `endParts`: the runtime and the pool after the calls, the memory that is kept, the result's words, the table, the blocks.
 - `hashParts`, `codewordParts`: the root, the tree's nodes and the kept codeword, as the specification's encode and tree give them from the message's words at the start. They are computed for at most `2 ^ hashBound` rows: for more the premise stays `not checked`.
@@ -85,7 +85,7 @@ def onQuiet (p : Premise) : Premise := { p with check := fun c ↦ p.check { c w
 /-- The premise of two states, with the root and the tree's nodes where the rows are few. -/
 def endP (e x key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → List (String × Bool)) : Premise :=
   { name := key, stops := [e, x], proved := false, check := fun c ↦ c.at e fun s0 ↦ c.at x fun t0 ↦ c.onHost fun h ↦ letI : Host := h
-      let s := s0.quiet; let t := (t0.quiet).keepRseq s
+      let s := s0.quiet; t0.quiet.offRseq s fun t ↦
       let g := s!"log_n = {logN s}, ρ = {rho s}, {lanes s} lanes, 2^{rowsLog s} rows; σ, lines: Stop.σP of each stop, the other threads' stacks the runtime's; {t.poolText c.rcd}"
       if !(fits s.dataRegions && fits t.dataRegions && decide (logN s ≤ 30 ∧ rho s ≤ 4 ∧ s.frameWord 1840 ≤ 2 ^ 36)) then (.fails "the regions or the sizes", g) else
       let small := decide (rowsLog s ≤ hashBound)
