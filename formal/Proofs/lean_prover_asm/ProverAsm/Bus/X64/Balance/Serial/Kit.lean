@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Leaves.Parts
 public import ProverAsm.Bus.X64.Balance.AtPoint
 public import ProverAsm.Whir.Open.Free
+import ProverAsm.Bus.X64.Balance.Site
 import ProverAsm.Runtime.Fragment
 import ProverAsm.Heavy
 
@@ -26,7 +27,7 @@ open ProverAsm.Statement.Whir (proverStateBytes)
 @[expose] public section
 
 /-- **A template**: region 0 is the frame; the regions of the sizes `ns` have their bases at the ghosts from 18 on, and those after the first `w` are only read. The values' ghosts start at 40. -/
-def tm (i : Nat) (ns : List Nat) (w : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (labels : List (Label × Nat) := []) (ret : Nat := 0) (vregs : List (RegMm × List Sym) := []) (bounds : List (Sym × Nat) := []) : Cut2 where
+def tm (i : Nat) (ns : List Nat) (w : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (labels : List (Label × Nat) := []) (ret : Nat := 0) (vregs : List (RegMm × List Sym) := []) (bounds : List (Sym × Nat) := []) (al : List (Sym × Nat × Int) := []) : Cut2 where
   i := i
   rs := (17, 2536) :: ns.mapIdx fun j n ↦ (18 + j, n)
   regs := (.rsp, .ptr 0 8) :: regs
@@ -36,6 +37,7 @@ def tm (i : Nat) (ns : List Nat) (w : Nat) (regs : List (Reg64 × Sym)) (words :
   ret := ret
   vregs := vregs
   bounds := bounds
+  aliases := al
 
 /-- The ghosts of a template: the frame's base, the regions' bases, the values. -/
 def gh (m0 : MachineData) (rs : List (BitVec 64 × Nat)) (vs : List (BitVec 64)) (j : Nat) : BitVec 64 :=
@@ -46,6 +48,9 @@ abbrev va (i : Nat) : Sym := .var (40 + i)
 
 /-- **A part of a held block.** -/
 def OwnPart (own : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Prop := ∃ W ∈ own, ∃ o, r.1 = off W.1 o ∧ o + r.2 ≤ W.2 ∧ 0 < r.2
+
+/-- **A region that a walk only reads**: a constant, or the slot of a function of the library. -/
+def RoR [Kraken.Labels] (r : BitVec 64 × Nat) : Prop := (r ∈ roRs ∧ 0 < r.2) ∨ ∃ l ∈ runtimeSyms, r = (gotAddr l, 8)
 
 /-- The ranges that a walk may write: in the frame below the pushed registers, or in one of the first regions, which has the size `ns` says. -/
 def limOk (ns : List Nat) (w : Nat) (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun p ↦ if p.1 = 0 then Nat.ble (p.2.2 + 40) 2456 else Nat.ble p.1 w && Nat.ble p.2.2 (ns.getD (p.1 - 1) 0)
@@ -60,9 +65,9 @@ end
 
 public section
 
-theorem tm_regions {i w ret : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)} {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {m0 : MachineData}
+theorem tm_regionsG {i w ret : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)} {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {al : List (Sym × Nat × Int)} {m0 : MachineData}
     {rs : List (BitVec 64 × Nat)} {vs : List (BitVec 64)} (hns : ns = rs.map (·.2)) (hl : rs.length ≤ 20) :
-    (tm i ns w regs words labels ret vregs bounds).regions (gh m0 rs vs) = frameReg m0 2456 64 :: rs := by
+    (tm i ns w regs words labels ret vregs bounds al).regions (gh m0 rs vs) = frameReg m0 2456 64 :: rs := by
   subst hns
   show ((17, 2536) :: (rs.map (·.2)).mapIdx fun j n ↦ (18 + j, n)).map (fun p ↦ (gh m0 rs vs p.1, p.2)) = _
   rw [List.map_cons]
@@ -73,6 +78,10 @@ theorem tm_regions {i w ret : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)} 
   have : j < 20 := by omega
   unfold gh
   rw [ite_eq_right (show ¬ 18 + j = 17 by omega), ite_eq_left (show 18 + j < 40 by omega), show 18 + j - 18 = j by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
+
+theorem tm_regions {i w ret : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)} {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {m0 : MachineData}
+    {rs : List (BitVec 64 × Nat)} {vs : List (BitVec 64)} (hns : ns = rs.map (·.2)) (hl : rs.length ≤ 20) :
+    (tm i ns w regs words labels ret vregs bounds).regions (gh m0 rs vs) = frameReg m0 2456 64 :: rs := tm_regionsG hns hl
 
 section
 variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {r r' W : BitVec 64 × Nat} {q : BitVec 64}
@@ -135,24 +144,37 @@ end
 
 section
 variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own rw rr bs : List (BitVec 64 × Nat)} {m m' : MachineData} {st : MachineState} {k i w ret δ : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)}
-  {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {vs : List (BitVec 64)} {code : List Directive} {R : MachineState → Prop}
+  {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {al : List (Sym × Nat × Int)} {vs : List (BitVec 64)} {code : List Directive} {R : MachineState → Prop}
   {lim : List (Nat × Nat × Nat)}
+
+/-- A region that a walk only reads stays as at the entry, off the stack. -/
+theorem RoR.seen {r : BitVec 64 × Nat} (h : RoR r) (hE : AtEntry c) (b : Body c σ' lines own δ m) : Seen c.S c.m0 64 m.dmem r := by
+  rcases h with ⟨h1, h2⟩ | ⟨l, hl, rfl⟩
+  · exact ro_seen hE b h1 h2 (args_ro hE)
+  · exact ProverAsm.Whir.Open.got_seen hE.home (hE.argGot) b.call hl
+
+/-- No held block has a byte of it. -/
+theorem RoR.off_own {r W : BitVec 64 × Nat} (h : RoR r) (hE : AtEntry c) (b : Body c σ' lines own δ m) (hW : W ∈ own) {q : BitVec 64} (hq : InRange W.1 W.2 q) (hq' : InRange r.1 r.2 q) : False := by
+  rcases h with ⟨h1, -⟩ | ⟨l, hl, rfl⟩
+  · exact own_ro hE b hW hq ⟨r, h1, hq'⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq'
+    exact (got_at b.call).2.1 W (b.call.own.live W hW) l hl j hj hq
 
 /-- **The environment is well formed.** -/
 theorem tm_wf (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464 ≤ c.S) (hns : ns = (rw ++ rr).map (·.2)) (hwl : w = rw.length) (hl : (rw ++ rr).length ≤ 20)
-    (hrw : ∀ r ∈ rw, OwnPart own r) (hpw : rw.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hrr : ∀ r ∈ rr, r ∈ roRs ∧ 0 < r.2) :
-    ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).WFRo := by
+    (hrw : ∀ r ∈ rw, OwnPart own r) (hpw : rw.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hrr : ∀ r ∈ rr, RoR r) :
+    ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).WFRo := by
   have H := hE.home
-  have hrs := tm_regions (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
-  have hseen : ∀ r ∈ rw ++ rr, Seen c.S c.m0 64 st.data.dmem r := fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ ownPart_seen hE b (hrw r h)) fun h ↦ ro_seen hE b (hrr r h).1 (hrr r h).2 (args_ro hE)
+  have hrs := tm_regionsG (al := al) (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
+  have hseen : ∀ r ∈ rw ++ rr, Seen c.S c.m0 64 st.data.dmem r := fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ ownPart_seen hE b (hrw r h)) fun h ↦ (hrr r h).seen hE b
   have hfa := fun r hr ↦ frameReg_apart H hE.args (F := 2456) hS (hseen r hr)
   have hcross : ∀ r ∈ rw, ∀ r' ∈ rr, Apart r.1 r.2 r'.1 r'.2 := fun r hr r' hr' ↦ by
     have h1 := hseen r (List.mem_append_left _ hr)
     have h2 := hseen r' (List.mem_append_right _ hr')
     exact Fragment.apart_of_disjoint h1.pos h2.pos h1.noWrap h2.noWrap fun q hq hq' ↦ by
       obtain ⟨W, hW, hin⟩ := ownPart_own b (hrw r hr) hq
-      exact own_ro hE b hW hin ⟨r', (hrr r' hr').1, hq'⟩
-  have get : ∀ {j : Nat} {x : BitVec 64 × Nat}, ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions[j]? = some x →
+      exact (hrr r' hr').off_own hE b hW hin hq'
+  have get : ∀ {j : Nat} {x : BitVec 64 × Nat}, ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions[j]? = some x →
       (j = 0 ∧ x = frameReg c.m0 2456 64) ∨ (0 < j ∧ (rw ++ rr)[j - 1]? = some x) := fun {j x} h ↦ by
     have h : (frameReg c.m0 2456 64 :: (rw ++ rr))[j]? = some x := hrs ▸ h
     cases j with
@@ -202,31 +224,32 @@ theorem tm_wf (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464 �
         · rw [List.getElem?_append_right (by omega)] at h'
           exact hcross _ hr _ (List.mem_of_getElem? h')
 
-/-- **A walk from a template**, and what each of its leaves keeps. -/
-theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464 ≤ c.S) (hp : Placed code k) (rw rr : List (BitVec 64 × Nat)) (vs : List (BitVec 64)) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
-    (hw : run code jt cuts (tm i ns w regs words labels ret vregs bounds).i (tm i ns w regs words labels ret vregs bounds).S = some lv) (hpc : st.pc = Host.addrOf (k + i))
+/-- **A walk from a template**, and what each of its leaves keeps. The regions that are only read are constants or the slots of the library's functions. -/
+theorem tm_walkG (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464 ≤ c.S) (hp : Placed code k) (rw rr : List (BitVec 64 × Nat)) (vs : List (BitVec 64)) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hw : run code jt cuts (tm i ns w regs words labels ret vregs bounds al).i (tm i ns w regs words labels ret vregs bounds al).S = some lv) (hpc : st.pc = Host.addrOf (k + i))
     (hns : ns = (rw ++ rr).map (·.2)) (hwl : w = rw.length) (hl : (rw ++ rr).length ≤ 20)
-    (hrw : ∀ r ∈ rw, OwnPart own r) (hpw : rw.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hrr : ∀ r ∈ rr, r ∈ roRs ∧ 0 < r.2)
-    (hregs : ∀ p ∈ regs, reg st.data p.1 = p.2.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data))
-    (hwords : ∀ x ∈ words, x.n = 8 ∧ WordAt st.data.dmem (((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base x.r + BitVec.ofNat 64 x.off) 8
-      (x.v.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat)
-    (hlab : ∀ p ∈ labels, ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
-    (hv : ∀ p ∈ vregs, VecOk ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) p.2 (st.data.zmms.get512 p.1))
-    (hb : ∀ p ∈ bounds, (p.1.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat < p.2)
-    (hret : AllOf (fun lf ↦ lf.stop.RetOk ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k) lv)
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st' → Reaches st st' →
+    (hrw : ∀ r ∈ rw, OwnPart own r) (hpw : rw.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hrr : ∀ r ∈ rr, RoR r)
+    (hregs : ∀ p ∈ regs, reg st.data p.1 = p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data))
+    (hwords : ∀ x ∈ words, x.n = 8 ∧ WordAt st.data.dmem (((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base x.r + BitVec.ofNat 64 x.off) 8
+      (x.v.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat)
+    (hlab : ∀ p ∈ labels, ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hal : ∀ p ∈ al, p.1.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) = ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hv : ∀ p ∈ vregs, VecOk ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) p.2 (st.data.zmms.get512 p.1))
+    (hb : ∀ p ∈ bounds, (p.1.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat < p.2)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k) lv)
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st' → Reaches st st' →
       (∀ {o δ' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + δ' = 8 → writesWithin lf.S lim = true → limOk ns w lim = true → Kp c σ' lines own rw lim δ' st.data st'.data) →
         Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
   have H := hE.home
-  have hwf := tm_wf (k := k) (i := i) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (vs := vs) hE b hS hns hwl hl hrw hpw hrr
-  have hrs := tm_regions (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
-  have hb0 : (((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[0]? = some (frameReg c.m0 2456 64) := by
-    show ((tm i ns w regs words labels ret vregs bounds).regions (gh c.m0 (rw ++ rr) vs))[0]? = _
+  have hwf := tm_wf (al := al) (k := k) (i := i) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (vs := vs) hE b hS hns hwl hl hrw hpw hrr
+  have hrs := tm_regionsG (al := al) (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
+  have hb0 : (((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[0]? = some (frameReg c.m0 2456 64) := by
+    show ((tm i ns w regs words labels ret vregs bounds al).regions (gh c.m0 (rw ++ rr) vs))[0]? = _
     rw [hrs]; rfl
-  have hbase : ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 2464 := by
-    show ((((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[0]?.map (·.1)).getD 0 = _
+  have hbase : ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 2464 := by
+    show ((((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[0]?.map (·.1)).getD 0 = _
     rw [hb0]; rfl
-  refine walk_step hp hw hpc hwf (Cut2.match_of (fun p hp' ↦ ?_) (fun x hx j hj ↦ ?_) hlab (fun p hp' ↦ by cases hp') hv hb) hret (.refl _)
+  refine walk_step hp hw hpc hwf (Cut2.match_of (fun p hp' ↦ ?_) (fun x hx j hj ↦ ?_) hlab hal hv hb) hret (.refl _)
     (allOf_of_forall fun lf hlf st' hl' hr' ↦ mem_of_allOf cont hlf st' hl' hr' fun {o δ'} lim hsp ho hwr hlim ↦ ?_)
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact (b.call.rsp.trans (body_rsp 2456)).trans (congrArg (· + BitVec.ofNat 64 8) hbase.symm)
@@ -242,7 +265,7 @@ theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464
       rw [toNat_add_ofNat _ _ (by rw [H.sub (by omega)]; omega), H.sub (by omega), H.sub (by omega)]
       omega
     have hl2 := List.all_eq_true.mp hlim
-    have hin : ∀ p ∈ lim, p.1 ≠ 0 → ∀ x n, (((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[p.1]? = some (x, n) → p.2.2 ≤ n ∧ rw[p.1 - 1]? = some (x, n) := fun p hp' h0 x n hx ↦ by
+    have hin : ∀ p ∈ lim, p.1 ≠ 0 → ∀ x n, (((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[p.1]? = some (x, n) → p.2.2 ≤ n ∧ rw[p.1 - 1]? = some (x, n) := fun p hp' h0 x n hx ↦ by
       have h3 := hl2 p hp'
       rw [ite_eq_right h0, Bool.and_eq_true, Nat.ble_eq, Nat.ble_eq] at h3
       have hx : (frameReg c.m0 2456 64 :: (rw ++ rr))[p.1]? = some (x, n) := hrs ▸ hx
@@ -252,7 +275,7 @@ theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464
       have h4 : ns.getD j 0 = n := by rw [hns, List.getD_eq_getElem?_getD, List.getElem?_map, hx]; rfl
       rw [h4] at h3
       exact ⟨h3.2, by rwa [List.getElem?_append_left (by omega)] at hx⟩
-    have hcond : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 + 40 ≤ 2456) ∨ (p.1 ≠ 0 ∧ ∀ x n, (((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[p.1]? = some (x, n) → p.2.2 ≤ n ∧
+    have hcond : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 + 40 ≤ 2456) ∨ (p.1 ≠ 0 ∧ ∀ x n, (((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data).regions)[p.1]? = some (x, n) → p.2.2 ≤ n ∧
         ∀ q, InRange x n q → InRange (balancePs c.m0) proverStateBytes q ∨ InRegions own q) := fun p hp' ↦ by
       by_cases h0 : p.1 = 0
       · have h3 := hl2 p hp'
@@ -261,7 +284,7 @@ theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464
       · refine .inr ⟨h0, fun x n hx ↦ ?_⟩
         obtain ⟨h3, h4⟩ := hin p hp' h0 x n hx
         exact ⟨h3, fun q hq ↦ .inr (ownPart_own b (hrw _ (List.mem_of_getElem? h4)) hq)⟩
-    obtain ⟨k1, k2, k3⟩ := leaf_keep (A := 64) H hE.args b.call (by decide) hS (env := (tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) rfl rfl hwf hb0 hl'.1 hrsp hwr hcond
+    obtain ⟨k1, k2, k3⟩ := leaf_keep (A := 64) H hE.args b.call (by decide) hS (env := (tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) rfl rfl hwf hb0 hl'.1 hrsp hwr hcond
     have off' : ∀ q, ¬ scratchRet c.m0 c.S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ r, rw[p.1 - 1]? = some r → ¬ InRange r.1 r.2 q) → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq hr ↦
       k3 q hq fun p hp' h0 x n hx hin' ↦ by
         obtain ⟨h3, h4⟩ := hin p hp' h0 x n hx
@@ -273,6 +296,23 @@ theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464
       · exact hn
       · obtain ⟨W, hW, hin'⟩ := ownPart_own b (hrw r (List.mem_of_getElem? hr)) hin'
         exact not_none_of_some (live_byte b.call.la (b.call.own.live W hW) hin').1 hn
+
+/-- The same with constants alone. -/
+theorem tm_walk (hE : AtEntry c) (b : Body c σ' lines own 0 st.data) (hS : 2464 ≤ c.S) (hp : Placed code k) (rw rr : List (BitVec 64 × Nat)) (vs : List (BitVec 64)) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hw : run code jt cuts (tm i ns w regs words labels ret vregs bounds).i (tm i ns w regs words labels ret vregs bounds).S = some lv) (hpc : st.pc = Host.addrOf (k + i))
+    (hns : ns = (rw ++ rr).map (·.2)) (hwl : w = rw.length) (hl : (rw ++ rr).length ≤ 20)
+    (hrw : ∀ r ∈ rw, OwnPart own r) (hpw : rw.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hrr : ∀ r ∈ rr, r ∈ roRs ∧ 0 < r.2)
+    (hregs : ∀ p ∈ regs, reg st.data p.1 = p.2.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data))
+    (hwords : ∀ x ∈ words, x.n = 8 ∧ WordAt st.data.dmem (((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base x.r + BitVec.ofNat 64 x.off) 8
+      (x.v.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat)
+    (hlab : ∀ p ∈ labels, ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hv : ∀ p ∈ vregs, VecOk ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) p.2 (st.data.zmms.get512 p.1))
+    (hb : ∀ p ∈ bounds, (p.1.eval ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat < p.2)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k) lv)
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds ((tm i ns w regs words labels ret vregs bounds).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st' → Reaches st st' →
+      (∀ {o δ' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + δ' = 8 → writesWithin lf.S lim = true → limOk ns w lim = true → Kp c σ' lines own rw lim δ' st.data st'.data) →
+        Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st :=
+  tm_walkG hE b hS hp rw rr vs hw hpc hns hwl hl hrw hpw (fun r h ↦ .inl (hrr r h)) hregs hwords hlab (fun _ h ↦ absurd h List.not_mem_nil) hv hb hret cont
 
 /-- **What stays at a leaf**: the frame, and the blocks `bs` that the walk does not write. -/
 theorem Kp.stay {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {own1 : List (BitVec 64 × Nat)} {δ0 : Nat} (h : Kp c σ' lines own rw lim δ m m') (hE : AtEntry c) (b : Body c σ1 l1 own1 δ0 m) (hb : ∀ x ∈ bs, x = psRegion c ∨ x ∈ own1)
