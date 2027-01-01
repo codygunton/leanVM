@@ -378,15 +378,17 @@ def HeapPc [Kraken.Labels] (pc : Int64) : Prop := AllocPc pc ∨ pc = Kraken.lab
 def oldBlk {G : Type} (B : G → BitVec 64 → Nat → Prop) (g : G) (m : MachineData) (q : BitVec 64) : Prop :=
   ∃ n, B g (reg m .rdi) n ∧ InRange (reg m .rdi) n q
 
-/-- The caller's bytes that the allocator reads at `pc`: `realloc`'s old block. -/
+/-- The caller's bytes that the allocator reads at `pc`: the old block of `realloc` and of `free` (glibc's `free`
+reads the freed block: tcache's `key`). -/
 def heapR [Kraken.Labels] {G : Type} (B : G → BitVec 64 → Nat → Prop) (g : G) (pc : Int64) (m : MachineData)
     (q : BitVec 64) : Prop :=
-  pc = Kraken.label! "realloc" ∧ oldBlk B g m q
+  (pc = Kraken.label! "realloc" ∨ pc = Kraken.label! "free") ∧ oldBlk B g m q
 
-/-- The caller's bytes that it writes: `realloc`'s old block, `posix_memalign`'s out word. -/
+/-- The caller's bytes that it writes: the old block of `realloc` and of `free` (glibc's `free` writes tcache's
+`next` and `key` into it), `posix_memalign`'s out word. -/
 def heapW [Kraken.Labels] {G : Type} (B : G → BitVec 64 → Nat → Prop) (g : G) (pc : Int64) (m : MachineData)
     (q : BitVec 64) : Prop :=
-  (pc = Kraken.label! "realloc" ∧ oldBlk B g m q) ∨
+  ((pc = Kraken.label! "realloc" ∨ pc = Kraken.label! "free") ∧ oldBlk B g m q) ∨
     (pc = Kraken.label! "posix_memalign" ∧ InRange (reg m .rdi) 8 q)
 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'` and not in `g`, the library's in `g` (or `realloc`'s
@@ -415,7 +417,7 @@ def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (B : 
   let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
   let others : (BitVec 64 → Prop) → G → Prop := fun X g' ↦
     (∀ p n, B g p n → ¬ X p → B g' p n) ∧ ∀ n, K g n → K g' n
-  LibCallAt rt C "free" no no no
+  LibCallAt rt C "free" (oldBlk B g) (oldBlk B g) no
     (fun m ↦ reg m .rdi = 0 ∨ ∃ n, B g (reg m .rdi) n ∧ Mapped m.dmem (reg m .rdi) n ∧ NoWrap (reg m .rdi) n ∧
       ∀ i < n, ¬ scratchRet m rt.budget (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ C.own g (reg m .rdi + BitVec.ofNat 64 i))
     (fun g' m _ ↦ others (· = reg m .rdi) g' ∧ (reg m .rdi ≠ 0 → ∀ n, B g (reg m .rdi) n →
