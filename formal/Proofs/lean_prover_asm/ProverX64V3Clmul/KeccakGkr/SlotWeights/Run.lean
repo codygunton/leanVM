@@ -265,20 +265,21 @@ theorem since_frame {σ2 : RtState} {W2 : BitVec 64 → Prop} {m2 : MachineData}
   L.at_end (fun q hq ↦ .inl ((hf.2.2.2.2.1 q hq).elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))) L.lines hf.2.2.2.2.2.2
 
 /-- **A call since the entry** that may take and unmap `G`, each byte of it loose at the entry, and keeps the workers'
-array and its pointer. -/
+array, its pointer and the workers' `WORKER_ID`s. -/
 theorem since_give {rs : List (BitVec 64 × Nat)} {σ1 σ2 : RtState} {l1 : Nat → BitVec 64 × Nat} {Wk G1 : BitVec 64 → Prop}
     {m1 m2 : MachineData} {e : DataMem} (L : CallSince X.T X.p X.wp rs σ lines e σ1 l1 m1.dmem)
     (hf : Frame rt σ1 σ2 Wk G1 m1 m2) (hG : ∀ q, G1 q → Loose σ X.T lines rs e q) (hnw : NoWrap X.wp (workerBytes * X.T))
     (ha : ∀ q, InRange (X.p + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange X.wp (workerBytes * X.T) q →
-      m2.dmem.get? q = m1.dmem.get? q) : CallSince X.T X.p X.wp rs σ lines e σ2 l1 m2.dmem := by
+      m2.dmem.get? q = m1.dmem.get? q) (hid : ∀ q, IdMem X.T σ1.tls q → m2.dmem.get? q = m1.dmem.get? q) :
+    CallSince X.T X.p X.wp rs σ lines e σ2 l1 m2.dmem := by
   -- The array's clauses hold for whatever the runtime owns.
   have A : CallSince X.T X.p X.wp rs { σ1 with own := fun _ ↦ True } l1 m1.dmem { σ1 with own := fun _ ↦ True } l1 m2.dmem :=
     .of_agree (fun _ hn _ ↦ absurd (.inl (.inl trivial)) hn) (fun _ _ ↦ .inl (.inl trivial))
-      (fun _ _ _ _ ↦ .inl (.inl trivial)) ⟨rfl, rfl⟩ hnw ha
+      (fun _ _ _ _ ↦ .inl (.inl trivial)) ⟨rfl, rfl⟩ hnw ha hid
   refine ⟨fun q hn hm ↦ hf.1 q (fun h ↦ hn (h.elim (L.own q) (hG q))) (L.kept q hn hm),
     fun q hq ↦ (hf.2.2.2.2.1 q hq).elim (L.own q) fun h ↦ h.elim (fun h ↦ L.loose (.inl (.inr (.inl h)))) (hG q),
     L.lines, ⟨hf.2.2.2.2.2.2.1.trans L.threads.1, hf.2.2.2.2.2.2.2.trans L.threads.2⟩,
-    A.workers.trans L.workers, fun i hi hs ↦ ?_⟩
+    A.workers.trans L.workers, fun i hi hs ↦ ?_, fun hw ↦ L.threads.1 ▸ A.ids (L.threads.1 ▸ L.ids hw)⟩
   rcases A.started i hi hs with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · rcases L.started i hi h1 with ⟨h3, h4⟩ | ⟨h3, h4⟩
     · exact .inl ⟨h3, h2.trans h4⟩
@@ -412,7 +413,8 @@ theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     h.born, fun b hb p hp ↦ by
       rw [Mle.FillTab.Disp.shared_congr harr]; exact (hbl b hb).2.2.2 p hp,
     fun hT ↦ since_give (h.since hT) hf (fun q hq ↦ .inl (hG q hq).1) (PoolAt.array (h.disp.pool hT).pool).2
-      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Mle.FillTab.Disp.shared_of_workers hT hq)⟩
+      (fun q hq ↦ hsame q fun hc ↦ hnS q hc (Mle.FillTab.Disp.shared_of_workers hT hq))
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (h.disp.shared_of_id hq)⟩
   · rcases hlive b (h.keep b hb hpos hnl) with h' | ⟨-, hg⟩
     · exact h'
     · exact absurd (hG _ (hg _ (inRange_first hpos))).1 (live_first hpre hb hpos hnl)

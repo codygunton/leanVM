@@ -108,15 +108,17 @@ theorem Call.Rec.lone {job : Job} {W : Claim → BitVec 64 → Prop} {Q : Claim 
   obtain ⟨bs, σ', ls', hq, hs, hn, hh, hk⟩ := F.run
   obtain rfl := hQ bs _ hq
   -- the pool's bytes are none that the claim changes
-  have quiet : ∀ q, PoolMem c.pool c.wp c.T c.m0.dmem q → st.data.dmem.get? q = e.dmem.get? q := fun q hq =>
+  have quietB : ∀ q, PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q → (c.m0.dmem.get? q).isSome →
+      st.data.dmem.get? q = e.dmem.get? q := fun q hq hm =>
     F.same q fun hx => by
-      have hr : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inl hq
-      obtain ⟨a1, a2, -, a4⟩ := hp.pool_off (.inl hr)
+      obtain ⟨a1, a2, -, a4⟩ := hp.pool_off hq
       rcases L.toCore.lone_write hp hS hsp hW hx with hx | hx | hx | hx
-      · exact hO.pool q hx (.inl hr)
+      · exact hO.pool q hx hq
       · exact a1 hx.1
       · exact a4 hx
-      · exact not_gone a2 (hp.reads_some hr) a4 hx
+      · exact not_gone a2 hm a4 hx
+  have quiet : ∀ q, PoolMem c.pool c.wp c.T c.m0.dmem q → st.data.dmem.get? q = e.dmem.get? q := fun q hq =>
+    quietB q (.inl (.inl hq)) (hp.reads_some (.inl hq))
   exact ⟨σ', ls', {
     toCore := L.toCore.step hp hs hn hh hk (fun q hq => F.same q fun hx => hq (by
       rcases L.toCore.lone_write hp hS hsp hW hx with hx | hx | hx | hx
@@ -124,7 +126,9 @@ theorem Call.Rec.lone {job : Job} {W : Claim → BitVec 64 → Prop} {Q : Claim 
       · exact .inr (.inr (.inl hx.1))
       · exact .inr (.inr (.inr (.inr (.inl hx))))
       · exact .inr (.inr (.inr (.inl hx)))))
-      fun hT => Woken.of_kept fun q hq => quiet q ⟨hT, .inr (.inl hq)⟩
+      (fun hT => Woken.of_kept fun q hq => quiet q ⟨hT, .inr (.inl hq)⟩)
+      fun hw => hw.of_same (fun hT q hq => quiet q ⟨hT, .inr (.inl hq)⟩) fun q ⟨i, _, hi, hx⟩ =>
+        quietB q (.inr (.inl ⟨i, hi, .inr hx⟩)) (PoolReady.tlsByte hp.entry.ready hi (.inr (.inl hx))).1
     words := fun hT => (L.words hT).keep fun q hq => quiet q ⟨hT, .inl hq⟩ }⟩
 
 end

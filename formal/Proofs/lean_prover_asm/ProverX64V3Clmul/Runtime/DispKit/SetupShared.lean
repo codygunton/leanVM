@@ -70,7 +70,7 @@ theorem TopoHead.move (hsl : slotsOk K = true) (hf : FrameOk K c) (h : TopoHead 
 theorem SetupHead.move (hsl : slotsOk K = true) (hf : FrameOk K c) (hstk : ∀ q, K.Stk c q ∨ q = c.X.it → (d0.dmem.get? q).isSome)
     (h : SetupHead K c σ line d0 σ' p wp d1) :
     RtMove (SetupW K c (PoolWrites (σ.tls 0) c.X.T)) (fun _ ↦ False) σ d0 σ' d1 := by
-  obtain ⟨S, m, m', -, -, -, hk, hso, ⟨-, -, -, -, -, -, -, -, -, -, -, -, hh, hn⟩, hd⟩ := h.post
+  obtain ⟨S, m, m', -, -, -, hk, hso, ⟨-, -, -, -, -, -, -, -, -, -, -, -, hh, hn, -⟩, hd⟩ := h.post
   refine ⟨fun q hq ↦ h.kept q fun ho ↦ hq (.inl ho), fun q hq ↦ h.same q fun hx ↦ hq ?_, fun q hq ↦ (h.own q hq).imp_right .inl,
     fun b hb hl q hq ↦ (hn b hb hl q hq).imp_right fun hx ↦ .inl (isNone_of_kept hk hx), fun b hb _ ↦ h.live b hb, fun q hq hx ↦ ?_⟩
   · rcases hx with ⟨hx, -⟩ | hx | hx | hx | hx
@@ -213,7 +213,11 @@ theorem SetupHead.vocab {rt : Runtime} (hrt : c.rt = rt) (hsl : slotsOk K = true
         exact (hfr c.X.it (.inl ⟨h2, .inr (.inl hx)⟩)).1.imp_right (isNone_of_kept hk)))
   have hla : LiveApart σ' d1.dmem := h.inv.rt.2.1
   have hready : ProverAsm.Statement.Commit.X64.PoolReady σ' c.X.T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d1.dmem := by
-    refine ProverAsm.Runtime.PoolReady.of_agree su.ready ⟨rfl, rfl⟩ hla (fun q _ hs ↦ ?_) (fun q hq _ ↦ hd q ?_) (fun _ ↦ id) (fun _ ↦ id) fun _ ↦ .inl
+    -- a worker's `WORKER_ID` is not `IN_TASK`, which the threads do not write
+    refine ProverAsm.Runtime.PoolReady.of_agree su.ready ⟨rfl, rfl⟩ hla (fun q _ hs ↦ ?_) (fun q hq _ ↦ hd q ?_) (fun _ ↦ id) (fun _ ↦ id)
+      (fun _ ↦ .inl) fun q ⟨i, h0, hi, hq⟩ ↦ hd q fun e ↦ (su.ready.2.2.2.1 h2).1
+        (show LateMem σ' c.X.T σ'.tls (σ'.tls 0 + addrOf inTaskDtpoffLabel) by
+          rw [su.main, ← hc.it, ← e]; exact .inr ⟨i, h0, hi, hq⟩)
     · by_cases e : q = c.X.it
       · exact e ▸ hitM
       · rw [hd q e]

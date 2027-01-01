@@ -100,7 +100,7 @@ theorem inRegions_pair {a b : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} (
 theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf : fits s0.dataRegions = true) (hinv : rt.Inv (s.σP R) s.data.dmem) (h : (runParts R s0 s S v bl sp).all (·.2 ()) = true) :
     RunAt (proveCall R s0 rt S v) s.scratches.lines bl sp (s.σP R) s.data := by
   simp only [runParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
-  obtain ⟨h1, ⟨h2, hf'⟩, h3, h4, ⟨h5, h5'⟩, h6, ⟨h7, h7'⟩, h8, h9, h10, h11, h12⟩ := h
+  obtain ⟨h1, ⟨h2, hf'⟩, h3, h4, ⟨h5, h5'⟩, h6, ⟨h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩ := h
   have t : SameT R s0 s := sameT_of h2
   have hrt := rtAt_of h1 hinv
   have hdx : reg s0.data .rdx = s0.reg .rdx := Stop.reg_data ..
@@ -147,7 +147,8 @@ theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf :
       lines := fun i hi q hq ↦ .inl (lines i hi q hq)
       threads := ⟨t.tbs, t.thr⟩
       workers := ?_
-      started := fun i hi ho ↦ .inl ?_ } }
+      started := fun i hi ho ↦ .inl ?_
+      ids := fun hw i h0 hi ho ↦ ?_ } }
   · rw [inRegions_append] at hq
     rcases hq with ⟨r, hr, hin⟩ | hq
     · rcases List.mem_cons.mp hr with rfl | hr
@@ -182,6 +183,17 @@ theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf :
     refine ⟨t.started0 hT i hi hs, ?_⟩
     show threadOf s.data.dmem s0.workers i = threadOf s0.data.dmem s0.workers i
     rw [threadOf_eq hf, ← t.workers, threadOf_eq hf', ((t.one i hi).2 hs).1]
+  · have hi : i < s0.threadCount := hi
+    have ho : WordAt s.data.dmem (onceAddr s.workers i) 4 0 := by rw [t.workers]; exact ho
+    have hs : s0.started i = true := by rw [← (t.one i hi).1]; exact started_of hf' ho
+    have hw := hw i h0 hi (t.started0 (by omega) i hi hs)
+    have h := List.all_eq_true.mp h13 i (List.mem_range.mpr hi)
+    simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true', bne_iff_ne, ne_eq] at h
+    rcases h with ((h | h) | h) | h
+    · omega
+    · rw [hs] at h; cases h
+    · exact absurd (wordAt_iff hf hw) h
+    · exact wordAt_of h
 
 /-! ## The values -/
 

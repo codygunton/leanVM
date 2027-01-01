@@ -1149,10 +1149,19 @@ def Woken (T : Nat) (wp : BitVec 64) (thr : Nat → BitVec 64) (d d' : DataMem) 
     (WordAt d (onceAddr wp i) 4 0 → WordAt d' (onceAddr wp i) 4 0 ∧ threadOf d' wp i = threadOf d wp i) ∧
     (¬ WordAt d (onceAddr wp i) 4 0 → WordAt d' (onceAddr wp i) 4 0 → threadOf d' wp i = thr i)
 
+/-- **Each started worker's number is its own**, in `d`: worker `i` of `1` to `T - 1` whose handle is set (its `Once` word in the
+workers' array at `wp` is `0`, COMPLETE) holds `i` in its `WORKER_ID` word, in its block of thread-local storage at `tbs i`.
+`worker_main` sets the word (`crates/prover/parallel/src/lib.rs:178`, `WORKER_ID.set(id)`) before it publishes its handle (lib.rs:181),
+and no code writes it again. `drain_into_slots` takes a claim's slot by it (lib.rs:632), so two workers with one number would use one slot.
+Of a worker whose handle is not set nothing is said: it sets its number when it starts, before it can join a dispatch. -/
+def WorkerIdsSet (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) : Prop :=
+  ∀ i, 0 < i → i < T → WordAt d (onceAddr wp i) 4 0 → WordAt d (tbs i + addrOf workerIdDtpoffLabel) 8 i
+
 /-- **What the pool's threads may do while no claim runs**, from the runtime at `σ` in `d` to `σ'` in `d'`: workers start, or go to sleep
 and wake up. A block that such a thread frees may be unmapped (`free`), and other memory of the runtime's. They write only `LateFree` (which stays data memory, the array as `Woken` says), the runtime's memory and memory that was
 unmapped. The runtime's memory holds what such a thread uses besides: its stack, its descriptor, and the blocks of its spawn that
-it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped.
+it frees or keeps. So the live blocks stay the same, and the runtime gains only what was unmapped. A worker that had started keeps its
+number, and one that starts sets its own before its handle (`ids`, `WorkerIdsSet`).
 `d'` is the memory of a linearized view (LibraryView, `TCB-runtime.md`): a thread can be inside a call of the C library when the site's wait ends, and then the real bytes
 of the runtime need not meet its invariant. View and real memory agree on every byte that the runtime does not own. Nothing says that the threads are quiet.
 It holds when nothing happens (`Late.refl`), and one such change after another is one (`Late.trans`). -/
@@ -1166,6 +1175,7 @@ structure Late (rt : Runtime) (T : Nat) (wp : BitVec 64) (tbs : Nat → BitVec 6
   same : SameOutside d d' fun q ↦ LateFree σ wp T tbs q ∨ σ.own q ∨ (d.get? q).isNone
   hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
   woken : Woken T wp σ.thr d d'
+  ids : WorkerIdsSet T wp tbs d → WorkerIdsSet T wp tbs d'
 
 /-- **What the pool's threads may write is off what a dispatch reads**, with two threads or more: the `Pool` at `p`, the workers' array at
 `wp`, `TOPOLOGY`, `POOL`, the dispatcher's `WORKER_ID` at `cell`, and `GLOBAL_PANIC_COUNT`. It speaks of addresses only. -/

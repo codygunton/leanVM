@@ -496,7 +496,7 @@ theorem it_scratch (hT : ThreadFacts C) : ¬ InRegions ((scW C).regions 2) itT :
 
 /-- **No thread of the pool writes it**, before its start or after. -/
 theorem it_late (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : ¬ LateMem sT 2 tbE itT :=
-  ((pool_readyT hF hT hD).2.2.2 (Nat.le_refl _)).1
+  ((pool_readyT hF hT hD).2.2.2.1 (Nat.le_refl _)).1
 
 /-- **No dispatch reads it, and no thread of the pool uses it.** -/
 theorem it_used (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :

@@ -62,9 +62,10 @@ theorem PoolAtStart.of_agree (h : PoolAtStart cold σ T pool wp cell sc d) (hthr
     (hla' : LiveApart σ' d') (hk : KeptOff σ.own d d')
     (hag : ∀ q, PoolReads pool wp T cell sc.tbs sc.off d q → (d.get? q).isSome → d'.get? q = d.get? q)
     (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hlive' : ∀ b ∈ σ'.live, b ∈ σ.live)
-    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) : PoolAtStart cold σ' T pool wp cell sc d' := by
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) (hid : ∀ q, IdMem T sc.tbs q → d'.get? q = d.get? q) :
+    PoolAtStart cold σ' T pool wp cell sc d' := by
   cases cold with
-  | none => exact PoolReady.of_agree h hthr hla' hk hag hlive hlive' hown
+  | none => exact PoolReady.of_agree h hthr hla' hk hag hlive hlive' hown hid
   | some n =>
     have h0 := h
     obtain ⟨rfl, -, -, ht, -⟩ := h

@@ -227,6 +227,12 @@ theorem PoolWayNew.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
     have h' := E.shared.2.2.2.1 q (.inl (.inl hq))
     have hm := (h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
     exact keepL q hm (offR q hm h'.2.1 h'.2.2.2) h'.1 fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
+  -- A worker's `WORKER_ID`: of the pool's threads' bytes, as the pool's.
+  have ids : ∀ q, IdMem C.T X.σ0.tls q → d.get? q = X.d0.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hm := E.poolBytes_mapped hT (.inr (.inl ⟨i, hi, .inr hx⟩))
+    exact keepL q hm (offR q hm h'.2.1 h'.2.2.2) h'.1 fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
   have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live := fun i hi hp ↦ ((h.scratch hT) i hi).2.1 hp
@@ -249,8 +255,8 @@ theorem PoolWayNew.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
             · exact .inl (.inr (.inl h1))
             · exact .inr (regsOf h1))
           (fun w hw _ h' ↦ .inl (.inr (.inr ⟨w, hw, h'⟩))) a.threads (PoolAt.array (h.pool hT).pool).2
-          fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
-            (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+          (fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
+            (by decide))) fun hq ↦ .inr (.inl hq)⟩) ids)
       live := fun b0 hb0 hnl hnr ↦ a.blk b0 (w.live b0 hb0 hnl hnr) fun hb ↦ hnr
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hold b0 hb))))
       new := fun b hb hn q hq ↦ by

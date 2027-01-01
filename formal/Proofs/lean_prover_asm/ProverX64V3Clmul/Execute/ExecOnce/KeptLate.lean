@@ -167,7 +167,7 @@ theorem KeptState.late (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) 
         bv_omega
       refine ⟨a, b, ?_⟩
       rintro (hf | ⟨i, -, hi, hf⟩)
-      · exact (hR.2.2.2 h2).1 (by rw [← e]; exact hf)
+      · exact (hR.2.2.2.1 h2).1 (by rw [← e]; exact hf)
       · exact C.P.itApart (by rw [← e]; exact ⟨h2, .inr (.inl (C.arrIn hi hf))⟩))
   have hs : ∀ {l : Kraken.Label × Nat}, l ∈ readyStatics → ∀ p, InRange (addrOf l.1) l.2 p →
       (∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 p) ∨ InRegions (gPowBlocks m.dmem) p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p := fun hl p hp ↦ .inl ⟨_, hl, hp⟩

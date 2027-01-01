@@ -338,6 +338,32 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
       · exact hfixOwnσ q hf h1
       · exact KeccakGkr.not_isNone_of_isSome (hmapS q (hfS q hf)) h1
       · exact hdisp.linesApart i hi' q hin hf
+  -- A worker's `WORKER_ID` is shared, and none of the publication's, the call's or the join's writes.
+  have hidK : ∀ q, IdMem c.X.T σc.tls q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ by
+    have hs : c.X.Shared lines d.dmem q := hdisp.shared_of_id hq
+    obtain ⟨hne, hnp⟩ := hdisp.id_off hq
+    obtain ⟨i, _, hi, hx⟩ := hq
+    have hnP : ¬ PubW c d q := fun hw ↦ by
+      rcases hw with hw | hw | hw
+      · exact h.stackX q (.inl hw) hs
+      · exact hnp hw.2
+      · exact hne (ProverX64V3Clmul.Runtime.eq_of_inRange_one hw)
+    refine (hs3 q fun hw ↦ hnP (hW3 q hw)).trans ((hs2 q fun hw ↦ ?_).trans (hs1 q fun hw ↦ hnP (hW1 q hw)))
+    rcases hw with hw | hw | hw | hw
+    · exact h.stackX q (.inl (hS q hw)) hs
+    · rcases hX q hw with hw | hw
+      · exact h.stackX q (.inl hw) hs
+      · exact hnp hw.2
+    · obtain ⟨b, hb, hin⟩ := hBf q hw
+      exact (h.blOff b hb q hin).1 hs
+    · rcases hw with h1 | h1 | ⟨j, hj, hin⟩
+      · exact (hdisp.own q hs).1 h1
+      · exact KeccakGkr.not_isNone_of_isSome (hmapS q hs) h1
+      · have hpos : 0 < (lines j).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+          simp only [lineBlock, lineBytes, InRange, h0] at hin
+          omega
+        rw [(hdisp.tls i hi).2.2.2.2.1] at hx
+        exact (hdisp.tls i hi).2.2.2.2.2.2 q (.inr (.inl hx)) _ ((hdisp.tls j hj).2.1 hpos) hin
   have hnl' : ∀ i < c.X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σc c.X.T lines d.dmem q := fun i hi q hq ↦ by
     rcases hnl i hi q hq with h1 | h1 | h1
@@ -364,7 +390,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
       fun q hq ↦ .inl (hf.2.2.2.2.1 q hq), fun i hi q hq ↦ .inl (hnl' i hi q hq), hthr,
       (hpool h2).1.2.2.2.2.2.2.2.1.2.trans (hdisp.pool h2).pool.2.2.2.2.2.2.2.1.2.symm, fun i hi hs ↦
         (ProverX64V3Clmul.Mle.FillTab.Disp.Started.of_eq (harr h2) i hi hs).imp_right fun ⟨h0, ht⟩ ↦
-          ⟨h0, ht.trans (congrFun hdisp.thr i).symm⟩⟩) hpos hnb
+          ⟨h0, ht.trans (congrFun hdisp.thr i).symm⟩,
+      fun hw ↦ hw.of_same (fun h2 q hq ↦ harr h2 q hq) hidK⟩) hpos hnb
   · rcases hq with hq | (hq | hq | hq) | hq
     · exact hpwW q (hW1 q hq)
     · exact .inl (hS q hq)

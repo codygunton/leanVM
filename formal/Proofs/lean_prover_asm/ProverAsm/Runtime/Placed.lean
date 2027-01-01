@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.WorkerIds
 
 /-! # From the site's memory to the machine's, and back
 
@@ -185,6 +186,11 @@ theorem EntryAt.not_ctr (E : EntryAt D) {q : BitVec 64} (h : ¬ D.Barred q) : ¬
   rintro (h' | ⟨i, h0, hi, hw, h'⟩)
   · exact h (.inl (.inl (ctr_pool h')))
   · exact h (.inl (.inr (.inl (E.prk h0 hi hw h').1)))
+
+/-- A worker's `WORKER_ID` word is among the words of the workers' numbers that the dispatch reads. -/
+theorem EntryAt.id_of (E : EntryAt D) {q : BitVec 64} (h : IdMem D.T D.tbs q) : D.Id q := by
+  obtain ⟨i, -, hi, h⟩ := h
+  exact .inr ⟨E.idsOk, i, hi, by rw [E.idAt]; exact h⟩
 
 theorem EntryAt.cell_mapped (E : EntryAt D) {w : Nat} (hw : w < D.T) {q : BitVec 64}
     (h : InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) : (D.m.dmem.get? q).isSome :=
@@ -453,6 +459,22 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     · exact b3 h'
     · exact b4 w hw h'
     · exact (hb c q (h1.claimOf c hc) (.inr h')).2.2.2.1 (.inl (.inr (.inl hp)))
+  -- the workers' numbers: no claim, no scratch and none of the runtime's memory
+  have idk : ∀ q, IdMem D.T D.tbs q → d.get? q = D.m.dmem.get? q := fun q hq ↦ by
+    have hI := E.id_of hq
+    have nb : ¬ D.Barred q := fun hb ↦ (E.bar q hb).2.1 hI
+    obtain ⟨⟨o1, -, o3⟩, hm⟩ := E.loc q (.inr (.inl hI))
+    refine h10 q ?_
+    rintro ((h' | h' | h') | h' | ⟨w, hw, h'⟩ | ⟨c, hc, h'⟩)
+    · exact E.cell q hI h'
+    · exact E.not_ctr nb h'
+    · exact nb (.inl (.inl (counts_pool h')))
+    · rcases h' with h' | h' | ⟨i, hi, h'⟩
+      · exact o1 h'
+      · exact not_isSome h' hm
+      · exact o3 i hi (.inr h')
+    · exact o3 w hw (.inl h')
+    · exact (hb c q (h1.claimOf c hc) (.inr h')).1 (.inr (.inl hI))
   have ent : ∀ i < D.T, ∀ k, k + 1 ≤ workerBytes → d.get? (D.wp + BitVec.ofNat 64 (workerBytes * i + k)) =
       D.m.dmem.get? (D.wp + BitVec.ofNat 64 (workerBytes * i + k)) := fun i hi k hk ↦ arr _ (by
     have := (E.rt.2.1.2.2 _ E.there.live.2.1).2.2.2.1
@@ -463,7 +485,8 @@ theorem LocalMid.late {U A : Prop} {R W : Claim → BitVec 64 → Prop}
     have := Nat.mul_le_mul_left 24 (Nat.succ_le_of_lt hi)
     omega)
   refine ⟨⟨cs, gs, lines', h1, fun c hc ↦ ⟨hf c _ _ _ (h1.claimOf c hc) (h2 c hc).1 fun q hq ↦ ?_, fun b hb ↦ ?_⟩, h3,
-    fun hu ↦ ⟨(h4 hu).1, fun w hw q hq ↦ (cell w hw q hq).trans ((h4 hu).2 w hw q hq)⟩, ⟨hl.rt, fun w hw ↦ ?_, r3, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    fun hu ↦ ⟨(h4 hu).1, fun w hw q hq ↦ (cell w hw q hq).trans ((h4 hu).2 w hw q hq)⟩, ⟨hl.rt, fun w hw ↦ ?_, r3, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, ?_,
+    fun hw ↦ hl.ids (hw.of_same (fun _ q hq ↦ arr q hq) idk)⟩
   · rcases hq with hq | hq | ⟨b, hb, hq⟩
     · exact job c q (h1.claimOf c hc) (.inl hq)
     · exact job c q (h1.claimOf c hc) (.inr hq)

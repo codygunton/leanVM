@@ -107,6 +107,13 @@ theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
     obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off (.inl (.inl hq))
     exact same q (fun hx => (S0.job q hx).2.1 (.inl hq)) (fun hx => a1 hx.1) a4
       (not_gone a2 (hp.reads_some (.inl hq)) a4)
+  -- the workers' `WORKER_ID`s
+  have ids : ∀ q, IdMem c.T c.sc.tbs q → st.data.dmem.get? q = e.dmem.get? q := fun q hq => by
+    obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off (c.idMem_poolBytes (d := c.m0.dmem) hq)
+    have hm := (hp.ids_off hq).2.2.1
+    obtain ⟨i, hi0, hi, hq'⟩ := hq
+    exact same q (fun hx => (S0.job q hx).2.2 ⟨by omega, .inr ⟨i, hi0, hi, hq'⟩⟩) (fun hx => a1 hx.1) a4
+      (not_gone a2 hm a4)
   -- the runtime's step for the caller's workers
   have hjob : JobHeap σ c.T c.sc.tbs c.sc.off ls c.H e.dmem := fun b hb => by
     have hb' : b ∈ c.H c.m0.dmem := by rw [← eH]; exact hb
@@ -124,7 +131,8 @@ theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
       ⟨r7.1.trans LC.threads.1, r7.2.trans LC.threads.2⟩,
       fun b hb hne => r4 b (LC.live b hb hne) fun i hi => LC.old_ne hp hb hne hi, fun b hb hnb p hx => ?_,
       fun p hg hm => hkept p (fun hx => hg (rtm p hx)) (LC.kept p hg hm),
-      fun p hp0 hu => hhole p hp0 (LC.hole p hp0 hu), fun q hq => ?_, fun hT => ?_⟩
+      fun p hp0 hu => hhole p hp0 (LC.hole p hp0 hu), fun q hq => ?_, fun hT => ?_,
+      LC.ids.of_same (fun hT q hq => pool q ⟨hT, .inr (.inl hq)⟩) ids⟩
     · by_cases hl : b ∈ σ.live
       · exact LC.fresh b hl hnb p hx
       · exact rtm p (r6 b hb hl p hx)

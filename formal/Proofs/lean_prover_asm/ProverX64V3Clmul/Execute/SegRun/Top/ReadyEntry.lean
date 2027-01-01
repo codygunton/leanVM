@@ -87,7 +87,7 @@ theorem held_of_ready {T Sf : Nat} {σ : RtState} {m : MachineData} {tb p wp : B
   have s0 := hp.1.2.2.2.1 0 hT1
   have h0 : (tbs 0) = tb := h0
   rcases hr.pool with hc | ⟨T', p', wp', sc, h1, h2, h3, h5, h4⟩
-  · have hT : ¬ 2 ≤ T := fun hT ↦ (hp.2.2.2 hT).2.1 1 Nat.one_pos hT (hc.threads 1 Nat.one_pos)
+  · have hT : ¬ 2 ≤ T := fun hT ↦ (hp.2.2.2.1 hT).2.1 1 Nat.one_pos hT (hc.threads 1 Nat.one_pos)
     obtain ⟨line, hs', hl⟩ := hc.scratch
     have hs0 := s0.1
     rw [show (Scratches.mk tbs off l).tbs 0 = tb from h0] at hs0
@@ -224,10 +224,10 @@ theorem ready_start (hsh : (readyVocab (e.σ0.tls 0) cell off σs ms).Sh.At e.σ
         rw [h1] at hq
         exact of (.inr (.inl (Pool.FinishCall.inScratch_regions (sc := ⟨P.tbs, off, l⟩) hi hq)))
     exact ⟨fun q hq ↦ (hW q hq).1, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ (hW q hx).2 (tab_still q hq))
-      (.inl ⟨fun q hq hx ↦ (hW q hx).2 hq, wk_still, fun hT ↦ (hp.2.2.2 hT).2.1 1 Nat.one_pos hT, hr.words hp⟩)⟩
+      (.inl ⟨fun q hq hx ↦ (hW q hx).2 hq, wk_still, fun hT ↦ (hp.2.2.2.1 hT).2.1 1 Nat.one_pos hT, hr.words hp⟩)⟩
   · have hc : PoolCold e.σ0 (e.σ0.tls 0) cell off M e.m0.dmem := hr.pool.resolve_right fun ⟨T, p, wp, sc, h1, h2, h3, h5, h4⟩ ↦ by
       obtain rfl : T = e.threads := topologyAt_unique h3.1.1 C.topo
-      exact (h3.2.2.2 C.two).2.1 1 Nat.one_pos C.two (C.cold.threads 1 Nat.one_pos)
+      exact (h3.2.2.2.1 C.two).2.1 1 Nat.one_pos C.two (C.cold.threads 1 Nat.one_pos)
     obtain ⟨line0, hs', hl⟩ := hc.scratch
     obtain rfl := scratchAt_unique (C.cold.scratch 0 Nat.one_pos).1 (hs' 0 Nat.one_pos).1
     refine ⟨fun q hq ↦ ?_, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ ?_) (.inr ⟨hc, C.two⟩)⟩

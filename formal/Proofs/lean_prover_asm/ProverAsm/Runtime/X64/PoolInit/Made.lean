@@ -11,7 +11,8 @@ all in memory the run got (`NewAt`: the runtime's or not data memory at the entr
 
 - `PoolMade.step`, `.move`: it survives whatever keeps the bytes the run got and the live blocks;
 - `PoolMade.base`: the entry may be an earlier one;
-- `PoolMade.mem`, `.live`, `.inLive`: what `PoolInitSpec` says of the pool's memory and its live blocks (`PoolLive`).
+- `PoolMade.mem`, `.live`, `.inLive`: what `PoolInitSpec` says of the pool's memory and its live blocks (`PoolLive`);
+- `PoolMade.ids`: each started worker holds its number (`WorkerIdsSet`).
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -27,8 +28,8 @@ def NewAt (σ : RtState) (m : MachineData) (σ' : RtState) (d : DataMem) (q : Bi
   (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ (d.get? q).isSome
 
 /-- **The pool with threads `1` to `i - 1` started**, `tbs j` thread `j`'s block of thread-local storage and `off` its
-`SCRATCH`'s offset. The `Pool` is at a multiple of `128`, and its word `entry`, at `256`, is `2 ^ 63`: closed. A worker's `Once` word is `3` (its thread has not stored its handle) or, for a started one, `0`. -/
-structure PoolMade (σ : RtState) (m : MachineData) (σ' : RtState) (d : DataMem) (p wp : BitVec 64) (T i : Nat)
+`SCRATCH`'s offset. The `Pool` is at a multiple of `128`, and its word `entry`, at `256`, is `2 ^ 63`: closed. A worker's `Once` word is `3` (its thread has not stored its handle) or, for a started one, `0`, and then its `WORKER_ID` holds its number. -/
+structure PoolMade [Kraken.Labels] (σ : RtState) (m : MachineData) (σ' : RtState) (d : DataMem) (p wp : BitVec 64) (T i : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) : Prop where
   le : i ≤ T
   pNew : ∀ q, InRange p poolBytes q → NewAt σ m σ' d q
@@ -44,7 +45,8 @@ structure PoolMade (σ : RtState) (m : MachineData) (σ' : RtState) (d : DataMem
   entry : WordAt d (p + BitVec.ofNat 64 256) 8 (2 ^ 63)
   row : ∀ j < T, WordAt d (onceAddr wp j) 4 3 ∨ (0 < j ∧ j < i ∧ WordAt d (onceAddr wp j) 4 0 ∧
     (threadOf d wp j, threadBytes) ∈ σ'.live ∧ (threadOf d wp j, threadBytes) ≠ (wp, workerBytes * T) ∧
-    ∀ q, InRange (threadOf d wp j + BitVec.ofNat 64 threadParker) 4 q → NewAt σ m σ' d q)
+    (∀ q, InRange (threadOf d wp j + BitVec.ofNat 64 threadParker) 4 q → NewAt σ m σ' d q) ∧
+    WordAt d (tbs j + addrOf workerIdDtpoffLabel) 8 j)
   parked : ∀ j < T, i ≤ j → WordAt d (wp + BitVec.ofNat 64 (workerBytes * j + workerParked)) 1 0
   thrs : ∀ j, 0 < j → j < i → (σ'.thr j, threadBytes) ∈ σ'.live ∧ (σ'.thr j, threadBytes) ≠ (wp, workerBytes * T) ∧
     (WordAt d (onceAddr wp j) 4 0 → threadOf d wp j = σ'.thr j) ∧ (σ'.thr j).toNat % 8 = 0 ∧
@@ -138,33 +140,37 @@ theorem scratchEmpty_congr {cell : BitVec 64} (h : ScratchAt d cell scratchEmpty
     ∃ i < T, WordAt d (onceAddr wp i) 4 0 ∧ InRange (parkerOf d wp i) 4 q
 
 /-- **The pool's bytes are memory the run got.** -/
-theorem PoolMade.bytes (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolBytes p wp T d q) :
+theorem PoolMade.bytes [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolBytes p wp T d q) :
     NewAt σ m σa d q := by
   rcases hq with hq | hq | ⟨j, hj, hz, hq⟩
   · exact h.pNew q hq
   · exact h.wNew q hq
-  · rcases h.row j hj with h3 | ⟨-, -, -, -, -, hn⟩
+  · rcases h.row j hj with h3 | ⟨-, -, -, -, -, hn, -⟩
     · exact absurd (h3.2.symm.trans hz.2) (by decide)
     · exact hn q hq
 
 /-- **The pool's memory is memory the run got.** -/
-theorem PoolMade.mem (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolMem p wp T d q) :
+theorem PoolMade.mem [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolMem p wp T d q) :
     NewAt σ m σa d q := h.bytes hq.2
 
+/-- **Each started worker holds its number** in its `WORKER_ID`. -/
+theorem PoolMade.ids [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) : WorkerIdsSet T wp tbs d :=
+  fun j _ hj hz ↦ (h.row j hj).elim (fun h3 ↦ absurd (h3.2.symm.trans hz.2) (by decide)) fun h' ↦ h'.2.2.2.2.2.2
+
 /-- The pool's live blocks, as a dispatch asks them. -/
-theorem PoolMade.live (h : PoolMade σ m σa d p wp T T tbs off) : PoolLive σa p wp T d :=
+theorem PoolMade.live [Kraken.Labels] (h : PoolMade σ m σa d p wp T T tbs off) : PoolLive σa p wp T d :=
   ⟨h.pLive, h.wLive, fun j hj hz ↦ by
-    rcases h.row j hj with h3 | ⟨-, -, -, hl, hne, -⟩
+    rcases h.row j hj with h3 | ⟨-, -, -, hl, hne, -, -⟩
     · exact absurd (h3.2.symm.trans hz.2) (by decide)
     · exact ⟨hl, hne⟩, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1, (h.thrs j h0 hj).2.2.2.1⟩⟩
 
 /-- **The pool's memory is in live blocks.** -/
-theorem PoolMade.inLive (h : PoolMade σ m σa d p wp T i tbs off) (hl : LiveMapped σa d) {q : BitVec 64}
+theorem PoolMade.inLive [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) (hl : LiveMapped σa d) {q : BitVec 64}
     (hq : PoolMem p wp T d q) : InLive σa q := by
   rcases hq.2 with hq | hq | ⟨j, hj, hz, hq⟩
   · exact ⟨_, h.pLive, hq⟩
   · exact ⟨_, h.wLive, hq⟩
-  · rcases h.row j hj with h3 | ⟨-, -, -, hb, -, -⟩
+  · rcases h.row j hj with h3 | ⟨-, -, -, hb, -, -, -⟩
     · exact absurd (h3.2.symm.trans hz.2) (by decide)
     · exact ⟨_, hb, in_sub (o := threadParker) (n := 4) (hl _ hb).2.1 (show threadParker + 4 ≤ threadBytes by decide) hq⟩
 
@@ -205,13 +211,16 @@ theorem poolMem_congr (hN : NoWrap wp (workerBytes * T))
   PoolBytes p wp T d q ∨ ∃ j, 0 < j ∧ j < i ∧ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
 /-- The bytes the pool counts on are bytes the run got. -/
-theorem PoolMade.uses (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolUses p wp T i tbs off d q) :
+theorem PoolMade.uses [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) {q : BitVec 64} (hq : PoolUses p wp T i tbs off d q) :
     NewAt σ m σa d q := hq.elim h.bytes fun ⟨j, h0, hj, hq⟩ ↦ ((h.cells j h0 hj).2 q hq).1
 
-/-- **The pool survives a step** that keeps each byte it counts on, and the live blocks. -/
-theorem PoolMade.step (h : PoolMade σ m σa d p wp T i tbs off)
+/-- **The pool survives a step** that keeps each byte it counts on, the started workers' `WORKER_ID`s, and the live
+blocks. -/
+theorem PoolMade.step [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off)
     (hn : ∀ q, PoolUses p wp T i tbs off d q → d'.get? q = d.get? q ∧ ¬ σb.own q) (hl : KeepsLive σa σb)
-    (ht : σb.thr = σa.thr) : PoolMade σ m σb d' p wp T i tbs off := by
+    (ht : σb.thr = σa.thr)
+    (hid : ∀ j, 0 < j → j < i → ∀ q, InRange (tbs j + addrOf workerIdDtpoffLabel) 8 q → d'.get? q = d.get? q) :
+    PoolMade σ m σb d' p wp T i tbs off := by
   have hP : ∀ q, InRange p poolBytes q → PoolUses p wp T i tbs off d q := fun _ hq ↦ .inl (.inl hq)
   have hW : ∀ q, InRange wp (workerBytes * T) q → PoolUses p wp T i tbs off d q := fun _ hq ↦ .inl (.inr (.inl hq))
   have hN : ∀ q, PoolUses p wp T i tbs off d q → NewAt σ m σb d' q := fun q hq ↦
@@ -232,9 +241,10 @@ theorem PoolMade.step (h : PoolMade σ m σa d p wp T i tbs off)
   · have ho : ∀ {v : Nat}, WordAt d (onceAddr wp j) 4 v → WordAt d' (onceAddr wp j) 4 v := fun hv ↦
       hv.of_agree fun t ht ↦ hw _ (worker_in h.wNw hj (o := workerOnce) (n := 4) (by decide)
         (inRange_ofNat ht (by omega)))
-    rcases h.row j hj with h3 | ⟨h0, hi, hz, hlv, hne, -⟩
+    rcases h.row j hj with h3 | ⟨h0, hi, hz, hlv, hne, -, hw0⟩
     · exact .inl (ho h3)
-    · refine .inr ⟨h0, hi, ho hz, ?_, ?_, fun q hq ↦ ?_⟩
+    · refine .inr ⟨h0, hi, ho hz, ?_, ?_, fun q hq ↦ ?_,
+        hw0.of_agree fun t ht ↦ hid j h0 hi _ (inRange_ofNat ht (by omega))⟩
       · rw [hto j hj]; exact hl _ hlv
       · rw [hto j hj]; exact hne
       · rw [hto j hj] at hq; exact hN q (.inl (.inr (.inr ⟨j, hj, hz, hq⟩)))
@@ -250,23 +260,28 @@ theorem PoolMade.step (h : PoolMade σ m σa d p wp T i tbs off)
   · obtain ⟨-, hq2, hq3⟩ := (h.cells j h0 hj).2 q hq
     exact ⟨hN q (.inr ⟨j, h0, hj, hq⟩), fun hm ↦ hq2 (poolMem_congr h.wNw hw hm), hq3⟩
 
-/-- **The pool survives a step** that keeps each byte the run got, and the live blocks. -/
-theorem PoolMade.move (h : PoolMade σ m σa d p wp T i tbs off)
+/-- **The pool survives a step** that keeps each byte the run got, the started workers' `WORKER_ID`s, and the live blocks. -/
+theorem PoolMade.move [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off)
     (hn : ∀ q, NewAt σ m σa d q → d'.get? q = d.get? q ∧ ¬ σb.own q) (hl : KeepsLive σa σb)
-    (ht : σb.thr = σa.thr) : PoolMade σ m σb d' p wp T i tbs off := h.step (fun q hq ↦ hn q (h.uses hq)) hl ht
+    (ht : σb.thr = σa.thr)
+    (hid : ∀ j, 0 < j → j < i → ∀ q, InRange (tbs j + addrOf workerIdDtpoffLabel) 8 q → d'.get? q = d.get? q) :
+    PoolMade σ m σb d' p wp T i tbs off := h.step (fun q hq ↦ hn q (h.uses hq)) hl ht hid
 
 /-- Before the first creation, the threads' blocks of thread-local storage do not matter. -/
-theorem PoolMade.first (h : PoolMade σ m σa d p wp T 1 tbs off) (tbs' : Nat → BitVec 64) :
-    PoolMade σ m σa d p wp T 1 tbs' off := { h with cells := fun j h0 h1 ↦ by omega }
+theorem PoolMade.first [Kraken.Labels] (h : PoolMade σ m σa d p wp T 1 tbs off) (tbs' : Nat → BitVec 64) :
+    PoolMade σ m σa d p wp T 1 tbs' off :=
+  { h with
+    row := fun j hj ↦ (h.row j hj).elim .inl fun h' ↦ absurd h'.2.1 (by have := h'.1; omega)
+    cells := fun j h0 h1 ↦ by omega }
 
 /-- **The entry may be an earlier one**, with the runtime as it was and less data memory. -/
-theorem PoolMade.base (h : PoolMade σ m σa d p wp T i tbs off) (hk : Kept m0.dmem m.dmem) :
+theorem PoolMade.base [Kraken.Labels] (h : PoolMade σ m σa d p wp T i tbs off) (hk : Kept m0.dmem m.dmem) :
     PoolMade σ m0 σa d p wp T i tbs off := by
   have hN : ∀ q, NewAt σ m σa d q → NewAt σ m0 σa d q := fun q hq ↦
     ⟨hq.1.imp_right (isNone_of_kept hk), hq.2⟩
   exact ⟨h.le, fun q hq ↦ hN q (h.pNew q hq), fun q hq ↦ hN q (h.wNew q hq), h.pNw, h.wNw, h.dispatch, h.panicL, h.payload,
     h.workers, h.len, h.aligned, h.entry,
-    fun j hj ↦ (h.row j hj).imp_right fun ⟨a, b, c, e, f, g⟩ ↦ ⟨a, b, c, e, f, fun q hq ↦ hN q (g q hq)⟩,
+    fun j hj ↦ (h.row j hj).imp_right fun ⟨a, b, c, e, f, g, k⟩ ↦ ⟨a, b, c, e, f, fun q hq ↦ hN q (g q hq), k⟩,
     h.parked, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1, (h.thrs j h0 hj).2.2.2.1, fun q hq ↦
       ((h.thrs j h0 hj).2.2.2.2 q hq).imp_right (isNone_of_kept hk)⟩, h.pLive, h.wLive, h.keeps, fun j h0 hj ↦ ⟨(h.cells j h0 hj).1, fun q hq ↦
       ⟨hN q ((h.cells j h0 hj).2 q hq).1, ((h.cells j h0 hj).2 q hq).2⟩⟩⟩

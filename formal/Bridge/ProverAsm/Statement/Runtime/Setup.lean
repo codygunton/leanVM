@@ -520,7 +520,8 @@ then the pool is at some `p` divisible by 128, between two dispatches, `Pool::en
 out (`PoolLive`: the `Pool`, the workers' array and each worker's thread block, started or not), and each
 worker's thread has its block of thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as
 `.tdata` holds it (`WorkersFresh`:
-the C library copies `.tdata` into a thread's block when it creates the thread). The blocks it adds to the live ones
+the C library copies `.tdata` into a thread's block when it creates the thread), and each worker that has started by then holds its
+index in its `WORKER_ID` (`WorkerIdsSet`). The blocks it adds to the live ones
 come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
 
 Or it comes to one of six named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
@@ -557,7 +558,7 @@ def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : 
       (∃ v, entryClosed ≤ v ∧ WordAt m'.dmem (p + BitVec.ofNat 64 poolEntry) 8 v) ∧ (2 ≤ T → StdUsable (σ.tls 0) m'.dmem) ∧
       (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
+      PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧ WorkerIdsSet T wp σ'.tls m'.dmem ∧
       (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧
       NewFromRt σ σ' m) st.data) ∨
       PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st) ⟨m, Kraken.label! poolInitLabel⟩

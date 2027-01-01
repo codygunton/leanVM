@@ -102,7 +102,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.congr_lines (h : BuildPreAt co
       P.threads P.hole P.kept
     (fun hT ↦ ?_) (fun i hi ↦ ?_) P.idle (fun q hq hm ↦ P.same q ?_) P.same
   · have L := P.since hT
-    exact ⟨L.kept, L.own, fun i hi q hq ↦ L.lines i hi q (by rwa [he i hi] at hq), L.threads, L.workers, L.started⟩
+    exact ⟨L.kept, L.own, fun i hi q hq ↦ L.lines i hi q (by rwa [he i hi] at hq), L.threads, L.workers, L.started, L.ids⟩
   · obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := P.tls i hi
     rw [he i hi]
     refine ⟨t1, t2, fun j hj hne ↦ ?_, t4, t5, t6, t7⟩
@@ -326,6 +326,8 @@ theorem past_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell 
   have hstat : ∀ {q}, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q =
       m0.dmem.get? q := fun hx ↦
     (E.statics _ hx).trans (P.statics h hS8 hT hv (hx.imp_right fun hx ↦ .inr (.inr hx))).1
+  have etb : ∀ i < T, σ.tls i = sc.tbs i := fun i hi ↦ by
+    rw [P.threads.1]; exact (h.2.2.2.2.1.tls i hi).2.2.2.2.1
   refine .of_parts h P.sub P.tab s1 (fun b hb h1 h2 ↦ s4 b (P.live b hb h1 h2) fun i hi ↦ P.live_ne h hb h1 h2 hi)
       (fun q hq ↦ rl (s5 q hq))
     (fun i hi q hq ↦ rl (s3 i hi q hq)) (fun b hb hn q hq ↦ ?_) ⟨s7.1.trans P.threads.1, s7.2.trans P.threads.2⟩
@@ -333,7 +335,8 @@ theorem past_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell 
     (fun _ ↦ (P.since hT).trans ⟨fun q hn hm ↦ E.kept q (fun hx ↦ hn (.inl hx)) hm, fun q hq ↦ .inl (s5 q hq),
     fun w hw q hq ↦ .inl (s3 w hw q hq),
       s7,
-      E.idle.workers.2.trans (P.idle hT).workers.2.symm, fun i hi ho ↦ E.woken.started E.arr0 hi ho⟩) s2 (fun _ ↦
+      E.idle.workers.2.trans (P.idle hT).workers.2.symm, fun i hi ho ↦ E.woken.started E.arr0 hi ho,
+      fun h0 ↦ (E.ids (h0.congr_tbs etb)).congr_tbs fun i hi ↦ (etb i hi).symm⟩) s2 (fun _ ↦
           E.idle) (fun q hq _ ↦ ?_) fun q hn ↦
         ?_
   · by_cases hb1 : b ∈ σ.live

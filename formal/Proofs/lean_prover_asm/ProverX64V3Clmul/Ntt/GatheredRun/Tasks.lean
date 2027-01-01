@@ -250,7 +250,7 @@ theorem dispatch_last {κ : SrcKind} {y : GJob κ} (hd : DrainSpecMachine rt S c
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_of_runs (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem)
-      (GJob.runsLocal hgp hn hm T job.tasks) hγ (fun _ _ => rfl) hA.pre.2.2.2.2.2.2.2.2⟩, hγ.2⟩
+      (GJob.runsLocal hgp hn hm T job.tasks) hγ (fun _ _ => rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
 
 /-- **A dispatch of the job of a pass that stages a lane-major message.** -/
 theorem dispatch_tasks {y : GJob} (hd : DrainSpecMachine rt S cell off)
