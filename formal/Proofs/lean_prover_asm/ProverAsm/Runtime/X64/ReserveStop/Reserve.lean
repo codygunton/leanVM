@@ -158,7 +158,7 @@ theorem cap_lt (hpre : ReservePreFor 1 1 false rt S σ0 h m0) : h.cap.toNat < 2 
   · have h0' : ¬h.cap = 0#64 := h0
     have hb : (h.ptr, 1 * h.cap.toNat) ∈ h.block 1 := by simp [VecHdr.block, h0']
     have := ((hpre.2.1.2.2.1).2.2 _ ((hpre.2.2.2.2.1 _ hb).1)).2.2.2.1
-    simpa using this
+    exact Nat.lt_trans (by simpa using this) (show 2 ^ 61 < 2 ^ 63 by decide)
 
 /-- The overflow stop: `handle_error` with RDI `0`. -/
 theorem ovf_stopW (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
