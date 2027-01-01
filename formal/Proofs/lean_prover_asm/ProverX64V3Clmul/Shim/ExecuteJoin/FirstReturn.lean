@@ -7,23 +7,15 @@ import ProverAsm.Heavy
 /-!
 # The first return of `leanvm_prover_execute` is right (x86-64)
 
-`CallComes` says that an execution of a call comes to an end with a name, or to a right return, and nothing of the places before. **`first_return_of_comes`**: if it holds for each host, then before the place that it names nothing is at the return address of the call. So the first return is right, or the
-call ended before it.
+`EntryReturn` says that an execution of a call comes to an end with a name, or to a right return, and nothing of the places before. **`first_return`**: if it holds for each host, then `FirstReturn` holds: before the place that it names the execution was not at the return address of the call. So the first
+return is right, or the call ended before it.
 
-It is `CallComes` at the host with data at the return address (`exitOf`). No part of the proof of `CallComes` is asked for a first arrival, and `FirstArrival` of `Texts.lean` is not needed.
+It is `EntryReturn` at the host with data at the return address (`exitOf`). No part of the proof of `EntryReturn` is asked for a first arrival.
 
-**The premises at that host** (`AtExit`), none of which follows from the same contract at the first host, as a contract does not say through which addresses a call runs:
+**The premises at that host** (`AtExit`) do not follow from the same contracts at the first host, as a contract does not say through which addresses a call runs. `atExit_of`: the first three from the premises of P.08 (`LibraryPassesNoExit`, `EnvironmentUnset`, `ThreadsPassNoExit`), which are less: the two
+setups of the thread pool are proved there. All else is proved at that host: the placed code, as the return address is in none of it (`Call.Legal.outside`), and the facts of the call, which speak of labels and of memory (`legal_exit`).
 
-- `contracts`: `RuntimeContracts`: the C library, `drain` and the two setups;
-- `library`: `LibDf`: `bcmp` and the two setups return with the direction flag clear;
-- `profile`: `getenv` of `DBG_PROF`;
-- `random`: the five functions for random bytes, on the execution: while one runs, the execution is not at the return address (`CallOff`).
-
-`atExit_of`: the first three from the premises of P.08 (`LibraryPassesNoExit`, `EnvironmentUnset`, `ThreadsPassNoExit`), which are less: the two setups are proved there. All else is proved at that host: the placed code, as the return address is in none of it (`Call.Legal.outside`), and the facts of
-the call, which speak of labels and of memory.
-
-**The ends** (`EndIn`) are those of `End`, but for what `End` says of the whole future: at that host the execution stands still at the return address, so "never returns" is said there only up to the first place at this address (`NoneUpTo`). This concerns `processors`, `threads` and `silent`. And where a request
-of `TOPOLOGY`'s setup has no answer, it may be one that comes to the return address before it is answered (`RequestIn`).
+**The ends come back** (`end_unmask`), as `End` says "never" only up to the place where the execution leaves the call: at that host it stands still there.
 -/
 
 namespace ProverX64V3Clmul.Shim.ExecuteJoin
@@ -31,55 +23,11 @@ namespace ProverX64V3Clmul.Shim.ExecuteJoin
 open Frozen.P08 (exitHost Clear LibraryPassesNoExit EnvironmentUnset ThreadsPassNoExit)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverX64V3Clmul.Runtime
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
-open ProverAsm.Runtime.Hrk (HrkCallsOn HrkCallsWith Seen)
+open ProverAsm.Runtime.Hrk (HrkCallsOn HrkCallsWith Seen LeafSite CallAt EntropyAt)
 open ProverAsm.Runtime.Spawn (Attrs PthreadKeys)
-open ProverAsm.Statement.Closed (End NoMemory AsksMemory AtHandler randomCalls)
+open ProverAsm.Statement.Closed (End NoMemory AsksMemory AtHandler NotLeft Inside Stays Silent AskedAgain RandomRequest CountEnd anyAnswer)
 open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Execute.ExecOnce
-
-/-! ## The texts -/
-
-section
-variable [H : Host] (c : Call)
-
-/-- **A right return of the call** at the place `j`, as `EntryReturn` has it. -/
-structure RightReturn (r : Nat → MachineState) (j : Nat) : Prop where
-  back : BackFrom c.m (r j)
-  outcome : ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data)
-  refused : status (r j).data = 4 → NoMemory r 0 j
-  way : Way c r j
-  returned : Returned c (r j).data
-
-/-- **Each execution of the call comes to an end with a name or to a right return.** Nothing is said of the places before. -/
-def CallComes (V : Seen) : Prop := ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V → r 0 = c.start → ∃ j, End e r j ∨ RightReturn c r j
-
-/-- The host with data at the return address of the call. -/
-@[reducible] noncomputable def exitOf : Host := exitHost [retOf c.m]
-
-/-- **No return of the call that `r` makes at the place `i`**, up to the first place at the address `a`, and there neither. -/
-def NoneUpTo (a : Int64) (r : Nat → MachineState) (i : Nat) : Prop := ∀ b, i < b → (∀ l < b, (r l).pc ≠ a) → ¬ BackFrom (r i).data (r b)
-
-/-- **The ends of an execution `r` of a call with the return address `a`**: those of `End`, where "never returns" is said up to the first place at `a`. -/
-inductive EndIn (a : Int64) (e : BitVec 64) (r : Nat → MachineState) (j : Nat) : Prop
-  | memory (none : NoMemory r 0 j) (at_ : AtHandler (r j))
-  | taskMemory {i : Nat} (call : i ≤ j ∧ (r i).pc = Kraken.label! drainLabel) (inside : ∀ b, i < b → b ≤ j → ¬ BackFrom (r i).data (r b)) (at_ : AtHandler (r j))
-  | processors {i : Nat} (first : PoolUninit (r 0).data.dmem) (call : i ≤ j ∧ (r i).pc = Kraken.label! topologyInitLabel) (never : NoneUpTo a r i)
-      (at_ : TopologyInitEnd (fun st ↦ AtHandler st ∧ NoMemory r i j) (r j) ∨ RequestIn (· ∈ [a]) (r j))
-  | threads {i : Nat} (first : PoolUninit (r 0).data.dmem) (call : i ≤ j ∧ (r i).pc = Kraken.label! poolInitLabel) (never : NoneUpTo a r i) (at_ : PoolInitEnd (r i) (r j))
-  | refused {k : Nat} (code : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
-      (at_ : ((r j).pc = Kraken.label! "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt" ∧ retOf (r j).data = Host.addrOf (k + 182)) ∨
-        ((r j).pc = Kraken.label! "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed" ∧ retOf (r j).data = Host.addrOf (k + 202)))
-  | silent {l : Label} (call : l ∈ randomCalls ∧ (r j).pc = Kraken.label! l) (never : NoneUpTo a r j)
-  | again (often : ∀ N, ∃ i, N ≤ i ∧ ∃ k, i < k ∧ ∃ l ∈ randomCalls, (r i).pc = Kraken.label! l ∧ BackFrom (r i).data (r k) ∧ ProverAsm.Runtime.Hrk.Asks e l (r k).data) (never : ∀ i, ¬ BackFrom (r 0).data (r i))
-
-/-- **The premises at the host with data at the return address**, for the execution `r`. -/
-structure AtExit (r : Nat → MachineState) (V : Seen) (e : BitVec 64) : Prop where
-  contracts : @RuntimeContracts (exitOf c) c.rt c.rt.budget c.Sw c.tb c.cell c.off
-  library : @LibDf (exitOf c) c.rt c.rt.budget c.tb c.off
-  profile : @GetenvDbgProfSpec (exitOf c) c.rt c.rt.budget
-  random : @HrkCallsWith (exitOf c) c.rt (CallOff (· ∈ [retOf c.m]) r) (fun _ _ _ _ ↦ True) c.rt.budget e V
-
-end
 
 /-! ## The call at that host -/
 
@@ -227,58 +175,212 @@ private theorem _root_.ProverX64V3Clmul.DispKit.Halted.right (h : Halted (· = a
 end
 
 section
-variable [H : Host] {c : Call} {r u : Nat → MachineState} {φ : Nat → Nat} {j : Nat} {e : BitVec 64}
+variable [H : Host] {c : Call} {r u : Nat → MachineState} {φ : Nat → Nat} {i j : Nat} {e : BitVec 64}
 
 omit H in
-private theorem random_noData : noData ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code = true := by decide +kernel
+private theorem random_noData : noData ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code = true ∧ noData ProverX64V3Clmul.Runtime.FileOpenC.code = true := by decide +kernel
 
-/-- **An end at that host is an end of the first one**, with "never" up to the first place at the return address. -/
-private theorem end_unmask (h : Halted (· = retOf c.m) r u φ) (hE : @End (exitOf c) e u j) : EndIn (retOf c.m) e r (φ j) := by
-  have z := h.zero
-  have addr : ∀ n, @Host.addrOf (exitOf c) n = Host.addrOf n := fun n ↦ mask_addrOf n
-  have none_ : ∀ {i : Nat}, (∀ b, i < b → ¬ BackFrom (u i).data (u b)) → NoneUpTo (retOf c.m) r (φ i) := fun {i} hn ↦ h.after (Q := fun s ↦ ¬ BackFrom (r (φ i)).data s) fun b h1 _ ↦ h.at_ i ▸ hn b h1
-  have handler : ∀ {st : MachineState}, @AtHandler (exitOf c) st → AtHandler st := fun {st} hs ↦ by
-    unfold AtHandler at hs ⊢
-    rwa [mask_inst] at hs
-  cases hE with
+omit H in
+private theorem random_length : 142 < ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code.length ∧ 95 < ProverX64V3Clmul.Runtime.FileOpenC.code.length := by decide +kernel
+
+private theorem leafSite_mask {N : Nat → Prop} [DecidablePred N] : @LeafSite (H.mask N) = @LeafSite H := by
+  funext k ko l a
+  unfold LeafSite
+  simp only [mask_addrOf]
+
+omit H in
+/-- The body at place `j` of the directory at place `i` is listed. -/
+private theorem listed (i j : Nat) {F : List (String × Program)} {f : String × Program} (hF : ProverAsm.Statement.X64.proverDirs[i]? = some F) (hf : F[j]? = some f) : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain :=
+  List.mem_append_left _ (List.mem_flatten.2 ⟨F, List.mem_of_getElem? hF, List.mem_of_getElem? hf⟩)
+
+/-- A request for random bytes does not return to the return address of the call. -/
+private theorem site_off (hc : c.Legal) {kh ko : Nat} (h1 : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh) (h2 : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko) {l : Label} {a : Int64} (h : LeafSite kh ko l a) : a ≠ retOf c.m := by
+  have l1 := random_length.1
+  have g1 := hc.outside _ (listed 4 25 rfl rfl) kh h1
+  have g2 := hc.outside _ (listed 10 10 rfl rfl) ko h2
+  rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
+  · exact (g1 33 (Nat.lt_trans (by decide) l1)).symm
+  · exact (g1 68 (Nat.lt_trans (by decide) l1)).symm
+  · exact (g1 142 l1).symm
+  · exact (g2 95 random_length.2).symm
+
+/-! Each word of the ends, on the execution itself. -/
+
+section
+variable (h : Halted (· = retOf (r 0).data) r u φ)
+include h
+
+omit H in
+private theorem zero_at : u 0 = r 0 := by rw [h.at_, h.zero]
+
+omit H in
+private theorem notLeft_back {b : Nat} (hb : ∀ l < b, ¬ (u l).pc = retOf (r 0).data) : NotLeft u b := fun l hl ↦ by
+  rw [zero_at h]
+  exact hb l hl
+
+omit H in
+private theorem whole (hn : ∀ b, NotLeft u b) : u = r := h.whole fun n hx ↦ hn (n + 1) n (Nat.lt_succ_self n) (by rw [zero_at h]; exact hx)
+
+private theorem inside_back {f : Label} (hi : Inside u f i j) : Inside r f (φ i) (φ j) := by
+  obtain ⟨h1, h2, h3⟩ := hi
+  rw [h.at_] at h2
+  exact ⟨h.mono h1, h2, h.between (Q := fun s ↦ s.pc ≠ retOf (r (φ i)).data) fun b b1 b2 ↦ h.at_ i ▸ h3 b b1 b2⟩
+
+omit H in
+private theorem stays_back (hi : Stays u i) : Stays r (φ i) := h.after (Q := fun s ↦ s.pc ≠ retOf (r (φ i)).data) fun b b1 b2 ↦ h.at_ i ▸ hi b b1 (notLeft_back h b2)
+
+omit H in
+private theorem silent_back (hi : Silent u j) : Silent r (φ j) := h.after (Q := fun s ↦ ¬ BackFrom (r (φ j)).data s) fun b b1 b2 ↦ h.at_ j ▸ hi b b1 (notLeft_back h b2)
+
+private theorem request_back {l : Label} (hi : RandomRequest u i j l) : RandomRequest r (φ i) (φ j) l := by
+  obtain ⟨kh, ko, h1, h2, h3, h4, h5, h6, h7⟩ := hi
+  rw [h.at_] at h4 h5 h6
+  rw [h.at_, h.at_] at h7
+  exact ⟨kh, ko, h1, h2, h.mono h3, h4, h5, h6, h7⟩
+
+/-- A request whose return address is not the one of the call, with its return, stands at two places of the execution itself. -/
+private theorem callAt_back {A : Label → Int64 → Prop} (hA : ∀ l a, A l a → a ≠ retOf (r 0).data) {l : Label} {m m' : MachineData} (hi : CallAt u i j A l m m') : CallAt r (φ i) (φ j) A l m m' := by
+  obtain ⟨h1, p, q, h2, h3, h4, h5, h6⟩ := hi
+  have hq : ¬ (u q).pc = retOf (r 0).data := by rw [h6]; exact hA _ _ h1
+  have hpq : φ p < φ q := by
+    rw [h.fix hq]
+    exact Nat.lt_of_le_of_lt (h.le p) h3
+  rw [h.at_] at h5 h6
+  exact ⟨h1, φ p, φ q, h.mono h2, hpq, h.strict h4 hq, h5, h6⟩
+
+private theorem entropy_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) {V : Seen} {m : MachineData} (hi : EntropyAt u i V e m j) : EntropyAt r (φ i) V e m (φ j) := by
+  have le : ∀ {kh ko : Nat}, Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh → Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko → ProverAsm.Runtime.Hrk.Seen.Le (V.placed u i (LeafSite kh ko) j) (V.placed r (φ i) (LeafSite kh ko) (φ j)) :=
+    fun h1 h2 ↦ ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ ↦ callAt_back h fun _ _ hs ↦ hr ▸ site_off hc h1 h2 hs
+  cases hi with
+  | fatal code openC entry pc ret cause =>
+    rw [h.at_] at entry pc ret
+    exact .fatal code openC entry pc ret (cause.mono (le code openC))
+  | device code openC entry pc ret cause =>
+    rw [h.at_] at entry pc ret
+    exact .device code openC entry pc ret (cause.mono (le code openC))
+
+private theorem count_back (hi : CountEnd e u i j) : CountEnd e r (φ i) (φ j) := by
+  cases hi with
+  | memory none at_ =>
+    rw [h.at_] at at_
+    exact .memory (h.noMemory none) at_
+  | request call kind no =>
+    rcases no with no | ⟨no, never⟩
+    · rw [h.at_] at call kind
+      exact .request call kind (.inl (silent_back h no))
+    · obtain rfl := whole h never
+      have hj : φ j = j := h.own_off fun l hl ↦ never j l hl
+      rw [hj]
+      exact .request call kind (.inr ⟨no, never⟩)
+  | mounts at_ code reads never =>
+    obtain rfl := whole h never
+    have hj : φ j = j := h.own_off fun l hl ↦ never j l hl
+    rw [hj]
+    exact .mounts at_ code reads never
+  | mount at_ noName =>
+    rw [h.at_] at at_ noName
+    exact .mount at_ noName
+
+/-- **An end of the execution that stands still is one of the execution itself.** -/
+private theorem end_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) (hi : End e u j) : End e r (φ j) := by
+  cases hi with
+  | memory none at_ =>
+    rw [h.at_] at at_
+    exact .memory (h.noMemory0 none) at_
+  | taskMemory inside at_ =>
+    rw [h.at_] at at_
+    exact .taskMemory (inside_back h inside) at_
+  | processors first inside never at_ =>
+    rw [zero_at h] at first
+    exact .processors first (inside_back h inside) (stays_back h never) (count_back h at_)
+  | threads first inside never at_ asked =>
+    rw [zero_at h] at first
+    rw [h.at_ j] at asked
+    rw [h.at_, h.at_ j] at at_
+    exact .threads first (inside_back h inside) (stays_back h never) at_ fun ha ↦ ⟨(asked ha).1, h.noMemory (asked ha).2⟩
+  | refused order at_ =>
+    rw [h.at_] at at_
+    exact .refused (h.mono order) (entropy_back h hc hr at_)
+  | silent request no => exact .silent (request_back h request) (silent_back h no)
+  | again request no never =>
+    obtain rfl := whole h never
+    have hj : φ j = j := h.own_off fun l hl ↦ never j l hl
+    rw [hj]
+    exact .again request no never
+
+end
+
+/-! Each word at the masked host, at the first one. -/
+
+section
+variable {N : Nat → Prop} [DecidablePred N]
+
+private theorem handler_unmask {st : MachineState} (h : @AtHandler (H.mask N) st) : AtHandler st := by
+  unfold AtHandler at h ⊢
+  rwa [mask_inst] at h
+
+private theorem inside_unmask {f : Label} (h : @Inside (H.mask N) u f i j) : Inside u f i j := by
+  unfold Inside at h ⊢
+  rwa [mask_inst] at h
+
+private theorem request_unmask {l : Label} (h : @RandomRequest (H.mask N) u i j l) : RandomRequest u i j l := by
+  obtain ⟨kh, ko, h1, h2, h3, h4, h5, h6, h7⟩ := h
+  rw [mask_inst] at h4 h5
+  rw [leafSite_mask] at h6
+  exact ⟨kh, ko, placed_unmask random_noData.1 h1, placed_unmask random_noData.2 h2, h3, h4, h5, h6, h7⟩
+
+private theorem entropy_unmask {V : Seen} {m : MachineData} (h : @EntropyAt (H.mask N) u i V e m j) : EntropyAt u i V e m j := by
+  have le : ∀ {kh ko : Nat}, ProverAsm.Runtime.Hrk.Seen.Le (@ProverAsm.Runtime.Hrk.Seen.placed (H.mask N) V u i (@LeafSite (H.mask N) kh ko) j) (V.placed u i (LeafSite kh ko) j) := fun {kh ko} ↦ by
+    rw [leafSite_mask]
+    refine ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ hx ↦ ?_
+    unfold ProverAsm.Runtime.Hrk.CallAt at hx ⊢
+    rwa [mask_inst] at hx
+  cases h with
+  | fatal code openC entry pc ret cause =>
+    rw [mask_inst] at entry pc
+    rw [mask_addrOf] at ret
+    exact .fatal (placed_unmask random_noData.1 code) (placed_unmask random_noData.2 openC) entry pc ret (cause.mono le)
+  | device code openC entry pc ret cause =>
+    rw [mask_inst] at entry pc cause
+    rw [mask_addrOf] at ret
+    exact .device (placed_unmask random_noData.1 code) (placed_unmask random_noData.2 openC) entry pc ret (cause.mono le)
+
+private theorem count_unmask (h : @CountEnd (H.mask N) e u i j) : CountEnd e u i j := by
+  have addr : ∀ n, @Host.addrOf (H.mask N) n = Host.addrOf n := fun n ↦ mask_addrOf n
+  cases h with
   | memory none at_ =>
     rw [noMemory_mask] at none
-    rw [h.at_] at at_
-    exact .memory (h.noMemory0 none) (handler at_)
-  | @taskMemory i call inside at_ =>
-    rw [mask_inst, h.at_] at call
-    rw [h.at_] at at_
-    exact .taskMemory ⟨h.mono call.1, call.2⟩ (h.between (Q := fun s ↦ ¬ BackFrom (r (φ i)).data s) fun b h1 h2 ↦ h.at_ i ▸ inside b h1 h2) (handler at_)
-  | @processors i first call never at_ =>
-    rw [mask_inst, h.at_, z] at first
-    rw [mask_inst, h.at_] at call
-    rw [h.at_] at at_
-    exact .processors first ⟨h.mono call.1, call.2⟩ (none_ never) (topologyEnd_unmask (fun st hs ↦ ⟨handler hs.1, h.noMemory (by have h := hs.2; rwa [noMemory_mask] at h)⟩) at_)
-  | @threads i first call never at_ =>
-    rw [mask_inst, h.at_, z] at first
-    rw [mask_inst, h.at_] at call
-    rw [h.at_ i, h.at_ j] at at_
-    exact .threads first ⟨h.mono call.1, call.2⟩ (none_ never) (poolInitEnd_unmask at_)
-  | refused code at_ =>
-    rw [mask_inst, h.at_, addr, addr] at at_
-    exact .refused (placed_unmask random_noData code) at_
-  | silent call never =>
-    rw [mask_inst, h.at_] at call
-    exact .silent call (none_ never)
-  | again often never =>
-    -- an execution that stands still makes no more requests
-    have hr : u = r := h.whole fun n hn ↦ by
-      have e : ∀ p, n ≤ p → φ p = φ n := fun p hp ↦ by
-        refine Nat.le_antisymm (Nat.le_of_not_lt fun hlt ↦ h.off p (φ n) hlt ?_) (h.mono hp)
-        rw [← h.at_]
-        exact hn
-      obtain ⟨i, hi, k, hk, _, _, _, hb, _⟩ := often n
-      have := h.lt hk hb
-      rw [e i hi, e k (by omega)] at this
-      omega
-    rw [hr, mask_inst] at often
-    rw [hr] at never
-    exact .again often never
+    exact .memory none (handler_unmask at_)
+  | request call kind no =>
+    rw [mask_inst] at call
+    exact .request call kind no
+  | mounts at_ code reads never =>
+    rw [mask_inst] at at_ reads
+    simp only [addr] at reads
+    exact .mounts at_ (label_unmask code) reads never
+  | mount at_ noName =>
+    rw [mask_inst] at at_
+    exact .mount at_ noName
+
+/-- **An end at the masked host is an end at the first one.** -/
+private theorem end_unmask (h : @End (H.mask N) e u j) : End e u j := by
+  cases h with
+  | memory none at_ =>
+    rw [noMemory_mask] at none
+    exact .memory none (handler_unmask at_)
+  | taskMemory inside at_ => exact .taskMemory (inside_unmask inside) (handler_unmask at_)
+  | processors first inside never at_ =>
+    rw [mask_inst] at first
+    exact .processors first (inside_unmask inside) never (count_unmask at_)
+  | threads first inside never at_ asked =>
+    rw [mask_inst] at first asked
+    rw [noMemory_mask] at asked
+    exact .threads first (inside_unmask inside) never (poolInitEnd_unmask at_) fun ha ↦ ⟨handler_unmask (asked ha).1, (asked ha).2⟩
+  | refused order at_ => exact .refused order (entropy_unmask at_)
+  | silent request no => exact .silent (request_unmask request) no
+  | again request no never => exact .again (request_unmask request) no never
+
+end
 
 end
 
@@ -297,28 +399,24 @@ theorem atExit_of {Sb Sc kl : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineS
   profile := E.dbgProf
   random := R
 
-/-- **The first return of a legal call is right, or the call came to an end with a name before**: if each host has `CallComes` for each legal call, then an execution of the call comes to a place with an end or a right return, and no place before is at the return address. -/
-theorem first_return_of_comes (h : ∀ [Host] (c : Call), AllPlaced → c.Legal → CallComes c V) (hl : AllPlaced) (hc : c.Legal) (A : AtExit c r V e) (ht : Trace r) (h0 : r 0 = c.start) :
-    ∃ j, (∀ i < j, (r i).pc ≠ retOf c.m) ∧ (EndIn (retOf c.m) e r j ∨ RightReturn c r j) := by
+end
+
+/-- **The first return of a legal call is right, or the call came to an end with a name before**, if each host has `EntryReturn`. -/
+theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := by
+  intro c hl hc r V e ht A h0
   let u := haltAt (· ∈ [retOf c.m]) r
+  have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
   have hH : @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V := by
     obtain ⟨R0, R1, R2, R3, R4⟩ := A.random
     exact @HrkCallsWith.mk (exitOf c) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.m]) r
-  replace P := P.congr fun _ ↦ List.mem_singleton
-  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u e ht.haltAt hH (by
+  have P := P.congr fun _ ↦ List.mem_singleton
+  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e ht.haltAt hH (by
     show haltAt _ r 0 = _
     rw [haltAt_zero, h0]
     unfold Call.start
     rw [mask_inst])
-  exact ⟨φ j, P.off j, hj.imp (end_unmask P) fun hr ↦ P.right (right_unmask hr)⟩
-
-/-- **The same from `EntryReturn`**, the text of the join. -/
-theorem first_return (h : ∀ [Host], EntryReturn) (hl : AllPlaced) (hc : c.Legal) (A : AtExit c r V e) (ht : Trace r) (h0 : r 0 = c.start) :
-    ∃ j, (∀ i < j, (r i).pc ≠ retOf c.m) ∧ (EndIn (retOf c.m) e r j ∨ RightReturn c r j) :=
-  first_return_of_comes (fun c hl hc r e ht hH h0 ↦ let ⟨j, _, h⟩ := h c hl hc r V e ht hH h0; ⟨j, h.imp_right fun ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4, h5⟩⟩) hl hc A ht h0
-
-end
+  exact ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', hj.imp (fun hE ↦ end_back (hr ▸ P) hc hr (end_unmask hE)) fun hR ↦ P.right (right_unmask hR)⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 

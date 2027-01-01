@@ -140,7 +140,7 @@ private theorem errnoFrom_unmask {m : MachineData} {e : BitVec 64} (h : @ErrnoFr
   exact eventually_of_off (eventually_unmask h)
 
 /-- A label of the masked program is one of the program. -/
-private theorem label_unmask {N : Nat → Prop} [DecidablePred N] {k : Nat} {l : Label} (h : (Host.mask (H := H) N).prog[k]? = some (.label l)) : Host.prog[k]? = some (.label l) := by
+theorem label_unmask {N : Nat → Prop} [DecidablePred N] {k : Nat} {l : Label} (h : (Host.mask (H := H) N).prog[k]? = some (.label l)) : Host.prog[k]? = some (.label l) := by
   rw [show (H.mask N).prog[k]? = _ from maskProg_getElem? k] at h
   obtain ⟨d, hd, e⟩ := Option.map_eq_some_iff.1 h
   have h1 := mask_label (M := N) k d l hd
