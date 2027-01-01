@@ -323,7 +323,7 @@ theorem fresh_out {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) 
     omega
 
 /-- **From the padding's head to the last block's loop.** -/
-theorem pad_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem pad_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

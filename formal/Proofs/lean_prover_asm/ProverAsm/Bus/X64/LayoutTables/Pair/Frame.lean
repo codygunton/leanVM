@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Facts
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
@@ -441,7 +442,7 @@ theorem grow_pre (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) 
     rw [hd, rsp_sub (by omega), h48]
   have hcb : ∀ x ∈ c.block 24, 0 < x.2 ∧ x ∈ σ.live ∧ NewBlk (σX σ0 bP bL) m0 σ d x.1 x.2 := fun x hx =>
     ⟨by obtain ⟨rfl, h0⟩ := mem_block hx; simp only; omega, hc.2.2.2.2.1 x hx⟩
-  refine ⟨hdf, callee_rtPre hpre hSg hd hk hrt, hraw, by rw [hcap]; exact hc.1, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+  refine ⟨ProverAsm.Runtime.CallRule.sub hpre.2.1 hd (by decide) hdf, callee_rtPre hpre hSg hd hk hrt, hraw, by rw [hcap]; exact hc.1, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
   · rw [hblk]
     exact fun x hx => ⟨(hcb x hx).2.1, (hcb x hx).2.2.1, (hcb x hx).2.2.2.1⟩
   · intro x hx

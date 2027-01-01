@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Coarsen.Exit
+public import ProverAsm.Runtime.X64.CallRule
 public import Elf.X64.Sym.WalkCmd
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
@@ -497,7 +498,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       rtAt_leaf (lim := [(0, 0, 96)]) hpre.base hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt
     have hPc := callee_rtPre_rt hpre.base hSr hrsp hk0 hrt1
     have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (hdf.leaf hA.wf hm).1⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, ProverAsm.Runtime.CallRule.sub hpre.1 hrsp (by decide) (hdf.leaf hA.wf hm).1⟩ rfl
       (σ := σM) (res := [(.rax, 22)]) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

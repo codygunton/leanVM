@@ -129,9 +129,15 @@ theorem memcpy_stepE (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     show d.toNat + n ≤ _ ∨ _ + 8 ≤ d.toNat
     omega
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! "memcpy") := by rw [hstop]; rfl
+  -- The library's fixed bytes: the runtime's at `σ`, none of them in the block or the callee's stack.
+  have hrp := callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1
+  have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr st1.data) st1.data :=
+    ProverAsm.Runtime.DataRule.of_inv
+      (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) hPc.2.2) hrp.2.1
+      fun q hq => hq.elim (fun hq => (blk_byte hs1.2.2.1 (hin q hq)).2.1) (hrp.2.2.2.1 q)
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
     (Qc := fun m m' => UpToScratch Sr MemcpyPost m m' ∧ m'.df = false)
-    (fun m hm => (hcpy m hm).mono fun _ h => .inl h) hPc
+    (fun m hm => (hcpy m hm).mono fun _ h => .inl h) ⟨hPc.1, hPc.2.1, hrule⟩
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange d n q ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseE rt S σ0 m0 a [] c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.resolve_right id

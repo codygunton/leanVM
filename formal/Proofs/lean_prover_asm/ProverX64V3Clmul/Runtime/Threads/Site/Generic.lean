@@ -386,6 +386,7 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
     rcases hq with h | h
     · exact (hs.ctr q hc).1 (sh.wJ _ _ q hJ.inv hco h)
     · exact (hs.own q h).2.2.2.2 hc
+  lgCtr _ hg q hc := hg q (.inr (.inr hc))
 
 /-- **`drain` at the site in a fair run**: a thread at `drain`'s entry reaches `drain`'s return with `SiteJ` of its
 view, or a stop entry, in every fair run in which the other moves keep `relyR` from `n` on, and `relyC v w` once the

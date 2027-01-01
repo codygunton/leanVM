@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.AddScalar.Store
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `add_scalar`: the growth of the proof's block
@@ -143,7 +144,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} {W : MachineState → Prop}
   obtain ⟨nS, -, nP, -, -, aSP, -, -, -, -, aB⟩ := he.geo
   -- `do_reserve_and_handle`'s precondition.
   have hpre : ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof st1.data := by
-    refine ⟨hm.df.trans hA.p.2.2.2.2, ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
+    refine ⟨ProverAsm.Runtime.CallRule.of (by rw [hrsp1N]; have := he.al; omega) (hm.df.trans hA.p.2.2.2.2), ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
       fun i hi => hk _ (he.stk_mapped (hin1 _ (inRange_add _ hi)))⟩,
       c.rt.inv_frame c.σ _ _ he.inv ?_, LibcWitness.LiveApart.kept he.liveApart hk,
       fun p h => he.stkNO p (hin1 p h), he.got_keep he.got hso,

@@ -4,6 +4,7 @@ public import ProverAsm.Transcript.X64Tier.IntoProof.Loop
 public meta import ProverAsm.Transcript.X64Tier.IntoProof.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `into_proof`: a byte appended
@@ -397,7 +398,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     exact one_le_ite _ _
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt S σ' hpv st1.data := by
-    refine ⟨hm.df.trans hbase.2.2, ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
+    refine ⟨ProverAsm.Runtime.CallRule.of_sub hc.al rsp1 (by decide) (hm.df.trans hbase.2.2), ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
       fun l hl i hi hin => hc.got_not_ours hl hi (.inl (inRange_widen
         (by unfold scratchRet at hin; rw [hrS] at hin; exact hin) (by unfold intoProofStack; omega)))⟩,
       ?_, ?_, hH1.vec.2.1, (fun h => nomatch h), ?_, fun p hp' => ?_, ?_⟩

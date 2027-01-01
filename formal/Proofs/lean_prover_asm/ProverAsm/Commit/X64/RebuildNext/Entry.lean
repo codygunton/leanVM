@@ -93,7 +93,7 @@ theorem c0_at (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) :
   refine ⟨rfl, hF, hwf, Cut2.match_of (fun p hp => ?_) (fun w hw i hi => ?_) (fun p hp => ?_)
     (fun p hp => (by cases hp)) (fun p hp => (by cases hp)) (fun p hp => (by cases hp)),
     Kept.toRel (Kept.refl _), SameOutside.refl _ _,
-    fun r b n hr _ => ?_, fun r hr => (by cases hr), hdf, fun _ h => absurd h not_inRegions_nil, g0_fix, σ0,
+    fun r b n hr _ => ?_, fun r hr => (by cases hr), hdf.df, fun _ h => absurd h not_inRegions_nil, g0_fix, σ0,
     rtOk_entry hrt, rfl, fun b hb => by cases hb⟩
   · simp only [c0, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

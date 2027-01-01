@@ -275,7 +275,7 @@ theorem join {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
   At2.and_fact h hn
 
 /-- **Each cut's step.** -/
-theorem cut_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem cut_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (node j) (fact m0 j) g st) :
@@ -423,7 +423,7 @@ theorem cut_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machin
 
 /-- **`hash_many_from_state_uninit`'s run under any `tr` it goes under** (`Run`): from its entry,
 in a state `HashManyPre` describes, the machine returns as `HashManyPost` says. -/
-theorem hash_many_run {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem hash_many_run {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0) :
     Eventually tr (Done S m0) ⟨m0, Kraken.label! hashManySym⟩ := by
   rw [show Kraken.label! hashManySym = Host.addrOf (k + 0) from hp.label (j := 0) rfl, Nat.add_zero]

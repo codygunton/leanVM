@@ -91,7 +91,7 @@ theorem pre_parts (hpre : Pre rt S σ sizes xs sp m0) :
       Regions σ m0 S [(reg m0 .rdi, 8 * xs.length), (sp, 8 * sizes.length), (reg m0 .rdx, 16)] ∧
       m0.df = false ∧ 2 ≤ xs.length := by
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h9⟩, h10⟩ := hpre
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h9, h10⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h9.df, h10⟩
 
 /-- The stack's bounds. -/
 theorem stack_bounds (hpre : Pre rt S σ sizes xs sp m0) :

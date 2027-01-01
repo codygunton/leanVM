@@ -142,8 +142,21 @@ theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 �
       ¬σ0.own (rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 j) := fun j hj =>
     ⟨(frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).1,
       (frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).2.1⟩
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
+  -- the library's fixed bytes: the runtime's at `σ`, none in the row's slots or the callee's stack
+  have hrule : DataRule rt (CopyMem Sr st1.data) st1.data :=
+    DataRule.of_inv (CallRule.of_sub hW.al hrsp (by decide) ((df_leaf hm).trans hdf)) hrt1.1.1 fun q hq ho =>
+      hq.elim
+        (fun hq => by
+          rw [hrdi, hrdx] at hq
+          obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+          exact (hdst.2.2 j hj).2 ho)
+        fun hq => by
+          obtain ⟨hm', hn'⟩ := stack_ok hC (callee_stack hC hSr hrsp hq).1
+          rcases hrt1.2 q ho with h | h
+          · exact hn' h
+          · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, hrule⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk_rt hC (by omega) hrsp hk1, hdst.1, fun j hj => by rw [hsrc j hj]; exact (hsb j hj).1,
       hdst.2.1, hsnw, Term.apart_of_new (by omega) (fun j hj => (hdst.2.2 j hj).1) (by omega)

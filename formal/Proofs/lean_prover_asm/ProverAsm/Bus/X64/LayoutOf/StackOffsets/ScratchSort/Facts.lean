@@ -39,7 +39,7 @@ def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
   RtPre rt S σ m0 ∧ UsizesAt m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
     Mapped m0.dmem (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) ∧ (∀ x ∈ rm, Mapped m0.dmem x.1 x.2) ∧
     Regions σ m0 S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rm) ∧
-    m0.df = false ∧ (reg m0 .rdi).toNat + 8 * xs.length < 2 ^ 64
+    CallRule m0 ∧ (reg m0 .rdi).toNat + 8 * xs.length < 2 ^ 64
 
 /-- `v`'s and the scratch's bytes, as the entry has them. -/
 def VS (m0 : MachineData) (a : BitVec 64) : Prop :=

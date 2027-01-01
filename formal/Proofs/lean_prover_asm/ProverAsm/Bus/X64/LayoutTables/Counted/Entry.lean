@@ -300,7 +300,7 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     have hdi : (reg st1.data .rdi).toNat = 24 * (suf.length + 3) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi sizeG rfl]
       exact hsize
-    exact Eventually.mono (malloc_call_of_rt (fun _ => trel_own) (fun _ => trel_out) (fun _ => trel_live h)
+    exact Eventually.mono (malloc_call_of_rt (hcr := ProverAsm.Runtime.CallRule.of h.2.2.1 h.2.1) (fun _ => trel_own) (fun _ => trel_out) (fun _ => trel_live h)
         (B := post) hC (by omega) hmal hA hstd (by decide +kernel) (by decide) hm
       hpc rfl rfl hdi (σs := []) (j := 27) (p := 5) (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)

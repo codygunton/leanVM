@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Body
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `vertical::products_into`'s closure meets its contract
@@ -124,7 +125,7 @@ theorem vertical_products_spec [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} 
     ⟨fun _ _ => rfl, ⟨fun _ _ => rfl, rfl⟩, trivial⟩
   exact (kw1 hp hf ha hb hA rfl).bind fun _ ⟨_, h1⟩ => (kw2 hp hf h1).bind fun _ ⟨_, h2⟩ =>
     (kw3 hp hf hc hd h2).bind fun _ ⟨_, h3⟩ => (kw4 hp hf h3).bind fun _ ⟨_, h4⟩ =>
-      (kw5 hp hf h4).bind fun _ ⟨_, h5⟩ => kw6 hp hf hdf0 h5
+      (kw5 hp hf h4).bind fun _ ⟨_, h5⟩ => kw6 hp hf (ProverAsm.Runtime.CallRule.df hdf0) h5
 
 end
 

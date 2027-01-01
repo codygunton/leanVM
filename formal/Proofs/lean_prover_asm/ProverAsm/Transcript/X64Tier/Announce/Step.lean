@@ -453,6 +453,7 @@ theorem store_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hlen : pr
       omega
     have hpreR := reserve_pre (c := callOf rt n σ sponge proof pv R0 st.data) (Sr := Sr) hpre hk1 hs1
       (hm.df.trans hst.df) (by rw [hrsp1, hfb]; omega) (by rw [hrsp1, hfb]; omega) hin hrdi1 hrsi1
+      (by rw [hrsp1, hfb]; have := hb.align; omega)
     have hcap : pv.cap.toNat < proof.length + 24 := by
       have hc1 : fullC.eval (s.P.envAt k g st.data) = true := hc.1
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hldcap, hldlen,

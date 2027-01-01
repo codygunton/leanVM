@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Balance.Bounded
 public import ProverAsm.Bus.X64.Balance.SamplesStep
 public import ProverAsm.Contract.Bus.LeafLayout
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.PoolsApart
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `leaf::prove_balance`: `layout`'s precondition at its three calls
@@ -265,7 +266,8 @@ theorem layout_pre (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hSr : Sr 
   refine ⟨callee_rtPre h.toBalanceEntry hSr hd hk0 hrt, fun i hi => hk0.getRt (slot_facts h hS hl hi).2.1
       (slot_facts h hS hl hi).1,
     kappas_of_blocks (side_nw h hl) (side_blocks (h.stable _ hinp) hl), hrdx, (side_bounded (h.bounded) hl).1,
-    (side_bounded (h.bounded) hl).2, ⟨fun r hr => ?_, ?_⟩, pools_at h hS hSr hrt hd htab hl (side_mem hl), hdf⟩
+    (side_bounded (h.bounded) hl).2, ⟨fun r hr => ?_, ?_⟩, pools_at h hS hSr hrt hd htab hl (side_mem hl),
+      ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hd (by decide) hdf⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
     · refine ⟨⟨by unfold NoWrap; rw [hst]; omega, ?_⟩, fun i hi => entry_not_own hrt (slot_facts h hS hl hi).1
