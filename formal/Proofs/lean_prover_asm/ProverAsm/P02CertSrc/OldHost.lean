@@ -47,8 +47,8 @@ private def secsOk (b : Bool) (R : List (FlatSec Instr ConstExpr)) : Bool :=
     allDistinct ((progLabels (flattenProg (.int64 0) (sortByVaddr R))).map labelKey)
 
 private theorem host_congr {R R' : List (FlatSec Instr ConstExpr)} (e : R = R') (h) (h') :
-    ({ prog := flattenProg (.int64 0) (sortByVaddr R), layout := (secsSizes R).toLayout _, addr_determines_offset := h } : Host) =
-      { prog := flattenProg (.int64 0) (sortByVaddr R'), layout := (secsSizes R').toLayout _, addr_determines_offset := h' } := by
+    ({ prog := flattenProg (.int64 0) (sortByVaddr R), layout := (secsSizes R).toLayout _, addr_determines_offset := h, tp := 0 } : Host) =
+      { prog := flattenProg (.int64 0) (sortByVaddr R'), layout := (secsSizes R').toLayout _, addr_determines_offset := h', tp := 0 } := by
   subst e
   rfl
 
