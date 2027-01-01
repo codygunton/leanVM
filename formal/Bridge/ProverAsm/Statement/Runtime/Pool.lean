@@ -654,16 +654,17 @@ def LeafCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st :
   MemCallIn rt Rd Wr st post ∨ CallocIn rt Rd Wr st post
 
 /-- **One step inside a segment of the machine** (`Safe.move`): an instruction of the prover's code, or a call of `memcpy`,
-`memmove`, `memset` or `bcmp`. No such step touches the runtime's memory, so a segment has no effect on it but at its end. -/
-def RunStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+`memmove`, `memset` or `bcmp`. The instruction is at no place of the C library's code (`Host.lib`): there only the call is a step. No such step touches the runtime's memory, so a
+segment has no effect on it but at its end. -/
+def RunStepIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
-  step1In exe Rd Wr st post ∨ MemCallIn rt Rd Wr st post
+  (¬ Host.lib st.pc ∧ step1In exe Rd Wr st post) ∨ MemCallIn rt Rd Wr st post
 
-/-- One step of a claim's code that accesses only `Rd` and `Wr`: an instruction (`step1In`), or a
+/-- One step of a claim's code that accesses only `Rd` and `Wr`: an instruction (`step1In`) at no place of the C library's code (`Host.lib`), or a
 call of the C library's `memcpy`, `memmove`, `memset`, `bcmp` or `calloc` (`LeafCallIn`). -/
-def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def step0In [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
-  step1In exe Rd Wr st post ∨ LeafCallIn rt Rd Wr st post
+  (¬ Host.lib st.pc ∧ step1In exe Rd Wr st post) ∨ LeafCallIn rt Rd Wr st post
 
 /-- **A call of std's `Once::call`, taken as one step**, as its contract (`OnceCallSpec`) with the
 runtime at `σ` and `S` bytes of stack for the closure: from its entry (`OncePre`, as the contract's),
@@ -674,7 +675,7 @@ within `Rd` and `Wr`, and every return `OnceCallSpec` allows (`OncePost`, the ho
 included), or a stop entry, reaches `post`. The closure is the prover's code, whose own steps are
 confined (`step1In`); that `Once::call`'s own code accesses only its region and maps and unmaps no
 memory is trusted (`TCB-runtime.md`). -/
-def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def OnceCallIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
@@ -742,7 +743,7 @@ prover's code (`step1In`: the claim's own code, and the code of every function i
 machine proof of its own, which runs inline), or a call, taken as one step, of a function with no
 machine proof (`LeafCallIn`: `memcpy`, `memmove`, `memset`, `bcmp`, `calloc`; `OnceCallIn`: `Once::call`) whose
 contract's region (for `calloc`, only its stack) is within `Rd` and `Wr`. -/
-def SegStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def SegStepIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   step0In exe rt Rd Wr st post ∨ OnceCallIn exe rt Rd Wr st post
 

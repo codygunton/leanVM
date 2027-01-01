@@ -871,7 +871,9 @@ private theorem directives_acc [Kraken.Labels] (ds : List (Kraken.Sized Directiv
 theorem step1Acc_frame [Host] {s : MachineState} {P : MachineState → Prop}
     (h : Sym.step1Acc Rd Wr Host.exe s P) :
     Sym.step1Acc Rd Wr Host.exe s fun s' => P s' ∧ SameOutside s.data.dmem s'.data.dmem Wr := by
-  unfold Sym.step1Acc Executable.step at h ⊢
+  refine ⟨h.1, ?_⟩
+  replace h := h.2
+  unfold Sym.step1AccAny Executable.step at h ⊢
   exact directives_acc _ s.pc (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
     (fun _ _ h1 h' => ⟨h', h1⟩) h
 

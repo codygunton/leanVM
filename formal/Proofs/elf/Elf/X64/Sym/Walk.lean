@@ -330,8 +330,7 @@ theorem walk_okE (hp : Placed code k) (hwf : env.WFRo) :
     cases ds with
     | nil => simp [walk] at h
     | cons d ds =>
-      have hk : (d :: ds).IsInfixAt Host.prog (k + i) :=
-        List.IsInfixAt.trans ⟨[], by rw [hds, List.append_nil]⟩ hp.1 (List.cons_ne_nil _ _)
+      have hk : Own (d :: ds) (k + i) := hp.own.sub ⟨[], by rw [hds, List.append_nil]⟩ (List.cons_ne_nil _ _)
       have hds' : code.drop (i + 1) = ds := by
         have h1 : ds = (code.drop i).drop 1 := by rw [hds]; rfl
         rw [h1, List.drop_drop]

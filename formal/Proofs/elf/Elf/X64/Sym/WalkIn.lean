@@ -7,7 +7,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 # Blocks and walks under the runtime contracts' access check
 
 `step1Acc Rd Wr exe` (`Elf.X64.Sym.Access`) is the runtime contracts' `ProverAsm.Runtime.step1In exe
-Rd Wr` (`step1Acc_iff`). So a walk the symbolic executor runs reaches its leaves under `step1In`
+Rd Wr` from a place that is not the C library's (`step1Acc_iff`). So a walk the symbolic executor runs reaches its leaves under `step1In`
 (`run_reachesIn`, the generic lemma a callee's confined contract reruns its proof through), as does
 a block (`exec_soundIn`), for any `Rd` holding every byte of every region of the environment, the
 read-only ones included, and any `Wr` holding every byte of every writable region. The other walk
@@ -33,20 +33,20 @@ theorem _root_.Kraken.Effects.allAcc_iff {post : MachineState → Prop} {e : Eff
   | require_exec_access p cont ih => exact ih ()
   | _ => exact .rfl
 
-/-- `step1Acc` is the runtime contracts' `step1In`. -/
+section
+variable [Host]
+
+/-- `step1Acc` is the runtime contracts' `step1In`, from a place that is not the C library's. -/
 theorem step1Acc_iff {exe : Executable} {s : MachineState} {post : MachineState → Prop} :
-    step1Acc Rd Wr exe s post ↔ step1In exe Rd Wr s post :=
-  Kraken.Effects.allAcc_iff
+    step1Acc Rd Wr exe s post ↔ ¬ Host.lib s.pc ∧ step1In exe Rd Wr s post :=
+  and_congr .rfl Kraken.Effects.allAcc_iff
 
 /-- A run under `step1Acc` is a run under `step1In`. -/
 theorem _root_.Eventually.toIn {exe : Executable} {P : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (step1In exe Rd Wr) P s :=
-  Eventually.of_imp (fun _ _ h => step1Acc_iff.mp h) h
+  Eventually.of_imp (fun _ _ h => (step1Acc_iff.mp h).2) h
 
-/-- A run under `step1In` is a run under `step1Acc`. -/
-theorem _root_.Eventually.ofIn {exe : Executable} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1In exe Rd Wr) P s) : Eventually (step1Acc Rd Wr exe) P s :=
-  Eventually.of_imp (fun _ _ h => step1Acc_iff.mpr h) h
+end
 
 section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
@@ -68,7 +68,7 @@ theorem run_reachesIn (hp : Placed code k) {i : Nat} {S : SState} {lv : List Lea
 
 /-- **The symbolic executor is sound within `Rd` and `Wr`** (`exec_sound`): each step of the block
 reads only bytes of `Rd` and writes only bytes of `Wr`. -/
-theorem exec_soundIn {ds : List Directive} (hk : ds.IsInfixAt Host.prog k)
+theorem exec_soundIn {ds : List Directive} (hk : Own ds k)
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m)

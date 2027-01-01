@@ -353,7 +353,7 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
     have h := flat_isInfixAt (.int64 0) (lay.sortedSections spec) m hm
     rw [hsec_eq] at h
     exact h
-  refine ⟨flatOffsetOf (lay.sortedSections spec) m, ⟨hinf, fun j hj => ?_⟩, ?_⟩
+  refine ⟨flatOffsetOf (lay.sortedSections spec) m, ⟨hinf, fun j hj => ?_, fun _ _ => rfl⟩, ?_⟩
   · cases hd : F[j] with
     | label l =>
       obtain ⟨hkj, hget⟩ := isInfixAt_getElem hinf hj

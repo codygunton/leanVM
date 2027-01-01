@@ -1360,14 +1360,21 @@ private theorem directives_interp_frame [Kraken.Labels]
 /-- **The two-memory simulation of a step**: a step whose accesses are within `Rd` and `Wr` from
 `m` is one from `{ m with dmem := d₂ }`, for `Rel m.dmem d₂`, each of whose ends is an end of the
 first with its memory replaced by one again related by `Rel`. -/
-theorem step1Acc_sim [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem} {P Q : MachineState → Prop}
-    (hf : Rel m.dmem d₂) (hstep : Sym.step1Acc Rd Wr Host.exe ⟨m, pc⟩ P)
+theorem step1AccAny_sim [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem} {P Q : MachineState → Prop}
+    (hf : Rel m.dmem d₂) (hstep : Sym.step1AccAny Rd Wr Host.exe ⟨m, pc⟩ P)
     (hPQ : ∀ m₁ d₂' pc', Rel m₁.dmem d₂' → P ⟨m₁, pc'⟩ → Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
-    Sym.step1Acc Rd Wr Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q := by
-  unfold Sym.step1Acc Executable.step at hstep ⊢
+    Sym.step1AccAny Rd Wr Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q := by
+  unfold Sym.step1AccAny Executable.step at hstep ⊢
   exact directives_interp_frame _ pc hf
     (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
     (fun a m₁ d₂' hf' h' => hPQ m₁ d₂' a hf' h') hstep
+
+/-- `step1AccAny_sim`, from a place that is not the C library's. -/
+theorem step1Acc_sim [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem} {P Q : MachineState → Prop}
+    (hf : Rel m.dmem d₂) (hstep : Sym.step1Acc Rd Wr Host.exe ⟨m, pc⟩ P)
+    (hPQ : ∀ m₁ d₂' pc', Rel m₁.dmem d₂' → P ⟨m₁, pc'⟩ → Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
+    Sym.step1Acc Rd Wr Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
+  ⟨hstep.1, step1AccAny_sim hf hstep.2 hPQ⟩
 
 end
 
@@ -1387,7 +1394,7 @@ theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc :
     (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
       Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
     step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
-  Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
+  Kraken.Effects.AllAcc.all (step1AccAny_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
 
 /-- **Multi-step data-memory framing for x86-64 `Host`**: any execution that terminates in a
 sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every byte outside
@@ -1547,6 +1554,7 @@ sizes, and labels. -/
     rw [addrOf_map_stripSized, addrOf_map_stripSized] at haddr
     rw [sizeBefore_map_stripSized, sizeBefore_map_stripSized]
     exact h.addr_determines_offset j k haddr
+  isLib := h.isLib
 
 /-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
 @[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h
@@ -1562,6 +1570,13 @@ theorem addrOf_stripHost (h : Host) (k : Nat) :
     @Host.addrOf (stripHost K h) k = @Host.addrOf h k := by
   show (@Host.exe (stripHost K h)).addrOf k = (@Host.exe h).addrOf k
   rw [exe_strip, addrOf_map_stripSized]
+
+/-- **The library's places are kept.** -/
+theorem lib_stripHost (h : Host) : @Host.lib (stripHost K h) = @Host.lib h := by
+  funext p
+  refine propext (exists_congr fun i => and_congr .rfl (and_congr ?_ ?_))
+  · rw [show @Kraken.Layout.size _ _ (stripHost K h).prog (stripHost K h).layout i = _ from stripLayout_size K h i]
+  · rw [show @Host.addrOf (stripHost K h) i = @Host.addrOf h i from addrOf_stripHost K h i]
 
 theorem addrOf_stripZmmsDfHost (h : Host) (k : Nat) :
     @Host.addrOf (stripZmmsDfHost h) k = @Host.addrOf h k :=
@@ -1641,7 +1656,7 @@ theorem Placed.toStrip [h : Host] {F : List Directive} {k : Nat}
     (hp : Placed F k) (hno : F.all K.ok = true) :
     @Placed (stripHost K h) F k := by
   rw [List.all_eq_true] at hno
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, hp.2.2⟩
   · change F.IsInfixAt (stripProg K h) k
     have h1 := List.isInfixAt_iff_getElem?.mp hp.1
     refine List.isInfixAt_iff_getElem?.mpr fun i hi => ?_
@@ -1650,7 +1665,7 @@ theorem Placed.toStrip [h : Host] {F : List Directive} {k : Nat}
   · intro j hj
     cases hdj : F[j] with
     | label l =>
-      have h1 := hp.2 j hj
+      have h1 := hp.2.1 j hj
       rw [hdj] at h1
       change (stripProg K h).findIdx? (· = .label l) = some (k + j)
       rw [findIdx?_label_strip]

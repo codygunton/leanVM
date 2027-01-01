@@ -404,7 +404,7 @@ def OthersOpen (T : Nat) (p wp : BitVec 64) (thr : Nat → BitVec 64) (sp : BitV
 /-- **What a dispatch site does from the opening of the dispatch to the call of `drain`.** Workers join and run claims as soon as `Pool::entry` is open, before
 the dispatcher calls `drain`. The site then adds one to the generation and wakes the workers that sleep. `o` is the site's state at the instruction that opens the
 dispatch: `Pool::entry` is closed there, and this instruction stores `0`. From then on, whatever the other threads write (`OthersOpen`), the site is in a
-state of `J`, until it calls `drain` with RSP and RDI as at `m`. On the way each of its instructions
+state of `J`, until it calls `drain` with RSP and RDI as at `m`. On the way each of its instructions is at no place of the C library's code (`Host.lib`), and
 
 - reads its frame's `slot`s and `priv`, the array's address and length in the `Pool`, the GOT slots, and at most one word of a worker's entry (`Worker`: the
   parked flag, the `Once` word, the handle), and writes only `priv` and the word below its frame (a call's return address); or
@@ -422,7 +422,7 @@ stack, so each input of the job is the same at the opening, at the view and at e
 The parker words that a site's step may change are named by the handle that the state's memory holds. In the real run a started worker's handle is `σ.thr i`
 or was there at `o` (`Woken`); a site whose proof needs this carries it in its `J` (`others` keeps it).
 `last` asks RDI too: at a futex wake the site stands at `syscall`'s entry with the same RSP, and no clause says that the two entries differ; there RDI is `202`, which is no `Pool`'s address (aligned to 128). -/
-structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState)
+structure QuietOpen [Host] (exe : Executable) (rt : Runtime) (S T : Nat) (wp : BitVec 64) (σ : RtState)
     (slot priv : BitVec 64 → Prop) (o : MachineState) (m : MachineData) (J : MachineState → Prop) (μ : MachineState → Nat) : Prop where
   shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 v
   opens : step1In exe (fun _ ↦ False) (InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8) o fun st ↦
@@ -437,11 +437,11 @@ structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat
     J ⟨{ st.data with dmem := d }, st.pc⟩ ∧ μ ⟨{ st.data with dmem := d }, st.pc⟩ ≤ μ st
   quiet : ∀ st, J st →
     (st.pc = Kraken.label! drainLabel ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rdi) ∨
-    (∃ a : BitVec 64 × Nat, (∃ i < T, a = (wp + BitVec.ofNat 64 (workerBytes * i + workerThread), 8) ∨ a = (onceAddr wp i, 4) ∨
+    (¬ Host.lib st.pc ∧ ∃ a : BitVec 64 × Nat, (∃ i < T, a = (wp + BitVec.ofNat 64 (workerBytes * i + workerThread), 8) ∨ a = (onceAddr wp i, 4) ∨
         a = (wp + BitVec.ofNat 64 (workerBytes * i + workerParked), 1)) ∧
       step1In exe (fun q ↦ slot q ∨ priv q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1 ∨ InRange a.1 a.2 q)
         (fun q ↦ priv q ∨ InRange (rspOf m) 8 q) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
-    (∃ a : BitVec 64 × Nat, (a = (reg m .rdi, 8) ∨ ∃ i, 0 < i ∧ i < T ∧ WordAt st.data.dmem (onceAddr wp i) 4 0 ∧
+    (¬ Host.lib st.pc ∧ ∃ a : BitVec 64 × Nat, (a = (reg m .rdi, 8) ∨ ∃ i, 0 < i ∧ i < T ∧ WordAt st.data.dmem (onceAddr wp i) 4 0 ∧
         a = (parkerOf st.data.dmem wp i, 4)) ∧
       AtomicAt exe [a] st ∧ step1In exe (InRange a.1 a.2) (InRange a.1 a.2) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
     ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧ FutexWakePre S' st.data ∧ CallRule st.data ∧
@@ -451,14 +451,15 @@ structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat
 
 /-- **What a dispatch site does before the workers are gone.** `drain` returns to the dispatcher while claims of other workers may
 still run. From the return of the call on, entered at a state of `J` (`QuietOpen`) with `m`'s stack, whatever the other threads write (`OthersWait`), the site is in a state
-of `I`; it leaves its wait at the instruction `out`, only when the wait is over; and until it is there each of its instructions reads only the pool's counts and the site's `slot`s, and writes only
+of `I`; it leaves its wait at the instruction `out`, only when the wait is over; and until it is there each of its instructions is at no place of the C library's code
+(`Host.lib`), reads only the pool's counts and the site's `slot`s, and writes only
 `Pool::entry`, where it may only close the present count. So the site uses no byte that a claim may still write.
 The counts are words that several threads use. So an instruction that touches one is an atomic access to the whole word (`AtomicAt`; the word is
 aligned, as the `Pool` is, `PoolThere.align`), and a write to `Pool::entry` is by a `lock` instruction or an `xchg`: `AtomicAt` has no plain store. This is checked at each site; nothing is
 claimed of other code.
 A call or a system call in the interval is refused: a call writes its return address, and `step1In` has no system call. The pinned
 sites have none; they spin with `pause`. And the site does go on (`ends`): once all that joined have left, it reaches `out` by itself. -/
-structure QuietWait [Kraken.Labels] (exe : Executable) (p : BitVec 64) (slot : BitVec 64 → Prop) (m : MachineData)
+structure QuietWait [Host] (exe : Executable) (p : BitVec 64) (slot : BitVec 64 → Prop) (m : MachineData)
     (J : MachineState → Prop) (out : Int64) (I : MachineState → Prop) : Prop where
   enter : ∀ st₀ st, J st₀ → st₀.pc = Kraken.label! drainLabel → rspOf st₀.data = rspOf m → reg st₀.data .rdi = p →
     st.pc = retOf m → rspOf st.data = rspOf m + 8#64 →
@@ -466,8 +467,8 @@ structure QuietWait [Kraken.Labels] (exe : Executable) (p : BitVec 64) (slot : B
     (∀ q, slot q → st.data.dmem.get? q = m.dmem.get? q) → (∀ q, Counts p q → (st.data.dmem.get? q).isSome) →
     (∃ k < entryClosed, WordAt st.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 k) → I st
   others : ∀ st d, I st → OthersWait p slot st.data.dmem d → I ⟨{ st.data with dmem := d }, st.pc⟩
-  quiet : ∀ st, I st → (st.pc = out ∧ ∃ j, Waited p j st.data.dmem) ∨ step1In exe slot (fun _ ↦ False) st I ∨
-    AtomicAt exe [(p + BitVec.ofNat 64 poolEntry, 8), (p + BitVec.ofNat 64 poolExited, 8)] st ∧
+  quiet : ∀ st, I st → (st.pc = out ∧ ∃ j, Waited p j st.data.dmem) ∨ ¬ Host.lib st.pc ∧ step1In exe slot (fun _ ↦ False) st I ∨
+    ¬ Host.lib st.pc ∧ AtomicAt exe [(p + BitVec.ofNat 64 poolEntry, 8), (p + BitVec.ofNat 64 poolExited, 8)] st ∧
     step1In exe (Counts p) (InRange (p + BitVec.ofNat 64 poolEntry) 8) st fun st' ↦ I st' ∧
       ∀ v, WordAt st.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v →
         WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v ∨
