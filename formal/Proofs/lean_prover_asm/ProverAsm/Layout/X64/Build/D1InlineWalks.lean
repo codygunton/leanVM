@@ -198,7 +198,7 @@ def remS : Sym :=
 def rem8S : Sym := .bin .shl .W32 remS (.lit 3)
 
 theorem w466_facts :
-    σOf c339 w466.S0 = [] ∧ σOf c377 w466.S0 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧
+    σOf c339F w466.S0 = [] ∧ σOf c377 w466.S0 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧
     σOf c501 w466.S2 = [(103, .var 100), (106, end106)] ∧
     σOf c479 w466.S3 = [(103, .var 100), (104, rem8S), (105, len8S)] ∧
     w466.S0.mem = [] ∧ w466.S2.mem = [] ∧ w466.S3.mem = [] := by
@@ -206,7 +206,7 @@ theorem w466_facts :
 
 theorem w479_facts :
     σOf c479 w479.S0 = [(96, stepS (.var 96)), (103, .ptr rD 8), (104, cnt104)] ∧
-    σOf c377 w479.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339 w479.S1 = [] ∧
+    σOf c377 w479.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339F w479.S1 = [] ∧
     σOf c501 w479.S2 = [(96, stepS (.var 96)), (103, .ptr rD 8), (106, end106)] ∧
     w479.S0.mem = [⟨rD, 0, 8, .var 96⟩] ∧ w479.S1.mem = [⟨rD, 0, 8, .var 96⟩] ∧
     w479.S2.mem = [⟨rD, 0, 8, .var 96⟩] := by
@@ -214,7 +214,7 @@ theorem w479_facts :
 
 theorem w501_facts :
     σOf c501 w501.S0 = [(96, fv4), (103, .ptr rD 32)] ∧
-    σOf c377 w501.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339 w501.S1 = [] ∧
+    σOf c377 w501.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339F w501.S1 = [] ∧
     w501.S0.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] ∧
     w501.S1.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] := by
   decide +kernel
