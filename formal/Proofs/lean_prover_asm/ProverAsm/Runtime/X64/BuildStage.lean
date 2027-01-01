@@ -18,8 +18,9 @@ placement `cd` of `prove_execution` and `ka` of `__rust_alloc`:
 - its `__rust_alloc` of the windows (915), which answers `0` when its own `malloc` or `posix_memalign` failed
   (`rustAllocStage`);
 - its callees with their own named ends (`buildCallees`): the reserve's (`finish_grow`'s failed `malloc` or
-  `realloc`, `fgStage`) and the tables' `padding` functions' (their failed `calloc`, `callocStage`); the sort, which
-  stops nowhere, has the ends `False`; the others are `SubSite.none` (ends `False`) until their rows give them.
+  `realloc`, `fgStage`), `block_lanes_into`'s (its failed `malloc` or `calloc`, `blStage`) and the tables' `padding`
+  functions' (their failed `calloc`, `callocStage`); the sort, which stops nowhere, has the ends `False`; the others
+  are `SubSite.none` (ends `False`) until their rows give them.
 
 The directive numbers are those of the pinned code; a walk of the build checks each call.
 -/
@@ -60,9 +61,17 @@ def reserveSub [Host] : SubSite :=
 /-- **`ipnsort` of `split_stack`'s pairs** (7872): it has no stop (`SortE.of_placed`), so its ends are `False`. -/
 def sortSub : SubSite := SubSite.none ProverAsm.Contract.Sort.ipnsortLabel
 
-/-- **`block_lanes_into`** (1828). No row gives its ends yet. -/
-def blockLanesSub : SubSite :=
-  SubSite.none "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into"
+/-- **A call of `malloc` or `calloc` that returns to `e`**, answering `0` on a failure, the stage then at
+`handle_error` (`VecExit`). -/
+def blStage [Host] (e : Int64) : Stage where
+  libs := [LibSite.c "malloc" e VecExit, LibSite.c "calloc" e VecExit]
+  subs := []
+
+/-- **`block_lanes_into`** (1828): its stops are its `malloc` of the buffer or a `calloc` of the state or of `u`
+answering `0` (returning to some `e` in the function), the run then at `handle_error`. -/
+def blockLanesSub [Host] : SubSite :=
+  ⟨"_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into",
+    fun c st ↦ ∃ e, StageStop (blStage e) c st⟩
 
 /-- **The claims of a dispatch** (`drain`, at 271, 1107 and the later dispatches). With a pool (`T ≥ 2`) a claim runs
 on a worker, where a failed allocation aborts the process (`handle_alloc_error`, no unwinding): the end is not a state

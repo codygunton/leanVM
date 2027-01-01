@@ -86,7 +86,7 @@ theorem Ok.leafKeep (hx : Ok x) (hA : At2 k x.m0 48 Out H A P g st (rtRel x.σ0.
   have notL : ∀ {b : BitVec 64 × Nat},
       b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] → ∀ {o}, o < b.2 →
       ¬ InLim (A.envAt k g st.data) [(6, 0, 1256)] (b.1 + BitVec.ofNat 64 o) :=
-    fun hb _ ho ↦ hx.blockNotLeaf hrs h21 hrt hb (inRange_add ho)
+    fun hb _ ho ↦ hx.blockNotLeaf hrs h21 hrt hb (Tramp.Run.inRange_add ho)
   have keepBuf : ∀ {b : BitVec 64 × Nat},
       b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] → b.2 = stateBytes →
       ∀ {f}, BufIs st.data.dmem b.1 12800 f → BufIs st1.data.dmem b.1 12800 f :=

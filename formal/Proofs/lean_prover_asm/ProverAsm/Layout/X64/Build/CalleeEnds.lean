@@ -15,6 +15,8 @@ The contracts of `CalleeStages` in the form with the callee's own ends (`SpecE`)
 - `ReserveE.of_placed`: `do_reserve_and_handle` on the pairs returns grown, or stops at `handle_error` after a
   `malloc` or `realloc` of `finish_grow`'s stage answered `0` (`reserveSub`). `PairsFit` excludes the capacity
   overflows, so `finish_grow`'s error is the allocator's (`fgQ_named`).
+- `BlockLanesE.of_placed`: `block_lanes_into` stops only after its `malloc` or a `calloc` answered `0`
+  (`blockLanesSub`, `blockLanesInto_named`);
 - `SortE.of_placed`: `ipnsort` stops nowhere (`SortS.of_placed` for the stops `False`), so its ends are `False` and
   it meets them (`sortSub`).
 -/
@@ -88,6 +90,20 @@ theorem ReserveE.of_placed {kr kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3
   rw [fgStage_exit hs]
   exact ⟨he, hrdi3 (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ hle) _) hB2)⟩
 
+/-- **`block_lanes_into`, its stops named**, from the placed code of the function, its `lanes` closure and
+`linear`, and the runtime's `malloc`, `calloc` and `free`: a stop is its `malloc` or a `calloc` answering `0`. -/
+theorem BlockLanesE.of_placed {k kL kLin : Nat}
+    (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
+    (hms : MallocSpec rt Sr) (hcs : CallocSpec rt Sr) (hfs : FreeSpec rt Sr)
+    (hS : Sr + 1400 ≤ S) (hl : ProverAsm.Statement.Keccak.linearStack ≤ Sr) (hc : 744 ≤ Sr) :
+    BlockLanesE rt S := fun σ depth m hm ↦
+  (ProverAsm.Witness.X64.BlockLanes.Into.blockLanesInto_named hp hpL hms hcs hfs
+    (ProverAsm.Witness.X64.Linear.linear_spec hpLin) hS hl hc σ depth m hm).mono fun _ h ↦
+      h.imp_right fun ⟨hf, e, ha⟩ ↦ ⟨e, ha.elim (fun ha ↦ .lib List.mem_cons_self hf ha)
+        fun ha ↦ .lib (List.mem_cons_of_mem _ List.mem_cons_self) hf ha⟩
+
 /-- **`ipnsort` on the pairs has no stop**, from the placed code of the sorts: its ends are `False`. -/
 theorem SortE.of_placed (hp : ProverAsm.Bus.X64.Sort.IpnP.SortPlaced) (hS : 13696 ≤ S) : SortE rt S :=
   fun σ xs m hm ↦ SortS.of_placed (Stp := fun _ ↦ False) hp hS σ xs m hm
@@ -98,3 +114,4 @@ end ProverAsm.Layout.X64.Build
 
 #guard_axioms ProverAsm.Layout.X64.Build.ReserveE.of_placed
 #guard_axioms ProverAsm.Layout.X64.Build.SortE.of_placed
+#guard_axioms ProverAsm.Layout.X64.Build.BlockLanesE.of_placed

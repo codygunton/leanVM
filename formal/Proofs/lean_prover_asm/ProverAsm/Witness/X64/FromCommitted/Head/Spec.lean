@@ -74,7 +74,7 @@ theorem areaWord {a : BitVec 64} {n : Nat} (ha : Area y.x a n) {d : DataMem}
     (h : WordAt y.x.m0.dmem (a + BitVec.ofNat 64 o) m v) : WordAt d (a + BitVec.ofNat 64 o) m v :=
   h.of_agree fun i hi ↦ by
     rw [add_add]
-    exact hd _ (ha.clean (inRange_add (by omega))) (ha.2.2.2 _ (by omega)).1
+    exact hd _ (ha.clean (Tramp.Run.inRange_add (by omega))) (ha.2.2.2 _ (by omega)).1
 
 /-- **`__tls_get_addr`.** -/
 theorem h181_step (hp : Placed code k) (hy : Ok y) (htls : TlsGetAddrSpec y.x.rt y.x.S' y.tb)
@@ -91,12 +91,12 @@ theorem h181_step (hp : Placed code k) (hy : Ok y) (htls : TlsGetAddrSpec y.x.rt
   have hsame : ∀ p, Clean y.x p → ¬ scratchRet y.x.m0 y.x.S p → st1.data.dmem.get? p = y.x.m0.dmem.get? p :=
     fun p hc h ↦ (hy.same1 hA rfl hB hm hwr h).trans (hy.same hA rfl hB rfl hc h)
   have hoff := areaWord hy.tlsArea hsame (o := 8) (by decide) hy.tlsOff
-  have slotIn : ∀ o < 16 * y.w, InRange (g 34) (16 * y.w) (g 34 + BitVec.ofNat 64 o) := fun o ho ↦ inRange_add ho
+  have slotIn : ∀ o < 16 * y.w, InRange (g 34) (16 * y.w) (g 34 + BitVec.ofNat 64 o) := fun o ho ↦ Tramp.Run.inRange_add ho
   have hs1 : Slots st1.data.dmem (g 34) (g 33) y.w y.w := hs.keep hl fun o ho hc ↦
     hc.notNew ((hrt.block (slot_mem (by omega)) (slotIn o ho)).imp_left .inl)
   obtain ⟨σ, hpre, hmiss, hpost⟩ := hy.tlsEff hA rfl hB hm hr hrt1
   refine (At2.call hA hm hpc (B := h198) (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
-    ⟨hpre, by rw [hd]; exact fun i hi ↦ by rw [hsame _ (hy.tlsArea.clean (inRange_add hi)) (hy.tlsArea.2.2.2 i hi).1]
+    ⟨hpre, by rw [hd]; exact fun i hi ↦ by rw [hsame _ (hy.tlsArea.clean (Tramp.Run.inRange_add hi)) (hy.tlsArea.2.2.2 i hi).1]
                                            exact hy.tlsArea.1 i hi, by rw [hd]; exact hy.tlsArea.2.1, hm.df.trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 41)]) (resM := []) (p := 11) (lim := LF) (clim := []) (cp := [])
     (Rc := Rc y.x σ (fun _ ↦ False) st1.data) hok fun st2 ⟨⟨σ', hrp, hlv, hrax, hhk⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
@@ -134,7 +134,7 @@ theorem h198_step (hp : Placed code k) (hy : Ok y)
       writesWithin S LT = true → PEnd y (gOf σEnd (h198.envAt k g st.data)) st1.data := fun hm hwr ↦ by
     have hl := hy.leaf0 hA rfl hB hm (lim := LT) (by decide) hwr
     exact ⟨⟨⟨⟨hB', h36, h30, hm.df.trans hdf⟩, h31, hext⟩, h40, h34, hrt.leaf (hm.kept_ro hA.wf) hl,
-      hs.keep hl fun o ho hc ↦ hc.notNew ((hrt.block (slot_mem (by omega)) (inRange_add ho)).imp_left .inl)⟩, e42⟩
+      hs.keep hl fun o ho hc ↦ hc.notNew ((hrt.block (slot_mem (by omega)) (Tramp.Run.inRange_add ho)).imp_left .inl)⟩, e42⟩
   -- the threads
   obtain ⟨perf, eff, hperf, heff, -, hsum, hT1⟩ := hy.topo
   have harea := hy.ro (topologyLabel, 20) (by decide)
@@ -208,7 +208,7 @@ theorem Ok.regApart (hy : Ok y) {r r' : Nat} {b b' : BitVec 64} {n n' : Nat} (hr
     | zero =>
       obtain rfl : ("malloc@GOTPCREL", 8) = q := Option.some.inj h
       exact Tramp.Run.apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
-        hy.x.itArea.2.2.1 _ malloc_mem j hj (e ▸ inRange_add hi)
+        hy.x.itArea.2.2.1 _ malloc_mem j hj (e ▸ Tramp.Run.inRange_add hi)
     | succ r => exact hy.itRo q (List.mem_of_getElem? (i := r) h)
   have ro : ∀ r, 1 ≤ r → r < 10 → r ∈ h0.ro := by decide
   rcases reg_cases (t := []) rfl hB (hlt hb) hb with ⟨rfl, rfl, rfl⟩ | ⟨h1, h2, -⟩ | ⟨rfl, rfl, rfl⟩

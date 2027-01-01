@@ -114,7 +114,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   refine (At2.call hA hm hpc (B := c624 x.tag) (hfs σ stateBytes)
     ⟨freePre_live (hx.rtPre hr hk1 hrtσ hown)
       (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hmem) fun i hi h ↦
-      (hx.blockByte hrt1 (b := (g 24, stateBytes)) (by simp) (inRange_add hi)).2
+      (hx.blockByte hrt1 (b := (g 24, stateBytes)) (by simp) (Tramp.Run.inRange_add hi)).2
         (hx.calleeRet hr (by rw [← hrdi]; exact h)), hm.df.trans hbuf.1.2.2⟩
     rfl (σ := []) (res := []) (resM := []) (p := 7) (lim := L6') (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 24) stateBytes a ∨
@@ -125,7 +125,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     fun mm hmm l hl w hw z hz i hi ↦ by
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
       rw [e]
-      exact hx.blockNotCall hrtσ hlive hborn hr buf_mem (inRange_add ho)
+      exact hx.blockNotCall hrtσ hlive hborn hr buf_mem (Tramp.Run.inRange_add ho)
         (not_inRange_apart hub huW hbW ho)
   exact ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (Nat.le_refl _), (fun q hq ↦ by cases hq),
     frameAlign_ok hx rfl rfl h21,
@@ -156,7 +156,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     fun mm hmm l hl w hw z hz i hi ↦ by
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
       rw [e]
-      exact hx.blockNotLeaf rfl h21 hrt (b := (g 22, 8 * x.len)) (by simp) (inRange_add ho)
+      exact hx.blockNotLeaf rfl h21 hrt (b := (g 22, 8 * x.len)) (by simp) (Tramp.Run.inRange_add ho)
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_624.2.1).trans h21
   have hrdi : reg st1.data .rdi = g 23 := hm.regs .rdi (.var 23) chk_624.2.2.1
   obtain ⟨hsb, hstW, hbW⟩ := live2 hrt1
@@ -165,7 +165,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
   refine (At2.call hA hm hpc (B := c626 x.tag) (hfs σ stateBytes)
     ⟨freePre_live (hx.rtPre hr hk1 hrtσ hown)
       (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hmem) fun i hi h ↦
-      (hx.blockByte hrt1 (b := (g 23, stateBytes)) (by simp) (inRange_add hi)).2
+      (hx.blockByte hrt1 (b := (g 23, stateBytes)) (by simp) (Tramp.Run.inRange_add hi)).2
         (hx.calleeRet hr (by rw [← hrdi]; exact h)), hm.df.trans hbuf.1.2.2⟩
     rfl (σ := []) (res := []) (resM := []) (p := 7) (lim := L6') (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 23) stateBytes a ∨
@@ -177,7 +177,7 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
       rw [e]
       exact hx.blockNotCall hrtσ hlive hborn hr (b := (g 22, 8 * x.len)) (by simp)
-        (inRange_add ho) (not_inRange_apart hsb hstW hbW ho)
+        (Tramp.Run.inRange_add ho) (not_inRange_apart hsb hstW hbW ho)
   exact ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (Nat.le_refl _), (fun q hq ↦ by cases hq),
     frameAlign_ok hx rfl rfl h21,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) rfl
@@ -247,7 +247,7 @@ theorem c626_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     fun mm hmm l hl w hw z hz i hi h ↦ by
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmm hl hw hz hi
       rw [e] at h
-      have hb := hx.blockByte hrt (b := (g 22, 8 * x.len)) (by simp) (inRange_add ho)
+      have hb := hx.blockByte hrt (b := (g 22, 8 * x.len)) (by simp) (Tramp.Run.inRange_add ho)
       have hr := hx.resOff (hres _ h)
       rcases hb.1 with h' | h'
       · exact hr.1 h'

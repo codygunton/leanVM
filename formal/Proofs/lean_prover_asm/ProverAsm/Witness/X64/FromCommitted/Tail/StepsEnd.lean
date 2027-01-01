@@ -110,10 +110,10 @@ theorem t366_step (hp : Placed code k) (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn
     have hn2 : 0 < n2 := by rcases regions_rs (.inr rfl) hb2 with h | h | h | h | h | h <;> omega
     refine apart_of_ne (by decide) hn2 fun i hi j hj e ↦ ?_
     have hc := hx.regionClean (.inr rfl) hB hr5 hb2 hj
-    rcases hrt1.block List.mem_cons_self (inRange_add (a := g 36) hi) with h | h
+    rcases hrt1.block List.mem_cons_self (Tramp.Run.inRange_add (a := g 36) hi) with h | h
     · exact hc.1 (.inl (e ▸ h))
     · exact not_unm hc.2.1 (e ▸ h)
-  · rcases hrt1.block List.mem_cons_self (inRange_add (a := g 36) hi) with h | h
+  · rcases hrt1.block List.mem_cons_self (Tramp.Run.inRange_add (a := g 36) hi) with h | h
     · exact .inl (.inr (.inl h))
     · exact .inr (Option.isNone_iff_eq_none.mp h)
 
@@ -195,7 +195,7 @@ theorem t368_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
       freePre_live (hx.rtPre hr hk0.off hrtσ hown)
         (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hsv) fun i hi h ↦ by
           rw [show st1.data.regs.get64 .rdi = _ from hrdi] at h
-          exact (hx.stackClean (hx.calleeRet hr h)).1 (.inr (inRange_add hi))
+          exact (hx.stackClean (hx.calleeRet hr h)).1 (.inr (Tramp.Run.inRange_add hi))
     have hmiss := fun {b} (hb : b ∈ (g 36, 40) :: padBs x (g 32)) {p} (hp : InRange b.1 b.2 p) ↦
       hx.blockNotRc hrtσ hlive hrt1 hr hb hp (hsvN hb hp)
     have ho := out_of_own hown
@@ -217,7 +217,7 @@ theorem t368_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
         · exact h3 (hx.calleeStack hr h)
         · exact h1 (.inr h)
       · rcases regions_rs (c := t368) (.inr rfl) hb with h | h | h | h | h | ⟨-, rfl, rfl, -⟩ <;> try omega
-        have hn := hmiss List.mem_cons_self (inRange_add (a := g 36) hi)
+        have hn := hmiss List.mem_cons_self (Tramp.Run.inRange_add (a := g 36) hi)
         rintro (h | h | h)
         · exact hn (.inl h)
         · exact hn (.inr (.inl h))

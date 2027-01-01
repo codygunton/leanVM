@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.BlockLanes.StepsEntry
 public import Elf.X64.Sym.Div
+public import ProverAsm.Runtime.X64.Reach
 public meta import ProverAsm.Witness.X64.BlockLanes.Walks
 
 /-!
@@ -154,12 +155,14 @@ theorem mul_q :
     BitVec.toNat_ofNat, Ctx.len]
   omega
 
-/-- **From `c19`**: `24 / depth`, then `malloc` of the buffer. -/
-theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
+/-- **From `c19`, the call kept**: `24 / depth`, then `malloc` of the buffer, which returns at `c36` with RAX its
+answer (ghost 22). -/
+theorem c19_stepR (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA0 : At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g' st' (rtRel x.σ0.own)) st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g' st' (rtRel x.σ0.own) ∧
+        CallAnswered "malloc" st st' (g' 22)) st := by
   have hA := c19_reghost hA0
   obtain ⟨hB, hrt, hdf⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2
@@ -174,8 +177,8 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
   obtain ⟨d0, pc0⟩ := st
   have hpc0 : pc0 = Host.addrOf (k + 19) := hA.pc
   subst hpc0
-  refine Eventually.bind (step_div (Or.inl rfl) (r := .r12) (i := 25) (j := 26)
-    (infix_one hp.1 code_19) hA.m ?_ ?_ ?_ ?_) fun s hs ↦ ?_
+  refine Eventually.bind (eventually_reaches (step_div (Or.inl rfl) (r := .r12) (i := 25) (j := 26)
+    (infix_one hp.1 code_19) hA.m ?_ ?_ ?_ ?_)) fun s ⟨hs, hr0⟩ ↦ ?_
   · rw [hA.m.regs .rdx (.lit 0) rfl]; rfl
   · intro h0
     have := congrArg BitVec.toNat h0
@@ -190,8 +193,8 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     rfl
   obtain ⟨hps, hms'⟩ := hs
   obtain ⟨S0, S1, hw, chk_19⟩ := walk_D19 x.tag
-  refine walk_then hp hw hA.wf ⟨rfl, trivial, trivial⟩ (by rw [hps, Nat.add_assoc]) hms'
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
+  refine walk_thenReach hp hw hA.wf ⟨rfl, trivial, trivial⟩ (by rw [hps, Nat.add_assoc]) hms'
+    ⟨fun st1 ⟨hm, _, hpc⟩ hr1 ↦ ?_, fun st' ⟨_, hc, _⟩ _ ↦ ?_, trivial⟩
   · -- `malloc` of the buffer
     have hW := hm.sameOutside_within hA.wf (lim := L6') chk_19.1
     have hk1 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem :=
@@ -207,12 +210,14 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
       rw [hrdi, BitVec.toNat_ofNat]
       have := q_le x
       unfold Ctx.len; omega
-    refine (At2.call hA hm hpc (B := c36 x.tag) (hms σ) ⟨hx.rtPre hr hk1 hrtσ hown,
+    refine (eventually_reaches (At2.call hA hm hpc (B := c36 x.tag) (hms σ) ⟨hx.rtPre hr hk1 hrtσ hown,
       by rw [hn]; have := hx.q_pos; unfold Ctx.len; omega, hm.df.trans hdf⟩
       rfl (σ := σ36) (res := [(.rax, 22)]) (resM := []) (p := 7) (lim := L6') (clim := [])
       (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
         (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
-      chk_19.2.2.2 fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
+      chk_19.2.2.2 fun st2 ⟨hal, hdf2⟩ ↦ ?_)).mono fun st2 ⟨h, hr2⟩ ↦
+        ⟨_, h, st1, hr0.trans hr1, hpc.1, hpc.2.trans h.pc.symm, hr2,
+          by rw [rsp_cut h rfl rfl h.p.1.1.2.2.2.2.2.2, hr, BitVec.sub_add_cancel], h.m.regs .rax (.var 22) rfl⟩
     obtain ⟨σ', hrp, hres⟩ := RtNow.malloc (x := x) hlive hown
       (fun _ hb ↦ by cases hb) hthr hk1 hh1 hal
     have hB' : BaseG x (gC σ36 [(.rax, 22)] [] env st2.data) :=
@@ -239,6 +244,14 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     have h : SBool.eval ((c19 x.tag).envAt k (g19 x g) d0) _ = false := hc.1
     rw [le24 hx h4] at h
     exact absurd h (by decide)
+
+/-- **From `c19`**: `24 / depth`, then `malloc` of the buffer. -/
+theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA0 : At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g' st' (rtRel x.σ0.own)) st :=
+  (c19_stepR hp hx hms hA0).mono fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
 
 end
 

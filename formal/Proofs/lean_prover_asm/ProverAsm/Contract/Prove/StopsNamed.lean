@@ -27,12 +27,13 @@ of `stopsAfter1856_of`:
   `realloc`), proved from the code (`ReserveE.of_placed`);
 - `SortE`: `ipnsort` (`sortSub`), which stops nowhere, proved (`SortE.of_placed`);
 - `PaddingE`: the tables' `padding` functions (`paddingSubs`: their failed `calloc`), proved (`PaddingE.of_placed`);
-- `BlockLanesE`: `block_lanes_into` (`blockLanesSub`), its ends still `False`;
+- `BlockLanesE`: `block_lanes_into` (`blockLanesSub`: its failed `malloc` or `calloc`), proved
+  (`BlockLanesE.of_placed`);
 - `SiteNamed`: D3's site, `witness::run`'s dispatch, whose claims allocate (`claimsSub`, a thread-model end of lane
   B's claims rows).
 
-`stopsAfter1856_placed` discharges the first three from the placed code; it waits on the last two. The statement
-`StopsAfter1856` (the draft) is not proved until they are given.
+`stopsAfter1856_placed` discharges the first four from the placed code; it waits on D3's claims alone. The
+statement `StopsAfter1856` (the draft) is not proved until they are given.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -197,13 +198,14 @@ theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
   obtain ⟨σ', lines, W, E, D⟩ := F.endAt_of_post hE' hQ hs hrate hh hlt
   exact ⟨_, σ', lines, W, E, D, hE'.2⟩
 
-/-- **C7.08:stopsAfter1856, part 1, with the reserve's, the sort's and the paddings' ends from their code.**
-`stopsAfter1856_of` with `ReserveE`, `SortE` and `PaddingE` proved from the placed callees (`Callees1856`, the
-tables' `padding` functions in `FillsCode`) and the allocator's contracts: the reserve's stops are `finish_grow`'s
-failed `malloc` or `realloc`, the paddings' their failed `calloc`, and the sort has none. It waits on
-`block_lanes_into`'s ends (`BlockLanesE`) and D3's claims (`SiteNamed`). The reserve takes its stack at `Sc`, 128
-bytes above the allocator's `Sr`; the paddings at `Sp`, 512 above; the sort at `Ss`, at least 13,696 bytes. -/
-theorem stopsAfter1856_placed {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn kr kf kb kl : Nat}
+/-- **C7.08:stopsAfter1856, part 1, with the callees' ends from their code.** `stopsAfter1856_of` with `ReserveE`,
+`SortE`, `BlockLanesE` and `PaddingE` proved from the placed callees (`Callees1856`, the tables' `padding` functions
+in `FillsCode`) and the allocator's contracts: the reserve's stops are `finish_grow`'s failed `malloc` or `realloc`,
+`block_lanes_into`'s its failed `malloc` or `calloc`, the paddings' their failed `calloc`, and the sort has none. It
+waits on D3's claims alone (`SiteNamed`). The reserve and `block_lanes_into` take their stack at `Sc`: 128 bytes
+above the allocator's `Sr`, and 1,400 above `block_lanes_into`'s callees' `Sl`; the paddings at `Sp`, 512 above
+`Sr`; the sort at `Ss`, at least 13,696 bytes. -/
+theorem stopsAfter1856_placed {Sr Sd S2 Sm Si Sc Ss Sp Sl kR kL kn kr kf kb kl : Nat}
     (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
     (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode)
@@ -214,7 +216,8 @@ theorem stopsAfter1856_placed {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn kr kf kb kl : Na
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56))
     (hSc : Sr + 128 ≤ Sc) (hSc8 : Sc + 8 ≤ S) (hSo : 13696 ≤ Ss) (hSs : Ss + 8 ≤ S) (hSpr : Sr + 512 ≤ Sp)
-    (hSp : Sp + 8 ≤ S) (hbl : BlockLanesE (holeRt rt m.dmem) Sc)
+    (hSp : Sp + 8 ≤ S) (hSlr : Sr ≤ Sl) (hSl : Sl + 1400 ≤ Sc)
+    (hSln : ProverAsm.Statement.Keccak.linearStack ≤ Sl) (hSl744 : 744 ≤ Sl)
     (hsite : SiteNamed (fun e ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ e ∨
         ¬ Runs Host.exe ⟨m, Host.addrOf (cd + 118)⟩ e) (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp
       (tb + addrOf workerIdDtpoffLabel) sc ((onFoot a m).mappedIn m.dmem) cd tb m) :
@@ -227,7 +230,10 @@ theorem stopsAfter1856_placed {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn kr kf kb kl : Na
         HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ :=
   stopsAfter1856_of F hL hspan C hcode hpA hfc hs hrate hh hlt (by omega) hSc8 hSs hSp
     (ReserveE.of_placed hcs.reserve hcs.grow (malloc_hole C.malloc) (realloc_hole C.realloc) hSc)
-    (SortE.of_placed hcs.sort hSo) hbl (PaddingE.of_placed hfc (calloc_hole C.calloc) hSpr) hsite
+    (SortE.of_placed hcs.sort hSo)
+    (BlockLanesE.of_placed hcs.blockLanes hcs.lanes hcs.linear (malloc_hole (C.malloc.up hSlr))
+      (calloc_hole (C.calloc.up hSlr)) (free_hole (C.free.up hSlr)) hSl hSln hSl744)
+    (PaddingE.of_placed hfc (calloc_hole C.calloc) hSpr) hsite
 
 end
 
