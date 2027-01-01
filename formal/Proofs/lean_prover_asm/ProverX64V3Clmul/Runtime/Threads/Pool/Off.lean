@@ -618,6 +618,105 @@ theorem chain178 {u : MachineState} (hu : PAt k f 178 u) (h12 : reg u.data .r12 
 
 end Chain
 
+/-! ## Each access cut's step, with the registers the next run needs -/
+
+section Cuts
+variable {k : Nat} {f : PF} (hp : Placed Closure0Closure1Closure12.code k)
+  (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+  {tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop} {cur wp tb' off : BitVec 64}
+include hp hlib hnf
+
+/-- The parked flag set (75). -/
+theorem step75 {st : MachineState} (hu : PAt k f 75 st) (hr : CutRegs f cur wp tb' off 75 st)
+    (hA : AccOk f F st.data.dmem (wp + f.q56 * 8#64 + 16#64) 1) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 76 st' ∧ reg st'.data .r13 = f.w64) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r13 _ rfl).trans hr.1⟩)
+    (accFlag_cut hp hlib hnf ok75 (by decide +kernel) (by decide +kernel) hu (by rw [hr.2.1, hr.2.2]) hA)
+
+/-- The parked flag cleared (102). -/
+theorem step102 {st : MachineState} (hu : PAt k f 102 st) (hr : CutRegs f cur wp tb' off 102 st)
+    (hA : AccOk f F st.data.dmem (wp + f.q56 * 8#64 + 16#64) 1) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 103 st' ∧ reg st'.data .r13 = f.w64) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r13 _ rfl).trans hr.1⟩)
+    (accFlag_cut hp hlib hnf ok102 (by decide +kernel) (by decide +kernel) hu (by rw [hr.2.1, hr.2.2]) hA)
+
+/-- `CURRENT`'s load (80), `CURRENT` the `Thread` plus 16. -/
+theorem step80 {st : MachineState} (hu : PAt k f 80 st) (hr : CutRegs f cur wp tb' off 80 st)
+    (hA : AccOk f F st.data.dmem f.cura 8) (hw : WordAt st.data.dmem f.cura 8 (cur + 16#64).toNat) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 81 st' ∧ reg st'.data .r13 = f.w64 ∧ reg st'.data .r12 = cur + 16#64) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r13 _ rfl).trans hr.1, by
+      refine (hs.regs .r12 _ rfl).trans ?_
+      rw [show (Sym.load 0 0 8).eval (envA st.data f.cura 8) = _ from Start.load_frame hA.1 (Nat.le_refl _),
+        BitVec.add_zero, hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩)
+    (accAt_cut hp hlib hnf ok80 (by decide +kernel) hu (by rw [hr.2]; simp) hA (by decide))
+
+/-- The count's `lock incq` (83). -/
+theorem step83 {st : MachineState} (hu : PAt k f 83 st) (hr : CutRegs f cur wp tb' off 83 st)
+    (hA : AccOk f F st.data.dmem cur 8) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 84 st' ∧ reg st'.data .r13 = f.w64 ∧ reg st'.data .r12 = cur + 16#64) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r13 _ rfl).trans hr.1, (hs.regs .r12 _ rfl).trans rfl⟩)
+    (accAt_cut hp hlib hnf ok83 (by decide +kernel) hu (by rw [hr.2]; rfl) hA (by decide))
+
+/-- The parker's `lock decl` (86). -/
+theorem step86 {st : MachineState} (hu : PAt k f 86 st) (hr : CutRegs f cur wp tb' off 86 st)
+    (hA : AccOk f F st.data.dmem (cur + 40#64) 4) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 87 st' ∧ reg st'.data .r12 = cur) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r12 _ rfl).trans (by
+      show cur + 40#64 + BitVec.ofInt 64 (-40) = cur
+      rw [show BitVec.ofInt 64 (-40) = -40#64 by decide]; bv_omega)⟩)
+    (accAt_cut hp hlib hnf ok86 (by decide +kernel) hu (by rw [hr.2]; show cur = cur + 40#64 + -40#64; bv_omega) hA
+      (by decide))
+
+/-- The count's `lock decq` (89), the count at least 2: ZF clear. -/
+theorem step89 {st : MachineState} (hu : PAt k f 89 st) (hr : CutRegs f cur wp tb' off 89 st)
+    (hA : AccOk f F st.data.dmem cur 8) {c : Nat} (hw : WordAt st.data.dmem cur 8 c) (hc : 2 ≤ c) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 90 st' ∧ st'.data.status.zf = false) :=
+  stepAt_post (fun _ ⟨h1, hs⟩ ↦ ⟨h1, by
+      refine (hs.flags.2.1 _ rfl).trans ?_
+      have hl : (Sym.load 0 0 8).eval (envA st.data cur 8) = BitVec.ofNat 64 c := by
+        rw [Start.load_frame hA.1 (Nat.le_refl _), BitVec.add_zero, hw.2]
+      have hl' : (envA st.data cur 8).load 0 0 8 = BitVec.ofNat 64 c := hl
+      have hlt : c < 2 ^ 64 := hw.2 ▸ (wordOf_lt_pow st.data.dmem cur 8).trans_eq (by norm_num)
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low64, ext64]
+      rw [hl']
+      simp only [beq_eq_false_iff_ne, ne_eq]
+      intro h
+      have := congrArg BitVec.toNat h
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this
+      simp at this; omega⟩)
+    (accAt_cut hp hlib hnf ok89 (by decide +kernel) hu (by rw [hr]; simp) hA (by decide))
+
+/-- The parker's load (160). -/
+theorem step160 {st : MachineState} (hu : PAt k f 160 st) (hr : CutRegs f cur wp tb' off 160 st)
+    (hA : AccOk f F st.data.dmem (cur + 40#64) 4) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 161 st' ∧ reg st'.data .r12 = cur ∧ reg st'.data .r13 = cur + 40#64 ∧
+        Z24 f st'.data.dmem) :=
+  stepAt_post (fun st' ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r12 _ rfl).trans hr.1, (hs.regs .r13 _ rfl).trans
+      (by show cur + 40#64 + BitVec.ofInt 64 0 = _; rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]),
+      by have := hs.dmem_eq_ro (envA_wf hA.1 hA.2.1).toWFRo (by decide +kernel)
+         show st'.data.dmem.get? _ = _; rw [this]; exact hr.2.2⟩)
+    (accAt_cut hp hlib hnf ok160 (by decide +kernel) hu (by rw [hr.2.1]; simp) hA (by decide))
+
+/-- `errno`'s load (177). -/
+theorem step177 {st : MachineState} (hu : PAt k f 177 st) (hr : CutRegs f cur wp tb' off 177 st)
+    (hA : AccOk f F st.data.dmem (tb' + off) 4) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 178 st' ∧ reg st'.data .r12 = cur ∧ reg st'.data .r13 = cur + 40#64 ∧
+        Z24 f st'.data.dmem) :=
+  stepAt_post (fun st' ⟨h1, hs⟩ ↦ ⟨h1, (hs.regs .r12 _ rfl).trans hr.1, (hs.regs .r13 _ rfl).trans hr.2.1,
+      by have := hs.dmem_eq_ro (envA_wf hA.1 hA.2.1).toWFRo (by decide +kernel)
+         show st'.data.dmem.get? _ = _; rw [this]; exact hr.2.2.1⟩)
+    (accAt_cut hp hlib hnf ok177 (by decide +kernel) hu (by rw [hr.2.2.2]; simp) hA (by decide))
+
+end Cuts
+
 end
 
 end ProverAsm.Threads.Pool
