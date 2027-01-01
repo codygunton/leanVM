@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.Cuts
 public import ProverX64V3Clmul.Mle.FillTab.PoolLock
 public import ProverX64V3Clmul.Trace.Append.Body.XRelease
@@ -84,7 +85,7 @@ structure RelEnd [Host] (k : Nat) (pool F base r14 : BitVec 64) (d0 : DataMem) (
 variable [Host] {k : Nat} {pool F base : BitVec 64}
 
 /-- **The release**, with the values that the wait leaves. -/
-theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 292))
+theorem rel_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 292))
     (hrsp : rspOf st.data = F)
     (hr13 : reg st.data .r13 = pool) (hr15 : reg st.data .r15 = base) (hdf : st.data.df = false)
     (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888) (hpm : Mapped st.data.dmem pool 640)
@@ -158,7 +159,7 @@ theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
     show (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 1 552 8) (env.load 1 552 8))
       (BitVec.ofNat 64 0)) = false
     rw [hL552]; decide
-  refine walk_cases hp wRel hwf (fun lf hlf ↦ retOk_of_isAt (relLeaves _ wRel lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
+  refine hp.walkFrom (by decide +kernel) wRel hwf (fun lf hlf ↦ retOk_of_isAt (relLeaves _ wRel lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
   rcases (relLeaves _ wRel lf hlf).2 with ⟨hst6, hsp6, h13, h15, h14, hbp, hmem6, hwi6⟩ | ⟨c, hc, hcin⟩
   swap

@@ -165,6 +165,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C801 : Row := Row.gid {
   id := "C8.01"
   thm := "DeploymentDraft.C8_01.BusCallInputs"
+  draft := true
   work := ["C8.01"]
   stops := [atD "site" proveCode 3748]
   premises := [
@@ -223,6 +224,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C802 : Row := Row.gid {
   id := "C8.02"
   thm := "DeploymentDraft.C8_02.LeavesAtProductsCall"
+  draft := true
   work := ["C8.02"]
   stops := [entryStop leafCode]
   premises := [
@@ -284,6 +286,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C804 : Row := Row.gid {
   id := "C8.04"
   thm := "DeploymentDraft.C8_04.LeaveGroupsOwned"
+  draft := true
   work := ["C8.04"]
   stops := [entryStop leaveGroupsCode]
   premises := [
@@ -342,6 +345,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C804Fold : Row := Row.gid {
   id := "C8.04:fold"
   thm := "DeploymentDraft.C8_04.VerticalFoldInstall"
+  draft := true
   work := ["C8.04"]
   stops := [atD "fold" productsCode 8350]
   premises := [
@@ -370,6 +374,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C805Root : Row := Row.gid {
   id := "C8.05:root"
   thm := "DeploymentDraft.C8_05.BalancedFingerprintsHaveSharedRoot"
+  draft := true
   work := ["C8.05"]
   stops := []
   premises := [
@@ -430,6 +435,7 @@ the module (as the linker makes it), it is false, and this test row (`run.py --r
 def w3C805OldRo : Row := Row.gid {
   id := "test:C8.05-oldRo"
   thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  draft := true
   stops := [entryStop productsCode]
   premises := [sharedPremise "SharedApart, ro = []" "entry" 2048 productsAreas fun _ _ ↦ []] }
 
@@ -461,6 +467,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C805 : Row := Row.gid {
   id := "C8.05"
   thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  draft := true
   work := ["C8.05"]
   stops := [entryStop productsCode]
   premises := [
@@ -520,6 +527,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C808 : Row := Row.gid {
   id := "C8.08"
   thm := "DeploymentDraft.C8_08.TableInputCall"
+  draft := true
   work := ["C8.08"]
   stops := [atD "site" proveCode (callIdx proveCode balanceSym 0 + 1)]
   premises := [
@@ -564,6 +572,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C809 : Row := Row.gid {
   id := "C8.09"
   thm := "DeploymentDraft.C8_09.RoundsToClaims"
+  draft := true
   work := ["C8.09"]
   stops := [entryStop tableCode]
   premises := [
@@ -608,6 +617,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C810Column : Row := Row.gid {
   id := "C8.10:column"
   thm := "DeploymentDraft.C8_10.OriginalColumnMleCall"
+  draft := true
   work := ["C8.10"]
   stops := [atD "call" tableCode 5287]
   premises := [
@@ -651,6 +661,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C810 : Row := Row.gid {
   id := "C8.10"
   thm := "DeploymentDraft.C8_10.TableReturnAtCaller"
+  draft := true
   work := ["C8.10"]
   stops := [atD "caller" proveCode (callIdx proveCode tableProveSym 0),
     { id := "entry", sym := some (symOf tableCode), directive := some 0, after := some "caller", sameThread := true }]

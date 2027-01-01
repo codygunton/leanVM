@@ -337,7 +337,8 @@ private theorem written_input (B n : Nat) (w : BitVec 64) :
 /-- **The premises of `ExecuteCorrect` hold together** at a first call of a process: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX, RDX and RBP are any words, as they are at a call, and so is one word high in the caller's stack; the words that the result goes to hold `n` and `0`. -/
 theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
     retOf m = noCode ∧ (∀ r, Trace r → ∃ e, KeepsOff p noCode r e) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
-    m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n := by
+    m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n ∧
+    p.rt = wrt (400 + 1312) ∧ p.tb = tbP ∧ p.off = PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel ∧ σ = σ0 ∧ a.n = Shim.frameSize + 130160 := by
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   have I := loadedF hostFacts2 hX
@@ -353,7 +354,7 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
     unfold Written at hq
     omega
   refine ⟨⟨wrt B, tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, Sw⟩, σ0, FirstCall.mX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, ⟨wInput, argR, 0#64, 0, Shim.frameSize + (bF 0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).S⟩,
-    ?_, ?_, ?_, ?_, ?_, ?_, hret, ?_, ?_, rfl, rfl, rfl, rfl, rfl⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, hret, ?_, ?_, rfl, rfl, rfl, rfl, rfl, congrArg wrt hB, rfl, rfl, rfl, rfl⟩
   · exact fun f hf ↦ (List.mem_append.1 hf).elim (list2 f) (more2 f)
   · exact ⟨⟨I.link, I.held.cellsNoWrap, I.held.cellsGot, I.held.cellsOff, I.held.cellsApart, hx.path⟩, fun l hl ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
