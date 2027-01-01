@@ -40,10 +40,12 @@ def HonestBus (L : LeanVM.Protocol.Verifier.Layout) (cols : Array (Array K)) : P
   ∃ (prog : LeanIsaProgram) (input : PublicInput) (t : LeanVM.Semantics.Execution prog) (W : Witness), witness? prog input t = some W ∧ L = W.layout ∧ cols = W.cols
 
 /-- **The entry of `prove_balance`**: its precondition; the layout's and the columns' data of an honest run; the jobs' vtables off the call's writes; the numbers by which no size
-overflows; and four clauses that the precondition does not have:
+overflows; and five clauses that the precondition does not have:
 
 - `inputsOff`: the inputs are off the pool's memory and the threads' words. The caller gives it: the inputs lie in its live blocks and in its own frame, and the pool, its statics and the threads'
   storage are in neither;
+- `inputsGot`: the inputs are in none of the runtime's GOT slots: the leaves' claims read them, and a claim's run asks it of each byte. The caller gives it: its live blocks are off the slots
+  (`GotSlots`) and so is its stack (`GotOffStack`);
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
@@ -58,6 +60,7 @@ structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   threads : FewThreads T
   proof : a.ps.proof.length < 2 ^ 32
   inputsOff : ThreadsOff σ T pool wp tb cell sc a.inputs m.dmem
+  inputsGot : ∀ q, a.inputs q → GotApart q 1
   vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
   bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
   hole : HoleUnmapped m.dmem
@@ -88,7 +91,8 @@ def DrawsHeld (own : List (BitVec 64 × Nat)) (m0 : MachineData) (s : BusState) 
 def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
 /-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows; and the jobs'
-vtables are none of the words that the pool's threads write, so they stay across each dispatch. -/
+vtables are none of the words that the pool's threads write, so they stay across each dispatch;
+and so are its constants: off the scratches and the dispatcher's `IN_TASK`. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -96,6 +100,7 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   threads : FewThreads T
   proof : g.ps.proof.length < 2 ^ 32
   vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
+  constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel)
 
 /-! ## The rows -/
 
