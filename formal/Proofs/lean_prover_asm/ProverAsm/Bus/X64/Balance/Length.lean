@@ -143,7 +143,7 @@ theorem AtEntry.sidesAt_length (hE : AtEntry c) {l : Nat} (hl : l ≤ 3) {x : Bu
   omega
 
 /-- **The proof is short at every cut**: the old proof's bytes, fewer than `2 ^ 32`, and those that the bus sent. -/
-theorem AtEntry.short (hE : AtEntry c) (h : bytes.length ≤ 24 * busSends c.a.L 3) : (c.a.ps.proof ++ bytes).length < 2 ^ 61 := by
+theorem AtEntry.short (hE : AtEntry c) (h : bytes.length ≤ 24 * busSends c.a.L 3) : (c.a.ps.proof ++ bytes).length < 2 ^ 60 := by
   have h1 := hE.call.proof
   have h2 := hE.depth_le
   have h3 := walkSends_le (busDepth c.a.L) (busDepth c.a.L)
@@ -155,7 +155,7 @@ theorem AtEntry.short (hE : AtEntry c) (h : bytes.length ≤ 24 * busSends c.a.L
 
 /-- The same in the share, for its four rounds. -/
 theorem AtEntry.short_share (hE : AtEntry c) {r : Nat} (hr : r ≤ 4) {x : BusState × Array E × Array E} (h : transcriptRun (shareAt c.a r) sp = some (x, sp', bytes)) :
-    (c.a.ps.proof ++ bytes).length < 2 ^ 61 := hE.short (by
+    (c.a.ps.proof ++ bytes).length < 2 ^ 60 := hE.short (by
   have h5 : busSends c.a.L 3 = busSends c.a.L 2 + (1 + 2 * busBits + 1) := rfl
   have h6 : busBits = 4 := rfl
   rw [(hE.shareAt_length h).1]

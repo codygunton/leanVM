@@ -629,7 +629,7 @@ theorem folded_step {S0 Sw : Nat} {offS : Nat} {s0 : MachineState} (hB : BusCall
   have hS1 : S0 + 73728 ≤ c.S := hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hB.contracts.1
   refine (eventually_reaches (check_step (by omega) hp hE h hpc)).bind fun st1 ⟨⟨hpc1, h1⟩, hr1⟩ ↦ ?_
-  refine (last_send hB hp hS hE h1 (hE.short_share (r := 4) le_rfl h.share.walked) hpc1 (hr.trans hr1)).bind fun st2 h2 ↦ ?_
+  refine (last_send hB hp hS hE h1 (Nat.lt_of_lt_of_le (hE.short_share (r := 4) le_rfl h.share.walked) (by decide)) hpc1 (hr.trans hr1)).bind fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, pv', sp', bytes', σ'', h2⟩ | h2
   · exact (return_step hfree (by omega) hp hE h2 hpc2).mono fun st' ⟨σ3, h3⟩ ↦ .inl ⟨pv', sp', bytes', σ3, h3⟩
   · exact .done _ (.inr h2)

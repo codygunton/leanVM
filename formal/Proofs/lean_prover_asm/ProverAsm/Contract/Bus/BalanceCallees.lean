@@ -212,11 +212,11 @@ def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : L
 
 /-- `from_iter`'s return: at RDI a `Vec<F192>` of capacity `n = |v| / 2` holding the model's `foldHalves r v`, its
 buffer a block of `24 n` bytes handed out during the call and the one new live block (none for no pairs);
-memory changed only in the result and the runtime's. -/
+memory changed only in the result and the runtime's, which the call gives nothing (`NoGift`). -/
 def FoldHalvesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let n := v.length / 2
-  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 24) m m' ∧
+  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 24) m m' ∧ NoGift σ σ' m ∧
     VecEAt m'.dmem a p (ProverAsm.Model.Bus.Balance.foldHalves r v.toArray).toList ∧ UsizeAt m'.dmem a n ∧
     (n = 0 ∧ σ'.live = σ.live ∨ 0 < n ∧ Fresh S σ σ' m m' p (24 * n) ∧ σ'.live = (p, 24 * n) :: σ.live) ∧
     m'.df = false
