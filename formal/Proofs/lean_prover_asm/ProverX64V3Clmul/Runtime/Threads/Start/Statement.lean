@@ -88,13 +88,24 @@ inductive StartEnd [Host] (sp tb p wp t : BitVec 64) (x0 num : Nat) (st : Machin
       (count : ∃ c ≤ x0, WordAt st.data.dmem t 8 (c + 2))
       (dtors : ¬ WordAt st.data.dmem (addrOf dtorsKeyLabel) 8 0)
 
+/-- **The image's words that the start reads** (`ThreadImage`'s): the GOT entries of `threadSyms`, the worker closure's
+vtable (its 32 bytes: the size word `thread_start` reads at 69 and the `call_once` slot at 24), the handle closure's
+vtable slot and the `tls_index`es' 16 bytes. -/
+def StartImage [Kraken.Labels] (q : BitVec 64) : Prop :=
+  (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ InRange (addrOf startVtableLabel) 32 q ∨
+    InRange (addrOf handleVtableLabel + 32#64) 8 q ∨ ∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q
+
 /-- **The bytes the other threads keep while thread `i` starts**: its stack and its block of thread-local storage
 (`L`'s), the box's 24 bytes at `box`, the closure's 56 bytes at `dp`, the pool's workers' array and its length (at
-`p`), and the worker's record: its handle's word and its `Once` word. -/
-def StartKept (L : PoolLayout) (i : Nat) (box dp p wp : BitVec 64) (num : Nat) (q : BitVec 64) : Prop :=
+`p`), the worker's record (its handle's word and its `Once` word), and the image's words the start reads
+(`StartImage`). At the pool's setup the last are kept because the image is read-only to every thread: the GOT after
+RELRO, the vtables in `.data.rel.ro`. -/
+def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (box dp p wp : BitVec 64) (num : Nat) (q : BitVec 64) :
+    Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange dp 56 q ∨
     InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
-    InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q
+    InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
+    StartImage q
 
 /-- **The bytes thread `i`'s start writes** (its own steps, and its library calls' footprints): its stack and its
 block of thread-local storage, the box (which it frees), the handle's count at `tp`, the worker's record (handle and
