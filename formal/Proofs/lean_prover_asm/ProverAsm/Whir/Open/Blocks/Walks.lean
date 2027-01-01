@@ -48,6 +48,9 @@ def atA : Cut2 := tmpl 2271 [(.r13, .lit 1)]
 /-- **`malloc` returned.** -/
 def atB : Cut2 := tmpl 2316 [(.rax, .var 18), (.rbp, .var 19), (.rbx, .var 20), (.r14, .var 21)] [] [] 2340
 
+/-- **A null answer.** -/
+def atF : Cut2 := tmpl 2318 [(.rbp, .var 18)] [] [] 2321
+
 /-- `IN_TASK`'s address, as the code computes it. -/
 def itS : Sym := .bin .add .W64 (.var 18) (.label inTaskDtpoffLabel)
 
@@ -75,10 +78,11 @@ def jt : List (Nat × Nat) :=
   [(2279, 3909), (2284, 3913), (2289, 3922), (2293, 3927), (2305, 2322), (2312, 2327), (2317, 2329), (2321, 4490), (2326, 2509), (2341, 3941), (2347, 3948), (2351, 2466), (2355, 2466), (2468, 2499),
     (2474, 2499), (2482, 4439), (2498, 2478)]
 
-def cuts : List Nat := [2322, 2327, 2356, 2466, 2478, 2499, 2532, 3909, 3913, 3922, 3927, 3941, 3948, 4439]
+def cuts : List Nat := [2318, 2322, 2327, 2356, 2466, 2478, 2499, 2532, 3909, 3913, 3922, 3927, 3941, 3948, 4439]
 
 sym_walk wA := run code jt cuts atA.i atA.S
 sym_walk wB := run code jt cuts atB.i atB.S
+sym_walk wF := run code jt cuts atF.i atF.S
 sym_walk wC := run code jt cuts atC.i atC.S
 sym_walk wS := run code jt cuts atS.i atS.S
 sym_walk wL := run code jt cuts atL.i atL.S
