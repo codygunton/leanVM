@@ -103,7 +103,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
 /-- **The entry of `prove_products_with`**: the contract's precondition; the push and the pull tree have one root, which the code asserts; what the jobs read besides, the `tls_index` of `WORKER_ID` (four of
 the six trampolines read it) and their vtables, which are none of the bytes that the pool's threads write (`vtablesOff`): a worker can start during any dispatch. The constants and that `tls_index` are in no worker's
-scratch, and `IN_TASK` is none of the constants (`constants`): a dispatch writes the scratches, and the code `IN_TASK`. Conditions not shown together: no example state meets them yet. -/
+scratch, `IN_TASK` is none of the constants, and no constant meets a GOT slot (`constants`): a dispatch writes the scratches, and the code `IN_TASK`. Conditions not shown together: no example state meets them yet. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -114,7 +114,8 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   threads : FewThreads T
   proof : g.ps.proof.length < 2 ^ 32
   vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
-  constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel)
+  constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel) ∧
+    ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2
 
 /-! ## The cuts -/
 

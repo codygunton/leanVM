@@ -64,10 +64,11 @@ include I
 
 /-- The runs are no block of the state's. -/
 theorem Inp.ones_not_block : (b.op, 16 * ly.ones.length) ∉ b.blocks := fun h ↦ by
-  have := (I.apart_blocks h).2.2
   have hpos := of_decide_eq_true (List.mem_filter.mp h).2
+  have h0 : 0 < ly.ones.length := by simp only at hpos; omega
+  have := (I.apart_blocks h).2.2 h0
   unfold Apart at this
-  have := (I.region (ones_mem m0 ly b)).1.1
+  have := (I.region (ones_mem m0 b h0)).1.1
   unfold NoWrap at this
   simp only at *
   omega
@@ -96,25 +97,26 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
       · exact I.not_out hn hs h
       · exact hb h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-  have keepS : ∀ {o v : Nat}, 72 ≤ o → o + 8 ≤ 104 → UsizeAt m0.dmem (off (reg m0 .rdi) o) v →
-      UsizeAt d.dmem (off (reg m0 .rdi) o) v := fun {o v} ho ho8 hu ↦ UsizeAt.of_eq hu fun t ht ↦ by
-    rw [addr_add]
-    obtain ⟨hm0, hn0, hb0, -⟩ := I.state_facts (i := o + t) (by omega)
-    refine keep _ hm0 hn0 (I.not_stack (state_mem m0 ly b) (show o + t < 104 by omega)) hb0 fun i hi he ↦ ?_
+  have keepB : ∀ i < 104, 72 ≤ i → d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi h72 ↦ by
+    obtain ⟨hm0, hn0, hb0, -⟩ := I.state_facts hi
+    refine keep _ hm0 hn0 (I.not_stack (state_mem m0 ly b) hi) hb0 fun j hj he ↦ ?_
     have := congrArg BitVec.toNat he
     rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
     omega
-  have hoap := I.state_ones
+  have keepS : ∀ {o v : Nat}, 72 ≤ o → o + 8 ≤ 104 → UsizeAt m0.dmem (off (reg m0 .rdi) o) v →
+      UsizeAt d.dmem (off (reg m0 .rdi) o) v := fun {o v} ho ho8 hu ↦ UsizeAt.of_eq hu fun t ht ↦ by
+    rw [addr_add]
+    exact keepB _ (by omega) (by omega)
+  have hoap : 0 < ly.ones.length → _ := I.state_ones
   have hlen := I.len16
-  have honw := (I.region (ones_mem m0 ly b)).1.1
+  have honw := I.ones_at.1
   unfold NoWrap at honw
   unfold Apart at hoap
-  simp only at honw
   have keepO : ∀ {o v : Nat}, o + 8 ≤ 16 * ly.ones.length → UsizeAt m0.dmem (off b.op o) v →
       UsizeAt d.dmem (off b.op o) v := fun {o v} ho hu ↦ UsizeAt.of_eq hu fun t ht ↦ by
     rw [addr_add]
     obtain ⟨hm0, hn0, hs0⟩ := I.ones_facts (i := o + t) (by omega)
-    refine keep _ hm0 hn0 hs0 (I.not_blocks (ones_mem m0 ly b) I.ones_not_block (by simp only; omega))
+    refine keep _ hm0 hn0 hs0 (I.not_blocks (ones_mem m0 b (by omega)) I.ones_not_block (by simp only; omega))
       fun i hi he ↦ ?_
     have := congrArg BitVec.toNat he
     rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
@@ -124,7 +126,7 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
   have w26 : (g 26).toNat % 8 = 0 := by omega
   refine ⟨σ, bufs' (nG ly) (g 26) b.op, ⟨saved_rt _ hsv fun _ h ↦ h, hrt.1.1, hrt.1.2.1, hfr.mono fun a h ↦ ?_,
       fun a ho ↦ (hown a ho).elim .inl fun h ↦ .inr (h.imp id fun ⟨x, hx, hxa⟩ ↦ ⟨x, List.mem_cons_of_mem _ hx, hxa⟩),
-      hrt.1.2.2, hrt.2.2⟩, hd, hrt.2.1, hl2, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, ?_⟩⟩
+      hrt.1.2.2, hrt.2.2⟩, hd, hrt.2.1, hl2.1, fun x hx ↦ (hl2.2 x hx).symm.imp_right fun e ↦ ?_, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, rfl, rfl, hws 8 (by decide), keepB, ?_⟩⟩
   · rcases h with h | ⟨i, hi, rfl⟩ | h | (h | h) | h
     · exact .inr (.inl (I.frame_scratch hS h).1)
     · exact .inr (.inr (.inl ⟨_, List.mem_cons_self, inRange_add_lt (by omega) (by omega)⟩))
@@ -138,6 +140,10 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
     · obtain ⟨x, hx, hxa⟩ := h
       exact .inr (.inr (.inl ⟨x, List.mem_cons_of_mem _ hx, hxa⟩))
     · exact .inr (.inr (.inr h))
+  · rw [e]
+    refine List.mem_filter.mpr ⟨?_, decide_eq_true (by simp only; omega)⟩
+    simp only [bufs', List.mem_cons, Prod.mk.injEq, true_and]
+    omega
   · have hx' : x = (g 26, 1536 * nG ly) := by
       simp only [bufs', LayerBufs.blocks, List.mem_filter, List.mem_cons, List.not_mem_nil, or_false,
         decide_eq_true_eq] at hx
