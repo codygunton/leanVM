@@ -156,6 +156,13 @@ theorem MallocTo.of_weak {rt1 rt' : Runtime} {F : Prop} {n : Nat} (h : MallocTo 
 theorem callocTo_of (h : CallocSpec rt S) {n : Nat} (hn : 0 < n) : CallocTo rt rt True S n := fun σ m ⟨h1, h2, h3⟩ ↦
   (h σ m ⟨h1, by omega, h3⟩).mono fun _ ⟨p1, p2, ⟨σ', hal⟩, p3⟩ ↦ ⟨p1, p2, ⟨⟨σ', h2 ▸ hal⟩, fun _ ↦ trivial⟩, p3⟩
 
+theorem SpecVia.apply {Stp : MachineState → Prop} {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : SpecVia Stp e P Q) {s : MachineState} (hpc : s.pc = e) (hP : P s.data) : Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ Stp st) s := by
+  obtain ⟨m, pc⟩ := s
+  subst hpc
+  exact h m hP
+
 theorem MallocTo.via {rt' : Runtime} {F : Prop} {Stp : MachineState → Prop} {n : Nat} (h : MallocTo rt rt' F S n) :
     MallocVia rt rt' (fun _ ↦ F) Stp S n := fun σ m hm ↦ (h σ m hm).mono fun _ ↦ .inl
 

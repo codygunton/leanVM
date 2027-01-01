@@ -29,11 +29,12 @@ variable {Trace Block : Type}
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- **The first element**, from the loop's entry. -/
 theorem entry_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lEntry L st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.var 24) (.lit 0)).eval ((lEntry L st).envAt c.k g s.data) = false)
@@ -41,7 +42,7 @@ theorem entry_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {s
     (hw : writesWithin S lim = true)
     (hok : edgeOk2 sigE (lEntry L st) (lHead L st) 6 S lim = true)
     (hcv : ((lEntry L st).dirty ++ lim).all (covered sigE [] (lEntry L st) (lHead L st)) = true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st 0)
+    At2 c.k c.m0 frameSize O NoH (lHead L st) (PHead C c x r st 0)
       (gOf sigE ((lEntry L st).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hp : LF C c x r st (r.elems 0 ++ r.wb ++ r.bl) g s.data := hA.p
   have := hr.wcap
@@ -77,14 +78,14 @@ theorem entry_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {s
 /-- **No element**: the loop's entry past the elements. -/
 theorem entry_done (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lEntry L st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lDone L st).i))
     (hc : (SBool.cmp .eq .W64 (.var 24) (.lit 0)).eval ((lEntry L st).envAt c.k g s.data) = true)
     {lim : List (Nat × Nat × Nat)} (hlim : limOk (lEntry L st) lim = true)
     (hok : edgeOk2 [] (lEntry L st) (lDone L st) 6 S lim = true)
     (hcv : ((lEntry L st).dirty ++ lim).all (covered [] [] (lEntry L st) (lDone L st)) = true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lDone L st) (PDone C c x r st) g s1 (rtRel c.σ₀.own) := by
+    At2 c.k c.m0 frameSize O NoH (lDone L st) (PDone C c x r st) g s1 (rtRel c.σ₀.own) := by
   have hp : LF C c x r st (r.elems 0 ++ r.wb ++ r.bl) g s.data := hA.p
   have := hr.wcap
   have hw0 : r.wlen = 0 := by

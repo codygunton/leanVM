@@ -504,24 +504,22 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ : RtState} {iv pi : Di
   {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
 
 /-- **From `ProverState::new` to `commit_keeping`'s start** (2950 to 3267): both premises of the commitment there, for
-the sponge that observed the sizes and the proof that holds them, or the stop of a failed allocation
-(`AllocStop`, never a capacity overflow). What must hold at 2950:
+the sponge that observed the sizes and the proof that holds them, or a stop of the growth of the proof
+(`Stp`, from `do_reserve_and_handle`'s contract on a full `Vec`). What must hold at 2950:
 the IV and the public input (`InitPre`), `CommitPre` with `startLoc`, and `OodStart`. `StartPost` gives the rest of what
 the transcript's code leaves. -/
-theorem start_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+theorem start_commit {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
-    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
-    (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
-    (hre : ReallocSpec rt Sr) (hSd : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
+    (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveFull Stp rt Sr) (hSd : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 16 ≤ S)
     (hi : InitPre S iv pi m) (h : CommitPre rt S σ T pool wp cell sc startLoc msg m)
     (e : OodStart S σ T pool wp cell sc msg m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ' pv,
       StartPost rt S σ iv pi m st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
-        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
+        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ Stp st) ⟨m, Host.addrOf (k + 2950)⟩ := by
   have hS : 8 ≤ S := by omega
-  refine (ProverAsm.Transcript.X64Tier.Announce.start_spec_placed hp hd hr hf hmal hre hSd hSr
+  refine (ProverAsm.Transcript.X64Tier.Announce.start_spec hp hd hRS hSd hSr
     ⟨hi, proveFrame_of h e⟩).mono fun st hs => hs.imp_left fun ⟨hpc, σ', pv, hq⟩ => ⟨hpc, σ', pv, hq, ?_, ?_⟩
   · have a := quiet_of_start hq
     have hl := frameLive_quiet a start_slots h.2.2.2.1.1 hS e.frame h.2.2.2.2.2.1
