@@ -1,0 +1,102 @@
+module
+
+public import ProverX64V3Clmul.Runtime.Threads.Pool.Segs
+public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
+public meta import Elf.X64.Sym.WalkCmd
+public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
+public meta import ProverX64V3Clmul.Runtime.Threads.Pool.Walks
+
+/-!
+# The walks of a worker's parking path (threads, step 2, the parking 69-188)
+
+When its spin gives up (69), a worker parks: it sets its parked flag in the pool's array of workers (`xchgb` at 75),
+reads the generation again (76), takes a reference to its current `Thread` (`lock incq` at 83), decrements its
+parker's state (`lock decl` at 86) and, the state then `PARKED` (`-1`), waits on it by the futex (`syscall` through
+RBX at 173, `__errno_location` through RBP at 176 on an error), until a `lock cmpxchgl` (154) takes the `NOTIFIED`
+state back to `EMPTY`; then it drops the reference (`lock decq` at 89), restores R13 from `64(%rsp)` (90), clears the
+flag (`xchgb` at 102), reads the generation (103) and goes back to the spin's count check (66, the generation as
+remembered) or to the entry word's load (195, the generation moved). Directive = asm line − 233752.
+
+The walks here run the code between those accesses on the worker's loop frame alone (`tW`, the 80 bytes at `sp − 8`,
+as `Pool/Walks.lean`): `w70` .. `w178`, cut at `pCuts`. The accesses of other bytes are one directive each, their
+bytes the only region: the parked flag (`s75`, `s102`, at RAX/RCX plus 8 times RDX/RSI plus 16), `CURRENT`'s word
+(`s80`), the `Thread`'s strong count (`s83`, `s89`), the parker's state (`s86`, `s154`, `s160`), `errno` (`s177`);
+the pool's words (69, 72, 76, 95, 98, 103) are `Pool/Loads.lean`'s `word_load` at offsets 584, 576 and 0.
+
+The leaves (`sym_walk`'s report): `w70`, `w96` to the next load or to `panic_bounds_check` (a stop entry); `w77` to
+80 or, the generation moved, to 95; `w81` to 83 or, `CURRENT` not set (at most 2), to 107 (`Thread::new`'s path);
+`w84` to 86 or, the count overflowed, the `ud2` at 283; `w87` to 160 (parked) or 89; `w90` to 95 or `drop_slow` (the
+count was 1); `w104` to 66 (R12 = R13) or 195 (R12 ≠ R13): `run104`; `w155` to 89 (the state taken) or 160; `w161` to
+154 (the state not `PARKED`) or the futex call through RBX, back at 174; `w174` to 154 or `__errno_location` through
+RBP, back at 177; `w178` to 160 (`EINTR`) or 154.
+-/
+
+namespace ProverAsm.Threads.Pool
+
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
+
+@[expose] public section
+
+/-- The parking path's cuts: the accesses of bytes other than the loop frame, the way back (66, 195), and `Thread::new`'s
+path (107). -/
+def pCuts : List Nat := [66, 72, 75, 76, 80, 83, 86, 89, 95, 98, 102, 103, 107, 154, 160, 195]
+
+/-- At `xchgb` of the parked flag, `16(%b, %i, 8)`: the flag alone, the address's base and index an alias of it. -/
+def tFlag (b i : Reg64) : SState :=
+  init [1] [] [] [] [(mkAdd64 (mkAdd64 (.reg b) (mkBin .mul .W64 (.reg i) (.lit 8))) (.lit 16), 0, 0)]
+
+/-- At an access of the `n` bytes at `r + o`: those bytes alone. -/
+def tAt (r : Reg64) (n : Nat) (o : Int) : SState := init [n] [(r, .ptr 0 (-o))]
+
+end
+
+set_option Elab.async false
+
+sym_walk w70 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 70 tW
+sym_walk w73 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 73 tW
+sym_walk w77 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 77 tW
+sym_walk w81 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 81 tW
+sym_walk w84 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 84 tW
+sym_walk w87 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 87 tW
+sym_walk w90 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 90 tW
+sym_walk w96 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 96 tW
+sym_walk w99 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 99 tW
+sym_walk w104 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 104 tW
+sym_walk w155 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 155 tW
+sym_walk w161 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 161 tW
+sym_walk w174 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 174 tW
+sym_walk w178 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets pCuts 178 tW
+
+/-! The accesses at the cuts, each one instruction. -/
+
+sym_walk s75 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [76] 75 (tFlag .rax .rdx)
+sym_walk s102 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [103] 102 (tFlag .rcx .rsi)
+sym_walk s80 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [81] 80 (tAt .rax 8 0)
+sym_walk s83 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [84] 83 (tAt .r12 8 (-16))
+sym_walk s86 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [87] 86 (tAt .r12 4 40)
+sym_walk s89 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [90] 89 (tAt .r12 8 0)
+sym_walk s154 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [155] 154 (tAt .r13 4 0)
+sym_walk s160 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [161] 160 (tAt .r13 4 0)
+sym_walk s177 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [178] 177 (tAt .rax 4 0)
+
+public section
+
+variable [Host] {k : Nat} {sp p : BitVec 64} (hp : Placed Closure0Closure1Closure12.code k)
+  (hnw : (wframe sp).toNat + 80 ≤ 2 ^ 64)
+include hp hnw
+
+/-- **The way back from the parking** (104, after the generation's load into R12): to the spin's count check (66)
+when R12 equals R13, else to the entry word's load (195); R12 and R13 as they were. -/
+theorem run104 {u : MachineState} (hu : WAt k sp p 104 u) :
+    Eventually (WAcc sp) (fun st ↦ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
+      ((WAt k sp p 66 st ∧ reg u.data .r12 = reg u.data .r13) ∨
+        (WAt k sp p 195 st ∧ reg u.data .r12 ≠ reg u.data .r13))) u :=
+  wwalk (ret := 0) hp w104 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ ⟨hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, .inl ⟨leaf_wat hnw hu hs rfl rfl hq,
+        by simpa [Start.eq64_eval] using hc.1⟩⟩,
+      fun _ ⟨hs, hc, hq⟩ ↦ .done _ ⟨hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, .inr ⟨leaf_wat hnw hu hs rfl rfl hq,
+        by simpa [Start.eq64_eval] using hc.1⟩⟩, trivial⟩
+
+end
+
+end ProverAsm.Threads.Pool
