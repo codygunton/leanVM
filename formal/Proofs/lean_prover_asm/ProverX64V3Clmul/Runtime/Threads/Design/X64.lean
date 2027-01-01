@@ -20,8 +20,11 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
 - **One instruction's entries are one group**: they land in any order among themselves (`Flush.pass`), as the
   pieces of `rep movs` and of stores wider than 8 bytes may (SDM vol. 3A, 9.2.4).
 - **Draining steps** (`direct`): a locked instruction, `xchg` with memory, `mfence`, and a futex call of `syscall`
-  (RDI `202`) are taken only on an empty buffer and write memory at once. The futex's wait and wake both pass a full
-  barrier in the kernel (Linux v6.18.1, `kernel/futex/futex.h:381` and `406`). Other calls of `syscall` do not
+  (RDI `202`) are taken only on an empty buffer and write memory at once. A locked instruction and `mfence` drain
+  streaming stores too (Ex86, POPL 2022, Fig. 2, cells I10 and I11). The futex's wait and wake both pass a full
+  barrier in the kernel (Linux v6.18.1, `kernel/futex/futex.h:381` and `406`). The clause drains at ANY futex
+  operation; the pin makes only the wait (RDX `128` or `137`) and the wake (`129`), and other operations have no
+  contract here (`FutexCalls` constrains only those two). Other calls of `syscall` do not
   drain: a system call in general does not order the caller's buffered stores (`getrandom` need not), and the pin
   makes them only in its setup, before a second thread runs. `clone` is not among them: glibc's `pthread_create`
   makes it itself, not through `syscall`, and a new thread is `Arch.spawn`.
@@ -59,7 +62,12 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   library, and `gives` holds it back until no plain entry of A's is left on the block. On the machine, the arena's
   lock drains them (a locked instruction of A's, at the `free` or when A's thread cache gives the chunk back to an
   arena), and the thread cache never hands a block to another thread. A's streaming entries are not held back:
-  the code's `sfence` excludes them. Its writes to the block it hands out (`calloc`'s zeroes, `realloc`'s copy)
+  the code's `sfence` excludes them. The model has one order that x86 does not: an older buffered store of A's
+  to a byte can land after a later call's `now` entry on the same byte (after A's `free`, over the chunk's
+  metadata; after a `free` that unmaps an mmapped chunk, it can show the byte mapped again). It is harmless for the
+  same reasons: the byte is the library's, the program reads none (`LibOff`), the library reads `Sys.lib`, not the
+  byte, and `gives` still holds another thread's allocation back. Its writes to the block it hands out
+  (`calloc`'s zeroes, `realloc`'s copy)
   and to the caller's live blocks go through the CALLER's buffer, in order with the caller's older stores. Each
   thread's stack, its block of
   thread-local storage and its `errno` are the thread's own, not the library's. A call reads the caller's bytes

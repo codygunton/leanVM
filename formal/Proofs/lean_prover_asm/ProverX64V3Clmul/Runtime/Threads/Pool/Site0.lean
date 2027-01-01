@@ -164,7 +164,7 @@ theorem wake_keeps {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off
   cases h with
   | exec ht' _ _ _ _ hnd _ _ =>
     rw [ht] at ht'; cases ht'
-    exact absurd (.inr hpc) hnd
+    exact absurd (.inr ⟨hpc, BitVec.eq_of_toNat_eq hargs.1⟩) hnd
   | execD ht' _ _ _ _ _ hm hvw =>
     rw [ht] at ht'; cases ht'
     obtain ⟨hg, hso⟩ := wake_moves hsys hF hpc hargs hm
@@ -188,7 +188,7 @@ theorem wake_keeps {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off
       · have : (reg t.st.data .rdx).toNat = 137 := by rw [h137]; rfl
         exact absurd (this.symm.trans h129) (by decide)
     · exact absurd hw (by simp)
-  | wake _ ht' _ _ _ hm hvw _ _ =>
+  | wake _ _ ht' _ _ _ hm hvw _ _ =>
     rw [ht] at ht'; cases ht'
     obtain ⟨hg, hso⟩ := wake_moves hsys hF hpc hargs hm
     refine ⟨hb, fun q hq ↦ ?_⟩

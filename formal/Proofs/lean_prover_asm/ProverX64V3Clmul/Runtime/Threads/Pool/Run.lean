@@ -147,7 +147,7 @@ theorem direct_bufs (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
     · subst hj; simp [Sys.set, hb]
     · simp [Sys.set, hj]
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
@@ -161,7 +161,7 @@ theorem direct_empty (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib
   | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
   | execD ht' _ _ _ hb _ _ _ => rw [ht] at ht'; cases ht'; simp [Sys.set]
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
@@ -239,7 +239,7 @@ theorem step_bufs {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step (a
   | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun q hq ↦ landed_off hq⟩
   | execD _ _ _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
   | sleep => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
-  | wake _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
+  | wake _ _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
   | spurious => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
   | resume _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
   | spawn j _ _ hb =>

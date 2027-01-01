@@ -77,11 +77,14 @@ theorem others_keep {S S' : Sys L M B G} {i j : Nat} {t : Thr L} (hs : Step A j 
   | sleep => simp [Sys.set, hij, ht]
   | spurious => simp [Sys.set, hij, ht]
   | resume => simp [Sys.set, hij, ht]
-  | wake W _ _ _ _ _ _ hW _ =>
+  | wake W R _ _ _ _ _ _ hW hR _ =>
     by_cases hw : W i
     · obtain ⟨t', ht', hm⟩ := hW i hw
       rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-    · simp [hij, hw, ht]
+    · by_cases hrr : R i
+      · obtain ⟨⟨t', ht', hm⟩, -⟩ := hR i hrr
+        rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+      · simp [hij, hw, hrr, ht]
   | spawn jj _ _ _ hj _ =>
     have hi : i ≠ jj := by intro e; subst e; rw [ht] at hj; cases hj
     simp [hij, hi, ht]
@@ -503,8 +506,8 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
   have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
   have hfl : FlushAt Host.exe t.st ↔ FlushAt Host.exe s := by simp only [FlushAt, InstrAt, hpc, hregs]
   have hdir : (arch lib Call Spawn).direct t.st ↔ FlushAt Host.exe s := by
-    show FlushAt Host.exe t.st ∨ t.st.pc = Kraken.label! "syscall" ↔ _
-    exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h hns, fun h ↦ .inl (hfl.2 h)⟩
+    show FlushAt Host.exe t.st ∨ (t.st.pc = Kraken.label! "syscall" ∧ _) ↔ _
+    exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h.1 hns, fun h ↦ .inl (hfl.2 h)⟩
   -- What a successor from a view `d` at which the thread stands, the library's state going from `g` to `g'`,
   -- gives: `R` does not look at the bytes the library owns after a library call, and the entries of a call name
   -- distinct bytes.
@@ -661,7 +664,7 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
       exact h3 q ⟨hF.1, fun ho ↦ hF.2 (htk q hF.1 ho), hF.2⟩
     | sleep ht' _ _ hw =>
       rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-    | wake _ ht' _ _ hk =>
+    | wake _ _ ht' _ _ hk =>
       rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
     | spurious ht' hm =>
       rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
