@@ -2471,6 +2471,33 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   words) is at the top of `Stage23Init.lean`. `OnceSegs`' walks now also give DF and the return address word
   (`frW … 104`) kept, `cWalk_run` its regions mapped, `oCall76_run` `Once::call`'s frame kept. Left: stage 19,
   `start_safe` (composing the stages, `startSafeAt_of`), `once_mem`, `once_buf` (HOLD for the library commit).
+- **Worker `ThreadStart29`** (gate list `/tmp/ts29-gate.txt` on Lucy = ThreadStart28's plus `LibExamples`,
+  `Start.RegWalks`, `Start.RegSegs`, `Start.AtexitCall`, `Start.Stage19`, `Start.Theorem`; built green before each
+  commit; `realrun` rebuilt after the trusted change; `run.py complete --rows C12_09Start` ok, 38 keys):
+  - a50c050eeb: merged fork main (the library model: `TextOk`, `SpawnOk` a premise of `StartSafe`; the start built
+    unchanged; `fix-place-index` changed nothing); `lcall_upto_kf` (`lcall_upto_k` for a step that may end at `Fat`).
+  - 8efdf9e0cc (trusted, plan owner's yes, 33rd read OK, landed by Main): `FatalEnd` covers only fatal ends whose
+    library state keeps every byte `g` owns; witness `fatal_exists` (the clause is not empty). Reviewer's optional
+    wording for a later commit: "gives none of its bytes back to the program".
+  - 78ef25afc0: `RegWalks` (`hkReg91`, `rgRun`), `RegSegs` (`rg_run`, the fallback excluded by
+    `CxaThreadAtexitLinked`), `LibCall.stepAt_libF`, `AtexitCall` (`CallFatal`, `lib_atF`).
+  - 61a1a39d40: **stage 19** (`adv_atHkReg`: 91 → `register` → `__cxa_thread_atexit_impl` → 92, or
+    `StartEnd.fatal`), **`start_safe`** and **`startSafe_of : … → StartSafe …`** (`Start/Theorem.lean`, `startRs`,
+    `reach_run`); `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. `SpawnOk` is not used.
+    `PREMISES-SHOWN.md` (Lucy, drafts/live) has the rows of `start_safe`'s internal premises.
+  - **Left**: (1) the re-basing for the pool (ThreadPool39/40): move `Run.after` (Pool/Carry.lean on a-threads3,
+    `s n := r.s (w + n)`, `who n := r.who (w + n)`, word for word, same name `ProverAsm.Threads.Run.after`) into a
+    Start module, and prove `StartSafeAt r i n F … (b + M)` with `n ≤ b` and no `StartEnd` of `i` at a moment in
+    `[n, b)` ⇒ `StartSafeAt (r.after b) i 0 F … M` (Quiet and `AtomOn` restrict: `AtomStep r i n (b+k)` gives
+    `AtomStep (r.after b) i 0 k` for `n ≤ b`; an end at `n' ≥ b` shifts to `n' - b`). Pool wraps it into `StartIn`
+    (`x0 + 5`) and shifts `RefusedOff` (a Pool definition). (2) `once_mem`/`once_buf` (form agreed with
+    ThreadPool39: on memory, at every move of worker `i` at `k` in its start up to its `StartEnd`, its own `Step` or
+    a `Flush` of its buffer: the `Once` word `0` stays `0` with `threadOf` unchanged; a move making it `0` leaves
+    `threadOf = tp`; while the word is `0` in memory, `i`'s buffer names neither word; under `StartSafe`'s premises).
+    Plan: the stage lemmas keep only the outer `F` (`SPos`'s `Quiet`); `StartWr` holds the record words, so no `F`
+    can hold them. Give stages 0..22 and stage 23 before `Once::call`'s `lock cmpxchg` an `hFW` on `StartWr` without
+    the record words (`StartWrN`), run them at `F ∨ RecW`, and then the three record writes (the cmpxchg to RUNNING,
+    the closure's handle store, the `xchg` to COMPLETE, both locked steps draining the buffer) by hand.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
