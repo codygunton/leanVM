@@ -146,7 +146,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `Lift.run_step`: `run_lift`'s step, factored out.
 - **Library calls** (`Site/MemCall.lean`, `Site/Witness.lean`, with `MemCalls`/`TlsCalls` in `Design/X64.lean`):
   - `stepAt_mem`: a `MemCallIn` step is a `StepAt` step within a rely that gives `Ag Rd Wr`.
-  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold, and its reads at the TLS entry cover the `tls_index` word and the return slot.
+  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold.
   - `Atomic` also forbids other threads to read a library call's writes during its window.
 - **The bridge:** `eventually_runStepIn` (`Site/MemCall.lean`) turns a run under `RunStepIn` within `Rd`/`Wr` (the sequential claim proofs) into a run under `StepAt` within any rely giving `Ag Rd Wr` that survives equal writes in `Wr`. It covers `step1In` → `step1Acc` and `MemCallIn` → `stepAt_mem`.
 - **The site, `replicate`** (`Site/Replicate.lean`):
@@ -191,7 +191,9 @@ handle `t` with `Once` word `0`, the count `c + 2` (`c ≤ x0`), `DTORS ≠ 0`. 
   `gives g g' e` (the guard over the bytes that leave the library).
 - `Design/X64.lean`, `LibCalls G`: `call/rd/wr` on `g`; `own g` (meaningless bytes); `ok`, `ok_keep`, `mono`; `frame`
   outside `wr ∪ own g ∪ own g'`; `agree`; `fenced` (main's fenced-streaming clause, kept). `MemCalls`, `TlsCalls`
-  (state unchanged), `OthersFenced`; `StartCalls` (atexit, five pthread calls); `AllocCalls` apart (free, malloc,
+  (state unchanged; `rd`/`wr` are `libRd`/`libWr` with the `tls_index`'s 16 bytes at RDI the named read, and `TlsCall`
+  lets the scratch below the return slot and the library's bytes change, as `TlsGetAddrSpec`), `OthersFenced`;
+  `StartCalls` (atexit, five pthread calls); `AllocCalls` apart (free, malloc,
   calloc, realloc, posix_memalign). `free`'s block is in `heapR`/`heapW` (it reads and writes it; without it its
   contract cannot meet `agree`, the witness found it). `LibOff`; `Reads`/`Atomic`/`Keep` on `own`.
 - `LibApart.lean`: `StartApart` = `startHeapAddrs` (the start's and the allocator's entries) `Nodup` and apart from the

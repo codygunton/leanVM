@@ -280,18 +280,6 @@ noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls
   now l g e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.own g x.1)
   gives g g' e := e.nt = false ∧ ∃ x ∈ e.bytes, Call.own g x.1 ∧ ¬ Call.own g' x.1
 
-/-- `__tls_get_addr` as one step of a thread whose block is at `tb`: its contract (`TlsGetAddrSpec`), cut to the
-result; memory as it was. -/
-def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) : Prop :=
-  st.pc = Kraken.label! "__tls_get_addr@PLT" ∧
-    ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ m'.dmem = m.dmem)
-      st.data st' →
-      P st'
-
-/-- `Call` is `TlsCall` at `__tls_get_addr`'s entry, the library's state unchanged. -/
-def TlsCalls [Kraken.Labels] {G : Type} (C : LibCalls G) : Prop :=
-  ∀ tb g st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb g st P ↔ TlsCall tb st (P g))
-
 /-! ## The calls of a worker's start and of the allocator -/
 
 /-- **What a call of the C library at `m` may read of the caller's bytes**: its stack and return address
@@ -302,6 +290,26 @@ def libRd (rt : Runtime) (R : MachineData → BitVec 64 → Prop) (m : MachineDa
 /-- **What it may write of them**: its stack below the return address, and the bytes `W` that its contract names. -/
 def libWr (rt : Runtime) (W : MachineData → BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m rt.budget q ∨ W m q
+
+/-- `__tls_get_addr` as one step of a thread whose block is at `tb`, the library's bytes `own`: its contract
+(`TlsGetAddrSpec`), cut to the result, with `rt.budget` bytes of stack: it returns RAX `tb` plus the offset in the
+`tls_index`, having changed only its stack below the return address and the library's bytes (glibc's slow path
+pushes, and may allocate the module's block). -/
+def TlsCall [Kraken.Labels] (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
+    (P : MachineState → Prop) : Prop :=
+  st.pc = Kraken.label! "__tls_get_addr@PLT" ∧
+    ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
+      SameOutside m.dmem m'.dmem fun q ↦ scratch m rt.budget q ∨ own q) st.data st' →
+      P st'
+
+/-- **`__tls_get_addr` in the thread model** (trusted): at its entry a call by any thread is `TlsCall` on the thread's
+view, the library's state unchanged, reading `libRd` with the `tls_index` (the 16 bytes at RDI) as its named read, and
+writing `libWr` with no footprint of the caller's. -/
+def TlsCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) : Prop :=
+  ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
+    C.rd tb g st = libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data ∧
+      C.wr tb g st = libWr rt (fun _ _ ↦ False) st.data ∧
+      ∀ P, (C.call tb g st P ↔ TlsCall rt (C.own g) tb st (P g))
 
 /-- **A call of the C library at `l`, by its contract in the thread model** (`ThreadCallIn`, `FreeIn`, `RtCallIn` and
 the allocators' contracts, with the runtime's state `σ` replaced by the library's state `g`): entered with
@@ -498,19 +506,19 @@ def AllocCalls [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C :
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
 theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-    {tb : BitVec 64} {C : LibCalls G} (hC : TlsCalls C) {g g' : G} {s : MachineState × DataMem}
+    {tb : BitVec 64} {rt : Runtime} {C : LibCalls G} (hC : TlsCalls rt C) {g g' : G} {s : MachineState × DataMem}
     {s' : MachineState × List Ent} (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
     (h : Moves (arch lib C Sp) tb g s g' s') :
     reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) :=
   h.2 (fun _ s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-    (.inl ⟨hl, (hC tb g (view s.1 s.2) _ hpc).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
+    (.inl ⟨hl, ((hC tb g (view s.1 s.2) hpc).2.2 _).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
 theorem tls_two [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {g g' g'' : G} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent}
     (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
-    (ht : tb ≠ tb') {C : LibCalls G} (hC : TlsCalls C) (h : Moves (arch lib C Sp) tb g s g' s')
+    (ht : tb ≠ tb') {rt : Runtime} {C : LibCalls G} (hC : TlsCalls rt C) (h : Moves (arch lib C Sp) tb g s g' s')
     (h' : Moves (arch lib C Sp) tb' g s g'' s'') :
     reg s'.1.data .rax ≠ reg s''.1.data .rax := by
   rw [tls_own hC hl hpc h, tls_own hC hl hpc h']
