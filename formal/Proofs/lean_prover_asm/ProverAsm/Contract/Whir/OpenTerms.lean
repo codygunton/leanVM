@@ -18,8 +18,8 @@ From directive 1627 to 3574 `open_batch_mixed_whir_stacked` batches the claims a
 | the table `A` is written | 3542 | `AtTable` |
 | the call of the recursive prover | 3574 | `AtRecArgs`, with `AtRecCall` |
 
-The terms grow in one place of the frame, word 5248, and are at each cut a `Terms` of the model (`emptyTerms`, `claimsTerms`, `activeTerms`, `(openBasis a).terms`). `TermsHeld` says also that each of their buffers is a
-block that the call holds, and that no two are one. The target of the claims is in the frame at 288 and has no name here: the prover writes no function of it.
+The terms grow in one place of the frame, word 5248, and are at each cut a `Terms` of the model (`emptyTerms`, `claimsTerms`, `activeTerms`, `(openBasis a).terms`). Each cut names the blocks that the opening
+took for itself so far (`OpenMid.busy`): held, no two of them one, and none of them one of the call's own or a buffer of the transcript. The code writes them, so without this no step could keep the others. The target of the claims is in the frame at 288 and has no name here: the prover writes no function of it.
 -/
 
 @[expose] public section
@@ -31,6 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
 open ProverAsm.Contract.Prove.Cut
 open ProverAsm.Model.Whir.StackOpen
+open ProverAsm.Model.Transcript (Holds)
 
 /-! ## What the model computes, for the call `a` -/
 
@@ -97,13 +98,8 @@ def termsBlocks (d : DataMem) (a : BitVec 64) (np nr : Nat) : List (BitVec 64 ×
   vecBlock d a 24 ++ vecBlock d (off a 24) 16 ++ vecBlock d (off a 48) 120 ++ vecBlock d (off a 72) 120 ++ vecBlock d (off a 96) 1 ++
     ((List.range np).flatMap fun i ↦ patternBlocks d (elemAt d (off a 48) i)) ++ (List.range nr).flatMap fun i ↦ ringBlocks d (elemAt d (off a 72) i)
 
-/-- **The `Terms` `T` at `a`, each of its buffers a held block**, and none of `others`, nor one of them twice. -/
-def TermsHeld (own others : List (BitVec 64 × Nat)) (d : DataMem) (a : BitVec 64) (T : Terms) : Prop :=
-  TermsAt d a T ∧ (∀ b ∈ termsBlocks d a T.patterns.length T.rings.length, b ∈ own) ∧ (others ++ termsBlocks d a T.patterns.length T.rings.length).Nodup
-
-/-- **A `Vec<F192>` of `xs` at `a`, its buffer a held block**, and none of `others`. -/
-def VecOwned (own others : List (BitVec 64 × Nat)) (d : DataMem) (a : BitVec 64) (xs : List E) : Prop :=
-  (∃ ptr, Statement.Bus.VecEAt d a ptr xs) ∧ (∀ b ∈ vecBlock d a 24, b ∈ own) ∧ (others ++ vecBlock d a 24).Nodup
+/-- The opening's own blocks at the cuts from 2532 to 3438: those of the terms at 5248, with `np` patterns and `nr` rings, and the one of the lanes' factors at 11864. -/
+def builtBlocks (m0 m : MachineData) (np nr : Nat) : List (BitVec 64 × Nat) := termsBlocks m.dmem (ofr m0 5248) np nr ++ vecBlock m.dmem (ofr m0 11864) 24
 
 /-! ## The cuts -/
 
@@ -118,15 +114,21 @@ def openLate (a : OpenArgs) : List (Nat × Nat) :=
 
 - `words`, `more`: words of the frame, those of every cut and those of this one.
 - `owned`, `same`: the blocks that the call took are held, and no byte of them has changed.
+- `transcript`: the transcript, its buffers held. They, the blocks that the call took, those that the return frees and the opening's own, `busy`, are all different.
+- `held`: the blocks `busy` are held.
+- `room`: the sizes of the blocks that the return frees: the ring claim's, and the point's and the powers' by their capacities.
 - `ring`, `powers`: the ring claim's weight is at `e`, the powers of the batching challenge are at `pw`. -/
-structure OpenMid (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (more : List (Nat × Nat)) : Prop where
+structure OpenMid (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (busy : List (BitVec 64 × Nat)) (more : List (Nat × Nat)) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines own m
   words : ∀ w ∈ openLate a, OfrWord m0 w.1 w.2 m
   more : ∀ w ∈ more, OfrWord m0 w.1 w.2 m
   owned : ∀ b ∈ a.owned, b ∈ own
   same : ∀ b ∈ a.owned, ∀ q, InRange b.1 b.2 q → m.dmem.get? q = m0.dmem.get? q
-  transcript : TranscriptAt own a.ps (transcriptState (batchDraw a).2 a.proof a.openings) m
+  transcript : ∃ sp bufs, Holds (transcriptState (batchDraw a).2 a.proof a.openings).fs sp ∧ ProverStateAt m.dmem a.ps sp a.proof a.openings bufs ∧ (∀ b ∈ bufs.blocks, b ∈ own) ∧
+    (a.owned ++ bufs.blocks ++ (openFreed e pt pw ct cw ++ busy)).Nodup
+  held : ∀ b ∈ busy, b ∈ own
   frees : OpenFrees m0 own m e pt pw ct cw
+  room : ringWeightBytes ≤ e.2 ∧ a.point.length ≤ ct ∧ (openPowers a).length ≤ cw ∧ (ct ≠ 0 → pt.2 = 24 * ct) ∧ (cw ≠ 0 → pw.2 = 24 * cw)
   ring : RingWeightAt m.dmem e.1 (openRing a)
   powers : EsAt m.dmem pw.1 (openPowers a)
 
@@ -136,7 +138,7 @@ def midWords (a : OpenArgs) (pw : BitVec 64 × Nat) : List (Nat × Nat) :=
 
 /-- **Directive 2271: the ring claim is finished.** R13 counts the one ring claim, word 168 the powers that are left. No dispatch so far. -/
 structure AtRings (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m sc.lines e pt pw ct cw ((168, a.rest.length) :: midWords a pw)
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m sc.lines e pt pw ct cw [] ((168, a.rest.length) :: midWords a pw)
   count : reg m .r13 = 1
 
 /-- The low and the lane's variables, as the code keeps them from 2303 on. -/
@@ -144,9 +146,9 @@ def varWords (a : OpenArgs) : List (Nat × Nat) := [(96, lowVarsMax), (120, open
 
 /-- **Directive 2532: the terms have no claim yet.** The lanes' factors, at 11864, are an empty `Vec`. -/
 structure AtEmpty (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (varWords a ++ midWords a pw)
-  terms : TermsHeld own (openFreed e pt pw ct cw) m.dmem (ofr m0 5248) (emptyTerms a)
-  lanes : VecOwned own (openFreed e pt pw ct cw ++ termsBlocks m.dmem (ofr m0 5248) 0 0) m.dmem (ofr m0 11864) []
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m 0 0) (varWords a ++ midWords a pw)
+  terms : TermsAt m.dmem (ofr m0 5248) (emptyTerms a)
+  lanes : VecEOf m.dmem (ofr m0 11864) []
   r15 : reg m .r15 = a.stackVec
   rbx : (reg m .rbx).toNat = openLane a
   rcx : (reg m .rcx).toNat = 2 ^ 63
@@ -155,9 +157,9 @@ structure AtEmpty (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat
 
 /-- **Directive 2986: the claims' loop is done.** RDI and RAX are the buffer and the length of `gamma`, RBP the variables of the blocks. -/
 structure AtClaims (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (varWords a ++ (midWords a pw).drop 2)
-  terms : TermsHeld own (openFreed e pt pw ct cw) m.dmem (ofr m0 5248) (claimsTerms a)
-  lanes : VecOwned own (openFreed e pt pw ct cw ++ termsBlocks m.dmem (ofr m0 5248) (claimsTerms a).patterns.length 0) m.dmem (ofr m0 11864) (openClaims a).2.1.toList
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m (claimsTerms a).patterns.length 0) (varWords a ++ (midWords a pw).drop 2)
+  terms : TermsAt m.dmem (ofr m0 5248) (claimsTerms a)
+  lanes : VecEOf m.dmem (ofr m0 11864) (openClaims a).2.1.toList
   r15 : reg m .r15 = a.stackVec
   rdi : WordAt m.dmem (ofr m0 5256) 8 (reg m .rdi).toNat
   rax : (reg m .rax).toNat = (openClaims a).1.size
@@ -165,36 +167,35 @@ structure AtClaims (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Na
 
 /-- **Directive 3172: the claims' ranges and the patterns' active blocks are in.** -/
 structure AtActive (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw ((64, openLane a - lowVarsMax) :: varWords a ++ (midWords a pw).drop 2)
-  terms : TermsHeld own (openFreed e pt pw ct cw) m.dmem (ofr m0 5248) (activeTerms a)
-  lanes : VecOwned own (openFreed e pt pw ct cw ++ termsBlocks m.dmem (ofr m0 5248) (activeTerms a).patterns.length 0) m.dmem (ofr m0 11864) (openClaims a).2.1.toList
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m (activeTerms a).patterns.length 0) ((64, openLane a - lowVarsMax) :: varWords a ++ (midWords a pw).drop 2)
+  terms : TermsAt m.dmem (ofr m0 5248) (activeTerms a)
+  lanes : VecEOf m.dmem (ofr m0 11864) (openClaims a).2.1.toList
   r15 : reg m .r15 = a.stackVec
 
 /-- **Directive 3438: the ring has its terms**, all terms are there. RDX counts the one ring. -/
 structure AtRingTerms (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw [(192, 6)]
-  terms : TermsHeld own (openFreed e pt pw ct cw) m.dmem (ofr m0 5248) (openBasis a).terms
-  lanes : VecOwned own (openFreed e pt pw ct cw ++ termsBlocks m.dmem (ofr m0 5248) (openBasis a).terms.patterns.length 1) m.dmem (ofr m0 11864) (openLanes a).toList
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m (openBasis a).terms.patterns.length 1) [(192, 6)]
+  terms : TermsAt m.dmem (ofr m0 5248) (openBasis a).terms
+  lanes : VecEOf m.dmem (ofr m0 11864) (openLanes a).toList
   r15 : reg m .r15 = a.stackVec
   rbp : (reg m .rbp).toNat = a.μ
   rdx : reg m .rdx = 1
 
 /-- **Directive 3542: the table `A` is written**, in the block `t`. Words 160, 80 and 48 are its capacity, its address and its length. The code reads no lane's factor any more, and frees their buffer. -/
 structure AtTable (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (t : BitVec 64 × Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw [(160, (openBasis a).a.size), (80, t.1.toNat), (48, (openBasis a).a.size)]
-  terms : TermsHeld own (t :: openFreed e pt pw ct cw) m.dmem (ofr m0 5248) (openBasis a).terms
-  lanes : VecOwned own (t :: openFreed e pt pw ct cw ++ termsBlocks m.dmem (ofr m0 5248) (openBasis a).terms.patterns.length 1) m.dmem (ofr m0 11864) (openLanes a).toList
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (t :: builtBlocks m0 m (openBasis a).terms.patterns.length 1) [(160, (openBasis a).a.size), (80, t.1.toNat), (48, (openBasis a).a.size)]
+  terms : TermsAt m.dmem (ofr m0 5248) (openBasis a).terms
+  lanes : VecEOf m.dmem (ofr m0 11864) (openLanes a).toList
   table : EsAt m.dmem t.1 (openBasis a).a.toList
-  block : t ∈ own ∧ t.2 = 24 * (openBasis a).a.size ∧ t.1.toNat % 8 = 0
+  block : t.2 = 24 * (openBasis a).a.size ∧ t.1.toNat % 8 = 0
   r15 : reg m .r15 = a.stackVec
   rbp : (reg m .rbp).toNat = a.μ
 
 /-- **Directive 3574: the arguments of the recursive prover.** The basis is at 480 in the frame, its table and its terms in held blocks, none of them one that the return frees; the target's place is 288; the
 `ProverState` is the one argument on the stack. -/
 structure AtRecArgs (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
-  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw [(0, a.ps.toNat)]
-  basis : VecOwned own (openFreed e pt pw ct cw) m.dmem (ofr m0 480) (openBasis a).a.toList
-  terms : TermsHeld own (openFreed e pt pw ct cw ++ vecBlock m.dmem (ofr m0 480) 24) m.dmem (ofr m0 504) (openBasis a).terms
+  mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (vecBlock m.dmem (ofr m0 480) 24 ++ termsBlocks m.dmem (ofr m0 504) (openBasis a).terms.patterns.length 1) [(0, a.ps.toNat)]
+  basis : BasisAt m.dmem (ofr m0 480) (openBasis a)
   rdi : reg m .rdi = a.config
   rsi : (reg m .rsi).toNat = a.μ
   rdx : reg m .rdx = a.stackVec

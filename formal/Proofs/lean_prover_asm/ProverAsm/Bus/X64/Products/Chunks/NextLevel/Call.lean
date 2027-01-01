@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.FoldScalarTramp (JF apart_of_bytes word_J scratchRet_iff scratch_iff
-  inRange_add_nw stop_or_ret)
+  inRange_add_nw)
 
 public section
 
@@ -208,12 +208,13 @@ where
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
 
 /-- **The call of `products_into`**: back at directive `96` with the stage holding task `t`'s
-values, or a stop entry. -/
-theorem pi_call (hpi : ProductsIntoSpec rt Spi)
+values. -/
+theorem pi_call
+    (hpi : ∀ c, Spec (Kraken.label! productsIntoLabel) (ProductsIntoPre rt Spi c) (ProductsIntoPost Spi c))
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {st : MachineState} (hl : LoopAt k S y (vals cur y) cl m t st) {st4 : MachineState}
     (hc : PiAt k m y cp t st.data.dmem st4) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ PiRet k S m y cur t st.data.dmem st') st4 := by
+    Eventually (step1 Host.exe) (PiRet k S m y cur t st.data.dmem) st4 := by
   obtain ⟨hn0, hn512, -, -, -, -⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have hS1 := hx.st.1
@@ -226,14 +227,12 @@ theorem pi_call (hpi : ProductsIntoSpec rt Spi)
     simp only [slice', Array.length_toList, Array.size_extract, List.size_toArray, hc1]
     unfold nOf at hcur ⊢
     omega
-  refine (stop_or_ret (hpi (slice' cur y t)) hc.pc (pi_pre hx hl hc)).bind fun st5 h5 ↦ ?_
-  rcases h5 with ⟨hpc5, hrsp5, hdf5, hrax, hrdx5, hes5, hso5, hsv5⟩ | hstop
-  swap
-  · exact .done _ (.inl hstop)
-  refine .done _ (.inr ⟨hpc5.trans hc.ret, by rw [hrsp5, hc.sp], hrax.trans hc.dx,
+  refine (Spec.apply (hpi (slice' cur y t)) hc.pc (pi_pre hx hl hc)).bind
+    fun st5 ⟨hpc5, hrsp5, hdf5, hrax, hrdx5, hes5, hso5, hsv5⟩ ↦ ?_
+  refine .done _ ⟨hpc5.trans hc.ret, by rw [hrsp5, hc.sp], hrax.trans hc.dx,
     by rw [hrdx5, hlen']; omega, (hsv5.1 .r12 rfl).trans hc.r12, (hsv5.1 .r13 rfl).trans hc.r13,
     (hsv5.1 .r14 rfl).trans hc.r14, (hsv5.1 .rbx rfl).trans hc.rbx, ?_, ⟨fun q hq ↦ ?_,
-      fun q hq ↦ hsv5.2 q (hc.kept q hq)⟩, hdf5⟩)
+      fun q hq ↦ hsv5.2 q (hc.kept q hq)⟩, hdf5⟩
   · rw [hc.dx] at hes5
     exact hes5
   · rw [hso5 q fun h' ↦ hq (.inl ?_), hc.so q fun h' ↦ hq (.inl ?_)]
