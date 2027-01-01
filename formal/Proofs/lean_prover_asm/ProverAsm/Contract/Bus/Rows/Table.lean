@@ -115,7 +115,7 @@ theorem tableClaims_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p
   exact fun i hi ↦ Prod.ext (vecHeld_unique (h i hi).1 (h' i hi).1) (vecHeld_unique (h i hi).2 (h' i hi).2)
 
 /-- **Another challenge does not fit** the point's buffer. -/
-theorem chi_unique {d : DataMem} {p : BitVec 64} {n : Nat} {rs rs' : List E} (h : EsAt d p (chiOf n rs)) (h' : EsAt d p (chiOf n rs')) (hl : rs.length = rs'.length) (hn : rs.length ≤ n) : rs = rs' := by
+theorem chi_unique {d : DataMem} {p : BitVec 64} {n : Nat} {rs rs' : List E} (h : EsAt d p (chiOf n rs)) (h' : EsAt d p (chiOf n rs')) (hl : rs.length = rs'.length) : rs = rs' := by
   have := esAt_unique h h' (by simp [chiOf, hl])
   rw [chiOf, chiOf, hl] at this
   exact List.reverse_injective (List.append_cancel_left this)

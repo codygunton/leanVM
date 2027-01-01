@@ -108,8 +108,8 @@ theorem layer_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p : Bit
   obtain ⟨_, -, -, hq', -⟩ := hq'
   have g0 : st.groups.size = 0 := ProverAsm.Contract.Layout.usize_unique (e ▸ hq) hg
   have g0' : st'.groups.size = 0 := ProverAsm.Contract.Layout.usize_unique (e ▸ hq') hg
-  have r1 : st.rows = st.values := by rw [ProverAsm.Model.Gkr.LayerState.rows, if_pos (by simpa using g0)]
-  have r2 : st'.rows = st'.values := by rw [ProverAsm.Model.Gkr.LayerState.rows, if_pos (by simpa using g0')]
+  have r1 : st.rows = st.values := by rw [ProverAsm.Model.Gkr.LayerState.rows, ite_eq_left (by simpa using g0)]
+  have r2 : st'.rows = st'.values := by rw [ProverAsm.Model.Gkr.LayerState.rows, ite_eq_left (by simpa using g0')]
   obtain ⟨rfl, hl⟩ := ProverAsm.Contract.Layout.vec_unique h1.1 h1'.1
   rw [r1, r2, ProverAsm.Contract.Layout.usize_unique h5 h5', Array.ext' (esAt_unique h1.2 h1'.2 hl)]
 
