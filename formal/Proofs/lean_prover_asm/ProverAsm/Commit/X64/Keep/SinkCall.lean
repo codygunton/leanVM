@@ -22,7 +22,8 @@ The premises on the runtime are `OnceCallSpec`, `CallocSpec`, `MemsetSpec` and `
   counters'.
 - `samePRep_rest`: the model's part, for any count of steps of the claimed block.
 - `sinkAt1_call`: from boundary `1` to the block's claim, boundary `2`. `sinkAt2_call`: from there to the return.
-- `sink_call`: the call with its exact stop, at a runtime with a stronger invariant. `sinkSpec_call`: the contract.
+- `sink_call`: the call with its exact stop, at a runtime with a stronger invariant. `sinkSpec_call`: the contract, its
+only stop that of `calloc`'s call.
   `sinkSpec_callees` (`Keep/SinkCallees.lean`) has it from the placed code.
 -/
 
@@ -511,9 +512,9 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
 
 /-- **A call of the sink from the contracts of its callees**, at the runtime state `σ`. The premises are the placed code
 of the closure, `absorb` and `OnceLock::initialize`, the facts of the start and the pin, the contracts of the callees,
-and the stack each needs. The call stops only if `Full` holds, as the initializer's closure does (`hcl`). `rt'` is a
+and the stack each needs. The call stops only in `Full`, as the initializer's closure does (`hcl`). `rt'` is a
 runtime with a stronger invariant than the start's, which holds at the entry (`hinv`) and then at the return. -/
-theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sl Sh Sm Sy : Nat}
+theorem sink_call {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sl Sh Sm Sy : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
@@ -530,7 +531,7 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
       (readHeap 4 m0 pin) σ k first xs m) (hinv : rt'.Inv σ m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-          ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full))
+          ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full st))
       ⟨m, (keepSink m0).entry⟩ := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, hP, hD, hF, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hfr,
     hHS⟩ := hpre
@@ -609,7 +610,7 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
   exact .inl ⟨e1, e2, lonePost h hS hps hfa hI3 hrt.1 hrt.2.2.2.1 hsJ hHS hfr hrep3 heff e3 e4 e5⟩
 
 /-- **The sink's contract from the contracts of its callees** (`sink_call`), with `calloc`'s contract, which does not
-say when it fails. -/
+say when it fails: the stop names the call. -/
 theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -622,10 +623,11 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss)
     (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) :
-    SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) :=
-  (Sink.sinkSpec_iff _ _ _ _ _ _).mpr fun _ _ _ _ _ hpre ↦
+    Sink.SinkSpecTo (ClaimNull (Once.boxCalls kf)) rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
+      (readHeap 4 m0 pin) :=
+  fun _ _ _ _ _ hpre ↦
     (sink_call Room.Weaker.rfl hpc hpa hpi honce hcomp hleaf hhm hmc h hS hRI hps hcx hfa hSs hSl hSh hSm hSy
-      (fun _ _ hn h0 ↦ Once.closure_at_spec hpf hcal hn h0) hpre hpre.1.2.1).mono fun _ h ↦ h.imp_right And.left
+      (fun _ _ hn h0 ↦ Once.closure_at_spec hpf hcal hn h0) hpre hpre.1.2.1).mono fun _ h ↦ h.imp_right And.right
 
 end
 
