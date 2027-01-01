@@ -515,7 +515,7 @@ theorem PoolReady.idMem_off {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc
     have hb := ((h.1.2.2.2.2.2.2.1 hT).2.2.1 j hj hz).1
     have hnw := (hla.2.2 _ hb).2.2.2.2.2
     refine hnl _ hb ?_
-    simp only [threadOf, parkerOf] at hq hnw ⊢
+    simp only [threadOf] at hq hnw ⊢
     unfold InRange threadParker threadBytes at *
     bv_omega
 
