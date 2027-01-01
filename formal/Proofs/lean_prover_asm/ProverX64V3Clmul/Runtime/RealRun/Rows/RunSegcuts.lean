@@ -51,7 +51,7 @@ def tableBlks (s : Stop) : List Blk := (tableR s).drop 1
 /-- **The clauses of `Sofar` that `baseParts` has not**, for the blocks `lv` that the headers show (the objects' and the outputs'); the plan's shared reads (`c.K.reads`, a part of `RoByte`) are not read. -/
 def sofarRest (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
   let lv := (objB a (ma e) (ra e) (la e) ++ outsAt a fin).filter fun b ↦ decide (b.2 ≠ 0)
-  let old := setOf (bl0 e); let live0 := setOf (liveL e ++ madeB e w); let new := lv.filter fun b ↦ !old.contains (keyOf b); let mine := stk0 e :: objs e ++ lv
+  let old := setOf (bl0 e); let live0 := setOf (liveL e ++ madeB e w a); let new := lv.filter fun b ↦ !old.contains (keyOf b); let mine := stk0 e :: objs e ++ lv
   let stat := runRoR ++ segRunRoRegions ++ SegWalk.segPoolRegions; let ro := ProverX64V3Clmul.Execute.ExecOnce.segRunImageRegions ++ [(pl e, 8)]; let tb0 := setOf (tableBlks e)
   let fromFree := fun (b : Blk) ↦ runtimeOrFreshB R e b || (bl0 e).any fun c ↦ insideB b.1 b.2 [c]
   [("sofar.swap.live: lv, the outputs' blocks too", fun _ ↦ let l := setOf (liveL a); lv.all fun b ↦ l.contains (keyOf b)),
