@@ -50,7 +50,7 @@ end
 public section
 
 section
-variable [Host] {x : CCtx} {k : Nat}
+variable [Host] {Stp : MachineState → Prop} {x : CCtx} {k : Nat}
 
 namespace CCtx.Ok
 variable (h : x.Ok)
@@ -67,7 +67,7 @@ end CCtx.Ok
 theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Pushed mf)
     (hret : ∀ j < 8, mf.get? (rspOf x.m0 + BitVec.ofNat 64 j) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 j))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64)) (he : Exit (x.loopCtx mf) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ Final x st'.data)) st := by
   have hl := h.loop mf
   have hFn := hl.frNw
@@ -88,8 +88,9 @@ theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Push
   · rw [h4]; exact hkeep p hp'
 
 /-- **The entry**: the pushes, then the claim's tasks, then the exit. -/
-theorem entry_step (h : x.Ok) (hp : Placed code k) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+theorem entry_step (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H)
+    (hz : x.chunk = 0 → ∀ st, AtStop st → Stp st) (hp : Placed code k) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ Final x st'.data)) ⟨x.m0, Host.addrOf (k + 0)⟩ := by
   have hs : (reg x.m0 .rsi).toNat = x.c.start := h.pre.2.1
   have he : (reg x.m0 .rdx).toNat = x.c.stop := h.pre.2.2.1
@@ -121,7 +122,7 @@ theorem entry_step (h : x.Ok) (hp : Placed code k) :
         by rw [hE]; exact acc, hdf1.trans h.df⟩
       · refine hr14.trans ?_; rw [← hs, ofNat_toNat']
       · refine hrbx.trans ?_; show reg x.m0 .rdx = BitVec.ofNat 64 x.c.stop; rw [← he, ofNat_toNat']
-    refine (loop hl hoCode hp _ x.c.start _ _ st1 (Nat.le_refl _) hd hpc1 hl.readyE_start).bind
+    refine (loop hl hsink hz hoCode hp _ x.c.start _ _ st1 (Nat.le_refl _) hd hpc1 hl.readyE_start).bind
       fun st2 h2 ↦ ?_
     rcases h2 with hs2 | ⟨hpc2, hx⟩
     · exact .done _ (.inl hs2)
@@ -160,11 +161,11 @@ theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : B
   have hseq : SinkSeq j J H (InRange w (8 * (held * numNtts))) :=
     SinkSeq.of_composes hcomp hHR (fun p hp ↦ hrsJ' p ⟨winRegion x.w x.numNtts x.held, by simp [HoArgs.rs], hp⟩)
       fun p hp ha ↦ hA p ha hp
-  have h : CCtx.Ok x := CCtx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (sinkSpecR_of_sinkSpec hsink) hsteps hseq hHR hc
+  have h : CCtx.Ok x := CCtx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ hsteps hseq hHR hc
     hpre.1.1 hpre.1.2.1 hpre.1.2.2.1 hpre.1.2.2.2.1 hpre.1.2.2.2.2 hpre.2
   show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry handOverVtableLabel }
   rw [vtEntry_eq, hp.label code_0]
-  refine (entry_step h hp).mono fun _ h' ↦ ?_
+  refine (entry_step h (sinkSpecR_of_sinkSpec hsink) (fun _ _ hs ↦ hs) hp).mono fun _ h' ↦ ?_
   rcases h' with hs | ⟨hpc, hrsp, hf⟩
   · exact .inr hs
   · obtain ⟨σ', lines', h1, h2, h3, h4, -⟩ := post_of_final h hf

@@ -74,8 +74,8 @@ theorem DeepAndHandOver_holds [Host] : DeepAndHandOver := by
   refine (Call.s842_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool h).mono fun sel h =>
     ⟨h, Eventually.mono ?_ hr⟩
   rcases h with h | ⟨h1, h2⟩
-  · exact H.hand E hP (fun _ h => h) hsink hst hC hfr rfl h
-  · exact H.deep E hP (fun _ h => h) hst hC hfr rfl (H.deepOpen E hP hsink hst hC hfr) h1 h2
+  · exact H.hand (.atStop H.finish) E hP (fun _ h => h) hsink hst hC hfr rfl h
+  · exact H.deep (.atStop H.finish) E hP (fun _ h => h) hst hC hfr rfl (H.deepOpen E hP (.atStop H.finish) hsink hst hC hfr) h1 h2
 
 end
 

@@ -47,14 +47,15 @@ theorem reg_small {n : Nat} (hn : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt hn
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`.** The layout does not overflow, for a need of at most
+`2 ^ 58` words. -/
 theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hN : 640 ≤ D.S)
-    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) (h16 : (rspOf m0).toNat % 16 = 8) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
+    (hg : y.need ≤ 2 ^ 58) (h0 : StackOk m0 D.S) (h16 : (rspOf m0).toNat % 16 = 8) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
     (A : AtReserve k y m0 (cellOf D c) line len st)
     (hR : ReservePcsSeg.Room (resOf k m0 (cellOf D c) line (reg st.data)) st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
-      (fun s => X64.Reserve.AtHandleError s ∨ ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
+      (fun s => ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 98 nc
             (reg st.data .r12) st.data.dmem s) ∨
           (line.2 ≠ 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 66 nc 64#64
@@ -82,16 +83,23 @@ theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGloba
         show ReservePcsSeg.W8 st.data.dmem (cellOf D c + 8#64 + 8#64) line.1
         rw [BitVec.add_assoc]
         exact hptr, hret⟩
-  have hrun := ReservePcsSeg.to_memalign_or
+  have hrun := ReservePcsSeg.to_memalign
     (C := X64.Conf.claim D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ)) hka hkf (A.pc.trans
     (hka.label reserve_at)) hS (by rw [e1, e2]; omega) (by
       show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
       rw [e3]
       omega) hR (acc_of (γ := γ) h0 hN h16)
   refine Eventually.monoR hrun fun s h => ?_
-  rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
-  · exact .inl h
-  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r13, A.r14, A.r15⟩, h3, ?_⟩
+  rcases h with ⟨-, hb⟩ | ⟨nc, h1, _, h3, h4, -, h5⟩
+  · -- the overflow would need `2 ^ 57` lines
+    exfalso
+    have hb : 2 ^ 57 ≤ X64.Reserve.newCap (BitVec.ofNat 64 len).toNat (BitVec.ofNat 64 ((y.need + 7) / 8 - len)).toNat
+      (BitVec.ofNat 64 line.2).toNat 64 := hb
+    rw [e1, e2, e3] at hb
+    unfold X64.Reserve.newCap at hb
+    simp only [show ¬ (64 : Nat) = 1 by decide, ite_false] at hb
+    omega
+  refine ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r13, A.r14, A.r15⟩, h3, ?_⟩
   · rw [e1, e2] at h1
     omega
   · rcases h5 with ⟨h5, h6⟩ | ⟨h5, h6, h7⟩
@@ -203,7 +211,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hB : ∀ tk st, Rest3 k ka kf D y c m0 tk st → B c m0 3 tk st) {st : MachineState}
     (hco : ClaimOf D.T D.job.tasks c) (r : Rests D y c m0 (γ.tok c.worker) st) (a : AtAlive k D y c m0 st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
-    (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) (hstop : ∀ st, AtStop st → D.stop st) :
+    (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
@@ -251,8 +259,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hR := room_of (k := k) (line := line) (sv := reg s.data) hgs.1.2.2 hs0 (by omega) hj
       (fun i hi => hkept _ (hline.2.2.2.2.2.2.2.2.1 i hi)) hcn hap
     refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 r.pre.2.2.2.2.1 R hR) fun s1 hrun => ?_
-    rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
-    · exact .inl (hstop s1 (X64.Reserve.AtHandleError.atStop hrun))
+    obtain ⟨nc, hN, h4, hs1⟩ := hrun
     refine .inr (.inr ?_)
     have go : ∀ (i : Nat) (v : BitVec 64),
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf i nc v s.data.dmem s1 →

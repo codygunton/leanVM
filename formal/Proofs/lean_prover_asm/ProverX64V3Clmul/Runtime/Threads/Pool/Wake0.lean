@@ -11,8 +11,8 @@ may also change the thread's `errno` word and the library's bytes. So the state 
 two parts: the call's writes on the scratch stack (`putOn`: `J` by the sequential post), then the rest, which no
 byte of `OpenKeep`, of the pool, of the workers' array or of their records holds (`J` by `QuietOpen.others`).
 
-- `step1In_nocode`: at an address with no instruction, `step1In` stays where it is (so at a place of the library
-  `J` holds only in the fourth case, as the other cases make `μ` smaller);
+- `SeqOffLib.Open`: the internal premise that at a place of the library a state of `J` is at `drain`'s call or at
+  the wake (`QuietOpen.quiet`'s instruction cases off the library's places, until the rebuild);
 - `wake_succ`: a step at `syscall` with `FutexWakeArgs` is the call's, by `FutexCalls`: the buffer was empty and is,
   the thread's new state is a return of `FutexWakeIn`, and memory is its memory;
 - `putOn`, `putOn_on`, `putOn_off`: memory with the entries' bytes on `P` landed, the others not;
@@ -24,13 +24,6 @@ namespace ProverAsm.Threads.Pool
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
 open ProverAsm.Threads.Lift (At IS)
-
-/-- **At an address with no instruction, a step stays**: `step1In` there is its post of the state itself. -/
-theorem step1In_nocode {exe : Executable} {Rd Wr : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop}
-    (h : exe.directivesAtAddress s.pc = []) (hs : step1In exe Rd Wr s P) : P s := by
-  unfold step1In Executable.step at hs
-  rw [h] at hs
-  exact hs
 
 open Classical in
 /-- `d` with the bytes of the entries `es` at the addresses of `P` landed, the others not. -/
@@ -68,6 +61,18 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)}
   (hsys : lib (Kraken.label! "syscall"))
+
+/-- **The internal premise `SeqOffLib`, for a site's opening** (`drafts/live/SEQ-OFF-LIB.diff.md`, until the one
+rebuild puts `¬ lib st.pc` into `QuietOpen.quiet`'s instruction cases): at a place of the C library a state of the
+opening's `J` is at `drain`'s call or at the futex wake, not at a step of the library's own code. With `QuietOpen` it
+is the rebuilt `quiet`. -/
+def SeqOffLib.Open [Kraken.Labels] (lib : Int64 → Prop) (rt : Runtime) (S : Nat) (m : MachineData)
+    (J : MachineState → Prop) (μ : MachineState → Nat) : Prop :=
+  ∀ st, J st → lib st.pc →
+    (st.pc = Kraken.label! drainLabel ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rdi) ∨
+    ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧
+      FutexWakePre S' st.data ∧ CallRule st.data ∧
+      ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st' ∧ μ st' < μ st
 
 /-- The bytes that no other thread writes while thread 0 opens a dispatch (`QuietOpen.others`). -/
 def OpenKeep [Kraken.Labels] (S : Nat) (slot priv : BitVec 64 → Prop) (mc : MachineData) (q : BitVec 64) : Prop :=
@@ -170,7 +175,7 @@ its scratch stack is none of the library's (`hstk`). A move of another thread is
 theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
     {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
     (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {off : BitVec 64} (hF : FutexCalls rt Call off)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hoff : SeqOffLib.Open lib rt S mc J μ)
     (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall")
     (hown : ∀ g q, OpenKeep S slot priv mc q ∨ InRange (reg mc .rdi) poolBytes q ∨
       InRange wp (workerBytes * T) q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ.thr i) threadBytes q) ∨
@@ -199,13 +204,8 @@ theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
       (hQ.others _ _ hJ (hR hIS)).1,
       bufIn_next (hb.mono fun _ h ↦ h.mono (Nat.le_succ m)) fun h ↦ absurd h hIS⟩
   -- thread 0 stands at the futex wake
-  have hnc : Host.exe.directivesAtAddress (view t.st ((r.s m).view (arch lib Call Spawn) 0)).pc = [] :=
-    hlib _ hlt'
-  rcases hQ.quiet _ hJ with ⟨hpc', -⟩ | ⟨_, -, hs⟩ | ⟨_, -, -, hs⟩ |
-      ⟨S', hbS, -, hsp, hsy, hpre, -, hret⟩
+  rcases hoff _ hJ hlt' with ⟨hpc', -⟩ | ⟨S', hbS, -, hsp, hsy, hpre, -, hret⟩
   · exact absurd hpc' (hdr t ht)
-  · exact absurd (step1In_nocode hnc hs).2 (Nat.lt_irrefl _)
-  · exact absurd (step1In_nocode hnc hs).2 (Nat.lt_irrefl _)
   have hargs : FutexWakeArgs (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data :=
     ⟨hpre.2.1, hpre.2.2.1, hpre.2.2.2.2.1, hpre.2.2.2.2.2⟩
   have hsp0 : ∀ g l o, ¬ Spawn t.tb (r.s m).lib (view t.st (r.s m).mem) g l o := fun g l o hs' ↦

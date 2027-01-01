@@ -54,7 +54,7 @@ end
 public section
 
 section
-variable [Host] {k kh S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k kh S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {s : MachineData}
 
 omit [Host] in
@@ -74,11 +74,11 @@ theorem Call.HandAt.sinkAt (h : c.HandAt Ss it ls σ s) : c.SinkAt handSite it l
 /-- **The code of `hand_over`'s claims.** -/
 theorem Call.HandAt.tramp (h : c.HandAt Ss it ls σ s)
     (hkh : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code kh) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hBad : ∀ q, Bad q → InHole q) (hs : c.PubShared it) (hv : c.VtOff it handOverVtableLabel) (hin : c.InlShared it)
     (hso : c.SinkOff it) (hS : S + drainFrame + 624 ≤ c.S) (hSs : Ss + 32 ≤ S) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) :
-    c.TrampAt handSite it k S Ss ls σ s.dmem Bad := by
+    c.TrampAt Stp handSite it k S Ss ls σ s.dmem Bad := by
   intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0
   exact ⟨_, ProverX64V3Clmul.Ntt.HandOver.hoTrampOk J (E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
     hSs (by rw [e3, e4, e5]; exact hC) hBad (fun q hq => (hP.1 q hq).1)

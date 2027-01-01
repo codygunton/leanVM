@@ -9,6 +9,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.WalkFromSeg
 On `ColdLib.host2` (`Joint/ExecuteOnce.lean`), for the program of one `XOR`.
 
 - `once_ready`: an execution from `cpu::prove`'s call reaches `execute_once`'s call, with the heap of the C library as it was.
+- `seg_call_meets`: from there, a state at the entry of `segments::run` with the premises of its theorems;
 - **`p06_seg_state`**: a state at the entry of `segments::run` that meets the precondition of `segRun_libs`, and the one inside `segRun_of_libs` (`SegRunAtOnce`).
 - **`p06_walk_state`**: a state at the entry of `walk::<Mem>` that meets the precondition inside `walkFrom_of_mem` (`WalkFrom`).
 
@@ -106,18 +107,22 @@ theorem SegOncePre.runs [Host] {Stp : MachineState → Prop} {rt : Runtime} {tb 
       ⟨d, Kraken.label! segRunLabel⟩ :=
   hs R r H1 _ _ T _ bl tab d ⟨h.1, ⟨rfl, rfl, h.2.1⟩, h.2.2⟩
 
-/-- **P.06 (`segRun_libs`, `segRun_of_libs`): a state at the entry of `segments::run` meets the precondition of both.** The execution `t` starts at a built state at directive 1216 of `execute_once`,
-in the call that `once_ready` reaches; at `j` it is at the entry. `c`: `segRun_libs`'s call, with each premise of the theorem. From there both theorems hold: the run comes to the
-epilogue (returns, with the postcondition), or to a stop entry. -/
-theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
-    (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m0 : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
-    (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (T : Nat) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
-    ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
+/-- **The call of `segments::run` from the built state**, in a call of `execute_once` for a program with one instruction, no hint, no stream and an empty frame: what `p06_seg_state` says; and the kit
+reads few bytes, for programs without long texts, the plan is the program's, and the thread pointer is `tb`. -/
+theorem seg_call_meets [Host] {k ks ke km Sw S0 T : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m0 m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
+    (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
+    (hpre : ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ H q) σ m0 callRepr ((wrt 1312).withBudget 1312)
+      (8000 + segRunFrame + frameSize) σ H x program bl true m)
+    (hheap : HeapInv σ m.dmem Cells1216.bump0) (hrsp : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
+    (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
+    ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
+    Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
       (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
         Contracts c.rt 1312 tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
       Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
-      SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data := by
-  obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
+      SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data ∧
+      WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads ∧ c.plan = (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ c.σ0.tls 0 = tb := by
   obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
   obtain ⟨-, hnw, pb, bl1, -, hpc, -, hP, hC, ⟨R', hTi⟩, H1, g1, g2⟩ := h
   let e0 : SegRun.Top.Ctx :=
@@ -149,10 +154,26 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
   have est : t j = ⟨(e0.withW W).m0, Host.addrOf (e0.withW W).k⟩ := by
     show t j = ⟨(t j).data, Host.addrOf ks⟩
     rw [← hpc]
-  refine ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t, j, e0.withW W, _, H1, r, T, bl1, tab, E, ht, h0, est, rfl, ⟨L, F, h2, hst, hR.1, hS, hpool, hx, hx'⟩, ?_,
-    hP, ⟨hnw, _, _, _, _, _, hpre, hC⟩, g1, g2⟩
+  have htls : (e0.withW W).σ0.tls 0 = tb := htb
+  refine ⟨t, j, e0.withW W, _, H1, r, bl1, tab, ht, h0, est, rfl, ⟨L, F, h2, hst, hR.1, hS, hpool, hx, hx'⟩, ?_, ⟨hP, ⟨hnw, _, _, _, _, _, hpre, hC⟩, g1, g2⟩,
+    WalkMem.BareKit.short (tightKit_bare R'), hTi.few, rfl, htls⟩
   rw [est]
   exact SegRun.Top.Serial.segRun_libs L F join_onceStop h2 hst hR.1 hS hpool hx hx'
+
+/-- **P.06 (`segRun_libs`, `segRun_of_libs`): a state at the entry of `segments::run` meets the precondition of both.** The execution `t` starts at a built state at directive 1216 of `execute_once`,
+in the call that `once_ready` reaches; at `j` it is at the entry. `c`: `segRun_libs`'s call, with each premise of the theorem. From there both theorems hold: the run comes to the
+epilogue (returns, with the postcondition), or to a stop entry. -/
+theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
+    (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m0 : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
+    (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (T : Nat) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
+    ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
+      (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
+        Contracts c.rt 1312 tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
+      Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
+      SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data := by
+  obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
+  obtain ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, -⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
+  exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t, j, c, R, H1, r, T, bl1, tab, E, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- **P.06 (`walkFrom_of_mem`): a state at the entry of `walk::<Mem>` meets the precondition inside `WalkFrom`**, from the first state of the program's run to its end (the stop
 `never`). The execution `t` starts at a built state at directive 1216 of `execute_once`. The premises of the theorem hold at `c`, and the run from there returns with the postcondition, or

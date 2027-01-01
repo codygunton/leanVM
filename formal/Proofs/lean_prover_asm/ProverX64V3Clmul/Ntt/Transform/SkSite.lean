@@ -43,11 +43,11 @@ structure Call.SinkAt [Kraken.Labels] (c : Call) (X : PubSite) (it : BitVec 64) 
 
 /-- **The claims' own code**, for `drain`'s entry `m` and each legal place of the claims' stacks: `TrampOk` for each
 form `P` of the sink's code. -/
-def Call.TrampAt [Host] (c : Call) (X : PubSite) (it : BitVec 64) (k S Ss : Nat) (ls : Nat → BitVec 64 × Nat)
+def Call.TrampAt [Host] (c : Call) (Stp : MachineState → Prop) (X : PubSite) (it : BitVec 64) (k S Ss : Nat) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (d0 : DataMem) (Bad : BitVec 64 → Prop) : Prop :=
   ∀ m o, DrainEntry X c it k S ls σ d0 o m → ∀ stk mem,
     let D := dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot (fun _ => False)
-      AtStop stk mem
+      Stp stk mem
     EntryAt D → BarFix D → ProverAsm.Runtime.Placed S c.T stk σ m mem → ∀ {Loc : Type} (P : SinkParts Loc), P.S = Ss →
       P.sink = c.a.sink → P.j = c.j → P.J = c.J → P.H = c.H → P.first = c.a.firstRow → P.k = c.a.blockLog c.T →
       P.blk = c.blk → JobPlace D P → ProverX64V3Clmul.Ntt.HandOver.HoSinkRep D P →
@@ -107,7 +107,7 @@ end
 public section
 
 section
-variable [Host] {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls ls' : Nat → BitVec 64 × Nat} {σ σ' : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls ls' : Nat → BitVec 64 × Nat} {σ σ' : RtState}
   {Bad : BitVec 64 → Prop}
 
 omit [Host] in
@@ -138,12 +138,13 @@ theorem Pre.job_ready (hp : Pre c) (hC : c.j.Composes c.J c.H) {mem : DataMem}
 /-- **The sink's job on the pool**, from the site's first directive to the end of the wait. -/
 theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {X : PubSite} (hX : X.Ok)
     (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hv : c.VtOff it X.vtl) (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H) {s : MachineState}
-    (h : c.SinkAt X it ls σ s.data) (ht : c.TrampAt X it k S Ss ls σ s.data.dmem Bad)
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hok : StopsOk Stp) (hstp : ∀ st, StpS st → Stp st)
+    (hst : c.j.Steps) (hC : c.j.Composes c.J c.H) {s : MachineState}
+    (h : c.SinkAt X it ls σ s.data) (ht : c.TrampAt Stp X it k S Ss ls σ s.data.dmem Bad)
     (hpc : s.pc = Host.addrOf (k + X.start)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ m σ' ls' bs, c.Handed X it k S ls σ s.data.dmem m σ' ls' bs st)
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ m σ' ls' bs, c.Handed X it k S ls σ s.data.dmem m σ' ls' bs st)
       s := by
   obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, hreal⟩ := hP.2.2.2.2.2.2.2.2.2.1
   have SO : ∀ {P : SinkParts Loc}, P.j = c.j → P.J = c.J → P.H = c.H →
@@ -154,7 +155,7 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
   have two := h.site.two
   refine (h.site.to_drain hk hX hp hs hv hS hbud hpc).bind fun o ⟨_, E⟩ => ?_
   generalize c.poView X k S σ.thr o.data = m at E
-  have hDA := E.dispatchAt hk hX hp hs hv hS h.site
+  have hDA := E.dispatchStop hok hk hX hp hs hv hS h.site
   have hsl : ∀ q, ¬ (X.waitCtx c.pool m).Slot q := fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil
   have hA : SiteOn c.m0 m c.S S c.pool (X.waitCtx c.pool m).Slot fun _ => False :=
     ⟨E.rdi, E.pre.1, fun q hq => (hp.callee_stk hS E.rsp hq).1,
@@ -166,7 +167,7 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
   obtain ⟨eH, hiff⟩ := jobByte_same S0.reads jm
   have JE : ∀ {P : SinkParts Loc}, P.j = c.j → P.J = c.J → P.H = c.H → P.Ro = dispatchRo c.T → ∀ stk mem,
       JobEntry (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot
-        (fun _ => False) AtStop stk mem) P := fun e1 e2 e3 e4 stk mem =>
+        (fun _ => False) Stp stk mem) P := fun e1 e2 e3 e4 stk mem =>
     (SO e1 e2 e3).jobEntry (by rw [e1, e2, e3]; exact hC) e4 two (hp.entryAt hX.vt two hs hv)
       (E.mem.since h.site hX hp hs) hA ⟨_, hX.vt, rfl⟩ E.rtAt (fun b hb h1 _ => h.site.live b hb h1)
       (by rw [e2, e3]; exact jm) fun _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil
@@ -186,16 +187,16 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
         exact a2
     rw [e, h.tasks]
     exact hready
-  have hreal : SinkStepsRealizedOnce Bad (dispatchRo c.T) Host.exe c.rt Ss c.a.sink c.j c.J c.H c.T (X.tasks c)
+  have hreal : SinkStepsRealizedOnceTo StpS Bad (dispatchRo c.T) Host.exe c.rt Ss c.a.sink c.j c.J c.H c.T (X.tasks c)
       c.a.firstRow (c.a.blockLog c.T) c.blk L W steps l0
       (c.j.Ready c.a.firstRow c.a.windowRows (c.a.blockLog c.T) c.blk) c.j.Same := by
     rw [h.tasks]
     exact hreal
   have safe : ∀ stk mem, ProverAsm.Runtime.Placed S c.T stk σ m mem → ∃ (Y : Type) (Inv : Y → Conf → Prop)
       (fp : Y → Conf → Nat → Foot), Safe (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
-        (X.waitCtx c.pool m).Slot (fun _ => False) AtStop stk mem)
+        (X.waitCtx c.pool m).Slot (fun _ => False) Stp stk mem)
       (SinkEnd (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot
-        (fun _ => False) AtStop stk mem) (siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow
+        (fun _ => False) Stp stk mem) (siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow
           (c.a.blockLog c.T) c.blk) steps l0 c.j.Same) Inv fp := fun stk mem Pl => by
     have J0 := JE (P := siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       rfl rfl rfl rfl stk mem
@@ -205,8 +206,8 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     obtain ⟨g1, -, g3⟩ := hp.job_ready hC hmem
     have En := hDA.entry stk mem
     refine sink_safe (D := dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
-      (X.waitCtx c.pool m).Slot (fun _ => False) AtStop stk mem) (Bad := Bad) (L := L) (W := W)
-      (blk := c.blk) hreal ready g1 (fun i hi => g3 i (Nat.lt_of_lt_of_eq hi h.tasks))
+      (X.waitCtx c.pool m).Slot (fun _ => False) Stp stk mem) (Bad := Bad) (L := L) (W := W)
+      (blk := c.blk) hreal hstp ready g1 (fun i hi => g3 i (Nat.lt_of_lt_of_eq hi h.tasks))
       (fun w hw => ⟨ls w, ((En.ok Pl).tls w hw).1, rfl⟩) ?_
     intro bsteps Op Rep Bl Rd Wr Priv segs At hlen hc Q
     exact ht m o E stk mem En (hDA.pool stk mem) Pl
@@ -233,7 +234,7 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     S0.trans S0.agree hn (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero hfirst)) (G := G) (e := e)
   have ew := there_wp hDA.there
   have free : ∀ q, DispFree (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
-      (X.waitCtx c.pool m).Slot (fun _ => False) AtStop (fun _ => 0) m.dmem) q → c.WaitFree S σ ls m q :=
+      (X.waitCtx c.pool m).Slot (fun _ => False) Stp (fun _ => 0) m.dmem) q → c.WaitFree S σ ls m q :=
     fun q hq => by
       have hq : scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
           Counts (reg m .rdi) q ∨ LateFree σ (BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers)
@@ -297,7 +298,7 @@ theorem Call.LateRt.old_ne {W : BitVec 64 → Prop} (L : c.LateRt W σ ls d) (hp
 /-- **After the wait and the release**, `d` the memory: the record, the `Pool`'s words and the new live blocks. -/
 theorem Call.Handed.record (H : c.Handed X it k S ls σ s.dmem m σ' ls' bs st) (h : c.SinkAt X it ls σ s) (hX : X.Ok)
     (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hS : S + drainFrame + 624 ≤ c.S) (hrel : Released c.pool st.data.dmem d) :
     c.LateRt (c.HandW it) σ' ls' d ∧ PoolWords c.pool c.wp c.T d ∧
       NewLiveIn c.σ σ' c.T c.sc.lines ls' (c.H st.data.dmem) := by
@@ -374,7 +375,7 @@ there, `f` the defer flag. The site writes none of the frame's words for the ret
 theorem Call.Handed.endAt {m1 : MachineData} {f : Bool}
     (H : c.Handed X it k S ls σ s.dmem m σ' ls' bs st) (h : c.SinkAt X it ls σ s) (hX : X.Ok)
     (hoff : ∀ o ∈ endOffs, ∀ w ∈ X.wr, o + 8 ≤ w.1 ∨ w.1 + w.2 ≤ o) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hS : S + drainFrame + 624 ≤ c.S)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) (hw : c.EndWords f s.dmem)
     (hrel : Released c.pool st.data.dmem m1.dmem) (h2 : rspOf m1 = c.fbase + 8#64) (h3 : m1.df = false)

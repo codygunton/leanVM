@@ -26,17 +26,17 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {S Ss : Nat} {c : Call} {it ev tb : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat}
+variable [Host] {Stp StpS : MachineState → Prop} {S Ss : Nat} {c : Call} {it ev tb : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat}
   {e s : MachineData} {Bad : BitVec 64 → Prop} {k k' ka kf kr N0 : Nat} {γ : Ghost} {st : MachineState}
 
 /-- **At the closure's return**: the sink has had each block, and the frame has the words for `transform`'s return. The
 closure's entry `e` differs from the state `s` at 1149 in its return address. -/
 theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hC : c.j.Composes c.J c.H) (hs : c.PubShared it) (hS : S + 1384 ≤ c.S) (L : c.LateM it σ ls e.dmem)
     (hsp : rspOf e = c.fbase) (hbp : reg e .rbp = reg s .rbp) (hsame : SameOutside s.dmem e.dmem (InRange c.fbase 8))
-    (F : IpFin (c.deepDisp S σ ls e) c.deepClaim e (γ.tok 0) st)
-    (A : Alone (c.deepDisp S σ ls e) (c.ipArgs ev tb) k ka kf (c.sinkPart Ss) c.m0.dmem c.deepClaim e
+    (F : IpFin (c.deepDisp Stp S σ ls e) c.deepClaim e (γ.tok 0) st)
+    (A : Alone (c.deepDisp Stp S σ ls e) (c.ipArgs ev tb) k ka kf (c.sinkPart Ss) c.m0.dmem c.deepClaim e
       (c.a.windowRows / 2 ^ c.a.blockLog c.T) γ st.data.dmem) :
     ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data := by
   have S0 : SinkStart (c.sinkPart Ss) c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
@@ -51,7 +51,7 @@ theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
   obtain ⟨eH, hiff⟩ := jobByte_same S0.reads hj
   have eH : c.H e.dmem = c.H c.m0.dmem := eH
   have hiff : ∀ q, JobByte c.J c.H e.dmem q ↔ JobByte c.J c.H c.m0.dmem q := hiff
-  have gone : ∀ q, LocalJob.S0 (c.deepDisp S σ ls e) q → c.RtGone q := fun q hq => LC.rt_gone q (by
+  have gone : ∀ q, LocalJob.S0 (c.deepDisp Stp S σ ls e) q → c.RtGone q := fun q hq => LC.rt_gone q (by
     rcases src_iff.1 hq with h | h | ⟨i, hi, h⟩
     · exact .inl h
     · exact .inr (.inl h)
@@ -195,13 +195,13 @@ theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
           (c.a.w + BitVec.ofNat 64 (8 * (r * c.a.numNtts + l)) + BitVec.ofNat 64 j) := by
         rw [po_off]
         exact ProverAsm.Runtime.inRange_ofLt hlt
-      have g : IpGlob (c.deepDisp S σ ls e) (c.ipArgs ev tb) _ st.data.dmem γ := A.rep.2.2.2
+      have g : IpGlob (c.deepDisp Stp S σ ls e) (c.ipArgs ev tb) _ st.data.dmem γ := A.rep.2.2.2
       refine (g.words _ (.inl ⟨_, Call.ip_win, hq⟩)).trans (hsame _ fun hx => ?_)
       exact (hp.window_facts.2.2 _ hq).1 (low hx)
 
 /-- **The deep pass on this thread**, from 1149 to a stop, or to 1156 with the job's end. -/
 theorem Call.DeepSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hi : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hso : c.SinkOff it) (ht : c.ScratchTls it) (hw0 : c.a.w ≠ 0)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) (hb : ∀ q, (c.ipArgs ev tb).R q → c.IpByte q)
@@ -210,10 +210,12 @@ theorem Call.DeepSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (hlib : LoneLib c.rt (c.sc.tbs 0))
-    (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hstp : ∀ st, StpS st → Stp st)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
+    (hsink : ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo StpS c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (h1 : Ss + 160 ≤ S) (h2 : c.rt.budget + 288 ≤ S) (h3 : c.rt.budget + N0 + 208 ≤ S) (hS : S + 1384 ≤ c.S)
     {st0 : MachineState} (h : c.DeepSet it ls σ st0.data) (hpc : st0.pc = Host.addrOf (k + 1149)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧
       ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data) st0 := by
   have S0 : SinkStart (c.sinkPart Ss) c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
@@ -248,7 +250,7 @@ theorem Call.DeepSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     show InRange _ _ (c.a.w + BitVec.ofNat 64 (8 * (r * c.a.numNtts + l)) + BitVec.ofNat 64 j)
     rw [po_off]
     exact ProverAsm.Runtime.inRange_ofLt hlt
-  have H := Call.ip_run (S := S) L hp hP hi hso hs ht hN hb hk' hka hkf hkr hL hlib hsink hst hC h.lt hw0 h1 h2 h3 hS e3
+  have H := Call.ip_run (S := S) L hp hP hi hso hs ht hN hb hk' hka hkf hkr hL hlib hstp hnull hnl hsink hst hC h.lt hw0 h1 h2 h3 hS e3
     hE hR hj
   refine (L.deepAlone hp hC H hsh hi hs hS e3 e4 e5 (by rw [e6]; exact h.tasks) (e8.trans h.df) hj).mono
     fun st h' => h'.imp_right fun ⟨γ, F, A⟩ => ⟨F.1.trans e2, ?_, ?_⟩

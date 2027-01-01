@@ -43,8 +43,8 @@ section
 variable [Kraken.Labels]
 
 /-- The claim's dispatch, `S` bytes of stack for it, from the closure's entry `e`. -/
-abbrev Call.ldisp (c : Call) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (e : MachineData) : Disp :=
-  loneDisp c.rt S c.sc.tbs c.sc.off (c.winJob s) c.cell σ ls e
+abbrev Call.ldisp (c : Call) (Stp : MachineState → Prop) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (e : MachineData) : Disp :=
+  loneDisp c.rt S c.sc.tbs c.sc.off (c.winJob s) c.cell σ ls e Stp
 
 end
 
@@ -63,7 +63,7 @@ theorem wInl_regs : wInl.S0.reg .rsp = some (.ptr 0 0) ∧ wInl.S0.reg .rdi = so
   decide +kernel
 
 section
-variable [Host] {k S : Nat} {c : Call} {it ev tb : BitVec 64} {s : Nat} {inP stream : Bool} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {k S : Nat} {c : Call} {it ev tb : BitVec 64} {s : Nat} {inP stream : Bool} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {st : MachineState} {R : BitVec 64 → Prop} {e : MachineData} {d : DataMem}
 
 /-- **The return's jump** (729): to 452, with the registers and memory kept. -/
@@ -121,7 +121,7 @@ theorem stack_arg (r q : BitVec 64) (h1 : 632 ≤ (q - (r - 624#64)).toNat) (h2 
   bv_omega
 
 /-- **A byte of the cuts' regions on the call's stack below the frame's words** is one of the return slot. -/
-theorem Call.PassEnv.stack_low (H : c.PassEnv it k S) {q : BitVec 64} (hq : InRegions c.regs q ∨ q = it)
+theorem Call.PassEnv.stack_low (H : c.PassEnv Stp it k S) {q : BitVec 64} (hq : InRegions c.regs q ∨ q = it)
     (h1 : scratchRet c.m0 c.S q) (h2 : q.toNat < c.fbase.toNat + 8) : InRange c.fbase 8 q := by
   have hp := H.pre
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
@@ -165,10 +165,10 @@ theorem Call.PassEnv.stack_low (H : c.PassEnv it k S) {q : BitVec 64} (hq : InRe
 /-! ## The site -/
 
 /-- **The closure's site at its entry**, for the claim of all tasks. -/
-theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
+theorem Call.lone_srcSite (H : c.PassEnv Stp it k S) (hl : c.LayerOk s)
     (L : c.LateP it σ ls e.dmem) (hsp : rspOf e = c.fbase) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
     (hal : stream = true → c.a.w.toNat % 64 = 0 ∧ c.a.numNtts % 8 = 0)
-    (hI : (c.wjob s inP ev tb stream).Inv e.dmem) : SrcSite (c.ldisp s S σ ls e) (c.wjob s inP ev tb stream) 1824 := by
+    (hI : (c.wjob s inP ev tb stream).Inv e.dmem) : SrcSite (c.ldisp Stp s S σ ls e) (c.wjob s inP ev tb stream) 1824 := by
   have hp := H.pre
   have hS := H.stack
   have hin := H.inl
@@ -185,7 +185,7 @@ theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
   have hstk : ∀ q, ¬ scratchRet c.m0 c.S q → ¬ LoneStk S e q := fun q hq hx => hq (hp.lone_stk hS hsp hx)
   have far : ∀ {q : BitVec 64}, c.FarOff it q → GotApart q 1 →
       ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q → _ := fun {q} hF hg hP =>
-    L.core.lone_byte (job := c.winJob s) hp hs hS hsp (.inl (hstk q hF.stack)) hP hg
+    L.core.lone_byte (Stp := Stp) (job := c.winJob s) hp hs hS hsp (.inl (hstk q hF.stack)) hP hg
       (not_gone hF.own hF.some hF.scr) hF.scr hF.some
   have win : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → InRegions (c.inRs ev tb) q := fun q hq =>
     ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
@@ -194,10 +194,10 @@ theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
   obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
   have inp : ∀ {q : BitVec 64}, InRegions (c.inRs ev tb) q → _ := fun {q} hq => by
     obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hIn q hq
-    exact L.core.lone_byte (job := c.winJob s) hp hs hS hsp (.inl (hstk q h1)) (hp.input_pool hN hq).1 h3
+    exact L.core.lone_byte (Stp := Stp) (job := c.winJob s) hp hs hS hsp (.inl (hstk q h1)) (hp.input_pool hN hq).1 h3
       (not_gone h2 h7 h4) h4 h7
   have tls : ∀ q, TlsByte q → e.dmem.get? q = c.m0.dmem.get? q := fun q hq => L.same hp (ht.far hq)
-  have site : Site (c.ldisp s S σ ls e) (c.wjob s inP ev tb stream) := by
+  have site : Site (c.ldisp Stp s S σ ls e) (c.wjob s inP ev tb stream) := by
     refine ⟨R0.entryOk, runEntry_eq, rfl, hI, hnw (o := 216) (n := 32) (by decide) (by decide),
       hnw (o := 328) (n := 193) (by decide) (by decide), fun q hq => ?_, ⟨fun i hi => ?_, ht.index.2.1,
         ht.index.2.2.of_agree fun i hi => ?_⟩, ht.dtp, hl.gp_ok hp, hp.window_nw,
@@ -228,13 +228,13 @@ theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
     rcases hrows with e | ⟨e, -⟩ <;> rw [e] <;> exact Nat.two_pow_pos _
   have hg : (c.wjob s inP ev tb stream).gp.g ≤ 18 := Nat.le_trans (Nat.min_le_right _ _)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
-  exact ⟨site, ⟨hroom, R0.got, hg, GJob.need_window SrcKind.Win.ne (hl.gp_ok hp) hheld site.winNw⟩,
+  exact ⟨site, ⟨hroom, R0.got, hg, GJob.need_window SrcKind.Win.ne hg H.lanes⟩,
     ⟨hp.num_pos, fun e => (hal e).2, fun e => (hal e).1⟩, hheld, h63, Nat.lt_of_lt_of_le hst1 hsN, hdom,
     (hR.entry (r := (c.a.win, windowBytes)) (by simp [TransformArgs.regions])).1.1,
     hnw (o := 88) (n := 8) (by decide) (by decide),
     (hR.entry (r := (reg c.m0 .rsi, nttBytes)) (by simp [TransformArgs.regions, nttRegions])).1.1,
     fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, rfl, H.room,
-      fun _ hx => hx, fun _ _ => rfl⟩
+      fun _ _ => rfl⟩
 
 /-! ## The record after a claim -/
 
@@ -243,7 +243,7 @@ variable {job : Job} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (Bit
 /-- **Where a claim that runs alone writes**: the window, the call's stack, a scratch, or what may be released. -/
 theorem Call.LateP.lone_foot (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hS : S + 1384 ≤ c.S) (hsp : rspOf e = c.fbase)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
-    (hq : LoneW (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) W cl e q) :
+    (hq : LoneW (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp) W cl e q) :
     InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ (scratchRet c.m0 c.S q ∧ q.toNat < c.fbase.toNat + 8) ∨
       InRegions (c.sc.regions c.T) q ∨ c.RtGone q := by
   obtain ⟨_, _, -, -, -, -, h0⟩ := hp.topo
@@ -260,7 +260,7 @@ theorem Call.LateP.lone_foot (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hS : S 
 
 /-- A byte of the pool or of the workers' array is not written. -/
 theorem Call.LateP.lone_pool (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlShared it) (hS : S + 1384 ≤ c.S)
-    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
+    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp) c.T W Q cl e st)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
     (hq : PoolMem c.pool c.wp c.T c.m0.dmem q) : st.data.dmem.get? q = e.dmem.get? q := by
   obtain ⟨a1, a2, -, a4, -⟩ := hp.pool_off (.inl (.inl hq))
@@ -273,7 +273,7 @@ theorem Call.LateP.lone_pool (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c
 
 /-- A worker's `WORKER_ID` is not written. -/
 theorem Call.LateP.lone_id (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlShared it) (hS : S + 1384 ≤ c.S)
-    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
+    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp) c.T W Q cl e st)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
     (hq : IdMem c.T c.sc.tbs q) : st.data.dmem.get? q = e.dmem.get? q := by
   have hP := c.idMem_poolBytes (d := c.m0.dmem) hq
@@ -287,7 +287,7 @@ theorem Call.LateP.lone_id (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.I
 
 /-- **The record after a claim that ran alone**, for a job that writes the window and keeps no block. -/
 theorem Call.LateP.lone (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlShared it) (hS : S + 1384 ≤ c.S)
-    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
+    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp) c.T W Q cl e st)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q)
     (hQ : ∀ bs M, Q cl bs M → bs = []) : ∃ σ' ls', c.LateP it σ' ls' st.data.dmem := by
   obtain ⟨bs, σ', ls', hq, hstep, hnew, hhole, hkept⟩ := h.run
@@ -315,8 +315,8 @@ theorem Call.LateP.lone (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlS
   · exact (L.words hT).keep fun q hq => L.lone_pool hp hin hS hsp h hcl hW ⟨hT, .inl hq⟩
 
 /-- **The bytes of the cuts' regions after a claim that ran alone**, but the call's return slot. -/
-theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv it k S)
-    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
+theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv Stp it k S)
+    (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp) c.T W Q cl e st)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
     (hq : InRegions c.regs q ∨ q = it) (hw : ¬ InRange c.fbase 8 q) : st.data.dmem.get? q = e.dmem.get? q := by
   have hp := H.pre
@@ -334,7 +334,7 @@ theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv it k S
   · exact hp.regs_gone H.itOk H.inl H.pub H.caller ho hq hx
 
 /-- **The inline call of a pass whose source is in the window** (728): a stop, or the end of the pass. -/
-theorem Call.PassEnv.inlRuns (H : c.PassEnv it k S) : c.InlRuns k it := by
+theorem Call.PassEnv.inlRuns (H : c.PassEnv Stp it k S) : c.InlRuns Stp k it := by
   intro s inP σ ls st hl h
   obtain ⟨⟨g, hA⟩, L, hrows⟩ := h
   have hp := H.pre
@@ -343,7 +343,7 @@ theorem Call.PassEnv.inlRuns (H : c.PassEnv it k S) : c.InlRuns k it := by
   obtain ⟨kg, hkg⟩ := H.run
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
-  obtain ⟨kf', hkf⟩ := H.finish
+  obtain ⟨kf', hkf, hnull⟩ := H.finish
   obtain ⟨_, _, _, _, _, _, P⟩ := H.num
   have hS := H.stack
   obtain ⟨_, _, -, -, -, -, h0⟩ := hp.topo
@@ -385,7 +385,7 @@ theorem Call.PassEnv.inlRuns (H : c.PassEnv it k S) : c.InlRuns k it := by
       ⟨0, (c.winJob s).tasks, 0⟩ e :=
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx]; exact hN.count, hst, hal16, fun _ _ hx => hx, hPR.1.2.2.1, trivial, trivial,
       hdf.trans hN.df⟩
-  refine (lone_win P H.lib hkg hkr hka hkf (Nat.le_refl 1824)
+  refine (lone_win P H.lib hkg hkr hka hkf hnull (Nat.le_refl 1824)
     hsite hpos hpre h0 Le.core.scratch fun w hw _ q hq => ⟨fun hx => ?_,
     fun hx => ?_⟩).bind fun st1 h1 => ?_
   · exact (hIn q ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),

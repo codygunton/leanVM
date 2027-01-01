@@ -192,7 +192,7 @@ theorem step_counts {n N : Nat} {rs : RowSet} (e : Emit) {es : List Emit} (hcl :
 
 /-- **The steps recorded.** -/
 theorem record_inv {n N : Nat} : ∀ (es' es : List Emit) {s : Rec}, Inv n N es s → (∀ e ∈ es', e.pc.toNat < n ∧ ∀ c ∈ e.cells, c < N) →
-    (∀ c, esCnt (es ++ es') c < 2 ^ 32) → (es ++ es').length < 2 ^ 32 → Inv n N (es ++ es') (record es' s)
+    (∀ c, esCnt (es ++ es') c < 2 ^ 32) → (∀ i, esBc (es ++ es') i < 2 ^ 32) → Inv n N (es ++ es') (record es' s)
   | [], es, s, h, _, _, _ => by rwa [List.append_nil]
   | e :: es', es, s, h, hr, hc, hl => by
     have hsplit : es ++ e :: es' = (es ++ [e]) ++ es' := by simp
@@ -209,18 +209,23 @@ theorem record_inv {n N : Nat} : ∀ (es' es : List Emit) {s : Rec}, Inv n N es 
       rw [← hsplit] at h1
       have := hc c
       omega) (by
-      have h1 : esBc es e.pc.toNat ≤ es.length := List.countP_le_length
-      rw [List.length_append] at hl
+      have h1 : esBc es e.pc.toNat ≤ esBc (es ++ e :: es') e.pc.toNat := by simp [esBc, List.countP_append]
+      have := hl e.pc.toNat
       omega)
     obtain ⟨c1, c2⟩ := step_counts (n := n) (rs := rs) e (es := es) hcl
     rw [hsplit] at hc hl ⊢
     exact record_inv es' (es ++ [e]) ⟨w, by rw [ht, h2, runTables_snoc], c1, c2⟩ (fun x hx ↦ hr x (List.mem_cons_of_mem _ hx)) hc hl
 
-/-- **The recorded trace's tables are the walk's.** -/
-theorem record_tables {n N : Nat} {es : List Emit} (hr : ∀ e ∈ es, e.pc.toNat < n ∧ ∀ c ∈ e.cells, c < N) (hc : ∀ c, esCnt es c < 2 ^ 32)
-    (hl : es.length < 2 ^ 32) : (record es ⟨RowSet.new, Array.replicate n 0, Array.replicate N 0⟩).rows.toTables = runTables es := by
+/-- **The recorded trace's tables are the walk's**, where no cell's and no pc's count reaches `2 ^ 32`. -/
+theorem record_tables_of {n N : Nat} {es : List Emit} (hr : ∀ e ∈ es, e.pc.toNat < n ∧ ∀ c ∈ e.cells, c < N) (hc : ∀ c, esCnt es c < 2 ^ 32)
+    (hl : ∀ i, esBc es i < 2 ^ 32) : (record es ⟨RowSet.new, Array.replicate n 0, Array.replicate N 0⟩).rows.toTables = runTables es := by
   refine (record_inv es [] (n := n) (N := N) ⟨RowSet.wf_new, ?_, arr_zero n, arr_zero N⟩ hr hc hl).tables
   simp [runTables, stepTable, RowSet.toTables, RowSet.new, Rows.new, Rows.toList]
+
+/-- **The recorded trace's tables are the walk's.** -/
+theorem record_tables {n N : Nat} {es : List Emit} (hr : ∀ e ∈ es, e.pc.toNat < n ∧ ∀ c ∈ e.cells, c < N) (hc : ∀ c, esCnt es c < 2 ^ 32)
+    (hl : es.length < 2 ^ 32) : (record es ⟨RowSet.new, Array.replicate n 0, Array.replicate N 0⟩).rows.toTables = runTables es :=
+  record_tables_of hr hc fun _ ↦ Nat.lt_of_le_of_lt List.countP_le_length hl
 
 #guard_axioms record_tables
 

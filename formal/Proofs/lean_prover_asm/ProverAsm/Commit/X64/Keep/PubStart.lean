@@ -37,7 +37,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnce)
+open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnceTo)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 open ProverAsm.Contract.Commit.Room
 
@@ -69,9 +69,12 @@ theorem readJobP_same (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lan
 
 /-- **What `commit_keeping`'s proof leaves open** at a start `m0`, with `S` bytes of stack: the loaded image
 (`ImageSource`), which `CommitPre` does not give, and the sink's code (`KeepSink`). -/
-def KeepOpen (rt : Runtime) (S Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def KeepOpenTo (StpS : MachineState → Prop) (rt : Runtime) (S Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
-  ImageSource S σ0 T cell sc m0 ∧ KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0
+  ImageSource S σ0 T cell sc m0 ∧ KeepSinkTo StpS rt Ss lanes σ0 T pool wp cell sc msg m0
+
+/-- `KeepOpenTo` with each stop entry as a stop. -/
+abbrev KeepOpen := KeepOpenTo AtStop
 
 end
 
@@ -86,19 +89,19 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 - each state at a call of `transform` has `TransformPreOnce` at `Ss` (`CallAt.preOnce`);
 - the clauses at the calls (`pubReady`), the footprint (`sinkFoot`) and the step of `J` (`sinkStep_congr`,
   `keepX_step`), at each runtime with a weaker invariant than the start's `rt0`. -/
-theorem keep_job {rt0 : Runtime} (hw : Weaker rt0 rt) {lanes Sr Ss : Nat} (hSr : Sr + 8 ≤ S)
+theorem keep_job {StpS : MachineState → Prop} {rt0 : Runtime} (hw : Weaker rt0 rt) {lanes Sr Ss : Nat} (hSr : Sr + 8 ≤ S)
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (h : CommitPre rt0 S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg)
+    (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg)
     {pin : JPins} (hpin : ∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) :
-    ∃ a, SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
+    ∃ a, Sink.SinkSpecTo StpS rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
         (readHeap lanes m0 pin) ∧
       ((∃ d, (readJobP cx σ0 T sc lanes m0 msg pin a).Inv d) → (readJobP cx σ0 T sc lanes m0 msg pin a).Steps) ∧
       (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧
       (∀ b w buf ev tb σ lines d, CallAt rt S Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg
           (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
           (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) b w buf ev tb σ lines d →
-        TransformPreOnce InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
+        TransformPreOnceTo StpS InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
           (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin) d) ∧
       SinkReadyAt S rt Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg (readJobP cx σ0 T sc lanes m0 msg pin a)
         (readJ m0 lanes pin) (readHeap lanes m0 pin)
@@ -199,17 +202,20 @@ at the builder's blocks `pin` (`readJobP`, `readJ`, `readHeap`):
 - `SinkSpec` at the real stack `Ss`, `SinkJob.Steps`, `SinkJob.Composes`, and the window's words off the job's `Fresh`;
 - `TransformPreOnce`, which has `transform`'s own stack of `Sr` bytes, its frame and arguments, the pool's workers with
   their scratches, and `SinkAdmissibleOnce` for the claims between the threads. -/
-def TransformCallAt (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def TransformCallAtTo (StpS : MachineState → Prop) (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 : MachineData) (b w : Nat) (buf : BitVec 64) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (cx : Ctx) (pin : JPins) (a : BitVec 64) (d : MachineData) : Prop :=
   b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
     (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
     let j := readJobP cx σ0 T sc lanes m0 msg pin a
-    SinkSpec rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧ j.Steps ∧
+    Sink.SinkSpecTo StpS rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧ j.Steps ∧
       j.Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) ∧
       (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
-      TransformPreOnce InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j
+      TransformPreOnceTo StpS InHole Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j
         (readJ m0 lanes pin) (readHeap lanes m0 pin) d
+
+/-- `TransformCallAtTo` with each stop entry as a stop. -/
+abbrev TransformCallAt := TransformCallAtTo AtStop
 
 /-- `TransformCallAt` for some window, runtime and blocks. -/
 def TransformCall (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -220,14 +226,17 @@ def TransformCall (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (
 with all premises at `rt` (`TransformCallAt`) where the invariant of `rtC` holds, `transform` returns with
 `TransformPost` at `rt'` and the hole left alone, or stops (`Stp`). The invariants of `rtC` and `rt'` can say how much
 room the heap has. -/
-def TransformTo (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat)
+def TransformOnceTo (StpS Stp : MachineState → Prop) (rtC rt rt' : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
   ∀ b w buf σ lines cx pin a d,
-    TransformCallAt rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d → rtC.Inv σ d.dmem →
+    TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d → rtC.Inv σ d.dmem →
     Eventually (step1 Host.exe) (fun s => (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
       TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
         (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin) d s.data ∧ HoleKept d s.data) ∨ Stp s)
       ⟨d, Kraken.label! transformLabel⟩
+
+/-- `TransformOnceTo` for a sink with each stop entry as a stop. -/
+abbrev TransformTo (Stp : MachineState → Prop) := TransformOnceTo AtStop Stp
 
 /-- **The run from the commitment's start to its first call of `transform`** (3567, its return address 3568): the state
 at the entry of `transform` has all premises of the contract `TransformSpecOnce`, with the Merkle sink
