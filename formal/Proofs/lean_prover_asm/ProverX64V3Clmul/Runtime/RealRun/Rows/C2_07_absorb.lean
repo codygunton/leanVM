@@ -18,6 +18,8 @@ public import ProverAsm.Commit.X64.Absorb.Placed
 
 `Deployment.C2.Target.absorb_spec_stack`. The entry of `MerkleBuilder::absorb`.
 
+**No end theorem uses this theorem today.** Its precondition is false in a call of the real sink while another claim is in a block; the commitment takes `absorb` from its atomic accesses (`keepSink_placed`).
+
 The variables, and how each is read from the record:
 
 - `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
