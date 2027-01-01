@@ -61,7 +61,7 @@ variable (hp : Placed Closure0Closure1Shim.code k) (hal : fb.toNat % 16 = 0)
 include hp hal
 
 /-- **The shim's head** (0 → 23): it copies the closure's 56 bytes at `dp` into the frame at `fb + 64` and calls the
-spawn hooks with RDI the copy; RBX `dp`, RAX the closure's word at 48; RBP and R12 to R15 kept. Its steps read the
+spawn hooks with RDI the copy; RBX `dp`, RAX the closure's word at 48; RBP, R12 to R15 and DF kept. Its steps read the
 frame and the closure's bytes and write only the frame, each from a directive of the shim (`CodePc`). -/
 theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb dp u)
     (hdm : Mapped u.data.dmem dp 56) (hdn : NoWrap dp 56)
@@ -72,7 +72,7 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
         reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem (dp + 48#64) 8) ∧
         reg st.data .rbp = reg u.data .rbp ∧ reg st.data .r12 = reg u.data .r12 ∧
         reg st.data .r13 = reg u.data .r13 ∧ reg st.data .r14 = reg u.data .r14 ∧
-        reg st.data .r15 = reg u.data .r15) u := by
+        reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df) u := by
   have hwf : (envSh fb dp u.data).WFRo :=
     Env.wf_of_ro ⟨⟨hu.mapped, hfn⟩, ⟨hdm, hdn⟩, trivial⟩ fun r r' b b' n n' hro hne hb hb' ↦ by
       match r, r', hb, hb' with
@@ -90,7 +90,8 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
       ⟨shAlign_ok rfl hal, trivial⟩ trivial
   refine walkOk hp shHead hwf (fun r b n hb i hi ↦ ?_) (fun r b n hb hro i hi ↦ ?_) hu.pc hm ⟨trivial, trivial⟩
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done _ ⟨⟨hq, ?_, fun i hi ↦ hs.kept_ro hwf _ (hu.mapped i hi)⟩, ?_, ?_, ?_,
-      hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩, trivial⟩
+      hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl,
+      hs.df⟩, trivial⟩
     (C := fun _ ↦ True) (fun _ _ ↦ trivial) (fun j _ hj ↦ codePc_of hp (by simp [startCodes]) hj) trivial
   · match r, hb with
     | 0, hb => cases hb; exact .inl (inRange_ofNat hi (by decide))

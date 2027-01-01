@@ -40,21 +40,22 @@ abbrev callF (F : BitVec 64 → Prop) (L : PoolLayout) (i : Nat) (rt : Runtime) 
 abbrev callW (L : PoolLayout) (i : Nat) (box : BitVec 64) (q : BitVec 64) : Prop :=
   StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
 
-/-- **A run on `thread_start`'s frame, up to `M`** (`spos_keep`): from the state `s1` at a position at `m1`, a run of
-the start's steps that keeps every byte outside the frame at `sp - 80` (88 bytes) and writes none that the others
-read: the start runs at `M`, or at `m2` it stands at the run's end (`Q`), the count its `v` references plus the
-others', and `DTORS` still set if it was set at `m1`. -/
+/-- **A run on a frame in the start's stack region, up to `M`** (`spos_keep`): from the state `s1` at a position
+at `m1`, a run of the start's steps that keeps every byte outside the frame (the `len` bytes at `b`) and writes none
+that the others read: the start runs at `M`, or at `m2` it stands at the run's end (`Q`), the count its `v`
+references plus the others', and `DTORS` still set if it was set at `m1`. -/
 theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
-    {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
+    {b : BitVec 64} {len : Nat}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hfr : ∀ q, InRange (sp - 80#64) 88 q → StackReg rt sp q)
+    (hfr : ∀ q, InRange b len q → StackReg rt sp q)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {Q : MachineState → Prop} {s1 : MachineState} {m1 : Nat}
-    (hrun : Eventually (StepP lib Call Spawn tb (fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q) (fun _ ↦ False)
+    (hrun : Eventually (StepP lib Call Spawn tb (fun q ↦ F q ∨ ¬ InRange b len q) (fun _ ↦ False)
       (StartRd L i box tp dp p wp np nl num) R Lg (StartPlace lib) Inv) Q s1)
     (hp1 : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M) {v : Nat}
     (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (v + o m1)) :
@@ -64,18 +65,18 @@ theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
         WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
-  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) hrun hp1 hm1M Lift.noReadOn_none with
     hrun | ⟨m2, s2, hm2, hm2M, hQ, hp2, hq2, -, hst2⟩
   · exact .inl hrun
   refine .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, ?_, ?_⟩
-  · have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+  · have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
       (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hown hp1.1.1.1 v hc1 (m2 - m1)
       (by omega)
     rw [show m1 + (m2 - m1) = m2 by omega] at h
     exact h hp2.1.1.2.1 hq2
   · intro hd1
-    have h := dtors_keep r i n hy hG (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+    have h := dtors_keep r i n hy hG (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
       (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1.1.1.1 hd1 (m2 - m1) (by omega)
     rw [show m1 + (m2 - m1) = m2 by omega] at h
     exact h hp2.1.1.2.1 hq2 hst2
@@ -335,8 +336,40 @@ theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
   · exact .inl hrun
   exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3 hd2, hD3⟩
 
-/-- **The facts of a stage from 40 on, carried to `d'`** (after a library call, with `tcall_upto`): the kept bytes
-off the stack and the `errno` word as at `d`, the stack, the count and `DTORS` mapped. -/
+/-- **The facts of a stage from 40 on but the box, carried to `d'`** (after a library call, with `tcall_upto`; the
+box, freed at 66, is `facts_call`'s): the kept bytes off the stack and the `errno` word as at `d`, the stack, the
+count and `DTORS` mapped. -/
+theorem factsC_call {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp np : BitVec 64} {num nl : Nat}
+    (htls : StartTlsIn L i (L.tls i).1) (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+    {d d' : DataMem}
+    (hoff : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
+      d'.get? q = d.get? q)
+    (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) (hcnt : Mapped d' tp 8)
+    (hD : Mapped d' (addrOf dtorsKeyLabel) 8)
+    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d)
+    (hooks : HooksTls d (L.tls i).1) (record : StartRecord d p wp num)
+    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ HooksTls d' (L.tls i).1 ∧ StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
+  have hX := factsOff_errno hwa
+  have hXt := (errno_pairs hwa).1
+  have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
+  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+    mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
+      fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
+  exact ⟨common_trX hX hoff common htm hmap hcnt hD,
+    ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
+        (hXt _ hh0 q (in_wide hq (by decide))),
+      wa_tr hooks.2 (by decide) fun q hq ↦
+        hoff q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))
+          (hXt _ hh0 q (in_sub (o := 8) hq (by decide) (by decide)))⟩,
+    record_trX hX hoff record,
+    wa_tr current (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hc0 q hq)) (hXt _ hc0 q hq)⟩
+
+/-- **The facts of a stage from 40 on, carried to `d'`** (after a library call, with `tcall_upto`): `factsC_call`
+and the box, off the `errno` word. -/
 theorem facts_call {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp np : BitVec 64} {num nl : Nat}
     (htls : StartTlsIn L i (L.tls i).1) (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {d d' : DataMem}
@@ -349,23 +382,31 @@ theorem facts_call {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp 
     (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
     StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ StartBox d' box tp dp p num ∧ HooksTls d' (L.tls i).1 ∧
       StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat :=
+  let ⟨h1, h2, h3, h4⟩ := factsC_call htls hwa hoff hmap hcnt hD common hooks record current
+  ⟨h1, box_trX (factsOff_errno hwa) hoff (errno_box hwa) boxW, h2, h3, h4⟩
+
+/-- **After a frame walk**: the facts of a stage from 40 on but the box, carried from `d` to `d'`, which differ only
+on the frame at `b` (`SameOutside`, the frame in the start's stack region and mapped on `d'`). -/
+theorem factsC_frame {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp np : BitVec 64} {num nl : Nat}
+    (htls : StartTlsIn L i (L.tls i).1) (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
+    (hfr : ∀ q, InRange b len q → StackReg rt sp q) {d d' : DataMem}
+    (hso : SameOutside d d' (InRange b len)) (hfm : Mapped d' b len)
+    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d)
+    (hooks : HooksTls d (L.tls i).1) (record : StartRecord d p wp num)
+    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ HooksTls d' (L.tls i).1 ∧ StartRecord d' p wp num ∧
       WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
-  have hX := factsOff_errno hwa
-  have hXt := (errno_pairs hwa).1
-  have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
-    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
-  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
-    mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
-      fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
-  exact ⟨common_trX hX hoff common htm hmap hcnt hD, box_trX hX hoff (errno_box hwa) boxW,
-    ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
-        (hXt _ hh0 q (in_wide hq (by decide))),
-      wa_tr hooks.2 (by decide) fun q hq ↦
-        hoff q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))
-          (hXt _ hh0 q (in_sub (o := 8) hq (by decide) (by decide)))⟩,
-    record_trX hX hoff record,
-    wa_tr current (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hc0 q hq)) (hXt _ hc0 q hq)⟩
+  have hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
+    by_cases hf : InRange b len (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
+    · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
+      rw [he]; exact hfm _ hlt
+    · rw [hso _ hf]; exact common.stack.mapped j hj
+  exact factsC_call htls hwa (fun q hq _ ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)) hmap
+    (mp_tr common.handle.cnt (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
+    (mp_tr common.dtors (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf))
+    common hooks record current
 
 /-- **After a frame walk**: the facts of a stage from 40 on, carried from `d` to `d'`, which differ only on the
 frame (`SameOutside`, the frame mapped on `d'`). -/
@@ -378,17 +419,10 @@ theorem facts_frame {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp
     (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
     StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ StartBox d' box tp dp p num ∧ HooksTls d' (L.tls i).1 ∧
       StartRecord d' p wp num ∧
-      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
-  obtain ⟨hfr, -, -⟩ := tFrame common.stack
-  have hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
-    by_cases hf : InRange (sp - 80#64) 88 (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
-    · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
-      rw [he]; exact hfm _ hlt
-    · rw [hso _ hf]; exact common.stack.mapped j hj
-  exact facts_call htls hwa (fun q hq _ ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)) hmap
-    (mp_tr common.handle.cnt (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
-    (mp_tr common.dtors (by decide) fun q hq ↦ hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf))
-    common boxW hooks record current
+      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat :=
+  have hfr := (tFrame common.stack).1
+  let ⟨h1, h2, h3, h4⟩ := factsC_frame htls hwa hap hfr hso hfm common hooks record current
+  ⟨h1, box_tr (fun q hq ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)) boxW, h2, h3, h4⟩
 
 end
 

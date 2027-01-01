@@ -175,6 +175,7 @@ def startStops (nth : Nat) : List StopReq :=
 /-- `StartMid.entry`'s facts at the entry `s` (its `pc` the stop's, RDI the box by `boxOf`), each with its name. -/
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
+    ("StartBox.dpMapped", mappedAtB s (dpOf s) 56), ("StartBox.dpNoWrap", decide ((dpOf s).toNat + 56 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
     ("startRtSyms", startRtSymsR.all (slotBoundB s)),
     ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&

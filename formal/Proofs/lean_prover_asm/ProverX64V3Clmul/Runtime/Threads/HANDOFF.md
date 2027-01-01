@@ -1975,10 +1975,23 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - **The row**: `boxApartB` now also checks that neither the box nor the regions wrap (`boxApartR`, `boxOthersR`);
     `RealRun/C12_09StartOf.lean` `boxApart_of` shows the check gives `StartBoxApart`, so the row's `StartBoxApart` is
     `holds` (both workers).
-  - **Left, in order:** (2) `clos_run` (67 → 68) with `KeptIn.a`, `call68_run`, the shim; (3) the 90 path
-    (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13:
-    `plt_stub` + `lcall_upto`-like for their frame), the loop head (TLS at 11), `initialize`, `Once::call`,
-    `start_safe` (premise `Placed tlsStubCode ks`), `#print axioms`, `once_mem`, `once_buf`.
+  - **Stage 16 → 17** (second commit, `Start/Stage15.lean` `adv_at67`): `clos_run` (now with DF) by `fr_upto`
+    (`KeptIn.a`, guard `Inv := True`), then `call68_image` (now a run of `CodePc` steps whose post keeps the frame
+    mapped) by `frun_upto` (now for any frame `b`/`len` and any kept set `Kp`), to `StartAt.atShim` (stage 17, the shim
+    placed at `ks`, RSP `sp - 80`, RDI `dp`; `startStages` 18). `adv_at67` takes `Placed Closure0Closure1Shim.code ks`
+    (internal premise of `start_safe`, as the stub's). `Stage9.lean`: `factsC_call`/`factsC_frame` (the facts but the
+    box; `facts_call`/`facts_frame` add it).
+  - **The closure's data mapped** (Main: internal premises): `StartBox` and `StartClosure` gain `dpMapped : Mapped d
+    dp 56` and `dpNoWrap : NoWrap dp 56`; the row checks both at the entry (`StartBox.dpMapped`, `StartBox.dpNoWrap`).
+    `shHead_run` now also gives DF.
+  - **Left, in order:** (2) the shim: `adv_atShim` with `shHead_run` (fb = `sp - 248`, 16-aligned since
+    `(sp - 80) % 16 = 8`; reads `dp`'s 56 bytes, `StartKept`, `dpMapped`/`dpNoWrap`), by `frun_upto` with the
+    frame `(sp - 248, 176)`; `shHead_run` must first also give the copied words at `fb + 64` (the vector's capacity
+    and length `0`, the hooks `0`, and at `fb + 96`/`fb + 104` the pool and `num`, which `shLoop_run` loads), as leaf
+    facts of the walk; then a stage at the hooks' call (23); (3) the 90 path (`lazy_init`, `lazy_run`, the call at 93
+    by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13: `plt_stub` and a `lcall_upto` for their
+    frame), the loop head (TLS at 11), `initialize`, `Once::call`, `start_safe` (premises `Placed tlsStubCode ks`,
+    `Placed Closure0Closure1Shim.code ks`), `#print axioms`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
