@@ -583,8 +583,8 @@ the C library copies `.tdata` into a thread's block when it creates the thread),
 index in its `WORKER_ID` (`WorkerIdsSet`). The blocks it adds to the live ones
 come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
 
-Or it comes to one of six named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
-attributes; no thread id left; a new thread that could not make or set its key; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
+Or it comes to one of seven named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
+attributes; no thread id left; a new thread that could not make or set its key; no memory to record a destructor; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
 What follows is not stated here; by reading, none of them returns to the caller. The postcondition asks for `POOL`'s bytes, and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
 memory, nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return

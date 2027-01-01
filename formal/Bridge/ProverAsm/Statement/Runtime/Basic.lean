@@ -340,6 +340,21 @@ def resumeUnwindLabel : Label := "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind"
 /-- The machine is at a stop entry. -/
 def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, st.pc = Kraken.label! l
 
+/-- **The C library ends the process**: the machine is at the entry of `abort`, called from the library's own code (`Host.lib`). Rust's own abort is not meant: std's `abort_internal` calls
+`abort` from the program's code. -/
+def FatalStop [Host] (st : MachineState) : Prop := st.pc = Kraken.label! "abort" ∧ Host.lib (retOf st.data)
+
+/-- **What a linked instance owes for `Host.lib`**: the entry of each library function that the contracts name is a place of the library, and so is `ret`, the return address of the call of
+`abort` in glibc's `__libc_message_impl` (in the pinned glibc 2.44 the address of `abort` plus `0x10A5`). That no place of the program is one, `Placed` says. -/
+structure TextOk [Host] (ret : Int64) : Prop where
+  abort : Host.lib ret
+  entries : ∀ l ∈ "abort" :: runtimeSyms, Host.lib (Kraken.label! l)
+
+/-- **A possible run from `a` to `b`**: each state before `b` can step, and the next one is among the results of its step, whatever the machine leaves open. -/
+inductive Reaches [Host] : MachineState → MachineState → Prop
+  | refl (a : MachineState) : Reaches a a
+  | step {a b c : MachineState} : (∃ Q, step1 Host.exe a Q) → (∀ Q : MachineState → Prop, step1 Host.exe a Q → Q b) → Reaches b c → Reaches a c
+
 /-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with
 `Q m m'`) or reaches a stop entry. -/
