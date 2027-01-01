@@ -99,7 +99,7 @@ theorem R.bases (h : y.ReadsAt d) {l s : Nat} (hl : l < 3) (hs : s < 3) :
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 l hl s hs
 theorem R.one (h : y.ReadsAt d) : BytesAt d (addrOf ProverAsm.Contract.Bus.BalanceCallees.oneLabel) (1 : LeanVM.Parameters.E).toBytes :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem R.rodata (h : y.ReadsAt d) : ∀ t ∈ productsIntoRodata, BytesAt d (addrOf t.1) t.2 :=
+theorem R.rodata (h : y.ReadsAt d) : ∀ t ∈ leavesRodata, BytesAt d (addrOf t.1) t.2 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 end

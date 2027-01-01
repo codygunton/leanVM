@@ -45,7 +45,7 @@ variable [Host] {Sw off : Nat} {tb : BitVec 64}
 /-- **P.05's text**, with `rt.budget` bytes of stack, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem p05_fixed_library {rt : Runtime} {L : LibraryShape rt} (hl : ListPlaced) (C : LibraryContracts rt L Sw tb off) (ho : ScratchDtpoff off) :
     P05Setup rt rt.budget tb off ∧ P05Wait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧ P05HoleWait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧
-      P05ClaimLibDf rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ P05DispatchDf rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
+      Wave0.Runtime.P05ClaimLib rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ Wave0.Runtime.P05Dispatch rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
       (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
       P05FreshPlacementFrozen rt rt.budget tb off ∧ P05PreservePlacement rt (tb + addrOf workerIdDtpoffLabel) ∧
       P05JoinedReturnFixed rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off :=

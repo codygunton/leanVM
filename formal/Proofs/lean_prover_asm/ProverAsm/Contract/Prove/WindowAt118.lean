@@ -45,7 +45,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution` in a call of Prove, from its entry to the build's start at 118 with the run from there to the window** (`WindowStart`), or to `FrontErr`, or to a stop of
-`layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The stacks of the build's library follow from `ProveLibrary`. -/
+`layout_of`. `e` and `ks` are what `execute_with` returned, a run with the memory `img` and the steps `steps`. The stacks of the build's library follow from `ProveLibraryDf`. -/
 theorem window_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}

@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # P.08's words for the pinned guest, from the contracts of the C library (x86-64)
 
-**`guest_publication_library`**: `guest_publication_reaches` with `LibraryContracts` in the place of `ProveLibrary`, so the setups of `TOPOLOGY` and `POOL` are proved.
+**`guest_publication_library`**: `guest_publication_reaches` with `LibraryContracts` in the place of `ProveLibraryDf`, so the setups of `TOPOLOGY` and `POOL` are proved.
 `LibraryContracts.lean` lists what stays open.
 -/
 
