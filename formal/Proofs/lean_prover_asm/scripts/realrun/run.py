@@ -88,7 +88,14 @@ def lean_path():
     """The compiled modules of both packages, and the drafts."""
     return ':'.join(dict.fromkeys(':'.join(subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=p, capture_output=True, text=True).stdout.strip() for p in (PKG, os.path.dirname(PKG) + '/prover_end')).split(':'))) + ':' + DRAFTS
 
-def premises(consts):
+def old_modules(mods, strict):
+    """Those of the modules that are not compiled, or from another text than the source has now."""
+    ok = lambda ms: not ms or subprocess.run([LAKE, 'build', '--no-build', *('+' + m for m in ms)], cwd=PKG, capture_output=True).returncode == 0
+    if ok(mods): return set()
+    if strict: die('a module of a theorem is not compiled from the text it has now: build lean_prover_asm first')
+    with concurrent.futures.ThreadPoolExecutor(12) as ex: return {m for m, good in zip(mods, ex.map(lambda m: ok([m]), mods)) if not good}
+
+def premises(consts, strict=False):
     """The answer of `cli/Premises.lean` for each constant; it needs the compiled module."""
     by = {}; o = {}
     for c in dict.fromkeys(consts):
@@ -100,6 +107,9 @@ def premises(consts):
             env=dict(os.environ, LEAN_PATH=path, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH']))
         if p.returncode not in (0, 1) or 'error:' in p.stderr: die(f'cli/Premises.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
         return [dict(json.loads(x), package=pkg) for x in p.stdout.splitlines() if x.startswith('{')]
+    old = old_modules(sorted({m for p, l in by.items() if p == PKG for _, ms in l for m in ms[:1] if not os.path.exists(f'{DRAFTS}/{m}.lean')}), strict)
+    for c, m in [(c, ms[0]) for p, l in by.items() if p == PKG for c, ms in l if ms[0] in old]: o[c] = dict(const=c, error=f'its module is not compiled here: build it first (+{m})')
+    by = {p: [x for x in l if x[0] not in o] for p, l in by.items()}
     jobs = []; path = lean_path()
     for pkg, l in by.items():   # a process for each module, for the import takes the time
         mods = {}
@@ -177,7 +187,7 @@ def gate():
     global DRAFTS
     index(); DRAFTS = '/nonexistent'; p = subprocess.run([LAKE, 'env', 'lean', '--run', 'cli/RealRun.lean', '--keys'], cwd=PKG, capture_output=True, text=True)
     if p.returncode: die(f'cli/RealRun.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
-    rs = {r: x for r, x in row_keys([], p.stdout).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values() if not x['draft']]); bad = 0
+    rs = {r: x for r, x in row_keys([], p.stdout).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values() if not x['draft']], True); bad = 0
     for r, x in rs.items():
         err = landed(x) or ([] if x['draft'] else judge(x['thm'], x['names'], js[x['thm']])[1]); bad += bool(err)
         for e in err: print(f'error: row {r}: {e}')
