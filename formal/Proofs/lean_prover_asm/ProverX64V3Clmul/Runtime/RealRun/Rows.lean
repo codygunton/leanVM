@@ -60,6 +60,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04L
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
@@ -181,6 +182,7 @@ def rows : List Row := ([
   Rows.rowC5_03_complete,
   Rows.rowC5_04,
   Rows.rowC5_04L,
+  Rows.rowC5_05,
   Rows.rowC5_05_finish,
   Rows.rowC5_06,
   Rows.rowC5_07,

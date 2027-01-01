@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.OodEntry
 import ProverAsm.Commit.X64.Keep.SinkEntryTarget
+import ProverAsm.Commit.X64.Keep.WindowsTarget
 import ProverAsm.Commit.X64.Ood.Entry.PacketTarget
 import ProverAsm.Commit.X64.Ood.Entry.PostRootTarget
 import ProverAsm.Commit.X64.Ood.Entry.Room
@@ -7,11 +8,11 @@ import ProverAsm.Runtime.LibcWitness.RoomRealloc
 import ProverAsm.Heavy
 
 /-!
-# C5.04, C5.06 and C5.07 on the joint host: the premises hold together
+# C5.04 to C5.07 on the joint host: the premises hold together
 
 The host is `hostS`, with the runtime `wrt 64`, two threads and a message of 1024 words.
 
-- `c504_premises`: the premises of `RealSinkEntry` at `TwoState.mC`.
+- `c504_c505_premises`: the premises of `RealSinkEntry` and of `KeepWindowsAndFinish` at `TwoState.mC`.
 - `c504_loop_premises`: the premises of `RealSinkEntryAtLoop`. The state at the loop's head is one that the run from `mC` reaches with room in the
   heap, before the first window.
 - `c506_premises`: the premises of `PostRootToMle` at `mC` and `TwoState.mPost`.
@@ -34,25 +35,6 @@ open ProverAsm.Contract.Commit.Room (Weaker NewSpecAt)
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalParSpec)
 open ProverAsm.Transcript.X64Tier.SampleVec (CallSpec)
 open ProverAsm.Witness.TwoState (sT mC mPost spongeZ)
-
-/-- The contracts of `MerkleBuilder::new` and of the domain's constructor at one runtime, from the placed code, at the stacks that the commitment has
-for them. -/
-theorem makers_of [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {o : Nat} (hP : CodePlaced commitCode)
-    (hR : RuntimeContracts rt S0 Sw tb cell o) : ∃ Sn Sd, Sn + 8 ≤ commitStack S0 ∧ (∀ nl, NewSpecAt rt rt True Sn 4 nl) ∧
-      Sd + 8 ≤ commitStack S0 ∧ ∀ dim, ProverAsm.Commit.X64.StandardSpecAt rt rt True Sd dim := by
-  have hC := CommitCode.of_placed hP
-  obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, -, -, hfree, -⟩, -⟩ := hR
-  obtain ⟨-, -, -, he⟩ := commit_fits hb (Nat.le_refl _) (Nat.le_refl (commitStack S0))
-  obtain ⟨_, hpN⟩ := hC.builderNew
-  obtain ⟨_, hpK⟩ := hC.sink.keccakF
-  obtain ⟨_, hpS⟩ := hC.standard
-  obtain ⟨_, hpI⟩ := hC.f64Inv
-  obtain ⟨_, hpG⟩ := hC.frobenius
-  have hi : S0 ≤ max S0 ProverX64V3Clmul.Field.Inv.invStack := Nat.le_max_left _ _
-  have hs1 := he.standard
-  exact ⟨_, _, he.new, ProverAsm.Commit.X64.Merkle.new_specT hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal
-    (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK), by omega, ProverAsm.Commit.X64.Standard.standard_specT hpS le_rfl (Nat.le_max_right _ _)
-      (hmal.up hi) (hmc.up hi) (hms.up hi) (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega))⟩
 
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
@@ -164,26 +146,40 @@ theorem contracts_joint (Sw : Nat) : RuntimeContracts (wrt 64) 64 Sw (scJ.tbs 0)
   rw [show scJ.tbs 0 = EntryProve.tbP from WarmProve.tb_eq.symm]
   exact stand_contracts (Nat.le_refl 64) Sw
 
-/-- **The premises of `RealSinkEntry` hold together**, at the commitment's start `mC`, on the stack of `commit_fits`. -/
-theorem c504_premises : ∃ (k Sn Sd : Nat) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ CodePlaced commitCode ∧
+/-- **The premises of `RealSinkEntry` and of `KeepWindowsAndFinish` hold together**, at the commitment's start `mC`, on the stack of `commit_fits`, for the
+run that starts there. -/
+theorem c504_c505_premises : ∃ (k kn ks kf : Nat) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ CodePlaced commitCode ∧
+    Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn ∧ Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks ∧
+    Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf ∧
     CommitPre (wrt 64) (commitStack 64) sT 2 Two.pE Two.wE WarmProve.cellW scJ proveCommitLoc (Commit.zs 1024) m ∧
     KeepTls (commitStack 64) sT 2 Two.pE Two.wE WarmProve.cellW scJ (Commit.zs 1024) m ∧
-    ImageSource (commitStack 64) sT 2 WarmProve.cellW scJ m ∧ RuntimeContracts (wrt 64) 64 (jobStack 64) (scJ.tbs 0) WarmProve.cellW scJ.off ∧
-    64 + 8 ≤ commitStack 64 ∧ absorbStack 64 ≤ absorbStack 64 ∧ Sn + 8 ≤ commitStack 64 ∧
-    (∀ nl, NewSpecAt (wrt 64) (wrt 64) True Sn 4 nl) ∧ Sd + 8 ≤ commitStack 64 ∧
-    (∀ dim, ProverAsm.Commit.X64.StandardSpecAt (wrt 64) (wrt 64) True Sd dim) ∧ transformStack 64 + 8 ≤ commitStack 64 := by
+    ImageSource (commitStack 64) sT 2 WarmProve.cellW scJ m ∧ ProverAsm.Contract.Prove.CommitSizes (Commit.zs 1024) m ∧ proveCommitLoc.rate m ≤ 4 ∧
+    RuntimeContracts (wrt 64) 64 (jobStack 64) (scJ.tbs 0) WarmProve.cellW scJ.off ∧ (wrt 64).budget = 64 ∧ BcmpSpecDf 64 ∧
+    transformStack 64 + 8 ≤ commitStack 64 ∧ Reaches ⟨m, Host.addrOf (k + 3267)⟩ ⟨m, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
-  obtain ⟨Sn, Sd, h1, h2, h3, h4⟩ := makers_of commit_placedS (contracts_joint (jobStack 64))
   obtain ⟨_⟩ := WarmProve.end_exists
+  have hC := CommitCode.of_placed commit_placedS
+  obtain ⟨kn, h1⟩ := hC.builderNew
+  obtain ⟨ks, h2⟩ := hC.standard
+  obtain ⟨kf, h3⟩ := hC.builderFinish
   obtain ⟨p1, p2, p3⟩ := TwoState.commit_premises_two (G := slotOf) factsS threadsS
   obtain ⟨-, -, -, he⟩ := commit_fits (Nat.le_refl 64) (Nat.le_refl _) (Nat.le_refl (commitStack 64))
-  exact ⟨k, Sn, Sd, mC slotOf (startOf cellsAt), hk, commit_placedS, p1, p2, p3, contracts_joint _, he.runtime, Nat.le_refl _, h1, h2, h3, h4,
-    he.transform⟩
+  exact ⟨k, kn, ks, kf, mC slotOf (startOf cellsAt), hk, commit_placedS, h1, h2, h3, p1, p2, p3, TwoState.commitSizes_two, TwoState.commitRate_two,
+    contracts_joint _, rfl, stand_bcmp 64, he.transform, .refl _⟩
 
 /-- So `RealSinkEntry` speaks of a run on this host. -/
-example : ∃ k m, Eventually (step1 Host.exe) (fun s => AtStop s ∨ s.pc = Kraken.label! transformLabel) ⟨m, Host.addrOf (k + 3267)⟩ := by
-  obtain ⟨k, Sn, Sd, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := c504_premises
-  exact ⟨k, m, (Deployment.C5.Target.RealSinkEntry_holds _ _ _ _ Sn Sd _ _ _ _ _ _ _ _ _ m k h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13).mono fun _ h => h.imp_right And.left⟩
+example : ∃ k kn ks kf m, Eventually (step1 Host.exe) (fun s => StageStop (commitStage k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s ∨ s.pc = Kraken.label! transformLabel)
+    ⟨m, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨k, kn, ks, kf, m, h1, h2, h3, h4, -, h6, h7, h8, h9, h10, h11, -, -, h14, h15⟩ := c504_c505_premises
+  exact ⟨k, kn, ks, kf, m, (Deployment.C5.Target.RealSinkEntry_holds _ _ _ _ _ _ _ _ _ _ _ _ _ m k kn ks kf _ h1 h2 h3 h4 h6 h7 h8 h9 h10 h11 (Nat.le_refl _)
+    (Nat.le_refl _) h14 h15).mono fun _ h => h.imp_right And.left⟩
+
+/-- So does `KeepWindowsAndFinish`. -/
+example : ∃ k kn ks kf m, Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∨ StageStop (commitPlaces k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s)
+    ⟨m, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨k, kn, ks, kf, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -, h15⟩ := c504_c505_premises
+  exact ⟨k, kn, ks, kf, m, (Deployment.C5.Target.KeepWindowsAndFinish_holds _ _ _ _ _ _ _ _ _ _ _ m k kn ks kf _ h1 h2 h3 h4 h5 h11 h12 h13 (Nat.le_refl _) (Nat.le_refl _)
+    h6 h7 h8 h9 h10 h15).bind fun _ hs => hs.elim (fun ⟨_, _, _, h⟩ => h.run.mono fun _ h => h.imp_left And.left) fun hs => .done _ (.inr hs)⟩
 
 /-- **The premises of `RealSinkEntryAtLoop` hold together**: with room in the heap the run from `mC` reaches the loop's head, before its first
 window. -/
@@ -224,7 +220,7 @@ example : ∃ st, Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! tra
   obtain ⟨k, m, pin, cx, g, st, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := c504_loop_premises
   exact ⟨st, (Deployment.C5.Target.RealSinkEntryAtLoop_holds _ _ _ _ _ _ _ _ _ _ _ _ _ m k pin cx g st h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12).mono fun _ h => h.1⟩
 
-#guard_axioms c504_premises
+#guard_axioms c504_c505_premises
 #guard_axioms c504_loop_premises
 #guard_axioms c506_premises
 #guard_axioms c507_premises
