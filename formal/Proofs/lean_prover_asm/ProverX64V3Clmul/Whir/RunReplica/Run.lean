@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Whir.FnWalk.Call
 public import ProverX64V3Clmul.Whir.RunReplica.Steps
 
 /-!
@@ -23,7 +24,7 @@ structure RepDone (R : RepAt) (D : SumData) (c rep : Nat) (m0 : MachineData) (S 
   saved : ∀ r, calleeSaved r = true → st.data.regs.get64 r = m0.regs.get64 r
   df : st.data.df = false
   kept : Kept m0.dmem st.data.dmem
-  same : ∀ q, ¬ repOwn R D q → ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q
+  same : ∀ q, ¬ repOwn R D q → ¬ scratch m0 S q → st.data.dmem.get? q = m0.dmem.get? q
   tile : TW R (tw (tileAfter D c rep)) (48 * D.rows) st.data.dmem
 
 end
@@ -63,7 +64,11 @@ theorem runReplica_run (hp : Placed code k) (hl : ∀ s P, step1Acc (Cx R D m0 S
   · rename_i a hs
     rw [hs] at hpc
     obtain ⟨e1, e2, e3, e4, e5⟩ := leave (x := Cx R D m0 S) h4 hm hpc hk
-    refine .done _ ⟨e1, e2, e3, e4, by rw [e5]; exact h4.kept, fun q hq hsc ↦ by rw [e5]; exact h4.p.off q hq hsc, ?_⟩
+    refine .done _ ⟨e1, e2, e3, e4, by rw [e5]; exact h4.kept, fun q hq hsc ↦ ?_, ?_⟩
+    · rw [e5]
+      by_cases hr : scratchRet m0 S q
+      · exact retSlot h' h4 hsA (by cases b <;> decide) hr hsc
+      · exact h4.p.off q hq hr
     rw [e5]
     have e : tw (tileAfter D c rep) = wSt D c rep D.k := by
       unfold tileAfter

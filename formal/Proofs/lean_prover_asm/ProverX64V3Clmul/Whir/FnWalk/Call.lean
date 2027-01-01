@@ -55,6 +55,26 @@ theorem flat_eval [Kraken.Labels] {e e' : Env} (hv : e.vars = e'.vars) (hg : e.r
 variable [Host] {x x' : Fx} {L : Lay} {k : Nat} {A B : Cut2} {rx : List (Nat × Nat)} {G : Nat → BitVec 64} {P M : (Nat → BitVec 64) → DataMem → Prop}
   {g : Nat → BitVec 64} {st st1 st2 : MachineState}
 
+/-- **The return address is as at the entry**, at a cut that knows its slot. -/
+theorem retSlot (h : Ok L.F x) (hA : At2 k x.m0 L.F (x.Out L.F) noH B (PB x L.N G P) g st) (hsB : Shape L [] [] B) (hw : ⟨0, L.F, 8, .var 16⟩ ∈ B.words) {q : BitVec 64}
+    (h1 : scratchRet x.m0 x.S q) (h2 : ¬ scratch x.m0 x.S q) : st.data.dmem.get? q = x.m0.dmem.get? q := by
+  have hr := h.rsp
+  have q1 := (h.scrR q).1 h1
+  rw [h.scr] at h2
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf x.m0) (n := 8) (a := q) (by omega) (by omega)
+  have hb0 : (B.envAt k g st.data).regions[0]? = some (g 17, L.F + 8) := by
+    show (B.regions g)[0]? = _
+    rw [Cut.regions_get, hsB.rs]; rfl
+  have e1 := hA.m.known _ hw i hi
+  rw [Env.base_eq (env := B.envAt k g st.data) hb0, ← add_ofNat_add, hA.fixed.base] at e1
+  have hm : Mapped x.m0.dmem (rspOf x.m0) 8 := fun i hi ↦ by
+    have := h.frameMap hA.fixed (i := L.F + i) (by omega)
+    rwa [← add_ofNat_add, hA.fixed.base] at this
+  have hW : WordAt x.m0.dmem (rspOf x.m0) 8 (wordOf x.m0.dmem (rspOf x.m0) 8) := ⟨hm, rfl⟩
+  have hv : (BitVec.ofNat 64 (wordOf x.m0.dmem (rspOf x.m0) 8)).toNat = wordOf x.m0.dmem (rspOf x.m0) 8 := ChunkWalk.toNat_ofNat_of (ChunkWalk.word_lt hW)
+  have e2 := ChunkWalk.byte_of_word hW hv hi
+  exact e1.trans (e2.trans (by rw [← word_of_wordAt hW, ← hA.fixed.ret]; rfl)).symm
+
 /-- **After a call**: `st1` is at the call, `st2` at its return. -/
 theorem callL (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) (hsA : Shape L rx [] A) (hsB : Shape L [] [] B)
     (hx : ∀ p ∈ rx, Reg x.Fix (g p.1) p.2) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {res : List (Reg64 × Nat)}
