@@ -56,7 +56,7 @@ theorem FinishPublished_holds [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ct
     FinishPublished c s t yp p n es bl own σ tb st P l z kt kc ka kd ks kk ko kr kg kE kR kF Sf := by
   intro hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF h S hz hpre hLy S0 I hls hd h208 hbud hSr hcpy halloc hmal hre htls hplt hfree hfreeO hSf
   refine (h.finish_drops_steps hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hd h208 hbud hSr hcpy halloc hmal hre htls hplt hfree hfreeO hSf).mono fun out h ↦ ?_
-  exact h.imp FailStop.atStop fun ⟨⟨bl', own', σ', tb', D, _⟩, _⟩ ↦ ⟨bl', own', σ', tb', D⟩
+  exact h.imp ProverX64V3Clmul.Runtime.FailStop.atStop fun ⟨⟨bl', own', σ', tb', D, _⟩, _⟩ ↦ ⟨bl', own', σ', tb', D⟩
 
 #guard_axioms FinishPublished_holds
 
