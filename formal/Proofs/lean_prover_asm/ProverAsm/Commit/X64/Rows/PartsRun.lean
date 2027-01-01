@@ -264,7 +264,7 @@ theorem part_off [Kraken.Labels] {env : Env} {m : Nat} (hm : 48 * m < 2 ^ 64) (h
 /-- The parts are fewer than `2^58`. -/
 theorem Runs.few {d : MachineData} (h : Runs rt σ0 m0 N deep n ps cap i parts g d) : 48 * cap < 2 ^ 63 := by
   obtain ⟨σ, hrt, hl, -⟩ := h.arm.blks
-  exact (hrt.1.2.1.2.2 (partB cap g) (by rw [hl]; simp)).2.2.2.1
+  exact Nat.lt_trans (hrt.1.2.1.2.2 (partB cap g) (by rw [hl]; simp)).2.2.2.1 (by decide)
 
 omit [Host] in
 /-- The flag of an empty block, with its low byte 0. -/
