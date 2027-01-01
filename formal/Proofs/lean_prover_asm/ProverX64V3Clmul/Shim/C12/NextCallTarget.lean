@@ -29,8 +29,8 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 /-- **What the pool's threads write between two calls keeps the state**, with the same dispatcher, pool, scratches, memory `M` and bytes of `TABLE`. Two threads or more: with
 one thread there is no such writer.
 
-The text was corrected on 1 January 2027. The old text spoke of the ready state for any image and any memory `M`. It was false: `M` could hold a byte that is not data memory, and a late worker's
-runtime memory can grow by that byte. `KeptState` has `M` in data memory (`map`). It also has the clauses that the old text took beside it. It is for Prove's image only. -/
+`KeptState` has `M` in data memory (`map`). This is needed: if `M` could hold a byte that is not data memory, a late worker's runtime memory could grow by that byte, and the state would not
+be kept. The text is for Prove's image only. -/
 def readyAfterReturnLate [Host] (rt : Runtime) (σ σ' : RtState) (tb pool wp : BitVec 64) (off T : Nat) (sc : Scratches)
     (M : BitVec 64 → Prop) (t : Option GPowHdr) (mr m : MachineData) : Prop :=
   KeptState σ tb off M t mr → RtAt rt σ mr.dmem → LinkOk proveImageAll →
@@ -48,8 +48,8 @@ theorem readyAfterReturnLate_holds [Host] (rt : Runtime) (σ σ' : RtState) (tb 
 The caller may allocate, free and build its objects while a worker starts. `I`, `hxo`: the premises of `b`, for the linked file's facts. The new objects are off the bytes that the process keeps at
 the new entry.
 
-The text was corrected on 1 January 2027. The old text had the ready state AFTER the workers' writes as a premise, and then equal bytes up to the entry, the runtime's own included. So no worker
-could start while the caller built its objects, and the caller could not call `malloc`. The conclusion is now the premises of Prove's own theorem (`LegalCall`, `ExecOnlyAt`). -/
+The steps between the calls are the caller's and the threads' (`Between`), so a worker may start while the caller builds its objects, and the caller may call `malloc`. The conclusion has
+the premises of Prove's own theorem (`LegalCall`, `ExecOnlyAt`). -/
 def nextWarmEntryAfterLate [Host] (b b' : ProverX64V3Clmul.Shim.Ctx) (x x' : ProverAsm.Statement.Input) (σ : RtState)
     (tb : BitVec 64) (off : Nat) (M0 M R R' : BitVec 64 → Prop) (t0 t : Option GPowHdr) (mr : MachineData) : Prop :=
   LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M0 t0 →

@@ -105,7 +105,7 @@ theorem waitReady_futex [Host] {k : Nat} {m : MachineData} {s : MachineState} (h
 
 /-- **C12.15: a caller that finds the word RUNNING** comes to its futex wait. The word is at a multiple of 4, and the GOT slot holds `__errno_location`.
 
-The premise on the GOT slot was added on 1 January 2027: the state at the wait says which address the code calls after a failed wait. -/
+The premise on the GOT slot is there because the state at the wait says which address the code calls after a failed wait. `EntryOk` says only that the slot is mapped. -/
 def onceWaiterWaits [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (f : Int64) (m : MachineData) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k → OnceWalk.EntryOk rt S σ f m → SlotBound m "__errno_location" → (reg m .rdi).toNat % 4 = 0 →
   OnceRunning m.dmem (reg m .rdi) → Eventually (step1 Host.exe) (OnceWalk.WaitReady k m) ⟨m, Kraken.label! onceCallLabel⟩
@@ -122,8 +122,8 @@ returns with an error, which is a return of the wait as in this text. But no the
 
 A POISONED word is not covered, as no claim panics.
 
-Corrected on 1 January 2027. The first text was false. It did not say what R12, R14 and R15 hold at the wait, and the code calls through R14 and R15 (now in `WaitReady`). It also said
-that memory differs from `u`'s in the frame and the word only, but `__errno_location` may write its own stack below them (now `d`). -/
+`WaitReady` says what R12, R14 and R15 hold, because the code compares the word with R12 and calls through R14 and R15. Memory at the next wait is `d` and not `u`'s, because
+`__errno_location` may write its own stack below the frame. -/
 def onceWaiterResumes [Host] (rt : Runtime) (S k : Nat) (σ σ' : RtState) (f : Int64) (e : BitVec 64) (m : MachineData) (s u : MachineState) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k → OnceWalk.EntryOk rt S σ f m → (reg m .rdi).toNat % 4 = 0 →
   OnceWalk.WaitReady k m s → OnceWalk.EntryOk rt S σ' f { m with dmem := u.data.dmem } → Hrk.ErrnoLocationSpec rt S e →
