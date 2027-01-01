@@ -828,8 +828,10 @@ variable (lib Call Spawn) in
 /-- **The start's statement** (`start_safe`'s shape), the pool's threads at `L`, the runtime's stack budget `rt`, the
 library's states from which the thread's calls start `Lg`, the rely `R` of the thread's view and what it writes not `F`:
 as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (`OwnApart`, `ThreadsOwn L`), with `L`
-tied to the real threads (`ThreadsAt`) and the library's calls meeting their contracts at `L`'s `errno` offset
-(`LibModel`). In every run, a thread `i` that stands at `n` at a place of its start (`StartMid`, on its view: its
+tied to the real threads (`ThreadsAt`), the library's calls meeting their contracts at `L`'s `errno` offset and `lib`
+the library's text (`LibModel`), and `pthread_create` changing no byte of the caller's (`SpawnOk`; the use parameters
+`Lg`, `R`, `F`: `DrainEnds`' comment). In every run, a thread `i` that stands at `n` at a place of its start
+(`StartMid`, on its view: its
 entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
 `StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), the handle's count apart from
 the kept bytes (`StartCountApart`), the box apart from the other objects it keeps (`StartBoxApart`), the words it
@@ -844,6 +846,7 @@ library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
+  SpawnOk Call Spawn rt L →
   ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → (∀ k, Lg (r.s k).lib) →
   ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →

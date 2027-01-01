@@ -2164,7 +2164,7 @@ theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {
 theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} (hS : Start.StartSafe lib Call Spawn rt L S0 Lg R F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     {i : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
     (hH : Start.StartHyp Call Lg R tp (Start.StartKept L i box tp dp p wp np nl num) (Start.StartWr L i box tp wp num))
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
@@ -2177,7 +2177,7 @@ theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState 
     (ho : o 0 ≤ x0) (hkeep : ∀ M, Lift.KeepOn r i F R 0 0 M) (hcount : ∀ M, Start.CountOn r i F tp o 0 M)
     (hbox : ∀ M, Start.BoxOn r i F sp box 0 M) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
     StartOff r F p i sp t0.tb wp tp x0 num 0 :=
-  startOff_zero fun M ↦ hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl o (Nat.zero_le M) hH hF
+  startOff_zero fun M ↦ hS hTA hLM hOA hSO r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl o (Nat.zero_le M) hH hF
     hx0 hal ht0 hrun hstk htls hap hca hba hwa hmid (hkeep M) ho (hcount M) (hbox M) (hboxL M)
 
 /-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/

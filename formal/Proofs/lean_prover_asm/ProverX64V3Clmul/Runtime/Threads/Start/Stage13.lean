@@ -210,7 +210,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         · exact hregB q hq (hblkB g hg _ rdi q hob)
         · exact hstko g q (hstk q hq) ho
         · exact hstko g' q (hstk q hq) ho
-      · exact fun h ↦ h.elim (hstko g q (hstk q hq)) fun h ↦ h.elim (hstko g' q (hstk q hq)) id
+      · exact fun h ↦ h.elim (hstko g' q (hstk q hq)) id
   -- it reads the stack and the box, kept within `boxRel`, and writes them
   have hAt : Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) (boxRel box R)
       (fun g ↦ Lg g ∧ B g box 24) s :=

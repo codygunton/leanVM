@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockLoop
 public import ProverX64V3Clmul.Pool.Leaves.Site
+public import ProverAsm.Bus.X64.LeafFill.Spec
 public import ProverAsm.Bus.X64.ProductsInto.Spec
 
 /-!
@@ -9,11 +10,11 @@ public import ProverAsm.Bus.X64.ProductsInto.Spec
 
 `leaves_jobSpec`: placed at `k`, with `fill`, `products_into` and `memcpy` meeting their contracts
 on a stack of `S'` bytes, and the frame's `fsz` bytes on top of that within the claim's `S`, the
-trampoline meets `JobSpec` for `build_leaves`' job: on every claim, from its precondition, it
+trampoline meets `JobSpecTo AllocStop` for `build_leaves`' job: on every claim, from its precondition, it
 returns with memory its tasks' effect (`leavesEff`) outside the scratch stack and the memory the
 runtime may change, the runtime as it was (`RtStep` to the same scratches' lines), or it stops
-where the Rust panics. `buildLeaves_jobSpec` is `BuildLeavesJobSpec`, with `products_into` and its kernel
-placed (`products_into_spec`, `memcpy`'s contract on `Sm`, `Sm + 3704 ≤ S'`, `4096 ≤ S'`).
+at a refused allocation of `fill`; no check of the Rust fails. `buildLeaves_jobSpec` is `BuildLeavesJobSpec`, with `fill`, `products_into`
+and its kernel placed (`fill_spec`, `products_into_ret`), from the contracts of `posix_memalign`, `free` and `memcpy`.
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -21,7 +22,6 @@ namespace ProverX64V3Clmul.Pool.Leaves
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Callees
-open ProverAsm.Statement.Bus.X64 (ProductsIntoSpec)
 open ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0 (code)
 
 public section
@@ -36,14 +36,14 @@ variable [Host] {k : Nat}
 
 /-- **`build_leaves`' trampoline meets the pool's contract.** -/
 theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S' + fsz ≤ S)
-    (hfs : FillSpec rt S') (hps : ProductsIntoSpec rt S') (hms : MemcpySpec rt S') {T : Nat}
+    (hfs : FillSpec rt S') (hps : ProductsRet rt S') (hms : MemcpySpec rt S') {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {y : LeavesJob} {vt : BitVec 64}
-    {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) :
-    JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
+    {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) (hr : LeavesRoom y) :
+    JobSpecTo AllocStop rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
       (fun _ ↦ []) := by
   rintro - c ⟨hcs, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
   let x : Ctx := ⟨m, rt, S, S', T, tbs, off, σ, lines, c.start, c.stop, y⟩
-  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hcs, hcn, hst, hal, hS, hJ, hinv, hf, hdf, hrt, hts, hoff⟩
+  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hcs, hcn, hst, hal, hS, hJ, hinv, hf, hr, hdf, hrt, hts, hoff⟩
   have hentry : (leavesJob y vt).entry = Host.addrOf (k + entry.i) :=
     hp.label (j := 0) ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.entry_at
   rw [hentry]
@@ -75,16 +75,17 @@ theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S'
         fun h ↦ hp (.inr ⟨.inr (.inl h), hnoNew p⟩),
       before_off hlf ho]
 
-/-- **`BuildLeavesJobSpec`**, from the callees' contracts, `products_into` and its kernel placed at
-`kpi` and `kk` (`products_into_spec`, with `memcpy`'s contract on `Sm`). -/
-theorem buildLeaves_jobSpec {kpi kk Sm : Nat} (hp : Placed code k) {rt : Runtime}
-    {S S' : Nat} (hS : S' + fsz ≤ S) (hfs : FillSpec rt S')
+/-- **`BuildLeavesJobSpec`**, from the code: `fill` placed at `kf` (`fill_spec`, with `posix_memalign`'s and `free`'s contracts on `Sr`),
+`products_into` and its kernel placed at `kpi` and `kk` (`products_into_ret`, with `memcpy`'s contract on `Sm`). -/
+theorem buildLeaves_jobSpec {kf kpi kk Sr Sm : Nat} (hp : Placed code k) {rt : Runtime}
+    {S S' : Nat} (hS : S' + fsz ≤ S) (hpf : Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf) (hmem : PosixMemalignSpec rt Sr)
+    (hfree : FreeSpec rt Sr) (hSr : Sr + 320 ≤ S')
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
     (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec rt Sm)
     (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec rt S')
     (off : Nat) (cell : BitVec 64) : BuildLeavesJobSpec rt S off cell :=
-  fun _ _ _ _ _ hf ↦ leaves_jobSpec hp hS hfs
-    (ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hcpy hSmi hSk) hms hf
+  fun _ _ _ _ _ hf hr ↦ leaves_jobSpec hp hS (ProverAsm.Bus.X64.LeafFill.fill_spec hpf hmem hfree hSr)
+    (ProverAsm.Bus.X64.ProductsInto.products_into_ret hpp hpk hcpy hSmi hSk) hms hf hr
 
 end
 

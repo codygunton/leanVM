@@ -341,6 +341,7 @@ def rowC12_09Start : Row where
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
+      .notChecked "SpawnOk" "a statement on the model: every spawn of the library (pthread_create), trusted of glibc",
       .notChecked "s" "a statement on the model: the run's first state",
       .notChecked "forall" "free: Lg",
       .notChecked "le" "a statement on the model: the moments n and M",
