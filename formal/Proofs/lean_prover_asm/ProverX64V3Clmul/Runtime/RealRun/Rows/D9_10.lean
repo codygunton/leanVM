@@ -21,8 +21,11 @@ The variables, and how each is read from the record:
 - `ws`, `cs`, `n`, `slots`, `start`, `out`: by `foldPremise` (lemma `foldGroupPre_of`): the weights from the `BitFold`'s nibble tables, whose bytes are then all compared with the model's `bitFoldNew ws`, the column at RSI,
   the others from the registers and stack words that `FoldArgs` names.
 
-**`fold_group::<32>` (`c3`) is not reached on the three traces.** `step_sums` takes a table's weighted slots eight at a time and the rest in powers of two. The groups recorded are the eights, `[48, 49]` and `[49]`, as
-tables of 50 and 25 weighted slots give at `KECCAK_DEPTH` 12; a group of four needs a remainder of 4 to 7. This is read from the Rust, not proved.
+**An honest run does not meet `fold_group::<32>` (`c3`).** `step_sums` takes a table's weighted slots eight at a time and the rest in powers of two. Its tables have 25 slots (the committed outputs), 9 (the caller's claim) and 50
+(the inputs) at `KECCAK_DEPTH` 12: 8 + 8 + 8 + 1, 8 + 1 and 6 times 8 + 2. A group of four needs slots whose 64 weights are all zero, so a challenge that is exactly 0 or 1: a chance of about 2^-187. This is read from the Rust,
+not proved. So the row stays `partly`; the instance's premises hold together in the built state of `fold32_joint` (`Runtime/Witness/Joint/FoldGroup.lean`), for any weights and any committed words.
+
+`FoldGroupPre` does not ask that RSP is 8 modulo 16 at the entry; a line of its own checks it.
 
 What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, or stops.
 -/
@@ -33,13 +36,20 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.FoldGroup
 
 @[expose] public section
 
+/-- `p`, but where the run missed the stop `e` the answer is the reason `why`, and the row is `partly`. -/
+def orMissed (e why : String) (p : Premise) : Premise := { p with check := fun cx ↦ if cx.rcd.missed.contains e then (.notChecked why, "") else p.check cx }
+
+def rare32 : String := "an honest run does not meet this instance: it needs a challenge that is exactly 0 or 1 (about 2^-187); a built state meets the premises, fold32_joint"
+
 /-- The premises of the instance `N` (`c` its prefix `c1:` …) at the stop `e`; `code` its code. -/
-def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise := [
-  onStop e s!"{c}:mem" [] fun _ ↦ decide (N ∈ chunkCounts),
-  placedP s!"{c}:PlacedN" code,
-  { name := s!"{c}:le", stops := [e], check := fun cx ↦ cx.at e fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
-  .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
-  foldPremise s!"{c}:pre.FoldGroupPre" e N]
+def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise :=
+  let met := if N = 32 then orMissed e rare32 else id
+  [{ name := s!"{c}:mem", check := fun _ ↦ (verdictOf (decide (N ∈ chunkCounts)) "", "") },
+    placedP s!"{c}:PlacedN" code,
+    { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
+    .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
+    met (foldPremise s!"{c}:pre.FoldGroupPre" e N),
+    met (rspModAt e s!"+ {c}" 16 8)]
 
 def rowD9_10 : Row where
   id := "C9.10d"

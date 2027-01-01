@@ -64,6 +64,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6Walks
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_03
@@ -185,6 +186,7 @@ def rows : List Row := ([
   Rows.rowC5_06,
   Rows.rowC5_07,
   Rows.rowC5_08,
+  Rows.rowC6Walks,
   Rows.rowC6_01,
   Rows.rowC6_02,
   Rows.rowC6_03,
@@ -340,6 +342,7 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_06", [Rows.rowC5_06]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_07", [Rows.rowC5_07]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_08", [Rows.rowC5_08]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6Walks", [Rows.rowC6Walks]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_01", [Rows.rowC6_01]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_02", [Rows.rowC6_02]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC6_03", [Rows.rowC6_03]),

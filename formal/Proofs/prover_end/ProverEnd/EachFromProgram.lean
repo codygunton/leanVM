@@ -20,7 +20,7 @@ The statement names the layout of the program (`CallShape`) in each case; no ins
 **Against the C entry.** `start` does not run: its contract, the bytes of the path's constant, the C input and the memory of an earlier call at Prove's entry are no premises. **The library's contracts stay**, with `drain` and
 the setups of `TOPOLOGY` and `POOL`: `cpu::prove` calls them.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **What is asked of the caller** (`ProgramCall`), and no theorem gives it for a Rust caller. For the C entry's own call `programCall_of_prove` gives it.
 

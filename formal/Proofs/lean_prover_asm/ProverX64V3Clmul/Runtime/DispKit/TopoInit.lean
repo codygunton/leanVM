@@ -224,7 +224,7 @@ premise `Rd` that gives what it asks (`TopoSetupIn`) and bytes `G` that hold the
 theorem TopoInitIn.of_spec [Host] (hdk : DfKept) {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb)
     {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
     (hG : ∀ q, InStatics (topoStatics tb) q → G q) :
-    TopoInitIn AtStop rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
+    TopoInitIn (TopologyInitEnd AtStop) rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
   have hI := hRd σ m hR
   have hw : ∀ q, (InRange (addrOf topologyLabel) 24 q ∨ InStatics (topoStatics (σ.tls 0)) q) →
       InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)

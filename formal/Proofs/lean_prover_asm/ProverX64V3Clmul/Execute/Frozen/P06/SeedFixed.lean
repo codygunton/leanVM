@@ -216,7 +216,7 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
   have henv : EnvLookupSite (rt'.withBudget libcStack) (S + segRunFrame) off :=
     envLookup_once (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) (P _ (by simp only [seedCode, dispatchCode, List.mem_append, List.mem_cons, true_or, or_true])) hG hstart
       hRC (Nat.le_refl _) h3
-  let Et := OrUnmet TopoEnd ⟨m, Host.addrOf k⟩
+  let Et := OrUnmet (TopologyInitEnd TopoEnd) ⟨m, Host.addrOf k⟩
   let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
   have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st

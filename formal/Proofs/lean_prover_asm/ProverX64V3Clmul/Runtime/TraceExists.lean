@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 import ProverX64V3Clmul.Runtime.SetupStopDef
 import Elf.X64.Sym.Cfg.Step1

@@ -200,7 +200,7 @@ theorem p05_fixed_at_prove_library {V : Hrk.Seen} {eno : BitVec 64}
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Frozen.P05.P05Fixed b.rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
-      (PublicationEnds r Block PagesOf AtStop (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
+      (PublicationEnds r Block PagesOf (TopologyInitEnd AtStop) (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
           (fun z σ pi hold a M' ↦ PoolBuildAt r b ke tb off x z σ pi hold a M' ∧ ClausesAt r b.rt Sw (execStack b + 8) ke tb off z σ a) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   p05_fixed_at_prove hf hl hm hp hke hkp L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep
