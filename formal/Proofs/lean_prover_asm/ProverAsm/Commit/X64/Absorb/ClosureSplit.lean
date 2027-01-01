@@ -33,17 +33,17 @@ open ProverX64V3Clmul.Commit.MerkleProgressClosure02
 section
 variable [Host] {k : Nat} {rt : Runtime} {Sc n : Nat} {σ : RtState} {c nptr lock : BitVec 64} {m : MachineData}
 
-/-- **The closure's first segment**: from its entry to its call of `calloc`, or a panic, each step one of a segment
-within `Rd` and `Wr`. There the call ends the segment (`RtCallIn`), and each return of `calloc` leaves the closure at
+/-- **The closure's first segment**: from its entry to its call of `calloc`, each step one of a segment (no captures and
+a count from `2 ^ 63` on, for which it panics, are left to the caller), within `Rd` and `Wr`. There the call ends the segment (`RtCallIn`), and each return of `calloc` leaves the closure at
 `AtBack`, with `n` in RBX and what `calloc`'s contract gives. -/
 theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
     (hb : rt.budget ≤ Sc) (hσ : rt.pre σ) (tb : BitVec 64) {Rd Wr : BitVec 64 → Prop}
     (hRd : ∀ q, closureRd Sc c nptr lock m q → Rd q) (hWr : ∀ q, closureWr Sc c lock m q → Wr q) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr s fun s' ↦
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
-        CallocPost rt Sc σ s.data s'.data) ∨ AtStop s) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
+        CallocPost rt Sc σ s.data s'.data) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   refine (closure_front (tr := RunStepIn Host.exe rt.loose Rd Wr) hp hpre fun s P h ↦ ?_).monoR
-    fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.left
+    fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.right
   · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
   · obtain ⟨hpre4, hnn, hdf4, hsr4⟩ := h.pre hpre
     refine .inr (.inr (.inr (.inr ⟨Sc, σ, ⟨hb, hσ⟩, h.pc, hpre4, by rw [hnn]; exact hpre.2.2.2.2.2.2.1, hdf4,
@@ -81,17 +81,17 @@ theorem AtBack.of_mem {s s' : MachineState} (h : AtBack k lock m s) (hpc : s'.pc
     exact h.frame i hi
   slot := hl
 
-/-- **The closure's last segment**: from right after `calloc`, in the memory there, to its return (`BoxRet`), or a panic
-when `calloc` gave no block. Each step is one of a segment within `Rd` and `Wr`, which need hold only the closure's
+/-- **The closure's last segment**: from right after `calloc`, in the memory there, to its return (`BoxRet`), or the
+stop that names `calloc`'s call when it gave no block. Each step is one of a segment within `Rd` and `Wr`, which need hold only the closure's
 frame and `lock`. -/
 theorem closure_toRet (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
     {s : MachineState} (h : AtBack k lock m s) {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, backSet lock m q → Rd q)
     (hWr : ∀ q, backSet lock m q → Wr q) :
-    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ AtStop st) s := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ ClaimNull (boxCalls k) st) s := by
   have hcf : closureFrame = 32 := rfl
   obtain ⟨hlN, hlA⟩ := lock_nums hpre
   exact ((closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h).of_imp fun _ _ h ↦
-    .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))).monoR fun _ h ↦ h.imp_right And.left
+    .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))).monoR fun _ h ↦ h.imp_right And.right
 
 end
 

@@ -39,10 +39,10 @@ end
 public section
 
 section
-variable [Host] {k S : Nat} {c : Call} {it : BitVec 64} {st : MachineState} {g : Nat → BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {k S : Nat} {c : Call} {it : BitVec 64} {st : MachineState} {g : Nat → BitVec 64}
 
 /-- `IN_TASK`'s `tls_index` in memory that differs from the entry's in the frame alone. -/
-theorem Call.PassEnv.index (H : c.PassEnv it k S) {d : MachineData}
+theorem Call.PassEnv.index (H : c.PassEnv Stp it k S) {d : MachineData}
     (hd : SameOutside c.m0.dmem d.dmem fun p => InRange (rspOf c.m0 - BitVec.ofNat 64 624) 624 p) :
     TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel) := by
   have hag : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → d.dmem.get? q = c.m0.dmem.get? q := fun q hq =>
@@ -54,8 +54,8 @@ theorem Call.PassEnv.index (H : c.PassEnv it k S) {d : MachineData}
   · exact hag _ (LocalJob.inRange_add (k := 8) (n := 16) (by omega) (show 16 ≤ 2 ^ 32 by decide))
 
 /-- **The lane-major branch**, from the call of `__tls_get_addr` (438) past all the gathered passes. -/
-theorem Call.PassEnv.from438 (H : c.PassEnv it k S) (hA : c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st := by
+theorem Call.PassEnv.from438 (H : c.PassEnv Stp it k S) (hA : c.AtTls k g st) :
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Past k it st') st := by
   have hp := H.pre
   have hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start := hA.1.p.2
   have hSc : c.rt.budget + 624 ≤ c.S := by
@@ -80,34 +80,36 @@ theorem Call.PassEnv.from438 (H : c.PassEnv it k S) (hA : c.AtTls k g st) :
   · exact H.passes H.inlRuns _ _ _ s2 (Nat.le_refl _) ⟨Nat.le_refl _, hrl.1⟩ h2
 
 /-- **From the transpose's end, or from 438 with no transpose, to 820**, for every plan: a stop, or `Call.Landed`. -/
-theorem Call.PassEnv.land (H : c.PassEnv it k S) (h : c.TpEnd k it st ∨ ∃ g, c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
+theorem Call.PassEnv.land (H : c.PassEnv Stp it k S) (h : c.TpEnd k it st ∨ ∃ g, c.AtTls k g st) :
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Landed k it st') st := by
   rcases h with (⟨hlt, g, σ, ls, hA, hL⟩ | h) | ⟨g, hA⟩
   · exact ((H.head hA hL).bind fun _ h1 => H.all H.inlRuns ⟨Nat.le_refl _, hlt⟩ h1).mono fun _ h => h.imp_right .inl
   · exact .done _ (.inr (.inr h))
   · exact (H.from438 hA).mono fun _ h => h.imp_right .inl
 
 /-- **From the transpose's dispatch to 820**: the inline call (424), the pool's path (305), or 438 with no transpose. -/
-theorem Call.PassEnv.transpose_land {kt S' Sc : Nat} (H : c.PassEnv it k S)
+theorem Call.PassEnv.transpose_land {kt S' Sc : Nat} (H : c.PassEnv Stp it k S)
     (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCallees c.rt S' (c.sc.tbs 0)) (hS' : tlmStack S' + 624 ≤ c.S)
+    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCalleesTo Stp c.rt S' (c.sc.tbs 0) 512) (hS' : tlmStack S' + 624 ≤ c.S)
     (hSc : Sc + 624 ≤ c.S) (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0)) (hv : c.TpShared it)
     (h : (∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g st (rtRel c.σ.own)) ∨
       (∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g st (rtRel c.σ.own)) ∨
         ∃ g, c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Landed k it st') st := by
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
-  obtain ⟨kf, hkf⟩ := H.finish
+  obtain ⟨kf, hkf, hnull⟩ := H.finish
   have hroom := H.room
-  have fin : ∀ s1, AtStop s1 ∨ c.TpEnd k it s1 →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
+  have fin : ∀ s1, Stp s1 ∨ c.TpEnd k it s1 →
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
     h1.elim (fun h1 => .done _ (.inl h1)) fun h1 => H.land (.inl h1)
   rcases h with ⟨g, hA⟩ | ⟨g, hA⟩ | h
-  · exact (Call.InlT.toEnd H.code hkt hcal H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool
+  · exact (Call.InlT.toEnd H.code hkt hcal (fun _ => Call.tcap_need H.pre.num_pos H.lanes) H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool
       H.inTask hS' htls H.lib.plt H.addr hA).bind fin
-  · exact (Call.PoolT.toEnd H.code hkt hkr hka hkf H.pre H.itOk H.arg hSc H.offShared H.pub hv H.inl H.tls H.caller
-      H.callerPool H.inTask H.pool (by omega) H.drain htls H.lib.plt H.addr hA).bind fin
+  · exact (Call.PoolT.toEnd H.code H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.caller H.callerPool H.inTask H.pool
+      htls H.lib.plt H.addr (Call.PoolT.transposedStop H.ok hnull
+        (fun h => absurd (Nat.le_trans h (Call.tcap_need H.pre.num_pos H.lanes)) (by decide)) H.code hkt hkr hka hkf H.pre hSc H.offShared H.pub hv H.inl H.tls
+        H.pool (by omega) H.drain hA) hA).bind fin
   · exact H.land (.inr h)
 
 end

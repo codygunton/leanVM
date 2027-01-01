@@ -58,7 +58,7 @@ the head of the loop over the windows (`cL`), with its own stops `Stp0`, for eac
 last one down (`Visits`): at each call the premises of `transform` hold (`TransformCallAt`), for the same buffer, and after the window `1` the run ends in
 `CommitEnd`. It stops in `Stp`. The runtimes are those of `keep_run_room`. -/
 theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
-    {rtF : Runtime} {Stp0 Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
+    {rtF : Runtime} {Stp0 Stp StpS : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hwF : Weaker (R 0) rtF) {lanes W Sf Sm Sx Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (hto : ∀ {J : JPins → JRel}, JStart (R W) σ0 T pool wp cell lanes sc m0 J → Eventually (step1 Host.exe) (fun s =>
@@ -69,12 +69,12 @@ theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuP
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
+    (htr : ∀ i < W, TransformOnceTo StpS Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
     (h1 : CommitPre (R W) S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (∃ cx pin, (KeepCtx cx T lanes m0 msg ∧ ∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
       Visits (fun w s => s.pc = Kraken.label! transformLabel ∧ retOf s.data = Host.addrOf (k + 3568) ∧
-        ∃ σ lines a, TransformCallAt rt Sr Ss lanes σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data) Stp
+        ∃ σ lines a, TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data) Stp
           (fun s => s.pc = Host.addrOf (k + 3673) ∧ CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) (2 ^ pin.b) s) ∨ Stp0 s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -136,7 +136,7 @@ theorem keep_visits_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuP
 head of the loop over the windows (`cL`), with its own stops `Stp0`, for each `J` that holds there. The rest of the run stops in `Stp`. The
 runtimes are those of `keep_run_room`. -/
 theorem keep_run_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
-    {rtF : Runtime} {Stp0 Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
+    {rtF : Runtime} {Stp0 Stp StpS : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hwF : Weaker (R 0) rtF) {lanes W Sf Sm Sx Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (hto : ∀ {J : JPins → JRel}, JStart (R W) σ0 T pool wp cell lanes sc m0 J → Eventually (step1 Host.exe) (fun s =>
@@ -147,9 +147,9 @@ theorem keep_run_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
+    (htr : ∀ i < W, TransformOnceTo StpS Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
     (h1 : CommitPre (R W) S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ Stp0 s ∨ Stp s)
       ⟨m0, Host.addrOf (k + 3267)⟩ :=
@@ -165,7 +165,7 @@ theorem keep_run_from (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
 `rt` has the weakest invariant. The premises of `transform` and of the sink's code hold there. `W` is at least the count
 of the windows. The end has `CommitEnd` at `rtF` and the direction flag clear. -/
 theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime}
-    {rt1 rtF : Runtime} {F : Prop} {Stp : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
+    {rt1 rtF : Runtime} {F : Prop} {Stp StpS : MachineState → Prop} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hwF : Weaker (R 0) rtF) {lanes W Sf Sm Sx Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (hc : KeepCallees rt1 (R W) F S lanes m0)
@@ -173,9 +173,9 @@ theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
+    (htr : ∀ i < W, TransformOnceTo StpS Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
     (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ KeepStop F m0 s ∨ Stp s)
       ⟨m0, Host.addrOf (k + 3267)⟩ :=

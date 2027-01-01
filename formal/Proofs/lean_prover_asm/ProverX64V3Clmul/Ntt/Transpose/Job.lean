@@ -203,7 +203,8 @@ theorem bd_walk_tile (hp : NativeRustcX64.Placed code k)
 /-- From the answer of the allocator to the old block's return. -/
 theorem bd_walk_asked
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t) {i j : Nat}
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) {i j : Nat}
     (hi : i = 4 * j + 3) (w : Here D c γ st.data.dmem)
     (hb : Bd2 k ka kf D t c m0 (c.start + j) (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
@@ -212,7 +213,7 @@ theorem bd_walk_asked
     omega
   have next : ∀ tk s, Bd3 k ka kf D t c m0 (c.start + j) tk s → Bd k ka kf D t c m0 (i + 1) tk s := fun tk s h3 =>
     .grown j (by omega) h3
-  exact (grow_seg hka hkf h w hb not_false hn next).monoR fun s hs => hs.imp_right fun hs => hs.imp_right .inl
+  exact (grow_seg hka hkf h hnull w hb not_false hn next).monoR fun s hs => hs.imp_right fun hs => hs.imp_right .inl
 
 /-- From the old block's return to the next tile's head, or the claim's return with its message. -/
 theorem bd_walk_grown (hp : NativeRustcX64.Placed code k)
@@ -236,6 +237,7 @@ theorem bd_walk (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
     (hd : t.SameMsg d0 D.mem) {i : Nat} (hi : i < segs c) (w : Here D c γ st.data.dmem)
     (hb : Bd k ka kf D t c m0 i (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
@@ -244,7 +246,7 @@ theorem bd_walk (hp : NativeRustcX64.Placed code k)
   | first he b h15 => exact bd_walk_first hp hkr h he w b h15
   | next j he hb => exact bd_walk_next hp hkr h he hi w hb
   | tile j he b hu hc => exact bd_walk_tile hp hka hkf h he w b hu hc
-  | asked j he hb => exact bd_walk_asked hka hkf h he w hb
+  | asked j he hb => exact bd_walk_asked hka hkf h hnull he w hb
   | grown j he hb => exact bd_walk_grown hp hka hkf h hd he w hb
 
 /-- A byte apart from the GOT's slots is in none of them. -/
@@ -255,12 +257,13 @@ theorem got_ne {q : BitVec 64} (hq : GotApart q 1) {l : Label} (hl : l ∈ slotS
   rw [BarFix.at_off]
   exact BarFix.self _
 
-/-- **`transpose_lane_major`'s task closure is a `LocalJob`** of the dispatch `D`. -/
+/-- **`transpose_lane_major`'s task closure is a `LocalJob`** of the dispatch `D`. Its stops are those of a failed call of
+the allocator (`hnull`), and of a tile that is too large (`Site.stop`). -/
 theorem tlm_local (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
-    (hd : t.SameMsg d0 D.mem) :
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) (hd : t.SameMsg d0 D.mem) :
     LocalJob D True False (fun _ => Shared t D.job.data) t.ClaimW (t.ClaimQ d0) segs (Bd k ka kf D t) where
   pos _ := Nat.succ_pos _
   apart c c' hc hc' ha q hq := by
@@ -272,7 +275,7 @@ theorem tlm_local (hp : NativeRustcX64.Placed code k)
   frame _ _ _ _ _ hQ hd := hQ.frame fun q hq => hd q (.inr (.inl hq))
   start _ _ _ _ hpre hstk _ hm _ hl := bd_start hpre hstk hm hl
   stable _ _ _ _ _ _ hc hb hm _ hag := bd_stay h hc hb hm hag
-  walk _ _ _ _ _ hc hi hb hg _ hpl hh hf _ _ _ := bd_walk hp hkr hka hkf h hd hi ⟨hc, hg, hpl, hh, hf⟩ hb
+  walk _ _ _ _ _ hc hi hb hg _ hpl hh hf _ _ _ := bd_walk hp hkr hka hkf h hnull hd hi ⟨hc, hg, hpl, hh, hf⟩ hb
   done _ _ _ _ hc hb := by
     obtain ⟨b, h1, h2, h3⟩ := bd_last hc hb
     exact ⟨h1, h2, h3, b.df, b.line⟩

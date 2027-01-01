@@ -25,7 +25,7 @@ The premises are the placed code of the commitment, of its sink and of its calle
 and the facts at 3267: `CommitPre`, `KeepTls` and the loaded image. Neither `transform`'s contract nor a fact of the sink at the call is a premise.
 `TransformCall` has them: the job's contract and its steps for the builder at hand, and `TransformPreOnce`.
 
-A stop is a named stop of the commitment (`commitStage`) for the run from `entry`: the window's `malloc` (3496) answered null, or an allocation inside
+A stop is a named stop of the commitment (`commitStage`, with no allocation of `transform`) for the run from `entry`: the window's `malloc` (3496) answered null, or an allocation inside
 `new` (3313) or `standard` (3316) did, and the run is at `handle_error`. No panic is an end. `kf` is the place of `finish`, which the stage names; no call
 of it is on this way. -/
 def RealSinkEntry [Host] : Prop :=
@@ -41,7 +41,7 @@ def RealSinkEntry [Host] : Prop :=
     RuntimeContracts rt S0 Sw (sc.tbs 0) cell sc.off → commitStack S0 ≤ S →
     ProverAsm.Commit.X64.Absorb.absorbStack S0 ≤ Ss → Sr + 8 ≤ S →
     Reaches entry ⟨m, Host.addrOf (k + 3267)⟩ →
-    Eventually (step1 Host.exe) (fun st => StageStop (commitStage k kn ks kf) entry st ∨
+    Eventually (step1 Host.exe) (fun st => StageStop (commitStage [] k kn ks kf) entry st ∨
       st.pc = Kraken.label! transformLabel ∧ retOf st.data = Host.addrOf (k + 3568) ∧
         TransformCall rt Sr Ss 4 σ T pool wp cell sc msg m st.data)
       ⟨m, Host.addrOf (k + 3267)⟩
@@ -85,7 +85,7 @@ theorem RealSinkEntry_holds : RealSinkEntry := by
   have hopen := keepOpen_commit hP hR hSs h hS hI
   obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, -, -, hfree, -⟩, -, -⟩ := hR
   obtain ⟨cx, hcx⟩ := exists_keepCtx h (by decide) (by decide : 4 ≤ 512)
-  refine (untied h0 ((keep_to_windows_named (Tr := SubSite.none transformLabel) (kf := kf)
+  refine (untied h0 ((keep_to_windows_named (Tr := SubSite.place transformLabel (ClaimNull [])) (kf := kf)
     (J := fun pin => JInst σ T sc 4 m (keepModel cx σ T sc 4 m msg pin) pin) (CommitCode.of_placed hP) hp hkn hks hmc hms hmal hcal hfree hb hS0 h
     (sized_of_sizes hz h4) (jStart fun _ _ _ hps => keepModel_start h hS hcx hps)).bind fun s hs => hs.elim (fun ⟨pin, hpin, _, hL⟩ => ?_)
       fun hs => .done _ (.inr hs))).mono fun _ => Or.symm

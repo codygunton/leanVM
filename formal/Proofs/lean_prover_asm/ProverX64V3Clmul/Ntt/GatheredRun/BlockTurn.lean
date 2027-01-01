@@ -537,14 +537,14 @@ theorem loop_run [Host] {k N : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul
     (hC : LoopCalls k N) {D : Disp} {y : GJob} {c : Claim}
     {m0 : MachineData} {γ : Ghost} {line : BitVec 64 × Nat} {len : Nat} {st : MachineState} (h : Site D y)
     (hG : GrowOk D y) (hL : LaneOk y)
-    (htk : D.job.tasks = y.gp.step / 8) (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st)
+    (htk : D.job.tasks = y.gp.step / 8) (hN : D.rt.budget + N ≤ D.S)
     (hco : ClaimOf D.T D.job.tasks c) (S : Still D y c m0 st.data.dmem) (hen : y.need ≤ 8 * len)
     (O : AtOctet k y m0 (cellOf D c) line len 0 st) (ht : γ.tok c.worker = lineTok line)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ AtDone k D y c m0 γ line st.data.dmem s) st := by
-  have T : LoopCx.Turn ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩ N := ⟨h, hG, hL, htk, hN, hstop, hco⟩
+  have T : LoopCx.Turn ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩ N := ⟨h, hG, hL, htk, hN, hco⟩
   have H : LoopCx.In ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩ st.data.dmem :=
     ⟨InLoop.start h hG hco S hen O.loop O.scr ht hg hpl hh, fun _ hq => hq, fun _ _ => rfl⟩
   have h8 := hL.eight

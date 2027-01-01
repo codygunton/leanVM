@@ -18,35 +18,37 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs Lean
 public section
 
 section
-variable [Host] {x : Ctx} {code : List Directive} {k : Nat}
+variable [Host] {Stp : MachineState → Prop} {x : Ctx} {code : List Directive} {k : Nat}
 
 /-- **A task**, from its head. -/
-theorem task_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
+theorem task_step (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H)
+    (hz : x.chunk = 0 → ∀ st, AtStop st → Stp st) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
     {σ : RtState} {t : Nat} {st : MachineState} (hd : Head x G σ t st.data)
     (hpc : st.pc = Host.addrOf (k + x.L.head)) (hR : x.ReadyE t) :
-    Eventually (step1 Host.exe) (Out x k t) st := by
+    Eventually (step1 Host.exe) (Out Stp x k t) st := by
   refine (to_sink (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) C hp
     ⟨fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial⟩ h.num h.frNw
     (fun i hi ↦ hd.acc.kept _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1) (h.words hd.keep)
     (h.headEnv_wf hd.acc.kept) (by have := hd.hi; have := h.stop_le; omega) hd.rc hd.rsp hd.re hpc).bind
     fun st' h' ↦ ?_
-  rcases h' with hs | ⟨hc0, hst⟩
-  · exact .done _ (.inl hs)
-  · exact call_step h C hp hd hR hc0 hst
+  rcases h' with ⟨h0, hs⟩ | ⟨hc0, hst⟩
+  · exact .done _ (.inl (hz h0 _ hs))
+  · exact call_step h hsink C hp hd hR hc0 hst
 
 /-- **The task loop**, by the tasks left: from the head of task `t` to the loop's exit or a stop
 entry. -/
-theorem loop (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) :
+theorem loop (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H)
+    (hz : x.chunk = 0 → ∀ st, AtStop st → Stp st) (C : HoCode code x.L) (hp : Placed code k) :
     ∀ n t (G : BitVec 64 → Prop) (σ : RtState) (st : MachineState), x.c.stop - t ≤ n → Head x G σ t st.data →
       st.pc = Host.addrOf (k + x.L.head) → x.ReadyE t →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
         (st'.pc = Host.addrOf (k + x.L.exit) ∧ Exit x st'.data)) st
   | 0, _, _, _, _, hn, hd, _, _ => absurd hd.hi (by omega)
   | n + 1, t, _, _, st, hn, hd, hpc, hR =>
-    (task_step h C hp hd hpc hR).bind fun st' h' ↦ by
+    (task_step h hsink hz C hp hd hpc hR).bind fun st' h' ↦ by
       rcases h' with hs | ⟨hpc', G', σ', hd'⟩ | hf
       · exact .done _ (.inl hs)
-      · exact loop h C hp n (t + 1) G' σ' st' (by omega) hd' hpc' (h.readyE_succ hd.lo hd.hi hR)
+      · exact loop h hsink hz C hp n (t + 1) G' σ' st' (by omega) hd' hpc' (h.readyE_succ hd.lo hd.hi hR)
       · exact .done _ (.inr hf)
 
 

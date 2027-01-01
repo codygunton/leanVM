@@ -148,9 +148,10 @@ theorem contracts_joint (Sw : Nat) : RuntimeContracts (wrt 64) 64 Sw (scJ.tbs 0)
 
 /-- **The premises of `RealSinkEntry` and of `KeepWindowsAndFinish` hold together**, at the commitment's start `mC`, on the stack of `commit_fits`, for the
 run that starts there. -/
-theorem c504_c505_premises : ∃ (k kn ks kf : Nat) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ CodePlaced commitCode ∧
+theorem c504_c505_premises : ∃ (k kn ks kf kg kc : Nat) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ CodePlaced commitCode ∧
     Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn ∧ Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks ∧
-    Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf ∧
+    Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf ∧ Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg ∧
+    Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc ∧
     CommitPre (wrt 64) (commitStack 64) sT 2 Two.pE Two.wE WarmProve.cellW scJ proveCommitLoc (Commit.zs 1024) m ∧
     KeepTls (commitStack 64) sT 2 Two.pE Two.wE WarmProve.cellW scJ (Commit.zs 1024) m ∧
     ImageSource (commitStack 64) sT 2 WarmProve.cellW scJ m ∧ ProverAsm.Contract.Prove.CommitSizes (Commit.zs 1024) m ∧ proveCommitLoc.rate m ≤ 4 ∧
@@ -162,23 +163,25 @@ theorem c504_c505_premises : ∃ (k kn ks kf : Nat) (m : MachineData), Placed Pr
   obtain ⟨kn, h1⟩ := hC.builderNew
   obtain ⟨ks, h2⟩ := hC.standard
   obtain ⟨kf, h3⟩ := hC.builderFinish
+  obtain ⟨kg, h4⟩ := hC.finishGrow
+  obtain ⟨kc, h5⟩ := (ProverAsm.Commit.X64.Absorb.AbsorbCode.of_placed (commit_placedS.mono (List.subset_append_left _ _))).onceClosure
   obtain ⟨p1, p2, p3⟩ := TwoState.commit_premises_two (G := slotOf) factsS threadsS
   obtain ⟨-, -, -, he⟩ := commit_fits (Nat.le_refl 64) (Nat.le_refl _) (Nat.le_refl (commitStack 64))
-  exact ⟨k, kn, ks, kf, mC slotOf (startOf cellsAt), hk, commit_placedS, h1, h2, h3, p1, p2, p3, TwoState.commitSizes_two, TwoState.commitRate_two,
+  exact ⟨k, kn, ks, kf, kg, kc, mC slotOf (startOf cellsAt), hk, commit_placedS, h1, h2, h3, h4, h5, p1, p2, p3, TwoState.commitSizes_two, TwoState.commitRate_two,
     contracts_joint _, rfl, stand_bcmp 64, he.transform, .refl _⟩
 
 /-- So `RealSinkEntry` speaks of a run on this host. -/
-example : ∃ k kn ks kf m, Eventually (step1 Host.exe) (fun s => StageStop (commitStage k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s ∨ s.pc = Kraken.label! transformLabel)
+example : ∃ k kn ks kf m, Eventually (step1 Host.exe) (fun s => StageStop (commitStage [] k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s ∨ s.pc = Kraken.label! transformLabel)
     ⟨m, Host.addrOf (k + 3267)⟩ := by
-  obtain ⟨k, kn, ks, kf, m, h1, h2, h3, h4, -, h6, h7, h8, h9, h10, h11, -, -, h14, h15⟩ := c504_c505_premises
+  obtain ⟨k, kn, ks, kf, _, _, m, h1, h2, h3, h4, -, -, -, h6, h7, h8, h9, h10, h11, -, -, h14, h15⟩ := c504_c505_premises
   exact ⟨k, kn, ks, kf, m, (Deployment.C5.Target.RealSinkEntry_holds _ _ _ _ _ _ _ _ _ _ _ _ _ m k kn ks kf _ h1 h2 h3 h4 h6 h7 h8 h9 h10 h11 (Nat.le_refl _)
     (Nat.le_refl _) h14 h15).mono fun _ h => h.imp_right And.left⟩
 
 /-- So does `KeepWindowsAndFinish`. -/
-example : ∃ k kn ks kf m, Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∨ StageStop (commitPlaces k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s)
+example : ∃ k kn ks kf kg kc m, Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∨ StageStop (commitStage (transformCalls kg kc) k kn ks kf) ⟨m, Host.addrOf (k + 3267)⟩ s)
     ⟨m, Host.addrOf (k + 3267)⟩ := by
-  obtain ⟨k, kn, ks, kf, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -, h15⟩ := c504_c505_premises
-  exact ⟨k, kn, ks, kf, m, (Deployment.C5.Target.KeepWindowsAndFinish_holds _ _ _ _ _ _ _ _ _ _ _ m k kn ks kf _ h1 h2 h3 h4 h5 h11 h12 h13 (Nat.le_refl _) (Nat.le_refl _)
+  obtain ⟨k, kn, ks, kf, kg, kc, m, h1, h2, h3, h4, h5, g1, g2, h6, h7, h8, h9, h10, h11, h12, h13, -, h15⟩ := c504_c505_premises
+  exact ⟨k, kn, ks, kf, kg, kc, m, (Deployment.C5.Target.KeepWindowsAndFinish_holds _ _ _ _ _ _ _ _ _ _ _ m k kn ks kf kg kc _ h1 h2 h3 h4 h5 g1 g2 h11 h12 h13 (Nat.le_refl _) (Nat.le_refl _)
     h6 h7 h8 h9 h10 h15).bind fun _ hs => hs.elim (fun ⟨_, _, _, h⟩ => h.run.mono fun _ h => h.imp_left And.left) fun hs => .done _ (.inr hs)⟩
 
 /-- **The premises of `RealSinkEntryAtLoop` hold together**: with room in the heap the run from `mC` reaches the loop's head, before its first

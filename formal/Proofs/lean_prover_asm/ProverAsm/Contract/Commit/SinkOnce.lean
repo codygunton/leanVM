@@ -91,7 +91,7 @@ def BlockReady (j : SinkJob) (first k : Nat) (blk : Nat → List K) (i : Nat) (d
 The sets `Rd` and `Wr` do not read the ghost state. `held` in `seg` is the set of the words that other claims hold, `Sh`
 the bytes that a claim may share, `oR` and `oW` the others' sets: on the job's bytes they are the sets of calls at some
 boundary. -/
-structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : BitVec 64 × Nat → Prop)
+structure SinkCodeStepsOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (Base : BitVec 64 × Nat → Prop)
     (H0 : List (BitVec 64 × Nat)) (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
     (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
@@ -138,7 +138,7 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : B
     (∀ q, J q → oW q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Wr c' i' m0' b' s q) →
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
     Eventually (RunStepIn exe rt.loose (Rd c i m0 b s) (Wr c i m0 b s))
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ StpS st₁ ∨
         (b + 1 < (segs c i).length ∧ ∃ x ∈ L st.data.dmem, AtomicAt exe [x] st₁ ∧
           step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
             SameOutside st.data.dmem st'.data.dmem fun q ↦ Wr c i m0 b s q ∨ InRange x.1 x.2 q) ∨
@@ -188,6 +188,9 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : B
     SavedOff (fun q ↦ j.Fresh q ∧ ¬ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q) m0 st.data ∧
     st.data.df = false ∧ Bl c (i + 1) (s.2 c) ∧ ∀ b ∈ H st.data.dmem, b ∈ γ.rt.live
 
+/-- `SinkCodeStepsOnceTo` with each stop entry as a stop. -/
+abbrev SinkCodeStepsOnce [Kraken.Labels] := @SinkCodeStepsOnceTo _ AtStop
+
 /-- **What the sink writes of the job's bytes is off `Ro`**, a set of bytes that other code reads: the segments' writes,
 the words of the atomic instructions, and the `Once` words, which are the job's. The job's bytes also hold read-only
 memory, such as a GOT slot, and that memory can be in `Ro`. -/
@@ -202,17 +205,20 @@ structure SinkWrites (S : Nat) (J Ro : BitVec 64 → Prop) (L : DataMem → List
 starts, access sets, segments and boundaries, for each set `Base` of blocks held at the start and each heap `H0`
 there. Two more facts go with it, because the choice is hidden from the function that dispatches: each block has a
 segment, and what the sink writes of the job's bytes is off `Ro` (`SinkWrites`). -/
-def SinkStepsRealizedOnce [Kraken.Labels] (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+def SinkStepsRealizedOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
     (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
     (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
     (Same : DataMem → DataMem → Prop) : Prop :=
   ∀ Base H0, ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ SinkWrites S J Ro L W Rep Wr ∧
-    SinkCodeStepsOnce Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+    SinkCodeStepsOnceTo StpS Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
       Priv segs At
 
+/-- `SinkStepsRealizedOnceTo` with each stop entry as a stop. -/
+abbrev SinkStepsRealizedOnce [Kraken.Labels] := SinkStepsRealizedOnceTo AtStop
+
 section
-variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {Base : BitVec 64 × Nat → Prop}
+variable [Kraken.Labels] {Stp : MachineState → Prop} {Bad : BitVec 64 → Prop} {Base : BitVec 64 × Nat → Prop}
   {H0 : List (BitVec 64 × Nat)} {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink}
   {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat}
   {blk : Nat → List K} {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {Loc : Type}
@@ -224,10 +230,26 @@ variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {Base : BitVec 64 × Nat →
   {segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))}
   {At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop}
 
+/-- The contract with a larger set of stops. -/
+theorem SinkCodeStepsOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, Stp st → Stp' st)
+    (h : SinkCodeStepsOnceTo Stp Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+      Priv segs At) :
+    SinkCodeStepsOnceTo Stp' Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+      Priv segs At :=
+  { h with
+    seg := fun c i m b γ on st s tb held Sh oR oW h1 h2 h3 h4 h5 h6 h7 h8 ↦
+      eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left (hs _)) (h.seg c i m b γ on st s tb held Sh oR oW h1 h2 h3 h4 h5 h6 h7 h8) }
+
+theorem SinkStepsRealizedOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, Stp st → Stp' st) {Ro : BitVec 64 → Prop}
+    (h : SinkStepsRealizedOnceTo Stp Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same) :
+    SinkStepsRealizedOnceTo Stp' Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same := fun Base H0 ↦
+  let ⟨bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At, h1, h2, h3⟩ := h Base H0
+  ⟨bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At, h1, h2, h3.mono hs⟩
+
 /-- **A call that has returned has none open**: `transform` can go on to the claim's next block, whose `start` asks for
 this. -/
-theorem SinkCodeStepsOnce.idle_done
-    (h : SinkCodeStepsOnce Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
+theorem SinkCodeStepsOnceTo.idle_done
+    (h : SinkCodeStepsOnceTo Stp Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
       Priv segs At) {c : Claim} {i : Nat} {m0 : MachineData} {γ : Ghost} {on : Option OnceRun} {st : MachineState}
     {s : DataMem × (Claim → Loc)} (ha : At c i m0 (segs c i).length γ on st s) : ¬ Op (s.2 c) := fun ho ↦
   (h.link _ _ _ _ _ _ _ _ ha).1.mp ho (h.done _ _ _ _ _ _ _ ha).1
@@ -236,6 +258,7 @@ end
 
 end
 
-#guard_axioms SinkCodeStepsOnce.idle_done
+#guard_axioms SinkCodeStepsOnceTo.idle_done
+#guard_axioms SinkStepsRealizedOnceTo.mono
 
 end ProverAsm.Contract.Commit

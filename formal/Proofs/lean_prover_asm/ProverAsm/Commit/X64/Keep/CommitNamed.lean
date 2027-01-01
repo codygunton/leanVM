@@ -13,12 +13,16 @@ import ProverAsm.Heavy
 /-!
 # The commitment's stops with their places
 
-`commit_named`: from the commitment's start (3267) the run reaches 3673 with `CommitEnd`, or a named stop of `commitPlaces`:
+`commit_visits`: from the commitment's start (3267) the run visits the windows from the last one down (`Visits`), each at its call of `transform`, and reaches
+3673 with `CommitEnd`, or a named stop of `commitStage`:
 
 - the window's `malloc` (3496) returned null, and the run is at `handle_error`;
 - an allocation inside `new`, `standard` or `finish` returned null, and the run is at `handle_error`. The stop names the callee's call and
   the allocation in its code (`newStage`, `standardStage`, `finishStage`);
-- or a stop inside a call of `transform` that the run makes: its entry, not its cause.
+- or an allocation of a claim of `transform` was refused (`transformCalls`), and the run is at the stop after it, inside a call of
+  `transform` that the run makes.
+
+`commit_claims` is the same without the calls. `commit_named` has any stop entry inside `transform` (`commitPlaces`).
 
 The run may start earlier, at any state `s0` from which a possible run comes to the commitment's start. The sizes
 are such that the code does not panic (`Sized`), which `CommitSizes` gives (`sized_of_sizes`, `commit_named_sizes`).
@@ -54,9 +58,9 @@ theorem tied_call {d : SubSite} (hm : d ∈ G.subs) {P : MachineData → Prop} {
   · exact (h m hP).mono fun s hs => hs.imp_right fun hs => .inl (.sub hm hr rfl hs)
   · exact .done _ (.inr (.inr hr))
 
-/-- The same for a callee whose contract has any stop entry, and whose ends are the place of the stop. -/
-theorem tied_place {l : Label} (hm : SubSite.place l AtStop ∈ G.subs) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrStop (Kraken.label! l) P Q) : SpecVia (Tied G s0) (Kraken.label! l) P Q :=
+/-- The same for a callee whose contract has the stops `Stp`, and whose ends are these stops in a run from its call. -/
+theorem tied_place {Stp : MachineState → Prop} {l : Label} (hm : SubSite.place l Stp ∈ G.subs) {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecVia Stp (Kraken.label! l) P Q) : SpecVia (Tied G s0) (Kraken.label! l) P Q :=
   tied_call hm fun m hP => (eventually_reaches (h m hP)).mono fun _ ⟨hs, hr⟩ => hs.imp_right fun he => ⟨hr, he⟩
 
 /-- The states that no run from `s0` reaches go at the end, for a run from a state that `s0` reaches. -/
@@ -200,12 +204,21 @@ private theorem visits_untied {G : Stage} {a : MachineState} {X : Ctx → JPins 
       exact fun s hs h => ⟨h.1, (eventually_reaches (untied hs h.2)).mono fun t ⟨ht, hr⟩ => ht.imp_left (ih t (hs.trans hr))⟩
   exact (eventually_reaches (untied h0 h)).mono fun t ⟨ht, hr⟩ => ht.imp_left fun ⟨cx, pin, hX, hV⟩ => ⟨cx, pin, hX, go _ _ _ _ (h0.trans hr) hV⟩
 
+/-- **The allocations of `transform`'s claims**: `finish_grow` at `kg` (a scratch), and the closure of the sink's `Once` at `kc` (a level's
+counters). -/
+@[expose] def transformCalls (kg kc : Nat) : List LibSite := ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kg ++ Once.boxCalls kc
+
+theorem transformCalls_exits {kg kc : Nat} : AllocExits (transformCalls kg kc) := fun s hs =>
+  (List.mem_append.mp hs).elim (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits s) (Once.boxCalls_exits s)
+
 /-- **The commitment's run with its calls of `transform` and its stops named**: from 3267 the run comes to the call for the last window, visits the windows down to
 `1` (`Visits`), each call with the premises of `transform` for the one buffer and the builder as the windows before left it, and ends at 3673 with `CommitEnd`
-and the direction flag clear; or it is at a stop of `commitPlaces`, for the run from `s0`. The premises are those of `commit_named`. -/
-theorem commit_visits {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodePlaced commitCode) (hp : Placed code k)
+and the direction flag clear; or it is at a stop of `commitStage`, for the run from `s0`: a refused allocation with its cause. The premises are those of
+`commit_field_budget`, and that the sizes do not panic. -/
+theorem commit_visits {kg kc S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodePlaced commitCode) (hp : Placed code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
-    (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf)
+    (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
+    (hkc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hbudget : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw)
     (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -213,22 +226,22 @@ theorem commit_visits {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : Code
     (h0 : Reaches s0 ⟨m0, Host.addrOf (k + 3267)⟩) :
     Eventually (step1 Host.exe) (fun s => (∃ cx pin, (KeepCtx cx T 4 m0 msg ∧ ∃ σ d, PinStart rt σ0 T pool wp cell 4 sc m0 pin σ d) ∧
       Visits (fun w s => s.pc = Kraken.label! transformLabel ∧ retOf s.data = Host.addrOf (k + 3568) ∧
-        ∃ σ lines a, TransformCallAt rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data)
-          (StageStop (commitPlaces k kn ks kf) s0)
+        ∃ σ lines a, TransformCallAtTo (ClaimNull (Once.boxCalls kc)) rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m0 pin.b w pin.buf σ lines cx pin a s.data)
+          (StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0)
           (fun s => s.pc = Host.addrOf (k + 3673) ∧ CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) (2 ^ pin.b) s) ∨
-      StageStop (commitPlaces k kn ks kf) s0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+      StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
-  have htr := transform_code hC hR hbudget hbc hSw
+  have htr := transform_named hkg (Once.boxCalls_exits (k := kc)) hC hR hbudget hbc hSw
   obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, -, hfree, -⟩, -, -⟩ := hR
   obtain ⟨hs, -, -, he⟩ := commit_fits hb hSw hS
   obtain ⟨_, hpD⟩ := hC.progressDrop
   have hr1 := he.runtime
-  refine visits_untied h0 ((keep_visits_from (R := fun _ => rt) (W := 2) (Stp0 := Tied (commitPlaces k kn ks kf) s0) (Stp := Tied (commitPlaces k kn ks kf) s0) hp
+  refine visits_untied h0 ((keep_visits_from (R := fun _ => rt) (W := 2) (Stp0 := Tied (commitStage (transformCalls kg kc) k kn ks kf) s0) (Stp := Tied (commitStage (transformCalls kg kc) k kn ks kf) s0) hp
     (fun _ => .rfl) (fun _ => .rfl) .rfl
     (fun hJ => keep_to_windows_named hC hp hkn hks hmc hms hmal hcal hfree hb hS h hz hJ)
     (fun g hg => ?_) hr1 hfree hr1 hmc he.finish (fun σ st np up ups fp hn m hm => ?_) he.transform (by decide) (by decide)
     (fun _ _ b w buf σ lines cx pin a d hc _ => ?_) h ho
-    (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb h (by omega) hI)))
+    (keepOpen_named hkc (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb h (by omega) hI)))
   · rcases hg with hg | hg
     · rw [hg]; decide
     · rw [hg.1]; decide
@@ -237,8 +250,22 @@ theorem commit_visits {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : Code
     exact tied_place commitWith_transform (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) _ _ _ htb hoff
       hsink hst hcomp hfr) d hpre
 
-/-- **The commitment's run with its stops named**: from 3267 to 3673 with `CommitEnd` and the direction flag clear, or to a stop of
-`commitPlaces`, for the run from `s0`. The premises are those of `commit_field_budget`, and that the sizes do not panic. -/
+/-- **The commitment's run, each stop a refused allocation**: from 3267 to 3673 with `CommitEnd` and the direction flag clear, or to a stop
+of `commitStage`, for the run from `s0`. The premises are those of `commit_field_budget`, and that the sizes do not panic. -/
+theorem commit_claims {kg kc S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodePlaced commitCode) (hp : Placed code k)
+    (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
+    (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
+    (hkc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbudget : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw)
+    (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m0) (hI : ImageSource S σ0 T cell sc m0) (hz : Sized m0)
+    (h0 : Reaches s0 ⟨m0, Host.addrOf (k + 3267)⟩) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧ CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨
+      StageStop (commitStage (transformCalls kg kc) k kn ks kf) s0 s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
+  (commit_visits hP hp hkn hks hkf hkg hkc hR hbudget hbc hSw hS htb hoff h ho hI hz h0).bind fun _ hs => hs.elim (fun ⟨_, _, _, h⟩ => h.run) fun hs => .done _ (.inr hs)
+
+/-- **The commitment's run with its stops named**: `commit_claims` with any stop entry inside `transform` (`commitPlaces`). -/
 theorem commit_named {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodePlaced commitCode) (hp : Placed code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
     (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf)
@@ -248,8 +275,11 @@ theorem commit_named {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodeP
     (ho : KeepTls S σ0 T pool wp cell sc msg m0) (hI : ImageSource S σ0 T cell sc m0) (hz : Sized m0)
     (h0 : Reaches s0 ⟨m0, Host.addrOf (k + 3267)⟩) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧ CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨
-      StageStop (commitPlaces k kn ks kf) s0 s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
-  (commit_visits hP hp hkn hks hkf hR hbudget hbc hSw hS htb hoff h ho hI hz h0).bind fun _ hs => hs.elim (fun ⟨_, _, _, h⟩ => h.run) fun hs => .done _ (.inr hs)
+      StageStop (commitPlaces k kn ks kf) s0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨_, hkg⟩ := (CommitCode.of_placed hP).finishGrow
+  obtain ⟨_, hkc⟩ := (Absorb.AbsorbCode.of_placed (hP.mono (List.subset_append_left _ _))).onceClosure
+  exact (commit_claims hP hp hkn hks hkf hkg hkc hR hbudget hbc hSw hS htb hoff h ho hI hz h0).mono fun _ hs =>
+    hs.imp_right (·.places transformCalls_exits)
 
 /-- **`commit_named` for the sizes that the build gives** (`CommitSizes`), at a rate of at most `4`. -/
 theorem commit_named_sizes {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat} (hP : CodePlaced commitCode) (hp : Placed code k)
@@ -271,6 +301,7 @@ end
 #guard_axioms keep_to_windows_tied
 #guard_axioms keep_to_windows_named
 #guard_axioms commit_visits
+#guard_axioms commit_claims
 #guard_axioms commit_named
 #guard_axioms commit_named_sizes
 

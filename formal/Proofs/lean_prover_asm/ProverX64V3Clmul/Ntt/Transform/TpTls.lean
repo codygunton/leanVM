@@ -290,38 +290,38 @@ theorem Call.toEnd (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     exact (Call.s438t hp hk hit harg hsh hs hin hc hcp hti hSc htls hplt he hA hL1).mono fun _ h => .inl ⟨h1, h⟩
   · exact .done _ (.inr ⟨h1, g, σ, ls, hA, hL.write hp hA.p.plan.noLanes hit hin hs hc hcp hk1 hs1⟩)
 
-/-- **The inline path of the transpose** (424) to 439 or 820, with the record. -/
-theorem Call.InlT.toEnd {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+/-- **The inline path of the transpose** (424) to 439 or 820, with the record, and the stops `Stp` of
+`do_reserve_and_handle`. -/
+theorem Call.InlT.toEnd {Stp : MachineState → Prop} {kt most : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCallees c.rt S' (c.sc.tbs 0)) (hp : Pre c) (hit : c.ItOk it)
+    (hcal : ProverX64V3Clmul.Ntt.Transpose.TlmCalleesTo Stp c.rt S' (c.sc.tbs 0) most)
+    (hmost : c.tcap.chunk < 2 ^ 64 → (c.tcap.chunk + 7) / 8 ≤ most) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hS : tlmStack S' + 624 ≤ c.S)
     (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr") (he : it = tb + addrOf inTaskDtpoffLabel)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
-  refine (Call.InlT.to438 hk hkt hcal hp hit harg hSc hsh hs hin ht hc hS hA).bind fun s1 h => ?_
+    Eventually (step1 Host.exe) (fun s' => Stp s' ∨ c.TpEnd k it s') s := by
+  refine (Call.InlT.to438 hk hkt hcal hmost hp hit harg hSc hsh hs hin ht hc hS hA).bind fun s1 h => ?_
   rcases h with h | ⟨σ, st, hI, h1, h2, h3⟩
   · exact .done _ (.inl h)
   · exact (Call.toEnd hp hk hit harg hsh hs hin hc hcp hti hSc htls hplt he (hI.late hp hSc hsh hin hS hA) h1 h2
       h3).mono fun _ h => .inr h
 
-/-- **The pool's path of the transpose** (305) to 439 or 820, with the record. -/
-theorem Call.PoolT.toEnd {kt kr ka kf S : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
-    (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hp : Pre c) (hit : c.ItOk it)
+/-- **The pool's path of the transpose** (305) to 439 or 820, with the record: from the run of its
+dispatch (`Call.PoolT.transposed`), with the stops `Stp`. -/
+theorem Call.PoolT.toEnd {Stp : MachineState → Prop} {S : Nat}
+    (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
-    (hsh : c.OffShared it) (hs : c.PubShared it) (hv : c.TpShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
-    (hc : c.CallerOff it) (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hS : S + drainFrame + 624 ≤ c.S)
-    (hroom : c.rt.budget + 304 ≤ S) (hd : DrainSpecMachine c.rt S c.cell c.sc.off)
+    (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
+    (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hS : S + drainFrame + 624 ≤ c.S)
     (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr") (he : it = tb + addrOf inTaskDtpoffLabel)
     {g : Nat → BitVec 64} {s : MachineState}
+    (run : Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s)
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
-  refine (Call.PoolT.to438 hk hkt hkr hka hkf hp hit harg hSc hsh hs hv hin ht hc hcp hS hroom hd hA).bind
+    Eventually (step1 Host.exe) (fun s' => Stp s' ∨ c.TpEnd k it s') s := by
+  refine (Call.PoolT.to438 hk hp hit harg hs hin hc hcp hS run hA).bind
     fun s1 h => ?_
   rcases h with h | ⟨σ, m, st, st1, hI, hrel, h1, h2, h3⟩
   · exact .done _ (.inl h)

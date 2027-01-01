@@ -24,35 +24,38 @@ def WindowVisits [Host] (Call : Nat → MachineState → Prop) (Stp End : Machin
 
 - the call of `transform` (3567, return 3568) for the LAST of the `2 ^ pin.b` windows of the domain (`pin.b` is `1` when the plan works by halves, else `0`);
 - from each call to the call for the window before it, down to the window `1`. Each window gets the same buffer `pin.buf` and the same builder, and at each call
-  all premises of `transform` hold (`TransformCallAt`): the rows from `2 ^ (N - b) * (w - 1)` on (`keepArgs`), the sink's job on the builder as the
+  all premises of `transform` hold (`TransformCallAtTo`): the rows from `2 ^ (N - b) * (w - 1)` on (`keepArgs`), the sink's job on the builder as the
   windows before left it, and the pool ready. So the next window's state comes from the actual return;
 - after the window `1` the finish, at 3673 with `CommitEnd`: the root, the cut tree, the codeword's record and the table, as functions of the message and the sizes,
   for each way to finish (the whole codeword kept, the part before its deep layers kept, nothing kept).
 
-Or the run is at a stop of the commitment (`commitPlaces`): a failed allocation with its cause, or any stop entry inside a call of `transform` that the run makes.
-**Open**: the causes inside `transform`, whose claims may still panic as far as its contract says. C5.08 has `commitStage`, where they are refuted.
+Or the run is at a stop of the commitment (`commitStage`): a refused allocation with its cause. Inside a call of `transform` it is one of the two allocations
+of its claims (`transformCalls`), at `kg` a claim's scratch and at `kc` a level's counters in the sink. No panic is an end. Of an allocation in a claim the
+text names the call and its return, not that this dispatch's run made it (`ClaimNull`).
 
 **Release.** The run calls `free` only within its contract (a live block, off the stack), and each block of the result is live at 3673 and apart from the others.
 **Not said**: that the window's buffer is no longer live when the codeword keeps nothing, and which worker runs which claim. -/
 def KeepWindowsAndFinish [Host] : Prop :=
   ∀ (rt : Runtime) (S S0 Sw : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
-      (m : MachineData) (k kn ks kf : Nat) (entry : MachineState),
+      (m : MachineData) (k kn ks kf kg kc : Nat) (entry : MachineState),
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     ProverAsm.Commit.X64.Absorb.CodePlaced commitCode →
     Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn →
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks →
     Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf →
+    Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg →
+    Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc →
     RuntimeContracts rt S0 Sw (sc.tbs 0) cell sc.off → rt.budget = S0 → BcmpSpecDf S0 →
     jobStack S0 ≤ Sw → commitStack S0 ≤ S →
     CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m →
     KeepTls S σ T pool wp cell sc msg m → ImageSource S σ T cell sc m →
     ProverAsm.Contract.Prove.CommitSizes msg m → proveCommitLoc.rate m ≤ 4 →
     Reaches entry ⟨m, Host.addrOf (k + 3267)⟩ →
-    let stop := StageStop (commitPlaces k kn ks kf) entry
+    let stop := StageStop (commitStage (transformCalls kg kc) k kn ks kf) entry
     Eventually (step1 Host.exe) (fun first => (∃ cx pin,
         (KeepCtx cx T 4 m msg ∧ ∃ σ' d, PinStart rt σ T pool wp cell 4 sc m pin σ' d) ∧
         WindowVisits (fun w st => st.pc = Kraken.label! transformLabel ∧ retOf st.data = Host.addrOf (k + 3568) ∧
-            ∃ σ' lines a, TransformCallAt rt (transformStack S0) (sinkStack S0) 4 σ T pool wp cell sc msg m
+            ∃ σ' lines a, TransformCallAtTo (ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kc)) rt (transformStack S0) (sinkStack S0) 4 σ T pool wp cell sc msg m
               pin.b w pin.buf σ' lines cx pin a st.data)
           stop
           (fun st => st.pc = Host.addrOf (k + 3673) ∧ CommitEnd rt S σ T pool wp cell sc msg m st.data ∧ st.data.df = false)
@@ -75,8 +78,8 @@ theorem WindowVisits.run {C : Nat → MachineState → Prop} {Stp E : MachineSta
   | _ + 1, _, h => h.2.bind fun _ hs => hs.elim WindowVisits.run fun hs => .done _ (.inr hs)
 
 theorem KeepWindowsAndFinish_holds : KeepWindowsAndFinish := by
-  intro rt S S0 Sw σ T pool wp cell sc msg m k kn ks kf entry hp hP hkn hks hkf hR hb hbc hSw hS h ho hI hz h4 h0
-  exact (commit_visits hP hp hkn hks hkf hR hb hbc hSw hS rfl rfl h ho hI (sized_of_sizes hz h4) h0).mono fun _ hs =>
+  intro rt S S0 Sw σ T pool wp cell sc msg m k kn ks kf kg kc entry hp hP hkn hks hkf hkg hkc hR hb hbc hSw hS h ho hI hz h4 h0
+  exact (commit_visits hP hp hkn hks hkf hkg hkc hR hb hbc hSw hS rfl rfl h ho hI (sized_of_sizes hz h4) h0).mono fun _ hs =>
     hs.imp_left fun ⟨cx, pin, hx, hv⟩ => ⟨cx, pin, hx, windowVisits_of hv⟩
 
 end

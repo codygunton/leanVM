@@ -23,7 +23,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k : Nat} {c : Call} {S s : Nat} {inP : Bool} {it ev tb : BitVec 64} {σ : RtState} {stream : Bool}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {c : Call} {S s : Nat} {inP : Bool} {it ev tb : BitVec 64} {σ : RtState} {stream : Bool}
   {ls : Nat → BitVec 64 × Nat} {m0 m : MachineData} {o : MachineState}
 
 omit [Host] in
@@ -230,12 +230,12 @@ theorem DrainEntry.wsite (E : DrainEntry (winSite s) c it k S ls σ m0.dmem o m)
 theorem DrainEntry.srcSite (E : DrainEntry (winSite s) c it k S ls σ m0.dmem o m)
     (h : PoolSite (winSite s) c it ls σ m0) (hp : Pre c) (hl : c.LayerOk s) (hs : c.PubShared it) (hin : c.InlShared it)
     (ht : c.ScratchTls it) (hps : c.PassShared it) (htl : ∀ q, TlsByte q → m0.dmem.get? q = c.m0.dmem.get? q)
-    (hS : S + drainFrame + 624 ≤ c.S) {N0 : Nat} (hroom : c.rt.budget + 640 ≤ S) (hN0 : c.rt.budget + N0 + 560 ≤ S)
+    (hS : S + drainFrame + 624 ≤ c.S) {N0 : Nat} (hroom : c.rt.budget + 640 ≤ S) (hN0 : c.rt.budget + N0 + 560 ≤ S) (hnl : c.a.numNtts ≤ 4096)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
     (hal : stream = true → c.a.w.toNat % 64 = 0 ∧ c.a.numNtts % 8 = 0)
     (hI : (c.wjob s inP ev tb stream).Inv m0.dmem) {slot : BitVec 64 → Prop} (hslot : ∀ q, ¬ slot q)
     {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp}
-    (hD : D = c.wdisp s S σ ls m slot AtStop stk mem) (EA : EntryAt D) (hB : BarFix D)
+    (hD : D = c.wdisp s S σ ls m slot Stp stk mem) (EA : EntryAt D) (hB : BarFix D)
     (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) : SrcSite D (c.wjob s inP ev tb stream) N0 := by
   have hSi := E.wsite h hp hl hs hin ht hps htl hS (by omega) hN hI hslot hD EA hB P
   obtain ⟨-, -, -, -, -, -, -, -, htab, -, _, _, -, -, -, -, hst1, hsN, h63, hrows, -, hdom, -, -, -, -, -, -, -, -, -,
@@ -246,12 +246,12 @@ theorem DrainEntry.srcSite (E : DrainEntry (winSite s) c it k S ls σ m0.dmem o 
   have hg : (c.wjob s inP ev tb stream).gp.g ≤ 18 := Nat.le_trans (Nat.min_le_right _ _)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
   refine ⟨hSi, ⟨by rw [hD]; exact hroom, by rw [hD]; exact E.cells, hg,
-      GJob.need_window SrcKind.Win.ne (hl.gp_ok hp) hheld hSi.winNw⟩,
+      GJob.need_window SrcKind.Win.ne hg hnl⟩,
     ⟨hp.num_pos, fun e => (hal e).2, fun e => (hal e).1⟩, hheld, h63, Nat.lt_of_lt_of_le hst1 hsN, hdom,
     (hR.entry (r := (c.a.win, windowBytes)) (by simp [TransformArgs.regions])).1.1, ?_,
     (hR.entry (r := (reg c.m0 .rsi, nttBytes)) (by simp [TransformArgs.regions, nttRegions])).1.1,
     fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, by rw [hD]; rfl, by rw [hD]; exact hN0,
-    fun _ hx => by rw [hD]; exact hx, fun q hq =>
+    fun q hq =>
       (E.wuse (inP := inP) (stream := stream) h hp hs hin ht hps hS hN hD EA P (.inr hq)).1⟩
   unfold NoWrap
   show (c.fbase + BitVec.ofNat 64 88).toNat + 8 ≤ 2 ^ 64
