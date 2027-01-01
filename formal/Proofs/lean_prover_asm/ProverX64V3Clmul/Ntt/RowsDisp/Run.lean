@@ -118,7 +118,7 @@ structure RunAt [Host] (c : Call) (x : RbArgs) (k : Nat) (d0 : MachineData) (st 
   ended : Ended runSite c x.Out x.All 1 st.data.dmem
 
 /-- **The end** (729), `IN_TASK` cleared: RCX is R14's value at 583 (`d0`), R14 and R12 are R12's, RBP is kept, and
-`312(%rsp)` holds R15's value. -/
+`312(%rsp)` holds R15's value, `56(%rsp)` the address of `IN_TASK`'s byte. -/
 structure RunEnd [Host] (c : Call) (x : RbArgs) (k : Nat) (d0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 729)
   rsp : rspOf st.data = c.fbase + 8#64
@@ -128,6 +128,7 @@ structure RunEnd [Host] (c : Call) (x : RbArgs) (k : Nat) (d0 : MachineData) (st
   r12 : reg st.data .r12 = reg d0 .r12
   rbp : reg st.data .rbp = reg d0 .rbp
   r15 : WordAt st.data.dmem (c.fr 320) 8 (reg d0 .r15).toNat
+  task : WordAt st.data.dmem (c.fr 64) 8 c.it.toNat
   ended : Ended runSite c x.Out x.All 0 st.data.dmem
 
 end
@@ -262,10 +263,14 @@ theorem run_clear (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi :
     fun s ⟨b1, hm, hs, b2⟩ => ⟨b1, hm.regs .rsp _ g1, hm.df.trans h.df, (hm.regs .rcx _ g2).trans (h.regs .r14
     (by simp)),
       (hm.regs .r14 _ g3).trans (h.regs .r12 (by simp)), (hm.regs .r12 _ g4).trans (h.regs .r12 (by simp)),
-      (hm.regs .rbp _ g5).trans (h.regs .rbp (by simp)), h.r15.of_agree fun i hlt => hs _ fun hx => hi.frame hp ?_, b2⟩
-  rw [show c.fr 320 + BitVec.ofNat 64 i = c.fbase + BitVec.ofNat 64 (320 + i) from po_off _ _ _] at hx
-  rw [← ProverX64V3Clmul.Ntt.Transform.eq_one hx]
-  exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
+      (hm.regs .rbp _ g5).trans (h.regs .rbp (by simp)), h.r15.of_agree fun i hlt => hs _ fun hx => hi.frame hp ?_,
+      h.task.of_agree fun i hlt => hs _ fun hx => hi.frame hp ?_, b2⟩
+  · rw [show c.fr 320 + BitVec.ofNat 64 i = c.fbase + BitVec.ofNat 64 (320 + i) from po_off _ _ _] at hx
+    rw [← ProverX64V3Clmul.Ntt.Transform.eq_one hx]
+    exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
+  · rw [show c.fr 64 + BitVec.ofNat 64 i = c.fbase + BitVec.ofNat 64 (64 + i) from po_off _ _ _] at hx
+    rw [← ProverX64V3Clmul.Ntt.Transform.eq_one hx]
+    exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
 
 /-- **`rows`' second dispatch**, from 583 to 729: `S` bytes of stack for a claim, `Sc` for `__tls_get_addr`. -/
 theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hh : HeadOk c)
