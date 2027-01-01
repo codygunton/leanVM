@@ -164,10 +164,20 @@ theorem tail32 (hx : ∀ p ∈ fixA a, g p.1 = p.2) {i : Nat} (hi : i < a.subs.l
     cases h
     exact ⟨i, 1, ⟨by decide, by omega, h33⟩, rfl⟩
 
+omit [Host] in
+/-- The code's test that a split is past the end fails. -/
+theorem le_not_above [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
+    (hb : b.eval env = BitVec.ofNat 64 y) (hxy : x ≤ y) (hy : y < 2 ^ 64)
+    (h : (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env = true) : False := by
+  change (!CmpOp.apply .ult .W64 (a.eval env) (b.eval env) && !CmpOp.apply .eq .W64 (a.eval env) (b.eval env)) = true at h
+  rw [ha, hb, ProverAsm.Commit.X64.RunLayers.ult64, eq64, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt hy,
+    Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', decide_eq_false_iff_not, beq_eq_false_iff_ne] at h
+  exact h.2 (congrArg _ (by omega))
+
 /-- **From `c12`**: the loop, or a run of the one element. -/
 theorem c12_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c12 (P12 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ At42 k rt S σ0 a m0 st ∨
       ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a 1) g st (rtRel σ0.own)) st := by
   obtain ⟨hal, h0⟩ := hA.p
   have hx := hal.2.2.1
@@ -210,7 +220,7 @@ theorem c12_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
     show BinOp.apply .and .W32 (g 27) (BitVec.ofNat 64 63) = _
     rw [hg.2.2.2.2.2.2.2.2.1]
     exact and63_eval _ (g_lt hpre)
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact (le_not_above (env := c12.envAt k g st.data) (a := .lit 1) (b := .var 22) (x := 1) rfl hg.2.2.2.2.2.2.1 (by omega) hlen hc.1).elim
   · have hn1 : a.subs.length = 1 := by
       have hc1 := hc.2.1
       simp only [SBool.eval, Bool.not_eq_false'] at hc1
@@ -228,7 +238,7 @@ theorem c12_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
 /-- **From `c32`**: the next element, or the run's end. -/
 theorem c32_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {i : Nat}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ At42 k rt S σ0 a m0 st ∨
       ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a (i + 1)) g st (rtRel σ0.own)) st := by
   obtain ⟨hal, h0, hi, h29, h30, h31, h32, h33, hrun⟩ := hA.p
   have hx := hal.2.2.1
@@ -261,7 +271,7 @@ theorem c32_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w32 ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact (le_not_above (env := c32.envAt k g st.data) (a := .var 32) (b := .var 22) h32 hg.2.2.2.2.2.2.1 (by omega) hlen hc.1).elim
   · have hne : a.el i / 2 ^ a.g ≠ a.el 0 / 2 ^ a.g := fun h => by
       have := (hsh _ rfl).mpr h
       have hc1 := hc.2.1
@@ -331,10 +341,10 @@ theorem c32_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
 /-- **The run's length**, from `c12`. -/
 theorem run_known (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c12 (P12 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ At42 k rt S σ0 a m0 st) st := by
   have key : ∀ n i g st, a.subs.length - i = n →
       At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a i) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ At42 k rt S σ0 a m0 st) st := by
     intro n
     induction n with
     | zero => intro i g st hn hA; have := hA.p.2.2.1; omega
