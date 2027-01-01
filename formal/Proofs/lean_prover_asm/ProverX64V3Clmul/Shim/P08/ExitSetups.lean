@@ -51,7 +51,7 @@ structure ThreadLibrary [Host] (rt : Runtime) (Sl Sc Sw lib : Nat) (At : Attrs) 
 That two variables of the environment are not set is a premise of its own, `EnvironmentUnset`. -/
 structure LibraryPassesNoExit [Host] (A : List Int64) (rt : Runtime) (Sb Sc Sw : Nat) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) : Prop where
   fits : @RuntimeFits (@instLabelsOfHost (exitHost A)) rt rt.budget
-  topology : ∃ (R : Hrk.Retries rt) (M : MountInfo rt) (St : Nat) (e : BitVec 64), @SetupLibc (exitHost A) rt R M St tb e ∧ 2400 + St ≤ rt.budget
+  topology : ∃ (St : Nat) (e : BitVec 64), @SetupLibc (exitHost A) rt St tb e ∧ 2400 + St ≤ rt.budget
   pool : ∃ lib, @ThreadLibrary (exitHost A) rt Sb Sc Sw lib At Ks tb off
 
 /-- **The environment variables `DBG_PROF` and `RUST_MIN_STACK` are not set.** In Lean: `getenv` returns null for the two names, also at `exitHost A`, so it passes none of the exits `A` while it looks them up.
@@ -148,16 +148,16 @@ private theorem spawn_of {Sl lib : Nat} {E : MachineState → Prop} (L : ThreadL
 theorem runtime_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0) (hw : rt.budget ≤ Sw) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
     (T : ThreadsPassNoExit A rt Sc Sw Ks tb off W) : @RuntimeContracts (exitHost A) rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
-  obtain ⟨R, M, St, a, h1, h2⟩ := L.topology
+  obtain ⟨St, a, h1, h2⟩ := L.topology
   obtain ⟨lib, P⟩ := L.pool
   have P' := P
   obtain ⟨hL, -, -, -, -, b1, b2, b3⟩ := P'
   exact @runtimeContracts_of_library (exitHost A) rt Sb Sc rt.budget Sw lib kl off tb _ At Ks (setupPlaced_exitHost hA hl hk) hL b1 b2 b3 L.fits (by rw [e])
-    (@topology_init_all (exitHost A) rt R M rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2)
+    (@topology_init_all (exitHost A) rt rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2)
 
-/-- The setup of `TOPOLOGY` at the stops `AtStop`, with the direction flag clear at the return. -/
-private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn TopoStop rt S tb) : TopologyInitDfIn AtStop rt S tb := fun σ m hm ↦
-  (h σ m hm).mono fun _ ↦ Or.imp_right fun h ↦ ⟨h.1, h.1⟩
+/-- The setup of `TOPOLOGY` at its named ends, with the direction flag clear at the return. -/
+private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn (TopologyInitEnd TopoStop) rt S tb) : TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb := fun σ m hm ↦
+  (h σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop)
 
 /-- **`POOL`'s setup with its named ends and the direction flag clear at the return**, from placed code, the library's contracts and the premise on a new thread's start. -/
 private theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc Sl off At Ks Sw lib StartRefused) :
@@ -170,12 +170,12 @@ private theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryA
 theorem libDf_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
     (T : ThreadsPassNoExit A rt Sc Sw Ks tb off W) : @ProverX64V3Clmul.DispKit.LibDf (exitHost A) rt rt.budget tb off := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
-  obtain ⟨R, M, St, a, h1, h2⟩ := L.topology
+  obtain ⟨St, a, h1, h2⟩ := L.topology
   obtain ⟨lib, P⟩ := L.pool
   have P' := P
   obtain ⟨hL, hf, -, -, -, b1, b2, b3⟩ := P'
   exact @ProverX64V3Clmul.DispKit.LibDf.mk (exitHost A) _ _ _ _ (@BcmpSpecDf.up (exitHost A) _ _ hf (by omega))
-    (@topologyDf_wide (exitHost A) _ _ _ (@topology_init_ends (exitHost A) _ _ _ _ _ _ _ (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)))
+    (@topologyDf_wide (exitHost A) _ _ _ (@topology_init_ends (exitHost A) _ _ _ _ _ (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)))
     (@ProverX64V3Clmul.DispKit.PoolInitEnds.up (exitHost A) _ _ _ _ _ (@poolInitDf_of (exitHost A) _ _ _ _ _ _ _ _ _ _ (setupPlaced_exitHost hA hl hk) hL b1 b2 (by rw [e]; exact hP) (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2)) b3)
 
 /-- **The conditions of the two setups there**, for the runs from `s0`, from the conditions on the system. -/

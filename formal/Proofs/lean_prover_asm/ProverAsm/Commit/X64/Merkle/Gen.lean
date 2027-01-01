@@ -30,16 +30,31 @@ def ROk [Kraken.Labels] (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtS
 def NotGot [Kraken.Labels] (a : BitVec 64) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ j < 8, gotAddr l + BitVec.ofNat 64 j ≠ a
 
+/-- The function whose answer the cut `j` starts with, for a cut after an allocation. -/
+def allocOf : Nat → Label
+  | 1 | 4 => "malloc"
+  | _ => "calloc"
+
+/-- **Why the block at cut `j` may be null**: `G` of the state at the cut, for the cut's function. -/
+def NullAt [Host] (G : Label → MachineState → Prop) (k j : Nat) (d : MachineData) : Prop := G (allocOf j) ⟨d, Host.addrOf (k + (node j).i)⟩
+
 /-- What a step from cut `j` reaches: `new`'s end, or a cut of smaller measure. `R r` is the runtime with room for `r`
-bytes: each cut has the room that the run still takes (`left`). -/
-def Next [Host] (k : Nat) (R : Nat → Runtime) (F : Prop) (S Srt lanes : Nat) (σ0 : RtState) (m0 : MachineData)
-    (nl rw dw lw : Nat) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) (st' : MachineState) : Prop :=
+bytes: each cut has the room that the run still takes (`left`). `F` is why this cut's block may be null, `G` why the next one's. -/
+def Next [Host] (k : Nat) (R : Nat → Runtime) (F : Prop) (G : Label → MachineState → Prop) (S Srt lanes : Nat) (σ0 : RtState)
+    (m0 : MachineData) (nl rw dw lw : Nat) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) (st' : MachineState) : Prop :=
   Done (R 0) F S lanes nl rw dw lw σ0 m0 st' ∨ ∃ j' g', At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j')
-    (fact (R (left nl j' g')) F σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) ∧ μ j' g' st'.data < μ j g d
+    (fact (R (left nl j' g')) (NullAt G k j' st'.data) σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) ∧ μ j' g' st'.data < μ j g d
 
 end
 
 public section
+
+/-- Another form of a cut's fact. -/
+theorem at2_same [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel)
+    (hP : P g st.data → P' g st.data) : At2 k m0 fsz Out H c P' g st rel :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hP hA.p⟩
 
 variable [Host] {rt : Runtime} {S Srt : Nat} {σ0 : RtState} {m0 : MachineData} {nl rw dw lw : Nat}
 

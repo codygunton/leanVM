@@ -131,11 +131,13 @@ theorem DrainSpecMachine.withBudget {S : Nat} {cell : BitVec 64} {off : Nat} (hb
   obtain ⟨g1, X, Inv, fp, g2⟩ := h14 stk mem hp
   exact ⟨g1, X, Inv, fp, Safe.lower hb g2 fun γ M hM j hj d hd σ' d' hl => hM j hj d hd σ' d' hl.withBudget⟩
 
+theorem TopologyInitSpec.withBudget {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb) : TopologyInitSpec (rt.withBudget b) S tb := h
+
 /-- **The runtime's contracts, for the runtime whose budget is the contracts' own.** -/
 theorem RuntimeContracts.withBudget {S Sw : Nat} {tb cell : BitVec 64} {off : Nat}
     (h : RuntimeContracts rt S Sw tb cell off) : RuntimeContracts (rt.withBudget S) S Sw tb cell off := by
   obtain ⟨⟨⟨hb, h0⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩, hd, ho⟩ := h
-  exact ⟨⟨⟨Nat.le_refl _, h0⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17,
+  exact ⟨⟨⟨Nat.le_refl _, h0⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16.withBudget, h17,
     h18.withBudget hb, h19⟩, fun S' hs hw => (hd S' hs hw).withBudget hb, ho⟩
 
 end

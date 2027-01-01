@@ -688,14 +688,14 @@ section
 variable [Host] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat}
 
 /-- **`TOPOLOGY`'s setup** in a process with no pool: it returns with `num_threads()` some `T`, and still no pool, or
-it stops. -/
+it comes to one of its named ends. -/
 theorem topology_setup (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb) (hI : setupImage.Sub I) (σ : RtState) :
-    SpecOrStop (Kraken.label! topologyInitLabel)
-      (fun m ↦ ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧
-        (ProverAsm.Runtime.WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem))
-      (fun m m' ↦ ∃ σ' T, ColdAt I rt σ' tb off line m' ∧ TopologyAt T m'.dmem ∧ T < 2 ^ 64 ∧ SameThreads σ σ' ∧
-        (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧
-        SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m m') := by
+    ∀ m, (ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧
+        (ProverAsm.Runtime.WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T m.dmem)) → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' T, ColdAt I rt σ' tb off line st.data ∧ TopologyAt T st.data.dmem ∧ T < 2 ^ 64 ∧ SameThreads σ σ' ∧
+        (∀ r, calleeSaved r = true → st.data.regs.get64 r = m.regs.get64 r) ∧
+        SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m st.data) ∨ TopologyInitEnd AtStop st)
+      ⟨m, Kraken.label! topologyInitLabel⟩ := by
   rintro m ⟨h, hs, ht⟩
   obtain rfl := h.main
   refine (hspec σ m (topologyPre_of_cold h hl hs hI ht)).mono

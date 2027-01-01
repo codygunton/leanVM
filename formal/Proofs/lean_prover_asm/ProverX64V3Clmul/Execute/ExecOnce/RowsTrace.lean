@@ -74,7 +74,7 @@ theorem pool_at_run_trace
   swap
   · exact .done _ (later_end fun _ e ↦ .inl (.inr (.inl (e ▸ h))))
   -- to `prove_execution`'s entry, or a stop in `execute_once`
-  refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hcd B hge h1 h2 h3 I hv hex h hs).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
+  refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hcd B hge h1 h2 h3 I hv hex h hs).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
   rcases h with h | ⟨σ, _, _, m, _, _, -, -, -, h, -⟩
   · exact (pool_of_entry hasAlloc_cause hl hm hcd L E B I hv hex Rp hparts h hs).mono fun _ ⟨mx, C, r, h⟩ ↦ later_end fun _ e ↦ .inl (.inl ⟨mx, C, r, e ▸ h.main⟩)
   · exact .done _ (later_end fun _ e ↦ .inl (.inr (.inr (h.imp (e ▸ ·) fun h ↦ ⟨σ, m, e ▸ h⟩))))

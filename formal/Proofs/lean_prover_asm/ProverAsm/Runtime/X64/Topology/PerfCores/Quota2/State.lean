@@ -57,7 +57,7 @@ structure FB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitV
 def FileEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData) (l : JL)
     (C P E : BitVec 64) (e : Nat) (st : MachineState) : Prop :=
   ((st.pc = Host.addrOf (k + 1866) ∨ st.pc = Host.addrOf (k + 1872)) ∧
-    ∃ D Q N, FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) ∨ TopoStop st
+    ∃ D Q N, FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e st.data) ∨ TopoOut st
 
 end
 

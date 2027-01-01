@@ -37,7 +37,7 @@ At the launch (`launch_facts`): `IN_TASK` is clear, and the environment lets the
 Here each environment that reads only `TOPOLOGY` will do. A pass after a setup of the pool in the same call has no `SegRunPre`; the second clause covers it too. The kit's `Held` is any.
 So neither of the two texts gives the other.
 
-**The ends with no pool**: the frozen text allows any stop entry inside `TOPOLOGY`'s setup, and inside `POOL`'s the ends of its contract (`PoolInitEnd`). This text names the ends (`NamedSetupStop`), and takes `SetupConditions` for it, only at a launch with no pool. No theorem gives `SetupConditions` for a process.
+**The ends with no pool**: the frozen text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). This text names the ends (`NamedSetupStop`), and takes `SetupConditions` for it, only at a launch with no pool. No theorem gives `SetupConditions` for a process.
 
 **What it says more**: the launch comes with the pool's state (`PoolAt`), which gives the premises of the third clause (`launch_facts`).
 

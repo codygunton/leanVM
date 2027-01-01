@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverAsm.Runtime.X64.MaskedCall
 public import Elf.X64.Frame
