@@ -209,7 +209,7 @@ theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveB
       (ProverX64V3Clmul.Trace.scratchRet_of_scratch hq)⟩
   have hmp : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
     refine ⟨⟨hpre0.1, fun i hi ↦ BarFix.mapped hqm.1 (cl _ (inR _ hi)).1, by unfold NoWrap; rw [eB, eDx]; omega, ?_⟩,
-        hpreS.1, .of_rt (.of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans H.base.base.1)) hpreS fun q hq ho ↦ ?_⟩
+        hpreS.1, .of_rt (call_rule_frag h hrsp1 (hm.df.trans H.base.base.1)) hpreS fun q hq ho ↦ ?_⟩
     swap
     · obtain ⟨j, hj, rfl⟩ := inRange_eq (cl q hq).1
       exact P1.rt.1.2.1.1 _ hlq j hj ho
@@ -242,7 +242,7 @@ theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveB
       rcases hw with hw | hw
       · exact ((lo b1).2.2 (hsc _ hw).2).elim
       · exact (b2 (cl _ hw).1).elim
-  · refine (H1.write h hS8 hJ (hdf2.trans hmp.2.2.symm) hk12 hW (fun q hq ↦ ?_) fun i hi hij ↦ ?_).congr fun j _ ↦ hg j
+  · refine (H1.write h hS8 hJ (hdf2.trans hmp.2.2.call.df.symm) hk12 hW (fun q hq ↦ ?_) fun i hi hij ↦ ?_).congr fun j _ ↦ hg j
     · rcases hq with hq | hq
       · exact .inl (.inr (.inr (hsc _ hq).2))
       · obtain ⟨i, h1, h2, h3⟩ := chunk q hq
