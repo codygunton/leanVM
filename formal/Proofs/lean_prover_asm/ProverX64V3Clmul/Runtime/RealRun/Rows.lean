@@ -57,6 +57,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_11
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
@@ -157,6 +158,8 @@ def rows : List Row := ([
   Rows.rowC9_01,
   Rows.rowC9_02,
   Rows.rowC9_05,
+  Rows.rowC9_11,
+  Rows.rowC9_11_spec,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
