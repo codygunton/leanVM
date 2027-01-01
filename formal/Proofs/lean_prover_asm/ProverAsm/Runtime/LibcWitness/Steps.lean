@@ -189,7 +189,7 @@ theorem retOf_word {m : MachineData} {x : BitVec 64} (h : WordAt m.dmem (rspOf m
 /-- An address with a base register, and no index. -/
 theorem base_addr [Kraken.Labels] (regs : Reg64s) (r : Reg64) (i : Int64) (p : Std.Rco Int64) :
     operandAddr .W64 ⟨some (.reg r), none, .int64 i, none⟩ regs fs p = regs.get64 r + i.toBitVec := by
-  simp [operandAddr, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take]
+  simp [operandAddr, MachineData.linear, MachineData.linearAt, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take]
   rw [BitVec.ofInt_add, BitVec.ofInt_toInt]
   exact congrArg _ BitVec.ofInt_toInt
 

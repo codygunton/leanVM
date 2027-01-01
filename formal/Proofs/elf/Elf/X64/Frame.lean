@@ -2282,10 +2282,10 @@ private theorem directives_strip_lift [Kraken.Labels] {R : MachineData → Machi
 to the start, when each instruction `K` keeps keeps `R`. -/
 theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
     (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
-    {P Q : MachineState → Prop} (hstep : step1 (@Host.exe (stripHost K h)) s P)
+    {P Q : MachineState → Prop} (hstep : _root_.step1 (@Host.exe (stripHost K h)) s P)
     (hPQ : ∀ st', R st'.data s.data → P st' → Q st') :
-    step1 Host.exe s Q := by
-  unfold step1 Executable.step at hstep ⊢
+    _root_.step1 Host.exe s Q := by
+  unfold _root_.step1 Executable.step at hstep ⊢
   have hL := stripHost_labels K h
   simp only [instLabelsOfHost] at hL
   dsimp only at hstep ⊢
@@ -2335,9 +2335,9 @@ private theorem instrKeeps_zmmsDf [Kraken.Labels] (ins : Instr) (hno : noZmmsDf 
 /-- Any step that succeeds in `stripZmmsDfHost h` succeeds identically in `h` and preserves both
 `zmms` and `df`. -/
 theorem step1_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineState → Prop}
-    (hstep : step1 (@Host.exe (stripZmmsDfHost h)) s P)
+    (hstep : _root_.step1 (@Host.exe (stripZmmsDfHost h)) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
-    step1 Host.exe s Q :=
+    _root_.step1 Host.exe s Q :=
   step1_lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hstep fun st' h1 => hPQ st' h1.1 h1.2
 
 /-- **Multi-step lifting and `zmms`/`df` preservation**: any execution that succeeds in
@@ -2380,7 +2380,7 @@ theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
   letI : Host := stripZmmsDfHost h
   intro s Q hstep ht
   replace hstep := hstep ht
-  unfold step1 Executable.step at hstep ⊢
+  unfold _root_.step1 Executable.step at hstep ⊢
   dsimp only at hstep ⊢
   rw [directivesAtAddress_strip zmmsDfKeep h] at hstep ⊢
   have hid : ∀ ds : List (Kraken.Sized Directive),

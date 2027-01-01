@@ -31,7 +31,7 @@ theorem got_jmp {k : Nat} {l : Label} {m : MachineData}
       simpa using hd
   rw [step1_iff_of_interp (p := []) hdp]
   simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, MachineData.load,
-    AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All,
+    MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All,
     Kraken.Effects.All_require_read_access, ProverAsm.FieldLanes64.SeqEBase.addr_rip]
   simp only [BitVec.setWidth_eq, Width.bytes, gotAddr] at hi ⊢
   simp only [hi, Kraken.Effects.All]

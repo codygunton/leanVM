@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 /-- The address of a task's word. -/
 theorem index_addr [Kraken.Labels] (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) :
     operandAddr .W64 ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0, none⟩ regs fs p = regs.get64 .rdi + regs.get64 .rsi * 8#64 := by
-  simp [operandAddr, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take, Width.bytes]
+  simp [operandAddr, MachineData.linear, MachineData.linearAt, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take, Width.bytes]
   rw [BitVec.ofInt_add, BitVec.ofInt_toInt, BitVec.ofInt_mul, BitVec.ofInt_toInt]
   rfl
 

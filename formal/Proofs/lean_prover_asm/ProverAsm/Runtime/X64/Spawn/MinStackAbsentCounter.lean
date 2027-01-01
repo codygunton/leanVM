@@ -33,21 +33,22 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
     simp [Kraken.Executable.sizeBefore, Kraken.Layout.apply]
 
 theorem step_empty (s : MachineState) (p : MachineState → Prop)
-    (h : @Host.step emptyHost s p) : p s := by
+    (hb : s.data.fsBase = (@Host.tp emptyHost)) (h : @Host.step emptyHost s p) : p s := by
+  replace h := h hb
   have hw : ∀ a, Kraken.Executable.withAddresses (⟨a, []⟩ : Executable) = [] := by
     intro a; simp [Kraken.Executable.withAddresses]
   have hd : (@Host.exe emptyHost).directivesAtAddress s.pc = [] := by
     have he : (@Host.exe emptyHost) = ⟨emptyHost.layout.start, []⟩ := rfl
     rw [he, Kraken.Executable.directivesAtAddress, hw]
     rfl
-  simp only [step1, Executable.step, hd, Directives.interp] at h
+  simp only [_root_.step1, Executable.step, hd, Directives.interp] at h
   exact h
 
-theorem ev_empty {Q : MachineState → Prop} (st : MachineState)
+theorem ev_empty {Q : MachineState → Prop} (st : MachineState) (hb : st.data.fsBase = (@Host.tp emptyHost))
     (h : Eventually (@Host.step emptyHost) Q st) : Q st := by
   induction h with
   | done _ hq => exact hq
-  | step _ mid hs _ ih => exact ih _ (step_empty _ _ hs)
+  | step s mid hs _ ih => exact ih s (step_empty _ _ hb hs) hb
 
 def key : List UInt8 := "RUST_MIN_STACK".toUTF8.toList ++ [0]
 

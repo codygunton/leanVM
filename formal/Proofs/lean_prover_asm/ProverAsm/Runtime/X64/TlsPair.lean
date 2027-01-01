@@ -320,7 +320,7 @@ private theorem lea_step {p : List Directive}
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hdp
   simp only [Directive.interp, Instr.interp, Operation.interp, Kraken.Effects.All,
-    MachineData.setReg, Reg64s.set, AddrExpr.interp, ConstExpr.interp!]
+    MachineData.setReg, Reg64s.set, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!]
   exact congrArg (fun v ↦ (⟨{ m with regs := m.regs.set64 .rdi v }, Host.addrOf (k + 1)⟩ : MachineState)) (rip_label _ _)
 
 private theorem call_step {l : _root_.Label} {p : List Directive}

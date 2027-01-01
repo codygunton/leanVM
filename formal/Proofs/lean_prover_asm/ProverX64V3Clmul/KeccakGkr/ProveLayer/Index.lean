@@ -131,7 +131,7 @@ theorem lea_addr [AddressSize] (r : Reg64s) (p : Std.Rco Int64) :
       (ConstExpr.sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction).interp! p := by
     show Kraken.Labels.label! lowLbl - 896 - p.upper = Kraken.Labels.label! lowLbl + -896 - p.upper
     rw [Int64.sub_eq_add_neg (Kraken.Labels.label! lowLbl)]
-  simp only [AddrExpr.interp, h]
+  simp only [MachineData.linear, MachineData.linearAt, AddrExpr.interp, h]
 
 end
 

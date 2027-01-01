@@ -54,7 +54,7 @@ theorem step1_of_interp {k : Nat} {i : Instr} {p : Program}
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
   intro _
-  unfold step1 Executable.step
+  unfold _root_.step1 Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl,
     Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
