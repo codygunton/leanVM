@@ -10,7 +10,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
 # `gkr::products_into`: after the kernel's second call
 
 `k2_step`: the sixteen products stored to the block's rows (`store_rows`); then the next block
-(`o`), or the tail: its first row (`b`), a panic (`p18`) or, when the blocks cover every row, the
+(`o`), or the tail: its first row (`b`), or, when the blocks cover every row, the
 return (`Done`).
 -/
 
@@ -392,8 +392,8 @@ theorem k2_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
       (inLim_split (by decide) ha).elim (fun h => W_dirty hpre hS rfl hA.fixed hB.loc hB.ret h)
         fun h => .inr (mem_k2 hpre hA h5 h)
     obtain ⟨h1, h2', h3, -⟩ := hA.exit hm hpc (lim := limK2) (by decide +kernel)
-    refine .done _ (.inr (.inr (.inl ⟨h1, h2', post_of hpre hM ((hm.df).trans hB.df) ?_ ?_
-      (fun j hj _ => hrw j hj (by omega)) h3⟩)))
+    refine .done _ (.inr (.inr ⟨h1, h2', post_of hpre hM ((hm.df).trans hB.df) ?_ ?_
+      (fun j hj _ => hrw j hj (by omega)) h3⟩))
     · rw [show reg st'.data .rax = _ from hm.regs .rax (.var 3) rfl]; exact h3r
     · rw [show reg st'.data .rdx = _ from hm.regs .rdx (.var 2) rfl]
       show (g 2).toNat = _
